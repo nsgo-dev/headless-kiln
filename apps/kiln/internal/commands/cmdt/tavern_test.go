@@ -22,7 +22,7 @@ func TestTavernCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"tavern",
 			"-type", "bar-counter",
-			"-style", "noble",
+			"-finish", "noble",
 			"-clutter", "0.8",
 			"-seed", "19",
 			"-o", outPath,
@@ -81,7 +81,7 @@ func TestTavernCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"tavern",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-clutter", "0.7",
 			"-seed", "5",
 			"-scene", outScene,
@@ -132,7 +132,7 @@ func TestTavernCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"tavern", "-type", "bar-counter"}},
 		{"bad extension", []string{"tavern", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"tavern", "-type", "dungeon-cell", "-o", outGLB}},
-		{"unknown style", []string{"tavern", "-style", "neon", "-o", outGLB}},
+		{"unknown style", []string{"tavern", "-finish", "neon", "-o", outGLB}},
 		{"negative width", []string{"tavern", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"tavern", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"tavern", "-height", "0", "-o", outGLB}},

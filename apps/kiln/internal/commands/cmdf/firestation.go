@@ -60,8 +60,8 @@ func fstaDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenefloristry.DefaultFirestationType,
 		fmt.Sprintf("fire station prop `preset`: %s", strings.Join(scenefloristry.FirestationTypes(), ", ")))
-	fs.StringVar(&style, "style", scenefloristry.DefaultFirestationStyle,
-		fmt.Sprintf("firehouse architectural `style`: %s", strings.Join(scenefloristry.FirestationStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenefloristry.DefaultFirestationStyle,
+		fmt.Sprintf("firehouse architectural `finish`: %s", strings.Join(scenefloristry.FirestationStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

@@ -19,7 +19,7 @@ func TestPostofficeCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"postoffice", "-type", "pobox-wall", "-style", "federal-brass",
+		"postoffice", "-type", "pobox-wall", "-finish", "federal-brass",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestPostofficeCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"postoffice", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"postoffice", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("postoffice -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestPostofficeCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"postoffice", "-type", "teller-window", "-style", "royal-crimson",
+		"postoffice", "-type", "teller-window", "-finish", "royal-crimson",
 		"-width", "2.8", "-depth", "1.0", "-height", "2.4",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestPostofficeCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"postoffice", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"postoffice", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"postoffice", "-type", "vending-machine", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"postoffice", "-style", "neon-lime", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"postoffice", "-finish", "neon-lime", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative width", []string{"postoffice", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero depth", []string{"postoffice", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"postoffice", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

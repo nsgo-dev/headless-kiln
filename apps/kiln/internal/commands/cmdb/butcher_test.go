@@ -19,7 +19,7 @@ func TestButcherCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"butcher", "-type", "chopping-block", "-style", "victorian-tile",
+		"butcher", "-type", "chopping-block", "-finish", "victorian-tile",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestButcherCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"butcher", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"butcher", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("butcher -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestButcherCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"butcher", "-type", "deli-counter", "-style", "modern-steel",
+		"butcher", "-type", "deli-counter", "-finish", "modern-steel",
 		"-width", "2.8", "-depth", "1.2", "-height", "1.45",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestButcherCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"butcher", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"butcher", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"butcher", "-type", "meat-grinder", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"butcher", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"butcher", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"butcher", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"butcher", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"butcher", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

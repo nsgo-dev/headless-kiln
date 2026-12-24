@@ -62,8 +62,8 @@ func cnynDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&canyonType, "type", scenecanyongen.DefaultCanyonType,
 		fmt.Sprintf("canyon or frontier prop `preset`: %s", strings.Join(scenecanyongen.CanyonTypes(), ", ")))
-	fs.StringVar(&style, "style", scenecanyongen.DefaultCanyonStyle,
-		fmt.Sprintf("rock strata and lighting `style`: %s", strings.Join(scenecanyongen.CanyonStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenecanyongen.DefaultCanyonStyle,
+		fmt.Sprintf("rock strata and lighting `finish`: %s", strings.Join(scenecanyongen.CanyonStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override asset width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override asset depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override asset height in `metres` (0 uses preset default)")

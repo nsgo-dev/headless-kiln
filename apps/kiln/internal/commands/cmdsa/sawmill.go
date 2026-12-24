@@ -61,8 +61,8 @@ func swmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenewaterbody.DefaultSawmillType,
 		fmt.Sprintf("sawmill and lumberyard `preset`: %s", strings.Join(scenewaterbody.SawmillTypes(), ", ")))
-	fs.StringVar(&style, "style", scenewaterbody.DefaultSawmillStyle,
-		fmt.Sprintf("timber and industrial material `style`: %s", strings.Join(scenewaterbody.SawmillStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenewaterbody.DefaultSawmillStyle,
+		fmt.Sprintf("timber and industrial material `finish`: %s", strings.Join(scenewaterbody.SawmillStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

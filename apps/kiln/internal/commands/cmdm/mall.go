@@ -61,8 +61,8 @@ func mallDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenemarina.DefaultMallType,
 		fmt.Sprintf("shopping mall `preset`: %s", strings.Join(scenemarina.MallTypes(), ", ")))
-	fs.StringVar(&style, "style", scenemarina.DefaultMallStyle,
-		fmt.Sprintf("mall material `style`: %s", strings.Join(scenemarina.MallStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenemarina.DefaultMallStyle,
+		fmt.Sprintf("mall material `finish`: %s", strings.Join(scenemarina.MallStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

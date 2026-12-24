@@ -62,8 +62,8 @@ func pwplDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenepreflight.DefaultPowerplantType,
 		fmt.Sprintf("powerplant `preset`: %s", strings.Join(scenepreflight.PowerplantTypes(), ", ")))
-	fs.StringVar(&style, "style", scenepreflight.DefaultPowerplantStyle,
-		fmt.Sprintf("material and atmosphere `style`: %s", strings.Join(scenepreflight.PowerplantStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenepreflight.DefaultPowerplantStyle,
+		fmt.Sprintf("material and atmosphere `finish`: %s", strings.Join(scenepreflight.PowerplantStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

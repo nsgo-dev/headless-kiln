@@ -60,13 +60,13 @@ func auctDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&preset, "type", scenefactory.DefaultAuctionType,
 		fmt.Sprintf("auction prop `preset`: %s", strings.Join(scenefactory.AuctionTypes(), ", ")))
-	fs.StringVar(&style, "style", scenefactory.DefaultAuctionStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenefactory.AuctionStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenefactory.DefaultAuctionStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenefactory.AuctionStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with style-matched gallery lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched gallery lighting")
 	fs.Int64Var(&seed, "seed", scenefactory.DefaultAuctionSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

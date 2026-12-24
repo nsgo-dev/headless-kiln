@@ -59,13 +59,13 @@ func gymkDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&gymType, "type", sceneproject.DefaultGymType,
 		fmt.Sprintf("gym `preset`: %s", strings.Join(sceneproject.GymTypes(), ", ")))
-	fs.StringVar(&style, "style", sceneproject.DefaultGymStyle,
-		fmt.Sprintf("visual `style`: %s", strings.Join(sceneproject.GymStyles(), ", ")))
+	fs.StringVar(&style, "finish", sceneproject.DefaultGymStyle,
+		fmt.Sprintf("visual `finish`: %s", strings.Join(sceneproject.GymStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with style-matched gym lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched gym lighting")
 	fs.Int64Var(&seed, "seed", sceneproject.DefaultGymSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

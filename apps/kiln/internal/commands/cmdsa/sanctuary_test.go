@@ -23,7 +23,7 @@ func TestSanctuaryCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"sanctuary", "-type", "idol-altar", "-style", "mayan-jade",
+		"sanctuary", "-type", "idol-altar", "-finish", "mayan-jade",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestSanctuaryCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"sanctuary", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"sanctuary", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("sanctuary -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestSanctuaryCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"sanctuary", "-type", "offering-basin", "-style", "sunken-coral",
+		"sanctuary", "-type", "offering-basin", "-finish", "sunken-coral",
 		"-width", "2.8", "-depth", "2.8", "-height", "1.7",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestSanctuaryCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"sanctuary", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"sanctuary", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"sanctuary", "-type", "floating-citadel", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"sanctuary", "-style", "cyber-chrome", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"sanctuary", "-finish", "cyber-chrome", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"sanctuary", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"sanctuary", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"sanctuary", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

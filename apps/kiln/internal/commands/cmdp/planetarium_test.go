@@ -19,7 +19,7 @@ func TestPlanetariumCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"planetarium", "-type", "lunar-lander", "-style", "apollo-retro",
+		"planetarium", "-type", "lunar-lander", "-finish", "apollo-retro",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestPlanetariumCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"planetarium", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"planetarium", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("planetarium -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestPlanetariumCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"planetarium", "-type", "planet-mobile", "-style", "brass-orrery",
+		"planetarium", "-type", "planet-mobile", "-finish", "brass-orrery",
 		"-width", "5.2", "-depth", "5.0", "-height", "4.8",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestPlanetariumCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"planetarium", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"planetarium", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"planetarium", "-type", "black-hole", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"planetarium", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"planetarium", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"planetarium", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"planetarium", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"planetarium", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

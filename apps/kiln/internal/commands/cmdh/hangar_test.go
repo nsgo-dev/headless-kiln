@@ -23,7 +23,7 @@ func TestHangarCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"hangar", "-type", "truss-bay", "-style", "airbase-olive",
+		"hangar", "-type", "truss-bay", "-finish", "airbase-olive",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestHangarCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"hangar", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"hangar", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("hangar -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestHangarCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"hangar", "-type", "tow-tug", "-style", "scifi-alloy",
+		"hangar", "-type", "tow-tug", "-finish", "scifi-alloy",
 		"-width", "2.6", "-depth", "5.0", "-height", "2.2",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestHangarCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"hangar", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"hangar", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"hangar", "-type", "control-tower", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"hangar", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"hangar", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"hangar", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"hangar", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"hangar", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

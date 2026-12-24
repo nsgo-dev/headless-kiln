@@ -26,7 +26,7 @@ func TestHarborCLIAllPresetsAndScene(t *testing.T) {
 			code := Run([]string{
 				"lighthouse",
 				"-type", preset,
-				"-style", style,
+				"-finish", style,
 				"-seed", "7",
 				"-scene", outScene,
 				"-o", outGLB,
@@ -81,7 +81,7 @@ func TestHarborCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"lighthouse", "-type", "lighthouse-tower", "-style", "storm-beacon", "-seed", "29", "-o", out,
+			"lighthouse", "-type", "lighthouse-tower", "-finish", "storm-beacon", "-seed", "29", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln lighthouse failed: %s", stderr.String())
@@ -115,9 +115,9 @@ func TestHarborCLIInvalidFlags(t *testing.T) {
 		{"bad ext", []string{"lighthouse", "-type", "lighthouse-tower", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"lighthouse", "-type", "lighthouse-tower", "extra", "-o", outGLB}},
 		{"bad type", []string{"lighthouse", "-type", "aircraft-carrier", "-o", outGLB}},
-		{"bad style", []string{"lighthouse", "-type", "lighthouse-tower", "-style", "neon", "-o", outGLB}},
-		{"lighthouse style on harbor type", []string{"lighthouse", "-type", "sea-wall", "-style", "maine-striped", "-o", outGLB}},
-		{"harbor style on lighthouse type", []string{"lighthouse", "-type", "beacon-tower", "-style", "nordic-stone", "-o", outGLB}},
+		{"bad style", []string{"lighthouse", "-type", "lighthouse-tower", "-finish", "neon", "-o", outGLB}},
+		{"lighthouse style on harbor type", []string{"lighthouse", "-type", "sea-wall", "-finish", "maine-striped", "-o", outGLB}},
+		{"harbor style on lighthouse type", []string{"lighthouse", "-type", "beacon-tower", "-finish", "nordic-stone", "-o", outGLB}},
 		{"negative width", []string{"lighthouse", "-type", "lighthouse-tower", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"lighthouse", "-type", "lighthouse-tower", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"lighthouse", "-type", "lighthouse-tower", "-height", "0", "-o", outGLB}},

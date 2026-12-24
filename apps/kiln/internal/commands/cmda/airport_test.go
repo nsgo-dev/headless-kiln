@@ -26,7 +26,7 @@ func TestAirportCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"airport",
 			"-type", "control-tower",
-			"-style", "night-tarmac",
+			"-finish", "night-tarmac",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -84,7 +84,7 @@ func TestAirportCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"airport",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -134,7 +134,7 @@ func TestAirportCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"airport", "-type", "control-tower"}},
 		{"bad extension", []string{"airport", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"airport", "-type", "blimp-dock", "-o", outGLB}},
-		{"unknown style", []string{"airport", "-style", "underwater", "-o", outGLB}},
+		{"unknown style", []string{"airport", "-finish", "underwater", "-o", outGLB}},
 		{"negative width", []string{"airport", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"airport", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"airport", "-height", "0", "-o", outGLB}},

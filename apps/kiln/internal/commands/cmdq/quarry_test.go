@@ -23,7 +23,7 @@ func TestQuarryCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"quarry", "-type", "derrick-crane", "-style", "carrara-marble",
+		"quarry", "-type", "derrick-crane", "-finish", "carrara-marble",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestQuarryCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"quarry", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"quarry", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("quarry -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestQuarryCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"quarry", "-type", "rock-crusher", "-style", "basalt-dark",
+		"quarry", "-type", "rock-crusher", "-finish", "basalt-dark",
 		"-width", "3.6", "-depth", "2.8", "-height", "3.2",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestQuarryCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"quarry", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"quarry", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"quarry", "-type", "marble-statue", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"quarry", "-style", "neon-obsidian", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"quarry", "-finish", "neon-obsidian", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative width", []string{"quarry", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero depth", []string{"quarry", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"quarry", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

@@ -19,7 +19,7 @@ func TestLighthouseCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"lighthouse", "-type", "beacon-tower", "-style", "maine-striped",
+		"lighthouse", "-type", "beacon-tower", "-finish", "maine-striped",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestLighthouseCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"lighthouse", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"lighthouse", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("lighthouse -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestLighthouseCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"lighthouse", "-type", "foghorn-shed", "-style", "nordic-red",
+		"lighthouse", "-type", "foghorn-shed", "-finish", "nordic-red",
 		"-width", "4.8", "-depth", "6.0", "-height", "4.4",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestLighthouseCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"lighthouse", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"lighthouse", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"lighthouse", "-type", "sea-stack", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"lighthouse", "-style", "neon-coral", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"lighthouse", "-finish", "neon-coral", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"lighthouse", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"lighthouse", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"lighthouse", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

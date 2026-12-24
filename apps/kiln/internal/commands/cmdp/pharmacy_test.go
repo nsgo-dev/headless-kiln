@@ -19,7 +19,7 @@ func TestPharmacyCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"pharmacy", "-type", "apothecary-chest", "-style", "victorian-walnut",
+		"pharmacy", "-type", "apothecary-chest", "-finish", "victorian-walnut",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestPharmacyCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"pharmacy", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"pharmacy", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("pharmacy -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestPharmacyCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"pharmacy", "-type", "dispensary-counter", "-style", "emerald-chemist",
+		"pharmacy", "-type", "dispensary-counter", "-finish", "emerald-chemist",
 		"-width", "2.8", "-depth", "1.0", "-height", "1.5",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestPharmacyCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"pharmacy", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"pharmacy", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"pharmacy", "-type", "vending-machine", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"pharmacy", "-style", "neon-lime", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"pharmacy", "-finish", "neon-lime", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative width", []string{"pharmacy", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero depth", []string{"pharmacy", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"pharmacy", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

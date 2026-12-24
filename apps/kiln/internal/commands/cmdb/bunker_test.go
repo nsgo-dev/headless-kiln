@@ -22,7 +22,7 @@ func TestBunkerCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"bunker",
 				"-type", preset,
-				"-style", "vault-cobalt",
+				"-finish", "vault-cobalt",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestBunkerCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"bunker",
 		"-type", "command-bunker",
-		"-style", "red-alert",
+		"-finish", "red-alert",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestBunkerCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"bunker", "-type", "blast-door", "-style", "concrete-rust", "-seed", "99", "-o", out,
+			"bunker", "-type", "blast-door", "-finish", "concrete-rust", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln bunker failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestBunkerCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"bunker", "-type", "blast-door", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"bunker", "extra", "-o", outPath}},
 		{"bad type", []string{"bunker", "-type", "missile-silo", "-o", outPath}},
-		{"bad style", []string{"bunker", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"bunker", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"bunker", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"bunker", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"bunker", "-height", "-2", "-o", outPath}},

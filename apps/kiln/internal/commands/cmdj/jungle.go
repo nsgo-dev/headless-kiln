@@ -60,8 +60,8 @@ func jnglDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenevertex.DefaultJungleType,
 		fmt.Sprintf("jungle temple `preset`: %s", strings.Join(scenevertex.JungleTypes(), ", ")))
-	fs.StringVar(&style, "style", scenevertex.DefaultJungleStyle,
-		fmt.Sprintf("atmospheric material `style`: %s", strings.Join(scenevertex.JungleStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenevertex.DefaultJungleStyle,
+		fmt.Sprintf("atmospheric material `finish`: %s", strings.Join(scenevertex.JungleStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

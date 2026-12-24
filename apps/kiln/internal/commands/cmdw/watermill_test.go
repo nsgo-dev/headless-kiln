@@ -22,7 +22,7 @@ func TestWatermillCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"watermill",
 			"-type", "paddle-wheel",
-			"-style", "cotswold-oak",
+			"-finish", "cotswold-oak",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestWatermillCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"watermill",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestWatermillCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"watermill", "-type", "paddle-wheel"}},
 		{"bad extension", []string{"watermill", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"watermill", "-type", "spaceship", "-o", outGLB}},
-		{"unknown style", []string{"watermill", "-style", "neon", "-o", outGLB}},
+		{"unknown style", []string{"watermill", "-finish", "neon", "-o", outGLB}},
 		{"negative width", []string{"watermill", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"watermill", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"watermill", "-height", "0", "-o", outGLB}},

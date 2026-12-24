@@ -61,8 +61,8 @@ func csnoDefineCasino(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&casinoType, "type", scenebiome.DefaultCasinoType,
 		fmt.Sprintf("casino prop `preset`: %s", strings.Join(scenebiome.CasinoTypes(), ", ")))
-	fs.StringVar(&style, "style", scenebiome.DefaultCasinoStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenebiome.CasinoStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenebiome.DefaultCasinoStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenebiome.CasinoStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

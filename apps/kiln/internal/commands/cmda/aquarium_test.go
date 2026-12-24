@@ -19,7 +19,7 @@ func TestAquariumCLISingleAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"aquarium", "-type", "glass-tunnel", "-style", "deep-ocean",
+		"aquarium", "-type", "glass-tunnel", "-finish", "deep-ocean",
 		"-width", "4.0", "-depth", "6.0", "-height", "3.4",
 		"-seed", "11", "-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -57,7 +57,7 @@ func TestAquariumCLIWithScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"aquarium", "-type", "aquarium-hall", "-style", "bioluminescent",
+		"aquarium", "-type", "aquarium-hall", "-finish", "bioluminescent",
 		"-seed", "5", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -93,10 +93,10 @@ func TestAquariumCLIAllTypesAndStyles(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"aquarium", "-type", preset, "-style", st, "-seed", "3", "-o", out,
+			"aquarium", "-type", preset, "-finish", st, "-seed", "3", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("aquarium -type %s -style %s: exit=%d stderr=%s", preset, st, code, stderr.String())
+			t.Fatalf("aquarium -type %s -finish %s: exit=%d stderr=%s", preset, st, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), preset) || !strings.Contains(stdout.String(), st) {
 			t.Errorf("stdout missing type/style: %q", stdout.String())
@@ -118,7 +118,7 @@ func TestAquariumCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"aquarium", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"aquarium", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"aquarium", "-type", "whale-tank", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"aquarium", "-style", "desert", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"aquarium", "-finish", "desert", "-o", filepath.Join(dir, "a.glb")}},
 		{"bad width", []string{"aquarium", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"bad depth", []string{"aquarium", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"bad height", []string{"aquarium", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

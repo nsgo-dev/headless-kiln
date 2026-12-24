@@ -19,7 +19,7 @@ func TestCourtroomCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"courtroom", "-type", "judge-bench", "-style", "federal-mahogany",
+		"courtroom", "-type", "judge-bench", "-finish", "federal-mahogany",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestCourtroomCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"courtroom", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"courtroom", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("courtroom -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestCourtroomCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"courtroom", "-type", "jury-box", "-style", "bailey-oak",
+		"courtroom", "-type", "jury-box", "-finish", "bailey-oak",
 		"-width", "4.2", "-depth", "2.2", "-height", "1.7",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestCourtroomCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"courtroom", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"courtroom", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"courtroom", "-type", "supreme-dome", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"courtroom", "-style", "neon-velvet", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"courtroom", "-finish", "neon-velvet", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"courtroom", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"courtroom", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"courtroom", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

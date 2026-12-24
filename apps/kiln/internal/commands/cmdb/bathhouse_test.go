@@ -22,7 +22,7 @@ func TestBathhouseCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"bathhouse",
 			"-type", "steaming-pool",
-			"-style", "snow-onsen",
+			"-finish", "snow-onsen",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestBathhouseCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"bathhouse",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestBathhouseCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"bathhouse", "-type", "steaming-pool", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"bathhouse", "extra", "-o", outPath}},
 		{"bad type", []string{"bathhouse", "-type", "sauna-hut", "-o", outPath}},
-		{"bad style", []string{"bathhouse", "-style", "neon-spa", "-o", outPath}},
+		{"bad style", []string{"bathhouse", "-finish", "neon-spa", "-o", outPath}},
 		{"non-positive width", []string{"bathhouse", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"bathhouse", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"bathhouse", "-height", "-2", "-o", outPath}},

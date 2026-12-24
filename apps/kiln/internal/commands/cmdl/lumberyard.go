@@ -62,8 +62,8 @@ func lmbyDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenetemple.DefaultLumberyardType,
 		fmt.Sprintf("industrial lumberyard `preset`: %s", strings.Join(scenetemple.LumberyardTypes(), ", ")))
-	fs.StringVar(&style, "style", scenetemple.DefaultLumberyardStyle,
-		fmt.Sprintf("regional timber and steel material `style`: %s", strings.Join(scenetemple.LumberyardStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenetemple.DefaultLumberyardStyle,
+		fmt.Sprintf("regional timber and steel material `finish`: %s", strings.Join(scenetemple.LumberyardStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

@@ -59,8 +59,8 @@ func wnryDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&wineryType, "type", scenewrinkle.DefaultWineryType,
 		fmt.Sprintf("winery `preset`: %s", strings.Join(scenewrinkle.WineryTypes(), ", ")))
-	fs.StringVar(&style, "style", scenewrinkle.DefaultWineryStyle,
-		fmt.Sprintf("material `style`: %s", strings.Join(scenewrinkle.WineryStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenewrinkle.DefaultWineryStyle,
+		fmt.Sprintf("material `finish`: %s", strings.Join(scenewrinkle.WineryStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

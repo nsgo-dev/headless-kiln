@@ -22,7 +22,7 @@ func TestOilrigCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"oilrig",
 			"-type", "derrick-tower",
-			"-style", "north-sea-rust",
+			"-finish", "north-sea-rust",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestOilrigCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"oilrig",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestOilrigCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"oilrig", "-type", "derrick-tower"}},
 		{"bad extension", []string{"oilrig", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"oilrig", "-type", "spaceship", "-o", outGLB}},
-		{"unknown style", []string{"oilrig", "-style", "wooden", "-o", outGLB}},
+		{"unknown style", []string{"oilrig", "-finish", "wooden", "-o", outGLB}},
 		{"negative width", []string{"oilrig", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"oilrig", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"oilrig", "-height", "0", "-o", outGLB}},

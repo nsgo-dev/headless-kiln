@@ -23,7 +23,7 @@ func TestMagicshopCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"magicshop", "-type", "enchant-altar", "-style", "arcane-violet",
+		"magicshop", "-type", "enchant-altar", "-finish", "arcane-violet",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestMagicshopCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"magicshop", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"magicshop", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("magicshop -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestMagicshopCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"magicshop", "-type", "rune-portal", "-style", "crimson-occult",
+		"magicshop", "-type", "rune-portal", "-finish", "crimson-occult",
 		"-width", "3.8", "-depth", "1.9", "-height", "4.2",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestMagicshopCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"magicshop", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"magicshop", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"magicshop", "-type", "broom-shed", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"magicshop", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"magicshop", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"magicshop", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"magicshop", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"magicshop", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

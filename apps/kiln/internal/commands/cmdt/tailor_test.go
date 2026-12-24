@@ -23,7 +23,7 @@ func TestTailorCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"tailor", "-type", "dress-mannequin", "-style", "savile-row",
+		"tailor", "-type", "dress-mannequin", "-finish", "savile-row",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestTailorCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"tailor", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"tailor", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("tailor -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestTailorCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"tailor", "-type", "cutting-table", "-style", "milan-velvet",
+		"tailor", "-type", "cutting-table", "-finish", "milan-velvet",
 		"-width", "2.6", "-depth", "1.3", "-height", "1.5",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestTailorCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"tailor", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"tailor", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"tailor", "-type", "shoe-rack", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"tailor", "-style", "neon-punk", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"tailor", "-finish", "neon-punk", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative width", []string{"tailor", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero depth", []string{"tailor", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"tailor", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

@@ -60,8 +60,8 @@ func offcDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&officeType, "type", sceneoffice.DefaultOfficeType,
 		fmt.Sprintf("modern office prop `preset`: %s", strings.Join(sceneoffice.OfficeTypes(), ", ")))
-	fs.StringVar(&style, "style", sceneoffice.DefaultOfficeStyle,
-		fmt.Sprintf("office material `style`: %s", strings.Join(sceneoffice.OfficeStyles(), ", ")))
+	fs.StringVar(&style, "finish", sceneoffice.DefaultOfficeStyle,
+		fmt.Sprintf("office material `finish`: %s", strings.Join(sceneoffice.OfficeStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

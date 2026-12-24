@@ -19,7 +19,7 @@ func TestOutpostCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"outpost", "-type", "mars-rover", "-style", "mars-ochre",
+		"outpost", "-type", "mars-rover", "-finish", "mars-ochre",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestOutpostCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"outpost", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"outpost", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("outpost -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestOutpostCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"outpost", "-type", "hydro-pod", "-style", "cyber-frontier",
+		"outpost", "-type", "hydro-pod", "-finish", "cyber-frontier",
 		"-width", "5.0", "-depth", "6.8", "-height", "3.8",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestOutpostCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"outpost", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"outpost", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"outpost", "-type", "death-star", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"outpost", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"outpost", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"outpost", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"outpost", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"outpost", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

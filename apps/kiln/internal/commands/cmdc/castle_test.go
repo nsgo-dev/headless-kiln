@@ -21,7 +21,7 @@ func TestCastleCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"castle", "-type", "royal-throne", "-style", "royal-crimson",
+		"castle", "-type", "royal-throne", "-finish", "royal-crimson",
 		"-seed", "19", "-scene", sceneOut, "-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -71,10 +71,10 @@ func TestCastleCLIAllTypesAndStyles(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"castle", "-type", preset, "-style", st, "-seed", "3", "-o", out,
+			"castle", "-type", preset, "-finish", st, "-seed", "3", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("castle -type %s -style %s: exit=%d stderr=%s", preset, st, code, stderr.String())
+			t.Fatalf("castle -type %s -finish %s: exit=%d stderr=%s", preset, st, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), preset) || !strings.Contains(stdout.String(), st) {
 			t.Errorf("stdout missing preset/style: %q", stdout.String())
@@ -92,7 +92,7 @@ func TestCastleCLIDimensionOverrides(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"castle", "-type", "banquet-table", "-style", "golden-sun",
+		"castle", "-type", "banquet-table", "-finish", "golden-sun",
 		"-width", "6", "-depth", "2.6", "-height", "1.6",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -120,7 +120,7 @@ func TestCastleCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"castle", "-o", out, "extra"}},
 		{"bad ext", []string{"castle", "-o", filepath.Join(dir, "c.obj")}},
 		{"unknown type", []string{"castle", "-type", "spaceship", "-o", out}},
-		{"unknown style", []string{"castle", "-style", "plastic", "-o", out}},
+		{"unknown style", []string{"castle", "-finish", "plastic", "-o", out}},
 		{"width zero", []string{"castle", "-width", "0", "-o", out}},
 		{"depth negative", []string{"castle", "-depth", "-2", "-o", out}},
 		{"height negative", []string{"castle", "-height", "-3", "-o", out}},

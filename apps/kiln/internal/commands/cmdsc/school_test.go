@@ -22,7 +22,7 @@ func TestSchoolCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"school",
 				"-type", preset,
-				"-style", "classic-ivy",
+				"-finish", "classic-ivy",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestSchoolCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"school",
 		"-type", "classroom-interior",
-		"-style", "modern-campus",
+		"-finish", "modern-campus",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestSchoolCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"school", "-type", "student-desk", "-style", "abandoned-school", "-seed", "99", "-o", out,
+			"school", "-type", "student-desk", "-finish", "abandoned-school", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln school failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestSchoolCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"school", "-type", "student-desk", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"school", "extra", "-o", outPath}},
 		{"bad type", []string{"school", "-type", "gymnasium", "-o", outPath}},
-		{"bad style", []string{"school", "-style", "cyber-academy", "-o", outPath}},
+		{"bad style", []string{"school", "-finish", "cyber-academy", "-o", outPath}},
 		{"non-positive width", []string{"school", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"school", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"school", "-height", "-2", "-o", outPath}},

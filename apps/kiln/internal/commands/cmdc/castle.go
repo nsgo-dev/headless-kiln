@@ -58,8 +58,8 @@ func cstlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&preset, "type", scenebiome.DefaultCastleType,
 		fmt.Sprintf("castle interior `preset`: %s", strings.Join(scenebiome.CastleTypes(), ", ")))
-	fs.StringVar(&style, "style", scenebiome.DefaultCastleStyle,
-		fmt.Sprintf("castle material `style`: %s", strings.Join(scenebiome.CastleStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenebiome.DefaultCastleStyle,
+		fmt.Sprintf("castle material `finish`: %s", strings.Join(scenebiome.CastleStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override asset width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override asset depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override asset height in `metres` (0 uses preset default)")

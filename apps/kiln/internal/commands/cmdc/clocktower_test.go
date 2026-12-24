@@ -20,7 +20,7 @@ func TestClocktowerCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"clocktower", "-type", "clockface-dial", "-style", "westminster-brass",
+		"clocktower", "-type", "clockface-dial", "-finish", "westminster-brass",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -70,7 +70,7 @@ func TestClocktowerCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"clocktower", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"clocktower", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("clocktower -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -91,7 +91,7 @@ func TestClocktowerCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"clocktower", "-type", "gear-train-frame", "-style", "prague-astronomical",
+		"clocktower", "-type", "gear-train-frame", "-finish", "prague-astronomical",
 		"-width", "2.9", "-depth", "1.6", "-height", "3.1",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -118,7 +118,7 @@ func TestClocktowerCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"clocktower", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"clocktower", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"clocktower", "-type", "sundial", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"clocktower", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"clocktower", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"clocktower", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"clocktower", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"clocktower", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

@@ -64,8 +64,8 @@ func gstaDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&gasType, "type", scenevfx.DefaultGasstationType,
 		fmt.Sprintf("gasstation `preset`: %s", strings.Join(scenevfx.GasstationTypes(), ", ")))
-	fs.StringVar(&style, "style", scenevfx.DefaultGasstationStyle,
-		fmt.Sprintf("visual `style`: %s", strings.Join(scenevfx.GasstationStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenevfx.DefaultGasstationStyle,
+		fmt.Sprintf("visual `finish`: %s", strings.Join(scenevfx.GasstationStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

@@ -19,7 +19,7 @@ func TestFoundryCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"foundry", "-type", "blast-furnace", "-style", "bessemer-soot",
+		"foundry", "-type", "blast-furnace", "-finish", "bessemer-soot",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestFoundryCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"foundry", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"foundry", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("foundry -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestFoundryCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"foundry", "-type", "drop-hammer", "-style", "modern-arc",
+		"foundry", "-type", "drop-hammer", "-finish", "modern-arc",
 		"-width", "2.8", "-depth", "2.1", "-height", "4.8",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestFoundryCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"foundry", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"foundry", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"foundry", "-type", "rolling-mill", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"foundry", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"foundry", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"foundry", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"foundry", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"foundry", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

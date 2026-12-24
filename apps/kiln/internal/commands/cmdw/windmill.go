@@ -60,8 +60,8 @@ func wmilDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenewrinkle.DefaultWindmillType,
 		fmt.Sprintf("rural grain-mill `preset`: %s", strings.Join(scenewrinkle.WindmillTypes(), ", ")))
-	fs.StringVar(&style, "style", scenewrinkle.DefaultWindmillStyle,
-		fmt.Sprintf("architectural material `style`: %s", strings.Join(scenewrinkle.WindmillStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenewrinkle.DefaultWindmillStyle,
+		fmt.Sprintf("architectural material `finish`: %s", strings.Join(scenewrinkle.WindmillStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

@@ -22,7 +22,7 @@ func TestMarinaCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"marina",
 				"-type", preset,
-				"-style", "nordic-red",
+				"-finish", "nordic-red",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestMarinaCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"marina",
 		"-type", "marina-cove",
-		"-style", "foggy-harbor",
+		"-finish", "foggy-harbor",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestMarinaCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"marina", "-type", "boathouse", "-style", "mediterranean-white", "-seed", "99", "-o", out,
+			"marina", "-type", "boathouse", "-finish", "mediterranean-white", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln marina failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestMarinaCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"marina", "-type", "wooden-pier", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"marina", "extra", "-o", outPath}},
 		{"bad type", []string{"marina", "-type", "submarine", "-o", outPath}},
-		{"bad style", []string{"marina", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"marina", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"marina", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"marina", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"marina", "-height", "-2", "-o", outPath}},

@@ -24,7 +24,7 @@ func TestDinerCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"diner",
 				"-type", preset,
-				"-style", style,
+				"-finish", style,
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -73,7 +73,7 @@ func TestDinerCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"diner",
 		"-type", "retro-diner",
-		"-style", "neon-midnight",
+		"-finish", "neon-midnight",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -112,7 +112,7 @@ func TestDinerCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"diner", "-type", "jukebox", "-style", "mint-pastel", "-seed", "99", "-o", out,
+			"diner", "-type", "jukebox", "-finish", "mint-pastel", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln diner failed: %s", stderr.String())
@@ -146,7 +146,7 @@ func TestDinerCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"diner", "-type", "diner-booth", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"diner", "extra", "-o", outPath}},
 		{"bad type", []string{"diner", "-type", "drive-thru", "-o", outPath}},
-		{"bad style", []string{"diner", "-style", "victorian", "-o", outPath}},
+		{"bad style", []string{"diner", "-finish", "victorian", "-o", outPath}},
 		{"non-positive width", []string{"diner", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"diner", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"diner", "-height", "-2", "-o", outPath}},

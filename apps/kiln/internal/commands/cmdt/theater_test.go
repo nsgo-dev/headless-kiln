@@ -22,7 +22,7 @@ func TestTheaterCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"theater",
 				"-type", preset,
-				"-style", "art-deco-gold",
+				"-finish", "art-deco-gold",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestTheaterCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"theater",
 		"-type", "grand-auditorium",
-		"-style", "indie-noir",
+		"-finish", "indie-noir",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestTheaterCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"theater", "-type", "ticket-marquee", "-style", "concert-neon", "-seed", "99", "-o", out,
+			"theater", "-type", "ticket-marquee", "-finish", "concert-neon", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln theater failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestTheaterCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"theater", "-type", "proscenium-stage", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"theater", "extra", "-o", outPath}},
 		{"bad type", []string{"theater", "-type", "green-room", "-o", outPath}},
-		{"bad style", []string{"theater", "-style", "baroque-pink", "-o", outPath}},
+		{"bad style", []string{"theater", "-finish", "baroque-pink", "-o", outPath}},
 		{"non-positive width", []string{"theater", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"theater", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"theater", "-height", "-2", "-o", outPath}},

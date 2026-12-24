@@ -26,7 +26,7 @@ func TestGasstationCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"gasstation",
 				"-type", preset,
-				"-style", "modern-highway",
+				"-finish", "modern-highway",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -75,7 +75,7 @@ func TestGasstationCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"gasstation",
 		"-type", "service-station",
-		"-style", "neon-midnight",
+		"-finish", "neon-midnight",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -114,7 +114,7 @@ func TestGasstationCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gasstation", "-type", "fuel-pump", "-style", "wasteland-rust", "-seed", "99", "-o", out,
+			"gasstation", "-type", "fuel-pump", "-finish", "wasteland-rust", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln gasstation failed: %s", stderr.String())
@@ -148,7 +148,7 @@ func TestGasstationCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"gasstation", "-type", "fuel-pump", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"gasstation", "extra", "-o", outPath}},
 		{"bad type", []string{"gasstation", "-type", "car-wash", "-o", outPath}},
-		{"bad style", []string{"gasstation", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"gasstation", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"gasstation", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"gasstation", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"gasstation", "-height", "-2", "-o", outPath}},

@@ -145,12 +145,15 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
 		}
 	}
-	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}, {"texblur", "-tile"}, {"texatlas", "-format", "phaser"}, {"texnormalblend", "-flip-out-y"}, {"texgamma", "-gamma", "2"}} {
+	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}, {"texblur", "-tile"}, {"texatlas", "-format", "phaser"}, {"texnormalblend", "-flip-out-y"}, {"texgamma", "-gamma", "2"}, {"observatory", "-style", "polar-research"}, {"sewer", "-style", "brick"}} {
 		_, _, stderr := clitest1.RunCapture(t, args...)
 		old := strings.TrimPrefix(args[1], "-")
 		if line := "-" + old + " is now -" + clikit.CommandRenamedFlags[args[0]][old] + "\n"; !strings.Contains(stderr, line) {
 			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
 		}
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "checkpoint", "-preset", "olive"); !strings.Contains(stderr, "-preset is now -finish\n") {
+		t.Errorf("kiln gen mesh checkpoint -preset: stderr %q lacks the hint", stderr)
 	}
 	if _, _, stderr := clitest1.RunCapture(t, "animshift", "-mask", "arm"); !strings.Contains(stderr, "-mask is now -joints; it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm\n") {
 		t.Errorf("kiln animshift -mask: stderr %q lacks the glob note", stderr)

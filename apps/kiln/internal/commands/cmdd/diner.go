@@ -59,8 +59,8 @@ func dinrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&dinerType, "type", scenedistillery.DefaultDinerType,
 		fmt.Sprintf("retro diner `preset`: %s", strings.Join(scenedistillery.DinerTypes(), ", ")))
-	fs.StringVar(&style, "style", scenedistillery.DefaultDinerStyle,
-		fmt.Sprintf("material `style`: %s", strings.Join(scenedistillery.DinerStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenedistillery.DefaultDinerStyle,
+		fmt.Sprintf("material `finish`: %s", strings.Join(scenedistillery.DinerStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

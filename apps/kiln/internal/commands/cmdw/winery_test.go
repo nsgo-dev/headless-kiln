@@ -22,7 +22,7 @@ func TestWineryCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"winery",
 				"-type", preset,
-				"-style", "bordeaux-oak",
+				"-finish", "bordeaux-oak",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestWineryCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"winery",
 		"-type", "winery-cellar",
-		"-style", "aged-crypt",
+		"-finish", "aged-crypt",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestWineryCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"winery", "-type", "copper-still", "-style", "napa-modern", "-seed", "99", "-o", out,
+			"winery", "-type", "copper-still", "-finish", "napa-modern", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln winery failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestWineryCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"winery", "-type", "cask-rack", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"winery", "extra", "-o", outPath}},
 		{"bad type", []string{"winery", "-type", "beer-vat", "-o", outPath}},
-		{"bad style", []string{"winery", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"winery", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"winery", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"winery", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"winery", "-height", "-2", "-o", outPath}},

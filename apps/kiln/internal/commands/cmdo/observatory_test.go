@@ -23,7 +23,7 @@ func TestObservatoryCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"observatory", "-type", "refractor-scope", "-style", "victorian-brass",
+		"observatory", "-type", "refractor-scope", "-finish", "victorian-brass",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestObservatoryCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"observatory", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"observatory", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("observatory -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestObservatoryCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"observatory", "-type", "star-chart-desk", "-style", "arcane-astral",
+		"observatory", "-type", "star-chart-desk", "-finish", "arcane-astral",
 		"-width", "2.4", "-depth", "1.4", "-height", "1.6",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestObservatoryCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"observatory", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"observatory", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"observatory", "-type", "radio-dish", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"observatory", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"observatory", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"observatory", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"observatory", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"observatory", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

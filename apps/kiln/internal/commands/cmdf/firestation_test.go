@@ -22,7 +22,7 @@ func TestFirestationCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"firestation",
 				"-type", preset,
-				"-style", "classic-red",
+				"-finish", "classic-red",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestFirestationCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"firestation",
 		"-type", "firehouse-bay",
-		"-style", "night-alert",
+		"-finish", "night-alert",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestFirestationCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"firestation", "-type", "dispatch-console", "-style", "modern-steel", "-seed", "99", "-o", out,
+			"firestation", "-type", "dispatch-console", "-finish", "modern-steel", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln firestation failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestFirestationCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"firestation", "-type", "fire-hydrant", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"firestation", "extra", "-o", outPath}},
 		{"bad type", []string{"firestation", "-type", "ladder-truck", "-o", outPath}},
-		{"bad style", []string{"firestation", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"firestation", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"firestation", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"firestation", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"firestation", "-height", "-2", "-o", outPath}},

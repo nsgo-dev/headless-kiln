@@ -21,7 +21,7 @@ func TestStairsCLIStraightWithCollisionAndDeterminismJSON(t *testing.T) {
 		code := Run([]string{
 			"stairs",
 			"-type", "straight",
-			"-style", "concrete",
+			"-finish", "concrete",
 			"-height", "3.0",
 			"-width", "1.6",
 			"-step-height", "0.18",
@@ -98,11 +98,11 @@ func TestStairsCLIAllTypesSmoke(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"l-shaped", []string{"stairs", "-type", "l-shaped", "-turn", "left", "-style", "wood"}},
-		{"u-shaped", []string{"stairs", "-type", "u-shaped", "-turn", "right", "-style", "stone"}},
-		{"spiral", []string{"stairs", "-type", "spiral", "-turns", "1.5", "-radius", "1.6", "-style", "metal"}},
-		{"ramp", []string{"stairs", "-type", "ramp", "-length", "12", "-style", "scifi"}},
-		{"ladder", []string{"stairs", "-type", "ladder", "-tilt", "10", "-style", "metal"}},
+		{"l-shaped", []string{"stairs", "-type", "l-shaped", "-turn", "left", "-finish", "wood"}},
+		{"u-shaped", []string{"stairs", "-type", "u-shaped", "-turn", "right", "-finish", "stone"}},
+		{"spiral", []string{"stairs", "-type", "spiral", "-turns", "1.5", "-radius", "1.6", "-finish", "metal"}},
+		{"ramp", []string{"stairs", "-type", "ramp", "-length", "12", "-finish", "scifi"}},
+		{"ladder", []string{"stairs", "-type", "ladder", "-tilt", "10", "-finish", "metal"}},
 	}
 
 	for _, tc := range cases {
@@ -134,7 +134,7 @@ func TestStairsCLIUsageErrors(t *testing.T) {
 		{"stairs", "-o", filepath.Join(dir, "ok.glb"), "-collision", filepath.Join(dir, "bad.obj")},
 		{"stairs", "extra.yaml", "-o", filepath.Join(dir, "ok.glb")},
 		{"stairs", "-type", "unknown", "-o", filepath.Join(dir, "ok.glb")},
-		{"stairs", "-style", "unknown", "-o", filepath.Join(dir, "ok.glb")},
+		{"stairs", "-finish", "unknown", "-o", filepath.Join(dir, "ok.glb")},
 		{"stairs", "-railings", "invalid", "-o", filepath.Join(dir, "ok.glb")},
 		{"stairs", "-height", "-1", "-o", filepath.Join(dir, "ok.glb")},
 	}

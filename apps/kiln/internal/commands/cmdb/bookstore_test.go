@@ -22,7 +22,7 @@ func TestBookstoreCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"bookstore",
 				"-type", preset,
-				"-style", "parisian-cream",
+				"-finish", "parisian-cream",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestBookstoreCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"bookstore",
 		"-type", "cozy-bookshop",
-		"-style", "midnight-cafe",
+		"-finish", "midnight-cafe",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestBookstoreCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"bookstore", "-type", "espresso-bar", "-style", "nordic-birch", "-seed", "99", "-o", out,
+			"bookstore", "-type", "espresso-bar", "-finish", "nordic-birch", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln bookstore failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestBookstoreCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"bookstore", "-type", "book-island", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"bookstore", "extra", "-o", outPath}},
 		{"bad type", []string{"bookstore", "-type", "warehouse", "-o", outPath}},
-		{"bad style", []string{"bookstore", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"bookstore", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"bookstore", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"bookstore", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"bookstore", "-height", "-2", "-o", outPath}},

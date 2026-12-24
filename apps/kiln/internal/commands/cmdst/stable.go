@@ -64,8 +64,8 @@ func stblDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&stableType, "type", scenestable.DefaultStableType,
 		fmt.Sprintf("stable `preset`: %s", strings.Join(scenestable.StableTypes(), ", ")))
-	fs.StringVar(&style, "style", scenestable.DefaultStableStyle,
-		fmt.Sprintf("visual `style`: %s", strings.Join(scenestable.StableStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenestable.DefaultStableStyle,
+		fmt.Sprintf("visual `finish`: %s", strings.Join(scenestable.StableStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

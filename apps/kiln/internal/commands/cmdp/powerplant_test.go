@@ -22,7 +22,7 @@ func TestPowerplantCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"powerplant",
 			"-type", "cooling-tower",
-			"-style", "soviet-concrete",
+			"-finish", "soviet-concrete",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestPowerplantCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"powerplant",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestPowerplantCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"powerplant", "-type", "cooling-tower", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"powerplant", "extra", "-o", outPath}},
 		{"bad type", []string{"powerplant", "-type", "fusion-dome", "-o", outPath}},
-		{"bad style", []string{"powerplant", "-style", "neon-grid", "-o", outPath}},
+		{"bad style", []string{"powerplant", "-finish", "neon-grid", "-o", outPath}},
 		{"non-positive width", []string{"powerplant", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"powerplant", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"powerplant", "-height", "-2", "-o", outPath}},

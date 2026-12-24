@@ -22,7 +22,7 @@ func TestPrisonCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"prison",
 				"-type", preset,
-				"-style", "scifi-detention",
+				"-finish", "scifi-detention",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestPrisonCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"prison",
 		"-type", "cellblock-wing",
-		"-style", "iron-vintage",
+		"-finish", "iron-vintage",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestPrisonCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"prison", "-type", "guard-tower", "-style", "rust-abandoned", "-seed", "99", "-o", out,
+			"prison", "-type", "guard-tower", "-finish", "rust-abandoned", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln prison failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestPrisonCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"prison", "-type", "cell-bars", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"prison", "extra", "-o", outPath}},
 		{"bad type", []string{"prison", "-type", "moat", "-o", outPath}},
-		{"bad style", []string{"prison", "-style", "candy", "-o", outPath}},
+		{"bad style", []string{"prison", "-finish", "candy", "-o", outPath}},
 		{"non-positive width", []string{"prison", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"prison", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"prison", "-height", "-2", "-o", outPath}},

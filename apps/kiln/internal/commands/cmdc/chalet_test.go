@@ -19,7 +19,7 @@ func TestChaletCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"chalet", "-type", "stone-hearth", "-style", "swiss-pine",
+		"chalet", "-type", "stone-hearth", "-finish", "swiss-pine",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestChaletCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"chalet", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"chalet", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("chalet -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestChaletCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"chalet", "-type", "antler-chandelier", "-style", "tyrol-oak",
+		"chalet", "-type", "antler-chandelier", "-finish", "tyrol-oak",
 		"-width", "1.40", "-depth", "1.40", "-height", "1.30",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestChaletCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"chalet", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"chalet", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"chalet", "-type", "sauna-tub", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"chalet", "-style", "neon-snow", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"chalet", "-finish", "neon-snow", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"chalet", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"chalet", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"chalet", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

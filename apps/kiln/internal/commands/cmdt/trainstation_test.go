@@ -22,7 +22,7 @@ func TestTrainstationCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"trainstation",
 				"-type", preset,
-				"-style", "victorian-iron",
+				"-finish", "victorian-iron",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestTrainstationCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"trainstation",
 		"-type", "station-concourse",
-		"-style", "metro-deco",
+		"-finish", "metro-deco",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestTrainstationCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"trainstation", "-type", "ticket-booth", "-style", "nordic-timber", "-seed", "99", "-o", out,
+			"trainstation", "-type", "ticket-booth", "-finish", "nordic-timber", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln trainstation failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestTrainstationCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"trainstation", "-type", "departure-board", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"trainstation", "extra", "-o", outPath}},
 		{"bad type", []string{"trainstation", "-type", "airport", "-o", outPath}},
-		{"bad style", []string{"trainstation", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"trainstation", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"trainstation", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"trainstation", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"trainstation", "-height", "-2", "-o", outPath}},

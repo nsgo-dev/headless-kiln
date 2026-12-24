@@ -59,8 +59,8 @@ func prsnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&prsnType, "type", scenepyramid.DefaultPrisonType,
 		fmt.Sprintf("prison `preset`: %s", strings.Join(scenepyramid.PrisonTypes(), ", ")))
-	fs.StringVar(&style, "style", scenepyramid.DefaultPrisonStyle,
-		fmt.Sprintf("material `style`: %s", strings.Join(scenepyramid.PrisonStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenepyramid.DefaultPrisonStyle,
+		fmt.Sprintf("material `finish`: %s", strings.Join(scenepyramid.PrisonStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

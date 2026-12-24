@@ -22,7 +22,7 @@ func TestJungleCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"jungle",
 				"-type", preset,
-				"-style", "golden-eldorado",
+				"-finish", "golden-eldorado",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestJungleCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"jungle",
 		"-type", "jungle-sanctum",
-		"-style", "twilight-jade",
+		"-finish", "twilight-jade",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestJungleCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"jungle", "-type", "step-ziggurat", "-style", "obsidian-aztec", "-seed", "99", "-o", out,
+			"jungle", "-type", "step-ziggurat", "-finish", "obsidian-aztec", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln jungle failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestJungleCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"jungle", "-type", "vine-pillar", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"jungle", "extra", "-o", outPath}},
 		{"bad type", []string{"jungle", "-type", "igloo", "-o", outPath}},
-		{"bad style", []string{"jungle", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"jungle", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"jungle", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"jungle", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"jungle", "-height", "-2", "-o", outPath}},

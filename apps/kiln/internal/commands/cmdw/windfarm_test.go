@@ -19,7 +19,7 @@ func TestWindfarmCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"windfarm", "-type", "wind-turbine", "-style", "nordic-white",
+		"windfarm", "-type", "wind-turbine", "-finish", "nordic-white",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestWindfarmCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"windfarm", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"windfarm", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("windfarm -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestWindfarmCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"windfarm", "-type", "transformer-pad", "-style", "offshore-yellow",
+		"windfarm", "-type", "transformer-pad", "-finish", "offshore-yellow",
 		"-width", "4.8", "-depth", "4.0", "-height", "3.5",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestWindfarmCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"windfarm", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"windfarm", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"windfarm", "-type", "solar-tower", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"windfarm", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"windfarm", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"windfarm", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"windfarm", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"windfarm", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

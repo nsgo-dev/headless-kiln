@@ -22,7 +22,7 @@ func TestIzakayaCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"izakaya",
 				"-type", preset,
-				"-style", "neon-alley",
+				"-finish", "neon-alley",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestIzakayaCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"izakaya",
 		"-type", "izakaya-alley",
-		"-style", "rainy-noir",
+		"-finish", "rainy-noir",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestIzakayaCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"izakaya", "-type", "ramen-yatai", "-style", "kyoto-cedar", "-seed", "99", "-o", out,
+			"izakaya", "-type", "ramen-yatai", "-finish", "kyoto-cedar", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln izakaya failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestIzakayaCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"izakaya", "-type", "ramen-yatai", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"izakaya", "extra", "-o", outPath}},
 		{"bad type", []string{"izakaya", "-type", "pizza-cart", "-o", outPath}},
-		{"bad style", []string{"izakaya", "-style", "sunny-beach", "-o", outPath}},
+		{"bad style", []string{"izakaya", "-finish", "sunny-beach", "-o", outPath}},
 		{"non-positive width", []string{"izakaya", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"izakaya", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"izakaya", "-height", "-2", "-o", outPath}},

@@ -59,8 +59,8 @@ func defineLibrary(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&libType, "type", scenetemple.DefaultLibraryType,
 		fmt.Sprintf("library `preset`: %s", strings.Join(scenetemple.LibraryTypes(), ", ")))
-	fs.StringVar(&style, "style", scenetemple.DefaultLibraryStyle,
-		fmt.Sprintf("material `style`: %s", strings.Join(scenetemple.LibraryStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenetemple.DefaultLibraryStyle,
+		fmt.Sprintf("material `finish`: %s", strings.Join(scenetemple.LibraryStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

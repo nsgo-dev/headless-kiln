@@ -22,7 +22,7 @@ func TestColosseumCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"colosseum",
 				"-type", preset,
-				"-style", "travertine-sun",
+				"-finish", "travertine-sun",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestColosseumCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"colosseum",
 		"-type", "roman-forum",
-		"-style", "bronze-senate",
+		"-finish", "bronze-senate",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestColosseumCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"colosseum", "-type", "triumphal-arch", "-style", "ruined-pompeii", "-seed", "99", "-o", out,
+			"colosseum", "-type", "triumphal-arch", "-finish", "ruined-pompeii", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln colosseum failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestColosseumCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"colosseum", "-type", "roman-arch", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"colosseum", "extra", "-o", outPath}},
 		{"bad type", []string{"colosseum", "-type", "igloo", "-o", outPath}},
-		{"bad style", []string{"colosseum", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"colosseum", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"colosseum", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"colosseum", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"colosseum", "-height", "-2", "-o", outPath}},

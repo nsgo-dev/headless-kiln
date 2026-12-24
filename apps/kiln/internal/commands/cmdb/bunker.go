@@ -60,8 +60,8 @@ func bnkrDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenebunkergen.DefaultBunkerType,
 		fmt.Sprintf("underground bunker `preset`: %s", strings.Join(scenebunkergen.BunkerTypes(), ", ")))
-	fs.StringVar(&style, "style", scenebunkergen.DefaultBunkerStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenebunkergen.BunkerStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenebunkergen.DefaultBunkerStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenebunkergen.BunkerStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

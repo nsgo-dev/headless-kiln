@@ -22,7 +22,7 @@ func TestForgeCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"forge",
 			"-type", "stone-hearth",
-			"-style", "dwarven",
+			"-finish", "dwarven",
 			"-lit=true",
 			"-seed", "19",
 			"-o", outPath,
@@ -87,7 +87,7 @@ func TestForgeCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"forge",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			litFlag,
 			"-seed", "5",
 			"-scene", outScene,
@@ -138,7 +138,7 @@ func TestForgeCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"forge", "-type", "stone-hearth"}},
 		{"bad extension", []string{"forge", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"forge", "-type", "plasma-cannon", "-o", outGLB}},
-		{"unknown style", []string{"forge", "-style", "neon", "-o", outGLB}},
+		{"unknown style", []string{"forge", "-finish", "neon", "-o", outGLB}},
 		{"negative width", []string{"forge", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"forge", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"forge", "-height", "0", "-o", outGLB}},

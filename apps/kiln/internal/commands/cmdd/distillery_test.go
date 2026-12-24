@@ -22,7 +22,7 @@ func TestDistilleryCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"distillery",
 			"-type", "copper-still",
-			"-style", "highland-copper",
+			"-finish", "highland-copper",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestDistilleryCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"distillery",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestDistilleryCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"distillery", "-type", "copper-still"}},
 		{"bad extension", []string{"distillery", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"distillery", "-type", "spaceship", "-o", outGLB}},
-		{"unknown style", []string{"distillery", "-style", "neon", "-o", outGLB}},
+		{"unknown style", []string{"distillery", "-finish", "neon", "-o", outGLB}},
 		{"negative width", []string{"distillery", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"distillery", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"distillery", "-height", "0", "-o", outGLB}},

@@ -60,8 +60,8 @@ func trnsDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenevfx.DefaultTrainstationType,
 		fmt.Sprintf("trainstation `preset`: %s", strings.Join(scenevfx.TrainstationTypes(), ", ")))
-	fs.StringVar(&style, "style", scenevfx.DefaultTrainstationStyle,
-		fmt.Sprintf("architectural material `style`: %s", strings.Join(scenevfx.TrainstationStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenevfx.DefaultTrainstationStyle,
+		fmt.Sprintf("architectural material `finish`: %s", strings.Join(scenevfx.TrainstationStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

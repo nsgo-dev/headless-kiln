@@ -19,7 +19,7 @@ func TestBankCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"bank", "-type", "vault-door", "-style", "gilded-marble",
+		"bank", "-type", "vault-door", "-finish", "gilded-marble",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestBankCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"bank", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"bank", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("bank -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestBankCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"bank", "-type", "bullion-cart", "-style", "modern-obsidian",
+		"bank", "-type", "bullion-cart", "-finish", "modern-obsidian",
 		"-width", "1.5", "-depth", "0.9", "-height", "1.2",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestBankCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"bank", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"bank", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"bank", "-type", "atm-kiosk", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"bank", "-style", "cyber-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"bank", "-finish", "cyber-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative width", []string{"bank", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero depth", []string{"bank", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"bank", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

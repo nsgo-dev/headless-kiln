@@ -23,7 +23,7 @@ func TestCarnivalCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"carnival",
 				"-type", preset,
-				"-style", "neon-night",
+				"-finish", "neon-night",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -72,7 +72,7 @@ func TestCarnivalCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"carnival",
 		"-type", "fairground-plaza",
-		"-style", "haunted-faded",
+		"-finish", "haunted-faded",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -111,7 +111,7 @@ func TestCarnivalCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"carnival", "-type", "ferris-wheel", "-style", "pastel-summer", "-seed", "99", "-o", out,
+			"carnival", "-type", "ferris-wheel", "-finish", "pastel-summer", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln carnival failed: %s", stderr.String())
@@ -145,7 +145,7 @@ func TestCarnivalCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"carnival", "-type", "carousel", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"carnival", "extra", "-o", outPath}},
 		{"bad type", []string{"carnival", "-type", "roller-coaster", "-o", outPath}},
-		{"bad style", []string{"carnival", "-style", "steampunk", "-o", outPath}},
+		{"bad style", []string{"carnival", "-finish", "steampunk", "-o", outPath}},
 		{"non-positive width", []string{"carnival", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"carnival", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"carnival", "-height", "-2", "-o", outPath}},

@@ -26,7 +26,7 @@ func TestPagodaCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"pagoda",
 				"-type", preset,
-				"-style", "autumn-gold",
+				"-finish", "autumn-gold",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -75,7 +75,7 @@ func TestPagodaCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"pagoda",
 		"-type", "zen-courtyard",
-		"-style", "mist-jade",
+		"-finish", "mist-jade",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -114,7 +114,7 @@ func TestPagodaCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"pagoda", "-type", "tiered-pagoda", "-style", "cedar-zen", "-seed", "99", "-o", out,
+			"pagoda", "-type", "tiered-pagoda", "-finish", "cedar-zen", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln pagoda failed: %s", stderr.String())
@@ -148,7 +148,7 @@ func TestPagodaCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"pagoda", "-type", "tiered-pagoda", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"pagoda", "extra", "-o", outPath}},
 		{"bad type", []string{"pagoda", "-type", "castle-keep", "-o", outPath}},
-		{"bad style", []string{"pagoda", "-style", "neon-pink", "-o", outPath}},
+		{"bad style", []string{"pagoda", "-finish", "neon-pink", "-o", outPath}},
 		{"non-positive width", []string{"pagoda", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"pagoda", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"pagoda", "-height", "-2", "-o", outPath}},

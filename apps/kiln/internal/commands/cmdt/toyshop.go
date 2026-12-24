@@ -59,13 +59,13 @@ func tyshDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&preset, "type", scenetoyshop.DefaultToyshopType,
 		fmt.Sprintf("toyshop prop `preset`: %s", strings.Join(scenetoyshop.ToyshopTypes(), ", ")))
-	fs.StringVar(&style, "style", scenetoyshop.DefaultToyshopStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenetoyshop.ToyshopStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenetoyshop.DefaultToyshopStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenetoyshop.ToyshopStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with style-matched vintage toyshop lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched vintage toyshop lighting")
 	fs.Int64Var(&seed, "seed", scenetoyshop.DefaultToyshopSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

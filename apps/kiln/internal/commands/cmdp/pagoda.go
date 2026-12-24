@@ -64,13 +64,13 @@ func pgdaDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&pagodaType, "type", scenepagoda.DefaultPagodaType,
 		fmt.Sprintf("pagoda or zen garden `preset`: %s", strings.Join(scenepagoda.PagodaTypes(), ", ")))
-	fs.StringVar(&style, "style", scenepagoda.DefaultPagodaStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenepagoda.PagodaStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenepagoda.DefaultPagodaStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenepagoda.PagodaStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override asset width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override asset depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override asset height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with tranquil style-matched lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with tranquil finish-matched lighting")
 	fs.Int64Var(&seed, "seed", scenepagoda.DefaultPagodaSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

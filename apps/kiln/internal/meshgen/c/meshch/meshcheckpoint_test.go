@@ -267,7 +267,7 @@ func TestMeshCheckpointCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "checkpoint",
 		"-style", "military",
-		"-preset", "olive",
+		"-finish", "olive",
 		"-width", "9.2",
 		"-depth", "5.6",
 		"-height", "4.7",
@@ -326,7 +326,7 @@ func TestMeshCheckpointCLIOperations(t *testing.T) {
 		{"gen", "mesh", "checkpoint"},
 		{"gen", "mesh", "checkpoint", "-o", filepath.Join(dir, "x.glb"), "extra"},
 		{"gen", "mesh", "checkpoint", "-style", "medieval", "-o", filepath.Join(dir, "x.glb")},
-		{"gen", "mesh", "checkpoint", "-preset", "neon", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "checkpoint", "-finish", "neon", "-o", filepath.Join(dir, "x.glb")},
 		{"gen", "mesh", "checkpoint", "-width", "-2", "-o", filepath.Join(dir, "x.glb")},
 		{"gen", "mesh", "checkpoint", "-open", "1.5", "-o", filepath.Join(dir, "x.glb")},
 		{"gen", "mesh", "checkpoint", "-open", "-0.1", "-o", filepath.Join(dir, "x.glb")},

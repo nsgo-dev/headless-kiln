@@ -22,7 +22,7 @@ func TestClinicCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"clinic",
 			"-type", "hospital-bed",
-			"-style", "scifi-medbay",
+			"-finish", "scifi-medbay",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestClinicCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"clinic",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestClinicCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"clinic", "-type", "hospital-bed"}},
 		{"bad extension", []string{"clinic", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"clinic", "-type", "xray-pod", "-o", outGLB}},
-		{"unknown style", []string{"clinic", "-style", "neon", "-o", outGLB}},
+		{"unknown style", []string{"clinic", "-finish", "neon", "-o", outGLB}},
 		{"negative width", []string{"clinic", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"clinic", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"clinic", "-height", "0", "-o", outGLB}},

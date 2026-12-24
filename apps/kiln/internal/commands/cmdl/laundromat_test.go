@@ -19,7 +19,7 @@ func TestLaundromatCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"laundromat", "-type", "washer-bank", "-style", "retro-mint",
+		"laundromat", "-type", "washer-bank", "-finish", "retro-mint",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestLaundromatCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"laundromat", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"laundromat", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("laundromat -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestLaundromatCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"laundromat", "-type", "folding-table", "-style", "midnight-neon",
+		"laundromat", "-type", "folding-table", "-finish", "midnight-neon",
 		"-width", "2.6", "-depth", "1.1", "-height", "0.95",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestLaundromatCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"laundromat", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"laundromat", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"laundromat", "-type", "ironing-board", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"laundromat", "-style", "cyber-gold", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"laundromat", "-finish", "cyber-gold", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative width", []string{"laundromat", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero depth", []string{"laundromat", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"laundromat", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

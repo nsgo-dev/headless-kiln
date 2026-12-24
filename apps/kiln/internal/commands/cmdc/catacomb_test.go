@@ -19,7 +19,7 @@ func TestCatacombCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"catacomb", "-type", "sarcophagus", "-style", "paris-limestone",
+		"catacomb", "-type", "sarcophagus", "-finish", "paris-limestone",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestCatacombCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"catacomb", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"catacomb", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("catacomb -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestCatacombCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"catacomb", "-type", "ossuary-alcove", "-style", "gothic-slate",
+		"catacomb", "-type", "ossuary-alcove", "-finish", "gothic-slate",
 		"-width", "2.6", "-depth", "1.4", "-height", "2.9",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestCatacombCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"catacomb", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"catacomb", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"catacomb", "-type", "unknown-tomb", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"catacomb", "-style", "neon-crypt", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"catacomb", "-finish", "neon-crypt", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"catacomb", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"catacomb", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"catacomb", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

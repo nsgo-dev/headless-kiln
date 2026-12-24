@@ -22,7 +22,7 @@ func TestMonasteryCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"monastery",
 				"-type", preset,
-				"-style", "abbey-sandstone",
+				"-finish", "abbey-sandstone",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestMonasteryCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"monastery",
 		"-type", "cloister-courtyard",
-		"-style", "candlelit-crypt",
+		"-finish", "candlelit-crypt",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestMonasteryCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"monastery", "-type", "pipe-organ", "-style", "ruined-moss", "-seed", "99", "-o", out,
+			"monastery", "-type", "pipe-organ", "-finish", "ruined-moss", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln monastery failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestMonasteryCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"monastery", "-type", "cloister-arch", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"monastery", "extra", "-o", outPath}},
 		{"bad type", []string{"monastery", "-type", "drawbridge", "-o", outPath}},
-		{"bad style", []string{"monastery", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"monastery", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"monastery", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"monastery", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"monastery", "-height", "-2", "-o", outPath}},

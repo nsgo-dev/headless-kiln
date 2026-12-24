@@ -61,8 +61,8 @@ func mrnaDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenemarina.DefaultMarinaType,
 		fmt.Sprintf("coastal marina `preset`: %s", strings.Join(scenemarina.MarinaTypes(), ", ")))
-	fs.StringVar(&style, "style", scenemarina.DefaultMarinaStyle,
-		fmt.Sprintf("regional material `style`: %s", strings.Join(scenemarina.MarinaStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenemarina.DefaultMarinaStyle,
+		fmt.Sprintf("regional material `finish`: %s", strings.Join(scenemarina.MarinaStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

@@ -19,7 +19,7 @@ func TestBoxingCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"boxing", "-type", "boxing-ring", "-style", "brooklyn-grit",
+		"boxing", "-type", "boxing-ring", "-finish", "brooklyn-grit",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestBoxingCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"boxing", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"boxing", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("boxing -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestBoxingCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"boxing", "-type", "heavy-bag-rack", "-style", "neon-fight",
+		"boxing", "-type", "heavy-bag-rack", "-finish", "neon-fight",
 		"-width", "3.6", "-depth", "1.7", "-height", "2.6",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestBoxingCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"boxing", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"boxing", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"boxing", "-type", "octagon-cage", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"boxing", "-style", "pastel-ring", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"boxing", "-finish", "pastel-ring", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"boxing", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"boxing", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"boxing", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

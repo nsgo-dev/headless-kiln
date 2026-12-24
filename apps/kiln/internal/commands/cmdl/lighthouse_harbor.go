@@ -61,10 +61,10 @@ type hrbrArgs struct {
 	asJSON               bool
 }
 
-// hrbrRun builds a harbor type with its own builder: -style takes the harbor styles, and -width, -depth, -height, -scene and -seed keep their names, each taking harbor's default when unset.
+// hrbrRun builds a harbor type with its own builder: -finish takes the harbor styles, and -width, -depth, -height, -scene and -seed keep their names, each taking harbor's default when unset.
 func hrbrRun(a *clikit.IO, set map[string]bool, v hrbrArgs) error {
 	style := sceneprop.DefaultHarborStyle
-	if set["style"] {
+	if set["finish"] {
 		style = v.style
 	}
 	seed := sceneprop.DefaultHarborSeed

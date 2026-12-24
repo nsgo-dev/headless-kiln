@@ -50,8 +50,8 @@ func defineSewer(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&sewerType, "type", scenetemple.DefaultSewerType,
 		fmt.Sprintf("modular sewer `preset`: %s", strings.Join(scenetemple.SewerTypes(), ", ")))
-	fs.StringVar(&style, "style", scenetemple.DefaultSewerStyle,
-		fmt.Sprintf("masonry/concrete PBR `style`: %s", strings.Join(scenetemple.SewerStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenetemple.DefaultSewerStyle,
+		fmt.Sprintf("masonry/concrete PBR `finish`: %s", strings.Join(scenetemple.SewerStyles(), ", ")))
 	fs.StringVar(&water, "water", scenetemple.DefaultSewerWater,
 		fmt.Sprintf("drainage liquid `mode`: %s", strings.Join(scenetemple.SewerWaterModes(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (0 uses preset default)")

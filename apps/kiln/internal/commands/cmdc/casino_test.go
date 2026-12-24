@@ -21,7 +21,7 @@ func TestCasinoCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"casino", "-type", "roulette-table", "-style", "monte-carlo",
+		"casino", "-type", "roulette-table", "-finish", "monte-carlo",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -71,7 +71,7 @@ func TestCasinoCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"casino", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"casino", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("casino -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -92,7 +92,7 @@ func TestCasinoCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"casino", "-type", "poker-table", "-style", "vintage-noir",
+		"casino", "-type", "poker-table", "-finish", "vintage-noir",
 		"-width", "3.0", "-depth", "2.0", "-height", "1.05",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -119,7 +119,7 @@ func TestCasinoCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"casino", "-o", filepath.Join(dir, "c.glb"), "extra"}},
 		{"bad ext", []string{"casino", "-o", filepath.Join(dir, "c.obj")}},
 		{"unknown type", []string{"casino", "-type", "craps-table", "-o", filepath.Join(dir, "c.glb")}},
-		{"unknown style", []string{"casino", "-style", "retro", "-o", filepath.Join(dir, "c.glb")}},
+		{"unknown style", []string{"casino", "-finish", "retro", "-o", filepath.Join(dir, "c.glb")}},
 		{"non-positive width", []string{"casino", "-width", "0", "-o", filepath.Join(dir, "c.glb")}},
 		{"negative depth", []string{"casino", "-depth", "-1", "-o", filepath.Join(dir, "c.glb")}},
 		{"negative height", []string{"casino", "-height", "-2", "-o", filepath.Join(dir, "c.glb")}},
