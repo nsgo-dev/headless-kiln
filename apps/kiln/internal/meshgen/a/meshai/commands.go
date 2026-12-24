@@ -11,7 +11,6 @@ var Generators = []*clikit.Command{
 	MeshairfieldCommand,
 	MeshairhockeyCommand,
 	MeshairlockCommand,
-	MeshairlockdoorCommand,
 	MeshairshipCommand,
 	MeshairshipdockCommand,
 }

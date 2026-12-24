@@ -207,6 +207,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh altar` | `meshaltarstone` and `meshrunealtar` |
 | `gen mesh stasis` | `meshcryochamber` |
 | `gen mesh arcade` | `mesharcadebox` and `mesharcadecab` |
+| `gen mesh airlock` | `meshairlockdoor` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

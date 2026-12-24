@@ -30,7 +30,7 @@ const (
 
 var MeshairlockCommand = &clikit.Command{
 	Name:    "meshairlock",
-	Summary: "Generate procedural sci-fi bulkhead airlock, iris hatch, decon chamber, vault blast door, submarine hatch, and breached airlock GLBs",
+	Summary: "Generate procedural sci-fi bulkhead airlock, iris hatch, decon chamber, vault blast door, submarine hatch, breached airlock, pressurized starship door, wheel-dogged bulkhead, and bunker blast door GLBs",
 	Define:  malcDefine,
 }
 
@@ -78,15 +78,26 @@ func malcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		finish  string
 		seed    int64
 		asJSON  bool
+
+		material string
+		width    float64
+		depth    float64
+		height   float64
+		lit      bool
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", malcDefaultPreset, "airlock `preset`: bulkhead, iris, chamber, vault, submarine, or breached")
-	fs.Float64Var(&scale, "scale", malcDefaultScale, "uniform `scale` multiplier (> 0)")
+	fs.StringVar(&preset, "preset", malcDefaultPreset, "airlock `preset`: bulkhead, iris, chamber, vault, submarine, breached, or one of "+strings.Join(malkdPresetNames, ", ")+", the pressurized starship airlock, submarine wheel-dogged bulkhead and bunker blast vault door sized by -width, -depth and -height")
+	fs.Float64Var(&scale, "scale", malcDefaultScale, "uniform `scale` multiplier (> 0); "+strings.Join(malkdPresetNames, ", ")+" take -width, -depth and -height")
 	fs.Float64Var(&open, "open", malcDefaultOpen, "door leaf opening `fraction` (0.0..1.0)")
 	fs.BoolVar(&locked, "locked", malcDefaultLocked, "set red locked status LEDs instead of green open status LEDs")
 	fs.BoolVar(&hazard, "hazard", malcDefaultHazard, "include yellow/black caution threshold stripes")
 	fs.StringVar(&finish, "finish", malcDefaultFinish, "armor surface `finish`: titanium, white, industrial, olive, or rusted")
+	fs.StringVar(&material, "material", malkdDefaultMaterial, "surface `material` preset with "+strings.Join(malkdPresetNames, ", ")+": steel, titanium, naval, weathered, or ceramic; the other presets take -finish")
+	fs.Float64Var(&width, "width", malkdDefaultWidth, "overall assembly `width` along X in meters with "+strings.Join(malkdPresetNames, ", ")+" (> 0)")
+	fs.Float64Var(&depth, "depth", malkdDefaultDepth, "overall bulkhead frame `depth` along Z in meters with "+strings.Join(malkdPresetNames, ", ")+" (> 0)")
+	fs.Float64Var(&height, "height", malkdDefaultHeight, "overall assembly `height` along Y in meters with "+strings.Join(malkdPresetNames, ", ")+" (> 0)")
+	fs.BoolVar(&lit, "lit", malkdDefaultLit, "include glowing status indicator, keypad display, and hazard beacon with "+strings.Join(malkdPresetNames, ", "))
 	fs.Int64Var(&seed, "seed", malcDefaultSeed, "deterministic PRNG `seed` for conduit, bolt, and breach variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,11 +110,23 @@ func malcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("gen mesh airlock needs -o <output.glb>")
 		}
 
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) {
+			set[f.Name] = true
+		})
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		if malkdPresets[preset] != "" {
+			return malkdRun(a, set, malkdArgs{preset: preset, material: material, width: width, depth: depth, height: height, open: open, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
 		switch preset {
 		case "bulkhead", "iris", "chamber", "vault", "submarine", "breached":
 		default:
-			return clikit.Usagef("-preset must be bulkhead, iris, chamber, vault, submarine, or breached, got %q", preset)
+			return clikit.Usagef("-preset must be bulkhead, iris, chamber, vault, submarine, breached, or %s, got %q", strings.Join(malkdPresetNames, ", "), preset)
+		}
+		for _, name := range []string{"material", "width", "depth", "height", "lit"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies only to -preset %s", name, strings.Join(malkdPresetNames, ", "))
+			}
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
