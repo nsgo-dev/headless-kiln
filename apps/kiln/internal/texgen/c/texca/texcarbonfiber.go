@@ -100,15 +100,17 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		gloss     float64
 		tint      string
 		seed      int64
+		wear      float64
 		asJSON    bool
 	)
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
-	fs.StringVar(&preset, "preset", "twill", "carbon-fiber composite `preset` ("+strings.Join(txcfPresets, ", ")+")")
+	fs.StringVar(&preset, "preset", "twill", "carbon-fiber composite `preset` ("+strings.Join(txcfPresets, ", ")+"), or scuffed-twill (glossy 2x2 twill), scuffed-kevlar (plain-weave carbon-Kevlar hybrid) or scuffed-forged (marbled chopped tow), which wear their clearcoat with -wear and take no -gloss")
 	fs.IntVar(&size, "size", txcfDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", txcfMinSize, txcfMaxSize))
-	fs.IntVar(&cells, "cells", txcfDefaultCells, fmt.Sprintf("weave or flake `repeats` per tile (%d..%d)", txcfMinCells, txcfMaxCells))
+	fs.IntVar(&cells, "cells", txcfDefaultCells, fmt.Sprintf("weave or flake `repeats` per tile (%d..%d; %d..%d with the scuffed presets)", txcfMinCells, txcfMaxCells, tcbwvMinRepeat, tcbwvMaxRepeat))
 	fs.Float64Var(&gloss, "gloss", txcfDefaultGloss, "clearcoat `glossiness` (0..1; uses preset default when omitted)")
-	fs.StringVar(&tint, "tint", "charcoal", "clearcoat or resin `tint` ("+strings.Join(txcfTints, ", ")+")")
+	fs.StringVar(&tint, "tint", "charcoal", "clearcoat or resin `tint` ("+strings.Join(txcfTints, ", ")+"); with the scuffed presets none by default, also crimson, cobalt, emerald or #RRGGBB")
+	fs.Float64Var(&wear, "wear", tcbwvDefaultWear, fmt.Sprintf("with the scuffed presets, clearcoat micro-scratch, scuffing, and resin-haze `wear` (%g..%g)", tcbwvMinWear, tcbwvMaxWear))
 	fs.Int64Var(&seed, "seed", txcfDefaultSeed, "deterministic integer `seed` for fiber and flake variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -120,10 +122,18 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPrefix == "" {
 			return clikit.Usagef("gen tex carbonfiber requires -o <prefix>")
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if key := strings.ToLower(strings.TrimSpace(preset)); txcfWeavePresets[key] != "" {
+			return tcbwvRun(a, set, txcfWeaveArgs{preset: key, outPath: outPrefix, tintStr: tint, size: size, repeat: cells, wear: wear, seed: seed, asJSON: asJSON})
+		}
+		if set["wear"] {
+			return clikit.Usagef("-wear applies to -preset scuffed-twill, scuffed-kevlar and scuffed-forged only")
+		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !txcfIsValidPreset(preset) {
-			return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(txcfPresets, ", "), preset)
+			return clikit.Usagef("-preset must be one of %s, scuffed-twill, scuffed-kevlar, scuffed-forged, got %q", strings.Join(txcfPresets, ", "), preset)
 		}
 
 		tint = strings.ToLower(strings.TrimSpace(tint))
