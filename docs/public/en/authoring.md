@@ -215,6 +215,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex denimtwill` | `texdenimfabric` |
 | `gen tex quilt` | `texleatherquilt` and `texquiltedleather` |
 | `gen tex tatami` | `textatamiweave` |
+| `gen tex knit` | `texknitwool` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

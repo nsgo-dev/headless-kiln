@@ -50,9 +50,9 @@ func TestTexKnitWoolAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, tc.name)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "knitwool",
+				"gen", "tex", "knit", "-style", "aran-cable",
 				"-o", outDir,
-				"-style", tc.name,
+				"-style", tknwlValue(tc.name),
 				"-size", "64",
 				"-repeat", "2",
 				"-wear", "0.2",
@@ -209,16 +209,16 @@ func TestTexKnitWoolDeterminismAndSeedVariation(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "tex", "knitwool",
+			"gen", "tex", "knit", "-style", "aran-cable",
 			"-o", run.outDir,
-			"-style", "cable",
+			"-style", "aran-cable",
 			"-size", "48",
 			"-repeat", "2",
 			"-seed", run.seed,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("gen tex knitwool failed: %d %s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), run.outDir) || !strings.Contains(stdout.String(), "style=cable") {
+		if !strings.Contains(stdout.String(), run.outDir) || !strings.Contains(stdout.String(), "style=aran-cable") {
 			t.Fatalf("unexpected text stdout: %q", stdout.String())
 		}
 	}
@@ -282,12 +282,12 @@ func TestTexKnitWoolWearAndTintVariations(t *testing.T) {
 	outGreen := filepath.Join(dir, "green_cable")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "knitwool",
+		"gen", "tex", "knit", "-style", "aran-cable",
 		"-o", outGreen,
-		"-style", "cable",
+		"-style", "aran-cable",
 		"-size", "48",
 		"-repeat", "2",
-		"-tint", "#2D8A4E",
+		"-color1", "#2D8A4E",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("green tint failed: %d %s", code, stderr.String())
@@ -310,12 +310,12 @@ func TestTexKnitWoolWearAndTintVariations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "knitwool",
+		"gen", "tex", "knit", "-style", "aran-cable",
 		"-o", outTeal,
-		"-style", "nordic",
+		"-style", "fair-isle",
 		"-size", "48",
 		"-repeat", "2",
-		"-tint", "#19a",
+		"-color1", "#19a",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("3-digit tint failed: %d %s", code, stderr.String())
@@ -339,18 +339,24 @@ func TestTexKnitWoolUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err")
 
 	cases := [][]string{
-		{"gen", "tex", "knitwool"},
-		{"gen", "tex", "knitwool", "extra-arg", "-o", out},
-		{"gen", "tex", "knitwool", "-style", "unknown", "-o", out},
-		{"gen", "tex", "knitwool", "-size", "8", "-o", out},
-		{"gen", "tex", "knitwool", "-size", "8192", "-o", out},
-		{"gen", "tex", "knitwool", "-repeat", "0", "-o", out},
-		{"gen", "tex", "knitwool", "-repeat", "64", "-o", out},
-		{"gen", "tex", "knitwool", "-wear", "-0.1", "-o", out},
-		{"gen", "tex", "knitwool", "-wear", "1.5", "-o", out},
-		{"gen", "tex", "knitwool", "-tint", "notacolor", "-o", out},
-		{"gen", "tex", "knitwool", "-tint", "#12345", "-o", out},
-		{"gen", "tex", "knitwool", "-tint", "#gggggg", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable"},
+		{"gen", "tex", "knit", "-style", "aran-cable", "extra-arg", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-style", "unknown", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-size", "8", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-size", "8192", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-repeat", "0", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-repeat", "64", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-wear", "-0.1", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-wear", "1.5", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-color1", "notacolor", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-color1", "#12345", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-color1", "#gggggg", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-size", "64x32", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-width", "64", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-mode", "height", "-o", out},
+		{"gen", "tex", "knit", "-style", "aran-cable", "-out-mask", out + ".png", "-o", out},
+		{"gen", "tex", "knit", "-style", "cable", "-repeat", "2", "-o", out + ".png"},
+		{"gen", "tex", "knit", "-style", "rib", "-wear", "0.5", "-o", out + ".png"},
 	}
 
 	for _, args := range cases {
@@ -385,4 +391,14 @@ func tknwlAssertSampleClose(t *testing.T, label string, a, b tknwlSample) {
 		math.Abs(a.creviceAO-b.creviceAO) > eps {
 		t.Fatalf("%s periodicity mismatch: a=%+v b=%+v", label, a, b)
 	}
+}
+
+// tknwlValue returns the gen tex knit -style value that draws knitwool's style name.
+func tknwlValue(name string) string {
+	for v, r := range tknwlStyleValues {
+		if r == name {
+			return v
+		}
+	}
+	return ""
 }
