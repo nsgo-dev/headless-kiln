@@ -30,7 +30,7 @@ var tqultValidStyles = []string{"chesterfield", "diamond", "channel"}
 
 var TexquiltCommand = &clikit.Command{
 	Name:    "texquilt",
-	Summary: "Synthesize seamless procedural diamond-quilted tufted Chesterfield leather, padded satin, and channel-quilted upholstery PBR textures",
+	Summary: "Synthesize seamless procedural diamond-quilted tufted Chesterfield leather, padded satin, channel-quilted upholstery, sports-car, cockpit and gambeson leather PBR textures",
 	Define:  tqultDefine,
 }
 
@@ -116,11 +116,11 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5 PBR PNG maps (required)")
-	fs.StringVar(&styleStr, "style", tqultDefaultStyle, "quilted upholstery `style` ("+strings.Join(tqultValidStyles, ", ")+")")
+	fs.StringVar(&styleStr, "style", tqultDefaultStyle, "quilted upholstery `style` ("+strings.Join(tqultValidStyles, ", ")+"), the dyed leathers "+strings.Join(tqltlStyleNames, ", ")+", or the leathers "+strings.Join(tlthqStyleNames, ", ")+", which write -o as a directory")
 	fs.IntVar(&size, "size", tqultDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tqultMinSize, tqultMaxSize))
-	fs.IntVar(&repeat, "repeat", tqultDefaultRepeat, fmt.Sprintf("quilt pattern `repeats` per tile (%d..%d)", tqultMinRepeat, tqultMaxRepeat))
-	fs.StringVar(&tintStr, "tint", "", "optional base upholstery `color` (#RRGGBB hex or named tint: oxblood, cognac, espresso, emerald, navy, ivory, charcoal, burgundy)")
-	fs.Float64Var(&wear, "wear", tqultDefaultWear, "surface patina, crest scuffing, and crease `wear` intensity (0..1)")
+	fs.IntVar(&repeat, "repeat", tqultDefaultRepeat, fmt.Sprintf("quilt pattern `repeats` per tile (%d..%d; default %d with the dyed leathers and %d with the leathers)", tqultMinRepeat, tqultMaxRepeat, tqltlDefaultRepeat, tlthqDefaultRepeat))
+	fs.StringVar(&tintStr, "tint", "", "optional base upholstery `color` (#RRGGBB hex or named tint: oxblood, cognac, espresso, emerald, navy, ivory, charcoal, burgundy; with the dyed leathers, one of "+strings.Join(tqltlTints, ", ")+", default "+tqltlDefaultTint+"; with the leathers, an optional hex color)")
+	fs.Float64Var(&wear, "wear", tqultDefaultWear, fmt.Sprintf("surface patina, crest scuffing, and crease `wear` intensity (0..1; default %g with the dyed leathers and %g with the leathers)", tqltlDefaultWear, tlthqDefaultWear))
 	fs.Int64Var(&seed, "seed", tqultDefaultSeed, "deterministic integer `seed` for grain, mottling, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -134,9 +134,19 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style := strings.ToLower(strings.TrimSpace(styleStr))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		merged := tqultArgs{style: style, outPrefix: outPrefix, size: size, repeat: repeat, tint: tintStr, wear: wear, seed: seed, asJSON: asJSON}
+		if r, ok := tqltlStyleValues[style]; ok {
+			return tqltlRun(a, set, r, merged)
+		}
+		if r, ok := tlthqStyleValues[style]; ok {
+			return tlthqRun(a, set, r, merged)
+		}
 		spec, ok := tqultLookupStyle(style)
 		if !ok {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tqultValidStyles, ", "), styleStr)
+			all := append(append(append([]string{}, tqultValidStyles...), tqltlStyleNames...), tlthqStyleNames...)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(all, ", "), styleStr)
 		}
 		if size < tqultMinSize || size > tqultMaxSize {
 			return clikit.Usagef("-size must be between %d and %d, got %d", tqultMinSize, tqultMaxSize, size)
@@ -216,6 +226,43 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+}
+
+// tqultArgs are the quilt flags the merged quiltedleather and leatherquilt styles read.
+type tqultArgs struct {
+	style, outPrefix, tint string
+	size, repeat           int
+	wear                   float64
+	seed                   int64
+	asJSON                 bool
+}
+
+func tqultPick(set map[string]bool, name, flagValue, rDefault string) string {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
+}
+
+func tqultPickInt(set map[string]bool, name string, flagValue, rDefault int) int {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
+}
+
+func tqultPickInt64(set map[string]bool, name string, flagValue, rDefault int64) int64 {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
+}
+
+func tqultPickFloat(set map[string]bool, name string, flagValue, rDefault float64) float64 {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
 }
 
 func tqultLookupStyle(style string) (tqultStyleSpec, bool) {
