@@ -52,9 +52,9 @@ func TestTexTatamiWeaveAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(baseDir, tc.name)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "tatamiweave",
+				"gen", "tex", "tatami", "-style", "weave-fresh",
 				"-o", outDir,
-				"-style", tc.name,
+				"-style", "weave-"+tc.name,
 				"-size", "64",
 				"-repeat", "2",
 				"-wear", "0.25",
@@ -179,9 +179,9 @@ func TestTexTatamiWeaveDeterminismAndSeed(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "tatamiweave",
+			"gen", "tex", "tatami", "-style", "weave-fresh",
 			"-o", tc.dir,
-			"-style", "aged",
+			"-style", "weave-aged",
 			"-size", "48",
 			"-repeat", "2",
 			"-seed", tc.seed,
@@ -189,7 +189,7 @@ func TestTexTatamiWeaveDeterminismAndSeed(t *testing.T) {
 		if code != ExitOK {
 			t.Fatalf("gen tex tatamiweave failed: %d %s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), tc.dir) || !strings.Contains(stdout.String(), "style=aged") {
+		if !strings.Contains(stdout.String(), tc.dir) || !strings.Contains(stdout.String(), "style=weave-aged") {
 			t.Fatalf("unexpected text stdout: %q", stdout.String())
 		}
 	}
@@ -228,7 +228,7 @@ func TestTexTatamiWeaveWearAndTintVariations(t *testing.T) {
 	dirTinted := filepath.Join(baseDir, "tinted")
 
 	run := func(extra ...string) tttmwResult {
-		args := append([]string{"gen", "tex", "tatamiweave", "-size", "64", "-repeat", "2", "-seed", "55", "-json"}, extra...)
+		args := append([]string{"gen", "tex", "tatami", "-style", "weave-fresh", "-size", "64", "-repeat", "2", "-seed", "55", "-json"}, extra...)
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %v failed: %d %s", args, code, stderr.String())
@@ -240,9 +240,9 @@ func TestTexTatamiWeaveWearAndTintVariations(t *testing.T) {
 		return doc
 	}
 
-	lowDoc := run("-o", dirLowWear, "-style", "aged", "-wear", "0.0")
-	highDoc := run("-o", dirHighWear, "-style", "aged", "-wear", "0.95")
-	tintDoc := run("-o", dirTinted, "-style", "ryukyu", "-tint", "#c87050")
+	lowDoc := run("-o", dirLowWear, "-style", "weave-aged", "-wear", "0.0")
+	highDoc := run("-o", dirHighWear, "-style", "weave-aged", "-wear", "0.95")
+	tintDoc := run("-o", dirTinted, "-style", "weave-ryukyu", "-tint", "#c87050")
 
 	rawLow, err := os.ReadFile(lowDoc.Albedo)
 	if err != nil {
@@ -269,17 +269,17 @@ func TestTexTatamiWeaveUsageErrors(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "err")
 
 	cases := [][]string{
-		{"gen", "tex", "tatamiweave"},
-		{"gen", "tex", "tatamiweave", "extra-arg", "-o", out},
-		{"gen", "tex", "tatamiweave", "-o", out, "-style", "unknown"},
-		{"gen", "tex", "tatamiweave", "-o", out, "-size", "8"},
-		{"gen", "tex", "tatamiweave", "-o", out, "-size", "8192"},
-		{"gen", "tex", "tatamiweave", "-o", out, "-repeat", "0"},
-		{"gen", "tex", "tatamiweave", "-o", out, "-repeat", "32"},
-		{"gen", "tex", "tatamiweave", "-o", out, "-wear", "-0.1"},
-		{"gen", "tex", "tatamiweave", "-o", out, "-wear", "1.5"},
-		{"gen", "tex", "tatamiweave", "-o", out, "-tint", "#xyz"},
-		{"gen", "tex", "tatamiweave", "-o", out, "-tint", "12345"},
+		{"gen", "tex", "tatami", "-style", "weave-fresh"},
+		{"gen", "tex", "tatami", "-style", "weave-fresh", "extra-arg", "-o", out},
+		{"gen", "tex", "tatami", "-style", "weave-fresh", "-o", out, "-style", "unknown"},
+		{"gen", "tex", "tatami", "-style", "weave-fresh", "-o", out, "-size", "8"},
+		{"gen", "tex", "tatami", "-style", "weave-fresh", "-o", out, "-size", "8192"},
+		{"gen", "tex", "tatami", "-style", "weave-fresh", "-o", out, "-repeat", "0"},
+		{"gen", "tex", "tatami", "-style", "weave-fresh", "-o", out, "-repeat", "32"},
+		{"gen", "tex", "tatami", "-style", "weave-fresh", "-o", out, "-wear", "-0.1"},
+		{"gen", "tex", "tatami", "-style", "weave-fresh", "-o", out, "-wear", "1.5"},
+		{"gen", "tex", "tatami", "-style", "weave-fresh", "-o", out, "-tint", "#xyz"},
+		{"gen", "tex", "tatami", "-style", "weave-fresh", "-o", out, "-tint", "12345"},
 	}
 
 	for _, args := range cases {

@@ -1,7 +1,6 @@
 package text
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -36,11 +35,15 @@ const (
 	tttmwStyleRyukyu tttmwStyle = "ryukyu"
 )
 
-var TextatamiweaveCommand = &clikit.Command{
-	Name:    "textatamiweave",
-	Summary: "Synthesize seamless procedural Japanese woven igusa rush tatami flooring PBR textures (fresh, aged, ryukyu)",
-	Define:  tttmwDefine,
+// tttmwStyleValues maps the -style values of gen tex tatami that draw the close woven rush kiln gen tex tatamiweave drew, before it was merged into tatami, to the tatamiweave style each draws.
+var tttmwStyleValues = map[string]string{
+	"weave-fresh":  "fresh",
+	"weave-aged":   "aged",
+	"weave-ryukyu": "ryukyu",
 }
+
+// tttmwStyleNames lists tttmwStyleValues in help order.
+var tttmwStyleNames = []string{"weave-fresh", "weave-aged", "weave-ryukyu"}
 
 type tttmwRGB struct {
 	r, g, b float64
@@ -98,129 +101,117 @@ type tttmwResult struct {
 	SeamlessEdgeDiff float64 `json:"seamlessEdgeDiff"`
 }
 
-func tttmwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir   string
-		styleStr string
-		size     int
-		repeat   int
-		tintStr  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
-
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
-	fs.StringVar(&styleStr, "style", string(tttmwDefaultStyle), "tatami flooring `style` (fresh, aged, ryukyu)")
-	fs.IntVar(&size, "size", tttmwDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tttmwMinSize, tttmwMaxSize))
-	fs.IntVar(&repeat, "repeat", tttmwDefaultRepeat, fmt.Sprintf("tatami pattern `repeats` per tile (%d..%d)", tttmwMinRepeat, tttmwMaxRepeat))
-	fs.StringVar(&tintStr, "tint", "", "optional hex color `override` (#RRGGBB) blended into the rush albedo")
-	fs.Float64Var(&wear, "wear", tttmwDefaultWear, fmt.Sprintf("fiber fray, edge wear, and foot-traffic sheen `wear` intensity (%g..%g)", tttmwMinWear, tttmwMaxWear))
-	fs.Int64Var(&seed, "seed", tttmwDefaultSeed, "deterministic integer `seed` for stalk, weave, and wear variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex tatamiweave takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clikit.Usagef("gen tex tatamiweave requires -o <directory>")
-		}
-
-		style, err := tttmwParseStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if size < tttmwMinSize || size > tttmwMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tttmwMinSize, tttmwMaxSize, size)
-		}
-		if repeat < tttmwMinRepeat || repeat > tttmwMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tttmwMinRepeat, tttmwMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < tttmwMinWear || wear > tttmwMaxWear {
-			return clikit.Usagef("-wear must be between %g and %g, got %v", tttmwMinWear, tttmwMaxWear, wear)
-		}
-
-		var hasTint bool
-		var tintRGB tttmwRGB
-		var tintHex string
-		if strings.TrimSpace(tintStr) != "" {
-			parsedRGB, normHex, err := tttmwParseHexColor(tintStr)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			hasTint = true
-			tintRGB = parsedRGB
-			tintHex = normHex
-		}
-
-		opts := tttmwOptions{
-			Size:    size,
-			Style:   style,
-			Repeat:  repeat,
-			HasTint: hasTint,
-			TintRGB: tintRGB,
-			TintHex: tintHex,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		maps := tttmwSynthesize(opts)
-
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
-		}
-
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{albedoPath, maps.albedo},
-			{normalPath, maps.normal},
-			{roughPath, maps.roughness},
-			{aoPath, maps.ao},
-			{heightPath, maps.height},
-		}
-		for _, item := range toWrite {
-			if err := tttmwWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tttmwResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "textatamiweave"},
-			OutDir:           outDir,
-			Albedo:           albedoPath,
-			Normal:           normalPath,
-			Roughness:        roughPath,
-			AO:               aoPath,
-			Height:           heightPath,
-			Size:             opts.Size,
-			Style:            string(opts.Style),
-			Repeat:           opts.Repeat,
-			Tint:             opts.TintHex,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.meanLuminance,
-			MeanRoughness:    maps.meanRoughness,
-			MeanAO:           maps.meanAO,
-			MeanHeight:       maps.meanHeight,
-			SeamlessEdgeDiff: maps.seamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f)\n",
-				outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
-				maps.meanLuminance, maps.meanRoughness, maps.meanAO)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tttmwRun draws a tatamiweave style with tatamiweave's generator into the directory -o; -size, -repeat, -tint, -wear and -seed take tatamiweave's defaults and ranges when unset, and -tint is an optional hex color, so every output tatamiweave wrote is written byte for byte.
+func tttmwRun(a *clikit.IO, set map[string]bool, rStyle string, v tttmiArgs) error {
+	outDir := v.outPrefix
+	size := tttmiPickInt(set, "size", v.size, tttmwDefaultSize)
+	repeat := tttmiPickInt(set, "repeat", v.repeat, tttmwDefaultRepeat)
+	tintStr := ""
+	if set["tint"] {
+		tintStr = v.tint
 	}
+	wear := tttmwDefaultWear
+	if set["wear"] {
+		wear = v.wear
+	}
+	seed := tttmwDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	asJSON := v.asJSON
+
+	style, err := tttmwParseStyle(rStyle)
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
+	}
+	if size < tttmwMinSize || size > tttmwMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tttmwMinSize, tttmwMaxSize, size)
+	}
+	if repeat < tttmwMinRepeat || repeat > tttmwMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d, got %d", tttmwMinRepeat, tttmwMaxRepeat, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < tttmwMinWear || wear > tttmwMaxWear {
+		return clikit.Usagef("-wear must be between %g and %g, got %v", tttmwMinWear, tttmwMaxWear, wear)
+	}
+
+	var hasTint bool
+	var tintRGB tttmwRGB
+	var tintHex string
+	if strings.TrimSpace(tintStr) != "" {
+		parsedRGB, normHex, err := tttmwParseHexColor(tintStr)
+		if err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+		hasTint = true
+		tintRGB = parsedRGB
+		tintHex = normHex
+	}
+
+	opts := tttmwOptions{
+		Size:    size,
+		Style:   style,
+		Repeat:  repeat,
+		HasTint: hasTint,
+		TintRGB: tintRGB,
+		TintHex: tintHex,
+		Wear:    wear,
+		Seed:    seed,
+	}
+
+	maps := tttmwSynthesize(opts)
+
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return fmt.Errorf("create output directory %s: %w", outDir, err)
+	}
+
+	albedoPath := filepath.Join(outDir, "albedo.png")
+	normalPath := filepath.Join(outDir, "normal.png")
+	roughPath := filepath.Join(outDir, "roughness.png")
+	aoPath := filepath.Join(outDir, "ao.png")
+	heightPath := filepath.Join(outDir, "height.png")
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{albedoPath, maps.albedo},
+		{normalPath, maps.normal},
+		{roughPath, maps.roughness},
+		{aoPath, maps.ao},
+		{heightPath, maps.height},
+	}
+	for _, item := range toWrite {
+		if err := tttmwWritePNG(item.path, item.img); err != nil {
+			return err
+		}
+	}
+
+	doc := tttmwResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "textatami"},
+		OutDir:           outDir,
+		Albedo:           albedoPath,
+		Normal:           normalPath,
+		Roughness:        roughPath,
+		AO:               aoPath,
+		Height:           heightPath,
+		Size:             opts.Size,
+		Style:            string(opts.Style),
+		Repeat:           opts.Repeat,
+		Tint:             opts.TintHex,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.meanLuminance,
+		MeanRoughness:    maps.meanRoughness,
+		MeanAO:           maps.meanAO,
+		MeanHeight:       maps.meanHeight,
+		SeamlessEdgeDiff: maps.seamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f)\n",
+			outDir, opts.Size, opts.Size, v.style, opts.Repeat, opts.Wear, opts.Seed,
+			maps.meanLuminance, maps.meanRoughness, maps.meanAO)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tttmwParseStyle(s string) (tttmwStyle, error) {

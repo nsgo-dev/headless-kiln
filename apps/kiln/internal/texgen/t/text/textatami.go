@@ -29,7 +29,7 @@ var tttmiTints = []string{"fresh", "aged", "amber", "charcoal"}
 
 var TextatamiCommand = &clikit.Command{
 	Name:    "textatami",
-	Summary: "Synthesize seamless procedural Japanese woven igusa rush tatami floor mat PBR textures (classic, ryukyu, dojo)",
+	Summary: "Synthesize seamless procedural Japanese woven igusa rush tatami floor mat PBR textures (classic, ryukyu, dojo, and close woven rush weave-fresh, weave-aged, weave-ryukyu)",
 	Define:  tttmiDefine,
 }
 
@@ -119,11 +119,11 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
-	fs.StringVar(&style, "style", "classic", "tatami mat `style` ("+strings.Join(tttmiStyles, ", ")+")")
+	fs.StringVar(&style, "style", "classic", "tatami mat `style` ("+strings.Join(tttmiStyles, ", ")+"), or the close woven rush "+strings.Join(tttmwStyleNames, ", ")+", which writes -o as a directory")
 	fs.IntVar(&size, "size", tttmiDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tttmiMinSize, tttmiMaxSize))
 	fs.IntVar(&repeat, "repeat", tttmiDefaultRepeat, fmt.Sprintf("tatami layout `repeats` per tile (%d..%d)", tttmiMinRepeat, tttmiMaxRepeat))
-	fs.StringVar(&tint, "tint", "fresh", "igusa rush and border color `tint` ("+strings.Join(tttmiTints, ", ")+")")
-	fs.Float64Var(&wear, "wear", tttmiDefaultWear, "barefoot traffic wear and reed smoothing `intensity` (0..1)")
+	fs.StringVar(&tint, "tint", "fresh", "igusa rush and border color `tint` ("+strings.Join(tttmiTints, ", ")+"; with the woven rush, an optional #RRGGBB color blended into the rush)")
+	fs.Float64Var(&wear, "wear", tttmiDefaultWear, fmt.Sprintf("barefoot traffic wear and reed smoothing `intensity` (0..1; default %g with the woven rush)", tttmwDefaultWear))
 	fs.Int64Var(&seed, "seed", tttmiDefaultSeed, "deterministic integer `seed` for rush and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -137,8 +137,13 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		if r, ok := tttmwStyleValues[style]; ok {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return tttmwRun(a, set, r, tttmiArgs{style: style, outPrefix: outPrefix, size: size, repeat: repeat, tint: tint, wear: wear, seed: seed, asJSON: asJSON})
+		}
 		if !tttmiIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tttmiStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(append(append([]string{}, tttmiStyles...), tttmwStyleNames...), ", "), style)
 		}
 
 		tint = strings.ToLower(strings.TrimSpace(tint))
@@ -238,6 +243,22 @@ func tttmiResolvePaths(outPrefix string) tttmiOutputPaths {
 		ao:        stem + "_ao.png",
 		height:    stem + "_height.png",
 	}
+}
+
+// tttmiArgs are the tatami flags the merged tatamiweave styles read.
+type tttmiArgs struct {
+	style, outPrefix, tint string
+	size, repeat           int
+	wear                   float64
+	seed                   int64
+	asJSON                 bool
+}
+
+func tttmiPickInt(set map[string]bool, name string, flagValue, rDefault int) int {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
 }
 
 func tttmiIsValidStyle(s string) bool {
