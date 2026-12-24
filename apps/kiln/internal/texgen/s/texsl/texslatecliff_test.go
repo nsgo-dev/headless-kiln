@@ -206,7 +206,8 @@ func TestTexSlateCliffSeamlessTiling(t *testing.T) {
 	for _, style := range tsltcStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tsltcOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "bluegrey",
@@ -253,7 +254,8 @@ func TestTexSlateCliffDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tsltcStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tsltcOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "ochre",
@@ -292,7 +294,8 @@ func TestTexSlateCliffDeterminismAndSeedVariation(t *testing.T) {
 func TestTexSlateCliffTintsAndWear(t *testing.T) {
 	for _, tint := range tsltcTints {
 		m := tsltcSynthesize(tsltcOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "slate",
 			Repeat: 4,
 			Tint:   tint,
@@ -304,8 +307,8 @@ func TestTexSlateCliffTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := tsltcSynthesize(tsltcOptions{Size: 48, Style: "slate", Repeat: 4, Tint: "bluegrey", Wear: 0.0, Seed: 42})
-	highWear := tsltcSynthesize(tsltcOptions{Size: 48, Style: "slate", Repeat: 4, Tint: "bluegrey", Wear: 0.9, Seed: 42})
+	lowWear := tsltcSynthesize(tsltcOptions{Width: 48, Height: 48, Style: "slate", Repeat: 4, Tint: "bluegrey", Wear: 0.0, Seed: 42})
+	highWear := tsltcSynthesize(tsltcOptions{Width: 48, Height: 48, Style: "slate", Repeat: 4, Tint: "bluegrey", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change slate albedo")
 	}

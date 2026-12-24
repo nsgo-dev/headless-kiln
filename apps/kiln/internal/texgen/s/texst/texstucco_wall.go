@@ -35,13 +35,14 @@ var tstcWallPresets = map[string]string{"lime-stucco": "mediterranean", "sunbake
 // tstcWallNames are the keys of tstcWallPresets in kiln gen tex stuccowall's order of its styles.
 var tstcWallNames = []string{"lime-stucco", "sunbaked-adobe", "peeling"}
 
-// tstcOwnOnly are the stucco flags that the presets in tstcWallPresets reject: they write five square maps in the -o directory.
+// tstcOwnOnly are the stucco flags that the presets in tstcWallPresets reject: they write five maps in the -o directory at -size.
 var tstcOwnOnly = []string{"mode", "width", "height", "scale", "trowel", "grit", "cracks", "out-normal", "out-roughness", "out-height", "out-ao"}
 
 type tstcwOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -57,7 +58,8 @@ type tstcwResult struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -99,7 +101,7 @@ type tstcwStraw struct {
 }
 
 // tstcwRun draws the -preset values in tstcWallPresets with the generator kiln gen tex stuccowall ran before it was merged into stucco: -o is the directory of its maps, its -wear is -weathering, and -weathering and -seed take its defaults when unset.
-func tstcwRun(a *clikit.IO, set map[string]bool, outDir, mergedPreset string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+func tstcwRun(a *clikit.IO, set map[string]bool, outDir, mergedPreset string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["weathering"] {
 		wear = tstcwDefaultWear
 	}
@@ -110,8 +112,8 @@ func tstcwRun(a *clikit.IO, set map[string]bool, outDir, mergedPreset string, si
 	if err != nil {
 		return clikit.Usagef("-preset: %v", err)
 	}
-	if size < tstcwMinSize || size > tstcwMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tstcwMinSize, tstcwMaxSize, size)
+	if size.W < tstcwMinSize || size.W > tstcwMaxSize || size.H < tstcwMinSize || size.H > tstcwMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tstcwMinSize, tstcwMaxSize, size)
 	}
 	if repeat < tstcwMinRepeat || repeat > tstcwMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d, got %d", tstcwMinRepeat, tstcwMaxRepeat, repeat)
@@ -130,7 +132,8 @@ func tstcwRun(a *clikit.IO, set map[string]bool, outDir, mergedPreset string, si
 	opts := tstcwOptions{
 		OutDir: outDir,
 		Style:  styleNorm,
-		Size:   size,
+		Width:  size.W,
+		Height: size.H,
 		Repeat: repeat,
 		Tint:   tint,
 		Wear:   wear,
@@ -177,7 +180,7 @@ func tstcwRun(a *clikit.IO, set map[string]bool, outDir, mergedPreset string, si
 		AO:               aoPath,
 		Height:           heightPath,
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -189,9 +192,12 @@ func tstcwRun(a *clikit.IO, set map[string]bool, outDir, mergedPreset string, si
 		MeanHeight:       maps.MeanHeight,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+			outDir, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -235,8 +241,8 @@ func tstcwSynthesize(opts tstcwOptions) (*tstcwMaps, error) {
 		hasTint = true
 	}
 
-	n := opts.Size
-	total := n * n
+	width, height := opts.Width, opts.Height
+	total := width * height
 	albedoBuf := make([]tstcwRGB, total)
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
@@ -259,38 +265,29 @@ func tstcwSynthesize(opts tstcwOptions) (*tstcwMaps, error) {
 		return nil, fmt.Errorf("unsupported style %q", opts.Style)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, width, height))
 
 	// Scale normal strength gently with resolution so slope gradients stay physically plausible.
-	scaleFactor := normalStrength * (float64(n) / 256.0)
-	if scaleFactor < 1.5 {
-		scaleFactor = 1.5
-	}
-	if scaleFactor > 14.0 {
-		scaleFactor = 14.0
-	}
+	// Each axis spans one tile, so the slope and the AO ring reach scale with that axis's side.
+	scaleFactorX := min(max(normalStrength*(float64(width)/256.0), 1.5), 14.0)
+	scaleFactorY := min(max(normalStrength*(float64(height)/256.0), 1.5), 14.0)
 
-	aoRadius := n / 48
-	if aoRadius < 2 {
-		aoRadius = 2
-	}
-	if aoRadius > 10 {
-		aoRadius = 10
-	}
+	aoRadiusX := min(max(width/48, 2), 10)
+	aoRadiusY := min(max(height/48, 2), 10)
 
 	var sumLuma, sumLumaSq, sumRough, sumAO, sumHeight float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		ym := (y - 1 + height) % height
+		yp := (y + 1) % height
+		for x := 0; x < width; x++ {
+			xm := (x - 1 + width) % width
+			xp := (x + 1) % width
+			idx := y*width + x
 
 			// Albedo
 			c := albedoBuf[idx]
@@ -320,20 +317,20 @@ func tstcwSynthesize(opts tstcwOptions) (*tstcwMaps, error) {
 			sumRough += roughVal
 
 			// Tangent-space normal via wrapped 3x3 Sobel filter
-			hTL := heightBuf[ym*n+xm]
-			hT := heightBuf[ym*n+x]
-			hTR := heightBuf[ym*n+xp]
-			hL := heightBuf[y*n+xm]
-			hR := heightBuf[y*n+xp]
-			hBL := heightBuf[yp*n+xm]
-			hB := heightBuf[yp*n+x]
-			hBR := heightBuf[yp*n+xp]
+			hTL := heightBuf[ym*width+xm]
+			hT := heightBuf[ym*width+x]
+			hTR := heightBuf[ym*width+xp]
+			hL := heightBuf[y*width+xm]
+			hR := heightBuf[y*width+xp]
+			hBL := heightBuf[yp*width+xm]
+			hB := heightBuf[yp*width+x]
+			hBR := heightBuf[yp*width+xp]
 
 			dx := (hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)
 			dy := (hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)
 
-			nx := -dx * scaleFactor * 0.25
-			ny := -dy * scaleFactor * 0.25
+			nx := -dx * scaleFactorX * 0.25
+			ny := -dy * scaleFactorY * 0.25
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -349,15 +346,16 @@ func tstcwSynthesize(opts tstcwOptions) (*tstcwMaps, error) {
 
 			// Multi-ring wrapped horizon AO + explicit surface cavity occlusion
 			occ := 0.0
-			rings := [2]int{1, aoRadius}
+			rings := [2][2]int{{1, 1}, {aoRadiusX, aoRadiusY}}
 			weights := [2]float64{0.45, 0.55}
 			for ri, rad := range rings {
 				var ringHigher float64
 				for k := 0; k < 8; k++ {
-					ox, oy := tstcwAOOffset(k, rad)
-					sx := (x + ox + n*4) % n
-					sy := (y + oy + n*4) % n
-					diff := heightBuf[sy*n+sx] - hVal
+					ox, _ := tstcwAOOffset(k, rad[0])
+					_, oy := tstcwAOOffset(k, rad[1])
+					sx := (x + ox + width*4) % width
+					sy := (y + oy + height*4) % height
+					diff := heightBuf[sy*width+sx] - hVal
 					if diff > 0 {
 						ringHigher += diff
 					}
@@ -405,7 +403,7 @@ func tstcwRenderMediterranean(
 	roughBuf []float64,
 	cavityBuf []float64,
 ) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	rep := opts.Repeat
 	wear := opts.Wear
 
@@ -435,11 +433,11 @@ func tstcwRenderMediterranean(
 		pitPeriod = 192
 	}
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		v := float64(y) / float64(height)
+		for x := 0; x < width; x++ {
+			u := float64(x) / float64(width)
+			idx := y*width + x
 
 			// Subtle domain warp so trowel sweeps feel organic and hand-applied.
 			warpU := (tstcwPeriodicFBM(u, v, rep*2, 3, seed^0x11) - 0.5) * 0.045
@@ -516,7 +514,7 @@ func tstcwRenderAdobe(
 	roughBuf []float64,
 	cavityBuf []float64,
 ) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	rep := opts.Repeat
 	wear := opts.Wear
 
@@ -555,11 +553,11 @@ func tstcwRenderAdobe(
 		gritPeriod = 224
 	}
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		v := float64(y) / float64(height)
+		for x := 0; x < width; x++ {
+			u := float64(x) / float64(width)
+			idx := y*width + x
 
 			// Organic hand-smoothed mud undulations via domain-warped FBM.
 			warpU := (tstcwPeriodicFBM(u, v, rep, 3, seed^0xb1) - 0.5) * 0.08
@@ -644,7 +642,7 @@ func tstcwRenderPeeling(
 	roughBuf []float64,
 	cavityBuf []float64,
 ) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	rep := opts.Repeat
 	wear := opts.Wear
 
@@ -682,11 +680,11 @@ func tstcwRenderPeeling(
 	// Even at wear=0 a small amount of age remains; higher wear opens larger patches.
 	peelThreshold := 0.26 + wear*0.44
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		v := float64(y) / float64(height)
+		for x := 0; x < width; x++ {
+			u := float64(x) / float64(width)
+			idx := y*width + x
 
 			// Warped multi-scale peel field for ragged, organic flake silhouettes.
 			pWarpU := (tstcwPeriodicFBM(u, v, rep*3, 3, seed^0xe1) - 0.5) * 0.07

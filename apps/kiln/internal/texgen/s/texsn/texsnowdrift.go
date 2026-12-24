@@ -38,7 +38,8 @@ var TexsnowdriftCommand = &clikit.Command{
 type tsndfOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -53,7 +54,8 @@ type tsndfReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -93,7 +95,6 @@ func tsndfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -103,7 +104,7 @@ func tsndfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tsndfDefaultStyle, "snowdrift surface `style` ("+strings.Join(tsndfStyles, ", ")+")")
-	fs.IntVar(&size, "size", tsndfDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tsndfMinSize, tsndfMaxSize))
+	size := clikit.SizeVar(fs, tsndfDefaultSize, tsndfMinSize, tsndfMaxSize)
 	fs.IntVar(&repeat, "repeat", tsndfDefaultRepeat, fmt.Sprintf("wind drift pattern `repeats` across tile (%d..%d)", tsndfMinRepeat, tsndfMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional snow albedo #RRGGBB hex `color` override")
 	fs.Float64Var(&wear, "wear", tsndfDefaultWear, fmt.Sprintf("wind scour, refreeze glaze, or slush rut `wear` (%g..%g)", tsndfMinWear, tsndfMaxWear))
@@ -123,8 +124,8 @@ func tsndfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tsndfMinSize || size > tsndfMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tsndfMinSize, tsndfMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tsndfMinRepeat || repeat > tsndfMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tsndfMinRepeat, tsndfMaxRepeat, repeat)
@@ -146,7 +147,8 @@ func tsndfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tsndfOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   normalizedTint,
 			Wear:   wear,
@@ -164,7 +166,7 @@ func tsndfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -236,7 +238,7 @@ func tsndfGenerateFiles(opts tsndfOptions) (tsndfReport, error) {
 		}
 	}
 
-	return tsndfReport{
+	report := tsndfReport{
 		OutDir:           opts.OutDir,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
@@ -244,7 +246,7 @@ func tsndfGenerateFiles(opts tsndfOptions) (tsndfReport, error) {
 		AO:               aoPath,
 		Height:           heightPath,
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -255,7 +257,11 @@ func tsndfGenerateFiles(opts tsndfOptions) (tsndfReport, error) {
 		MeanAO:           maps.meanAO,
 		GlazeFraction:    maps.glazeFraction,
 		SeamlessEdgeDiff: maps.seamlessEdgeDiff,
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func tsndfWritePNG(path string, img *image.NRGBA) error {
@@ -277,8 +283,8 @@ func tsndfSynthesize(opts tsndfOptions) (*tsndfMaps, error) {
 	if _, err := tsndfParseStyle(opts.Style); err != nil {
 		return nil, err
 	}
-	if opts.Size < tsndfMinSize || opts.Size > tsndfMaxSize {
-		return nil, fmt.Errorf("size %d out of range [%d..%d]", opts.Size, tsndfMinSize, tsndfMaxSize)
+	if opts.Width < tsndfMinSize || opts.Width > tsndfMaxSize || opts.Height < tsndfMinSize || opts.Height > tsndfMaxSize {
+		return nil, fmt.Errorf("size %dx%d out of range [%d..%d]", opts.Width, opts.Height, tsndfMinSize, tsndfMaxSize)
 	}
 	if opts.Repeat < tsndfMinRepeat || opts.Repeat > tsndfMaxRepeat {
 		return nil, fmt.Errorf("repeat %d out of range [%d..%d]", opts.Repeat, tsndfMinRepeat, tsndfMaxRepeat)
@@ -295,29 +301,25 @@ func tsndfSynthesize(opts tsndfOptions) (*tsndfMaps, error) {
 		hasTint = true
 	}
 
-	n := opts.Size
-	total := n * n
+	width, height := opts.Width, opts.Height
+	total := width * height
 	heightField := make([]float64, total)
 	roughField := make([]float64, total)
 	albedoField := make([]tsndfRGB, total)
 
 	seedBase := tsndfMixSeed(uint64(opts.Seed), 0x51a7c3d9e1f2048b)
-	sparkleFreq := n / 2
-	if sparkleFreq < 16 {
-		sparkleFreq = 16
-	}
-	if sparkleFreq > 256 {
-		sparkleFreq = 256
-	}
+	// The glint cell count follows each axis's side, so glints keep their pixel size on both axes.
+	sparkleFreqX := min(max(width/2, 16), 256)
+	sparkleFreqY := min(max(height/2, 16), 256)
 
 	var sumLuma, sumRough, sumHeight float64
 	var glazeCount int
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		v := float64(y) / float64(height)
+		for x := 0; x < width; x++ {
+			u := float64(x) / float64(width)
+			idx := y*width + x
 
 			var col tsndfRGB
 			var h, r float64
@@ -325,9 +327,9 @@ func tsndfSynthesize(opts tsndfOptions) (*tsndfMaps, error) {
 
 			switch opts.Style {
 			case "powder":
-				col, h, r, isGlaze = tsndfEvalPowder(u, v, opts.Repeat, opts.Wear, sparkleFreq, seedBase)
+				col, h, r, isGlaze = tsndfEvalPowder(u, v, opts.Repeat, opts.Wear, sparkleFreqX, sparkleFreqY, seedBase)
 			case "crust":
-				col, h, r, isGlaze = tsndfEvalCrust(u, v, opts.Repeat, opts.Wear, sparkleFreq, seedBase)
+				col, h, r, isGlaze = tsndfEvalCrust(u, v, opts.Repeat, opts.Wear, sparkleFreqX, sparkleFreqY, seedBase)
 			case "slush":
 				col, h, r, isGlaze = tsndfEvalSlush(u, v, opts.Repeat, opts.Wear, seedBase)
 			}
@@ -367,36 +369,34 @@ func tsndfSynthesize(opts tsndfOptions) (*tsndfMaps, error) {
 		aoStrength = 0.72 + 0.14*opts.Wear
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, width, height))
 
 	// Scale normal derivative relative to texture resolution so slope angles stay consistent across sizes.
-	gradScale := normalStrength * (float64(n) / 128.0)
-	if gradScale < 0.8 {
-		gradScale = 0.8
-	}
+	gradScaleX := max(normalStrength*(float64(width)/128.0), 0.8)
+	gradScaleY := max(normalStrength*(float64(height)/128.0), 0.8)
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		ym1 := (y - 1 + n) % n
-		yp1 := (y + 1) % n
-		ym2 := (y - 2 + n) % n
-		yp2 := (y + 2) % n
-		ym4 := (y - 4 + n) % n
-		yp4 := (y + 4) % n
+	for y := 0; y < height; y++ {
+		ym1 := (y - 1 + height) % height
+		yp1 := (y + 1) % height
+		ym2 := (y - 2 + height) % height
+		yp2 := (y + 2) % height
+		ym4 := (y - 4 + height) % height
+		yp4 := (y + 4) % height
 
-		for x := 0; x < n; x++ {
-			xm1 := (x - 1 + n) % n
-			xp1 := (x + 1) % n
-			xm2 := (x - 2 + n) % n
-			xp2 := (x + 2) % n
-			xm4 := (x - 4 + n) % n
-			xp4 := (x + 4) % n
+		for x := 0; x < width; x++ {
+			xm1 := (x - 1 + width) % width
+			xp1 := (x + 1) % width
+			xm2 := (x - 2 + width) % width
+			xp2 := (x + 2) % width
+			xm4 := (x - 4 + width) % width
+			xp4 := (x + 4) % width
 
-			idx := y*n + x
+			idx := y*width + x
 			off := idx * 4
 
 			// Albedo
@@ -421,17 +421,17 @@ func tsndfSynthesize(opts tsndfOptions) (*tsndfMaps, error) {
 			roughImg.Pix[off+3] = 255
 
 			// Tangent-space normal via Sobel kernel with toroidal wrap
-			hTL := heightField[ym1*n+xm1]
-			hT := heightField[ym1*n+x]
-			hTR := heightField[ym1*n+xp1]
-			hL := heightField[y*n+xm1]
-			hR := heightField[y*n+xp1]
-			hBL := heightField[yp1*n+xm1]
-			hB := heightField[yp1*n+x]
-			hBR := heightField[yp1*n+xp1]
+			hTL := heightField[ym1*width+xm1]
+			hT := heightField[ym1*width+x]
+			hTR := heightField[ym1*width+xp1]
+			hL := heightField[y*width+xm1]
+			hR := heightField[y*width+xp1]
+			hBL := heightField[yp1*width+xm1]
+			hB := heightField[yp1*width+x]
+			hBR := heightField[yp1*width+xp1]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.125 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.125 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.125 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.125 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -449,8 +449,8 @@ func tsndfSynthesize(opts tsndfOptions) (*tsndfMaps, error) {
 			// Multi-radius cavity ambient occlusion with toroidal wrap
 			hc := heightField[idx]
 			avgNear := (hL + hR + hT + hB) * 0.25
-			avgMid := (heightField[y*n+xm2] + heightField[y*n+xp2] + heightField[ym2*n+x] + heightField[yp2*n+x]) * 0.25
-			avgFar := (heightField[y*n+xm4] + heightField[y*n+xp4] + heightField[ym4*n+x] + heightField[yp4*n+x]) * 0.25
+			avgMid := (heightField[y*width+xm2] + heightField[y*width+xp2] + heightField[ym2*width+x] + heightField[yp2*width+x]) * 0.25
+			avgFar := (heightField[y*width+xm4] + heightField[y*width+xp4] + heightField[ym4*width+x] + heightField[yp4*width+x]) * 0.25
 
 			cavity := math.Max(0, avgNear-hc)*1.4 + math.Max(0, avgMid-hc)*1.1 + math.Max(0, avgFar-hc)*0.9
 			aoVal := tsndfClamp01(1.0 - cavity*aoStrength*2.2 - (1.0-hc)*aoStrength*0.28)
@@ -482,7 +482,7 @@ func tsndfSynthesize(opts tsndfOptions) (*tsndfMaps, error) {
 
 // tsndfEvalPowder synthesizes soft wind-carved sastrugi snowdrifts with cool-blue shadow troughs,
 // bright sunlit crests, and crisp sparkling ice-crystal micro-roughness glints.
-func tsndfEvalPowder(u, v float64, repeat int, wear float64, sparkleFreq int, seed uint64) (tsndfRGB, float64, float64, bool) {
+func tsndfEvalPowder(u, v float64, repeat int, wear float64, sparkleFreqX, sparkleFreqY int, seed uint64) (tsndfRGB, float64, float64, bool) {
 	rep := repeat
 	// Gentle wind-domain warp so sastrugi dunes curve organically while remaining strictly periodic.
 	warpU := (tsndfFBM(u, v, rep, rep, 3, seed^0x1111) - 0.5) * (0.14 + 0.08*wear)
@@ -526,7 +526,7 @@ func tsndfEvalPowder(u, v float64, repeat int, wear float64, sparkleFreq int, se
 
 	// Powdery matte snow base roughness with sparse pinpoint sparkling ice-crystal glints.
 	roughness := 0.84 - 0.09*t - 0.06*wear + (fineGrain-0.5)*0.08
-	glintVal := tsndfSparkleNoise(u, v, sparkleFreq, seed^0x6666)
+	glintVal := tsndfSparkleNoise(u, v, sparkleFreqX, sparkleFreqY, seed^0x6666)
 	glintThresh := 0.965 - 0.015*t
 	isGlaze := false
 	if glintVal > glintThresh {
@@ -541,7 +541,7 @@ func tsndfEvalPowder(u, v float64, repeat int, wear float64, sparkleFreq int, se
 
 // tsndfEvalCrust synthesizes hard wind-packed sun-glazed alpine snowpack with scalloped
 // wind-eroded ridges, icy low-roughness refrozen glaze patches, and windswept dust streaks.
-func tsndfEvalCrust(u, v float64, repeat int, wear float64, sparkleFreq int, seed uint64) (tsndfRGB, float64, float64, bool) {
+func tsndfEvalCrust(u, v float64, repeat int, wear float64, sparkleFreqX, sparkleFreqY int, seed uint64) (tsndfRGB, float64, float64, bool) {
 	rep := repeat
 	warpU := (tsndfFBM(u, v, rep, rep, 3, seed^0x7101) - 0.5) * 0.16
 	warpV := (tsndfFBM(u+0.41, v+0.27, rep, rep, 3, seed^0x7202) - 0.5) * 0.12
@@ -586,7 +586,7 @@ func tsndfEvalCrust(u, v float64, repeat int, wear float64, sparkleFreq int, see
 	roughness = tsndfLerp(roughness, 0.78, tsndfClamp01(dustMask)*0.6)
 
 	// Occasional crystal glint on sun-glazed crust.
-	glintVal := tsndfSparkleNoise(u, v, sparkleFreq, seed^0x7808)
+	glintVal := tsndfSparkleNoise(u, v, sparkleFreqX, sparkleFreqY, seed^0x7808)
 	if glintVal > 0.972 {
 		roughness = math.Min(roughness, 0.14)
 	}
@@ -807,9 +807,9 @@ func tsndfWorley(u, v float64, px, py int, seed uint64) (float64, float64, float
 }
 
 // tsndfSparkleNoise returns periodic pinpoint crystal glint intensity in [0, 1].
-func tsndfSparkleNoise(u, v float64, freq int, seed uint64) float64 {
-	x := tsndfMod(int(math.Floor(tsndfWrap01(u)*float64(freq))), freq)
-	y := tsndfMod(int(math.Floor(tsndfWrap01(v)*float64(freq))), freq)
+func tsndfSparkleNoise(u, v float64, freqX, freqY int, seed uint64) float64 {
+	x := tsndfMod(int(math.Floor(tsndfWrap01(u)*float64(freqX))), freqX)
+	y := tsndfMod(int(math.Floor(tsndfWrap01(v)*float64(freqY))), freqY)
 	return tsndfHash01(x, y, seed)
 }
 

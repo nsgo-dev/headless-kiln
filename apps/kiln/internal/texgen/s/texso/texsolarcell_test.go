@@ -178,7 +178,8 @@ func TestTexSolarCellSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			m := tslrcSynthesize(tslrcConfig{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 4,
 				Wear:   0.20,
 				Seed:   42,
@@ -202,7 +203,8 @@ func TestTexSolarCellSeamlessTileability(t *testing.T) {
 func TestTexSolarCellDeterminismAndSeedVariation(t *testing.T) {
 	cfg := tslrcConfig{
 		Style:  "satellite",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.20,
 		Seed:   777,
@@ -239,8 +241,8 @@ func TestTexSolarCellDeterminismAndSeedVariation(t *testing.T) {
 
 func TestTexSolarCellWearAndTintVariations(t *testing.T) {
 	for _, style := range tslrcStyles {
-		pristine := tslrcSynthesize(tslrcConfig{Style: style, Size: 64, Repeat: 4, Wear: 0.0, Seed: 42})
-		worn := tslrcSynthesize(tslrcConfig{Style: style, Size: 64, Repeat: 4, Wear: 0.9, Seed: 42})
+		pristine := tslrcSynthesize(tslrcConfig{Style: style, Width: 64, Height: 64, Repeat: 4, Wear: 0.0, Seed: 42})
+		worn := tslrcSynthesize(tslrcConfig{Style: style, Width: 64, Height: 64, Repeat: 4, Wear: 0.9, Seed: 42})
 		if worn.report.MeanRoughness <= pristine.report.MeanRoughness+0.05 {
 			t.Fatalf("style %s: expected worn roughness (%.4f) > pristine roughness (%.4f) + 0.05",
 				style, worn.report.MeanRoughness, pristine.report.MeanRoughness)
@@ -255,7 +257,8 @@ func TestTexSolarCellWearAndTintVariations(t *testing.T) {
 		}
 		tinted := tslrcSynthesize(tslrcConfig{
 			Style:   style,
-			Size:    64,
+			Width:   64,
+			Height:  64,
 			Repeat:  4,
 			Tint:    normHex,
 			HasTint: true,

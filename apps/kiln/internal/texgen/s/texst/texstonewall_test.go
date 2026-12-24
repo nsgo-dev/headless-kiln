@@ -200,7 +200,8 @@ func TestTexStoneWallExactPeriodicity(t *testing.T) {
 		}
 		opts := txswOptions{
 			Preset:     preset,
-			Size:       64,
+			Width:      64,
+			Height:     64,
 			Rows:       6,
 			Mortar:     0.05,
 			Moss:       0.35,

@@ -53,7 +53,8 @@ type tsntkPalette struct {
 
 type tsntkOptions struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -76,7 +77,8 @@ type tsntkReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
 	Wear             float64 `json:"wear"`
@@ -120,7 +122,6 @@ func tsntkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -130,7 +131,7 @@ func tsntkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output directory or file `prefix` for 5-map PBR PNGs (required)")
 	fs.StringVar(&style, "style", tsntkDefaultStyle, "snow track `style` ("+strings.Join(tsntkValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tsntkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tsntkMinSize, tsntkMaxSize))
+	size := clikit.SizeVar(fs, tsntkDefaultSize, tsntkMinSize, tsntkMaxSize)
 	fs.IntVar(&repeat, "repeat", tsntkDefaultRepeat, fmt.Sprintf("periodic track or rib `repeats` per tile (%d..%d)", tsntkMinRepeat, tsntkMaxRepeat))
 	fs.StringVar(&tint, "tint", tsntkDefaultTint, "snow and ice color `tint` ("+strings.Join(tsntkValidTints, ", ")+")")
 	fs.Float64Var(&wear, "wear", tsntkDefaultWear, fmt.Sprintf("compaction, slush thaw, and grit `wear` intensity (%g..%g)", tsntkMinWear, tsntkMaxWear))
@@ -156,7 +157,7 @@ func tsntkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tsntkValidTints, ", "), tint)
 		}
 
-		if err := tsntkCheckIntRange("size", size, tsntkMinSize, tsntkMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tsntkCheckIntRange("repeat", repeat, tsntkMinRepeat, tsntkMaxRepeat); err != nil {
@@ -168,7 +169,8 @@ func tsntkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tsntkOptions{
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tint,
 			Wear:   wear,
@@ -205,7 +207,7 @@ func tsntkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.AO,
 			Height:           paths.Height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -215,13 +217,16 @@ func tsntkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           tsntkRound4(maps.meanAO),
 			SeamlessEdgeDiff: tsntkRound4(maps.seamDiff),
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 		doc := tsntkResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texsnowtrack"},
 			tsntkReport: report,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Repeat, report.Tint,
+				report.Albedo, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Tint,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -345,15 +350,15 @@ func tsntkPaletteForTint(tint string) tsntkPalette {
 }
 
 func tsntkSynthesize(opts tsntkOptions) tsntkMaps {
-	n := opts.Size
-	total := n * n
+	width, height := opts.Width, opts.Height
+	total := width * height
 	pal := tsntkPaletteForTint(opts.Tint)
 
 	heightBuf := make([]float64, total)
 	cavityBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	roughImg := image.NewGray(image.Rect(0, 0, width, height))
+	heightImg := image.NewGray(image.Rect(0, 0, width, height))
 
 	var boots []tsntkBootPrint
 	if opts.Style == "trail" {
@@ -361,12 +366,13 @@ func tsntkSynthesize(opts tsntkOptions) tsntkMaps {
 	}
 
 	var sumLuma, sumRough float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(width)
+	invH := 1.0 / float64(height)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) * invW
 			var col tsntkRGB
 			var h, rough, cavity float64
 
@@ -379,7 +385,7 @@ func tsntkSynthesize(opts tsntkOptions) tsntkMaps {
 				col, h, rough, cavity = tsntkEvalTire(u, v, opts, pal)
 			}
 
-			idx := y*n + x
+			idx := y*width + x
 			heightBuf[idx] = h
 			cavityBuf[idx] = cavity
 
@@ -405,8 +411,8 @@ func tsntkSynthesize(opts tsntkOptions) tsntkMaps {
 		normalStrength = 3.9
 	}
 
-	normalImg := tsntkComputeNormals(heightBuf, n, normalStrength)
-	aoImg, meanAO := tsntkComputeAO(heightBuf, cavityBuf, n)
+	normalImg := tsntkComputeNormals(heightBuf, width, height, normalStrength)
+	aoImg, meanAO := tsntkComputeAO(heightBuf, cavityBuf, width, height)
 	seamDiff := tsntkComputeSeamDiff(albedoImg)
 
 	invTotal := 1.0 / float64(total)
@@ -809,19 +815,18 @@ func tsntkEvalSparkle(u, v float64, period int, seed uint64) float64 {
 	return pinpoint * intensity
 }
 
-func tsntkComputeNormals(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tsntkComputeNormals(heightBuf []float64, width, height int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	sample := func(x, y int) float64 {
-		return heightBuf[tsntkMod(y, n)*n+tsntkMod(x, n)]
+		return heightBuf[tsntkMod(y, height)*width+tsntkMod(x, width)]
 	}
 
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
-	}
+	// Each axis spans one tile, so the slope along it scales with that axis's side.
+	scaleX := max(strength*(float64(width)/512.0), strength*0.5)
+	scaleY := max(strength*(float64(height)/512.0), strength*0.5)
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -834,8 +839,8 @@ func tsntkComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 			gx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -gx * scale
-			ny := gy * scale
+			nx := -gx * scaleX
+			ny := gy * scaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -853,32 +858,33 @@ func tsntkComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 	return img
 }
 
-func tsntkComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func tsntkComputeAO(heightBuf, cavityBuf []float64, width, height int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, width, height))
 	sample := func(x, y int) float64 {
-		return heightBuf[tsntkMod(y, n)*n+tsntkMod(x, n)]
+		return heightBuf[tsntkMod(y, height)*width+tsntkMod(x, width)]
 	}
 
-	r1 := tsntkMaxInt(1, n/128)
-	r2 := tsntkMaxInt(2, n/40)
+	// The AO reach on each axis scales with that axis's side, as the height field does.
+	r1x, r1y := tsntkMaxInt(1, width/128), tsntkMaxInt(1, height/128)
+	r2x, r2y := tsntkMaxInt(2, width/40), tsntkMaxInt(2, height/40)
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			idx := y*width + x
 			h := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1x, y+off[1]*r1y) - h
 				if dh1 > 0 {
 					occ += dh1 * 1.45
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2x, y+off[1]*r2y) - h
 				if dh2 > 0 {
 					occ += dh2 * 0.95
 				}
@@ -890,7 +896,7 @@ func tsntkComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64
 			sumAO += ao
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(width*height)
 }
 
 func tsntkComputeSeamDiff(img *image.NRGBA) float64 {

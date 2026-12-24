@@ -231,7 +231,8 @@ func TestTexSlateFloorSeamlessTiling(t *testing.T) {
 	for _, style := range tsltfStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tsltfOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "charcoal",
@@ -274,7 +275,7 @@ func TestTexSlateFloorSeamlessTiling(t *testing.T) {
 func TestTexSlateFloorDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tsltfStyles {
 		t.Run(style, func(t *testing.T) {
-			optsA := tsltfOptions{Size: 64, Style: style, Repeat: 3, Tint: "bluegrey", Wear: 0.3, Seed: 77}
+			optsA := tsltfOptions{Width: 64, Height: 64, Style: style, Repeat: 3, Tint: "bluegrey", Wear: 0.3, Seed: 77}
 			optsB := optsA
 			optsC := optsA
 			optsC.Seed = 888
@@ -294,8 +295,8 @@ func TestTexSlateFloorDeterminismAndSeedVariation(t *testing.T) {
 }
 
 func TestTexSlateFloorWearAndTintVariation(t *testing.T) {
-	clean := tsltfSynthesize(tsltfOptions{Size: 64, Style: "ashlar", Repeat: 4, Tint: "charcoal", Wear: 0.0, Seed: 42})
-	worn := tsltfSynthesize(tsltfOptions{Size: 64, Style: "ashlar", Repeat: 4, Tint: "charcoal", Wear: 0.9, Seed: 42})
+	clean := tsltfSynthesize(tsltfOptions{Width: 64, Height: 64, Style: "ashlar", Repeat: 4, Tint: "charcoal", Wear: 0.0, Seed: 42})
+	worn := tsltfSynthesize(tsltfOptions{Width: 64, Height: 64, Style: "ashlar", Repeat: 4, Tint: "charcoal", Wear: 0.9, Seed: 42})
 	if bytes.Equal(clean.Albedo.Pix, worn.Albedo.Pix) {
 		t.Fatalf("expected wear=0.9 to alter albedo relative to wear=0.0")
 	}
@@ -305,7 +306,7 @@ func TestTexSlateFloorWearAndTintVariation(t *testing.T) {
 
 	seen := make([][]byte, 0, len(tsltfTints))
 	for _, tint := range tsltfTints {
-		m := tsltfSynthesize(tsltfOptions{Size: 32, Style: "ashlar", Repeat: 2, Tint: tint, Wear: 0.25, Seed: 42})
+		m := tsltfSynthesize(tsltfOptions{Width: 32, Height: 32, Style: "ashlar", Repeat: 2, Tint: tint, Wear: 0.25, Seed: 42})
 		for i, prev := range seen {
 			if bytes.Equal(prev, m.Albedo.Pix) {
 				t.Fatalf("tint %s produced identical albedo to tint %s", tint, tsltfTints[i])

@@ -113,7 +113,8 @@ func TestTexSnowTrackSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			m := tsntkSynthesize(tsntkOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 2,
 				Tint:   "fresh",
 				Wear:   0.4,
@@ -149,7 +150,8 @@ func TestTexSnowTrackDeterminismAndSeedVariation(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			opts := tsntkOptions{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: 2,
 				Tint:   "alpine",
 				Wear:   0.5,
@@ -185,9 +187,9 @@ func TestTexSnowTrackDeterminismAndSeedVariation(t *testing.T) {
 }
 
 func TestTexSnowTrackTintsAndWear(t *testing.T) {
-	fresh := tsntkSynthesize(tsntkOptions{Style: "tire", Size: 64, Repeat: 2, Tint: "fresh", Wear: 0.3, Seed: 42})
-	slush := tsntkSynthesize(tsntkOptions{Style: "tire", Size: 64, Repeat: 2, Tint: "slush", Wear: 0.3, Seed: 42})
-	twilight := tsntkSynthesize(tsntkOptions{Style: "tire", Size: 64, Repeat: 2, Tint: "twilight", Wear: 0.3, Seed: 42})
+	fresh := tsntkSynthesize(tsntkOptions{Style: "tire", Width: 64, Height: 64, Repeat: 2, Tint: "fresh", Wear: 0.3, Seed: 42})
+	slush := tsntkSynthesize(tsntkOptions{Style: "tire", Width: 64, Height: 64, Repeat: 2, Tint: "slush", Wear: 0.3, Seed: 42})
+	twilight := tsntkSynthesize(tsntkOptions{Style: "tire", Width: 64, Height: 64, Repeat: 2, Tint: "twilight", Wear: 0.3, Seed: 42})
 
 	if fresh.meanLuma <= slush.meanLuma+0.03 {
 		t.Fatalf("expected fresh snow luminance (%.4f) > slush luminance (%.4f)", fresh.meanLuma, slush.meanLuma)
@@ -196,8 +198,8 @@ func TestTexSnowTrackTintsAndWear(t *testing.T) {
 		t.Fatalf("expected fresh snow luminance (%.4f) > twilight luminance (%.4f)", fresh.meanLuma, twilight.meanLuma)
 	}
 
-	lowWear := tsntkSynthesize(tsntkOptions{Style: "tire", Size: 64, Repeat: 2, Tint: "fresh", Wear: 0.0, Seed: 42})
-	highWear := tsntkSynthesize(tsntkOptions{Style: "tire", Size: 64, Repeat: 2, Tint: "fresh", Wear: 1.0, Seed: 42})
+	lowWear := tsntkSynthesize(tsntkOptions{Style: "tire", Width: 64, Height: 64, Repeat: 2, Tint: "fresh", Wear: 0.0, Seed: 42})
+	highWear := tsntkSynthesize(tsntkOptions{Style: "tire", Width: 64, Height: 64, Repeat: 2, Tint: "fresh", Wear: 1.0, Seed: 42})
 	if highWear.meanLuma >= lowWear.meanLuma-0.02 {
 		t.Fatalf("expected high wear tire ruts (luma=%.4f) to darken compared to low wear (luma=%.4f)", highWear.meanLuma, lowWear.meanLuma)
 	}

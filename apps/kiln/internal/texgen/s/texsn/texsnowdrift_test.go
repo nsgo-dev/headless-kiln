@@ -202,7 +202,8 @@ func TestTexSnowDriftDeterminismAndSeamless(t *testing.T) {
 	for _, style := range tsndfStyles {
 		maps, err := tsndfSynthesize(tsndfOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 3,
 			Wear:   0.5,
 			Seed:   42,
@@ -228,7 +229,8 @@ func TestTexSnowDriftWearAndTintVariations(t *testing.T) {
 	// Wear variation in slush should darken snowpack and increase low-roughness meltwater fraction.
 	lowWear, err := tsndfSynthesize(tsndfOptions{
 		Style:  "slush",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.05,
 		Seed:   42,
@@ -238,7 +240,8 @@ func TestTexSnowDriftWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tsndfSynthesize(tsndfOptions{
 		Style:  "slush",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.95,
 		Seed:   42,

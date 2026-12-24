@@ -51,7 +51,7 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexStuccoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexStuccoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexStuccoPreset), "stucco material `preset` ("+strings.Join(mediatexthatch.ListTexStuccoPresets(), ", ")+"), or one that writes five square maps in the -o directory: lime-stucco (troweled Mediterranean lime stucco), sunbaked-adobe (sun-baked adobe plaster) or peeling (peeling painted colonial wall)")
+	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexStuccoPreset), "stucco material `preset` ("+strings.Join(mediatexthatch.ListTexStuccoPresets(), ", ")+"), or one that writes five maps in the -o directory: lime-stucco (troweled Mediterranean lime stucco), sunbaked-adobe (sun-baked adobe plaster) or peeling (peeling painted colonial wall)")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexStuccoMode), "primary output channel `mode` ("+strings.Join(mediatexthatch.ListTexStuccoModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexthatch.DefaultTexStuccoScale, fmt.Sprintf("spatial pattern repeat `scale` (%g..%g)", mediatexthatch.MinTexStuccoScale, mediatexthatch.MaxTexStuccoScale))
 	fs.Float64Var(&trowel, "trowel", mediatexthatch.DefaultTexStuccoTrowelStrength, fmt.Sprintf("hand-trowel sweep relief `strength` (%g..%g)", mediatexthatch.MinTexStuccoTrowelStrength, mediatexthatch.MaxTexStuccoTrowelStrength))
@@ -81,12 +81,9 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 					return clikit.Usagef("-%s does not apply to -preset %s", name, key)
 				}
 			}
-			size := tstcwDefaultSize
+			size := &clikit.Size{W: tstcwDefaultSize, H: tstcwDefaultSize}
 			if set["size"] {
-				if width != height {
-					return clikit.Usagef("-size takes one number, N, with -preset %s, whose maps are square", key)
-				}
-				size = width
+				size.W, size.H = width, height
 			}
 			return tstcwRun(a, set, strings.TrimSpace(out), key, size, repeat, tint, weathering, seed, asJSON)
 		}

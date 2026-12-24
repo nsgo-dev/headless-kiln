@@ -42,7 +42,8 @@ type tslrcRGB struct {
 
 type tslrcConfig struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -62,7 +63,8 @@ type tslrcOutputs struct {
 type tslrcReport struct {
 	Out              string       `json:"out"`
 	Style            string       `json:"style"`
-	Size             int          `json:"size"`
+	Size             int          `json:"size,omitempty"`
+	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
 	Tint             string       `json:"tint,omitempty"`
 	Wear             float64      `json:"wear"`
@@ -109,7 +111,6 @@ func tslrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -119,7 +120,7 @@ func tslrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
 	fs.StringVar(&style, "style", tslrcDefaultStyle, "photovoltaic solar panel `style` ("+strings.Join(tslrcStyles, ", ")+")")
-	fs.IntVar(&size, "size", tslrcDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tslrcMinSize, tslrcMaxSize))
+	size := clikit.SizeVar(fs, tslrcDefaultSize, tslrcMinSize, tslrcMaxSize)
 	fs.IntVar(&repeat, "repeat", tslrcDefaultRepeat, fmt.Sprintf("solar cell grid `repeats` per tile (%d..%d)", tslrcMinRepeat, tslrcMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint override for the photovoltaic wafer palette")
 	fs.Float64Var(&wear, "wear", tslrcDefaultWear, fmt.Sprintf("surface dust, micro-scratches, and glass hazing `amount` (%g..%g)", tslrcMinWear, tslrcMaxWear))
@@ -139,8 +140,8 @@ func tslrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tslrcIsValidStyle(style) {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tslrcStyles, ", "), style)
 		}
-		if size < tslrcMinSize || size > tslrcMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tslrcMinSize, tslrcMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tslrcMinRepeat || repeat > tslrcMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tslrcMinRepeat, tslrcMaxRepeat, repeat)
@@ -166,7 +167,8 @@ func tslrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		cfg := tslrcConfig{
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    normHex,
 			HasTint: hasTint,
@@ -186,7 +188,7 @@ func tslrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Out, report.Size, report.Size, report.Style, report.Repeat,
+				report.Out, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -265,8 +267,8 @@ func tslrcGenerateFiles(out string, cfg tslrcConfig) (tslrcReport, error) {
 }
 
 func tslrcSynthesize(cfg tslrcConfig) tslrcMaps {
-	n := cfg.Size
-	total := n * n
+	w, h := cfg.Width, cfg.Height
+	total := w * h
 	seedU := uint64(cfg.Seed) ^ 0x6a09e667f3bcc908
 
 	heights := make([]float64, total)
@@ -276,10 +278,10 @@ func tslrcSynthesize(cfg tslrcConfig) tslrcMaps {
 	roughBuf := make([]float64, total)
 	aoBuf := make([]float64, total)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 			var s tslrcSample
 			switch cfg.Style {
 			case "satellite":
@@ -290,7 +292,7 @@ func tslrcSynthesize(cfg tslrcConfig) tslrcMaps {
 				s = tslrcEvalMono(u, v, cfg, seedU)
 			}
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = tslrcClamp01(s.height)
 			tiltXBuf[idx] = s.tiltX
 			tiltYBuf[idx] = s.tiltY
@@ -300,11 +302,11 @@ func tslrcSynthesize(cfg tslrcConfig) tslrcMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.4
 	switch cfg.Style {
@@ -313,36 +315,32 @@ func tslrcSynthesize(cfg tslrcConfig) tslrcMaps {
 	case "thinfilm":
 		normalStrength = 2.1
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.70 {
-		gradScale = 0.70
-	}
-	if gradScale > 4.5 {
-		gradScale = 4.5
-	}
+	// Each axis spans one tile, so the slope along it scales with that axis's side.
+	gradScaleX := min(max(normalStrength*(float64(w)/512.0), 0.70), 4.5)
+	gradScaleY := min(max(normalStrength*(float64(h)/512.0), 0.70), 4.5)
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + tiltXBuf[idx]*0.32
 			ny := -dy + tiltYBuf[idx]*0.32
@@ -388,7 +386,7 @@ func tslrcSynthesize(cfg tslrcConfig) tslrcMaps {
 	invTotal := 1.0 / float64(total)
 	seamDiff := tslrcSeamlessEdgeDiff(albedoImg)
 
-	return tslrcMaps{
+	maps := tslrcMaps{
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,
@@ -396,7 +394,7 @@ func tslrcSynthesize(cfg tslrcConfig) tslrcMaps {
 		height:    heightImg,
 		report: tslrcReport{
 			Style:            cfg.Style,
-			Size:             cfg.Size,
+			Resolution:       [2]int{cfg.Width, cfg.Height},
 			Repeat:           cfg.Repeat,
 			Tint:             cfg.Tint,
 			Wear:             cfg.Wear,
@@ -407,6 +405,10 @@ func tslrcSynthesize(cfg tslrcConfig) tslrcMaps {
 			SeamlessEdgeDiff: seamDiff,
 		},
 	}
+	if w == h {
+		maps.report.Size = w
+	}
+	return maps
 }
 
 // tslrcEvalMono synthesizes deep cobalt-indigo monocrystalline silicon wafers with

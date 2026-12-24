@@ -119,7 +119,8 @@ func TestTexStuccoWallSeamlessAndDeterministic(t *testing.T) {
 	for _, style := range tstcwStyles {
 		opts := tstcwOptions{
 			Style:  style,
-			Size:   96,
+			Width:  96,
+			Height: 96,
 			Repeat: 3,
 			Wear:   0.45,
 			Seed:   77,
@@ -151,12 +152,12 @@ func TestTexStuccoWallSeamlessAndDeterministic(t *testing.T) {
 		}
 
 		// Verify horizontal and vertical wrap continuity against adjacent interior step.
-		lrEdge := tstcwMeanColDiff(m1.Height, 0, opts.Size-1)
+		lrEdge := tstcwMeanColDiff(m1.Height, 0, opts.Width-1)
 		lrInterior := tstcwMeanColDiff(m1.Height, 0, 1)
 		if math.Abs(lrEdge-lrInterior) > 8.0 {
 			t.Fatalf("style %s: horizontal wrap discontinuity edge=%.2f interior=%.2f", style, lrEdge, lrInterior)
 		}
-		tbEdge := tstcwMeanRowDiff(m1.Height, 0, opts.Size-1)
+		tbEdge := tstcwMeanRowDiff(m1.Height, 0, opts.Height-1)
 		tbInterior := tstcwMeanRowDiff(m1.Height, 0, 1)
 		if math.Abs(tbEdge-tbInterior) > 8.0 {
 			t.Fatalf("style %s: vertical wrap discontinuity edge=%.2f interior=%.2f", style, tbEdge, tbInterior)
@@ -171,7 +172,8 @@ func TestTexStuccoWallWearTintRepeatAndTextOutput(t *testing.T) {
 	// Wear variation on peeling style: high wear exposes more rough grey under-plaster (higher roughness, lower height).
 	lowWear, err := tstcwSynthesize(tstcwOptions{
 		Style:  "peeling",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.05,
 		Seed:   42,
@@ -181,7 +183,8 @@ func TestTexStuccoWallWearTintRepeatAndTextOutput(t *testing.T) {
 	}
 	highWear, err := tstcwSynthesize(tstcwOptions{
 		Style:  "peeling",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.95,
 		Seed:   42,
@@ -201,7 +204,8 @@ func TestTexStuccoWallWearTintRepeatAndTextOutput(t *testing.T) {
 	// Tint variation shifts color channels cleanly.
 	blueTinted, err := tstcwSynthesize(tstcwOptions{
 		Style:  "mediterranean",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 3,
 		Tint:   "#3B78C4",
 		Wear:   0.2,
@@ -212,7 +216,8 @@ func TestTexStuccoWallWearTintRepeatAndTextOutput(t *testing.T) {
 	}
 	untinted, err := tstcwSynthesize(tstcwOptions{
 		Style:  "mediterranean",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 3,
 		Wear:   0.2,
 		Seed:   42,
@@ -248,6 +253,20 @@ func TestTexStuccoWallWearTintRepeatAndTextOutput(t *testing.T) {
 	}
 }
 
+func TestTexStuccoWallNonSquare(t *testing.T) {
+	outDir := filepath.Join(t.TempDir(), "wall")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-size", "64x32"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
+	}
+	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		img := tstcwReadNRGBA(t, filepath.Join(outDir, name))
+		if b := img.Bounds(); b.Dx() != 64 || b.Dy() != 32 {
+			t.Errorf("%s is %dx%d, want 64x32", name, b.Dx(), b.Dy())
+		}
+	}
+}
+
 func TestTexStuccoWallCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "err_out")
 
@@ -263,7 +282,6 @@ func TestTexStuccoWallCLIValidation(t *testing.T) {
 		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-weathering", "1.5"},
 		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-tint", "not-a-color"},
 		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-tint", "#12345"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-size", "64x32"},
 		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-mode", "normal"},
 		{"gen", "tex", "stucco", "-preset", "peeling", "-o", outDir, "-out-normal", filepath.Join(outDir, "n.png")},
 		{"gen", "tex", "stucco", "-o", filepath.Join(outDir, "a.png"), "-repeat", "2"},
