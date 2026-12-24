@@ -5568,7 +5568,7 @@ kiln dock [flags]
 | `-scale factor` | `1` | uniform scale factor applied to the generated asset |
 | `-seed seed` | `1` | deterministic RNG seed for plank and prop variations |
 | `-theme theme` | `wooden` | material theme: wooden, industrial, medieval, coastal |
-| `-type type` | `pier` | waterfront asset type: pier, dock-l, boathouse, lighthouse, crane, buoy, bollard-row |
+| `-type type` | `pier` | waterfront asset type: pier, dock-l, boathouse, lighthouse, crane, buoy, bollard-row; kiln gen mesh lighthouse makes a standalone parametric lighthouse tower |
 | `-water-depth metres` | `2.5` | piling/foundation submersion depth below waterline Y=0 in metres |
 | `-width metres` | `3.2` | structure width along X (or base diameter reference) in metres |
 
@@ -7905,7 +7905,7 @@ kiln trainstation [flags]
 
 ## kiln lighthouse
 
-Generate procedural coastal lighthouse, Fresnel lens lantern room and foghorn station prop assets.
+Generate procedural coastal lighthouse, Fresnel lens lantern room, foghorn station and maritime navigation assets (bell buoys, sea walls, lifeboat davits, harbor cranes, anchor monuments and coastal headlands).
 
 ```sh
 kiln lighthouse [flags]
@@ -7919,8 +7919,8 @@ kiln lighthouse [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched coastal lighthouse lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `maine-striped` | material and lighting style: maine-striped, atlantic-stone, nordic-red, storm-weathered |
-| `-type preset` | `beacon-tower` | lighthouse prop preset: beacon-tower, fresnel-lantern, foghorn-shed, keeper-desk, lifeboat-davit, mooring-bollard, channel-buoy, coastal-station |
+| `-style style` | `maine-striped` | material and lighting style: maine-striped, atlantic-stone, nordic-red, storm-weathered, or with the coastal kit types new-england, nordic-stone, weathered-iron, storm-beacon (default new-england) |
+| `-type preset` | `beacon-tower` | lighthouse prop preset: beacon-tower, fresnel-lantern, foghorn-shed, keeper-desk, lifeboat-davit, mooring-bollard, channel-buoy, coastal-station, or one of the coastal kit types lighthouse-tower, granite-foghorn-shed, buoy-bell, sea-wall, gooseneck-davit, harbor-crane, anchor-monument, coastal-headland; kiln gen mesh lighthouse makes a single parametric lighthouse tower |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln pharmacy
@@ -9026,7 +9026,7 @@ kiln helipad [flags]
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with style-matched rooftop helipad lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-style style` | `rooftop-civil` | material and lighting style: rooftop-civil, hospital-medevac, military-olive, offshore-deck |
-| `-type preset` | `landing-deck` | helipad prop preset: landing-deck, windsock-mast, fuel-bowser, foam-cannon, beacon-array, control-kiosk, safety-net-rail, rooftop-helipad |
+| `-type preset` | `landing-deck` | helipad prop preset: landing-deck, windsock-mast, fuel-bowser, foam-cannon, beacon-array, control-kiosk, safety-net-rail, rooftop-helipad; kiln gen mesh helipad makes parametric landing pads and elevated landing deck platforms |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln tannery
@@ -12559,26 +12559,6 @@ kiln gym [flags]
 | `-style style` | `oldschool-boxing` | visual style: oldschool-boxing, modern-chrome, neon-crossfit, underground-iron |
 | `-type preset` | `boxing-ring` | gym preset: boxing-ring, squat-rack, treadmill, dumbbell-rack, punching-bag, bench-press, locker-bank, fitness-studio |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln harbor
-
-Generate procedural coastal lighthouse, cliff beacon and maritime navigation assets (lighthouse towers, foghorn sheds, bell buoys, sea walls, lifeboat davits, harbor cranes, anchor monuments and coastal headlands).
-
-```sh
-kiln harbor [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with coastal lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural coastal variations |
-| `-style style` | `new-england` | coastal material style: new-england, nordic-stone, weathered-iron, storm-beacon |
-| `-type preset` | `lighthouse-tower` | harbor preset: lighthouse-tower, foghorn-shed, buoy-bell, sea-wall, lifeboat-davit, harbor-crane, anchor-monument, coastal-headland |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln hull
 
