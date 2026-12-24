@@ -27,7 +27,7 @@ const (
 	shrinkAboveSurface = 4
 )
 
-// Shrinkwrap is the Shrinkwrap modifier, as Blender's evaluated meshes show it, in the target's space against the triangles Blender draws the target's faces with. Nearest Vertex takes the closest target vertex, Nearest Surface Point the closest point of the target's surface; Project casts a line from the vertex along the chosen axes of the object, combined into one direction, or along its normal with none, and takes the closest hit forwards or backwards as the directions allow, skipping faces culled as seen along each way (the backward way culling the other side with Invert Cull) and hits farther than the limit, and the auxiliary target's triangles count as the target's. A vertex with no hit stays put. On Surface puts it at the hit point moved the offset towards where it was; Outside Surface the offset to the outside of the hit face; Inside and Outside leave a vertex already the offset inside or outside of it, and put the others the offset inside or outside; Above Surface moves it from the hit point the offset along the target's vertex normals there. The vertex group weight blends each vertex between where it was and where it goes.
+// Shrinkwrap is the Shrinkwrap modifier, as Blender's evaluated meshes show it, in the target's space against the triangles Blender draws the target's faces with. Nearest Vertex takes the closest target vertex, Nearest Surface Point the closest point of the target's surface, Target Normal Project the closest point whose interpolated vertex normal points at the vertex (see targetNormal); Project casts a line from the vertex along the chosen axes of the object, combined into one direction, or along its normal with none, and takes the closest hit forwards or backwards as the directions allow, skipping faces culled as seen along each way (the backward way culling the other side with Invert Cull) and hits farther than the limit, and the auxiliary target's triangles count as the target's. A vertex with no hit stays put. On Surface puts it at the hit point moved the offset towards where it was; Outside Surface the offset to the outside of the hit face; Inside and Outside leave a vertex already the offset inside or outside of it, and put the others the offset inside or outside; Above Surface moves it from the hit point the offset along the target's vertex normals interpolated there when every face of the target is flat-shaded, and along the normal of the face it hit when any is smooth, sharp edges or not, whichever the method. The vertex group weight blends each vertex between where it was and where it goes.
 func Shrinkwrap(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	return Wrap(o, m, ShrinkwrapSettings{
@@ -55,8 +55,8 @@ func Wrap(o *blend.Object, m *blend.Mesh, s ShrinkwrapSettings) (*blend.Mesh, er
 	}
 	kind, opts, mode := s.Kind, s.Opts, s.Mode
 	switch {
-	case kind != shrinkNearestSurface && kind != shrinkProject && kind != shrinkNearestVertex:
-		return nil, errors.New("the target normal projection is not evaluated")
+	case kind != shrinkNearestSurface && kind != shrinkProject && kind != shrinkNearestVertex && kind != shrinkTargetNormal:
+		return nil, errors.New("an unknown wrap method is not evaluated")
 	case kind == shrinkProject && s.Subsurf > 0:
 		return nil, errors.New("subdivision levels on a projection are not evaluated")
 	case hasModifiers(target):
@@ -72,6 +72,9 @@ func Wrap(o *blend.Object, m *blend.Mesh, s ShrinkwrapSettings) (*blend.Mesh, er
 		surf.add(aux.Mesh, auxTo)
 	}
 	surf.build()
+	if kind == shrinkTargetNormal {
+		surf.addOpen(target.Mesh, blend.Identity())
+	}
 	offset := s.Offset
 	weights := groupWeights(o, m, s.Group, opts&shrinkInvertGroup != 0)
 	var axis [3]float64
@@ -90,7 +93,8 @@ func Wrap(o *blend.Object, m *blend.Mesh, s ShrinkwrapSettings) (*blend.Mesh, er
 	if l := s.Limit; l > 0 {
 		limit = l
 	}
-	return movedBy(m, func(ps [][3]float32) func(int, [3]float64) [3]float64 {
+	var failed error
+	moved := movedBy(m, func(ps [][3]float32) func(int, [3]float64) [3]float64 {
 		var normals [][3]float32
 		if kind == shrinkProject && axis == [3]float64{} {
 			nm := *m
@@ -114,6 +118,14 @@ func Wrap(o *blend.Object, m *blend.Mesh, s ShrinkwrapSettings) (*blend.Mesh, er
 				hit = surf.verts[j]
 			case shrinkNearestSurface:
 				hit, tri = surf.nearest(q)
+			case shrinkTargetNormal:
+				var err error
+				if hit, tri, err = surf.targetNormal(q); err != nil {
+					if failed == nil {
+						failed = err
+					}
+					return p
+				}
 			default:
 				d := axis
 				if d == [3]float64{} {
@@ -153,11 +165,15 @@ func Wrap(o *blend.Object, m *blend.Mesh, s ShrinkwrapSettings) (*blend.Mesh, er
 			case mode == shrinkOutsideSurf:
 				out = add(hit, scale3(away, offset*side))
 			default:
-				out = add(hit, scale3(surf.smoothNormal(tri, hit), offset))
+				out = add(hit, scale3(surf.aboveNormal(tri, hit), offset))
 			}
 			return lerp3(p, from.Point(out), w)
 		}
-	}), nil
+	})
+	if failed != nil {
+		return nil, failed
+	}
+	return moved, nil
 }
 
 // hasModifiers says whether o has a modifier on in the viewport, which would change the surface Blender wraps to.
@@ -175,6 +191,12 @@ type triSurface struct {
 	tree    *bvh
 	vtree   *bvh
 	normals [][3]float64
+	// pnormals is the normal of the face each triangle cuts, and flat says whether every face of the mesh it came from is flat-shaded.
+	pnormals [][3]float64
+	flat     []bool
+	// open and otree are the open edges a target normal projection keeps its distance from, and a bounding volume hierarchy over them, nil for the other methods.
+	open  [][2][3]float64
+	otree *bvh
 }
 
 func newTriSurface(m *blend.Mesh, at blend.Mat4) *triSurface {
@@ -195,9 +217,14 @@ func (s *triSurface) add(m *blend.Mesh, at blend.Mat4) {
 		}
 		s.vnorms = append(s.vnorms, n)
 	}
+	fn := m.FaceNormals()
+	flat := len(m.SharpFaces) > 0 && !slices.Contains(m.SharpFaces, false)
 	for f := range m.Faces() {
+		pn := unit(at.Normal(f64(fn[f])))
 		for _, t := range m.Triangles(f) {
 			s.tris = append(s.tris, [3]int32{base + m.CornerVerts[t[0]], base + m.CornerVerts[t[1]], base + m.CornerVerts[t[2]]})
+			s.pnormals = append(s.pnormals, pn)
+			s.flat = append(s.flat, flat)
 		}
 	}
 }
@@ -238,6 +265,17 @@ func (s *triSurface) smoothNormal(tri int, p [3]float64) [3]float64 {
 		n = add(n, scale3(s.vnorms[t[k]], u[k]))
 	}
 	return unit(n)
+}
+
+// aboveNormal returns the direction Above Surface moves a vertex from point p of triangle tri: the vertex normals interpolated at p on a target all of whose faces are flat, and the normal of tri's face on any other, as Blender's evaluated meshes show it for every method (the inverse of what the faces' shading would suggest).
+func (s *triSurface) aboveNormal(tri int, p [3]float64) [3]float64 {
+	if tri < 0 {
+		return [3]float64{}
+	}
+	if s.flat[tri] {
+		return s.smoothNormal(tri, p)
+	}
+	return s.pnormals[tri]
 }
 
 // nearestVertex returns the vertex closest to p, -1 for none.
