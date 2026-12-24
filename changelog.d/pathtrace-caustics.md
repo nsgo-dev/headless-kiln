@@ -9,4 +9,4 @@
 
 ### Fixed
 
-- `kiln navmesh -engine nsgo` lists one area per polygon in `<stem>.navmesh.areas.json`, as NSGo Game's `Mesh.NavMesh` now builds one polygon per file polygon rather than per triangle (#2770 by @houko)
+- `kiln navmesh -engine nsgo` lists one area per polygon, as NSGo Game's `Mesh.NavMesh` now builds one polygon per file polygon rather than per triangle (#2770 by @houko)
