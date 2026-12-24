@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func TestTexWoodgrainCLIAllPresetsAndPBRMaps(t *testing.T) {
+func TestTexWoodTimberCLIAllPresetsAndPBRMaps(t *testing.T) {
 	meanLuma := make(map[string]float64)
 	meanRough := make(map[string]float64)
 
@@ -21,7 +21,7 @@ func TestTexWoodgrainCLIAllPresetsAndPBRMaps(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "woodgrain",
+				"gen", "tex", "wood", "-pattern", "timber",
 				"-o", out,
 				"-preset", preset,
 				"-size", "64",
@@ -91,7 +91,7 @@ func TestTexWoodgrainCLIAllPresetsAndPBRMaps(t *testing.T) {
 	}
 }
 
-func TestTexWoodgrainDeterminismAndSeedVariation(t *testing.T) {
+func TestTexWoodTimberDeterminismAndSeedVariation(t *testing.T) {
 	dir1 := t.TempDir()
 	dir2 := t.TempDir()
 	dir3 := t.TempDir()
@@ -99,7 +99,7 @@ func TestTexWoodgrainDeterminismAndSeedVariation(t *testing.T) {
 	runOne := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "woodgrain",
+			"gen", "tex", "wood", "-pattern", "timber",
 			"-o", out,
 			"-preset", "walnut",
 			"-size", "64",
@@ -145,7 +145,7 @@ func TestTexWoodgrainDeterminismAndSeedVariation(t *testing.T) {
 	}
 }
 
-func TestTexWoodgrainFlagsAffectOutput(t *testing.T) {
+func TestTexWoodTimberFlagsAffectOutput(t *testing.T) {
 	spec := txwgPresets["oak"]
 
 	lowVarnish := txwgSynthesize(txwgOptions{
@@ -172,7 +172,7 @@ func TestTexWoodgrainFlagsAffectOutput(t *testing.T) {
 	}
 }
 
-func TestTexWoodgrainOutputPathPrefixAndAlbedoSuffix(t *testing.T) {
+func TestTexWoodTimberOutputPathPrefixAndAlbedoSuffix(t *testing.T) {
 	dir := t.TempDir()
 
 	// Prefix without .png extension.
@@ -190,7 +190,7 @@ func TestTexWoodgrainOutputPathPrefixAndAlbedoSuffix(t *testing.T) {
 	}
 }
 
-func TestTexWoodgrainCLIValidationErrors(t *testing.T) {
+func TestTexWoodTimberCLIValidationErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out.png")
 
@@ -198,17 +198,17 @@ func TestTexWoodgrainCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"gen", "tex", "woodgrain", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "woodgrain", "-o", out, "extra", "-json"}},
-		{"bad-preset", []string{"gen", "tex", "woodgrain", "-o", out, "-preset", "bamboo", "-json"}},
-		{"small-size", []string{"gen", "tex", "woodgrain", "-o", out, "-size", "8", "-json"}},
-		{"large-size", []string{"gen", "tex", "woodgrain", "-o", out, "-size", "8192", "-json"}},
-		{"low-rings", []string{"gen", "tex", "woodgrain", "-o", out, "-rings", "0.5", "-json"}},
-		{"high-rings", []string{"gen", "tex", "woodgrain", "-o", out, "-rings", "99", "-json"}},
-		{"neg-knots", []string{"gen", "tex", "woodgrain", "-o", out, "-knots", "-1", "-json"}},
-		{"too-many-knots", []string{"gen", "tex", "woodgrain", "-o", out, "-knots", "7", "-json"}},
-		{"low-varnish", []string{"gen", "tex", "woodgrain", "-o", out, "-varnish", "-0.1", "-json"}},
-		{"high-varnish", []string{"gen", "tex", "woodgrain", "-o", out, "-varnish", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "wood", "-pattern", "timber", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "extra", "-json"}},
+		{"bad-preset", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-preset", "bamboo", "-json"}},
+		{"small-size", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-size", "8", "-json"}},
+		{"large-size", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-size", "8192", "-json"}},
+		{"low-rings", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-rings", "0.5", "-json"}},
+		{"high-rings", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-rings", "99", "-json"}},
+		{"neg-knots", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-knots", "-1", "-json"}},
+		{"too-many-knots", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-knots", "7", "-json"}},
+		{"low-varnish", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-varnish", "-0.1", "-json"}},
+		{"high-varnish", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-varnish", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -230,5 +230,27 @@ func TestTexWoodgrainCLIValidationErrors(t *testing.T) {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})
+	}
+}
+
+func TestTexWoodTimberWxH(t *testing.T) {
+	prefix := filepath.Join(t.TempDir(), "beam")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "tex", "wood", "-pattern", "timber", "-size", "64x32", "-o", prefix}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit=%d, stderr=%s", code, stderr.String())
+	}
+	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_height.png", "_ao.png"} {
+		f, err := os.Open(prefix + suffix)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := png.DecodeConfig(f)
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Width != 64 || cfg.Height != 32 {
+			t.Errorf("%s is %dx%d, want 64x32", suffix, cfg.Width, cfg.Height)
+		}
 	}
 }

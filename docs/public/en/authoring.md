@@ -220,6 +220,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex roof` | `texroofing` and `texslateroof` |
 | `gen tex barkbirch` | `texbirch` |
 | `gen tex scale` | `texscales` and `texscalesarmor` |
+| `gen tex wood` | `texwoodgrain` and `texwoodplank` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

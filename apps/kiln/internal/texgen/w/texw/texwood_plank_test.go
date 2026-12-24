@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestTexWoodPlankCLIOperations(t *testing.T) {
+func TestTexWoodPlankLayoutsCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outAlbedo := filepath.Join(dir, "plank_albedo.png")
 	outHeight := filepath.Join(dir, "plank_height.png")
@@ -18,14 +18,14 @@ func TestTexWoodPlankCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "woodplank",
+		"gen", "tex", "wood",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "staggered",
 		"-mode", "albedo",
-		"-rows", "6",
-		"-cols", "3",
-		"-gap", "0.03",
+		"-planks-y", "6",
+		"-planks-x", "3",
+		"-seam", "0.03",
 		"-bevel", "0.025",
 		"-grain", "1.2",
 		"-knots", "0.5",
@@ -40,7 +40,7 @@ func TestTexWoodPlankCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex woodplank exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex wood -pattern staggered exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc twdpResult
@@ -79,45 +79,50 @@ func TestTexWoodPlankCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "woodplank",
+		"gen", "tex", "wood",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "chevron",
 		"-mode", "roughness",
 		"-o", outChevron,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex woodplank chevron exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex wood -pattern staggered chevron exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outChevron) || !strings.Contains(stdout.String(), "pattern=chevron") || !strings.Contains(stdout.String(), "mode=roughness") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
 	}
 }
 
-func TestTexWoodPlankCLIUsageErrors(t *testing.T) {
+func TestTexWoodPlankLayoutsCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"gen", "tex", "woodplank"},
-		{"gen", "tex", "woodplank", "extra-arg", "-o", outPath},
-		{"gen", "tex", "woodplank", "-pattern", "unknown", "-o", outPath},
-		{"gen", "tex", "woodplank", "-mode", "unknown", "-o", outPath},
-		{"gen", "tex", "woodplank", "-width", "0", "-o", outPath},
-		{"gen", "tex", "woodplank", "-width", "8192", "-o", outPath},
-		{"gen", "tex", "woodplank", "-height", "0", "-o", outPath},
-		{"gen", "tex", "woodplank", "-height", "8192", "-o", outPath},
-		{"gen", "tex", "woodplank", "-rows", "0", "-o", outPath},
-		{"gen", "tex", "woodplank", "-rows", "128", "-o", outPath},
-		{"gen", "tex", "woodplank", "-cols", "0", "-o", outPath},
-		{"gen", "tex", "woodplank", "-cols", "64", "-o", outPath},
-		{"gen", "tex", "woodplank", "-gap", "-0.01", "-o", outPath},
-		{"gen", "tex", "woodplank", "-gap", "0.25", "-o", outPath},
-		{"gen", "tex", "woodplank", "-bevel", "-0.01", "-o", outPath},
-		{"gen", "tex", "woodplank", "-bevel", "0.25", "-o", outPath},
-		{"gen", "tex", "woodplank", "-grain", "-0.1", "-o", outPath},
-		{"gen", "tex", "woodplank", "-grain", "2.5", "-o", outPath},
-		{"gen", "tex", "woodplank", "-knots", "-0.1", "-o", outPath},
-		{"gen", "tex", "woodplank", "-knots", "1.5", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered"},
+		{"gen", "tex", "wood", "-pattern", "staggered", "extra-arg", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-preset", "oak", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-rings", "10", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-heightmap", "-mode", "mask", "-o", outPath},
+		{"gen", "tex", "wood", "-mode", "height", "-o", outPath},
+		{"gen", "tex", "wood", "-nails", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-width", "0", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-height", "0", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-planks-y", "0", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-planks-y", "128", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-planks-x", "0", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-planks-x", "64", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-seam", "-0.01", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-seam", "0.25", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-bevel", "-0.01", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-bevel", "0.25", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-grain", "-0.1", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-grain", "2.5", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-knots", "-0.1", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-knots", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
