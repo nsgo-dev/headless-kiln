@@ -14,7 +14,7 @@ import (
 func TestDeform2MatchesBlender(t *testing.T) {
 	sc, golden := loadDeformFixture(t, "deform2_b52")
 	reported := map[string]string{
-		"ShrinkTargetNormal": "target normal projection",
+		"ShrinkTargetNormal": "target normal projection of a vertex",
 	}
 	seen := 0
 	for _, o := range sc.Objects {
