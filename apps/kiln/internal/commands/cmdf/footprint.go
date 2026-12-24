@@ -58,11 +58,18 @@ type footprintEntry struct {
 	Requires     []string        `json:"requires,omitempty"`
 	Forbids      []string        `json:"forbids,omitempty"`
 	Adjacent     []string        `json:"adjacent,omitempty"`
+	Entrances    []footprintGate `json:"entrances,omitempty"`
 	Width        int             `json:"width"`
 	Height       int             `json:"height"`
 	Covered      int             `json:"covered"`
 	Doors        []footprintDoor `json:"doors,omitempty"`
 	OriginOffset [2]float64      `json:"originOffset"`
+}
+
+// footprintGate is an entrance of the footprint, by mask cell, and the tags its cell must have.
+type footprintGate struct {
+	Cell     [2]int   `json:"cell"`
+	Requires []string `json:"requires,omitempty"`
 }
 
 type footprintDoor struct {
@@ -97,7 +104,7 @@ func footprintDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&adjacent, "adjacent", "", "comma-separated `tags` each of which some cell next to the footprint must have, such as road")
 	fs.StringVar(&tagsPath, "tags", "", "YAML `file` mapping footprint names to more requires, forbids and adjacent tags, such as 'barn: {forbids: [water]}'")
 	fs.StringVar(&doorNames, "doors", defaultDoorNames, "comma-separated node name `globs`, matched case-insensitively, that mark a door or entrance; empty finds none")
-	fs.StringVar(&o.DoorTag, "door-tag", o.DoorTag, "adjacent `tag` a model with a door asks of the cells next to it; empty adds none")
+	fs.StringVar(&o.DoorTag, "door-tag", o.DoorTag, "`tag` the entrance cell in front of each door must have; empty asks none")
 	fs.BoolVar(&sprite, "sprite", false, "inputs are PNG sprites: a pixel at least half opaque covers its cell")
 	fs.IntVar(&spriteCell, "sprite-cell", 16, "sprite `pixels` per cell")
 	fs.IntVar(&spriteBase, "sprite-base", 0, "count only the bottom `rows` of sprite pixels, the base of a side or three-quarter view sprite (default 0, every row)")
@@ -303,6 +310,9 @@ func footprintReport(in string, res *footprint.Result) footprintEntry {
 	}
 	e.Mask, e.Pivot, e.Rotations = f.Mask, [2]int{f.Pivot.X, f.Pivot.Y}, f.Rotations
 	e.Requires, e.Forbids, e.Adjacent = f.Requires, f.Forbids, f.Adjacent
+	for _, g := range f.Entrances {
+		e.Entrances = append(e.Entrances, footprintGate{Cell: [2]int{g.Cell.X, g.Cell.Y}, Requires: g.Requires})
+	}
 	e.Width, e.Height, e.Covered, e.OriginOffset = res.Width, res.Height, res.Covered, res.OriginOffset
 	for _, d := range res.Doors {
 		e.Doors = append(e.Doors, footprintDoor{Name: d.Name, Cell: [2]int{d.Cell.X, d.Cell.Y}, Front: [2]int{d.Front.X, d.Front.Y}, Enclosed: d.Enclosed})

@@ -1,4 +1,4 @@
-// Package voxworld turns a grid of coloured voxels into an NSGo Game voxel world: a version 1 pkg/voxel WorldDoc (`*.voxel.yaml`) with one block type per colour, and one NSGo resource material file per MaterialID that gives the game the colours a WorldDoc cannot hold, since voxel.BlockDoc has no colour field: https://github.com/nsgo-dev/nsgo-game/issues/4155
+// Package voxworld turns a grid of coloured voxels into an NSGo Game voxel world: a version 1 pkg/voxel WorldDoc (`*.voxel.yaml`) with one block type per colour, each block carrying its colour, and one NSGo resource material file per MaterialID with its metal, glass or emission settings, which the world lists by path.
 //
 // The grid is in Kiln's axes, which are NSGo Game's: right-handed, Y up. Cell (x, y, z) becomes block (x, y, z), so the grid's minimum corner sits at the world origin and the world spans [0, Size) blocks along each axis. A MagicaVoxel model is Z up; sceneboids.ReadVoxGrid already turns it Y up.
 package voxworld
@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,6 +57,8 @@ type Options struct {
 	Names []string
 	// NonSolid lists the sRGB colours whose blocks are nonSolid. Every colour must match a swatch some voxel uses.
 	NonSolid [][3]uint8
+	// MaterialsDir is the slash path of the directory holding the material files, relative to the world file's directory, such as "crate.materials"; the world's materials list names each MaterialID's file in it. Empty lists none.
+	MaterialsDir string
 }
 
 // Block describes one block type of the world.
@@ -167,7 +170,7 @@ func Build(g *voxwrite.Grid, opts Options) (*Result, error) {
 			name += "_" + strconv.Itoa(int(id))
 		}
 		names[name] = true
-		b := voxel.BlockDoc{ID: id, Name: name, MaterialID: uint32(id)}
+		b := voxel.BlockDoc{ID: id, Name: name, MaterialID: uint32(id), Color: "#" + hex}
 		switch s.Material.Kind {
 		case voxwrite.Glass:
 			b.Transparent = true
@@ -231,13 +234,18 @@ func Build(g *voxwrite.Grid, opts Options) (*Result, error) {
 		}
 	}
 	rep.Chunks = len(doc.Chunks)
-	if err := voxel.Validate(doc); err != nil {
-		return nil, fmt.Errorf("voxworld: %w", err)
-	}
 
 	mats, err := materials(g, ids, counts, doc, by)
 	if err != nil {
 		return nil, err
+	}
+	if opts.MaterialsDir != "" {
+		for _, m := range mats {
+			doc.Materials = append(doc.Materials, voxel.MaterialDoc{ID: m.ID, Path: path.Join(opts.MaterialsDir, FileName(m.ID))})
+		}
+	}
+	if err := voxel.Validate(doc); err != nil {
+		return nil, fmt.Errorf("voxworld: %w", err)
 	}
 	rep.Materials = len(mats)
 	return &Result{Doc: doc, Materials: mats, Report: rep}, nil
@@ -284,12 +292,12 @@ func encodeRuns(blocks []voxel.BlockID) []string {
 	return runs
 }
 
-// materials returns one material per MaterialID the palette uses, in ID order. A material groups blocks of one kind under ByKind and takes their voxel-weighted mean colour in linear light, since one material has one colour.
+// materials returns one material per MaterialID the palette uses, in ID order, white since each block carries its own colour. A material groups blocks of one kind under ByKind and takes their voxel-weighted mean settings, and an emitter material their mean emission colour in linear light, since one material has one.
 func materials(g *voxwrite.Grid, ids []voxel.BlockID, counts []int, doc *voxel.WorldDoc, by MaterialBy) ([]Material, error) {
 	type acc struct {
 		name         string
 		kind         voxwrite.Kind
-		col, emit    [3]float64
+		emit         [3]float64
 		w            float64
 		metal, rough float64
 		trans, ior   float64
@@ -315,7 +323,6 @@ func materials(g *voxwrite.Grid, ids []voxel.BlockID, counts []int, doc *voxel.W
 		m := s.Material
 		a.w += w
 		for c := range 3 {
-			a.col[c] += w * lin[c]
 			if m.Kind == voxwrite.Emit {
 				a.emit[c] += w * lin[c] * min(1, max(0, m.Emit))
 			}
@@ -337,7 +344,6 @@ func materials(g *voxwrite.Grid, ids []voxel.BlockID, counts []int, doc *voxel.W
 	for _, k := range keys {
 		a := accs[k]
 		m := &resource.Material{Header: resource.NewHeader(resource.KindMaterial), Name: a.name}
-		m.BaseColor = hexColor(a.col, a.w)
 		switch a.kind {
 		case voxwrite.Metal:
 			m.Metallic = round3(a.metal / a.w)

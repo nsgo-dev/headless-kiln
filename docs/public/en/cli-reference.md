@@ -1699,7 +1699,7 @@ kiln footprint [flags] <model.glb|scene.yaml|sprite.png>...
 | `-align string` | `center` | where the model's origin falls on a square grid: center of a cell, where pkg/placement stands an object, or corner, for a model an even number of cells across centred on its origin |
 | `-cell units` | `1` | distance between neighbouring cell centres in world units: a square's side or a hexagon's width across its flats |
 | `-coverage fraction` | `0.5` | fraction of a cell's area the ground silhouette must cover to cover the cell |
-| `-door-tag tag` | `road` | adjacent tag a model with a door asks of the cells next to it; empty adds none |
+| `-door-tag tag` | `road` | tag the entrance cell in front of each door must have; empty asks none |
 | `-doors globs` | `door,door_*,door.*,door-*,entrance*,socket_door*,socket_entrance*` | comma-separated node name globs, matched case-insensitively, that mark a door or entrance; empty finds none |
 | `-fill-holes` | `true` | cover the inside of a closed outline, such as walls standing on no floor |
 | `-forbids tags` |  | comma-separated tags no covered cell may have, such as water |
@@ -11138,6 +11138,7 @@ kiln raceline [flags] [waypoints.json]
 | `-ride-height metres` | `0.6519` | with -ghost, the chassis' centre of mass above the road in metres |
 | `-scale scale` | `1` | with -layout, the circuit's scale as kiln track takes it |
 | `-spacing metres` | `2` | metres between the line's stations |
+| `-track file` |  | also write the gates and the racing line as an NSGo Game vehicle3d track file (\*.yaml), which vehicle3d.NewRaceFromTrack builds a race from |
 | `-waypoints file` |  | also write the line in kiln track -waypoints' format, a file (.json) kiln pathexport turns into engine splines |
 | `-width metres` | `12` | with -layout, the track's width in metres as kiln track takes it |
 

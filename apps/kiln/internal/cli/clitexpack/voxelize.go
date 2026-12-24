@@ -289,6 +289,15 @@ func voxelizeWorld(a *cliassemble2.App, set map[string]bool, inPath, outPath str
 	if matDir == "" {
 		matDir = filepath.Join(filepath.Dir(outPath), name+".materials")
 	}
+	// The world names its material files relative to its own directory; one on another volume, which no relative path reaches, is left out of its list.
+	matRel := ""
+	if absOut, err := filepath.Abs(filepath.Dir(outPath)); err == nil {
+		if absMat, err := filepath.Abs(matDir); err == nil {
+			if rel, err := filepath.Rel(absOut, absMat); err == nil {
+				matRel = filepath.ToSlash(rel)
+			}
+		}
+	}
 
 	rep := VoxelizeCommandResult{
 		JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "voxelize", Diagnostics: []diag.Diagnostic{}},
@@ -346,7 +355,7 @@ func voxelizeWorld(a *cliassemble2.App, set map[string]bool, inPath, outPath str
 	}
 
 	res, err := voxworld.Build(grid, voxworld.Options{
-		Name: name, ChunkSize: f.chunkSize, VoxelSize: voxelSize, MaterialBy: voxworld.MaterialBy(f.materialBy), Names: names, NonSolid: nonSolid,
+		Name: name, ChunkSize: f.chunkSize, VoxelSize: voxelSize, MaterialBy: voxworld.MaterialBy(f.materialBy), Names: names, NonSolid: nonSolid, MaterialsDir: matRel,
 	})
 	if err != nil {
 		if errors.Is(err, voxworld.ErrNonSolidUnused) {

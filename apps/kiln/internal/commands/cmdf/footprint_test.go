@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -127,7 +128,7 @@ func TestFootprintModelsMergeIntoDocument(t *testing.T) {
 		t.Fatalf("footprints %+v", doc.Footprints)
 	}
 	f := doc.Footprints[0]
-	if !slices.Equal(f.Mask, []string{"xxx", "xxx"}) || f.Pivot != [2]int{1, 1} || !slices.Equal(f.Adjacent, []string{"road"}) || !slices.Equal(f.Forbids, []string{"water"}) {
+	if !slices.Equal(f.Mask, []string{"xxx", "xxx"}) || f.Pivot != [2]int{1, 1} || len(f.Adjacent) != 0 || !reflect.DeepEqual(f.Entrances, []footprintGate{{Cell: [2]int{1, 2}, Requires: []string{"road"}}}) || !slices.Equal(f.Forbids, []string{"water"}) {
 		t.Fatalf("house footprint %+v", f)
 	}
 	if len(f.Doors) != 1 || f.Doors[0].Name != "Door_Front" || f.Doors[0].Front != [2]int{0, 1} {

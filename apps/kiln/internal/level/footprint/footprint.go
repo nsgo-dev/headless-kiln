@@ -44,7 +44,7 @@ const (
 	RotationsNone = "none"
 )
 
-// DefaultDoorTag is the adjacent tag a door asks of the cells around a footprint.
+// DefaultDoorTag is the tag a door asks of its entrance cell.
 const DefaultDoorTag = "road"
 
 // samplesPerCell is how many samples across a cell's width the coverage is measured with, so a cell's coverage is exact to 1/256 of its area on the square lattice.
@@ -74,7 +74,7 @@ type Options struct {
 	Rotations string
 	// Requires, Forbids and Adjacent are pkg/placement's tag lists of the footprint.
 	Requires, Forbids, Adjacent []string
-	// DoorTag is added to Adjacent when the model has a door; empty adds nothing.
+	// DoorTag is the tag each door's entrance cell, the free cell in front of it, must have; empty asks none.
 	DoorTag string
 }
 
@@ -130,7 +130,7 @@ type Marker struct {
 	Forward [3]float64
 }
 
-// Door is a door's cells: the covered cell nearest it and the cell in front of it outside the footprint, each relative to the pivot at rotation 0 (turn them with placement.Lattice.Rotate). Placement cannot require a tag on Front itself yet: https://github.com/nsgo-dev/nsgo-game/issues/4156
+// Door is a door's cells: the covered cell nearest it and the cell in front of it outside the footprint, each relative to the pivot at rotation 0 (turn them with placement.Lattice.Rotate). The footprint lists each Front as an entrance.
 type Door struct {
 	Name  string
 	Cell  placement.Cell
@@ -349,13 +349,23 @@ func (res *Result) finish(r *raster, origin [2]float64, markers []Marker, o Opti
 	if auto {
 		rots = symmetricRotations(o.Lattice, relCells, fronts)
 	}
-	adjacent := slices.Clone(o.Adjacent)
-	if len(markers) > 0 {
-		adjacent = appendTag(adjacent, o.DoorTag)
+	// Each door's front cell is an entrance of the footprint, asking DoorTag of the cell itself so the road must run at the door; doors sharing a front share one.
+	var entrances []placement.Entrance
+	for _, d := range res.Doors {
+		c := placement.Cell{X: d.Front.X + res.pivot.X - lo.X, Y: d.Front.Y + res.pivot.Y - lo.Y}
+		if d.Enclosed || slices.ContainsFunc(entrances, func(e placement.Entrance) bool { return e.Cell == c }) {
+			continue
+		}
+		e := placement.Entrance{Cell: c}
+		if o.DoorTag != "" {
+			e.Requires = []string{o.DoorTag}
+		}
+		entrances = append(entrances, e)
 	}
 	res.Footprint = placement.Footprint{
 		Name: o.Name, Mask: mask, Pivot: placement.Cell{X: res.pivot.X - lo.X, Y: res.pivot.Y - lo.Y}, Rotations: rots,
-		Requires: nilIfEmpty(slices.Clone(o.Requires)), Forbids: nilIfEmpty(slices.Clone(o.Forbids)), Adjacent: nilIfEmpty(adjacent),
+		Requires: nilIfEmpty(slices.Clone(o.Requires)), Forbids: nilIfEmpty(slices.Clone(o.Forbids)), Adjacent: nilIfEmpty(slices.Clone(o.Adjacent)),
+		Entrances: entrances,
 	}
 	px, pz := g.Center(res.pivot)
 	res.OriginOffset = [2]float64{round6(origin[0] - px), round6(origin[1] - pz)}

@@ -370,7 +370,7 @@ func TestDenseCheckpointsStayOrderedOrFail(t *testing.T) {
 	}
 }
 
-// TestGhostLapsVehicle3dRace drives the ghost lap through the gates in NSGo Game's own physics, as a game would: a kinematic chassis posed from vehicle3d.Ghost.Pose each step through box triggers placed from the checkpoints, counted by vehicle3d.Race, completes the lap in the ghost's time after entering every gate in order.
+// TestGhostLapsVehicle3dRace drives the ghost lap through the gates in NSGo Game's own physics, as a game would: a kinematic chassis posed from vehicle3d.Ghost.Pose each step through the box triggers of the vehicle3d track written from the checkpoints, counted by vehicle3d.Race, completes the lap in the ghost's time after entering every gate in order.
 func TestGhostLapsVehicle3dRace(t *testing.T) {
 	l, _ := solvePreset(t, scenespline.TrackLayoutGP)
 	const rate = 60
@@ -379,16 +379,23 @@ func TestGhostLapsVehicle3dRace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := physics3d.NewWorld()
-	gates := make([]*physics3d.Body, len(l.Checkpoints))
-	for i, cp := range l.Checkpoints {
-		// vehicle3d.AddCheckpoint takes no rotation, so the trigger is built the same way with the gate's (https://github.com/nsgo-dev/nsgo-game/issues/4455).
-		b := physics3d.NewStaticBody(physics3d.BoxShape(physics3d.Box{HalfExtents: physics3d.Vec3{X: float32(cp.HalfExtents[0]), Y: float32(cp.HalfExtents[1]), Z: float32(cp.HalfExtents[2])}}), physics3d.Vec3{X: float32(cp.Position[0]), Y: float32(cp.Position[1]), Z: float32(cp.Position[2])})
-		b.Rot = physics3d.Quat{X: float32(cp.Rotation[0]), Y: float32(cp.Rotation[1]), Z: float32(cp.Rotation[2]), W: float32(cp.Rotation[3])}
-		b.IsTrigger = true
-		b.Tag = "checkpoint"
-		gates[i] = w.AddBody(b)
+	// The gates go through a vehicle3d track file, whose triggers vehicle3d turns with each gate.
+	track, err := l.VehicleTrack("gp")
+	if err != nil {
+		t.Fatal(err)
 	}
+	data, err := track.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if track, err = vehicle3d.ParseTrack(data); err != nil {
+		t.Fatal(err)
+	}
+	if len(track.RacingLine) != len(l.Stations) || track.RacingLine[0].TargetSpeed != float32(l.Stations[0].Speed) {
+		t.Fatalf("racing line of %d waypoints from %d stations", len(track.RacingLine), len(l.Stations))
+	}
+	w := physics3d.NewWorld()
+	gates := track.AddToWorld(w)
 	race, err := vehicle3d.NewRace(1, gates...)
 	if err != nil {
 		t.Fatal(err)

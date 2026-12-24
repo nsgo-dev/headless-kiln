@@ -273,7 +273,7 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 
 		switch {
 		case l.DensityAttr != "":
-			// Workaround: NSGo Game v0.7.0 resolves densityMap only from PlacementInput.DensityMaps or terrain foliage layers (pkg/procgen/placement_surface.go:248), and sceneformat.ExtractPlacementInput loads no density map files (pkg/sceneformat/placement.go:125), so the map is written beside the placement for the game to pass in (https://github.com/nsgo-dev/nsgo-game/issues/4209).
+			// The map is written beside the placement for the game to pass in PlacementInput.DensityMaps. NSGo Game can load density map files itself now (sceneformat.ResolvePlacementDensityMaps, pkg/sceneformat/placement.go:719); relying on it is pending because kiln's output and -json still hand the maps over by name (https://github.com/nsgo-dev/nsgo-game/issues/4209).
 			so, err := l.ScatterOptions(load)
 			if err != nil {
 				return nil, fmt.Errorf("placement: layer %q: %w", l.Name, err)
@@ -317,7 +317,7 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 		if l.MinSlope > 90 {
 			return nil, fmt.Errorf("placement: layer %q minSlope %g is past vertical, which a heightmap has no face for", l.Name, l.MinSlope)
 		}
-		// NSGo Game v0.7.0 placement points have no tilt and no vertical offset (https://github.com/nsgo-dev/nsgo-game/issues/4209).
+		// kiln drops tilt and vertical offset. NSGo Game placement steps have tilt and heightOffset now (Step.Tilt and Step.HeightOffset, pkg/procgen/placement.go:138-140); mapping tiltMax and sink onto them is pending (https://github.com/nsgo-dev/nsgo-game/issues/4209).
 		if l.TiltMax > 0 {
 			note(l.Name, "tiltMax", Dropped, "a placement point has one rotation, around its aligned up axis (procgen.PlacementPoint.Rotation), so random tilt is not written")
 		}
@@ -547,7 +547,7 @@ func (p *layerPlan) steps() []procgen.PlacementStep {
 	return out
 }
 
-// streaming says how the layer behaves when NSGo Game runs it per streamed cell (procgen.Placement.PointsForCell), whose cells are not seamless for Poisson, distanceTo and density steps (https://github.com/nsgo-dev/nsgo-game/issues/4209).
+// streaming says how the layer behaves when NSGo Game runs it per streamed cell (procgen.Placement.PointsForCell). NSGo Game makes seamless steps agree across cells now (pkg/procgen/placement_seamless.go:44); reporting which of kiln's layers are seamless under it is pending, so streaming still describes the per-cell rules (https://github.com/nsgo-dev/nsgo-game/issues/4209).
 func (p *layerPlan) streaming() string {
 	var why []string
 	if p.poisson {

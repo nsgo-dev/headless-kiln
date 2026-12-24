@@ -304,11 +304,11 @@ func TestParseGroupLabelAndByteSize(t *testing.T) {
 		}
 	}
 	for s, want := range map[string]int64{"2MiB": 2 << 20, "512KiB": 512 << 10, "4MB": 4_000_000, "1000": 1000} {
-		if got, err := ParseByteSize(s); err != nil || got != want {
+		if got, err := project.ParseByteSize(s); err != nil || got != want {
 			t.Errorf("ParseByteSize(%q) = %d, %v", s, got, err)
 		}
 	}
-	if _, err := ParseByteSize("4 parsecs"); err == nil {
+	if _, err := project.ParseByteSize("4 parsecs"); err == nil {
 		t.Error("ParseByteSize took 4 parsecs")
 	}
 }

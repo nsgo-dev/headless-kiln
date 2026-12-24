@@ -24,6 +24,8 @@ type Options struct {
 	Models     map[string]Model
 	FarGroups  []string
 	CellBudget int64
+	// Resolver loads the models the scene names for NSGo Game's partitioner, as sceneformat.PartitionOptions.Resolver does: game release passes the project's files, so a model object is placed by the centre of the geometry it draws.
+	Resolver any
 }
 
 // Report is how NSGo Game streams the partitioned level. Cells are the non-empty cells NSGo Game's partitioner makes, in its (grid, z, x) order. Peak is the most estimated GPU memory resident at once with one streaming source at the centre of a non-empty default cell: the cells loaded around it in every grid and the always-loaded objects, each model counted once. Diagnostics are the cells over their object or memory budget, without a file; the caller reports them with its own.
@@ -225,8 +227,8 @@ func Apply(doc *sceneformat.SceneDoc, opts Options) (*Report, error) {
 	if err := sceneformat.Validate(doc); err != nil {
 		return nil, fmt.Errorf("partition: %w", err)
 	}
-	// game release partitions with no ObjectBounds, so NSGo Game places a model object by its pivot: localObjectSize3D gives a model no size (nsgo-game pkg/sceneformat/partition_scene.go:843). The grid and alwaysLoaded set above carry the real sizes; the cells come from the same call the game makes. https://github.com/nsgo-dev/nsgo-game/issues/4176
-	res, err := sceneformat.PartitionScene(doc, sceneformat.PartitionOptions{})
+	// The cells come from the call game release makes, with the project's models to size each model object.
+	res, err := sceneformat.PartitionScene(doc, sceneformat.PartitionOptions{Resolver: opts.Resolver})
 	if err != nil {
 		return nil, fmt.Errorf("partition: %w", err)
 	}

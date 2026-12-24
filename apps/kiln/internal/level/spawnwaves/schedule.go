@@ -184,7 +184,7 @@ func Schedule(m *Map, lay *Layout, opt ScheduleOptions) *spawn.Document {
 	return doc
 }
 
-// curves are the endless streams: for survivors one horde beyond the view's edge from the start, unlocking the enemies keyframe by keyframe with a rising live cap and the heaviest enemy budgeted; for td and arena one per entrance from EndlessAt, sharing the rate. A curve per entrance because NSGo Game spawns each curve from one location: https://github.com/nsgo-dev/nsgo-game/issues/4159.
+// curves are the endless streams: for survivors one horde beyond the view's edge from the start, unlocking the enemies keyframe by keyframe with a rising live cap and the heaviest enemy budgeted; for td and arena one from EndlessAt whose spawns take turns at the entrances.
 func curves(p Preset, opt ScheduleOptions, sources []*spawn.SpawnAt, tile float64) []spawn.Curve {
 	n := len(opt.Enemies)
 	mix := func(unlocked int) map[string]float64 {
@@ -210,17 +210,19 @@ func curves(p Preset, opt ScheduleOptions, sources []*spawn.SpawnAt, tile float6
 		}
 		return []spawn.Curve{c}
 	}
-	var out []spawn.Curve
-	share := float64(len(sources))
-	for _, src := range sources {
-		at := *src
-		c := spawn.Curve{Name: "endless-" + src.Name, Budgets: budgets, SpawnAt: &at}
-		for k, t := range p.Times {
-			c.Keyframes = append(c.Keyframes, spawn.Keyframe{At: round3(opt.EndlessAt + t), Rate: round3(p.Rates[k] / share), Mix: mix(n)})
+	// One curve streams out of every entrance, taking turns.
+	at := *sources[0]
+	if len(sources) > 1 {
+		at.Name, at.Names, at.Pick = "", make([]string, len(sources)), spawn.PickCycle
+		for i, src := range sources {
+			at.Names[i] = src.Name
 		}
-		out = append(out, c)
 	}
-	return out
+	c := spawn.Curve{Name: "endless", Budgets: budgets, SpawnAt: &at}
+	for k, t := range p.Times {
+		c.Keyframes = append(c.Keyframes, spawn.Keyframe{At: round3(opt.EndlessAt + t), Rate: p.Rates[k], Mix: mix(n)})
+	}
+	return []spawn.Curve{c}
 }
 
 // pick draws an enemy by weight.

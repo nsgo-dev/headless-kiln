@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strings"
 	"text/tabwriter"
-	"unicode"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/project"
 
@@ -177,11 +176,14 @@ func definePlan(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			if p.inProcess, err = clicore.SameDir(dir); err != nil {
 				return err
 			}
-			var changed bool
+			var changed []*project.AssetsPlanItem
 			doc.Items, fulfilDiags, changed = p.fulfil(dryRun)
-			if changed {
-				if data, err = project.EncodeAssetsPlan(plan); err != nil {
-					return err
+			if len(changed) > 0 {
+				// The items are updated in the file as it was written, keeping its comments, key order and layout.
+				for _, it := range changed {
+					if data, err = project.UpdateAssetsPlanItem(data, it.ID, func(x *project.AssetsPlanItem) { *x = *it }); err != nil {
+						return err
+					}
 				}
 				if err := mediaexr.WriteFile(file, data); err != nil {
 					return err
@@ -442,26 +444,16 @@ func (g *planGen) hasErrors() bool {
 	return slices.ContainsFunc(g.problems, func(pr planProblem) bool { return pr.severity == diag.Error })
 }
 
-// planGenerator reads a generator line. A line whose first word is kiln names a kiln command: it must be one kiln has that can run on its own, with flags it has, writing the target. A command whose -o takes a file and is not set gets -o target added; one whose -o takes a folder must write into the target's folder.
+// planGenerator reads a generator line, which NSGo Game's ParseAssetsPlanGenerator splits into its owner and words. A line whose owner is kiln names a kiln command: it must be one kiln has that can run on its own, with flags it has, writing the target. A command whose -o takes a file and is not set gets -o target added; one whose -o takes a folder must write into the target's folder.
 func planGenerator(line, target string) planGen {
 	var g planGen
-	words, err := planFields(line)
-	if err != nil {
-		if strings.HasPrefix(strings.TrimSpace(line), "kiln ") {
-			g.kiln = true
-			g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: %v", line, err)
-		}
-		return g
-	}
-	if len(words) == 0 || words[0] != "kiln" {
+	gen, err := project.ParseAssetsPlanGenerator(line)
+	if err != nil || gen.Tool != project.AssetsPlanGeneratorKiln {
+		// ParseAssetsPlan has refused a plan with a line it cannot parse, so err is only that of an empty line.
 		return g
 	}
 	g.kiln = true
-	if len(words) < 2 {
-		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q names no kiln command", line)
-		return g
-	}
-	name, rest := words[1], words[2:]
+	name, rest := gen.Args[0], gen.Args[1:]
 	c := stepLookup(name)
 	if name == clikit.GenCommand && len(rest) > 0 && cligen.IsFamily(rest[0]) {
 		gen, after, err := cligen.Resolve(rest)
@@ -531,68 +523,11 @@ func planFolderFlag(f *flag.Flag) bool {
 	return name == "dir"
 }
 
-// planFields splits a generator line into words: blanks separate them, single quotes keep everything up to the next one, double quotes everything up to the next unescaped one, and a backslash outside single quotes keeps the character after it. Pipes, redirections, command separators and expansions are refused, since a generator runs one kiln command and no shell.
-func planFields(line string) ([]string, error) {
-	var (
-		words  []string
-		cur    strings.Builder
-		inWord bool
-		quote  rune
-		escape bool
-	)
-	for _, r := range line {
-		switch {
-		case escape:
-			cur.WriteRune(r)
-			escape = false
-		case quote == '\'':
-			if r == '\'' {
-				quote = 0
-			} else {
-				cur.WriteRune(r)
-			}
-		case quote == '"':
-			switch r {
-			case '"':
-				quote = 0
-			case '\\':
-				escape = true
-			default:
-				cur.WriteRune(r)
-			}
-		case r == '\\':
-			escape, inWord = true, true
-		case r == '\'' || r == '"':
-			quote, inWord = r, true
-		case unicode.IsSpace(r):
-			if inWord {
-				words = append(words, cur.String())
-				cur.Reset()
-				inWord = false
-			}
-		case strings.ContainsRune("|&;<>`$()*?", r):
-			return nil, fmt.Errorf("%q is shell syntax, and a generator runs one kiln command without a shell; quote it to pass it as is", r)
-		default:
-			cur.WriteRune(r)
-			inWord = true
-		}
-	}
-	if quote != 0 || escape {
-		return nil, fmt.Errorf("unterminated quote or escape")
-	}
-	if inWord {
-		words = append(words, cur.String())
-	}
-	return words, nil
-}
-
-// fulfil runs the kiln generator of every planned or placeholder item of the selected batches, or with dryRun lists what it would run, and returns every selected item with what was done, the failures and whether the plan changed.
-//
-// NSGo Game's assets plan records an item's maxRetries and fallbackReason but no count of the attempts made (pkg/project/assets_plan.go, AssetsPlanItem), so the retries are counted within one run: an item gets 1 + maxRetries attempts, and when they all fail its fallbackReason records why and later runs skip it until fallbackReason is cleared. https://github.com/nsgo-dev/nsgo-game/issues/4172
-func (p *planRun) fulfil(dryRun bool) ([]PlanItemResult, []diag.Diagnostic, bool) {
+// fulfil runs the kiln generator of every planned or placeholder item of the selected batches, or with dryRun lists what it would run, and returns every selected item with what was done, the failures and the items it changed. An item's attempts count its generator's runs across kiln plan runs: a run makes the attempts left of 1 + maxRetries, and an item that used them all has given up until its attempts are lowered. A failed item's fallbackReason says why its placeholder ships. Items of a pending or rejected batch are left alone.
+func (p *planRun) fulfil(dryRun bool) ([]PlanItemResult, []diag.Diagnostic, []*project.AssetsPlanItem) {
 	out := []PlanItemResult{}
 	var ds []diag.Diagnostic
-	changed := false
+	var changed []*project.AssetsPlanItem
 	p.selected(func(b *project.AssetsPlanBatch, it *project.AssetsPlanItem, field string) {
 		res := planItem(b, it)
 		g := planGenerator(it.Generator, it.Target)
@@ -600,6 +535,8 @@ func (p *planRun) fulfil(dryRun bool) ([]PlanItemResult, []diag.Diagnostic, bool
 		switch status := planStatus(it); {
 		case status != planPlanned && status != planPlaceholder:
 			res.Reason = "status is " + status
+		case !b.Approved():
+			res.Reason = "the batch's approvalState is " + b.ApprovalState
 		case it.Generator == "":
 			res.Reason = "no generator"
 		case !g.kiln:
@@ -608,36 +545,41 @@ func (p *planRun) fulfil(dryRun bool) ([]PlanItemResult, []diag.Diagnostic, bool
 			res.Reason = fmt.Sprintf("kiln %s %s; run it under the batch's approval yourself", g.name, g.network)
 		case g.hasErrors():
 			res.Reason = "the generator line has errors"
-		case it.FallbackReason != "":
-			res.Reason = "it fell back (" + it.FallbackReason + "); clear fallbackReason to try again"
+		case it.Attempts > it.MaxRetries:
+			res.Reason = fmt.Sprintf("it gave up after %s (%s); lower attempts to try again", planAttempts(it.Attempts), it.FallbackReason)
 		case dryRun:
 			res.Action, res.Reason, res.Args = planWouldRun, "", g.args
 		default:
 			res.Args = g.args
 			var err error
-			for res.Attempts < 1+it.MaxRetries {
+			for it.Attempts < 1+it.MaxRetries {
+				it.Attempts++
 				res.Attempts++
 				if err = p.run(it.Target, g.args); err == nil {
 					break
 				}
 			}
-			changed = true
+			changed = append(changed, it)
 			if err == nil {
 				it.Status, it.FallbackReason = planPicked, ""
 				res.Action, res.Status = planRan, planPicked
 				break
 			}
-			attempts := "1 attempt"
-			if res.Attempts > 1 {
-				attempts = fmt.Sprintf("%d attempts", res.Attempts)
-			}
-			it.FallbackReason = fmt.Sprintf("kiln %s failed %s: %v", g.name, attempts, err)
+			it.FallbackReason = fmt.Sprintf("kiln %s failed %s: %v", g.name, planAttempts(it.Attempts), err)
 			res.Action, res.Reason = planFailed, err.Error()
-			ds = append(ds, p.diag(diag.Error, diag.CodePlanFulfilFailed, diag.StageBuild, field+".generator", fmt.Sprintf("%s/%s: %s", b.ID, it.ID, it.FallbackReason), "fix the generator line or its inputs, then clear fallbackReason and run kiln plan -fulfil again"))
+			ds = append(ds, p.diag(diag.Error, diag.CodePlanFulfilFailed, diag.StageBuild, field+".generator", fmt.Sprintf("%s/%s: %s", b.ID, it.ID, it.FallbackReason), "fix the generator line or its inputs, then lower attempts and run kiln plan -fulfil again"))
 		}
 		out = append(out, res)
 	})
 	return out, ds, changed
+}
+
+// planAttempts is n attempts in words.
+func planAttempts(n int) string {
+	if n == 1 {
+		return "1 attempt"
+	}
+	return fmt.Sprintf("%d attempts", n)
 }
 
 // run runs one kiln command for target and returns an error unless it succeeded and wrote target: inside this process when the working directory is the project's, since the line's paths are relative to it, else as a kiln process started there.

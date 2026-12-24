@@ -35,6 +35,7 @@ type RacelineResult struct {
 	Output    string `json:"output,omitempty"`
 	Ghost     string `json:"ghost,omitempty"`
 	Waypoints string `json:"waypoints,omitempty"`
+	Track     string `json:"track,omitempty"`
 	Preview   string `json:"preview,omitempty"`
 	// GhostFrames and GhostLapSteps describe the ghost: its frame count and lap in fixed steps.
 	GhostFrames   int `json:"ghostFrames,omitempty"`
@@ -58,12 +59,12 @@ type RacelineResult struct {
 func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	def := raceline.DefaultOptions()
 	var (
-		out, layout, points, carPath, ghostPath, waypointsPath, previewPath string
-		scale, width, bankDeg                                               float64
-		friction, accel, brake, maxSpeed, margin, rideHeight                float64
-		opt                                                                 = def
-		rate, interval, previewSize                                         int
-		asJSON                                                              bool
+		out, layout, points, carPath, ghostPath, waypointsPath, previewPath, trackPath string
+		scale, width, bankDeg                                                          float64
+		friction, accel, brake, maxSpeed, margin, rideHeight                           float64
+		opt                                                                            = def
+		rate, interval, previewSize                                                    int
+		asJSON                                                                         bool
 	)
 	fs.StringVar(&out, "o", "", "output raceline `file` (.json): the line's stations with their speeds and times, the checkpoint gates and the lap's summary (required)")
 	fs.StringVar(&layout, "layout", "", fmt.Sprintf("instead of a waypoints file, the kiln track `layout` whose centreline to drive: %s", strings.Join(scenespline.TrackLayouts(), ", ")))
@@ -85,6 +86,7 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&rate, "rate", 60, "with -ghost, the game's fixed step `rate` in steps per second")
 	fs.IntVar(&interval, "interval", 2, "with -ghost, the `steps` between the ghost's frames")
 	fs.Float64Var(&rideHeight, "ride-height", raceline.CarRideHeight(vehicle3d.ReferenceConfig()), "with -ghost, the chassis' centre of mass above the road in `metres`")
+	fs.StringVar(&trackPath, "track", "", "also write the gates and the racing line as an NSGo Game vehicle3d track `file` (*.yaml), which vehicle3d.NewRaceFromTrack builds a race from")
 	fs.StringVar(&waypointsPath, "waypoints", "", "also write the line in kiln track -waypoints' format, a `file` (.json) kiln pathexport turns into engine splines")
 	fs.StringVar(&previewPath, "preview", "", "also draw the track from above with the line coloured by speed and the gates as a PNG `file`")
 	fs.IntVar(&previewSize, "preview-size", 640, "with -preview, the image's width and height in `pixels` (64-4096)")
@@ -116,6 +118,10 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-o %q would overwrite the waypoints file", out)
 		case ghostPath != "" && !strings.EqualFold(filepath.Ext(ghostPath), ".yaml"):
 			return clikit.Usagef("-ghost must end in .yaml, got %q", ghostPath)
+		case trackPath != "" && !strings.EqualFold(filepath.Ext(trackPath), ".yaml"):
+			return clikit.Usagef("-track must end in .yaml, got %q", trackPath)
+		case trackPath != "" && (filepath.Clean(trackPath) == filepath.Clean(ghostPath) || filepath.Clean(trackPath) == filepath.Clean(carPath)):
+			return clikit.Usagef("-track %q would overwrite the -ghost or -car file", trackPath)
 		case waypointsPath != "" && !strings.EqualFold(filepath.Ext(waypointsPath), ".json"):
 			return clikit.Usagef("-waypoints must end in .json, got %q", waypointsPath)
 		case waypointsPath != "" && filepath.Clean(waypointsPath) == filepath.Clean(out):
@@ -260,10 +266,10 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return fmt.Errorf("the raceline does not read back: %w", err)
 		}
 		// Every output is built and checked before any is written, so a refused -ghost leaves no -o behind.
-		var ghost, wpData []byte
+		var ghost, wpData, trackData []byte
 		var ghostFrames, ghostLapSteps int
+		name := strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)), ".raceline") + " racing line")
 		if ghostPath != "" {
-			name := strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)), ".raceline") + " racing line")
 			g, err := line.Ghost(raceline.GhostOptions{Name: name, Rate: rate, Interval: interval, RideHeight: rideHeight})
 			if err != nil {
 				return clikit.Usagef("-ghost: %v", err)
@@ -284,10 +290,29 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			wpData = append(raw, '\n')
 		}
 
+		if trackPath != "" {
+			tr, err := line.VehicleTrack(name)
+			if err != nil {
+				return clikit.Usagef("-track: %v", err)
+			}
+			if trackData, err = tr.Encode(); err != nil {
+				return err
+			}
+			if _, err := vehicle3d.ParseTrack(trackData); err != nil {
+				return fmt.Errorf("the track does not read back: %w", err)
+			}
+		}
+
 		if err := writeRacelineFile(out, data); err != nil {
 			return err
 		}
 		doc.Output = out
+		if trackPath != "" {
+			if err := writeRacelineFile(trackPath, trackData); err != nil {
+				return err
+			}
+			doc.Track = trackPath
+		}
 		if ghostPath != "" {
 			if err := writeRacelineFile(ghostPath, ghost); err != nil {
 				return err
@@ -343,6 +368,9 @@ func finishRaceline(a *clikit.IO, asJSON bool, doc *RacelineResult) error {
 		}
 		if doc.Waypoints != "" {
 			fmt.Fprintf(w, "  waypoints (%d points) -> %s\n", doc.Stations, doc.Waypoints)
+		}
+		if doc.Track != "" {
+			fmt.Fprintf(w, "  vehicle3d track (%d gates, %d waypoints) -> %s\n", doc.Checkpoints, doc.Stations, doc.Track)
 		}
 		if doc.Preview != "" {
 			fmt.Fprintf(w, "  preview -> %s\n", doc.Preview)

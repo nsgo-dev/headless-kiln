@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/assets"
+	"github.com/nsgo-dev/nsgo-game/pkg/project"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -98,7 +99,7 @@ func defineAssetgraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			gopts.Labels = append(gopts.Labels, l)
 		}
 		if groupMax != "" {
-			n, err := assetgraph.ParseByteSize(groupMax)
+			n, err := project.ParseByteSize(groupMax)
 			if err != nil || n <= 0 {
 				return clicore.Usagef("-group-max %q is not a byte size above 0, such as 2MiB", groupMax)
 			}

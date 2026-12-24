@@ -307,7 +307,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return clicore.Usagef("-chunks splits the NSGo Game scene (-o) and the Tiled map (-tmx); name one of them")
 		}
 		if out != "" && !ortho {
-			// NSGo Game's inline TilemapDoc has no orientation fields yet (https://github.com/nsgo-dev/nsgo-game/issues/4113), so non-orthogonal maps go to a .tmx the scene loads through tilemap.source.
+			// NSGo Game's inline TilemapDoc takes orientation, staggerAxis, staggerIndex and hexSideLength since scene version 4 (pkg/sceneformat/format.go:873), but kiln still writes non-orthogonal maps to a .tmx the scene loads through tilemap.source: writing them inline needs a version 4 scene and kiln's collision shapes and pixel frame recomputed for each orientation (https://github.com/nsgo-dev/nsgo-game/issues/4113).
 			return clicore.Usagef("-o writes an NSGo Game scene, whose inline tile grid is orthogonal; write the %s map with -tmx, which NSGo Game's tilemap loader reads", grid.Orientation)
 		}
 		ownTileset := godotOut != "" && (!ortho || occluders)

@@ -28,19 +28,22 @@ func barGrid() *voxwrite.Grid {
 	return g
 }
 
-// TestBuild writes one block type per used swatch in swatch order, splits the bar across two chunks of 4, and holds a document that voxel.Validate accepts, that parses back to itself and that a voxel.World loaded from it exports unchanged, so the runs are canonical.
+// TestBuild writes one block type per used swatch in swatch order, splits the bar across two chunks of 4, lists each material file in its directory, and holds a document that voxel.Validate accepts, that parses back to itself and that a voxel.World loaded from it exports unchanged, so the runs are canonical.
 func TestBuild(t *testing.T) {
-	res, err := voxworld.Build(barGrid(), voxworld.Options{Name: "bar", ChunkSize: 4, VoxelSize: 0.5})
+	res, err := voxworld.Build(barGrid(), voxworld.Options{Name: "bar", ChunkSize: 4, VoxelSize: 0.5, MaterialsDir: "bar.materials"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc := res.Doc
 	want := []voxel.BlockDoc{
-		{ID: 1, Name: "color_c81e1e", MaterialID: 1},
-		{ID: 2, Name: "color_78b4ff", Transparent: true, MaterialID: 2, LightOpacity: 6},
+		{ID: 1, Name: "color_c81e1e", MaterialID: 1, Color: "#c81e1e"},
+		{ID: 2, Name: "color_78b4ff", Transparent: true, MaterialID: 2, LightOpacity: 6, Color: "#78b4ff"},
 	}
 	if !reflect.DeepEqual(doc.Palette, want) {
 		t.Fatalf("palette %+v, want %+v", doc.Palette, want)
+	}
+	if wantMats := []voxel.MaterialDoc{{ID: 1, Path: "bar.materials/1.material.yaml"}, {ID: 2, Path: "bar.materials/2.material.yaml"}}; !reflect.DeepEqual(doc.Materials, wantMats) {
+		t.Fatalf("materials %+v, want %+v", doc.Materials, wantMats)
 	}
 	if len(doc.Chunks) != 2 || doc.Chunks[0].X != 0 || doc.Chunks[1].X != 1 || doc.VoxelSize != 0.5 {
 		t.Fatalf("chunks %+v, voxel size %v", doc.Chunks, doc.VoxelSize)
@@ -81,14 +84,14 @@ func TestBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if glass.Name != "color_78b4ff" || glass.BaseColor != "#78b4ff" || glass.Transmission != 0.6 || glass.IOR != 1.4 || glass.Roughness == nil || *glass.Roughness != 0.1 {
+	if glass.Name != "color_78b4ff" || glass.BaseColor != "" || glass.Transmission != 0.6 || glass.IOR != 1.4 || glass.Roughness == nil || *glass.Roughness != 0.1 {
 		t.Fatalf("glass material %+v", glass)
 	}
 	red, err := resource.ParseAs[*resource.Material](mats["1.material.yaml"])
 	if err != nil {
 		t.Fatal(err)
 	}
-	if red.BaseColor != "#c81e1e" || red.Roughness != nil || red.Transmission != 0 {
+	if red.BaseColor != "" || red.Roughness != nil || red.Transmission != 0 {
 		t.Fatalf("red material %+v", red)
 	}
 }
@@ -134,7 +137,7 @@ func TestBuildMeshFaces(t *testing.T) {
 	}
 }
 
-// TestBuildByKind groups blocks by material type into the fixed kind MaterialIDs, colours a kind's material with its blocks' voxel-weighted mean, marks emitters' light level and nonSolid colours, and refuses a nonSolid colour no voxel uses.
+// TestBuildByKind groups blocks by material type into the fixed kind MaterialIDs, leaves the colours on the blocks, marks emitters' light level and nonSolid colours, and refuses a nonSolid colour no voxel uses.
 func TestBuildByKind(t *testing.T) {
 	g := &voxwrite.Grid{Size: [3]int{4, 1, 1}, Cells: []int32{1, 1, 2, 3}, Swatches: []voxwrite.Swatch{
 		{R: 255, G: 0, B: 0},
@@ -146,9 +149,9 @@ func TestBuildByKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []voxel.BlockDoc{
-		{ID: 1, Name: "brick", MaterialID: 1},
-		{ID: 2, Name: "color_0000ff", MaterialID: 1, NonSolid: true},
-		{ID: 3, Name: "color_ffff00", MaterialID: 4, Emissive: 9},
+		{ID: 1, Name: "brick", MaterialID: 1, Color: "#ff0000"},
+		{ID: 2, Name: "color_0000ff", MaterialID: 1, NonSolid: true, Color: "#0000ff"},
+		{ID: 3, Name: "color_ffff00", MaterialID: 4, Emissive: 9, Color: "#ffff00"},
 	}
 	if !reflect.DeepEqual(res.Doc.Palette, want) {
 		t.Fatalf("palette %+v, want %+v", res.Doc.Palette, want)
@@ -156,11 +159,11 @@ func TestBuildByKind(t *testing.T) {
 	if len(res.Materials) != 2 || res.Materials[0].ID != 1 || res.Materials[1].ID != 4 {
 		t.Fatalf("materials %+v", res.Materials)
 	}
-	// Two red voxels and one blue, averaged in linear light.
-	if d := res.Materials[0].Resource; d.Name != "diffuse" || d.BaseColor != "#d5009c" {
+	// The blocks carry their colours, so the materials are white.
+	if d := res.Materials[0].Resource; d.Name != "diffuse" || d.BaseColor != "" {
 		t.Fatalf("diffuse material %+v", d)
 	}
-	if e := res.Materials[1].Resource; e.Name != "emit" || e.BaseColor != "#ffff00" || e.Emissive == "" {
+	if e := res.Materials[1].Resource; e.Name != "emit" || e.BaseColor != "" || e.Emissive == "" {
 		t.Fatalf("emit material %+v", e)
 	}
 	if _, err := voxworld.Build(g, voxworld.Options{NonSolid: [][3]uint8{{1, 2, 3}}}); !errors.Is(err, voxworld.ErrNonSolidUnused) {

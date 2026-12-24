@@ -7,10 +7,9 @@ import (
 	"path/filepath"
 	"slices"
 
-	"go.yaml.in/yaml/v3"
-
 	"github.com/nsgo-dev/nsgo-game/pkg/project"
 	toolingassets "github.com/nsgo-dev/nsgo-game/pkg/tooling/assets"
+	"github.com/nsgo-dev/nsgo/targets"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
@@ -23,10 +22,16 @@ type MiniGamePlatform struct {
 	Main, Total, Subpackage int64
 }
 
-// MiniGamePlatforms are the limits NSGo v0.7.0 checks in cmd/nsgo/minigame.go (miniGamePlatforms), which its main package keeps to itself: WeChat holds the main package to 4 MB and all packages to 30 MB with no limit on a subpackage, Douyin the main package to 4 MB and a subpackage and the whole game to 20 MB, each MB being 1 MiB. https://github.com/nsgo-dev/nsgo/issues/5170
-var MiniGamePlatforms = []MiniGamePlatform{
-	{Name: "wechat", Title: "WeChat", Main: 4 << 20, Total: 30 << 20},
-	{Name: "douyin", Title: "Douyin", Main: 4 << 20, Total: 20 << 20, Subpackage: 20 << 20},
+// MiniGamePlatforms are the mini game platforms with the limits nsgo build checks, from NSGo's targets.MiniGameLimits.
+var MiniGamePlatforms = []MiniGamePlatform{miniGamePlatform("wechat", "WeChat"), miniGamePlatform("douyin", "Douyin")}
+
+// miniGamePlatform is the platform called name, titled title, with the limits NSGo holds it to.
+func miniGamePlatform(name, title string) MiniGamePlatform {
+	l, ok := targets.MiniGameLimits(name)
+	if !ok {
+		panic("assetgraph: NSGo has no mini game limits for " + name)
+	}
+	return MiniGamePlatform{Name: name, Title: title, Main: l.Main, Total: l.Total, Subpackage: l.Subpackage}
 }
 
 // MiniGamePlatformNamed returns the platform called name.
@@ -52,16 +57,6 @@ type SubpackagePlan struct {
 
 	// TotalBytes sums the packages, without the remote files.
 	TotalBytes int64 `json:"totalBytes"`
-}
-
-// ParseByteSize reads a byte count as game.yaml's delivery caps take one: integer bytes or a size such as 512KiB, 4MiB or 4MB. https://github.com/nsgo-dev/nsgo-game/issues/4170
-func ParseByteSize(s string) (int64, error) {
-	var caps project.AssetCaps
-	err := caps.UnmarshalYAML(&yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
-		{Kind: yaml.ScalarNode, Tag: "!!str", Value: "main"},
-		{Kind: yaml.ScalarNode, Tag: "!!str", Value: s},
-	}})
-	return caps.Main, err
 }
 
 // PlanSubpackages lays out the project in dir for the mini game platform as game release does: the delivery groups are the top-level folders of resources/ (pkg/tooling/assets.MeasureDir), filtered by the export preset's include and exclude, placed by the first minigame preset of game.yaml that builds the target, and laid out by LayoutWithOptions. It reports the preset's caps and the platform's limits that a package passes (subpackage-too-large) and what NSGo Game or NSGo would refuse (subpackage-invalid); each diagnostic's File is game.yaml or resources, relative to dir. The packages hold resources alone: the game's code, which nsgo build adds, also counts toward the main and total limits.
@@ -98,7 +93,7 @@ func PlanSubpackages(dir string, platform MiniGamePlatform) (*SubpackagePlan, []
 	if preset != nil {
 		file, plan.Preset = "game.yaml", preset.Name
 		opts.Delivery = preset.Delivery
-		opts.Groups, opts.MainExtras = filterResources(groups, loose, preset)
+		opts.Groups, opts.MainExtras = toolingassets.FilterResources(groups, loose, *preset, nil)
 	}
 	invalid := func(err error) diag.Diagnostic {
 		return diag.Diagnostic{Severity: diag.Error, Code: diag.CodeSubpackageInvalid, Stage: diag.StageInspect, File: file, Message: err.Error()}
@@ -132,27 +127,4 @@ func PlanSubpackages(dir string, platform MiniGamePlatform) (*SubpackagePlan, []
 	over("the whole game", rep.TotalBytes, platform.Total)
 	plan.RemoteBytes, plan.TotalBytes = rep.RemoteBytes, rep.TotalBytes
 	return plan, ds, nil
-}
-
-// filterResources keeps the measured files preset ships, as NSGo Game's internal/releaseplan filterMeasuredResources does before it lays them out: a resource's path from the project root, resources/<path>, must pass the preset's include and exclude globs. https://github.com/nsgo-dev/nsgo-game/issues/4170
-func filterResources(groups []toolingassets.Group, loose []toolingassets.File, preset *project.Preset) ([]toolingassets.Group, []toolingassets.File) {
-	if len(preset.Include) == 0 && len(preset.Exclude) == 0 {
-		return groups, loose
-	}
-	keep := func(files []toolingassets.File) []toolingassets.File {
-		var out []toolingassets.File
-		for _, f := range files {
-			if project.MatchAssetFilter(preset.Include, preset.Exclude, "resources/"+f.Path) {
-				out = append(out, f)
-			}
-		}
-		return out
-	}
-	var kept []toolingassets.Group
-	for _, g := range groups {
-		if files := keep(g.Files); len(files) > 0 {
-			kept = append(kept, toolingassets.Group{Name: g.Name, Files: files})
-		}
-	}
-	return kept, keep(loose)
 }

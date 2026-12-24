@@ -175,12 +175,12 @@ func Simulate(doc *sceneformat.SceneDoc, res *Result, so SimOptions) (*Sim, erro
 	if err != nil {
 		return nil, fmt.Errorf("vcams: NSGo Game's vcam system: %w", err)
 	}
-	if !is3D {
-		ApplyBounds2D(sys, sim)
-	}
 	idOf := map[*camera.VirtualCamera]string{}
 	for id, vc := range sys.VCams {
 		idOf[vc] = id
+		if vc.Dimension == camera.Dim2D && (vc.Confiner2D == nil || vc.Confiner2D.Bounds == nil) {
+			return nil, fmt.Errorf("vcams: NSGo Game built 2D vcam %s without the bounds of its confiner", id)
+		}
 	}
 	dt := so.Step.Seconds()
 	out := &Sim{Visits: names, Switches: []Switch{}, Path: []Sample{}}
@@ -276,7 +276,10 @@ func outside(vc *camera.VirtualCamera, d *camera.Director, cam [3]float64, res *
 		q := vc.Confiner.Clamp(p)
 		return float64(q.Sub(p).Len())
 	}
-	b := vc.Bounds2D
+	if vc.Confiner2D == nil {
+		return 0
+	}
+	b := vc.Confiner2D.Bounds
 	if b == nil {
 		return 0
 	}

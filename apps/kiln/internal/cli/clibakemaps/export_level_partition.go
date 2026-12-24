@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/png"
 	"io"
+	"io/fs"
 	"path"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/worldpartition"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
+	"github.com/nsgo-dev/nsgo-game/pkg/project"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
@@ -25,7 +27,7 @@ func ParseCellBudget(s string) (int64, error) {
 	if strings.TrimSpace(s) == "" {
 		return 0, nil
 	}
-	n, err := assetgraph.ParseByteSize(s)
+	n, err := project.ParseByteSize(s)
 	if err != nil || n <= 0 {
 		return 0, fmt.Errorf("-cell-budget %q: want a size such as 48MiB", s)
 	}
@@ -76,7 +78,7 @@ func PartitionLevel(files []authormeshislands.DestructExportFile, name string, s
 			return nil, nil, "", ferr
 		}
 	}
-	rep, err := worldpartition.Apply(doc, worldpartition.Options{Spec: spec, Models: models, FarGroups: []string{sceneperf.HLODGroup}, CellBudget: budget})
+	rep, err := worldpartition.Apply(doc, worldpartition.Options{Spec: spec, Models: models, FarGroups: []string{sceneperf.HLODGroup}, CellBudget: budget, Resolver: levelFiles(data)})
 	if err != nil {
 		return nil, nil, "", err
 	}
@@ -131,4 +133,15 @@ func PrintPartition(w io.Writer, rep *worldpartition.Report, preview string) {
 	fmt.Fprintf(w, "  always loaded: %d object(s), %d model(s), ~%s\n", rep.AlwaysLoaded.Objects, rep.AlwaysLoaded.Models, assetgraph.FormatBytes(rep.AlwaysLoaded.VRAMBytes))
 	fmt.Fprintf(w, "  peak: ~%s with %d cell(s) loaded around (%g, %g)\n", assetgraph.FormatBytes(rep.Peak.VRAMBytes), rep.Peak.Cells, rep.Peak.At[0], rep.Peak.At[1])
 	fmt.Fprintf(w, "  preview: %s\n", preview)
+}
+
+// levelFiles are the exported level's files by name, which NSGo Game's partitioner reads the models from as game release reads the project's.
+type levelFiles map[string][]byte
+
+// ReadFile returns file name, as sceneformat.FileResolver does.
+func (f levelFiles) ReadFile(name string) ([]byte, error) {
+	if data, ok := f[name]; ok {
+		return data, nil
+	}
+	return nil, fmt.Errorf("%s: %w", name, fs.ErrNotExist)
 }

@@ -237,7 +237,7 @@ func TestPresetsValidateAndRoundTrip(t *testing.T) {
 	}
 }
 
-// TestTDSchedule pins td's shape: allDead waves with build breaks and gold rewards whose groups walk both paths, counts ramping up, the heavier enemies unlocked later, and endless curves that begin after the waves clear.
+// TestTDSchedule pins td's shape: allDead waves with build breaks and gold rewards whose groups walk both paths, counts ramping up, the heavier enemies unlocked later, and an endless curve that begins after the waves clear and takes turns at both entrances.
 func TestTDSchedule(t *testing.T) {
 	opt := options(PresetTD)
 	opt.SimSeconds = 600
@@ -261,7 +261,7 @@ func TestTDSchedule(t *testing.T) {
 			t.Errorf("first wave group %+v", g)
 		}
 	}
-	if len(doc.Curves) != 2 || doc.Curves[0].Keyframes[0].At != res.EndlessAt || res.EndlessAt <= 0 {
+	if len(doc.Curves) != 1 || len(doc.Curves[0].SpawnAt.Names) != 2 || doc.Curves[0].SpawnAt.Pick != spawn.PickCycle || doc.Curves[0].Keyframes[0].At != res.EndlessAt || res.EndlessAt <= 0 {
 		t.Errorf("curves %+v, endless at %g", doc.Curves, res.EndlessAt)
 	}
 	cleared := 0.0
