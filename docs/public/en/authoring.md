@@ -3742,11 +3742,11 @@ kiln physprop gate.glb -joint hinge:Door,to=Frame,axis=auto,limits=0,110 -mass D
 
 ### Flags as NSGo Game cloth
 
-`kiln gen mesh flag -style banner -engine nsgo -o out/banner.glb` also writes `out/banner.cloth.scene.yaml`, an NSGo Game scene that draws the pole from the `.glb` (`modelNode: flag_pole`) and simulates the cloth as a `cloth3d` sheet, tinted `-cloth-color`, over the cloth's rest rectangle with its subdivisions.
+`kiln gen mesh flag -style banner -engine nsgo -o out/banner.glb` also writes `out/banner.cloth.scene.yaml`, an NSGo Game scene that draws the `.glb` as object `flag` and simulates its cloth node as a `cloth3d` mesh cloth (`mesh: flag/flag_cloth`), so a banner's fork, a standard's point and a pennant's triangle move as their own shape. The `.glb` gets a `_MAX_DISTANCE` vertex attribute on the cloth, 0 along the edge it hangs from, which the cloth reads as `maxDistanceAttribute` to pin that edge.
 
-- A flagpole flag or pennant is pinned along its hoist (`left`) and flies out from the pole in a wind of 9.81 × (0.5 + 5 × `-wave`) m/s² along +X with a quarter of that across its face; a banner, tapestry or standard is pinned along its rod (`top`) and pushed through its face (+Z) at 2 × 9.81 × `-wave` m/s², so at `-wave 0` it hangs still.
-- Mass is the rectangle's area times 0.2 kg/m² for flags and pennants, 0.35 for banners and standards and 0.8 for tapestries, whose bending compliance is also lower (0.02, 0.01 and 0.004).
-- Kiln writes the flag as a flat rectangular `cloth3d` grid with a constant wind and the default 0.02 per second damping, so a banner's fork, a standard's point and a pennant's triangle are simulated as their rectangle, the sheet starts without the `-wave` ripple, and it swings out and settles rather than flutters; `-json`'s `nsgo.notes` lists each of these.
+- A flagpole flag or pennant is pinned along its hoist and flies out from the pole in air moving at 3 + 9 × `-wave` m/s along +X with a quarter of that across its face; a banner, tapestry or standard is pinned along its rod and blown through its face (+Z) at 10 × `-wave` m/s, so at `-wave 0` it hangs still. The cloth takes the wind with `drag: 1` and `lift: 0.3` and gusts of up to half the wind's speed per axis from a fixed `seed`, so it keeps fluttering and two runs move alike.
+- Mass is the cloth's area times 0.2 kg/m² for flags and pennants, 0.35 for banners and standards and 0.8 for tapestries, whose bending compliance is also lower (0.02, 0.01 and 0.004). Damping rises with the cloth's weight, from 0.05 per second for flags and pennants through 0.1 for banners and 0.2 for standards to 0.3 for tapestries, and gusts come at 1.5 Hz for flags and pennants, 1 Hz for banners and standards and 0.5 Hz for tapestries.
+- The cloth starts from the `.glb`'s rest shape, and its bending holds the `-wave` ripple and droop as the cloth's natural folds; `-json`'s `nsgo.notes` says so.
 
 ### Impact events
 

@@ -6214,7 +6214,7 @@ kiln gen mesh flag [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cloth-color color` | `#b82a2a` | cloth material color in #RRGGBB hex |
-| `-engine engine` |  | also write the flag for an engine: nsgo writes \<name>.cloth.scene.yaml beside -o, an NSGo Game scene drawing the pole from the .glb and simulating the cloth as a cloth3d sheet pinned along its hoist or rod edge, in a wind taken from -wave |
+| `-engine engine` |  | also write the flag for an engine: nsgo writes \<name>.cloth.scene.yaml beside -o, an NSGo Game scene drawing the .glb and simulating its cloth mesh as a cloth3d cloth pinned along its hoist or rod edge by a \_MAX\_DISTANCE vertex attribute it adds to the .glb, fluttering in a gusty wind taken from -wave |
 | `-flag-height height` |  | cloth height in meters (0 uses style default: 0.9 flagpole/pennant, 1.8 banner/tapestry/stand) |
 | `-flag-width width` |  | cloth width in meters (0 uses style default: 1.4 flagpole/pennant, 0.8 banner/tapestry/stand) |
 | `-height height` | `3.5` | total pole or prop height in meters (> 0) |

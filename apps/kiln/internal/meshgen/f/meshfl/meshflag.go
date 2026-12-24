@@ -48,7 +48,7 @@ func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&windColors, "wind-colors", defaults.WindColors, "write COLOR_0 cloth flutter weights (0 at pinned edge to 1 at free edge)")
 	fs.StringVar(&poleColor, "pole-color", defaults.PoleColor, "pole/hardware material `color` in #RRGGBB hex")
 	fs.StringVar(&clothColor, "cloth-color", defaults.ClothColor, "cloth material `color` in #RRGGBB hex")
-	fs.StringVar(&engine, "engine", "", "also write the flag for an `engine`: nsgo writes <name>.cloth.scene.yaml beside -o, an NSGo Game scene drawing the pole from the .glb and simulating the cloth as a cloth3d sheet pinned along its hoist or rod edge, in a wind taken from -wave")
+	fs.StringVar(&engine, "engine", "", "also write the flag for an `engine`: nsgo writes <name>.cloth.scene.yaml beside -o, an NSGo Game scene drawing the .glb and simulating its cloth mesh as a cloth3d cloth pinned along its hoist or rod edge by a _MAX_DISTANCE vertex attribute it adds to the .glb, fluttering in a gusty wind taken from -wave")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -84,14 +84,15 @@ func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := authormeshglobe.MeshFlagOptions{
-			Style:      style,
-			Height:     height,
-			FlagWidth:  flagWidth,
-			FlagHeight: flagHeight,
-			WaveAmp:    waveAmp,
-			WindColors: windColors,
-			PoleColor:  poleColor,
-			ClothColor: clothColor,
+			Style:            style,
+			Height:           height,
+			FlagWidth:        flagWidth,
+			FlagHeight:       flagHeight,
+			WaveAmp:          waveAmp,
+			WindColors:       windColors,
+			PoleColor:        poleColor,
+			ClothColor:       clothColor,
+			ClothMaxDistance: engine == "nsgo",
 		}
 
 		rep, err := authormeshglobe.WriteMeshFlagGLB(outPath, opts)
@@ -112,7 +113,7 @@ func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			fmt.Fprintf(a.Stdout, "%s (style=%s, height=%.2f, flag=%.2fx%.2f, wave=%.2f, submeshes=%d, verts=%d, tris=%d)\n",
 				rep.Output, rep.Style, rep.Height, rep.FlagWidth, rep.FlagHeight, rep.WaveAmp, rep.Submeshes, rep.Vertices, rep.Triangles)
 			if n := doc.NSGo; n != nil {
-				fmt.Fprintf(a.Stdout, "nsgo: %s (cloth3d %dx%d, pins %s, mass %g kg, wind %g,%g,%g m/s^2)\n", n.Scene, n.Cols, n.Rows, strings.Join(n.Pins, ","), n.Mass, n.Wind[0], n.Wind[1], n.Wind[2])
+				fmt.Fprintf(a.Stdout, "nsgo: %s (cloth3d mesh %s, %d vertices pinned along %s, mass %g kg, wind %g,%g,%g m/s, turbulence %g m/s, damping %g/s)\n", n.Scene, n.Mesh, n.PinnedVertices, n.Pin, n.Mass, n.Wind[0], n.Wind[1], n.Wind[2], n.Turbulence, n.Damping)
 				for _, note := range n.Notes {
 					fmt.Fprintf(a.Stdout, "  %s %s: %s\n", note.Handling, note.Value, note.Detail)
 				}
