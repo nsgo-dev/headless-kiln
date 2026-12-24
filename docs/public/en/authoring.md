@@ -221,6 +221,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex barkbirch` | `texbirch` |
 | `gen tex scale` | `texscales` and `texscalesarmor` |
 | `gen tex wood` | `texwoodgrain` and `texwoodplank` |
+| `gen tex warning` | `texstripes` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

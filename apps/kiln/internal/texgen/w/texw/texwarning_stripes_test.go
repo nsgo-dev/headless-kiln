@@ -1,4 +1,4 @@
-package texst
+package texw
 
 import (
 	"bytes"
@@ -10,18 +10,18 @@ import (
 	"testing"
 )
 
-func TestTexStripesCLIOperations(t *testing.T) {
+func TestTexWarningStripeStylesCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "chevron.png")
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "stripes",
+		"gen", "tex", "warning",
 		"-width", "128",
 		"-height", "96",
-		"-pattern", "chevron",
-		"-preset", "cyber",
-		"-repeat", "4",
+		"-style", "chevron-stripes",
+		"-tint", "cyber",
+		"-stripes", "4",
 		"-duty", "0.55",
 		"-wear", "0.35",
 		"-transparent",
@@ -29,7 +29,7 @@ func TestTexStripesCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex stripes exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex warning stripe style exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tstrResult
@@ -63,17 +63,17 @@ func TestTexStripesCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "stripes",
+		"gen", "tex", "warning",
 		"-width", "96",
 		"-height", "96",
-		"-pattern", "racing",
-		"-preset", "racing-red",
-		"-repeat", "2",
+		"-style", "racing",
+		"-tint", "racing-red",
+		"-stripes", "2",
 		"-color1", "#EF4444",
 		"-color2", "#F8FAFC",
 		"-o", raceOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex stripes text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex warning stripe style text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), raceOut) || !strings.Contains(stdout.String(), "pattern=racing") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -84,24 +84,28 @@ func TestTexStripesCLIOperations(t *testing.T) {
 	}
 }
 
-func TestTexStripesCLIUsageErrors(t *testing.T) {
+func TestTexWarningStripeStylesCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"gen", "tex", "stripes"},
-		{"gen", "tex", "stripes", "extra-arg", "-o", outPath},
-		{"gen", "tex", "stripes", "-pattern", "unknown", "-o", outPath},
-		{"gen", "tex", "stripes", "-preset", "unknown", "-o", outPath},
-		{"gen", "tex", "stripes", "-width", "8", "-o", outPath},
-		{"gen", "tex", "stripes", "-width", "5000", "-o", outPath},
-		{"gen", "tex", "stripes", "-height", "4", "-o", outPath},
-		{"gen", "tex", "stripes", "-repeat", "0", "-o", outPath},
-		{"gen", "tex", "stripes", "-repeat", "100", "-o", outPath},
-		{"gen", "tex", "stripes", "-duty", "0.01", "-o", outPath},
-		{"gen", "tex", "stripes", "-duty", "0.99", "-o", outPath},
-		{"gen", "tex", "stripes", "-wear", "-0.1", "-o", outPath},
-		{"gen", "tex", "stripes", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard"},
+		{"gen", "tex", "warning", "-style", "hazard", "extra-arg", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-tint", "unknown", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-mode", "mask", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-out-mask", outPath, "-o", outPath},
+		{"gen", "tex", "warning", "-duty", "0.5", "-o", outPath},
+		{"gen", "tex", "warning", "-transparent", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-width", "8", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-height", "4", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-stripes", "0", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-stripes", "100", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-duty", "0.01", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-duty", "0.99", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "warning", "-style", "hazard", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -113,7 +117,7 @@ func TestTexStripesCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "stripes", "-color1", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "warning", "-style", "hazard", "-color1", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
