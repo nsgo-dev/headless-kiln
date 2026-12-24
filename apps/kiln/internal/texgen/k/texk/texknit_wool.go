@@ -1,7 +1,6 @@
 package texk
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -42,10 +41,26 @@ var tknwlStyles = []string{
 	string(tknwlStyleNordic),
 }
 
-var TexknitwoolCommand = &clikit.Command{
-	Name:    "texknitwool",
-	Summary: "Synthesize seamless procedural chunky Aran cable-knit, 2x2 ribbed fisherman, and Nordic Fair-Isle wool PBR textures",
-	Define:  tknwlDefine,
+// tknwlStyleValues maps the -style values of gen tex knit that draw the wool kiln gen tex knitwool drew, before it was merged into knit, to the knitwool style each draws.
+var tknwlStyleValues = map[string]string{
+	"aran-cable":    "cable",
+	"fisherman-rib": "ribbed",
+	"fair-isle":     "nordic",
+}
+
+// tknwlStyleNames lists tknwlStyleValues in help order.
+var tknwlStyleNames = []string{"aran-cable", "fisherman-rib", "fair-isle"}
+
+// tknwlOnly are the knit flags only the wool styles read.
+var tknwlOnly = []string{"repeat", "wear"}
+
+// tknwlArgs are the knit flags the wool styles read.
+type tknwlArgs struct {
+	style, outDir, size, tint string
+	repeat                    int
+	wear                      float64
+	seed                      int64
+	asJSON                    bool
 }
 
 type tknwlOptions struct {
@@ -125,90 +140,96 @@ var tknwlNordicPattern = [16][16]uint8{
 	{2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
 }
 
-func tknwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir   string
-		styleStr string
-		size     int
-		repeat   int
-		tintStr  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
-
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
-	fs.StringVar(&styleStr, "style", string(tknwlDefaultStyle), "knitted wool `style` ("+strings.Join(tknwlStyles, ", ")+")")
-	fs.IntVar(&size, "size", tknwlDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tknwlMinSize, tknwlMaxSize))
-	fs.IntVar(&repeat, "repeat", tknwlDefaultRepeat, fmt.Sprintf("pattern `repeat` count per tile (%d..%d)", tknwlMinRepeat, tknwlMaxRepeat))
-	fs.StringVar(&tintStr, "tint", "", "optional hex RGB `color` override for primary yarn (e.g. #c89d6c)")
-	fs.Float64Var(&wear, "wear", tknwlDefaultWear, fmt.Sprintf("wool pilling, fuzz, and fade `wear` intensity (%g..%g)", tknwlMinWear, tknwlMaxWear))
-	fs.Int64Var(&seed, "seed", tknwlDefaultSeed, "deterministic integer `seed` for yarn fiber, ply, and wear variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex knitwool takes no positional arguments, got %d", len(args))
+// tknwlRun draws a knitwool style with knitwool's generator into the directory -o, writing the five maps knitwool wrote; -size N is its square size, -color1 its -tint, and -size, -repeat, -color1, -wear and -seed take its defaults and ranges when unset, so every output knitwool wrote is written byte for byte. Knit's single-map flags do not apply.
+func tknwlRun(a *clikit.IO, set map[string]bool, styleStr string, v tknwlArgs) error {
+	for _, name := range []string{"width", "height", "mode", "rows", "cols", "fuzz", "color2", "out-height", "out-roughness", "out-mask"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s, which writes its five maps into the directory -o", name, v.style)
 		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clikit.Usagef("gen tex knitwool requires -o <directory>")
-		}
-
-		style, err := tknwlParseStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if err := tknwlCheckIntRange("size", size, tknwlMinSize, tknwlMaxSize); err != nil {
-			return err
-		}
-		if err := tknwlCheckIntRange("repeat", repeat, tknwlMinRepeat, tknwlMaxRepeat); err != nil {
-			return err
-		}
-		if err := tknwlCheckFloatRange("wear", wear, tknwlMinWear, tknwlMaxWear); err != nil {
-			return err
-		}
-
-		var hasTint bool
-		var tintRGB tknwlRGB
-		var tintHex string
-		if strings.TrimSpace(tintStr) != "" {
-			parsed, normHex, err := tknwlParseHexColor(tintStr)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			hasTint = true
-			tintRGB = parsed
-			tintHex = normHex
-		}
-
-		opts := tknwlOptions{
-			Size:    size,
-			Style:   style,
-			Repeat:  repeat,
-			HasTint: hasTint,
-			Tint:    tintRGB,
-			TintHex: tintHex,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		report, err := tknwlGenerateDir(outDir, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := tknwlResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texknitwool"},
-			tknwlReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, height=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
-				report.MeanHeight, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	outDir := v.outDir
+	size := tknwlDefaultSize
+	if set["size"] {
+		w, h, err := clikit.ParseSize(v.size)
+		if err != nil {
+			return clikit.Usagef("-size: %v", err)
+		}
+		if w != h {
+			return clikit.Usagef("-size must be one side N with -style %s, which writes square maps, got %s", v.style, v.size)
+		}
+		size = w
+	}
+	repeat := tknwlDefaultRepeat
+	if set["repeat"] {
+		repeat = v.repeat
+	}
+	tintStr := ""
+	if set["color1"] {
+		tintStr = v.tint
+	}
+	wear := tknwlDefaultWear
+	if set["wear"] {
+		wear = v.wear
+	}
+	seed := tknwlDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	asJSON := v.asJSON
+
+	style, err := tknwlParseStyle(styleStr)
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
+	}
+	if err := tknwlCheckIntRange("size", size, tknwlMinSize, tknwlMaxSize); err != nil {
+		return err
+	}
+	if err := tknwlCheckIntRange("repeat", repeat, tknwlMinRepeat, tknwlMaxRepeat); err != nil {
+		return err
+	}
+	if err := tknwlCheckFloatRange("wear", wear, tknwlMinWear, tknwlMaxWear); err != nil {
+		return err
+	}
+
+	var hasTint bool
+	var tintRGB tknwlRGB
+	var tintHex string
+	if strings.TrimSpace(tintStr) != "" {
+		parsed, normHex, err := tknwlParseHexColor(tintStr)
+		if err != nil {
+			return clikit.Usagef("-color1: %v", err)
+		}
+		hasTint = true
+		tintRGB = parsed
+		tintHex = normHex
+	}
+
+	opts := tknwlOptions{
+		Size:    size,
+		Style:   style,
+		Repeat:  repeat,
+		HasTint: hasTint,
+		Tint:    tintRGB,
+		TintHex: tintHex,
+		Wear:    wear,
+		Seed:    seed,
+	}
+
+	report, err := tknwlGenerateDir(outDir, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := tknwlResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texknit"},
+		tknwlReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, height=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			report.OutDir, report.Size, report.Size, v.style, report.Repeat, report.Wear, report.Seed,
+			report.MeanHeight, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tknwlParseStyle(s string) (tknwlStyle, error) {

@@ -12,7 +12,7 @@ import (
 
 var TexknitCommand = &clikit.Command{
 	Name:    "texknit",
-	Summary: "Synthesize seamless procedural wool sweater knit (stockinette, rib, cable, nordic) and wicker basketweave PBR textures",
+	Summary: "Synthesize seamless procedural wool sweater knit (stockinette, rib, cable, nordic, and five-map aran-cable, fisherman-rib, fair-isle) and wicker basketweave PBR textures",
 	Define:  tkntDefine,
 }
 
@@ -33,6 +33,8 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		color1       string
 		color2       string
 		seed         int64
+		repeat       int
+		wear         float64
 		out          string
 		outHeight    string
 		outRoughness string
@@ -43,21 +45,39 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexKnitWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexKnitHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim)
-	fs.StringVar(&styleStr, "style", string(mediatexmagic.DefaultTexKnitStyle), "knit or weave `style` ("+strings.Join(mediatexmagic.ListTexKnitStyles(), ", ")+")")
+	fs.StringVar(&styleStr, "style", string(mediatexmagic.DefaultTexKnitStyle), "knit or weave `style` ("+strings.Join(mediatexmagic.ListTexKnitStyles(), ", ")+"), or the wool "+strings.Join(tknwlStyleNames, ", ")+", which writes albedo, normal, roughness, ao and height maps into the directory -o")
 	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexKnitMode), "primary output channel `mode` ("+strings.Join(mediatexmagic.ListTexKnitModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediatexmagic.DefaultTexKnitRows, fmt.Sprintf("vertical stitch repeat `rows` across the tile (%d..%d)", mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid))
 	fs.IntVar(&cols, "cols", mediatexmagic.DefaultTexKnitCols, fmt.Sprintf("horizontal stitch repeat `cols` across the tile (%d..%d)", mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid))
 	fs.Float64Var(&fuzz, "fuzz", mediatexmagic.DefaultTexKnitFuzz, fmt.Sprintf("yarn micro-fiber fuzz and ply twist `amount` (%g..%g)", mediatexmagic.MinTexKnitFuzz, mediatexmagic.MaxTexKnitFuzz))
-	fs.StringVar(&color1, "color1", mediatexmagic.DefaultTexKnitColor1, "primary yarn or reed hex RGB `color` (e.g. #9e382e)")
+	fs.StringVar(&color1, "color1", mediatexmagic.DefaultTexKnitColor1, "primary yarn or reed hex RGB `color` (e.g. #9e382e); with the wool styles, an optional #RRGGBB or #RGB override of the primary yarn")
 	fs.StringVar(&color2, "color2", mediatexmagic.DefaultTexKnitColor2, "secondary/accent yarn or weft hex RGB `color` (e.g. #efe6d5)")
-	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexKnitSeed, "deterministic integer `seed` for yarn fuzz and dye variation")
-	fs.StringVar(&out, "o", "", "primary output PNG `file` (required)")
+	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexKnitSeed, fmt.Sprintf("deterministic integer `seed` for yarn fuzz and dye variation (default %d with the wool styles)", tknwlDefaultSeed))
+	fs.IntVar(&repeat, "repeat", tknwlDefaultRepeat, fmt.Sprintf("with the wool styles, pattern `repeat` count per tile (%d..%d)", tknwlMinRepeat, tknwlMaxRepeat))
+	fs.Float64Var(&wear, "wear", tknwlDefaultWear, fmt.Sprintf("with the wool styles, pilling, fuzz, and fade `wear` intensity (%g..%g)", tknwlMinWear, tknwlMaxWear))
+	fs.StringVar(&out, "o", "", "primary output PNG `file`, or with the wool styles the output directory (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion seamless heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion yarn-loop-vs-gap mask PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if key := strings.ToLower(strings.TrimSpace(styleStr)); tknwlStyleValues[key] != "" {
+			if len(args) != 0 {
+				return clikit.Usagef("gen tex knit takes no positional arguments, got %d", len(args))
+			}
+			if strings.TrimSpace(out) == "" {
+				return clikit.Usagef("gen tex knit requires -o <directory> with -style %s", key)
+			}
+			return tknwlRun(a, set, tknwlStyleValues[key], tknwlArgs{style: key, outDir: strings.TrimSpace(out), size: fs.Lookup("size").Value.String(), tint: color1, repeat: repeat, wear: wear, seed: seed, asJSON: asJSON})
+		}
+		for _, name := range tknwlOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to the wool styles %s only", name, strings.Join(tknwlStyleNames, ", "))
+			}
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -76,7 +96,7 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		style, err := mediatexmagic.ParseTexKnitStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style: %v, or one of the wool styles %s", err, strings.Join(tknwlStyleNames, ", "))
 		}
 		mode, err := mediatexmagic.ParseTexKnitMode(modeStr)
 		if err != nil {
