@@ -1,7 +1,6 @@
 package texpe
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -29,11 +28,8 @@ const (
 var tprfsStyles = []string{"round", "slotted", "hex"}
 var tprfsTints = []string{"galvanized", "gunmetal", "stainless", "anodized", "rust"}
 
-var TexperforatedsteelCommand = &clikit.Command{
-	Name:    "texperforatedsteel",
-	Summary: "Synthesize seamless procedural perforated sheet-metal PBR textures (staggered round-hole grate, slotted louver vent, hex acoustic grille)",
-	Define:  tprfsDefine,
-}
+// tprfmSteelStyles maps the -style values of gen tex perforatedmetal that draw what kiln gen tex perforatedsteel drew, before it was merged into perforatedmetal, to that command's -style values.
+var tprfmSteelStyles = map[string]string{"staggered-round": "round", "louver": "slotted", "hex": "hex"}
 
 type tprfsRGB struct {
 	r, g, b float64
@@ -103,119 +99,87 @@ type tprfsSample struct {
 	cavity    float64
 }
 
-func tprfsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPrefix string
-		style     string
-		size      int
-		repeat    int
-		tint      string
-		wear      float64
-		seed      int64
-		asJSON    bool
-	)
-
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
-	fs.StringVar(&style, "style", tprfsDefaultStyle, "perforated sheet `style` ("+strings.Join(tprfsStyles, ", ")+")")
-	fs.IntVar(&size, "size", tprfsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tprfsMinSize, tprfsMaxSize))
-	fs.IntVar(&repeat, "repeat", tprfsDefaultRepeat, fmt.Sprintf("pattern tile `repeats` per edge (%d..%d)", tprfsMinRepeat, tprfsMaxRepeat))
-	fs.StringVar(&tint, "tint", tprfsDefaultTint, "sheet-metal finish `tint` ("+strings.Join(tprfsTints, ", ")+")")
-	fs.Float64Var(&wear, "wear", tprfsDefaultWear, "punch-edge burr burnish, oxidation, rust, and grime `wear` intensity (0..1)")
-	fs.Int64Var(&seed, "seed", tprfsDefaultSeed, "deterministic integer `seed` for surface variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex perforatedsteel takes no positional arguments, got %d", len(args))
-		}
-		outPrefix = strings.TrimSpace(outPrefix)
-		if outPrefix == "" {
-			return clikit.Usagef("gen tex perforatedsteel requires -o <prefix>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !tprfsIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tprfsStyles, ", "), style)
-		}
-
-		tint = strings.ToLower(strings.TrimSpace(tint))
-		if !tprfsIsValidTint(tint) {
-			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tprfsTints, ", "), tint)
-		}
-
-		if size < tprfsMinSize || size > tprfsMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tprfsMinSize, tprfsMaxSize, size)
-		}
-		if repeat < tprfsMinRepeat || repeat > tprfsMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tprfsMinRepeat, tprfsMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
-		}
-
-		opts := tprfsOptions{
-			Size:   size,
-			Style:  style,
-			Repeat: repeat,
-			Tint:   tint,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		maps := tprfsSynthesize(opts)
-		paths := tprfsResolvePaths(outPrefix)
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{paths.albedo, maps.Albedo},
-			{paths.normal, maps.Normal},
-			{paths.roughness, maps.Roughness},
-			{paths.ao, maps.AO},
-			{paths.height, maps.Height},
-		}
-		for _, item := range toWrite {
-			if err := tprfsWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tprfsResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texperforatedsteel"},
-			OutPrefix:        outPrefix,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			MeanAO:           maps.MeanAO,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tprfsRun draws the -style values in tprfmSteelStyles, the generator kiln gen tex perforatedsteel ran before it was merged into perforatedmetal: -o is a directory or file prefix, and -repeat, -tint and -wear take its defaults when unset.
+func tprfsRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+	if !set["repeat"] {
+		repeat = tprfsDefaultRepeat
 	}
-}
+	if !set["tint"] {
+		tint = tprfsDefaultTint
+	}
+	if !set["wear"] {
+		wear = tprfsDefaultWear
+	}
+	style := tprfmSteelStyles[mergedStyle]
 
-func tprfsIsValidStyle(s string) bool {
-	for _, v := range tprfsStyles {
-		if s == v {
-			return true
+	tint = strings.ToLower(strings.TrimSpace(tint))
+	if !tprfsIsValidTint(tint) {
+		return clikit.Usagef("-tint must be one of %s with -style %s, got %q", strings.Join(tprfsTints, ", "), mergedStyle, tint)
+	}
+
+	if size < tprfsMinSize || size > tprfsMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tprfsMinSize, tprfsMaxSize, size)
+	}
+	if repeat < tprfsMinRepeat || repeat > tprfsMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d with -style %s, got %d", tprfsMinRepeat, tprfsMaxRepeat, mergedStyle, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
+		return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
+	}
+
+	opts := tprfsOptions{
+		Size:   size,
+		Style:  style,
+		Repeat: repeat,
+		Tint:   tint,
+		Wear:   wear,
+		Seed:   seed,
+	}
+
+	maps := tprfsSynthesize(opts)
+	paths := tprfsResolvePaths(outPrefix)
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{paths.albedo, maps.Albedo},
+		{paths.normal, maps.Normal},
+		{paths.roughness, maps.Roughness},
+		{paths.ao, maps.AO},
+		{paths.height, maps.Height},
+	}
+	for _, item := range toWrite {
+		if err := tprfsWritePNG(item.path, item.img); err != nil {
+			return err
 		}
 	}
-	return false
+
+	doc := tprfsResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texperforatedmetal"},
+		OutPrefix:        outPrefix,
+		Albedo:           paths.albedo,
+		Normal:           paths.normal,
+		Roughness:        paths.roughness,
+		AO:               paths.ao,
+		Height:           paths.height,
+		Size:             opts.Size,
+		Style:            opts.Style,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		MeanRoughness:    maps.MeanRoughness,
+		MeanAO:           maps.MeanAO,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tprfsIsValidTint(t string) bool {

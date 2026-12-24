@@ -287,7 +287,7 @@ func TestTexPerforatedMetalValidationErrors(t *testing.T) {
 		{"missing out", []string{"gen", "tex", "perforatedmetal"}},
 		{"out is file", []string{"gen", "tex", "perforatedmetal", "-o", existingFile}},
 		{"positional arg", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-style", "hex"}},
+		{"bad style", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-style", "wood"}},
 		{"bad tint short", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-tint", "#fff"}},
 		{"bad tint chars", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-tint", "#zzzzzz"}},
 		{"size too small", []string{"gen", "tex", "perforatedmetal", "-o", "foo", "-size", "8"}},

@@ -8,6 +8,5 @@ var Generators = []*clikit.Command{
 	TexpebbleCommand,
 	TexpegboardCommand,
 	TexperforatedmetalCommand,
-	TexperforatedsteelCommand,
 	TexperlinCommand,
 }

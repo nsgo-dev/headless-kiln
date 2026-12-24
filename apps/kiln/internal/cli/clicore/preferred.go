@@ -221,6 +221,7 @@ var MergedCommands = []Merged{
 	{"texchainlinkfence", "gen tex chainlink", "run it with -style galvanized, its default, rusted or vinyl, which take its defaults when unset, so -repeat defaults to 4 and -tint to zinc; -o, -size, -repeat, -tint, -wear and -seed keep their names and ranges"},
 	{"texmetal", "gen tex metalplate", "run it with -pattern brushed for its default, or diamond-plate, zinc-corrugated, riveted-hull or hex-mesh for -pattern diamond-plate, corrugated, riveted or hex-mesh, which take its defaults and ranges when unset; -preset is -tint, -heightmap is -mode height, and -o, -size, -width, -height, -scale, -wear and -seed keep their names"},
 	{"texpanel", "gen tex scifi", "run it with -preset armor-plates for its default -mode hull, or ribbed-bulkhead, greeble or trim for -mode bulkhead, greeble or trim, which take its defaults and ranges when unset and write one PNG to -o; its -preset is -tint, -grid is -panels, -lights is -emissive, -heightmap is -mode height, -emissive is -mode emissive, and -o, -size, -width, -height, -bevel, -wear and -seed keep their names"},
+	{"texperforatedsteel", "gen tex perforatedmetal", "run it with -style staggered-round for its default -style round, louver for -style slotted, or hex, which take its defaults and ranges when unset, so -tint defaults to galvanized and takes its five named finishes; -o, -size, -repeat, -tint, -wear and -seed keep their names"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
