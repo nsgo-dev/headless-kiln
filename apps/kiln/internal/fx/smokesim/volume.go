@@ -65,18 +65,25 @@ func (s *Sim) Volume(dims [3]int, velocity bool) *Volume {
 		v.Flame = narrow(boxFilter(s.Flame, in, dims))
 	}
 	if velocity {
-		vx, vy, vz := s.D.VelX(), s.D.VelY(), s.D.VelZ()
 		var comps [3][]float64
-		for a := range comps {
-			comps[a] = make([]float64, n)
-		}
-		for k := range s.NZ {
-			for j := range s.NY {
-				for i := range s.NX {
-					c := s.Cell(i, j, k)
-					comps[0][c] = (float64(vx[i+(s.NX+1)*(j+s.NY*k)]) + float64(vx[i+1+(s.NX+1)*(j+s.NY*k)])) / 2
-					comps[1][c] = (float64(vy[i+s.NX*(j+(s.NY+1)*k)]) + float64(vy[i+s.NX*(j+1+(s.NY+1)*k)])) / 2
-					comps[2][c] = (float64(vz[c]) + float64(vz[c+s.NX*s.NY])) / 2
+		if s.cellVel[0] != nil {
+			// The GPU read its faces back already averaged onto the cells.
+			for a := range comps {
+				comps[a] = widen(s.cellVel[a])
+			}
+		} else {
+			vx, vy, vz := s.D.VelX(), s.D.VelY(), s.D.VelZ()
+			for a := range comps {
+				comps[a] = make([]float64, n)
+			}
+			for k := range s.NZ {
+				for j := range s.NY {
+					for i := range s.NX {
+						c := s.Cell(i, j, k)
+						comps[0][c] = (float64(vx[i+(s.NX+1)*(j+s.NY*k)]) + float64(vx[i+1+(s.NX+1)*(j+s.NY*k)])) / 2
+						comps[1][c] = (float64(vy[i+s.NX*(j+(s.NY+1)*k)]) + float64(vy[i+s.NX*(j+1+(s.NY+1)*k)])) / 2
+						comps[2][c] = (float64(vz[c]) + float64(vz[c+s.NX*s.NY])) / 2
+					}
 				}
 			}
 		}

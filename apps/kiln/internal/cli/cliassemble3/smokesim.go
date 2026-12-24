@@ -23,6 +23,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritesheet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
@@ -53,7 +54,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		seed                                    int64
 		selfShadow, normals, motion, loop       bool
 		sixWay, fogFit                          bool
-		engine, fogFrame                        string
+		engine, fogFrame, device                string
 		asJSON                                  bool
 	)
 	fs.StringVar(&out, "o", "", "output sprite sheet `.png`; the atlas JSON, import sidecar and any _normal.png and _motion.png are written beside it (required)")
@@ -107,6 +108,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.StringVar(&engine, "engine", "", "also write the gas for an `engine` beside -o: nsgo (<stem>.scene.yaml, an NSGo Game scene whose smokeDomain object runs the simulation live, its source rate calibrated by running it, with a report of the settings it carries approximately or not at all)")
 	fs.BoolVar(&fogFit, "fog-fit", false, "with -engine nsgo, also fit a fogVolume (box, ellipsoid or cylinder, whichever fits best) to the simulated density by least squares and add it to the scene hidden, a static haze for distant or low-end views")
 	fs.StringVar(&fogFrame, "fog-frame", "mean", "density -fog-fit fits: mean (averaged over every frame), last, or a sheet frame `N` from 0")
+	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` the gas solver's steps run on: cpu (bit-exact per GOARCH, so the sheet is the same on every machine), gpu (NSGo Game's gpufluid compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; it reads the grids back every step it emits, which limits the gain: 1.3 to 2 times faster on an Apple M1 Max, but slower at -resolution 128 on a discrete AMD Radeon RX 6900 XT; its grids follow the cpu's within 1e-5 of their peaks; fails where there is none and with -type fire or both, -motion-vectors, -emitter-vel or a -turbulence above 0, which it cannot simulate) or auto (gpu when there is one and the bake needs none of those, else cpu, recorded as deviceFallback). Emitting and rendering stay on the CPU")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -145,6 +147,10 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 		if view != smokesim.ViewFront && view != smokesim.ViewSide && view != smokesim.ViewTop {
 			return clicore.Usagef("-view must be front, side or top, got %q", view)
+		}
+		dev, err := clicore.ParseDeviceFlag(device)
+		if err != nil {
+			return err
 		}
 		domain, err := clispatial.ParseVec3CSV(domainStr)
 		if err != nil {
@@ -308,7 +314,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				}
 			}
 		}
-		baked, err := smokesim.Bake(smokesim.BakeOptions{
+		bakeOpts := smokesim.BakeOptions{
 			Sim: simOpts,
 			Render: smokesim.RenderOptions{
 				View: view, Width: cw, Height: ch, Absorption: absorption, Light: light, SelfShadow: selfShadow,
@@ -316,8 +322,30 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				FlameIntensity: flameIntensity, Normals: normals, Motion: motion, MotionRange: motionRange, SixWay: sixWay,
 			},
 			Frames: frames, Warmup: warmup, Substeps: substeps, FPS: float64(fps), Loop: loop, LoopFrames: loopFrames, Volume: volume, Inspect: inspect,
-		})
+		}
+		var deviceDoc clicore.DeviceDoc
+		if gap := smokesim.SmokeGPUGap(bakeOpts); gap != "" && dev != rendercore.DeviceCPU {
+			reason := "NSGo Game's GPU gas solver cannot run kiln's " + gap
+			if dev == rendercore.DeviceGPU {
+				return clicore.Usagef("-device gpu: %s", reason)
+			}
+			deviceDoc = clicore.DeviceDocOf(rendercore.CPUDeviceInfo(rendercore.DeviceAuto, reason))
+		} else {
+			hw, info, err := rendercore.OpenComputeDevice(dev)
+			if err != nil {
+				return err
+			}
+			if hw != nil {
+				defer hw.Close()
+			}
+			deviceDoc = clicore.DeviceDocOf(info)
+			bakeOpts.Hardware = hw
+		}
+		baked, err := smokesim.Bake(bakeOpts)
 		if err != nil {
+			if bakeOpts.Hardware != nil {
+				return err
+			}
 			return clicore.Usagef("%v", err)
 		}
 		var color, normal, mv []*image.RGBA
@@ -335,6 +363,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		})
 		doc := clispatial.SmokesimResult{
 			JSONResult:  clicore.JSONResult{Version: clicore.JsonVersion, Command: "smokesim", Diagnostics: []diag.Diagnostic{}},
+			DeviceDoc:   deviceDoc,
 			AtlasFormat: atlasFormat, Flow: flow, View: view, Grid: baked.Grid, CellMetres: math.Round(baked.DX*1e6) / 1e6,
 			Frames: frames, Cols: min(cols, frames), Rows: (frames + min(cols, frames) - 1) / min(cols, frames),
 			CellWidth: cw, CellHeight: ch, Width: sheet.Atlas.Width, Height: sheet.Atlas.Height, FPS: fps, Loop: loop, LoopFrames: loopFrames,

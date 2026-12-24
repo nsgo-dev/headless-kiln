@@ -3,6 +3,8 @@ package smokesim
 import (
 	"fmt"
 	"math"
+
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 // BakeOptions configures Bake. Sim.DT is set from FPS and Substeps.
@@ -20,6 +22,9 @@ type BakeOptions struct {
 
 	// Inspect, when set, is called with each output frame's index and the simulation after the frame renders, before a loop crossfades it.
 	Inspect func(frame int, s *Sim)
+
+	// Hardware, when set, steps the gas on that GPU through NSGo Game's gpufluid.GPUDomain; Bake fails when SmokeGPUGap names a feature it cannot run there. Emission and rendering stay on the CPU.
+	Hardware *gpu.HardwareRenderer
 }
 
 // BakeResult is the rendered frames and what the run did.
@@ -70,16 +75,40 @@ func Bake(o BakeOptions) (*BakeResult, error) {
 	if len(o.Sim.Emitters) > 0 {
 		res.PivotX, res.PivotY = s.viewUV(o.Render.View, o.Sim.Emitters[0].Center)
 	}
-	step := func() {
-		for range o.Substeps {
-			s.Step()
+	var g *smokeGPU
+	if o.Hardware != nil {
+		if gap := SmokeGPUGap(o); gap != "" {
+			return nil, fmt.Errorf("NSGo Game's GPU gas solver cannot run kiln's %s", gap)
 		}
+		if g, err = newSmokeGPU(o.Hardware, s); err != nil {
+			return nil, err
+		}
+		defer g.close()
+	}
+	step := func() error {
+		for range o.Substeps {
+			if g == nil {
+				s.Step()
+			} else if err := g.step(s); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 	for range o.Warmup {
-		step()
+		if err := step(); err != nil {
+			return nil, err
+		}
 	}
 	for range o.Frames + extra {
-		step()
+		if err := step(); err != nil {
+			return nil, err
+		}
+		if g != nil {
+			if err := g.sync(s); err != nil {
+				return nil, err
+			}
+		}
 		fr, err := s.Render(o.Render)
 		if err != nil {
 			return nil, err

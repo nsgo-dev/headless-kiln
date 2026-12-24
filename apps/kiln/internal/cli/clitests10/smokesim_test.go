@@ -148,11 +148,44 @@ func TestSmokesimUsageErrors(t *testing.T) {
 		{[]string{"smokesim", "-o", out, "-loop", "-frames", "4", "-loop-frames", "5"}, "-loop-frames"},
 		{[]string{"smokesim", "-o", out, "-atlas-format", "xml"}, "-atlas-format"},
 		{[]string{"smokesim", "-o", out, "-light", "0,0,0"}, "-light"},
+		{[]string{"smokesim", "-o", out, "-device", "tpu"}, "-device"},
 	} {
 		var stdout, stderr bytes.Buffer
 		code := cliassetgraph.Run(tc.args, nil, &stdout, &stderr)
 		if code != clicore.ExitUsage || !strings.Contains(stderr.String(), tc.want) {
 			t.Errorf("%v: exit=%d stderr=%q, want usage error with %q", tc.args, code, stderr.String(), tc.want)
+		}
+	}
+}
+
+// TestSmokesimCLIDevice holds -device to the CPU solver where NSGo Game's GPU gas solver cannot run: auto falls back and says why, and gpu with fire or turbulence is a usage error. internal/cli's tests link no GPU, so auto falls back without them too and must write the cpu's pixels.
+func TestSmokesimCLIDevice(t *testing.T) {
+	dir := t.TempDir()
+	cpu := clitest3.RunSmokesim(t, clitest3.SmokesimTiny(filepath.Join(dir, "cpu.png"), "-turbulence", "0"))
+	if cpu.Device != "cpu" || cpu.DeviceFallback != "" {
+		t.Fatalf("default -device: device %q, fallback %q", cpu.Device, cpu.DeviceFallback)
+	}
+	auto := clitest3.RunSmokesim(t, clitest3.SmokesimTiny(filepath.Join(dir, "auto.png"), "-turbulence", "0", "-device", "auto"))
+	if auto.Device != "cpu" || auto.DeviceFallback == "" || auto.PixelSHA256 != cpu.PixelSHA256 {
+		t.Fatalf("-device auto without a GPU: device %q, fallback %q, pixels %s, cpu's %s", auto.Device, auto.DeviceFallback, auto.PixelSHA256, cpu.PixelSHA256)
+	}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{nil, "emitter turbulence"},
+		{[]string{"-turbulence", "0", "-type", "fire"}, "fire"},
+		{[]string{"-turbulence", "0", "-emitter-vel", "0,1,0"}, "emitter velocity"},
+		{[]string{"-turbulence", "0", "-motion-vectors"}, "motion vectors"},
+	} {
+		doc := clitest3.RunSmokesim(t, clitest3.SmokesimTiny(filepath.Join(dir, "fallback.png"), append(tc.args, "-device", "auto")...))
+		if doc.Device != "cpu" || !strings.Contains(doc.DeviceFallback, tc.want) {
+			t.Errorf("-device auto %v: device %q, fallback %q, want one naming %s", tc.args, doc.Device, doc.DeviceFallback, tc.want)
+		}
+		var stdout, stderr bytes.Buffer
+		args := clitest3.SmokesimTiny(filepath.Join(dir, "gpu.png"), append(tc.args, "-device", "gpu")...)
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage || !strings.Contains(stderr.String()+stdout.String(), tc.want) {
+			t.Errorf("-device gpu %v: exit %d, stderr %q, want a usage error naming %s", tc.args, code, stderr.String(), tc.want)
 		}
 	}
 }
