@@ -258,6 +258,8 @@ func readBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*bl
 			n.SetLocal(math3d.TransformIdentity())
 		}
 	}
+	// The joints of an armature no mesh deforms are kept with a skin, as Blender's glTF exporter writes them.
+	p.skins = bi.armatureSkins(p.keep, joint)
 	if opts.Extras {
 		p.extras = &blendExtras{}
 		if *p.extras, err = setExtras(bi, b, anims); err != nil {
