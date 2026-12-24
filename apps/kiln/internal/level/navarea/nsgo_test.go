@@ -2,7 +2,6 @@ package navarea
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
@@ -19,8 +18,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 )
 
-// yardMesh is a 12 x 8 m level of 1 m cells: walk pads at both ends of the bottom row with a walk strip between them, and a road loop round a water pool, left out, that joins the pads the long way.
-func yardMesh(t *testing.T, roadCost, radius float64) *scenescatter.NavMeshData {
+// yardMesh is a 12 x 8 m level of 1 m cells: walk pads at both ends of the bottom row with a strip of the strip area between them, and a road loop round a water pool, left out, that joins the pads the long way.
+func yardMesh(t *testing.T, strip scenescatter.NavArea, roadCost, radius float64) *scenescatter.NavMeshData {
 	t.Helper()
 	var tris [][3][3]float64
 	var tri []int
@@ -30,6 +29,8 @@ func yardMesh(t *testing.T, roadCost, radius float64) *scenescatter.NavMeshData 
 			tris = append(tris, [3][3]float64{p00, p01, p11}, [3][3]float64{p00, p11, p10})
 			area := 1
 			switch {
+			case z < 2 && x >= 2 && x < 10:
+				area = 2
 			case z < 2:
 				area = 0
 			case z < 6 && x >= 2 && x < 10:
@@ -40,7 +41,16 @@ func yardMesh(t *testing.T, roadCost, radius float64) *scenescatter.NavMeshData 
 	}
 	opts := scenescatter.DefaultNavMeshOptions()
 	opts.AgentRadius = radius
-	nm, err := sceneobject.BuildNavMeshAreas(tris, scenescatter.NavAreaTags{Areas: []scenescatter.NavArea{{Name: Walk, Cost: 1}, {Name: "road", Cost: roadCost}}, Tri: tri}, opts)
+	areas := []scenescatter.NavArea{{Name: Walk, Cost: 1}, {Name: "road", Cost: roadCost}, strip}
+	if strip.Name == Walk {
+		areas = areas[:2]
+		for i, a := range tri {
+			if a == 2 {
+				tri[i] = 0
+			}
+		}
+	}
+	nm, err := sceneobject.BuildNavMeshAreas(tris, scenescatter.NavAreaTags{Areas: areas, Tri: tri}, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,9 +68,14 @@ func nsgoFile(t *testing.T, files []File, name string) []byte {
 	return nil
 }
 
-// nsgoRuntime loads the files as a game does: navbake3d.Parse and Mesh.NavMesh, the areas file's areas set on its polygons and its costs in the filter.
-func nsgoRuntime(t *testing.T, files []File, stem string) (*pathfind3d.NavMesh, pathfind3d.NavFilter, *navbake3d.Mesh) {
+// nsgoRuntime loads the files as a game does, with no code of its own: navbake3d.Parse and File.NavMeshSet, which builds each mesh with its polygons' areas and installs the file's area costs as the set's filter.
+func nsgoRuntime(t *testing.T, files []File, stem string) (*pathfind3d.NavMeshSet, *pathfind3d.NavMesh, *navbake3d.File) {
 	t.Helper()
+	for _, fl := range files {
+		if fl.Name != stem+".navmesh.yaml" && fl.Name != stem+".navmesh.scene.yaml" {
+			t.Errorf("unexpected file %s beside the mesh", fl.Name)
+		}
+	}
 	raw := nsgoFile(t, files, stem+".navmesh.yaml")
 	f, err := navbake3d.Parse(raw)
 	if err != nil {
@@ -70,31 +85,12 @@ func nsgoRuntime(t *testing.T, files []File, stem string) (*pathfind3d.NavMesh, 
 	if err != nil || !bytes.Equal(again, raw) {
 		t.Errorf("parse and encode changed the file (%v)", err)
 	}
-	m, ok := f.Mesh(NSGoAgent)
+	set := f.NavMeshSet()
+	rt, ok := set.Static(NSGoAgent)
 	if !ok {
 		t.Fatalf("no mesh for agent %q", NSGoAgent)
 	}
-	rt := m.NavMesh()
-	filter := pathfind3d.DefaultNavFilter()
-	for _, fl := range files {
-		if fl.Name != stem+".navmesh.areas.json" {
-			continue
-		}
-		var areas NSGoAreas
-		if err := json.Unmarshal(fl.Data, &areas); err != nil {
-			t.Fatal(err)
-		}
-		if len(areas.PolygonAreas) != rt.PolygonCount() {
-			t.Fatalf("%d polygon areas for %d runtime polygons", len(areas.PolygonAreas), rt.PolygonCount())
-		}
-		for i, a := range areas.PolygonAreas {
-			rt.SetPolygonArea(i, pathfind3d.NavArea(a))
-		}
-		for _, a := range areas.Areas {
-			filter.SetAreaCost(pathfind3d.NavArea(a.ID), a.Cost)
-		}
-	}
-	return rt, filter, m
+	return set, rt, f
 }
 
 func vec(p [3]float64) math3d.Vec3 {
@@ -109,11 +105,11 @@ func nsgoPathLength(pts []math3d.Vec3) float64 {
 	return l
 }
 
-// comparePaths runs kiln's and NSGo Game's path queries between start and goal and checks they agree: both found, the same ends, the same areas crossed, and path lengths within tol of each other, NSGo Game's funnelled path against kiln's through portal midpoints.
-func comparePaths(t *testing.T, nm *scenescatter.NavMeshData, rt *pathfind3d.NavMesh, filter pathfind3d.NavFilter, ids map[string]int, start, goal [3]float64, tol float64) (kl, nl float64) {
+// comparePaths runs kiln's path query and NSGo Game's NavMeshSet.FindPath, under the filter the file installs, between start and goal and checks they agree: both found, the same ends, the same areas crossed, and path lengths within tol of each other, NSGo Game's funnelled path against kiln's through portal midpoints.
+func comparePaths(t *testing.T, nm *scenescatter.NavMeshData, set *pathfind3d.NavMeshSet, rt *pathfind3d.NavMesh, ids map[string]int, start, goal [3]float64, tol float64) (kl, nl float64) {
 	t.Helper()
 	kp := nm.FindPath(start, goal)
-	np, ok := rt.FindPathWithFilter(vec(start), vec(goal), filter)
+	np, ok := set.FindPath(pathfind3d.AgentType{Name: NSGoAgent}, vec(start), vec(goal))
 	if !kp.Found || !ok {
 		t.Fatalf("kiln found %v, NSGo Game found %v", kp.Found, ok)
 	}
@@ -129,7 +125,7 @@ func comparePaths(t *testing.T, nm *scenescatter.NavMeshData, rt *pathfind3d.Nav
 			kAreas = append(kAreas, a)
 		}
 	}
-	corridor, ok := rt.FindCorridorWithFilter(vec(start), vec(goal), filter)
+	corridor, ok := rt.FindCorridorWithFilter(vec(start), vec(goal), set.Filter())
 	if !ok {
 		t.Fatal("no corridor")
 	}
@@ -152,43 +148,45 @@ func comparePaths(t *testing.T, nm *scenescatter.NavMeshData, rt *pathfind3d.Nav
 
 func TestNSGoFilesPaths(t *testing.T) {
 	start, goal := [3]float64{1, 0, 1}, [3]float64{11, 0, 1}
-	ids := map[string]int{Walk: int(pathfind3d.NavAreaDefault), "road": int(pathfind3d.NavAreaRoad)}
+	ids := map[string]int{Walk: int(pathfind3d.NavAreaDefault), "road": int(pathfind3d.NavAreaRoad), "mud": int(pathfind3d.NavAreaMud)}
+	walk := scenescatter.NavArea{Name: Walk, Cost: 1}
 	for _, tc := range []struct {
 		name             string
+		strip            scenescatter.NavArea
 		roadCost, radius float64
 		road             bool
 	}{
-		{"default road cost takes the walk strip", 0.8, 0, false},
-		{"cheap road takes the loop", 0.25, 0, true},
-		{"cheap road with a 0.3 m agent", 0.25, 0.3, true},
+		{"default road cost takes the walk strip", walk, 0.8, 0, false},
+		{"cheap road takes the loop", walk, 0.25, 0, true},
+		{"cheap road with a 0.3 m agent", walk, 0.25, 0.3, true},
+		{"road at 0.5 beats mud at 4", scenescatter.NavArea{Name: "mud", Cost: 4}, 0.5, 0, true},
+		{"mud at 1.1 beats road at 0.9", scenescatter.NavArea{Name: "mud", Cost: 1.1}, 0.9, 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			nm := yardMesh(t, tc.roadCost, tc.radius)
+			nm := yardMesh(t, tc.strip, tc.roadCost, tc.radius)
 			files, ds, err := NSGoFiles(nm, Agent{Radius: tc.radius, Height: 1.8, MaxClimb: 0.4, MaxSlope: 45}, "yard")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(files) != 3 {
-				t.Fatalf("files %d, want mesh, areas and scene", len(files))
+			if len(files) != 2 {
+				t.Fatalf("files %d, want the mesh and its scene", len(files))
 			}
-			rt, filter, m := nsgoRuntime(t, files, "yard")
-			if m.Agent.Height != 1.8 || m.Agent.MaxClimb != 0.4 || m.Agent.MaxSlope != 45 {
+			set, rt, f := nsgoRuntime(t, files, "yard")
+			m := f.Meshes[0]
+			if m.Agent.Height != 1.8 || m.Agent.MaxClimb != 0.4 || m.Agent.MaxSlope != 45 || m.Agent.Radius != float32(tc.radius) {
 				t.Errorf("agent %+v", m.Agent)
+			}
+			if slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return strings.HasPrefix(d.Field, "meshes[0].agent") }) {
+				t.Errorf("agent diagnostics for values written as they are: %+v", ds)
 			}
 			if len(m.Links) != 0 {
 				t.Errorf("%d links on a flat level", len(m.Links))
 			}
-			if tc.radius == 0 {
-				if !slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Severity == diag.Warning && d.Field == "meshes[0].agent.radius" }) {
-					t.Errorf("no warning for the 0 radius: %+v", ds)
-				}
-			} else if m.Agent.Radius != float32(tc.radius) {
-				t.Errorf("agent radius %v", m.Agent.Radius)
-			}
-			if filter.AreaCost(pathfind3d.NavAreaRoad) != tc.roadCost || filter.AreaCost(pathfind3d.NavAreaDefault) != 1 {
+			filter := set.Filter()
+			if math.Abs(filter.AreaCost(pathfind3d.NavAreaRoad)-tc.roadCost) > 1e-6 || filter.AreaCost(pathfind3d.NavAreaDefault) != 1 || math.Abs(filter.AreaCost(pathfind3d.NavArea(ids[tc.strip.Name]))-tc.strip.Cost) > 1e-6 {
 				t.Errorf("filter costs %v", filter.AreaCosts)
 			}
-			kl, nl := comparePaths(t, nm, rt, filter, ids, start, goal, 0.15)
+			kl, nl := comparePaths(t, nm, set, rt, ids, start, goal, 0.15)
 			if nl > kl+1e-3 {
 				t.Errorf("on one floor NSGo Game's funnelled path (%.3f m) is longer than kiln's (%.3f m)", nl, kl)
 			}
@@ -223,14 +221,15 @@ func TestNSGoFilesSteps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rt, filter, m := nsgoRuntime(t, files, "ledges")
+	set, rt, f := nsgoRuntime(t, files, "ledges")
+	m := f.Meshes[0]
 	if len(m.Links) == 0 || len(rt.OffMeshLinks()) != len(m.Links) {
 		t.Fatalf("%d links written, %d attached", len(m.Links), len(rt.OffMeshLinks()))
 	}
 	if !slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Field == "meshes[0].links" }) {
 		t.Errorf("no diagnostic for the step links: %+v", ds)
 	}
-	comparePaths(t, nm, rt, filter, map[string]int{Walk: 0}, [3]float64{2, 0, 0.5}, [3]float64{2, 0.2, 3.5}, 0.15)
+	comparePaths(t, nm, set, rt, map[string]int{Walk: 0}, [3]float64{2, 0, 0.5}, [3]float64{2, 0.2, 3.5}, 0.15)
 
 	scene, err := sceneformat.Parse(nsgoFile(t, files, "ledges.navmesh.scene.yaml"))
 	if err != nil {
@@ -251,20 +250,20 @@ func TestNSGoAreaIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var areas NSGoAreas
-	if err := json.Unmarshal(nsgoFile(t, files, "pit.navmesh.areas.json"), &areas); err != nil {
-		t.Fatal(err)
-	}
+	set, rt, pit := nsgoRuntime(t, files, "pit")
 	var got []string
-	for _, a := range areas.Areas {
-		got = append(got, fmt.Sprintf("%s=%d", a.Name, a.ID))
+	for _, a := range pit.Areas {
+		got = append(got, fmt.Sprintf("%s=%d:%g", a.Name, a.ID, a.Cost))
 	}
 	// rough takes NSGo Game's mud, so the mud area named in a map and lava take the first custom ids; hazard keeps its own.
-	if want := "walk=0,rough=3,mud=10,lava=11,hazard=6"; strings.Join(got, ",") != want {
+	if want := "walk=0:1,rough=3:1.5,mud=10:2,lava=11:20,hazard=6:5"; strings.Join(got, ",") != want {
 		t.Errorf("areas %s, want %s", strings.Join(got, ","), want)
 	}
-	if !slices.Equal(areas.PolygonAreas, []int{11}) {
-		t.Errorf("polygon areas %v, want the square in lava", areas.PolygonAreas)
+	if len(pit.Meshes[0].Polygons) != 1 || pit.Meshes[0].Polygons[0].Area != 11 || rt.PolygonCount() != 1 || rt.PolygonArea(0) != 11 {
+		t.Errorf("polygons %+v, want the square in lava", pit.Meshes[0].Polygons)
+	}
+	if c := set.Filter().AreaCost(11); c != 20 {
+		t.Errorf("lava costs %v in the set's filter, want 20", c)
 	}
 
 	big := &scenescatter.NavMeshData{}
