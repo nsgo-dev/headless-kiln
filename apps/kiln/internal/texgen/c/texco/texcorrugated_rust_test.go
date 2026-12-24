@@ -19,7 +19,8 @@ func TestTexCorrugatedRustStylesAllStylesAndMetrics(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			maps, err := tcrgrSynthesize(tcrgrConfig{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: 4,
 				Wear:   0.6,
 				Seed:   42,
@@ -179,7 +180,8 @@ func TestTexCorrugatedRustStylesDeterminismAndSeamless(t *testing.T) {
 
 	cfg := tcrgrConfig{
 		Style:  "rust",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.55,
 		Seed:   2026,
@@ -228,7 +230,8 @@ func TestTexCorrugatedRustStylesDeterminismAndSeamless(t *testing.T) {
 	// Verify horizontal and vertical seamless continuity on heightmap across tile borders.
 	maps, err := tcrgrSynthesize(tcrgrConfig{
 		Style:  "barn",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.45,
 		Seed:   15,
@@ -251,7 +254,8 @@ func TestTexCorrugatedRustStylesDeterminismAndSeamless(t *testing.T) {
 func TestTexCorrugatedRustStylesWearAndTintVariations(t *testing.T) {
 	lowWear, err := tcrgrSynthesize(tcrgrConfig{
 		Style:  "rust",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.1,
 		Seed:   11,
@@ -261,7 +265,8 @@ func TestTexCorrugatedRustStylesWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tcrgrSynthesize(tcrgrConfig{
 		Style:  "rust",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.9,
 		Seed:   11,
@@ -281,7 +286,8 @@ func TestTexCorrugatedRustStylesWearAndTintVariations(t *testing.T) {
 	// Verify -tint shifts albedo channels noticeably on shanty paint.
 	redTint, err := tcrgrSynthesize(tcrgrConfig{
 		Style:  "shanty",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "#C4302B",
 		Wear:   0.25,
@@ -292,7 +298,8 @@ func TestTexCorrugatedRustStylesWearAndTintVariations(t *testing.T) {
 	}
 	blueTint, err := tcrgrSynthesize(tcrgrConfig{
 		Style:  "shanty",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "#2055A8",
 		Wear:   0.25,

@@ -30,7 +30,8 @@ type tcblwRGB struct {
 
 type tcblwOptions struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -45,7 +46,8 @@ type tcblwReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -104,13 +106,13 @@ func tcblwIsStyle(style string) bool {
 }
 
 // tcblwRun draws a wet style with the size and repeat ranges and the tint handling it had as kiln gen tex cobblewet.
-func tcblwRun(a *clikit.IO, out, styleStr string, size, repeat int, tintHex string, wear float64, seed int64, asJSON bool) error {
+func tcblwRun(a *clikit.IO, out, styleStr string, size *clikit.Size, repeat int, tintHex string, wear float64, seed int64, asJSON bool) error {
 	style, err := tcblwParseStyle(styleStr)
 	if err != nil {
 		return clikit.Usagef("-style: %v", err)
 	}
-	if err := tcblwCheckIntRange("size", size, tcblwMinSize, tcblwMaxSize); err != nil {
-		return err
+	if size.W < tcblwMinSize || size.W > tcblwMaxSize || size.H < tcblwMinSize || size.H > tcblwMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tcblwMinSize, tcblwMaxSize, size)
 	}
 	if err := tcblwCheckIntRange("repeat", repeat, tcblwMinRepeat, tcblwMaxRepeat); err != nil {
 		return err
@@ -130,7 +132,8 @@ func tcblwRun(a *clikit.IO, out, styleStr string, size, repeat int, tintHex stri
 	}
 	report, err := tcblwGenerateFiles(tcblwOptions{
 		Style:  style,
-		Size:   size,
+		Width:  size.W,
+		Height: size.H,
 		Repeat: repeat,
 		Tint:   tintHex,
 		Wear:   wear,
@@ -145,7 +148,7 @@ func tcblwRun(a *clikit.IO, out, styleStr string, size, repeat int, tintHex stri
 	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, puddle=%.4f, moss=%.4f)\n",
-			report.Output, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+			report.Output, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 			report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.PuddleFraction, report.MossFraction)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -219,7 +222,7 @@ func tcblwGenerateFiles(opts tcblwOptions, paths tcbstOutputPaths) (tcblwReport,
 		}
 	}
 
-	return tcblwReport{
+	report := tcblwReport{
 		Output:           albedoPath,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
@@ -227,7 +230,7 @@ func tcblwGenerateFiles(opts tcblwOptions, paths tcbstOutputPaths) (tcblwReport,
 		AO:               aoPath,
 		Height:           heightPath,
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -238,7 +241,11 @@ func tcblwGenerateFiles(opts tcblwOptions, paths tcbstOutputPaths) (tcblwReport,
 		PuddleFraction:   tcblwRound4(maps.PuddleFraction),
 		MossFraction:     tcblwRound4(maps.MossFraction),
 		SeamlessEdgeDiff: tcblwRound4(maps.seamDiff),
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func tcblwWritePNG(path string, img image.Image) error {
@@ -268,11 +275,11 @@ func tcblwSynthesize(opts tcblwOptions) (*tcblwMaps, error) {
 		hasTint = true
 	}
 
-	n := opts.Size
-	total := n * n
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	w, h := opts.Width, opts.Height
+	total := w * h
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	heightBuf := make([]float64, total)
 	puddleBuf := make([]float64, total)
@@ -286,14 +293,15 @@ func tcblwSynthesize(opts tcblwOptions) (*tcblwMaps, error) {
 		mossPixels   int
 	)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			ev := tcblwEvaluatePixel(u, v, opts, hasTint, tintCol)
 
-			idx := y*n + x
+			idx := y*w + x
 			heightBuf[idx] = ev.Height
 			puddleBuf[idx] = ev.puddleMask
 			stoneMaskBuf[idx] = ev.stoneMask
@@ -326,8 +334,8 @@ func tcblwSynthesize(opts tcblwOptions) (*tcblwMaps, error) {
 	case "mossy":
 		normStrength = 4.4
 	}
-	normalImg := tcblwComputeNormals(heightBuf, puddleBuf, n, normStrength)
-	aoImg, meanAO := tcblwComputeAO(heightBuf, stoneMaskBuf, puddleBuf, aoBiasBuf, n)
+	normalImg := tcblwComputeNormals(heightBuf, puddleBuf, w, h, normStrength)
+	aoImg, meanAO := tcblwComputeAO(heightBuf, stoneMaskBuf, puddleBuf, aoBiasBuf, w, h)
 	seamDiff := tcblwComputeSeamDiff(albedoImg)
 
 	invTotal := 1.0 / float64(total)
@@ -799,19 +807,24 @@ func tcblwSampleRiverCobbles(u, v float64, cells int, wear float64, seed uint64)
 	}
 }
 
-func tcblwComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tcblwComputeNormals(heightBuf, puddleBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tcblwMod(y, n)*n+tcblwMod(x, n)]
+		return heightBuf[tcblwMod(y, h)*w+tcblwMod(x, w)]
 	}
 
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := strength * (float64(w) / 512.0)
+	if scaleX < strength*0.5 {
+		scaleX = strength * 0.5
+	}
+	scaleY := strength * (float64(h) / 512.0)
+	if scaleY < strength*0.5 {
+		scaleY = strength * 0.5
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -824,8 +837,8 @@ func tcblwComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64
 			gx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -gx * scale
-			ny := gy * scale // OpenGL +Y up convention
+			nx := -gx * scaleX
+			ny := gy * scaleY // OpenGL +Y up convention
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -833,7 +846,7 @@ func tcblwComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64
 			nz *= invLen
 
 			// Flatten normal to level (0, 0, 1) cleanly inside standing water pools.
-			pm := puddleBuf[y*n+x]
+			pm := puddleBuf[y*w+x]
 			if pm > 0.001 {
 				flat := tcblwSmoothstep(0.35, 0.85, pm)
 				nx = tcblwLerp(nx, 0.0, flat)
@@ -856,32 +869,33 @@ func tcblwComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64
 	return img
 }
 
-func tcblwComputeAO(heightBuf, stoneMaskBuf, puddleBuf, aoBiasBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func tcblwComputeAO(heightBuf, stoneMaskBuf, puddleBuf, aoBiasBuf []float64, w, h int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tcblwMod(y, n)*n+tcblwMod(x, n)]
+		return heightBuf[tcblwMod(y, h)*w+tcblwMod(x, w)]
 	}
 
-	r1 := tcblwMaxInt(1, n/128)
-	r2 := tcblwMaxInt(2, n/48)
+	// The probe radii are fractions of the tile, so each axis takes its own side.
+	r1x, r1y := tcblwMaxInt(1, w/128), tcblwMaxInt(1, h/128)
+	r2x, r2y := tcblwMaxInt(2, w/48), tcblwMaxInt(2, h/48)
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
-			h := heightBuf[idx]
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			hc := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1x, y+off[1]*r1y) - hc
 				if dh1 > 0 {
 					occ += dh1 * 0.65
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2x, y+off[1]*r2y) - hc
 				if dh2 > 0 {
 					occ += dh2 * 0.35
 				}
@@ -899,7 +913,7 @@ func tcblwComputeAO(heightBuf, stoneMaskBuf, puddleBuf, aoBiasBuf []float64, n i
 			img.SetGray(x, y, color.Gray{Y: tcblwToByte(aoVal)})
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
 func tcblwComputeSeamDiff(img *image.NRGBA) float64 {

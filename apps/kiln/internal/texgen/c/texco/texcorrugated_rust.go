@@ -38,7 +38,8 @@ var txcrRustStyles = map[string]string{"rusted-iron": "rust", "shanty": "shanty"
 
 type tcrgrConfig struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -56,7 +57,8 @@ type tcrgrOutputs struct {
 type tcrgrReport struct {
 	Out              string       `json:"out"`
 	Style            string       `json:"style"`
-	Size             int          `json:"size"`
+	Size             int          `json:"size,omitempty"`
+	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
 	Tint             string       `json:"tint,omitempty"`
 	Wear             float64      `json:"wear"`
@@ -93,7 +95,7 @@ func tcrgrRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
 	if err := txcrRejectOwn(set, v.style, "tint"); err != nil {
 		return err
 	}
-	out, size, repeat, tint, wear, seed, asJSON := v.out, v.size, v.repeat, v.color, v.wear, v.seed, v.asJSON
+	out, w, h, repeat, tint, wear, seed, asJSON := v.out, v.width, v.height, v.repeat, v.color, v.wear, v.seed, v.asJSON
 	if !set["repeat"] {
 		repeat = tcrgrDefaultRepeat
 	}
@@ -107,7 +109,10 @@ func tcrgrRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
 	if err != nil {
 		return clikit.Usagef("-style: %v", err)
 	}
-	if err := tcrgrCheckIntRange("size", size, tcrgrMinSize, tcrgrMaxSize); err != nil {
+	if err := tcrgrCheckIntRange("size", w, tcrgrMinSize, tcrgrMaxSize); err != nil {
+		return err
+	}
+	if err := tcrgrCheckIntRange("size", h, tcrgrMinSize, tcrgrMaxSize); err != nil {
 		return err
 	}
 	if err := tcrgrCheckIntRange("repeat", repeat, tcrgrMinRepeat, tcrgrMaxRepeat); err != nil {
@@ -125,7 +130,8 @@ func tcrgrRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
 
 	cfg := tcrgrConfig{
 		Style:  parsedStyle,
-		Size:   size,
+		Width:  w,
+		Height: h,
 		Repeat: repeat,
 		Tint:   tint,
 		Wear:   wear,
@@ -143,7 +149,7 @@ func tcrgrRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
 	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, rust=%.4f, seam=%.4f)\n",
-			report.Out, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+			report.Out, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 			report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.RustFraction, report.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -244,8 +250,8 @@ func tcrgrWritePNG(path string, img image.Image) error {
 }
 
 func tcrgrSynthesize(cfg tcrgrConfig) (*tcrgrMaps, error) {
-	n := cfg.Size
-	total := n * n
+	w, h := cfg.Width, cfg.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tcrgrRGB
@@ -274,7 +280,7 @@ func tcrgrSynthesize(cfg tcrgrConfig) (*tcrgrMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma    float64
@@ -295,13 +301,14 @@ func tcrgrSynthesize(cfg tcrgrConfig) (*tcrgrMaps, error) {
 		normalStrength = 3.2
 	}
 
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			var (
 				col     tcrgrRGB
@@ -355,16 +362,16 @@ func tcrgrSynthesize(cfg tcrgrConfig) (*tcrgrMaps, error) {
 		}
 	}
 
-	normalImg := tcrgrBuildNormalMap(heightBuf, n, normalStrength)
-	roughImg := tcrgrBuildGrayMap(roughBuf, n)
-	heightImg := tcrgrBuildGrayMap(heightBuf, n)
-	aoImg, meanAO := tcrgrBuildAOMap(heightBuf, aoBiasBuf, n)
-	seamDiff := tcrgrMeasureSeamDiff(albedoImg, heightBuf, n)
+	normalImg := tcrgrBuildNormalMap(heightBuf, w, h, normalStrength)
+	roughImg := tcrgrBuildGrayMap(roughBuf, w, h)
+	heightImg := tcrgrBuildGrayMap(heightBuf, w, h)
+	aoImg, meanAO := tcrgrBuildAOMap(heightBuf, aoBiasBuf, w, h)
+	seamDiff := tcrgrMeasureSeamDiff(albedoImg, heightBuf, w, h)
 
 	invTotal := 1.0 / float64(total)
 	rep := tcrgrReport{
 		Style:            cfg.Style,
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Repeat:           cfg.Repeat,
 		Tint:             cfg.Tint,
 		Wear:             cfg.Wear,
@@ -375,6 +382,9 @@ func tcrgrSynthesize(cfg tcrgrConfig) (*tcrgrMaps, error) {
 		MeanHeight:       tcrgrRound4(sumHeight * invTotal),
 		RustFraction:     tcrgrRound4(float64(rustPixels) * invTotal),
 		SeamlessEdgeDiff: tcrgrRound4(seamDiff),
+	}
+	if w == h {
+		rep.Size = w
 	}
 
 	return &tcrgrMaps{
@@ -789,31 +799,33 @@ func tcrgrVerticalDripField(u, v float64, ribs, sheetRows int, rowV float64, see
 	return tcrgrClamp01(horiz * vert * streakTex)
 }
 
-func tcrgrBuildNormalMap(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	scale := strength * float64(n) / 128.0
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+func tcrgrBuildNormalMap(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := strength * float64(w) / 128.0
+	scaleY := strength * float64(h) / 128.0
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// Periodic 3x3 Sobel gradient for crisp, seamless tangent-space normals.
-			tl := heightBuf[ym*n+xm]
-			tc := heightBuf[ym*n+x]
-			tr := heightBuf[ym*n+xp]
-			ml := heightBuf[y*n+xm]
-			mr := heightBuf[y*n+xp]
-			bl := heightBuf[yp*n+xm]
-			bc := heightBuf[yp*n+x]
-			br := heightBuf[yp*n+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			ml := heightBuf[y*w+xm]
+			mr := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dhdx := (tr + 2.0*mr + br - tl - 2.0*ml - bl) * 0.125
 			dhdy := (bl + 2.0*bc + br - tl - 2.0*tc - tr) * 0.125
 
-			nx := -dhdx * scale
-			ny := -dhdy * scale
+			nx := -dhdx * scaleX
+			ny := -dhdy * scaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -830,41 +842,42 @@ func tcrgrBuildNormalMap(heightBuf []float64, n int, strength float64) *image.NR
 	return img
 }
 
-func tcrgrBuildGrayMap(buf []float64, n int) *image.Gray {
-	img := image.NewGray(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			img.SetGray(x, y, color.Gray{Y: tcrgrFloatToU8(buf[y*n+x])})
+func tcrgrBuildGrayMap(buf []float64, w, h int) *image.Gray {
+	img := image.NewGray(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			img.SetGray(x, y, color.Gray{Y: tcrgrFloatToU8(buf[y*w+x])})
 		}
 	}
 	return img
 }
 
-func tcrgrBuildAOMap(heightBuf, aoBiasBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
-	r1 := max(1, n/64)
-	r2 := max(2, n/24)
+func tcrgrBuildAOMap(heightBuf, aoBiasBuf []float64, w, h int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
+	// The probe radii are fractions of the tile, so each axis takes its own side.
+	r1x, r1y := max(1, w/64), max(1, h/64)
+	r2x, r2y := max(2, w/24), max(2, h/24)
 	dirs := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := heightBuf[idx]
 			var occ float64
 			for _, d := range dirs {
-				x1 := (x + d[0]*r1 + n) % n
-				y1 := (y + d[1]*r1 + n) % n
-				diff1 := heightBuf[y1*n+x1] - hc
+				x1 := (x + d[0]*r1x + w) % w
+				y1 := (y + d[1]*r1y + h) % h
+				diff1 := heightBuf[y1*w+x1] - hc
 				if diff1 > 0 {
 					occ += diff1 * 0.75
 				}
-				x2 := (x + d[0]*r2 + n) % n
-				y2 := (y + d[1]*r2 + n) % n
-				diff2 := heightBuf[y2*n+x2] - hc
+				x2 := (x + d[0]*r2x + w) % w
+				y2 := (y + d[1]*r2y + h) % h
+				diff2 := heightBuf[y2*w+x2] - hc
 				if diff2 > 0 {
 					occ += diff2 * 0.45
 				}
@@ -876,30 +889,30 @@ func tcrgrBuildAOMap(heightBuf, aoBiasBuf []float64, n int) (*image.Gray, float6
 			img.SetGray(x, y, color.Gray{Y: tcrgrFloatToU8(ao)})
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
-func tcrgrMeasureSeamDiff(albedo *image.NRGBA, heightBuf []float64, n int) float64 {
+func tcrgrMeasureSeamDiff(albedo *image.NRGBA, heightBuf []float64, w, h int) float64 {
 	var lrSum, tbSum float64
-	for y := 0; y < n; y++ {
+	for y := 0; y < h; y++ {
 		offL := albedo.PixOffset(0, y)
-		offR := albedo.PixOffset(n-1, y)
+		offR := albedo.PixOffset(w-1, y)
 		dr := math.Abs(float64(albedo.Pix[offL+0])-float64(albedo.Pix[offR+0])) / 255.0
 		dg := math.Abs(float64(albedo.Pix[offL+1])-float64(albedo.Pix[offR+1])) / 255.0
 		db := math.Abs(float64(albedo.Pix[offL+2])-float64(albedo.Pix[offR+2])) / 255.0
-		dh := math.Abs(heightBuf[y*n+0] - heightBuf[y*n+(n-1)])
+		dh := math.Abs(heightBuf[y*w+0] - heightBuf[y*w+(w-1)])
 		lrSum += (dr+dg+db)/3.0*0.5 + dh*0.5
 	}
-	for x := 0; x < n; x++ {
+	for x := 0; x < w; x++ {
 		offT := albedo.PixOffset(x, 0)
-		offB := albedo.PixOffset(x, n-1)
+		offB := albedo.PixOffset(x, h-1)
 		dr := math.Abs(float64(albedo.Pix[offT+0])-float64(albedo.Pix[offB+0])) / 255.0
 		dg := math.Abs(float64(albedo.Pix[offT+1])-float64(albedo.Pix[offB+1])) / 255.0
 		db := math.Abs(float64(albedo.Pix[offT+2])-float64(albedo.Pix[offB+2])) / 255.0
-		dh := math.Abs(heightBuf[0*n+x] - heightBuf[(n-1)*n+x])
+		dh := math.Abs(heightBuf[0*w+x] - heightBuf[(h-1)*w+x])
 		tbSum += (dr+dg+db)/3.0*0.5 + dh*0.5
 	}
-	return 0.5 * (lrSum/float64(n) + tbSum/float64(n))
+	return 0.5 * (lrSum/float64(h) + tbSum/float64(w))
 }
 
 // --- Periodic procedural noise primitives ---

@@ -193,7 +193,8 @@ func TestTexCobbleStreetWetExactPeriodicity(t *testing.T) {
 	for _, style := range tcblwValidStyles {
 		opts := tcblwOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.5,
 			Seed:   123,
@@ -227,11 +228,11 @@ func TestTexCobbleStreetWetExactPeriodicity(t *testing.T) {
 
 func TestTexCobbleStreetWetWearAndTintVariations(t *testing.T) {
 	// Verify -wear increases puddle fraction in puddle style and moss fraction in mossy style.
-	lowPuddle, err := tcblwSynthesize(tcblwOptions{Style: "puddle", Size: 64, Repeat: 4, Wear: 0.0, Seed: 17})
+	lowPuddle, err := tcblwSynthesize(tcblwOptions{Style: "puddle", Width: 64, Height: 64, Repeat: 4, Wear: 0.0, Seed: 17})
 	if err != nil {
 		t.Fatalf("lowPuddle: %v", err)
 	}
-	highPuddle, err := tcblwSynthesize(tcblwOptions{Style: "puddle", Size: 64, Repeat: 4, Wear: 1.0, Seed: 17})
+	highPuddle, err := tcblwSynthesize(tcblwOptions{Style: "puddle", Width: 64, Height: 64, Repeat: 4, Wear: 1.0, Seed: 17})
 	if err != nil {
 		t.Fatalf("highPuddle: %v", err)
 	}
@@ -240,11 +241,11 @@ func TestTexCobbleStreetWetWearAndTintVariations(t *testing.T) {
 			highPuddle.PuddleFraction, lowPuddle.PuddleFraction)
 	}
 
-	lowMoss, err := tcblwSynthesize(tcblwOptions{Style: "mossy", Size: 64, Repeat: 4, Wear: 0.0, Seed: 17})
+	lowMoss, err := tcblwSynthesize(tcblwOptions{Style: "mossy", Width: 64, Height: 64, Repeat: 4, Wear: 0.0, Seed: 17})
 	if err != nil {
 		t.Fatalf("lowMoss: %v", err)
 	}
-	highMoss, err := tcblwSynthesize(tcblwOptions{Style: "mossy", Size: 64, Repeat: 4, Wear: 1.0, Seed: 17})
+	highMoss, err := tcblwSynthesize(tcblwOptions{Style: "mossy", Width: 64, Height: 64, Repeat: 4, Wear: 1.0, Seed: 17})
 	if err != nil {
 		t.Fatalf("highMoss: %v", err)
 	}
@@ -254,11 +255,11 @@ func TestTexCobbleStreetWetWearAndTintVariations(t *testing.T) {
 	}
 
 	// Verify -tint shifts albedo toward the requested hue.
-	baseRain, err := tcblwSynthesize(tcblwOptions{Style: "rain", Size: 48, Repeat: 4, Wear: 0.35, Seed: 5})
+	baseRain, err := tcblwSynthesize(tcblwOptions{Style: "rain", Width: 48, Height: 48, Repeat: 4, Wear: 0.35, Seed: 5})
 	if err != nil {
 		t.Fatalf("baseRain: %v", err)
 	}
-	redRain, err := tcblwSynthesize(tcblwOptions{Style: "rain", Size: 48, Repeat: 4, Wear: 0.35, Tint: "#CC3322", Seed: 5})
+	redRain, err := tcblwSynthesize(tcblwOptions{Style: "rain", Width: 48, Height: 48, Repeat: 4, Wear: 0.35, Tint: "#CC3322", Seed: 5})
 	if err != nil {
 		t.Fatalf("redRain: %v", err)
 	}

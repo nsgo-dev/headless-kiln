@@ -36,6 +36,35 @@ func tcrkbImageChannelStddev(img image.Image) float64 {
 	return math.Sqrt(variance)
 }
 
+func TestTexCorkBoardNonSquare(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "bark.png")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "tex", "cork", "-preset", "bark", "-o", out, "-size", "64x32", "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
+	}
+	var doc tcrkbResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Resolution != [2]int{64, 32} || doc.Size != 0 {
+		t.Errorf("resolution %v size %d, want [64 32] and no size", doc.Resolution, doc.Size)
+	}
+	for _, p := range []string{doc.Albedo, doc.Normal, doc.Roughness, doc.AO, doc.Height} {
+		f, err := os.Open(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := png.DecodeConfig(f)
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Width != 64 || cfg.Height != 32 {
+			t.Errorf("%s is %dx%d, want 64x32", p, cfg.Width, cfg.Height)
+		}
+	}
+}
+
 func TestTexCorkBoardCLIJSONAndAllStyles(t *testing.T) {
 	dir := t.TempDir()
 	meanRoughByStyle := make(map[string]float64, len(tcrkbStyles))
@@ -151,7 +180,8 @@ func TestTexCorkBoardDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tcrkbStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcrkbOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 3,
 				Tint:   "natural",
@@ -212,7 +242,8 @@ func TestTexCorkBoardSeamlessTileability(t *testing.T) {
 	for _, style := range tcrkbStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tcrkbSynthesize(tcrkbOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "natural",
@@ -251,7 +282,8 @@ func TestTexCorkBoardTintsAndWear(t *testing.T) {
 	lumaByTint := make(map[string]float64, len(tcrkbTints))
 	for _, tint := range tcrkbTints {
 		m := tcrkbSynthesize(tcrkbOptions{
-			Size:   48,
+			Width:  48,
+			Height: 48,
 			Style:  "bulletin",
 			Repeat: 3,
 			Tint:   tint,
@@ -267,8 +299,8 @@ func TestTexCorkBoardTintsAndWear(t *testing.T) {
 		t.Fatalf("expected natural tint (%.4f) brighter than espresso (%.4f)", lumaByTint["natural"], lumaByTint["espresso"])
 	}
 
-	pristine := tcrkbSynthesize(tcrkbOptions{Size: 64, Style: "bulletin", Repeat: 3, Tint: "natural", Wear: 0.0, Seed: 55})
-	worn := tcrkbSynthesize(tcrkbOptions{Size: 64, Style: "bulletin", Repeat: 3, Tint: "natural", Wear: 0.95, Seed: 55})
+	pristine := tcrkbSynthesize(tcrkbOptions{Width: 64, Height: 64, Style: "bulletin", Repeat: 3, Tint: "natural", Wear: 0.0, Seed: 55})
+	worn := tcrkbSynthesize(tcrkbOptions{Width: 64, Height: 64, Style: "bulletin", Repeat: 3, Tint: "natural", Wear: 0.95, Seed: 55})
 	if bytes.Equal(pristine.Height.Pix, worn.Height.Pix) {
 		t.Fatal("expected high wear to alter bulletin height map (pushpin holes)")
 	}
@@ -344,7 +376,6 @@ func TestTexCorkBoardCLIValidationErrors(t *testing.T) {
 		{"large-repeat", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
 		{"negative-wear", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
 		{"high-wear", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
-		{"non-square-size", []string{"gen", "tex", "cork", "-preset", "bark", "-o", out, "-size", "64x32", "-json"}, ExitUsage},
 		{"cork-only-flag", []string{"gen", "tex", "cork", "-preset", "floor-tiles", "-o", out, "-grain-size", "1.2", "-json"}, ExitUsage},
 		{"board-only-flag", []string{"gen", "tex", "cork", "-preset", "smoked", "-o", out + ".png", "-tint", "honey", "-json"}, ExitUsage},
 	}

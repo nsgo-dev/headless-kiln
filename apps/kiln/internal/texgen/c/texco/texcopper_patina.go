@@ -40,7 +40,8 @@ type tcprpResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -53,7 +54,8 @@ type tcprpResult struct {
 }
 
 type tcprpOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -106,7 +108,7 @@ type tcprpOutputPaths struct {
 }
 
 // tcprpRun draws the -preset values in txcpPatinaPresets with the generator kiln gen tex copperpatina ran before it was merged into copper: -o is the file prefix or directory of its maps, its -wear is -patina, and -patina takes its default when unset.
-func tcprpRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+func tcprpRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["patina"] {
 		wear = tcprpDefaultWear
 	}
@@ -116,8 +118,8 @@ func tcprpRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string,
 		return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tcprpTints, ", "), tint)
 	}
 
-	if size < tcprpMinSize || size > tcprpMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tcprpMinSize, tcprpMaxSize, size)
+	if size.W < tcprpMinSize || size.W > tcprpMaxSize || size.H < tcprpMinSize || size.H > tcprpMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tcprpMinSize, tcprpMaxSize, size)
 	}
 	if repeat < tcprpMinRepeat || repeat > tcprpMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d, got %d", tcprpMinRepeat, tcprpMaxRepeat, repeat)
@@ -127,7 +129,8 @@ func tcprpRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string,
 	}
 
 	opts := tcprpOptions{
-		Size:   size,
+		Width:  size.W,
+		Height: size.H,
 		Style:  style,
 		Repeat: repeat,
 		Tint:   tint,
@@ -162,7 +165,7 @@ func tcprpRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string,
 		Roughness:        paths.roughness,
 		AO:               paths.ao,
 		Height:           paths.height,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -173,9 +176,12 @@ func tcprpRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string,
 		MeanAO:           maps.MeanAO,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+			paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -284,8 +290,8 @@ func tcprpPaletteForTint(tint string) tcprpPalette {
 }
 
 func tcprpSynthesize(opts tcprpOptions) tcprpMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]tcprpRGB, total)
@@ -303,11 +309,11 @@ func tcprpSynthesize(opts tcprpOptions) tcprpMaps {
 		tcprpSynthesizeRoof(opts, pal, heights, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 3.2
 	switch opts.Style {
@@ -316,34 +322,39 @@ func tcprpSynthesize(opts tcprpOptions) tcprpMaps {
 	case "statue":
 		normalStrength = 3.6
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.90 {
-		gradScale = 0.90
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := normalStrength * (float64(w) / 512.0)
+	if gradScaleX < 0.90 {
+		gradScaleX = 0.90
+	}
+	gradScaleY := normalStrength * (float64(h) / 512.0)
+	if gradScaleY < 0.90 {
+		gradScaleY = 0.90
 	}
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
 			// Periodic Sobel finite differences for strictly seamless normal map.
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -415,7 +426,7 @@ func tcprpSynthesizeRoof(
 	albedoBuf []tcprpRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	seedU := uint64(opts.Seed)
 	cols := opts.Repeat
 	colsF := float64(cols)
@@ -425,11 +436,11 @@ func tcprpSynthesizeRoof(
 	}
 	crossRowsF := float64(crossRows)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			// Column coordinates shifted by 0.5 so standing seams sit away from u=0/1 edges.
 			gx := u*colsF + 0.5
@@ -533,7 +544,7 @@ func tcprpSynthesizeRiveted(
 	albedoBuf []tcprpRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	seedU := uint64(opts.Seed)
 	cols := opts.Repeat
 	rows := opts.Repeat
@@ -547,8 +558,8 @@ func tcprpSynthesizeRiveted(
 	hammerCellsY := rows * 7
 	rivetsPerEdge := 4
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
 		gy := v*rowsF + 0.5
 		iy := ((int(math.Floor(gy)) % rows) + rows) % rows
 		fy := gy - math.Floor(gy)
@@ -558,9 +569,9 @@ func tcprpSynthesizeRiveted(
 			rowStagger = 0.5
 		}
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			gx := u*colsF + 0.25 + rowStagger
 			ix := ((int(math.Floor(gx)) % cols) + cols) % cols
@@ -656,15 +667,15 @@ func tcprpSynthesizeStatue(
 	albedoBuf []tcprpRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	seedU := uint64(opts.Seed)
 	baseFreq := opts.Repeat * 2
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			// Periodic domain warp for organic sculptural contours and cast bronze flow.
 			warpU := (tcprpPeriodicFBM(u, v, baseFreq, 3, seedU^0x8192) - 0.5) * (0.12 / float64(opts.Repeat))
