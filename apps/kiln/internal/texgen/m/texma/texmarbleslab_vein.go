@@ -1,7 +1,6 @@
 package texma
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -14,11 +13,15 @@ import (
 	"strings"
 )
 
-var TexmarbleveinCommand = &clikit.Command{
-	Name:    "texmarblevein",
-	Summary: "Synthesize seamless procedural Carrara white, Nero Marquina gold-veined black, and Verde Guatemala emerald marble PBR texture sets",
-	Define:  tmrbvDefine,
+// tmrbsVeinStyles maps the -style values of gen tex marbleslab that draw what kiln gen tex marblevein drew, before it was merged into marbleslab, to that command's -style values: the same marbles as one jointless surface.
+var tmrbsVeinStyles = map[string]string{
+	"jointless-carrara": tmrbvStyleCarrara,
+	"jointless-nero":    tmrbvStyleNero,
+	"jointless-verde":   tmrbvStyleVerde,
 }
+
+// tmrbsVeinNames are the keys of tmrbsVeinStyles in kiln gen tex marblevein's order of its styles.
+var tmrbsVeinNames = []string{"jointless-carrara", "jointless-nero", "jointless-verde"}
 
 const (
 	tmrbvDefaultStyle  = "carrara"
@@ -135,125 +138,105 @@ type tmrbvMaps struct {
 	seamDiff     float64
 }
 
-func tmrbvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		out      string
-		styleStr string
-		size     int
-		repeat   int
-		tint     string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
-
-	fs.StringVar(&out, "o", "", "output directory for seamless veined marble PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
-	fs.StringVar(&styleStr, "style", tmrbvDefaultStyle, "marble stone `style` ("+strings.Join(tmrbvValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tmrbvDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tmrbvMinSize, tmrbvMaxSize))
-	fs.IntVar(&repeat, "repeat", tmrbvDefaultRepeat, fmt.Sprintf("vein pattern tile `repeat` frequency (%d..%d)", tmrbvMinRepeat, tmrbvMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional base stone `#RRGGBB` hex color override")
-	fs.Float64Var(&wear, "wear", tmrbvDefaultWear, fmt.Sprintf("surface polish wear, micro-etching, and fissure `wear` (%g..%g)", tmrbvMinWear, tmrbvMaxWear))
-	fs.Int64Var(&seed, "seed", tmrbvDefaultSeed, "deterministic integer `seed` for domain-warped mineral veining")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex marblevein takes no positional arguments, got %d", len(args))
-		}
-		out = strings.TrimSpace(out)
-		if out == "" {
-			return clikit.Usagef("gen tex marblevein requires -o <dir>")
-		}
-
-		spec, err := tmrbvResolveStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if err := tmrbvCheckIntRange("size", size, tmrbvMinSize, tmrbvMaxSize); err != nil {
-			return err
-		}
-		if err := tmrbvCheckIntRange("repeat", repeat, tmrbvMinRepeat, tmrbvMaxRepeat); err != nil {
-			return err
-		}
-		if err := tmrbvCheckFloatRange("wear", wear, tmrbvMinWear, tmrbvMaxWear); err != nil {
-			return err
-		}
-
-		var tintRGB *tmrbvRGB
-		tintCanon := ""
-		if strings.TrimSpace(tint) != "" {
-			parsed, canon, err := tmrbvParseHexColor(tint)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			tintRGB = &parsed
-			tintCanon = canon
-		}
-
-		opts := tmrbvOptions{
-			Style:   spec.name,
-			Size:    size,
-			Repeat:  repeat,
-			Tint:    tintCanon,
-			TintRGB: tintRGB,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		paths, err := tmrbvResolvePaths(out)
-		if err != nil {
-			return err
-		}
-
-		maps := tmrbvSynthesize(opts, spec)
-		if err := tmrbvWritePNG(paths.Albedo, maps.albedo); err != nil {
-			return err
-		}
-		if err := tmrbvWritePNG(paths.Normal, maps.normal); err != nil {
-			return err
-		}
-		if err := tmrbvWritePNG(paths.Roughness, maps.roughness); err != nil {
-			return err
-		}
-		if err := tmrbvWritePNG(paths.AO, maps.ao); err != nil {
-			return err
-		}
-		if err := tmrbvWritePNG(paths.Height, maps.height); err != nil {
-			return err
-		}
-
-		report := tmrbvReport{
-			Output:           paths.Dir,
-			Albedo:           paths.Albedo,
-			Normal:           paths.Normal,
-			Roughness:        paths.Roughness,
-			AO:               paths.AO,
-			Height:           paths.Height,
-			Style:            opts.Style,
-			Size:             opts.Size,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			VeinCoverage:     tmrbvRound4(maps.veinCoverage),
-			MeanLuminance:    tmrbvRound4(maps.meanLuma),
-			MeanRoughness:    tmrbvRound4(maps.meanRough),
-			MeanAO:           tmrbvRound4(maps.meanAO),
-			SeamlessEdgeDiff: tmrbvRound4(maps.seamDiff),
-		}
-
-		doc := tmrbvResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texmarblevein"},
-			tmrbvReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, veins=%.4f, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Style, report.Repeat,
-				report.Wear, report.Seed, report.VeinCoverage,
-				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tmrbvRun draws the -style values in tmrbsVeinStyles with the generator kiln gen tex marblevein ran before it was merged into marbleslab: -o is the directory of its maps, and -repeat, -tint and -wear take its defaults when unset, so -tint takes only #RRGGBB and is unset unless given.
+func tmrbvRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+	if !set["repeat"] {
+		repeat = tmrbvDefaultRepeat
 	}
+	if !set["tint"] {
+		tint = ""
+	}
+	if !set["wear"] {
+		wear = tmrbvDefaultWear
+	}
+	spec, err := tmrbvResolveStyle(tmrbsVeinStyles[mergedStyle])
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
+	}
+	if err := tmrbvCheckIntRange("size", size, tmrbvMinSize, tmrbvMaxSize); err != nil {
+		return err
+	}
+	if err := tmrbvCheckIntRange("repeat", repeat, tmrbvMinRepeat, tmrbvMaxRepeat); err != nil {
+		return err
+	}
+	if err := tmrbvCheckFloatRange("wear", wear, tmrbvMinWear, tmrbvMaxWear); err != nil {
+		return err
+	}
+
+	var tintRGB *tmrbvRGB
+	tintCanon := ""
+	if strings.TrimSpace(tint) != "" {
+		parsed, canon, err := tmrbvParseHexColor(tint)
+		if err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+		tintRGB = &parsed
+		tintCanon = canon
+	}
+
+	opts := tmrbvOptions{
+		Style:   spec.name,
+		Size:    size,
+		Repeat:  repeat,
+		Tint:    tintCanon,
+		TintRGB: tintRGB,
+		Wear:    wear,
+		Seed:    seed,
+	}
+
+	paths, err := tmrbvResolvePaths(out)
+	if err != nil {
+		return err
+	}
+
+	maps := tmrbvSynthesize(opts, spec)
+	if err := tmrbvWritePNG(paths.Albedo, maps.albedo); err != nil {
+		return err
+	}
+	if err := tmrbvWritePNG(paths.Normal, maps.normal); err != nil {
+		return err
+	}
+	if err := tmrbvWritePNG(paths.Roughness, maps.roughness); err != nil {
+		return err
+	}
+	if err := tmrbvWritePNG(paths.AO, maps.ao); err != nil {
+		return err
+	}
+	if err := tmrbvWritePNG(paths.Height, maps.height); err != nil {
+		return err
+	}
+
+	report := tmrbvReport{
+		Output:           paths.Dir,
+		Albedo:           paths.Albedo,
+		Normal:           paths.Normal,
+		Roughness:        paths.Roughness,
+		AO:               paths.AO,
+		Height:           paths.Height,
+		Style:            opts.Style,
+		Size:             opts.Size,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		VeinCoverage:     tmrbvRound4(maps.veinCoverage),
+		MeanLuminance:    tmrbvRound4(maps.meanLuma),
+		MeanRoughness:    tmrbvRound4(maps.meanRough),
+		MeanAO:           tmrbvRound4(maps.meanAO),
+		SeamlessEdgeDiff: tmrbvRound4(maps.seamDiff),
+	}
+
+	doc := tmrbvResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texmarbleslab"},
+		tmrbvReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, veins=%.4f, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			report.Output, report.Size, report.Size, report.Style, report.Repeat,
+			report.Wear, report.Seed, report.VeinCoverage,
+			report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tmrbvResolveStyle(raw string) (tmrbvStyleSpec, error) {

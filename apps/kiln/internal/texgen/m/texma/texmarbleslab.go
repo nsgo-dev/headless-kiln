@@ -126,12 +126,12 @@ func tmrbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
-	fs.StringVar(&style, "style", tmrbsDefaultStyle, "marble slab `style` ("+strings.Join(tmrbsStyles, ", ")+")")
+	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps, the directory with the jointless styles (required)")
+	fs.StringVar(&style, "style", tmrbsDefaultStyle, "marble slab `style` ("+strings.Join(tmrbsStyles, ", ")+"), or one polished surface without slab joints: jointless-carrara (white Carrara with blue-grey veins), jointless-nero (black Nero Marquina with gold veins) or jointless-verde (emerald Verde Guatemala breccia)")
 	fs.IntVar(&size, "size", tmrbsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmrbsMinSize, tmrbsMaxSize))
-	fs.IntVar(&repeat, "repeat", tmrbsDefaultRepeat, fmt.Sprintf("slab tile `repeats` per edge (%d..%d)", tmrbsMinRepeat, tmrbsMaxRepeat))
-	fs.StringVar(&tintStr, "tint", tmrbsDefaultTint, "mineral color `tint` ("+strings.Join(tmrbsTints, ", ")+", or #RRGGBB)")
-	fs.Float64Var(&wear, "wear", tmrbsDefaultWear, "surface acid-etching and scuff `wear` roughness intensity (0..1)")
+	fs.IntVar(&repeat, "repeat", tmrbsDefaultRepeat, fmt.Sprintf("slab tile `repeats` per edge (%d..%d; vein pattern repeats, %d by default, with the jointless styles)", tmrbsMinRepeat, tmrbsMaxRepeat, tmrbvDefaultRepeat))
+	fs.StringVar(&tintStr, "tint", tmrbsDefaultTint, "mineral color `tint` ("+strings.Join(tmrbsTints, ", ")+", or #RRGGBB; with the jointless styles only #RRGGBB, unset by default)")
+	fs.Float64Var(&wear, "wear", tmrbsDefaultWear, fmt.Sprintf("surface acid-etching and scuff `wear` roughness intensity (0..1; %g by default with the jointless styles)", tmrbvDefaultWear))
 	fs.Int64Var(&seed, "seed", tmrbsDefaultSeed, "deterministic integer `seed` for vein and slab variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -143,10 +143,15 @@ func tmrbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPrefix == "" {
 			return clikit.Usagef("gen tex marbleslab requires -o <prefix>")
 		}
+		if key := strings.ToLower(strings.TrimSpace(style)); tmrbsVeinStyles[key] != "" {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return tmrbvRun(a, set, outPrefix, key, size, repeat, tintStr, wear, seed, asJSON)
+		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if !tmrbsIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tmrbsStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, %s, got %q", strings.Join(tmrbsStyles, ", "), strings.Join(tmrbsVeinNames, ", "), style)
 		}
 
 		tintSpec, err := tmrbsParseTint(tintStr)

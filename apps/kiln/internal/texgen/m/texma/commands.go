@@ -10,7 +10,6 @@ var Generators = []*clikit.Command{
 	TexmarbleCommand,
 	TexmarbleslabCommand,
 	TexmarbletileCommand,
-	TexmarbleveinCommand,
 	TexmatcapCommand,
 }
 
