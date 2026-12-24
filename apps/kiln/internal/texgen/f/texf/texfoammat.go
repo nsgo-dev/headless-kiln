@@ -42,7 +42,8 @@ type tfmmtRGB struct {
 
 type tfmmtOptions struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -72,7 +73,8 @@ type tfmmtOutputs struct {
 type tfmmtReport struct {
 	Out              string       `json:"out"`
 	Style            string       `json:"style"`
-	Size             int          `json:"size"`
+	Size             int          `json:"size,omitempty"`
+	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
 	Tint             string       `json:"tint,omitempty"`
 	Wear             float64      `json:"wear"`
@@ -93,7 +95,6 @@ func tfmmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out      string
 		styleStr string
-		size     int
 		repeat   int
 		tint     string
 		wear     float64
@@ -103,7 +104,7 @@ func tfmmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tfmmtDefaultStyle, "mat surface `style` ("+strings.Join(tfmmtValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tfmmtDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tfmmtMinSize, tfmmtMaxSize))
+	size := clikit.SizeVar(fs, tfmmtDefaultSize, tfmmtMinSize, tfmmtMaxSize)
 	fs.IntVar(&repeat, "repeat", tfmmtDefaultRepeat, fmt.Sprintf("pattern `repeat` count across the tile (%d..%d)", tfmmtMinRepeat, tfmmtMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for primary mat tint")
 	fs.Float64Var(&wear, "wear", tfmmtDefaultWear, fmt.Sprintf("surface scuffs, traffic polish, and chalk `wear` intensity (%g..%g)", tfmmtMinWear, tfmmtMaxWear))
@@ -122,7 +123,7 @@ func tfmmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tfmmtCheckIntRange("size", size, tfmmtMinSize, tfmmtMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tfmmtCheckIntRange("repeat", repeat, tfmmtMinRepeat, tfmmtMaxRepeat); err != nil {
@@ -140,7 +141,8 @@ func tfmmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tfmmtOptions{
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tint,
 			Wear:   wear,
@@ -158,7 +160,7 @@ func tfmmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Out, report.Size, report.Size, report.Style, report.Repeat,
+				report.Out, opts.Width, opts.Height, report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -240,10 +242,10 @@ func tfmmtGenerateFiles(outDir string, opts tfmmtOptions) (tfmmtReport, error) {
 		return tfmmtReport{}, err
 	}
 
-	return tfmmtReport{
+	report := tfmmtReport{
 		Out:              outDir,
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -253,7 +255,11 @@ func tfmmtGenerateFiles(outDir string, opts tfmmtOptions) (tfmmtReport, error) {
 		MeanRoughness:    tfmmtRound4(maps.meanRoughness),
 		MeanAO:           tfmmtRound4(maps.meanAO),
 		SeamlessEdgeDiff: tfmmtRound4(maps.seamlessEdgeDiff),
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func tfmmtWritePNG(path string, img image.Image) error {
@@ -272,8 +278,8 @@ func tfmmtWritePNG(path string, img image.Image) error {
 }
 
 func tfmmtSynthesize(opts tfmmtOptions) (*tfmmtMaps, error) {
-	size := opts.Size
-	total := size * size
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tfmmtRGB
@@ -288,9 +294,9 @@ func tfmmtSynthesize(opts tfmmtOptions) (*tfmmtMaps, error) {
 
 	seedBase := uint64(opts.Seed)*0x9E3779B97F4A7C15 ^ 0xBF58476D1CE4E5B9
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewGray(image.Rect(0, 0, size, size))
-	heightImg := image.NewGray(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	heightBuf := make([]float64, total)
 	creviceBuf := make([]float64, total)
@@ -316,13 +322,14 @@ func tfmmtSynthesize(opts tfmmtOptions) (*tfmmtMaps, error) {
 		return nil, fmt.Errorf("unsupported style %q", opts.Style)
 	}
 
-	invSize := 1.0 / float64(size)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < size; y++ {
-		v := float64(y) * invSize
-		for x := 0; x < size; x++ {
-			u := float64(x) * invSize
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
+			idx := y*w + x
 
 			var col tfmmtRGB
 			var hVal, rough, crevice float64
@@ -358,12 +365,13 @@ func tfmmtSynthesize(opts tfmmtOptions) (*tfmmtMaps, error) {
 		}
 	}
 
-	normalImg := tfmmtHeightToNormal(heightBuf, size, normalSt)
-	aoRadius := tfmmtMaxInt(2, size/64)
+	normalImg := tfmmtHeightToNormal(heightBuf, w, h, normalSt)
+	// The AO horizon radius is isotropic in pixels, so it follows the shorter side.
+	aoRadius := tfmmtMaxInt(2, min(w, h)/64)
 	if aoRadius > 6 {
 		aoRadius = 6
 	}
-	aoImg, meanAO := tfmmtHeightToAO(heightBuf, creviceBuf, size, aoRadius, aoSt)
+	aoImg, meanAO := tfmmtHeightToAO(heightBuf, creviceBuf, w, h, aoRadius, aoSt)
 
 	return &tfmmtMaps{
 		albedo:           albedoImg,
@@ -828,32 +836,34 @@ func tfmmtSampleWrestling(u, v float64, repeat int, wear float64, hasTint bool, 
 	return col, hVal, rough, crevice
 }
 
-func tfmmtHeightToNormal(height []float64, size int, strength float64) *image.NRGBA {
-	normal := image.NewNRGBA(image.Rect(0, 0, size, size))
-	scale := strength * float64(size) / 256.0
+func tfmmtHeightToNormal(height []float64, w, h int, strength float64) *image.NRGBA {
+	normal := image.NewNRGBA(image.Rect(0, 0, w, h))
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := strength * float64(w) / 256.0
+	scaleY := strength * float64(h) / 256.0
 
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// 3x3 toroidal Sobel gradient for crisp, noise-resilient tangent-space normals.
-			tl := height[ym*size+xm]
-			t := height[ym*size+x]
-			tr := height[ym*size+xp]
-			l := height[y*size+xm]
-			r := height[y*size+xp]
-			bl := height[yp*size+xm]
-			b := height[yp*size+x]
-			br := height[yp*size+xp]
+			tl := height[ym*w+xm]
+			t := height[ym*w+x]
+			tr := height[ym*w+xp]
+			l := height[y*w+xm]
+			r := height[y*w+xp]
+			bl := height[yp*w+xm]
+			b := height[yp*w+x]
+			br := height[yp*w+xp]
 
 			dx := ((tr + 2.0*r + br) - (tl + 2.0*l + bl)) * 0.125
 			dy := ((bl + 2.0*b + br) - (tl + 2.0*t + tr)) * 0.125
 
-			nx := -dx * scale
-			ny := -dy * scale
+			nx := -dx * scaleX
+			ny := -dy * scaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -871,8 +881,8 @@ func tfmmtHeightToNormal(height []float64, size int, strength float64) *image.NR
 	return normal
 }
 
-func tfmmtHeightToAO(height, crevice []float64, size, radius int, strength float64) (*image.Gray, float64) {
-	aoImg := image.NewGray(image.Rect(0, 0, size, size))
+func tfmmtHeightToAO(height, crevice []float64, w, h, radius int, strength float64) (*image.Gray, float64) {
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
 	// 8 compass directions for fast, isotropic toroidal horizon occlusion.
 	dirs := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
@@ -880,17 +890,17 @@ func tfmmtHeightToAO(height, crevice []float64, size, radius int, strength float
 	}
 
 	var sumAO float64
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			h0 := height[idx]
 			occ := 0.0
 			for _, d := range dirs {
 				maxRise := 0.0
 				for step := 1; step <= radius; step++ {
-					sx := (x + d[0]*step + size*radius) % size
-					sy := (y + d[1]*step + size*radius) % size
-					dh := height[sy*size+sx] - h0
+					sx := (x + d[0]*step + w*radius) % w
+					sy := (y + d[1]*step + h*radius) % h
+					dh := height[sy*w+sx] - h0
 					if dh > 0 {
 						dist := float64(step)
 						if d[0] != 0 && d[1] != 0 {
@@ -911,7 +921,7 @@ func tfmmtHeightToAO(height, crevice []float64, size, radius int, strength float
 			sumAO += ao
 		}
 	}
-	return aoImg, sumAO / float64(size*size)
+	return aoImg, sumAO / float64(w*h)
 }
 
 func tfmmtSeamlessEdgeDiff(img *image.NRGBA) float64 {

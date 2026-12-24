@@ -134,7 +134,8 @@ func TestTexIceGlacierExactPeriodicityAndSeamlessness(t *testing.T) {
 		}
 		opts := ticglOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 4,
 			Wear:   0.45,
 			Seed:   123,
@@ -179,7 +180,8 @@ func TestTexIceGlacierDeterminismAndSeedVariation(t *testing.T) {
 	spec, _ := ticglResolveStyle("frozenlake")
 	opts := ticglOptions{
 		Style:  "frozenlake",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.5,
 		Seed:   777,

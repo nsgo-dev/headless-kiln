@@ -173,7 +173,8 @@ func TestTexDryEarthDirectoryOutputAndTintTextMode(t *testing.T) {
 	// Verify -tint shifts albedo toward red/terracotta compared to untinted hardpan.
 	tinted := tdryeReadTestPNG(t, filepath.Join(outDir, "albedo.png"))
 	untinted := tdryeSynthesize(tdryeOptions{
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 2,
 		Style:  "hardpan",
 		Wear:   0.6,
@@ -239,7 +240,8 @@ func TestTexDryEarthDeterministicAndSeamless(t *testing.T) {
 	// Verify exact mathematical periodicity at u=0/1 and v=0/1, plus pixel-level edge continuity.
 	for _, style := range tdryeStyles {
 		opts := tdryeOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 2,
 			Style:  style,
 			Wear:   0.5,

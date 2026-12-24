@@ -118,7 +118,8 @@ var tdnmtStyles = map[string]tdnmtStyleSpec{
 
 type tdnmtOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -147,7 +148,8 @@ type tdnmtReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -167,7 +169,6 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintStr  string
 		wear     float64
@@ -177,7 +178,7 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tdnmtDefaultStyle, "denim twill fabric `style` ("+strings.Join(tdnmtStyleOrder, ", ")+"), or the dyed fabrics "+strings.Join(tdnmfStyleNames, ", ")+", which write -o as a PNG path, prefix or directory")
-	fs.IntVar(&size, "size", tdnmtDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tdnmtMinSize, tdnmtMaxSize))
+	size := clikit.SizeVar(fs, tdnmtDefaultSize, tdnmtMinSize, tdnmtMaxSize)
 	fs.IntVar(&repeat, "repeat", tdnmtDefaultRepeat, fmt.Sprintf("twill weave pattern `repeat` count per tile (%d..%d)", tdnmtMinRepeat, tdnmtMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex color override for warp yarn dyeing; with "+strings.Join(tdnmfStyleNames, ", ")+", a fabric dye ("+strings.Join(tdnmfTintList, ", ")+", default "+tdnmfDefaultTint+")")
 	fs.Float64Var(&wear, "wear", tdnmtDefaultWear, fmt.Sprintf("fading, whiskering, and abrasion `wear` intensity (%g..%g; 0..1 with the dyed fabrics, each defaulting to its own)", tdnmtMinWear, tdnmtMaxWear))
@@ -203,7 +204,7 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return clikit.Usagef("-style: unknown denim twill style %q (want one of %s)", styleStr, strings.Join(append(append([]string{}, tdnmtStyleOrder...), tdnmfStyleNames...), ", "))
 		}
-		if err := tdnmtCheckIntRange("size", size, tdnmtMinSize, tdnmtMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tdnmtCheckIntRange("repeat", repeat, tdnmtMinRepeat, tdnmtMaxRepeat); err != nil {
@@ -230,7 +231,8 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tdnmtOptions{
 			Style:   spec.name,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    normHex,
 			HasTint: hasTint,
@@ -274,7 +276,7 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               aoPath,
 			Height:           heightPath,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -285,13 +287,17 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SeamlessEdgeDiff: tdnmtRound4(maps.SeamlessEdgeDiff),
 		}
 
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
+
 		doc := tdnmtResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texdenimtwill"},
 			tdnmtReport: report,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, opts.Width, opts.Height, report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -301,7 +307,8 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 // tdnmtArgs are the denimtwill flags the merged denimfabric styles read.
 type tdnmtArgs struct {
 	style, out, tint string
-	size, repeat     int
+	size             *clikit.Size
+	repeat           int
 	wear             float64
 	seed             int64
 	asJSON           bool
@@ -360,9 +367,9 @@ func tdnmtWritePNG(path string, img image.Image) error {
 }
 
 func tdnmtSynthesize(opts tdnmtOptions, spec tdnmtStyleSpec) tdnmtMaps {
-	n := opts.Size
-	total := n * n
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	total := w * h
+	rect := image.Rect(0, 0, w, h)
 
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
@@ -392,13 +399,14 @@ func tdnmtSynthesize(opts tdnmtOptions, spec tdnmtStyleSpec) tdnmtMaps {
 	albedoBuf := make([]tdnmtRGB, total)
 
 	seed := opts.Seed
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for py := 0; py < n; py++ {
-		v := (float64(py) + 0.5) * invN
-		for px := 0; px < n; px++ {
-			u := (float64(px) + 0.5) * invN
-			idx := py*n + px
+	for py := 0; py < h; py++ {
+		v := (float64(py) + 0.5) * invH
+		for px := 0; px < w; px++ {
+			u := (float64(px) + 0.5) * invW
+			idx := py*w + px
 
 			// Subtle macro fabric weave-tension distortion (strictly periodic).
 			warpU := u + (tdnmtPeriodicFBM(u, v, 2, 2, 2, seed+101)-0.5)*0.0035
@@ -591,21 +599,25 @@ func tdnmtSynthesize(opts tdnmtOptions, spec tdnmtStyleSpec) tdnmtMaps {
 		}
 	}
 
-	// Scale normal gradient strength with resolution relative to 512 baseline.
-	gradScale := spec.normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
+	// Scale normal gradient strength with resolution relative to 512 baseline; each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := spec.normalStrength * (float64(w) / 512.0)
+	if gradScaleX < 0.85 {
+		gradScaleX = 0.85
+	}
+	gradScaleY := spec.normalStrength * (float64(h) / 512.0)
+	if gradScaleY < 0.85 {
+		gradScaleY = 0.85
 	}
 
 	var sumLuma, sumRough, sumAO float64
 
-	for py := 0; py < n; py++ {
-		ym1 := (py - 1 + n) % n
-		yp1 := (py + 1) % n
-		for px := 0; px < n; px++ {
-			xm1 := (px - 1 + n) % n
-			xp1 := (px + 1) % n
-			idx := py*n + px
+	for py := 0; py < h; py++ {
+		ym1 := (py - 1 + h) % h
+		yp1 := (py + 1) % h
+		for px := 0; px < w; px++ {
+			xm1 := (px - 1 + w) % w
+			xp1 := (px + 1) % w
+			idx := py*w + px
 
 			// Albedo pixel.
 			rgb := albedoBuf[idx]
@@ -625,17 +637,17 @@ func tdnmtSynthesize(opts tdnmtOptions, spec tdnmtStyleSpec) tdnmtMaps {
 			sumRough += rv
 
 			// Periodic 3x3 Sobel normal map (+X right, +Y up, +Z out).
-			hTL := heightBuf[ym1*n+xm1]
-			hT := heightBuf[ym1*n+px]
-			hTR := heightBuf[ym1*n+xp1]
-			hL := heightBuf[py*n+xm1]
-			hR := heightBuf[py*n+xp1]
-			hBL := heightBuf[yp1*n+xm1]
-			hB := heightBuf[yp1*n+px]
-			hBR := heightBuf[yp1*n+xp1]
+			hTL := heightBuf[ym1*w+xm1]
+			hT := heightBuf[ym1*w+px]
+			hTR := heightBuf[ym1*w+xp1]
+			hL := heightBuf[py*w+xm1]
+			hR := heightBuf[py*w+xp1]
+			hBL := heightBuf[yp1*w+xm1]
+			hB := heightBuf[yp1*w+px]
+			hBR := heightBuf[yp1*w+xp1]
 
-			dx := ((hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)) * 0.25 * gradScaleY
 			nx := -dx
 			ny := dy
 			nz := 1.0

@@ -50,7 +50,8 @@ type tdnmfReport struct {
 	OutRoughness     string  `json:"outRoughness"`
 	OutAO            string  `json:"outAO"`
 	OutHeight        string  `json:"outHeight"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -65,7 +66,8 @@ type tdnmfReport struct {
 
 type tdnmfOptions struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -121,7 +123,10 @@ type tdnmfStyleSpec struct {
 // tdnmfRun draws a denimfabric style with denimfabric's generator; -size, -repeat, -tint and -seed take denimfabric's defaults and ranges when unset, -tint is one of its named dyes and an unset -wear is the style's own default, so every output denimfabric wrote is written byte for byte.
 func tdnmfRun(a *clikit.IO, set map[string]bool, style string, v tdnmtArgs) error {
 	out := v.out
-	size := tdnmtPickInt(set, "size", v.size, tdnmfDefaultSize)
+	w, h := tdnmfDefaultSize, tdnmfDefaultSize
+	if set["size"] {
+		w, h = v.size.W, v.size.H
+	}
 	repeat := tdnmtPickInt(set, "repeat", v.repeat, tdnmfDefaultRepeat)
 	tint := tdnmfDefaultTint
 	if set["tint"] {
@@ -141,7 +146,10 @@ func tdnmfRun(a *clikit.IO, set map[string]bool, style string, v tdnmtArgs) erro
 	if err != nil {
 		return clikit.Usagef("-tint: %v", err)
 	}
-	if err := tdnmfCheckIntRange("size", size, tdnmfMinSize, tdnmfMaxSize); err != nil {
+	if err := tdnmfCheckIntRange("size", w, tdnmfMinSize, tdnmfMaxSize); err != nil {
+		return err
+	}
+	if err := tdnmfCheckIntRange("size", h, tdnmfMinSize, tdnmfMaxSize); err != nil {
 		return err
 	}
 	if err := tdnmfCheckIntRange("repeat", repeat, tdnmfMinRepeat, tdnmfMaxRepeat); err != nil {
@@ -157,7 +165,8 @@ func tdnmfRun(a *clikit.IO, set map[string]bool, style string, v tdnmtArgs) erro
 
 	opts := tdnmfOptions{
 		Style:  spec.name,
-		Size:   size,
+		Width:  w,
+		Height: h,
 		Repeat: repeat,
 		Tint:   tintKey,
 		Wear:   effectiveWear,
@@ -195,7 +204,7 @@ func tdnmfRun(a *clikit.IO, set map[string]bool, style string, v tdnmtArgs) erro
 	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, fade=%.3f, weft=%.3f, seam=%.4f)\n",
-			report.Output, report.Size, report.Size, v.style, report.Repeat, report.Tint,
+			report.Output, report.Resolution[0], report.Resolution[1], v.style, report.Repeat, report.Tint,
 			report.Wear, report.Seed, report.FadeCoverage, report.WeftExposure, report.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -376,10 +385,11 @@ func tdnmfResolveOutputPaths(out string) tdnmfOutputPaths {
 }
 
 func tdnmfGenerate(opts tdnmfOptions, spec tdnmfStyleSpec) (tdnmfMaps, tdnmfReport) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 	rep := opts.Repeat
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	seedBase := uint64(opts.Seed)*0x9e3779b97f4a7c15 ^ 0xbf58476d1ce4e5b9
 	sWarp := seedBase ^ 0x1337c0de55aa1122
@@ -423,11 +433,11 @@ func tdnmfGenerate(opts tdnmfOptions, spec tdnmfStyleSpec) (tdnmfMaps, tdnmfRepo
 
 	var fadeSum, weftSum float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			idx := row + x
 
 			// 1. Subtle woven cloth tension warp (strictly periodic in [0,1)^2).
@@ -623,47 +633,51 @@ func tdnmfGenerate(opts tdnmfOptions, spec tdnmfStyleSpec) (tdnmfMaps, tdnmfRepo
 		hBuf[i] = tdnmfClamp01((hBuf[i] - minH) / hSpan)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
-	// Resolution-normalized Sobel normal strength.
-	normScale := spec.normalStrength * (float64(n) / 256.0)
-	if normScale < 1.2 {
-		normScale = 1.2
+	// Resolution-normalized Sobel normal strength; each axis spans one tile, so the slope along it scales with that side.
+	normScaleX := spec.normalStrength * (float64(w) / 256.0)
+	if normScaleX < 1.2 {
+		normScaleX = 1.2
+	}
+	normScaleY := spec.normalStrength * (float64(h) / 256.0)
+	if normScaleY < 1.2 {
+		normScaleY = 1.2
 	}
 
 	var sumLuma, sumRough float64
-	for y := 0; y < n; y++ {
-		ym1 := (y - 1 + n) % n
-		yp1 := (y + 1) % n
-		ym2 := (y - 2 + n) % n
-		yp2 := (y + 2) % n
-		row := y * n
-		for x := 0; x < n; x++ {
-			xm1 := (x - 1 + n) % n
-			xp1 := (x + 1) % n
-			xm2 := (x - 2 + n) % n
-			xp2 := (x + 2) % n
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		ym2 := (y - 2 + h) % h
+		yp2 := (y + 2) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
+			xm2 := (x - 2 + w) % w
+			xp2 := (x + 2) % w
 			idx := row + x
 
 			// Periodic 3x3 Sobel gradient for strictly seamless tangent-space normals.
-			tl := hBuf[ym1*n+xm1]
-			tc := hBuf[ym1*n+x]
-			tr := hBuf[ym1*n+xp1]
+			tl := hBuf[ym1*w+xm1]
+			tc := hBuf[ym1*w+x]
+			tr := hBuf[ym1*w+xp1]
 			ml := hBuf[row+xm1]
 			mr := hBuf[row+xp1]
-			bl := hBuf[yp1*n+xm1]
-			bc := hBuf[yp1*n+x]
-			br := hBuf[yp1*n+xp1]
+			bl := hBuf[yp1*w+xm1]
+			bc := hBuf[yp1*w+x]
+			br := hBuf[yp1*w+xp1]
 
 			dx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			dy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -dx * normScale * 0.25
-			ny := -dy * normScale * 0.25
+			nx := -dx * normScaleX * 0.25
+			ny := -dy * normScaleY * 0.25
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -671,8 +685,8 @@ func tdnmfGenerate(opts tdnmfOptions, spec tdnmfStyleSpec) (tdnmfMaps, tdnmfRepo
 			nz *= invLen
 
 			// Local height-cavity AO combined with analytical yarn-crossover AO.
-			avgNbr := (hBuf[ym1*n+x] + hBuf[yp1*n+x] + hBuf[row+xm1] + hBuf[row+xp1] +
-				hBuf[ym2*n+x] + hBuf[yp2*n+x] + hBuf[row+xm2] + hBuf[row+xp2]) * 0.125
+			avgNbr := (hBuf[ym1*w+x] + hBuf[yp1*w+x] + hBuf[row+xm1] + hBuf[row+xp1] +
+				hBuf[ym2*w+x] + hBuf[yp2*w+x] + hBuf[row+xm2] + hBuf[row+xp2]) * 0.125
 			cavity := tdnmfClamp01(1.0 - math.Max(0, avgNbr-hBuf[idx])*3.0)
 			finalAO := tdnmfClamp01(aoBuf[idx] * (0.72 + 0.28*cavity))
 
@@ -706,7 +720,7 @@ func tdnmfGenerate(opts tdnmfOptions, spec tdnmfStyleSpec) (tdnmfMaps, tdnmfRepo
 
 	invTotal := 1.0 / float64(total)
 	report := tdnmfReport{
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -717,6 +731,9 @@ func tdnmfGenerate(opts tdnmfOptions, spec tdnmfStyleSpec) (tdnmfMaps, tdnmfRepo
 		MeanLuminance:    sumLuma * invTotal,
 		MeanRoughness:    sumRough * invTotal,
 		SeamlessEdgeDiff: tdnmfMeasureSeamDiff(albedoImg),
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
 	}
 
 	return tdnmfMaps{

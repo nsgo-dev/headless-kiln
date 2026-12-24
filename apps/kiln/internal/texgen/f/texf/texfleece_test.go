@@ -122,7 +122,8 @@ func TestTexFleeceDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tflceStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tflceOptions{
-				Size:   48,
+				Width:  48,
+				Height: 48,
 				Style:  style,
 				Repeat: 3,
 				Tint:   "natural",
@@ -165,7 +166,8 @@ func TestTexFleeceSeamlessTileabilityAndNormals(t *testing.T) {
 	for _, style := range tflceStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tflceSynthesize(tflceOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 3,
 				Tint:   "natural",
@@ -207,7 +209,8 @@ func TestTexFleeceTintsAndWear(t *testing.T) {
 			t.Fatalf("parse tint %q: %v", tint, err)
 		}
 		m := tflceSynthesize(tflceOptions{
-			Size:      32,
+			Width:     32,
+			Height:    32,
 			Style:     tflceStyleFelt,
 			Repeat:    2,
 			Tint:      norm,
@@ -233,8 +236,8 @@ func TestTexFleeceTintsAndWear(t *testing.T) {
 	checkTint("#d94a2b", func(r, g, b float64) bool { return r > g*1.4 && r > b*1.6 })
 
 	// Wear should visibly alter polar microfleece height/albedo via pilling and wear patches.
-	fresh := tflceSynthesize(tflceOptions{Size: 48, Style: tflceStylePolar, Repeat: 3, Tint: "natural", Wear: 0.0, Seed: 42})
-	worn := tflceSynthesize(tflceOptions{Size: 48, Style: tflceStylePolar, Repeat: 3, Tint: "natural", Wear: 0.95, Seed: 42})
+	fresh := tflceSynthesize(tflceOptions{Width: 48, Height: 48, Style: tflceStylePolar, Repeat: 3, Tint: "natural", Wear: 0.0, Seed: 42})
+	worn := tflceSynthesize(tflceOptions{Width: 48, Height: 48, Style: tflceStylePolar, Repeat: 3, Tint: "natural", Wear: 0.95, Seed: 42})
 	if bytes.Equal(fresh.Albedo.Pix, worn.Albedo.Pix) || bytes.Equal(fresh.Height.Pix, worn.Height.Pix) {
 		t.Fatal("expected -wear to visibly change polar fleece albedo and height")
 	}

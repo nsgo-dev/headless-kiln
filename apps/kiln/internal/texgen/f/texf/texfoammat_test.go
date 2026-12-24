@@ -162,7 +162,8 @@ func TestTexFoamMatDeterminismAndSeamless(t *testing.T) {
 	for _, style := range tfmmtValidStyles {
 		maps, err := tfmmtSynthesize(tfmmtOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.3,
 			Seed:   17,
@@ -186,13 +187,13 @@ func TestTexFoamMatDeterminismAndSeamless(t *testing.T) {
 func TestTexFoamMatWearAndTintVariations(t *testing.T) {
 	// High wear on wrestling mat introduces dusty chalk scuffs, increasing both luminance and roughness.
 	cleanWrest, err := tfmmtSynthesize(tfmmtOptions{
-		Style: "wrestling", Size: 64, Repeat: 2, Wear: 0.0, Seed: 13,
+		Style: "wrestling", Width: 64, Height: 64, Repeat: 2, Wear: 0.0, Seed: 13,
 	})
 	if err != nil {
 		t.Fatalf("clean wrestling: %v", err)
 	}
 	wornWrest, err := tfmmtSynthesize(tfmmtOptions{
-		Style: "wrestling", Size: 64, Repeat: 2, Wear: 0.95, Seed: 13,
+		Style: "wrestling", Width: 64, Height: 64, Repeat: 2, Wear: 0.95, Seed: 13,
 	})
 	if err != nil {
 		t.Fatalf("worn wrestling: %v", err)
@@ -208,13 +209,13 @@ func TestTexFoamMatWearAndTintVariations(t *testing.T) {
 
 	// Custom red tint on puzzle mat should shift red channel above blue channel.
 	defaultPuzzle, err := tfmmtSynthesize(tfmmtOptions{
-		Style: "puzzle", Size: 64, Repeat: 2, Wear: 0.1, Seed: 9,
+		Style: "puzzle", Width: 64, Height: 64, Repeat: 2, Wear: 0.1, Seed: 9,
 	})
 	if err != nil {
 		t.Fatalf("default puzzle: %v", err)
 	}
 	redPuzzle, err := tfmmtSynthesize(tfmmtOptions{
-		Style: "puzzle", Size: 64, Repeat: 2, Tint: "#C82832", Wear: 0.1, Seed: 9,
+		Style: "puzzle", Width: 64, Height: 64, Repeat: 2, Tint: "#C82832", Wear: 0.1, Seed: 9,
 	})
 	if err != nil {
 		t.Fatalf("red puzzle: %v", err)

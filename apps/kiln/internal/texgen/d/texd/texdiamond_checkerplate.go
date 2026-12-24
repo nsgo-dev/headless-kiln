@@ -37,7 +37,8 @@ type tchkpxResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -49,7 +50,8 @@ type tchkpxResult struct {
 }
 
 type tchkpxOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	Tint    string
@@ -106,8 +108,8 @@ func tchkpxRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
 		wear = tchkpxDefaultWear
 	}
 	style := txdmCheckerplatePresets[v.preset]
-	if size < tchkpxMinSize || size > tchkpxMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tchkpxMinSize, tchkpxMaxSize, size)
+	if size.W < tchkpxMinSize || size.W > tchkpxMaxSize || size.H < tchkpxMinSize || size.H > tchkpxMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tchkpxMinSize, tchkpxMaxSize, size)
 	}
 	if repeat < tchkpxMinRepeat || repeat > tchkpxMaxRepeat {
 		return clikit.Usagef("-cells must be between %d and %d with -preset %s, got %d", tchkpxMinRepeat, tchkpxMaxRepeat, v.preset, repeat)
@@ -132,7 +134,8 @@ func tchkpxRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
 	}
 
 	opts := tchkpxOptions{
-		Size:    size,
+		Width:   size.W,
+		Height:  size.H,
 		Style:   style,
 		Repeat:  repeat,
 		Tint:    tint,
@@ -172,7 +175,7 @@ func tchkpxRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
 		Roughness:        paths.roughness,
 		AO:               paths.ao,
 		Height:           paths.height,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -182,9 +185,12 @@ func tchkpxRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
 		MeanRoughness:    maps.MeanRoughness,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+			paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -260,8 +266,8 @@ func tchkpxWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tchkpxSynthesize(opts tchkpxOptions) tchkpxMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	anisoX := make([]float64, total)
@@ -279,11 +285,11 @@ func tchkpxSynthesize(opts tchkpxOptions) tchkpxMaps {
 		tchkpxSynthesizeSteel(opts, heights, anisoX, anisoY, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 3.4
 	switch opts.Style {
@@ -292,33 +298,37 @@ func tchkpxSynthesize(opts tchkpxOptions) tchkpxMaps {
 	case "rusted":
 		normalStrength = 3.6
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.95 {
-		gradScale = 0.95
+	gradScaleX := normalStrength * (float64(w) / 512.0)
+	if gradScaleX < 0.95 {
+		gradScaleX = 0.95
+	}
+	gradScaleY := normalStrength * (float64(h) / 512.0)
+	if gradScaleY < 0.95 {
+		gradScaleY = 0.95
 	}
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + anisoX[idx]*0.06
 			ny := -dy + anisoY[idx]*0.06
@@ -522,8 +532,9 @@ func tchkpxSynthesizeSteel(
 	albedoBuf []tchkpxRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, h := opts.Width, opts.Height
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	rep := opts.Repeat
 
 	deckBase := tchkpxRGB{0.23, 0.26, 0.30}
@@ -537,11 +548,11 @@ func tchkpxSynthesizeSteel(
 		wornCrest = tchkpxApplyTint(wornCrest, opts.TintRGB, 0.42)
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			lug := tchkpxEvalDiamondLug(u, v, rep, opts.Seed)
 
@@ -596,8 +607,9 @@ func tchkpxSynthesizeAluminum(
 	albedoBuf []tchkpxRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, h := opts.Width, opts.Height
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	rep := opts.Repeat
 
 	sheetBase := tchkpxRGB{0.73, 0.76, 0.80}
@@ -611,11 +623,11 @@ func tchkpxSynthesizeAluminum(
 		valleyDim = tchkpxApplyTint(valleyDim, opts.TintRGB, 0.60)
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			lug := tchkpxEvalFiveBarLug(u, v, rep, opts.Seed)
 
@@ -665,8 +677,9 @@ func tchkpxSynthesizeRusted(
 	albedoBuf []tchkpxRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, h := opts.Width, opts.Height
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	rep := opts.Repeat
 
 	bareSteel := tchkpxRGB{0.58, 0.61, 0.65}
@@ -681,11 +694,11 @@ func tchkpxSynthesizeRusted(
 		rustMid = tchkpxApplyTint(rustMid, opts.TintRGB, 0.35)
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			lug := tchkpxEvalDiamondLug(u, v, rep, opts.Seed)
 

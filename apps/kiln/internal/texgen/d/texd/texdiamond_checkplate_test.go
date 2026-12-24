@@ -114,7 +114,8 @@ func TestTexDiamondCheckPlateSeamlessTiling(t *testing.T) {
 		for _, rep := range []int{3, 4} {
 			m := tchkpSynthesize(tchkpOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: rep,
 				Wear:   0.40,
 				Seed:   42,
@@ -213,7 +214,8 @@ func TestTexDiamondCheckPlateTintWearAndOutputModes(t *testing.T) {
 	}
 	mYellow := tchkpSynthesize(tchkpOptions{
 		Style:   "studded",
-		Size:    48,
+		Width:   48,
+		Height:  48,
 		Repeat:  3,
 		Tint:    "safety-yellow",
 		TintRGB: yellowTint,
@@ -232,8 +234,8 @@ func TestTexDiamondCheckPlateTintWearAndOutputModes(t *testing.T) {
 	}
 
 	// Higher wear increases mean roughness (more grime/rust on recessed plate).
-	mClean := tchkpSynthesize(tchkpOptions{Style: "diamond", Size: 48, Repeat: 4, Wear: 0.0, Seed: 42})
-	mWorn := tchkpSynthesize(tchkpOptions{Style: "diamond", Size: 48, Repeat: 4, Wear: 0.95, Seed: 42})
+	mClean := tchkpSynthesize(tchkpOptions{Style: "diamond", Width: 48, Height: 48, Repeat: 4, Wear: 0.0, Seed: 42})
+	mWorn := tchkpSynthesize(tchkpOptions{Style: "diamond", Width: 48, Height: 48, Repeat: 4, Wear: 0.95, Seed: 42})
 	if mWorn.report.MeanRoughness <= mClean.report.MeanRoughness {
 		t.Fatalf("expected worn plate roughness (%.4f) > clean plate roughness (%.4f)",
 			mWorn.report.MeanRoughness, mClean.report.MeanRoughness)

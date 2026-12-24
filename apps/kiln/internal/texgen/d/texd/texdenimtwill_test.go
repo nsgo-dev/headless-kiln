@@ -161,7 +161,8 @@ func TestTexDenimTwillDeterminismAndSeamlessness(t *testing.T) {
 	for _, style := range tdnmtStyleOrder {
 		maps := tdnmtSynthesize(tdnmtOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 4,
 			Wear:   0.4,
 			Seed:   19,
@@ -180,14 +181,16 @@ func TestTexDenimTwillWearAndTintVariations(t *testing.T) {
 	// Wear variation: higher wear fades warp ridges and increases mean luminance.
 	lowWear := tdnmtSynthesize(tdnmtOptions{
 		Style:  "stonewash",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   0.0,
 		Seed:   42,
 	}, tdnmtStyles["stonewash"])
 	highWear := tdnmtSynthesize(tdnmtOptions{
 		Style:  "stonewash",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   1.0,
 		Seed:   42,

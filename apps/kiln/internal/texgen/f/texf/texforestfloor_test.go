@@ -171,7 +171,8 @@ func TestTexForestFloorSeamlessTiling(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			maps, err := tfrflSynthesize(tfrflConfig{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 4,
 				Wear:   0.35,
 				Seed:   108,
@@ -204,7 +205,8 @@ func TestTexForestFloorDeterminismAndSeedVariation(t *testing.T) {
 
 	cfg := tfrflConfig{
 		Style:  "autumn",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.40,
 		Seed:   2026,
@@ -300,11 +302,11 @@ func TestTexForestFloorOutputModesTintAndWear(t *testing.T) {
 	}
 
 	// Higher wear on humus should expand damp wet pockets and lower mean roughness.
-	dryHumus, err := tfrflSynthesize(tfrflConfig{Style: "humus", Size: 64, Repeat: 4, Wear: 0.05, Seed: 42})
+	dryHumus, err := tfrflSynthesize(tfrflConfig{Style: "humus", Width: 64, Height: 64, Repeat: 4, Wear: 0.05, Seed: 42})
 	if err != nil {
 		t.Fatalf("dry humus: %v", err)
 	}
-	wetHumus, err := tfrflSynthesize(tfrflConfig{Style: "humus", Size: 64, Repeat: 4, Wear: 0.90, Seed: 42})
+	wetHumus, err := tfrflSynthesize(tfrflConfig{Style: "humus", Width: 64, Height: 64, Repeat: 4, Wear: 0.90, Seed: 42})
 	if err != nil {
 		t.Fatalf("wet humus: %v", err)
 	}

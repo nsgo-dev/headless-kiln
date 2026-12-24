@@ -37,7 +37,8 @@ var TexdryearthCommand = &clikit.Command{
 }
 
 type tdryeOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Style   string
 	Tint    string
@@ -62,7 +63,8 @@ type tdryeReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Style            string  `json:"style"`
 	Tint             string  `json:"tint,omitempty"`
@@ -131,7 +133,6 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		styleStr  string
-		size      int
 		repeat    int
 		tintHex   string
 		wear      float64
@@ -141,7 +142,7 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&styleStr, "style", tdryeDefaultStyle, "dry earth terrain `style` ("+strings.Join(tdryeStyles, ", ")+")")
-	fs.IntVar(&size, "size", tdryeDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tdryeMinSize, tdryeMaxSize))
+	size := clikit.SizeVar(fs, tdryeDefaultSize, tdryeMinSize, tdryeMaxSize)
 	fs.IntVar(&repeat, "repeat", tdryeDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` multiplier per tile (%d..%d)", tdryeMinRepeat, tdryeMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base soil `#RRGGBB` hex tint override")
 	fs.Float64Var(&wear, "wear", tdryeDefaultWear, fmt.Sprintf("fracture, erosion, and weathering `intensity` (%g..%g)", tdryeMinWear, tdryeMaxWear))
@@ -161,7 +162,7 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tdryeCheckIntRange("size", size, tdryeMinSize, tdryeMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tdryeCheckIntRange("repeat", repeat, tdryeMinRepeat, tdryeMaxRepeat); err != nil {
@@ -184,7 +185,8 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tdryeOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Style:   style,
 			Tint:    tintHex,
@@ -220,7 +222,7 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Style:            opts.Style,
 			Tint:             opts.Tint,
@@ -234,13 +236,16 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			StoneFraction:    maps.stoneFraction,
 			SeamlessEdgeDiff: maps.seamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 		doc := tdryeResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texdryearth"},
 			tdryeReport: report,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.meanLuminance, maps.meanRoughness, maps.meanAO, maps.seamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -338,13 +343,13 @@ func tdryeWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tdryeSynthesize(opts tdryeOptions) tdryeMaps {
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	total := n * n
+	total := w * h
 	heightBuf := make([]float64, total)
 	creviceBuf := make([]float64, total)
 	lumaBuf := make([]float64, total)
@@ -352,13 +357,14 @@ func tdryeSynthesize(opts tdryeOptions) tdryeMaps {
 	seed := uint64(opts.Seed)*0x9E3779B97F4A7C15 + 0xBF58476D1CE4E5B9
 
 	var sumLuma, sumHeight, sumRough, sumStone float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		rowOff := y * n
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		rowOff := y * w
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tdryeEvalPixel(u, v, opts, seed)
 			if opts.HasTint {
 				s.albedo = tdryeApplyTint(s.albedo, opts.TintRGB, s.stoneMask)
@@ -392,7 +398,7 @@ func tdryeSynthesize(opts tdryeOptions) tdryeMaps {
 		}
 	}
 
-	normalImg, aoImg, meanAO := tdryeBuildNormalAndAO(heightBuf, creviceBuf, n, opts.Style)
+	normalImg, aoImg, meanAO := tdryeBuildNormalAndAO(heightBuf, creviceBuf, w, h, opts.Style)
 
 	invTotal := 1.0 / float64(total)
 	meanLuma := sumLuma * invTotal
@@ -752,8 +758,8 @@ func tdryeApplyTint(base, tint tdryeRGB, stoneMask float64) tdryeRGB {
 	return tdryeRGBLerp(base, tdryeRGBClamp(tinted), strength)
 }
 
-func tdryeBuildNormalAndAO(heightBuf, creviceBuf []float64, n int, style string) (*image.NRGBA, *image.NRGBA, float64) {
-	rect := image.Rect(0, 0, n, n)
+func tdryeBuildNormalAndAO(heightBuf, creviceBuf []float64, w, h int, style string) (*image.NRGBA, *image.NRGBA, float64) {
+	rect := image.Rect(0, 0, w, h)
 	normalImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 
@@ -764,42 +770,46 @@ func tdryeBuildNormalAndAO(heightBuf, creviceBuf []float64, n int, style string)
 	case "hardpan":
 		strength = 4.0
 	}
-	// Keep tangent-space normal steepness resolution-consistent across sizes.
-	gradScale := strength * (float64(n) / 256.0)
-	if gradScale < 1.2 {
-		gradScale = 1.2
+	// Keep tangent-space normal steepness resolution-consistent across sizes; each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := strength * (float64(w) / 256.0)
+	if gradScaleX < 1.2 {
+		gradScaleX = 1.2
+	}
+	gradScaleY := strength * (float64(h) / 256.0)
+	if gradScaleY < 1.2 {
+		gradScaleY = 1.2
 	}
 
 	var sumAO float64
 	radius2 := 2
-	if n < 32 {
+	if min(w, h) < 32 {
 		radius2 = 1
 	}
 
-	for y := 0; y < n; y++ {
-		ym := tdryeModInt(y-1, n)
-		yp := tdryeModInt(y+1, n)
-		ym2 := tdryeModInt(y-radius2, n)
-		yp2 := tdryeModInt(y+radius2, n)
-		for x := 0; x < n; x++ {
-			xm := tdryeModInt(x-1, n)
-			xp := tdryeModInt(x+1, n)
-			xm2 := tdryeModInt(x-radius2, n)
-			xp2 := tdryeModInt(x+radius2, n)
+	for y := 0; y < h; y++ {
+		ym := tdryeModInt(y-1, h)
+		yp := tdryeModInt(y+1, h)
+		ym2 := tdryeModInt(y-radius2, h)
+		yp2 := tdryeModInt(y+radius2, h)
+		for x := 0; x < w; x++ {
+			xm := tdryeModInt(x-1, w)
+			xp := tdryeModInt(x+1, w)
+			xm2 := tdryeModInt(x-radius2, w)
+			xp2 := tdryeModInt(x+radius2, w)
 
 			// Periodic 3x3 Sobel gradients.
-			tl := heightBuf[ym*n+xm]
-			tc := heightBuf[ym*n+x]
-			tr := heightBuf[ym*n+xp]
-			ml := heightBuf[y*n+xm]
-			mc := heightBuf[y*n+x]
-			mr := heightBuf[y*n+xp]
-			bl := heightBuf[yp*n+xm]
-			bc := heightBuf[yp*n+x]
-			br := heightBuf[yp*n+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			ml := heightBuf[y*w+xm]
+			mc := heightBuf[y*w+x]
+			mr := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
-			dx := ((tr + 2.0*mr + br) - (tl + 2.0*ml + bl)) * 0.125 * gradScale
-			dy := ((bl + 2.0*bc + br) - (tl + 2.0*tc + tr)) * 0.125 * gradScale
+			dx := ((tr + 2.0*mr + br) - (tl + 2.0*ml + bl)) * 0.125 * gradScaleX
+			dy := ((bl + 2.0*bc + br) - (tl + 2.0*tc + tr)) * 0.125 * gradScaleY
 
 			// OpenGL tangent-space normal: +X right, +Y up, +Z out of surface.
 			nx := -dx
@@ -819,9 +829,9 @@ func tdryeBuildNormalAndAO(heightBuf, creviceBuf []float64, n int, style string)
 
 			// Multi-scale periodic cavity AO combined with analytical crevice/pebble-rim AO.
 			avg1 := (tl + tc + tr + ml + mr + bl + bc + br) * 0.125
-			avg2 := (heightBuf[ym2*n+x] + heightBuf[yp2*n+x] + heightBuf[y*n+xm2] + heightBuf[y*n+xp2]) * 0.25
+			avg2 := (heightBuf[ym2*w+x] + heightBuf[yp2*w+x] + heightBuf[y*w+xm2] + heightBuf[y*w+xp2]) * 0.25
 			cavity := math.Max(0.0, avg1-mc)*1.6 + math.Max(0.0, avg2-mc)*1.1
-			ao := tdryeClamp01(creviceBuf[y*n+x] * (1.0 - tdryeClamp01(cavity*1.4)*0.45))
+			ao := tdryeClamp01(creviceBuf[y*w+x] * (1.0 - tdryeClamp01(cavity*1.4)*0.45))
 			sumAO += ao
 
 			ab := tdryeToByte(ao)
@@ -829,7 +839,7 @@ func tdryeBuildNormalAndAO(heightBuf, creviceBuf []float64, n int, style string)
 		}
 	}
 
-	return normalImg, aoImg, sumAO / float64(n*n)
+	return normalImg, aoImg, sumAO / float64(w*h)
 }
 
 func tdryeComputeSeamMAE(albedo, height *image.NRGBA) float64 {

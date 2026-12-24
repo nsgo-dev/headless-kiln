@@ -116,7 +116,8 @@ func TestTexIceCrackAllStylesPhysicalContrast(t *testing.T) {
 	for _, style := range ticrkStyles {
 		maps, err := ticrkSynthesize(ticrkOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.35,
 			Seed:   42,
@@ -207,7 +208,8 @@ func TestTexIceCrackDeterministicAndSeamless(t *testing.T) {
 	for _, style := range ticrkStyles {
 		maps, err := ticrkSynthesize(ticrkOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.45,
 			Seed:   11,
@@ -231,7 +233,8 @@ func TestTexIceCrackDeterministicAndSeamless(t *testing.T) {
 func TestTexIceCrackWearAndTintVariations(t *testing.T) {
 	lowWear, err := ticrkSynthesize(ticrkOptions{
 		Style:  "glacier",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.0,
 		Seed:   5,
@@ -241,7 +244,8 @@ func TestTexIceCrackWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := ticrkSynthesize(ticrkOptions{
 		Style:  "glacier",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   1.0,
 		Seed:   5,
@@ -260,7 +264,8 @@ func TestTexIceCrackWearAndTintVariations(t *testing.T) {
 
 	tinted, err := ticrkSynthesize(ticrkOptions{
 		Style:  "glacier",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.25,
 		Tint:   "#9B30FF",

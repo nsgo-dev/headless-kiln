@@ -164,7 +164,8 @@ func TestTexDiamondTileabilityAndRelief(t *testing.T) {
 	// Odd cell count must still tile seamlessly because each cell contains a full 2x2 alternating unit.
 	for _, preset := range []txdmPreset{txdmPresetAluminum, txdmPresetFivebar, txdmPresetPainted} {
 		maps := txdmSynthesize(txdmOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Cells:  3,
 			Preset: preset,
 			Wear:   0.45,
@@ -182,7 +183,8 @@ func TestTexDiamondTileabilityAndRelief(t *testing.T) {
 
 	// Relief=0 should produce a flat tangent-space normal map (128, 128, 255).
 	flat := txdmSynthesize(txdmOptions{
-		Size:   32,
+		Width:  32,
+		Height: 32,
 		Cells:  4,
 		Preset: txdmPresetSteel,
 		Wear:   0.3,
@@ -200,7 +202,8 @@ func TestTexDiamondTileabilityAndRelief(t *testing.T) {
 
 	// Relief=1.5 should produce strong non-flat normal vectors.
 	bumpy := txdmSynthesize(txdmOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Cells:  4,
 		Preset: txdmPresetFivebar,
 		Wear:   0.3,

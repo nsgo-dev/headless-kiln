@@ -177,8 +177,8 @@ func TestTexDamagedPlasterFilePrefixTintAndTextOutput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve ochre tint: %v", err)
 	}
-	mBlue := tdmplSynthesize(tdmplOptions{Style: "brick", Size: 32, Repeat: 2, Tint: hexTint, Wear: 0.35, Seed: 42}, spec)
-	mOchre := tdmplSynthesize(tdmplOptions{Style: "brick", Size: 32, Repeat: 2, Tint: ochreTint, Wear: 0.35, Seed: 42}, spec)
+	mBlue := tdmplSynthesize(tdmplOptions{Style: "brick", Width: 32, Height: 32, Repeat: 2, Tint: hexTint, Wear: 0.35, Seed: 42}, spec)
+	mOchre := tdmplSynthesize(tdmplOptions{Style: "brick", Width: 32, Height: 32, Repeat: 2, Tint: ochreTint, Wear: 0.35, Seed: 42}, spec)
 	if bytes.Equal(mBlue.albedo.Pix, mOchre.albedo.Pix) {
 		t.Fatal("expected different tints to produce different albedo maps")
 	}
@@ -194,8 +194,8 @@ func TestTexDamagedPlasterWearControlsSpalling(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", style, err)
 		}
-		mLow := tdmplSynthesize(tdmplOptions{Style: style, Size: 64, Repeat: 4, Tint: tint, Wear: 0.0, Seed: 42}, spec)
-		mHigh := tdmplSynthesize(tdmplOptions{Style: style, Size: 64, Repeat: 4, Tint: tint, Wear: 0.85, Seed: 42}, spec)
+		mLow := tdmplSynthesize(tdmplOptions{Style: style, Width: 64, Height: 64, Repeat: 4, Tint: tint, Wear: 0.0, Seed: 42}, spec)
+		mHigh := tdmplSynthesize(tdmplOptions{Style: style, Width: 64, Height: 64, Repeat: 4, Tint: tint, Wear: 0.85, Seed: 42}, spec)
 
 		meanHLow := tdmplTestMeanGray(mLow.height)
 		meanHHigh := tdmplTestMeanGray(mHigh.height)
@@ -260,7 +260,8 @@ func TestTexDamagedPlasterSeamlessPeriodicity(t *testing.T) {
 		}
 		opts := tdmplOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 4,
 			Tint:   tint,
 			Wear:   0.5,
@@ -296,7 +297,7 @@ func TestTexDamagedPlasterSeamlessPeriodicity(t *testing.T) {
 			t.Fatalf("style=%s albedo seamDiff=%.4f > 0.07", style, maps.seamDiff)
 		}
 
-		n := opts.Size
+		n := opts.Width
 		heightBuf := make([]float64, n*n)
 		shiftedHeight := make([]float64, n*n)
 		shift := n / 2
@@ -311,8 +312,8 @@ func TestTexDamagedPlasterSeamlessPeriodicity(t *testing.T) {
 				shiftedHeight[sy*n+sx] = h
 			}
 		}
-		normA := tdmplComputeNormals(heightBuf, n, spec.normalStrength)
-		normB := tdmplComputeNormals(shiftedHeight, n, spec.normalStrength)
+		normA := tdmplComputeNormals(heightBuf, n, n, spec.normalStrength)
+		normB := tdmplComputeNormals(shiftedHeight, n, n, spec.normalStrength)
 		for y := 0; y < n; y++ {
 			sy := (y + shift) % n
 			for x := 0; x < n; x++ {

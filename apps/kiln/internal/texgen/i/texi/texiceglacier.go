@@ -52,7 +52,8 @@ type ticglStyleSpec struct {
 
 type ticglOptions struct {
 	Style     string
-	Size      int
+	Width     int
+	Height    int
 	Repeat    int
 	TintHex   string
 	TintColor ticglRGB
@@ -78,7 +79,8 @@ type ticglReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
 	Wear             float64 `json:"wear"`
@@ -128,7 +130,6 @@ func ticglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		styleStr  string
-		size      int
 		repeat    int
 		tintStr   string
 		wear      float64
@@ -138,7 +139,7 @@ func ticglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output directory or file `prefix` for 5-map PBR PNG set (required)")
 	fs.StringVar(&styleStr, "style", ticglDefaultStyle, "ice/snow terrain `style` ("+strings.Join(ticglValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", ticglDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ticglMinSize, ticglMaxSize))
+	size := clikit.SizeVar(fs, ticglDefaultSize, ticglMinSize, ticglMaxSize)
 	fs.IntVar(&repeat, "repeat", ticglDefaultRepeat, fmt.Sprintf("fracture, bubble, or sastrugi repeat `density` per tile (%d..%d)", ticglMinRepeat, ticglMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex color tint overriding style base ice tone")
 	fs.Float64Var(&wear, "wear", ticglDefaultWear, "surface frost, crack crazing, and wind-scour `wear` factor (0..1; uses style default when omitted)")
@@ -160,8 +161,8 @@ func ticglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(ticglValidStyles, ", "), styleStr)
 		}
 
-		if size < ticglMinSize || size > ticglMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", ticglMinSize, ticglMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < ticglMinRepeat || repeat > ticglMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", ticglMinRepeat, ticglMaxRepeat, repeat)
@@ -200,7 +201,8 @@ func ticglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := ticglOptions{
 			Style:     style,
-			Size:      size,
+			Width:     size.W,
+			Height:    size.H,
 			Repeat:    repeat,
 			TintHex:   tintHex,
 			TintColor: tintCol,
@@ -239,7 +241,7 @@ func ticglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				AO:               paths.ao,
 				Height:           paths.height,
 				Style:            opts.Style,
-				Size:             opts.Size,
+				Resolution:       [2]int{opts.Width, opts.Height},
 				Repeat:           opts.Repeat,
 				Tint:             opts.TintHex,
 				Wear:             opts.Wear,
@@ -250,10 +252,13 @@ func ticglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				SeamlessEdgeDiff: maps.seamlessEdgeDiff,
 			},
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.TintHex, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.TintHex, opts.Wear, opts.Seed,
 				maps.meanLuminance, maps.meanRoughness, maps.meanAO, maps.seamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -352,8 +357,8 @@ func ticglResolvePaths(outPrefix string) ticglOutputPaths {
 
 func ticglSynthesize(opts ticglOptions, baseSpec ticglStyleSpec) ticglMaps {
 	spec := ticglApplyTint(baseSpec, opts)
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	anisoX := make([]float64, total)
@@ -362,13 +367,14 @@ func ticglSynthesize(opts ticglOptions, baseSpec ticglStyleSpec) ticglMaps {
 	roughBuf := make([]float64, total)
 	cavityBuf := make([]float64, total)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := ticglEvaluate(u, v, opts, spec)
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 			anisoX[idx] = s.anisoX
 			anisoY[idx] = s.anisoY
@@ -378,39 +384,44 @@ func ticglSynthesize(opts ticglOptions, baseSpec ticglStyleSpec) ticglMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
-	gradScale := spec.normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := spec.normalStrength * (float64(w) / 512.0)
+	if gradScaleX < 0.85 {
+		gradScaleX = 0.85
+	}
+	gradScaleY := spec.normalStrength * (float64(h) / 512.0)
+	if gradScaleY < 0.85 {
+		gradScaleY = 0.85
 	}
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + anisoX[idx]*0.12
 			ny := -dy + anisoY[idx]*0.12
