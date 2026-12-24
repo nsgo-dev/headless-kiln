@@ -1,7 +1,6 @@
-package texch
+package texd
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -13,12 +12,6 @@ import (
 	"strconv"
 	"strings"
 )
-
-var TexcheckplateCommand = &clikit.Command{
-	Name:    "texcheckplate",
-	Summary: "Synthesize seamless procedural industrial diamond tread, five-bar checker-plate, and studded catwalk steel floor PBR textures",
-	Define:  tchkpDefine,
-}
 
 const (
 	tchkpDefaultStyle  = "diamond"
@@ -35,6 +28,9 @@ const (
 )
 
 var tchkpStyles = []string{"diamond", "fivebar", "studded"}
+
+// txdmCheckplatePresets maps the -preset values of gen tex diamond that draw what kiln gen tex checkplate drew, before it was merged into diamond, to that command's -style values.
+var txdmCheckplatePresets = map[string]string{"teardrop": "diamond", "fivebar-checker": "fivebar", "studded": "studded"}
 
 var tchkpNamedTints = map[string]tchkpRGB{
 	"steel":         {0.44, 0.47, 0.51},
@@ -108,95 +104,64 @@ type tchkpSample struct {
 	brushDirY float64
 }
 
-func tchkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		out    string
-		style  string
-		size   int
-		repeat int
-		tint   string
-		wear   float64
-		seed   int64
-		asJSON bool
-	)
-
-	fs.StringVar(&out, "o", "", "output `directory` or file prefix for albedo, normal, roughness, AO, and height PNGs (required)")
-	fs.StringVar(&style, "style", tchkpDefaultStyle, "industrial tread plate `style` ("+strings.Join(tchkpStyles, ", ")+")")
-	fs.IntVar(&size, "size", tchkpDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tchkpMinSize, tchkpMaxSize))
-	fs.IntVar(&repeat, "repeat", tchkpDefaultRepeat, fmt.Sprintf("pattern cell `repeats` per tile along U and V (%d..%d)", tchkpMinRepeat, tchkpMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional metal or coating `tint` (#RRGGBB or steel, aluminum, gunmetal, galvanized, safety-yellow, oxide)")
-	fs.Float64Var(&wear, "wear", tchkpDefaultWear, fmt.Sprintf("foot-traffic scuffing, corner grime, and rust `intensity` (%g..%g)", tchkpMinWear, tchkpMaxWear))
-	fs.Int64Var(&seed, "seed", tchkpDefaultSeed, "deterministic integer `seed` for surface wear, scratches, and grime variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex checkplate takes no positional arguments, got %d", len(args))
-		}
-		out = strings.TrimSpace(out)
-		if out == "" {
-			return clikit.Usagef("gen tex checkplate requires -o <dir-or-prefix>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !tchkpIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tchkpStyles, ", "), style)
-		}
-		if size < tchkpMinSize || size > tchkpMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tchkpMinSize, tchkpMaxSize, size)
-		}
-		if repeat < tchkpMinRepeat || repeat > tchkpMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tchkpMinRepeat, tchkpMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < tchkpMinWear || wear > tchkpMaxWear {
-			return clikit.Usagef("-wear must be between %g and %g, got %v", tchkpMinWear, tchkpMaxWear, wear)
-		}
-
-		tintRGB, normTint, hasTint, err := tchkpParseTint(tint)
-		if err != nil {
-			return clikit.Usagef("-tint: %v", err)
-		}
-
-		opts := tchkpOptions{
-			Style:   style,
-			Size:    size,
-			Repeat:  repeat,
-			Tint:    normTint,
-			TintRGB: tintRGB,
-			HasTint: hasTint,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		maps := tchkpSynthesize(opts)
-		paths := tchkpResolvePaths(out)
-		if err := tchkpWriteAll(paths, &maps); err != nil {
-			return err
-		}
-
-		maps.report.Out = out
-		maps.report.Maps = paths
-
-		doc := tchkpResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcheckplate"},
-			tchkpReport: maps.report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.Albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
-				maps.report.MeanLuminance, maps.report.MeanRoughness, maps.report.MeanAO, maps.report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tchkpRun draws the tread plates of the -preset values in txdmCheckplatePresets, the generator kiln gen tex checkplate ran before it was merged into diamond: -cells and -wear take its defaults when unset, and -tint takes #RRGGBB or one of its named tints.
+func tchkpRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
+	if set["relief"] {
+		return clikit.Usagef("-relief does not apply to -preset %s", v.preset)
 	}
-}
-
-func tchkpIsValidStyle(s string) bool {
-	for _, v := range tchkpStyles {
-		if s == v {
-			return true
-		}
+	out, size, repeat, tint, wear, seed, asJSON := v.out, v.size, v.cells, v.tint, v.wear, v.seed, v.asJSON
+	if !set["cells"] {
+		repeat = tchkpDefaultRepeat
 	}
-	return false
+	if !set["wear"] {
+		wear = tchkpDefaultWear
+	}
+	style := txdmCheckplatePresets[v.preset]
+	if size < tchkpMinSize || size > tchkpMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tchkpMinSize, tchkpMaxSize, size)
+	}
+	if repeat < tchkpMinRepeat || repeat > tchkpMaxRepeat {
+		return clikit.Usagef("-cells must be between %d and %d with -preset %s, got %d", tchkpMinRepeat, tchkpMaxRepeat, v.preset, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < tchkpMinWear || wear > tchkpMaxWear {
+		return clikit.Usagef("-wear must be between %g and %g, got %v", tchkpMinWear, tchkpMaxWear, wear)
+	}
+
+	tintRGB, normTint, hasTint, err := tchkpParseTint(tint)
+	if err != nil {
+		return clikit.Usagef("-tint: %v", err)
+	}
+
+	opts := tchkpOptions{
+		Style:   style,
+		Size:    size,
+		Repeat:  repeat,
+		Tint:    normTint,
+		TintRGB: tintRGB,
+		HasTint: hasTint,
+		Wear:    wear,
+		Seed:    seed,
+	}
+
+	maps := tchkpSynthesize(opts)
+	paths := tchkpResolvePaths(out)
+	if err := tchkpWriteAll(paths, &maps); err != nil {
+		return err
+	}
+
+	maps.report.Out = out
+	maps.report.Maps = paths
+
+	doc := tchkpResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texdiamond"},
+		tchkpReport: maps.report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			paths.Albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+			maps.report.MeanLuminance, maps.report.MeanRoughness, maps.report.MeanAO, maps.report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tchkpParseTint(raw string) (tchkpRGB, string, bool, error) {
