@@ -50,7 +50,7 @@ type mgdbOptions struct {
 	preset   string
 	scale    float64
 	gate     bool
-	gateOpen bool
+	gateOpen float64
 	lit      bool
 	finish   string
 	seed     int64
@@ -62,7 +62,7 @@ type mgdbReport struct {
 	Finish    string     `json:"finish"`
 	Scale     float64    `json:"scale"`
 	Gate      bool       `json:"gate"`
-	GateOpen  bool       `json:"gateOpen"`
+	GateOpen  float64    `json:"gateOpen"`
 	Lit       bool       `json:"lit"`
 	Seed      int64      `json:"seed"`
 	Vertices  int        `json:"vertices"`
@@ -84,7 +84,7 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		preset   string
 		scale    float64
 		gate     bool
-		gateOpen bool
+		gateOpen float64
 		lit      bool
 		finish   string
 		seed     int64
@@ -95,7 +95,7 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", mgdbPresetMilitary, "guard booth `preset`: military, parking, sentry, toll, industrial, or scifi")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&gate, "gate", true, "include adjacent striped drop-arm barrier gate (defaults false for sentry unless set)")
-	fs.BoolVar(&gateOpen, "gate-open", false, "raise barrier gate arm into open position")
+	fs.Float64Var(&gateOpen, "gate-open", 0, "barrier arm raise `fraction` in [0, 1]: 1 raises the arm fully and turns the lane signals to open")
 	fs.BoolVar(&lit, "lit", true, "enable emissive interior desk light, warning beacon, and status strips")
 	fs.StringVar(&finish, "finish", "", "material `finish`: olive, white, wood, industrial, or scifi (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed` for subtle procedural variation")
@@ -117,6 +117,9 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mgdbMinScale || scale > mgdbMaxScale {
 			return clikit.Usagef("-scale must be finite in [%.1f, %.1f], got %v", mgdbMinScale, mgdbMaxScale, scale)
+		}
+		if math.IsNaN(gateOpen) || math.IsInf(gateOpen, 0) || gateOpen < 0 || gateOpen > 1 {
+			return clikit.Usagef("-gate-open must be in [0, 1], got %v", gateOpen)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -155,7 +158,7 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			mgdbReport: rep,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (preset=%s, finish=%s, scale=%.2f, gate=%t, gate-open=%t, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			fmt.Fprintf(a.Stdout, "%s (preset=%s, finish=%s, scale=%.2f, gate=%t, gate-open=%g, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
 				rep.Output, rep.Preset, rep.Finish, rep.Scale, rep.Gate, rep.GateOpen, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -220,7 +223,7 @@ type mgdbPalette struct {
 	concreteRoughness float32
 }
 
-func mgdbPaletteForFinish(finish, preset string, gateOpen bool) mgdbPalette {
+func mgdbPaletteForFinish(finish, preset string, gateOpen float64) mgdbPalette {
 	p := mgdbPalette{
 		gateRedColor:      mgdbHexToLinear(0xcc, 0x24, 0x20),
 		gateWhiteColor:    mgdbHexToLinear(0xed, 0xee, 0xeb),
@@ -243,7 +246,7 @@ func mgdbPaletteForFinish(finish, preset string, gateOpen bool) mgdbPalette {
 		p.roofMetallic = 0.28
 		p.concreteColor = mgdbHexToLinear(0xa8, 0xaa, 0xa6)
 		if preset == mgdbPresetToll {
-			if gateOpen {
+			if gateOpen >= 1 {
 				p.beaconColor = mgdbHexToLinear(0x2c, 0xdc, 0x64)
 			} else {
 				p.beaconColor = mgdbHexToLinear(0xf2, 0x38, 0x2c)
@@ -911,7 +914,7 @@ func mgdbBuildToll(b *mgdbBuckets, opts mgdbOptions, rng *mgdbRNG) {
 	sigY := canopyY + 0.22
 	sigZ := d*0.5 + 0.48
 	mgdbAddBox(b.roof, mgdbVec3{sigX, sigY, sigZ}, 0.58, 0.46, 0.10)
-	if opts.gateOpen {
+	if opts.gateOpen >= 1 {
 		// Glowing green downward lane-open arrow.
 		mgdbAddBox(b.beacon, mgdbVec3{sigX, sigY + 0.06, sigZ + 0.06}, 0.10, 0.22, 0.04)
 		mgdbAddBoxRotZ(b.beacon, mgdbVec3{sigX, sigY - 0.08, sigZ + 0.06}, mgdbVec3{-0.07, 0.04, 0}, 0.18, 0.07, 0.04, -0.78)
@@ -1073,7 +1076,7 @@ func mgdbBuildScifi(b *mgdbBuckets, opts mgdbOptions, rng *mgdbRNG) {
 	// Overhead scanner arch beam + holographic scan curtain strip.
 	mgdbAddArch(b.roof, mgdbVec3{archCenterX, archSpringY, 0}, archHalfW, 0.34, 0.16, 16)
 	mgdbAddArch(b.beacon, mgdbVec3{archCenterX, archSpringY, 0}, archHalfW-0.14, 0.06, 0.04, 16)
-	if !opts.gateOpen {
+	if opts.gateOpen < 1 {
 		// Translucent holographic scan barrier field when checkpoint is closed.
 		mgdbAddBox(b.glass, mgdbVec3{archCenterX, 1.15, 0}, archHalfW*2-0.34, 1.85, 0.025)
 	}
@@ -1085,7 +1088,7 @@ func mgdbBuildScifi(b *mgdbBuckets, opts mgdbOptions, rng *mgdbRNG) {
 
 // mgdbAddBarrierGate builds an adjacent motorized drop-arm barrier pedestal and alternating
 // red/white striped boom arm extending along +X, raised when open is true.
-func mgdbAddBarrierGate(b *mgdbBuckets, baseX, baseZ, baseY, armLen float64, open, lit, scifi bool) {
+func mgdbAddBarrierGate(b *mgdbBuckets, baseX, baseZ, baseY, armLen, open float64, lit, scifi bool) {
 	// Concrete footing pad.
 	mgdbAddBox(b.concrete, mgdbVec3{baseX, baseY + 0.06, baseZ}, 0.56, 0.12, 0.56)
 
@@ -1107,8 +1110,8 @@ func mgdbAddBarrierGate(b *mgdbBuckets, baseX, baseZ, baseY, armLen float64, ope
 	mgdbAddCylinder(b.roof, mgdbVec3{pivot.x, pivot.y, baseZ + 0.15}, mgdbVec3{pivot.x, pivot.y, pivot.z + 0.08}, 0.065, 0.065, 12, true, true)
 
 	angle := 0.0
-	if open {
-		angle = 72.0 * math.Pi / 180.0
+	if open > 0 {
+		angle = 72.0 * math.Pi / 180.0 * open
 	}
 
 	// Counterweight tail on -X side of pivot.

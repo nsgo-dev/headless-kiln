@@ -287,7 +287,7 @@ func TestMeshServerBladeCLIOperations(t *testing.T) {
 		"-depth", "1.15",
 		"-height", "2.20",
 		"-units", "10",
-		"-door-open", "108",
+		"-door-open-angle", "108",
 		"-lit=true",
 		"-seed", "9",
 		"-json",
@@ -319,7 +319,7 @@ func TestMeshServerBladeCLIOperations(t *testing.T) {
 		"-preset", "mainframe",
 		"-material", "retro",
 		"-units", "8",
-		"-door-open", "0",
+		"-door-open-angle", "0",
 		"-lit=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -362,7 +362,7 @@ func TestMeshServerBladeCLIUsageErrors(t *testing.T) {
 func TestMeshServerBladeFlagsRejectedElsewhere(t *testing.T) {
 	outPath := filepath.Join(t.TempDir(), "x.glb")
 	for _, args := range [][]string{
-		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-door-open", "45", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-door-open-angle", "45", "-o", outPath},
 		{"gen", "mesh", "serverrack", "-preset", "liquid", "-cables=false", "-o", outPath},
 		{"gen", "mesh", "serverrack", "-preset", "mainframe", "-led-a-color", "#ff0000", "-o", outPath},
 		{"gen", "mesh", "serverrack", "-preset", "datacenter", "-material", "titanium", "-o", outPath},

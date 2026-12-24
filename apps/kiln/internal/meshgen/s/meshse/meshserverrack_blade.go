@@ -82,7 +82,7 @@ type msvblResult struct {
 // msvblOnly are the flags that only the -preset values of gen mesh serverrack read that build the data center blade cabinet, liquid-cooled AI supercomputer cabinet and retro tape-drive mainframe kiln gen mesh serverblade made, before it was merged into serverrack, under that builder's own style names, which msvblValidStyle accepts.
 var msvblOnly = []string{"material", "lit"}
 
-// msvblOpenAngle is the -door-open angle in degrees at which those presets draw their front door swung open; they draw it only closed or at this angle.
+// msvblOpenAngle is the -door-open-angle angle in degrees at which those presets draw their front door swung open; they draw it only closed or at this angle.
 const msvblOpenAngle = 108.0
 
 // msvblFlags are those presets' own flags.
@@ -146,14 +146,14 @@ func msvblRun(a *clikit.IO, set map[string]bool, v msvblArgs) error {
 		return clikit.Usagef("-units must be in [%d, %d] with -preset %s, got %d", msvblMinBlades, msvblMaxBlades, v.preset, blades)
 	}
 	openDoor := msvblDefaultOpen
-	if set["door-open"] {
+	if set["door-open-angle"] {
 		switch v.doorOpen {
 		case 0:
 			openDoor = false
 		case msvblOpenAngle:
 			openDoor = true
 		default:
-			return clikit.Usagef("-door-open must be 0 or %v with -preset %s, got %v", msvblOpenAngle, v.preset, v.doorOpen)
+			return clikit.Usagef("-door-open-angle must be 0 or %v with -preset %s, got %v", msvblOpenAngle, v.preset, v.doorOpen)
 		}
 	}
 
