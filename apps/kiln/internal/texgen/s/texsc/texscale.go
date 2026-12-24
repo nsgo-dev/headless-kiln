@@ -4,18 +4,21 @@ import (
 	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"image"
 	"image/color"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 )
 
 var TexscaleCommand = &clikit.Command{
 	Name:    "texscale",
-	Summary: "Generate seamless procedural dragon, scale-mail armor, and koi fish scale PBR textures",
+	Summary: "Generate seamless procedural dragon, scale-mail armor, and koi fish scale PBR textures, single-map teardrop, fish and lamellar scales, and five-map steel, gilded dragon and bronze scale armor",
 	Define:  txscDefine,
 }
 
@@ -142,7 +145,7 @@ func txscParseStyle(s string) (txscStyle, error) {
 	case string(txscStyleKoi):
 		return txscStyleKoi, nil
 	default:
-		return "", fmt.Errorf("unknown style %q (want one of: %s)", s, strings.Join(txscListStyles(), ", "))
+		return "", fmt.Errorf("unknown style %q (want one of: %s)", s, strings.Join(slices.Concat(txscListStyles(), tsclStyleNames, tsclaStyleNames), ", "))
 	}
 }
 
@@ -184,19 +187,25 @@ func txscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		wear         float64
 		seed         int64
 		asJSON       bool
+
+		tint      string
+		variation float64
+		color1    string
+		color2    string
+		repeat    int
 	)
 
-	fs.StringVar(&out, "o", "", "primary output scale texture PNG `file` (required)")
-	fs.StringVar(&styleStr, "style", string(txscStyleDragon), "scale material and geometry `style` ("+strings.Join(txscListStyles(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(txscModeAlbedo), "primary output PBR channel `mode` ("+strings.Join(txscListModes(), ", ")+")")
-	fs.IntVar(&width, "width", txscDefaultDim, fmt.Sprintf("output texture `width` in pixels (%d..%d)", txscMinDim, txscMaxDim))
-	fs.IntVar(&height, "height", txscDefaultDim, fmt.Sprintf("output texture `height` in pixels (%d..%d)", txscMinDim, txscMaxDim))
+	fs.StringVar(&out, "o", "", "primary output scale texture PNG `file`, or directory with the scale armor (required)")
+	fs.StringVar(&styleStr, "style", string(txscStyleDragon), "scale material and geometry `style` ("+strings.Join(txscListStyles(), ", ")+"), the single-map scales "+strings.Join(tsclStyleNames, ", ")+", or the scale armor "+strings.Join(tsclaStyleNames, ", ")+", which writes albedo, normal, roughness, ao and height maps into the directory -o")
+	fs.StringVar(&modeStr, "mode", string(txscModeAlbedo), "primary output PBR channel `mode` ("+strings.Join(txscListModes(), ", ")+"; albedo or height with the single-map scales)")
+	fs.IntVar(&width, "width", txscDefaultDim, fmt.Sprintf("output texture `width` in pixels (%d..%d; default %d with the single-map scales)", txscMinDim, txscMaxDim, mediasprite.DefaultTexScalesWidth))
+	fs.IntVar(&height, "height", txscDefaultDim, fmt.Sprintf("output texture `height` in pixels (%d..%d; default %d with the single-map scales)", txscMinDim, txscMaxDim, mediasprite.DefaultTexScalesHeight))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, txscMinDim, txscMaxDim)
 	fs.IntVar(&cols, "cols", txscDefaultCols, fmt.Sprintf("overlapping scale `columns` across X (%d..%d)", txscMinGrid, txscMaxGrid))
 	fs.IntVar(&rows, "rows", txscDefaultRows, fmt.Sprintf("overlapping scale `rows` across Y (%d..%d)", txscMinGrid, txscMaxGrid))
 	fs.Float64Var(&overlap, "overlap", txscDefaultOverlap, fmt.Sprintf("imbricated scale `overlap` factor (%g..%g)", txscMinOverlap, txscMaxOverlap))
 	fs.Float64Var(&wear, "wear", txscDefaultWear, fmt.Sprintf("edge wear, patina, or organic mottling `intensity` (%g..%g)", txscMinWear, txscMaxWear))
-	fs.Int64Var(&seed, "seed", txscDefaultSeed, "deterministic integer `seed` for scale jitter, pigment, and micro-detail")
+	fs.Int64Var(&seed, "seed", txscDefaultSeed, fmt.Sprintf("deterministic integer `seed` for scale jitter, pigment, and micro-detail (default %d with the single-map scales)", mediasprite.DefaultTexScalesSeed))
 	fs.StringVar(&outAlbedo, "out-albedo", "", "optional companion seamless albedo PNG `file`")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion seamless tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion seamless grayscale roughness PNG `file`")
@@ -204,13 +213,35 @@ func txscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outAO, "out-ao", "", "optional companion seamless grayscale ambient occlusion PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion seamless grayscale heightmap PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.StringVar(&tint, "tint", "", "with the single-map scales, color `preset` ("+strings.Join(mediasprite.ListTexScalesPresets(), ", ")+"; default "+string(mediasprite.DefaultTexScalesPreset)+"), or with the scale armor an optional #RRGGBB base metal or lacquer tint")
+	fs.Float64Var(&variation, "variation", mediasprite.DefaultTexScalesVariation, fmt.Sprintf("with the single-map scales, per-scale color and value `jitter` (%g..%g)", mediasprite.MinTexScalesVariation, mediasprite.MaxTexScalesVariation))
+	fs.StringVar(&color1, "color1", "", "with the single-map scales, override scale center/highlight `#RRGGBB` color")
+	fs.StringVar(&color2, "color2", "", "with the single-map scales, override scale edge/shadow `#RRGGBB` color")
+	fs.IntVar(&repeat, "repeat", tsclaDefaultRepeat, fmt.Sprintf("with the scale armor, seamless scale grid `repeat` factor (%d..%d)", tsclaMinRepeat, tsclaMaxRepeat))
 
 	return func(args []string) error {
-		if err := sizeFlag.Apply(); err != nil {
-			return err
-		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex scale takes no positional arguments, got %d", len(args))
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		key := strings.ToLower(strings.TrimSpace(styleStr))
+		merged := txscArgs{
+			style: key, out: out, size: fs.Lookup("size").Value.String(), mode: modeStr, width: width, height: height,
+			cols: cols, rows: rows, repeat: repeat, wear: wear, variation: variation, tint: tint, color1: color1, color2: color2,
+			seed: seed, asJSON: asJSON,
+		}
+		if pattern, ok := tsclStyleValues[key]; ok {
+			return tsclRun(a, set, pattern, merged)
+		}
+		if style, ok := tsclaStyleValues[key]; ok {
+			return tsclaRun(a, set, style, merged)
+		}
+		if err := txscReject(set, key, txscFlags); err != nil {
+			return err
+		}
+		if err := sizeFlag.Apply(); err != nil {
+			return err
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex scale requires -o <output.png>")
@@ -280,6 +311,74 @@ func txscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+}
+
+// txscArgs are the scale flags the merged single-map scale and scale armor styles read.
+type txscArgs struct {
+	style, out, size, mode, tint, color1, color2 string
+	width, height, cols, rows, repeat            int
+	wear, variation                              float64
+	seed                                         int64
+	asJSON                                       bool
+}
+
+// txscFlags are the scale flags scale's own styles read, besides -style, -o, -seed and -json.
+var txscFlags = []string{"mode", "width", "height", "size", "cols", "rows", "overlap", "wear", "out-albedo", "out-normal", "out-roughness", "out-metallic", "out-ao", "out-height"}
+
+// txscReject fails on a set flag that -style does not read; every style reads -style, -o, -seed and -json.
+func txscReject(set map[string]bool, style string, reads []string) error {
+	names := make([]string, 0, len(set))
+	for name := range set {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if name == "style" || name == "o" || name == "seed" || name == "json" || slices.Contains(reads, name) {
+			continue
+		}
+		return clikit.Usagef("-%s does not apply to -style %s", name, style)
+	}
+	return nil
+}
+
+// txscSize returns the output size of a merged style from -size N|WxH, or from -width and -height, with that style's own defaults and range.
+func txscSize(set map[string]bool, v txscArgs, defW, defH, lo, hi int) (int, int, error) {
+	if set["size"] {
+		if set["width"] || set["height"] {
+			return 0, 0, clikit.Usagef("-size sets both sides; give -size or -width and -height, not both")
+		}
+		w, h, err := clikit.ParseSize(v.size)
+		if err != nil {
+			return 0, 0, clikit.Usagef("-size: %v", err)
+		}
+		if w < lo || w > hi || h < lo || h > hi {
+			return 0, 0, clikit.Usagef("-size sides must be between %d and %d, got %s", lo, hi, v.size)
+		}
+		return w, h, nil
+	}
+	w := txscPickInt(set, "width", v.width, defW)
+	h := txscPickInt(set, "height", v.height, defH)
+	if err := txscCheckIntRange("width", w, lo, hi); err != nil {
+		return 0, 0, err
+	}
+	if err := txscCheckIntRange("height", h, lo, hi); err != nil {
+		return 0, 0, err
+	}
+	return w, h, nil
+}
+
+func txscPickInt(set map[string]bool, name string, flagValue, rDefault int) int {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
+}
+
+func txscPickFloat(set map[string]bool, name string, flagValue, rDefault float64) float64 {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
 }
 
 func txscCheckIntRange(name string, v, lo, hi int) error {
