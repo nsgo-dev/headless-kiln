@@ -42,6 +42,7 @@ const (
 	transferNearestEdge          = 0x2000120
 	transferEdgeNearestFace      = 0x2000180
 	transferCornerNormal         = 0x4000950
+	transferCornerFaceNormal     = 0x4000990
 	transferNearestFaceCorner    = 0x4000180
 	transferCornerInterpolated   = 0x4000580
 	transferCornerProjected      = 0x4000680
@@ -63,6 +64,9 @@ const (
 	transferLayerUV              = 3
 	transferLayerVertexColors    = 4
 	transferNormalMatchTolerance = 1e-6
+	// transferCoincident is the weight a corner lying on a UV island gives it, so large that, summed in single precision as Blender's choices show, the other corners' weights no longer count.
+	transferCoincident = 1e18
+	anyIsland          = -1
 )
 
 // sample is a source element and its share of a value mapped from the source.
@@ -80,6 +84,14 @@ type transferSource struct {
 	edges         [][2]int32
 	cornerNormals [][3]float64
 	vertCorners   [][]int32
+	cornerFace    []int32
+	faceNormals   [][3]float64
+	faceCentres   [][3]float64
+	// The UV islands, once split: each face's island, and each island's triangles and vertices; allTris and allVerts list every triangle and vertex.
+	faceIsland        []int32
+	islandTris        [][]int32
+	islandVerts       [][]int32
+	allTris, allVerts []int32
 }
 
 func newTransferSource(sm *Mesh, xf Mat4) *transferSource {
@@ -120,7 +132,101 @@ func newTransferSource(sm *Mesh, xf Mat4) *transferSource {
 	for c, v := range moved.CornerVerts {
 		s.vertCorners[v] = append(s.vertCorners[v], int32(c))
 	}
+	s.cornerFace = make([]int32, len(moved.CornerVerts))
+	for f := range moved.Faces() {
+		a, b := moved.Face(f)
+		for c := a; c < b; c++ {
+			s.cornerFace[c] = int32(f)
+		}
+	}
+	s.allTris = make([]int32, len(s.tris))
+	for i := range s.allTris {
+		s.allTris[i] = int32(i)
+	}
+	s.allVerts = make([]int32, len(s.pos))
+	for i := range s.allVerts {
+		s.allVerts[i] = int32(i)
+	}
 	return s
+}
+
+// splitIslands splits the source into the UV islands Blender maps corners within: the sets of faces joined across edges that are not seams, so a loose part is an island of its own, numbered in the order of their lowest face, and lists each island's triangles and vertices.
+func (s *transferSource) splitIslands() {
+	m := s.m
+	seams := map[[2]int32]bool{}
+	for e, ev := range m.Edges {
+		if e < len(m.Seams) && m.Seams[e] {
+			seams[edgeKey(ev[0], ev[1])] = true
+		}
+	}
+	parent := make([]int32, m.Faces())
+	for f := range parent {
+		parent[f] = int32(f)
+	}
+	var root func(f int32) int32
+	root = func(f int32) int32 {
+		for parent[f] != f {
+			parent[f] = parent[parent[f]]
+			f = parent[f]
+		}
+		return f
+	}
+	for k, cs := range m.corners().edges {
+		if seams[k] {
+			continue
+		}
+		for _, c := range cs[1:] {
+			a, b := root(s.cornerFace[cs[0]]), root(s.cornerFace[c])
+			parent[max(a, b)] = min(a, b)
+		}
+	}
+	s.faceIsland = make([]int32, len(parent))
+	number := map[int32]int32{}
+	for f := range parent {
+		r := root(int32(f))
+		i, ok := number[r]
+		if !ok {
+			i = int32(len(number))
+			number[r] = i
+		}
+		s.faceIsland[f] = i
+	}
+	s.islandTris = make([][]int32, len(number))
+	for i, f := range s.triFace {
+		isl := s.faceIsland[f]
+		s.islandTris[isl] = append(s.islandTris[isl], int32(i))
+	}
+	s.islandVerts = make([][]int32, len(number))
+	for v, cs := range s.vertCorners {
+		var seen []int32
+		for _, c := range cs {
+			if isl := s.faceIsland[s.cornerFace[c]]; !slices.Contains(seen, isl) {
+				seen = append(seen, isl)
+				s.islandVerts[isl] = append(s.islandVerts[isl], int32(v))
+			}
+		}
+	}
+}
+
+// trisIn lists the source triangles in island isl, or every one for anyIsland.
+func (s *transferSource) trisIn(isl int32) []int32 {
+	if isl == anyIsland {
+		return s.allTris
+	}
+	return s.islandTris[isl]
+}
+
+// vertsIn lists the source vertices of island isl's faces, or every vertex for anyIsland.
+func (s *transferSource) vertsIn(isl int32) []int32 {
+	if isl == anyIsland {
+		return s.allVerts
+	}
+	return s.islandVerts[isl]
+}
+
+// inIsland reports whether source corner c's face lies in island isl.
+func (s *transferSource) inIsland(c, isl int32) bool {
+	return isl == anyIsland || s.faceIsland[s.cornerFace[c]] == isl
 }
 
 // normalMatrix is the inverse transpose of a transform's 3x3 part, which carries normals.
@@ -151,12 +257,31 @@ func (s *transferSource) cornerNormal(c int32) [3]float64 {
 	return s.cornerNormals[c]
 }
 
-// nearestVertex returns the source vertex nearest p and its distance.
-func (s *transferSource) nearestVertex(p [3]float64) (int32, float64) {
+// faceNormal is source face f's normal as the corner mapping by face normal compares it, the normals computed on first use.
+func (s *transferSource) faceNormal(f int32) [3]float64 {
+	if s.faceNormals == nil {
+		s.faceNormals = matchingFaceNormals(s.m)
+	}
+	return s.faceNormals[f]
+}
+
+// faceCentre is source face f's centre, the centres computed on first use.
+func (s *transferSource) faceCentre(f int32) [3]float64 {
+	if s.faceCentres == nil {
+		s.faceCentres = make([][3]float64, s.m.Faces())
+		for i := range s.faceCentres {
+			s.faceCentres[i] = faceCentre(s.m, i)
+		}
+	}
+	return s.faceCentres[f]
+}
+
+// nearestVertex returns the source vertex of island isl nearest p and its distance.
+func (s *transferSource) nearestVertex(p [3]float64, isl int32) (int32, float64) {
 	best, at := math.Inf(1), int32(-1)
-	for j, q := range s.pos {
-		if d := len3(sub3(p, q)); d < best {
-			best, at = d, int32(j)
+	for _, j := range s.vertsIn(isl) {
+		if d := len3(sub3(p, s.pos[j])); d < best {
+			best, at = d, j
 		}
 	}
 	return at, best
@@ -179,11 +304,12 @@ func (s *transferSource) nearestEdge(p [3]float64) (int, float64, float64) {
 	return at, along, best
 }
 
-// nearestFace returns the source face nearest p, the nearest point on it and its distance.
-func (s *transferSource) nearestFace(p [3]float64) (int32, [3]float64, float64) {
+// nearestFace returns the source face of island isl nearest p, the nearest point on it and its distance.
+func (s *transferSource) nearestFace(p [3]float64, isl int32) (int32, [3]float64, float64) {
 	best, at := math.Inf(1), int32(-1)
 	var near [3]float64
-	for i, t := range s.tris {
+	for _, i := range s.trisIn(isl) {
+		t := s.tris[i]
 		q := closestOnTriangle(p, s.pos[s.m.CornerVerts[t[0]]], s.pos[s.m.CornerVerts[t[1]]], s.pos[s.m.CornerVerts[t[2]]])
 		if d := len3(sub3(p, q)); d < best {
 			best, at, near = d, s.triFace[i], q
@@ -192,11 +318,12 @@ func (s *transferSource) nearestFace(p [3]float64) (int32, [3]float64, float64) 
 	return at, near, best
 }
 
-// rayFace returns the source face the line through p along dir meets nearest p, either way along it, the point it meets it at and how far that is from p; -1 when it meets none.
-func (s *transferSource) rayFace(p, dir [3]float64) (int32, [3]float64, float64) {
+// rayFace returns the source face of island isl the line through p along dir meets nearest p, either way along it, the point it meets it at and how far that is from p; -1 when it meets none.
+func (s *transferSource) rayFace(p, dir [3]float64, isl int32) (int32, [3]float64, float64) {
 	best, at := math.Inf(1), int32(-1)
 	var hit [3]float64
-	for i, t := range s.tris {
+	for _, i := range s.trisIn(isl) {
+		t := s.tris[i]
 		a, b, c := s.pos[s.m.CornerVerts[t[0]]], s.pos[s.m.CornerVerts[t[1]]], s.pos[s.m.CornerVerts[t[2]]]
 		e1, e2 := sub3(b, a), sub3(c, a)
 		h := cross3(dir, e2)
@@ -292,7 +419,7 @@ func (s *transferSource) vertexSamples(m *Mesh, mode int64, ts transferSettings)
 	case transferVertexProjected:
 		normals := m.vertexNormals()
 		for i := range out {
-			if f, q, d := s.rayFace(m.pos(int32(i)), normals[i]); f >= 0 && ts.within(d) {
+			if f, q, d := s.rayFace(m.pos(int32(i)), normals[i], anyIsland); f >= 0 && ts.within(d) {
 				ws := s.faceWeights(f, q)
 				for k := range ws {
 					ws[k].i = s.m.CornerVerts[ws[k].i]
@@ -308,7 +435,7 @@ func (s *transferSource) vertexSamples(m *Mesh, mode int64, ts transferSettings)
 		p := m.pos(int32(i))
 		switch mode {
 		case transferNearestVertex:
-			if j, d := s.nearestVertex(p); j >= 0 && ts.within(d) {
+			if j, d := s.nearestVertex(p, anyIsland); j >= 0 && ts.within(d) {
 				out[i] = []sample{{j, 1}}
 			}
 		case transferEdgeNearestVertex, transferEdgeInterpolated:
@@ -326,7 +453,7 @@ func (s *transferSource) vertexSamples(m *Mesh, mode int64, ts transferSettings)
 				out[i] = []sample{{b, 1}}
 			}
 		case transferFaceNearestVertex, transferFaceInterpolated:
-			f, q, d := s.nearestFace(p)
+			f, q, d := s.nearestFace(p, anyIsland)
 			if f < 0 || !ts.within(d) {
 				continue
 			}
@@ -350,8 +477,8 @@ func (s *transferSource) vertexSamples(m *Mesh, mode int64, ts transferSettings)
 	return out, nil
 }
 
-// cornerSamples maps each of m's corners to source corners by the corner mapping.
-func (s *transferSource) cornerSamples(m *Mesh, mode int64, ts transferSettings) ([][]sample, error) {
+// cornerSamples maps each of m's corners to source corners by the corner mapping. With islands, as Blender maps UV maps, each of m's faces takes all its corners from one UV island of the source: the island its corners weigh most, each corner weighing an island by the inverse of the distance to its match there (times one plus the normals' dot product for the mappings by normal), or transferCoincident when the match lies on it; a corner with no match near enough weighs nothing, and the first island wins a tie. That is what Blender's evaluated meshes show when a face straddles a seam or two loose parts: the face goes whole to one side, the switch falling exactly where these sums cross.
+func (s *transferSource) cornerSamples(m *Mesh, mode int64, ts transferSettings, islands bool) ([][]sample, error) {
 	out := make([][]sample, len(m.CornerVerts))
 	switch mode {
 	case transferTopology:
@@ -362,56 +489,179 @@ func (s *transferSource) cornerSamples(m *Mesh, mode int64, ts transferSettings)
 			out[c] = []sample{{int32(c), 1}}
 		}
 		return out, nil
-	case transferCornerNormal, transferNearestFaceCorner, transferCornerInterpolated:
-	case transferCornerProjected:
-		normals := m.CornerNormals(m.version)
-		for c, v := range m.CornerVerts {
-			if f, q, d := s.rayFace(m.pos(v), f64(normals[c])); f >= 0 && ts.within(d) {
-				out[c] = s.faceWeights(f, q)
-			}
-		}
-		return out, nil
+	case transferCornerNormal, transferCornerFaceNormal, transferNearestFaceCorner, transferCornerInterpolated, transferCornerProjected:
 	default:
 		return nil, fmt.Errorf("corner mapping %#x is not evaluated", mode)
 	}
-	var normals [][3]float32
-	if mode == transferCornerNormal {
-		normals = m.CornerNormals(m.version)
+	q := cornerQuery{m: m, mode: mode, ts: ts}
+	switch mode {
+	case transferCornerProjected:
+		q.normals = m.CornerNormals(m.version)
+	case transferCornerNormal, transferCornerFaceNormal:
+		if mode == transferCornerNormal {
+			q.normals = m.CornerNormals(m.version)
+		} else {
+			q.faceNormals = matchingFaceNormals(m)
+		}
+		q.centres = make([][3]float64, m.Faces())
+		for f := range q.centres {
+			q.centres[f] = faceCentre(m, f)
+		}
 	}
-	for c, v := range m.CornerVerts {
-		p := m.pos(v)
-		switch mode {
-		case transferCornerNormal:
-			j, d := s.nearestVertex(p)
-			if j < 0 || !ts.within(d) {
+	if islands && s.faceIsland == nil {
+		s.splitIslands()
+	}
+	choices := []int32{anyIsland}
+	if islands && len(s.islandTris) > 1 {
+		choices = make([]int32, len(s.islandTris))
+		for i := range choices {
+			choices[i] = int32(i)
+		}
+	}
+	for f := range m.Faces() {
+		a, b := m.Face(f)
+		best, matches := make([][]sample, b-a), make([][]sample, b-a)
+		var bestWeight float32
+		bestIsland := int32(anyIsland)
+		for k, isl := range choices {
+			// Summed in single precision, as Blender's choices show when a corner lies on more than one island.
+			var weight float32
+			for c := a; c < b; c++ {
+				var w float64
+				matches[c-a], w = s.cornerMatch(q, f, c, isl)
+				weight += float32(w)
+			}
+			if k == 0 || weight > bestWeight {
+				best, matches = matches, best
+				bestWeight, bestIsland = weight, isl
+			}
+		}
+		if mode == transferCornerProjected {
+			s.nearestForMisses(q, f, bestIsland, best)
+		}
+		copy(out[a:b], best)
+	}
+	return out, nil
+}
+
+// nearestForMisses gives the corners of face f whose rays meet nothing in island isl near enough the data interpolated across the island's nearest face, when it lies near enough, as long as another corner's ray meets one; a face none of whose rays meet keeps its own data. So Blender's evaluated meshes show it, the corners of a face reaching past the source's edge or Max Distance taking the nearest face's data.
+func (s *transferSource) nearestForMisses(q cornerQuery, f int, isl int32, matches [][]sample) {
+	if !slices.ContainsFunc(matches, func(ss []sample) bool { return ss != nil }) {
+		return
+	}
+	a, _ := q.m.Face(f)
+	for i, ss := range matches {
+		if ss != nil {
+			continue
+		}
+		if sf, at, d := s.nearestFace(q.m.pos(q.m.CornerVerts[a+i]), isl); sf >= 0 && q.ts.within(d) {
+			matches[i] = s.faceWeights(sf, at)
+		}
+	}
+}
+
+// cornerQuery is what the corner mappings need of the object's mesh.
+type cornerQuery struct {
+	m           *Mesh
+	mode        int64
+	ts          transferSettings
+	normals     [][3]float32
+	faceNormals [][3]float64
+	centres     [][3]float64
+}
+
+// matchingFaceNormals returns the normals the corner mapping by face normal compares, each face's normal or, on a mesh with custom normals, the mean of its corner normals, as Blender's evaluated meshes show for the object's mesh and the source alike.
+func matchingFaceNormals(m *Mesh) [][3]float64 {
+	if !m.hasCustomNormals() {
+		return m.faceNormals()
+	}
+	cn := m.CornerNormals(m.version)
+	out := make([][3]float64, m.Faces())
+	for f := range out {
+		a, b := m.Face(f)
+		for c := a; c < b; c++ {
+			out[f] = add3(out[f], f64(cn[c]))
+		}
+		out[f] = norm3(out[f])
+	}
+	return out
+}
+
+// faceCentre is the mean of face f's corners, as Blender's polygon centres are.
+func faceCentre(m *Mesh, f int) [3]float64 {
+	a, b := m.Face(f)
+	var sum [3]float64
+	for c := a; c < b; c++ {
+		sum = add3(sum, m.pos(m.CornerVerts[c]))
+	}
+	return scale3(sum, 1/float64(b-a))
+}
+
+// cornerMatch maps corner c of face f of the object's mesh into island isl of the source, or into the whole source for anyIsland, returning the samples, nil when there is no match near enough, and the weight the match gives the island:
+//
+//   - by nearest corner and best matching normal or face normal, the corner of the nearest vertex whose normal, or whose face's normal (matchingFaceNormals), lies closest to c's normal or to f's; among those whose dot product comes within transferNormalMatchTolerance of the best, the one whose face centre lies nearest f's centre, the first on a tie. Blender's evaluated meshes show the centres decide only where the normals are alike, as around a smooth vertex or on a flat mesh, and the dot products to that tolerance;
+//   - by nearest corner of the nearest face, interpolated across it by mean value coordinates at the nearest point, or interpolated across the face a ray along c's normal meets, either way along it (nearestForMisses fills in the corners whose rays miss).
+func (s *transferSource) cornerMatch(q cornerQuery, f, c int, isl int32) ([]sample, float64) {
+	p := q.m.pos(q.m.CornerVerts[c])
+	var out []sample
+	d, factor := math.Inf(1), 1.0
+	switch q.mode {
+	case transferCornerNormal, transferCornerFaceNormal:
+		var j int32
+		if j, d = s.nearestVertex(p, isl); j < 0 {
+			return nil, 0
+		}
+		match := func(sc int32) float64 {
+			if q.mode == transferCornerNormal {
+				return dot3(f64(q.normals[c]), s.cornerNormal(sc))
+			}
+			return dot3(q.faceNormals[f], s.faceNormal(s.cornerFace[sc]))
+		}
+		best, bestDist := math.Inf(-1), math.Inf(1)
+		for _, sc := range s.vertCorners[j] {
+			if s.inIsland(sc, isl) {
+				best = max(best, match(sc))
+			}
+		}
+		for _, sc := range s.vertCorners[j] {
+			if !s.inIsland(sc, isl) || match(sc) < best-transferNormalMatchTolerance {
 				continue
 			}
-			n := [3]float64{float64(normals[c][0]), float64(normals[c][1]), float64(normals[c][2])}
-			best := math.Inf(-1)
-			for _, sc := range s.vertCorners[j] {
-				if x := dot3(n, s.cornerNormal(sc)); x > best+transferNormalMatchTolerance {
-					best, out[c] = x, []sample{{sc, 1}}
-				}
+			if dd := len3(sub3(q.centres[f], s.faceCentre(s.cornerFace[sc]))); dd < bestDist-transferNormalMatchTolerance {
+				bestDist, out = dd, []sample{{sc, 1}}
 			}
-		case transferNearestFaceCorner, transferCornerInterpolated:
-			f, q, d := s.nearestFace(p)
-			if f < 0 || !ts.within(d) {
-				continue
-			}
-			ws := s.faceWeights(f, q)
-			if mode == transferCornerInterpolated {
-				out[c] = ws
-				continue
-			}
+		}
+		factor = 1 + best
+	case transferNearestFaceCorner, transferCornerInterpolated:
+		var sf int32
+		var at [3]float64
+		if sf, at, d = s.nearestFace(p, isl); sf < 0 {
+			return nil, 0
+		}
+		out = s.faceWeights(sf, at)
+		if q.mode == transferNearestFaceCorner {
 			best := math.Inf(1)
-			for _, w := range ws {
+			for _, w := range out {
 				if dd := len3(sub3(p, s.pos[s.m.CornerVerts[w.i]])); dd < best {
-					best, out[c] = dd, []sample{{w.i, 1}}
+					best, out = dd, []sample{{w.i, 1}}
 				}
 			}
 		}
+	case transferCornerProjected:
+		var sf int32
+		var at [3]float64
+		if sf, at, d = s.rayFace(p, f64(q.normals[c]), isl); sf < 0 {
+			return nil, 0
+		}
+		out = s.faceWeights(sf, at)
 	}
-	return out, nil
+	if out == nil || !q.ts.within(d) {
+		return nil, 0
+	}
+	if d == 0 {
+		return out, transferCoincident
+	}
+	return out, factor / d
 }
 
 // faceSamples maps each of m's faces to a source face by the face mapping.
@@ -441,9 +691,9 @@ func (s *transferSource) faceSamples(m *Mesh, mode int64, ts transferSettings) (
 		var j int32
 		var d float64
 		if mode == transferNearestFace {
-			j, _, d = s.nearestFace(p)
+			j, _, d = s.nearestFace(p, anyIsland)
 		} else {
-			j, _, d = s.rayFace(p, normals[f])
+			j, _, d = s.rayFace(p, normals[f], anyIsland)
 		}
 		if j >= 0 && ts.within(d) {
 			out[f] = []sample{{j, 1}}
@@ -478,8 +728,8 @@ func (s *transferSource) edgeSamples(m *Mesh, mode int64, ts transferSettings) (
 		}
 	case transferEdgeNearestVertices:
 		for e, ev := range m.Edges {
-			a, da := s.nearestVertex(m.pos(ev[0]))
-			b, db := s.nearestVertex(m.pos(ev[1]))
+			a, da := s.nearestVertex(m.pos(ev[0]), anyIsland)
+			b, db := s.nearestVertex(m.pos(ev[1]), anyIsland)
 			if !ts.within(max(da, db)) {
 				continue
 			}
@@ -499,7 +749,7 @@ func (s *transferSource) edgeSamples(m *Mesh, mode int64, ts transferSettings) (
 	case transferEdgeNearestFace:
 		for e, ev := range m.Edges {
 			mid := scale3(add3(m.pos(ev[0]), m.pos(ev[1])), 0.5)
-			f, _, d := s.nearestFace(mid)
+			f, _, d := s.nearestFace(mid, anyIsland)
 			if f < 0 || !ts.within(d) {
 				continue
 			}
@@ -600,11 +850,11 @@ func mixValue(mode int64, d, s, f, threshold float64, in bool) (float64, bool) {
 //
 //   - vertices: group weights, bevel weights and point colour attributes, by topology (vertex for vertex), from the nearest vertex, from the nearer end of the nearest edge or the nearest corner of the nearest face, interpolated along the nearest edge or across the nearest face (by mean value coordinates at the nearest point on it), or across the face hit by a ray along the vertex normal;
 //   - edges: sharp edges (when the mesh has a sharp edge attribute), creases and bevel weights, by topology, from the edge nearest each edge's midpoint, from the edge with the nearest ends among those at the vertices nearest its ends, or from the nearest face's edge nearest its midpoint;
-//   - corners: UV maps, corner colour attributes and custom normals, by topology, from the nearest vertex's corner with the closest normal, from the nearest corner of the nearest face, or interpolated across the nearest face or the face hit by a ray along the corner normal;
+//   - corners: UV maps, corner colour attributes and custom normals, by topology, from the nearest vertex's corner with the closest normal or whose face has the closest face normal, from the nearest corner of the nearest face, or interpolated across the nearest face or the face hit by a ray along the corner normal (or the nearest face when that misses but another corner's ray of the face hits); UV maps, and corner colours mapped with them, taking each face from one UV island of the source, as cornerSamples describes;
 //   - faces: flat shading, by topology, from the face nearest each face's centre, or from the face hit by a ray from the centre along its normal;
 //   - seams, which Blender 5.2 leaves as they are, as nothing.
 //
-// Layers pair by the layer selections. With Max Distance on, an element whose match lies further away keeps its own data. Group weights mix into the object's by the mix mode and factor times the vertex group's weight; UV maps and vertex bevel weights blend towards the source by that (replace or mix); colours blend as transferColors describes; edge data, flat shading and custom normals are replaced. Every other data type, mapping, mix mode or option, such as ray radius, island precision, the corner mapping by nearest face normal or corner data by any mapping but topology from a source with seams, is an error.
+// Layers pair by the layer selections. With Max Distance on, an element whose match lies further away keeps its own data. Group weights mix into the object's by the mix mode and factor times the vertex group's weight; UV maps and vertex bevel weights blend towards the source by that (replace or mix); colours blend as transferColors describes; edge data and flat shading are replaced, and custom normals too, each smooth fan keeping the mean of alike normals and being split behind edges marked sharp where they differ. Every other data type, mapping, mix mode or option, such as ray radius or island precision, is an error.
 func dataTransferModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	v := md.Value
 	src := md.Objects["ob_source"]
@@ -734,11 +984,9 @@ func dataTransferModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		out.SharpFaces = flat
 	}
 	if flags&transferCorners != 0 && types&(transferUV|transferCornerColors|transferCustomNormals) != 0 {
-		// Blender maps corners differently across the source's seams, in a way kiln does not reproduce.
-		if mode := v.Int("lmap_mode"); mode != transferTopology && slices.Contains(sm.Seams, true) {
-			return nil, errors.New("corner data from a source mesh with seams is not evaluated")
-		}
-		maps, err := s.cornerSamples(m, v.Int("lmap_mode"), ts)
+		// Blender keeps to the source's UV islands when it maps UV maps, and maps the other corner data with them, but not with custom normals.
+		islands := types&transferUV != 0 && types&transferCustomNormals == 0
+		maps, err := s.cornerSamples(m, v.Int("lmap_mode"), ts, islands)
 		if err != nil {
 			return nil, err
 		}
@@ -799,8 +1047,14 @@ func dataTransferModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 				n = norm3(n)
 				normals[c] = [3]float32{float32(n[0]), float32(n[1]), float32(n[2])}
 			}
+			// Blender stores the transferred normals one per fan as the Set Mesh Normal node does, as its evaluated meshes show: a smooth fan whose corners take alike normals keeps their mean, and one whose corners take differing normals is split behind edges it marks sharp.
+			codes, sharp := out.TangentSpaceNormals(normals)
+			out.SharpEdges, out.CustomNormals, out.CustomNormalData = sharp, nil, codes
+			stored := out.fanNormals(out.newFans(true, 0))
+			for c, n := range stored {
+				normals[c] = [3]float32{float32(n[0]), float32(n[1]), float32(n[2])}
+			}
 			out.CustomNormals, out.CustomNormalData = normals, nil
-			out.storeCustomNormals()
 		}
 	}
 	return &out, nil

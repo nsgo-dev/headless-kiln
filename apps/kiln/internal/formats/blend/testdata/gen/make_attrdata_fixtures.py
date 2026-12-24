@@ -237,7 +237,7 @@ for kind in ("SEAM", "CREASE", "BEVEL_WEIGHT_EDGE", "SHARP_EDGE"):
     transfer("Edge" + kind.title().replace("_", ""), edge_src, use_edge_data=True, data_types_edges={kind}, edge_mapping="NEAREST")
 transfer("EdgeVertNearest", edge_src, use_edge_data=True, data_types_edges={"CREASE"}, edge_mapping="VERT_NEAREST")
 transfer("EdgeHalfFactor", edge_src, use_edge_data=True, data_types_edges={"CREASE"}, edge_mapping="NEAREST", mix_factor=0.5)
-# kiln leaves this one out: across seams, Blender maps corners in a way it does not reproduce.
+# Across seams, Blender takes each face's UV corners from one UV island.
 transfer("CornersAcrossSeams", edge_src, use_loop_data=True, data_types_loops={"UV"}, loop_mapping="NEAREST_POLY")
 # Layer selections.
 transfer("GroupToActive", use_vert_data=True, data_types_verts={"VGROUP_WEIGHTS"}, vert_mapping="NEAREST", layers_vgroup_select_src="B", layers_vgroup_select_dst="C")

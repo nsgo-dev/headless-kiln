@@ -1,6 +1,7 @@
 package blend
 
 import (
+	"compress/gzip"
 	"encoding/json"
 	"math"
 	"os"
@@ -38,7 +39,7 @@ func readAttrDataGolden(t *testing.T) attrDataGolden {
 	return g
 }
 
-// TestAttributeDataMatchesBlender evaluates every object of the attribute data fixture, whose Vertex Weight modifiers are masked by procedural textures or mix inverted groups and whose Data Transfer modifiers take data by each mapping, layer selection and mix mode, and holds weights to Blender's within 1e-5 (but for corner data across seams, which kiln leaves out), normals within 1e-3, UVs, colours and edge and vertex values within 1e-5, and flat faces, seams and sharp edges exactly.
+// TestAttributeDataMatchesBlender evaluates every object of the attribute data fixture, whose Vertex Weight modifiers are masked by procedural textures or mix inverted groups and whose Data Transfer modifiers take data by each mapping, layer selection and mix mode, and holds weights to Blender's within 1e-5, normals within 1e-3, UVs, colours and edge and vertex values within 1e-5, and flat faces, seams and sharp edges exactly.
 func TestAttributeDataMatchesBlender(t *testing.T) {
 	g := readAttrDataGolden(t)
 	sc := readFixture(t, "attrs/attrdata_b52")
@@ -53,12 +54,6 @@ func TestAttributeDataMatchesBlender(t *testing.T) {
 				t.Fatal("object missing")
 			}
 			m, err := evaluate(o)
-			if name == "CornersAcrossSeams" {
-				if err == nil {
-					t.Error("corner data across seams evaluated, want it left out")
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -121,6 +116,80 @@ func TestAttributeDataMatchesBlender(t *testing.T) {
 			checkFloats(t, "edge creases", m.EdgeCrease, w.Crease)
 			checkFloats(t, "edge bevel weights", m.EdgeBevelWeight, w.Bevel)
 			checkFloats(t, "vertex bevel weights", m.VertexBevelWeight, w.VertexBevel)
+		})
+	}
+}
+
+// TestTransferCornersMatchBlender evaluates every object of the transfer corners fixture (../blendmod/testdata/gen/make_transfer_corners.py), which take UV maps, corner colours and custom normals from a source cut into UV islands by seams or loose parts, by each corner mapping, and by Nearest Corner and Best Matching Face Normal from smooth, flat and placed sources, and holds their UV maps, colours and normals to Blender's within 1e-4.
+func TestTransferCornersMatchBlender(t *testing.T) {
+	f, err := os.Open("../blendmod/testdata/transfercorners_b52.json.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g struct {
+		Objects map[string]struct {
+			UVs     map[string][][2]float64 `json:"uvs"`
+			Colors  [][4]float64            `json:"colors"`
+			Normals [][3]float64            `json:"normals"`
+		} `json:"objects"`
+	}
+	if err := json.NewDecoder(zr).Decode(&g); err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]*Object{}
+	for _, o := range readFixture(t, "../../blendmod/testdata/transfercorners_b52").Objects {
+		byName[o.Name] = o
+	}
+	if len(g.Objects) == 0 {
+		t.Fatal("no objects recorded")
+	}
+	for name, w := range g.Objects {
+		t.Run(name, func(t *testing.T) {
+			o := byName[name]
+			if o == nil {
+				t.Fatal("object missing")
+			}
+			m, err := evaluate(o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for uvName, want := range w.UVs {
+				i := slices.IndexFunc(m.UVs, func(u UVMap) bool { return u.Name == uvName })
+				if i < 0 {
+					t.Fatalf("UV map %s missing", uvName)
+				}
+				for c, uv := range want {
+					if got := m.UVs[i].Data[c]; !near(float64(got[0]), uv[0], 1e-4) || !near(float64(got[1]), uv[1], 1e-4) {
+						t.Errorf("%s corner %d is %v, want %v", uvName, c, got, uv)
+						break
+					}
+				}
+			}
+			i := slices.IndexFunc(m.Colors, func(c ColorAttribute) bool { return c.Name == "Col" })
+			if i < 0 {
+				t.Fatal("colour attribute Col missing")
+			}
+			for c, want := range w.Colors {
+				got := m.Colors[i].Data[c]
+				if !nearAll([]float64{float64(got[0]), float64(got[1]), float64(got[2]), float64(got[3])}, want[:], 1e-4) {
+					t.Errorf("colour of corner %d is %v, want %v", c, got, want)
+					break
+				}
+			}
+			if w.Normals != nil {
+				normals := m.CornerNormals(m.version)
+				for c, n := range w.Normals {
+					if !near3(f64(normals[c]), n, 1e-4) {
+						t.Errorf("corner %d normal %v, want %v", c, normals[c], n)
+						break
+					}
+				}
+			}
 		})
 	}
 }
