@@ -62,7 +62,7 @@ func TestTexTatamiWeaveAllStylesAndMaps(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen tex tatamiweave %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen tex tatami weave %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc tttmwResult
@@ -187,7 +187,7 @@ func TestTexTatamiWeaveDeterminismAndSeed(t *testing.T) {
 			"-seed", tc.seed,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("gen tex tatamiweave failed: %d %s", code, stderr.String())
+			t.Fatalf("gen tex tatami weave failed: %d %s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), tc.dir) || !strings.Contains(stdout.String(), "style=weave-aged") {
 			t.Fatalf("unexpected text stdout: %q", stdout.String())
