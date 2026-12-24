@@ -231,7 +231,7 @@ const (
 	weightedFaceStrength = 4
 )
 
-// weightedNormalModifier sets each smooth corner's custom normal to the sum of the normals of the faces around its vertex (around its fan, split by sharp edges and flat faces, with Keep Sharp), each weighted by its value, its area, its corner angle or both multiplied, times a factor for its rank: the faces ranked by value, largest first, a new rank starting where a value is more than the threshold below the first of the rank before. The factor is k to the rank, k being 50 over Weight up to 50 and above it the smaller of that and 2/(Weight-50); a Weight of 100 counts only the first rank and of 1 only the last. With Face Influence only the faces of the strongest face strength around the vertex count. The vertex group, inverted or not, limits it to its vertices; flat faces keep their face normal.
+// weightedNormalModifier sets each corner's custom normal to the sum of the normals of the faces around its vertex (around its fan, split by sharp edges and flat faces, with Keep Sharp), each weighted by its value, its area, its corner angle or both multiplied, times a factor for its rank: the faces ranked by value, largest first, a new rank starting where a value is more than the threshold below the first of the rank before. The factor is k to the rank, k being 50 over Weight up to 50 and above it the smaller of that and 2/(Weight-50); a Weight of 100 counts only the first rank and of 1 only the last. With Face Influence only the faces of the strongest face strength around the vertex count. The vertex group, inverted or not, limits it to its vertices. Flat faces count as smooth ones and their corners take the custom normal too, as in Blender 5.2, but with Keep Sharp, where each corner of a flat face is a fan of its own and so keeps the face's normal.
 func weightedNormalModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	v := md.Value
 	mode, flag := v.Int("mode"), v.Int("flag")
@@ -275,10 +275,6 @@ func weightedNormalModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	}
 	members := map[int32][]int32{}
 	for c := range m.CornerVerts {
-		f := t.face[c]
-		if m.SharpFaces != nil && m.SharpFaces[f] {
-			continue
-		}
 		members[group[c]] = append(members[group[c]], int32(c))
 	}
 	k := 1.0
@@ -360,15 +356,6 @@ func weightedNormalModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		}
 		for _, c := range cs {
 			out.CustomNormals[c] = [3]float32{float32(n[0]), float32(n[1]), float32(n[2])}
-		}
-	}
-	for f := range m.Faces() {
-		if m.SharpFaces != nil && m.SharpFaces[f] {
-			n := fn[f]
-			a, b := m.Face(f)
-			for c := a; c < b; c++ {
-				out.CustomNormals[c] = [3]float32{float32(n[0]), float32(n[1]), float32(n[2])}
-			}
 		}
 	}
 	out.storeCustomNormals()
