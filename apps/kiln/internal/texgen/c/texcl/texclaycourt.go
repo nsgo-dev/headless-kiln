@@ -38,7 +38,8 @@ var TexclaycourtCommand = &clikit.Command{
 type tclycOptions struct {
 	OutDir  string
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -56,7 +57,8 @@ type tclycResult struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -73,7 +75,8 @@ type tclycRGB struct {
 }
 
 type tclycMaps struct {
-	size             int
+	sizeW            int
+	sizeH            int
 	albedo           *image.NRGBA
 	normal           *image.NRGBA
 	roughness        *image.NRGBA
@@ -97,7 +100,6 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -107,7 +109,7 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tclycDefaultStyle, "surface `style` ("+strings.Join(tclycValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tclycDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tclycMinSize, tclycMaxSize))
+	size := clikit.SizeVar(fs, tclycDefaultSize, tclycMinSize, tclycMaxSize)
 	fs.IntVar(&repeat, "repeat", tclycDefaultRepeat, fmt.Sprintf("pattern sweep or rake `repeat` count per tile (%d..%d)", tclycMinRepeat, tclycMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex base color override")
 	fs.Float64Var(&wear, "wear", tclycDefaultWear, fmt.Sprintf("surface `wear`, scuff, and loose-dust intensity (%g..%g)", tclycMinWear, tclycMaxWear))
@@ -127,8 +129,8 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tclycMinSize || size > tclycMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tclycMinSize, tclycMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tclycMinRepeat || repeat > tclycMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tclycMinRepeat, tclycMaxRepeat, repeat)
@@ -156,7 +158,8 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tclycOptions{
 			OutDir:  outDir,
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    normHex,
 			HasTint: hasTint,
@@ -202,7 +205,7 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               aoPath,
 			Height:           heightPath,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -214,9 +217,12 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SeamlessEdgeDiff: tclycRound4(maps.seamlessEdgeDiff),
 		}
 
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				doc.OutDir, doc.Size, doc.Size, doc.Style, doc.Repeat, doc.Wear,
+				doc.OutDir, opts.Width, opts.Height, doc.Style, doc.Repeat, doc.Wear,
 				doc.MeanLuminance, doc.MeanRoughness, doc.MeanAO, doc.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -267,24 +273,25 @@ func tclycWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tclycSynthesize(opts tclycOptions) tclycMaps {
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, h)
 	albedo := image.NewNRGBA(rect)
 	normal := image.NewNRGBA(rect)
 	roughness := image.NewNRGBA(rect)
 	ao := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	heights := make([]float64, n*n)
-	cavities := make([]float64, n*n)
+	heights := make([]float64, w*h)
+	cavities := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumHeight float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 
 			var s tclycSample
 			switch opts.Style {
@@ -302,7 +309,7 @@ func tclycSynthesize(opts tclycOptions) tclycMaps {
 			s.roughness = tclycClamp01(s.roughness)
 			s.cavity = tclycClamp01(s.cavity)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 			cavities[idx] = s.cavity
 
@@ -335,35 +342,36 @@ func tclycSynthesize(opts tclycOptions) tclycMaps {
 	}
 
 	// Build seamless tangent-space normal map and cavity-based ambient occlusion map.
-	normalStrength := tclycNormalStrength(opts.Style, opts.Size)
+	normalStrengthX := tclycNormalStrength(opts.Style, w)
+	normalStrengthY := tclycNormalStrength(opts.Style, h)
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		ym1 := (y - 1 + n) % n
-		yp1 := (y + 1) % n
-		ym2 := (y - 2 + n) % n
-		yp2 := (y + 2) % n
-		for x := 0; x < n; x++ {
-			xm1 := (x - 1 + n) % n
-			xp1 := (x + 1) % n
-			xm2 := (x - 2 + n) % n
-			xp2 := (x + 2) % n
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		ym2 := (y - 2 + h) % h
+		yp2 := (y + 2) % h
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
+			xm2 := (x - 2 + w) % w
+			xp2 := (x + 2) % w
 
 			// 3x3 Sobel gradient on wrapped height field for seamless normals.
-			tl := heights[ym1*n+xm1]
-			tc := heights[ym1*n+x]
-			tr := heights[ym1*n+xp1]
-			ml := heights[y*n+xm1]
-			mc := heights[y*n+x]
-			mr := heights[y*n+xp1]
-			bl := heights[yp1*n+xm1]
-			bc := heights[yp1*n+x]
-			br := heights[yp1*n+xp1]
+			tl := heights[ym1*w+xm1]
+			tc := heights[ym1*w+x]
+			tr := heights[ym1*w+xp1]
+			ml := heights[y*w+xm1]
+			mc := heights[y*w+x]
+			mr := heights[y*w+xp1]
+			bl := heights[yp1*w+xm1]
+			bc := heights[yp1*w+x]
+			br := heights[yp1*w+xp1]
 
 			dx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25
 			dy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25
 
-			nx := -dx * normalStrength
-			ny := -dy * normalStrength
+			nx := -dx * normalStrengthX
+			ny := -dy * normalStrengthY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -378,9 +386,9 @@ func tclycSynthesize(opts tclycOptions) tclycMaps {
 
 			// Multi-radius neighborhood average for periodic micro-cavity AO.
 			localAvg := (tl + tc + tr + ml + mr + bl + bc + br) * 0.125
-			wideAvg := (heights[ym2*n+x] + heights[yp2*n+x] + heights[y*n+xm2] + heights[y*n+xp2]) * 0.25
+			wideAvg := (heights[ym2*w+x] + heights[yp2*w+x] + heights[y*w+xm2] + heights[y*w+xp2]) * 0.25
 			depression := math.Max(0, localAvg-mc)*1.8 + math.Max(0, wideAvg-mc)*1.1
-			aoVal := tclycClamp(1.0-depression*0.9-cavities[y*n+x]*0.32, 0.32, 1.0)
+			aoVal := tclycClamp(1.0-depression*0.9-cavities[y*w+x]*0.32, 0.32, 1.0)
 			sumAO += aoVal
 
 			ab := tclycFloatToByte(aoVal)
@@ -391,9 +399,10 @@ func tclycSynthesize(opts tclycOptions) tclycMaps {
 		}
 	}
 
-	total := float64(n * n)
+	total := float64(w * h)
 	return tclycMaps{
-		size:             n,
+		sizeW:            w,
+		sizeH:            h,
 		albedo:           albedo,
 		normal:           normal,
 		roughness:        roughness,

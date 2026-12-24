@@ -212,7 +212,8 @@ func TestTexChainlinkFenceStyleSeamlessTiling(t *testing.T) {
 	for _, style := range tchlfStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tchlfOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "zinc",
@@ -256,7 +257,8 @@ func TestTexChainlinkFenceStyleDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tchlfStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tchlfOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "steel",
@@ -295,7 +297,8 @@ func TestTexChainlinkFenceStyleDeterminismAndSeedVariation(t *testing.T) {
 func TestTexChainlinkFenceStyleTintsAndWear(t *testing.T) {
 	for _, tint := range tchlfTints {
 		m := tchlfSynthesize(tchlfOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "galvanized",
 			Repeat: 2,
 			Tint:   tint,
@@ -307,8 +310,8 @@ func TestTexChainlinkFenceStyleTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := tchlfSynthesize(tchlfOptions{Size: 64, Style: "rusted", Repeat: 4, Tint: "zinc", Wear: 0.0, Seed: 42})
-	highWear := tchlfSynthesize(tchlfOptions{Size: 64, Style: "rusted", Repeat: 4, Tint: "zinc", Wear: 0.95, Seed: 42})
+	lowWear := tchlfSynthesize(tchlfOptions{Width: 64, Height: 64, Style: "rusted", Repeat: 4, Tint: "zinc", Wear: 0.0, Seed: 42})
+	highWear := tchlfSynthesize(tchlfOptions{Width: 64, Height: 64, Style: "rusted", Repeat: 4, Tint: "zinc", Wear: 0.95, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change rusted mesh albedo")
 	}
@@ -316,8 +319,8 @@ func TestTexChainlinkFenceStyleTintsAndWear(t *testing.T) {
 		t.Fatalf("expected high wear roughness (%.4f) > low wear roughness (%.4f)", highWear.MeanRoughness, lowWear.MeanRoughness)
 	}
 
-	vinylClean := tchlfSynthesize(tchlfOptions{Size: 64, Style: "vinyl", Repeat: 4, Tint: "green", Wear: 0.0, Seed: 42})
-	vinylChipped := tchlfSynthesize(tchlfOptions{Size: 64, Style: "vinyl", Repeat: 4, Tint: "green", Wear: 0.9, Seed: 42})
+	vinylClean := tchlfSynthesize(tchlfOptions{Width: 64, Height: 64, Style: "vinyl", Repeat: 4, Tint: "green", Wear: 0.0, Seed: 42})
+	vinylChipped := tchlfSynthesize(tchlfOptions{Width: 64, Height: 64, Style: "vinyl", Repeat: 4, Tint: "green", Wear: 0.9, Seed: 42})
 	if bytes.Equal(vinylClean.Albedo.Pix, vinylChipped.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly chip vinyl coating")
 	}

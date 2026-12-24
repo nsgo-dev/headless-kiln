@@ -23,7 +23,8 @@ const (
 )
 
 type tcrcbOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	Tint    string
@@ -657,8 +658,8 @@ func tcrcbSynthesize(opts tcrcbOptions) tcrcbMaps {
 	}
 
 	board := tcrcbBuildBoard(opts, spec)
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 	gridF := float64(board.gridN)
 	seedU := uint64(opts.Seed)
 
@@ -668,15 +669,15 @@ func tcrcbSynthesize(opts tcrcbOptions) tcrcbMaps {
 	cavityBuf := make([]float64, total)
 
 	// Pixel footprint in grid units for clean anti-aliasing.
-	aa := math.Max(gridF/float64(n)*1.15, 0.015)
+	aa := math.Max(gridF/float64(min(w, h))*1.15, 0.015)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
 		gy := v * gridF
 		cyCell := int(math.Floor(gy)) % board.gridN
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 			gx := u * gridF
 			cxCell := int(math.Floor(gx)) % board.gridN
 			cellIdx := cyCell*board.gridN + cxCell
@@ -910,7 +911,7 @@ func tcrcbSynthesize(opts tcrcbOptions) tcrcbMaps {
 				cavity = tcrcbClamp01(cavity + grime*0.18)
 			}
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = tcrcbClamp01(hVal)
 			albedoBuf[idx] = col
 			roughBuf[idx] = tcrcbClamp01(rough)
@@ -918,40 +919,44 @@ func tcrcbSynthesize(opts tcrcbOptions) tcrcbMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
-	gradScale := spec.normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
+	gradScaleX := spec.normalStrength * (float64(w) / 512.0)
+	if gradScaleX < 0.85 {
+		gradScaleX = 0.85
+	}
+	gradScaleY := spec.normalStrength * (float64(h) / 512.0)
+	if gradScaleY < 0.85 {
+		gradScaleY = 0.85
 	}
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic 3x3 Sobel finite differences for strictly seamless tangent-space normals.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -1266,7 +1271,8 @@ type tcrcbReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -1278,10 +1284,10 @@ type tcrcbReport struct {
 }
 
 // tcrcbRun writes a circuitgold board style's five PBR maps: style is the -style name and board its tcrcbLookupStyle name, and -wear defaults to the style's own when unset.
-func tcrcbRun(a *clikit.IO, set map[string]bool, outPrefix, style, board string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+func tcrcbRun(a *clikit.IO, set map[string]bool, outPrefix, style, board string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	spec, _ := tcrcbLookupStyle(board)
-	if size < tcrcbMinSize || size > tcrcbMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tcrcbMinSize, tcrcbMaxSize, size)
+	if size.W < tcrcbMinSize || size.W > tcrcbMaxSize || size.H < tcrcbMinSize || size.H > tcrcbMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tcrcbMinSize, tcrcbMaxSize, size)
 	}
 	if repeat < tcrcbMinRepeat || repeat > tcrcbMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d with -style %s, got %d", tcrcbMinRepeat, tcrcbMaxRepeat, style, repeat)
@@ -1292,7 +1298,7 @@ func tcrcbRun(a *clikit.IO, set map[string]bool, outPrefix, style, board string,
 	if !set["wear"] {
 		wear = spec.defaultWear
 	}
-	opts := tcrcbOptions{Size: size, Style: board, Repeat: repeat, Wear: wear, Seed: seed}
+	opts := tcrcbOptions{Width: size.W, Height: size.H, Style: board, Repeat: repeat, Wear: wear, Seed: seed}
 	if tint = strings.TrimSpace(tint); tint != "" {
 		parsed, normHex, err := tcrcbParseHexColor(tint)
 		if err != nil {
@@ -1329,7 +1335,7 @@ func tcrcbRun(a *clikit.IO, set map[string]bool, outPrefix, style, board string,
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -1340,9 +1346,12 @@ func tcrcbRun(a *clikit.IO, set map[string]bool, outPrefix, style, board string,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		},
 	}
+	if opts.Width == opts.Height {
+		doc.Board.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-			paths.albedo, opts.Size, opts.Size, style, opts.Repeat, opts.Wear, opts.Seed,
+			paths.albedo, opts.Width, opts.Height, style, opts.Repeat, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)

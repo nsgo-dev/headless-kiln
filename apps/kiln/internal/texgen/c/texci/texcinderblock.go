@@ -38,7 +38,8 @@ var TexcinderblockCommand = &clikit.Command{
 type tcndbOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -52,7 +53,8 @@ type tcndbReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -76,7 +78,8 @@ type tcndbRGB struct {
 }
 
 type tcndbMaps struct {
-	size      int
+	width     int
+	height    int
 	albedo    *image.NRGBA
 	normal    *image.NRGBA
 	roughness *image.NRGBA
@@ -89,7 +92,6 @@ func tcndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -99,7 +101,7 @@ func tcndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for cinderblock PBR PNG maps (required)")
 	fs.StringVar(&styleStr, "style", tcndbDefaultStyle, "cinderblock wall `style` ("+strings.Join(tcndbStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcndbDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcndbMinSize, tcndbMaxSize))
+	size := clikit.SizeVar(fs, tcndbDefaultSize, tcndbMinSize, tcndbMaxSize)
 	fs.IntVar(&repeat, "repeat", tcndbDefaultRepeat, fmt.Sprintf("running-bond block column `repeats` per tile (%d..%d)", tcndbMinRepeat, tcndbMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base concrete or paint `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tcndbDefaultWear, fmt.Sprintf("weathering, scuffing, chipping, and grime `intensity` (%g..%g)", tcndbMinWear, tcndbMaxWear))
@@ -119,7 +121,7 @@ func tcndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tcndbCheckIntRange("size", size, tcndbMinSize, tcndbMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tcndbCheckIntRange("repeat", repeat, tcndbMinRepeat, tcndbMaxRepeat); err != nil {
@@ -138,7 +140,8 @@ func tcndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tcndbOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -156,7 +159,7 @@ func tcndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -256,8 +259,8 @@ func tcndbWritePNG(path string, img image.Image) error {
 }
 
 func tcndbSynthesize(opts tcndbOptions) (*tcndbMaps, error) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tcndbRGB
@@ -275,7 +278,7 @@ func tcndbSynthesize(opts tcndbOptions) (*tcndbMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	cols := opts.Repeat
 	rows := opts.Repeat * 2
@@ -295,11 +298,11 @@ func tcndbSynthesize(opts tcndbOptions) (*tcndbMaps, error) {
 		sumRough  float64
 	)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			// Subtle periodic wobble for organic masonry joint lines.
 			wobbleAmp := 0.0022
@@ -595,36 +598,40 @@ func tcndbSynthesize(opts tcndbOptions) (*tcndbMaps, error) {
 	}
 
 	// Derive seamless toroidal tangent-space normal map via 3x3 Sobel filter.
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normStr := 2.8 * (float64(n) / 256.0)
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normStrX := 2.8 * (float64(w) / 256.0)
+	normStrY := 2.8 * (float64(h) / 256.0)
 	if opts.Style == "weathered" {
-		normStr *= 1.15
+		normStrX *= 1.15
+		normStrY *= 1.15
 	} else if opts.Style == "painted" {
-		normStr *= 0.88
+		normStrX *= 0.88
+		normStrY *= 0.88
 	}
-	normStr = tcndbClamp(normStr, 1.2, 10.0)
+	normStrX = tcndbClamp(normStrX, 1.2, 10.0)
+	normStrY = tcndbClamp(normStrY, 1.2, 10.0)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			tl := heightBuf[ym*n+xm]
-			tc := heightBuf[ym*n+x]
-			tr := heightBuf[ym*n+xp]
-			ml := heightBuf[y*n+xm]
-			mr := heightBuf[y*n+xp]
-			bl := heightBuf[yp*n+xm]
-			bc := heightBuf[yp*n+x]
-			br := heightBuf[yp*n+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			ml := heightBuf[y*w+xm]
+			mr := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normStr
-			ny := -dy * normStr
+			nx := -dx * normStrX
+			ny := -dy * normStrY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 
@@ -637,30 +644,30 @@ func tcndbSynthesize(opts tcndbOptions) (*tcndbMaps, error) {
 	}
 
 	// Derive seamless toroidal ambient occlusion, roughness, and height maps.
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
-	aoStep1 := max(1, n/64)
-	aoStep2 := max(2, n/24)
+	aoStep1 := max(1, min(w, h)/64)
+	aoStep2 := max(2, min(w, h)/24)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := heightBuf[idx]
 
 			occ := 0.0
 			for _, step := range [2]int{aoStep1, aoStep2} {
-				xm := (x - step + n) % n
-				xp := (x + step) % n
-				ym := (y - step + n) % n
-				yp := (y + step) % n
+				xm := (x - step + w) % w
+				xp := (x + step) % w
+				ym := (y - step + h) % h
+				yp := (y + step) % h
 
-				ring := (heightBuf[y*n+xm] + heightBuf[y*n+xp] +
-					heightBuf[ym*n+x] + heightBuf[yp*n+x] +
-					heightBuf[ym*n+xm] + heightBuf[ym*n+xp] +
-					heightBuf[yp*n+xm] + heightBuf[yp*n+xp]) * 0.125
+				ring := (heightBuf[y*w+xm] + heightBuf[y*w+xp] +
+					heightBuf[ym*w+x] + heightBuf[yp*w+x] +
+					heightBuf[ym*w+xm] + heightBuf[ym*w+xp] +
+					heightBuf[yp*w+xm] + heightBuf[yp*w+xp]) * 0.125
 				if diff := ring - hc; diff > 0 {
 					occ += diff
 				}
@@ -681,7 +688,7 @@ func tcndbSynthesize(opts tcndbOptions) (*tcndbMaps, error) {
 	seamDiff := tcndbComputeSeamlessDiff(albedoImg)
 
 	rep := tcndbReport{
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -694,9 +701,13 @@ func tcndbSynthesize(opts tcndbOptions) (*tcndbMaps, error) {
 		MeanAO:           tcndbRound4(sumAO * invN),
 		SeamlessEdgeDiff: tcndbRound4(seamDiff),
 	}
+	if w == h {
+		rep.Size = w
+	}
 
 	return &tcndbMaps{
-		size:      n,
+		width:     w,
+		height:    h,
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,

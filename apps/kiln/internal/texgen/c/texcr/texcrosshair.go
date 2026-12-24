@@ -25,7 +25,6 @@ func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	defaults := mediatexdelight.DefaultTexCrosshairOptions()
 	var (
 		outPath      string
-		size         int
 		styleStr     string
 		colorStr     string
 		outlineColor string
@@ -38,7 +37,7 @@ func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output transparent RGBA PNG `file` (required)")
-	fs.IntVar(&size, "size", defaults.Size, "output square `size` in pixels (16..1024)")
+	size := clikit.SquareSizeVar(fs, defaults.Size, 16, 1024)
 	fs.StringVar(&styleStr, "style", defaults.Style, "reticle `style` ("+strings.Join(mediatexdelight.ListTexCrosshairStyles(), ", ")+")")
 	fs.StringVar(&colorStr, "color", defaults.Color, "reticle fill hex `color` (#RRGGBB)")
 	fs.StringVar(&outlineColor, "outline-color", defaults.OutlineColor, "contrast outline hex `color` (#RRGGBB)")
@@ -56,9 +55,10 @@ func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("gen tex crosshair requires -o <output.png>")
 		}
-		if size < 16 || size > 1024 {
-			return clikit.Usagef("-size must be in [16, 1024], got %d", size)
+		if err := size.Check(); err != nil {
+			return err
 		}
+		n := size.W
 		style, err := mediatexdelight.ParseTexCrosshairStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %s", strings.TrimPrefix(err.Error(), "media: "))
@@ -83,7 +83,7 @@ func tcrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := mediatexdelight.TexCrosshairOptions{
-			Size:         size,
+			Size:         n,
 			Style:        style,
 			Color:        colorStr,
 			OutlineColor: outlineColor,

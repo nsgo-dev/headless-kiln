@@ -197,7 +197,8 @@ func TestTexCrystalVeinDeterminismAndSeamless(t *testing.T) {
 	for _, style := range tcrsvStyles {
 		maps, err := tcrsvSynthesize(tcrsvOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 3,
 			Wear:   0.35,
 			Seed:   17,
@@ -225,7 +226,8 @@ func TestTexCrystalVeinDeterminismAndSeamless(t *testing.T) {
 func TestTexCrystalVeinWearAndTintVariations(t *testing.T) {
 	lowWear, err := tcrsvSynthesize(tcrsvOptions{
 		Style:  "amethyst",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.0,
 		Seed:   7,
@@ -235,7 +237,8 @@ func TestTexCrystalVeinWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tcrsvSynthesize(tcrsvOptions{
 		Style:  "amethyst",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   1.0,
 		Seed:   7,
@@ -254,7 +257,8 @@ func TestTexCrystalVeinWearAndTintVariations(t *testing.T) {
 	// Verify -tint shifts crystal color toward the requested hex tint.
 	baseEmerald, err := tcrsvSynthesize(tcrsvOptions{
 		Style:  "emerald",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.25,
 		Seed:   12,
@@ -264,7 +268,8 @@ func TestTexCrystalVeinWearAndTintVariations(t *testing.T) {
 	}
 	rubyTinted, err := tcrsvSynthesize(tcrsvOptions{
 		Style:  "emerald",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Tint:   "#E62E2D",
 		Wear:   0.25,
