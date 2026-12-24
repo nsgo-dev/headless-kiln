@@ -1,4 +1,4 @@
-package meshcr
+package meshst
 
 import (
 	"bytes"
@@ -180,15 +180,15 @@ func TestMeshCryoChamberCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "cryochamber",
-		"-style", "vertical",
+		"gen", "mesh", "stasis",
+		"-style", "cryosleep-pod",
 		"-open", "0.5",
 		"-lit=true",
 		"-seed", "11",
 		"-json",
 		"-o", outVertical,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh cryochamber vertical exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh stasis cryosleep-pod exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcrycResult
@@ -221,16 +221,16 @@ func TestMeshCryoChamberCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "cryochamber",
-		"-style", "horizontal",
+		"gen", "mesh", "stasis",
+		"-style", "sleeper-coffin",
 		"-open", "0.75",
 		"-lit=false",
 		"-o", outHoriz,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh cryochamber horizontal exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh stasis sleeper-coffin exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outHoriz) ||
-		!strings.Contains(stdout.String(), "style=horizontal") ||
+		!strings.Contains(stdout.String(), "style=sleeper-coffin") ||
 		!strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
@@ -248,17 +248,20 @@ func TestMeshCryoChamberCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "cryochamber"},
-		{"gen", "mesh", "cryochamber", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "cryochamber", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "cryochamber", "-width", "0.1", "-o", outPath},
-		{"gen", "mesh", "cryochamber", "-width", "9.0", "-o", outPath},
-		{"gen", "mesh", "cryochamber", "-depth", "0.1", "-o", outPath},
-		{"gen", "mesh", "cryochamber", "-depth", "9.0", "-o", outPath},
-		{"gen", "mesh", "cryochamber", "-height", "0.2", "-o", outPath},
-		{"gen", "mesh", "cryochamber", "-height", "9.0", "-o", outPath},
-		{"gen", "mesh", "cryochamber", "-open", "-0.1", "-o", outPath},
-		{"gen", "mesh", "cryochamber", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "cryosleep-pod"},
+		{"gen", "mesh", "stasis", "-style", "cryosleep-pod", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "cryosleep-pod", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "cryosleep-pod", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "cryosleep-pod", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "cryosleep-pod", "-depth", "9.0", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "cryosleep-pod", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "cryosleep-pod", "-height", "9.0", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "cryosleep-pod", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "cryosleep-pod", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "sleeper-coffin", "-powered=false", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "industrial", "-hoses", "2", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "upright", "-lit=false", "-o", outPath},
 	}
 
 	for _, args := range cases {

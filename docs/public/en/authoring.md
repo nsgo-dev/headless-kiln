@@ -205,6 +205,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh bridgearch` | `mesharchbridge` |
 | `gen mesh gargoyle` | `meshgargoyleperch` |
 | `gen mesh altar` | `meshaltarstone` and `meshrunealtar` |
+| `gen mesh stasis` | `meshcryochamber` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

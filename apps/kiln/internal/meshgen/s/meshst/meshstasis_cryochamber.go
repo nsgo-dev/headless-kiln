@@ -1,12 +1,10 @@
-package meshcr
+package meshst
 
 import (
-	"flag"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -32,12 +30,6 @@ const (
 	mcrycMinOpen   = 0.0
 	mcrycMaxOpen   = 1.0
 )
-
-var MeshcryochamberCommand = &clikit.Command{
-	Name:    "meshcryochamber",
-	Summary: "Generate procedural sci-fi cryosleep stasis pod, deep-space sleeper coffin, and industrial bio-cryo tank GLBs (vertical, horizontal, industrial)",
-	Define:  mcrycDefine,
-}
 
 type mcrycOptions struct {
 	Style  string
@@ -72,81 +64,94 @@ type mcrycResult struct {
 	mcrycReport
 }
 
-func mcrycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		open    float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mcrycStyles are the -style values of gen mesh stasis that build the chambers kiln gen mesh cryochamber built before it was merged into stasis, each naming the cryochamber style it builds.
+var mcrycStyles = map[string]string{
+	"cryosleep-pod":  "vertical",
+	"sleeper-coffin": "horizontal",
+	"industrial":     "industrial",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcrycDefaultStyle, "cryo chamber `style`: vertical, horizontal, or industrial")
-	fs.Float64Var(&width, "width", 0, "chamber `width` in meters (0 uses style default; 0.50..4.50)")
-	fs.Float64Var(&depth, "depth", 0, "chamber `depth` in meters (0 uses style default; 0.50..4.00)")
-	fs.Float64Var(&height, "height", 0, "chamber `height` in meters (0 uses style default; 0.60..4.50)")
-	fs.Float64Var(&open, "open", mcrycDefaultOpen, "frosted-glass canopy hatch `opening` factor (0.0 closed .. 1.0 open)")
-	fs.BoolVar(&lit, "lit", mcrycDefaultLit, "enable glowing ice-blue stasis interior lights, frost rings, and vitals telemetry screen")
-	fs.Int64Var(&seed, "seed", mcrycDefaultSeed, "deterministic PRNG `seed` for telemetry readouts, hose sag, and gauge angles")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mcrycStyleNames lists mcrycStyles in help order.
+var mcrycStyleNames = []string{"cryosleep-pod", "sleeper-coffin", "industrial"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh cryochamber takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh cryochamber needs -o <output.glb>")
-		}
+// mcrycArgs are the stasis flags the cryochamber styles read.
+type mcrycArgs struct {
+	style                      string
+	width, depth, height, open float64
+	lit                        bool
+	seed                       int64
+	out                        string
+	asJSON                     bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mcrycValidStyle(style) {
-			return clikit.Usagef("-style must be vertical, horizontal, or industrial, got %q", style)
-		}
-
-		if width != 0 && (math.IsNaN(width) || math.IsInf(width, 0) || width < mcrycMinWidth || width > mcrycMaxWidth) {
-			return clikit.Usagef("-width must be 0 or in [%.2f, %.2f], got %v", mcrycMinWidth, mcrycMaxWidth, width)
-		}
-		if depth != 0 && (math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mcrycMinDepth || depth > mcrycMaxDepth) {
-			return clikit.Usagef("-depth must be 0 or in [%.2f, %.2f], got %v", mcrycMinDepth, mcrycMaxDepth, depth)
-		}
-		if height != 0 && (math.IsNaN(height) || math.IsInf(height, 0) || height < mcrycMinHeight || height > mcrycMaxHeight) {
-			return clikit.Usagef("-height must be 0 or in [%.2f, %.2f], got %v", mcrycMinHeight, mcrycMaxHeight, height)
-		}
-		if math.IsNaN(open) || math.IsInf(open, 0) || open < mcrycMinOpen || open > mcrycMaxOpen {
-			return clikit.Usagef("-open must be in [%.1f, %.1f], got %v", mcrycMinOpen, mcrycMaxOpen, open)
-		}
-
-		opts := mcrycOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Open:   open,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := mcrycWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mcrycResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshcryochamber"},
-			mcrycReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, open=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// mcrycRun builds a cryochamber style with its own builder: -width, -depth, -height, -open, -lit and -seed keep their names, each taking cryochamber's default when unset and its range when set.
+func mcrycRun(a *clikit.IO, set map[string]bool, v mcrycArgs) error {
+	if set["powered"] {
+		return clikit.Usagef("-powered does not apply to -style %s; use -lit", v.style)
 	}
+	for _, name := range []string{"hoses", "segments", "hull-color", "glass-color", "glow-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
+		}
+	}
+	width, depth, height, open := 0.0, 0.0, 0.0, mcrycDefaultOpen
+	if set["width"] {
+		width = v.width
+	}
+	if set["depth"] {
+		depth = v.depth
+	}
+	if set["height"] {
+		height = v.height
+	}
+	if set["open"] {
+		open = v.open
+	}
+	if width != 0 && (math.IsNaN(width) || math.IsInf(width, 0) || width < mcrycMinWidth || width > mcrycMaxWidth) {
+		return clikit.Usagef("-width must be 0 or in [%.2f, %.2f], got %v", mcrycMinWidth, mcrycMaxWidth, width)
+	}
+	if depth != 0 && (math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mcrycMinDepth || depth > mcrycMaxDepth) {
+		return clikit.Usagef("-depth must be 0 or in [%.2f, %.2f], got %v", mcrycMinDepth, mcrycMaxDepth, depth)
+	}
+	if height != 0 && (math.IsNaN(height) || math.IsInf(height, 0) || height < mcrycMinHeight || height > mcrycMaxHeight) {
+		return clikit.Usagef("-height must be 0 or in [%.2f, %.2f], got %v", mcrycMinHeight, mcrycMaxHeight, height)
+	}
+	if math.IsNaN(open) || math.IsInf(open, 0) || open < mcrycMinOpen || open > mcrycMaxOpen {
+		return clikit.Usagef("-open must be in [%.1f, %.1f], got %v", mcrycMinOpen, mcrycMaxOpen, open)
+	}
+	lit := mcrycDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := mcrycDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := mcrycOptions{
+		Style:  mcrycStyles[v.style],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Open:   open,
+		Lit:    lit,
+		Seed:   seed,
+	}
+
+	rep, err := mcrycWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mcrycResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshstasis"},
+		mcrycReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, open=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mcrycValidStyle(style string) bool {

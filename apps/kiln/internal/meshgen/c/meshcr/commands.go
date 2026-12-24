@@ -15,7 +15,6 @@ var Generators = []*clikit.Command{
 	MeshcraterCommand,
 	MeshcrossbowCommand,
 	MeshcrusherCommand,
-	MeshcryochamberCommand,
 	MeshcryopodCommand,
 	MeshcryopodrackCommand,
 	MeshcryotubeCommand,
