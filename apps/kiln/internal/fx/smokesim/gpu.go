@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// SmokeGPUGap names the first feature of o that Bake cannot run on NSGo Game's gpufluid.GPUDomain, or returns "" when it can. Kiln emits into the GPU's density and heat by reading the grids back and writing them again (GPUDomain.ReadGrids and WriteGrid), but those reach velocity only at cell centres, averaging the solver's staggered faces (pkg/fluid3d/gpufluid/gpu_domain_grids.go:19 and 192), so whatever kiln does with the face velocities itself keeps the CPU solver: a fire carries its fuel along them, motion vectors sample them, and an emitter's velocity and turbulence blend the faces around it.
+// SmokeGPUGap names the first feature of o that Bake cannot run on NSGo Game's gpufluid.GPUDomain, or returns "" when it can. Kiln emits into the GPU's density and heat by reading the grids back and writing them again (GPUDomain.ReadGrids and WriteGrid), but those reach velocity only at cell centres, averaging the solver's staggered faces (pkg/fluid3d/gpufluid/gpu_domain_grids.go:19 and 192), so whatever kiln does with the face velocities itself keeps the CPU solver: a fire carries its fuel along them, motion vectors sample them, and an emitter's velocity and turbulence blend the faces around it. (https://github.com/nsgo-dev/nsgo-game/issues/5038)
 func SmokeGPUGap(o BakeOptions) string {
 	switch {
 	case o.Sim.Flow != FlowSmoke:
@@ -27,7 +27,7 @@ func SmokeGPUGap(o BakeOptions) string {
 	return ""
 }
 
-// smokeGPU steps a Sim's gas on NSGo Game's gpufluid.GPUDomain, which advects, adds buoyancy and vorticity confinement, projects pressure and dissipates on the CPU's grid with the CPU's passes. The Sim's own fluid3d.Domain stays on the CPU as a mirror that the emitters write into and the renderer reads: the GPU grids are read back into it before a step that emits and before a frame renders, and its density and heat are written to the GPU after emitting. Kiln emits itself rather than through GPUDomain's SourceMask sources because they add a seeded velocity jitter wherever Vorticity is set (pkg/fluid3d/domain.go:685), which the CPU path, emitting without sources, never adds.
+// smokeGPU steps a Sim's gas on NSGo Game's gpufluid.GPUDomain, which advects, adds buoyancy and vorticity confinement, projects pressure and dissipates on the CPU's grid with the CPU's passes. The Sim's own fluid3d.Domain stays on the CPU as a mirror that the emitters write into and the renderer reads: the GPU grids are read back into it before a step that emits and before a frame renders, and its density and heat are written to the GPU after emitting. Kiln emits itself rather than through GPUDomain's SourceMask sources because they add a seeded velocity jitter wherever Vorticity is set (pkg/fluid3d/domain.go:685), which the CPU path, emitting without sources, never adds. (https://github.com/nsgo-dev/nsgo-game/issues/5038)
 type smokeGPU struct {
 	hw  *gpu.HardwareRenderer
 	dom *gpufluid.GPUDomain
