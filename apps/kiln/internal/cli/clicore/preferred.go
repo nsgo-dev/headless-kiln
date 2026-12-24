@@ -205,6 +205,7 @@ var MergedCommands = []Merged{
 	{"meshjukeboxprop", "gen mesh jukebox", "run it with -preset classic, its default, diner, or holographic for -style cyber; -style is -preset, and -material, -width, -depth, -height, -lit and -seed keep their names, ranges and defaults with these presets"},
 	{"meshshopcart", "gen mesh shoppingcart", "run it with -preset grocery, its default, platform for -style flatbed, or double; -style is -preset, and -material, -length, -width, -height, -seat and -seed keep their names, ranges and defaults with these presets"},
 	{"meshswingframe", "gen mesh swing", "run it with -style steel-aframe for its default -style park, or porch-arbor or tire-stand for -style porch and tire; -swing is -swing-angle, with its -30 to 30 range, and -width, -depth, -height, -seats and -seed keep their names, ranges and defaults with these styles"},
+	{"meshguardshack", "gen mesh guardbooth", "run it with -preset modern, its default, concrete-checkpoint for -style military, or vintage; -style is -preset, -material is -finish, which takes aluminum, concrete, timber, steel and weathered and defaults to the style's own cladding with these presets, and -width, -depth, -height, -open, -lit and -seed keep their names, ranges and defaults"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

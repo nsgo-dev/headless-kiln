@@ -48,12 +48,6 @@ const (
 	mgrdsEps       = 1e-12
 )
 
-var MeshguardshackCommand = &clikit.Command{
-	Name:    "meshguardshack",
-	Summary: "Generate procedural security checkpoint and gatehouse guard shack GLBs (modern, military, vintage)",
-	Define:  mgrdsDefine,
-}
-
 type mgrdsSlot int
 
 const (
@@ -136,70 +130,87 @@ func mgrdsDefaultMaterialForStyle(style string) string {
 	}
 }
 
-func mgrdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		material string
-		width    float64
-		depth    float64
-		height   float64
-		open     float64
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// mgrdsPresets maps the -preset values of gen mesh guardbooth that build the modern, concrete checkpoint and vintage gatehouse guard shacks kiln gen mesh guardshack made, before it was merged into guardbooth, to that builder's own style names.
+var mgrdsPresets = map[string]string{"modern": mgrdsStyleModern, "concrete-checkpoint": mgrdsStyleMilitary, "vintage": mgrdsStyleVintage}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgrdsDefaultStyle, "guard shack `style`: modern, military, or vintage")
-	fs.StringVar(&material, "material", "", "cladding `preset`: aluminum, concrete, timber, steel, or weathered (empty uses style default)")
-	fs.Float64Var(&width, "width", mgrdsDefaultWidth, "booth `width` along X in meters (1.4..8.0)")
-	fs.Float64Var(&depth, "depth", mgrdsDefaultDepth, "booth `depth` along Z in meters (1.2..6.0)")
-	fs.Float64Var(&height, "height", mgrdsDefaultHeight, "booth `height` along Y in meters (2.1..5.0)")
-	fs.Float64Var(&open, "open", mgrdsDefaultOpen, "sliding pass window and hinged entrance door opening `fraction` in [0.0, 1.0]")
-	fs.BoolVar(&lit, "lit", mgrdsDefaultLit, "enable glowing interior lamp, exterior security lights, and rooftop beacon/searchlight")
-	fs.Int64Var(&seed, "seed", mgrdsDefaultSeed, "deterministic PRNG `seed` for sandbag, rooftop fixture, and interior prop variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mgrdsOnly are the flags that only those presets read.
+var mgrdsOnly = []string{"width", "depth", "height", "open"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh guardshack takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh guardshack needs -o <output.glb>")
-		}
+// mgrdsFlags are those presets' own flags.
+type mgrdsFlags struct {
+	width  float64
+	depth  float64
+	height float64
+	open   float64
+}
 
-		opts, err := mgrdsNormalizeOptions(mgrdsOptions{
-			Style:    style,
-			Material: material,
-			Width:    width,
-			Depth:    depth,
-			Height:   height,
-			Open:     open,
-			Lit:      lit,
-			Seed:     seed,
-		})
-		if err != nil {
-			return clikit.Usagef("%v", err)
-		}
+func (f *mgrdsFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.width, "width", mgrdsDefaultWidth, "with -preset modern, concrete-checkpoint or vintage, booth `width` along X in meters (1.4..8.0)")
+	fs.Float64Var(&f.depth, "depth", mgrdsDefaultDepth, "with -preset modern, concrete-checkpoint or vintage, booth `depth` along Z in meters (1.2..6.0)")
+	fs.Float64Var(&f.height, "height", mgrdsDefaultHeight, "with -preset modern, concrete-checkpoint or vintage, booth `height` along Y in meters (2.1..5.0)")
+	fs.Float64Var(&f.open, "open", mgrdsDefaultOpen, "with -preset modern, concrete-checkpoint or vintage, sliding pass window and hinged entrance door opening `fraction` in [0.0, 1.0]")
+}
 
-		rep, err := mgrdsWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
+// mgrdsArgs are the guard booth flags those presets read besides their own.
+type mgrdsArgs struct {
+	preset string
+	finish string
+	lit    bool
+	seed   int64
+	out    string
+	asJSON bool
+	flags  mgrdsFlags
+}
 
-		doc := mgrdsResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshguardshack"},
-			mgrdsReport: rep,
+// mgrdsRun builds -preset modern, concrete-checkpoint or vintage with that builder's own defaults for the flags left unset: the style's own cladding, -lit and -seed 1; -finish takes aluminum, concrete, timber, steel or weathered with them.
+func mgrdsRun(a *clikit.IO, set map[string]bool, v mgrdsArgs) error {
+	for _, name := range []string{"scale", "gate", "gate-open"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, %.2fx%.2fx%.2fm, open=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Lit,
-				rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	material := ""
+	if set["finish"] {
+		material = v.finish
+	}
+	lit := mgrdsDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := mgrdsDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts, err := mgrdsNormalizeOptions(mgrdsOptions{
+		Style:    mgrdsPresets[v.preset],
+		Material: material,
+		Width:    v.flags.width,
+		Depth:    v.flags.depth,
+		Height:   v.flags.height,
+		Open:     v.flags.open,
+		Lit:      lit,
+		Seed:     seed,
+	})
+	if err != nil {
+		return clikit.Usagef("%v", err)
+	}
+
+	rep, err := mgrdsWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mgrdsResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshguardbooth"},
+		mgrdsReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, %.2fx%.2fx%.2fm, open=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Lit,
+			rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mgrdsNormalizeOptions(opts mgrdsOptions) (mgrdsOptions, error) {
