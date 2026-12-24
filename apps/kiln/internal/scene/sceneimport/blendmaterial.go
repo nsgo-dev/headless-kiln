@@ -32,7 +32,12 @@ func (bi *blendImport) shader(m *blend.Material) *blendshader.Shader {
 		return sh
 	}
 	opts := bi.shaderOptions(m)
-	opts.Warn = func(kind, detail string) { bi.bd.drop(kind, m.Name, detail+keepBlendGLTF) }
+	opts.Warn = func(kind, detail string) {
+		if kind != blendshader.KindClamp {
+			detail += keepBlendGLTF
+		}
+		bi.bd.drop(kind, m.Name, detail)
+	}
 	sh := blendshader.Compile(m, opts)
 	bi.shaders[m] = sh
 	return sh
@@ -137,7 +142,8 @@ func (bi *blendImport) addMaterial(key blendMatKey, m scenemodel.Material) int {
 func viewportMaterial(m *blend.Material) scenemodel.Material {
 	out := scenemodel.Material{Name: m.Name, NormalScale: 1, OcclusionStrength: 1, DoubleSided: m.DoubleSided}
 	c := m.BaseColor
-	out.BaseColor = math3d.Vec4{X: c[0], Y: c[1], Z: c[2], W: c[3]}
+	// A driver may take the viewport colour outside the [0, 1] glTF allows.
+	out.BaseColor = math3d.Vec4{X: clamp32(c[0]), Y: clamp32(c[1]), Z: clamp32(c[2]), W: clamp32(c[3])}
 	out.Metallic, out.Roughness = clamp32(m.Metallic), clamp32(m.Roughness)
 	if c[3] < 1 {
 		out.AlphaMode = render3d.AlphaBlend
