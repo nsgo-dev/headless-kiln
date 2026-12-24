@@ -1,7 +1,6 @@
-package texch
+package texd
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -27,11 +26,8 @@ const (
 
 var tchkpxStyles = []string{"steel", "aluminum", "rusted"}
 
-var TexcheckerplateCommand = &clikit.Command{
-	Name:    "texcheckerplate",
-	Summary: "Synthesize seamless procedural industrial diamond-tread steel, 5-bar brushed aluminum, and rusted catwalk checker plate PBR textures",
-	Define:  tchkpxDefine,
-}
+// txdmCheckerplatePresets maps the -preset values of gen tex diamond that draw what kiln gen tex checkerplate drew, before it was merged into diamond, to that command's -style values.
+var txdmCheckerplatePresets = map[string]string{"gunmetal-deck": "steel", "mirror-fivebar": "aluminum", "rusted-catwalk": "rusted"}
 
 type tchkpxResult struct {
 	clikit.Result
@@ -97,133 +93,101 @@ type tchkpxLugSample struct {
 	anisoY    float64
 }
 
-func tchkpxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+// tchkpxRun draws the checker plates of the -preset values in txdmCheckerplatePresets, the generator kiln gen tex checkerplate ran before it was merged into diamond: -cells and -wear take its defaults when unset, and -tint takes #RRGGBB or #RGB.
+func tchkpxRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
+	if set["relief"] {
+		return clikit.Usagef("-relief does not apply to -preset %s", v.preset)
+	}
+	outDir, size, repeat, tint, wear, seed, asJSON := v.out, v.size, v.cells, v.tint, v.wear, v.seed, v.asJSON
+	if !set["cells"] {
+		repeat = tchkpxDefaultRepeat
+	}
+	if !set["wear"] {
+		wear = tchkpxDefaultWear
+	}
+	style := txdmCheckerplatePresets[v.preset]
+	if size < tchkpxMinSize || size > tchkpxMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tchkpxMinSize, tchkpxMaxSize, size)
+	}
+	if repeat < tchkpxMinRepeat || repeat > tchkpxMaxRepeat {
+		return clikit.Usagef("-cells must be between %d and %d with -preset %s, got %d", tchkpxMinRepeat, tchkpxMaxRepeat, v.preset, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
+		return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
+	}
+
+	tint = strings.TrimSpace(tint)
 	var (
-		outDir string
-		style  string
-		size   int
-		repeat int
-		tint   string
-		wear   float64
-		seed   int64
-		asJSON bool
+		hasTint bool
+		tintRGB tchkpxRGB
 	)
-
-	fs.StringVar(&outDir, "o", "", "output `directory` (or .png base path) for PBR PNG maps (required)")
-	fs.StringVar(&style, "style", "steel", "checker plate `style` ("+strings.Join(tchkpxStyles, ", ")+")")
-	fs.IntVar(&size, "size", tchkpxDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tchkpxMinSize, tchkpxMaxSize))
-	fs.IntVar(&repeat, "repeat", tchkpxDefaultRepeat, fmt.Sprintf("checker pattern `repeats` per tile (%d..%d)", tchkpxMinRepeat, tchkpxMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex base metal tint override")
-	fs.Float64Var(&wear, "wear", tchkpxDefaultWear, "surface `wear`, boot scuffs, grime, and rust factor (0..1)")
-	fs.Int64Var(&seed, "seed", tchkpxDefaultSeed, "deterministic integer `seed` for mill-scale, scuffs, and rust")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex checkerplate takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clikit.Usagef("gen tex checkerplate requires -o <dir>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !tchkpxContains(tchkpxStyles, style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tchkpxStyles, ", "), style)
-		}
-
-		if size < tchkpxMinSize || size > tchkpxMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tchkpxMinSize, tchkpxMaxSize, size)
-		}
-		if repeat < tchkpxMinRepeat || repeat > tchkpxMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tchkpxMinRepeat, tchkpxMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
-		}
-
-		tint = strings.TrimSpace(tint)
-		var (
-			hasTint bool
-			tintRGB tchkpxRGB
-		)
-		if tint != "" {
-			parsed, normHex, err := tchkpxParseHexColor(tint)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			hasTint = true
-			tintRGB = parsed
-			tint = normHex
-		}
-
-		opts := tchkpxOptions{
-			Size:    size,
-			Style:   style,
-			Repeat:  repeat,
-			Tint:    tint,
-			HasTint: hasTint,
-			TintRGB: tintRGB,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		maps := tchkpxSynthesize(opts)
-		paths, err := tchkpxResolvePaths(outDir)
+	if tint != "" {
+		parsed, normHex, err := tchkpxParseHexColor(tint)
 		if err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+		hasTint = true
+		tintRGB = parsed
+		tint = normHex
+	}
+
+	opts := tchkpxOptions{
+		Size:    size,
+		Style:   style,
+		Repeat:  repeat,
+		Tint:    tint,
+		HasTint: hasTint,
+		TintRGB: tintRGB,
+		Wear:    wear,
+		Seed:    seed,
+	}
+
+	maps := tchkpxSynthesize(opts)
+	paths, err := tchkpxResolvePaths(outDir)
+	if err != nil {
+		return err
+	}
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{paths.albedo, maps.Albedo},
+		{paths.normal, maps.Normal},
+		{paths.roughness, maps.Roughness},
+		{paths.ao, maps.AO},
+		{paths.height, maps.Height},
+	}
+	for _, item := range toWrite {
+		if err := tchkpxWritePNG(item.path, item.img); err != nil {
 			return err
 		}
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{paths.albedo, maps.Albedo},
-			{paths.normal, maps.Normal},
-			{paths.roughness, maps.Roughness},
-			{paths.ao, maps.AO},
-			{paths.height, maps.Height},
-		}
-		for _, item := range toWrite {
-			if err := tchkpxWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tchkpxResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texcheckerplate"},
-			Out:              outDir,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
-}
 
-func tchkpxContains(list []string, val string) bool {
-	for _, v := range list {
-		if v == val {
-			return true
-		}
+	doc := tchkpxResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texdiamond"},
+		Out:              outDir,
+		Albedo:           paths.albedo,
+		Normal:           paths.normal,
+		Roughness:        paths.roughness,
+		AO:               paths.ao,
+		Height:           paths.height,
+		Size:             opts.Size,
+		Style:            opts.Style,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		MeanRoughness:    maps.MeanRoughness,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
-	return false
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tchkpxParseHexColor(raw string) (tchkpxRGB, string, error) {

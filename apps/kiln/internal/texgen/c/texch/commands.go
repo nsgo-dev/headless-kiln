@@ -9,8 +9,6 @@ var Generators = []*clikit.Command{
 	TexchainlinkfenceCommand,
 	TexchainmailCommand,
 	TexcheckerCommand,
-	TexcheckerplateCommand,
-	TexcheckplateCommand,
 	TexchevronCommand,
 }
 

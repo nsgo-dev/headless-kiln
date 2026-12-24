@@ -115,8 +115,20 @@ func txdmParsePreset(raw string) (txdmPreset, error) {
 	case txdmPresetAluminum, txdmPresetSteel, txdmPresetRusted, txdmPresetPainted, txdmPresetRubber, txdmPresetFivebar:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown gen tex diamond preset %q (want %s)", raw, strings.Join(txdmListPresets(), ", "))
+		return "", fmt.Errorf("unknown gen tex diamond preset %q (want %s)", raw, strings.Join(append(txdmListPresets(), txdmMergedPresets...), ", "))
 	}
+}
+
+// txdmMergedPresets are the -preset values that draw the plates of kiln gen tex checkerplate and checkplate, merged into diamond, in the order of their styles there.
+var txdmMergedPresets = []string{"gunmetal-deck", "mirror-fivebar", "rusted-catwalk", "teardrop", "fivebar-checker", "studded"}
+
+// txdmMergedArgs are the diamond flags the merged checker plate and tread plate presets read.
+type txdmMergedArgs struct {
+	preset, out, tint string
+	size, cells       int
+	wear              float64
+	seed              int64
+	asJSON            bool
 }
 
 func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -128,16 +140,18 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		wear      float64
 		relief    float64
 		seed      int64
+		tint      string
 		asJSON    bool
 	)
 
 	fs.StringVar(&outPath, "o", "", "output directory, file prefix, or albedo PNG `path` for synthesized PBR maps (required)")
-	fs.StringVar(&presetStr, "preset", string(txdmPresetAluminum), "diamond-plate material `preset` ("+strings.Join(txdmListPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "preset", string(txdmPresetAluminum), "diamond-plate material `preset` ("+strings.Join(txdmListPresets(), ", ")+"), or a plate with -tint and without -relief: gunmetal-deck (heavy rolled-steel diamond tread), mirror-fivebar (brushed silver five-bar), rusted-catwalk (rust-pooled catwalk), teardrop (raised teardrop tread), fivebar-checker (five-bar checker plate) or studded (round studs with drain rings)")
 	fs.IntVar(&size, "size", txdmDefaultSize, fmt.Sprintf("square texture resolution `pixels` (%d..%d)", txdmMinSize, txdmMaxSize))
-	fs.IntVar(&cells, "cells", txdmDefaultCells, fmt.Sprintf("periodic tread cell repeat `count` per tile (%d..%d)", txdmMinCells, txdmMaxCells))
-	fs.Float64Var(&wear, "wear", txdmDefaultWear, fmt.Sprintf("crest polish, paint-chip, grime, and rust `contrast` (%g..%g)", txdmMinWear, txdmMaxWear))
+	fs.IntVar(&cells, "cells", txdmDefaultCells, fmt.Sprintf("periodic tread cell repeat `count` per tile (%d..%d; with -preset gunmetal-deck, mirror-fivebar or rusted-catwalk %d by default and %d..%d, with teardrop, fivebar-checker or studded %d..%d)", txdmMinCells, txdmMaxCells, tchkpxDefaultRepeat, tchkpxMinRepeat, tchkpxMaxRepeat, tchkpMinRepeat, tchkpMaxRepeat))
+	fs.Float64Var(&wear, "wear", txdmDefaultWear, fmt.Sprintf("crest polish, paint-chip, grime, and rust `contrast` (%g..%g; %g by default with the merged plate presets)", txdmMinWear, txdmMaxWear, tchkpxDefaultWear))
 	fs.Float64Var(&relief, "relief", txdmDefaultRelief, fmt.Sprintf("normal map bump depth and height `relief` (%g..%g)", txdmMinRelief, txdmMaxRelief))
 	fs.Int64Var(&seed, "seed", txdmDefaultSeed, "deterministic integer `seed` for scratches, grain, and weathering")
+	fs.StringVar(&tint, "tint", "", "with the merged plate presets, optional metal `tint`: #RRGGBB, #RGB with gunmetal-deck, mirror-fivebar or rusted-catwalk, or with teardrop, fivebar-checker or studded one of steel, aluminum, gunmetal, galvanized, safety-yellow, oxide")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -147,6 +161,21 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
 			return clikit.Usagef("gen tex diamond requires -o <path>")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		merged := txdmMergedArgs{
+			preset: strings.ToLower(strings.TrimSpace(presetStr)), out: outPath, tint: tint,
+			size: size, cells: cells, wear: wear, seed: seed, asJSON: asJSON,
+		}
+		if _, ok := txdmCheckerplatePresets[merged.preset]; ok {
+			return tchkpxRun(a, set, merged)
+		}
+		if _, ok := txdmCheckplatePresets[merged.preset]; ok {
+			return tchkpRun(a, set, merged)
+		}
+		if set["tint"] {
+			return clikit.Usagef("-tint applies to -preset %s only", strings.Join(txdmMergedPresets, ", "))
 		}
 		preset, err := txdmParsePreset(presetStr)
 		if err != nil {

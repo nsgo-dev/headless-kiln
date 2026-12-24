@@ -1,4 +1,4 @@
-package texch
+package texd
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func TestTexCheckPlateCLIAllStylesAndMaps(t *testing.T) {
+func TestTexDiamondCheckPlateCLIAllStylesAndMaps(t *testing.T) {
 	dir := t.TempDir()
 	lumaByStyle := make(map[string]float64, len(tchkpStyles))
 
@@ -21,11 +21,11 @@ func TestTexCheckPlateCLIAllStylesAndMaps(t *testing.T) {
 			prefix := filepath.Join(dir, "plate_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "checkplate",
+				"gen", "tex", "diamond", "-preset", "teardrop",
 				"-o", prefix,
-				"-style", style,
+				"-preset", tchkpPresetFor(style),
 				"-size", "64",
-				"-repeat", "4",
+				"-cells", "4",
 				"-wear", "0.35",
 				"-seed", "101",
 				"-json",
@@ -108,7 +108,7 @@ func TestTexCheckPlateCLIAllStylesAndMaps(t *testing.T) {
 	}
 }
 
-func TestTexCheckPlateSeamlessTiling(t *testing.T) {
+func TestTexDiamondCheckPlateSeamlessTiling(t *testing.T) {
 	// Verify both odd and even repeat counts wrap seamlessly across all 5 maps.
 	for _, style := range tchkpStyles {
 		for _, rep := range []int{3, 4} {
@@ -145,7 +145,7 @@ func TestTexCheckPlateSeamlessTiling(t *testing.T) {
 	}
 }
 
-func TestTexCheckPlateDeterminismAndSeedVariation(t *testing.T) {
+func TestTexDiamondCheckPlateDeterminismAndSeedVariation(t *testing.T) {
 	dir1 := filepath.Join(t.TempDir(), "run1")
 	dir2 := filepath.Join(t.TempDir(), "run2")
 	dir3 := filepath.Join(t.TempDir(), "run3")
@@ -153,11 +153,11 @@ func TestTexCheckPlateDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir string, seed string) tchkpPaths {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "checkplate",
+			"gen", "tex", "diamond", "-preset", "teardrop",
 			"-o", outDir + string(os.PathSeparator),
-			"-style", "diamond",
+			"-preset", tchkpPresetFor("diamond"),
 			"-size", "64",
-			"-repeat", "4",
+			"-cells", "4",
 			"-wear", "0.45",
 			"-seed", seed,
 			"-json",
@@ -205,7 +205,7 @@ func TestTexCheckPlateDeterminismAndSeedVariation(t *testing.T) {
 	}
 }
 
-func TestTexCheckPlateTintWearAndOutputModes(t *testing.T) {
+func TestTexDiamondCheckPlateTintWearAndOutputModes(t *testing.T) {
 	// Named tint and hex tint influence albedo channels.
 	yellowTint, _, _, err := tchkpParseTint("safety-yellow")
 	if err != nil {
@@ -244,11 +244,11 @@ func TestTexCheckPlateTintWearAndOutputModes(t *testing.T) {
 	pngPrefix := filepath.Join(dir, "catwalk.png")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "checkplate",
+		"gen", "tex", "diamond", "-preset", "teardrop",
 		"-o", pngPrefix,
-		"-style", "fivebar",
+		"-preset", tchkpPresetFor("fivebar"),
 		"-size", "32",
-		"-repeat", "2",
+		"-cells", "2",
 		"-tint", "#336699",
 		"-wear", "0.25",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -265,20 +265,20 @@ func TestTexCheckPlateTintWearAndOutputModes(t *testing.T) {
 	}
 }
 
-func TestTexCheckPlateCLIValidationErrors(t *testing.T) {
+func TestTexDiamondCheckPlateCLIValidationErrors(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "plate")
 	cases := [][]string{
-		{"gen", "tex", "checkplate"},
-		{"gen", "tex", "checkplate", "-o", out, "extra-arg"},
-		{"gen", "tex", "checkplate", "-o", out, "-style", "unknown"},
-		{"gen", "tex", "checkplate", "-o", out, "-size", "8"},
-		{"gen", "tex", "checkplate", "-o", out, "-size", "8192"},
-		{"gen", "tex", "checkplate", "-o", out, "-repeat", "0"},
-		{"gen", "tex", "checkplate", "-o", out, "-repeat", "128"},
-		{"gen", "tex", "checkplate", "-o", out, "-wear", "-0.1"},
-		{"gen", "tex", "checkplate", "-o", out, "-wear", "1.5"},
-		{"gen", "tex", "checkplate", "-o", out, "-tint", "not-a-color"},
-		{"gen", "tex", "checkplate", "-o", out, "-tint", "#ZZZZZZ"},
+		{"gen", "tex", "diamond", "-preset", "teardrop"},
+		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "extra-arg"},
+		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-preset", tchkpPresetFor("unknown")},
+		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-size", "8"},
+		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-size", "8192"},
+		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-cells", "0"},
+		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-cells", "128"},
+		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-wear", "-0.1"},
+		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-wear", "1.5"},
+		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-tint", "not-a-color"},
+		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-tint", "#ZZZZZZ"},
 	}
 
 	for _, args := range cases {
@@ -335,4 +335,29 @@ func tchkpGrayEdgeDiff(img *image.Gray) float64 {
 		count++
 	}
 	return sum / (float64(count) * 255.0)
+}
+
+// tchkpPresetFor returns the gen tex diamond -preset that draws kiln gen tex checkplate's -style style, or style itself when there is none.
+func tchkpPresetFor(style string) string {
+	for preset, s := range txdmCheckplatePresets {
+		if s == style {
+			return preset
+		}
+	}
+	return style
+}
+
+func TestTexDiamondMergedPresetFlags(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "plate")
+	for _, args := range [][]string{
+		{"gen", "tex", "diamond", "-o", out, "-preset", "steel", "-tint", "#336699"},
+		{"gen", "tex", "diamond", "-o", out, "-preset", "studded", "-relief", "1.5"},
+		{"gen", "tex", "diamond", "-o", out, "-preset", "rusted-catwalk", "-relief", "0.5"},
+		{"gen", "tex", "diamond", "-o", out, "-preset", "mirror-fivebar", "-tint", "steel"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
 }
