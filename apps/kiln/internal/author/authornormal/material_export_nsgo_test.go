@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcrowd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -45,7 +46,7 @@ func matxNSGoGLB(t *testing.T, dir string) string {
 	}, map[string]any{
 		"extensionsUsed": []string{"KHR_materials_unlit", "KHR_materials_emissive_strength", "KHR_materials_transmission", "KHR_materials_ior", "KHR_materials_clearcoat", "KHR_materials_sheen", "KHR_materials_diffuse_transmission", "KHR_materials_volume", "KHR_materials_anisotropy", "KHR_texture_transform"},
 		"samplers":       []any{map[string]any{"wrapS": 33071, "wrapT": 33071}},
-		"textures":       []any{map[string]any{"source": 0}, map[string]any{"source": 1}, map[string]any{"source": 2}, map[string]any{"source": 3}, map[string]any{"source": 4, "sampler": 0}, map[string]any{"source": 5}, map[string]any{"source": 6}},
+		"textures":       []any{map[string]any{"source": 0}, map[string]any{"source": 1}, map[string]any{"source": 2}, map[string]any{"source": 3}, map[string]any{"source": 4, "sampler": 0}, map[string]any{"source": 5}, map[string]any{"source": 6}, map[string]any{"source": 2, "sampler": 0}},
 		"materials": []any{
 			map[string]any{"name": "body", "pbrMetallicRoughness": map[string]any{"baseColorTexture": ref(0), "metallicRoughnessTexture": ref(2), "metallicFactor": 0.9, "roughnessFactor": 0.6}, "normalTexture": map[string]any{"index": 1, "scale": 0.8}, "occlusionTexture": ref(2), "emissiveTexture": ref(3), "emissiveFactor": []float64{1, 0.5, 0.25}},
 			map[string]any{"name": "lamp", "emissiveFactor": []float64{1, 0.5, 0}, "extensions": map[string]any{"KHR_materials_emissive_strength": map[string]any{"emissiveStrength": 4}}},
@@ -61,6 +62,11 @@ func matxNSGoGLB(t *testing.T, dir string) string {
 			map[string]any{"name": "wax", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float64{0.9, 0.8, 0.6, 1}, "metallicFactor": 0, "roughnessFactor": 0.5}, "extensions": map[string]any{
 				"KHR_materials_diffuse_transmission": map[string]any{"diffuseTransmissionFactor": 0.6, "diffuseTransmissionColorFactor": []float64{1, 0.5, 0.3}},
 				"KHR_materials_volume":               map[string]any{"thicknessFactor": 0.01, "attenuationDistance": 0.002, "attenuationColor": []float64{0.8, 0.3, 0.1}},
+			}},
+			map[string]any{"name": "paint", "pbrMetallicRoughness": map[string]any{"baseColorTexture": ref(0)}, "extensions": map[string]any{
+				"KHR_materials_clearcoat":    map[string]any{"clearcoatFactor": 1, "clearcoatTexture": ref(7), "clearcoatRoughnessTexture": ref(2), "clearcoatNormalTexture": ref(1)},
+				"KHR_materials_transmission": map[string]any{"transmissionFactor": 0.5, "transmissionTexture": ref(5)},
+				"KHR_materials_sheen":        map[string]any{"sheenColorFactor": []float64{1, 1, 1}, "sheenColorTexture": ref(0), "sheenRoughnessTexture": ref(2)},
 			}},
 			map[string]any{"name": "flat", "alphaMode": "BLEND", "pbrMetallicRoughness": map[string]any{"baseColorTexture": ref(0)}, "extensions": map[string]any{"KHR_materials_unlit": map[string]any{}}},
 			map[string]any{"name": "ink", "extras": map[string]any{scenefbx.ToonExtrasKey: matxNSGoLook}, "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float64{0.8, 0.3, 0.2, 1}, "metallicFactor": 0}},
@@ -128,16 +134,14 @@ func TestExportMaterialsNSGo(t *testing.T) {
 		t.Errorf("body emission %+v draws %v", rm.EmissiveMap, sm.Emissive)
 	}
 
-	// lamp: an emission brighter than 1 rides on a white map at its brightest channel's strength.
+	// lamp: an emission brighter than 1 is its colour at its brightest channel's emissiveStrength, without a map.
 	lamp := matxAsset(t, rep, "lamp", MatExportNSGo)
 	rm, sm = matxNSGoLoad(t, out, lamp)
-	if rm.EmissiveMap == nil || rm.EmissiveMap.Strength == nil || *rm.EmissiveMap.Strength != 4 || matxPixel00(t, filepath.Join(out, filepath.FromSlash(tex(lamp, "emissiveMap")))) != (color.NRGBA{255, 255, 255, 255}) {
-		t.Errorf("lamp emission %+v", rm.EmissiveMap)
+	if rm.EmissiveMap != nil || rm.EmissiveStrength == nil || *rm.EmissiveStrength != 4 || tex(lamp, "emissiveMap") != "" {
+		t.Errorf("lamp emission %v, map %+v", rm.EmissiveStrength, rm.EmissiveMap)
 	}
-	if rm.EmissiveMap != nil && rm.EmissiveMap.Strength != nil {
-		if e := sm.Emissive.Scale(*rm.EmissiveMap.Strength); math.Abs(float64(e.X)-4) > 1e-3 || math.Abs(float64(e.Y)-2) > 0.02 || e.Z != 0 {
-			t.Errorf("lamp draws emission %v, want (4, 2, 0)", e)
-		}
+	if e := sm.Emissive; math.Abs(float64(e.X)-4) > 1e-3 || math.Abs(float64(e.Y)-2) > 0.02 || e.Z != 0 {
+		t.Errorf("lamp draws emission %v, want (4, 2, 0)", e)
 	}
 
 	// leaves: cutout at the glTF cutoff, double-sided, clamped and transformed as the texture is.
@@ -160,6 +164,22 @@ func TestExportMaterialsNSGo(t *testing.T) {
 	}
 	if sm.Transmission != 0.9 || sm.IOR != 1.45 || sm.Clearcoat != 0.3 || sm.ClearcoatRoughness != 0.2 || sm.Sheen.Roughness != 0.3 || !near8(sm.Sheen.Color[0], 0.5) || !near8(sm.Sheen.Color[2], 1) || sm.Anisotropy.Strength != 0.6 || sm.Anisotropy.Rotation != 0.5 {
 		t.Errorf("glass draws %+v", sm)
+	}
+
+	// paint: its clear coat, transmission and sheen maps, the clamped clear coat map clamping on its own under the repeating base colour.
+	paint := matxAsset(t, rep, "paint", MatExportNSGo)
+	rm, _ = matxNSGoLoad(t, out, paint)
+	for _, c := range []struct {
+		prop  string
+		m     *resource.TextureMap
+		clamp bool
+	}{{"clearcoatMap", rm.ClearcoatMap, true}, {"clearcoatRoughnessMap", rm.ClearcoatRoughnessMap, false}, {"transmissionMap", rm.TransmissionMap, false}, {"sheen.colorMap", rm.Sheen.ColorMap, false}, {"sheen.roughnessMap", rm.Sheen.RoughnessMap, false}} {
+		if c.m == nil || c.m.Texture != tex(paint, c.prop) || (c.m.Repeat != nil) != c.clamp || c.clamp && *c.m.Repeat {
+			t.Errorf("paint %s = %+v, want clamped %t", c.prop, c.m, c.clamp)
+		}
+	}
+	if rm.Repeat != nil {
+		t.Errorf("paint repeat %v, want the default", *rm.Repeat)
 	}
 
 	// wax: diffuse transmission is subsurface scattering at the volume's attenuation distance, as NSGo Game's glTF loader reads it.
@@ -186,7 +206,7 @@ func TestExportMaterialsNSGo(t *testing.T) {
 	if !ok {
 		t.Fatal("the ink look does not parse")
 	}
-	if ink.Shader != "toon" || !matxDrawsLook(sm, look) || rm.Outline == nil || rm.Outline.Width != 3 || rm.Outline.WidthVertexChannel != "a" || rm.Toon.ShadowColor != "#806080" || rm.Toon.Specular != "#ffeecc" {
+	if ink.Shader != "toon" || !matxDrawsLook(sm, look) || rm.Outline == nil || rm.Outline.Width != 3 || rm.Outline.WidthVertexChannel != "a" || rm.Toon.ShadowColor != "#806080" || rm.Toon.Specular != "#ffeecc" || rm.Toon.RimColor != "#ff8800" || sm.Toon.CelRimColor == (math3d.Vec3{}) {
 		t.Errorf("ink = %+v outline %+v, draws %+v", rm.Toon, rm.Outline, sm.Toon)
 	}
 	if !near8(sm.BaseColor.X, 0.8) || !near8(sm.BaseColor.Y, 0.3) || !near8(sm.BaseColor.Z, 0.2) {
@@ -203,26 +223,11 @@ func TestExportMaterialsNSGo(t *testing.T) {
 		t.Errorf("face draws %+v", sm.Toon)
 	}
 
-	for _, want := range []string{"nsgo: ink: NSGo Game's toon shading has no ramp or rim colour", "nsgo: a scene object's material replaces every material of its model"} {
+	for _, want := range []string{"nsgo: a scene object's material replaces every material of its model", "nsgo: paint: NSGo Game's material file has no clear coat normal map"} {
 		if !slices.ContainsFunc(rep.Notes, func(n string) bool { return strings.HasPrefix(n, want) }) {
 			t.Errorf("notes lack %q: %q", want, rep.Notes)
 		}
 	}
-}
-
-// matxPixel00 is the top-left pixel of a PNG.
-func matxPixel00(t *testing.T, path string) color.NRGBA {
-	t.Helper()
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	img, err := png.Decode(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return color.NRGBAModel.Convert(img.At(0, 0)).(color.NRGBA)
 }
 
 // matxDrawsLook reports whether m shades as Kiln draws l, its colours within float rounding of the sRGB conversions: scenefbx and scenemodel each convert the hex colours.
@@ -241,13 +246,13 @@ func matxDrawsLook(m scenemodel.Material, l scenefbx.ToonLook) bool {
 	if (a.Threshold == nil) != (w.Threshold == nil) || a.Threshold != nil && *a.Threshold != *w.Threshold {
 		return false
 	}
-	if !vec([]float32{a.ShadowColor.X, a.ShadowColor.Y, a.ShadowColor.Z, a.Specular.X, a.Specular.Y, a.Specular.Z}, []float32{w.ShadowColor.X, w.ShadowColor.Y, w.ShadowColor.Z, w.Specular.X, w.Specular.Y, w.Specular.Z}) {
+	if !vec([]float32{a.ShadowColor.X, a.ShadowColor.Y, a.ShadowColor.Z, a.Specular.X, a.Specular.Y, a.Specular.Z, a.CelRimColor.X, a.CelRimColor.Y, a.CelRimColor.Z}, []float32{w.ShadowColor.X, w.ShadowColor.Y, w.ShadowColor.Z, w.Specular.X, w.Specular.Y, w.Specular.Z, w.CelRimColor.X, w.CelRimColor.Y, w.CelRimColor.Z}) {
 		return false
 	}
 	if !vec([]float32{m.OutlineColor.X, m.OutlineColor.Y, m.OutlineColor.Z, m.OutlineColor.W}, []float32{want.OutlineColor.X, want.OutlineColor.Y, want.OutlineColor.Z, want.OutlineColor.W}) {
 		return false
 	}
-	a.Threshold, w.Threshold, a.ShadowColor, a.Specular = nil, nil, w.ShadowColor, w.Specular
+	a.Threshold, w.Threshold, a.ShadowColor, a.Specular, a.CelRimColor = nil, nil, w.ShadowColor, w.Specular, w.CelRimColor
 	return m.Shading == want.Shading && a == w && m.OutlineWidth == want.OutlineWidth && m.OutlineScreen == want.OutlineScreen && m.OutlineWidthSource == want.OutlineWidthSource
 }
 
@@ -269,7 +274,7 @@ func TestExportMaterialsNSGoToon(t *testing.T) {
 	if rm.Toon.Bands != 2 || *rm.Toon.Threshold != 0.1 || rm.Toon.Rim != 0.4 || rm.Toon.ShadowColor != "#806080" || rm.Outline == nil || rm.Outline.Width != 3 || rm.Outline.Color != "#203040" {
 		t.Errorf("hair = %+v outline %+v", rm.Toon, rm.Outline)
 	}
-	const rampNote = "nsgo: NSGo Game's toon shading has no ramp texture or rim LUT"
+	const rampNote = "nsgo: NSGo Game's toon rim follows the view alone"
 	if !slices.ContainsFunc(rep.Notes, func(n string) bool { return strings.HasPrefix(n, rampNote) }) {
 		t.Errorf("notes lack the toon pack's ramp: %q", rep.Notes)
 	}

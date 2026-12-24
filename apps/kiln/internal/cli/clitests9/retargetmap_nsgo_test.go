@@ -144,7 +144,7 @@ func TestRetargetmapBoneMapCutscene(t *testing.T) {
 	}
 }
 
-// TestRetargetmapBoneMapRename holds that -map-out with -to names the renamed model's bones, that the shoulders and toes become chains, and that a map file that is not YAML is refused.
+// TestRetargetmapBoneMapRename holds that -map-out with -to names the renamed model's bones, that the shoulders and toes take their optional roles, and that a map file that is not YAML is refused.
 func TestRetargetmapBoneMapRename(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "mixamo.glb")
@@ -153,15 +153,13 @@ func TestRetargetmapBoneMapRename(t *testing.T) {
 	if len(res.BoneMapMissing) != 0 {
 		t.Errorf("boneMapMissingRoles = %v, want none", res.BoneMapMissing)
 	}
-	for role, bone := range map[string]string{"Hips": "pelvis", "Spine": "spine_01", "Chest": "spine_03", "LeftLowerArm": "lowerarm_l", "RightFoot": "foot_r"} {
+	for role, bone := range map[string]string{"Hips": "pelvis", "Spine": "spine_01", "Chest": "spine_03", "LeftLowerArm": "lowerarm_l", "RightFoot": "foot_r", "LeftShoulder": "clavicle_l", "RightToes": "ball_r"} {
 		if m.Bones[role] != bone {
 			t.Errorf("%s = %q, want %q", role, m.Bones[role], bone)
 		}
 	}
-	for chain, bone := range map[string]string{"LeftShoulder": "clavicle_l", "RightToes": "ball_r"} {
-		if !slices.Equal(m.Chains[chain], []string{bone}) {
-			t.Errorf("chain %s = %v, want [%s]", chain, m.Chains[chain], bone)
-		}
+	if len(m.Chains) != 0 {
+		t.Errorf("chains %v, want every bone under a role", m.Chains)
 	}
 	if code, _, stderr := clitest1.RunCapture(t, "retargetmap", in, "-map-out", filepath.Join(dir, "hero.json")); code != clicore.ExitUsage {
 		t.Errorf("-map-out hero.json: exit %d, want usage\n%s", code, stderr)

@@ -135,8 +135,14 @@ const dogToWolf = "pelvis=Hips,spine1=SpineLow,spine2=SpineHigh,neck=Neck,head=H
 // retargetPoses retargets the dog's trot onto the wolf through m and returns, per written key, both rigs' model-space joints.
 func retargetPoses(t *testing.T, m animcore.RetargetBoneMap, noScale bool) (src, dst *gltf.Document, rep animcore.RetargetReport, srcG, dstG [][]math3d.Transform, an []float32) {
 	t.Helper()
+	return retargetPosesWith(t, animcore.RetargetOptions{FPS: 10, BoneMap: &m, NoRootScale: noScale})
+}
+
+// retargetPosesWith is retargetPoses through the retarget options o.
+func retargetPosesWith(t *testing.T, o animcore.RetargetOptions) (src, dst *gltf.Document, rep animcore.RetargetReport, srcG, dstG [][]math3d.Transform, an []float32) {
+	t.Helper()
 	src, dst = dogRig(t), wolfRig(t)
-	anims, rep, err := animbvh.Retarget(src, dst, animcore.RetargetOptions{FPS: 10, BoneMap: &m, NoRootScale: noScale})
+	anims, rep, err := animbvh.Retarget(src, dst, o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,6 +231,43 @@ func TestRetargetBoneMapQuadruped(t *testing.T) {
 		if math.Abs(float64(ds.Dot(dd))) < 1-1e-4 {
 			t.Fatalf("key %d: hips turn %v, pelvis %v", k, dd, ds)
 		}
+	}
+}
+
+// TestRetargetQuadrupedProfileMaps retargets the dog onto the wolf through NSGo Game quadruped bone maps, as -from-map and -map take them: every mapped bone and the tail's tip point where the source's do.
+func TestRetargetQuadrupedProfileMaps(t *testing.T) {
+	quad := func(bones map[string]string, tail ...string) *anim3d.BoneMap {
+		return &anim3d.BoneMap{Type: "boneMap", Version: 1, Profile: anim3d.ProfileQuadruped, Bones: bones, Chains: map[string][]string{"Tail": tail}}
+	}
+	dog := quad(map[string]string{"Hips": "pelvis", "Spine": "spine1", "Chest": "spine2", "Neck": "neck", "Head": "head",
+		"FrontLeftUpperLeg": "fl_upper", "FrontLeftLowerLeg": "fl_lower", "FrontLeftFoot": "fl_paw", "FrontRightUpperLeg": "fr_upper", "FrontRightLowerLeg": "fr_lower", "FrontRightFoot": "fr_paw",
+		"HindLeftUpperLeg": "hl_upper", "HindLeftLowerLeg": "hl_lower", "HindLeftFoot": "hl_paw", "HindRightUpperLeg": "hr_upper", "HindRightLowerLeg": "hr_lower", "HindRightFoot": "hr_paw"}, "tail1", "tail2", "tail3")
+	wolf := quad(map[string]string{"Hips": "Hips", "Spine": "SpineLow", "Chest": "SpineHigh", "Neck": "Neck", "Head": "Head",
+		"FrontLeftUpperLeg": "FrontThighL", "FrontLeftLowerLeg": "FrontShinL", "FrontLeftFoot": "FrontFootL", "FrontRightUpperLeg": "FrontThighR", "FrontRightLowerLeg": "FrontShinR", "FrontRightFoot": "FrontFootR",
+		"HindLeftUpperLeg": "HindThighL", "HindLeftLowerLeg": "HindShinL", "HindLeftFoot": "HindFootL", "HindRightUpperLeg": "HindThighR", "HindRightLowerLeg": "HindShinR", "HindRightFoot": "HindFootR"}, "T1", "T2", "T3", "T4", "T5")
+	src, dst, rep, srcG, dstG, _ := retargetPosesWith(t, animcore.RetargetOptions{FPS: 10, SourceMap: dog, TargetMap: wolf})
+	if len(rep.Bones) != 17 || len(rep.Chains) != 1 || len(rep.Chains[0].Target) != 5 || len(rep.Dropped) != 0 {
+		t.Fatalf("report: %+v", rep)
+	}
+	for _, pair := range [][4]string{
+		{"spine1", "spine2", "SpineLow", "SpineHigh"},
+		{"fl_upper", "fl_lower", "FrontThighL", "FrontShinL"},
+		{"hr_lower", "hr_paw", "HindShinR", "HindFootR"},
+		{"tail3", "tail_end", "T5", "T5_end"},
+	} {
+		sa, sc := nodeIndex(t, src, pair[0]), nodeIndex(t, src, pair[1])
+		da, dc := nodeIndex(t, dst, pair[2]), nodeIndex(t, dst, pair[3])
+		for k := range srcG {
+			if d := dirOf(srcG[k], sa, sc).Dot(dirOf(dstG[k], da, dc)); d < 1-1e-4 {
+				t.Fatalf("key %d: %s points %v, %s points %v", k, pair[2], dirOf(dstG[k], da, dc), pair[0], dirOf(srcG[k], sa, sc))
+			}
+		}
+	}
+
+	// A target map of another profile is refused.
+	human := &anim3d.BoneMap{Type: "boneMap", Version: 1, Profile: anim3d.ProfileHumanoid, Bones: map[string]string{"Hips": "Hips"}}
+	if _, _, err := animbvh.Retarget(dogRig(t), wolfRig(t), animcore.RetargetOptions{FPS: 10, SourceMap: dog, TargetMap: human}); err == nil || !strings.Contains(err.Error(), "one profile") {
+		t.Fatalf("a humanoid target map under a quadruped source map: %v", err)
 	}
 }
 

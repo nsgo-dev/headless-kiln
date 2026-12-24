@@ -49,7 +49,7 @@ func (s *usdStage) writeMtlx(path string, g sceneexportmtlx.MtlxGraph) {
 	s.close()
 }
 
-// mtlxMaterial is material um in the MaterialX writer's terms, its maps written beside the layer as the preview surface writes them. NSGo Game's scenemodel.Material carries no KHR_materials_specular, clear coat texture or clear coat normal map, so a USD export writes no specular lobe and an untextured coat, where material -engine mtlx, reading the glTF, writes both: https://github.com/nsgo-dev/nsgo-game/issues/4088.
+// mtlxMaterial is material um in the MaterialX writer's terms, its maps written beside the layer as the preview surface writes them.
 func (s *usdStage) mtlxMaterial(um sceneexportusd.UsdMaterial) sceneexportmtlx.MtlxMaterial {
 	m := um.Mat
 	uv := m.UVTransform
@@ -87,6 +87,16 @@ func (s *usdStage) mtlxMaterial(um sceneexportusd.UsdMaterial) sceneexportmtlx.M
 	out.VertexColor = out.BaseColorTex == nil && um.Vc
 	if out.MetallicRoughnessTex == nil {
 		out.RoughnessTex = tex("roughness", m.RoughnessTexture)
+	}
+	if out.Coat > 0 {
+		out.CoatTex = tex("clearcoat", m.ClearcoatTexture)
+		out.CoatRoughnessTex = tex("clearcoatRoughness", m.ClearcoatRoughnessTexture)
+		out.CoatNormalTex, out.CoatNormalScale = tex("clearcoatNormal", m.ClearcoatNormalTexture), f(m.ClearcoatNormalScale)
+	}
+	if sp := m.Specular; sp.Enabled {
+		out.Specular, out.SpecularWeight = true, f(sp.Factor)
+		out.SpecularColor = [3]float64{f(sp.Color.X), f(sp.Color.Y), f(sp.Color.Z)}
+		out.SpecularTex, out.SpecularColorTex = tex("specular", m.SpecularTexture), tex("specularColor", m.SpecularColorTexture)
 	}
 	if out.SheenColor != [3]float64{} {
 		out.SheenColorTex = tex("sheenColor", m.SheenColorTexture)

@@ -3170,12 +3170,12 @@ kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <ri
 | `-clip names` |  | comma-separated source clip names (default every named clip); for a .bvh, the name its motion is written as (default the file's stem) |
 | `-fps second` | `30` | keyframes per second of the written clips |
 | `-from file` |  | source model file (.glb, .gltf, .fbx, .usda, .usdz, .dae or .blend, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture |
-| `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file |
+| `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file of the profile -map names; auto guesses it for that profile, else the humanoid |
 | `-hand-target target` | `source-relative` | with -ik hands, the target the hands keep hold of: source-relative moves the left hand to where the source's left hand is in its right hand's space, prop=\<joint> moves each hand not carrying the prop joint, which both models must have, to where the source's hand is in its space |
 | `-ik passes` |  | contact passes to run after retargeting with rigik's two-bone solver, comma-separated: feet pins each foot through the source's contacts to where the source foot stands, scaled by the hip scale; hands keeps the source's hand relationship given by -hand-target |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-contacts` |  | with -ik feet, write each foot contact's onset as a footstep\_l or footstep\_r clip event, unless the clip has one within 50 ms |
-| `-map file` | `auto` | target bone map: auto, or a boneMap YAML file mapping humanoid roles to the target's bones |
+| `-map file` | `auto` | target bone map: auto, or a boneMap YAML file mapping the roles of a bone profile (humanoid, quadruped or custom, as kiln rig -map-out writes) to the target's bones; auto guesses the profile -from-map names, else the humanoid |
 | `-no-root-scale` |  | move the root as far as the source's does instead of scaling its travel by the ratio of rest root heights |
 | `-o file` |  | output file (.glb): the target with the retargeted clips added (default \<target stem>.retargeted.glb) |
 | `-to file` |  | target rigged model file (.glb) |

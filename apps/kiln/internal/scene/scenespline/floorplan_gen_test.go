@@ -231,3 +231,23 @@ func TestFloorplanRectsMinus(t *testing.T) {
 		t.Fatalf("area %v, want 15", area)
 	}
 }
+
+// TestFloorplanNSGoLitWindowsUseEmissiveStrength holds the lit windows' material file to an emission brighter than 1 through emissiveStrength alone, with no emission map, as the .glb's emissive strength gives it.
+func TestFloorplanNSGoLitWindowsUseEmissiveStrength(t *testing.T) {
+	for seed := int64(1); seed <= 40; seed++ {
+		_, _, out, err := BuildFloorplanNSGo(FloorplanSpec{Shape: FloorplanShapeRect, Width: 8, Depth: 6, Floors: 1, Seed: seed}, "house")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, m := range out.Materials {
+			if m.EmissiveStrength == nil {
+				continue
+			}
+			if m.EmissiveMap != nil || *m.EmissiveStrength <= 1 || m.Emissive != m.BaseColor {
+				t.Fatalf("%s: emissive %v at strength %v with map %+v, want the base colour %v above 1 without a map", name, m.Emissive, *m.EmissiveStrength, m.EmissiveMap, m.BaseColor)
+			}
+			return
+		}
+	}
+	t.Fatal("no floorplan of 40 seeds has a lit window")
+}

@@ -42,12 +42,11 @@ func (x *matxExport) writeNSGo() ([]MatExportAsset, error) {
 		return nil, err
 	}
 	if len(x.materials) > 1 {
-		// importsettings' model.materials, which maps each glTF material name to a material file, is recorded but not applied by NSGo Game v0.7.0 (pkg/importsettings/importsettings.go:608), so a scene object takes one material file for its whole model (https://github.com/nsgo-dev/nsgo-game/issues/4233).
-		x.note("nsgo: a scene object's material replaces every material of its model, so give each material file to an object placing the mesh that uses it (modelMesh or modelNode), or lay one file's shading over the model's own materials with materialOverlay")
+		x.note("nsgo: a scene object's material replaces every material of its model, so map each glTF material to its file in the model's import settings (model.materials), give each file to an object placing the mesh that uses it (modelMesh or modelNode), or lay one file's shading over the model's own materials with materialOverlay")
 	}
 	if x.toon != nil {
-		// NSGo Game's toon block has bands, a threshold and a shadow colour but no ramp texture (pkg/resource/material.go:222), and its rim no colour or lookup texture (material.go:317) (https://github.com/nsgo-dev/nsgo-game/issues/4233).
-		x.note("nsgo: NSGo Game's toon shading has no ramp texture or rim LUT, so the toon materials shade with the pack's bands, threshold, softness, highlight and outline, without its band colours, and with NSGo Game's white rim at the strength closest to the pack's rim LUT, next to none for the default pack's")
+		// The pack shaders read their rim from a LUT of N·V and N·L once per light, where NSGo Game's toon rim is a ring of 1 - N·V alone (toon.rimThreshold and toon.rimSmoothness, pkg/resource/material.go:310), and their band colours from the pack's ramp at its own remap of N·L, which kiln does not resample into a toon.ramp.
+		x.note("nsgo: NSGo Game's toon rim follows the view alone, so the toon materials shade with the pack's bands, threshold, softness, highlight and outline, without its ramp's band colours, and with NSGo Game's white rim at the strength closest to the pack's rim LUT, next to none for the default pack's")
 	}
 	var packRim float32
 	if x.toon != nil {
@@ -111,6 +110,8 @@ type nsgoWriter struct {
 	root     string
 	bindings []MatExportBinding
 	packRim  float32
+	// clamp reports that the material's maps clamp, its repeat false, which a map of its own wrapping differently overrides.
+	clamp bool
 }
 
 // path is file's slash-separated path from the project root, recorded as the texture of the material field prop.
@@ -153,7 +154,7 @@ func (w *nsgoWriter) material() (*resource.Material, error) {
 		// A toon look's face shadow map rides in the occlusion texture at strength 0, which no PBR renderer draws as occlusion.
 		occ = nil
 	}
-	w.sampling(rm, m.baseTex, m.mrTex, m.normalTex, occ, m.emissiveTex)
+	w.sampling(rm, []*matxTex{m.baseTex, m.mrTex, occ}, m.normalTex, m.emissiveTex, m.ccTex, m.ccRoughTex, m.transTex, m.sheenTex, m.sheenRoughTex)
 	if m.baseTex != nil {
 		p, err := w.path("texture", m.baseTex.file)
 		if err != nil {
@@ -178,7 +179,7 @@ func (w *nsgoWriter) material() (*resource.Material, error) {
 		if err != nil {
 			return nil, err
 		}
-		rm.NormalMap = &resource.TextureMap{Texture: p}
+		rm.NormalMap = w.textureMap(p, t)
 		if m.normalScale != 1 {
 			s := float32(max(m.normalScale, 0))
 			rm.NormalMap.Scale = &s
@@ -187,7 +188,9 @@ func (w *nsgoWriter) material() (*resource.Material, error) {
 	if err := w.emission(rm); err != nil {
 		return nil, err
 	}
-	w.lobes(rm)
+	if err := w.lobes(rm); err != nil {
+		return nil, err
+	}
 	w.characterShading(rm)
 	if err := w.height(rm, hasLook || w.x.toon != nil); err != nil {
 		return nil, err
@@ -384,10 +387,16 @@ func (w *nsgoWriter) height(rm *resource.Material, toon bool) error {
 	return nil
 }
 
-// sampling sets rm's wrap mode and UV transform from its textures' samplers and KHR_texture_transform: a material file samples every map one way (pkg/resource/material.go:483 and :487) from TEXCOORD_0 (pkg/scenemodel/build.go:2335) (https://github.com/nsgo-dev/nsgo-game/issues/4233).
-func (w *nsgoWriter) sampling(rm *resource.Material, texs ...*matxTex) {
-	var used []*matxTex
-	for _, t := range texs {
+// sampling sets rm's wrap mode and UV transform from its textures' samplers and KHR_texture_transform. The maps a material file names by path alone, the base colour and occlusion-roughness-metallic maps (owned), wrap as the material's repeat says, and a map of its own (pkg/resource/material.go:46) repeats or clamps on its own where it differs (textureMap); every map samples TEXCOORD_0 through the material's one UV transform (material.go:654).
+func (w *nsgoWriter) sampling(rm *resource.Material, owned []*matxTex, maps ...*matxTex) {
+	var used, base []*matxTex
+	for _, t := range owned {
+		if t != nil {
+			base = append(base, t)
+		}
+	}
+	used = append(used, base...)
+	for _, t := range maps {
 		if t != nil {
 			used = append(used, t)
 		}
@@ -395,19 +404,18 @@ func (w *nsgoWriter) sampling(rm *resource.Material, texs ...*matxTex) {
 	if len(used) == 0 {
 		return
 	}
+	if len(base) == 0 {
+		base = used
+	}
 	first := used[0]
-	clamp, mixed, mirrored, sameTransform := true, false, false, true
+	mixed, mirrored, sameTransform := false, false, true
 	for _, t := range used {
 		for _, wrap := range []int{t.wrapS, t.wrapT} {
-			switch wrap {
-			case 33071:
-			case 33648:
-				mirrored, clamp = true, false
-			default:
-				clamp = false
+			if wrap == 33648 {
+				mirrored = true
 			}
 		}
-		if t.wrapS != first.wrapS || t.wrapT != first.wrapT || t.wrapS != t.wrapT {
+		if t.wrapS != t.wrapT {
 			mixed = true
 		}
 		if t.transform != first.transform || t.offset != first.offset || t.scale != first.scale || t.rotation != first.rotation {
@@ -417,12 +425,20 @@ func (w *nsgoWriter) sampling(rm *resource.Material, texs ...*matxTex) {
 			w.note("a texture samples TEXCOORD_%d; a material file's maps sample the first UV set", t.texCoord)
 		}
 	}
+	w.clamp = true
+	for _, t := range base {
+		w.clamp = w.clamp && nsgoClamps(t)
+		if nsgoClamps(t) != nsgoClamps(base[0]) {
+			mixed = true
+		}
+	}
 	switch {
 	case mirrored:
 		w.note("NSGo Game's material file repeats or clamps its maps, so the mirrored repeat is drawn as a repeat")
 	case mixed:
-		w.note("NSGo Game's material file wraps every map alike on both axes, so the maps repeat")
-	case clamp:
+		w.note("NSGo Game's material file wraps a map alike on both axes, and the base colour and occlusion-roughness-metallic maps alike, so those maps repeat")
+	}
+	if w.clamp {
 		repeat := false
 		rm.Repeat = &repeat
 	}
@@ -436,6 +452,21 @@ func (w *nsgoWriter) sampling(rm *resource.Material, texs ...*matxTex) {
 		rm.UV.Scale = [2]float32{float32(first.scale[0]), float32(first.scale[1])}
 		rm.UV.Offset = [2]float32{float32(first.offset[0]), float32(first.offset[1])}
 	}
+}
+
+// nsgoClamps reports whether t clamps to the edge on both axes.
+func nsgoClamps(t *matxTex) bool {
+	return t.wrapS == 33071 && t.wrapT == 33071
+}
+
+// textureMap is the map of the image at path p, read through t's sampler: it repeats or clamps as t does where the material's repeat says otherwise.
+func (w *nsgoWriter) textureMap(p string, t *matxTex) *resource.TextureMap {
+	tm := &resource.TextureMap{Texture: p}
+	if c := nsgoClamps(t); c != w.clamp {
+		repeat := !c
+		tm.Repeat = &repeat
+	}
+	return tm
 }
 
 // orm sets rm's occlusion-roughness-metallic map: the glTF metallic-roughness texture as it is when it holds the occlusion too at full strength, else one packed with texpack's channel packer. NSGo Game reads the occlusion from the map's red channel at strength 1 (pkg/scenemodel/build.go:3330), so the packed map carries the occlusion strength in its red channel, and 1 there when the material has no occlusion.
@@ -463,68 +494,65 @@ func (w *nsgoWriter) orm(rm *resource.Material, occ *matxTex) error {
 	return err
 }
 
-// emission sets rm's emission. A material file's emissive colour is a CSS colour, at most 1, scaled only by its emission map's strength (pkg/resource/material.go:33), so a colour brighter than 1 (KHR_materials_emissive_strength) is written at its brightest channel's scale over the material's emissive texture, or a white 1x1 one when it has none.
+// emission sets rm's emission. A material file's emissive colour is a CSS colour, at most 1, so a colour brighter than 1 (KHR_materials_emissive_strength) is written at its brightest channel's scale as emissiveStrength, which multiplies the colour and the emission map alike, as glTF's strength does.
 func (w *nsgoWriter) emission(rm *resource.Material) error {
 	m := w.m
 	if !m.emits() {
 		return nil
 	}
 	e := [3]float64{m.emissive[0] * m.emissiveStrength, m.emissive[1] * m.emissiveStrength, m.emissive[2] * m.emissiveStrength}
-	k := max(e[0], e[1], e[2])
-	if k <= 1 {
+	if k := max(e[0], e[1], e[2]); k <= 1 {
 		rm.Emissive = nsgoColor(e, 1)
 	} else {
 		rm.Emissive = nsgoColor([3]float64{e[0] / k, e[1] / k, e[2] / k}, 1)
+		s := float32(k)
+		rm.EmissiveStrength = &s
 	}
-	if m.emissiveTex == nil && k <= 1 {
+	if m.emissiveTex == nil {
 		return nil
 	}
-	file := ""
-	if m.emissiveTex != nil {
-		file = m.emissiveTex.file
-	} else {
-		var err error
-		if file, err = w.x.Pack(m, "nsgo_emissive", []string{"emissiveTexture"}, [4]matxChannel{{constant: 1}, {constant: 1}, {constant: 1}, {constant: 1}}, nil); err != nil {
-			return err
-		}
-	}
-	p, err := w.path("emissiveMap", file)
+	p, err := w.path("emissiveMap", m.emissiveTex.file)
 	if err != nil {
 		return err
 	}
-	rm.EmissiveMap = &resource.TextureMap{Texture: p}
-	if k > 1 {
-		s := float32(k)
-		rm.EmissiveMap.Strength = &s
-	}
+	rm.EmissiveMap = w.textureMap(p, m.emissiveTex)
 	return nil
 }
 
-// lobes sets the clear coat, transmission, IOR, sheen, anisotropy and subsurface factors. A material file has no map for any of them, no specular lobe and no volume (pkg/resource/material.go:428), so those are left out and noted (https://github.com/nsgo-dev/nsgo-game/issues/4233).
-func (w *nsgoWriter) lobes(rm *resource.Material) {
+// lobes sets the clear coat, transmission, IOR, sheen, anisotropy and subsurface factors, with the clear coat, transmission and sheen maps. A material file has no clear coat normal map, anisotropy map, specular lobe or volume (pkg/resource/material.go:581), so those are left out and noted.
+func (w *nsgoWriter) lobes(rm *resource.Material) error {
 	m := w.m
 	unit := func(v float64) float32 { return float32(min(max(v, 0), 1)) }
+	var err error
+	layer := func(prop string, t *matxTex) *resource.TextureMap {
+		if t == nil || err != nil {
+			return nil
+		}
+		var p string
+		if p, err = w.path(prop, t.file); err != nil {
+			return nil
+		}
+		return w.textureMap(p, t)
+	}
 	if m.clearcoat {
 		rm.Clearcoat, rm.ClearcoatRoughness = unit(m.ccFactor), unit(m.ccRough)
-		if m.ccTex != nil || m.ccRoughTex != nil || m.ccNormTex != nil {
-			w.note("NSGo Game's material file has no clear coat maps; the clear coat is its factors")
+		rm.ClearcoatMap, rm.ClearcoatRoughnessMap = layer("clearcoatMap", m.ccTex), layer("clearcoatRoughnessMap", m.ccRoughTex)
+		if m.ccNormTex != nil {
+			w.note("NSGo Game's material file has no clear coat normal map, so the clear coat takes the surface's normal")
 		}
 	}
 	if m.transmission {
-		rm.Transmission = unit(m.transFactor)
-		if m.transTex != nil {
-			w.note("NSGo Game's material file has no transmission map; the transmission is its factor")
-		}
+		rm.Transmission, rm.TransmissionMap = unit(m.transFactor), layer("transmissionMap", m.transTex)
 	}
 	if m.hasIOR && m.ior >= 1 && !math.IsInf(m.ior, 0) {
 		rm.IOR = float32(m.ior)
 	}
 	if m.sheenColor != ([3]float64{}) {
 		r := unit(m.sheenRough)
-		rm.Sheen = &resource.SheenSettings{Color: nsgoColor(m.sheenColor, 1), Roughness: &r}
-		if m.sheenTex != nil || m.sheenRoughTex != nil {
-			w.note("NSGo Game's material file has no sheen maps; the sheen is its factors")
-		}
+		rm.Sheen = &resource.SheenSettings{Color: nsgoColor(m.sheenColor, 1), Roughness: &r, ColorMap: layer("sheen.colorMap", m.sheenTex), RoughnessMap: layer("sheen.roughnessMap", m.sheenRoughTex)}
+	}
+	if err != nil {
+		return err
 	}
 	if m.specular {
 		w.note("NSGo Game's material file has no specular lobe, so KHR_materials_specular is left out")
@@ -553,6 +581,7 @@ func (w *nsgoWriter) lobes(rm *resource.Material) {
 	if m.volume && !usesVolume {
 		w.note("NSGo Game's material file has no volume, so the thickness and attenuation are left out")
 	}
+	return nil
 }
 
 // characterShading gives a skin material subsurface scattering, an eye a clear cornea and hair anisotropy, as the Godot material does.
@@ -623,9 +652,12 @@ func (w *nsgoWriter) look(rm *resource.Material, l scenefbx.ToonLook) error {
 			rm.Outline.WidthVertexChannel = "a"
 		}
 	}
-	if l.Ramp != nil || l.RimColor != "" {
-		// NSGo Game's toon block has no ramp (pkg/resource/material.go:222) and only a rim strength, drawn white, though render3d.ToonMaterial has a RimColor (pkg/render3d/toon.go:363) the material file cannot set: Kiln draws the look without them too, and keeps them in the extras and VRMC_materials_mtoon.
-		w.note("NSGo Game's toon shading has no ramp or rim colour, so the look's ramp and rim colour are left out, as Kiln draws it")
+	if nsgoCSS(l.RimColor) {
+		rm.Toon.RimColor = strings.ToLower(l.RimColor)
+	}
+	if l.Ramp != nil {
+		// NSGo Game's toon.ramp is read at N·L clamped to [0, 1] (pkg/resource/material.go:314), so every colour of the look's ramp below the terminator, where its stops start, would read as one: Kiln draws the look without it too, and keeps it in the extras and VRMC_materials_mtoon.
+		w.note("NSGo Game's toon ramp starts at the terminator, so the look's ramp, whose colours start on the shadowed side, is left out, as Kiln draws it")
 	}
 	return nil
 }
@@ -649,7 +681,7 @@ const nsgoRimKeyNDotV = 0.63
 
 // nsgoPackRim is the toon.rim whose rim NSGo Game draws closest to the pack's: the rim LUT at lutPath times strength, as the pack shaders add it.
 //
-// The two rims cannot agree. The pack shaders add rim_lut(N·V, 1 - N·L) times kiln_rim_strength once per directional light (toonshader's templates), so their rim follows the light: the default LUT (mediatrimsheet.GenerateRimLUT) is #88ddff where (1 - N·V)^3 (0.25 + 0.75 N·L) passes 0.5, a thin line where 1 - N·V passes 0.79 on the lit side and none on the shadowed side. NSGo Game adds toon.rim times smoothstep(0.61, 0.69, 1 - N·V) in white after lighting, whatever the light (pkg/scenemodel/toon.go:697 of v0.7.0), a ring about twice as wide all round the silhouette, and draws no rim colour, light mask or material rim block (rim.amount and rim.tint) on a toon part (toon.go:627-700) (https://github.com/nsgo-dev/nsgo-game/issues/4233). Copying the strength across drew the default pack's thin cyan line as a bright white ring.
+// The two rims cannot agree. The pack shaders add rim_lut(N·V, 1 - N·L) times kiln_rim_strength once per directional light (toonshader's templates), so their rim follows the light: the default LUT (mediatrimsheet.GenerateRimLUT) is #88ddff where (1 - N·V)^3 (0.25 + 0.75 N·L) passes 0.5, a thin line where 1 - N·V passes 0.79 on the lit side and none on the shadowed side. NSGo Game adds toon.rim times toon.rimColor and smoothstep across toon.rimThreshold, by default smoothstep(0.61, 0.69, 1 - N·V), after lighting, whatever the light (pkg/resource/material.go:306-313), a ring about twice as wide all round the silhouette with no light mask; the fit keeps its default white ring. Copying the strength across drew the default pack's thin cyan line as a bright white ring.
 //
 // So the strength is fitted: the one, in steps of 0.01, that minimises the squared difference of the two rims in sRGB over a unit sphere seen head-on under a key light nsgoRimKeyNDotV off the view, over black so the rest of the shading stays out of it. For the default pack's LUT that is 0.01, next to no rim, and a LUT drawing NSGo Game's own rim gives back its strength.
 func nsgoPackRim(lutPath string, strength float64) (float32, error) {

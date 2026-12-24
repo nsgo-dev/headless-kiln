@@ -123,6 +123,10 @@ func TestFloorplanCLIWritesNSGoCSGScene(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The lit windows glow through their material file's emissiveStrength, so no emission map is written.
+	if _, err := os.Stat(filepath.Join(dir, "house.emissive.png")); !os.IsNotExist(err) {
+		t.Errorf("the floorplan wrote an emission map: %v", err)
+	}
 
 	raw, err := os.ReadFile(doc.NSGo.Scene)
 	if err != nil {

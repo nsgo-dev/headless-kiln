@@ -1,13 +1,9 @@
 package climatops
 
 import (
-	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"io"
 	"maps"
 	"os"
@@ -206,7 +202,7 @@ func defineFloorplan(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	}
 }
 
-// floorplanNSGoFiles encodes the files of an -engine nsgo floorplan by name: the scene, its materials, the emission map and the props model.
+// floorplanNSGoFiles encodes the files of an -engine nsgo floorplan by name: the scene, its materials and the props model.
 func floorplanNSGoFiles(n *scenespline.FloorplanNSGo) (map[string][]byte, error) {
 	files := map[string][]byte{}
 	scene, err := sceneformat.Encode(n.Doc)
@@ -218,15 +214,6 @@ func floorplanNSGoFiles(n *scenespline.FloorplanNSGo) (map[string][]byte, error)
 		if files[name], err = resource.Encode(m); err != nil {
 			return nil, err
 		}
-	}
-	if n.EmissiveMap != "" {
-		img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
-		img.Set(0, 0, color.White)
-		var buf bytes.Buffer
-		if err := png.Encode(&buf, img); err != nil {
-			return nil, err
-		}
-		files[n.EmissiveMap] = buf.Bytes()
 	}
 	if n.Props != nil {
 		glb, _, err := sceneexportglb.ExportGLB(n.Props, nil)

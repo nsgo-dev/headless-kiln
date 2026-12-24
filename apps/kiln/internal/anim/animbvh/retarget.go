@@ -3,6 +3,8 @@ package animbvh
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -69,15 +71,26 @@ func retarget(src animcore.RetargetSource, dst *gltf.Document, o animcore.Retarg
 		}
 		return retargetDirect(src, dst, tr, o)
 	}
-	sMap, err := animcore.BoneMap(src.Doc, sr, o.SourceMap, "source")
+	// The maps share the profile an explicit map names, the humanoid when neither is given, and the other is guessed for it.
+	profile, _ := anim3d.BuiltinBoneProfile(anim3d.ProfileHumanoid)
+	for _, m := range []*anim3d.BoneMap{o.SourceMap, o.TargetMap} {
+		if m != nil {
+			if profile, err = m.ResolveProfile(); err != nil {
+				return nil, rep, fmt.Errorf("retarget: %w", err)
+			}
+			break
+		}
+	}
+	sMap, err := animcore.ProfileBoneMap(src.Doc, sr, o.SourceMap, profile, "source")
 	if err != nil {
 		return nil, rep, err
 	}
-	tMap, err := animcore.BoneMap(dst, tr, o.TargetMap, "target")
+	tMap, err := animcore.ProfileBoneMap(dst, tr, o.TargetMap, profile, "target")
 	if err != nil {
 		return nil, rep, err
 	}
-	for _, role := range anim3d.HumanoidBones {
+	for _, r := range profile.Roles {
+		role := r.Name
 		s, a := sMap.Bones[role]
 		t, b := tMap.Bones[role]
 		switch {
@@ -89,8 +102,13 @@ func retarget(src animcore.RetargetSource, dst *gltf.Document, o animcore.Retarg
 			rep.TargetOnly = append(rep.TargetOnly, role)
 		}
 	}
+	for _, c := range slices.Sorted(maps.Keys(sMap.Chains)) {
+		if t, ok := tMap.Chains[c]; ok {
+			rep.Chains = append(rep.Chains, animcore.RetargetChain{Source: sMap.Chains[c], Target: t})
+		}
+	}
 	if len(rep.Bones) == 0 {
-		return nil, rep, errors.New("retarget: no humanoid role maps to a bone on both models; pass -map and -from-map bone maps")
+		return nil, rep, fmt.Errorf("retarget: no %s role maps to a bone on both models; pass -map and -from-map bone maps", profile.Name)
 	}
 	driven := map[string]string{}
 	for _, b := range rep.Bones {
@@ -100,8 +118,11 @@ func retarget(src animcore.RetargetSource, dst *gltf.Document, o animcore.Retarg
 		driven[b.Target] = b.Role
 	}
 	hips := -1
-	if h, ok := tMap.Bones["Hips"]; ok {
+	if h, ok := tMap.Bones[profile.Roles[0].Name]; ok {
 		hips, _ = tr.BoneIndex(h)
+	}
+	if (o.IK.Feet || o.IK.Hands) && profile.Name != anim3d.ProfileHumanoid {
+		return nil, rep, fmt.Errorf("retarget: -ik needs humanoid bone maps, not %s ones", profile.Name)
 	}
 	ik, err := retargetIKFor(o.IK, sr, tr, sMap, tMap)
 	if err != nil {
@@ -111,7 +132,17 @@ func retarget(src animcore.RetargetSource, dst *gltf.Document, o animcore.Retarg
 	if err != nil {
 		return nil, rep, err
 	}
-	rep.Dropped = animcore.DroppedBones(sr, sMap, rep.Bones, moved)
+	inChain := map[string]bool{}
+	for _, c := range rep.Chains {
+		for _, b := range c.Source {
+			inChain[b] = true
+		}
+	}
+	for _, d := range animcore.DroppedBones(sr, sMap, rep.Bones, moved) {
+		if !inChain[d.Bone] {
+			rep.Dropped = append(rep.Dropped, d)
+		}
+	}
 	return anims, rep, nil
 }
 
