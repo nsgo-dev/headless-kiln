@@ -262,6 +262,7 @@ func tileOffset(tile int) (float32, float32) {
 func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 	p := s.p
 	r := &Result{NormalScale: 1}
+	defer s.clampBase(r)
 	s.setClip(r)
 	var varying [numChannels]bool
 	pass := s.passThrough(surf, &varying, tile)
@@ -303,6 +304,20 @@ func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 	return r
 }
 
+// clampBase clamps the base colour factor to [0, 1], as glTF requires and Blender's exporter does, and reports a clamp: Cycles reflects a base colour above 1 as more light than arrives, which no glTF material can, and draws none of it as emission.
+func (s *Shader) clampBase(r *Result) {
+	c := r.BaseColor
+	for k := range 3 {
+		r.BaseColor[k] = clamp01(c[k])
+	}
+	if r.BaseColor != c {
+		s.warn(KindClamp, "the base colour (%.4g, %.4g, %.4g) is clamped to [0, 1], as glTF requires", c[0], c[1], c[2])
+	}
+}
+
+// KindClamp is the kind of a warning that a factor was clamped to the range glTF allows, as Blender's exporter clamps it too.
+const KindClamp = "clamp"
+
 // setClip records the material's alpha clip on r.
 func (s *Shader) setClip(r *Result) {
 	if c := s.g.clip; c != nil && !c.folded {
@@ -340,6 +355,7 @@ func (s *Shader) Factors() (*Result, Uniform) {
 	s.setClip(r)
 	u := s.uniform()
 	setFactors(r, &u)
+	s.clampBase(r)
 	return r, Uniform{BaseColor: !varying[chBase], Alpha: !varying[chAlpha], Metallic: !varying[chMetal], Roughness: !varying[chRough], Emission: !varying[chEmit], Coat: !varying[chCoat], CoatRoughness: !varying[chCoatRough], Sheen: !varying[chSheen], SheenRoughness: !varying[chSheenRough], Transmission: !varying[chTrans], IOR: !varying[chIOR], Specular: !varying[chSpec], SpecularTint: !varying[chSpecTint], Anisotropy: !varying[chAniso], AnisotropyRotation: !varying[chAnisoRot], ThinFilm: !varying[chFilm], ThinFilmIOR: !varying[chFilmIOR]}
 }
 
