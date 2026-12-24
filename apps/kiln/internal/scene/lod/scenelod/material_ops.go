@@ -833,6 +833,12 @@ func MergeMaterials(b *scenemodel.Built, opts MaterialMergeOptions) (MaterialMer
 				p.MaterialID = target.id
 				p.Material = target.mat
 			}
+			for vi := range p.Variants {
+				if target, ok := remap[p.Variants[vi].MaterialID]; ok {
+					p.Variants[vi].MaterialID = target.id
+					p.Variants[vi].Material = target.mat
+				}
+			}
 		}
 	}
 
@@ -899,6 +905,15 @@ func HasAnimatedAncestor(n *scene3d.Node, anim map[*scene3d.Node]bool) bool {
 	return false
 }
 
+// variantsKey identifies the materials p switches to under its KHR_materials_variants variants, so only parts that switch alike are joined into one primitive.
+func variantsKey(p *scenemodel.Part) string {
+	var sb strings.Builder
+	for _, v := range p.Variants {
+		fmt.Fprintf(&sb, "%d:%d;", v.Variant, v.MaterialID)
+	}
+	return sb.String()
+}
+
 // joinPartsByMaterial concatenates compatible rigid parts sharing a MaterialID:
 // first within each drawable, then across static un-animated rigid drawables.
 func JoinPartsByMaterial(b *scenemodel.Built) {
@@ -907,8 +922,9 @@ func JoinPartsByMaterial(b *scenemodel.Built) {
 	}
 	// Step 1: Merge compatible parts within each drawable.
 	type innerKey struct {
-		matID uint32
-		attrs MeshAttrs
+		matID    uint32
+		attrs    MeshAttrs
+		variants string
 	}
 	for _, d := range b.Drawables {
 		if d == nil || len(d.Parts) < 2 || d.Skin != nil || d.MorphTargetNames() != nil {
@@ -922,7 +938,7 @@ func JoinPartsByMaterial(b *scenemodel.Built) {
 				groups = append(groups, []scenemodel.Part{*p})
 				continue
 			}
-			k := innerKey{p.MaterialID, PartAttrs(p)}
+			k := innerKey{p.MaterialID, PartAttrs(p), variantsKey(p)}
 			g, ok := index[k]
 			if !ok {
 				g = len(groups)
@@ -955,6 +971,7 @@ func JoinPartsByMaterial(b *scenemodel.Built) {
 	type crossKey struct {
 		matID    uint32
 		attrs    MeshAttrs
+		variants string
 		settings drawSettingsKey
 	}
 	type partRef struct {
@@ -977,7 +994,7 @@ func JoinPartsByMaterial(b *scenemodel.Built) {
 			if !MergeablePart(p) {
 				continue
 			}
-			k := crossKey{p.MaterialID, PartAttrs(p), ds}
+			k := crossKey{p.MaterialID, PartAttrs(p), variantsKey(p), ds}
 			if _, ok := groups[k]; !ok {
 				groupOrder = append(groupOrder, k)
 			}

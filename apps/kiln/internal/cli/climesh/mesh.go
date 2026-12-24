@@ -125,10 +125,19 @@ var MeshSkipFix = map[string]string{
 	"animation_events": "animate a node or morph weight in the clip; glTF keeps events only on an animation with channels",
 }
 
-// loadMeshInput loads the scene or model file kiln mesh works on, a model through a wrapper scene beside it.
+// LoadMeshInput loads the scene or model file kiln mesh works on, a model through a wrapper scene beside it.
 func LoadMeshInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	return loadMeshInput(path, false)
+}
+
+// LoadMeshInputVariants is LoadMeshInput keeping the model's KHR_materials_variants on its built parts, for a command that writes the result as a .glb.
+func LoadMeshInputVariants(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	return loadMeshInput(path, true)
+}
+
+func loadMeshInput(path string, variants bool) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	if !clicore.IsMeshModel(path) {
-		return sceneclothedit1.Load(path, scenecore2.LoadOptions{})
+		return sceneclothedit1.Load(path, scenecore2.LoadOptions{MaterialVariants: variants})
 	}
 	absModel, err := filepath.Abs(path)
 	if err != nil {
@@ -144,7 +153,7 @@ func LoadMeshInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, erro
 		return nil, nil, err
 	}
 	wrapper := filepath.Join(mDir, "_kiln_mesh_wrapper.scene.yaml")
-	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, name), scenecore2.LoadOptions{FS: fsys})
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, name), scenecore2.LoadOptions{FS: fsys, MaterialVariants: variants})
 	return sc, scenecore4.WrappedModelDiagnostics(wrapper, path, ds), err
 }
 

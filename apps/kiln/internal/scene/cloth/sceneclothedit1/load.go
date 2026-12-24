@@ -151,7 +151,7 @@ func (s *Scene) load(o scenecore2.LoadOptions) ([]diag.Diagnostic, error) {
 
 	world := scene3d.NewScene()
 	// kiln works on the scene as authored, every object built whatever its data layers, as NSGo Game's editor shows it.
-	buildOpts := scenemodel.BuildOptions{ScenePath: filepath.Base(s.Path), IgnoreDataLayers: true}
+	buildOpts := scenemodel.BuildOptions{ScenePath: filepath.Base(s.Path), IgnoreDataLayers: true, MaterialVariants: o.MaterialVariants}
 	if o.ProjectPath != "" {
 		buildOpts.ScenePath = o.ProjectPath
 	}

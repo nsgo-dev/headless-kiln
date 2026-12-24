@@ -22,4 +22,6 @@ type LoadOptions struct {
 	SkipAutoLightmaps bool
 	// Context, when non-nil, cancels scene loading before/between build attempts.
 	Context context.Context
+	// MaterialVariants keeps each glTF primitive's KHR_materials_variants on its built part, for a command that re-exports the model as a .glb, whose exporter writes them back. Other commands load without it, so the variant materials do not count among the built materials.
+	MaterialVariants bool
 }

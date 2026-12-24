@@ -214,13 +214,14 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
+		outBytes, exportRep, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 		if err != nil {
 			return err
 		}
-		// NSGo Game's exporter writes KHR_materials_variants only from Part.Variants (https://github.com/nsgo-dev/nsgo-game/issues/4077), which Build fills only with BuildOptions.MaterialVariants (pkg/scenemodel/build.go:628), and Kiln's loader leaves that off because it would count every variant material in Built.Materials for all commands, so the input's variants are written back by material name.
-		if outBytes, err = climesh.CarryVariants(inPath, outBytes, &doc.Diagnostics); err != nil {
-			return fmt.Errorf("glbopt: %w", err)
+		for _, sk := range exportRep.Skipped {
+			if sk.Kind == "material_variant" {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeModelDroppedContent, Stage: diag.StageMesh, File: inPath, Message: fmt.Sprintf("%s: the output drops material variant %s", sk.Target, sk.Detail)})
+			}
 		}
 		outBytes, _, err = sceneface.RepackGLBLODs(outBytes, lods)
 		if err != nil {
