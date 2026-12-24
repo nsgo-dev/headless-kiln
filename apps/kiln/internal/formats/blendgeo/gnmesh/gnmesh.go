@@ -62,7 +62,7 @@ func Nodes() gn.Registry {
 		"GeometryNodeClusterByConnected":       {Exec: clusterByConnected, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
 		"GeometryNodeClusterByDistance":        {Exec: clusterByDistance, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
 		"GeometryNodeMergeByDistance":          {Exec: mergeByDistance},
-		"GeometryNodeMergePoints":              {Exec: mergePoints},
+		"GeometryNodeMergePoints":              {Exec: mergePoints, Implicit: map[string]gn.Implicit{"Merge ID": gn.ImplicitIndex}},
 		"GeometryNodeProximity":                {Exec: proximity, Implicit: map[string]gn.Implicit{"Source Position": gn.ImplicitPosition}},
 		"GeometryNodeSampleNearest":            {Exec: sampleNearest, Implicit: map[string]gn.Implicit{"Sample Position": gn.ImplicitPosition}},
 		"GeometryNodeSampleNearestSurface":     {Exec: sampleNearestSurface, Implicit: map[string]gn.Implicit{"Sample Position": gn.ImplicitPosition}},
