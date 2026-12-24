@@ -206,7 +206,8 @@ func TestTexWroughtIronSeamlessTiling(t *testing.T) {
 	for _, style := range twrirStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := twrirOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 2,
 				Tint:   "charcoal",
@@ -250,7 +251,8 @@ func TestTexWroughtIronDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range twrirStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := twrirOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 2,
 				Tint:   "gunmetal",
@@ -289,7 +291,8 @@ func TestTexWroughtIronDeterminismAndSeedVariation(t *testing.T) {
 func TestTexWroughtIronTintsAndWear(t *testing.T) {
 	for _, tint := range twrirTints {
 		m := twrirSynthesize(twrirOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "hammered",
 			Repeat: 2,
 			Tint:   tint,
@@ -301,8 +304,8 @@ func TestTexWroughtIronTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := twrirSynthesize(twrirOptions{Size: 48, Style: "lattice", Repeat: 2, Tint: "charcoal", Wear: 0.0, Seed: 42})
-	highWear := twrirSynthesize(twrirOptions{Size: 48, Style: "lattice", Repeat: 2, Tint: "charcoal", Wear: 0.9, Seed: 42})
+	lowWear := twrirSynthesize(twrirOptions{Width: 48, Height: 48, Style: "lattice", Repeat: 2, Tint: "charcoal", Wear: 0.0, Seed: 42})
+	highWear := twrirSynthesize(twrirOptions{Width: 48, Height: 48, Style: "lattice", Repeat: 2, Tint: "charcoal", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change lattice albedo")
 	}

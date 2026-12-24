@@ -149,20 +149,20 @@ func TestTexWoodgrainFlagsAffectOutput(t *testing.T) {
 	spec := txwgPresets["oak"]
 
 	lowVarnish := txwgSynthesize(txwgOptions{
-		Size: 64, Preset: "oak", Rings: 12, Knots: 2, Varnish: 0.0, Seed: 7,
+		Width: 64, Height: 64, Preset: "oak", Rings: 12, Knots: 2, Varnish: 0.0, Seed: 7,
 	}, spec)
 	highVarnish := txwgSynthesize(txwgOptions{
-		Size: 64, Preset: "oak", Rings: 12, Knots: 2, Varnish: 0.95, Seed: 7,
+		Width: 64, Height: 64, Preset: "oak", Rings: 12, Knots: 2, Varnish: 0.95, Seed: 7,
 	}, spec)
 	if highVarnish.MeanRoughness >= lowVarnish.MeanRoughness {
 		t.Fatalf("expected high varnish roughness (%.4f) < low varnish roughness (%.4f)", highVarnish.MeanRoughness, lowVarnish.MeanRoughness)
 	}
 
 	noKnots := txwgSynthesize(txwgOptions{
-		Size: 64, Preset: "pine", Rings: 8, Knots: 0, Varnish: 0.2, Seed: 11,
+		Width: 64, Height: 64, Preset: "pine", Rings: 8, Knots: 0, Varnish: 0.2, Seed: 11,
 	}, txwgPresets["pine"])
 	manyKnots := txwgSynthesize(txwgOptions{
-		Size: 64, Preset: "pine", Rings: 8, Knots: 6, Varnish: 0.2, Seed: 11,
+		Width: 64, Height: 64, Preset: "pine", Rings: 8, Knots: 6, Varnish: 0.2, Seed: 11,
 	}, txwgPresets["pine"])
 	if bytes.Equal(noKnots.Albedo.Pix, manyKnots.Albedo.Pix) {
 		t.Fatalf("expected knots=6 to differ from knots=0")

@@ -43,7 +43,8 @@ type twtcnRGB struct {
 type twtcnOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -58,7 +59,8 @@ type twtcnReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -114,7 +116,6 @@ func twtcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -124,7 +125,7 @@ func twtcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", twtcnDefaultStyle, "wet concrete surface `style` ("+strings.Join(twtcnValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", twtcnDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", twtcnMinSize, twtcnMaxSize))
+	size := clikit.SizeVar(fs, twtcnDefaultSize, twtcnMinSize, twtcnMaxSize)
 	fs.IntVar(&repeat, "repeat", twtcnDefaultRepeat, fmt.Sprintf("concrete slab `repeat` count per tile (%d..%d)", twtcnMinRepeat, twtcnMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base concrete `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", twtcnDefaultWear, fmt.Sprintf("puddle coverage, wetness contrast, and surface wear `factor` (%g..%g)", twtcnMinWear, twtcnMaxWear))
@@ -144,7 +145,7 @@ func twtcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := twtcnCheckIntRange("size", size, twtcnMinSize, twtcnMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := twtcnCheckIntRange("repeat", repeat, twtcnMinRepeat, twtcnMaxRepeat); err != nil {
@@ -164,7 +165,8 @@ func twtcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := twtcnOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -182,7 +184,7 @@ func twtcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, puddle=%.4f, wet=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.Output, opts.Width, opts.Height, report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.PuddleFraction, report.WetFraction)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -261,7 +263,7 @@ func twtcnGenerateFiles(opts twtcnOptions) (twtcnReport, error) {
 		}
 	}
 
-	return twtcnReport{
+	report := twtcnReport{
 		Output:           opts.OutDir,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
@@ -269,7 +271,7 @@ func twtcnGenerateFiles(opts twtcnOptions) (twtcnReport, error) {
 		AO:               aoPath,
 		Height:           heightPath,
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -280,7 +282,11 @@ func twtcnGenerateFiles(opts twtcnOptions) (twtcnReport, error) {
 		PuddleFraction:   twtcnRound4(maps.puddleFraction),
 		WetFraction:      twtcnRound4(maps.wetFraction),
 		SeamlessEdgeDiff: twtcnRound4(maps.seamDiff),
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func twtcnWritePNG(path string, img image.Image) error {
@@ -310,11 +316,11 @@ func twtcnSynthesize(opts twtcnOptions) (*twtcnMaps, error) {
 		hasTint = true
 	}
 
-	n := opts.Size
-	total := n * n
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	w, h := opts.Width, opts.Height
+	total := w * h
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	heightBuf := make([]float64, total)
 	puddleBuf := make([]float64, total)
@@ -328,14 +334,15 @@ func twtcnSynthesize(opts twtcnOptions) (*twtcnMaps, error) {
 		wetPixels    int
 	)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			ev := twtcnEvaluatePixel(u, v, opts, hasTint, tintCol)
 
-			idx := y*n + x
+			idx := y*w + x
 			heightBuf[idx] = ev.height
 			puddleBuf[idx] = ev.puddleMask
 			slabMaskBuf[idx] = ev.slabMask
@@ -368,8 +375,8 @@ func twtcnSynthesize(opts twtcnOptions) (*twtcnMaps, error) {
 	case "rooftop":
 		normStrength = 4.0
 	}
-	normalImg := twtcnComputeNormals(heightBuf, puddleBuf, n, normStrength)
-	aoImg, meanAO := twtcnComputeAO(heightBuf, slabMaskBuf, puddleBuf, aoBiasBuf, n)
+	normalImg := twtcnComputeNormals(heightBuf, puddleBuf, w, h, normStrength)
+	aoImg, meanAO := twtcnComputeAO(heightBuf, slabMaskBuf, puddleBuf, aoBiasBuf, w, h)
 	seamDiff := twtcnComputeSeamDiff(albedoImg)
 
 	invTotal := 1.0 / float64(total)
@@ -910,19 +917,18 @@ func twtcnSampleRooftopPanels(u, v float64, slabs int, wear float64, seed uint64
 	}
 }
 
-func twtcnComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func twtcnComputeNormals(heightBuf, puddleBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[twtcnMod(y, n)*n+twtcnMod(x, n)]
+		return heightBuf[twtcnMod(y, h)*w+twtcnMod(x, w)]
 	}
 
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	scaleX := max(strength*(float64(w)/512.0), strength*0.5)
+	scaleY := max(strength*(float64(h)/512.0), strength*0.5)
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -935,8 +941,8 @@ func twtcnComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64
 			gx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -gx * scale
-			ny := gy * scale // OpenGL +Y up convention
+			nx := -gx * scaleX
+			ny := gy * scaleY // OpenGL +Y up convention
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -944,7 +950,7 @@ func twtcnComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64
 			nz *= invLen
 
 			// Flatten normal to level (0, 0, 1) cleanly inside standing water pools.
-			pm := puddleBuf[y*n+x]
+			pm := puddleBuf[y*w+x]
 			if pm > 0.001 {
 				flat := twtcnSmoothstep(0.35, 0.85, pm)
 				nx = twtcnLerp(nx, 0.0, flat)
@@ -967,32 +973,32 @@ func twtcnComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64
 	return img
 }
 
-func twtcnComputeAO(heightBuf, slabMaskBuf, puddleBuf, aoBiasBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func twtcnComputeAO(heightBuf, slabMaskBuf, puddleBuf, aoBiasBuf []float64, w, h int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[twtcnMod(y, n)*n+twtcnMod(x, n)]
+		return heightBuf[twtcnMod(y, h)*w+twtcnMod(x, w)]
 	}
 
-	r1 := twtcnMaxInt(1, n/128)
-	r2 := twtcnMaxInt(2, n/48)
+	r1 := twtcnMaxInt(1, min(w, h)/128)
+	r2 := twtcnMaxInt(2, min(w, h)/48)
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
-			h := heightBuf[idx]
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			hc := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - hc
 				if dh1 > 0 {
 					occ += dh1 * 0.65
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - hc
 				if dh2 > 0 {
 					occ += dh2 * 0.35
 				}
@@ -1010,7 +1016,7 @@ func twtcnComputeAO(heightBuf, slabMaskBuf, puddleBuf, aoBiasBuf []float64, n in
 			img.SetGray(x, y, color.Gray{Y: twtcnToByte(aoVal)})
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
 func twtcnComputeSeamDiff(img *image.NRGBA) float64 {

@@ -222,7 +222,8 @@ var txwgPresets = map[string]txwgPresetSpec{
 }
 
 type txwgOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Preset  string
 	Rings   float64
 	Knots   int
@@ -247,7 +248,8 @@ type txwgReport struct {
 	OutRoughness     string  `json:"outRoughness"`
 	OutHeight        string  `json:"outHeight"`
 	OutAO            string  `json:"outAO"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Preset           string  `json:"preset"`
 	Rings            float64 `json:"rings"`
 	Knots            int     `json:"knots"`
@@ -274,7 +276,6 @@ func txwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out       string
 		presetStr string
-		size      int
 		rings     float64
 		knots     int
 		varnish   float64
@@ -284,7 +285,7 @@ func txwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output albedo PNG `file` or path prefix for PBR maps (required)")
 	fs.StringVar(&presetStr, "preset", txwgDefaultPreset, "timber species `preset` ("+strings.Join(txwgPresetOrder, ", ")+")")
-	fs.IntVar(&size, "size", txwgDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", txwgMinSize, txwgMaxSize))
+	size := clikit.SizeVar(fs, txwgDefaultSize, txwgMinSize, txwgMaxSize)
 	fs.Float64Var(&rings, "rings", txwgDefaultRings, fmt.Sprintf("growth ring `frequency` per tile (%g..%g; uses preset default when omitted)", txwgMinRings, txwgMaxRings))
 	fs.IntVar(&knots, "knots", txwgDefaultKnots, fmt.Sprintf("number of organic warped wood `knots` (%d..%d; uses preset default when omitted)", txwgMinKnots, txwgMaxKnots))
 	fs.Float64Var(&varnish, "varnish", txwgDefaultVarnish, fmt.Sprintf("clearcoat gloss `smoothness` (%g..%g; uses preset default when omitted)", txwgMinVarnish, txwgMaxVarnish))
@@ -306,7 +307,7 @@ func txwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-preset: unknown woodgrain preset %q (want one of %s)", presetStr, strings.Join(txwgPresetOrder, ", "))
 		}
 
-		if err := txwgCheckIntRange("size", size, txwgMinSize, txwgMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 
@@ -340,7 +341,8 @@ func txwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := txwgOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Preset:  spec.name,
 			Rings:   effRings,
 			Knots:   effKnots,
@@ -373,7 +375,7 @@ func txwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			OutRoughness:     roughPath,
 			OutHeight:        heightPath,
 			OutAO:            aoPath,
-			Size:             size,
+			Resolution:       [2]int{size.W, size.H},
 			Preset:           spec.name,
 			Rings:            effRings,
 			Knots:            effKnots,
@@ -383,6 +385,9 @@ func txwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    txwgRound4(maps.MeanRoughness),
 			SeamlessEdgeDiff: txwgRound4(maps.SeamlessEdgeDiff),
 		}
+		if size.W == size.H {
+			report.Size = size.W
+		}
 
 		doc := txwgResult{
 			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "texwoodgrain"},
@@ -390,7 +395,7 @@ func txwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, preset=%s, rings=%g, knots=%d, varnish=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Preset,
+				report.Output, size.W, size.H, report.Preset,
 				report.Rings, report.Knots, report.Varnish, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.SeamlessEdgeDiff)
 		}
@@ -432,15 +437,15 @@ func txwgWritePNG(path string, img image.Image) error {
 }
 
 func txwgSynthesize(opts txwgOptions, spec txwgPresetSpec) txwgMaps {
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	nw, nh := opts.Width, opts.Height
+	rect := image.Rect(0, 0, nw, nh)
 	albedo := image.NewNRGBA(rect)
 	normal := image.NewNRGBA(rect)
 	roughImg := image.NewGray(rect)
 	heightImg := image.NewGray(rect)
 	aoImg := image.NewGray(rect)
 
-	heightField := make([]float64, n*n)
+	heightField := make([]float64, nw*nh)
 	knots := txwgGenerateKnots(opts.Knots, opts.Seed)
 
 	// Integer ring frequency across U guarantees exact periodic wrap at u=0 and u=1.
@@ -450,12 +455,13 @@ func txwgSynthesize(opts txwgOptions, spec txwgPresetSpec) txwgMaps {
 	archShift := 1.0 + math.Floor(txwgHashUnit(opts.Seed, 37, 43)*2.0)
 
 	var lumaSum, roughSum float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(nw)
+	invH := 1.0 / float64(nh)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
+	for y := 0; y < nh; y++ {
+		v := float64(y) * invH
+		for x := 0; x < nw; x++ {
+			u := float64(x) * invW
 
 			// Multi-scale periodic domain warp for organic timber growth.
 			warpLow := txwgFBMPeriodic(u, v, 2, 1, 3, opts.Seed+101) - 0.5
@@ -621,7 +627,7 @@ func txwgSynthesize(opts txwgOptions, spec txwgPresetSpec) txwgMaps {
 			// Clearcoat varnish levels micro-height relief smoothly.
 			h = txwgLerp(h, 0.50+(h-0.50)*0.45, opts.Varnish*0.65)
 			h = txwgClamp01(h)
-			heightField[y*n+x] = h
+			heightField[y*nw+x] = h
 			heightImg.SetGray(x, y, color.Gray{Y: txwgToByte(h)})
 
 			// Compose roughness map.
@@ -647,9 +653,9 @@ func txwgSynthesize(opts txwgOptions, spec txwgPresetSpec) txwgMaps {
 	}
 
 	// Compute seamless tangent-space normal map and multi-radius toroidal AO from heightField.
-	txwgComputeNormalAndAO(heightField, n, spec.normalStrength*(1.0-opts.Varnish*0.40), spec.aoStrength, normal, aoImg)
+	txwgComputeNormalAndAO(heightField, nw, nh, spec.normalStrength*(1.0-opts.Varnish*0.40), spec.aoStrength, normal, aoImg)
 
-	totalPixels := float64(n * n)
+	totalPixels := float64(nw * nh)
 	return txwgMaps{
 		Albedo:           albedo,
 		Normal:           normal,
@@ -690,11 +696,11 @@ func txwgGenerateKnots(count int, seed int64) []txwgKnot {
 	return knots
 }
 
-func txwgComputeNormalAndAO(height []float64, n int, normalStrength, aoStrength float64, normalOut *image.NRGBA, aoOut *image.Gray) {
+func txwgComputeNormalAndAO(height []float64, w, h int, normalStrength, aoStrength float64, normalOut *image.NRGBA, aoOut *image.Gray) {
 	sample := func(x, y int) float64 {
-		wx := ((x % n) + n) % n
-		wy := ((y % n) + n) % n
-		return height[wy*n+wx]
+		wx := ((x % w) + w) % w
+		wy := ((y % h) + h) % h
+		return height[wy*w+wx]
 	}
 
 	aoRadii := [3]int{1, 2, 4}
@@ -704,8 +710,8 @@ func txwgComputeNormalAndAO(height []float64, n int, normalStrength, aoStrength 
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			// Toroidal 3x3 Sobel filter for seamless tangent-space normals.
 			tl := sample(x-1, y-1)
 			t := sample(x, y-1)

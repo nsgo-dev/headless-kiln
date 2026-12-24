@@ -41,7 +41,8 @@ type twaspResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -54,7 +55,8 @@ type twaspResult struct {
 }
 
 type twaspOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -98,7 +100,6 @@ func twaspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -108,7 +109,7 @@ func twaspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", "puddled", "wet asphalt surface `style` ("+strings.Join(twaspStyles, ", ")+")")
-	fs.IntVar(&size, "size", twaspDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", twaspMinSize, twaspMaxSize))
+	size := clikit.SizeVar(fs, twaspDefaultSize, twaspMinSize, twaspMaxSize)
 	fs.IntVar(&repeat, "repeat", twaspDefaultRepeat, fmt.Sprintf("macro surface feature `repeats` per tile (%d..%d)", twaspMinRepeat, twaspMaxRepeat))
 	fs.StringVar(&tint, "tint", "charcoal", "wet tarmac color `tint` ("+strings.Join(twaspTints, ", ")+")")
 	fs.Float64Var(&wear, "wear", twaspDefaultWear, "traffic abrasion, aggregate exposure, and weathering `intensity` (0..1)")
@@ -134,8 +135,8 @@ func twaspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(twaspTints, ", "), tint)
 		}
 
-		if size < twaspMinSize || size > twaspMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", twaspMinSize, twaspMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < twaspMinRepeat || repeat > twaspMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", twaspMinRepeat, twaspMaxRepeat, repeat)
@@ -145,7 +146,8 @@ func twaspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := twaspOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tint,
@@ -180,7 +182,7 @@ func twaspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -191,9 +193,12 @@ func twaspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			PuddleFraction:   maps.PuddleFraction,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, puddles=%.3f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.PuddleFraction, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -285,8 +290,8 @@ func twaspTintPalette(tint string) twaspPalette {
 }
 
 func twaspSynthesize(opts twaspOptions) twaspMaps {
-	n := opts.Size
-	total := n * n
+	nw, nh := opts.Width, opts.Height
+	total := nw * nh
 
 	heights := make([]float64, total)
 	puddleMaskBuf := make([]float64, total)
@@ -320,11 +325,11 @@ func twaspSynthesize(opts twaspOptions) twaspMaps {
 
 	var puddleCount float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+	for y := 0; y < nh; y++ {
+		v := (float64(y) + 0.5) / float64(nh)
+		for x := 0; x < nw; x++ {
+			u := (float64(x) + 0.5) / float64(nw)
+			idx := y*nw + x
 
 			// Macro terrain undulation of the paved roadbed.
 			macroWarpX := (twaspPeriodicFBM(u, v, rep, 3, 2, 0.5, seedU^0x11a3) - 0.5) * 0.08
@@ -410,11 +415,11 @@ func twaspSynthesize(opts twaspOptions) twaspMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
 
 	normalStrength := 3.0
 	if opts.Style == "cracked" {
@@ -422,33 +427,32 @@ func twaspSynthesize(opts twaspOptions) twaspMaps {
 	} else if opts.Style == "oilslick" {
 		normalStrength = 2.6
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(nw)/512.0), 0.85)
+	gradScaleY := max(normalStrength*(float64(nh)/512.0), 0.85)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < nh; y++ {
+		ym := (y - 1 + nh) % nh
+		yp := (y + 1) % nh
+		for x := 0; x < nw; x++ {
+			xm := (x - 1 + nw) % nw
+			xp := (x + 1) % nw
+			idx := y*nw + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*nw+xm]
+			hT := heights[ym*nw+x]
+			hTR := heights[ym*nw+xp]
+			hL := heights[y*nw+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*nw+xp]
+			hBL := heights[yp*nw+xm]
+			hB := heights[yp*nw+x]
+			hBR := heights[yp*nw+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			// Standing rainwater flattens micro-surface normals inside puddles.
 			flatFactor := 1.0 - 0.96*puddleMaskBuf[idx]

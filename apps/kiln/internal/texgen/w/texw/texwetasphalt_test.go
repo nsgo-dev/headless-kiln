@@ -92,7 +92,8 @@ func TestTexWetAsphaltCLIJSONAndAllStyles(t *testing.T) {
 
 			// Verify non-trivial variation in height and roughness maps.
 			maps := twaspSynthesize(twaspOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 3,
 				Tint:   "charcoal",
@@ -126,7 +127,8 @@ func TestTexWetAsphaltSeamlessTileability(t *testing.T) {
 	for _, style := range twaspStyles {
 		t.Run(style, func(t *testing.T) {
 			m := twaspSynthesize(twaspOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "charcoal",
@@ -170,7 +172,8 @@ func TestTexWetAsphaltSeamlessTileability(t *testing.T) {
 
 func TestTexWetAsphaltDeterminismAndSeedVariation(t *testing.T) {
 	opts := twaspOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "cracked",
 		Repeat: 3,
 		Tint:   "slate",
@@ -207,7 +210,8 @@ func TestTexWetAsphaltDeterminismAndSeedVariation(t *testing.T) {
 func TestTexWetAsphaltTintsAndWear(t *testing.T) {
 	for _, tint := range twaspTints {
 		m := twaspSynthesize(twaspOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "puddled",
 			Repeat: 2,
 			Tint:   tint,
@@ -232,8 +236,8 @@ func TestTexWetAsphaltTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := twaspSynthesize(twaspOptions{Size: 48, Style: "cracked", Repeat: 3, Tint: "charcoal", Wear: 0.05, Seed: 42})
-	highWear := twaspSynthesize(twaspOptions{Size: 48, Style: "cracked", Repeat: 3, Tint: "charcoal", Wear: 0.95, Seed: 42})
+	lowWear := twaspSynthesize(twaspOptions{Width: 48, Height: 48, Style: "cracked", Repeat: 3, Tint: "charcoal", Wear: 0.05, Seed: 42})
+	highWear := twaspSynthesize(twaspOptions{Width: 48, Height: 48, Style: "cracked", Repeat: 3, Tint: "charcoal", Wear: 0.95, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected -wear to visibly change cracked asphalt output")
 	}

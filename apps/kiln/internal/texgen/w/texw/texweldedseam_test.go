@@ -130,7 +130,8 @@ func TestTexWeldedSeamTextOutput(t *testing.T) {
 func TestTexWeldedSeamDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range twldsStyles {
 		opts := twldsOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  style,
 			Repeat: 2,
 			Wear:   0.35,
@@ -204,8 +205,8 @@ func TestTexWeldedSeamTintAndWearVariations(t *testing.T) {
 
 	// Verify -wear increases roughness across all styles.
 	for _, style := range twldsStyles {
-		fresh := twldsSynthesize(twldsOptions{Size: 64, Style: style, Repeat: 2, Wear: 0.0, Seed: 42})
-		worn := twldsSynthesize(twldsOptions{Size: 64, Style: style, Repeat: 2, Wear: 0.95, Seed: 42})
+		fresh := twldsSynthesize(twldsOptions{Width: 64, Height: 64, Style: style, Repeat: 2, Wear: 0.0, Seed: 42})
+		worn := twldsSynthesize(twldsOptions{Width: 64, Height: 64, Style: style, Repeat: 2, Wear: 0.95, Seed: 42})
 		if worn.MeanRoughness <= fresh.MeanRoughness+0.04 {
 			t.Fatalf("style %s: expected worn roughness (%.4f) > fresh roughness (%.4f) + 0.04", style, worn.MeanRoughness, fresh.MeanRoughness)
 		}
@@ -219,7 +220,8 @@ func TestTexWeldedSeamSeamlessTileability(t *testing.T) {
 	for _, style := range twldsStyles {
 		t.Run(style, func(t *testing.T) {
 			m := twldsSynthesize(twldsOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 2,
 				Wear:   0.35,

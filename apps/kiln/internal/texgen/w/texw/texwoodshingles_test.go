@@ -191,7 +191,8 @@ func TestTexWoodShinglesDeterministicAndSeamless(t *testing.T) {
 	for _, style := range twdshStyles {
 		maps, err := twdshSynthesize(twdshOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 4,
 			Wear:   0.4,
 			Seed:   42,
@@ -219,7 +220,8 @@ func TestTexWoodShinglesWearAndTintVariations(t *testing.T) {
 	// Wear variation on weathered shakes: higher wear widens gaps/splits and lowers AO.
 	lowWear, err := twdshSynthesize(twdshOptions{
 		Style:  "weathered",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.05,
 		Seed:   42,
@@ -229,7 +231,8 @@ func TestTexWoodShinglesWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := twdshSynthesize(twdshOptions{
 		Style:  "weathered",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.95,
 		Seed:   42,
@@ -248,7 +251,8 @@ func TestTexWoodShinglesWearAndTintVariations(t *testing.T) {
 	// Wear variation on scalloped shingles: higher wear adds more green moss.
 	lowMoss, err := twdshSynthesize(twdshOptions{
 		Style:  "scalloped",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.05,
 		Seed:   42,
@@ -258,7 +262,8 @@ func TestTexWoodShinglesWearAndTintVariations(t *testing.T) {
 	}
 	highMoss, err := twdshSynthesize(twdshOptions{
 		Style:  "scalloped",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.95,
 		Seed:   42,
@@ -276,7 +281,8 @@ func TestTexWoodShinglesWearAndTintVariations(t *testing.T) {
 	// Tint variation: slate-blue tint should raise B relative to default warm cedar.
 	base, err := twdshSynthesize(twdshOptions{
 		Style:  "cedar",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 4,
 		Wear:   0.3,
 		Seed:   42,
@@ -286,7 +292,8 @@ func TestTexWoodShinglesWearAndTintVariations(t *testing.T) {
 	}
 	tinted, err := twdshSynthesize(twdshOptions{
 		Style:  "cedar",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 4,
 		Tint:   "#2E5FA8",
 		Wear:   0.3,
