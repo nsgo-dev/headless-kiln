@@ -9,10 +9,10 @@ import (
 
 // point is one point of a stroke with every value it carries, so the modifiers that make, move or merge points blend them all alike.
 type point struct {
-	pos             [3]float64
-	radius, opacity float64
-	color           [4]float64
-	weights         []blend.Weight
+	pos                       [3]float64
+	radius, opacity, rotation float64
+	color                     [4]float64
+	weights                   []blend.Weight
 }
 
 // points returns the points of s.
@@ -28,14 +28,17 @@ func points(s *blend.Stroke) []point {
 		if i < len(s.Weights) {
 			p.weights = s.Weights[i]
 		}
+		if i < len(s.Rotation) {
+			p.rotation = float64(s.Rotation[i])
+		}
 		ps[i] = p
 	}
 	return ps
 }
 
-// setPoints replaces the points of s with ps, keeping its vertex colours and weights absent when it had none.
+// setPoints replaces the points of s with ps, keeping its vertex colours, weights and rotations absent when it had none.
 func setPoints(s *blend.Stroke, ps []point) {
-	colors, weights := s.Colors != nil, s.Weights != nil
+	colors, weights, rotations := s.Colors != nil, s.Weights != nil, s.Rotation != nil
 	// The points' recorded times no longer fit points that are not the stroke's own.
 	if len(ps) != len(s.DeltaTime) {
 		s.DeltaTime = nil
@@ -51,6 +54,10 @@ func setPoints(s *blend.Stroke, ps []point) {
 	if colors {
 		s.Colors = make([][4]float32, len(ps))
 	}
+	s.Rotation = nil
+	if rotations {
+		s.Rotation = make([]float32, len(ps))
+	}
 	for i, p := range ps {
 		s.Positions[i] = [3]float32{float32(p.pos[0]), float32(p.pos[1]), float32(p.pos[2])}
 		s.Radius[i], s.Opacity[i] = float32(p.radius), float32(p.opacity)
@@ -59,6 +66,9 @@ func setPoints(s *blend.Stroke, ps []point) {
 		}
 		if weights {
 			s.Weights[i] = p.weights
+		}
+		if rotations {
+			s.Rotation[i] = float32(p.rotation)
 		}
 	}
 }
@@ -80,6 +90,7 @@ func sum(ps []point, w []float64) point {
 		}
 		out.radius += w[i] * p.radius
 		out.opacity += w[i] * p.opacity
+		out.rotation += w[i] * p.rotation
 		for k := range 4 {
 			out.color[k] += w[i] * p.color[k]
 		}

@@ -115,6 +115,8 @@ type Stroke struct {
 	// InitTime is when the stroke was drawn, in seconds, and DeltaTime each point's time after it (the init_time and delta_time attributes), nil when the drawing has none.
 	InitTime  float32
 	DeltaTime []float32
+	// Rotation is each point's rotation in radians, which turns the texture of a dot or square stroke (the rotation attribute), nil when the drawing has none.
+	Rotation []float32
 }
 
 // Curve types (the curve_type attribute), as Blender numbers them.
@@ -406,7 +408,7 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 	var material []int32
 	var types []byte
 	var weights [][]Weight
-	var initTime, deltaTime []float32
+	var initTime, deltaTime, rotation []float32
 	d.CurveOffsets = offsets[:nc+1]
 	for _, a := range r.attrs(geo, [][]string{{"point_data"}, nil, nil, nil, {"curve_data"}}, nil) {
 		if comps, ok := kindComponents[a.kind]; ok && (a.domain == domainPoint || a.domain == curveDomain) {
@@ -444,6 +446,8 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 				colors = r.floats(&a, np, 4)
 			case a.name == "delta_time" && a.kind == "float":
 				deltaTime = r.floats(&a, np, 1)
+			case a.name == "rotation" && a.kind == "float":
+				rotation = r.floats(&a, np, 1)
 			}
 		case curveDomain:
 			switch {
@@ -487,6 +491,9 @@ func (r *reader) drawing(object string, geo Value) *Drawing {
 			}
 			if deltaTime != nil {
 				s.DeltaTime = append(s.DeltaTime, deltaTime[i])
+			}
+			if rotation != nil {
+				s.Rotation = append(s.Rotation, rotation[i])
 			}
 		}
 		s.InitTime = orDefault(initTime, c, 0)

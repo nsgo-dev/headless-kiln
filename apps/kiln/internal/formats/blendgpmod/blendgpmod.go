@@ -37,6 +37,7 @@ var Modifiers = map[string]func(e *Eval, md blend.Modifier) error{
 	"greasepencilweightproximity": weightProximity,
 	"greasepencilweightangle":     weightAngle,
 	"greasepenciloutline":         outline,
+	"greasepencilnoise":           noise,
 }
 
 // names are the modifiers' names in Blender's interface, by kind, for notes.
@@ -192,6 +193,7 @@ func cloneStroke(s blend.Stroke) blend.Stroke {
 	s.Opacity = slices.Clone(s.Opacity)
 	s.Colors = slices.Clone(s.Colors)
 	s.DeltaTime = slices.Clone(s.DeltaTime)
+	s.Rotation = slices.Clone(s.Rotation)
 	return s
 }
 
