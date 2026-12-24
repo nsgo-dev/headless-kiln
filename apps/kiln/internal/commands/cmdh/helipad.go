@@ -61,7 +61,7 @@ func hlpdDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&preset, "type", scenehelipadgen.DefaultHelipadType,
-		fmt.Sprintf("helipad prop `preset`: %s", strings.Join(scenehelipadgen.HelipadTypes(), ", ")))
+		fmt.Sprintf("helipad prop `preset`: %s; kiln gen mesh helipad makes parametric landing pads and elevated landing deck platforms", strings.Join(scenehelipadgen.HelipadTypes(), ", ")))
 	fs.StringVar(&style, "style", scenehelipadgen.DefaultHelipadStyle,
 		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenehelipadgen.HelipadStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

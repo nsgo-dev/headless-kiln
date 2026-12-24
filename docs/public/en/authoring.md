@@ -209,6 +209,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh arcade` | `mesharcadebox` and `mesharcadecab` |
 | `gen mesh airlock` | `meshairlockdoor` |
 | `gen mesh atm` | `meshatmkiosk` |
+| `gen mesh helipad` | `meshhelipadprop` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

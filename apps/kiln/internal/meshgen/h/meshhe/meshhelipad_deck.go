@@ -2,7 +2,6 @@ package meshhe
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -46,12 +45,6 @@ const (
 	mhlpdMinHeight   = 0.25
 	mhlpdMaxHeight   = 10.0
 )
-
-var MeshhelipadpropCommand = &clikit.Command{
-	Name:    "meshhelipadprop",
-	Summary: "Generate procedural helipad and VTOL landing deck platform GLBs (rooftop, military, scifi)",
-	Define:  mhlpdDefine,
-}
 
 type mhlpdOptions struct {
 	Style    string
@@ -128,93 +121,106 @@ func mhlpdResolveMaterial(style, mat string) string {
 	}
 }
 
-func mhlpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		shape    string
-		material string
-		diameter float64
-		width    float64
-		height   float64
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// mhlpdPresets are the -preset values of gen mesh helipad that build the elevated deck platforms kiln gen mesh helipadprop built before it was merged into helipad, each naming the helipadprop style it builds.
+var mhlpdPresets = map[string]string{
+	"rooftop-deck":  mhlpdStyleRooftop,
+	"military-deck": mhlpdStyleMilitary,
+	"scifi-deck":    mhlpdStyleScifi,
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mhlpdDefaultStyle, "helipad `style`: rooftop, military, or scifi")
-	fs.StringVar(&shape, "shape", mhlpdDefaultShape, "landing deck planform `shape`: octagon or circle")
-	fs.StringVar(&material, "material", mhlpdDefaultMaterial, "deck material `preset`: auto, concrete, steel, marston, or composite")
-	fs.Float64Var(&diameter, "diameter", mhlpdDefaultDiameter, "landing deck outer `diameter` in meters (8.0..36.0)")
-	fs.Float64Var(&width, "width", mhlpdDefaultWidth, "optional lateral deck `width` override in meters (0 = match diameter; 8.0..36.0)")
-	fs.Float64Var(&height, "height", mhlpdDefaultHeight, "elevated deck `height` above ground in meters (0.25..10.0)")
-	fs.BoolVar(&lit, "lit", mhlpdDefaultLit, "enable glowing perimeter touchdown beacons and mast obstruction lights")
-	fs.Int64Var(&seed, "seed", mhlpdDefaultSeed, "deterministic PRNG `seed` for equipment layout and windsock heading")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mhlpdPresetNames lists mhlpdPresets in help order.
+var mhlpdPresetNames = []string{"rooftop-deck", "military-deck", "scifi-deck"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh helipadprop takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh helipadprop needs -o <output.glb>")
-		}
+// mhlpdArgs are the helipad flags the helipadprop presets read.
+type mhlpdArgs struct {
+	preset, shape, material   string
+	radius, width, deckHeight float64
+	lit                       bool
+	seed                      int64
+	out                       string
+	asJSON                    bool
+}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !mhlpdValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be rooftop, military, or scifi, got %q", style)
+// mhlpdRun builds a helipadprop style with its own builder: -radius R is its -diameter 2R, -deck-height is its -height, and -shape, -material, -width, -lit and -seed keep their names, each taking helipadprop's default when unset and its range when set.
+func mhlpdRun(a *clikit.IO, set map[string]bool, v mhlpdArgs) error {
+	for _, name := range []string{"light-count", "windsock", "safety-net", "segments", "deck-color", "marking-color", "steel-color", "light-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-		shapeNorm := strings.ToLower(strings.TrimSpace(shape))
-		if !mhlpdValidShape(shapeNorm) {
-			return clikit.Usagef("-shape must be octagon or circle, got %q", shape)
-		}
-		matNorm := strings.ToLower(strings.TrimSpace(material))
-		if !mhlpdValidMaterial(matNorm) {
-			return clikit.Usagef("-material must be auto, concrete, steel, marston, or composite, got %q", material)
-		}
-		if math.IsNaN(diameter) || math.IsInf(diameter, 0) || diameter < mhlpdMinDiameter || diameter > mhlpdMaxDiameter {
-			return clikit.Usagef("-diameter must be finite and in [%.1f, %.1f], got %v", mhlpdMinDiameter, mhlpdMaxDiameter, diameter)
-		}
-		if math.IsNaN(width) || math.IsInf(width, 0) || (width != 0 && (width < mhlpdMinDiameter || width > mhlpdMaxDiameter)) {
-			return clikit.Usagef("-width must be 0 or finite in [%.1f, %.1f], got %v", mhlpdMinDiameter, mhlpdMaxDiameter, width)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < mhlpdMinHeight || height > mhlpdMaxHeight {
-			return clikit.Usagef("-height must be finite and in [%.2f, %.1f], got %v", mhlpdMinHeight, mhlpdMaxHeight, height)
-		}
-
-		effWidth := width
-		if effWidth == 0 {
-			effWidth = diameter
-		}
-
-		opts := mhlpdOptions{
-			Style:    styleNorm,
-			Shape:    shapeNorm,
-			Material: mhlpdResolveMaterial(styleNorm, matNorm),
-			Diameter: diameter,
-			Width:    effWidth,
-			Height:   height,
-			Lit:      lit,
-			Seed:     seed,
-		}
-
-		rep, err := mhlpdWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mhlpdResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshhelipadprop"},
-			mhlpdReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, shape=%s, material=%s, diameter=%.2f, width=%.2f, height=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Shape, rep.Material, rep.Diameter, rep.Width, rep.Height, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	styleNorm := mhlpdPresets[v.preset]
+	shape, material, diameter, width, height := mhlpdDefaultShape, mhlpdDefaultMaterial, mhlpdDefaultDiameter, mhlpdDefaultWidth, mhlpdDefaultHeight
+	if set["shape"] {
+		shape = v.shape
+	}
+	if set["material"] {
+		material = v.material
+	}
+	if set["radius"] {
+		diameter = 2 * v.radius
+	}
+	if set["width"] {
+		width = v.width
+	}
+	if set["deck-height"] {
+		height = v.deckHeight
+	}
+	shapeNorm := strings.ToLower(strings.TrimSpace(shape))
+	if !mhlpdValidShape(shapeNorm) {
+		return clikit.Usagef("-shape must be octagon or circle, got %q", shape)
+	}
+	matNorm := strings.ToLower(strings.TrimSpace(material))
+	if !mhlpdValidMaterial(matNorm) {
+		return clikit.Usagef("-material must be auto, concrete, steel, marston, or composite, got %q", material)
+	}
+	if math.IsNaN(diameter) || math.IsInf(diameter, 0) || diameter < mhlpdMinDiameter || diameter > mhlpdMaxDiameter {
+		return clikit.Usagef("-radius must be finite and in [%.1f, %.1f] with -preset %s, got %v", mhlpdMinDiameter/2, mhlpdMaxDiameter/2, v.preset, diameter/2)
+	}
+	if math.IsNaN(width) || math.IsInf(width, 0) || (width != 0 && (width < mhlpdMinDiameter || width > mhlpdMaxDiameter)) {
+		return clikit.Usagef("-width must be 0 or finite in [%.1f, %.1f], got %v", mhlpdMinDiameter, mhlpdMaxDiameter, width)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < mhlpdMinHeight || height > mhlpdMaxHeight {
+		return clikit.Usagef("-deck-height must be finite and in [%.2f, %.1f] with -preset %s, got %v", mhlpdMinHeight, mhlpdMaxHeight, v.preset, height)
+	}
+	lit := mhlpdDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := mhlpdDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	effWidth := width
+	if effWidth == 0 {
+		effWidth = diameter
+	}
+
+	opts := mhlpdOptions{
+		Style:    styleNorm,
+		Shape:    shapeNorm,
+		Material: mhlpdResolveMaterial(styleNorm, matNorm),
+		Diameter: diameter,
+		Width:    effWidth,
+		Height:   height,
+		Lit:      lit,
+		Seed:     seed,
+	}
+
+	rep, err := mhlpdWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mhlpdResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshhelipad"},
+		mhlpdReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, shape=%s, material=%s, diameter=%.2f, width=%.2f, height=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.preset, rep.Shape, rep.Material, rep.Diameter, rep.Width, rep.Height, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // -----------------------------------------------------------------------------

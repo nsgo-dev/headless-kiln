@@ -32,12 +32,12 @@ func TestMeshHelipadPropStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "helipadprop",
-				"-style", tc.style,
+				"gen", "mesh", "helipad",
+				"-preset", tc.style+"-deck",
 				"-shape", tc.shape,
 				"-material", tc.material,
-				"-diameter", "16",
-				"-height", "2.4",
+				"-radius", "8",
+				"-deck-height", "2.4",
 				"-lit=true",
 				"-seed", "7",
 				"-json",
@@ -143,18 +143,18 @@ func TestMeshHelipadPropDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "helipadprop",
-			"-style", "military",
+			"gen", "mesh", "helipad",
+			"-preset", "military-deck",
 			"-shape", "octagon",
-			"-diameter", "18",
+			"-radius", "9",
 			"-width", "20",
-			"-height", "1.6",
+			"-deck-height", "1.6",
 			"-seed", "42",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("military run failed: exit=%d stderr=%s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style=military") {
+		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "preset=military-deck") {
 			t.Fatalf("unexpected plain output: %q", stdout.String())
 		}
 	}
@@ -232,14 +232,16 @@ func TestMeshHelipadPropValidationErrors(t *testing.T) {
 	out := filepath.Join(dir, "bad.glb")
 
 	badCases := [][]string{
-		{"gen", "mesh", "helipadprop"},
-		{"gen", "mesh", "helipadprop", "-o", out, "extra-arg"},
-		{"gen", "mesh", "helipadprop", "-o", out, "-style", "unknown"},
-		{"gen", "mesh", "helipadprop", "-o", out, "-shape", "hex"},
-		{"gen", "mesh", "helipadprop", "-o", out, "-material", "wood"},
-		{"gen", "mesh", "helipadprop", "-o", out, "-diameter", "2.0"},
-		{"gen", "mesh", "helipadprop", "-o", out, "-width", "50.0"},
-		{"gen", "mesh", "helipadprop", "-o", out, "-height", "0.05"},
+		{"gen", "mesh", "helipad", "-preset", "rooftop-deck"},
+		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "extra-arg"},
+		{"gen", "mesh", "helipad", "-o", out, "-preset", "unknown"},
+		{"gen", "mesh", "helipad", "-o", out, "-preset", "scifi-deck", "-segments", "12"},
+		{"gen", "mesh", "helipad", "-o", out, "-preset", "rooftop", "-shape", "circle"},
+		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "-shape", "hex"},
+		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "-material", "wood"},
+		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "-radius", "1.0"},
+		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "-width", "50.0"},
+		{"gen", "mesh", "helipad", "-preset", "rooftop-deck", "-o", out, "-deck-height", "0.05"},
 	}
 
 	for _, args := range badCases {
