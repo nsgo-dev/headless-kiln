@@ -1,7 +1,6 @@
 package meshai
 
 import (
-	"flag"
 	"fmt"
 	"math"
 	"math/rand"
@@ -41,12 +40,6 @@ const (
 	malkdEps = 1e-12
 )
 
-var MeshairlockdoorCommand = &clikit.Command{
-	Name:    "meshairlockdoor",
-	Summary: "Generate procedural pressurized starship airlock, submarine wheel-dogged bulkhead, and bunker blast vault door GLBs",
-	Define:  malkdDefine,
-}
-
 type malkdOptions struct {
 	Style    string
 	Material string
@@ -81,89 +74,98 @@ type malkdResult struct {
 	malkdReport
 }
 
-func malkdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		material string
-		width    float64
-		depth    float64
-		height   float64
-		openFrac float64
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// malkdPresets are the -preset values of gen mesh airlock that build the doors kiln gen mesh airlockdoor built before it was merged into airlock, each naming the airlockdoor style it builds.
+var malkdPresets = map[string]string{
+	"starship":        malkdStyleStarship,
+	"dogged-bulkhead": malkdStyleSubmarine,
+	"bunker":          malkdStyleBunker,
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", malkdDefaultStyle, "airlock door `style`: starship, submarine, or bunker")
-	fs.StringVar(&material, "material", malkdDefaultMaterial, "surface `material` preset: steel, titanium, naval, weathered, or ceramic")
-	fs.Float64Var(&width, "width", malkdDefaultWidth, "overall assembly `width` along X in meters (> 0)")
-	fs.Float64Var(&depth, "depth", malkdDefaultDepth, "overall bulkhead frame `depth` along Z in meters (> 0)")
-	fs.Float64Var(&height, "height", malkdDefaultHeight, "overall assembly `height` along Y in meters (> 0)")
-	fs.Float64Var(&openFrac, "open", malkdDefaultOpen, "door leaf opening `fraction` (0.0..1.0)")
-	fs.BoolVar(&lit, "lit", malkdDefaultLit, "include glowing status indicator, keypad display, and hazard beacon")
-	fs.Int64Var(&seed, "seed", malkdDefaultSeed, "deterministic PRNG `seed` for bolt, conduit, and detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// malkdPresetNames lists malkdPresets in help order.
+var malkdPresetNames = []string{"starship", "dogged-bulkhead", "bunker"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh airlockdoor takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh airlockdoor needs -o <output.glb>")
-		}
+// malkdArgs are the airlock flags the airlockdoor presets read.
+type malkdArgs struct {
+	preset, material           string
+	width, depth, height, open float64
+	lit                        bool
+	seed                       int64
+	out                        string
+	asJSON                     bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !malkdValidStyle(style) {
-			return clikit.Usagef("-style must be starship, submarine, or bunker, got %q", style)
+// malkdRun builds an airlockdoor style with its own builder: -material, -width, -depth, -height, -open, -lit and -seed keep their names, each taking airlockdoor's default when unset and its range when set.
+func malkdRun(a *clikit.IO, set map[string]bool, v malkdArgs) error {
+	for _, name := range []string{"scale", "locked", "hazard", "finish"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-
-		material = strings.ToLower(strings.TrimSpace(material))
-		if !malkdValidMaterial(material) {
-			return clikit.Usagef("-material must be steel, titanium, naval, weathered, or ceramic, got %q", material)
-		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-		if math.IsNaN(openFrac) || math.IsInf(openFrac, 0) || openFrac < 0 || openFrac > 1 {
-			return clikit.Usagef("-open must be in [0.0, 1.0], got %v", openFrac)
-		}
-
-		opts := malkdOptions{
-			Style:    style,
-			Material: material,
-			Width:    width,
-			Depth:    depth,
-			Height:   height,
-			Open:     openFrac,
-			Lit:      lit,
-			Seed:     seed,
-		}
-
-		rep, err := malkdWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := malkdResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshairlockdoor"},
-			malkdReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, open=%.2f, lit=%t, verts=%d, tris=%d, mats=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, len(rep.Materials))
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	material, width, depth, height, openFrac := malkdDefaultMaterial, malkdDefaultWidth, malkdDefaultDepth, malkdDefaultHeight, malkdDefaultOpen
+	if set["material"] {
+		material = strings.ToLower(strings.TrimSpace(v.material))
+	}
+	if set["width"] {
+		width = v.width
+	}
+	if set["depth"] {
+		depth = v.depth
+	}
+	if set["height"] {
+		height = v.height
+	}
+	if set["open"] {
+		openFrac = v.open
+	}
+	if !malkdValidMaterial(material) {
+		return clikit.Usagef("-material must be steel, titanium, naval, weathered, or ceramic, got %q", v.material)
+	}
+	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+		return clikit.Usagef("-width must be finite and > 0, got %v", width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
+		return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
+		return clikit.Usagef("-height must be finite and > 0, got %v", height)
+	}
+	if math.IsNaN(openFrac) || math.IsInf(openFrac, 0) || openFrac < 0 || openFrac > 1 {
+		return clikit.Usagef("-open must be in [0.0, 1.0], got %v", openFrac)
+	}
+	lit := malkdDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := malkdDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := malkdOptions{
+		Style:    malkdPresets[v.preset],
+		Material: material,
+		Width:    width,
+		Depth:    depth,
+		Height:   height,
+		Open:     openFrac,
+		Lit:      lit,
+		Seed:     seed,
+	}
+
+	rep, err := malkdWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := malkdResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshairlock"},
+		malkdReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, material=%s, open=%.2f, lit=%t, verts=%d, tris=%d, mats=%d)\n",
+			rep.Output, v.preset, rep.Material, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, len(rep.Materials))
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func malkdValidStyle(s string) bool {
