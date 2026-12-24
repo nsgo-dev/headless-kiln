@@ -53,7 +53,7 @@ func emitterEffect(def scenevfx.EmitterDefinition) *particleexport.Effect {
 			note("the sphere's particles fly outward from its centre in Kiln and Unity, but in random directions in Godot and NSGo Game")
 		}
 	case scenevfx.EmitterShapeRing:
-		cfg.Shape = particles.Ring3D(f(s.Radius))
+		cfg.Shape = particles.RingThick3D(f(s.Radius), f(s.InnerRadius))
 		eff.Shape = particleexport.Shape{Kind: "ring", Radius: float64(f(s.Radius)), InnerRadius: float64(f(s.InnerRadius))}
 		note("the ring's tangential kick at launch is not carried")
 	case scenevfx.EmitterShapeBox:

@@ -435,7 +435,7 @@ func defineSmokesim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				fmt.Fprintf(w, "%s (%d volumes of %dx%dx%d cells, %d files)\n", v.Meta, v.Frames, v.Resolution[0], v.Resolution[1], v.Resolution[2], v.Files)
 			}
 			if r := doc.NSGo; r != nil {
-				fmt.Fprintf(w, "%s (smokeDomain %q, %d cells along its longest side at %g steps/s, source rate %v, smoke %gx kiln's", r.Scene, r.Domain, r.Resolution, r.StepRate, r.Rates, r.MassRatio)
+				fmt.Fprintf(w, "%s (smokeDomain %q, %d cells along its longest side at %g steps/s, source density %v, smoke %gx kiln's", r.Scene, r.Domain, r.Resolution, r.StepRate, r.Densities, r.MassRatio)
 				if f := r.Fog; f != nil {
 					fmt.Fprintf(w, "; fogVolume %q, a %s of density %g fitted to frame %s, error %g", f.Object, f.Shape, f.Density, f.Frame, f.Error)
 				}

@@ -106,7 +106,7 @@ func EncodeVectorfield(g *vectorfield.Grid, format string, maxMag, tightness flo
 		o.File = "field.particles3d.yaml"
 		f := vectorfieldnsgo.Field(eg)
 		o.Bounds = scenecore4.Box{Min: sig6v(vectorfield.Vec{float64(f.Min.X), float64(f.Min.Y), float64(f.Min.Z)}), Max: sig6v(vectorfield.Vec{float64(f.Max.X), float64(f.Max.Y), float64(f.Max.Z)})}
-		o.Import = "An NSGo Game particles3d emitter (particles.LoadConfig3DFile, or a scene object's particles3d file) whose vectorField attractor is the field, with nodes at the cell centres, so its bounds are the first and last cell centres; the attractor's strength and the emitter's drag are -tightness"
+		o.Import = "An NSGo Game particles3d emitter (particles.LoadConfig3DFile, or a scene object's particles3d file) whose vectorField attractor is the field, with nodes at the cell centres, so its bounds are the first and last cell centres; the attractor is tight, taking up the field's velocity at -tightness per second"
 		var cfg particles.Emitter3DConfig
 		if cfg, err = vectorfieldnsgo.Emitter(eg, maxMag, tightness); err == nil {
 			data, err = vectorfieldnsgo.Encode(cfg)

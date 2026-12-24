@@ -147,7 +147,7 @@ func TestBuildSceneRunsOnNSGoGame(t *testing.T) {
 		if err := sceneformat.Validate(parsed); err != nil {
 			t.Fatal(err)
 		}
-		if rep.Grid != run.baked.Grid || rep.StepRate != 24 || rep.CalibrationRuns < 1 || math.Abs(rep.MassRatio-1) > 0.25 || len(rep.Rates) != 1 || !(rep.Rates[0] > 0) {
+		if rep.Grid != run.baked.Grid || rep.StepRate != 24 || rep.CalibrationRuns < 1 || math.Abs(rep.MassRatio-1) > 0.25 || len(rep.Densities) != 1 || !(rep.Densities[0] > 0) {
 			t.Fatalf("%s: report %+v", flow, rep)
 		}
 		if rep.Fog == nil || rep.Fog.Object != FogID || !slices.Contains(FogShapes, rep.Fog.Shape) || !(rep.Fog.Density > 0) || rep.Fog.Error >= 1 {
@@ -157,8 +157,22 @@ func TestBuildSceneRunsOnNSGoGame(t *testing.T) {
 		for _, u := range rep.Unmapped {
 			flags[u.Flag] = true
 		}
-		if !flags["-pressure-iters"] || !flags["-turbulence"] || !flags["-density"] || flags["-flame-rate, -burn"] != (flow != smokesim.FlowSmoke) {
+		if flags["-pressure-iters"] || !flags["-turbulence"] || !flags["-density"] || flags["-flame-rate, -burn"] != (flow != smokesim.FlowSmoke) {
 			t.Fatalf("%s: unmapped %+v", flow, rep.Unmapped)
+		}
+		var domain *sceneformat.SmokeDomainDoc
+		for _, obj := range doc.Layers[0].Objects {
+			if obj.SmokeDomain != nil {
+				domain = obj.SmokeDomain
+			}
+		}
+		if domain.PressureIterations != run.opts.Sim.PressureIters {
+			t.Fatalf("%s: pressure iterations %d, want kiln's %d", flow, domain.PressureIterations, run.opts.Sim.PressureIters)
+		}
+		for i, src := range domain.Sources {
+			if src.Mode != sceneformat.SmokeEmitReplace || src.Rate != 0 || src.Density != float32(rep.Densities[i]) {
+				t.Fatalf("%s: source %+v, want a replace source at density %g", flow, src, rep.Densities[i])
+			}
 		}
 		built, err := scenemodel.Build(parsed, scene3d.NewScene().Root(), nil)
 		if err != nil {
@@ -330,6 +344,6 @@ func TestWriteComparison(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, flow+".scene.yaml"), data, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		t.Logf("%s: mass ratio %g after %d runs, rates %v, fire intensity %g, fog %s error %g (%+v)", flow, rep.MassRatio, rep.CalibrationRuns, rep.Rates, rep.FireIntensity, rep.Fog.Shape, rep.Fog.Error, rep.Fog.ShapeErrors)
+		t.Logf("%s: mass ratio %g after %d runs, densities %v, fire intensity %g, fog %s error %g (%+v)", flow, rep.MassRatio, rep.CalibrationRuns, rep.Densities, rep.FireIntensity, rep.Fog.Shape, rep.Fog.Error, rep.Fog.ShapeErrors)
 	}
 }

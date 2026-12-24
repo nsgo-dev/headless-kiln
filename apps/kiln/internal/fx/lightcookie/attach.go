@@ -18,7 +18,7 @@ import (
 // IESInnerConeMargin is how many degrees inside the outer cone AttachProjector puts a spot light's inner cone when it fits the cone to an IES cookie, so the cone's own smooth falloff clips only the cookie's rim instead of dimming the whole profile a second time.
 const IESInnerConeMargin = 1.0
 
-// Attachment is what AttachProjector set on a scene's spot light.
+// Attachment is what AttachProjector set on a scene's spot or point light.
 type Attachment struct {
 	Scene string `json:"scene"`
 	Light string `json:"light"`
@@ -33,17 +33,19 @@ type Attachment struct {
 type AttachOptions struct {
 	// Scene is the scene file to edit in place.
 	Scene string
-	// Light is the id of the spot light object.
+	// Light is the id of the spot light object, or of the point light object with Point.
 	Light string
 	// Cookie is the sRGB cookie file the light projects; it must lie under the asset root.
 	Cookie string
+	// Point gives Cookie, a cubemap in one image (a strip, or a horizontal or vertical cross), to a point light, which NSGo Game turns with the light's rotation; without it Cookie is a 2D cookie for a spot light.
+	Point bool
 	// AssetRoot is the directory the scene's asset paths start from; empty means the scene's directory, as kiln render resolves them.
 	AssetRoot string
 	// HalfAngle, when positive, is the cookie's half angle in degrees: the light's outerCone is set to it and its innerCone IESInnerConeMargin inside it, since an IES cookie is drawn for exactly that cone.
 	HalfAngle float64
 }
 
-// AttachProjector sets the projector of the spot light opts.Light in opts.Scene to opts.Cookie and, when opts.HalfAngle is positive, fits its cone to the cookie. The scene is rewritten through a temporary file and renamed into place only after the edited document parses and carries the projector, so a failed edit leaves the file untouched. NSGo Game projects cookies only from spot lights, so a point, directional or area light is refused.
+// AttachProjector sets the projector of the spot light opts.Light in opts.Scene, or with opts.Point of the point light, to opts.Cookie and, when opts.HalfAngle is positive, fits the spot light's cone to the cookie. The scene is rewritten through a temporary file and renamed into place only after the edited document parses and carries the projector, so a failed edit leaves the file untouched. Any other kind of light is refused.
 func AttachProjector(opts AttachOptions) (Attachment, error) {
 	if opts.Light == "" {
 		return Attachment{}, errors.New("lightcookie: no light id to attach the cookie to")
@@ -51,11 +53,14 @@ func AttachProjector(opts AttachOptions) (Attachment, error) {
 	if math.IsNaN(opts.HalfAngle) || opts.HalfAngle < 0 || opts.HalfAngle > MaxSpotAngle {
 		return Attachment{}, fmt.Errorf("lightcookie: cookie half angle must be in 0..%g, got %v", MaxSpotAngle, opts.HalfAngle)
 	}
+	if opts.Point && opts.HalfAngle > 0 {
+		return Attachment{}, errors.New("lightcookie: a point light has no cone to fit to the cookie")
+	}
 	projector, err := projectorPath(opts.Scene, opts.AssetRoot, opts.Cookie)
 	if err != nil {
 		return Attachment{}, err
 	}
-	data, _, err := readSpotLight(opts.Scene, opts.Light)
+	data, _, err := readLight(opts.Scene, opts.Light, opts.Point)
 	if err != nil {
 		return Attachment{}, err
 	}
@@ -112,13 +117,29 @@ func AttachProjector(opts AttachOptions) (Attachment, error) {
 	return att, nil
 }
 
-// CheckAttach checks, before the cookie is written, that AttachProjector can give opts.Cookie to the spot light opts.Light in opts.Scene: the light exists and is a spot light, and the cookie lies under the asset root. A command calls it first so a refused attach leaves no texture behind.
+// CheckAttach checks, before the cookie is written, that AttachProjector can give opts.Cookie to the light opts.Light in opts.Scene: the light exists and is a spot light, or a point light with opts.Point, and the cookie lies under the asset root. A command calls it first so a refused attach leaves no texture behind.
 func CheckAttach(opts AttachOptions) error {
 	if _, err := projectorPath(opts.Scene, opts.AssetRoot, opts.Cookie); err != nil {
 		return err
 	}
-	_, _, err := readSpotLight(opts.Scene, opts.Light)
+	_, _, err := readLight(opts.Scene, opts.Light, opts.Point)
 	return err
+}
+
+// LightKind returns the kind of the light id in scene, such as spot or point, so a command can pick the cookie it takes.
+func LightKind(scene, id string) (string, error) {
+	doc, err := parseScene(scene)
+	if err != nil {
+		return "", err
+	}
+	light, _, ok := findObject(doc, id)
+	switch {
+	case !ok:
+		return "", fmt.Errorf("%s: no object %q", scene, id)
+	case light.Light == nil:
+		return "", fmt.Errorf("%s: object %q is not a light", scene, id)
+	}
+	return string(light.Light.Kind), nil
 }
 
 // projectorPath returns cookie's slash-separated path from the asset root (the scene's directory when root is empty), which must contain it.
@@ -149,7 +170,7 @@ func projectorPath(scene, root, cookie string) (string, error) {
 //
 // Since nsgo-dev/nsgo-game#4450 NSGo Game turns a projector with the light's own frame, its up the light's local +Y, so the roll is 0 for every light and the cookie turns with the light.
 func SpotCookieRoll(scene, id string) (float64, error) {
-	_, world, err := readSpotLight(scene, id)
+	_, world, err := readLight(scene, id, false)
 	if err != nil {
 		return 0, err
 	}
@@ -182,8 +203,8 @@ func projectorRoll(rot math3d.Quat) float64 {
 	return roll
 }
 
-// readSpotLight reads scene and returns its bytes and the world transform of the spot light id, refusing any other object, since NSGo Game projects cookies only from spot lights.
-func readSpotLight(scene, id string) ([]byte, math3d.Transform, error) {
+// readLight reads scene and returns its bytes and the world transform of the light id: a spot light, or a point light when point is set, refusing any other object.
+func readLight(scene, id string, point bool) ([]byte, math3d.Transform, error) {
 	if id == "" {
 		return nil, math3d.Transform{}, errors.New("lightcookie: no light id to attach the cookie to")
 	}
@@ -195,19 +216,29 @@ func readSpotLight(scene, id string) ([]byte, math3d.Transform, error) {
 	if err != nil {
 		return nil, math3d.Transform{}, err
 	}
+	want, cookie := sceneformat.LightSpot, "a 2D cookie"
+	if point {
+		want, cookie = sceneformat.LightPoint, "a cubemap cookie"
+	}
 	light, world, ok := findObject(doc, id)
 	switch {
 	case !ok:
 		return nil, math3d.Transform{}, fmt.Errorf("%s: no object %q", scene, id)
 	case light.Light == nil:
 		return nil, math3d.Transform{}, fmt.Errorf("%s: object %q is not a light", scene, id)
-	case light.Light.Kind == sceneformat.LightPoint:
-		// NSGo Game refuses a projector on a point light, so a cube cookie or point-light IES profile has nowhere to go (https://github.com/nsgo-dev/nsgo-game/issues/4448).
-		return nil, math3d.Transform{}, fmt.Errorf("%s: %q is a point light, and NSGo Game projects cookies only from spot lights", scene, id)
-	case light.Light.Kind != sceneformat.LightSpot:
-		return nil, math3d.Transform{}, fmt.Errorf("%s: %q is a %s light; only a spot light takes a projector", scene, id, light.Light.Kind)
+	case light.Light.Kind != want:
+		return nil, math3d.Transform{}, fmt.Errorf("%s: %q is a %s light; %s goes on a %s light", scene, id, light.Light.Kind, cookie, want)
 	}
 	return data, world, nil
+}
+
+// parseScene reads and parses the scene file at path.
+func parseScene(path string) (*sceneformat.SceneDoc, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return sceneformat.ParseWith(data, sceneformat.ParseOptions{File: path})
 }
 
 // findObject returns the first object of doc, depth first in document order, whose id is id, with its world transform in 3D.

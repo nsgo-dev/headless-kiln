@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/lightcookie"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -248,5 +249,32 @@ func TestHardwareProjectsSpotCookie(t *testing.T) {
 	plain := frame(projectorScene(t, false), rendercore.DeviceGPU)
 	if ratio := offRatio(hw, plain, 12); ratio < 0.03 {
 		t.Errorf("the cookie changed only %.1f%% of the hardware pixels by more than 12", ratio*100)
+	}
+}
+
+// TestPathTraceProjectsSpotCookie requires a spot light's projector cookie to shape the light -renderer pathtrace draws, as the rasterizer's does: lightbake masks the cone by the window's frame.
+func TestPathTraceProjectsSpotCookie(t *testing.T) {
+	render := func(projector bool) []float64 {
+		t.Helper()
+		b := projectorScene(t, projector)
+		ci, err := lightbake.RenderCamera(b, b.Cameras[0].SceneCamera(1), lightbake.CameraRenderOptions{Width: 24, Height: 24, Samples: 4, DirectOnly: true, Seed: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([]float64, len(ci.Pix))
+		for i, p := range ci.Pix {
+			out[i] = float64(p.X + p.Y + p.Z)
+		}
+		return out
+	}
+	lit, plain := render(true), render(false)
+	darker := 0
+	for i := range lit {
+		if lit[i] < 0.5*plain[i] {
+			darker++
+		}
+	}
+	if darker < len(lit)/20 {
+		t.Errorf("the cookie darkened only %d of %d path-traced pixels", darker, len(lit))
 	}
 }

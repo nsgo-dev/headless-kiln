@@ -8,7 +8,7 @@ import (
 
 // FurDoc maps o's grooming over a surface of area square metres onto NSGo Game's strand fur, with rootColor and tipColor as sRGB "#rrggbb". It returns the strand count the density asks for, which the doc clamps to sceneformat.MaxFurCount.
 //
-// FurDoc has no comb direction and no density or length masks (nsgo-game pkg/sceneformat/format.go FurDoc), so Comb and the Surface masks have no counterpart: kiln fur warns fur-unmapped for them, and Gravity becomes Droop, which bends toward the object's local -Y rather than world -Y. https://github.com/nsgo-dev/nsgo-game/issues/4174
+// Comb is the doc's comb in object space, whose part along the surface leans each strand as the shells' tips lean, and Gravity becomes Droop, which bends toward the object's local -Y as the shells, built in the surface's space, do. The Surface masks are left to the caller: FurDoc's own read an image from the project root or a linear vertex channel, where kiln's read an image's luminance or a vertex channel as sRGB.
 func FurDoc(o Options, area float64, rootColor, tipColor string) (sceneformat.FurDoc, int) {
 	want := int(math.Round(o.Density * 1e4 * area))
 	return sceneformat.FurDoc{
@@ -21,5 +21,6 @@ func FurDoc(o Options, area float64, rootColor, tipColor string) (sceneformat.Fu
 		RootColor:       rootColor,
 		TipColor:        tipColor,
 		Droop:           float32(o.Gravity),
+		Comb:            sceneformat.FurComb{float32(o.Comb[0]), float32(o.Comb[1]), float32(o.Comb[2])},
 	}, want
 }

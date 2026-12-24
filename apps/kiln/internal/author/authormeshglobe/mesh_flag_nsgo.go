@@ -92,22 +92,21 @@ func MeshFlagNSGo(opts MeshFlagOptions, modelRel, sceneName string) ([]byte, *Me
 	note := func(value, format string, args ...any) {
 		rep.Notes = append(rep.Notes, MeshFlagNote{Value: value, Handling: "approximated", Detail: fmt.Sprintf(format, args...)})
 	}
-	// cloth3d simulates only a rectangular grid (sceneformat/cloth3d.go:51 and scenemodel/cloth3d.go:190 buildClothRestMesh, NSGo Game v0.7.0), so a shaped cloth is simulated as the rectangle around it (https://github.com/nsgo-dev/nsgo-game/issues/4099).
+	// The flag is written as a grid cloth, so a shaped cloth is simulated as the rectangle around it. cloth3d's mesh cloth (Cloth3DConfig.Mesh, sceneformat/cloth3d.go:122) could simulate the shape itself; kiln does not write one yet.
 	switch cfg.style {
 	case "banner":
-		note("shape", "cloth3d is a rectangular grid, so the banner's swallowtail fork is simulated as the full %s by %s m rectangle", mflgFnum(p.width), mflgFnum(p.height))
+		note("shape", "the flag is written as a rectangular cloth3d grid, so the banner's swallowtail fork is simulated as the full %s by %s m rectangle", mflgFnum(p.width), mflgFnum(p.height))
 	case "stand":
-		note("shape", "cloth3d is a rectangular grid, so the standard's chevron point is simulated as the full %s by %s m rectangle", mflgFnum(p.width), mflgFnum(p.height))
+		note("shape", "the flag is written as a rectangular cloth3d grid, so the standard's chevron point is simulated as the full %s by %s m rectangle", mflgFnum(p.width), mflgFnum(p.height))
 	case "pennant":
-		note("shape", "cloth3d is a rectangular grid, so the pennant's triangle is simulated as the %s by %s m rectangle around it", mflgFnum(p.width), mflgFnum(p.height))
+		note("shape", "the flag is written as a rectangular cloth3d grid, so the pennant's triangle is simulated as the %s by %s m rectangle around it", mflgFnum(p.width), mflgFnum(p.height))
 	}
 	if cfg.waveAmp > 0 || p.pin == "left" {
 		note("restPose", "cloth3d starts flat, so the -wave ripple and droop the .glb bakes in are left to the wind")
 	}
-	// The cloth3d schema has no damping field (sceneformat/cloth3d.go:53-74), and every sheet gets physics3d.NewSoftWorld's 0.02 per second (scenemodel/cloth3d.go:361, physics3d/xpbd.go:278; https://github.com/nsgo-dev/nsgo-game/issues/4229).
-	note("damping", "cloth3d has no damping field: NSGo Game damps every sheet's velocity at 0.02 per second")
-	// SoftWorld.Wind is one constant acceleration added to gravity for every particle (physics3d/xpbd.go:938), with no gusts or drag against the face (https://github.com/nsgo-dev/nsgo-game/issues/4229).
-	note("wind", "cloth3d wind is a constant, uniform acceleration with no gusts or face drag, so the cloth swings out and settles instead of fluttering")
+	// kiln leaves cloth3d's damping at its default, physics3d.NewSoftWorld's 0.02 per second (sceneformat/cloth3d.go:29), and writes the wind as a constant acceleration without cloth3d's drag, lift or turbulence (Cloth3DConfig, sceneformat/cloth3d.go:113-118), which could make the sheet flutter.
+	note("damping", "the cloth keeps cloth3d's default damping of 0.02 per second")
+	note("wind", "the wind is written as a constant, uniform acceleration with no drag, lift or turbulence, so the cloth swings out and settles instead of fluttering")
 
 	pins := make([]any, len(rep.Pins))
 	for i, pin := range rep.Pins {

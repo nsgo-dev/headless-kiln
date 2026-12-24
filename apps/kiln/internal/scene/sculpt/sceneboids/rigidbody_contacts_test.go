@@ -188,3 +188,30 @@ func TestRigidContactsValidate(t *testing.T) {
 		t.Error("want an error for a surface name that is not lowercase")
 	}
 }
+
+// TestRigidContactsPassiveMeshFires drops a box onto a passive mesh floor, a static triangle mesh collider rather than a body, and expects one event naming the floor with the solver's impulse.
+func TestRigidContactsPassiveMeshFires(t *testing.T) {
+	rules, err := ParseRigidBodyRules([]byte("bodies:\n  - match: floor\n    type: passive\n    shape: mesh\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := rigidContactOpts(72)
+	opts.Ground = false
+	opts.Rules = rules
+	bake := bakeContacts(t, `      - id: floor
+        "y": -0.1
+        scaleX: 4
+        scaleY: 0.2
+        scaleZ: 4
+        mesh: box
+`+rigidDropBox, opts)
+	evs := bake.Contacts.Events
+	if len(evs) != 1 {
+		t.Fatalf("want one contact event, got %+v", bake.Contacts)
+	}
+	e := evs[0]
+	wantV := math.Sqrt(2 * 9.81 * rigidDropHeight)
+	if e.A != "box" || e.B != "floor" || e.Normal[1] < 0.99 || math.Abs(e.Speed-wantV)/wantV > 0.02 || math.Abs(e.Impulse-wantV)/wantV > 0.15 {
+		t.Fatalf("unexpected event %+v, want box on floor at %v m/s", e, wantV)
+	}
+}

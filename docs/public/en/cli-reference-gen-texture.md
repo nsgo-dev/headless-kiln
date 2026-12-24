@@ -1323,14 +1323,14 @@ kiln gen tex cookie [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-kind kind` | `spot` | light kind: spot (one square texture across the cone) or point (a cubemap around the light) |
 | `-layout layout` | `hcross` | point cookie layout: hcross, vcross, strip or faces, as texcubemap writes them |
-| `-light id` |  | id of the spot light in -scene |
+| `-light id` |  | id of the spot or point light in -scene |
 | `-linear` |  | write linear transmittance instead of sRGB-encoded values |
 | `-o file` |  | output PNG file: the spot cookie, or the cubemap in -layout hcross, vcross or strip |
 | `-out-dir directory` |  | output directory for -layout faces (\<prefix>\_px.png, ...) |
 | `-prefix prefix` | `cookie` | file name prefix for -layout faces |
 | `-preset preset` | `window` | cookie preset: window (window frame of count x rows panes with mullions), blinds (venetian blinds of count slats), bars (prison bars, count bars and two crossbars), fan (ceiling or vent fan of count swept blades behind a grille), flashlight (flashlight hot spot, falloff and count reflector rings), foliage (seeded dappled light through leaves, count sets leaf density), caustics (seeded water caustic network, count sets cell density), stained-glass (seeded coloured glass cells with lead came, count sets cell density) |
 | `-rows int` |  | window panes down (0 = the preset's own) |
-| `-scene file` |  | scene file to edit in place, rewritten with two-space indents and its comments kept: the spot light -light gets the cookie as its projector, so kiln render and NSGo Game project it |
+| `-scene file` |  | scene file to edit in place, rewritten with two-space indents and its comments kept: the spot light -light, or with -kind point the point light, gets the cookie as its projector, so kiln render and NSGo Game project it |
 | `-seed seed` | `1` | random seed of the foliage, caustics and stained-glass patterns |
 | `-size pixels` |  | spot cookie or cubemap face side in pixels, 16..4096 (default 256 for spot, 128 for point) |
 | `-softness float` |  | edge softness, 0 (crisp) to 1 (very soft), as from a large or distant light |

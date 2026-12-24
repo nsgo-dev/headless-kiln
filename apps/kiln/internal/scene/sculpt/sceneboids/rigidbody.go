@@ -420,6 +420,8 @@ type rigidSim struct {
 	offset physics3d.Vec3
 	pieces int
 	body   *physics3d.Body
+	// mesh is the static collider of a passive mesh body, which has no body.
+	mesh *physics3d.TriMeshCollider
 	// parent is the rest world transform of the node's parent, which local keys are relative to.
 	parent  math3d.Transform
 	track   *nodeTrack
@@ -628,6 +630,7 @@ func BakeRigidBodies(sc *sceneclothedit1.Scene, opts RigidBodyOptions) (*RigidBo
 			tm.Layer = rigidLayer(s.set.Collections)
 			tm.Mask = tm.Layer
 			w.AddTriMesh(tm)
+			s.mesh = tm
 			s.shape = RigidShapeMesh
 			bake.Passive++
 			continue
@@ -687,7 +690,7 @@ func BakeRigidBodies(sc *sceneclothedit1.Scene, opts RigidBodyOptions) (*RigidBo
 	}
 	var contacts *rigidContacts
 	if opts.Contacts != nil {
-		contacts = newRigidContacts(sc.Built, *opts.Contacts, sims, ground, rigidVec(opts.Gravity), h)
+		contacts = newRigidContacts(sc.Built, *opts.Contacts, sims, ground)
 	}
 	jointIndex := make(map[physics3d.Joint3D]int, len(joints))
 	for i, j := range joints {

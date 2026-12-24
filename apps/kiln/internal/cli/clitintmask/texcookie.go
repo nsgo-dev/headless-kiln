@@ -46,8 +46,8 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&layout, "layout", "hcross", "point cookie `layout`: hcross, vcross, strip or faces, as texcubemap writes them")
 	fs.StringVar(&prefix, "prefix", "cookie", "file name `prefix` for -layout faces")
 	fs.BoolVar(&linear, "linear", false, "write linear transmittance instead of sRGB-encoded values")
-	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place, rewritten with two-space indents and its comments kept: the spot light -light gets the cookie as its projector, so kiln render and NSGo Game project it")
-	fs.StringVar(&light, "light", "", "`id` of the spot light in -scene")
+	fs.StringVar(&scene, "scene", "", "scene `file` to edit in place, rewritten with two-space indents and its comments kept: the spot light -light, or with -kind point the point light, gets the cookie as its projector, so kiln render and NSGo Game project it")
+	fs.StringVar(&light, "light", "", "`id` of the spot or point light in -scene")
 	fs.StringVar(&assetRoot, "asset-root", "", "project `directory` the -scene projector path starts from, which must contain -o (defaults to the scene directory)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,15 +98,15 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if assetRoot != "" && scene == "" {
 			return clicore.Usagef("-asset-root needs -scene")
 		}
-		if scene != "" && kind != lightcookie.KindSpot {
-			return clicore.Usagef("-scene needs -kind spot: NSGo Game projects cookies only from spot lights")
+		if scene != "" && layout == "faces" {
+			return clicore.Usagef("-scene needs -layout hcross, vcross or strip: NSGo Game reads a point light's cubemap from one image")
 		}
 		if scene != "" && linear {
 			return clicore.Usagef("-scene cannot take -linear: NSGo Game loads a projector as sRGB")
 		}
 		if scene != "" {
 			// The light and the cookie's place under the asset root are checked before anything is written.
-			if err := lightcookie.CheckAttach(lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: dst, AssetRoot: assetRoot}); err != nil {
+			if err := lightcookie.CheckAttach(lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: dst, AssetRoot: assetRoot, Point: kind == lightcookie.KindPoint}); err != nil {
 				return err
 			}
 		}
@@ -119,7 +119,7 @@ func defineTexCookie(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		doc := TexcookieResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "texcookie"}, CookieReport: rep}
 		if scene != "" {
-			att, err := lightcookie.AttachProjector(lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: dst, AssetRoot: assetRoot})
+			att, err := lightcookie.AttachProjector(lightcookie.AttachOptions{Scene: scene, Light: light, Cookie: dst, AssetRoot: assetRoot, Point: kind == lightcookie.KindPoint})
 			if err != nil {
 				return err
 			}

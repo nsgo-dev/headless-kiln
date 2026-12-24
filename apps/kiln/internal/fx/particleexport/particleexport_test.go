@@ -346,10 +346,13 @@ func TestNSGoRoundTrip(t *testing.T) {
 	if cfg.Rate != 90 || cfg.MaxParticles != 160 || cfg.Billboard != particles.BillboardStretched || cfg.Blend != particles.BlendAdditive || len(cfg.ColorCurve) != 3 || cfg.ColorCurve[1].Color != 0xff8c1ff2 {
 		t.Errorf("round trip %+v", cfg)
 	}
-	if s, _ := ShapeOf(cfg); s.Kind != "cone" || s.Radius != 0.04 {
+	if s := ShapeOf(cfg); s.Kind != "cone" || s.Radius != 0.04 {
 		t.Errorf("shape %+v", s)
 	}
-	if !hasNote(notes, "Burst(40)") || !hasNote(notes, "emissive") {
+	if len(cfg.Bursts) != 1 || cfg.Bursts[0] != (particles.Burst{Count: 40}) {
+		t.Errorf("bursts %+v, want the effect's 40 at the start", cfg.Bursts)
+	}
+	if hasNote(notes, "burst") || !hasNote(notes, "emissive") {
 		t.Errorf("notes %q", notes)
 	}
 }
@@ -364,6 +367,7 @@ func TestFromConfigShapes(t *testing.T) {
 		{particles.Box(1, 0.2, 3), Shape{Kind: "box", Width: 1, Height: 0.2, Depth: 3}},
 		{particles.Cone(0.1, 0.3), Shape{Kind: "cone", Radius: 0.1, Angle: 0.3}},
 		{particles.Ring3D(2), Shape{Kind: "ring", Radius: 2, InnerRadius: 2}},
+		{particles.RingThick3D(2, 0.5), Shape{Kind: "ring", Radius: 2, InnerRadius: 0.5}},
 	} {
 		e, err := FromConfig("fx", particles.Emitter3DConfig{Shape: c.shape})
 		if err != nil {

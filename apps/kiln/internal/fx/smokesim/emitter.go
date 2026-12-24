@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// voxelize returns the fraction of each cell e fills: from 3x3x3 samples per cell for the analytic shapes, and from exact inside spans along x of 2x2 rays per cell row for a mesh, found by crossing parity. It voxelizes here because fluid3d sources are spheres or boxes only; move to it once https://github.com/nsgo-dev/nsgo-game/issues/4036 lands.
+// voxelize returns the fraction of each cell e fills: from 3x3x3 samples per cell for the analytic shapes, and from exact inside spans along x of 2x2 rays per cell row for a mesh, found by crossing parity. The coverage could be a fluid3d SourceMask, but emit writes the grids itself (see emit).
 func (s *Sim) voxelize(e Emitter) []float64 {
 	cov := make([]float64, s.NX*s.NY*s.NZ)
 	size := s.Size()
