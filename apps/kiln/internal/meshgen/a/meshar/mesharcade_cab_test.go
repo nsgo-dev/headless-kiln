@@ -188,14 +188,14 @@ func TestMeshArcadeCabCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "arcadecab",
-		"-style", "racer",
+		"gen", "mesh", "arcade",
+		"-style", "racer-pod",
 		"-players", "2",
 		"-seed", "19",
 		"-json",
 		"-o", outRacer,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh arcadecab racer exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh arcade racer-pod exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc marbResult
@@ -225,14 +225,14 @@ func TestMeshArcadeCabCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "arcadecab",
-		"-style", "upright",
+		"gen", "mesh", "arcade",
+		"-style", "classic-upright",
 		"-players", "2",
 		"-o", outUpright,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh arcadecab upright exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh arcade classic-upright exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outUpright) || !strings.Contains(stdout.String(), "style=upright") {
+	if !strings.Contains(stdout.String(), outUpright) || !strings.Contains(stdout.String(), "style=classic-upright") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }
@@ -242,13 +242,15 @@ func TestMeshArcadeCabCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "arcadecab"},
-		{"gen", "mesh", "arcadecab", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "arcadecab", "-style", "pinball", "-o", outPath},
-		{"gen", "mesh", "arcadecab", "-width", "0.10", "-o", outPath},
-		{"gen", "mesh", "arcadecab", "-depth", "5.00", "-o", outPath},
-		{"gen", "mesh", "arcadecab", "-height", "0.20", "-o", outPath},
-		{"gen", "mesh", "arcadecab", "-players", "4", "-o", outPath},
+		{"gen", "mesh", "arcade", "-style", "classic-upright"},
+		{"gen", "mesh", "arcade", "-style", "classic-upright", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "arcade", "-style", "bogus", "-o", outPath},
+		{"gen", "mesh", "arcade", "-style", "astro-candy", "-lit=false", "-o", outPath},
+		{"gen", "mesh", "arcade", "-style", "candy", "-stool=false", "-o", outPath},
+		{"gen", "mesh", "arcade", "-style", "racer-pod", "-width", "0.10", "-o", outPath},
+		{"gen", "mesh", "arcade", "-style", "racer-pod", "-depth", "5.00", "-o", outPath},
+		{"gen", "mesh", "arcade", "-style", "racer-pod", "-height", "0.20", "-o", outPath},
+		{"gen", "mesh", "arcade", "-style", "racer-pod", "-players", "4", "-o", outPath},
 	}
 
 	for _, args := range cases {

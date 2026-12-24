@@ -15,11 +15,12 @@ import (
 func TestMeshArcadeBoxStylesAndValidity(t *testing.T) {
 	styles := []struct {
 		name         string
+		flag         string
 		minSubmeshes int
 	}{
-		{marcbStyleUpright, 9},
-		{marcbStyleCandy, 9},
-		{marcbStyleCyber, 9},
+		{marcbStyleUpright, "woodgrain-upright", 9},
+		{marcbStyleCandy, "candy-cab", 9},
+		{marcbStyleCyber, "cyber", 9},
 	}
 
 	dir := t.TempDir()
@@ -28,8 +29,8 @@ func TestMeshArcadeBoxStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "arcadebox",
-				"-style", tc.name,
+				"gen", "mesh", "arcade",
+				"-style", tc.flag,
 				"-lit=true",
 				"-seed", "7",
 				"-json",
@@ -134,8 +135,8 @@ func TestMeshArcadeBoxDeterminismMaterialsAndFlags(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "mesh", "arcadebox",
-			"-style", "upright",
+			"gen", "mesh", "arcade",
+			"-style", "woodgrain-upright",
 			"-material", "retrored",
 			"-width", "0.72",
 			"-depth", "0.86",
@@ -163,7 +164,7 @@ func TestMeshArcadeBoxDeterminismMaterialsAndFlags(t *testing.T) {
 	outUnlit := filepath.Join(dir, "unlit.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "arcadebox",
+		"gen", "mesh", "arcade",
 		"-style", "cyber",
 		"-material", "neon",
 		"-lit=false",
@@ -185,10 +186,10 @@ func TestMeshArcadeBoxDeterminismMaterialsAndFlags(t *testing.T) {
 
 	// Distinct styles produce distinct bounding heights.
 	var candyOut, cyberOut bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "arcadebox", "-style", "candy", "-json", "-o", filepath.Join(dir, "c.glb")}, nil, &candyOut, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "arcade", "-style", "candy-cab", "-json", "-o", filepath.Join(dir, "c.glb")}, nil, &candyOut, &stderr); code != ExitOK {
 		t.Fatalf("candy run failed: %d", code)
 	}
-	if code := Run([]string{"gen", "mesh", "arcadebox", "-style", "cyber", "-json", "-o", filepath.Join(dir, "y.glb")}, nil, &cyberOut, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "arcade", "-style", "cyber", "-json", "-o", filepath.Join(dir, "y.glb")}, nil, &cyberOut, &stderr); code != ExitOK {
 		t.Fatalf("cyber run failed: %d", code)
 	}
 	var candyDoc, cyberDoc marcbResult
@@ -208,13 +209,15 @@ func TestMeshArcadeBoxValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing out", []string{"gen", "mesh", "arcadebox"}, "-o"},
-		{"positional arg", []string{"gen", "mesh", "arcadebox", "-o", validOut, "extra"}, "positional"},
-		{"bad style", []string{"gen", "mesh", "arcadebox", "-o", validOut, "-style", "pinball"}, "-style"},
-		{"bad material", []string{"gen", "mesh", "arcadebox", "-o", validOut, "-material", "marble"}, "-material"},
-		{"width too small", []string{"gen", "mesh", "arcadebox", "-o", validOut, "-width", "0.1"}, "-width"},
-		{"depth too large", []string{"gen", "mesh", "arcadebox", "-o", validOut, "-depth", "5.0"}, "-depth"},
-		{"height too small", []string{"gen", "mesh", "arcadebox", "-o", validOut, "-height", "0.4"}, "-height"},
+		{"missing out", []string{"gen", "mesh", "arcade", "-style", "woodgrain-upright"}, "-o"},
+		{"positional arg", []string{"gen", "mesh", "arcade", "-style", "woodgrain-upright", "-o", validOut, "extra"}, "positional"},
+		{"bad style", []string{"gen", "mesh", "arcade", "-o", validOut, "-style", "bogus"}, "-style"},
+		{"bad material", []string{"gen", "mesh", "arcade", "-style", "woodgrain-upright", "-o", validOut, "-material", "marble"}, "-material"},
+		{"width too small", []string{"gen", "mesh", "arcade", "-style", "woodgrain-upright", "-o", validOut, "-width", "0.1"}, "-width"},
+		{"depth too large", []string{"gen", "mesh", "arcade", "-style", "woodgrain-upright", "-o", validOut, "-depth", "5.0"}, "-depth"},
+		{"height too small", []string{"gen", "mesh", "arcade", "-style", "woodgrain-upright", "-o", validOut, "-height", "0.4"}, "-height"},
+		{"players not for box", []string{"gen", "mesh", "arcade", "-style", "cyber", "-o", validOut, "-players", "2"}, "-players"},
+		{"material not for upright", []string{"gen", "mesh", "arcade", "-style", "upright", "-o", validOut, "-material", "neon"}, "-material"},
 	}
 
 	for _, tc := range cases {

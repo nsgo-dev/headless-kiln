@@ -1,7 +1,6 @@
 package meshar
 
 import (
-	"flag"
 	"fmt"
 	"math"
 	"math/rand"
@@ -45,12 +44,6 @@ const (
 	marcbMinHeight = 1.10
 	marcbMaxHeight = 2.60
 )
-
-var MesharcadeboxCommand = &clikit.Command{
-	Name:    "mesharcadebox",
-	Summary: "Generate procedural retro & Japanese arcade cabinet GLBs (upright, candy, cyber)",
-	Define:  marcbDefine,
-}
 
 type marcbOptions struct {
 	Style    string
@@ -114,106 +107,105 @@ func marcbValidMaterial(s string) bool {
 	}
 }
 
-func marcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		material string
-		width    float64
-		depth    float64
-		height   float64
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// marcbStyles are the -style values of gen mesh arcade that build the cabinets kiln gen mesh arcadebox built before it was merged into arcade, each naming the arcadebox style it builds.
+var marcbStyles = map[string]string{
+	"woodgrain-upright": marcbStyleUpright,
+	"candy-cab":         marcbStyleCandy,
+	"cyber":             marcbStyleCyber,
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", marcbDefaultStyle, "arcade cabinet `style`: upright, candy, or cyber")
-	fs.StringVar(&material, "material", "", "material `preset`: woodgrain, candywhite, obsidian, retrored, or neon (empty uses style default)")
-	fs.Float64Var(&width, "width", 0, "cabinet `width` in meters [0.45, 1.60] (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "cabinet `depth` in meters [0.50, 1.60] (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "cabinet `height` in meters [1.10, 2.60] (0 uses style default)")
-	fs.BoolVar(&lit, "lit", marcbDefaultLit, "enable emissive CRT screen, backlit marquee, coin reject buttons, and neon accents")
-	fs.Int64Var(&seed, "seed", marcbDefaultSeed, "deterministic PRNG `seed` for control deck and trim detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// marcbStyleNames lists marcbStyles in help order.
+var marcbStyleNames = []string{"woodgrain-upright", "candy-cab", "cyber"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh arcadebox takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh arcadebox needs -o <output.glb>")
-		}
+// marcbArgs are the arcade flags the arcadebox styles read.
+type marcbArgs struct {
+	style, material      string
+	width, depth, height float64
+	lit                  bool
+	seed                 int64
+	out                  string
+	asJSON               bool
+}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !marcbValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be upright, candy, or cyber, got %q", style)
+// marcbRun builds an arcadebox style with its own builder: -material, -width, -depth, -height, -lit and -seed keep their names, each taking arcadebox's default when unset and its range when set.
+func marcbRun(a *clikit.IO, set map[string]bool, v marcbArgs) error {
+	for _, name := range []string{"players", "body-color", "trim-color", "screen-color", "stool"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		defW, defD, defH, defMat := marcbStyleDefaults(styleNorm)
-
-		matNorm := strings.ToLower(strings.TrimSpace(material))
-		if matNorm == "" {
-			matNorm = defMat
-		} else if !marcbValidMaterial(matNorm) {
-			return clikit.Usagef("-material must be woodgrain, candywhite, obsidian, retrored, or neon, got %q", material)
-		}
-
-		if width == 0 {
-			width = defW
-		} else if math.IsNaN(width) || math.IsInf(width, 0) || width < marcbMinWidth || width > marcbMaxWidth {
-			return clikit.Usagef("-width must be finite and in [%.2f, %.2f], got %v", marcbMinWidth, marcbMaxWidth, width)
-		}
-		if depth == 0 {
-			depth = defD
-		} else if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < marcbMinDepth || depth > marcbMaxDepth {
-			return clikit.Usagef("-depth must be finite and in [%.2f, %.2f], got %v", marcbMinDepth, marcbMaxDepth, depth)
-		}
-		if height == 0 {
-			height = defH
-		} else if math.IsNaN(height) || math.IsInf(height, 0) || height < marcbMinHeight || height > marcbMaxHeight {
-			return clikit.Usagef("-height must be finite and in [%.2f, %.2f], got %v", marcbMinHeight, marcbMaxHeight, height)
-		}
-
-		opts := marcbOptions{
-			Style:    styleNorm,
-			Material: matNorm,
-			Width:    width,
-			Depth:    depth,
-			Height:   height,
-			Lit:      lit,
-			Seed:     seed,
-		}
-
-		built, rep, err := marcbBuild(opts)
-		if err != nil {
-			return err
-		}
-
-		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-		if err != nil {
-			return fmt.Errorf("gen mesh arcadebox: export glb: %w", err)
-		}
-		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("gen mesh arcadebox: mkdir: %w", err)
-		}
-		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("gen mesh arcadebox: write %s: %w", outPath, err)
-		}
-		rep.Output = outPath
-
-		doc := marcbResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "mesharcadebox"},
-			marcbReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, %.2fx%.2fx%.2fm, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Lit,
-				rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	styleNorm := marcbStyles[v.style]
+	defW, defD, defH, defMat := marcbStyleDefaults(styleNorm)
+
+	matNorm := strings.ToLower(strings.TrimSpace(v.material))
+	if matNorm == "" {
+		matNorm = defMat
+	} else if !marcbValidMaterial(matNorm) {
+		return clikit.Usagef("-material must be woodgrain, candywhite, obsidian, retrored, or neon with -style %s, got %q", v.style, v.material)
+	}
+
+	width, depth, height := v.width, v.depth, v.height
+	if width == 0 {
+		width = defW
+	} else if math.IsNaN(width) || math.IsInf(width, 0) || width < marcbMinWidth || width > marcbMaxWidth {
+		return clikit.Usagef("-width must be finite and in [%.2f, %.2f], got %v", marcbMinWidth, marcbMaxWidth, width)
+	}
+	if depth == 0 {
+		depth = defD
+	} else if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < marcbMinDepth || depth > marcbMaxDepth {
+		return clikit.Usagef("-depth must be finite and in [%.2f, %.2f], got %v", marcbMinDepth, marcbMaxDepth, depth)
+	}
+	if height == 0 {
+		height = defH
+	} else if math.IsNaN(height) || math.IsInf(height, 0) || height < marcbMinHeight || height > marcbMaxHeight {
+		return clikit.Usagef("-height must be finite and in [%.2f, %.2f], got %v", marcbMinHeight, marcbMaxHeight, height)
+	}
+	lit := marcbDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := marcbDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := marcbOptions{
+		Style:    styleNorm,
+		Material: matNorm,
+		Width:    width,
+		Depth:    depth,
+		Height:   height,
+		Lit:      lit,
+		Seed:     seed,
+	}
+
+	built, rep, err := marcbBuild(opts)
+	if err != nil {
+		return err
+	}
+
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		return fmt.Errorf("gen mesh arcadebox: export glb: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(v.out), 0o755); err != nil {
+		return fmt.Errorf("gen mesh arcadebox: mkdir: %w", err)
+	}
+	if err := mediaexr.WriteFile(v.out, glbBytes); err != nil {
+		return fmt.Errorf("gen mesh arcadebox: write %s: %w", v.out, err)
+	}
+	rep.Output = v.out
+
+	doc := marcbResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "mesharcade"},
+		marcbReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, %.2fx%.2fx%.2fm, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Lit,
+			rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // -----------------------------------------------------------------------------
