@@ -228,7 +228,8 @@ func TestTexBasaltExactPeriodicity(t *testing.T) {
 	for _, style := range tbsltValidStyles {
 		opts := tbsltOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Tint:   tint.name,
 			Wear:   0.5,

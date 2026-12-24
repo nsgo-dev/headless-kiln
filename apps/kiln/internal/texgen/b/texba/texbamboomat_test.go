@@ -152,7 +152,8 @@ func TestTexBambooMatExactToroidalPeriodicity(t *testing.T) {
 		for _, repeat := range []int{1, 2, 3} {
 			opts := tbmbmOptions{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: repeat,
 				Wear:   0.35,
 				Seed:   77,
@@ -223,8 +224,8 @@ func TestTexBambooMatDeterminismAndTextOutput(t *testing.T) {
 func TestTexBambooMatWearAndTintVariations(t *testing.T) {
 	// Higher wear increases roughness on woven and charred bamboo.
 	for _, style := range []tbmbmStyle{tbmbmStyleWoven, tbmbmStyleCharred} {
-		_, fresh := tbmbmSynthesize(tbmbmOptions{Style: style, Size: 64, Repeat: 3, Wear: 0.0, Seed: 42})
-		_, worn := tbmbmSynthesize(tbmbmOptions{Style: style, Size: 64, Repeat: 3, Wear: 1.0, Seed: 42})
+		_, fresh := tbmbmSynthesize(tbmbmOptions{Style: style, Width: 64, Height: 64, Repeat: 3, Wear: 0.0, Seed: 42})
+		_, worn := tbmbmSynthesize(tbmbmOptions{Style: style, Width: 64, Height: 64, Repeat: 3, Wear: 1.0, Seed: 42})
 		if worn.MeanRoughness <= fresh.MeanRoughness+0.02 {
 			t.Fatalf("%s: expected worn roughness (%.4f) > fresh roughness (%.4f)", style, worn.MeanRoughness, fresh.MeanRoughness)
 		}

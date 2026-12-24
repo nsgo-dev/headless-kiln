@@ -107,7 +107,8 @@ func TestTexBasaltColumnAllStylesAndPhysicalContrast(t *testing.T) {
 	for _, style := range tbsclStyles {
 		m, err := tbsclSynthesize(tbsclOptions{
 			Style:  style,
-			Size:   96,
+			Width:  96,
+			Height: 96,
 			Repeat: 4,
 			Wear:   0.45,
 			Seed:   42,
@@ -198,7 +199,8 @@ func TestTexBasaltColumnDeterministicAndSeamless(t *testing.T) {
 		for _, rep := range []int{1, 4} {
 			m, err := tbsclSynthesize(tbsclOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: rep,
 				Wear:   0.35,
 				Seed:   42,
@@ -216,7 +218,8 @@ func TestTexBasaltColumnDeterministicAndSeamless(t *testing.T) {
 func TestTexBasaltColumnWearAndTintVariations(t *testing.T) {
 	base, err := tbsclSynthesize(tbsclOptions{
 		Style:  "causeway",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.0,
 		Seed:   42,
@@ -226,7 +229,8 @@ func TestTexBasaltColumnWearAndTintVariations(t *testing.T) {
 	}
 	worn, err := tbsclSynthesize(tbsclOptions{
 		Style:  "causeway",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   1.0,
 		Seed:   42,
@@ -243,7 +247,8 @@ func TestTexBasaltColumnWearAndTintVariations(t *testing.T) {
 
 	tinted, err := tbsclSynthesize(tbsclOptions{
 		Style:  "causeway",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "#2E6699",
 		Wear:   0.0,

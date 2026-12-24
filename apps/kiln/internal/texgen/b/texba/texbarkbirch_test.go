@@ -199,7 +199,8 @@ func TestTexBarkBirchSeamlessAndDeterministic(t *testing.T) {
 	for _, style := range tbrkbValidStyles {
 		maps, err := tbrkbSynthesize(tbrkbOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 3,
 			Wear:   0.4,
 			Seed:   19,
@@ -227,7 +228,8 @@ func TestTexBarkBirchWearAndTintVariations(t *testing.T) {
 	// Wear variation on peeling: higher wear exposes more warm inner cambium bark.
 	lowWear, err := tbrkbSynthesize(tbrkbOptions{
 		Style:  tbrkbStylePeeling,
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.05,
 		Seed:   42,
@@ -237,7 +239,8 @@ func TestTexBarkBirchWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tbrkbSynthesize(tbrkbOptions{
 		Style:  tbrkbStylePeeling,
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.95,
 		Seed:   42,
@@ -253,7 +256,8 @@ func TestTexBarkBirchWearAndTintVariations(t *testing.T) {
 	// Wear variation on mature: higher wear lowers luminance and raises roughness via deeper cork fissures.
 	matureLow, err := tbrkbSynthesize(tbrkbOptions{
 		Style:  tbrkbStyleMature,
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.1,
 		Seed:   42,
@@ -263,7 +267,8 @@ func TestTexBarkBirchWearAndTintVariations(t *testing.T) {
 	}
 	matureHigh, err := tbrkbSynthesize(tbrkbOptions{
 		Style:  tbrkbStyleMature,
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.9,
 		Seed:   42,
@@ -283,7 +288,8 @@ func TestTexBarkBirchWearAndTintVariations(t *testing.T) {
 	// Tint variation on paper birch: warm amber tint vs cool blue tint.
 	warmTint, err := tbrkbSynthesize(tbrkbOptions{
 		Style:  tbrkbStylePaper,
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Tint:   "#E09050",
 		Wear:   0.2,
@@ -294,7 +300,8 @@ func TestTexBarkBirchWearAndTintVariations(t *testing.T) {
 	}
 	coolTint, err := tbrkbSynthesize(tbrkbOptions{
 		Style:  tbrkbStylePaper,
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Tint:   "#6098E0",
 		Wear:   0.2,

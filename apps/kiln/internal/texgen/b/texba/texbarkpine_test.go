@@ -112,7 +112,8 @@ func TestTexBarkPineAllStylesDistinct(t *testing.T) {
 	for _, style := range styles {
 		maps, err := tbrkpSynthesize(tbrkpOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.5,
 			Seed:   23,
@@ -198,7 +199,8 @@ func TestTexBarkPineDeterministicAndSeamless(t *testing.T) {
 	for _, style := range tbrkpStyles {
 		maps, err := tbrkpSynthesize(tbrkpOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.35,
 			Seed:   7,
@@ -223,7 +225,8 @@ func TestTexBarkPineWearAndTintVariations(t *testing.T) {
 	// Higher wear in mossy style should increase moss coverage (green channel and roughness).
 	lowWear, err := tbrkpSynthesize(tbrkpOptions{
 		Style:  "mossy",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.05,
 		Seed:   11,
@@ -233,7 +236,8 @@ func TestTexBarkPineWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tbrkpSynthesize(tbrkpOptions{
 		Style:  "mossy",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.95,
 		Seed:   11,
@@ -254,7 +258,8 @@ func TestTexBarkPineWearAndTintVariations(t *testing.T) {
 	// Tint override should shift albedo toward the target hue.
 	base, err := tbrkpSynthesize(tbrkpOptions{
 		Style:  "ponderosa",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.3,
 		Seed:   5,
@@ -264,7 +269,8 @@ func TestTexBarkPineWearAndTintVariations(t *testing.T) {
 	}
 	tinted, err := tbrkpSynthesize(tbrkpOptions{
 		Style:  "ponderosa",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.3,
 		Tint:   "#3B6EA5",

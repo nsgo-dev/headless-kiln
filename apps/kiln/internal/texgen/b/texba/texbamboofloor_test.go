@@ -108,7 +108,8 @@ func TestTexBambooFloorSeamlessTileability(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			m := tbmbpSynthesize(tbmbpOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 5,
 				Wear:   0.25,
 				Seed:   42,
@@ -137,7 +138,8 @@ func TestTexBambooFloorDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tbmbpStyles {
 		opts := tbmbpOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.35,
 			Seed:   777,
@@ -177,7 +179,8 @@ func TestTexBambooFloorTintAndWear(t *testing.T) {
 	}
 	redMap := tbmbpSynthesize(tbmbpOptions{
 		Style:   "plank",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  4,
 		Tint:    "#b83024",
 		TintRGB: redRGB,
@@ -201,7 +204,8 @@ func TestTexBambooFloorTintAndWear(t *testing.T) {
 	}
 	sageMap := tbmbpSynthesize(tbmbpOptions{
 		Style:   "woven",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  4,
 		Tint:    "sage",
 		TintRGB: sageRGB,
@@ -219,8 +223,8 @@ func TestTexBambooFloorTintAndWear(t *testing.T) {
 		t.Fatalf("sage tint did not boost G over B: R=%.0f G=%.0f B=%.0f", sumR, sumG, sumB)
 	}
 
-	cleanPlank := tbmbpSynthesize(tbmbpOptions{Style: "plank", Size: 64, Repeat: 4, Wear: 0.0, Seed: 42})
-	wornPlank := tbmbpSynthesize(tbmbpOptions{Style: "plank", Size: 64, Repeat: 4, Wear: 0.9, Seed: 42})
+	cleanPlank := tbmbpSynthesize(tbmbpOptions{Style: "plank", Width: 64, Height: 64, Repeat: 4, Wear: 0.0, Seed: 42})
+	wornPlank := tbmbpSynthesize(tbmbpOptions{Style: "plank", Width: 64, Height: 64, Repeat: 4, Wear: 0.9, Seed: 42})
 	if wornPlank.MeanRoughness <= cleanPlank.MeanRoughness+0.04 {
 		t.Fatalf("expected worn plank roughness (%.4f) > clean plank roughness (%.4f)", wornPlank.MeanRoughness, cleanPlank.MeanRoughness)
 	}

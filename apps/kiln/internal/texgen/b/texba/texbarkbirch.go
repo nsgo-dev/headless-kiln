@@ -42,7 +42,8 @@ var TexbarkbirchCommand = &clikit.Command{
 type tbrkbOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -57,7 +58,8 @@ type tbrkbReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -102,7 +104,6 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -112,7 +113,7 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&styleStr, "style", tbrkbStylePaper, "birch bark `style` ("+strings.Join(tbrkbValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tbrkbDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tbrkbMinSize, tbrkbMaxSize))
+	size := clikit.SizeVar(fs, tbrkbDefaultSize, tbrkbMinSize, tbrkbMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrkbDefaultRepeat, fmt.Sprintf("seamless pattern `repeat` count per tile (%d..%d)", tbrkbMinRepeat, tbrkbMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for bark tint")
 	fs.Float64Var(&wear, "wear", tbrkbDefaultWear, fmt.Sprintf("weathering, peel, and fissure `wear` intensity (%g..%g)", tbrkbMinWear, tbrkbMaxWear))
@@ -131,8 +132,8 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tbrkbMinSize || size > tbrkbMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tbrkbMinSize, tbrkbMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tbrkbMinRepeat || repeat > tbrkbMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tbrkbMinRepeat, tbrkbMaxRepeat, repeat)
@@ -150,7 +151,8 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tbrkbOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -196,7 +198,7 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               aoPath,
 			Height:           heightPath,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -207,6 +209,9 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           maps.meanAO,
 			SeamlessEdgeDiff: maps.seamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			rep.Size = opts.Width
+		}
 
 		doc := tbrkbResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texbarkbirch"},
@@ -214,7 +219,7 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				outDir, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.meanLuminance, maps.meanRoughness, maps.meanAO, maps.seamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -263,8 +268,8 @@ func tbrkbWritePNG(path string, img image.Image) error {
 }
 
 func tbrkbSynthesize(opts tbrkbOptions) (*tbrkbMaps, error) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintCol tbrkbRGB
@@ -279,20 +284,20 @@ func tbrkbSynthesize(opts tbrkbOptions) (*tbrkbMaps, error) {
 
 	seedBase := uint64(opts.Seed)*0x9E3779B97F4A7C15 ^ 0xBF58476D1CE4E5B9
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	heightBuf := make([]float64, total)
 	creviceBuf := make([]float64, total)
 
 	var sumLuma, sumRough, sumHeight float64
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			samp := tbrkbEvalPixel(u, v, opts.Style, opts.Repeat, opts.Wear, hasTint, tintCol, seedBase)
 
@@ -334,8 +339,8 @@ func tbrkbSynthesize(opts tbrkbOptions) (*tbrkbMaps, error) {
 		normalStrength = 6.2
 	}
 
-	normalImg := tbrkbBuildNormalMap(heightBuf, n, normalStrength)
-	aoImg, meanAO := tbrkbBuildAOMap(heightBuf, creviceBuf, n)
+	normalImg := tbrkbBuildNormalMap(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := tbrkbBuildAOMap(heightBuf, creviceBuf, w, h)
 
 	invTotal := 1.0 / float64(total)
 	return &tbrkbMaps{
@@ -762,16 +767,16 @@ func tbrkbCorkFissureField(u, v float64, repeat int, wear float64, seed uint64) 
 	return fissureDepth, ridgeMask, plateID
 }
 
-func tbrkbBuildNormalMap(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tbrkbBuildNormalMap(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		wx := tbrkbWrapInt(x, n)
-		wy := tbrkbWrapInt(y, n)
-		return heightBuf[wy*n+wx]
+		wx := tbrkbWrapInt(x, w)
+		wy := tbrkbWrapInt(y, h)
+		return heightBuf[wy*w+wx]
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			// 3x3 Sobel kernel on periodic heightfield.
 			tl := sample(x-1, y-1)
 			t0 := sample(x, y-1)
@@ -804,24 +809,24 @@ func tbrkbBuildNormalMap(heightBuf []float64, n int, strength float64) *image.NR
 	return normalImg
 }
 
-func tbrkbBuildAOMap(heightBuf, creviceBuf []float64, n int) (*image.NRGBA, float64) {
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tbrkbBuildAOMap(heightBuf, creviceBuf []float64, w, h int) (*image.NRGBA, float64) {
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		wx := tbrkbWrapInt(x, n)
-		wy := tbrkbWrapInt(y, n)
-		return heightBuf[wy*n+wx]
+		wx := tbrkbWrapInt(x, w)
+		wy := tbrkbWrapInt(y, h)
+		return heightBuf[wy*w+wx]
 	}
 
 	r1 := 1
-	r2 := n / 64
+	r2 := min(w, h) / 64
 	if r2 < 2 {
 		r2 = 2
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			h0 := heightBuf[idx]
 
 			// Local cavity occlusion from two wrapped rings.
@@ -838,7 +843,7 @@ func tbrkbBuildAOMap(heightBuf, creviceBuf []float64, n int) (*image.NRGBA, floa
 			aoImg.SetNRGBA(x, y, color.NRGBA{R: b, G: b, B: b, A: 255})
 		}
 	}
-	return aoImg, sumAO / float64(n*n)
+	return aoImg, sumAO / float64(w*h)
 }
 
 func tbrkbSeamlessEdgeDiff(img *image.NRGBA) float64 {

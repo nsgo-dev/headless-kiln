@@ -39,7 +39,8 @@ var TexbarkpineCommand = &clikit.Command{
 type tbrkpOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -53,7 +54,8 @@ type tbrkpReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -104,7 +106,6 @@ func tbrkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -114,7 +115,7 @@ func tbrkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", tbrkpDefaultStyle, "conifer bark `style` ("+strings.Join(tbrkpStyles, ", ")+")")
-	fs.IntVar(&size, "size", tbrkpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tbrkpMinSize, tbrkpMaxSize))
+	size := clikit.SizeVar(fs, tbrkpDefaultSize, tbrkpMinSize, tbrkpMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrkpDefaultRepeat, fmt.Sprintf("pattern tiling `repeats` across tile (%d..%d)", tbrkpMinRepeat, tbrkpMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base bark `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", tbrkpDefaultWear, fmt.Sprintf("bark flaking, weathering, or moss `intensity` (%g..%g)", tbrkpMinWear, tbrkpMaxWear))
@@ -134,7 +135,7 @@ func tbrkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tbrkpCheckIntRange("size", size, tbrkpMinSize, tbrkpMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tbrkpCheckIntRange("repeat", repeat, tbrkpMinRepeat, tbrkpMaxRepeat); err != nil {
@@ -153,7 +154,8 @@ func tbrkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tbrkpOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -171,7 +173,7 @@ func tbrkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -276,8 +278,8 @@ func tbrkpWritePNG(path string, img image.Image) error {
 }
 
 func tbrkpSynthesize(opts tbrkpOptions) (*tbrkpMaps, error) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tbrkpRGB
@@ -295,7 +297,7 @@ func tbrkpSynthesize(opts tbrkpOptions) (*tbrkpMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma   float64
@@ -304,12 +306,13 @@ func tbrkpSynthesize(opts tbrkpOptions) (*tbrkpMaps, error) {
 		sumRough  float64
 	)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
-			idx := y*n + x
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
+			idx := y*w + x
 
 			var s tbrkpSample
 			switch opts.Style {
@@ -353,18 +356,18 @@ func tbrkpSynthesize(opts tbrkpOptions) (*tbrkpMaps, error) {
 		normalStrength = 5.5
 	}
 
-	normalImg := tbrkpBuildNormalMap(heightBuf, n, normalStrength)
-	aoImg, meanAO := tbrkpBuildAOMap(heightBuf, aoBiasBuf, n)
-	roughImg := tbrkpBuildGrayImage(roughBuf, n)
-	heightImg := tbrkpBuildGrayImage(heightBuf, n)
+	normalImg := tbrkpBuildNormalMap(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := tbrkpBuildAOMap(heightBuf, aoBiasBuf, w, h)
+	roughImg := tbrkpBuildGrayImage(roughBuf, w, h)
+	heightImg := tbrkpBuildGrayImage(heightBuf, w, h)
 
 	fTotal := float64(total)
 	meanLuma := sumLuma / fTotal
 	variance := math.Max(0, sumLumaSq/fTotal-meanLuma*meanLuma)
-	seamDiff := tbrkpSeamlessDiff(heightBuf, n)
+	seamDiff := tbrkpSeamlessDiff(heightBuf, w, h)
 
 	rep := tbrkpReport{
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -376,6 +379,9 @@ func tbrkpSynthesize(opts tbrkpOptions) (*tbrkpMaps, error) {
 		MeanRoughness:    sumRough / fTotal,
 		MeanAO:           meanAO,
 		SeamlessEdgeDiff: seamDiff,
+	}
+	if w == h {
+		rep.Size = w
 	}
 
 	return &tbrkpMaps{
@@ -636,23 +642,23 @@ func tbrkpEvalMossy(u, v float64, repeat int, wear float64, hasTint bool, tint t
 	}
 }
 
-func tbrkpBuildNormalMap(height []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+func tbrkpBuildNormalMap(height []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			tl := height[ym*n+xm]
-			tc := height[ym*n+x]
-			tr := height[ym*n+xp]
-			ml := height[y*n+xm]
-			mr := height[y*n+xp]
-			bl := height[yp*n+xm]
-			bc := height[yp*n+x]
-			br := height[yp*n+xp]
+			tl := height[ym*w+xm]
+			tc := height[ym*w+x]
+			tr := height[ym*w+xp]
+			ml := height[y*w+xm]
+			mr := height[y*w+xp]
+			bl := height[yp*w+xm]
+			bc := height[yp*w+x]
+			br := height[yp*w+xp]
 
 			dx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			dy := (bl + 2*bc + br) - (tl + 2*tc + tr)
@@ -676,10 +682,10 @@ func tbrkpBuildNormalMap(height []float64, n int, strength float64) *image.NRGBA
 	return img
 }
 
-func tbrkpBuildAOMap(height, aoBias []float64, n int) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tbrkpBuildAOMap(height, aoBias []float64, w, h int) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	r1 := 1
-	r2 := n / 48
+	r2 := min(w, h) / 48
 	if r2 < 2 {
 		r2 = 2
 	}
@@ -693,23 +699,23 @@ func tbrkpBuildAOMap(height, aoBias []float64, n int) (*image.NRGBA, float64) {
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := height[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				x1 := (x + off[0]*r1 + n) % n
-				y1 := (y + off[1]*r1 + n) % n
-				d1 := height[y1*n+x1] - hc
+				x1 := (x + off[0]*r1 + w) % w
+				y1 := (y + off[1]*r1 + h) % h
+				d1 := height[y1*w+x1] - hc
 				if d1 > 0 {
 					occ += d1 * 0.7
 				}
 
-				x2 := (x + off[0]*r2 + n) % n
-				y2 := (y + off[1]*r2 + n) % n
-				d2 := height[y2*n+x2] - hc
+				x2 := (x + off[0]*r2 + w) % w
+				y2 := (y + off[1]*r2 + h) % h
+				d2 := height[y2*w+x2] - hc
 				if d2 > 0 {
 					occ += d2 * 0.5
 				}
@@ -723,30 +729,35 @@ func tbrkpBuildAOMap(height, aoBias []float64, n int) (*image.NRGBA, float64) {
 			img.SetNRGBA(x, y, color.NRGBA{R: v, G: v, B: v, A: 255})
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
-func tbrkpBuildGrayImage(buf []float64, n int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			v := tbrkpToByte(buf[y*n+x])
+func tbrkpBuildGrayImage(buf []float64, w, h int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			v := tbrkpToByte(buf[y*w+x])
 			img.SetNRGBA(x, y, color.NRGBA{R: v, G: v, B: v, A: 255})
 		}
 	}
 	return img
 }
 
-func tbrkpSeamlessDiff(buf []float64, n int) float64 {
-	if n < 2 {
+func tbrkpSeamlessDiff(buf []float64, w, h int) float64 {
+	if w < 2 || h < 2 {
 		return 0
 	}
+	// Rows and columns interleave so a square tile sums in the same order as before WxH.
 	var sum float64
-	for i := 0; i < n; i++ {
-		sum += math.Abs(buf[i*n+0] - buf[i*n+(n-1)])
-		sum += math.Abs(buf[0*n+i] - buf[(n-1)*n+i])
+	for i := 0; i < max(w, h); i++ {
+		if i < h {
+			sum += math.Abs(buf[i*w+0] - buf[i*w+(w-1)])
+		}
+		if i < w {
+			sum += math.Abs(buf[0*w+i] - buf[(h-1)*w+i])
+		}
 	}
-	return sum / float64(2*n)
+	return sum / float64(w+h)
 }
 
 func tbrkpHash2D(x, y int, seed uint64) uint64 {
