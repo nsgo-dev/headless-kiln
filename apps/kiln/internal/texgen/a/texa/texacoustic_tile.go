@@ -46,7 +46,8 @@ type tacstxResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -60,7 +61,8 @@ type tacstxResult struct {
 }
 
 type tacstxOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	Tint    string
@@ -98,15 +100,18 @@ type tacstxOutputPaths struct {
 // tacstxRun draws an acoustictile style with acoustictile's generator; -size, -repeat, -tint, -wear and -seed take acoustictile's defaults and ranges when unset, and -tint is an optional #RRGGBB color, so every output acoustictile wrote is written byte for byte.
 func tacstxRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) error {
 	outPrefix := v.outPrefix
-	size := tacstPickInt(set, "size", v.size, tacstxDefaultSize)
+	w, h := tacstxDefaultSize, tacstxDefaultSize
+	if set["size"] {
+		w, h = v.size.W, v.size.H
+	}
 	repeat := tacstPickInt(set, "repeat", v.repeat, tacstxDefaultRepeat)
 	tint := tacstPick(set, "tint", v.tint, "")
 	wear := tacstPickFloat(set, "wear", v.wear, tacstxDefaultWear)
 	seed := tacstPickInt64(set, "seed", v.seed, tacstxDefaultSeed)
 	asJSON := v.asJSON
 
-	if size < tacstxMinSize || size > tacstxMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tacstxMinSize, tacstxMaxSize, size)
+	if w < tacstxMinSize || w > tacstxMaxSize || h < tacstxMinSize || h > tacstxMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tacstxMinSize, tacstxMaxSize, v.size)
 	}
 	if repeat < tacstxMinRepeat || repeat > tacstxMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d, got %d", tacstxMinRepeat, tacstxMaxRepeat, repeat)
@@ -129,7 +134,8 @@ func tacstxRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) err
 	}
 
 	opts := tacstxOptions{
-		Size:    size,
+		Width:   w,
+		Height:  h,
 		Style:   style,
 		Repeat:  repeat,
 		Tint:    normTint,
@@ -166,7 +172,7 @@ func tacstxRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) err
 		Roughness:        paths.roughness,
 		AO:               paths.ao,
 		Height:           paths.height,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -178,13 +184,16 @@ func tacstxRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) err
 		MeanHeight:       maps.MeanHeight,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		tintLabel := opts.Tint
 		if tintLabel == "" {
 			tintLabel = "default"
 		}
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			paths.albedo, opts.Size, opts.Size, v.style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
+			paths.albedo, opts.Width, opts.Height, v.style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -236,8 +245,8 @@ func tacstxResolvePaths(outPrefix string) tacstxOutputPaths {
 }
 
 func tacstxSynthesize(opts tacstxOptions) tacstxMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	if opts.Tint != "" && !opts.HasTint {
 		if rgb, ok := tacstxParseHex(opts.Tint); ok {
@@ -260,11 +269,11 @@ func tacstxSynthesize(opts tacstxOptions) tacstxMaps {
 		tacstxSynthesizeFoam(opts, heights, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	normalStrength := 4.4
 	switch opts.Style {
@@ -273,34 +282,33 @@ func tacstxSynthesize(opts tacstxOptions) tacstxMaps {
 	case "slat":
 		normalStrength = 4.0
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.90 {
-		gradScale = 0.90
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.90)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.90)
 
 	var sumLuma, sumRough, sumAO, sumHeight float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic 3x3 Sobel finite differences for strictly seamless tangent-space normals.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -371,8 +379,9 @@ func tacstxSynthesizeFoam(
 	albedoBuf []tacstxRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, h := opts.Width, opts.Height
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	rep := opts.Repeat
 	repF := float64(rep)
 	wear := opts.Wear
@@ -399,15 +408,15 @@ func tacstxSynthesizeFoam(
 		macroFreq = 4
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
 		fv := v * repF
 		ty := int(math.Floor(fv)) % rep
 		lv := fv - math.Floor(fv)
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			fu := u * repF
 			tx := int(math.Floor(fu)) % rep
@@ -489,8 +498,9 @@ func tacstxSynthesizeCeiling(
 	albedoBuf []tacstxRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, h := opts.Width, opts.Height
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	rep := opts.Repeat
 	repF := float64(rep)
 	wear := opts.Wear
@@ -528,15 +538,15 @@ func tacstxSynthesizeCeiling(
 		fissureFreq = 12
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
 		fv := v * repF
 		ty := int(math.Floor(fv)) % rep
 		lv := fv - math.Floor(fv)
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			fu := u * repF
 			tx := int(math.Floor(fu)) % rep
@@ -628,8 +638,9 @@ func tacstxSynthesizeSlat(
 	albedoBuf []tacstxRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, h := opts.Width, opts.Height
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	rep := opts.Repeat
 	wear := opts.Wear
 	seed := opts.Seed
@@ -668,12 +679,12 @@ func tacstxSynthesizeSlat(
 		bevelW    = 0.055
 	)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			fu := u * slatCountF
 			si := int(math.Floor(fu)) % slatCount

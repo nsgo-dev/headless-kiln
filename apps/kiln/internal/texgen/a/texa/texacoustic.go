@@ -41,7 +41,8 @@ type tacstResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -54,7 +55,8 @@ type tacstResult struct {
 }
 
 type tacstOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -90,7 +92,6 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -100,7 +101,7 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&style, "style", "wedge", "acoustic panel `style` ("+strings.Join(tacstStyles, ", ")+"), the oxidizing polyurethane foam profiles "+strings.Join(tacfmStyleNames, ", ")+", or the tiles "+strings.Join(tacstxStyleNames, ", "))
-	fs.IntVar(&size, "size", tacstDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tacstMinSize, tacstMaxSize))
+	size := clikit.SizeVar(fs, tacstDefaultSize, tacstMinSize, tacstMaxSize)
 	fs.IntVar(&repeat, "repeat", tacstDefaultRepeat, fmt.Sprintf("panel tile `repeats` per axis (%d..%d; default %d with the foam profiles and %d, up to %d, with the tiles)", tacstMinRepeat, tacstMaxRepeat, tacfmDefaultRepeat, tacstxDefaultRepeat, tacstxMaxRepeat))
 	fs.StringVar(&tint, "tint", "charcoal", "surface color `tint` ("+strings.Join(tacstTints, ", ")+"; defaults to natural for diffuser; "+strings.Join(tacfmTints, ", ")+" for the foam profiles; an optional #RRGGBB color for the tiles)")
 	fs.Float64Var(&wear, "wear", tacstDefaultWear, fmt.Sprintf("dust, ridge scuffing, and aging `wear` factor (0..1; default %g with the foam profiles and %g with the tiles)", tacfmDefaultWear, tacstxDefaultWear))
@@ -136,8 +137,8 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tacstTints, ", "), tint)
 		}
 
-		if size < tacstMinSize || size > tacstMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tacstMinSize, tacstMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tacstMinRepeat || repeat > tacstMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tacstMinRepeat, tacstMaxRepeat, repeat)
@@ -157,7 +158,8 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tacstOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tint,
@@ -192,7 +194,7 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -203,9 +205,12 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           tacstRound4(maps.MeanAO),
 			SeamlessEdgeDiff: tacstRound4(maps.SeamlessEdgeDiff),
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				doc.MeanLuminance, doc.MeanRoughness, doc.MeanAO, doc.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -215,7 +220,8 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 // tacstArgs are the acoustic flags the merged foam and tile styles read.
 type tacstArgs struct {
 	style, outPrefix, tint string
-	size, repeat           int
+	size                   *clikit.Size
+	repeat                 int
 	wear                   float64
 	seed                   int64
 	asJSON                 bool
@@ -327,8 +333,8 @@ func tacstTimberPalette(tint string) (early, late, kerf, worn tacstRGB) {
 }
 
 func tacstSynthesize(opts tacstOptions) tacstMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	facetX := make([]float64, total)
@@ -346,11 +352,11 @@ func tacstSynthesize(opts tacstOptions) tacstMaps {
 		tacstSynthesizeWedge(opts, heights, facetX, facetY, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 3.6
 	facetBlend := 0.35
@@ -362,34 +368,33 @@ func tacstSynthesize(opts tacstOptions) tacstMaps {
 		normalStrength = 4.2
 		facetBlend = 0.25
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 1.0 {
-		gradScale = 1.0
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 1.0)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 1.0)
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic Sobel finite differences for strictly seamless tangent-space normals.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + facetX[idx]*facetBlend
 			ny := -dy + facetY[idx]*facetBlend
@@ -460,7 +465,7 @@ func tacstSynthesizeWedge(
 	albedoBuf []tacstRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	tiles := opts.Repeat * 2
 	tilesF := float64(tiles)
 	const wedgesPerTile = 4.0
@@ -472,14 +477,14 @@ func tacstSynthesizeWedge(
 		poreCells = 192
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
 		gy := v * tilesF
 		ty := int(math.Floor(gy)) % tiles
 		fy := gy - math.Floor(gy)
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 			gx := u * tilesF
 			tx := int(math.Floor(gx)) % tiles
 			fx := gx - math.Floor(gx)
@@ -562,7 +567,7 @@ func tacstSynthesizeWedge(
 			seamCavity := (1.0 - tileMask) * 0.95
 			cavity := tacstClamp01(math.Max(valleyCavity, seamCavity) + porePit*0.14)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = hVal
 			facetX[idx] = fxSlope
 			facetY[idx] = fySlope
@@ -581,7 +586,7 @@ func tacstSynthesizePyramid(
 	albedoBuf []tacstRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	pyramids := opts.Repeat * 4
 	pyrF := float64(pyramids)
 
@@ -592,8 +597,8 @@ func tacstSynthesizePyramid(
 		poreCells = 192
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
 		gy := v * pyrF
 		py := int(math.Floor(gy)) % pyramids
 		fy := gy - math.Floor(gy)
@@ -602,8 +607,8 @@ func tacstSynthesizePyramid(
 		tileY := py / 2
 		tileLocalY := (float64(py%2) + fy) * 0.5
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 			gx := u * pyrF
 			px := int(math.Floor(gx)) % pyramids
 			fx := gx - math.Floor(gx)
@@ -697,7 +702,7 @@ func tacstSynthesizePyramid(
 			seamCavity := (1.0 - tileMask) * 0.96
 			cavity := tacstClamp01(math.Max(valleyCavity, seamCavity) + porePit*0.12)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = hVal
 			facetX[idx] = fxSlope
 			facetY[idx] = fySlope
@@ -716,7 +721,7 @@ func tacstSynthesizeDiffuser(
 	albedoBuf []tacstRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	const qrdPrime = 7
 	blocks := opts.Repeat * qrdPrime
 	blocksF := float64(blocks)
@@ -741,8 +746,8 @@ func tacstSynthesizeDiffuser(
 		}
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
 		gy := v * blocksF
 		by := int(math.Floor(gy)) % blocks
 		fy := gy - math.Floor(gy)
@@ -750,8 +755,8 @@ func tacstSynthesizeDiffuser(
 		byM := (by - 1 + blocks) % blocks
 		byP := (by + 1) % blocks
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 			gx := u * blocksF
 			bx := int(math.Floor(gx)) % blocks
 			fx := gx - math.Floor(gx)
@@ -855,7 +860,7 @@ func tacstSynthesizeDiffuser(
 			kerfOcc := (1.0 - kerfMask) * 0.95
 			cavity := tacstClamp01(math.Max(wellOcc, kerfOcc))
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = hVal
 			facetX[idx] = fxSlope
 			facetY[idx] = fySlope
