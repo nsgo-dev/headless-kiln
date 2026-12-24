@@ -276,6 +276,11 @@ func oceanDirection(cosTheta, alignment, damping float64) float64 {
 	return d
 }
 
+// OceanDirectionNorm is the mean share of a wave's energy the alignment and damping keep over all directions, which NewOcean divides the spread by.
+func OceanDirectionNorm(alignment, damping float64) float64 {
+	return oceanDirectionNorm(alignment, damping)
+}
+
 // oceanDirectionNorm is the mean of oceanDirection over all angles, so alignment and damping shape the waves without draining their energy.
 func oceanDirectionNorm(alignment, damping float64) float64 {
 	meanAbsCos := math.Gamma((alignment+1)/2) / (math.Sqrt(math.Pi) * math.Gamma(alignment/2+1))
