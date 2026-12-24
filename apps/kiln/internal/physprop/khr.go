@@ -225,7 +225,7 @@ func frameWorld(pivot, axis [3]float64) world {
 	return world{r[0][0], r[1][0], r[2][0], 0, r[0][1], r[1][1], r[2][1], 0, r[0][2], r[1][2], r[2][2], 0, pivot[0], pivot[1], pivot[2], 1}
 }
 
-// writeKHR returns glb with an's bodies, colliders and joints as KHR_physics_rigid_bodies. Each joint adds two nodes at its pivot with their X axis along its axis: <joint>_frame under the node it holds the body to (or the body's parent, for the world), which carries the joint, and <joint>_attach under the body, its connected node, so a positive limit angle turns the body right-handedly about the axis. It patches the GLB's JSON, as scenemodel.ExportGLB does not write the extension though gltf.Load reads it (https://github.com/nsgo-dev/nsgo-game/issues/4911).
+// writeKHR returns glb with an's bodies, colliders and joints as KHR_physics_rigid_bodies. Each joint adds two nodes at its pivot with their X axis along its axis: <joint>_frame under the node it holds the body to (or the body's parent, for the world), which carries the joint, and <joint>_attach under the body, its connected node, so a positive limit angle turns the body right-handedly about the axis. It patches the GLB's JSON, which keeps everything else in the file as it is: scenemodel.ExportGLB writes the extension with ExportOptions.Physics, but for the physics components of a built scene, re-exporting the whole model through scenemodel (https://github.com/nsgo-dev/nsgo-game/issues/4911).
 func writeKHR(glb []byte, an *Analysis) ([]byte, error) {
 	doc, bin, err := splitGLB(glb)
 	if err != nil {

@@ -104,15 +104,9 @@ func exportBlendScenes(parts []*blendScene, order []string) ([]byte, error) {
 		opts.Scenes = append(opts.Scenes, s)
 	}
 	keep := map[*scene3d.Node]bool{}
-	sources := map[string][]byte{}
 	for _, p := range parts {
 		opts.Animations = append(opts.Animations, p.anims...)
 		maps.Copy(keep, p.keep)
-		for name, data := range p.bi.tex.sources {
-			if _, ok := sources[name]; !ok {
-				sources[name] = data
-			}
-		}
 		if p.extras != nil {
 			opts.NodeExtras, opts.ResourceExtras = true, true
 		}
@@ -122,10 +116,8 @@ func exportBlendScenes(parts []*blendScene, order []string) ([]byte, error) {
 	if err := scenemodel.ExportGLB(b, &buf, opts); err != nil {
 		return nil, fmt.Errorf("scene: write the .blend scene as GLB: %w", err)
 	}
-	glb, err := keepSourceImages(buf.Bytes(), sources)
-	if err != nil {
-		return nil, fmt.Errorf("scene: keep the .blend scene's images: %w", err)
-	}
+	glb := buf.Bytes()
+	var err error
 	var scopes []map[int]bool
 	if len(scenes) > 1 {
 		if scopes, err = sceneNodes(glb); err != nil {

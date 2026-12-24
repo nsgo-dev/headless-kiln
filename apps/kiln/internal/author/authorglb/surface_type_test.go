@@ -353,6 +353,9 @@ func TestSurfaceTypeEngines(t *testing.T) {
 		if *pm.Friction != float32(s.Friction) || *pm.Restitution != float32(s.Restitution) {
 			t.Errorf("nsgo %s friction %v restitution %v", s.Name, *pm.Friction, *pm.Restitution)
 		}
+		if pm.StaticFriction == nil || *pm.StaticFriction != float32(s.StaticFriction) || pm.FrictionCombine != s.FrictionCombine || pm.RestitutionCombine != s.BounceCombine {
+			t.Errorf("nsgo %s static friction %v, combine %q and %q, want %v, %q and %q", s.Name, pm.StaticFriction, pm.FrictionCombine, pm.RestitutionCombine, s.StaticFriction, s.FrictionCombine, s.BounceCombine)
+		}
 	}
 	var m surfaceMapping
 	for _, engine := range []string{"unity", "godot", "nsgo"} {

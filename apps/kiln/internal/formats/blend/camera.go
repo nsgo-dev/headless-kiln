@@ -113,7 +113,8 @@ func (r *reader) camera(v Value) *Camera {
 		c.SensorY = 24
 	}
 	if c.Panoramic {
-		r.warn("camera", c.Name, "the panoramic camera is read as a perspective camera of its lens, as NSGo Game has no panoramic camera (https://github.com/nsgo-dev/nsgo-game/issues/4625)")
+		// lightbake.CameraRenderOptions.Panorama renders panoramas, but a scene camera (sceneformat.Camera3DDoc) has no panoramic projection to carry one (https://github.com/nsgo-dev/nsgo-game/issues/4625).
+		r.warn("camera", c.Name, "the panoramic camera is read as a perspective camera of its lens, as NSGo Game's scene cameras have no panoramic projection")
 	}
 	return c
 }

@@ -190,12 +190,12 @@ func applySurfaceSceneFile(rep *SurfaceTypeReport, opts SurfaceTypeOptions, phys
 
 // ---- NSGo Game ----
 //
-// A *.physics.yaml file is resource.PhysicsMaterial, which body3d's physicsMaterial names; it has friction and restitution but no static friction, density or surface tag.
+// A *.physics.yaml file is resource.PhysicsMaterial, which body3d's physicsMaterial names; it has dynamic and static friction, restitution and their combine modes, but no density or surface tag.
 
 // NSGoPhysicsMaterial encodes s as the NSGo Game physics material (*.physics.yaml) kiln surfacetype -engine nsgo and kiln physprop -engine nsgo write.
 func NSGoPhysicsMaterial(s SurfaceType) ([]byte, error) {
-	f, r := float32(s.Friction), float32(s.Restitution)
-	return resource.Encode(&resource.PhysicsMaterial{Header: resource.NewHeader(resource.KindPhysicsMaterial), Name: s.Name, Friction: &f, Restitution: &r})
+	f, sf, r := float32(s.Friction), float32(s.StaticFriction), float32(s.Restitution)
+	return resource.Encode(&resource.PhysicsMaterial{Header: resource.NewHeader(resource.KindPhysicsMaterial), Name: s.Name, Friction: &f, StaticFriction: &sf, Restitution: &r, FrictionCombine: s.FrictionCombine, RestitutionCombine: s.BounceCombine})
 }
 
 // ---- Unity ----
