@@ -13,6 +13,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 const (
@@ -40,7 +41,8 @@ func TexslateroofCommand() *cliassemble2.Command {
 type TsltrOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -55,7 +57,8 @@ type TsltrReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -79,7 +82,8 @@ type tsltrRGB struct {
 }
 
 type tsltrMaps struct {
-	size      int
+	width     int
+	height    int
 	Albedo    *image.NRGBA `json:"-" yaml:"-" xml:"-"`
 	normal    *image.NRGBA
 	roughness *image.NRGBA
@@ -108,7 +112,6 @@ func tsltrDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -118,7 +121,7 @@ func tsltrDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tsltrDefaultStyle, "slate roof shingle `style` (rectangular, scalloped, mossy)")
-	fs.IntVar(&size, "size", tsltrDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tsltrMinSize, tsltrMaxSize))
+	size := clikit.SizeVar(fs, tsltrDefaultSize, tsltrMinSize, tsltrMaxSize)
 	fs.IntVar(&repeat, "repeat", tsltrDefaultRepeat, fmt.Sprintf("shingle column `repeat` count per tile (%d..%d)", tsltrMinRepeat, tsltrMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional slate base tint `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tsltrDefaultWear, fmt.Sprintf("weathering, chipping, and moss/lichen `wear` intensity (%g..%g)", tsltrMinWear, tsltrMaxWear))
@@ -138,7 +141,7 @@ func tsltrDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if err != nil {
 			return clicore.Usagef("-style: %v", err)
 		}
-		if err := tsltrCheckIntRange("size", size, tsltrMinSize, tsltrMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tsltrCheckIntRange("repeat", repeat, tsltrMinRepeat, tsltrMaxRepeat); err != nil {
@@ -157,7 +160,8 @@ func tsltrDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		opts := TsltrOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -175,7 +179,7 @@ func tsltrDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, moss=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.MossFraction)
 		}
@@ -280,8 +284,9 @@ func tsltrWritePNG(path string, img image.Image) error {
 }
 
 func TsltrSynthesize(opts TsltrOptions) (*tsltrMaps, error) {
-	size := opts.Size
-	total := size * size
+	// Each axis spans one tile, so the courses and noise stretch with the aspect ratio and both edges stay seamless.
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tsltrRGB
@@ -302,7 +307,7 @@ func TsltrSynthesize(opts TsltrOptions) (*tsltrMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma    float64
@@ -312,11 +317,11 @@ func TsltrSynthesize(opts TsltrOptions) (*tsltrMaps, error) {
 		mossPixels int
 	)
 
-	for y := 0; y < size; y++ {
-		v := float64(y) / float64(size)
-		for x := 0; x < size; x++ {
-			u := float64(x) / float64(size)
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			hit := tsltrSampleShingle(u, v, opts.Style, cols, rows, wear, seedBase)
 
@@ -562,30 +567,31 @@ func TsltrSynthesize(opts TsltrOptions) (*tsltrMaps, error) {
 	}
 
 	// Derive seamless toroidal tangent-space normals via 3x3 Sobel filter.
-	normalImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	normStr := tsltrClamp(2.8*(float64(size)/256.0), 1.4, 10.0)
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normStrX := tsltrClamp(2.8*(float64(w)/256.0), 1.4, 10.0)
+	normStrY := tsltrClamp(2.8*(float64(h)/256.0), 1.4, 10.0)
 
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			tl := heightBuf[ym*size+xm]
-			tc := heightBuf[ym*size+x]
-			tr := heightBuf[ym*size+xp]
-			ml := heightBuf[y*size+xm]
-			mr := heightBuf[y*size+xp]
-			bl := heightBuf[yp*size+xm]
-			bc := heightBuf[yp*size+x]
-			br := heightBuf[yp*size+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			ml := heightBuf[y*w+xm]
+			mr := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normStr
-			ny := -dy * normStr
+			nx := -dx * normStrX
+			ny := -dy * normStrY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 
@@ -598,30 +604,31 @@ func TsltrSynthesize(opts TsltrOptions) (*tsltrMaps, error) {
 	}
 
 	// Derive seamless toroidal ambient occlusion, roughness, and height maps.
-	aoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
-	aoStep1 := max(1, size/64)
-	aoStep2 := max(2, size/24)
+	// The occlusion rings follow the features, which stretch with each axis.
+	aoStepsX := [2]int{max(1, w/64), max(2, w/24)}
+	aoStepsY := [2]int{max(1, h/64), max(2, h/24)}
 	var sumAO float64
 
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := heightBuf[idx]
 
 			occ := 0.0
-			for _, step := range [2]int{aoStep1, aoStep2} {
-				xm := (x - step + size) % size
-				xp := (x + step) % size
-				ym := (y - step + size) % size
-				yp := (y + step) % size
+			for i := range aoStepsX {
+				xm := (x - aoStepsX[i] + w) % w
+				xp := (x + aoStepsX[i]) % w
+				ym := (y - aoStepsY[i] + h) % h
+				yp := (y + aoStepsY[i]) % h
 
-				ring := (heightBuf[y*size+xm] + heightBuf[y*size+xp] +
-					heightBuf[ym*size+x] + heightBuf[yp*size+x] +
-					heightBuf[ym*size+xm] + heightBuf[ym*size+xp] +
-					heightBuf[yp*size+xm] + heightBuf[yp*size+xp]) * 0.125
+				ring := (heightBuf[y*w+xm] + heightBuf[y*w+xp] +
+					heightBuf[ym*w+x] + heightBuf[yp*w+x] +
+					heightBuf[ym*w+xm] + heightBuf[ym*w+xp] +
+					heightBuf[yp*w+xm] + heightBuf[yp*w+xp]) * 0.125
 				if diff := ring - hc; diff > 0 {
 					occ += diff
 				}
@@ -637,7 +644,7 @@ func TsltrSynthesize(opts TsltrOptions) (*tsltrMaps, error) {
 	}
 
 	// Measure seamless wrap continuity across horizontal and vertical borders.
-	seamDiff := 0.5 * (tsltrEdgeDiff(heightBuf, size, true) + tsltrEdgeDiff(heightBuf, size, false))
+	seamDiff := 0.5 * (tsltrEdgeDiff(heightBuf, w, h, true) + tsltrEdgeDiff(heightBuf, w, h, false))
 
 	invN := 1.0 / float64(total)
 	meanLuma := sumLuma * invN
@@ -645,7 +652,7 @@ func TsltrSynthesize(opts TsltrOptions) (*tsltrMaps, error) {
 
 	rep := TsltrReport{
 		Style:            opts.Style,
-		Size:             size,
+		Resolution:       [2]int{w, h},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -658,9 +665,13 @@ func TsltrSynthesize(opts TsltrOptions) (*tsltrMaps, error) {
 		MossFraction:     tsltrRound4(float64(mossPixels) * invN),
 		SeamlessEdgeDiff: tsltrRound4(seamDiff),
 	}
+	if w == h {
+		rep.Size = w
+	}
 
 	return &tsltrMaps{
-		size:      size,
+		width:     w,
+		height:    h,
 		Albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,
@@ -999,16 +1010,16 @@ func tsltrRound4(v float64) float64 {
 	return math.Round(v*10000.0) / 10000.0
 }
 
-func tsltrEdgeDiff(buf []float64, size int, horizontal bool) float64 {
+func tsltrEdgeDiff(buf []float64, w, h int, horizontal bool) float64 {
 	var sum float64
 	if horizontal {
-		for y := 0; y < size; y++ {
-			sum += math.Abs(buf[y*size] - buf[y*size+size-1])
+		for y := 0; y < h; y++ {
+			sum += math.Abs(buf[y*w] - buf[y*w+w-1])
 		}
-	} else {
-		for x := 0; x < size; x++ {
-			sum += math.Abs(buf[x] - buf[(size-1)*size+x])
-		}
+		return sum / float64(h)
 	}
-	return sum / float64(size)
+	for x := 0; x < w; x++ {
+		sum += math.Abs(buf[x] - buf[(h-1)*w+x])
+	}
+	return sum / float64(w)
 }
