@@ -132,12 +132,12 @@ func tagcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required)")
-	fs.StringVar(&style, "style", tagcnDefaultStyle, "aged concrete `style` ("+strings.Join(tagcnStyleList, ", ")+")")
-	fs.IntVar(&size, "size", tagcnDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tagcnMinSize, tagcnMaxSize))
-	fs.IntVar(&repeat, "repeat", tagcnDefaultRepeat, fmt.Sprintf("periodic concrete panel or slab `repeat` count per tile (%d..%d)", tagcnMinRepeat, tagcnMaxRepeat))
-	fs.StringVar(&tint, "tint", tagcnDefaultTint, "concrete color `tint` ("+strings.Join(tagcnTintList, ", ")+")")
-	fs.Float64Var(&wear, "wear", tagcnDefaultWear, "spalling, cracking, and staining `wear` intensity (0..1; uses style default when omitted)")
+	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height), the directory with board, snap-tie and ribbed (required)")
+	fs.StringVar(&style, "style", tagcnDefaultStyle, "aged concrete `style` ("+strings.Join(tagcnStyleList, ", ")+"), or formwork-cast concrete: board (board-formed timber plank imprints), snap-tie (smooth panels with snap-tie cone holes) or ribbed (fluted corduroy facade)")
+	fs.IntVar(&size, "size", tagcnDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d; %d..%d with board, snap-tie and ribbed)", tagcnMinSize, tagcnMaxSize, tcnfmMinSize, tcnfmMaxSize))
+	fs.IntVar(&repeat, "repeat", tagcnDefaultRepeat, fmt.Sprintf("periodic concrete panel or slab `repeat` count per tile (%d..%d; %d..%d, %d by default, with board, snap-tie and ribbed)", tagcnMinRepeat, tagcnMaxRepeat, tcnfmMinRepeat, tcnfmMaxRepeat, tcnfmDefaultRepeat))
+	fs.StringVar(&tint, "tint", tagcnDefaultTint, "concrete color `tint` ("+strings.Join(tagcnTintList, ", ")+"; with board, snap-tie and ribbed an optional #RRGGBB, unset by default)")
+	fs.Float64Var(&wear, "wear", tagcnDefaultWear, fmt.Sprintf("spalling, cracking, and staining `wear` intensity (0..1; uses style default when omitted, %g with board, snap-tie and ribbed)", tcnfmDefaultWear))
 	fs.Int64Var(&seed, "seed", tagcnDefaultSeed, "deterministic integer `seed` for concrete features and variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -148,6 +148,11 @@ func tagcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out = strings.TrimSpace(out)
 		if out == "" {
 			return clikit.Usagef("gen tex agedconcrete requires -o <path>")
+		}
+		if key := strings.ToLower(strings.TrimSpace(style)); tagcnFormStyles[key] != "" {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return tcnfmRun(a, set, out, key, size, repeat, tint, wear, seed, asJSON)
 		}
 
 		spec, err := tagcnLookupStyle(style)
@@ -334,7 +339,7 @@ func tagcnLookupStyle(name string) (tagcnStyleSpec, error) {
 			creviceDarken:   0.50,
 		}, nil
 	default:
-		return tagcnStyleSpec{}, fmt.Errorf("unknown style %q (want one of: %s)", name, strings.Join(tagcnStyleList, ", "))
+		return tagcnStyleSpec{}, fmt.Errorf("unknown style %q (want one of: %s, %s)", name, strings.Join(tagcnStyleList, ", "), strings.Join(tagcnFormNames, ", "))
 	}
 }
 
