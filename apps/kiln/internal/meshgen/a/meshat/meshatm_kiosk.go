@@ -70,7 +70,7 @@ type matmkResult struct {
 	matmkReport
 }
 
-// matmkPresets are the -preset values of gen mesh atm that build the kiosks kiln gen mesh atmkiosk built before it was merged into atm, each naming the atmkiosk style it builds.
+// matmkPresets are the -style values of gen mesh atm that build the kiosks kiln gen mesh atmkiosk built before it was merged into atm, each naming the atmkiosk style it builds.
 var matmkPresets = map[string]string{
 	"lobby":           matmkStyleLobby,
 	"wall":            matmkStyleWall,
@@ -94,7 +94,7 @@ type matmkArgs struct {
 func matmkRun(a *clikit.IO, set map[string]bool, v matmkArgs) error {
 	for _, name := range []string{"scale", "canopy", "color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	style := matmkPresets[v.preset]

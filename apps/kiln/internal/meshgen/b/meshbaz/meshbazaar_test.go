@@ -19,7 +19,7 @@ func TestMeshBazaarCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "bazaar",
-		"-preset", "souk",
+		"-style", "souk",
 		"-length", "14",
 		"-width", "7",
 		"-height", "4.5",
@@ -70,7 +70,7 @@ func TestMeshBazaarCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "bazaar",
-		"-preset", "cyberpunk",
+		"-style", "cyberpunk",
 		"-stalls", "3",
 		"-awnings=false",
 		"-o", outCyber,
@@ -89,7 +89,7 @@ func TestMeshBazaarCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "bazaar"},
 		{"gen", "mesh", "bazaar", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "bazaar", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bazaar", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "bazaar", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "bazaar", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "bazaar", "-height", "0", "-o", outPath},

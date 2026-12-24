@@ -80,12 +80,12 @@ func mahkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mahkDefaultPreset, "table `preset`: arcade, neon, home, fourplayer, retro, or mini")
+	fs.StringVar(&preset, "style", mahkDefaultPreset, "table `style`: arcade, neon, home, fourplayer, retro, or mini")
 	fs.Float64Var(&scale, "scale", mahkDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&arch, "arch", true, "include overhead LED scoreboard gantry arch")
 	fs.IntVar(&strikers, "strikers", mahkDefaultStrikers, "number of mallets/strikers on the rink (2 or 4)")
 	fs.IntVar(&pucks, "pucks", mahkDefaultPucks, "number of pucks on the rink (1..4)")
-	fs.StringVar(&theme, "theme", "", "material color `theme`: classic, neon, retro, or ice (default depends on preset)")
+	fs.StringVar(&theme, "theme", "", "material color `theme`: classic, neon, retro, or ice (default depends on style)")
 	fs.Int64Var(&seed, "seed", mahkDefaultSeed, "deterministic PRNG `seed` for striker, puck, and score variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -102,7 +102,7 @@ func mahkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "arcade", "neon", "home", "fourplayer", "retro", "mini":
 		default:
-			return clikit.Usagef("-preset must be arcade, neon, home, fourplayer, retro, or mini, got %q", preset)
+			return clikit.Usagef("-style must be arcade, neon, home, fourplayer, retro, or mini, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {

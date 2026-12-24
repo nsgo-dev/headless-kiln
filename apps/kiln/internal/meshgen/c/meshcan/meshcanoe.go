@@ -44,14 +44,14 @@ func mcnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "canoe `preset`: birchbark, cedar, outrigger, dugout, aluminum, or the wilderness canoes "+strings.Join(mcncrPresetNames, ", "))
-	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters (> 0; 2.4..8, default 4.8, with a wilderness preset)")
-	fs.Float64Var(&beam, "beam", defaults.Beam, "maximum hull `beam` (width) in meters (> 0; 0.55..1.8, default 0.9, with a wilderness preset)")
-	fs.Float64Var(&depth, "hull-depth", defaults.Depth, "amidships hull `depth` in meters (> 0; 0.3..1.4, default 0.58, with a wilderness preset)")
+	fs.StringVar(&preset, "style", defaults.Preset, "canoe `style`: birchbark, cedar, outrigger, dugout, aluminum, or the wilderness canoes "+strings.Join(mcncrPresetNames, ", "))
+	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters (> 0; 2.4..8, default 4.8, with a wilderness style)")
+	fs.Float64Var(&beam, "beam", defaults.Beam, "maximum hull `beam` (width) in meters (> 0; 0.55..1.8, default 0.9, with a wilderness style)")
+	fs.Float64Var(&depth, "hull-depth", defaults.Depth, "amidships hull `depth` in meters (> 0; 0.3..1.4, default 0.58, with a wilderness style)")
 	fs.Float64Var(&rocker, "rocker", defaults.Rocker, "bow and stern keel `rocker` lift in meters (>= 0)")
 	fs.IntVar(&seats, "seats", defaults.Seats, "number of bench `seats` (0..4)")
-	fs.IntVar(&paddles, "paddles", defaults.Paddles, "number of resting wooden `paddles` (0..4; 0 or 2, default 2, with a wilderness preset)")
-	fs.BoolVar(&sail, "sail", defaults.Sail, "include Polynesian crab-claw sail on outrigger preset")
+	fs.IntVar(&paddles, "paddles", defaults.Paddles, "number of resting wooden `paddles` (0..4; 0 or 2, default 2, with a wilderness style)")
+	fs.BoolVar(&sail, "sail", defaults.Sail, "include Polynesian crab-claw sail on outrigger style")
 	fs.IntVar(&segments, "segments", defaults.Segments, "longitudinal hull `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for organic variation")
 	fs.StringVar(&hullColor, "hull-color", "", "optional hull sRGB `#RRGGBB` color override")
@@ -79,7 +79,7 @@ func mcnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "birchbark", "cedar", "outrigger", "dugout", "aluminum":
 		default:
-			return clikit.Usagef("-preset must be birchbark, cedar, outrigger, dugout, aluminum, or %s, got %q", strings.Join(mcncrPresetNames, ", "), preset)
+			return clikit.Usagef("-style must be birchbark, cedar, outrigger, dugout, aluminum, or %s, got %q", strings.Join(mcncrPresetNames, ", "), preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

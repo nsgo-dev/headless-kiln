@@ -116,7 +116,7 @@ func mshpaValidateDim(name string, v float64) error {
 	return nil
 }
 
-// mshpaPresets are the -preset values of gen mesh anchor that build the anchors kiln gen mesh shipanchor built before it was merged into anchor, each naming the shipanchor style it builds.
+// mshpaPresets are the -style values of gen mesh anchor that build the anchors kiln gen mesh shipanchor built before it was merged into anchor, each naming the shipanchor style it builds.
 var mshpaPresets = map[string]string{
 	"oak-stock-admiralty": mshpaStyleAdmiralty,
 	"naval-stockless":     mshpaStyleStockless,
@@ -157,13 +157,13 @@ type mshpaArgs struct {
 func mshpaRun(a *clikit.IO, set map[string]bool, v mshpaArgs) error {
 	for _, name := range []string{"scale", "stock"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	styleNorm := mshpaPresets[v.preset]
 	matNorm := strings.ToLower(strings.TrimSpace(v.finish))
 	if matNorm != "" && !mshpaValidMaterial(matNorm) {
-		return clikit.Usagef("-finish must be iron, naval_steel, bronze, rusted, or galvanized with -preset %s, got %q", v.preset, v.finish)
+		return clikit.Usagef("-finish must be iron, naval_steel, bronze, rusted, or galvanized with -style %s, got %q", v.preset, v.finish)
 	}
 	height, width, depth, wear := v.own.height, v.own.width, v.own.depth, v.own.wear
 	if err := mshpaValidateDim("height", height); err != nil {

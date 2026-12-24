@@ -78,11 +78,11 @@ func mbkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbkpDefaultPreset, "backpack `preset`: tactical, adventurer, hiking, school, scifi, or courier")
+	fs.StringVar(&preset, "style", mbkpDefaultPreset, "backpack `style`: tactical, adventurer, hiking, school, scifi, or courier")
 	fs.Float64Var(&scale, "scale", mbkpDefaultScale, "uniform `scale` multiplier (0.05..20.0)")
 	fs.BoolVar(&bedroll, "bedroll", false, "include rolled sleeping pad/bedroll on top (default true for adventurer and hiking)")
 	fs.IntVar(&pouches, "pouches", mbkpDefaultPouches, "number of external `pouches` (1..4)")
-	fs.StringVar(&color, "color", "", "pack `color` palette: olive, tan, leather, navy, red, or scifi (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "pack `color` palette: olive, tan, leather, navy, red, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mbkpDefaultSeed, "deterministic PRNG `seed` for subtle organic prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -97,7 +97,7 @@ func mbkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mbkpValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be tactical, adventurer, hiking, school, scifi, or courier, got %q", preset)
+			return clikit.Usagef("-style must be tactical, adventurer, hiking, school, scifi, or courier, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mbkpMinScale || scale > mbkpMaxScale {
@@ -312,7 +312,7 @@ func mbkpNormalize(opts mbkpOptions) (mbkpNormOpts, error) {
 		preset = mbkpDefaultPreset
 	}
 	if !mbkpValidPreset(preset) {
-		return mbkpNormOpts{}, fmt.Errorf("gen mesh backpack: unknown preset %q", preset)
+		return mbkpNormOpts{}, fmt.Errorf("gen mesh backpack: unknown style %q", preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {
@@ -1245,7 +1245,7 @@ func mbkpBuildScene(opts mbkpOptions) (*scenemodel.Built, mbkpReport, error) {
 	case "courier":
 		b.buildCourier(cfg)
 	default:
-		return nil, mbkpReport{}, fmt.Errorf("gen mesh backpack: unsupported preset %q", cfg.preset)
+		return nil, mbkpReport{}, fmt.Errorf("gen mesh backpack: unsupported style %q", cfg.preset)
 	}
 
 	submeshes := []*mbkpSubmesh{b.shell, b.straps, b.hardware, b.bedroll, b.metal, b.glow}

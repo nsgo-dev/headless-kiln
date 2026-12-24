@@ -76,11 +76,11 @@ func mamoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mamoDefaultPreset, "ammo box `preset`: can, crate, open, belted, scifi, or stack")
+	fs.StringVar(&preset, "style", mamoDefaultPreset, "ammo box `style`: can, crate, open, belted, scifi, or stack")
 	fs.Float64Var(&scale, "scale", mamoDefaultScale, "uniform `scale` multiplier (> 0)")
 	clikit.OpenSwitchVar(fs, &openLid, "open", false, "open `fraction`, 0 or 1: open lid or hatch to reveal internal ammo")
 	fs.IntVar(&rounds, "rounds", mamoDefaultRounds, "number of visible brass cartridges or energy cells (0..24)")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: olive, tan, wood, black, or scifi (default: preset finish)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: olive, tan, wood, black, or scifi (default: style finish)")
 	fs.Int64Var(&seed, "seed", mamoDefaultSeed, "deterministic PRNG `seed` for prop placement variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -97,7 +97,7 @@ func mamoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "can", "crate", "open", "belted", "scifi", "stack":
 		default:
-			return clikit.Usagef("-preset must be can, crate, open, belted, scifi, or stack, got %q", preset)
+			return clikit.Usagef("-style must be can, crate, open, belted, scifi, or stack, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1286,7 +1286,7 @@ func mamoBuildScene(opts mamoOptions) (*scenemodel.Built, mamoReport, error) {
 	case "stack":
 		mamoBuildPresetStack(ms, effectiveOpts, rng)
 	default:
-		return nil, mamoReport{}, fmt.Errorf("gen mesh ammobox: unknown preset %q", effectiveOpts.Preset)
+		return nil, mamoReport{}, fmt.Errorf("gen mesh ammobox: unknown style %q", effectiveOpts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto y=0

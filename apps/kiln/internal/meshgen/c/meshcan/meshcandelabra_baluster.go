@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-// mcndBalusterPreset is the -preset of gen mesh candelabra that builds the standing baluster candelabra kiln gen mesh chandelier built as -style candelabra, with the chandelier builder.
+// mcndBalusterPreset is the -style of gen mesh candelabra that builds the standing baluster candelabra kiln gen mesh chandelier built as -style candelabra, with the chandelier builder.
 const mcndBalusterPreset = "baluster"
 
 type mcndBalusterResult struct {
@@ -31,7 +31,7 @@ type mcndBalusterArgs struct {
 func mcndRunBaluster(a *clikit.IO, set map[string]bool, v mcndBalusterArgs) error {
 	for _, name := range []string{"scale", "drips", "finish"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, mcndBalusterPreset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, mcndBalusterPreset)
 		}
 	}
 	opts := authormeshbook.DefaultMeshChandelierOptions()
@@ -64,7 +64,7 @@ func mcndRunBaluster(a *clikit.IO, set map[string]bool, v mcndBalusterArgs) erro
 	rep, err := authormeshbook.WriteMeshChandelierGLB(v.out, opts)
 	if err != nil {
 		if msg, ok := strings.CutPrefix(err.Error(), "gen mesh chandelier: "); ok {
-			return clikit.Usagef("%s with -preset %s", strings.Replace(msg, "lights", "arms", 1), mcndBalusterPreset)
+			return clikit.Usagef("%s with -style %s", strings.Replace(msg, "lights", "arms", 1), mcndBalusterPreset)
 		}
 		return err
 	}

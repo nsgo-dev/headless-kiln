@@ -96,15 +96,15 @@ func matmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", matmDefaultPreset, "ATM `preset`: bank, store, walkup, cyber, heist, driveup, or one of "+strings.Join(matmkPresetNames, ", ")+", the freestanding bank lobby kiosk with privacy hood, recessed wall-mount street cash dispenser and cyberpunk neon crypto terminal sized by -width, -depth and -height")
+	fs.StringVar(&preset, "style", matmDefaultPreset, "ATM `style`: bank, store, walkup, cyber, heist, driveup, or one of "+strings.Join(matmkPresetNames, ", ")+", the freestanding bank lobby kiosk with privacy hood, recessed wall-mount street cash dispenser and cyberpunk neon crypto terminal sized by -width, -depth and -height")
 	fs.Float64Var(&scale, "scale", matmDefaultScale, "uniform `scale` multiplier (> 0); "+strings.Join(matmkPresetNames, ", ")+" take -width, -depth and -height")
 	fs.BoolVar(&lit, "lit", matmDefaultLit, "include emissive glowing screen, header marquee, and card-slot LED")
 	fs.BoolVar(&canopy, "canopy", false, "include protective top rain hood/canopy (defaults true for walkup and driveup unless explicitly set)")
-	fs.StringVar(&color, "color", "", "cabinet `color` scheme: navy, silver, black, green, or cyber (empty uses preset default)")
-	fs.StringVar(&material, "material", "", "material `preset` with "+strings.Join(matmkPresetNames, ", ")+": bank-blue, brushed-steel, obsidian, or neon-slate (empty uses preset default); the other presets take -color")
-	fs.Float64Var(&width, "width", 0, "overall `width` along X in meters with "+strings.Join(matmkPresetNames, ", ")+" (0 = preset default; 0.40..4.00)")
-	fs.Float64Var(&depth, "depth", 0, "overall `depth` along Z in meters with "+strings.Join(matmkPresetNames, ", ")+" (0 = preset default; 0.30..3.00)")
-	fs.Float64Var(&height, "height", 0, "overall `height` along Y in meters with "+strings.Join(matmkPresetNames, ", ")+" (0 = preset default; 1.00..3.50)")
+	fs.StringVar(&color, "color", "", "cabinet `color` scheme: navy, silver, black, green, or cyber (empty uses style default)")
+	fs.StringVar(&material, "material", "", "material `style` with "+strings.Join(matmkPresetNames, ", ")+": bank-blue, brushed-steel, obsidian, or neon-slate (empty uses style default); the other styles take -color")
+	fs.Float64Var(&width, "width", 0, "overall `width` along X in meters with "+strings.Join(matmkPresetNames, ", ")+" (0 = style default; 0.40..4.00)")
+	fs.Float64Var(&depth, "depth", 0, "overall `depth` along Z in meters with "+strings.Join(matmkPresetNames, ", ")+" (0 = style default; 0.30..3.00)")
+	fs.Float64Var(&height, "height", 0, "overall `height` along Y in meters with "+strings.Join(matmkPresetNames, ", ")+" (0 = style default; 1.00..3.50)")
 	fs.Int64Var(&seed, "seed", matmDefaultSeed, "deterministic PRNG `seed` for heist debris, wires, and subtle detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -129,11 +129,11 @@ func matmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return matmkRun(a, set, matmkArgs{preset: preset, material: material, width: width, depth: depth, height: height, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
 		}
 		if !matmValidPreset(preset) {
-			return clikit.Usagef("-preset must be bank, store, walkup, cyber, heist, driveup, or %s, got %q", strings.Join(matmkPresetNames, ", "), preset)
+			return clikit.Usagef("-style must be bank, store, walkup, cyber, heist, driveup, or %s, got %q", strings.Join(matmkPresetNames, ", "), preset)
 		}
 		for _, name := range []string{"material", "width", "depth", "height"} {
 			if set[name] {
-				return clikit.Usagef("-%s applies only to -preset %s", name, strings.Join(matmkPresetNames, ", "))
+				return clikit.Usagef("-%s applies only to -style %s", name, strings.Join(matmkPresetNames, ", "))
 			}
 		}
 
@@ -248,7 +248,7 @@ func (s *matmSubmeshSet) all() []*matmSubmesh {
 
 func matmBuildScene(opts matmOptions) (*scenemodel.Built, matmReport, error) {
 	if !matmValidPreset(opts.Preset) {
-		return nil, matmReport{}, fmt.Errorf("gen mesh atm: invalid preset %q", opts.Preset)
+		return nil, matmReport{}, fmt.Errorf("gen mesh atm: invalid style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, matmReport{}, fmt.Errorf("gen mesh atm: invalid scale %v", opts.Scale)

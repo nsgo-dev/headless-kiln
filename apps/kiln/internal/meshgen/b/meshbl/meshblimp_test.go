@@ -18,7 +18,7 @@ func TestMeshBlimpCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "blimp",
-		"-preset", "stadium",
+		"-style", "stadium",
 		"-length", "26.0",
 		"-radius", "4.5",
 		"-fin-span", "4.8",
@@ -65,7 +65,7 @@ func TestMeshBlimpCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "blimp",
-		"-preset", "survey",
+		"-style", "survey",
 		"-led-sign=false",
 		"-o", outSurvey,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -83,7 +83,7 @@ func TestMeshBlimpCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "blimp"},
 		{"gen", "mesh", "blimp", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "blimp", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "blimp", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "blimp", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "blimp", "-length", "-5", "-o", outPath},
 		{"gen", "mesh", "blimp", "-radius", "0", "-o", outPath},

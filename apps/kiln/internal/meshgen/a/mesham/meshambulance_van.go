@@ -74,7 +74,7 @@ func mambvDefaultOptions() mambvOptions {
 	}
 }
 
-// mambvStyles are the -preset values of gen mesh ambulance that build the modular box EMS ambulance, European high-roof paramedic van and 4x4 military field ambulance kiln gen mesh ambulancevan made before it was merged into ambulance.
+// mambvStyles are the -style values of gen mesh ambulance that build the modular box EMS ambulance, European high-roof paramedic van and 4x4 military field ambulance kiln gen mesh ambulancevan made before it was merged into ambulance.
 var mambvStyles = []string{"modular", "euro", "field"}
 
 // mambvOnly are the flags that only those presets read.
@@ -87,8 +87,8 @@ type mambvFlags struct {
 }
 
 func (f *mambvFlags) define(fs *flag.FlagSet) {
-	clikit.OpenSwitchVar(fs, &f.open, "open", false, "open `fraction`, 0 or 1: with -preset modular, euro or field, open the rear twin medical bay doors to expose the interior stretcher cot")
-	fs.BoolVar(&f.lit, "lit", false, "with -preset modular, euro or field, light the headlights, emergency roof lightbar and perimeter scene flashers")
+	clikit.OpenSwitchVar(fs, &f.open, "open", false, "open `fraction`, 0 or 1: with -style modular, euro or field, open the rear twin medical bay doors to expose the interior stretcher cot")
+	fs.BoolVar(&f.lit, "lit", false, "with -style modular, euro or field, light the headlights, emergency roof lightbar and perimeter scene flashers")
 }
 
 // mambvArgs are the ambulance flags those presets read besides their own.
@@ -108,11 +108,11 @@ func mambvPick[T any](set map[string]bool, name string, flagValue, styleDefault 
 	return styleDefault
 }
 
-// mambvRun builds -preset modular, euro or field with those builds' own defaults for every flag left unset: 2.35 m wide, 6.40 m long, 2.85 m high and seed 1.
+// mambvRun builds -style modular, euro or field with those builds' own defaults for every flag left unset: 2.35 m wide, 6.40 m long, 2.85 m high and seed 1.
 func mambvRun(a *clikit.IO, set map[string]bool, v mambvArgs) error {
 	for _, name := range []string{"door-open", "wheel-radius", "segments", "paint-color", "stripe-color", "cross-color", "tire-color", "light-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.style)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
 	}
 	d := mambvDefaultOptions()
@@ -122,13 +122,13 @@ func mambvRun(a *clikit.IO, set map[string]bool, v mambvArgs) error {
 	seed := mambvPick(set, "seed", v.seed, d.Seed)
 
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < 1.6 || width > 3.6 {
-		return clikit.Usagef("-width must be in [1.6, 3.6] with -preset %s, got %v", v.style, width)
+		return clikit.Usagef("-width must be in [1.6, 3.6] with -style %s, got %v", v.style, width)
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 4.2 || depth > 9.5 {
-		return clikit.Usagef("-length must be in [4.2, 9.5] with -preset %s, got %v", v.style, depth)
+		return clikit.Usagef("-length must be in [4.2, 9.5] with -style %s, got %v", v.style, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 2.0 || height > 4.2 {
-		return clikit.Usagef("-height must be in [2.0, 4.2] with -preset %s, got %v", v.style, height)
+		return clikit.Usagef("-height must be in [2.0, 4.2] with -style %s, got %v", v.style, height)
 	}
 
 	opts := mambvOptions{

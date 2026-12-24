@@ -20,7 +20,7 @@ func TestMeshCarriageCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "carriage",
-		"-preset", "landau",
+		"-style", "landau",
 		"-length", "3.6",
 		"-width", "1.8",
 		"-height", "2.1",
@@ -74,7 +74,7 @@ func TestMeshCarriageCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "carriage",
-		"-preset", "imperial",
+		"-style", "imperial",
 		"-spokes", "18",
 		"-hood-open", "0.8",
 		"-lanterns=false",
@@ -94,7 +94,7 @@ func TestMeshCarriageCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "carriage"},
 		{"gen", "mesh", "carriage", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "carriage", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "carriage", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "carriage", "-length", "0.5", "-o", outPath},
 		{"gen", "mesh", "carriage", "-width", "0.3", "-o", outPath},
 		{"gen", "mesh", "carriage", "-height", "0.5", "-o", outPath},

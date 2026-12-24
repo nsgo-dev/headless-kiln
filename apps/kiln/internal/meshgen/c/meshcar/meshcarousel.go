@@ -43,20 +43,20 @@ func mcrsCarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "carousel `preset`: victorian, venetian, haunted, playground, or steampunk")
-	fs.Float64Var(&radius, "radius", defaults.Radius, "turntable outer `radius` in meters (0.8..30, preset-tuned if omitted)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall carousel `height` in meters (0.5..40, preset-tuned if omitted)")
-	fs.IntVar(&mounts, "mounts", defaults.Mounts, "mounts per ring `count` (2..32, preset-tuned if omitted)")
-	fs.IntVar(&rings, "rings", defaults.Rings, "concentric mount `rings` (1..3, preset-tuned if omitted)")
-	fs.Float64Var(&roofPitch, "roof-pitch", defaults.RoofPitch, "canopy roof `pitch` ratio (0.05..1.5, preset-tuned if omitted)")
+	fs.StringVar(&preset, "style", defaults.Preset, "carousel `style`: victorian, venetian, haunted, playground, or steampunk")
+	fs.Float64Var(&radius, "radius", defaults.Radius, "turntable outer `radius` in meters (0.8..30, style-tuned if omitted)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall carousel `height` in meters (0.5..40, style-tuned if omitted)")
+	fs.IntVar(&mounts, "mounts", defaults.Mounts, "mounts per ring `count` (2..32, style-tuned if omitted)")
+	fs.IntVar(&rings, "rings", defaults.Rings, "concentric mount `rings` (1..3, style-tuned if omitted)")
+	fs.Float64Var(&roofPitch, "roof-pitch", defaults.RoofPitch, "canopy roof `pitch` ratio (0.05..1.5, style-tuned if omitted)")
 	fs.Float64Var(&spinAngle, "spin-angle", defaults.SpinAngle, "turntable rotation `degrees`")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial mesh `segments` (12..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
-	fs.StringVar(&canopyA, "canopy-a", "", "primary canopy stripe `color` in #RRGGBB hex (preset default if omitted)")
-	fs.StringVar(&canopyB, "canopy-b", "", "secondary canopy stripe `color` in #RRGGBB hex (preset default if omitted)")
-	fs.StringVar(&gold, "gold", "", "brass hardware, poles, and trim `color` in #RRGGBB hex (preset default if omitted)")
-	fs.StringVar(&wood, "wood", "", "wooden deck and mount `color` in #RRGGBB hex (preset default if omitted)")
-	fs.StringVar(&light, "light", "", "emissive marquee bulb and lamp `color` in #RRGGBB hex (preset default if omitted)")
+	fs.StringVar(&canopyA, "canopy-a", "", "primary canopy stripe `color` in #RRGGBB hex (style default if omitted)")
+	fs.StringVar(&canopyB, "canopy-b", "", "secondary canopy stripe `color` in #RRGGBB hex (style default if omitted)")
+	fs.StringVar(&gold, "gold", "", "brass hardware, poles, and trim `color` in #RRGGBB hex (style default if omitted)")
+	fs.StringVar(&wood, "wood", "", "wooden deck and mount `color` in #RRGGBB hex (style default if omitted)")
+	fs.StringVar(&light, "light", "", "emissive marquee bulb and lamp `color` in #RRGGBB hex (style default if omitted)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mcrsCarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case authormeshcatapult.CarouselPresetVictorian, authormeshcatapult.CarouselPresetVenetian, authormeshcatapult.CarouselPresetHaunted, authormeshcatapult.CarouselPresetPlayground, authormeshcatapult.CarouselPresetSteampunk:
 		default:
-			return clikit.Usagef("-preset must be victorian, venetian, haunted, playground, or steampunk, got %q", preset)
+			return clikit.Usagef("-style must be victorian, venetian, haunted, playground, or steampunk, got %q", preset)
 		}
 
 		set := map[string]bool{}

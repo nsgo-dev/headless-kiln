@@ -201,7 +201,7 @@ func TestMeshBrazierCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "brazier",
-		"-preset", "gothic",
+		"-style", "gothic",
 		"-scale", "1.2",
 		"-lit=true",
 		"-flame-color", "fel",
@@ -241,7 +241,7 @@ func TestMeshBrazierCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "brazier",
-		"-preset", "temple",
+		"-style", "temple",
 		"-o", outTemple,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh brazier temple exit %d, stderr=%s", code, stderr.String())
@@ -260,7 +260,7 @@ func TestMeshBrazierCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "brazier"},
 		{"gen", "mesh", "brazier", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "brazier", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "brazier", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "brazier", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "brazier", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "brazier", "-scale", "999", "-o", outPath},

@@ -86,7 +86,7 @@ func mcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcblDefaultPreset, "cubicle `preset`: standard, quad, retro, modern, callcenter, or security")
+	fs.StringVar(&preset, "style", mcblDefaultPreset, "cubicle `style`: standard, quad, retro, modern, callcenter, or security")
 	fs.Float64Var(&scale, "scale", mcblDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&chair, "chair", mcblDefaultChair, "include ergonomic rolling office chair")
 	fs.IntVar(&monitors, "monitors", mcblDefaultMonitors, "number of computer `monitors` per workstation (1..3)")
@@ -106,7 +106,7 @@ func mcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mcblValidPreset(preset) {
-			return clikit.Usagef("-preset must be standard, quad, retro, modern, callcenter, or security, got %q", preset)
+			return clikit.Usagef("-style must be standard, quad, retro, modern, callcenter, or security, got %q", preset)
 		}
 
 		if !mcblIsFinite(scale) || scale <= 0 {
@@ -173,7 +173,7 @@ func mcblNormalizeOptions(opts mcblOptions) (mcblOptions, error) {
 		opts.Preset = mcblDefaultPreset
 	}
 	if !mcblValidPreset(opts.Preset) {
-		return mcblOptions{}, fmt.Errorf("gen mesh cubicle: unknown preset %q", opts.Preset)
+		return mcblOptions{}, fmt.Errorf("gen mesh cubicle: unknown style %q", opts.Preset)
 	}
 	if !mcblIsFinite(opts.Scale) || opts.Scale <= 0 {
 		return mcblOptions{}, fmt.Errorf("gen mesh cubicle: scale must be finite and > 0, got %v", opts.Scale)

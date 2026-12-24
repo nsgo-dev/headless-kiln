@@ -168,7 +168,7 @@ func TestMeshBoilerCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "boiler",
-		"-preset", "industrial",
+		"-style", "industrial",
 		"-finish", "rusted",
 		"-scale", "1.25",
 		"-pipes=true",
@@ -212,7 +212,7 @@ func TestMeshBoilerCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "boiler",
-		"-preset", "dual",
+		"-style", "dual",
 		"-o", outDual,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh boiler dual exit %d, stderr=%s", code, stderr.String())
@@ -229,7 +229,7 @@ func TestMeshBoilerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "boiler"},
 		{"gen", "mesh", "boiler", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "boiler", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "boiler", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "boiler", "-finish", "gold", "-o", outPath},
 		{"gen", "mesh", "boiler", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "boiler", "-scale", "-1.5", "-o", outPath},

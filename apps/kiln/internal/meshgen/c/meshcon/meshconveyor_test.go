@@ -167,7 +167,7 @@ func TestMeshConveyorCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "conveyor",
-		"-preset", "straight",
+		"-style", "straight",
 		"-scale", "1.1",
 		"-length", "4.5",
 		"-width", "1.1",
@@ -212,7 +212,7 @@ func TestMeshConveyorCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "conveyor",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-color", "scifi",
 		"-crates", "2",
 		"-rails=false",
@@ -242,7 +242,7 @@ func TestMeshConveyorCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "conveyor"},
 		{"gen", "mesh", "conveyor", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "conveyor", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "conveyor", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "conveyor", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "conveyor", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "conveyor", "-length", "0", "-o", outPath},

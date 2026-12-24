@@ -33,7 +33,7 @@ func TestMeshATMKioskAllStylesAndGLBValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "atm",
-				"-preset", tc.flag,
+				"-style", tc.flag,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -201,7 +201,7 @@ func TestMeshATMKioskDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "atm",
-			"-preset", "crypto-terminal",
+			"-style", "crypto-terminal",
 			"-material", "obsidian",
 			"-seed", "99",
 			"-o", out,
@@ -233,15 +233,15 @@ func TestMeshATMKioskValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"gen", "mesh", "atm", "-preset", "lobby"}, "-o"},
-		{"positional", []string{"gen", "mesh", "atm", "-preset", "lobby", "-o", out, "extra"}, "positional"},
-		{"bad_preset", []string{"gen", "mesh", "atm", "-o", out, "-preset", "drive"}, "-preset"},
-		{"scale_on_kiosk", []string{"gen", "mesh", "atm", "-o", out, "-preset", "wall", "-scale", "2"}, "-scale"},
-		{"material_on_bank", []string{"gen", "mesh", "atm", "-o", out, "-preset", "bank", "-material", "obsidian"}, "-material"},
-		{"bad_material", []string{"gen", "mesh", "atm", "-preset", "lobby", "-o", out, "-material", "wood"}, "-material"},
-		{"bad_width", []string{"gen", "mesh", "atm", "-preset", "lobby", "-o", out, "-width", "0.1"}, "-width"},
-		{"bad_depth", []string{"gen", "mesh", "atm", "-preset", "lobby", "-o", out, "-depth", "9.0"}, "-depth"},
-		{"bad_height", []string{"gen", "mesh", "atm", "-preset", "lobby", "-o", out, "-height", "0.2"}, "-height"},
+		{"missing_out", []string{"gen", "mesh", "atm", "-style", "lobby"}, "-o"},
+		{"positional", []string{"gen", "mesh", "atm", "-style", "lobby", "-o", out, "extra"}, "positional"},
+		{"bad_preset", []string{"gen", "mesh", "atm", "-o", out, "-style", "drive"}, "-style"},
+		{"scale_on_kiosk", []string{"gen", "mesh", "atm", "-o", out, "-style", "wall", "-scale", "2"}, "-scale"},
+		{"material_on_bank", []string{"gen", "mesh", "atm", "-o", out, "-style", "bank", "-material", "obsidian"}, "-material"},
+		{"bad_material", []string{"gen", "mesh", "atm", "-style", "lobby", "-o", out, "-material", "wood"}, "-material"},
+		{"bad_width", []string{"gen", "mesh", "atm", "-style", "lobby", "-o", out, "-width", "0.1"}, "-width"},
+		{"bad_depth", []string{"gen", "mesh", "atm", "-style", "lobby", "-o", out, "-depth", "9.0"}, "-depth"},
+		{"bad_height", []string{"gen", "mesh", "atm", "-style", "lobby", "-o", out, "-height", "0.2"}, "-height"},
 	}
 
 	for _, tc := range cases {

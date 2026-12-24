@@ -19,7 +19,7 @@ func TestMeshCryopodCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "cryopod",
-		"-preset", "stasis",
+		"-style", "stasis",
 		"-radius", "0.60",
 		"-height", "2.40",
 		"-open", "0.35",
@@ -67,7 +67,7 @@ func TestMeshCryopodCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "cryopod",
-		"-preset", "hypersleep",
+		"-style", "hypersleep",
 		"-length", "2.30",
 		"-open", "0.60",
 		"-pipe-count", "2",
@@ -89,7 +89,7 @@ func TestMeshCryopodCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "cryopod"},
 		{"gen", "mesh", "cryopod", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "cryopod", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "cryopod", "-radius", "0", "-o", outPath},
 		{"gen", "mesh", "cryopod", "-height", "-1", "-o", outPath},
 		{"gen", "mesh", "cryopod", "-length", "0", "-o", outPath},

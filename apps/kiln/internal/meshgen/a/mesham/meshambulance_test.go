@@ -20,7 +20,7 @@ func TestMeshAmbulanceCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "ambulance",
-		"-preset", "box",
+		"-style", "box",
 		"-length", "7.0",
 		"-width", "2.45",
 		"-height", "3.0",
@@ -70,7 +70,7 @@ func TestMeshAmbulanceCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "ambulance",
-		"-preset", "cyberpunk",
+		"-style", "cyberpunk",
 		"-door-open", "0.75",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshAmbulanceCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "ambulance"},
 		{"gen", "mesh", "ambulance", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "ambulance", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "ambulance", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "ambulance", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "ambulance", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "ambulance", "-height", "0", "-o", outPath},

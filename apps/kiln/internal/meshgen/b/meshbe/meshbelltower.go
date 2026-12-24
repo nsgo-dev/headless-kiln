@@ -102,13 +102,13 @@ func mbltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbltDefaultPreset,
-		fmt.Sprintf("bell tower `preset`: %s", strings.Join(mbltPresets(), ", ")))
+	fs.StringVar(&preset, "style", mbltDefaultPreset,
+		fmt.Sprintf("bell tower `style`: %s", strings.Join(mbltPresets(), ", ")))
 	fs.Float64Var(&scale, "scale", mbltDefaultScale, "uniform model `scale` multiplier (> 0)")
 	fs.IntVar(&bells, "bells", mbltDefaultBells, "number of cast-bronze `bells` (1..4)")
 	fs.BoolVar(&spire, "spire", mbltDefaultSpire, "include tall spire, cupola, or cross finial")
 	fs.StringVar(&finish, "finish", "",
-		fmt.Sprintf("tower structure `finish`: %s (empty uses preset default)", strings.Join(mbltFinishes(), ", ")))
+		fmt.Sprintf("tower structure `finish`: %s (empty uses style default)", strings.Join(mbltFinishes(), ", ")))
 	fs.Int64Var(&seed, "seed", mbltDefaultSeed, "deterministic PRNG `seed` for masonry and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -125,7 +125,7 @@ func mbltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "gothic", "mission", "japanese", "campanile", "orthodox", "ruined":
 		default:
-			return clikit.Usagef("-preset must be gothic, mission, japanese, campanile, orthodox, or ruined, got %q", preset)
+			return clikit.Usagef("-style must be gothic, mission, japanese, campanile, orthodox, or ruined, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -317,7 +317,7 @@ func mbltBuild(opts mbltOptions) (*scenemodel.Built, mbltReport, error) {
 	switch preset {
 	case "gothic", "mission", "japanese", "campanile", "orthodox", "ruined":
 	default:
-		return nil, mbltReport{}, fmt.Errorf("gen mesh belltower: unsupported preset %q", preset)
+		return nil, mbltReport{}, fmt.Errorf("gen mesh belltower: unsupported style %q", preset)
 	}
 
 	scale := opts.Scale

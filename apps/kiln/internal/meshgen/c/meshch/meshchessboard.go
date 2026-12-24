@@ -42,19 +42,19 @@ func mchbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "chessboard `preset`: staunton, table, marble, holo, or medieval")
+	fs.StringVar(&preset, "style", defaults.Preset, "chessboard `style`: staunton, table, marble, holo, or medieval")
 	fs.Float64Var(&boardSize, "board-size", defaults.BoardSize, "playing grid width or circular diameter in meters (> 0)")
-	fs.Float64Var(&height, "height", defaults.Height, "board or table surface `height` in meters (0 = preset default)")
+	fs.Float64Var(&height, "height", defaults.Height, "board or table surface `height` in meters (0 = style default)")
 	fs.Float64Var(&pieceScale, "piece-scale", defaults.PieceScale, "chess piece size `scale` multiplier (> 0)")
 	fs.BoolVar(&pieces, "pieces", defaults.Pieces, "populate the board with all 32 sculpted chess pieces")
 	fs.BoolVar(&clock, "clock", defaults.Clock, "add an analog dual-dial chess clock or holo turn timer")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial lathe `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle piece placement variation")
-	fs.StringVar(&lightSquareColor, "light-square-color", defaults.LightSquareColor, "light square `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&darkSquareColor, "dark-square-color", defaults.DarkSquareColor, "dark square `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "board frame or pedestal `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&lightPieceColor, "light-piece-color", defaults.LightPieceColor, "light chess pieces `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&darkPieceColor, "dark-piece-color", defaults.DarkPieceColor, "dark chess pieces `color` in #RRGGBB hex (empty = preset default)")
+	fs.StringVar(&lightSquareColor, "light-square-color", defaults.LightSquareColor, "light square `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&darkSquareColor, "dark-square-color", defaults.DarkSquareColor, "dark square `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "board frame or pedestal `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&lightPieceColor, "light-piece-color", defaults.LightPieceColor, "light chess pieces `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&darkPieceColor, "dark-piece-color", defaults.DarkPieceColor, "dark chess pieces `color` in #RRGGBB hex (empty = style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,7 +70,7 @@ func mchbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "staunton", "table", "marble", "holo", "medieval":
 		default:
-			return clikit.Usagef("-preset must be staunton, table, marble, holo, or medieval, got %q", preset)
+			return clikit.Usagef("-style must be staunton, table, marble, holo, or medieval, got %q", preset)
 		}
 
 		if math.IsNaN(boardSize) || math.IsInf(boardSize, 0) || boardSize <= 0 {

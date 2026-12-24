@@ -44,7 +44,7 @@ func mcnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "cinema `preset`: artdeco, drivein, multiplex, indie, or cyberpunk")
+	fs.StringVar(&preset, "style", defaults.Preset, "cinema `style`: artdeco, drivein, multiplex, indie, or cyberpunk")
 	fs.Float64Var(&width, "width", defaults.Width, "building or screen `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "building or lot `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "main facade or screen `height` in meters (> 0)")
@@ -53,11 +53,11 @@ func mcnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&posters, "posters", defaults.Posters, "number of movie poster lightboxes or speaker pairs `count` (0..12)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "curved atrium, LED wall, and cylindrical `segments` (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle architectural variation")
-	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "facade wall `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&marqueeColor, "marquee-color", defaults.MarqueeColor, "marquee or canopy `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "architectural trim and frame `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted lobby and atrium glass `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&neonColor, "neon-color", defaults.NeonColor, "emissive neon, bulb, and screen `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "facade wall `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&marqueeColor, "marquee-color", defaults.MarqueeColor, "marquee or canopy `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "architectural trim and frame `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted lobby and atrium glass `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&neonColor, "neon-color", defaults.NeonColor, "emissive neon, bulb, and screen `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mcnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "artdeco", "drivein", "multiplex", "indie", "cyberpunk":
 		default:
-			return clikit.Usagef("-preset must be artdeco, drivein, multiplex, indie, or cyberpunk, got %q", preset)
+			return clikit.Usagef("-style must be artdeco, drivein, multiplex, indie, or cyberpunk, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

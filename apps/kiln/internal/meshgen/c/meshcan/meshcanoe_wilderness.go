@@ -56,7 +56,7 @@ type mcncrResult struct {
 	mcncrReport
 }
 
-// mcncrPresets are the -preset values of gen mesh canoe that build the wilderness canoes kiln gen mesh canoecraft built before it was merged into canoe, each naming the canoecraft style it builds.
+// mcncrPresets are the -style values of gen mesh canoe that build the wilderness canoes kiln gen mesh canoecraft built before it was merged into canoe, each naming the canoecraft style it builds.
 var mcncrPresets = map[string]string{
 	"wilderness-birchbark": "birchbark",
 	"wilderness-cedar":     "cedar",
@@ -80,7 +80,7 @@ type mcncrArgs struct {
 func mcncrRun(a *clikit.IO, set map[string]bool, v mcncrArgs) error {
 	for _, name := range []string{"rocker", "seats", "sail", "segments", "hull-color", "gunwale-color", "rib-color", "seat-color", "paddle-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	pickFloat := func(name string, flagValue, rDefault float64) float64 {
@@ -100,7 +100,7 @@ func mcncrRun(a *clikit.IO, set map[string]bool, v mcncrArgs) error {
 		case 2:
 			paddles = true
 		default:
-			return clikit.Usagef("-paddles must be 0 or 2 with -preset %s, got %d", v.preset, v.paddles)
+			return clikit.Usagef("-paddles must be 0 or 2 with -style %s, got %d", v.preset, v.paddles)
 		}
 	}
 	seed := mcncrDefaultSeed
@@ -108,13 +108,13 @@ func mcncrRun(a *clikit.IO, set map[string]bool, v mcncrArgs) error {
 		seed = v.seed
 	}
 	if !mcncrIsFinite(width) || width < 0.55 || width > 1.8 {
-		return clikit.Usagef("-beam must be finite and in [0.55, 1.8] with -preset %s, got %v", v.preset, width)
+		return clikit.Usagef("-beam must be finite and in [0.55, 1.8] with -style %s, got %v", v.preset, width)
 	}
 	if !mcncrIsFinite(depth) || depth < 2.4 || depth > 8.0 {
-		return clikit.Usagef("-length must be finite and in [2.4, 8.0] with -preset %s, got %v", v.preset, depth)
+		return clikit.Usagef("-length must be finite and in [2.4, 8.0] with -style %s, got %v", v.preset, depth)
 	}
 	if !mcncrIsFinite(height) || height < 0.30 || height > 1.4 {
-		return clikit.Usagef("-hull-depth must be finite and in [0.30, 1.4] with -preset %s, got %v", v.preset, height)
+		return clikit.Usagef("-hull-depth must be finite and in [0.30, 1.4] with -style %s, got %v", v.preset, height)
 	}
 
 	opts := mcncrOptions{

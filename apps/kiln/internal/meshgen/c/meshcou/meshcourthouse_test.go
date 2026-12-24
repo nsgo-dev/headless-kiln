@@ -19,7 +19,7 @@ func TestMeshCourthouseCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "courthouse",
-		"-preset", "classical",
+		"-style", "classical",
 		"-length", "26",
 		"-width", "18",
 		"-height", "11",
@@ -70,7 +70,7 @@ func TestMeshCourthouseCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "courthouse",
-		"-preset", "courtroom",
+		"-style", "courtroom",
 		"-length", "18",
 		"-width", "14",
 		"-height", "7.5",
@@ -90,7 +90,7 @@ func TestMeshCourthouseCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "courthouse"},
 		{"gen", "mesh", "courthouse", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "courthouse", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "courthouse", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "courthouse", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "courthouse", "-height", "0", "-o", outPath},

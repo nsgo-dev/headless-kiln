@@ -34,7 +34,7 @@ func TestMeshCrystalBallPresetsAndGeometry(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "crystalball",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
@@ -132,7 +132,7 @@ func TestMeshCrystalBallFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "crystalball",
-			"-preset", "oracle",
+			"-style", "oracle",
 			"-color", colors[i],
 			"-finish", finishes[i],
 			"-scale", "1.5",
@@ -199,7 +199,7 @@ func TestMeshCrystalBallFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "crystalball",
-			"-preset", "fortune",
+			"-style", "fortune",
 			"-color", "crimson",
 			"-finish", "silver",
 			"-rings",
@@ -229,7 +229,7 @@ func TestMeshCrystalBallUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "crystalball"},
 		{"gen", "mesh", "crystalball", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "crystalball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "crystalball", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "crystalball", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "crystalball", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "crystalball", "-color", "magenta", "-o", outPath},

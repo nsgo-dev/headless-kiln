@@ -43,7 +43,7 @@ func mblpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "blimp `preset`: stadium, patrol, barrage, tour, or survey")
+	fs.StringVar(&preset, "style", defaults.Preset, "blimp `style`: stadium, patrol, barrage, tour, or survey")
 	fs.Float64Var(&length, "length", defaults.Length, "overall envelope `length` in meters (> 0)")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "maximum envelope `radius` in meters (> 0)")
 	fs.Float64Var(&finSpan, "fin-span", defaults.FinSpan, "tail stabilizer fin `span` in meters (> 0)")
@@ -51,11 +51,11 @@ func mblpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&ledSign, "led-sign", defaults.LEDSign, "enable glowing side LED banner and navigation/telemetry beacons")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial envelope `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle variation")
-	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "envelope fabric `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&stripeColor, "stripe-color", defaults.StripeColor, "livery stripe and tail fin `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&gondolaColor, "gondola-color", defaults.GondolaColor, "gondola and fairing `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "propellers, struts, and hardware `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive LED banner and beacon `color` in #RRGGBB hex (default per preset)")
+	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "envelope fabric `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&stripeColor, "stripe-color", defaults.StripeColor, "livery stripe and tail fin `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&gondolaColor, "gondola-color", defaults.GondolaColor, "gondola and fairing `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "propellers, struts, and hardware `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive LED banner and beacon `color` in #RRGGBB hex (default per style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -71,7 +71,7 @@ func mblpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "stadium", "patrol", "barrage", "tour", "survey":
 		default:
-			return clikit.Usagef("-preset must be stadium, patrol, barrage, tour, or survey, got %q", preset)
+			return clikit.Usagef("-style must be stadium, patrol, barrage, tour, or survey, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

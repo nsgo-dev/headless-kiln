@@ -34,7 +34,7 @@ func TestMeshBanquetAllPresetsJSON(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "banquet",
 				"-o", outPath,
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seats", "8",
 				"-seed", "7",
 				"-json",
@@ -141,7 +141,7 @@ func TestMeshBanquetFlagsAndFinishes(t *testing.T) {
 		code := Run([]string{
 			"gen", "mesh", "banquet",
 			"-o", outPath,
-			"-preset", "royal",
+			"-style", "royal",
 			"-finish", finish,
 			"-seats", "6",
 		}, nil, &stdout, &stderr)
@@ -200,8 +200,8 @@ func TestMeshBanquetDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "banquet", "-o", outA, "-preset", "tavern", "-seats", "6", "-seed", "12345"}
-	argsB := []string{"gen", "mesh", "banquet", "-o", outB, "-preset", "tavern", "-seats", "6", "-seed", "12345"}
+	argsA := []string{"gen", "mesh", "banquet", "-o", outA, "-style", "tavern", "-seats", "6", "-seed", "12345"}
+	argsB := []string{"gen", "mesh", "banquet", "-o", outB, "-style", "tavern", "-seats", "6", "-seed", "12345"}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -236,7 +236,7 @@ func TestMeshBanquetCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing_out", []string{"gen", "mesh", "banquet"}},
 		{"extra_arg", []string{"gen", "mesh", "banquet", "-o", outPath, "extra"}},
-		{"bad_preset", []string{"gen", "mesh", "banquet", "-o", outPath, "-preset", "unknown"}},
+		{"bad_preset", []string{"gen", "mesh", "banquet", "-o", outPath, "-style", "unknown"}},
 		{"bad_finish", []string{"gen", "mesh", "banquet", "-o", outPath, "-finish", "plastic"}},
 		{"scale_zero", []string{"gen", "mesh", "banquet", "-o", outPath, "-scale", "0"}},
 		{"scale_neg", []string{"gen", "mesh", "banquet", "-o", outPath, "-scale", "-1"}},

@@ -34,7 +34,7 @@ func TestMeshBellTowerAllPresetsJSON(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "belltower",
 				"-o", outPath,
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-bells", "2",
 				"-spire=true",
 				"-seed", "42",
@@ -138,7 +138,7 @@ func TestMeshBellTowerFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "belltower", "-o", p, "-preset", "gothic", "-bells", "3", "-scale", "1.5", "-finish", "mossy", "-seed", "99",
+			"gen", "mesh", "belltower", "-o", p, "-style", "gothic", "-bells", "3", "-scale", "1.5", "-finish", "mossy", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -215,7 +215,7 @@ func TestMeshBellTowerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "belltower"},
 		{"gen", "mesh", "belltower", "-o", outPath, "extra"},
-		{"gen", "mesh", "belltower", "-o", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "belltower", "-o", outPath, "-style", "unknown"},
 		{"gen", "mesh", "belltower", "-o", outPath, "-scale", "0"},
 		{"gen", "mesh", "belltower", "-o", outPath, "-scale", "-2"},
 		{"gen", "mesh", "belltower", "-o", outPath, "-bells", "0"},

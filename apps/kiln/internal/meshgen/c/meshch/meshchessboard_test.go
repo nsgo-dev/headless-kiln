@@ -20,7 +20,7 @@ func TestMeshChessboardCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "chessboard",
-		"-preset", "staunton",
+		"-style", "staunton",
 		"-board-size", "0.52",
 		"-height", "0.05",
 		"-piece-scale", "1.1",
@@ -70,7 +70,7 @@ func TestMeshChessboardCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "chessboard",
-		"-preset", "holo",
+		"-style", "holo",
 		"-clock=false",
 		"-o", outHolo,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshChessboardCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "chessboard"},
 		{"gen", "mesh", "chessboard", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "chessboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "chessboard", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "chessboard", "-board-size", "0", "-o", outPath},
 		{"gen", "mesh", "chessboard", "-board-size", "-0.5", "-o", outPath},
 		{"gen", "mesh", "chessboard", "-height", "-1", "-o", outPath},

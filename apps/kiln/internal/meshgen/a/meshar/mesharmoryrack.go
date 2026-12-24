@@ -79,11 +79,11 @@ func marmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", marmDefaultPreset, "armory rack `preset`: medieval, armorstand, tactical, samurai, wall, or scifi")
+	fs.StringVar(&preset, "style", marmDefaultPreset, "armory rack `style`: medieval, armorstand, tactical, samurai, wall, or scifi")
 	fs.Float64Var(&scale, "scale", marmDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.IntVar(&slots, "slots", marmDefaultSlots, "number of weapon display `slots` (3..8)")
 	fs.BoolVar(&shields, "shields", marmDefaultShields, "include shields, helmets, or secondary armor gear on the rack")
-	fs.StringVar(&finish, "finish", "", "rack material `finish`: oak, iron, tactical, lacquer, or scifi (empty selects preset default)")
+	fs.StringVar(&finish, "finish", "", "rack material `finish`: oak, iron, tactical, lacquer, or scifi (empty selects style default)")
 	fs.Int64Var(&seed, "seed", marmDefaultSeed, "deterministic PRNG `seed` for weapon and accessory variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -100,7 +100,7 @@ func marmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case "medieval", "armorstand", "tactical", "samurai", "wall", "scifi":
 		default:
-			return clikit.Usagef("-preset must be medieval, armorstand, tactical, samurai, wall, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be medieval, armorstand, tactical, samurai, wall, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -442,7 +442,7 @@ func marmBuildModel(opts marmOptions) (*scenemodel.Built, marmReport, error) {
 	case "scifi":
 		marmBuildSciFi(opts, rng, b)
 	default:
-		return nil, marmReport{}, fmt.Errorf("gen mesh armoryrack: unsupported preset %q", opts.preset)
+		return nil, marmReport{}, fmt.Errorf("gen mesh armoryrack: unsupported style %q", opts.preset)
 	}
 
 	allBuckets := []*marmSubmesh{b.frame, b.steel, b.leather, b.shield, b.brass, b.glow}

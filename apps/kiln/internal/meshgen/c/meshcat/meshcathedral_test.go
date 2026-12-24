@@ -19,7 +19,7 @@ func TestMeshCathedralCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "cathedral",
-		"-preset", "gothic",
+		"-style", "gothic",
 		"-length", "44",
 		"-width", "24",
 		"-nave-height", "16",
@@ -69,7 +69,7 @@ func TestMeshCathedralCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "cathedral",
-		"-preset", "sanctum",
+		"-style", "sanctum",
 		"-buttresses=false",
 		"-o", outSanctum,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshCathedralCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "cathedral"},
 		{"gen", "mesh", "cathedral", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "cathedral", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "cathedral", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "cathedral", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "cathedral", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "cathedral", "-nave-height", "0", "-o", outPath},

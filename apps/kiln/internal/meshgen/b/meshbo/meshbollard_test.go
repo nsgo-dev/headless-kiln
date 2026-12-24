@@ -35,7 +35,7 @@ func TestMeshBollardPresetsAndMeshValidity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{"gen", "mesh", "bollard", "-preset", tc.name, "-json", "-o", outPath}, nil, &stdout, &stderr)
+			code := Run([]string{"gen", "mesh", "bollard", "-style", tc.name, "-json", "-o", outPath}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("gen mesh bollard %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
@@ -125,7 +125,7 @@ func TestMeshBollardFlagsAndOverrides(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "mesh", "bollard",
-		"-preset", "urban",
+		"-style", "urban",
 		"-scale", "1.5",
 		"-count", "4",
 		"-spacing", "2.0",
@@ -156,11 +156,11 @@ func TestMeshBollardFlagsAndOverrides(t *testing.T) {
 		t.Fatalf("expected scaled row width >= 9.0, got %.3f", width)
 	}
 
-	// Test turning off preset defaults: -preset light -lit=false, -preset chain -chain=false -count 2.
+	// Test turning off preset defaults: -style light -lit=false, -style chain -chain=false -count 2.
 	outUnlit := filepath.Join(dir, "unlit.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "bollard", "-preset", "light", "-lit=false", "-json", "-o", outUnlit}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "bollard", "-style", "light", "-lit=false", "-json", "-o", outUnlit}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("unlit light exit %d, stderr=%s", code, stderr.String())
 	}
 	var unlitDoc mblxResult
@@ -176,7 +176,7 @@ func TestMeshBollardFlagsAndOverrides(t *testing.T) {
 		outCol := filepath.Join(dir, "col_"+col+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"gen", "mesh", "bollard", "-preset", "victorian", "-color", col, "-o", outCol}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "bollard", "-style", "victorian", "-color", col, "-o", outCol}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s exit %d, stderr=%s", col, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), outCol) || !strings.Contains(stdout.String(), "color="+col) {
@@ -190,8 +190,8 @@ func TestMeshBollardDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "bollard", "-preset", "chain", "-count", "3", "-seed", "99", "-o", outA}
-	argsB := []string{"gen", "mesh", "bollard", "-preset", "chain", "-count", "3", "-seed", "99", "-o", outB}
+	argsA := []string{"gen", "mesh", "bollard", "-style", "chain", "-count", "3", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "bollard", "-style", "chain", "-count", "3", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -223,7 +223,7 @@ func TestMeshBollardUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "bollard"},
 		{"gen", "mesh", "bollard", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "bollard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bollard", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "bollard", "-color", "purple", "-o", outPath},
 		{"gen", "mesh", "bollard", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "bollard", "-scale", "-1", "-o", outPath},

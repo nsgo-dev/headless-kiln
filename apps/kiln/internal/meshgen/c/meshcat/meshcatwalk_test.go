@@ -20,7 +20,7 @@ func TestMeshCatwalkCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "catwalk",
-		"-preset", "straight",
+		"-style", "straight",
 		"-length", "4.5",
 		"-width", "1.5",
 		"-deck-height", "3.2",
@@ -71,7 +71,7 @@ func TestMeshCatwalkCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "catwalk",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-length", "5.0",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshCatwalkCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "catwalk"},
 		{"gen", "mesh", "catwalk", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "catwalk", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "catwalk", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "catwalk", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "catwalk", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "catwalk", "-deck-height", "0", "-o", outPath},

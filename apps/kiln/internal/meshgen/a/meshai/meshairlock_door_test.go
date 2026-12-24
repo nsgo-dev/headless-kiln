@@ -251,7 +251,7 @@ func TestMeshAirlockDoorCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "airlock",
-		"-preset", "starship",
+		"-style", "starship",
 		"-material", "titanium",
 		"-width", "2.8",
 		"-depth", "0.8",
@@ -284,7 +284,7 @@ func TestMeshAirlockDoorCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "airlock",
-		"-preset", "bunker",
+		"-style", "bunker",
 		"-material", "weathered",
 		"-open", "0.35",
 		"-lit=false",
@@ -312,18 +312,18 @@ func TestMeshAirlockDoorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "airlock", "-preset", "starship"},
-		{"gen", "mesh", "airlock", "-preset", "starship", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "airlock", "-preset", "unknown", "-o", outPath},
-		{"gen", "mesh", "airlock", "-preset", "bunker", "-finish", "white", "-o", outPath},
-		{"gen", "mesh", "airlock", "-preset", "vault", "-material", "steel", "-o", outPath},
-		{"gen", "mesh", "airlock", "-preset", "dogged-bulkhead", "-material", "wood", "-o", outPath},
-		{"gen", "mesh", "airlock", "-preset", "dogged-bulkhead", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "airlock", "-preset", "dogged-bulkhead", "-width", "-2", "-o", outPath},
-		{"gen", "mesh", "airlock", "-preset", "dogged-bulkhead", "-depth", "0", "-o", outPath},
-		{"gen", "mesh", "airlock", "-preset", "dogged-bulkhead", "-height", "-3", "-o", outPath},
-		{"gen", "mesh", "airlock", "-preset", "dogged-bulkhead", "-open", "-0.1", "-o", outPath},
-		{"gen", "mesh", "airlock", "-preset", "dogged-bulkhead", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "starship"},
+		{"gen", "mesh", "airlock", "-style", "starship", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "bunker", "-finish", "white", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "vault", "-material", "steel", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "dogged-bulkhead", "-material", "wood", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "dogged-bulkhead", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "dogged-bulkhead", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "dogged-bulkhead", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "dogged-bulkhead", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "dogged-bulkhead", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "airlock", "-style", "dogged-bulkhead", "-open", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

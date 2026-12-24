@@ -181,7 +181,7 @@ func TestMeshCoolerCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "cooler",
-		"-preset", "classic",
+		"-style", "classic",
 		"-scale", "1.1",
 		"-open", "1",
 		"-drinks", "6",
@@ -224,7 +224,7 @@ func TestMeshCoolerCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "cooler",
-		"-preset", "cryo",
+		"-style", "cryo",
 		"-o", outCryo,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh cooler cryo exit %d, stderr=%s", code, stderr.String())
@@ -241,7 +241,7 @@ func TestMeshCoolerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "cooler"},
 		{"gen", "mesh", "cooler", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "cooler", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "cooler", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "cooler", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "cooler", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "cooler", "-drinks", "-1", "-o", outPath},

@@ -182,7 +182,7 @@ func TestMeshCheckoutCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "checkout",
-		"-preset", "supermarket",
+		"-style", "supermarket",
 		"-color", "blue",
 		"-scale", "1.1",
 		"-items=true",
@@ -225,7 +225,7 @@ func TestMeshCheckoutCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "checkout",
-		"-preset", "convenience",
+		"-style", "convenience",
 		"-color", "green",
 		"-items=false",
 		"-lit=false",
@@ -248,7 +248,7 @@ func TestMeshCheckoutCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "checkout"},
 		{"gen", "mesh", "checkout", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "checkout", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "checkout", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "checkout", "-color", "purple", "-o", outPath},
 		{"gen", "mesh", "checkout", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "checkout", "-scale", "-1", "-o", outPath},

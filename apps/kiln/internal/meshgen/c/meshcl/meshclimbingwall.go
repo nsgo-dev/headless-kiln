@@ -107,10 +107,10 @@ func mclwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mclwDefaultPreset, "climbing wall `preset`: bouldering, overhang, tower, speed, cave, or playground")
-	fs.Float64Var(&width, "width", 0, "wall `width` in meters (0 uses preset default)")
-	fs.Float64Var(&wallHeight, "wall-height", 0, "wall `height` in meters (0 uses preset default)")
-	fs.Float64Var(&overhang, "overhang", mclwDefaultOverhang, "overhang tilt angle in `degrees` (0..45; defaults to preset angle when omitted)")
+	fs.StringVar(&preset, "style", mclwDefaultPreset, "climbing wall `style`: bouldering, overhang, tower, speed, cave, or playground")
+	fs.Float64Var(&width, "width", 0, "wall `width` in meters (0 uses style default)")
+	fs.Float64Var(&wallHeight, "wall-height", 0, "wall `height` in meters (0 uses style default)")
+	fs.Float64Var(&overhang, "overhang", mclwDefaultOverhang, "overhang tilt angle in `degrees` (0..45; defaults to style angle when omitted)")
 	fs.IntVar(&holds, "holds", mclwDefaultHolds, "number of climbing `holds` (0..400)")
 	fs.IntVar(&volumes, "volumes", mclwDefaultVolumes, "number of geometric climbing `volumes` (0..32)")
 	fs.BoolVar(&pads, "pads", mclwDefaultPads, "include floor crash pads")
@@ -131,7 +131,7 @@ func mclwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "bouldering", "overhang", "tower", "speed", "cave", "playground":
 		default:
-			return clikit.Usagef("-preset must be bouldering, overhang, tower, speed, cave, or playground, got %q", preset)
+			return clikit.Usagef("-style must be bouldering, overhang, tower, speed, cave, or playground, got %q", preset)
 		}
 
 		if !mclwIsFinite(width) || width < 0 {
@@ -296,7 +296,7 @@ func mclwNormalizeOptions(opts mclwOptions) (mclwNormalizedOpts, error) {
 	switch preset {
 	case "bouldering", "overhang", "tower", "speed", "cave", "playground":
 	default:
-		return mclwNormalizedOpts{}, fmt.Errorf("gen mesh climbingwall: unsupported preset %q", opts.preset)
+		return mclwNormalizedOpts{}, fmt.Errorf("gen mesh climbingwall: unsupported style %q", opts.preset)
 	}
 
 	defs := mclwDefaultsForPreset(preset)

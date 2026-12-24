@@ -20,7 +20,7 @@ func TestMeshBulldozerCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "bulldozer",
-		"-preset", "crawler",
+		"-style", "crawler",
 		"-length", "5.6",
 		"-width", "2.9",
 		"-height", "3.2",
@@ -72,7 +72,7 @@ func TestMeshBulldozerCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "bulldozer",
-		"-preset", "wheeled",
+		"-style", "wheeled",
 		"-ripper=false",
 		"-o", outWheeled,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -90,7 +90,7 @@ func TestMeshBulldozerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "bulldozer"},
 		{"gen", "mesh", "bulldozer", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "bulldozer", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "bulldozer", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "bulldozer", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "bulldozer", "-height", "-3", "-o", outPath},

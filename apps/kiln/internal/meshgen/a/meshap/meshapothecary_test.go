@@ -19,7 +19,7 @@ func TestMeshApothecaryCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "apothecary",
-		"-preset", "medieval",
+		"-style", "medieval",
 		"-width", "6.8",
 		"-depth", "5.4",
 		"-height", "5.8",
@@ -71,7 +71,7 @@ func TestMeshApothecaryCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "apothecary",
-		"-preset", "alchemist",
+		"-style", "alchemist",
 		"-chimney=false",
 		"-vials", "6",
 		"-o", outAlchemist,
@@ -90,7 +90,7 @@ func TestMeshApothecaryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "apothecary"},
 		{"gen", "mesh", "apothecary", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "apothecary", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "apothecary", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "apothecary", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "apothecary", "-height", "0", "-o", outPath},

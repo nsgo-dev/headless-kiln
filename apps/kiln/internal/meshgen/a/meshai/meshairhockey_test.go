@@ -36,7 +36,7 @@ func TestMeshAirHockeyAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "airhockey",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", out,
@@ -112,8 +112,8 @@ func TestMeshAirHockeyFlagsAndMeshValidity(t *testing.T) {
 		return doc
 	}
 
-	docArch := runJSON("gen", "mesh", "airhockey", "-preset", "arcade", "-arch=true", "-strikers", "4", "-pucks", "3", "-theme", "ice", "-scale", "1.5", "-seed", "7", "-json", "-o", outWithArch)
-	docNoArch := runJSON("gen", "mesh", "airhockey", "-preset", "arcade", "-arch=false", "-strikers", "2", "-pucks", "1", "-theme", "classic", "-scale", "1.0", "-seed", "7", "-json", "-o", outNoArch)
+	docArch := runJSON("gen", "mesh", "airhockey", "-style", "arcade", "-arch=true", "-strikers", "4", "-pucks", "3", "-theme", "ice", "-scale", "1.5", "-seed", "7", "-json", "-o", outWithArch)
+	docNoArch := runJSON("gen", "mesh", "airhockey", "-style", "arcade", "-arch=false", "-strikers", "2", "-pucks", "1", "-theme", "classic", "-scale", "1.0", "-seed", "7", "-json", "-o", outNoArch)
 
 	if !docArch.Arch || docArch.Strikers != 4 || docArch.Pucks != 3 || docArch.Theme != "ice" || math.Abs(docArch.Scale-1.5) > 1e-6 {
 		t.Fatalf("unexpected docArch: %+v", docArch)
@@ -174,7 +174,7 @@ func TestMeshAirHockeyFlagsAndMeshValidity(t *testing.T) {
 	// Plain text output smoke test.
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "airhockey", "-preset", "retro", "-o", outPlain}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "airhockey", "-style", "retro", "-o", outPlain}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "preset=retro") || !strings.Contains(stdout.String(), "theme=retro") {
@@ -190,7 +190,7 @@ func TestMeshAirHockeyDeterminism(t *testing.T) {
 	args := func(out string) []string {
 		return []string{
 			"gen", "mesh", "airhockey",
-			"-preset", "fourplayer",
+			"-style", "fourplayer",
 			"-theme", "neon",
 			"-strikers", "4",
 			"-pucks", "3",
@@ -229,7 +229,7 @@ func TestMeshAirHockeyUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "airhockey"},
 		{"gen", "mesh", "airhockey", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "airhockey", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "airhockey", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "airhockey", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "airhockey", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "airhockey", "-strikers", "0", "-o", outPath},

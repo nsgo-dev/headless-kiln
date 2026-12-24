@@ -81,12 +81,12 @@ func mbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbmbDefaultPreset, "bomb `preset`: cartoon, aerial, c4, dynamite, depthcharge, or scifi")
+	fs.StringVar(&preset, "style", mbmbDefaultPreset, "bomb `style`: cartoon, aerial, c4, dynamite, depthcharge, or scifi")
 	fs.Float64Var(&scale, "scale", mbmbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&spark, "spark", mbmbDefaultSpark, "include lit spark or emissive armed LED/countdown readout")
 	fs.BoolVar(&stand, "stand", mbmbDefaultStand, "include ordnance cradle or wheeled dolly")
-	fs.IntVar(&sticks, "sticks", mbmbDefaultSticks, "number of dynamite `sticks` for the dynamite preset (3..9)")
-	fs.StringVar(&finish, "finish", "", "casing material `finish`: iron, olive, tactical, red, or scifi (empty uses preset default)")
+	fs.IntVar(&sticks, "sticks", mbmbDefaultSticks, "number of dynamite `sticks` for the dynamite style (3..9)")
+	fs.StringVar(&finish, "finish", "", "casing material `finish`: iron, olive, tactical, red, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mbmbDefaultSeed, "deterministic PRNG `seed` for fuse curl, spark rays, and wiring variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -103,7 +103,7 @@ func mbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "cartoon", "aerial", "c4", "dynamite", "depthcharge", "scifi":
 		default:
-			return clikit.Usagef("-preset must be cartoon, aerial, c4, dynamite, depthcharge, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be cartoon, aerial, c4, dynamite, depthcharge, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -319,7 +319,7 @@ func mbmbBuild(opts mbmbOptions) (*scenemodel.Built, mbmbReport, error) {
 	case "scifi":
 		mbmbBuildSciFi(opts, rng, b)
 	default:
-		return nil, mbmbReport{}, fmt.Errorf("gen mesh bomb: unsupported preset %q", opts.Preset)
+		return nil, mbmbReport{}, fmt.Errorf("gen mesh bomb: unsupported style %q", opts.Preset)
 	}
 
 	allBuckets := []*mbmbSubmesh{b.casing, b.hazard, b.accent, b.tactical, b.emissive, b.stand}

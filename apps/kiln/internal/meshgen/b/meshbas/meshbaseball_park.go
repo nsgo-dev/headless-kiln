@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-// mbsbParkPreset is the -preset value of gen mesh baseball that builds the galvanized chain-link community park softball dugout gen mesh dugout built as its park style before the style moved here.
+// mbsbParkPreset is the -style value of gen mesh baseball that builds the galvanized chain-link community park softball dugout gen mesh dugout built as its park style before the style moved here.
 const mbsbParkPreset = "park-dugout"
 
 const (
@@ -79,7 +79,7 @@ type mbsbParkArgs struct {
 func mbsbRunPark(a *clikit.IO, set map[string]bool, v mbsbParkArgs) error {
 	for _, name := range []string{"bats", "balls", "bench"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, mbsbParkPreset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, mbsbParkPreset)
 		}
 	}
 	width, depth, height, gear, seed := mdgotDefaultWidth, mdgotDefaultDepth, mdgotDefaultHeight, mdgotDefaultGear, mdgotDefaultSeed
@@ -99,13 +99,13 @@ func mbsbRunPark(a *clikit.IO, set map[string]bool, v mbsbParkArgs) error {
 		seed = v.seed
 	}
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mdgotMinWidth || width > mdgotMaxWidth {
-		return clikit.Usagef("-width must be finite in [%.1f, %.1f] with -preset %s, got %v", mdgotMinWidth, mdgotMaxWidth, mbsbParkPreset, width)
+		return clikit.Usagef("-width must be finite in [%.1f, %.1f] with -style %s, got %v", mdgotMinWidth, mdgotMaxWidth, mbsbParkPreset, width)
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mdgotMinDepth || depth > mdgotMaxDepth {
-		return clikit.Usagef("-depth must be finite in [%.1f, %.1f] with -preset %s, got %v", mdgotMinDepth, mdgotMaxDepth, mbsbParkPreset, depth)
+		return clikit.Usagef("-depth must be finite in [%.1f, %.1f] with -style %s, got %v", mdgotMinDepth, mdgotMaxDepth, mbsbParkPreset, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mdgotMinHeight || height > mdgotMaxHeight {
-		return clikit.Usagef("-fence-height must be finite in [%.1f, %.1f] with -preset %s, got %v", mdgotMinHeight, mdgotMaxHeight, mbsbParkPreset, height)
+		return clikit.Usagef("-fence-height must be finite in [%.1f, %.1f] with -style %s, got %v", mdgotMinHeight, mdgotMaxHeight, mbsbParkPreset, height)
 	}
 
 	rep, err := mdgotWriteGLB(v.out, mdgotOptions{Width: width, Depth: depth, Height: height, Gear: gear, Seed: seed})

@@ -42,7 +42,7 @@ func mcthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "cathedral `preset`: gothic, romanesque, byzantine, ruined, or sanctum")
+	fs.StringVar(&preset, "style", defaults.Preset, "cathedral `style`: gothic, romanesque, byzantine, ruined, or sanctum")
 	fs.Float64Var(&length, "length", defaults.Length, "overall nave `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "nave and aisle `width` in meters (> 0)")
 	fs.Float64Var(&naveHeight, "nave-height", defaults.NaveHeight, "main nave wall `height` in meters (> 0)")
@@ -50,10 +50,10 @@ func mcthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&bays, "bays", defaults.Bays, "number of nave structural `bays` (2..12)")
 	fs.BoolVar(&buttresses, "buttresses", defaults.Buttresses, "add lateral flying buttresses or wall pilasters")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial curve `segments` for arches, domes, and rose windows (8..48)")
-	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "masonry stone `color` in #RRGGBB hex (empty uses preset palette)")
-	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "pitched roof and spire `color` in #RRGGBB hex (empty uses preset palette)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "stained-glass window `color` in #RRGGBB hex (empty uses preset palette)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "timber door and iron finial `color` in #RRGGBB hex (empty uses preset palette)")
+	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "masonry stone `color` in #RRGGBB hex (empty uses style palette)")
+	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "pitched roof and spire `color` in #RRGGBB hex (empty uses style palette)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "stained-glass window `color` in #RRGGBB hex (empty uses style palette)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "timber door and iron finial `color` in #RRGGBB hex (empty uses style palette)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for weathering, rubble, and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -70,7 +70,7 @@ func mcthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "gothic", "romanesque", "byzantine", "ruined", "sanctum":
 		default:
-			return clikit.Usagef("-preset must be gothic, romanesque, byzantine, ruined, or sanctum, got %q", preset)
+			return clikit.Usagef("-style must be gothic, romanesque, byzantine, ruined, or sanctum, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

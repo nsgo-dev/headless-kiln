@@ -20,7 +20,7 @@ func TestMeshCircusCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "circus",
-		"-preset", "bigtop",
+		"-style", "bigtop",
 		"-radius", "6.5",
 		"-wall-height", "3.4",
 		"-peak-height", "9.0",
@@ -68,7 +68,7 @@ func TestMeshCircusCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "circus",
-		"-preset", "royal",
+		"-style", "royal",
 		"-guy-ropes=false",
 		"-o", outRoyal,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -86,7 +86,7 @@ func TestMeshCircusCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "circus"},
 		{"gen", "mesh", "circus", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "circus", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "circus", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "circus", "-radius", "0", "-o", outPath},
 		{"gen", "mesh", "circus", "-wall-height", "-1", "-o", outPath},
 		{"gen", "mesh", "circus", "-wall-height", "4", "-peak-height", "4", "-o", outPath},

@@ -19,7 +19,7 @@ func TestMeshCarnivalCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "carnival",
-		"-preset", "booth",
+		"-style", "booth",
 		"-width", "3.4",
 		"-depth", "2.4",
 		"-height", "3.6",
@@ -70,7 +70,7 @@ func TestMeshCarnivalCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "carnival",
-		"-preset", "funhouse",
+		"-style", "funhouse",
 		"-width", "4.2",
 		"-height", "4.5",
 		"-bulbs", "24",
@@ -90,7 +90,7 @@ func TestMeshCarnivalCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "carnival"},
 		{"gen", "mesh", "carnival", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "carnival", "-preset", "ferris", "-o", outPath},
+		{"gen", "mesh", "carnival", "-style", "ferris", "-o", outPath},
 		{"gen", "mesh", "carnival", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "carnival", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "carnival", "-height", "0", "-o", outPath},

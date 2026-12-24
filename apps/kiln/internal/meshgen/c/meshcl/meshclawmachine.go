@@ -82,12 +82,12 @@ func mclwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mclwmDefaultPreset, "claw machine `preset`: arcade, ufo, pastel, retro, mini, or cyber")
+	fs.StringVar(&preset, "style", mclwmDefaultPreset, "claw machine `style`: arcade, ufo, pastel, retro, mini, or cyber")
 	fs.Float64Var(&scale, "scale", mclwmDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.IntVar(&prizes, "prizes", mclwmDefaultPrizes, "number of plush toys and prize capsules piled inside (4..18)")
 	fs.BoolVar(&lit, "lit", mclwmDefaultLit, "include backlit marquee and interior LED corner strips")
 	fs.Float64Var(&clawDrop, "claw-drop", mclwmDefaultClawDrop, "claw cable drop `extension` (0.0..1.0)")
-	fs.StringVar(&color, "color", "", "cabinet color `theme`: red, pink, blue, yellow, or cyber (empty = preset default)")
+	fs.StringVar(&color, "color", "", "cabinet color `theme`: red, pink, blue, yellow, or cyber (empty = style default)")
 	fs.Int64Var(&seed, "seed", mclwmDefaultSeed, "deterministic PRNG `seed` for prize layout and claw position")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -104,7 +104,7 @@ func mclwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "arcade", "ufo", "pastel", "retro", "mini", "cyber":
 		default:
-			return clikit.Usagef("-preset must be arcade, ufo, pastel, retro, mini, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be arcade, ufo, pastel, retro, mini, or cyber, got %q", preset)
 		}
 
 		if !mclwmIsFinite(scale) || scale <= 0 {
@@ -351,7 +351,7 @@ type mclwmParts struct {
 func mclwmBuild(opts mclwmOptions) (*scenemodel.Built, mclwmReport, error) {
 	spec, ok := mclwmSpecForPreset(opts.preset)
 	if !ok {
-		return nil, mclwmReport{}, fmt.Errorf("gen mesh clawmachine: unsupported preset %q", opts.preset)
+		return nil, mclwmReport{}, fmt.Errorf("gen mesh clawmachine: unsupported style %q", opts.preset)
 	}
 
 	colorTheme := opts.color

@@ -22,7 +22,7 @@ func TestMeshBaseballAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "baseball",
-				"-preset", preset,
+				"-style", preset,
 				"-width", "6.2",
 				"-fence-height", "3.8",
 				"-depth", "3.6",
@@ -125,7 +125,7 @@ func TestMeshBaseballFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 
 	baseArgs := func(out string, seed string) []string {
-		return []string{"gen", "mesh", "baseball", "-preset", "backstop", "-bats", "8", "-balls", "16", "-seed", seed, "-o", out}
+		return []string{"gen", "mesh", "baseball", "-style", "backstop", "-bats", "8", "-balls", "16", "-seed", seed, "-o", out}
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -209,7 +209,7 @@ func TestMeshBaseballCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "baseball"},
 		{"gen", "mesh", "baseball", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "baseball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "baseball", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "baseball", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "baseball", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "baseball", "-fence-height", "0", "-o", outPath},

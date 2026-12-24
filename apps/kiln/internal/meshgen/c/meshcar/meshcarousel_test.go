@@ -19,7 +19,7 @@ func TestMeshCarouselCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "carousel",
-		"-preset", "victorian",
+		"-style", "victorian",
 		"-radius", "4.5",
 		"-height", "5.8",
 		"-mounts", "10",
@@ -70,7 +70,7 @@ func TestMeshCarouselCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "carousel",
-		"-preset", "steampunk",
+		"-style", "steampunk",
 		"-o", outSteampunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh carousel steampunk exit %d, stderr=%s", code, stderr.String())
@@ -87,7 +87,7 @@ func TestMeshCarouselCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "carousel"},
 		{"gen", "mesh", "carousel", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "carousel", "-preset", "ferris", "-o", outPath},
+		{"gen", "mesh", "carousel", "-style", "ferris", "-o", outPath},
 		{"gen", "mesh", "carousel", "-radius", "0.2", "-o", outPath},
 		{"gen", "mesh", "carousel", "-height", "0", "-o", outPath},
 		{"gen", "mesh", "carousel", "-mounts", "1", "-o", outPath},

@@ -35,7 +35,7 @@ func TestMeshAstrolabeAllPresetsAndFinishes(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "astrolabe",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-finish", tc.finish,
 				"-rotation", "48.5",
 				"-rings", "4",
@@ -93,7 +93,7 @@ func TestMeshAstrolabeFlagsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "det_b.glb")
 	argsBase := []string{
 		"gen", "mesh", "astrolabe",
-		"-preset", "arcane",
+		"-style", "arcane",
 		"-finish", "gold",
 		"-scale", "1.5",
 		"-rotation", "125",
@@ -210,7 +210,7 @@ func TestMeshAstrolabeUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "astrolabe"},
 		{"gen", "mesh", "astrolabe", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "astrolabe", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "astrolabe", "-style", "invalid", "-o", outPath},
 		{"gen", "mesh", "astrolabe", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "astrolabe", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "astrolabe", "-scale", "-1", "-o", outPath},

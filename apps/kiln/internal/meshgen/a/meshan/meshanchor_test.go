@@ -34,7 +34,7 @@ func TestMeshAnchorAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "anchor",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -161,7 +161,7 @@ func TestMeshAnchorFlagsAndFinishes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "anchor",
-			"-preset", "stockless",
+			"-style", "stockless",
 			"-finish", finish,
 			"-chain=false",
 			"-stock=false",
@@ -185,7 +185,7 @@ func TestMeshAnchorDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "anchor",
-			"-preset", "shipwreck",
+			"-style", "shipwreck",
 			"-finish", "barnacle",
 			"-scale", "1.35",
 			"-seed", "99",
@@ -215,7 +215,7 @@ func TestMeshAnchorCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "anchor"},
 		{"gen", "mesh", "anchor", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "anchor", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "anchor", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "anchor", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "anchor", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "anchor", "-finish", "chrome", "-o", outPath},

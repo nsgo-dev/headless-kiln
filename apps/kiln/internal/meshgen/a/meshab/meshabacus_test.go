@@ -33,7 +33,7 @@ func TestMeshAbacusAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "abacus",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-columns", "11",
 				"-value", "54321",
 				"-seed", "7",
@@ -200,7 +200,7 @@ func TestMeshAbacusDeterminismAndPlainOutput(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	args := []string{"gen", "mesh", "abacus", "-preset", "merchant", "-columns", "13", "-value", "7731", "-stand", "-finish", "rosewood", "-seed", "42"}
+	args := []string{"gen", "mesh", "abacus", "-style", "merchant", "-columns", "13", "-value", "7731", "-stand", "-finish", "rosewood", "-seed", "42"}
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run(append(append([]string{}, args...), "-o", outA), nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A failed (%d): %s", code, stderrA.String())
@@ -234,7 +234,7 @@ func TestMeshAbacusCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "abacus"},
 		{"gen", "mesh", "abacus", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "abacus", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "abacus", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "abacus", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "abacus", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "abacus", "-scale", "-1", "-o", outPath},

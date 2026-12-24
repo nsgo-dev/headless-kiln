@@ -94,8 +94,8 @@ func TestMeshBaseballParkDugoutCLI(t *testing.T) {
 	out := filepath.Join(dir, "park.glb")
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "baseball", "-preset", "park-dugout", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh baseball -preset park-dugout exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"gen", "mesh", "baseball", "-style", "park-dugout", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("gen mesh baseball -style park-dugout exit %d, stderr=%s", code, stderr.String())
 	}
 	var doc mbsbParkResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -112,14 +112,14 @@ func TestMeshBaseballParkDugoutCLI(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "baseball",
-		"-preset", "park-dugout",
+		"-style", "park-dugout",
 		"-width", "5.5",
 		"-depth", "2.0",
 		"-fence-height", "2.4",
 		"-gear=false",
 		"-o", out,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh baseball -preset park-dugout exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh baseball -style park-dugout exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "preset=park-dugout") ||
 		!strings.Contains(stdout.String(), "fenceHeight=2.40") || !strings.Contains(stdout.String(), "gear=false") {
@@ -127,14 +127,14 @@ func TestMeshBaseballParkDugoutCLI(t *testing.T) {
 	}
 
 	for _, args := range [][]string{
-		{"-preset", "park-dugout", "-width", "2"},
-		{"-preset", "park-dugout", "-width", "19"},
-		{"-preset", "park-dugout", "-depth", "0.5"},
-		{"-preset", "park-dugout", "-fence-height", "1.0"},
-		{"-preset", "park-dugout", "-bats", "3"},
-		{"-preset", "park-dugout", "-balls", "3"},
-		{"-preset", "park-dugout", "-bench=false"},
-		{"-preset", "backstop", "-gear=false"},
+		{"-style", "park-dugout", "-width", "2"},
+		{"-style", "park-dugout", "-width", "19"},
+		{"-style", "park-dugout", "-depth", "0.5"},
+		{"-style", "park-dugout", "-fence-height", "1.0"},
+		{"-style", "park-dugout", "-bats", "3"},
+		{"-style", "park-dugout", "-balls", "3"},
+		{"-style", "park-dugout", "-bench=false"},
+		{"-style", "backstop", "-gear=false"},
 	} {
 		stderr.Reset()
 		if code := Run(append([]string{"gen", "mesh", "baseball", "-o", out}, args...), nil, &stdout, &stderr); code != ExitUsage {

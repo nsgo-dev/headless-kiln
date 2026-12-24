@@ -42,7 +42,7 @@ func mclsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "colosseum `preset`: roman, ruined, greek, tournament, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "colosseum `style`: roman, ruined, greek, tournament, or scifi")
 	fs.Float64Var(&radiusX, "radius-x", defaults.RadiusX, "outer semi-major `radius` along X in meters (> 0)")
 	fs.Float64Var(&radiusZ, "radius-z", defaults.RadiusZ, "outer semi-minor `radius` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall outer wall or roof `height` in meters (> 0)")
@@ -51,10 +51,10 @@ func mclsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&seatRows, "seat-rows", defaults.SeatRows, "interior stepped seating `rows` (3..24)")
 	fs.Float64Var(&damage, "damage", defaults.Damage, "ruined collapse and rubble `factor` (0..1)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic variation `seed`")
-	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "outer facade travertine/marble/armor `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&sandColor, "sand-color", defaults.SandColor, "arena floor sand/orchestra/energy `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "interior seating stone/timber/deck `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "imperial box, banner, bronze, or neon `color` in #RRGGBB hex (default depends on preset)")
+	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "outer facade travertine/marble/armor `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&sandColor, "sand-color", defaults.SandColor, "arena floor sand/orchestra/energy `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "interior seating stone/timber/deck `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "imperial box, banner, bronze, or neon `color` in #RRGGBB hex (default depends on style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,7 +70,7 @@ func mclsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "roman", "ruined", "greek", "tournament", "scifi":
 		default:
-			return clikit.Usagef("-preset must be roman, ruined, greek, tournament, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be roman, ruined, greek, tournament, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(radiusX) || math.IsInf(radiusX, 0) || radiusX <= 0 {

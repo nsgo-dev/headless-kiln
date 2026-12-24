@@ -20,7 +20,7 @@ func TestMeshColumnsCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "columns",
-		"-preset", "colonnade",
+		"-style", "colonnade",
 		"-count", "5",
 		"-spacing", "2.6",
 		"-column-height", "4.5",
@@ -69,7 +69,7 @@ func TestMeshColumnsCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "columns",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-count", "4",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -87,7 +87,7 @@ func TestMeshColumnsCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "columns"},
 		{"gen", "mesh", "columns", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "columns", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "columns", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "columns", "-count", "1", "-o", outPath},
 		{"gen", "mesh", "columns", "-count", "17", "-o", outPath},
 		{"gen", "mesh", "columns", "-spacing", "0", "-o", outPath},

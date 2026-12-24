@@ -38,7 +38,7 @@ func TestMeshBambooFenceAllPresetsAndFinishes(t *testing.T) {
 		code := Run([]string{
 			"gen", "mesh", "bamboofence",
 			"-o", outPath,
-			"-preset", preset,
+			"-style", preset,
 			"-finish", finish,
 			"-knots=true",
 			"-seed", "42",
@@ -93,7 +93,7 @@ func TestMeshBambooFenceFlagsAndScale(t *testing.T) {
 	code := Run([]string{
 		"gen", "mesh", "bamboofence",
 		"-o", outNoKnots,
-		"-preset", "kenninji",
+		"-style", "kenninji",
 		"-finish", "golden",
 		"-length", "3.0",
 		"-fence-height", "2.0",
@@ -131,7 +131,7 @@ func TestMeshBambooFenceFlagsAndScale(t *testing.T) {
 	code = Run([]string{
 		"gen", "mesh", "bamboofence",
 		"-o", outPlain,
-		"-preset", "roof",
+		"-style", "roof",
 		"-finish", "mossy",
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
@@ -222,7 +222,7 @@ func TestMeshBambooFenceCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "bamboofence"},
 		{"gen", "mesh", "bamboofence", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "bamboofence", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bamboofence", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "bamboofence", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "bamboofence", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "bamboofence", "-scale", "-1", "-o", outPath},

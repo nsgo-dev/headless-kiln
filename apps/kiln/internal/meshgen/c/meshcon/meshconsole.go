@@ -44,7 +44,7 @@ func mcnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "console `preset`: bridge, nuclear, studio, radar, or retro")
+	fs.StringVar(&preset, "style", defaults.Preset, "console `style`: bridge, nuclear, studio, radar, or retro")
 	fs.Float64Var(&width, "width", defaults.Width, "overall console `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall console `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall console `height` in meters (> 0)")
@@ -53,7 +53,7 @@ func mcnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&faders, "faders", defaults.Faders, "number of faders, throttle levers, switches, or `faders` (0..32)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial curvature `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for control and indicator variation")
-	fs.StringVar(&chassisColor, "chassis-color", "", "console chassis/desk `color` in #RRGGBB hex (defaults to preset palette)")
+	fs.StringVar(&chassisColor, "chassis-color", "", "console chassis/desk `color` in #RRGGBB hex (defaults to style palette)")
 	fs.StringVar(&trimColor, "trim-color", "", "brushed metal trim, bezel, and hardware `color` in #RRGGBB hex")
 	fs.StringVar(&screenColor, "screen-color", "", "emissive display, CRT, or gauge backlight `color` in #RRGGBB hex")
 	fs.StringVar(&ledAColor, "led-a-color", "", "primary emissive indicator/SCRAM `color` in #RRGGBB hex")
@@ -73,7 +73,7 @@ func mcnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "bridge", "nuclear", "studio", "radar", "retro":
 		default:
-			return clikit.Usagef("-preset must be bridge, nuclear, studio, radar, or retro, got %q", preset)
+			return clikit.Usagef("-style must be bridge, nuclear, studio, radar, or retro, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

@@ -22,7 +22,7 @@ func TestMeshClimbingWallAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "climbingwall",
-				"-preset", preset,
+				"-style", preset,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -112,7 +112,7 @@ func TestMeshClimbingWallFlagsAndToggles(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
 		"gen", "mesh", "climbingwall",
-		"-preset", "bouldering",
+		"-style", "bouldering",
 		"-width", "8.0",
 		"-wall-height", "5.2",
 		"-overhang", "30",
@@ -157,7 +157,7 @@ func TestMeshClimbingWallFlagsAndToggles(t *testing.T) {
 	stderr.Reset()
 	code = Run([]string{
 		"gen", "mesh", "climbingwall",
-		"-preset", "overhang",
+		"-style", "overhang",
 		"-holds", "0",
 		"-volumes", "0",
 		"-pads=false",
@@ -187,7 +187,7 @@ func TestMeshClimbingWallDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "climbingwall",
-			"-preset", "bouldering",
+			"-style", "bouldering",
 			"-seed", seed,
 			"-o", out,
 		}, nil, &stdout, &stderr)
@@ -220,7 +220,7 @@ func TestMeshClimbingWallUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "climbingwall"},
 		{"gen", "mesh", "climbingwall", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "climbingwall", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "climbingwall", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "climbingwall", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "climbingwall", "-wall-height", "-1", "-o", outPath},
 		{"gen", "mesh", "climbingwall", "-overhang", "-5", "-o", outPath},

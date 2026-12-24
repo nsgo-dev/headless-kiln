@@ -209,7 +209,7 @@ func TestMeshCatacombsCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "catacombs",
-		"-preset", "corridor",
+		"-style", "corridor",
 		"-scale", "1.2",
 		"-bays", "3",
 		"-alcoves=true",
@@ -252,7 +252,7 @@ func TestMeshCatacombsCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "catacombs",
-		"-preset", "sarcophagus",
+		"-style", "sarcophagus",
 		"-finish", "mossy",
 		"-o", outSarc,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -268,7 +268,7 @@ func TestMeshCatacombsCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "catacombs",
-		"-preset", "sarcophagus",
+		"-style", "sarcophagus",
 		"-gate=false",
 		"-json",
 		"-o", outSarcNoGate,
@@ -292,7 +292,7 @@ func TestMeshCatacombsCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "catacombs"},
 		{"gen", "mesh", "catacombs", "extra.glb", "-o", outPath},
 		{"gen", "mesh", "catacombs", "-o", filepath.Join(dir, "out.obj")},
-		{"gen", "mesh", "catacombs", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "catacombs", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "catacombs", "-finish", "marble", "-o", outPath},
 		{"gen", "mesh", "catacombs", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "catacombs", "-scale", "-1", "-o", outPath},

@@ -22,7 +22,7 @@ func TestMeshBombAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "bomb",
-				"-preset", preset,
+				"-style", preset,
 				"-spark=true",
 				"-stand=true",
 				"-seed", "42",
@@ -110,7 +110,7 @@ func TestMeshBombFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "bomb", "-preset", "cartoon", "-seed", "99", "-scale", "1.25", "-finish", "olive", "-o", p,
+			"gen", "mesh", "bomb", "-style", "cartoon", "-seed", "99", "-scale", "1.25", "-finish", "olive", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("gen mesh bomb determinism run exit %d: %s", code, stderr.String())
 		}
@@ -178,7 +178,7 @@ func TestMeshBombFlagsAndDeterminism(t *testing.T) {
 		outF := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "bomb", "-preset", "c4", "-finish", fin, "-spark=false", "-stand=false", "-o", outF,
+			"gen", "mesh", "bomb", "-style", "c4", "-finish", fin, "-spark=false", "-stand=false", "-o", outF,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("gen mesh bomb finish %s exit %d: %s", fin, code, stderr.String())
 		}
@@ -195,7 +195,7 @@ func TestMeshBombCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "bomb"},
 		{"gen", "mesh", "bomb", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "bomb", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bomb", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "bomb", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "bomb", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "bomb", "-sticks", "2", "-o", outPath},

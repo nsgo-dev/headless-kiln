@@ -89,7 +89,7 @@ func mdgotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mdgotDefaultStyle, "dugout `style`: baseball or soccer (kiln gen mesh baseball -preset park-dugout builds the chain-link park softball dugout)")
+	fs.StringVar(&style, "style", mdgotDefaultStyle, "dugout `style`: baseball or soccer (kiln gen mesh baseball -style park-dugout builds the chain-link park softball dugout)")
 	fs.Float64Var(&width, "width", mdgotDefaultWidth, "shelter span `width` along X in meters (2.4 to 18)")
 	fs.Float64Var(&depth, "depth", mdgotDefaultDepth, "shelter `depth` along Z in meters (1.2 to 5)")
 	fs.Float64Var(&height, "height", mdgotDefaultHeight, "overall roof `height` along +Y in meters (1.8 to 4.5)")
@@ -108,7 +108,7 @@ func mdgotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if style == "park" {
-			return clikit.Usagef("-style park moved to kiln gen mesh baseball -preset park-dugout, which takes -width, -depth, -gear and -seed with the same defaults and ranges and -fence-height for -height")
+			return clikit.Usagef("-style park moved to kiln gen mesh baseball -style park-dugout, which takes -width, -depth, -gear and -seed with the same defaults and ranges and -fence-height for -height")
 		}
 		if !mdgotValidStyle(style) {
 			return clikit.Usagef("-style must be baseball or soccer, got %q", style)

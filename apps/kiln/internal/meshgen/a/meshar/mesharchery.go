@@ -84,12 +84,12 @@ func marcArcheryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", marcDefaultPreset, "archery `preset`: medieval, olympic, range, kyudo, quiver, or strawbale")
+	fs.StringVar(&preset, "style", marcDefaultPreset, "archery `style`: medieval, olympic, range, kyudo, quiver, or strawbale")
 	fs.Float64Var(&scale, "scale", marcDefaultScale, "uniform world `scale` multiplier (> 0)")
 	fs.IntVar(&arrows, "arrows", marcDefaultArrows, "number of embedded `arrows` in target (0..12)")
 	fs.IntVar(&bows, "bows", marcDefaultBows, "number of `bows` on rack or stand (0..4)")
 	fs.BoolVar(&quiver, "quiver", marcDefaultQuiver, "include standing leather quiver filled with arrows")
-	fs.StringVar(&theme, "theme", "", "material `theme`: medieval, olympic, woodland, or kyudo (empty uses preset default)")
+	fs.StringVar(&theme, "theme", "", "material `theme`: medieval, olympic, woodland, or kyudo (empty uses style default)")
 	fs.Int64Var(&seed, "seed", marcDefaultSeed, "deterministic PRNG `seed` for arrow dispersion and wood variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -104,7 +104,7 @@ func marcArcheryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !marcValidPreset(preset) {
-			return clikit.Usagef("-preset must be medieval, olympic, range, kyudo, quiver, or strawbale, got %q", preset)
+			return clikit.Usagef("-style must be medieval, olympic, range, kyudo, quiver, or strawbale, got %q", preset)
 		}
 
 		if !marcIsFinite(scale) || scale <= 0 {
@@ -344,7 +344,7 @@ func marcBuildArchery(opts marcOptions) (*scenemodel.Built, marcReport, error) {
 		preset = marcDefaultPreset
 	}
 	if !marcValidPreset(preset) {
-		return nil, marcReport{}, fmt.Errorf("gen mesh archery: invalid preset %q", preset)
+		return nil, marcReport{}, fmt.Errorf("gen mesh archery: invalid style %q", preset)
 	}
 	if !marcIsFinite(opts.Scale) || opts.Scale <= 0 {
 		return nil, marcReport{}, fmt.Errorf("gen mesh archery: scale must be finite and > 0, got %v", opts.Scale)
@@ -400,7 +400,7 @@ func marcBuildArchery(opts marcOptions) (*scenemodel.Built, marcReport, error) {
 		matNames = append(matNames, mats[slot].Name)
 	}
 	if len(parts) == 0 {
-		return nil, marcReport{}, fmt.Errorf("gen mesh archery: preset %q produced no geometry", preset)
+		return nil, marcReport{}, fmt.Errorf("gen mesh archery: style %q produced no geometry", preset)
 	}
 
 	root := scene3d.NewNode("main")

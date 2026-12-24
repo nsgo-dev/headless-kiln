@@ -20,7 +20,7 @@ func TestMeshCanoeCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "canoe",
-		"-preset", "birchbark",
+		"-style", "birchbark",
 		"-length", "5.0",
 		"-beam", "0.90",
 		"-hull-depth", "0.38",
@@ -68,7 +68,7 @@ func TestMeshCanoeCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "canoe",
-		"-preset", "outrigger",
+		"-style", "outrigger",
 		"-sail=true",
 		"-paddles", "1",
 		"-o", outOutrigger,
@@ -87,7 +87,7 @@ func TestMeshCanoeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "canoe"},
 		{"gen", "mesh", "canoe", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "canoe", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "canoe", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "canoe", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "canoe", "-beam", "-1", "-o", outPath},
 		{"gen", "mesh", "canoe", "-hull-depth", "0", "-o", outPath},

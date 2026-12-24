@@ -20,7 +20,7 @@ func TestMeshCinemaCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "cinema",
-		"-preset", "artdeco",
+		"-style", "artdeco",
 		"-width", "16",
 		"-depth", "14",
 		"-height", "11",
@@ -71,7 +71,7 @@ func TestMeshCinemaCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "cinema",
-		"-preset", "drivein",
+		"-style", "drivein",
 		"-blade-height", "0",
 		"-o", outDriveIn,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshCinemaCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "cinema"},
 		{"gen", "mesh", "cinema", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "cinema", "-preset", "opera", "-o", outPath},
+		{"gen", "mesh", "cinema", "-style", "opera", "-o", outPath},
 		{"gen", "mesh", "cinema", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "cinema", "-depth", "-2", "-o", outPath},
 		{"gen", "mesh", "cinema", "-height", "0", "-o", outPath},

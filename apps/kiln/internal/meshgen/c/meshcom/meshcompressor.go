@@ -93,11 +93,11 @@ func mcprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcprDefaultPreset, "compressor `preset`: garage, vertical, pancake, towable, screw, or twinstack")
+	fs.StringVar(&preset, "style", mcprDefaultPreset, "compressor `style`: garage, vertical, pancake, towable, screw, or twinstack")
 	fs.Float64Var(&scale, "scale", mcprDefaultScale, "overall uniform scale multiplier in [0.25, 4.0]")
 	fs.BoolVar(&hose, "hose", true, "include coiled pneumatic air hose and handheld blowgun")
 	fs.BoolVar(&gauges, "gauges", true, "include twin pressure dial gauges and regulator manifold")
-	fs.StringVar(&color, "color", "", "tank/body finish `color`: red, yellow, blue, industrial, or rusted (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "tank/body finish `color`: red, yellow, blue, industrial, or rusted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mcprDefaultSeed, "deterministic PRNG `seed` for subtle hose and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -166,7 +166,7 @@ func mcprNormalizeOptions(opts mcprOptions) (mcprOptions, error) {
 	case mcprPresetGarage, mcprPresetVertical, mcprPresetPancake,
 		mcprPresetTowable, mcprPresetScrew, mcprPresetTwinStack:
 	default:
-		return mcprOptions{}, fmt.Errorf("-preset must be garage, vertical, pancake, towable, screw, or twinstack, got %q", opts.Preset)
+		return mcprOptions{}, fmt.Errorf("-style must be garage, vertical, pancake, towable, screw, or twinstack, got %q", opts.Preset)
 	}
 
 	sc := opts.Scale
@@ -1365,7 +1365,7 @@ func mcprBuildScene(opts mcprOptions) (*scenemodel.Built, mcprReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mcprReport{}, fmt.Errorf("gen mesh compressor: generated empty geometry for preset %q", cfg.Preset)
+		return nil, mcprReport{}, fmt.Errorf("gen mesh compressor: generated empty geometry for style %q", cfg.Preset)
 	}
 	sc := float32(cfg.Scale)
 	yShift := float32(-minY)

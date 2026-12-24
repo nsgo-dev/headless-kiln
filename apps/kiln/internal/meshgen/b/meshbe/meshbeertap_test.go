@@ -187,7 +187,7 @@ func TestMeshBeerTapCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "beertap",
-		"-preset", "tbar",
+		"-style", "tbar",
 		"-scale", "1.1",
 		"-taps", "5",
 		"-pints", "3",
@@ -231,7 +231,7 @@ func TestMeshBeerTapCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "beertap",
-		"-preset", "cyber",
+		"-style", "cyber",
 		"-taps", "4",
 		"-pints", "2",
 		"-finish", "cyber",
@@ -253,7 +253,7 @@ func TestMeshBeerTapCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "beertap"},
 		{"gen", "mesh", "beertap", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "beertap", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "beertap", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "beertap", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "beertap", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "beertap", "-taps", "1", "-o", outPath},

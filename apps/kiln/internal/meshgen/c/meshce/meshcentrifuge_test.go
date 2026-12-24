@@ -26,7 +26,7 @@ func TestMeshCentrifugeAllPresetsAndMeshValidity(t *testing.T) {
 				outPath := filepath.Join(dir, name+".glb")
 				args := []string{
 					"gen", "mesh", "centrifuge",
-					"-preset", preset,
+					"-style", preset,
 					"-tubes", "8",
 					"-seed", "42",
 					"-json",
@@ -120,7 +120,7 @@ func TestMeshCentrifugeFlagsFinishesAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "centrifuge",
-			"-preset", "scifi",
+			"-style", "scifi",
 			"-finish", "scifi",
 			"-open", "1",
 			"-tubes", "10",
@@ -197,7 +197,7 @@ func TestMeshCentrifugeFlagsFinishesAndDeterminism(t *testing.T) {
 	for _, fin := range []string{"clinical", "steel", "industrial", "vintage", "scifi"} {
 		outFin := filepath.Join(dir, "finish_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "centrifuge", "-preset", "floor", "-finish", fin, "-lit=false", "-o", outFin}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "centrifuge", "-style", "floor", "-finish", fin, "-lit=false", "-o", outFin}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: %d %s", fin, code, stderr.String())
 		}
 	}
@@ -210,7 +210,7 @@ func TestMeshCentrifugeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "centrifuge"},
 		{"gen", "mesh", "centrifuge", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "centrifuge", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "centrifuge", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "centrifuge", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "centrifuge", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "centrifuge", "-scale", "-1.5", "-o", outPath},

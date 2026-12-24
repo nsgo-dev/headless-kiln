@@ -94,12 +94,12 @@ func mabcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mabcDefaultPreset, "abacus `preset`: suanpan, soroban, school, russian, roman, or merchant")
+	fs.StringVar(&preset, "style", mabcDefaultPreset, "abacus `style`: suanpan, soroban, school, russian, roman, or merchant")
 	fs.Float64Var(&scale, "scale", mabcDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&columns, "columns", mabcDefaultColumns, "number of bead rods or slots `count` (7..15)")
 	fs.IntVar(&value, "value", mabcDefaultValue, "deterministic non-negative `number` displayed by bead positions")
 	fs.BoolVar(&stand, "stand", false, "mount the abacus on an angled desk display easel or plinth")
-	fs.StringVar(&finish, "finish", "", "material `finish`: rosewood, bamboo, rainbow, bronze, or ebony (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: rosewood, bamboo, rainbow, bronze, or ebony (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mabcDefaultSeed, "deterministic PRNG `seed` for subtle bead and prop placement variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -116,7 +116,7 @@ func mabcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "suanpan", "soroban", "school", "russian", "roman", "merchant":
 		default:
-			return clikit.Usagef("-preset must be suanpan, soroban, school, russian, roman, or merchant, got %q", preset)
+			return clikit.Usagef("-style must be suanpan, soroban, school, russian, roman, or merchant, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -427,13 +427,13 @@ func mabcBuild(opts mabcOptions) (*scenemodel.Built, mabcReport, error) {
 	case "merchant":
 		mabcBuildMerchant(meshes, opts, rng)
 	default:
-		return nil, mabcReport{}, fmt.Errorf("gen mesh abacus: unsupported preset %q", opts.preset)
+		return nil, mabcReport{}, fmt.Errorf("gen mesh abacus: unsupported style %q", opts.preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.
 	bMin, bMax, ok := meshes.bounds()
 	if !ok {
-		return nil, mabcReport{}, fmt.Errorf("gen mesh abacus: generated empty mesh for preset %q", opts.preset)
+		return nil, mabcReport{}, fmt.Errorf("gen mesh abacus: generated empty mesh for style %q", opts.preset)
 	}
 	cx := 0.5 * (bMin[0] + bMax[0])
 	cz := 0.5 * (bMin[2] + bMax[2])

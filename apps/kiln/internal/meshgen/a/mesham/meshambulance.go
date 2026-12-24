@@ -45,7 +45,7 @@ func mambDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "ambulance `preset`: box, van, military, vintage, or cyberpunk, or modular, euro, or field for the detailed modular box EMS ambulance, European high-roof paramedic van and 4x4 military field ambulance, which take -open and -lit and default to 2.35 x 6.40 x 2.85 m")
+	fs.StringVar(&preset, "style", defaults.Preset, "ambulance `style`: box, van, military, vintage, or cyberpunk, or modular, euro, or field for the detailed modular box EMS ambulance, European high-roof paramedic van and 4x4 military field ambulance, which take -open and -lit and default to 2.35 x 6.40 x 2.85 m")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (> 0)")
@@ -81,11 +81,11 @@ func mambDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "box", "van", "military", "vintage", "cyberpunk":
 		default:
-			return clikit.Usagef("-preset must be box, van, military, vintage, cyberpunk, modular, euro, or field, got %q", preset)
+			return clikit.Usagef("-style must be box, van, military, vintage, cyberpunk, modular, euro, or field, got %q", preset)
 		}
 		for _, name := range mambvOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset modular, euro, or field only", name)
+				return clikit.Usagef("-%s applies to -style modular, euro, or field only", name)
 			}
 		}
 

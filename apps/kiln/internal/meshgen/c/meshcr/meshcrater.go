@@ -43,7 +43,7 @@ func mcrtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "crater `preset`: lunar, meteor, bomb, caldera, or alien")
+	fs.StringVar(&preset, "style", defaults.Preset, "crater `style`: lunar, meteor, bomb, caldera, or alien")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "crater rim `radius` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "crater basin `depth` in meters (> 0)")
 	fs.Float64Var(&rimHeight, "rim-height", defaults.RimHeight, "raised rim `height` in meters (>= 0)")
@@ -53,10 +53,10 @@ func mcrtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&segments, "segments", defaults.Segments, "angular terrain `segments` (12..128)")
 	fs.Float64Var(&noiseAmp, "noise", defaults.NoiseAmp, "procedural terrain `roughness` amplitude in [0, 1]")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
-	fs.StringVar(&groundColor, "ground-color", "", "outer terrain/regolith `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&rimColor, "rim-color", "", "fractured inner rock/rim `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&floorColor, "floor-color", "", "crater floor/puddle/glow `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&accentColor, "accent-color", "", "ejecta boulder/meteorite/crystal `color` in #RRGGBB hex (empty = preset default)")
+	fs.StringVar(&groundColor, "ground-color", "", "outer terrain/regolith `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&rimColor, "rim-color", "", "fractured inner rock/rim `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&floorColor, "floor-color", "", "crater floor/puddle/glow `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&accentColor, "accent-color", "", "ejecta boulder/meteorite/crystal `color` in #RRGGBB hex (empty = style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mcrtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "lunar", "meteor", "bomb", "caldera", "alien":
 		default:
-			return clikit.Usagef("-preset must be lunar, meteor, bomb, caldera, or alien, got %q", preset)
+			return clikit.Usagef("-style must be lunar, meteor, bomb, caldera, or alien, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {

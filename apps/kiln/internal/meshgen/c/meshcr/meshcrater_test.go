@@ -19,7 +19,7 @@ func TestMeshCraterCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "crater",
-		"-preset", "lunar",
+		"-style", "lunar",
 		"-radius", "5.0",
 		"-depth", "1.5",
 		"-rim-height", "0.65",
@@ -70,7 +70,7 @@ func TestMeshCraterCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "crater",
-		"-preset", "alien",
+		"-style", "alien",
 		"-radius", "3.5",
 		"-ejecta", "12",
 		"-o", outAlien,
@@ -89,7 +89,7 @@ func TestMeshCraterCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "crater"},
 		{"gen", "mesh", "crater", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "crater", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "crater", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "crater", "-radius", "0", "-o", outPath},
 		{"gen", "mesh", "crater", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "crater", "-rim-height", "-0.5", "-o", outPath},

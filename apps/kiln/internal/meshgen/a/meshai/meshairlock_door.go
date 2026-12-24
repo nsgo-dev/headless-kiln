@@ -74,7 +74,7 @@ type malkdResult struct {
 	malkdReport
 }
 
-// malkdPresets are the -preset values of gen mesh airlock that build the doors kiln gen mesh airlockdoor built before it was merged into airlock, each naming the airlockdoor style it builds.
+// malkdPresets are the -style values of gen mesh airlock that build the doors kiln gen mesh airlockdoor built before it was merged into airlock, each naming the airlockdoor style it builds.
 var malkdPresets = map[string]string{
 	"starship":        malkdStyleStarship,
 	"dogged-bulkhead": malkdStyleSubmarine,
@@ -98,7 +98,7 @@ type malkdArgs struct {
 func malkdRun(a *clikit.IO, set map[string]bool, v malkdArgs) error {
 	for _, name := range []string{"scale", "locked", "hazard", "finish"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	material, width, depth, height, openFrac := malkdDefaultMaterial, malkdDefaultWidth, malkdDefaultDepth, malkdDefaultHeight, malkdDefaultOpen

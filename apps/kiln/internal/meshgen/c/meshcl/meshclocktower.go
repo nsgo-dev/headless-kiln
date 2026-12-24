@@ -105,15 +105,15 @@ func mcltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcltDefaultPreset,
-		fmt.Sprintf("clock tower `preset`: %s", strings.Join(mcltPresets(), ", ")))
+	fs.StringVar(&preset, "style", mcltDefaultPreset,
+		fmt.Sprintf("clock tower `style`: %s", strings.Join(mcltPresets(), ", ")))
 	fs.Float64Var(&scale, "scale", mcltDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&hour, "hour", mcltDefaultHour, "clock hour hand `value` in 0..12")
 	fs.Float64Var(&minute, "minute", mcltDefaultMinute, "clock minute hand `value` in 0..60")
 	fs.BoolVar(&lit, "lit", mcltDefaultLit, "emit warm illumination on the clock faces")
 	fs.BoolVar(&bell, "bell", mcltDefaultBell, "include visible bronze belfry bell")
 	fs.StringVar(&finish, "finish", "",
-		fmt.Sprintf("surface `finish`: %s (empty uses preset default)", strings.Join(mcltFinishes(), ", ")))
+		fmt.Sprintf("surface `finish`: %s (empty uses style default)", strings.Join(mcltFinishes(), ", ")))
 	fs.Int64Var(&seed, "seed", mcltDefaultSeed, "deterministic PRNG `seed` for structural and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -130,7 +130,7 @@ func mcltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "victorian", "medieval", "campanile", "steampunk", "modern", "ruined":
 		default:
-			return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(mcltPresets(), ", "), preset)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(mcltPresets(), ", "), preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -227,7 +227,7 @@ func mcltBuildClockTower(opts mcltOptions) (*scenemodel.Built, mcltReport, error
 	case "ruined":
 		mcltBuildRuined(opts, rng, g)
 	default:
-		return nil, mcltReport{}, fmt.Errorf("gen mesh clocktower: unknown preset %q", opts.Preset)
+		return nil, mcltReport{}, fmt.Errorf("gen mesh clocktower: unknown style %q", opts.Preset)
 	}
 
 	allGroups := []*mcltSubmesh{g.masonry, g.dial, g.metal, g.roof, g.bell, g.trim}

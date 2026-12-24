@@ -94,14 +94,14 @@ func mbsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mbsbDefaultPreset, "baseball prop `preset`: backstop, dugout, battingcage, mound, batrack, stadium, or "+mbsbParkPreset+", the galvanized chain-link community park softball dugout with a corrugated roof")
-	fs.Float64Var(&width, "width", mbsbDefaultWidth, "overall prop `width` in meters (> 0; 2.4..18, default 6, with -preset "+mbsbParkPreset+")")
-	fs.Float64Var(&fenceHeight, "fence-height", mbsbDefaultFenceHeight, "backstop, cage, dugout, or netting `height` in meters (> 0; overall roof height 1.8..4.5, default 2.5, with -preset "+mbsbParkPreset+")")
-	fs.Float64Var(&depth, "depth", mbsbDefaultDepth, "overall prop `depth` in meters (> 0; 1.2..5, default 2.2, with -preset "+mbsbParkPreset+")")
+	fs.StringVar(&preset, "style", mbsbDefaultPreset, "baseball prop `style`: backstop, dugout, battingcage, mound, batrack, stadium, or "+mbsbParkPreset+", the galvanized chain-link community park softball dugout with a corrugated roof")
+	fs.Float64Var(&width, "width", mbsbDefaultWidth, "overall prop `width` in meters (> 0; 2.4..18, default 6, with -style "+mbsbParkPreset+")")
+	fs.Float64Var(&fenceHeight, "fence-height", mbsbDefaultFenceHeight, "backstop, cage, dugout, or netting `height` in meters (> 0; overall roof height 1.8..4.5, default 2.5, with -style "+mbsbParkPreset+")")
+	fs.Float64Var(&depth, "depth", mbsbDefaultDepth, "overall prop `depth` in meters (> 0; 1.2..5, default 2.2, with -style "+mbsbParkPreset+")")
 	fs.IntVar(&bats, "bats", mbsbDefaultBats, "number of ash wood `bats` to place (0..24)")
 	fs.IntVar(&balls, "balls", mbsbDefaultBalls, "number of stitched leather `balls` to place (0..64)")
 	fs.BoolVar(&bench, "bench", mbsbDefaultBench, "include a wooden team dugout bench")
-	fs.BoolVar(&gear, "gear", mdgotDefaultGear, "include team gear (duffel bag, hanging bats, water jug, softballs) with -preset "+mbsbParkPreset)
+	fs.BoolVar(&gear, "gear", mdgotDefaultGear, "include team gear (duffel bag, hanging bats, water jug, softballs) with -style "+mbsbParkPreset)
 	fs.Int64Var(&seed, "seed", mbsbDefaultSeed, "deterministic PRNG `seed` for bat, ball, and prop placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -121,12 +121,12 @@ func mbsbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return mbsbRunPark(a, set, mbsbParkArgs{width: width, depth: depth, fenceHeight: fenceHeight, gear: gear, seed: seed, out: outPath, asJSON: asJSON})
 		}
 		if set["gear"] {
-			return clikit.Usagef("-gear applies only to -preset %s", mbsbParkPreset)
+			return clikit.Usagef("-gear applies only to -style %s", mbsbParkPreset)
 		}
 		switch preset {
 		case "backstop", "dugout", "battingcage", "mound", "batrack", "stadium":
 		default:
-			return clikit.Usagef("-preset must be backstop, dugout, battingcage, mound, batrack, stadium, or %s, got %q", mbsbParkPreset, preset)
+			return clikit.Usagef("-style must be backstop, dugout, battingcage, mound, batrack, stadium, or %s, got %q", mbsbParkPreset, preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
@@ -1266,7 +1266,7 @@ func mbsbBuildScene(opts mbsbOptions) (*scenemodel.Built, mbsbReport, error) {
 	case "stadium":
 		mbsbBuildStadium(mats, opts, rng)
 	default:
-		return nil, mbsbReport{}, fmt.Errorf("gen mesh baseball: unsupported preset %q", opts.preset)
+		return nil, mbsbReport{}, fmt.Errorf("gen mesh baseball: unsupported style %q", opts.preset)
 	}
 
 	matDefs := []struct {

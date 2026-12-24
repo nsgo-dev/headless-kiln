@@ -43,7 +43,7 @@ func mcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "camera `preset`: slr, cinema, cctv, bellows, or rig")
+	fs.StringVar(&preset, "style", defaults.Preset, "camera `style`: slr, cinema, cctv, bellows, or rig")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&lensLength, "lens-length", defaults.LensLength, "lens barrel `length` multiplier (0.3..3.0)")
 	fs.Float64Var(&lensRadius, "lens-radius", defaults.LensRadius, "lens barrel `radius` multiplier (0.5..2.0)")
@@ -51,11 +51,11 @@ func mcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&tiltAngle, "tilt", defaults.TiltAngle, "camera head pitch `angle` in degrees (-60..60)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial cylinder and lens `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle hardware variation")
-	fs.StringVar(&bodyColor, "body-color", "", "camera body or wood `color` in #RRGGBB hex; defaults to preset palette")
-	fs.StringVar(&leatherColor, "leather-color", "", "leatherette, bellows, or grip `color` in #RRGGBB hex; defaults to preset palette")
-	fs.StringVar(&chromeColor, "chrome-color", "", "chrome, brass, or metal hardware `color` in #RRGGBB hex; defaults to preset palette")
-	fs.StringVar(&glassColor, "glass-color", "", "optical lens glass `color` in #RRGGBB hex; defaults to preset palette")
-	fs.StringVar(&ledColor, "led-color", "", "emissive recording/IR LED or monitor `color` in #RRGGBB hex; defaults to preset palette")
+	fs.StringVar(&bodyColor, "body-color", "", "camera body or wood `color` in #RRGGBB hex; defaults to style palette")
+	fs.StringVar(&leatherColor, "leather-color", "", "leatherette, bellows, or grip `color` in #RRGGBB hex; defaults to style palette")
+	fs.StringVar(&chromeColor, "chrome-color", "", "chrome, brass, or metal hardware `color` in #RRGGBB hex; defaults to style palette")
+	fs.StringVar(&glassColor, "glass-color", "", "optical lens glass `color` in #RRGGBB hex; defaults to style palette")
+	fs.StringVar(&ledColor, "led-color", "", "emissive recording/IR LED or monitor `color` in #RRGGBB hex; defaults to style palette")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -71,7 +71,7 @@ func mcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "slr", "cinema", "cctv", "bellows", "rig":
 		default:
-			return clikit.Usagef("-preset must be slr, cinema, cctv, bellows, or rig, got %q", preset)
+			return clikit.Usagef("-style must be slr, cinema, cctv, bellows, or rig, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {

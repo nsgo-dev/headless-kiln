@@ -35,7 +35,7 @@ func TestMeshCashRegisterAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "cashregister",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -187,7 +187,7 @@ func TestMeshCashRegisterDeterminismAndPlainOutput(t *testing.T) {
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "cashregister",
-		"-preset", "open",
+		"-style", "open",
 		"-scanner",
 		"-finish", "brass",
 		"-seed", "1234",
@@ -202,7 +202,7 @@ func TestMeshCashRegisterDeterminismAndPlainOutput(t *testing.T) {
 	var stdoutB, stderrB bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "cashregister",
-		"-preset", "open",
+		"-style", "open",
 		"-scanner",
 		"-finish", "brass",
 		"-seed", "1234",
@@ -231,7 +231,7 @@ func TestMeshCashRegisterUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "cashregister"},
 		{"gen", "mesh", "cashregister", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "cashregister", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "cashregister", "-style", "invalid", "-o", outPath},
 		{"gen", "mesh", "cashregister", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "cashregister", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "cashregister", "-finish", "wood", "-o", outPath},

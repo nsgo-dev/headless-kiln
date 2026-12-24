@@ -45,7 +45,7 @@ func mbkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "bakery `preset`: parisian, medieval, victorian, pizzeria, or modern")
+	fs.StringVar(&preset, "style", defaults.Preset, "bakery `style`: parisian, medieval, victorian, pizzeria, or modern")
 	fs.Float64Var(&width, "width", defaults.Width, "building frontage `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "building footprint `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "main wall/eave `height` in meters (> 0)")
@@ -54,12 +54,12 @@ func mbkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&tables, "tables", defaults.Tables, "number of outdoor sidewalk bistro `tables` (0..6)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial and curve tessellation `segments` (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for pastry, firewood, and table variation")
-	fs.StringVar(&wallColor, "wall-color", "", "masonry/stucco wall `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&awningAColor, "awning-a-color", "", "primary awning stripe `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&awningBColor, "awning-b-color", "", "secondary awning stripe `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&roofColor, "roof-color", "", "roof slate/shingle/tile `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", "", "display window glass tint `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glowColor, "glow-color", "", "warm interior display and pendant light emissive `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&wallColor, "wall-color", "", "masonry/stucco wall `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&awningAColor, "awning-a-color", "", "primary awning stripe `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&awningBColor, "awning-b-color", "", "secondary awning stripe `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&roofColor, "roof-color", "", "roof slate/shingle/tile `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", "", "display window glass tint `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glowColor, "glow-color", "", "warm interior display and pendant light emissive `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -75,7 +75,7 @@ func mbkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "parisian", "medieval", "victorian", "pizzeria", "modern":
 		default:
-			return clikit.Usagef("-preset must be parisian, medieval, victorian, pizzeria, or modern, got %q", preset)
+			return clikit.Usagef("-style must be parisian, medieval, victorian, pizzeria, or modern, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

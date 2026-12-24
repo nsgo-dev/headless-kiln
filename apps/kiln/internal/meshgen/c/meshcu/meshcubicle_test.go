@@ -202,7 +202,7 @@ func TestMeshCubicleCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "cubicle",
-		"-preset", "quad",
+		"-style", "quad",
 		"-scale", "1.1",
 		"-chair=true",
 		"-monitors", "3",
@@ -246,7 +246,7 @@ func TestMeshCubicleCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "cubicle",
-		"-preset", "retro",
+		"-style", "retro",
 		"-color", "beige",
 		"-monitors", "1",
 		"-o", outRetro,
@@ -267,7 +267,7 @@ func TestMeshCubicleCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "cubicle"},
 		{"gen", "mesh", "cubicle", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "cubicle", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "cubicle", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "cubicle", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "cubicle", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "cubicle", "-monitors", "0", "-o", outPath},

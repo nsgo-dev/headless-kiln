@@ -46,23 +46,23 @@ func mcrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "carriage `preset`: landau, hansom, fairytale, imperial, or noble")
-	fs.Float64Var(&length, "length", defaults.Length, "overall carriage `length` in meters (0 uses preset default, otherwise 1.2..10.0)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall track `width` in meters (0 uses preset default, otherwise 0.8..5.0)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall carriage `height` in meters (0 uses preset default, otherwise 1.0..6.0)")
-	fs.Float64Var(&rearWheelRadius, "rear-wheel-radius", defaults.RearWheelRadius, "rear spoked wheel `radius` in meters (0 uses preset default, otherwise 0.25..1.60)")
-	fs.Float64Var(&frontWheelRadius, "front-wheel-radius", defaults.FrontWheelRadius, "front spoked wheel `radius` in meters (0 uses preset default, otherwise 0.20..1.40)")
+	fs.StringVar(&preset, "style", defaults.Preset, "carriage `style`: landau, hansom, fairytale, imperial, or noble")
+	fs.Float64Var(&length, "length", defaults.Length, "overall carriage `length` in meters (0 uses style default, otherwise 1.2..10.0)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall track `width` in meters (0 uses style default, otherwise 0.8..5.0)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall carriage `height` in meters (0 uses style default, otherwise 1.0..6.0)")
+	fs.Float64Var(&rearWheelRadius, "rear-wheel-radius", defaults.RearWheelRadius, "rear spoked wheel `radius` in meters (0 uses style default, otherwise 0.25..1.60)")
+	fs.Float64Var(&frontWheelRadius, "front-wheel-radius", defaults.FrontWheelRadius, "front spoked wheel `radius` in meters (0 uses style default, otherwise 0.20..1.40)")
 	fs.IntVar(&spokes, "spokes", defaults.Spokes, "spokes per wheel `count` (6..24)")
 	fs.Float64Var(&hoodOpen, "hood-open", defaults.HoodOpen, "folding hood, apron door, or blind `open` amount (0..1)")
 	fs.BoolVar(&lanterns, "lanterns", defaults.Lanterns, "include brass carriage lanterns with emissive glow")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial curve `segments` (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle wheel and hardware variation")
-	fs.StringVar(&bodyColor, "body-color", "", "lacquered/painted coach body `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", "", "gilded brass trim and finial `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&seatColor, "seat-color", "", "tufted velvet upholstery and leather hood `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&woodColor, "wood-color", "", "wooden wheel spoke, shaft, and roof `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&ironColor, "iron-color", "", "forged iron wheel rim, axle, and spring `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive lantern and crystal window `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&bodyColor, "body-color", "", "lacquered/painted coach body `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", "", "gilded brass trim and finial `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&seatColor, "seat-color", "", "tufted velvet upholstery and leather hood `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&woodColor, "wood-color", "", "wooden wheel spoke, shaft, and roof `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&ironColor, "iron-color", "", "forged iron wheel rim, axle, and spring `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive lantern and crystal window `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -82,7 +82,7 @@ func mcrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			authormeshcatapult.MeshCarriagePresetImperial,
 			authormeshcatapult.MeshCarriagePresetNoble:
 		default:
-			return clikit.Usagef("-preset must be landau, hansom, fairytale, imperial, or noble, got %q", preset)
+			return clikit.Usagef("-style must be landau, hansom, fairytale, imperial, or noble, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < 1.2 || length > 10.0)) {

@@ -335,6 +335,7 @@ var RenamedFlags = map[string]string{
 	"out":               "o",
 	"pot":               "pow2",
 	"preserve-borders":  "pin-boundaries",
+	"preset":            "style",
 	"recompute-normals": "recalc-normals",
 	"res":               "resolution",
 	"segs":              "segments",

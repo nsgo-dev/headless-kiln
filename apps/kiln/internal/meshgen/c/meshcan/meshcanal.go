@@ -44,7 +44,7 @@ func mcnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "canal `preset`: venetian, amsterdam, lock, japanese, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "canal `style`: venetian, amsterdam, lock, japanese, or scifi")
 	fs.Float64Var(&length, "length", defaults.Length, "canal segment `length` along Z in meters (> 0)")
 	fs.Float64Var(&channelWidth, "channel-width", defaults.ChannelWidth, "inner water channel `width` in meters (> 0)")
 	fs.Float64Var(&wallHeight, "wall-height", defaults.WallHeight, "embankment wall `height` from bed to quay in meters (> 0)")
@@ -54,10 +54,10 @@ func mcnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&bollards, "bollards", defaults.Bollards, "include canal-side bollards, mooring poles, railings, winches, or lanterns")
 	fs.IntVar(&segments, "segments", defaults.Segments, "arch, cylinder, and water mesh `segments` (6..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for stone, cobble, and wave variation")
-	fs.StringVar(&wallColor, "wall-color", "", "embankment wall `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&quayColor, "quay-color", "", "quay walkway `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&waterColor, "water-color", "", "canal water or glowing coolant `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", "", "railing, bollard, bridge, or accent `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&wallColor, "wall-color", "", "embankment wall `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&quayColor, "quay-color", "", "quay walkway `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&waterColor, "water-color", "", "canal water or glowing coolant `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", "", "railing, bollard, bridge, or accent `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mcnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "venetian", "amsterdam", "lock", "japanese", "scifi":
 		default:
-			return clikit.Usagef("-preset must be venetian, amsterdam, lock, japanese, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be venetian, amsterdam, lock, japanese, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {
