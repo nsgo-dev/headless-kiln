@@ -165,13 +165,10 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		merged := txcrMergedArgs{
 			style: strings.ToLower(strings.TrimSpace(styleStr)), out: out, tint: tint, color: colorHex,
-			size: width, repeat: repeat, wear: wear, seed: seed, asJSON: asJSON,
+			width: width, height: height, repeat: repeat, wear: wear, seed: seed, asJSON: asJSON,
 		}
 		_, tin := txcrTinStyles[merged.style]
 		_, rust := txcrRustStyles[merged.style]
-		if (tin || rust) && width != height {
-			return clikit.Usagef("-size takes one number, N, with -style %s, whose maps are square", merged.style)
-		}
 		if tin {
 			return tcrgtRun(a, set, merged)
 		}
@@ -267,14 +264,14 @@ func txcrParseStyle(s string) (string, error) {
 // txcrMergedArgs are the corrugated flags the styles of the merged kiln gen tex corrugatedtin and corrugatedrust read.
 type txcrMergedArgs struct {
 	style, out, tint, color string
-	size, repeat            int
+	width, height, repeat   int
 	wear                    float64
 	seed                    int64
 	asJSON                  bool
 }
 
-// txcrOwnOnly are the corrugated flags that only its own styles read: the merged styles write their maps beside -o, square, -size N on a side.
-var txcrOwnOnly = []string{"mode", "width", "height", "ribs", "depth", "seams", "out-normal", "out-roughness", "out-metallic", "out-ao", "out-height"}
+// txcrOwnOnly are the corrugated flags that only its own styles read: the merged styles write their maps beside -o at -size, -width and -height.
+var txcrOwnOnly = []string{"mode", "ribs", "depth", "seams", "out-normal", "out-roughness", "out-metallic", "out-ao", "out-height"}
 
 // txcrRejectOwn fails when a flag the merged -style style cannot honour is set: one of txcrOwnOnly or of also.
 func txcrRejectOwn(set map[string]bool, style string, also ...string) error {

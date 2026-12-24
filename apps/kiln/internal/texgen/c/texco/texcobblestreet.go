@@ -61,7 +61,8 @@ type tcbstStyleSpec struct {
 
 type tcbstOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -86,7 +87,8 @@ type tcbstReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -137,7 +139,6 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out      string
 		styleStr string
-		size     int
 		repeat   int
 		tintStr  string
 		wear     float64
@@ -147,7 +148,7 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", tcbstDefaultStyle, "cobblestone street pattern `style` ("+strings.Join(tcbstValidStyles, ", ")+"), or a wet style ("+strings.Join(tcblwValidStyles, ", ")+"): rain-slicked cobbles, reflective puddle setts or mossy medieval cobbles")
-	fs.IntVar(&size, "size", tcbstDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d; %d..%d for the wet styles)", tcbstMinSize, tcbstMaxSize, tcblwMinSize, tcblwMaxSize))
+	size := clikit.SizeVar(fs, tcbstDefaultSize, tcbstMinSize, tcbstMaxSize)
 	fs.IntVar(&repeat, "repeat", tcbstDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d; %d..%d for the wet styles)", tcbstMinRepeat, tcbstMaxRepeat, tcblwMinRepeat, tcblwMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex stone albedo tint")
 	fs.Float64Var(&wear, "wear", tcbstDefaultWear, "surface wear, edge chipping, and weathering `wear` factor (0..1)")
@@ -170,7 +171,7 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tcbstCheckIntRange("size", size, tcbstMinSize, tcbstMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tcbstCheckIntRange("repeat", repeat, tcbstMinRepeat, tcbstMaxRepeat); err != nil {
@@ -195,7 +196,8 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tcbstOptions{
 			Style:   spec.name,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    normTint,
 			HasTint: hasTint,
@@ -234,7 +236,7 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.AO,
 			Height:           paths.Height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -246,13 +248,16 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SeamlessEdgeDiff: tcbstRound4(maps.seamDiff),
 		}
 
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 		doc := tcbstResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcobblestreet"},
 			tcbstReport: report,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, puddles=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.Albedo, opts.Width, opts.Height, report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.PuddleFraction, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -380,25 +385,26 @@ func tcbstResolvePaths(out string) (tcbstOutputPaths, error) {
 }
 
 func tcbstSynthesize(opts tcbstOptions, spec tcbstStyleSpec) tcbstMaps {
-	n := opts.Size
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	w, h := opts.Width, opts.Height
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
-	heightBuf := make([]float64, n*n)
-	stoneMaskBuf := make([]float64, n*n)
-	puddleBuf := make([]float64, n*n)
+	heightBuf := make([]float64, w*h)
+	stoneMaskBuf := make([]float64, w*h)
+	puddleBuf := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumPuddle float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			px := tcbstEvaluatePixel(u, v, opts, spec)
 
-			idx := y*n + x
+			idx := y*w + x
 			heightBuf[idx] = px.height
 			stoneMaskBuf[idx] = px.stoneMask
 			puddleBuf[idx] = px.puddleMask
@@ -420,11 +426,11 @@ func tcbstSynthesize(opts tcbstOptions, spec tcbstStyleSpec) tcbstMaps {
 		}
 	}
 
-	normalImg := tcbstComputeNormals(heightBuf, puddleBuf, n, spec.normalStrength)
-	aoImg, meanAO := tcbstComputeAO(heightBuf, stoneMaskBuf, puddleBuf, n)
+	normalImg := tcbstComputeNormals(heightBuf, puddleBuf, w, h, spec.normalStrength)
+	aoImg, meanAO := tcbstComputeAO(heightBuf, stoneMaskBuf, puddleBuf, w, h)
 	seamDiff := tcbstComputeSeamDiff(albedoImg)
 
-	total := float64(n * n)
+	total := float64(w * h)
 	return tcbstMaps{
 		albedo:         albedoImg,
 		normal:         normalImg,
@@ -787,21 +793,26 @@ func tcbstSampleMedieval(u, v float64, repeat int, wear float64, seed uint64) tc
 	}
 }
 
-func tcbstComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tcbstComputeNormals(heightBuf, puddleBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		wx := tcbstMod(x, n)
-		wy := tcbstMod(y, n)
-		return heightBuf[wy*n+wx]
+		wx := tcbstMod(x, w)
+		wy := tcbstMod(y, h)
+		return heightBuf[wy*w+wx]
 	}
 
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := strength * (float64(w) / 512.0)
+	if scaleX < strength*0.5 {
+		scaleX = strength * 0.5
+	}
+	scaleY := strength * (float64(h) / 512.0)
+	if scaleY < strength*0.5 {
+		scaleY = strength * 0.5
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -815,11 +826,11 @@ func tcbstComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
 			// Standing rainwater puddles damp residual micro-slope to glassy flat +Z normals.
-			puddle := puddleBuf[y*n+x]
+			puddle := puddleBuf[y*w+x]
 			slopeAtten := 1.0 - 0.96*puddle
 
-			nx := -gx * scale * slopeAtten
-			ny := gy * scale * slopeAtten // OpenGL +Y up convention
+			nx := -gx * scaleX * slopeAtten
+			ny := gy * scaleY * slopeAtten // OpenGL +Y up convention
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -837,32 +848,33 @@ func tcbstComputeNormals(heightBuf, puddleBuf []float64, n int, strength float64
 	return img
 }
 
-func tcbstComputeAO(heightBuf, stoneMaskBuf, puddleBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func tcbstComputeAO(heightBuf, stoneMaskBuf, puddleBuf []float64, w, h int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tcbstMod(y, n)*n+tcbstMod(x, n)]
+		return heightBuf[tcbstMod(y, h)*w+tcbstMod(x, w)]
 	}
 
-	r1 := tcbstMaxInt(1, n/128)
-	r2 := tcbstMaxInt(2, n/48)
+	// The probe radii are fractions of the tile, so each axis takes its own side.
+	r1x, r1y := tcbstMaxInt(1, w/128), tcbstMaxInt(1, h/128)
+	r2x, r2y := tcbstMaxInt(2, w/48), tcbstMaxInt(2, h/48)
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
-			h := heightBuf[idx]
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			hc := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1x, y+off[1]*r1y) - hc
 				if dh1 > 0 {
 					occ += dh1 * 0.65
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2x, y+off[1]*r2y) - hc
 				if dh2 > 0 {
 					occ += dh2 * 0.35
 				}
@@ -875,7 +887,7 @@ func tcbstComputeAO(heightBuf, stoneMaskBuf, puddleBuf []float64, n int) (*image
 			sumAO += ao
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
 func tcbstComputeSeamDiff(img *image.NRGBA) float64 {

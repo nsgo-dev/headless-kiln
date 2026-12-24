@@ -186,7 +186,8 @@ func TestTexCourtMapleDeterministicAndSeamless(t *testing.T) {
 	for _, style := range tcrtmStyles {
 		maps, err := tcrtmSynthesize(tcrtmOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 2,
 			Wear:   0.35,
 			Seed:   17,
@@ -210,7 +211,8 @@ func TestTexCourtMapleDeterministicAndSeamless(t *testing.T) {
 func TestTexCourtMapleWearAndTintVariations(t *testing.T) {
 	lowWear, err := tcrtmSynthesize(tcrtmOptions{
 		Style:  "vintage",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   0.0,
 		Seed:   7,
@@ -220,7 +222,8 @@ func TestTexCourtMapleWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tcrtmSynthesize(tcrtmOptions{
 		Style:  "vintage",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   1.0,
 		Seed:   7,
@@ -235,7 +238,8 @@ func TestTexCourtMapleWearAndTintVariations(t *testing.T) {
 
 	untinted, err := tcrtmSynthesize(tcrtmOptions{
 		Style:  "pro",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   0.2,
 		Seed:   7,
@@ -245,7 +249,8 @@ func TestTexCourtMapleWearAndTintVariations(t *testing.T) {
 	}
 	blueTinted, err := tcrtmSynthesize(tcrtmOptions{
 		Style:  "pro",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "#3B6EA5",
 		Wear:   0.2,

@@ -89,7 +89,8 @@ func TestTexCopperAllPresetsAndSeamless(t *testing.T) {
 			cfg, _ := txcpLookupPreset(preset)
 			opts := txcpOptions{
 				preset:    preset,
-				size:      64,
+				width:     64,
+				height:    64,
 				patina:    cfg.defaultPatina,
 				roughness: cfg.defaultRoughness,
 				scale:     1.5,
@@ -116,7 +117,8 @@ func TestTexCopperAllPresetsAndSeamless(t *testing.T) {
 func TestTexCopperPatinaPhysicalContrast(t *testing.T) {
 	clean := txcpSynthesize(txcpOptions{
 		preset:    "verdigris",
-		size:      64,
+		width:     64,
+		height:    64,
 		patina:    0.0,
 		roughness: 0.22,
 		scale:     1.0,
@@ -124,7 +126,8 @@ func TestTexCopperPatinaPhysicalContrast(t *testing.T) {
 	})
 	oxidized := txcpSynthesize(txcpOptions{
 		preset:    "verdigris",
-		size:      64,
+		width:     64,
+		height:    64,
 		patina:    1.0,
 		roughness: 0.22,
 		scale:     1.0,
