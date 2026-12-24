@@ -1,7 +1,6 @@
-package clitintmask
+package texr
 
 import (
-	"flag"
 	"fmt"
 	"image"
 	"image/png"
@@ -11,13 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 const (
-	tsltrDefaultStyle  = "rectangular"
 	tsltrDefaultSize   = 512
 	tsltrMinSize       = 16
 	tsltrMaxSize       = 4096
@@ -30,13 +26,18 @@ const (
 	tsltrDefaultSeed   = int64(42)
 )
 
-func TexslateroofCommand() *cliassemble2.Command {
-	return &cliassemble2.Command{
-		Name:    "texslateroof",
-		Summary: "Synthesize seamless procedural overlapping slate roof shingle PBR maps (rectangular Welsh slate, scalloped fish-scale, and weathered mossy slate)",
-		Define:  tsltrDefine,
-	}
+// tsltrModeValues maps the -mode values of gen tex roof that draw the five-map slate shingles kiln gen tex slateroof drew, before it was merged into roof, to the slateroof style each draws.
+var tsltrModeValues = map[string]string{
+	"welsh-slate":     "rectangular",
+	"scalloped-slate": "scalloped",
+	"mossy-slate":     "mossy",
 }
+
+// tsltrModeNames lists tsltrModeValues in help order.
+var tsltrModeNames = []string{"welsh-slate", "scalloped-slate", "mossy-slate"}
+
+// tsltrFlags are the roof flags the five-map slate shingle modes read.
+var tsltrFlags = []string{"size", "repeat", "tint", "wear"}
 
 type TsltrOptions struct {
 	OutDir string
@@ -73,7 +74,7 @@ type TsltrReport struct {
 }
 
 type TsltrResult struct {
-	clicore.JSONResult
+	clikit.Result
 	TsltrReport
 }
 
@@ -108,106 +109,65 @@ type tsltrShingleHit struct {
 	jointDepth float64 // 0..1 depth inside side joint recess
 }
 
-func tsltrDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir   string
-		styleStr string
-		repeat   int
-		tintHex  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
-
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
-	fs.StringVar(&styleStr, "style", tsltrDefaultStyle, "slate roof shingle `style` (rectangular, scalloped, mossy)")
-	size := clikit.SizeVar(fs, tsltrDefaultSize, tsltrMinSize, tsltrMaxSize)
-	fs.IntVar(&repeat, "repeat", tsltrDefaultRepeat, fmt.Sprintf("shingle column `repeat` count per tile (%d..%d)", tsltrMinRepeat, tsltrMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional slate base tint `#RRGGBB` hex color override")
-	fs.Float64Var(&wear, "wear", tsltrDefaultWear, fmt.Sprintf("weathering, chipping, and moss/lichen `wear` intensity (%g..%g)", tsltrMinWear, tsltrMaxWear))
-	fs.Int64Var(&seed, "seed", tsltrDefaultSeed, "deterministic integer `seed` for tile variation and weathering")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clicore.Usagef("gen tex slateroof takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clicore.Usagef("gen tex slateroof requires -o <directory>")
-		}
-
-		style, err := tsltrParseStyle(styleStr)
-		if err != nil {
-			return clicore.Usagef("-style: %v", err)
-		}
-		if err := size.Check(); err != nil {
-			return err
-		}
-		if err := tsltrCheckIntRange("repeat", repeat, tsltrMinRepeat, tsltrMaxRepeat); err != nil {
-			return err
-		}
-		if err := tsltrCheckFloatRange("wear", wear, tsltrMinWear, tsltrMaxWear); err != nil {
-			return err
-		}
-		tintHex = strings.TrimSpace(tintHex)
-		if tintHex != "" {
-			if _, err := tsltrParseHexColor(tintHex); err != nil {
-				return clicore.Usagef("-tint: %v", err)
-			}
-		}
-
-		opts := TsltrOptions{
-			OutDir: outDir,
-			Style:  style,
-			Width:  size.W,
-			Height: size.H,
-			Repeat: repeat,
-			Tint:   tintHex,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		report, err := tsltrGenerateFiles(opts)
-		if err != nil {
-			return err
-		}
-
-		doc := TsltrResult{
-			JSONResult:  clicore.JSONResult{Version: clicore.JsonVersion, Command: "texslateroof"},
-			TsltrReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, moss=%.4f)\n",
-				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
-				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
-				report.MeanAO, report.MossFraction)
-		}
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+// tsltrRun draws a slateroof style with slateroof's generator into the directory -o, writing the five maps slateroof wrote; -size is N or WxH, and -size, -repeat, -tint, -wear and -seed take its defaults and ranges when unset, so every output slateroof wrote is written byte for byte.
+func tsltrRun(a *clikit.IO, set map[string]bool, style string, v trofArgs) error {
+	if err := trofReject(set, v.mode, tsltrFlags); err != nil {
+		return err
 	}
-}
-
-func tsltrParseStyle(s string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "rectangular", "scalloped", "mossy":
-		return strings.ToLower(strings.TrimSpace(s)), nil
-	default:
-		return "", fmt.Errorf("expected rectangular, scalloped, or mossy, got %q", s)
+	outDir := strings.TrimSpace(v.out)
+	if outDir == "" {
+		return clikit.Usagef("gen tex roof -mode %s requires -o <directory>", v.mode)
 	}
-}
-
-func tsltrCheckIntRange(name string, v, lo, hi int) error {
-	if v < lo || v > hi {
-		return clicore.Usagef("-%s must be between %d and %d, got %d", name, lo, hi, v)
+	w, h, err := trofSize(set, v, tsltrDefaultSize, tsltrDefaultSize, tsltrMinSize, tsltrMaxSize)
+	if err != nil {
+		return err
 	}
-	return nil
-}
-
-func tsltrCheckFloatRange(name string, v, lo, hi float64) error {
-	if math.IsNaN(v) || math.IsInf(v, 0) || v < lo || v > hi {
-		return clicore.Usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
+	repeat := trofPickInt(set, "repeat", v.repeat, tsltrDefaultRepeat)
+	wear := trofPickFloat(set, "wear", v.wear, tsltrDefaultWear)
+	seed := v.seed
+	if !set["seed"] {
+		seed = tsltrDefaultSeed
 	}
-	return nil
+	if err := trofCheckIntRange("repeat", repeat, tsltrMinRepeat, tsltrMaxRepeat); err != nil {
+		return err
+	}
+	if err := trofCheckFloatRange("wear", wear, tsltrMinWear, tsltrMaxWear); err != nil {
+		return err
+	}
+	tintHex := strings.TrimSpace(v.tint)
+	if tintHex != "" {
+		if _, err := tsltrParseHexColor(tintHex); err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+	}
+
+	opts := TsltrOptions{
+		OutDir: outDir,
+		Style:  style,
+		Width:  w,
+		Height: h,
+		Repeat: repeat,
+		Tint:   tintHex,
+		Wear:   wear,
+		Seed:   seed,
+	}
+
+	report, err := tsltrGenerateFiles(opts)
+	if err != nil {
+		return err
+	}
+
+	doc := TsltrResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texroof"},
+		TsltrReport: report,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, moss=%.4f)\n",
+			report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
+			report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
+			report.MeanAO, report.MossFraction)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func tsltrParseHexColor(s string) (tsltrRGB, error) {

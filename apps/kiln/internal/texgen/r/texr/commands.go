@@ -10,7 +10,6 @@ var Generators = []*clikit.Command{
 	TexredclayCommand,
 	TexribbedrubberCommand,
 	TexroofCommand,
-	TexroofingCommand,
 	TexrubbergridCommand,
 	TexrubbermatCommand,
 	TexruneCommand,

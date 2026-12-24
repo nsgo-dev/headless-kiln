@@ -1,4 +1,4 @@
-package clitests11
+package texr
 
 import (
 	"bytes"
@@ -10,31 +10,28 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
 )
 
-func TestTexSlateRoofCLIOperations(t *testing.T) {
+func TestTexRoofSlateShinglesCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outDir := filepath.Join(dir, "welsh-slate")
 
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{
-		"gen", "tex", "slateroof",
+	if code := Run([]string{
+		"gen", "tex", "roof",
 		"-o", outDir,
-		"-style", "rectangular",
+		"-mode", "welsh-slate",
 		"-size", "64",
 		"-repeat", "4",
 		"-wear", "0.35",
 		"-seed", "19",
 		"-json",
-	}, nil, &stdout, &stderr); code != clicore.ExitOK {
-		t.Fatalf("texslateroof exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("gen tex roof -mode welsh-slate exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
-	var doc clitintmask.TsltrResult
+	var doc TsltrResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
@@ -63,12 +60,12 @@ func TestTexSlateRoofCLIOperations(t *testing.T) {
 		t.Fatalf("expected positive PBR metrics, got %+v", doc)
 	}
 
-	albedo := clitest3.ReadTestNRGBA(t, doc.Albedo)
+	albedo := clikittest.ReadNRGBA(t, doc.Albedo)
 	if albedo.Bounds().Dx() != 64 || albedo.Bounds().Dy() != 64 {
 		t.Fatalf("albedo unexpected size: %v", albedo.Bounds())
 	}
 
-	normal := clitest3.ReadTestNRGBA(t, doc.Normal)
+	normal := clikittest.ReadNRGBA(t, doc.Normal)
 	if normal.Bounds().Dx() != 64 || normal.Bounds().Dy() != 64 {
 		t.Fatalf("normal unexpected size: %v", normal.Bounds())
 	}
@@ -79,7 +76,7 @@ func TestTexSlateRoofCLIOperations(t *testing.T) {
 	}
 
 	for _, p := range []string{doc.Roughness, doc.AO, doc.Height} {
-		img := clitest3.ReadTestNRGBA(t, p)
+		img := clikittest.ReadNRGBA(t, p)
 		if img.Bounds().Dx() != 64 || img.Bounds().Dy() != 64 {
 			t.Fatalf("%s unexpected size: %v", p, img.Bounds())
 		}
@@ -94,14 +91,14 @@ func TestTexSlateRoofCLIOperations(t *testing.T) {
 	scallopedDir := filepath.Join(dir, "scalloped")
 	stdout.Reset()
 	stderr.Reset()
-	if code := cliassetgraph.Run([]string{
-		"gen", "tex", "slateroof",
+	if code := Run([]string{
+		"gen", "tex", "roof",
 		"-o", scallopedDir,
-		"-style", "scalloped",
+		"-mode", "scalloped-slate",
 		"-size", "64",
 		"-repeat", "3",
 		"-tint", "#4A3C58",
-	}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texslateroof text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), scallopedDir) ||
@@ -116,13 +113,13 @@ func TestTexSlateRoofCLIOperations(t *testing.T) {
 	}
 }
 
-func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
+func TestTexRoofSlateShinglesAllStylesAndVariations(t *testing.T) {
 	styles := []string{"rectangular", "scalloped", "mossy"}
-	reports := make(map[string]clitintmask.TsltrReport, len(styles))
+	reports := make(map[string]TsltrReport, len(styles))
 	albedos := make(map[string]*image.NRGBA, len(styles))
 
 	for _, style := range styles {
-		maps, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+		maps, err := TsltrSynthesize(TsltrOptions{
 			Style:  style,
 			Width:  64,
 			Height: 64,
@@ -156,7 +153,7 @@ func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
 	}
 
 	// Verify -wear variation affects mossy moss coverage and roughness.
-	lowWear, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+	lowWear, err := TsltrSynthesize(TsltrOptions{
 		Style:  "mossy",
 		Width:  64,
 		Height: 64,
@@ -167,7 +164,7 @@ func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("low wear synthesize: %v", err)
 	}
-	highWear, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+	highWear, err := TsltrSynthesize(TsltrOptions{
 		Style:  "mossy",
 		Width:  64,
 		Height: 64,
@@ -184,7 +181,7 @@ func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
 	}
 
 	// Verify -tint variation shifts mean RGB chromaticity toward the requested hex color.
-	baseSlate, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+	baseSlate, err := TsltrSynthesize(TsltrOptions{
 		Style:  "rectangular",
 		Width:  64,
 		Height: 64,
@@ -195,7 +192,7 @@ func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("base slate synthesize: %v", err)
 	}
-	warmTint, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+	warmTint, err := TsltrSynthesize(TsltrOptions{
 		Style:  "rectangular",
 		Width:  64,
 		Height: 64,
@@ -215,7 +212,7 @@ func TestTexSlateRoofAllStylesAndVariations(t *testing.T) {
 	}
 }
 
-func TestTexSlateRoofDeterministicAndSeamless(t *testing.T) {
+func TestTexRoofSlateShinglesDeterministicAndSeamless(t *testing.T) {
 	dir := t.TempDir()
 	dirA := filepath.Join(dir, "a")
 	dirB := filepath.Join(dir, "b")
@@ -230,15 +227,15 @@ func TestTexSlateRoofDeterministicAndSeamless(t *testing.T) {
 		{dirC, "78"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run([]string{
-			"gen", "tex", "slateroof",
+		if code := Run([]string{
+			"gen", "tex", "roof",
 			"-o", tc.outDir,
-			"-style", "mossy",
+			"-mode", "mossy-slate",
 			"-size", "64",
 			"-repeat", "4",
 			"-wear", "0.6",
 			"-seed", tc.seed,
-		}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run seed=%s failed: %d stderr=%s", tc.seed, code, stderr.String())
 		}
 	}
@@ -266,7 +263,7 @@ func TestTexSlateRoofDeterministicAndSeamless(t *testing.T) {
 
 	// Verify seamless periodicity across horizontal and vertical borders for all styles.
 	for _, style := range []string{"rectangular", "scalloped", "mossy"} {
-		maps, err := clitintmask.TsltrSynthesize(clitintmask.TsltrOptions{
+		maps, err := TsltrSynthesize(TsltrOptions{
 			Style:  style,
 			Width:  64,
 			Height: 64,
@@ -290,28 +287,43 @@ func TestTexSlateRoofDeterministicAndSeamless(t *testing.T) {
 	}
 }
 
-func TestTexSlateRoofCLIValidation(t *testing.T) {
+func TestTexRoofSlateShinglesCLIValidation(t *testing.T) {
 	dir := t.TempDir()
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"gen", "tex", "slateroof"},
-		{"gen", "tex", "slateroof", "extra-arg", "-o", outDir},
-		{"gen", "tex", "slateroof", "-style", "unknown", "-o", outDir},
-		{"gen", "tex", "slateroof", "-size", "8", "-o", outDir},
-		{"gen", "tex", "slateroof", "-size", "8192", "-o", outDir},
-		{"gen", "tex", "slateroof", "-repeat", "0", "-o", outDir},
-		{"gen", "tex", "slateroof", "-repeat", "64", "-o", outDir},
-		{"gen", "tex", "slateroof", "-wear", "-0.1", "-o", outDir},
-		{"gen", "tex", "slateroof", "-wear", "1.5", "-o", outDir},
-		{"gen", "tex", "slateroof", "-tint", "not-hex", "-o", outDir},
-		{"gen", "tex", "slateroof", "-tint", "#12345", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate"},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "extra-arg", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-cols", "4", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-preset", "english-slate", "-o", outDir},
+		{"gen", "tex", "roof", "-repeat", "4", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-size", "8", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-repeat", "64", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-tint", "#12345", "-o", outDir},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
-			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, clicore.ExitUsage, stderr.String())
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+}
+
+func TestTexRoofSlateShinglesWxH(t *testing.T) {
+	outDir := filepath.Join(t.TempDir(), "out")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "tex", "roof", "-mode", "mossy-slate", "-size", "32x16", "-o", outDir}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
+	}
+	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		if b := clikittest.ReadNRGBA(t, filepath.Join(outDir, name)).Bounds(); b.Dx() != 32 || b.Dy() != 16 {
+			t.Errorf("%s is %dx%d, want 32x16", name, b.Dx(), b.Dy())
 		}
 	}
 }

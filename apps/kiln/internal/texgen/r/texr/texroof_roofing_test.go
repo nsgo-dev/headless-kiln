@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestTexRoofingCLIOperations(t *testing.T) {
+func TestTexRoofRoofingModesCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outAlbedo := filepath.Join(dir, "roof_albedo.png")
 	outHeight := filepath.Join(dir, "roof_height.png")
@@ -18,11 +18,11 @@ func TestTexRoofingCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "roofing",
+		"gen", "tex", "roof",
 		"-width", "64",
 		"-height", "48",
-		"-style", "terracotta",
-		"-mode", "albedo",
+		"-mode", "clay-barrel",
+		"-channel", "albedo",
 		"-rows", "4",
 		"-cols", "4",
 		"-moss", "0.25",
@@ -37,7 +37,7 @@ func TestTexRoofingCLIOperations(t *testing.T) {
 		"-out-mask", outMask,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex roofing exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex roof -mode clay-barrel exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc trfgResult
@@ -78,38 +78,42 @@ func TestTexRoofingCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "roofing",
+		"gen", "tex", "roof",
 		"-width", "32",
 		"-height", "32",
-		"-style", "shake",
-		"-mode", "height",
+		"-mode", "shake",
+		"-channel", "height",
 		"-o", outShake,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex roofing text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex roof -mode clay-barrel text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outShake) || !strings.Contains(stdout.String(), "style=shake") || !strings.Contains(stdout.String(), "mode=height") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
 	}
 }
 
-func TestTexRoofingCLIUsageErrors(t *testing.T) {
+func TestTexRoofRoofingModesCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"gen", "tex", "roofing"},
-		{"gen", "tex", "roofing", "extra-arg", "-o", outPath},
-		{"gen", "tex", "roofing", "-style", "unknown", "-o", outPath},
-		{"gen", "tex", "roofing", "-mode", "normal", "-o", outPath},
-		{"gen", "tex", "roofing", "-width", "0", "-o", outPath},
-		{"gen", "tex", "roofing", "-height", "-8", "-o", outPath},
-		{"gen", "tex", "roofing", "-rows", "0", "-o", outPath},
-		{"gen", "tex", "roofing", "-cols", "128", "-o", outPath},
-		{"gen", "tex", "roofing", "-moss", "-0.1", "-o", outPath},
-		{"gen", "tex", "roofing", "-moss", "1.5", "-o", outPath},
-		{"gen", "tex", "roofing", "-wear", "-0.1", "-o", outPath},
-		{"gen", "tex", "roofing", "-wear", "1.5", "-o", outPath},
-		{"gen", "tex", "roofing", "-color1", "invalid", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel"},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-preset", "tuscan-clay", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-heightmap", "-channel", "mask", "-o", outPath},
+		{"gen", "tex", "roof", "-channel", "height", "-o", outPath},
+		{"gen", "tex", "roof", "-color1", "#C45B38", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "extra-arg", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-channel", "normal", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-width", "0", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-height", "-8", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-rows", "0", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-cols", "128", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-moss", "-0.1", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-moss", "1.5", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-color1", "invalid", "-o", outPath},
 	}
 
 	for _, args := range cases {
