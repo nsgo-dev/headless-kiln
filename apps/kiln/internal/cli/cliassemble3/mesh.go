@@ -460,7 +460,12 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if modelInput && strings.TrimSpace(onlyStr) != "" {
 			return clicore.Usagef("-only applies only to *.scene.yaml inputs")
 		}
-		sc, ds, err := climesh.LoadMeshInput(inPath)
+		// A .glb keeps the input's material variants, which NSGo Game's exporter writes back.
+		load := climesh.LoadMeshInput
+		if format == "glb" {
+			load = climesh.LoadMeshInputVariants
+		}
+		sc, ds, err := load(inPath)
 		if err != nil && sc == nil {
 			return err
 		}
@@ -963,11 +968,6 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		outBytes, err := encodeCurrent()
 		if err != nil {
 			return err
-		}
-		if format == "glb" {
-			if outBytes, err = climesh.CarryVariants(inPath, outBytes, &doc.Diagnostics); err != nil {
-				return err
-			}
 		}
 		if diag.HasErrors(doc.Diagnostics) {
 			diag.Sort(doc.Diagnostics)

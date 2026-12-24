@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/gltfvalidate"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -208,9 +209,25 @@ func TestTurntableVariant(t *testing.T) {
 	}
 }
 
+// TestGLBOptAndMeshKeepVariants checks that kiln glbopt and kiln mesh to .glb write a model's three variants back with every primitive switching to the material it did, in a file the glTF validator accepts.
 func TestGLBOptAndMeshKeepVariants(t *testing.T) {
 	dir := t.TempDir()
-	path := clitest4.WriteVariantTestGLB(t, dir)
+	in := clitest2.WriteMultiSlotTestGLB(t, dir)
+	path := filepath.Join(dir, "helmet-variants.glb")
+	code, stdout, stderr := clitest1.RunCapture(t, "matswap", in,
+		"-variant", "red", "-slot", "Armor", "-color", "#e02020", "-roughness", "0.4",
+		"-variant", "blue", "-slot", "Armor", "-color", "#2050e0",
+		"-variant", "green", "-slot", "Visor", "-color", "#20c040",
+		"-o", path, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("matswap -variant: exit %d, stderr %s\n%s", code, stderr, stdout)
+	}
+	// want maps each variant to the material each base material switches to under it.
+	want := map[string]map[string]string{
+		"red":   {"Armor": "Armor_red", "Visor": "Visor"},
+		"blue":  {"Armor": "Armor_blue", "Visor": "Visor"},
+		"green": {"Armor": "Armor", "Visor": "Visor_green"},
+	}
 	for _, tc := range []struct {
 		name string
 		args func(out string) []string
@@ -226,49 +243,55 @@ func TestGLBOptAndMeshKeepVariants(t *testing.T) {
 			}
 			var rep clicore.JSONResult
 			clitest1.DecodeOne(t, stdout, &rep)
-			if clitest2.HasDiagCode(rep.Diagnostics, diag.CodeModelDroppedContent) {
+			if clitest2.HasDiagCode(rep.Diagnostics, diag.CodeModelDroppedContent) || clitest2.HasDiagCode(rep.Diagnostics, diag.CodeExportAttributeDropped) {
 				t.Errorf("dropped-content findings: %+v", rep.Diagnostics)
 			}
 			data, err := os.ReadFile(out)
 			if err != nil {
 				t.Fatal(err)
 			}
+			if vr := gltfvalidate.Validate(data, "o.glb", gltfvalidate.Options{}); vr.Issues.NumErrors != 0 {
+				var text bytes.Buffer
+				gltfvalidate.WriteText(&text, vr)
+				t.Errorf("validator errors:\n%s", text.String())
+			}
 			doc, err := gltf.Load(data, nil)
 			if err != nil {
 				t.Fatalf("gltf.Load: %v", err)
 			}
-			if len(doc.Variants) != 2 || doc.Variants[0].Name != "red" || doc.Variants[1].Name != "blue" {
-				t.Fatalf("variants = %+v", doc.Variants)
+			var names []string
+			for _, v := range doc.Variants {
+				names = append(names, v.Name)
 			}
-			seen := 0
+			if !slices.Equal(names, []string{"red", "blue", "green"}) {
+				t.Fatalf("variants = %v, want red, blue, green", names)
+			}
+			seen := map[string]bool{}
 			for _, m := range doc.Meshes {
 				for _, p := range m.Primitives {
 					base := doc.Materials[p.Material].Name
-					got := doc.Materials[doc.MaterialForVariant(p, "blue")]
-					if base == "Armor" {
-						seen++
-						if got.Name != "Armor_blue" {
-							t.Errorf("Armor under blue draws %s", got.Name)
+					seen[base] = true
+					for _, v := range names {
+						if got := doc.Materials[doc.MaterialForVariant(p, v)].Name; got != want[v][base] {
+							t.Errorf("%s under %s draws %s, want %s", base, v, got, want[v][base])
 						}
-					} else if got.Name != base {
-						t.Errorf("%s under blue draws %s", base, got.Name)
 					}
 				}
 			}
-			if seen == 0 {
-				t.Fatal("no Armor primitive")
+			if !seen["Armor"] || !seen["Visor"] {
+				t.Fatalf("primitives draw %v, want Armor and Visor", seen)
 			}
-			blue := 0
+			count := map[string]int{}
 			for _, m := range doc.Materials {
-				if m.Name == "Armor_blue" {
-					blue++
+				count[m.Name]++
+			}
+			for _, name := range []string{"Armor", "Visor", "Armor_red", "Armor_blue", "Visor_green"} {
+				if count[name] != 1 {
+					t.Errorf("%d %s materials, want 1 (materials %v)", count[name], name, count)
 				}
 			}
-			if blue != 1 {
-				t.Errorf("%d Armor_blue materials, want 1", blue)
-			}
 			vs, err := authorbuild.ListGLBVariants(data)
-			if err != nil || len(vs) != 2 || vs[0].Primitives == 0 {
+			if err != nil || len(vs) != 3 || vs[0].Primitives != 1 || vs[2].Primitives != 1 {
 				t.Fatalf("variants = %+v (%v)", vs, err)
 			}
 		})

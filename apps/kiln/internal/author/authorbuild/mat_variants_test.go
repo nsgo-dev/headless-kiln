@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strconv"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -224,102 +223,5 @@ func TestSelectGLBVariant(t *testing.T) {
 	}
 	if _, err := SelectGLBVariant(buildTestMatSwapGLB(t), "rusty"); !errors.As(err, &ve) || len(ve.Available) != 0 {
 		t.Fatalf("model without variants error = %v", err)
-	}
-}
-
-func TestCaptureGLBVariantsRejectsInconsistent(t *testing.T) {
-	in := buildTestVariantGLB(t)
-	c, err := mswapUnpackGLB(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	meshes, _ := mvarMeshes(c.doc)
-	// Point the wood primitive at iron, so iron is switched by rusty on one primitive and not on the other.
-	for _, m := range meshes {
-		for _, prim := range m.prims {
-			if b, _ := mvarPrimMaterial(prim); b == 0 {
-				prim["material"] = json.RawMessage("1")
-			}
-		}
-	}
-	if err := mvarStoreMeshes(c.doc, meshes); err != nil {
-		t.Fatal(err)
-	}
-	bad, err := mswapPackGLB(c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	carry, warns, err := CaptureGLBVariants(bad)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(warns) == 0 || carry.table[0] != nil {
-		t.Fatalf("inconsistent variant kept: warns %v", warns)
-	}
-}
-
-// setBaseColorTexture points every material of glb at texture index, or at none when index is negative, as a re-export with its own texture table would.
-func setBaseColorTexture(t *testing.T, glb []byte, index int) []byte {
-	t.Helper()
-	c, err := mswapUnpackGLB(glb)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mats, _ := mswapParseMaterials(c.doc)
-	for i := range mats {
-		pbr := mswapReadPBR(mats[i])
-		if index < 0 {
-			delete(pbr, "baseColorTexture")
-		} else {
-			pbr["baseColorTexture"] = json.RawMessage(`{"index":` + strconv.Itoa(index) + `,"texCoord":0}`)
-		}
-		mats[i]["pbrMetallicRoughness"], _ = json.Marshal(pbr)
-	}
-	c.doc["materials"], _ = json.Marshal(mats)
-	out, err := mswapPackGLB(c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
-
-func TestGLBVariantCarryRemapsTextures(t *testing.T) {
-	textured := injectBaseColorTexture(t, buildTestMatSwapGLB(t))
-	in, _, err := SwapGLBMaterialVariants(textured, nil, []MatSwapVariant{{Name: "dark", Options: MatSwapOptions{Slot: "iron", Tint: "#404040"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	carry, warns, err := CaptureGLBVariants(in)
-	if err != nil || len(warns) != 0 {
-		t.Fatalf("capture: %v %v", warns, err)
-	}
-
-	out, warns, err := carry.Apply(setBaseColorTexture(t, textured, 3))
-	if err != nil || len(warns) != 0 {
-		t.Fatalf("apply: %v %v", warns, err)
-	}
-	c, _ := mswapUnpackGLB(out)
-	mats, _ := mswapParseMaterials(c.doc)
-	if len(mats) != 3 || mswapMaterialName(mats[2], 2) != "iron_dark" {
-		t.Fatalf("materials = %d", len(mats))
-	}
-	var pbr struct {
-		BaseColorTexture struct{ Index int } `json:"baseColorTexture"`
-	}
-	if err := json.Unmarshal(mats[2]["pbrMetallicRoughness"], &pbr); err != nil || pbr.BaseColorTexture.Index != 3 {
-		t.Fatalf("variant texture = %d (%v), want 3", pbr.BaseColorTexture.Index, err)
-	}
-	vs, _ := ListGLBVariants(out)
-	if len(vs) != 1 || vs[0].Primitives != 1 {
-		t.Fatalf("variants = %+v", vs)
-	}
-
-	// A re-export that wrote no texture for the base material cannot point the variant's at one.
-	out, warns, err = carry.Apply(setBaseColorTexture(t, textured, -1))
-	if err != nil || len(warns) != 1 {
-		t.Fatalf("apply without textures: %v %v", warns, err)
-	}
-	if vs, _ := ListGLBVariants(out); len(vs) != 1 || vs[0].Primitives != 0 {
-		t.Fatalf("variants = %+v", vs)
 	}
 }

@@ -20,7 +20,7 @@ import (
 func LoadGLBOptInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
 	plain := func() (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
 		var chains scenelod.GLBLODChains
-		sc, ds, err := LoadMeshInput(path)
+		sc, ds, err := LoadMeshInputVariants(path)
 		if sc != nil && sc.Built != nil {
 			chains = scenelod.UnpackPartLODs(sc.Built)
 		}
@@ -38,12 +38,16 @@ func LoadGLBOptInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, sc
 		// A file kiln cannot read as a binary glTF is left to the loader to report.
 		return plain()
 	}
-	sc, ds, err := LoadUnpackedGLB(path, unpacked)
+	sc, ds, err := loadUnpackedGLB(path, unpacked, true)
 	return sc, ds, chains, err
 }
 
 // loadUnpackedGLB loads unpacked, the .glb at path as scene.UnpackGLBLODs laid out its LOD chains, with path's import sidecar without its lods, which name the levels by the names they load without.
 func LoadUnpackedGLB(path string, unpacked []byte) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	return loadUnpackedGLB(path, unpacked, false)
+}
+
+func loadUnpackedGLB(path string, unpacked []byte, variants bool) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, nil, err
@@ -58,7 +62,7 @@ func LoadUnpackedGLB(path string, unpacked []byte) (*sceneclothedit1.Scene, []di
 	}
 	stem := clicore.SanitizeFilePart(strings.TrimSuffix(name, filepath.Ext(name)))
 	wrapper := filepath.Join(dir, "_kiln_mesh_wrapper.scene.yaml")
-	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, name), scenecore2.LoadOptions{FS: scenelod.ReplaceFS(os.DirFS(dir), files)})
+	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, name), scenecore2.LoadOptions{FS: scenelod.ReplaceFS(os.DirFS(dir), files), MaterialVariants: variants})
 	return sc, scenecore4.WrappedModelDiagnostics(wrapper, path, ds), err
 }
 
