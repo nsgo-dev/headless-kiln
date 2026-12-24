@@ -58,16 +58,30 @@ func tintNSGoPanel(t *testing.T, path string) {
 	}
 }
 
-// tintNSGoScene is a scene looking at panel.glb drawn with material.
+// tintNSGoScene is a scene looking at panel.glb drawn with material, lit by a sun, a blue point light on the left and a warm spot light on the right, through linear fog.
 func tintNSGoScene(material string) string {
 	return `version: 4
 name: tint
+environment:
+  fog: {mode: linear, color: "#8090a0", start: 1, end: 9}
 layers:
   - name: main
     objects:
       - id: cam
         posZ: 3
         camera: {fov: 40, current: true}
+      - id: sun
+        rotX: -0.5
+        rotY: 0.5
+        light: {kind: directional, intensity: 1.5}
+      - id: point
+        x: -1.2
+        posZ: 0.8
+        light: {kind: point, color: "#4080ff", intensity: 3, range: 4}
+      - id: spot
+        x: 1.2
+        posZ: 1.5
+        light: {kind: spot, color: "#ffc060", intensity: 5, range: 6, innerCone: 15, outerCone: 30}
       - id: panel
         model: panel.glb
         material: ` + material + "\n"
@@ -87,7 +101,7 @@ func tintNSGoRender(t *testing.T, dir, name, material string) *image.NRGBA {
 	return readNRGBA(t, out)
 }
 
-// TestTintmaskNSGoMaterial bakes the panel's slots inside an NSGo Game project and draws its red palette through the written WGSL material: NSGo Game loads the material with its shader, textures and colours, its unlit render matches the panel drawn unlit with the recoloured base colour kiln's own preview applies, and its lit render keeps the tint under the shader's light.
+// TestTintmaskNSGoMaterial bakes the panel's slots inside an NSGo Game project and draws its red palette through the written WGSL material: NSGo Game loads the material with its shader, textures and colours, and lit by the scene's sun, point and spot lights through fog it matches the panel drawn through the built-in material with the recoloured base colour kiln's own preview applies.
 func TestTintmaskNSGoMaterial(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "game.yaml"), []byte("name: test\n"), 0o644); err != nil {
@@ -121,7 +135,7 @@ func TestTintmaskNSGoMaterial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{"fn vs_main(", "fn fs_main(", "material.tint_primary", "material.tint_detail", "textureSample(tint_mask, tint_mask_sampler", "material." + clitintmask.TintNSGoAmbient} {
+	for _, w := range []string{"fn vs_main(", "fn fs_main(", "material.tint_primary", "material.tint_detail", "textureSample(tint_mask, tint_mask_sampler", "scene_light_pbr(", "scene_output("} {
 		if !strings.Contains(string(wgsl), w) {
 			t.Errorf("%s lacks %q", clitintmask.TintNSGoShaderFile, w)
 		}
@@ -158,7 +172,7 @@ func TestTintmaskNSGoMaterial(t *testing.T) {
 					}
 				}
 			}
-			for _, name := range []string{"tint_base", "tint_mask", "tint_primary", "tint_secondary", "tint_accent", "tint_detail", clitintmask.TintNSGoLightDir, clitintmask.TintNSGoAmbient} {
+			for _, name := range []string{"tint_base", "tint_mask", "tint_primary", "tint_secondary", "tint_accent", "tint_detail"} {
 				if !seen[name] {
 					t.Errorf("the shader params lack %s", name)
 				}
@@ -169,33 +183,25 @@ func TestTintmaskNSGoMaterial(t *testing.T) {
 		t.Fatalf("%d parts draw through the shader, want 3", parts)
 	}
 
-	// Unlit (tint_ambient 1), the shader draws what the panel drawn unlit with the red variant, kiln's tinted preview of the palette, shows.
-	m.Params.Scalars[clitintmask.TintNSGoAmbient] = 1
-	unlitData, err := resource.Encode(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(out, "nsgo", "unlit.material.yaml"), unlitData, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	// Under the scene's sun, point and spot lights and fog, the shader draws what the panel drawn with the red variant's base colour through the built-in material, kiln's tinted preview of the palette as a rough, non-metallic surface, shows.
 	repeat := true
-	variantData, err := resource.Encode(&resource.Material{Header: resource.NewHeader(resource.KindMaterial), Texture: "tint/panel_red_basecolor.png", Unlit: true, Filter: "linearMipmap", Repeat: &repeat})
+	roughness := float32(1)
+	variantData, err := resource.Encode(&resource.Material{Header: resource.NewHeader(resource.KindMaterial), Texture: "tint/panel_red_basecolor.png", Roughness: &roughness, Filter: "linearMipmap", Repeat: &repeat})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "variant.material.yaml"), variantData, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	unlit := tintNSGoRender(t, dir, "unlit", "tint/nsgo/unlit.material.yaml")
 	variant := tintNSGoRender(t, dir, "variant", "variant.material.yaml")
 	lit := tintNSGoRender(t, dir, "lit", "tint/nsgo/panel_red.material.yaml")
 	off, covered := 0, 0
-	for o := 0; o < len(unlit.Pix); o += 4 {
+	for o := 0; o < len(lit.Pix); o += 4 {
 		if variant.Pix[o] != variant.Pix[0] || variant.Pix[o+1] != variant.Pix[1] || variant.Pix[o+2] != variant.Pix[2] {
 			covered++
 		}
 		for k := range 3 {
-			if d := int(unlit.Pix[o+k]) - int(variant.Pix[o+k]); d < -6 || d > 6 {
+			if d := int(lit.Pix[o+k]) - int(variant.Pix[o+k]); d < -6 || d > 6 {
 				off++
 				break
 			}
@@ -205,16 +211,7 @@ func TestTintmaskNSGoMaterial(t *testing.T) {
 		t.Fatalf("the panel covers %d pixels", covered)
 	}
 	if off > covered/50 {
-		t.Errorf("%d of %d panel pixels differ by more than 6 between the NSGo Game shader unlit and the red variant", off, covered)
-	}
-
-	// Lit, the shader dims each slot by the same share, so the hull stays red and the lamp keeps its accent.
-	hull, lamp := unlit.PixOffset(18, 18), unlit.PixOffset(46, 18)
-	if l, u := lit.Pix[hull:hull+3], unlit.Pix[hull:hull+3]; l[0] >= u[0] || l[0] < u[0]/2 || l[0] <= 2*l[1] {
-		t.Errorf("lit hull %v against unlit %v", l, u)
-	}
-	if l := lit.Pix[lamp : lamp+3]; l[0] > 40 || l[1] > 40 || l[2] > 40 {
-		t.Errorf("lit lamp %v, want the dark accent", l)
+		t.Errorf("%d of %d panel pixels differ by more than 6 between the NSGo Game shader and the red variant through the built-in material", off, covered)
 	}
 	gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", "tintmask-nsgo.png"), lit, clitest1.PixelTolerance)
 }
