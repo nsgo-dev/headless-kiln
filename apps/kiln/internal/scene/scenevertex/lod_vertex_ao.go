@@ -15,17 +15,15 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepyramid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// LODVertexAO is the AO BakeLODVertexAO baked; for a named attribute it keeps each level's values to write into the exported GLBs.
+// LODVertexAO is the AO BakeLODVertexAO baked.
 type LODVertexAO struct {
-	Report  scenelod.LODVertexAOReport
-	lookups []*vbkLookup
+	Report scenelod.LODVertexAOReport
 }
 
-// BakeLODVertexAO bakes ambient occlusion into the vertices of every geometry level of chain, built from b by BuildLODChain, with vbake's AO: cosine-weighted rays from each vertex, the share that leaves without hitting LOD0's surface within the distance. With LODAOSourceLOD0 only LOD0 is baked and each coarser vertex takes the AO at the closest point of LOD0's surface of the same drawable and facing its way, interpolated across that triangle; with LODAOSourceSelf each coarser vertex casts its own rays from that closest point along its own normal, so a vertex the decimation sank below LOD0's surface is not buried in it. Samples are seeded by position and normal, so the bake does not depend on vertex order or worker count. For COLOR_0 it writes the levels' parts in chain, under MeshIDs of their own so no level or instance shares another's colors; b is left as it was.
+// BakeLODVertexAO bakes ambient occlusion into the vertices of every geometry level of chain, built from b by BuildLODChain, with vbake's AO: cosine-weighted rays from each vertex, the share that leaves without hitting LOD0's surface within the distance. With LODAOSourceLOD0 only LOD0 is baked and each coarser vertex takes the AO at the closest point of LOD0's surface of the same drawable and facing its way, interpolated across that triangle; with LODAOSourceSelf each coarser vertex casts its own rays from that closest point along its own normal, so a vertex the decimation sank below LOD0's surface is not buried in it. Samples are seeded by position and normal, so the bake does not depend on vertex order or worker count. It writes the levels' parts in chain, into COLOR_0 or the named attribute, under MeshIDs of their own so no level or instance shares another's values; b is left as it was.
 func BakeLODVertexAO(b *scenemodel.Built, chain *scenelod.LODGenChain, opts scenelod.LODVertexAOOptions) (*LODVertexAO, error) {
 	switch {
 	case b == nil:
@@ -74,7 +72,6 @@ func BakeLODVertexAO(b *scenemodel.Built, chain *scenelod.LODGenChain, opts scen
 	if ctx.aoDist == 0 {
 		ctx.aoDist = 0.25 * math.Sqrt(scenecore3.Dot3(scenecore3.Sub3(hi, lo), scenecore3.Sub3(hi, lo)))
 	}
-	diagLen := math.Sqrt(scenecore3.Dot3(scenecore3.Sub3(hi, lo), scenecore3.Sub3(hi, lo)))
 
 	out := &LODVertexAO{Report: scenelod.LODVertexAOReport{Source: opts.Source, Attr: opts.Attr, Samples: opts.Samples, Distance: scenescatter.Round6(ctx.aoDist)}}
 	var surf *scenecore7.SurfaceBVH
@@ -165,24 +162,17 @@ func BakeLODVertexAO(b *scenemodel.Built, chain *scenelod.LODGenChain, opts scen
 			surf = scenecore8.NewSurfaceBVH(surfCorners)
 		}
 
-		if !colors {
-			l := newVbkLookup(1e-5*diagLen + 1e-6)
-			for i := range targets {
-				t := &targets[i]
-				for v := range t.wPos {
-					l.Add(t.wPos[v], t.wNorm[v], t.out[v])
-				}
-			}
-			out.lookups = append(out.lookups, l)
-			continue
-		}
 		for i := range targets {
 			t := &targets[i]
 			p := &t.d.Parts[t.pi]
-			if _, had := scenemesh.ReadPartLinearColors(p, &p.Mesh); had {
-				out.Report.MultipliedParts++
+			if colors {
+				if _, had := scenemesh.ReadPartLinearColors(p, &p.Mesh); had {
+					out.Report.MultipliedParts++
+				}
+				vbkWriteColors(t, VertexBakeMultiply)
+			} else {
+				vbkWriteAttr(t, opts.Attr)
 			}
-			vbkWriteColors(t, VertexBakeMultiply)
 			nextID++
 			p.MeshID = nextID
 		}
@@ -196,40 +186,4 @@ func BakeLODVertexAO(b *scenemodel.Built, chain *scenelod.LODGenChain, opts scen
 		chain.Reports[i].AOMean = &v
 	}
 	return out, nil
-}
-
-// WriteAttr writes the AO of level as the named attribute into glb, that level exported alone, and returns the new GLB.
-func (a *LODVertexAO) WriteAttr(glb []byte, level int) ([]byte, error) {
-	return a.writeAttr(glb, func(string) int { return level })
-}
-
-// WriteCombinedAttr writes the AO into glb, every level exported into one file (ExportCombinedLODGLB), telling a mesh's level by its node's _LOD<n> suffix. A mesh of no baked level, such as a far billboard card, gets no occlusion.
-func (a *LODVertexAO) WriteCombinedAttr(glb []byte) ([]byte, error) {
-	return a.writeAttr(glb, func(node string) int {
-		if _, lv, ok := gltf.ParseLODNodeName(node); ok {
-			return lv
-		}
-		return 0
-	})
-}
-
-func (a *LODVertexAO) writeAttr(glb []byte, levelOf func(node string) int) ([]byte, error) {
-	if len(a.lookups) == 0 {
-		return nil, errors.New("lodgen: the AO was baked into COLOR_0, not a named attribute")
-	}
-	data, _, err := scenecore8.SetVertexVec4AttributeGLBByNode(glb, a.Report.Attr, func(node string, pos, nrm [3]float64, hasNrm bool) [4]float32 {
-		lv := levelOf(node)
-		if lv < 0 || lv >= len(a.lookups) {
-			return [4]float32{1, 1, 1, 1}
-		}
-		c, ok := a.lookups[lv].Find(pos, nrm, hasNrm)
-		if !ok {
-			return [4]float32{1, 1, 1, 1}
-		}
-		return [4]float32{float32(c[0]), float32(c[1]), float32(c[2]), 1}
-	})
-	if err != nil {
-		return nil, fmt.Errorf("lodgen: attribute %s: %w", a.Report.Attr, err)
-	}
-	return data, nil
 }

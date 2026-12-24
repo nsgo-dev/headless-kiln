@@ -145,14 +145,14 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
+		if layer != 0 {
+			if err := sceneexportglb.SetMaterialDepthLayer(builtScene.Built, sceneprop.SignDisplayMaterial, float32(layer)); err != nil {
+				return err
+			}
+		}
 		glbBytes, report, err := sceneexportglb.ExportGLB(builtScene.Built, nil)
 		if err != nil {
 			return err
-		}
-		if layer != 0 {
-			if glbBytes, err = sceneexportglb.SetMaterialDepthLayer(glbBytes, sceneprop.SignDisplayMaterial, float32(layer)); err != nil {
-				return err
-			}
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err

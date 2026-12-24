@@ -51,14 +51,20 @@ func EncodeGLBFull(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte
 
 // ExportGLB is EncodeGLBFull that also returns what the exporter wrote and what it left out (ExportedSkips), so a caller can report the counts it wrote and every dropped attribute.
 func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, scenemodel.ExportReport, error) {
+	return ExportGLBWith(b, scenemodel.ExportOptions{Animations: anims, Cameras: true})
+}
+
+// ExportGLBWith is ExportGLB with the exporter's options given by the caller, such as KeepSkeleton, NodeExtras or NodeVisibility; ExportGLB is ExportGLBWith with the clips anims and the scene's cameras. opts.Report is replaced by the report it returns.
+func ExportGLBWith(b *scenemodel.Built, opts scenemodel.ExportOptions) ([]byte, scenemodel.ExportReport, error) {
 	var report scenemodel.ExportReport
 	if b == nil {
 		return nil, report, errors.New("scene: nil built scene")
 	}
+	opts.Report = &report
 	// The exporter writes no material extras, so EncodeGLBToon writes the looks the parts draw with into what it wrote.
 	out, err := scenetoonmaterial.EncodeGLBToon(b, nil, func() ([]byte, error) {
 		var buf bytes.Buffer
-		err := scenemodel.ExportGLB(b, &buf, scenemodel.ExportOptions{Animations: anims, Cameras: true, Report: &report})
+		err := scenemodel.ExportGLB(b, &buf, opts)
 		return buf.Bytes(), err
 	})
 	report.Skipped = ExportedSkips(report.Skipped)

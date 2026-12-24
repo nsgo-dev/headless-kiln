@@ -12,7 +12,7 @@ import (
 // unwrappedTextures holds the textures unwrapTextureNames has named, so a texture two materials share, or NSGo Game's asset cache hands to a later build, loses its wrapper once.
 var unwrappedTextures sync.Map
 
-// unwrapTextureNames gives every texture the materials of b draw back the name its image had in the file. NSGo Game names a texture it loads "image <n> (<image name>)", or "image <n>" for an image without one, and writes Texture.Name back as the image's name, so each load and export of a model, which a kiln pipeline does once a step, wrapped the name once more, into "image 0 (image 0 (image 0 (hair)))" (https://github.com/nsgo-dev/nsgo-game/issues/3919). It takes off the one wrapper the load just added, and only that: a name an image really has, even one shaped like a wrapper, stays as it is. Every *scenemodel.Texture a Material holds is one of its own fields.
+// unwrapTextureNames gives every texture the materials of b draw back the name its image had in the file. NSGo Game names a texture it loads "image <n> (<image name>)", or "image <n>" for an image without one. ExportGLB writes the image's own name back for a texture whose name is still that label (https://github.com/nsgo-dev/nsgo-game/issues/3919), but that name is unexported (gltfImageName, pkg/scenemodel/build.go:605-606), and Kiln's USD and MaterialX texture names and the names it derives from a texture read Texture.Name. It takes off the one wrapper the load just added, and only that: a name an image really has, even one shaped like a wrapper, stays as it is. Every *scenemodel.Texture a Material holds is one of its own fields.
 func UnwrapTextureNames(b *scenemodel.Built) {
 	if b == nil {
 		return

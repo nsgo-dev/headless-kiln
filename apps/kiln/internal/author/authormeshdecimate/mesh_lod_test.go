@@ -7,6 +7,23 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
+// mlodEdgeKey is an undirected edge between two vertices, the lower index first.
+type mlodEdgeKey struct{ A, B int }
+
+func mlodMakeEdgeKey(u, v int) mlodEdgeKey {
+	return mlodEdgeKey{A: min(u, v), B: max(u, v)}
+}
+
+// mlodNormalize3 is v scaled to unit length.
+func mlodNormalize3(v [3]float64) ([3]float64, bool) {
+	l := math.Sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2])
+	if l == 0 {
+		return [3]float64{}, false
+	}
+	return [3]float64{v[0] / l, v[1] / l, v[2] / l}, true
+}
+
+// mlodMakeSubdividedSphere is a unit icosphere subdivided subdiv times, with normals and spherical UVs.
 func mlodMakeSubdividedSphere(subdiv int) render3d.Mesh {
 	phi := (1.0 + math.Sqrt(5.0)) / 2.0
 	rawVerts := [][3]float64{

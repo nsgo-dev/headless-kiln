@@ -17,7 +17,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -207,10 +206,7 @@ func defineDismember(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 		}
 
-		data, _, err := sceneexportglb.ExportGLB(b, anims)
-		if err == nil {
-			data, err = dismember.Annotate(data, res)
-		}
+		data, err := dismember.Annotate(b, anims, res)
 		if err != nil {
 			doc.Error = err.Error()
 			return a.Finish(asJSON, &doc, &doc.JSONResult)

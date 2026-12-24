@@ -839,7 +839,7 @@ func (b *rgnBuffer) write(p *rgnPart, idx []uint32, hasNorm bool) error {
 		cp.Weights = rgnGather(cp.Weights, n, src)
 		*p.skin = &cp
 	}
-	// A coarser detail level's own morph targets are not rebuilt on its edited mesh, as NSGo Game offers no way to give a level its own (https://github.com/nsgo-dev/nsgo-game/issues/4080).
+	// A coarser detail level's own morph targets are not rebuilt on its edited mesh, though NSGo Game's Drawable.SetLODMorphTargets could now set them.
 	var targets []scenemodel.MorphTarget
 	var weights, posedAt []float32
 	if !p.lod && p.d != nil {

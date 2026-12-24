@@ -28,7 +28,7 @@ type UsdCompositionInput struct {
 	Diagnostics []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
 }
 
-// loadExportScene loads the scene export writes. With comp, a .glb model whose LOD chain is MSFT_lod alternates, which NSGo Game does not load (https://github.com/nsgo-dev/nsgo-game/issues/3918), loads with its coarser levels as Part.LODs, as the lod variant set writes them.
+// loadExportScene loads the scene export writes. With comp, a .glb model whose LOD chain is MSFT_lod alternates loads with its coarser levels as Part.LODs, as the lod variant set writes them.
 func LoadExportScene(path string, comp *UsdCompositionInput) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
 	if comp == nil || err != nil || diag.HasErrors(ds) || sc.Doc == nil {

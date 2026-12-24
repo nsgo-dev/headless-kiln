@@ -414,13 +414,16 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	restoreRest()
 
 	// Build static rest-pose GLB with skinning and animations stripped and VAT lookup attributes; bones mode keeps its bind-space mesh and skin attributes instead.
-	var uv2 func(vi int, tgt vatPartTarget) math3d.Vec2
+	var uv2, uv3 func(vi int, tgt vatPartTarget) math3d.Vec2
 	var skin *vatStaticSkin
 	meshPositions, meshNormals := restPositions, restNormals
 	switch mode {
 	case VATModeRigid:
 		uv2 = func(_ int, tgt vatPartTarget) math3d.Vec2 {
 			return math3d.Vec2{X: float32(tgt.piece), Y: float32(pieces[tgt.piece].pivot[0])}
+		}
+		uv3 = func(_ int, tgt vatPartTarget) math3d.Vec2 {
+			return math3d.Vec2{X: float32(pieces[tgt.piece].pivot[1]), Y: float32(pieces[tgt.piece].pivot[2])}
 		}
 	case VATModeBones:
 		skin = bones.staticSkin()
@@ -433,14 +436,7 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 			}
 		}
 	}
-	staticGLB, err := buildVATStaticGLB(targets, meshPositions, meshNormals, uv2, skin)
-	if err == nil && mode == VATModeRigid {
-		pivots := make([][3]float64, len(pieces))
-		for i, p := range pieces {
-			pivots[i] = p.pivot
-		}
-		staticGLB, err = addVATPivotUV3(staticGLB, pivots)
-	}
+	staticGLB, err := buildVATStaticGLB(targets, meshPositions, meshNormals, uv2, uv3, skin)
 	if err != nil {
 		return nil, fmt.Errorf("vat bake: export static mesh: %w", err)
 	}
@@ -1165,7 +1161,7 @@ func buildVATStaticGLB(
 	targets []vatPartTarget,
 	restPositions [][3]float64,
 	restNormals [][3]float64,
-	uv2 func(vi int, tgt vatPartTarget) math3d.Vec2,
+	uv2, uv3 func(vi int, tgt vatPartTarget) math3d.Vec2,
 	skin *vatStaticSkin,
 ) ([]byte, error) {
 	root := scene3d.NewNode("main")
@@ -1232,9 +1228,12 @@ func buildVATStaticGLB(
 
 			positions := make([]math3d.Vec3, n)
 			normals := make([]math3d.Vec3, n)
-			var uv2s []math3d.Vec2
+			var uv2s, uv3s []math3d.Vec2
 			if uv2 != nil {
 				uv2s = make([]math3d.Vec2, n)
+			}
+			if uv3 != nil {
+				uv3s = make([]math3d.Vec2, n)
 			}
 			for v := range n {
 				vi := tgt.baseVert + v
@@ -1244,6 +1243,9 @@ func buildVATStaticGLB(
 				normals[v] = math3d.Vec3{X: float32(nm[0]), Y: float32(nm[1]), Z: float32(nm[2])}
 				if uv2 != nil {
 					uv2s[v] = uv2(vi, tgt)
+				}
+				if uv3 != nil {
+					uv3s[v] = uv3(vi, tgt)
 				}
 			}
 
@@ -1261,6 +1263,10 @@ func buildVATStaticGLB(
 				UVs:       uvs,
 				UV2s:      uv2s,
 				Indices:   slices.Clone(origMesh.Indices),
+			}
+			if uv3s != nil {
+				// TEXCOORD_2, which ExportGLB writes after TEXCOORD_0 and TEXCOORD_1.
+				mesh.ExtraUVs = [][]math3d.Vec2{uv3s}
 			}
 			if len(origMesh.Tangents) == n {
 				mesh.Tangents = slices.Clone(origMesh.Tangents)

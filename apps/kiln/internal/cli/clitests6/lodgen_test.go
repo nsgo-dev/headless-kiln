@@ -134,7 +134,6 @@ func TestLODGenCLIUsageErrors(t *testing.T) {
 		{"lodgen", inPath, "-ratios", "0.5,0.8", "-json"},
 		{"lodgen", inPath, "-o", filepath.Join(dir, "bad.obj"), "-json"},
 		{"lodgen", inPath, "-min-tris", "-1", "-json"},
-		{"lodgen", inPath, "-pin-boundaries", "-max-error", "0.01", "-json"},
 		{"lodgen", inPath, "-prefix", "a/b", "-json"},
 		{"lodgen", inPath, "-prefix", "rock", "-o", filepath.Join(dir, "all.glb"), "-json"},
 	}
@@ -416,6 +415,14 @@ func TestLODGenCLIPreserveBorders(t *testing.T) {
 	for _, lv := range locked.Levels {
 		if n := lodgenMissingBorder(t, lv.File, tile); n != 0 {
 			t.Fatalf("LOD%d lost %d border vertices with -pin-boundaries", lv.Level, n)
+		}
+	}
+
+	// NSGo Game's simplifier locks the borders and still honours an error bound.
+	bounded := run(filepath.Join(dir, "bounded"), "-pin-boundaries", "-max-error", "0.05")
+	for _, lv := range bounded.Levels {
+		if n := lodgenMissingBorder(t, lv.File, tile); n != 0 {
+			t.Fatalf("LOD%d lost %d border vertices with -pin-boundaries -max-error 0.05", lv.Level, n)
 		}
 	}
 

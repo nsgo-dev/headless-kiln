@@ -24,16 +24,10 @@ func ExportLODLevelGLB(b *scenemodel.Built, level scenelod.LODGenLevel, anims []
 	defer restore()
 
 	scenelod.RestoreLODParts(level.Parts)
-	skins, cuts := scenelod.LevelExportSkins(level.Skins)
-	defer scenelod.SwapLODSkins(skins)()
-	data, _, err := sceneexportglb.ExportGLB(b, anims)
-	if err != nil {
-		return nil, err
-	}
-	if len(cuts) > 0 {
-		return scenelod.CutLevelSkins(data, cuts)
-	}
-	return data, nil
+	defer scenelod.SwapLODSkins(level.Skins)()
+	// KeepSkeleton writes the joints a reduced skin drops as nodes of the skeleton, which the clips still key.
+	data, _, err := sceneexportglb.ExportGLBWith(b, scenemodel.ExportOptions{Animations: anims, Cameras: true, KeepSkeleton: true})
+	return data, err
 }
 
 // ExportCombinedLODGLB exports all levels of chain into a single multi-LOD binary glTF (.glb)

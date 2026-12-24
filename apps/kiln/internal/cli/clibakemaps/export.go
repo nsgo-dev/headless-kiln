@@ -157,7 +157,7 @@ func AnimDropped(file, object, clip, what string) diag.Diagnostic {
 	}
 }
 
-// pointerDropped is the export-anim-dropped warning for each model clip whose KHR_animation_pointer channels the .glb leaves out. NSGo Game's exporter writes the pointers it is given as they are, against the exported file's indices, with LINEAR interpolation only and never for lights (https://github.com/nsgo-dev/nsgo-game/issues/4033), while the export renumbers and renames the materials, nodes and lights the model's channels point at, so Kiln does not pass them on.
+// pointerDropped is the export-anim-dropped warning for each model clip whose KHR_animation_pointer channels the .glb leaves out. NSGo Game's exporter writes the pointers it is given as they are, against the exported file's indices, and reports no map from the model's materials, nodes and lights to the exported ones (https://github.com/nsgo-dev/nsgo-game/issues/4033), while the export renumbers and renames the materials, nodes and lights the model's channels point at, so Kiln does not pass them on.
 func PointerDropped(sc *sceneclothedit1.Scene, file string, onlyIDs []string) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	for _, id := range sc.PointerObjects() {

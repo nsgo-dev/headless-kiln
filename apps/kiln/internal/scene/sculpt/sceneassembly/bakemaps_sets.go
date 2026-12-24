@@ -343,7 +343,7 @@ func splitBakeUDIMParts(low *scenemodel.Built) (map[*scenemodel.Drawable][]int, 
 	return tiles, nil
 }
 
-// splitBakeUDIMLODs splits each coarser LOD level of p, which splitBakeUDIMParts cuts into the UDIM tiles tiles, by the same rule and returns each tile's coarser levels with their UVs moved into 0..1, level 1 first. The chain ends, for every tile alike, at the first level that has no UVs, draws nothing in one of the tiles or draws in a tile p does not use, as its pieces would no longer cover what the level draws. A level piece carries no morph targets, as NSGo Game offers no way to give a level its own (https://github.com/nsgo-dev/nsgo-game/issues/4080).
+// splitBakeUDIMLODs splits each coarser LOD level of p, which splitBakeUDIMParts cuts into the UDIM tiles tiles, by the same rule and returns each tile's coarser levels with their UVs moved into 0..1, level 1 first. The chain ends, for every tile alike, at the first level that has no UVs, draws nothing in one of the tiles or draws in a tile p does not use, as its pieces would no longer cover what the level draws. A level piece carries no morph targets; Drawable.SetLODMorphTargets could give it its own.
 func splitBakeUDIMLODs(p scenemodel.Part, tiles []int, splitID func(uint32, int) uint32) map[int][]scenemodel.PartLOD {
 	if len(p.LODs) < 2 {
 		return nil

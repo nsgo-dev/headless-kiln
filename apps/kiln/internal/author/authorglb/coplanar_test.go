@@ -39,14 +39,14 @@ func coplanarCheck(t *testing.T, overlay render3d.Mesh, layer float32) []diag.Di
 		{Mesh: overlay, MeshID: 2, MaterialID: 2, Material: scenemodel.Material{Name: "overlay", BaseColor: math3d.Vec4{X: 1, Y: 0, Z: 0, W: 1}, Roughness: 1}},
 	}
 	sc := sceneclothedit2.WrapSculptAsScene("board", parts)
+	if layer != 0 {
+		if err := sceneexportglb.SetMaterialDepthLayer(sc.Built, "overlay", layer); err != nil {
+			t.Fatal(err)
+		}
+	}
 	glb, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if layer != 0 {
-		if glb, err = sceneexportglb.SetMaterialDepthLayer(glb, "overlay", layer); err != nil {
-			t.Fatal(err)
-		}
 	}
 	path := filepath.Join(t.TempDir(), "board.glb")
 	if err := os.WriteFile(path, glb, 0o644); err != nil {

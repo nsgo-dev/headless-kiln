@@ -2,11 +2,8 @@ package scenelod
 
 import (
 	"cmp"
-	"encoding/json"
-	"fmt"
 	"slices"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -245,100 +242,4 @@ func SkinInverseBind(s *scenemodel.Skin, j int) math3d.Mat4 {
 		return s.InverseBind[j]
 	}
 	return math3d.Mat4Identity()
-}
-
-// levelSkinCut is a reduced level skin ExportLODLevelGLB writes: exported with the joints the level drops appended after its own, so the exporter keeps the whole skeleton, then cut back to its first keep joints (cutLevelSkins), as NSGo Game's exporter has no way to keep nodes it would prune (https://github.com/nsgo-dev/nsgo-game/issues/4082).
-type levelSkinCut struct {
-	name   string
-	joints []string
-	keep   int
-}
-
-// levelExportSkins returns the skins a level file exports its drawables with in place of skins, each drawable's reduced skin followed by the joints of the drawable's own skin it drops, and the cuts that bring the written skins back to the reduced ones.
-func LevelExportSkins(skins map[*scenemodel.Drawable]*scenemodel.Skin) (map[*scenemodel.Drawable]*scenemodel.Skin, []levelSkinCut) {
-	if len(skins) == 0 {
-		return nil, nil
-	}
-	out := make(map[*scenemodel.Drawable]*scenemodel.Skin, len(skins))
-	made := map[*scenemodel.Skin]*scenemodel.Skin{}
-	var cuts []levelSkinCut
-	for d, sub := range skins {
-		src := d.Skin
-		if sub == nil || src == nil || len(sub.Joints) == len(src.Joints) {
-			out[d] = sub
-			continue
-		}
-		if whole, ok := made[sub]; ok {
-			out[d] = whole
-			continue
-		}
-		whole := &scenemodel.Skin{Name: sub.Name, Object: sub.Object, Node: sub.Node, Drawable: sub.Drawable, Doc: src.Doc, Radius: sub.Radius, WorldSpace: sub.WorldSpace,
-			Joints: slices.Clone(sub.Joints), InverseBind: slices.Clone(sub.InverseBind), JointNodes: slices.Clone(sub.JointNodes)}
-		nodes := len(whole.JointNodes) == len(whole.Joints) && len(src.JointNodes) == len(src.Joints)
-		if !nodes {
-			whole.JointNodes = nil
-		}
-		for j, n := range src.Joints {
-			if slices.Contains(sub.Joints, n) {
-				continue
-			}
-			whole.Joints = append(whole.Joints, n)
-			whole.InverseBind = append(whole.InverseBind, SkinInverseBind(src, j))
-			if nodes {
-				whole.JointNodes = append(whole.JointNodes, src.JointNodes[j])
-			}
-		}
-		cut := levelSkinCut{name: whole.Name, keep: len(sub.Joints)}
-		for _, n := range whole.Joints {
-			cut.joints = append(cut.joints, n.Name)
-		}
-		made[sub] = whole
-		cuts = append(cuts, cut)
-		out[d] = whole
-	}
-	return out, cuts
-}
-
-// cutLevelSkins cuts each skin of the binary glTF data that cuts names back to its first keep joints and their inverse bind matrices, removing the dropped matrices from the buffer. The joint nodes stay in the file.
-func CutLevelSkins(data []byte, cuts []levelSkinCut) ([]byte, error) {
-	ed, err := scenecore8.NewGLBEditor(data)
-	if err != nil {
-		return nil, fmt.Errorf("lodgen: read level GLB: %w", err)
-	}
-	used := make([]bool, len(cuts))
-	for si := range ed.Skins {
-		var name string
-		if raw, ok := ed.Skins[si]["name"]; ok {
-			_ = json.Unmarshal(raw, &name)
-		}
-		joints := ed.SkinJoints(si)
-		c := slices.IndexFunc(cuts, func(c levelSkinCut) bool {
-			if c.name != name || len(c.joints) != len(joints) {
-				return false
-			}
-			for k, j := range joints {
-				if ed.NodeName(j) != c.joints[k] {
-					return false
-				}
-			}
-			return true
-		})
-		if c < 0 || used[c] {
-			continue
-		}
-		used[c] = true
-		keep := cuts[c].keep
-		ed.SetSkinJoints(si, joints[:keep])
-		var acc int
-		if err := json.Unmarshal(ed.Skins[si]["inverseBindMatrices"], &acc); err != nil || acc < 0 || acc >= len(ed.Accessors) {
-			return nil, fmt.Errorf("lodgen: skin %q has no inverse bind matrices", name)
-		}
-		if err := ed.CutMat4Accessor(acc, keep); err != nil {
-			return nil, fmt.Errorf("lodgen: skin %q: %w", name, err)
-		}
-	}
-	if i := slices.Index(used, false); i >= 0 {
-		return nil, fmt.Errorf("lodgen: the level GLB has no skin %q to cut", cuts[i].name)
-	}
-	return ed.Pack()
 }

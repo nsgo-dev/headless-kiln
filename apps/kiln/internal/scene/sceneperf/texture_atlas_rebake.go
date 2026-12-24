@@ -124,7 +124,7 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions
 				continue
 			}
 			if len(d.MorphTargets(pi)) > 0 {
-				// The unwrap carries the part's morph targets onto its new vertices, but its finest level keeps its own copy of them, which kiln cannot reach (https://github.com/nsgo-dev/nsgo-game/issues/4080), so the part keeps its morph targets and drops its coarser levels rather than draw a level whose morph targets no longer fit its mesh.
+				// The unwrap carries the part's morph targets onto its new vertices, but its finest level keeps its own copy of them, which this rebake does not rebuild through Drawable.SetLODMorphTargets, so the part keeps its morph targets and drops its coarser levels rather than draw a level whose morph targets no longer fit its mesh.
 				morphLODs = append(morphLODs, d.Object)
 				p.LODs = nil
 				continue

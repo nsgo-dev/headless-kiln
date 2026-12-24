@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -366,6 +367,20 @@ func TestDecalDepthLayerAndCoplanarCheck(t *testing.T) {
 	}
 	if layer, extras := layerOf(layered, "plaster"); layer != 0 || extras {
 		t.Errorf("-depth-layer tagged the target's material too: depthLayer %v, extras %v", layer, extras)
+	}
+	// NSGo Game's scene loader keeps the layer too, so kiln render and NSGo Game scenes draw the decal over the plaster by depth bias.
+	sc, lds, _, err := clibakemaps.LoadBakeInput(layered)
+	if err != nil || diag.HasErrors(lds) {
+		t.Fatalf("load %s: %v %v", layered, err, lds)
+	}
+	built := map[string]float32{}
+	for _, d := range sc.Built.Drawables {
+		for pi := range d.Parts {
+			built[d.Parts[pi].MaterialExportName()] = d.Parts[pi].Material.DepthLayer
+		}
+	}
+	if built["decal"] != 2 || built["plaster"] != 0 {
+		t.Errorf("-depth-layer 2: built materials have depth layers %v, want decal 2 and plaster 0", built)
 	}
 	if ds := coplanar(layered); len(ds) != 0 {
 		t.Errorf("decal on its surface with -depth-layer 2: %v, want no coplanar-overlap", ds)
