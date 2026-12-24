@@ -232,6 +232,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh kiln` | `meshpotterykiln` |
 | `gen mesh phonebooth` | `meshpayphonebooth` |
 | `gen mesh jukebox` | `meshjukeboxprop` |
+| `gen mesh shoppingcart` | `meshshopcart` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
