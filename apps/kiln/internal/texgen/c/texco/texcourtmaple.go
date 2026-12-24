@@ -39,7 +39,8 @@ var TexcourtmapleCommand = &clikit.Command{
 type tcrtmOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -53,7 +54,8 @@ type tcrtmReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -109,7 +111,6 @@ func tcrtmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -119,7 +120,7 @@ func tcrtmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tcrtmDefaultStyle, "maple court flooring `style` (pro, gym, vintage)")
-	fs.IntVar(&size, "size", tcrtmDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tcrtmMinSize, tcrtmMaxSize))
+	size := clikit.SizeVar(fs, tcrtmDefaultSize, tcrtmMinSize, tcrtmMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrtmDefaultRepeat, fmt.Sprintf("maple strip tile `repeat` factor (%d..%d)", tcrtmMinRepeat, tcrtmMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional wood base `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tcrtmDefaultWear, fmt.Sprintf("scuffing, varnish dulling, and traffic `wear` (%g..%g)", tcrtmMinWear, tcrtmMaxWear))
@@ -139,7 +140,7 @@ func tcrtmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tcrtmCheckIntRange("size", size, tcrtmMinSize, tcrtmMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tcrtmCheckIntRange("repeat", repeat, tcrtmMinRepeat, tcrtmMaxRepeat); err != nil {
@@ -158,7 +159,8 @@ func tcrtmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tcrtmOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -176,7 +178,7 @@ func tcrtmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, luma=%.4f, rough=%.4f, ao=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.MeanLuminance, report.MeanRoughness, report.MeanAO)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -343,8 +345,8 @@ func tcrtmWritePNG(path string, img image.Image) error {
 }
 
 func tcrtmSynthesize(opts tcrtmOptions) (*tcrtmMaps, error) {
-	size := opts.Size
-	total := size * size
+	w, h := opts.Width, opts.Height
+	total := w * h
 	spec := tcrtmStyleConfig(opts.Style)
 
 	hasTint := false
@@ -374,7 +376,7 @@ func tcrtmSynthesize(opts tcrtmOptions) (*tcrtmMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma     float64
@@ -392,8 +394,8 @@ func tcrtmSynthesize(opts tcrtmOptions) (*tcrtmMaps, error) {
 	scuffPX := tcrtmMaxInt(3, opts.Repeat*3)
 	scuffPY := tcrtmMaxInt(3, opts.Repeat*3)
 
-	for y := 0; y < size; y++ {
-		v := (float64(y) + 0.5) / float64(size)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
 		vScaled := v*stripsYF + 0.5
 		rowIdx := int(math.Floor(vScaled)) % stripsY
 		if rowIdx < 0 {
@@ -402,9 +404,9 @@ func tcrtmSynthesize(opts tcrtmOptions) (*tcrtmMaps, error) {
 		localV := vScaled - math.Floor(vScaled)
 		stagger := rowStagger[rowIdx]
 
-		for x := 0; x < size; x++ {
-			u := (float64(x) + 0.5) / float64(size)
-			idx := y*size + x
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			uShifted := u*jointsXF + stagger
 			colIdx := int(math.Floor(uShifted)) % jointsX
@@ -654,38 +656,44 @@ func tcrtmSynthesize(opts tcrtmOptions) (*tcrtmMaps, error) {
 	}
 
 	// Build tangent-space normal map, grayscale roughness, height, and cavity AO maps.
-	normalImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var sumAO float64
-	stepScale := float64(size) / 256.0
-	if stepScale < 0.5 {
-		stepScale = 0.5
+	// Each axis spans one tile, so the slope along it scales with that side.
+	stepScaleX := float64(w) / 256.0
+	if stepScaleX < 0.5 {
+		stepScaleX = 0.5
 	}
-	normScale := spec.normalStrength * stepScale
+	stepScaleY := float64(h) / 256.0
+	if stepScaleY < 0.5 {
+		stepScaleY = 0.5
+	}
+	normScaleX := spec.normalStrength * stepScaleX
+	normScaleY := spec.normalStrength * stepScaleY
 
-	for y := 0; y < size; y++ {
-		ym1 := (y - 1 + size) % size
-		yp1 := (y + 1) % size
-		ym2 := (y - 2 + size) % size
-		yp2 := (y + 2) % size
-		for x := 0; x < size; x++ {
-			xm1 := (x - 1 + size) % size
-			xp1 := (x + 1) % size
-			xm2 := (x - 2 + size) % size
-			xp2 := (x + 2) % size
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		ym2 := (y - 2 + h) % h
+		yp2 := (y + 2) % h
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
+			xm2 := (x - 2 + w) % w
+			xp2 := (x + 2) % w
+			idx := y*w + x
 
 			// Wrapped Sobel-like gradient for smooth, tileable tangent-space normals.
-			hL := heightBuf[y*size+xm1]
-			hR := heightBuf[y*size+xp1]
-			hU := heightBuf[ym1*size+x]
-			hD := heightBuf[yp1*size+x]
+			hL := heightBuf[y*w+xm1]
+			hR := heightBuf[y*w+xp1]
+			hU := heightBuf[ym1*w+x]
+			hD := heightBuf[yp1*w+x]
 
-			dx := (hR - hL) * normScale
-			dy := (hD - hU) * normScale
+			dx := (hR - hL) * normScaleX
+			dy := (hD - hU) * normScaleY
 			nx := -dx
 			ny := -dy
 			nz := 1.0
@@ -710,7 +718,7 @@ func tcrtmSynthesize(opts tcrtmOptions) (*tcrtmMaps, error) {
 			// Cavity ambient occlusion combining local neighborhood height delta and seam AO.
 			hCenter := heightBuf[idx]
 			hNeighbors := 0.25*(hL+hR+hU+hD)*0.6 +
-				0.25*(heightBuf[y*size+xm2]+heightBuf[y*size+xp2]+heightBuf[ym2*size+x]+heightBuf[yp2*size+x])*0.4
+				0.25*(heightBuf[y*w+xm2]+heightBuf[y*w+xp2]+heightBuf[ym2*w+x]+heightBuf[yp2*w+x])*0.4
 			cavity := tcrtmClamp((hNeighbors-hCenter)*2.8, 0, 0.45)
 			aoVal := tcrtmClamp(aoBiasBuf[idx]*(1.0-cavity), 0.15, 1.0)
 			sumAO += aoVal
@@ -729,7 +737,7 @@ func tcrtmSynthesize(opts tcrtmOptions) (*tcrtmMaps, error) {
 	edgeDiff := tcrtmSeamlessEdgeDiff(albedoImg)
 
 	rep := tcrtmReport{
-		Size:             size,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -742,6 +750,9 @@ func tcrtmSynthesize(opts tcrtmOptions) (*tcrtmMaps, error) {
 		MeanHeight:       tcrtmRound4(sumHeight * invTotal),
 		PaintFraction:    tcrtmRound4(float64(paintPixels) * invTotal),
 		SeamlessEdgeDiff: tcrtmRound4(edgeDiff),
+	}
+	if w == h {
+		rep.Size = w
 	}
 
 	return &tcrtmMaps{

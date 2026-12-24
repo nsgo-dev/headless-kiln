@@ -206,7 +206,8 @@ func TestTexCorrugatedTinStylesSeamlessTiling(t *testing.T) {
 	for _, style := range tcrgtStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcrgtOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "zinc",
@@ -250,7 +251,8 @@ func TestTexCorrugatedTinStylesDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tcrgtStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcrgtOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "oxide",
@@ -289,7 +291,8 @@ func TestTexCorrugatedTinStylesDeterminismAndSeedVariation(t *testing.T) {
 func TestTexCorrugatedTinStylesTintsAndWear(t *testing.T) {
 	for _, tint := range tcrgtTints {
 		m := tcrgtSynthesize(tcrgtOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "painted",
 			Repeat: 4,
 			Tint:   tint,
@@ -301,8 +304,8 @@ func TestTexCorrugatedTinStylesTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := tcrgtSynthesize(tcrgtOptions{Size: 48, Style: "galvanized", Repeat: 4, Tint: "zinc", Wear: 0.0, Seed: 42})
-	highWear := tcrgtSynthesize(tcrgtOptions{Size: 48, Style: "galvanized", Repeat: 4, Tint: "zinc", Wear: 0.9, Seed: 42})
+	lowWear := tcrgtSynthesize(tcrgtOptions{Width: 48, Height: 48, Style: "galvanized", Repeat: 4, Tint: "zinc", Wear: 0.0, Seed: 42})
+	highWear := tcrgtSynthesize(tcrgtOptions{Width: 48, Height: 48, Style: "galvanized", Repeat: 4, Tint: "zinc", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change galvanized albedo")
 	}

@@ -58,7 +58,8 @@ type txcpPresetConfig struct {
 
 type txcpOptions struct {
 	preset    string
-	size      int
+	width     int
+	height    int
 	patina    float64
 	roughness float64
 	scale     float64
@@ -129,7 +130,6 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPath   string
 		presetStr string
-		size      int
 		patina    float64
 		roughness float64
 		scale     float64
@@ -139,7 +139,7 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix for PBR maps (required)")
 	fs.StringVar(&presetStr, "preset", txcpDefaultPresetName, "copper material `preset` ("+strings.Join(txcpPresetNames, ", ")+")")
-	fs.IntVar(&size, "size", txcpDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", txcpMinSize, txcpMaxSize))
+	size := clikit.SizeVar(fs, txcpDefaultSize, txcpMinSize, txcpMaxSize)
 	fs.Float64Var(&patina, "patina", txcpDefaultPatina, "verdigris oxidation `coverage` in [0..1] (uses preset default when omitted)")
 	fs.Float64Var(&roughness, "roughness", txcpDefaultRoughness, "base metal `roughness` in [0..1] (uses preset default when omitted)")
 	fs.Float64Var(&scale, "scale", txcpDefaultScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", txcpMinScale, txcpMaxScale))
@@ -158,7 +158,7 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !ok {
 			return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(txcpPresetNames, ", "), presetStr)
 		}
-		if err := txcpCheckIntRange("size", size, txcpMinSize, txcpMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := txcpCheckFloatRange("patina", patina, 0, 1); err != nil {
@@ -190,7 +190,8 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := txcpOptions{
 			preset:    cfg.name,
-			size:      size,
+			width:     size.W,
+			height:    size.H,
 			patina:    patina,
 			roughness: roughness,
 			scale:     scale,
@@ -350,8 +351,8 @@ func txcpGenerateFiles(outPath string, opts txcpOptions) (txcpReport, error) {
 		MetallicMap:      paths.metallic,
 		HeightMap:        paths.height,
 		AOMap:            paths.ao,
-		Width:            opts.size,
-		Height:           opts.size,
+		Width:            opts.width,
+		Height:           opts.height,
 		Preset:           opts.preset,
 		Patina:           opts.patina,
 		Roughness:        opts.roughness,
@@ -389,8 +390,8 @@ func txcpWritePNG(path string, img *image.NRGBA) error {
 
 func txcpSynthesize(opts txcpOptions) txcpMaps {
 	cfg, _ := txcpLookupPreset(opts.preset)
-	n := opts.size
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.width, opts.height
+	rect := image.Rect(0, 0, w, h)
 
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
@@ -399,21 +400,22 @@ func txcpSynthesize(opts txcpOptions) txcpMaps {
 	heightImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 
-	heights := make([]float64, n*n)
-	albedoLuma := make([]float64, n*n)
+	heights := make([]float64, w*h)
+	albedoLuma := make([]float64, w*h)
 
 	seed := uint64(opts.seed) ^ 0x9e3779b97f4a7c15
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	var sumLuma, sumPatina, sumMetal, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := txcpEvalSurface(u, v, opts, cfg, seed)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 
 			r8 := txcpFloatToByte(s.albedo.r)
@@ -440,33 +442,38 @@ func txcpSynthesize(opts txcpOptions) txcpMaps {
 	}
 
 	// Build seamless tangent-space normal map and local-cavity ambient occlusion from periodic heightfield.
-	normalScale := cfg.normalStrength * (float64(n) / 256.0)
-	if normalScale < 1.2 {
-		normalScale = 1.2
+	// Each axis spans one tile, so the slope and the AO probe radii along it scale with that side.
+	normalScaleX := cfg.normalStrength * (float64(w) / 256.0)
+	if normalScaleX < 1.2 {
+		normalScaleX = 1.2
 	}
-	aoRadius1 := txcpMaxInt(1, n/64)
-	aoRadius2 := txcpMaxInt(2, n/24)
+	normalScaleY := cfg.normalStrength * (float64(h) / 256.0)
+	if normalScaleY < 1.2 {
+		normalScaleY = 1.2
+	}
+	aoRadius1X, aoRadius1Y := txcpMaxInt(1, w/64), txcpMaxInt(1, h/64)
+	aoRadius2X, aoRadius2Y := txcpMaxInt(2, w/24), txcpMaxInt(2, h/24)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// 3x3 Sobel-like periodic gradient for smooth, artifact-free normals.
-			tl := heights[ym*n+xm]
-			tc := heights[ym*n+x]
-			tr := heights[ym*n+xp]
-			ml := heights[y*n+xm]
-			mr := heights[y*n+xp]
-			bl := heights[yp*n+xm]
-			bc := heights[yp*n+x]
-			br := heights[yp*n+xp]
+			tl := heights[ym*w+xm]
+			tc := heights[ym*w+x]
+			tr := heights[ym*w+xp]
+			ml := heights[y*w+xm]
+			mr := heights[y*w+xp]
+			bl := heights[yp*w+xm]
+			bc := heights[yp*w+x]
+			br := heights[yp*w+xp]
 
-			dx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25 * normalScale
-			dy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25 * normalScale
+			dx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25 * normalScaleX
+			dy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25 * normalScaleY
 
 			// OpenGL tangent-space convention: +X right, +Y up, +Z out.
 			nx := -dx
@@ -484,9 +491,9 @@ func txcpSynthesize(opts txcpOptions) txcpMaps {
 				A: 255,
 			})
 
-			centerH := heights[y*n+x]
-			occ := txcpSampleAO(heights, n, x, y, centerH, aoRadius1)*0.6 +
-				txcpSampleAO(heights, n, x, y, centerH, aoRadius2)*0.4
+			centerH := heights[y*w+x]
+			occ := txcpSampleAO(heights, w, h, x, y, centerH, aoRadius1X, aoRadius1Y)*0.6 +
+				txcpSampleAO(heights, w, h, x, y, centerH, aoRadius2X, aoRadius2Y)*0.4
 			aoVal := txcpClamp01(1.0 - occ*cfg.aoStrength)
 			ao8 := txcpFloatToByte(aoVal)
 			aoImg.SetNRGBA(x, y, color.NRGBA{R: ao8, G: ao8, B: ao8, A: 255})
@@ -496,15 +503,15 @@ func txcpSynthesize(opts txcpOptions) txcpMaps {
 
 	// Measure wrapped seam continuity across opposite edges.
 	var edgeDiff float64
-	for y := 0; y < n; y++ {
-		edgeDiff += math.Abs(albedoLuma[y*n] - albedoLuma[y*n+(n-1)])
+	for y := 0; y < h; y++ {
+		edgeDiff += math.Abs(albedoLuma[y*w] - albedoLuma[y*w+(w-1)])
 	}
-	for x := 0; x < n; x++ {
-		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(n-1)*n+x])
+	for x := 0; x < w; x++ {
+		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(h-1)*w+x])
 	}
-	edgeDiff /= float64(2 * n)
+	edgeDiff /= float64(w + h)
 
-	total := float64(n * n)
+	total := float64(w * h)
 	return txcpMaps{
 		albedo:           albedoImg,
 		normal:           normalImg,
@@ -521,16 +528,16 @@ func txcpSynthesize(opts txcpOptions) txcpMaps {
 	}
 }
 
-func txcpSampleAO(heights []float64, n, x, y int, centerH float64, r int) float64 {
+func txcpSampleAO(heights []float64, w, h, x, y int, centerH float64, rx, ry int) float64 {
 	var acc float64
 	offsets := [8][2]int{
-		{-r, 0}, {r, 0}, {0, -r}, {0, r},
-		{-r, -r}, {r, -r}, {-r, r}, {r, r},
+		{-rx, 0}, {rx, 0}, {0, -ry}, {0, ry},
+		{-rx, -ry}, {rx, -ry}, {-rx, ry}, {rx, ry},
 	}
 	for _, off := range offsets {
-		sx := ((x+off[0])%n + n) % n
-		sy := ((y+off[1])%n + n) % n
-		diff := heights[sy*n+sx] - centerH
+		sx := ((x+off[0])%w + w) % w
+		sy := ((y+off[1])%h + h) % h
+		diff := heights[sy*w+sx] - centerH
 		if diff > 0 {
 			acc += diff
 		}

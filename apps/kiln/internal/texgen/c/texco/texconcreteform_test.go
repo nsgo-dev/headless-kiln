@@ -187,7 +187,8 @@ func TestTexConcreteFormDeterminismAndSeamless(t *testing.T) {
 	for _, style := range tcnfmStyles {
 		maps, err := tcnfmSynthesize(tcnfmOptions{
 			Style:  style,
-			Size:   96,
+			Width:  96,
+			Height: 96,
 			Repeat: 3,
 			Wear:   0.35,
 			Seed:   42,
@@ -214,7 +215,8 @@ func TestTexConcreteFormWearAndTintVariations(t *testing.T) {
 	for _, style := range tcnfmStyles {
 		clean, err := tcnfmSynthesize(tcnfmOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.0,
 			Seed:   55,
@@ -224,7 +226,8 @@ func TestTexConcreteFormWearAndTintVariations(t *testing.T) {
 		}
 		worn, err := tcnfmSynthesize(tcnfmOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.95,
 			Seed:   55,
@@ -247,7 +250,8 @@ func TestTexConcreteFormWearAndTintVariations(t *testing.T) {
 	// Tint variation: warm terracotta vs cool slate blue.
 	warm, err := tcnfmSynthesize(tcnfmOptions{
 		Style:  "brutalist",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 2,
 		Tint:   "#C86446",
 		Wear:   0.25,
@@ -258,7 +262,8 @@ func TestTexConcreteFormWearAndTintVariations(t *testing.T) {
 	}
 	cool, err := tcnfmSynthesize(tcnfmOptions{
 		Style:  "brutalist",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 2,
 		Tint:   "#466EC8",
 		Wear:   0.25,

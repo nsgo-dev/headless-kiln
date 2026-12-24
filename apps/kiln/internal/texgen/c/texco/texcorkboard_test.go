@@ -151,7 +151,8 @@ func TestTexCorkboardDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tcrkbStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcrkbOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 3,
 				Tint:   "natural",
@@ -212,7 +213,8 @@ func TestTexCorkboardSeamlessTileability(t *testing.T) {
 	for _, style := range tcrkbStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tcrkbSynthesize(tcrkbOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "natural",
@@ -251,7 +253,8 @@ func TestTexCorkboardTintsAndWear(t *testing.T) {
 	lumaByTint := make(map[string]float64, len(tcrkbTints))
 	for _, tint := range tcrkbTints {
 		m := tcrkbSynthesize(tcrkbOptions{
-			Size:   48,
+			Width:  48,
+			Height: 48,
 			Style:  "bulletin",
 			Repeat: 3,
 			Tint:   tint,
@@ -267,8 +270,8 @@ func TestTexCorkboardTintsAndWear(t *testing.T) {
 		t.Fatalf("expected natural tint (%.4f) brighter than espresso (%.4f)", lumaByTint["natural"], lumaByTint["espresso"])
 	}
 
-	pristine := tcrkbSynthesize(tcrkbOptions{Size: 64, Style: "bulletin", Repeat: 3, Tint: "natural", Wear: 0.0, Seed: 55})
-	worn := tcrkbSynthesize(tcrkbOptions{Size: 64, Style: "bulletin", Repeat: 3, Tint: "natural", Wear: 0.95, Seed: 55})
+	pristine := tcrkbSynthesize(tcrkbOptions{Width: 64, Height: 64, Style: "bulletin", Repeat: 3, Tint: "natural", Wear: 0.0, Seed: 55})
+	worn := tcrkbSynthesize(tcrkbOptions{Width: 64, Height: 64, Style: "bulletin", Repeat: 3, Tint: "natural", Wear: 0.95, Seed: 55})
 	if bytes.Equal(pristine.Height.Pix, worn.Height.Pix) {
 		t.Fatal("expected high wear to alter bulletin height map (pushpin holes)")
 	}

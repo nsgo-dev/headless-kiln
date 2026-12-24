@@ -163,7 +163,8 @@ func TestTexCopperPatinaDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tcprpStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcprpOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 3,
 				Tint:   "verdigris",
@@ -224,7 +225,8 @@ func TestTexCopperPatinaSeamlessTileability(t *testing.T) {
 	for _, style := range tcprpStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tcprpSynthesize(tcprpOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "verdigris",
@@ -263,7 +265,8 @@ func TestTexCopperPatinaTintsAndWearOxidation(t *testing.T) {
 	lumaByTint := make(map[string]float64, len(tcprpTints))
 	for _, tint := range tcprpTints {
 		m := tcprpSynthesize(tcprpOptions{
-			Size:   48,
+			Width:  48,
+			Height: 48,
 			Style:  "roof",
 			Repeat: 3,
 			Tint:   tint,
@@ -280,8 +283,8 @@ func TestTexCopperPatinaTintsAndWearOxidation(t *testing.T) {
 	}
 
 	for _, style := range tcprpStyles {
-		pristine := tcprpSynthesize(tcprpOptions{Size: 64, Style: style, Repeat: 3, Tint: "verdigris", Wear: 0.0, Seed: 55})
-		oxidized := tcprpSynthesize(tcprpOptions{Size: 64, Style: style, Repeat: 3, Tint: "verdigris", Wear: 0.95, Seed: 55})
+		pristine := tcprpSynthesize(tcprpOptions{Width: 64, Height: 64, Style: style, Repeat: 3, Tint: "verdigris", Wear: 0.0, Seed: 55})
+		oxidized := tcprpSynthesize(tcprpOptions{Width: 64, Height: 64, Style: style, Repeat: 3, Tint: "verdigris", Wear: 0.95, Seed: 55})
 
 		if oxidized.MeanRoughness <= pristine.MeanRoughness+0.12 {
 			t.Fatalf("style %s: expected high verdigris wear roughness (%.4f) > pristine roughness (%.4f) + 0.12",

@@ -47,7 +47,8 @@ type tcrgtPalette struct {
 }
 
 type tcrgtOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -71,7 +72,8 @@ type tcrgtResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -107,7 +109,7 @@ func tcrgtRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
 	if err := txcrRejectOwn(set, v.style, "color"); err != nil {
 		return err
 	}
-	outPrefix, size, repeat, tint, wear, seed, asJSON := v.out, v.size, v.repeat, v.tint, v.wear, v.seed, v.asJSON
+	outPrefix, w, h, repeat, tint, wear, seed, asJSON := v.out, v.width, v.height, v.repeat, v.tint, v.wear, v.seed, v.asJSON
 	if !set["repeat"] {
 		repeat = tcrgtDefaultRepeat
 	}
@@ -127,8 +129,8 @@ func tcrgtRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
 		return clikit.Usagef("-tint must be one of %s with -style %s, got %q", strings.Join(tcrgtTints, ", "), v.style, tint)
 	}
 
-	if size < tcrgtMinSize || size > tcrgtMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tcrgtMinSize, tcrgtMaxSize, size)
+	if w < tcrgtMinSize || w > tcrgtMaxSize || h < tcrgtMinSize || h > tcrgtMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %dx%d", tcrgtMinSize, tcrgtMaxSize, w, h)
 	}
 	if repeat < tcrgtMinRepeat || repeat > tcrgtMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d, got %d", tcrgtMinRepeat, tcrgtMaxRepeat, repeat)
@@ -138,7 +140,8 @@ func tcrgtRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
 	}
 
 	opts := tcrgtOptions{
-		Size:   size,
+		Width:  w,
+		Height: h,
 		Style:  style,
 		Repeat: repeat,
 		Tint:   tint,
@@ -173,7 +176,7 @@ func tcrgtRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
 		Roughness:        paths.roughness,
 		AO:               paths.ao,
 		Height:           paths.height,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -184,9 +187,12 @@ func tcrgtRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
 		MeanAO:           maps.MeanAO,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+			paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -312,9 +318,9 @@ func tcrgtWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tcrgtSynthesize(opts tcrgtOptions) tcrgtMaps {
-	n := opts.Size
-	total := n * n
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	total := w * h
+	rect := image.Rect(0, 0, w, h)
 
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
@@ -328,17 +334,18 @@ func tcrgtSynthesize(opts tcrgtOptions) tcrgtMaps {
 
 	pal := tcrgtLookupPalette(opts.Tint)
 	seed := uint64(opts.Seed) ^ 0x517cc1b727220a95
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tcrgtEvalSurface(u, v, opts, pal, seed)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 			cavities[idx] = s.cavity
 
@@ -377,35 +384,40 @@ func tcrgtSynthesize(opts tcrgtOptions) tcrgtMaps {
 		aoStrength = 1.50
 	}
 
-	gradScale := normalStrength * (float64(n) / 256.0)
-	if gradScale < 1.2 {
-		gradScale = 1.2
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := normalStrength * (float64(w) / 256.0)
+	if gradScaleX < 1.2 {
+		gradScaleX = 1.2
+	}
+	gradScaleY := normalStrength * (float64(h) / 256.0)
+	if gradScaleY < 1.2 {
+		gradScaleY = 1.2
 	}
 
-	aoR1 := tcrgtMaxInt(1, n/64)
-	aoR2 := tcrgtMaxInt(2, n/24)
+	aoR1X, aoR1Y := tcrgtMaxInt(1, w/64), tcrgtMaxInt(1, h/64)
+	aoR2X, aoR2Y := tcrgtMaxInt(2, w/24), tcrgtMaxInt(2, h/24)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			// OpenGL tangent-space convention: +X right, +Y up, +Z out.
 			nx := -dx
@@ -423,8 +435,8 @@ func tcrgtSynthesize(opts tcrgtOptions) tcrgtMaps {
 				A: 255,
 			})
 
-			occ := tcrgtSampleAO(heights, n, x, y, hC, aoR1)*0.6 +
-				tcrgtSampleAO(heights, n, x, y, hC, aoR2)*0.4
+			occ := tcrgtSampleAO(heights, w, h, x, y, hC, aoR1X, aoR1Y)*0.6 +
+				tcrgtSampleAO(heights, w, h, x, y, hC, aoR2X, aoR2Y)*0.4
 			aoVal := tcrgtClamp01(1.0 - occ*aoStrength - cavities[idx]*0.55)
 			ao8 := tcrgtToByte(aoVal)
 			aoImg.SetNRGBA(x, y, color.NRGBA{R: ao8, G: ao8, B: ao8, A: 255})
@@ -433,13 +445,13 @@ func tcrgtSynthesize(opts tcrgtOptions) tcrgtMaps {
 	}
 
 	var edgeDiff float64
-	for y := 0; y < n; y++ {
-		edgeDiff += math.Abs(albedoLuma[y*n] - albedoLuma[y*n+(n-1)])
+	for y := 0; y < h; y++ {
+		edgeDiff += math.Abs(albedoLuma[y*w] - albedoLuma[y*w+(w-1)])
 	}
-	for x := 0; x < n; x++ {
-		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(n-1)*n+x])
+	for x := 0; x < w; x++ {
+		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(h-1)*w+x])
 	}
-	edgeDiff /= float64(2 * n)
+	edgeDiff /= float64(w + h)
 
 	invTotal := 1.0 / float64(total)
 	return tcrgtMaps{
@@ -455,16 +467,16 @@ func tcrgtSynthesize(opts tcrgtOptions) tcrgtMaps {
 	}
 }
 
-func tcrgtSampleAO(heights []float64, n, x, y int, centerH float64, r int) float64 {
+func tcrgtSampleAO(heights []float64, w, h, x, y int, centerH float64, rx, ry int) float64 {
 	var acc float64
 	offsets := [8][2]int{
-		{-r, 0}, {r, 0}, {0, -r}, {0, r},
-		{-r, -r}, {r, -r}, {-r, r}, {r, r},
+		{-rx, 0}, {rx, 0}, {0, -ry}, {0, ry},
+		{-rx, -ry}, {rx, -ry}, {-rx, ry}, {rx, ry},
 	}
 	for _, off := range offsets {
-		sx := ((x+off[0])%n + n) % n
-		sy := ((y+off[1])%n + n) % n
-		diff := heights[sy*n+sx] - centerH
+		sx := ((x+off[0])%w + w) % w
+		sy := ((y+off[1])%h + h) % h
+		diff := heights[sy*w+sx] - centerH
 		if diff > 0 {
 			acc += diff
 		}

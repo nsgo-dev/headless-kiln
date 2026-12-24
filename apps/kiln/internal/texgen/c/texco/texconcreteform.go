@@ -38,7 +38,8 @@ var TexconcreteformCommand = &clikit.Command{
 type tcnfmOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -52,7 +53,8 @@ type tcnfmReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -87,7 +89,6 @@ func tcnfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -97,7 +98,7 @@ func tcnfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tcnfmDefaultStyle, "formwork concrete `style` ("+strings.Join(tcnfmStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcnfmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcnfmMinSize, tcnfmMaxSize))
+	size := clikit.SizeVar(fs, tcnfmDefaultSize, tcnfmMinSize, tcnfmMaxSize)
 	fs.IntVar(&repeat, "repeat", tcnfmDefaultRepeat, fmt.Sprintf("formwork pattern `repeat` count per tile (%d..%d)", tcnfmMinRepeat, tcnfmMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for concrete tint")
 	fs.Float64Var(&wear, "wear", tcnfmDefaultWear, fmt.Sprintf("weathering, chipping, and streaking `intensity` (%g..%g)", tcnfmMinWear, tcnfmMaxWear))
@@ -117,7 +118,7 @@ func tcnfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tcnfmCheckIntRange("size", size, tcnfmMinSize, tcnfmMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tcnfmCheckIntRange("repeat", repeat, tcnfmMinRepeat, tcnfmMaxRepeat); err != nil {
@@ -136,7 +137,8 @@ func tcnfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tcnfmOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -154,7 +156,7 @@ func tcnfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -259,8 +261,8 @@ func tcnfmWritePNG(path string, img image.Image) error {
 }
 
 func tcnfmSynthesize(opts tcnfmOptions) (*tcnfmMaps, error) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tcnfmRGB
@@ -277,7 +279,7 @@ func tcnfmSynthesize(opts tcnfmOptions) (*tcnfmMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma   float64
@@ -285,12 +287,13 @@ func tcnfmSynthesize(opts tcnfmOptions) (*tcnfmMaps, error) {
 		sumRough  float64
 	)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		rowOff := y * n
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		rowOff := y * w
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			idx := rowOff + x
 
 			var col tcnfmRGB
@@ -342,16 +345,16 @@ func tcnfmSynthesize(opts tcnfmOptions) (*tcnfmMaps, error) {
 	case "ribbed":
 		normalStrength = 4.2
 	}
-	normalImg := tcnfmBuildNormalMap(heightBuf, n, normalStrength)
-	aoImg, meanAO := tcnfmBuildAOMap(heightBuf, aoBiasBuf, n)
-	roughImg := tcnfmBuildGrayMap(roughBuf, n)
-	heightImg := tcnfmBuildGrayMap(heightBuf, n)
+	normalImg := tcnfmBuildNormalMap(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := tcnfmBuildAOMap(heightBuf, aoBiasBuf, w, h)
+	roughImg := tcnfmBuildGrayMap(roughBuf, w, h)
+	heightImg := tcnfmBuildGrayMap(heightBuf, w, h)
 
 	invTotal := 1.0 / float64(total)
 	seamDiff := tcnfmSeamlessEdgeDiff(albedoImg)
 
 	rep := tcnfmReport{
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -362,6 +365,9 @@ func tcnfmSynthesize(opts tcnfmOptions) (*tcnfmMaps, error) {
 		MeanAO:           meanAO,
 		MeanHeight:       sumHeight * invTotal,
 		SeamlessEdgeDiff: seamDiff,
+	}
+	if w == h {
+		rep.Size = w
 	}
 
 	return &tcnfmMaps{
@@ -726,23 +732,23 @@ func tcnfmApplyTint(base, tint tcnfmRGB) tcnfmRGB {
 }
 
 // tcnfmBuildNormalMap derives a seamless OpenGL tangent-space normal map from heightBuf using toroidal Sobel gradients.
-func tcnfmBuildNormalMap(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+func tcnfmBuildNormalMap(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			hTL := heightBuf[ym*n+xm]
-			hT := heightBuf[ym*n+x]
-			hTR := heightBuf[ym*n+xp]
-			hL := heightBuf[y*n+xm]
-			hR := heightBuf[y*n+xp]
-			hBL := heightBuf[yp*n+xm]
-			hB := heightBuf[yp*n+x]
-			hBR := heightBuf[yp*n+xp]
+			hTL := heightBuf[ym*w+xm]
+			hT := heightBuf[ym*w+x]
+			hTR := heightBuf[ym*w+xp]
+			hL := heightBuf[y*w+xm]
+			hR := heightBuf[y*w+xp]
+			hBL := heightBuf[yp*w+xm]
+			hB := heightBuf[yp*w+x]
+			hBR := heightBuf[yp*w+xp]
 
 			dx := (hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)
 			dy := (hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)
@@ -766,36 +772,31 @@ func tcnfmBuildNormalMap(heightBuf []float64, n int, strength float64) *image.NR
 }
 
 // tcnfmBuildAOMap combines analytic cavity bias with toroidal neighborhood height-cavity occlusion.
-func tcnfmBuildAOMap(heightBuf, aoBiasBuf []float64, n int) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	r1 := 1
-	r2 := n / 64
-	if r2 < 2 {
-		r2 = 2
-	}
-	if r2 > 6 {
-		r2 = 6
-	}
+func tcnfmBuildAOMap(heightBuf, aoBiasBuf []float64, w, h int) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	// The wide probe radius is a fraction of the tile, so each axis takes its own side.
+	r1 := [2]int{1, 1}
+	r2 := [2]int{min(max(w/64, 2), 6), min(max(h/64, 2), 6)}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := heightBuf[idx]
 
 			var higherSum float64
-			for _, r := range [2]int{r1, r2} {
-				w := 0.6
-				if r == r2 {
-					w = 0.4
+			for i, r := range [2][2]int{r1, r2} {
+				wt := 0.6
+				if i == 1 {
+					wt = 0.4
 				}
-				xm := (x - r + n) % n
-				xp := (x + r) % n
-				ym := (y - r + n) % n
-				yp := (y + r) % n
-				avg := 0.25 * (heightBuf[y*n+xm] + heightBuf[y*n+xp] + heightBuf[ym*n+x] + heightBuf[yp*n+x])
+				xm := (x - r[0] + w) % w
+				xp := (x + r[0]) % w
+				ym := (y - r[1] + h) % h
+				yp := (y + r[1]) % h
+				avg := 0.25 * (heightBuf[y*w+xm] + heightBuf[y*w+xp] + heightBuf[ym*w+x] + heightBuf[yp*w+x])
 				if avg > hc {
-					higherSum += (avg - hc) * w
+					higherSum += (avg - hc) * wt
 				}
 			}
 
@@ -811,14 +812,14 @@ func tcnfmBuildAOMap(heightBuf, aoBiasBuf []float64, n int) (*image.NRGBA, float
 			img.Pix[off+3] = 255
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
-func tcnfmBuildGrayMap(buf []float64, n int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		rowOff := y * n
-		for x := 0; x < n; x++ {
+func tcnfmBuildGrayMap(buf []float64, w, h int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		rowOff := y * w
+		for x := 0; x < w; x++ {
 			b := tcnfmFloatToByte(buf[rowOff+x])
 			off := img.PixOffset(x, y)
 			img.Pix[off+0] = b
