@@ -338,6 +338,28 @@ func TestTexKnitWoolWearAndTintVariations(t *testing.T) {
 	}
 }
 
+func TestTexKnitWoolNonSquare(t *testing.T) {
+	outDir := filepath.Join(t.TempDir(), "wool")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "tex", "knit", "-style", "aran-cable", "-size", "64x32", "-o", outDir}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
+	}
+	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		f, err := os.Open(filepath.Join(outDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := png.DecodeConfig(f)
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Width != 64 || cfg.Height != 32 {
+			t.Errorf("%s is %dx%d, want 64x32", name, cfg.Width, cfg.Height)
+		}
+	}
+}
+
 func TestTexKnitWoolUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "err")
@@ -355,7 +377,6 @@ func TestTexKnitWoolUsageErrors(t *testing.T) {
 		{"gen", "tex", "knit", "-style", "aran-cable", "-color1", "notacolor", "-o", out},
 		{"gen", "tex", "knit", "-style", "aran-cable", "-color1", "#12345", "-o", out},
 		{"gen", "tex", "knit", "-style", "aran-cable", "-color1", "#gggggg", "-o", out},
-		{"gen", "tex", "knit", "-style", "aran-cable", "-size", "64x32", "-o", out},
 		{"gen", "tex", "knit", "-style", "aran-cable", "-width", "64", "-o", out},
 		{"gen", "tex", "knit", "-style", "aran-cable", "-mode", "height", "-o", out},
 		{"gen", "tex", "knit", "-style", "aran-cable", "-out-mask", out + ".png", "-o", out},
