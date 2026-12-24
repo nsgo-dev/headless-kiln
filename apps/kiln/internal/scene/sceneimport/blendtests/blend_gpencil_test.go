@@ -175,7 +175,7 @@ func TestBlendGreasePencilClip(t *testing.T) {
 	}
 }
 
-// TestBlendGreasePencilModifiers converts the Grease Pencil modifier fixture (formats/blendgpmod/testdata/gen/make_gpmod_fixtures.py): the strokes are meshed after the modifiers blendgpmod evaluates, so a Mirror on X doubles them, a modifier it does not evaluate is reported, Build is reported as not animated and a Time Offset modifier changes the keys the clip shows.
+// TestBlendGreasePencilModifiers converts the Grease Pencil modifier fixture (formats/blendgpmod/testdata/gen/make_gpmod_fixtures.py): the strokes are meshed after the modifiers blendgpmod evaluates, so a Mirror on X doubles them, the Noise modifier's noise changing with the frame is reported, Build is reported as not animated and a Time Offset modifier changes the keys the clip shows.
 func TestBlendGreasePencilModifiers(t *testing.T) {
 	data, err := os.ReadFile("../../../formats/blendgpmod/testdata/gpmod_b52.blend")
 	if err != nil {
@@ -186,9 +186,9 @@ func TestBlendGreasePencilModifiers(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(rep.Dropped, func(d sceneimport.Drop) bool {
-		return d.Kind == "modifier" && d.Target == "Noise" && strings.Contains(d.Detail, "Noise modifier")
+		return d.Kind == "modifier" && d.Target == "Noise" && strings.Contains(d.Detail, "changes its noise every 4 frames")
 	}) {
-		t.Errorf("no report of the Noise modifier left out: %+v", rep.Dropped)
+		t.Errorf("no report of the Noise modifier's noise changing every 4 frames: %+v", rep.Dropped)
 	}
 	doc, err := gltf.Load(glb, nil)
 	if err != nil {

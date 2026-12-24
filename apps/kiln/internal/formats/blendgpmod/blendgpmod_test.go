@@ -101,8 +101,8 @@ func compareFiles(t *testing.T, name, goldenName string, noted ...string) {
 				for _, p := range noted {
 					skip = skip || p == o.Name || p == o.Name+"/"+l.Name
 				}
-				// Build may note that it is not animated, and is compared all the same.
-				build := slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Kind == "greasepencilbuild" })
+				// Build may note that it is not animated, and Noise that its noise changes with the frame, and they are compared all the same.
+				build := slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Kind == "greasepencilbuild" || md.Kind == "greasepencilnoise" })
 				// The key shown at the frame, and the next one, which ends it.
 				key := Key{Shown: true, Frame: frame, Start: l.Frames[0].Frame}
 				for ki, k := range l.Frames {
