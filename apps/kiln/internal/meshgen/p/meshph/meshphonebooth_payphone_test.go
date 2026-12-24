@@ -1,4 +1,4 @@
-package meshpa
+package meshph
 
 import (
 	"bytes"
@@ -11,6 +11,9 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
+
+// mpypbTestStyles maps the builder's style names to the phonebooth -style values that run them.
+var mpypbTestStyles = map[string]string{mpypbStyleBritish: "k6", mpypbStyleNYC: "nyc", mpypbStyleJapanese: "green-kiosk"}
 
 func TestMeshPayphoneBoothStylesAndValidity(t *testing.T) {
 	styles := []struct {
@@ -28,13 +31,13 @@ func TestMeshPayphoneBoothStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "payphonebooth",
-				"-style", tc.name,
+				"gen", "mesh", "phonebooth",
+				"-style", mpypbTestStyles[tc.name],
 				"-material", "default",
 				"-width", "1.08",
 				"-depth", "1.08",
 				"-height", "2.48",
-				"-open", "0.40",
+				"-door-angle", "32",
 				"-lit=true",
 				"-seed", "7",
 				"-json",
@@ -139,13 +142,13 @@ func TestMeshPayphoneBoothDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "payphonebooth",
+			"gen", "mesh", "phonebooth",
 			"-style", "nyc",
 			"-material", "weathered",
 			"-width", "1.10",
 			"-depth", "1.05",
 			"-height", "2.40",
-			"-open", "0.55",
+			"-door-angle", "44",
 			"-seed", "42",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -241,18 +244,21 @@ func TestMeshPayphoneBoothUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "payphonebooth"},
-		{"gen", "mesh", "payphonebooth", "extra.glb", "-o", out},
-		{"gen", "mesh", "payphonebooth", "-style", "unknown", "-o", out},
-		{"gen", "mesh", "payphonebooth", "-material", "unknown", "-o", out},
-		{"gen", "mesh", "payphonebooth", "-width", "0.2", "-o", out},
-		{"gen", "mesh", "payphonebooth", "-width", "5.0", "-o", out},
-		{"gen", "mesh", "payphonebooth", "-depth", "0.2", "-o", out},
-		{"gen", "mesh", "payphonebooth", "-depth", "5.0", "-o", out},
-		{"gen", "mesh", "payphonebooth", "-height", "1.0", "-o", out},
-		{"gen", "mesh", "payphonebooth", "-height", "6.0", "-o", out},
-		{"gen", "mesh", "payphonebooth", "-open", "-0.1", "-o", out},
-		{"gen", "mesh", "payphonebooth", "-open", "1.5", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "k6"},
+		{"gen", "mesh", "phonebooth", "-style", "k6", "extra.glb", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "k6", "-material", "unknown", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "k6", "-width", "0.2", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "k6", "-width", "5.0", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "k6", "-depth", "0.2", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "k6", "-depth", "5.0", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "k6", "-height", "1.0", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "k6", "-height", "6.0", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "k6", "-door-angle", "-1", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "nyc", "-door-angle", "85", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "green-kiosk", "-glass-color", "#88ccff", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "british", "-material", "chrome", "-o", out},
+		{"gen", "mesh", "phonebooth", "-style", "police", "-width", "1.2", "-o", out},
 	}
 
 	for _, args := range cases {

@@ -13,7 +13,7 @@ import (
 
 var MeshphoneboothCommand = &clikit.Command{
 	Name:    "meshphonebooth",
-	Summary: "Generate grounded streetscape phone booths (british, retro, japanese, police, cyberpunk) with glass and lighting",
+	Summary: "Generate grounded streetscape phone booths (british, retro, japanese, police, cyberpunk, k6, nyc, green-kiosk) with glass and lighting",
 	Define:  mphbDefine,
 }
 
@@ -35,10 +35,11 @@ func mphbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		glowColor  string
 		seed       int64
 		asJSON     bool
+		payphone   mpypbFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "phone booth `style`: british, retro, japanese, police, or cyberpunk")
+	fs.StringVar(&style, "style", defaults.Style, "phone booth `style`: british, retro, japanese, police, or cyberpunk, or k6, nyc or green-kiosk for the red K6 domed phone box, 1980s NYC folding-door payphone booth and green-frame Japanese telephone kiosk, which take -material, -width and -depth, -height 1.95 to 3.60 and -door-angle 0 to 85 (80 for nyc), and default to -height 2.45 and the door a quarter open")
 	fs.Float64Var(&height, "height", defaults.Height, "overall booth `height` in meters")
 	fs.Float64Var(&doorAngle, "door-angle", defaults.DoorAngle, "front door opening `angle` in degrees (0..110)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate interior ceiling lamp, top header sign, and beacon")
@@ -47,6 +48,7 @@ func mphbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive lamp/sign `color` in #RRGGBB hex (empty uses style default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle geometry variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	payphone.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -58,10 +60,20 @@ func mphbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mpypbStyles[style]; ok {
+			return mpypbRun(a, set, mpypbArgs{style: style, height: height, doorAngle: doorAngle, lit: lit, seed: seed, out: outPath, asJSON: asJSON, flags: payphone})
+		}
 		switch style {
 		case "british", "retro", "japanese", "police", "cyberpunk":
 		default:
-			return clikit.Usagef("-style must be british, retro, japanese, police, or cyberpunk, got %q", style)
+			return clikit.Usagef("-style must be british, retro, japanese, police, cyberpunk, k6, nyc, or green-kiosk, got %q", style)
+		}
+		for _, name := range mpypbOnly {
+			if set[name] {
+				return clikit.Usagef("-%s does not apply to -style %s", name, style)
+			}
 		}
 
 		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
