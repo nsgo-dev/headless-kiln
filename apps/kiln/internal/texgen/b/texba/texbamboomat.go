@@ -48,7 +48,8 @@ type tbmbmRGB struct {
 type tbmbmOptions struct {
 	OutDir  string
 	Style   tbmbmStyle
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	TintHex string
 	HasTint bool
@@ -65,7 +66,8 @@ type tbmbmReport struct {
 	AO             string  `json:"ao"`
 	Height         string  `json:"height"`
 	Style          string  `json:"style"`
-	Size           int     `json:"size"`
+	Size           int     `json:"size,omitempty"`
+	Resolution     [2]int  `json:"resolution"`
 	Repeat         int     `json:"repeat"`
 	Tint           string  `json:"tint,omitempty"`
 	Wear           float64 `json:"wear"`
@@ -102,7 +104,6 @@ func tbmbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintStr  string
 		wear     float64
@@ -112,7 +113,7 @@ func tbmbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
 	fs.StringVar(&styleStr, "style", string(tbmbmStyleWoven), "bamboo mat material `style` (woven, charred, reed)")
-	fs.IntVar(&size, "size", tbmbmDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tbmbmMinSize, tbmbmMaxSize))
+	size := clikit.SizeVar(fs, tbmbmDefaultSize, tbmbmMinSize, tbmbmMaxSize)
 	fs.IntVar(&repeat, "repeat", tbmbmDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", tbmbmMinRepeat, tbmbmMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional hex color `tint` override (e.g. #d4a259)")
 	fs.Float64Var(&wear, "wear", tbmbmDefaultWear, fmt.Sprintf("aging, scuffing, and weathering `wear` intensity (%g..%g)", tbmbmMinWear, tbmbmMaxWear))
@@ -132,8 +133,8 @@ func tbmbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tbmbmMinSize || size > tbmbmMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tbmbmMinSize, tbmbmMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tbmbmMinRepeat || repeat > tbmbmMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tbmbmMinRepeat, tbmbmMaxRepeat, repeat)
@@ -159,7 +160,8 @@ func tbmbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tbmbmOptions{
 			OutDir:  outDir,
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			TintHex: normTint,
 			HasTint: hasTint,
@@ -179,7 +181,7 @@ func tbmbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamMAE)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -265,20 +267,21 @@ func tbmbmWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tbmbmSynthesize(opts tbmbmOptions) (tbmbmMaps, tbmbmReport) {
-	sz := opts.Size
-	n := sz * sz
+	w, h := opts.Width, opts.Height
+	n := w * h
 
 	heights := make([]float64, n)
 	roughs := make([]float64, n)
 	creviceAOs := make([]float64, n)
 	albedos := make([]tbmbmRGB, n)
 
-	invSz := 1.0 / float64(sz)
-	for y := 0; y < sz; y++ {
-		v := float64(y) * invSz
-		row := y * sz
-		for x := 0; x < sz; x++ {
-			u := float64(x) * invSz
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := tbmbmEvalStyle(u, v, opts)
 			idx := row + x
 			albedos[idx] = s.albedo
@@ -288,7 +291,7 @@ func tbmbmSynthesize(opts tbmbmOptions) (tbmbmMaps, tbmbmReport) {
 		}
 	}
 
-	rect := image.Rect(0, 0, sz, sz)
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
@@ -300,9 +303,11 @@ func tbmbmSynthesize(opts tbmbmOptions) (tbmbmMaps, tbmbmReport) {
 	if opts.Style == tbmbmStyleReed {
 		normalStrength = 3.2
 	}
-	gradScale := normalStrength * float64(sz) * 0.016
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := normalStrength * float64(w) * 0.016
+	gradScaleY := normalStrength * float64(h) * 0.016
 
-	aoRad := max(1, sz/64)
+	aoRad := max(1, min(w, h)/64)
 	aoOffsets := [8][2]int{
 		{aoRad, 0}, {-aoRad, 0}, {0, aoRad}, {0, -aoRad},
 		{aoRad, aoRad}, {-aoRad, aoRad}, {aoRad, -aoRad}, {-aoRad, -aoRad},
@@ -310,13 +315,13 @@ func tbmbmSynthesize(opts tbmbmOptions) (tbmbmMaps, tbmbmReport) {
 
 	var sumH, sumR, sumAO, sumLum, sumLum2 float64
 
-	for y := 0; y < sz; y++ {
-		ym1 := (y - 1 + sz) % sz
-		yp1 := (y + 1) % sz
-		row := y * sz
-		for x := 0; x < sz; x++ {
-			xm1 := (x - 1 + sz) % sz
-			xp1 := (x + 1) % sz
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
 			idx := row + x
 
 			c := albedos[idx]
@@ -340,20 +345,20 @@ func tbmbmSynthesize(opts tbmbmOptions) (tbmbmMaps, tbmbmReport) {
 			roughImg.SetNRGBA(x, y, color.NRGBA{R: rb, G: rb, B: rb, A: 255})
 
 			// Toroidal Sobel gradient for seamless OpenGL (+Y up) tangent-space normal map.
-			hTL := heights[ym1*sz+xm1]
-			hT := heights[ym1*sz+x]
-			hTR := heights[ym1*sz+xp1]
+			hTL := heights[ym1*w+xm1]
+			hT := heights[ym1*w+x]
+			hTR := heights[ym1*w+xp1]
 			hL := heights[row+xm1]
 			hR := heights[row+xp1]
-			hBL := heights[yp1*sz+xm1]
-			hB := heights[yp1*sz+x]
-			hBR := heights[yp1*sz+xp1]
+			hBL := heights[yp1*w+xm1]
+			hB := heights[yp1*w+x]
+			hBR := heights[yp1*w+xp1]
 
 			dx := ((hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)) * 0.125
 			dy := ((hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)) * 0.125
 
-			nx := -dx * gradScale
-			ny := dy * gradScale
+			nx := -dx * gradScaleX
+			ny := dy * gradScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -370,9 +375,9 @@ func tbmbmSynthesize(opts tbmbmOptions) (tbmbmMaps, tbmbmReport) {
 			// Combine analytical crevice AO with toroidal height-horizon occlusion.
 			occ := 0.0
 			for _, off := range aoOffsets {
-				ox := (x + off[0] + sz) % sz
-				oy := (y + off[1] + sz) % sz
-				diff := heights[oy*sz+ox] - hv
+				ox := (x + off[0] + w) % w
+				oy := (y + off[1] + h) % h
+				diff := heights[oy*w+ox] - hv
 				if diff > 0 {
 					occ += diff
 				}
@@ -394,7 +399,7 @@ func tbmbmSynthesize(opts tbmbmOptions) (tbmbmMaps, tbmbmReport) {
 
 	report := tbmbmReport{
 		Style:          string(opts.Style),
-		Size:           sz,
+		Resolution:     [2]int{w, h},
 		Repeat:         opts.Repeat,
 		Tint:           opts.TintHex,
 		Wear:           opts.Wear,
@@ -404,7 +409,11 @@ func tbmbmSynthesize(opts tbmbmOptions) (tbmbmMaps, tbmbmReport) {
 		MeanHeight:     sumH * invN,
 		MeanAO:         sumAO * invN,
 		ContrastStdDev: math.Sqrt(variance),
-		SeamMAE:        tbmbmComputeSeamMAE(albedos, sz),
+		SeamMAE:        tbmbmComputeSeamMAE(albedos, w, h),
+	}
+
+	if w == h {
+		report.Size = w
 	}
 
 	return tbmbmMaps{
@@ -918,23 +927,23 @@ func tbmbmPeriodicFBM(u, v float64, basePX, basePY, octaves int, seed uint64) fl
 	return sum / norm
 }
 
-func tbmbmComputeSeamMAE(albedos []tbmbmRGB, sz int) float64 {
-	if sz <= 1 {
+func tbmbmComputeSeamMAE(albedos []tbmbmRGB, w, h int) float64 {
+	if w <= 1 || h <= 1 {
 		return 0
 	}
 	total := 0.0
 	count := 0.0
-	// Horizontal wrap seam (x=0 vs x=sz-1).
-	for y := 0; y < sz; y++ {
-		a := albedos[y*sz]
-		b := albedos[y*sz+(sz-1)]
+	// Horizontal wrap seam (x=0 vs x=w-1).
+	for y := 0; y < h; y++ {
+		a := albedos[y*w]
+		b := albedos[y*w+(w-1)]
 		total += (math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)) / 3.0
 		count++
 	}
-	// Vertical wrap seam (y=0 vs y=sz-1).
-	for x := 0; x < sz; x++ {
+	// Vertical wrap seam (y=0 vs y=h-1).
+	for x := 0; x < w; x++ {
 		a := albedos[x]
-		b := albedos[(sz-1)*sz+x]
+		b := albedos[(h-1)*w+x]
 		total += (math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)) / 3.0
 		count++
 	}

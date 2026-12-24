@@ -39,7 +39,8 @@ var TexbarbedwireCommand = &clikit.Command{
 type tbrbwOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -49,7 +50,8 @@ type tbrbwOptions struct {
 type tbrbwReport struct {
 	Out              string  `json:"out"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -103,7 +105,6 @@ func tbrbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -113,7 +114,7 @@ func tbrbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", tbrbwDefaultStyle, "barbed wire `style` ("+strings.Join(tbrbwStyles, ", ")+")")
-	fs.IntVar(&size, "size", tbrbwDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tbrbwMinSize, tbrbwMaxSize))
+	size := clikit.SizeVar(fs, tbrbwDefaultSize, tbrbwMinSize, tbrbwMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrbwDefaultRepeat, fmt.Sprintf("wire run `repeats` per tile (%d..%d)", tbrbwMinRepeat, tbrbwMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for wire tint")
 	fs.Float64Var(&wear, "wear", tbrbwDefaultWear, fmt.Sprintf("corrosion, grime, and scratch `wear` intensity (%g..%g)", tbrbwMinWear, tbrbwMaxWear))
@@ -133,8 +134,8 @@ func tbrbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tbrbwMinSize || size > tbrbwMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tbrbwMinSize, tbrbwMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tbrbwMinRepeat || repeat > tbrbwMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tbrbwMinRepeat, tbrbwMaxRepeat, repeat)
@@ -153,7 +154,8 @@ func tbrbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tbrbwOptions{
 			OutDir: outDir,
 			Style:  normStyle,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tint,
 			Wear:   wear,
@@ -171,7 +173,7 @@ func tbrbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				rep.Out, rep.Size, rep.Size, rep.Style, rep.Repeat, rep.Wear, rep.Seed,
+				rep.Out, rep.Resolution[0], rep.Resolution[1], rep.Style, rep.Repeat, rep.Wear, rep.Seed,
 				rep.MeanLuminance, rep.MeanRoughness, rep.MeanAO, rep.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -236,10 +238,10 @@ func tbrbwGenerateFiles(opts tbrbwOptions) (tbrbwReport, error) {
 		}
 	}
 
-	return tbrbwReport{
+	rep := tbrbwReport{
 		Out:              opts.OutDir,
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -254,7 +256,11 @@ func tbrbwGenerateFiles(opts tbrbwOptions) (tbrbwReport, error) {
 		MeanAO:           maps.meanAO,
 		MeanHeight:       maps.meanHeight,
 		SeamlessEdgeDiff: maps.seamlessEdgeDiff,
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		rep.Size = opts.Width
+	}
+	return rep, nil
 }
 
 func tbrbwWritePNG(path string, img image.Image) error {
@@ -273,8 +279,8 @@ func tbrbwWritePNG(path string, img image.Image) error {
 }
 
 func tbrbwSynthesize(opts tbrbwOptions) (*tbrbwMaps, error) {
-	size := opts.Size
-	total := size * size
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tbrbwRGB
@@ -293,20 +299,21 @@ func tbrbwSynthesize(opts tbrbwOptions) (*tbrbwMaps, error) {
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var sumLuma, sumRough, sumHeight float64
-	invSize := 1.0 / float64(size)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	wear := opts.Wear
 	rep := opts.Repeat
 
-	for y := 0; y < size; y++ {
-		v := float64(y) * invSize
-		for x := 0; x < size; x++ {
-			u := float64(x) * invSize
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
+			idx := y*w + x
 
 			var (
 				col   tbrbwRGB
@@ -368,8 +375,8 @@ func tbrbwSynthesize(opts tbrbwOptions) (*tbrbwMaps, error) {
 	} else if opts.Style == "rusted" {
 		normalStrength = 4.2
 	}
-	normalImg := tbrbwBuildNormalMap(heightBuf, size, normalStrength)
-	aoImg, meanAO := tbrbwBuildAOMap(heightBuf, aoBiasBuf, size)
+	normalImg := tbrbwBuildNormalMap(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := tbrbwBuildAOMap(heightBuf, aoBiasBuf, w, h)
 
 	seamDiff := tbrbwSeamlessEdgeDiff(albedoImg)
 
@@ -813,24 +820,24 @@ func tbrbwEvalRusted(u, v float64, repeat int, wear float64, seed uint64) (tbrbw
 }
 
 // tbrbwBuildNormalMap computes a seamless tangent-space normal map from a periodic height buffer.
-func tbrbwBuildNormalMap(height []float64, size int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
+func tbrbwBuildNormalMap(height []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// Periodic 3x3 Sobel filter for smooth, seam-free gradients.
-			tl := height[ym*size+xm]
-			t := height[ym*size+x]
-			tr := height[ym*size+xp]
-			l := height[y*size+xm]
-			r := height[y*size+xp]
-			bl := height[yp*size+xm]
-			b := height[yp*size+x]
-			br := height[yp*size+xp]
+			tl := height[ym*w+xm]
+			t := height[ym*w+x]
+			tr := height[ym*w+xp]
+			l := height[y*w+xm]
+			r := height[y*w+xp]
+			bl := height[yp*w+xm]
+			b := height[yp*w+x]
+			br := height[yp*w+xp]
 
 			dx := (tr + 2.0*r + br) - (tl + 2.0*l + bl)
 			dy := (bl + 2.0*b + br) - (tl + 2.0*t + tr)
@@ -855,23 +862,23 @@ func tbrbwBuildNormalMap(height []float64, size int, strength float64) *image.NR
 }
 
 // tbrbwBuildAOMap combines geometric crevice/shadow bias with periodic multi-ring heightfield horizon occlusion.
-func tbrbwBuildAOMap(height, aoBias []float64, size int) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+func tbrbwBuildAOMap(height, aoBias []float64, w, h int) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{2, 2}, {-2, 2}, {2, -2}, {-2, -2},
 	}
 
 	var sumAO float64
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := height[idx]
 			occ := 0.0
 			for _, off := range offsets {
-				nx := (x + off[0] + size) % size
-				ny := (y + off[1] + size) % size
-				diff := height[ny*size+nx] - hc
+				nx := (x + off[0] + w) % w
+				ny := (y + off[1] + h) % h
+				diff := height[ny*w+nx] - hc
 				if diff > 0 {
 					occ += diff
 				}
@@ -883,7 +890,7 @@ func tbrbwBuildAOMap(height, aoBias []float64, size int) (*image.NRGBA, float64)
 			img.SetNRGBA(x, y, color.NRGBA{R: b, G: b, B: b, A: 255})
 		}
 	}
-	return img, sumAO / float64(size*size)
+	return img, sumAO / float64(w*h)
 }
 
 func tbrbwSeamlessEdgeDiff(img *image.NRGBA) float64 {

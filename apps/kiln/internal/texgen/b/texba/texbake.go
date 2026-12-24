@@ -54,7 +54,6 @@ type texbakeResult struct {
 func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		materialRaw    string
-		size           int
 		scale          int
 		wear           float64
 		normalStrength float64
@@ -66,8 +65,8 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&materialRaw, "material", string(mediasprite.DefaultPBRMaterial),
 		fmt.Sprintf("PBR material `preset`: %s", strings.Join(mediasprite.PBRMaterials(), ", ")))
-	fs.IntVar(&size, "size", mediasprite.DefaultPBRSize,
-		fmt.Sprintf("square texture resolution in `pixels` (%d-%d)", mediasprite.MinPBRSize, mediasprite.MaxPBRSize))
+	// Square only: mediasprite.BakePBRMaterial, shared with the solidify swatches and scene assembly, takes one side.
+	size := clikit.SquareSizeVar(fs, mediasprite.DefaultPBRSize, mediasprite.MinPBRSize, mediasprite.MaxPBRSize)
 	fs.IntVar(&scale, "scale", mediasprite.DefaultPBRScale,
 		fmt.Sprintf("integer tiling repeat `count` (%d-%d)", mediasprite.MinPBRScale, mediasprite.MaxPBRScale))
 	fs.Float64Var(&wear, "wear", mediasprite.DefaultPBRWear, "weathering, grime and roughness boost `amount` (0-1)")
@@ -104,8 +103,8 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if strings.TrimSpace(outDir) == "" {
 			return clikit.Usagef("gen tex bake needs -out-dir <dir> (or -list)")
 		}
-		if size < mediasprite.MinPBRSize || size > mediasprite.MaxPBRSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", mediasprite.MinPBRSize, mediasprite.MaxPBRSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if scale < mediasprite.MinPBRScale || scale > mediasprite.MaxPBRScale {
 			return clikit.Usagef("-scale must be between %d and %d, got %d", mediasprite.MinPBRScale, mediasprite.MaxPBRScale, scale)
@@ -124,7 +123,7 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		res, err := mediasprite.BakePBRMaterial(mediasprite.PBRBakeOptions{
 			Material:       mat,
-			Size:           size,
+			Size:           size.W,
 			Scale:          scale,
 			Wear:           wear,
 			NormalStrength: normalStrength,

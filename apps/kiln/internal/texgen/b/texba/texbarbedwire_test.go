@@ -180,7 +180,8 @@ func TestTexBarbedWireDeterminism(t *testing.T) {
 func TestTexBarbedWireWearAndTintVariations(t *testing.T) {
 	lowWear, err := tbrbwSynthesize(tbrbwOptions{
 		Style:  "twisted",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   0.0,
 		Seed:   7,
@@ -190,7 +191,8 @@ func TestTexBarbedWireWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tbrbwSynthesize(tbrbwOptions{
 		Style:  "twisted",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   1.0,
 		Seed:   7,
@@ -208,7 +210,8 @@ func TestTexBarbedWireWearAndTintVariations(t *testing.T) {
 
 	tintedRed, err := tbrbwSynthesize(tbrbwOptions{
 		Style:  "razor",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 2,
 		Tint:   "#CC3322",
 		Wear:   0.2,

@@ -39,7 +39,8 @@ var TexbasaltcolumnCommand = &clikit.Command{
 type tbsclOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -53,7 +54,8 @@ type tbsclReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -115,7 +117,6 @@ func tbsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -125,7 +126,7 @@ func tbsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tbsclDefaultStyle, "basalt column `style` ("+strings.Join(tbsclStyles, ", ")+")")
-	fs.IntVar(&size, "size", tbsclDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tbsclMinSize, tbsclMaxSize))
+	size := clikit.SizeVar(fs, tbsclDefaultSize, tbsclMinSize, tbsclMaxSize)
 	fs.IntVar(&repeat, "repeat", tbsclDefaultRepeat, fmt.Sprintf("hexagonal column `repeat` count per tile axis (%d..%d)", tbsclMinRepeat, tbsclMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex base basalt color override")
 	fs.Float64Var(&wear, "wear", tbsclDefaultWear, fmt.Sprintf("weathering, edge chipping, and surface wear `intensity` (%g..%g)", tbsclMinWear, tbsclMaxWear))
@@ -145,7 +146,7 @@ func tbsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tbsclCheckIntRange("size", size, tbsclMinSize, tbsclMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tbsclCheckIntRange("repeat", repeat, tbsclMinRepeat, tbsclMaxRepeat); err != nil {
@@ -165,7 +166,8 @@ func tbsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tbsclOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -183,7 +185,7 @@ func tbsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -449,9 +451,10 @@ func tbsclEvalVoronoi(u, v float64, nx, ny int, cells []tbsclCell) tbsclVoronoiH
 }
 
 func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
-	size := opts.Size
-	if size < tbsclMinSize || size > tbsclMaxSize {
-		return tbsclMaps{}, fmt.Errorf("size %d out of range [%d..%d]", size, tbsclMinSize, tbsclMaxSize)
+	// sizeW and sizeH, not w and h: the pixel loops below use h for the height sample.
+	sizeW, sizeH := opts.Width, opts.Height
+	if sizeW < tbsclMinSize || sizeW > tbsclMaxSize || sizeH < tbsclMinSize || sizeH > tbsclMaxSize {
+		return tbsclMaps{}, fmt.Errorf("size %dx%d out of range [%d..%d]", sizeW, sizeH, tbsclMinSize, tbsclMaxSize)
 	}
 
 	hasTint := false
@@ -471,14 +474,15 @@ func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
 	scaleF := float64(opts.Repeat)
 	wear := tbsclClamp01(opts.Wear)
 
-	total := size * size
+	total := sizeW * sizeH
 	heights := make([]float64, total)
 	roughVals := make([]float64, total)
 	jointMasks := make([]float64, total)
 	stepOccs := make([]float64, total)
 	albedoBuf := make([]tbsclRGB, total)
 
-	invSize := 1.0 / float64(size)
+	invW := 1.0 / float64(sizeW)
+	invH := 1.0 / float64(sizeH)
 	warpAmp := (0.0065 + 0.0055*wear) / scaleF
 	if opts.Style == "coastal" {
 		warpAmp *= 1.15
@@ -501,10 +505,10 @@ func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
 		normalStrength = 7.4
 	}
 
-	for y := 0; y < size; y++ {
-		v := (float64(y) + 0.5) * invSize
-		for x := 0; x < size; x++ {
-			u := (float64(x) + 0.5) * invSize
+	for y := 0; y < sizeH; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < sizeW; x++ {
+			u := (float64(x) + 0.5) * invW
 
 			// Organic periodic domain warp for stony fracture boundaries.
 			warpFreq := tbsclMaxInt(4, opts.Repeat*2)
@@ -692,7 +696,7 @@ func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
 				rough = tbsclLerp(rough, 0.20+0.08*(1.0-magmaPulse), tbsclSmoothstep(0.25, 0.80, heatGlow))
 			}
 
-			idx := y*size + x
+			idx := y*sizeW + x
 			heights[idx] = h
 			roughVals[idx] = tbsclClamp01(rough)
 			jointMasks[idx] = jointMask
@@ -702,7 +706,7 @@ func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
 	}
 
 	// Build output images.
-	rect := image.Rect(0, 0, size, size)
+	rect := image.Rect(0, 0, sizeW, sizeH)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
@@ -710,8 +714,8 @@ func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
 	heightImg := image.NewNRGBA(rect)
 
 	// AO sampling offsets (periodic multi-ring cavity occlusion).
-	r1 := tbsclMaxInt(1, size/128)
-	r2 := tbsclMaxInt(2, size/48)
+	r1 := tbsclMaxInt(1, min(sizeW, sizeH)/128)
+	r2 := tbsclMaxInt(2, min(sizeW, sizeH)/48)
 	aoOffsets := [][2]int{
 		{r1, 0}, {-r1, 0}, {0, r1}, {0, -r1},
 		{r1, r1}, {-r1, r1}, {r1, -r1}, {-r1, -r1},
@@ -720,13 +724,13 @@ func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
 
 	var sumLuma, sumLuma2, sumHeight, sumRough, sumAO float64
 
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
-			idx := y*size + x
+	for y := 0; y < sizeH; y++ {
+		ym := (y - 1 + sizeH) % sizeH
+		yp := (y + 1) % sizeH
+		for x := 0; x < sizeW; x++ {
+			xm := (x - 1 + sizeW) % sizeW
+			xp := (x + 1) % sizeW
+			idx := y*sizeW + x
 
 			// Albedo.
 			c := albedoBuf[idx]
@@ -753,14 +757,14 @@ func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
 			sumRough += rv
 
 			// Tangent-space normal via periodic 3x3 Sobel filter on heightfield.
-			tl := heights[ym*size+xm]
-			tc := heights[ym*size+x]
-			tr := heights[ym*size+xp]
-			ml := heights[y*size+xm]
-			mr := heights[y*size+xp]
-			bl := heights[yp*size+xm]
-			bc := heights[yp*size+x]
-			br := heights[yp*size+xp]
+			tl := heights[ym*sizeW+xm]
+			tc := heights[ym*sizeW+x]
+			tr := heights[ym*sizeW+xp]
+			ml := heights[y*sizeW+xm]
+			mr := heights[y*sizeW+xp]
+			bl := heights[yp*sizeW+xm]
+			bc := heights[yp*sizeW+x]
+			br := heights[yp*sizeW+xp]
 
 			dhdx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dhdy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
@@ -783,9 +787,9 @@ func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
 			// Ambient occlusion from horizon height cavity + analytical joint crevice + step walls.
 			occ := 0.0
 			for _, off := range aoOffsets {
-				ox := (x + off[0] + size) % size
-				oy := (y + off[1] + size) % size
-				diff := heights[oy*size+ox] - h
+				ox := (x + off[0] + sizeW) % sizeW
+				oy := (y + off[1] + sizeH) % sizeH
+				diff := heights[oy*sizeW+ox] - h
 				if diff > 0 {
 					occ += diff
 				}
@@ -807,7 +811,7 @@ func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
 	}
 
 	report := tbsclReport{
-		Size:             size,
+		Resolution:       [2]int{sizeW, sizeH},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -819,6 +823,9 @@ func tbsclSynthesize(opts tbsclOptions) (tbsclMaps, error) {
 		MeanRoughness:    tbsclRound4(sumRough / n),
 		MeanAO:           tbsclRound4(sumAO / n),
 		SeamlessEdgeDiff: tbsclRound4(tbsclComputeSeamlessDiff(albedoImg)),
+	}
+	if sizeW == sizeH {
+		report.Size = sizeW
 	}
 
 	return tbsclMaps{

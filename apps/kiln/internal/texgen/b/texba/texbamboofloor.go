@@ -54,7 +54,8 @@ type tbmbpResult struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
 	Wear             float64 `json:"wear"`
@@ -67,7 +68,8 @@ type tbmbpResult struct {
 
 type tbmbpOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	TintRGB tbmbpRGB
@@ -113,7 +115,6 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -123,7 +124,7 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix`, PNG path, or directory for PBR maps (required)")
 	fs.StringVar(&style, "style", tbmbpDefaultStyle, "bamboo flooring `style` ("+strings.Join(tbmbpStyles, ", ")+")")
-	fs.IntVar(&size, "size", tbmbpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tbmbpMinSize, tbmbpMaxSize))
+	size := clikit.SizeVar(fs, tbmbpDefaultSize, tbmbpMinSize, tbmbpMaxSize)
 	fs.IntVar(&repeat, "repeat", tbmbpDefaultRepeat, fmt.Sprintf("bamboo plank, parquet block, or weave `repeats` per tile (%d..%d)", tbmbpMinRepeat, tbmbpMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional base color `tint` (#RRGGBB or named: natural, honey, carbonized, espresso, blonde, sage, amber, walnut)")
 	fs.Float64Var(&wear, "wear", tbmbpDefaultWear, "surface scuffing, varnish dulling, and seam grime `intensity` (0..1)")
@@ -144,8 +145,8 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tbmbpStyles, ", "), style)
 		}
 
-		if size < tbmbpMinSize || size > tbmbpMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tbmbpMinSize, tbmbpMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tbmbpMinRepeat || repeat > tbmbpMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tbmbpMinRepeat, tbmbpMaxRepeat, repeat)
@@ -161,7 +162,8 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tbmbpOptions{
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    tintNorm,
 			TintRGB: tintRGB,
@@ -202,7 +204,7 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.ao,
 			Height:           paths.height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             reportTint,
 			Wear:             opts.Wear,
@@ -212,9 +214,12 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           maps.MeanAO,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, reportTint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, reportTint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -283,8 +288,8 @@ func tbmbpResolvePaths(outPrefix string) tbmbpOutputPaths {
 }
 
 func tbmbpSynthesize(opts tbmbpOptions) tbmbpMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]tbmbpRGB, total)
@@ -295,10 +300,10 @@ func tbmbpSynthesize(opts tbmbpOptions) tbmbpMaps {
 
 	seedU := uint64(opts.Seed)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 			var smp tbmbpSample
 			switch opts.Style {
 			case "parquet":
@@ -308,7 +313,7 @@ func tbmbpSynthesize(opts tbmbpOptions) tbmbpMaps {
 			default:
 				smp = tbmbpEvalPlank(u, v, opts, seedU)
 			}
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = tbmbpClamp01(smp.height)
 			albedoBuf[idx] = smp.albedo
 			roughBuf[idx] = tbmbpClamp01(smp.roughness)
@@ -318,11 +323,11 @@ func tbmbpSynthesize(opts tbmbpOptions) tbmbpMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.6
 	switch opts.Style {
@@ -331,34 +336,33 @@ func tbmbpSynthesize(opts tbmbpOptions) tbmbpMaps {
 	case "woven":
 		normalStrength = 3.2
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.85)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.85)
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic 3x3 Sobel filter preserves seamless normal continuity across tile borders.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + microNXBuf[idx]
 			ny := -dy + microNYBuf[idx]
