@@ -267,8 +267,8 @@ func TestMeshCryoTubeCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "cryotube", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "cryotube", "-depth", "-0.5", "-o", outPath},
 		{"gen", "mesh", "cryotube", "-height", "-2", "-o", outPath},
-		{"gen", "mesh", "cryotube", "-tiers", "0", "-o", outPath},
-		{"gen", "mesh", "cryotube", "-tiers", "4", "-o", outPath},
+		{"gen", "mesh", "cryotube", "-style", "rack", "-o", outPath},
+		{"gen", "mesh", "cryotube", "-tiers", "2", "-o", outPath},
 	}
 
 	for _, args := range cases {
