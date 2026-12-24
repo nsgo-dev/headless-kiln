@@ -134,6 +134,41 @@ func BoneMap(doc *gltf.Document, rig *anim3d.Rig, m *anim3d.BoneMap, which strin
 	return m, nil
 }
 
+// ProfileBoneMap is BoneMap for the bone profile p, the humanoid, the quadruped or a custom one: m checked against p's roles and its bones against the rig, or, when m is nil, the map anim3d.GuessProfileBoneMap guesses for p from the rig's bone names (InferredBoneMap's for the humanoid profile).
+func ProfileBoneMap(doc *gltf.Document, rig *anim3d.Rig, m *anim3d.BoneMap, p anim3d.BoneProfile, which string) (*anim3d.BoneMap, error) {
+	if m == nil {
+		if p.Name == anim3d.ProfileHumanoid {
+			m = InferredBoneMap(doc, rig)
+		} else {
+			g, _ := anim3d.GuessProfileBoneMap(p, RigBones(rig))
+			m = &g
+		}
+	}
+	if m.Profile != p.Name {
+		return nil, fmt.Errorf("%s bone map: profile %q, where the other map's is %q; both maps need one profile", which, m.Profile, p.Name)
+	}
+	roles := make([]string, len(p.Roles))
+	for i, r := range p.Roles {
+		roles[i] = r.Name
+	}
+	for _, role := range slices.Sorted(maps.Keys(m.Bones)) {
+		if !slices.Contains(roles, role) {
+			return nil, fmt.Errorf("%s bone map: unknown %s role %q (want one of %v)", which, p.Name, role, roles)
+		}
+		if _, ok := rig.BoneIndex(m.Bones[role]); !ok {
+			return nil, fmt.Errorf("%s bone map: role %s names bone %q, which the %s model does not have", which, role, m.Bones[role], which)
+		}
+	}
+	for _, chain := range slices.Sorted(maps.Keys(m.Chains)) {
+		for _, b := range m.Chains[chain] {
+			if _, ok := rig.BoneIndex(b); !ok {
+				return nil, fmt.Errorf("%s bone map: chain %s names bone %q, which the %s model does not have", which, chain, b, which)
+			}
+		}
+	}
+	return m, nil
+}
+
 // retargetSource is the rig and clips Retarget reads: a glTF document's, or a BVH file's one motion.
 type RetargetSource struct {
 	Doc   *gltf.Document `json:"-" yaml:"-" xml:"-"`

@@ -600,7 +600,7 @@ func SetExtrasString(obj map[string]json.RawMessage, key, value string) error {
 	return nil
 }
 
-// setColliderPhysics writes the surface's friction and restitution into extras.collider, turning the shorthand forms ("box", true) into the object form that means the same.
+// setColliderPhysics writes the surface's name, friction and restitution into extras.collider, which NSGo Game gives the node's part of a body, turning the shorthand forms ("box", true) into the object form that means the same.
 func setColliderPhysics(obj map[string]json.RawMessage, s SurfaceType) error {
 	extras := map[string]json.RawMessage{}
 	if raw := bytes.TrimSpace(obj["extras"]); len(raw) > 0 {
@@ -621,6 +621,7 @@ func setColliderPhysics(obj map[string]json.RawMessage, s SurfaceType) error {
 	default:
 		return fmt.Errorf("extras.collider %s is not a collider", raw)
 	}
+	col["surface"], _ = json.Marshal(s.Name)
 	col["friction"], _ = json.Marshal(s.Friction)
 	col["restitution"], _ = json.Marshal(s.Restitution)
 	var err error

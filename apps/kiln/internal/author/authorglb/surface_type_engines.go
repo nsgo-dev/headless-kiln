@@ -139,7 +139,7 @@ func writeSurfaceEngines(rep *SurfaceTypeReport, types []SurfaceType, opts Surfa
 			}); err != nil {
 				return err
 			}
-			rep.Notes = append(rep.Notes, "nsgo: NSGo Game has no surface tag, so the tag stays in extras.kiln_surface and "+stem+"_surfaces.json; collision nodes carry friction and restitution in extras.collider")
+			rep.Notes = append(rep.Notes, "nsgo: collision nodes carry their surface, friction and restitution in extras.collider, which NSGo Game gives each node's part of a body; materials keep theirs in extras.kiln_surface and "+stem+"_surfaces.json")
 			if opts.Scene != "" {
 				if err := applySurfaceSceneFile(rep, opts, filepath.Join(dir, rep.Dominant+".physics.yaml")); err != nil {
 					return err
@@ -150,7 +150,7 @@ func writeSurfaceEngines(rep *SurfaceTypeReport, types []SurfaceType, opts Surfa
 	return nil
 }
 
-// applySurfaceSceneFile gives the objects of opts.Scene that place the model the physics material physFile, the model's dominant surface: a scene object has one body for all its collider nodes, and NSGo Game builds it from body3d rather than the nodes' extras.collider (https://github.com/nsgo-dev/nsgo-game/issues/4092).
+// applySurfaceSceneFile gives the bodies of the objects of opts.Scene that place the model the physics material physFile, the model's dominant surface, for the parts of a body that do not come from collider nodes carrying their own: a collider3d shape of its own, or nodes NSGo Game does not read as colliders.
 func applySurfaceSceneFile(rep *SurfaceTypeReport, opts SurfaceTypeOptions, physFile string) error {
 	raw, err := os.ReadFile(opts.Scene)
 	if err != nil {

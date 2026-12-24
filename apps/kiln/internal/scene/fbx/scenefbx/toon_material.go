@@ -25,14 +25,14 @@ const ToonExtrasKey = "kilnToon"
 // extMToon is the VRM 1.0 toon material extension, which Kiln writes beside the extras so VRM and MToon renderers draw the same look.
 const ExtMToon = "VRMC_materials_mtoon"
 
-// ToonLook is the cel shading of one glTF material, in the terms of an NSGo Game material file's shading: toon, toon and outline blocks. Ramp and RimColor go beyond what NSGo Game's toon shading draws: Kiln keeps them in the extras and writes them into VRMC_materials_mtoon, so MToon renderers draw them now and NSGo Game can read them once it can.
+// ToonLook is the cel shading of one glTF material, in the terms of an NSGo Game material file's shading: toon, toon and outline blocks. Ramp goes beyond what NSGo Game's toon shading draws, its ramp starting at the terminator: Kiln keeps it in the extras and writes it into VRMC_materials_mtoon, so MToon renderers draw it.
 type ToonLook struct {
 	// Part names what the material covers, such as face, skin, hair or cloth.
 	Part    string       `json:"part,omitempty"`
 	Toon    ToonBands    `json:"toon"`
 	Outline *ToonOutline `json:"outline,omitempty"`
 	Ramp    *ToonRamp    `json:"ramp,omitempty"`
-	// RimColor is the sRGB colour of the rim light, as #rrggbb, at the strength Toon.Rim gives it; NSGo Game's rim is white.
+	// RimColor is the sRGB colour of the rim light, as #rrggbb, at the strength Toon.Rim gives it; empty is white.
 	RimColor string `json:"rimColor,omitempty"`
 	// OutlineMask, when set, says the outline's width varies over the material by its vertex colour's alpha.
 	OutlineMask *ToonOutlineMask `json:"outlineMask,omitempty"`
@@ -105,6 +105,9 @@ func (l ToonLook) Apply(m *scenemodel.Material) {
 	}
 	if c, ok := linearRGB(l.Toon.ShadowColor); ok {
 		m.Toon.ShadowColor = math3d.Vec3{X: c[0], Y: c[1], Z: c[2]}
+	}
+	if c, ok := linearRGB(l.RimColor); ok {
+		m.Toon.CelRimColor = math3d.Vec3{X: c[0], Y: c[1], Z: c[2]}
 	}
 	if c, ok := linearRGB(l.Toon.Specular); ok {
 		m.Toon.Specular = math3d.Vec3{X: c[0], Y: c[1], Z: c[2]}
@@ -191,7 +194,7 @@ func HasToonMaterials(doc *gltf.Document) bool {
 
 // ApplyModelToon gives the parts of every model object that names no material file the ToonLook their glTF material's extras carry, and returns how many parts took one. A material file, laid over the model or replacing its materials, is the scene's own choice and wins.
 //
-// NSGo Game's own glTF loader reads neither these extras nor VRMC_materials_mtoon yet (https://github.com/nsgo-dev/nsgo-game/issues/3904), so a game loading the file draws one look per object; until it does, the looks hold inside Kiln and in MToon renderers.
+// NSGo Game's own glTF loader reads VRMC_materials_mtoon but not these extras, mapping MToon's two tones to two bands (mtoonToToonShading, pkg/scenemodel/build.go:3522), so a game loading the file draws each material's MToon approximation, without the look's bands, highlight and face shadow; the looks hold in full inside Kiln.
 func ApplyModelToon(b *scenemodel.Built, doc *sceneformat.SceneDoc) int {
 	withMaterial := map[string]bool{}
 	modelNode := map[string]string{}
@@ -271,6 +274,9 @@ func ToonLookOfMaterial(m scenemodel.Material) ToonLook {
 	}
 	if sc := m.Toon.ShadowColor; sc != (math3d.Vec3{}) {
 		l.Toon.ShadowColor = SrgbHex(sc.X, sc.Y, sc.Z)
+	}
+	if rc := m.Toon.CelRimColor; rc != (math3d.Vec3{}) {
+		l.RimColor = SrgbHex(rc.X, rc.Y, rc.Z)
 	}
 	if sp := m.Toon.Specular; sp != (math3d.Vec3{}) {
 		l.Toon.Specular = SrgbHex(sp.X, sp.Y, sp.Z)

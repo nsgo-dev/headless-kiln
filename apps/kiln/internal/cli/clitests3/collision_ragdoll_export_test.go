@@ -298,16 +298,29 @@ func TestCollisionRagdollExportNSGoFalls(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		limbs := 0
-		for id, j := range ph.Joints {
-			if strings.HasPrefix(id, "joint_") {
-				limbs++
-			} else if s, ok := j.(*physics3d.SixDOFJoint); !ok || s.CollideConnected {
-				t.Errorf("%s is a %T, want a sixDof joint that keeps its bodies from colliding", id, j)
+		for id := range ph.Joints {
+			if !strings.HasPrefix(id, "joint_") {
+				t.Errorf("%s is a joint that joins no bones", id)
 			}
 		}
-		if len(ph.Bodies) != len(rag.Bodies) || limbs != len(rag.Joints) {
-			t.Fatalf("physics has %d bodies and %d limb joints, want %d and %d", len(ph.Bodies), limbs, len(rag.Bodies), len(rag.Joints))
+		if len(ph.Bodies) != len(rag.Bodies) || len(ph.Joints) != len(rag.Joints) {
+			t.Fatalf("physics has %d bodies and %d joints, want %d and %d", len(ph.Bodies), len(ph.Joints), len(rag.Bodies), len(rag.Joints))
+		}
+		// The bodies that touch at rest without a joint between them never collide: each pair is a collisionIgnore3d object.
+		ignored := map[[2]*physics3d.Body]bool{}
+		for _, o := range doc.Layers[0].Objects {
+			c, ok := o.Components[sceneformat.CollisionIgnore3DComponentName].(map[string]any)
+			if !ok {
+				continue
+			}
+			a, b := ph.Bodies[c["bodyA"].(string)], ph.Bodies[c["bodyB"].(string)]
+			if a == nil || b == nil {
+				t.Fatalf("%s ignores %v and %v, not two bodies", o.ID, c["bodyA"], c["bodyB"])
+			}
+			ignored[[2]*physics3d.Body{a, b}], ignored[[2]*physics3d.Body{b, a}] = true, true
+		}
+		if len(ignored) == 0 {
+			t.Fatal("the scene lists no body pairs that never collide")
 		}
 		// The joints keep the YAML's limits.
 		for _, j := range rag.Joints {
@@ -318,11 +331,14 @@ func TestCollisionRagdollExportNSGoFalls(t *testing.T) {
 					t.Errorf("%s hinge [%g, %g] deg, want %s [%g, %g]", j.Child, float64(pj.MinAngle)*deg, float64(pj.MaxAngle)*deg, j.Type, lo, hi)
 				}
 			case *physics3d.SwingTwistJoint:
-				sw := []float64{float64(pj.SwingMax1) * deg, float64(pj.SwingMax2) * deg}
-				slices.Sort(sw)
-				want := []float64{min(j.Swing1Deg, j.Swing2Deg), max(j.Swing1Deg, j.Swing2Deg)}
-				if j.Type != collision.JointConeTwist || !pj.EnableSwingLimits || !pj.EnableTwistLimits || math.Abs(sw[0]-want[0]) > 1e-3 || math.Abs(sw[1]-want[1]) > 1e-3 || math.Abs(float64(pj.MinTwist)*deg-j.TwistMinDeg) > 1e-3 || math.Abs(float64(pj.MaxTwist)*deg-j.TwistMaxDeg) > 1e-3 {
+				// swing1 limits rotation around the shared swing axis, the joint's plane axis.
+				if j.Type != collision.JointConeTwist || !pj.EnableSwingLimits || !pj.EnableTwistLimits || math.Abs(float64(pj.SwingMax1)*deg-j.Swing1Deg) > 1e-3 || math.Abs(float64(pj.SwingMax2)*deg-j.Swing2Deg) > 1e-3 || math.Abs(float64(pj.MinTwist)*deg-j.TwistMinDeg) > 1e-3 || math.Abs(float64(pj.MaxTwist)*deg-j.TwistMaxDeg) > 1e-3 {
 					t.Errorf("%s swing-twist %+v, want %s %g/%g twist [%g, %g]", j.Child, pj, j.Type, j.Swing1Deg, j.Swing2Deg, j.TwistMinDeg, j.TwistMaxDeg)
+				}
+				plane := pj.BodyA.Rot.RotateVec(pj.PlaneAxisA)
+				want := authormeshislands.RagdollSwingAxis(rv3(j.Axis).Norm())
+				if d := (cadcore.Vec3{X: float64(plane.X), Y: float64(plane.Y), Z: float64(plane.Z)}).Sub(want).Len(); d > 1e-4 {
+					t.Errorf("%s plane axis %v, want the swing axis %v", j.Child, plane, want)
 				}
 			default:
 				t.Fatalf("joint_%s is %T", j.Child, pj)
@@ -344,6 +360,11 @@ func TestCollisionRagdollExportNSGoFalls(t *testing.T) {
 		var worst string
 		for frame := range 180 {
 			ph.Step(time.Second / 60)
+			for _, c := range ph.World.ActiveContacts() {
+				if ignored[[2]*physics3d.Body{c.BodyA, c.BodyB}] {
+					t.Fatalf("frame %d: two bodies listed as never colliding touch", frame)
+				}
+			}
 			for name, b := range ph.Bodies {
 				for _, v := range []float32{b.Pos.X, b.Pos.Y, b.Pos.Z, b.Rot.X, b.Rot.Y, b.Rot.Z, b.Rot.W} {
 					if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {

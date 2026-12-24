@@ -288,12 +288,10 @@ func ragdollUnrealLimits(e authorcore.RagdollEngine, t, s1 cadcore.Vec3, tmin, t
 	return l
 }
 
-// ragdollNSGoScene writes rag as an NSGo Game scene in Kiln's model space: a dynamic body per bone, turned and placed as its fitted collider, and a joint per bone at its anchor, a hinge within its bend range or a swing-twist within its twist range and swing ellipse. Joined bodies never collide, and nor do the ignore pairs, each joined by a sixDof joint with every axis free, since a scene has no other way to keep two bodies from colliding without project collision layers (https://github.com/nsgo-dev/nsgo-game/issues/4090).
+// ragdollNSGoScene writes rag as an NSGo Game scene in Kiln's model space: a dynamic body per bone, turned and placed as its fitted collider, and a joint per bone at its anchor, a hinge within its bend range or a swing-twist within its twist range and swing ellipse. Joined bodies never collide, and nor do the ignore pairs, each listed by a collisionIgnore3d object of its own.
 func ragdollNSGoScene(name string, rag *collision.Ragdoll, ignore [][2]string) ([]byte, error) {
-	bodyRot := make(map[string][4]float64, len(rag.Bodies))
 	objs := make([]sceneformat.ObjectDoc, 0, len(rag.Bodies)+len(rag.Joints))
 	for _, b := range rag.Bodies {
-		bodyRot[b.Bone] = b.Rotation
 		rx, ry, rz := rqEulerXYZ(b.Rotation)
 		col := map[string]any{"version": sceneformat.PhysicsComponentVersion, "shape": string(b.Shape)}
 		switch b.Shape {
@@ -342,14 +340,11 @@ func ragdollNSGoScene(name string, rag *collision.Ragdoll, ignore [][2]string) (
 			joint["min"] = tmin * rad
 			joint["max"] = tmax * rad
 		} else {
+			// The joint object is unturned, so its plane axis is the swing axis in world space, which swing1 limits rotation around and swing2 rotation around the twist axis crossed with it.
 			joint["kind"] = "swingTwist"
-			// joint3d cannot name the swing1 axis: the joint takes its plane axis from the twist axis in the parent body's frame, so each swing goes to the plane axis nearer the one it limits (https://github.com/nsgo-dev/nsgo-game/issues/4089).
-			a1, a2 := sw1, sw2
-			if p1 := ragdollNSGoPlaneAxis(bodyRot[j.Parent], t); math.Abs(p1.Dot(s1)) < math.Abs(p1.Dot(t.Cross(s1))) {
-				a1, a2 = sw2, sw1
-			}
-			joint["swingMin1"], joint["swingMax1"] = -a1*rad, a1*rad
-			joint["swingMin2"], joint["swingMax2"] = -a2*rad, a2*rad
+			joint["planeX"], joint["planeY"], joint["planeZ"] = authormeshchest.R6(s1.X), authormeshchest.R6(s1.Y), authormeshchest.R6(s1.Z)
+			joint["swingMin1"], joint["swingMax1"] = -sw1*rad, sw1*rad
+			joint["swingMin2"], joint["swingMax2"] = -sw2*rad, sw2*rad
 			joint["minTwist"], joint["maxTwist"] = tmin*rad, tmax*rad
 		}
 		objs = append(objs, sceneformat.ObjectDoc{
@@ -363,9 +358,8 @@ func ragdollNSGoScene(name string, rag *collision.Ragdoll, ignore [][2]string) (
 	for _, p := range ignore {
 		objs = append(objs, sceneformat.ObjectDoc{
 			ID: "nocollide_" + p[0] + "_" + p[1],
-			Components: map[string]any{sceneformat.Joint3DComponentName: map[string]any{
+			Components: map[string]any{sceneformat.CollisionIgnore3DComponentName: map[string]any{
 				"version": sceneformat.PhysicsComponentVersion,
-				"kind":    "sixDof",
 				"bodyA":   p[0],
 				"bodyB":   p[1],
 			}},
@@ -384,16 +378,6 @@ func ragdollNSGoScene(name string, rag *collision.Ragdoll, ignore [][2]string) (
 		return nil, fmt.Errorf("ragdoll export: encode %s.ragdoll.scene.yaml: %w", name, err)
 	}
 	return data, nil
-}
-
-// ragdollNSGoPlaneAxis returns, in world space, the plane axis physics3d.NewSwingTwistJoint completes for twist axis t on a parent body turned by rot: t in the body's frame crossed with +X, or with +Y when t runs within about 25 degrees of X.
-func ragdollNSGoPlaneAxis(rot [4]float64, t cadcore.Vec3) cadcore.Vec3 {
-	tl := rqRotate(rqConj(rot), t)
-	ref := cadcore.Vec3{X: 1}
-	if math.Abs(tl.X) >= 0.9 {
-		ref = cadcore.Vec3{Y: 1}
-	}
-	return rqRotate(rot, tl.Cross(ref).Norm())
 }
 
 // rqMul returns the product a*b of quaternions x, y, z, w: b turned by a.

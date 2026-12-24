@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/physics3d/physics3dgltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"go.yaml.in/yaml/v3"
@@ -174,11 +175,51 @@ func TestSurfaceTypeColliders(t *testing.T) {
 				s = st
 			}
 		}
-		if !info.HasFriction || info.Friction != float32(s.Friction) || !info.HasRestitution || info.Restitution != float32(s.Restitution) {
-			t.Errorf("%s: friction %v/%t restitution %v/%t, want %s's %v and %v", c.Name, info.Friction, info.HasFriction, info.Restitution, info.HasRestitution, s.Name, s.Friction, s.Restitution)
+		if !info.HasFriction || info.Friction != float32(s.Friction) || !info.HasRestitution || info.Restitution != float32(s.Restitution) || info.Surface != s.Name {
+			t.Errorf("%s: surface %q friction %v/%t restitution %v/%t, want %s's %v and %v", c.Name, info.Surface, info.Friction, info.HasFriction, info.Restitution, info.HasRestitution, s.Name, s.Friction, s.Restitution)
 		}
 		if c.Name == "Ground-boxcolonly" && (info.Kind != gltf.ColliderBox || info.Draw) {
 			t.Errorf("Ground-boxcolonly: kind %s draw %t, want a collision-only box", info.Kind, info.Draw)
+		}
+	}
+
+	// A body built from the box collider gives its part the surface's friction and restitution, named by the surface. The fixture's meshes have no positions, so only the box, sized from nothing in the file, makes a part.
+	glb, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes, err := doc.ColliderNodes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	surfaces := map[string]SurfaceType{}
+	for _, st := range BuiltinSurfaceTypes() {
+		surfaces[st.Name] = st
+	}
+	if len(nodes) != 3 {
+		t.Fatalf("the scene has %d NSGo Game colliders, want 3", len(nodes))
+	}
+	for _, nc := range nodes {
+		if nc.Kind != gltf.ColliderBox {
+			continue
+		}
+		shape := physics3dgltf.BuildBodyShape(doc, []gltf.NodeCollider{nc}, physics3dgltf.BodyShapeOptions{ConcaveAsHull: true})
+		if len(shape.Children) != 1 {
+			t.Errorf("%s: %d parts, want 1", nc.NodeName, len(shape.Children))
+			continue
+		}
+		m := shape.Children[0].Material
+		if m == nil {
+			t.Errorf("%s: its part has no material of its own", nc.NodeName)
+			continue
+		}
+		st, ok := surfaces[m.Name]
+		if !ok || m.Friction != float32(st.Friction) || m.Restitution != float32(st.Restitution) {
+			t.Errorf("%s: part material %+v, want its surface's", nc.NodeName, *m)
 		}
 	}
 }

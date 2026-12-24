@@ -19,7 +19,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// mtlxScene is the cube drawn five times with an opaque textured PBR paint, a clear-coated anisotropic lacquer, a sheen velvet, a transmissive glass with a volume and an alpha-masked leaf material.
+// mtlxScene is the cube drawn five times with an opaque textured PBR paint, a clear-coated anisotropic lacquer with coat maps and a specular lobe, a sheen velvet, a transmissive glass with a volume and an alpha-masked leaf material.
 func mtlxScene() (*scenemodel.Built, map[uint32]string) {
 	paint := scenemodel.Material{
 		BaseColor: math3d.Vec4{X: 0.8, Y: 0.2, Z: 0.1, W: 1}, Metallic: 0.3, Roughness: 0.6,
@@ -31,6 +31,9 @@ func mtlxScene() (*scenemodel.Built, map[uint32]string) {
 	lacquer := scenemodel.Material{
 		BaseColor: math3d.Vec4{X: 0.1, Y: 0.2, Z: 0.7, W: 1}, Roughness: 0.4,
 		Clearcoat: 0.8, ClearcoatRoughness: 0.1, Anisotropy: render3d.AnisotropyFeature{Strength: 0.5, Rotation: 0.25},
+		ClearcoatTexture: solidTexture("coat"), ClearcoatNormalTexture: solidTexture("coatnormal"), ClearcoatNormalScale: 0.5,
+		Specular:             scenemodel.MaterialSpecular{Enabled: true, Factor: 0.7, Color: math3d.Vec3{X: 1, Y: 0.5, Z: 0.25}},
+		SpecularColorTexture: solidTexture("speccolor"),
 	}
 	velvet := scenemodel.Material{
 		BaseColor: math3d.Vec4{X: 0.5, Y: 0.1, Z: 0.2, W: 1}, Roughness: 0.9,
@@ -275,10 +278,15 @@ func TestEncodeUSDAMaterialX(t *testing.T) {
 				{graph("paint", "place2d", "inputs:scale"), "(0.5, 0.5)"},
 				{graph("paint", "place2d", "inputs:offset"), "(-0.25, 1)"},
 				{graph("paint", "metallic_roughness_b", "inputs:index"), "2"},
-				{surf("lacquer", "coat_weight"), "0.8"},
 				{surf("lacquer", "coat_roughness"), "0.1"},
 				{surf("lacquer", "coat_ior"), "1.5"},
 				{surf("lacquer", "specular_roughness_anisotropy"), "0.5"},
+				{surf("lacquer", "coat_weight"), "connect <" + mat("lacquer") + "/MtlxGraph.outputs:coat_weight>"},
+				{graph("lacquer", "coat_image", "inputs:file"), "@props_lacquer_clearcoat.png@"},
+				{graph("lacquer", "coat_normal_image", "inputs:file"), "@props_lacquer_clearcoatNormal.png@"},
+				{graph("lacquer", "coat_normal_map", "inputs:scale"), "0.5"},
+				{surf("lacquer", "specular_weight"), "0.7"},
+				{graph("lacquer", "specular_color_image", "inputs:file"), "@props_lacquer_specularColor.png@"},
 				{surf("velvet", "fuzz_weight"), "1"},
 				{graph("velvet", "fuzz_color_mul", "inputs:in2"), "(0.9, 0.3, 0.5)"},
 				{surf("velvet", "fuzz_roughness"), "0.6"},

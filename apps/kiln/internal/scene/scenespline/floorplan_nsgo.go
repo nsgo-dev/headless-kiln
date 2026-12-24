@@ -22,8 +22,6 @@ type FloorplanNSGo struct {
 	Doc *sceneformat.SceneDoc
 	// Materials are the material files the primitives name, by file name, <stem>.<material>.material.yaml.
 	Materials map[string]*resource.Material
-	// EmissiveMap names the white 1x1 PNG the lit windows' material reads as its emission map, empty when no window is lit.
-	EmissiveMap string
 	// PropsFile names the .glb with the stairs and furniture, one node <storey>_props per storey that has any, and Props is its content; both are empty when there are none.
 	PropsFile string
 	Props     *scenemodel.Built
@@ -295,11 +293,9 @@ func (w *fpCSGWriter) scene(sc *sceneclothedit1.Scene, stats FloorplanStats) (*F
 		rough := m.roughness
 		rm := &resource.Material{Header: resource.NewHeader(resource.KindMaterial), Name: m.name, BaseColor: m.color, Roughness: &rough, Metallic: m.metallic}
 		if m.emissive > 0 {
-			// A material file's emissive is a CSS colour, at most 1, and only an emission map has a strength, so the lit windows read a white 1x1 map at the strength the .glb gives them (resource.Material, pkg/resource/material.go:455 in NSGo Game v0.7.0; https://github.com/nsgo-dev/nsgo-game/issues/4249).
+			// The lit windows glow in their colour at the strength the .glb gives them.
 			strength := m.emissive
-			out.EmissiveMap = w.stem + ".emissive.png"
-			rm.Emissive = m.color
-			rm.EmissiveMap = &resource.TextureMap{Texture: out.EmissiveMap, Strength: &strength}
+			rm.Emissive, rm.EmissiveStrength = m.color, &strength
 		}
 		if err := rm.Validate(); err != nil {
 			return nil, fmt.Errorf("scene: floorplan material %s: %w", m.name, err)
