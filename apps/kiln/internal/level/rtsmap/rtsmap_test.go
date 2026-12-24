@@ -248,11 +248,11 @@ func TestFilesRoundTrip(t *testing.T) {
 	in := propsLevel()
 	in.Meshes = append(in.Meshes, Mesh{Object: "hill", Tris: box([3]float64{16, 0, 7}, [3]float64{20, 2.5, 12})})
 	m := build(t, in, DefaultOptions())
-	files, err := Encode(m)
+	files, err := Encode(m, "props", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tm, err := Load(files.Map)
+	tm, err := Load(files.Tiled)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +260,7 @@ func TestFilesRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(again, files.Map) {
+	if !bytes.Equal(again, files.Tiled) {
 		t.Fatal("the map does not encode back to the same bytes after loading")
 	}
 	if tm.Width != m.Cols || tm.Height != m.Rows || float64(tm.Origin.X) != m.OriginX || float64(tm.Origin.Y) != m.OriginZ {
@@ -304,6 +304,43 @@ func TestFilesRoundTrip(t *testing.T) {
 		}
 	}
 
+	// The rts.Map holds every cell's flags and level and the markers, and its fog is the fog file.
+	rm := parseRTS(t, files.Map)
+	if rm.Name != "props" || rm.Width != m.Cols || rm.Height != m.Rows || rm.CellSize != float32(m.Cell) || rm.Origin != (math2d.Vec2{X: float32(m.OriginX), Y: float32(m.OriginZ)}) {
+		t.Fatalf("rts map %q %dx%d of %v at %v", rm.Name, rm.Width, rm.Height, rm.CellSize, rm.Origin)
+	}
+	for r := range m.Rows {
+		for c := range m.Cols {
+			cell := m.At(c, r)
+			if rm.Walkable(c, r) != cell.Walkable || rm.Buildable(c, r) != cell.Buildable || rm.BlocksVision(c, r) != cell.VisionBlocker || rm.IsCliff(c, r) != cell.Cliff || rm.CliffLevel(c, r) != cell.Level {
+				t.Errorf("rts cell (%d,%d) flags %v level %d, want %+v", c, r, rm.Flags(c, r), rm.CliffLevel(c, r), *cell)
+			}
+		}
+	}
+	if len(rm.StartLocations) != 2 || len(rm.Resources) != 1 {
+		t.Fatalf("starts %+v resources %+v", rm.StartLocations, rm.Resources)
+	}
+	for _, p := range m.Markers {
+		var at math2d.Vec2
+		switch p.Kind {
+		case KindStart:
+			s, ok := rm.StartLocation(p.Name)
+			if !ok {
+				t.Fatalf("no start location %s", p.Name)
+			}
+			at = s.Pos()
+		case KindResource:
+			s, ok := rm.Resource(p.Name)
+			if !ok || s.Kind != ResourceKind {
+				t.Fatalf("resource site %s = %+v", p.Name, s)
+			}
+			at = s.Pos()
+		}
+		if cell, ok := rm.CellAt(at); !ok || cell != (pathfind.Cell{Col: p.Col, Row: p.Row}) || math.Abs(float64(at.X)-p.Pos[0]) > 1e-5 || math.Abs(float64(at.Y)-p.Pos[2]) > 1e-5 {
+			t.Errorf("%s at %v in cell %v, want %v in (%d,%d)", p.Name, at, cell, p.Pos, p.Col, p.Row)
+		}
+	}
+
 	var f fog.Fog
 	if err := json.Unmarshal(files.Fog, &f); err != nil {
 		t.Fatal(err)
@@ -315,12 +352,12 @@ func TestFilesRoundTrip(t *testing.T) {
 	if !bytes.Equal(append(fogAgain, '\n'), files.Fog) {
 		t.Fatal("the fog does not encode back to the same bytes after loading")
 	}
-	fromMap, err := json.Marshal(Fog(tm))
+	fromMap, err := json.Marshal(rm.Fog())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(fromMap, fogAgain) {
-		t.Fatal("the fog of the loaded map differs from the fog file")
+		t.Fatal("the fog of the loaded rts map differs from the fog file")
 	}
 	for r := range m.Rows {
 		for c := range m.Cols {
@@ -331,17 +368,31 @@ func TestFilesRoundTrip(t *testing.T) {
 	}
 }
 
+// parseRTS reads an rts.Map document as a game does with rts.ParseMap and checks that it encodes back to the same bytes.
+func parseRTS(t *testing.T, data []byte) *rts.Map {
+	t.Helper()
+	rm, err := rts.ParseMap(data)
+	if err != nil {
+		t.Fatalf("rts.ParseMap: %v\n%s", err, data)
+	}
+	again, err := rm.Encode()
+	if err != nil || !bytes.Equal(again, data) {
+		t.Fatalf("the rts map does not encode back to the same bytes after loading (%v)", err)
+	}
+	return rm
+}
+
 func TestGridDrivesRTSFlowFields(t *testing.T) {
-	files, err := Encode(build(t, propsLevel(), DefaultOptions()))
+	files, err := Encode(build(t, propsLevel(), DefaultOptions()), "props", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tm, err := Load(files.Map)
-	if err != nil {
-		t.Fatal(err)
+	if files.Tiled != nil {
+		t.Error("a Tiled map without asking for one")
 	}
-	ff := rts.NewFlowField(math2d.Vec2{X: float32(tm.Origin.X), Y: float32(tm.Origin.Y)}, tm.TileWidth)
-	if !ff.Build(Grid{Map: tm}, pathfind.Cell{Col: 1, Row: 10}) {
+	rm := parseRTS(t, files.Map)
+	ff := rts.NewFlowField(rm.Origin, rm.CellSize)
+	if !ff.Build(rm.Grid(), pathfind.Cell{Col: 1, Row: 10}) {
 		t.Fatal("no flow field to start_1")
 	}
 	if ff.Reachable(6, 3) || ff.Reachable(2, 2) {
@@ -352,16 +403,90 @@ func TestGridDrivesRTSFlowFields(t *testing.T) {
 	}
 }
 
+// TestRampsJoinPlateaus checks that two plateaus joined by a slope give an rts.Map whose Grid finds a path up the slope, and none up the cliff beside it.
+func TestRampsJoinPlateaus(t *testing.T) {
+	// Low ground at x < 10 and a 4 m plateau at x > 20, 10 m deep; a 22 degree slope joins them at z < 4, and at z >= 4 the plateau ends in a sheer cliff at x = 20 over low ground running up to it. The drop from the slope's side to the low ground at z = 4 makes cliffs of row 3, so the slope is walkable on rows 0 to 2.
+	slope := func(x float64) float64 { return min(max((x-10)*0.4, 0), 4) }
+	cliff := func(x float64) float64 {
+		if x > 20 {
+			return 4
+		}
+		return 0
+	}
+	in := Input{Meshes: []Mesh{
+		{Object: "slope", Terrain: true, Tris: heightfield(30, 4, 0.5, slope)},
+		{Object: "cliff", Terrain: true, Tris: shift(heightfield(30, 6, 0.5, cliff), 4)},
+	}}
+	m := build(t, in, DefaultOptions())
+	if m.Cols != 30 || m.Rows != 10 || m.MaxLevel() != 2 {
+		t.Fatalf("grid %dx%d with %d levels", m.Cols, m.Rows, m.MaxLevel()+1)
+	}
+	files, err := Encode(m, "ramps", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files.Transitions.Ramps == 0 || files.Transitions.Steep != 0 {
+		t.Errorf("transitions %+v, want ramps on the slope and no steep steps", files.Transitions)
+	}
+	rm := parseRTS(t, files.Map)
+	for r := range 3 {
+		for c := 10; c < 20; c++ {
+			if !rm.Walkable(c, r) {
+				t.Errorf("slope cell (%d,%d) is not walkable", c, r)
+			}
+		}
+	}
+	astar := pathfind.NewAStar()
+	low, high := pathfind.Cell{Col: 2, Row: 8}, pathfind.Cell{Col: 27, Row: 8}
+	path, _, ok := astar.Find(rm.Grid(), low, high)
+	if !ok {
+		t.Fatal("no path from the low ground up the slope to the plateau")
+	}
+	upSlope := false
+	for _, c := range path {
+		upSlope = upSlope || (c.Row < 4 && c.Col >= 10 && c.Col < 20)
+	}
+	if !upSlope {
+		t.Errorf("path %v does not climb the slope", path)
+	}
+	for i := 1; i < len(path); i++ {
+		if !rm.CanStep(path[i-1].Col, path[i-1].Row, path[i].Col, path[i].Row) {
+			t.Errorf("path steps from %v to %v, which rts.Map forbids", path[i-1], path[i])
+		}
+	}
+	// Without the slope, the cliff alone keeps the low ground from the plateau.
+	in.Meshes = []Mesh{{Object: "cliff", Terrain: true, Tris: heightfield(30, 10, 0.5, cliff)}}
+	files, err = Encode(build(t, in, DefaultOptions()), "cliff", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rm = parseRTS(t, files.Map)
+	if _, _, ok := astar.Find(rm.Grid(), low, high); ok {
+		t.Error("a path climbs the cliff")
+	}
+}
+
+// shift moves tris dz along +Z.
+func shift(tris [][3][3]float64, dz float64) [][3][3]float64 {
+	out := make([][3][3]float64, len(tris))
+	for i, t := range tris {
+		for k := range 3 {
+			out[i][k] = [3]float64{t[k][0], t[k][1], t[k][2] + dz}
+		}
+	}
+	return out
+}
+
 func TestDeterministic(t *testing.T) {
-	a, err := Encode(build(t, propsLevel(), DefaultOptions()))
+	a, err := Encode(build(t, propsLevel(), DefaultOptions()), "props", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := Encode(build(t, propsLevel(), DefaultOptions()))
+	b, err := Encode(build(t, propsLevel(), DefaultOptions()), "props", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(a.Map, b.Map) || !bytes.Equal(a.Fog, b.Fog) {
+	if !bytes.Equal(a.Map, b.Map) || !bytes.Equal(a.Fog, b.Fog) || !bytes.Equal(a.Tiled, b.Tiled) {
 		t.Fatal("two runs encode differently")
 	}
 	ma, mb := Minimap(build(t, propsLevel(), DefaultOptions()), 4), Minimap(build(t, propsLevel(), DefaultOptions()), 4)
@@ -445,16 +570,13 @@ func TestFencesOnGridLinesBlock(t *testing.T) {
 					}
 				}
 			}
-			files, err := Encode(m)
+			files, err := Encode(m, "fence", false)
 			if err != nil {
 				t.Fatal(err)
 			}
-			tm, err := Load(files.Map)
-			if err != nil {
-				t.Fatal(err)
-			}
-			ff := rts.NewFlowField(math2d.Vec2{X: float32(tm.Origin.X), Y: float32(tm.Origin.Y)}, tm.TileWidth)
-			if !ff.Build(Grid{Map: tm}, tc.from) {
+			rm := parseRTS(t, files.Map)
+			ff := rts.NewFlowField(rm.Origin, rm.CellSize)
+			if !ff.Build(rm.Grid(), tc.from) {
 				t.Fatal("no flow field")
 			}
 			if ff.Reachable(tc.to.Col, tc.to.Row) {
@@ -495,6 +617,17 @@ func TestBuildBoundsItsSize(t *testing.T) {
 	o.LevelHeight = 1e-9
 	if _, err := Build(plateauLevel(true), o); err == nil {
 		t.Error("a map over MaxLevel cliff levels builds")
+	}
+	// The 2.5 m plateau is level 127 at 2.5/127 m a level, the highest an rts.Map holds, and 128 a step lower.
+	o.LevelHeight = 2.5 / 127
+	if m, err := Build(plateauLevel(true), o); err != nil || m.MaxLevel() != 127 {
+		t.Errorf("127 levels: %v", err)
+	} else if _, err := Encode(m, "tall", false); err != nil {
+		t.Errorf("127 levels encode: %v", err)
+	}
+	o.LevelHeight = 2.5 / 128.5
+	if _, err := Build(plateauLevel(true), o); err == nil || !strings.Contains(err.Error(), "raise -level-height") {
+		t.Errorf("128 levels: error %v", err)
 	}
 	// Minimap: the pixels a cell shrink to keep the image within MaxMinimapPixels.
 	m := &Map{Cols: 1024, Rows: 1024, Cell: 1, Cells: make([]Cell, 1024*1024)}

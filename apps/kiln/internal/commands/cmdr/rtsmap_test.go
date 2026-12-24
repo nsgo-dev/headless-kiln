@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/level/rtsmap"
 	"github.com/nsgo-dev/nsgo-game/pkg/fog"
+	"github.com/nsgo-dev/nsgo-game/pkg/rts"
 )
 
 // rtsmapBox is a scene object: a unit box primitive scaled from lo to hi, or an empty marker at lo when hi is nil.
@@ -59,7 +60,7 @@ func TestRtsmapWritesMapFogAndMinimap(t *testing.T) {
 	dir := t.TempDir()
 	level := writeRTSLevel(t, dir)
 	out := filepath.Join(dir, "out")
-	doc, code := runRtsmap(t, level, "-o", out, "-terrain", "ground,plateau", "-minimap-cell", "3")
+	doc, code := runRtsmap(t, level, "-o", out, "-terrain", "ground,plateau", "-minimap-cell", "3", "-tiled")
 	if code != ExitOK || !doc.OK {
 		t.Fatalf("exit %d: %+v", code, doc)
 	}
@@ -82,7 +83,7 @@ func TestRtsmapWritesMapFogAndMinimap(t *testing.T) {
 		t.Fatalf("diagnostics %+v, want one rtsmap-start-blocked for start_bad", doc.Diagnostics)
 	}
 
-	data, err := os.ReadFile(doc.Map)
+	data, err := os.ReadFile(doc.Tiled)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,6 +102,36 @@ func TestRtsmapWritesMapFogAndMinimap(t *testing.T) {
 				t.Errorf("cell (%d,%d) flags %b: cliff edge %v", c, r, f, c == 8)
 			}
 		}
+	}
+
+	// The rts.Map a game reads holds the same grid, the plateau a level up, and the markers.
+	if filepath.Base(doc.Map) != "arena.rts.yaml" || doc.LevelHeight != rtsmap.DefaultLevelHeight || doc.Ramps != 0 || doc.SteepSteps != 0 {
+		t.Errorf("map %s, level height %v, ramps %d, steep steps %d", doc.Map, doc.LevelHeight, doc.Ramps, doc.SteepSteps)
+	}
+	data, err = os.ReadFile(doc.Map)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rm, err := rts.ParseMap(data)
+	if err != nil {
+		t.Fatalf("rts.ParseMap: %v\n%s", err, data)
+	}
+	if again, err := rm.Encode(); err != nil || !bytes.Equal(again, data) {
+		t.Errorf("the rts map does not encode back to the same bytes (%v)", err)
+	}
+	for r := range 8 {
+		for c := range 12 {
+			wall, cliff := c == 4 && r < 4, c == 8
+			if rm.BlocksVision(c, r) != wall || rm.IsCliff(c, r) != cliff || rm.Walkable(c, r) == (wall || cliff) {
+				t.Errorf("rts cell (%d,%d) flags %v: wall %v cliff %v", c, r, rm.Flags(c, r), wall, cliff)
+			}
+			if want := map[bool]int{false: 0, true: 1}[c >= 8]; rm.CliffLevel(c, r) != want {
+				t.Errorf("rts cell (%d,%d) level %d, want %d", c, r, rm.CliffLevel(c, r), want)
+			}
+		}
+	}
+	if len(rm.StartLocations) != 2 || rm.StartLocations[0].Name != "start_west" || len(rm.Resources) != 1 || rm.Resources[0].Name != "resource_gold" {
+		t.Errorf("starts %+v resources %+v", rm.StartLocations, rm.Resources)
 	}
 	fogData, err := os.ReadFile(doc.Fog)
 	if err != nil {
@@ -127,11 +158,11 @@ func TestRtsmapWritesMapFogAndMinimap(t *testing.T) {
 	}
 
 	// A second run writes the same bytes.
-	again, code := runRtsmap(t, level, "-o", filepath.Join(dir, "again"), "-terrain", "ground,plateau", "-minimap-cell", "3")
+	again, code := runRtsmap(t, level, "-o", filepath.Join(dir, "again"), "-terrain", "ground,plateau", "-minimap-cell", "3", "-tiled")
 	if code != ExitOK {
 		t.Fatalf("second run exit %d", code)
 	}
-	for _, pair := range [][2]string{{doc.Map, again.Map}, {doc.Fog, again.Fog}, {doc.Minimap, again.Minimap}} {
+	for _, pair := range [][2]string{{doc.Map, again.Map}, {doc.Tiled, again.Tiled}, {doc.Fog, again.Fog}, {doc.Minimap, again.Minimap}} {
 		a, _ := os.ReadFile(pair[0])
 		b, _ := os.ReadFile(pair[1])
 		if !bytes.Equal(a, b) {
@@ -213,12 +244,12 @@ func TestRtsmapNavmesh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tm, err := rtsmap.Load(data)
+	rm, err := rts.ParseMap(data)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, cell := range [][3]int{{0, 0, 1}, {5, 5, 1}, {1, 6, 1}, {0, 6, 0}, {3, 7, 1}, {4, 7, 0}, {6, 0, 0}} {
-		if open := tm.FlagsAt(cell[0], cell[1])&rtsmap.FlagBlocked == 0; open != (cell[2] == 1) {
+		if open := rm.Walkable(cell[0], cell[1]); open != (cell[2] == 1) {
 			t.Errorf("cell (%d,%d) walkable %v, want %v", cell[0], cell[1], open, cell[2] == 1)
 		}
 	}

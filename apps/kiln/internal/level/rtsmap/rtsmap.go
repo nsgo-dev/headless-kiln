@@ -1,6 +1,4 @@
-// Package rtsmap turns a 3D level into the grid data a real-time strategy or tactics game on NSGo Game runs on, behind `kiln rtsmap`: walkable and buildable cells, cliff levels, start and resource locations and the cells that block vision, written as an NSGo Game Tiled map a game reads with `tilemap.LoadTiled`, the `fog.Fog` snapshot `fog.NewFromTilemap` gives for it, and a top-down minimap of the same grid.
-//
-// The grid goes in a Tiled map whose tile flags a game turns into a pathfind.Grid. NSGo Game's pkg/rts has a map document now (rts.Map, pkg/rts/map.go:110, read by rts.ParseMap); writing it is pending because it holds cliff levels from -128 to 127 (pkg/rts/map.go:16-18) where kiln gives a cell up to MaxLevel 255 (https://github.com/nsgo-dev/nsgo-game/issues/4454).
+// Package rtsmap turns a 3D level into the grid data a real-time strategy or tactics game on NSGo Game runs on, behind `kiln rtsmap`: walkable and buildable cells, cliff levels, start and resource locations and the cells that block vision, written as an NSGo Game rts.Map a game reads with `rts.ParseMap`, the `fog.Fog` snapshot its `Map.Fog` gives, a top-down minimap of the same grid and, for games that read one, a Tiled map.
 //
 // The level is seen from above with X as the column and Z as the row, each cell Options.Cell wide. Every cell is sampled on an Options.Samples square of vertical rays: the ground under a sample is the lowest upward face the ray meets, or, when some meshes are terrain, the highest upward terrain face; anything else between Options.ObstacleHeight and Options.AgentHeight above the ground is an obstacle, and an obstacle reaching Options.BlockerHeight blocks vision. Faces too steep for a vertical ray, such as thin walls, are clipped to the cell instead.
 package rtsmap
@@ -11,6 +9,8 @@ import (
 	"fmt"
 	"math"
 	"slices"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/rts"
 )
 
 // Marker kinds.
@@ -25,8 +25,8 @@ const MaxCells = 1 << 20
 // MaxRays is the most vertical rays Build casts, the cells times Options.Samples squared.
 const MaxRays = 1 << 24
 
-// MaxLevel is the highest cliff level Build gives a cell.
-const MaxLevel = 255
+// MaxLevel is the highest cliff level Build gives a cell, the highest an rts.Map holds.
+const MaxLevel = rts.MaxCliffLevel
 
 // Defaults for Options.
 const (
@@ -694,7 +694,7 @@ func (m *Map) levels(o Options) error {
 		if c := &m.Cells[i]; c.Ground {
 			l := math.Round((c.Height - base) / o.LevelHeight)
 			if l > MaxLevel {
-				return fmt.Errorf("the ground rises %g above its lowest cell, over %d cliff levels of %g; raise the level height", c.Height-base, MaxLevel, o.LevelHeight)
+				return fmt.Errorf("the ground rises %g above its lowest cell, over %d cliff levels of %g; raise -level-height", c.Height-base, MaxLevel, o.LevelHeight)
 			}
 			c.Level = int(l)
 		}

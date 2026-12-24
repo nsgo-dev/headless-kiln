@@ -5,6 +5,9 @@ import (
 	"fmt"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/fog"
+	"github.com/nsgo-dev/nsgo-game/pkg/math2d"
+	"github.com/nsgo-dev/nsgo-game/pkg/pathfind"
+	"github.com/nsgo-dev/nsgo-game/pkg/rts"
 	"github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 	"github.com/nsgo-dev/nsgo/core"
 )
@@ -143,30 +146,140 @@ func Tilemap(m *Map) (*tilemap.Tilemap, error) {
 // Fog returns the fog of war of tm, whose opaque cells are its vision blockers.
 func Fog(tm *tilemap.Tilemap) *fog.Fog { return fog.NewFromTilemap(tm, FlagVisionBlocker) }
 
-// Files is m encoded: the Tiled map (.tmj) and its fog snapshot (JSON).
+// ResourceKind is the rts.ResourceSite kind of every resource marker, which a game maps to its own resource types by the site's name.
+const ResourceKind = "resource"
+
+// Transitions counts how the walkable cells of a map meet across cliff levels.
+type Transitions struct {
+	// Ramps counts the cells marked rts.CellRamp: walkable cells next to a walkable cell one level away.
+	Ramps int
+	// Steep counts the pairs of neighbouring walkable cells more than one level apart, which rts.Map.Grid cannot cross.
+	Steep int
+}
+
+// RTS returns m as an NSGo Game rts.Map named name, with world (x, z) as the map's (x, y):
+//
+//   - each cell's flags are rts.CellWalkable, CellBuildable, CellVisionBlocker and CellCliff from its Walkable, Buildable, VisionBlocker and Cliff, and its cliff level is its Level;
+//   - a walkable cell next to a walkable cell one level away, which kiln found no cliff between, is rts.CellRamp, since rts.Map.Grid crosses levels only through ramps;
+//   - start markers are start locations and resource markers resource sites of kind ResourceKind, each at its world position, or its cell's centre when it lies on the grid's far edge, and named after its marker, with a suffix _2, _3 and so on for a name used before.
+//
+// The ground height of level 0 and the height of a level, which rts.Map has no field for, are m.BaseHeight and m.LevelHeight.
+func RTS(m *Map, name string) (*rts.Map, Transitions, error) {
+	var tr Transitions
+	if m == nil || m.Cols < 1 || m.Rows < 1 || len(m.Cells) != m.Cols*m.Rows {
+		return nil, tr, fmt.Errorf("rtsmap: malformed map")
+	}
+	rm := rts.NewMap(m.Cols, m.Rows, float32(m.Cell))
+	rm.Name = name
+	rm.Origin = math2d.Vec2{X: float32(m.OriginX), Y: float32(m.OriginZ)}
+	walk := func(c, r int) (int, bool) {
+		if c < 0 || r < 0 || c >= m.Cols || r >= m.Rows || !m.At(c, r).Walkable {
+			return 0, false
+		}
+		return m.At(c, r).Level, true
+	}
+	for r := range m.Rows {
+		for c := range m.Cols {
+			cell := m.At(c, r)
+			var f rts.CellFlags
+			if cell.Walkable {
+				f |= rts.CellWalkable
+			}
+			if cell.Buildable {
+				f |= rts.CellBuildable
+			}
+			if cell.VisionBlocker {
+				f |= rts.CellVisionBlocker
+			}
+			if cell.Cliff {
+				f |= rts.CellCliff
+			}
+			if l, ok := walk(c, r); ok {
+				ramp := false
+				for _, d := range [8][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}} {
+					n, ok := walk(c+d[0], r+d[1])
+					if !ok {
+						continue
+					}
+					diff := max(n-l, l-n)
+					ramp = ramp || diff == 1
+					// Each pair once: the neighbours after this cell in row order.
+					if diff > 1 && (d[1] > 0 || (d[1] == 0 && d[0] > 0)) {
+						tr.Steep++
+					}
+				}
+				if ramp {
+					f |= rts.CellRamp
+					tr.Ramps++
+				}
+			}
+			rm.SetCell(c, r, f, cell.Level)
+		}
+	}
+	names := map[string]bool{}
+	unique := func(kind, n string) string {
+		out := n
+		for i := 2; names[kind+"\x00"+out]; i++ {
+			out = fmt.Sprintf("%s_%d", n, i)
+		}
+		names[kind+"\x00"+out] = true
+		return out
+	}
+	for _, p := range m.Markers {
+		pos := math2d.Vec2{X: float32(p.Pos[0]), Y: float32(p.Pos[2])}
+		if _, in := rm.CellAt(pos); !in {
+			pos = rm.CellCenter(pathfind.Cell{Col: p.Col, Row: p.Row})
+		}
+		switch p.Kind {
+		case KindStart:
+			rm.StartLocations = append(rm.StartLocations, rts.StartLocation{Name: unique(p.Kind, p.Name), X: pos.X, Y: pos.Y})
+		case KindResource:
+			rm.Resources = append(rm.Resources, rts.ResourceSite{Name: unique(p.Kind, p.Name), Kind: ResourceKind, X: pos.X, Y: pos.Y})
+		}
+	}
+	if err := rm.Validate(); err != nil {
+		return nil, tr, fmt.Errorf("rtsmap: %w", err)
+	}
+	return rm, tr, nil
+}
+
+// Files is m encoded: the rts.Map document (YAML), its fog snapshot (JSON) and, when asked for, the Tiled map (.tmj).
 type Files struct {
-	Map []byte
-	Fog []byte
+	Map   []byte
+	Fog   []byte
+	Tiled []byte
+	// Transitions are the RTS map's ramps and the steps it cannot cross.
+	Transitions Transitions
 }
 
-// Encode encodes m through NSGo Game's tilemap.EncodeTiled and fog.Fog.MarshalJSON.
-func Encode(m *Map) (Files, error) {
-	tm, err := Tilemap(m)
+// Encode encodes m named name through NSGo Game's rts.Map.Encode, its Map.Fog and fog.Fog.MarshalJSON, and with tiled its tilemap.EncodeTiled.
+func Encode(m *Map, name string, tiled bool) (Files, error) {
+	rm, tr, err := RTS(m, name)
 	if err != nil {
 		return Files{}, err
 	}
-	data, err := tilemap.EncodeTiled(tm)
+	data, err := rm.Encode()
 	if err != nil {
 		return Files{}, err
 	}
-	f, err := json.Marshal(Fog(tm))
+	f, err := json.Marshal(rm.Fog())
 	if err != nil {
 		return Files{}, err
 	}
-	return Files{Map: data, Fog: append(f, '\n')}, nil
+	files := Files{Map: data, Fog: append(f, '\n'), Transitions: tr}
+	if tiled {
+		tm, err := Tilemap(m)
+		if err != nil {
+			return Files{}, err
+		}
+		if files.Tiled, err = tilemap.EncodeTiled(tm); err != nil {
+			return Files{}, err
+		}
+	}
+	return files, nil
 }
 
-// Load reads a map Encode wrote, with its Origin restored from its properties, as a game loads it.
+// Load reads the Tiled map Encode writes when asked, with its Origin restored from its properties, as a game loads it.
 func Load(data []byte) (*tilemap.Tilemap, error) {
 	tm, err := tilemap.LoadTiled(data, tilemap.TilesetLoader{})
 	if err != nil {

@@ -436,6 +436,7 @@ const (
 
 	// RTS grids, kiln rtsmap
 	CodeRtsmapStartBlocked = "rtsmap-start-blocked"
+	CodeRtsmapSteepStep    = "rtsmap-steep-step"
 
 	// 2D sprite lighting maps, kiln texspritelight
 	CodeSpritelightFlatNormals = "spritelight-flat-normals"

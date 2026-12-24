@@ -26,7 +26,7 @@ import (
 var RtsmapCommand = &clikit.Command{
 	Name:    "rtsmap",
 	Args:    "<level.glb|scene.yaml>",
-	Summary: "Sample a 3D level into the grids an NSGo Game RTS or tactics game runs on: walkable and buildable cells, cliff levels, start and resource locations and vision blockers, written as a Tiled map, its pkg/fog snapshot and a top-down minimap",
+	Summary: "Sample a 3D level into the grids an NSGo Game RTS or tactics game runs on: walkable and buildable cells, cliff levels and ramps, start and resource locations and vision blockers, written as an rts.Map, its pkg/fog snapshot, a top-down minimap and optionally a Tiled map",
 	Define:  rtsmapDefine,
 }
 
@@ -39,6 +39,7 @@ type rtsmapResult struct {
 	clikit.Result
 	Input          string         `json:"input"`
 	Map            string         `json:"map,omitempty"`
+	Tiled          string         `json:"tiled,omitempty"`
 	Fog            string         `json:"fog,omitempty"`
 	Minimap        string         `json:"minimap,omitempty"`
 	Cols           int            `json:"cols"`
@@ -46,12 +47,15 @@ type rtsmapResult struct {
 	Cell           float64        `json:"cell"`
 	Origin         [2]float64     `json:"origin"`
 	BaseHeight     float64        `json:"baseHeight"`
+	LevelHeight    float64        `json:"levelHeight"`
 	Levels         int            `json:"levels"`
 	Walkable       int            `json:"walkable"`
 	Buildable      int            `json:"buildable"`
 	Obstacles      int            `json:"obstacles"`
 	Cliffs         int            `json:"cliffs"`
 	VisionBlockers int            `json:"visionBlockers"`
+	Ramps          int            `json:"ramps"`
+	SteepSteps     int            `json:"steepSteps,omitempty"`
 	OffNav         int            `json:"offNav,omitempty"`
 	Terrain        []string       `json:"terrain,omitempty"`
 	Markers        []rtsmapMarker `json:"markers"`
@@ -69,9 +73,9 @@ func rtsmapDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		outDir, name, navPath, terrain, starts, resources string
 		minimapCell                                       int
-		asJSON                                            bool
+		asJSON, tiled                                     bool
 	)
-	fs.StringVar(&outDir, "o", ".", "output `dir` for <name>.tmj, <name>.fog.json and <name>.minimap.png")
+	fs.StringVar(&outDir, "o", ".", "output `dir` for <name>.rts.yaml, <name>.fog.json and <name>.minimap.png")
 	fs.StringVar(&name, "name", "", "file `name` of the outputs (default the input's file name without its extensions)")
 	fs.Float64Var(&o.Cell, "cell", o.Cell, "cell side in world `units`; X is the column and Z the row")
 	fs.IntVar(&o.Samples, "samples", o.Samples, fmt.Sprintf("vertical rays along each side of a cell (1-%d)", rtsmap.MaxSamples))
@@ -81,12 +85,13 @@ func rtsmapDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&o.ObstacleHeight, "obstacle-height", o.ObstacleHeight, "`height` above the ground at which geometry blocks a cell")
 	fs.Float64Var(&o.AgentHeight, "agent-height", o.AgentHeight, "clearance a unit needs: closed geometry wholly above this `height`, such as a closed canopy or bridge, blocks nothing, while a one-sided upward plane counts as solid down to the ground")
 	fs.Float64Var(&o.BlockerHeight, "blocker-height", o.BlockerHeight, "`height` above the ground an obstacle reaches to block vision")
-	fs.Float64Var(&o.LevelHeight, "level-height", o.LevelHeight, "`height` of one cliff level")
+	fs.Float64Var(&o.LevelHeight, "level-height", o.LevelHeight, fmt.Sprintf("`height` of one cliff level; the ground may rise at most %d levels above its lowest cell", rtsmap.MaxLevel))
 	fs.StringVar(&terrain, "terrain", "", "comma-separated object name `globs`, matched case-insensitively, that are the ground: their highest upward face is the ground and every other object stands on it, so a raised plateau is a cliff level rather than an obstacle (default none: the lowest upward face is the ground)")
 	fs.StringVar(&starts, "starts", defaultStartNames, "comma-separated node name `globs`, matched case-insensitively, that mark start locations")
 	fs.StringVar(&resources, "resources", defaultResourceNames, "comma-separated node name `globs`, matched case-insensitively, that mark resource locations")
 	fs.StringVar(&navPath, "navmesh", "", "kiln navmesh -o JSON `file`: a cell is walkable only when its centre lies on the navigation mesh")
 	fs.IntVar(&minimapCell, "minimap-cell", 4, "minimap `pixels` per cell (1-64)")
+	fs.BoolVar(&tiled, "tiled", false, "also write <name>.tmj, the grid as a Tiled map whose tile flags and properties a game turns into a pathfind.Grid itself")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -148,18 +153,32 @@ func rtsmapDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-minimap-cell %d draws the %dx%d-cell map over %d pixels; use at most %d", minimapCell, m.Cols, m.Rows, rtsmap.MaxMinimapPixels, px)
 		}
 		rtsmapSummary(m, &doc)
-		files, err := rtsmap.Encode(m)
+		files, err := rtsmap.Encode(m, name, tiled)
 		if err != nil {
 			return err
+		}
+		doc.Ramps, doc.SteepSteps = files.Transitions.Ramps, files.Transitions.Steep
+		if doc.SteepSteps > 0 {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning, Code: diag.CodeRtsmapSteepStep, Stage: diag.StageExport, File: doc.Input,
+				Message: fmt.Sprintf("%d pairs of neighbouring walkable cells lie more than one cliff level apart, which the rts.Map's Grid cannot cross, as it ramps only between neighbouring levels", doc.SteepSteps),
+				Fix:     "raise -level-height so walkable ground crosses one level at a time, or lower -walk-slope or -step so the rise becomes a cliff",
+			})
 		}
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
 		}
-		doc.Map = filepath.Join(outDir, name+".tmj")
+		doc.Map = filepath.Join(outDir, name+".rts.yaml")
 		doc.Fog = filepath.Join(outDir, name+".fog.json")
 		doc.Minimap = filepath.Join(outDir, name+".minimap.png")
 		if err := mediaexr.WriteFile(doc.Map, files.Map); err != nil {
 			return err
+		}
+		if tiled {
+			doc.Tiled = filepath.Join(outDir, name+".tmj")
+			if err := mediaexr.WriteFile(doc.Tiled, files.Tiled); err != nil {
+				return err
+			}
 		}
 		if err := mediaexr.WriteFile(doc.Fog, files.Fog); err != nil {
 			return err
@@ -263,7 +282,7 @@ func rtsmapNavTris(p string) ([][3][3]float64, error) {
 func rtsmapSummary(m *rtsmap.Map, doc *rtsmapResult) {
 	doc.Cols, doc.Rows, doc.Cell = m.Cols, m.Rows, m.Cell
 	doc.Origin = [2]float64{m.OriginX, m.OriginZ}
-	doc.BaseHeight = m.BaseHeight
+	doc.BaseHeight, doc.LevelHeight = m.BaseHeight, m.LevelHeight
 	doc.Levels = m.MaxLevel() + 1
 	for _, c := range m.Cells {
 		count := func(n *int, on bool) {
@@ -292,8 +311,8 @@ func rtsmapSummary(m *rtsmap.Map, doc *rtsmapResult) {
 }
 
 func rtsmapText(w io.Writer, doc *rtsmapResult) {
-	fmt.Fprintf(w, "%dx%d cells of %g from (%g, %g): %d walkable, %d buildable, %d obstacles, %d cliffs, %d vision blockers, %d levels",
-		doc.Cols, doc.Rows, doc.Cell, doc.Origin[0], doc.Origin[1], doc.Walkable, doc.Buildable, doc.Obstacles, doc.Cliffs, doc.VisionBlockers, doc.Levels)
+	fmt.Fprintf(w, "%dx%d cells of %g from (%g, %g): %d walkable, %d buildable, %d obstacles, %d cliffs, %d vision blockers, %d levels, %d ramp cells",
+		doc.Cols, doc.Rows, doc.Cell, doc.Origin[0], doc.Origin[1], doc.Walkable, doc.Buildable, doc.Obstacles, doc.Cliffs, doc.VisionBlockers, doc.Levels, doc.Ramps)
 	if doc.OffNav > 0 {
 		fmt.Fprintf(w, ", %d off the navmesh", doc.OffNav)
 	}
@@ -306,6 +325,9 @@ func rtsmapText(w io.Writer, doc *rtsmapResult) {
 		fmt.Fprintln(w)
 	}
 	fmt.Fprintf(w, "map: %s\nfog: %s\nminimap: %s\n", doc.Map, doc.Fog, doc.Minimap)
+	if doc.Tiled != "" {
+		fmt.Fprintf(w, "tiled: %s\n", doc.Tiled)
+	}
 }
 
 // rtsmapMatch reports whether name matches one of globs, case-insensitively.
