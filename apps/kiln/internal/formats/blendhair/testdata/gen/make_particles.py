@@ -1,4 +1,4 @@
-# Builds testdata/particles_b52.blend, mesh objects emitting particles whose point caches are baked into the file, saved at frame 7, and particles_b52.json, each particle Blender shows at frames 0, 1, 5, 7, 12 and 30, so kiln can be held to Blender's:
+# Builds testdata/particles_b52.blend, mesh objects emitting particles whose point caches are baked into the file, saved at frame 7, and particles_b52.json, each particle alive at every frame from 0 to 30 with its index, size and place, so kiln can be held to Blender's:
 #
 #   timeout 120 Blender -b --factory-startup --python make_particles.py -- <testdata dir>
 import bpy
@@ -14,7 +14,7 @@ import blendscrub  # noqa: E402
 blendscrub.install()
 
 OUT = sys.argv[sys.argv.index("--") + 1 :][0]
-FRAMES = (0, 1, 5, 7, 12, 30)
+FRAMES = range(31)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
@@ -54,7 +54,7 @@ for f in FRAMES:
     dg = bpy.context.evaluated_depsgraph_get()
     for name in ("Sparks", "Late", "Ghosts"):
         eo = bpy.data.objects[name].evaluated_get(dg)
-        rec.setdefault(name, {})[str(f)] = [[i, p.alive_state, round(p.size, 6)] + [round(x, 6) for x in p.location] for i, p in enumerate(eo.particle_systems[0].particles)]
+        rec.setdefault(name, {})[str(f)] = [[i, p.alive_state, round(p.size, 6)] + [round(x, 6) for x in p.location] for i, p in enumerate(eo.particle_systems[0].particles) if p.alive_state == "ALIVE"]
 sc.frame_set(7)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "particles_b52.blend"), compress=True)
 

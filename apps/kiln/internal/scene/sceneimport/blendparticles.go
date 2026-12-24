@@ -97,7 +97,7 @@ func (bi *blendImport) hairCopies(o *blend.Object, s *blendhair.System, drop fun
 	bi.ix.roots = append(bi.ix.roots, pn)
 }
 
-// emitter adds the particles emitter system s of mesh object o, read from its Particle System modifier md, shows at the posed frame below o's node n, in a node named <object>.<system>: particles drawn as halos as a point cloud, glTF points or, with -point-cloud spheres, spheres, each particle's size its radius, and particles rendered as an object or a collection as the copies of it Blender makes on them (blendhair.System.Instances), in a node of that name at the scene's root instead. The particles alive at the frame, their places, rotations and sizes come from the system's point cache (blendhair.System.Show). Particles rendered as lines or paths, a cache that cannot be read or does not hold the frame, the unborn and dead particles Blender shows, random lifetimes and sizes, which the file does not keep, and a collection's objects picked at random are reported.
+// emitter adds the particles emitter system s of mesh object o, read from its Particle System modifier md, shows over the frames its point cache holds below o's node n, in a node named <object>.<system>: particles drawn as halos as a point cloud, glTF points or, with -point-cloud spheres, spheres, each particle's size its radius, and particles rendered as an object or a collection as the copies of it Blender makes on them (blendhair.System.Instances), in a node of that name at the scene's root instead. The particles alive at each frame, their places, rotations and sizes come from the system's point cache (blendhair.System.Show). When the cache holds more than one frame, the clip "simulation" plays them: a point cloud is a child named <object>.<system> <frame> for each cached frame, shown at its frame until the next and scaled to nothing otherwise, and one, <object>.<system> outside, drawing nothing, shown before and after them, as a liquid's frames are (fluidAnim); a copy is a node per particle, keyed at each cached frame to the particle's place, rotation and size there and scaled to nothing while the particle is unborn or dead (particleAnim). The scene as posed shows the frame it is posed at. A hidden child of glTF points still draws them, at one point at the emitter's origin, as glTF points cannot be scaled away. Particles rendered as lines or paths, a cache that cannot be read or does not hold the posed frame, the unborn and dead particles Blender shows, random lifetimes and sizes, which the file does not keep, and a collection's objects picked at random are reported.
 func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s *blendhair.System) {
 	drop := func(kind, format string, args ...any) {
 		bi.bd.drop(kind, o.Name, fmt.Sprintf(format, append([]any{s.Name}, args...)...))
@@ -141,7 +141,22 @@ func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s 
 		drop("particles", "the emitter %q is left out: %v", err)
 		return
 	}
-	if len(sh.Positions) == 0 {
+	// The particles of each frame the cache holds, which the clip plays when there are two frames or more.
+	var frames []int
+	var shows []*blendhair.Shown
+	total := 0
+	for _, f := range c.Frames() {
+		if fs, err := s.Show(c, f); err == nil {
+			frames, shows = append(frames, f), append(shows, fs)
+			total += len(fs.Positions)
+		}
+	}
+	animated := len(frames) > 1
+	if animated && total > maxMorphDeltas {
+		drop("animation", "the particles of emitter %q over its cached frames number more than the %d kiln keeps; they are drawn as they are at frame %d, not animated", maxMorphDeltas, frame)
+		animated = false
+	}
+	if len(sh.Positions) == 0 && !animated {
 		detail := "no particle of emitter %q is alive at frame %d"
 		if !bi.current {
 			detail += "; -pose current draws the frame the file was saved on"
@@ -149,17 +164,48 @@ func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s 
 		drop("particles", detail, frame)
 		return
 	}
-	if len(c.Frames()) > 1 {
-		drop("animation", "the particles of emitter %q are drawn as they are at frame %d, not animated", frame)
-	}
+	name := o.Name + "." + s.Name
+	shown := fluidShown(frames, bi.at.Frame)
 	if s.Instancing != nil {
 		// The copies hang from a node at the scene's root, at their world transforms: below an emitter that scales unevenly they would shear, which a node cannot.
-		pn := &ixNode{name: o.Name + "." + s.Name, m: polymesh.Identity()}
-		reported := map[*blend.Object]bool{}
-		for _, c := range s.Instances(sh) {
-			bi.copyObject(o, pn, c.Object, c.World, reported)
-		}
+		pn := &ixNode{name: name, m: polymesh.Identity()}
 		bi.ix.roots = append(bi.ix.roots, pn)
+		reported := map[*blend.Object]bool{}
+		if !animated {
+			for _, c := range s.Instances(sh) {
+				bi.copyObject(o, pn, c.Object, c.World, reported)
+			}
+			return
+		}
+		// A particle's copies are told apart by their order among its copies, which its index fixes, so each keeps its object over the frames.
+		type copyKey struct{ particle, k int }
+		var keys []copyKey
+		objects := map[copyKey]*blend.Object{}
+		mats := map[copyKey][]polymesh.Mat4{}
+		for i, fs := range shows {
+			seen := map[int]int{}
+			for _, in := range s.Instances(fs) {
+				k := copyKey{in.Particle, seen[in.Particle]}
+				seen[in.Particle]++
+				if _, ok := mats[k]; !ok {
+					keys = append(keys, k)
+					objects[k] = in.Object
+					mats[k] = slices.Repeat([]polymesh.Mat4{hiddenNode}, len(frames))
+				}
+				mats[k][i] = in.World
+			}
+		}
+		pa := particleAnim{frames: frames}
+		for _, k := range keys {
+			m := hiddenNode
+			if shown >= 0 {
+				m = mats[k][shown]
+			}
+			bi.copyObject(o, pn, objects[k], m, reported)
+			pa.nodes = append(pa.nodes, pn.kids[len(pn.kids)-1])
+			pa.mats = append(pa.mats, mats[k])
+		}
+		bi.particleAnims = append(bi.particleAnims, pa)
 		return
 	}
 	inv, ok := o.World.Inverse()
@@ -167,23 +213,57 @@ func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s 
 		drop("particles", "the emitter %q is left out: its object's transform has no inverse to take the particles' world places into its space")
 		return
 	}
-	pc := &blend.PointCloud{Name: s.Name, Positions: make([][3]float32, len(sh.Positions)), Radius: sh.Size}
-	for i, p := range sh.Positions {
-		q := inv.Point([3]float64{float64(p[0]), float64(p[1]), float64(p[2])})
-		pc.Positions[i] = [3]float32{float32(q[0]), float32(q[1]), float32(q[2])}
-	}
 	var mat *blend.Material
 	if s.Material >= 1 && s.Material <= len(o.Materials) {
 		mat = o.Materials[s.Material-1]
 	}
-	pc.Materials = []*blend.Material{mat}
-	m := pointMesh(pc)
-	d := ixDraw{points: bi.glPoints(o, m)}
-	if bi.spheres {
-		d = bi.meshDraw(o, sphereMesh(m, pc.Radius))
-	} else if mat != nil {
+	if mat != nil && !bi.spheres {
 		// NSGo Game draws glTF points with their material, but kiln writes the points itself (addPointPrimitives) and leaves materials out.
 		drop("material", "the material of emitter %q is left out of its glTF points; -point-cloud spheres draws the particles as spheres with it")
 	}
-	n.kids = append(n.kids, &ixNode{name: o.Name + "." + s.Name, m: polymesh.Identity(), draws: []ixDraw{d}})
+	// draw draws the particles sh shows in o's space.
+	draw := func(sh *blendhair.Shown) ixDraw {
+		pc := &blend.PointCloud{Name: s.Name, Positions: make([][3]float32, len(sh.Positions)), Radius: sh.Size}
+		for i, p := range sh.Positions {
+			q := inv.Point([3]float64{float64(p[0]), float64(p[1]), float64(p[2])})
+			pc.Positions[i] = [3]float32{float32(q[0]), float32(q[1]), float32(q[2])}
+		}
+		pc.Materials = []*blend.Material{mat}
+		m := pointMesh(pc)
+		if bi.spheres {
+			return bi.meshDraw(o, sphereMesh(m, pc.Radius))
+		}
+		return ixDraw{points: bi.glPoints(o, m)}
+	}
+	if !animated {
+		n.kids = append(n.kids, &ixNode{name: name, m: polymesh.Identity(), draws: []ixDraw{draw(sh)}})
+		return
+	}
+	pn := &ixNode{name: name, m: polymesh.Identity()}
+	fa := fluidAnim{frames: frames}
+	for i, f := range frames {
+		k := &ixNode{name: fmt.Sprintf("%s %d", name, f), m: hiddenNode}
+		if i == shown {
+			k.m = polymesh.Identity()
+		}
+		if len(shows[i].Positions) > 0 {
+			k.draws = []ixDraw{draw(shows[i])}
+		}
+		fa.kids = append(fa.kids, k)
+	}
+	fa.outside = &ixNode{name: name + " outside", m: hiddenNode}
+	if shown < 0 {
+		fa.outside.m = polymesh.Identity()
+	}
+	pn.kids = append(slices.Clone(fa.kids), fa.outside)
+	n.kids = append(n.kids, pn)
+	bi.fluids = append(bi.fluids, fa)
+}
+
+// particleAnim is the copies of an emitter's particles, whose nodes the simulation clip keys at each cached frame to their matrices there, hiddenNode where the particle is not alive, and hides before and after the frames.
+type particleAnim struct {
+	frames []int
+	nodes  []*ixNode
+	// mats holds each node's matrix at each of frames.
+	mats [][]polymesh.Mat4
 }

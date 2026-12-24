@@ -220,7 +220,7 @@ func TestConvertBlendHairParticles(t *testing.T) {
 	}
 }
 
-// TestConvertBlendEmitterParticles converts the emitter fixture of package blendhair: at the frame the file was saved on, each baked emitter rendering halos becomes a node below its emitter drawing its living particles as glTF points at the places Blender shows them, or as spheres with -point-cloud spheres, while the default rest pose, at frame 0, has none alive, and what kiln does not draw as Blender does is reported.
+// TestConvertBlendEmitterParticles converts the emitter fixture of package blendhair: at the frame the file was saved on, each baked emitter rendering halos becomes a node below its emitter whose child for that frame draws its living particles as glTF points at the places Blender shows them, or as spheres with -point-cloud spheres, the clip "simulation" playing the other cached frames' children, in the default rest pose, at frame 0, too, where none is alive, and what kiln does not draw as Blender does is reported.
 func TestConvertBlendEmitterParticles(t *testing.T) {
 	data, err := os.ReadFile("../../../formats/blendhair/testdata/particles_b52.blend")
 	if err != nil {
@@ -247,10 +247,8 @@ func TestConvertBlendEmitterParticles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rest.Points != 0 || !slices.ContainsFunc(rest.Dropped, func(x sceneimport.Drop) bool {
-		return x.Target == "Sparks" && strings.Contains(x.Detail, `no particle of emitter "Sparks" is alive at frame 0; -pose current`)
-	}) {
-		t.Errorf("rest pose: %d points, dropped %+v", rest.Points, rest.Dropped)
+	if !slices.Contains(rest.Clips, "simulation") || slices.ContainsFunc(rest.Dropped, func(x sceneimport.Drop) bool { return x.Target == "Sparks" }) {
+		t.Errorf("rest pose: clips %v, dropped %+v; want the particles played and nothing of Sparks reported", rest.Clips, rest.Dropped)
 	}
 	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
 	if err != nil {
@@ -274,7 +272,7 @@ func TestConvertBlendEmitterParticles(t *testing.T) {
 			t.Errorf("%s: mode %d, custom attributes %v; want points with _RADIUS", n.Name, p.Mode, slices.Sorted(maps.Keys(p.Custom)))
 		}
 		for _, name := range []string{"Sparks", "Late", "Ghosts"} {
-			if n.Name != name+"."+name {
+			if n.Name != name+"."+name+" 7" {
 				continue
 			}
 			w := alive(name)
@@ -293,7 +291,7 @@ func TestConvertBlendEmitterParticles(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"Sparks", "Late", "Ghosts"} {
-		if got := counts[name+"."+name]; got != len(alive(name)) {
+		if got := counts[name+"."+name+" 7"]; got != len(alive(name)) {
 			t.Errorf("%s: %d particles drawn, want the %d alive at frame 7", name, got, len(alive(name)))
 		}
 	}
@@ -304,7 +302,6 @@ func TestConvertBlendEmitterParticles(t *testing.T) {
 		{"particles", "Ghosts", "unborn or dead particles"},
 		{"particles", "Drift", "random lifetimes"},
 		{"particles", "Drift", "random sizes"},
-		{"animation", "Sparks", "drawn as they are at frame 7, not animated"},
 	} {
 		if !slices.ContainsFunc(rep.Dropped, func(x sceneimport.Drop) bool {
 			return x.Kind == d.kind && x.Target == d.target && strings.Contains(x.Detail, d.detail)
@@ -461,7 +458,14 @@ func assertCopies(t *testing.T, doc *gltf.Document, name string, copies [][]any)
 		t.Errorf("no node %s.%s", name, name)
 		return
 	}
-	kids := doc.Nodes[at].Children
+	// Copies scaled to nothing stand on particles not alive at the frame, which the clip "simulation" shows at other frames.
+	var kids []int
+	for _, k := range doc.Nodes[at].Children {
+		w := doc.Nodes[k].WorldMatrix
+		if w.TransformPoint(math3d.Vec3{X: 1}).Sub(w.TransformPoint(math3d.Vec3{})).Len() > 1e-9 {
+			kids = append(kids, k)
+		}
+	}
 	if len(kids) != len(copies) {
 		t.Errorf("%s: %d copies, want %d", name, len(kids), len(copies))
 		return

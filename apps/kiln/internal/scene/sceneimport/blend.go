@@ -293,9 +293,10 @@ type blendImport struct {
 	posedBasis map[*blend.Object]func(b *blend.Bone) blend.Transform
 	// morphs holds each mesh object's shape keys' morph targets, which its shape key actions key.
 	morphs map[*blend.Object]*ixMorph
-	// sims and fluids hold the objects whose baked simulations simClip plays.
-	sims   []simAnim
-	fluids []fluidAnim
+	// sims and fluids hold the objects whose baked simulations simClip plays, and particleAnims the copies emitters make on their cached particles.
+	sims          []simAnim
+	fluids        []fluidAnim
+	particleAnims []particleAnim
 	// timeMeshes holds, by frame, the meshes frameNodes evaluated for an object whose modifier stack changes over time and keeps its vertex count, which simTargets bakes; framed the objects frameNodes drew a child for each frame of, which get no morph targets.
 	timeMeshes map[*blend.Object]map[int]*blend.Mesh
 	framed     map[*blend.Object]bool
