@@ -37,20 +37,24 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outHeight    string
 		outRoughness string
 		outMask      string
+		repeat       int
+		wear         float64
 		asJSON       bool
 	)
 
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexTerrazzoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexTerrazzoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim)
-	fs.StringVar(&styleStr, "style", string(mediatexthatch.DefaultTexTerrazzoStyle), "terrazzo `style` ("+strings.Join(mediatexthatch.ListTexTerrazzoStyles(), ", ")+")")
+	fs.StringVar(&styleStr, "style", string(mediatexthatch.DefaultTexTerrazzoStyle), "terrazzo `style` ("+strings.Join(mediatexthatch.ListTexTerrazzoStyles(), ", ")+"), or polished tiles in bays that write five square maps in the -o directory: venetian-tile (warm Venetian marble chips), modern-tile (sparse modern chips) or basalt (dark basalt with brass chips)")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexTerrazzoMode), "primary output `mode` ("+strings.Join(mediatexthatch.ListTexTerrazzoModes(), ", ")+")")
 	fs.Float64Var(&density, "density", mediatexthatch.DefaultTexTerrazzoDensity, fmt.Sprintf("stone chip scatter `density` multiplier (%g..%g)", mediatexthatch.MinTexTerrazzoDensity, mediatexthatch.MaxTexTerrazzoDensity))
 	fs.Float64Var(&chipScale, "chip-scale", mediatexthatch.DefaultTexTerrazzoChipScale, fmt.Sprintf("stone chip size `scale` multiplier (%g..%g)", mediatexthatch.MinTexTerrazzoChipScale, mediatexthatch.MaxTexTerrazzoChipScale))
 	fs.IntVar(&grid, "grid", mediatexthatch.DefaultTexTerrazzoGrid, fmt.Sprintf("brass divider strip panel `count` per tile axis for brass style (%d..%d)", mediatexthatch.MinTexTerrazzoGrid, mediatexthatch.MaxTexTerrazzoGrid))
 	fs.StringVar(&baseColor, "base-color", "", "optional `#RRGGBB` hex override for cement binder color")
 	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexTerrazzoSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "primary output texture PNG `file` (required)")
+	fs.IntVar(&repeat, "repeat", ttrztDefaultRepeat, fmt.Sprintf("with venetian-tile, modern-tile and basalt, tile bay `repeat` count per axis (%d..%d)", ttrztMinRepeat, ttrztMaxRepeat))
+	fs.Float64Var(&wear, "wear", ttrztDefaultWear, fmt.Sprintf("with venetian-tile, modern-tile and basalt, surface scuffing, micro-pitting, and matte `wear` intensity (%g..%g)", ttrztMinWear, ttrztMaxWear))
+	fs.StringVar(&out, "o", "", "primary output texture PNG `file`, or the directory of the albedo, normal, roughness, AO and height maps with venetian-tile, modern-tile and basalt (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion chip-vs-binder mask PNG `file`")
@@ -66,10 +70,32 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex terrazzo requires -o <output.png>")
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if key := strings.ToLower(strings.TrimSpace(styleStr)); ttrzTileStyles[key] != "" {
+			for _, name := range ttrzOwnOnly {
+				if set[name] {
+					return clikit.Usagef("-%s does not apply to -style %s", name, key)
+				}
+			}
+			size := ttrztDefaultSize
+			if set["size"] {
+				if width != height {
+					return clikit.Usagef("-size takes one number, N, with -style %s, whose maps are square", key)
+				}
+				size = width
+			}
+			return ttrztRun(a, strings.TrimSpace(out), key, size, repeat, baseColor, wear, seed, asJSON)
+		}
+		for _, name := range []string{"repeat", "wear"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(ttrzTileNames, ", "))
+			}
+		}
 
 		style, err := mediatexthatch.ParseTexTerrazzoStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style: %v, or %s", err, strings.Join(ttrzTileNames, ", "))
 		}
 		mode, err := mediatexthatch.ParseTexTerrazzoMode(modeStr)
 		if err != nil {
