@@ -9261,7 +9261,7 @@ kiln warpwin [flags] <anim.glb>
 | `-clip name` |  | animation clip name or 0-based index (every clip when listing; required with -window or -auto on a file of several clips) |
 | `-effector joint` |  | -window and -auto lunge: the joint whose position at a window's end is its target offset, such as the striking hand (default: the root itself) |
 | `-effectors joints` |  | -auto contact: comma-separated joints that can plant (default: the rig's hands and feet) |
-| `-engine unity` |  | also write unity (MotionWarpBegin and MotionWarpEnd AnimationEvents with Animator.MatchTarget arguments) or unreal (AnimNotifyState\_MotionWarping notify states) shaped JSON beside -sidecar or -o as \<stem>.warp.\<engine>.json, comma-separated for both |
+| `-engine nsgo` |  | also write nsgo (an NSGo Game events sidecar of ranged motion\_warp events), unity (MotionWarpBegin and MotionWarpEnd AnimationEvents with Animator.MatchTarget arguments) or unreal (AnimNotifyState\_MotionWarping notify states) shaped JSON beside -sidecar or -o as \<stem>.warp.\<engine>.json, comma-separated for more than one |
 | `-fps rate` | `60` | sampling rate of the clip, and of f-suffixed -window times |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lunge-speed speed` | `1.5` | -auto lunge: the least peak ground speed of the root, in m/s |
@@ -9883,6 +9883,7 @@ kiln audiobake [flags] [input.glb]
 | `-attack seconds` | `0.01` | envelope and band rise time in seconds to 90% of a step |
 | `-beatmap file` |  | write the tempo map to file: an NSGo Game rhythm beat map (YAML) with beat 0 on the first downbeat, a tempo per segment and the meter, or with -format osu the \[TimingPoints\] section of an osu! beatmap |
 | `-beats-out file` |  | write the onsets as JSON to file: {bpm, beats: \[{time, frame, strength}\]}; with no input model, only analyse |
+| `-chart file` |  | also write the note markers as an NSGo Game rhythm chart (YAML) to file, one lane timed by the -beatmap, which must be in the chart's directory or below it |
 | `-click file` |  | write the track at half level with a metronome click on every beat, higher on downbeats, to file (.wav), to check the grid by ear |
 | `-clip clip` | `audio` | animation clip to key, rewritten in place when the model has it (keeping its other node channels), else appended |
 | `-format format` | `beatmap` | format of -beatmap: beatmap (NSGo Game pkg/rhythm) or osu |
@@ -9900,7 +9901,7 @@ kiln audiobake [flags] [input.glb]
 | `-notes file` |  | write a note marker on every onset at least -note-strength strong to file as JSON: {offsetMs, quantize, notes: \[{time, beat, bar, inBar, strength}\]} |
 | `-o file` |  | output file (.glb), required with an input model |
 | `-onset-threshold fraction` | `0.1` | how far the spectral flux must rise above its local mean to count as an onset, as a fraction of its peak; raise it to keep only strong beats |
-| `-quantize grid` |  | snap -notes to a grid of 1/4, 1/8 or 1/16 notes, a beat being a quarter note |
+| `-quantize grid` |  | snap -notes and -chart to a grid of 1/4, 1/8 or 1/16 notes, a beat being a quarter note |
 | `-release seconds` | `0.15` | envelope and band fall time, and onset pulse length, in seconds to 10% |
 | `-signal signal` | `envelope` | signal to key: envelope (RMS loudness), onset (a pulse on each beat onset, falling over -release), low, mid or high (band amplitude); each is 1 at its loudest |
 | `-sound file` |  | 16-bit PCM file (.wav), required; stereo is mixed to mono |
@@ -9912,7 +9913,7 @@ kiln audiobake [flags] [input.glb]
 Prepare game audio as Wwise and FMOD do on import: normalize to a BS.1770 loudness under a true-peak ceiling, trim silence at zero crossings, crossfade loops written as smpl loop points, downmix, resample and dither to 16 bits, and pack clips into a WAV audio sprite with Howler.js, Phaser and Kiln JSON.
 
 ```sh
-kiln audiopack [flags] <file.wav|dir>...
+kiln audiopack [flags] <file.wav|file.ogg|dir>...
 ```
 
 | Flag | Default | Description |
@@ -9931,7 +9932,7 @@ kiln audiopack [flags] <file.wav|dir>...
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop spec` |  | make each clip loop by spec: crossfade:\<duration> folds that much of the tail into the head with an equal-power crossfade, auto picks the length; the loop end is a zero crossing with the head's slope |
 | `-lufs loudness` |  | normalize to this integrated loudness in LUFS (ITU-R BS.1770-4, EBU R128), such as -16 for mobile or -23 for broadcast |
-| `-mono` |  | mix stereo clips down to mono |
+| `-mono` |  | mix clips down to mono |
 | `-o dir` |  | output dir for the processed clips, one \<name>.wav each; -o or -sprite is required |
 | `-preroll duration` | `10ms` | duration kept before the first frame above -trim |
 | `-rate rate` |  | resample to this sample rate in Hz with a band-limited windowed-sinc filter (0 keeps each clip's) |
@@ -9982,7 +9983,7 @@ kiln enginesound [flags]
 | `-loop-ms ms` | `2000` | length each loop aims at in ms, rounded to whole engine cycles |
 | `-max-rpm rpm` |  | highest step's rpm; 0 keeps the preset's |
 | `-name prefix` |  | file name prefix of the loops and manifest; empty uses the preset's name |
-| `-o dir` | `.` | output dir for the loops and \<name>.engine.yaml |
+| `-o dir` | `.` | output dir for the loops, \<name>.engine.yaml and \<name>.soundblend.yaml |
 | `-preset name` | `inline4` | engine name: inline4, v8, motorbike, electric, prop-plane |
 | `-rate Hz` | `44100` | sample rate in Hz |
 | `-seed seed` | `1` | random seed; the same flags and seed write the same bytes |
@@ -9993,12 +9994,12 @@ kiln enginesound [flags]
 Synthesize non-verbal character voices for dialogue text, as the voice blips and syllable babble of indie and retro dialogue boxes do: a short blip per revealed character or a vowel-formant syllable per vowel group with consonant bursts, the same word always sounding the same, with punctuation pauses and a question's rising end, timed to NSGo Game's typewriter; writes a 16-bit WAV per line or one audio sprite, and a cue JSON per line of each glyph's reveal time and each sound's start and end.
 
 ```sh
-kiln babble [flags] [lines.txt | subtitles.srt | subtitles.vtt]
+kiln babble [flags] [lines.txt | subtitles.srt | subtitles.vtt | dialogue.yarn]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-cast file` |  | cast file (YAML) mapping speaker names, given as "Name: text" line prefixes, to voices |
+| `-cast file` |  | cast file (YAML) mapping speaker names, given as "Name: text" line prefixes or the speakers of a Yarn file, to voices |
 | `-every n` | `1` | in blip mode, blip on every nth voiced character |
 | `-formant scale` |  | vowel formant scale: above 1 a smaller, brighter head, below 1 a larger, darker one; 0 keeps the voice's |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -10187,14 +10188,14 @@ kiln rumble [flags] <file.wav|dir|sfx.json|sprite.json>...
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-crossover Hz` | `150` | Hz splitting the low band, which drives the heavy motor, from the high band, which drives the light motor |
-| `-format format` | `nsgo` | pattern format: nsgo (NSGo Game rumble steps, {version: 1, steps: \[{low, high, ms}\]}, as proposed in nsgo-dev/nsgo-game#4139), ahap (Apple Core Haptics) or unity (Nice Vibrations .haptic) |
+| `-format format` | `nsgo` | pattern format: nsgo (an NSGo Game rumble pattern, which input.LoadRumblePatternFS reads for Haptics.PlayPattern), ahap (Apple Core Haptics) or unity (Nice Vibrations .haptic) |
 | `-gain factor` | `1` | factor on every strength after the envelope is normalized to the clip's peak; strengths stay within 0..1 |
 | `-gamma exponent` | `1` | exponent on the normalized envelope; below 1 lifts quiet tails, above 1 keeps only the loud part |
 | `-go file` |  | also write every clip's steps as \[\]input.RumbleStep variables for Haptics.PlayPattern to this Go file |
 | `-go-package name` | `rumble` | package name of the -go file |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-ms ms` | `10000` | longest pattern in ms; the rest of a longer sound is left out (0 for no limit) |
-| `-o dir` | `.` | output dir for each clip's pattern, \<name>.rumble.json, \<name>.ahap or \<name>.haptic by -format |
+| `-o dir` | `.` | output dir for each clip's pattern, \<name>.rumble.yaml, \<name>.ahap or \<name>.haptic by -format |
 | `-preview file` |  | plot the waveform, both motors and the transients to this file (.png); with several clips, \<file>-\<name>.png each |
 | `-step-ms ms` | `50` | step length in ms; the motors change at most once a step (NSGo Game's 50 ms mobile pulse interval) |
 | `-threshold strength` | `0.05` | turn a motor off below this strength (0..1) |

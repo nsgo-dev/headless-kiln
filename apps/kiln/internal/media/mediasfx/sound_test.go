@@ -144,9 +144,17 @@ func TestTwentyFourBit(t *testing.T) {
 	}
 	for i, v := range in.Samples {
 		want := min(max(v, -1), 1)
-		if math.Abs(out.Samples[i]-want) > 1.0/8388607 {
+		if math.Abs(out.Samples[i]-want) > 1.0/8388608 {
 			t.Errorf("sample %d decodes to %v, want %v", i, out.Samples[i], want)
 		}
+	}
+	// The decoded file encodes back to the same bytes, as audioconv's 24-bit scale is the inverse of its decoder's.
+	var again bytes.Buffer
+	if err := EncodeWAV(&again, out, 24); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(again.Bytes(), data) {
+		t.Error("a decoded 24-bit WAV does not encode back to its bytes")
 	}
 	if err := EncodeWAV(&b, in, 12); err == nil {
 		t.Error("EncodeWAV wrote a 12-bit WAV")

@@ -16,10 +16,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/a11y/flash"
 )
 
 // MaxGridEdge is the most analysis cells along a frame's longer side: larger frames are box-averaged down in linear light, as PEAT analyses a reduced frame. Averaging also blends patterns finer than a cell, which the WCAG thresholds exempt as fine, balanced patterns.
-const MaxGridEdge = 160
+const MaxGridEdge = flash.DefaultGrid
 
 // MaxFrames bounds a sequence, four minutes at 30 frames per second.
 const MaxFrames = 7200
@@ -35,7 +37,7 @@ const (
 	SourceScene = "scene"
 )
 
-// Sequence is animated content sampled for analysis: every frame box-averaged in linear light onto a grid of at most MaxGridEdge cells along its longer side, with how long it shows.
+// Sequence is animated content to analyse: its frames, with how long each shows. Frames read from PNG files stay on disk and a GIF stays encoded until Analyze reads them, so long sequences need not fit in memory.
 type Sequence struct {
 	// Width and Height are the frames' size in pixels; GridW and GridH the analysis grid's in cells.
 	Width, Height int
@@ -46,31 +48,17 @@ type Sequence struct {
 	Loop bool
 	// Source is where the frames came from: SourcePNG, SourceGIF, SourceSheet or SourceScene.
 	Source string
-	// frames hold each frame's cells as linear R, G and B, scaled to 0..65535.
-	frames [][]uint16
 	bg     color.NRGBA
-	// cellOf maps each source column and row to its grid column and row.
-	cellX, cellY []int
-	cellArea     []float64
-	// patK is the box a pattern sample averages, patK x patK source pixels, and patW x patH the samples; pats are each frame's pattern results, patFirst and patLast the first and last frames' samples for the loop seam.
-	patK, patW, patH  int
-	patArea           []float32
-	pats              []patStat
-	patFirst, patLast *patFrame
+	// frames hold each frame, as an image or the PNG file to decode; gif replaces them for a GIF, composited frame by frame as it is read.
+	frames []frameSource
+	gif    *gif.GIF
 }
 
-// srgbLUT linearizes an 8-bit sRGB value per WCAG 2.2's relative luminance definition: https://www.w3.org/TR/WCAG22/#dfn-relative-luminance
-var srgbLUT = func() (t [256]float64) {
-	for i := range t {
-		u := float64(i) / 255
-		if u <= 0.04045 {
-			t[i] = u / 12.92
-		} else {
-			t[i] = math.Pow((u+0.055)/1.055, 2.4)
-		}
-	}
-	return t
-}()
+// frameSource is one frame: img, or the PNG file at path.
+type frameSource struct {
+	img  image.Image
+	path string
+}
 
 // linearToSRGB8 encodes a linear value as an 8-bit sRGB value.
 func linearToSRGB8(c float64) uint8 {
@@ -96,27 +84,11 @@ func NewSequence(w, h int, bg color.NRGBA, source string) (*Sequence, error) {
 		gh = max(1, int(math.Round(float64(h)*s)))
 	}
 	bg.A = 255
-	s := &Sequence{Width: w, Height: h, GridW: gw, GridH: gh, Source: source, bg: bg, cellX: make([]int, w), cellY: make([]int, h), cellArea: make([]float64, gw*gh)}
-	for x := range w {
-		s.cellX[x] = x * gw / w
-	}
-	for y := range h {
-		s.cellY[y] = y * gh / h
-	}
-	s.patK = (max(w, h) + MaxPatternEdge - 1) / MaxPatternEdge
-	s.patW, s.patH = (w+s.patK-1)/s.patK, (h+s.patK-1)/s.patK
-	s.patArea = make([]float32, s.patW*s.patH)
-	for y := range h {
-		for x := range w {
-			s.cellArea[s.cellY[y]*gw+s.cellX[x]]++
-			s.patArea[(y/s.patK)*s.patW+x/s.patK]++
-		}
-	}
-	return s, nil
+	return &Sequence{Width: w, Height: h, GridW: gw, GridH: gh, Source: source, bg: bg}, nil
 }
 
 // Len returns the number of frames.
-func (s *Sequence) Len() int { return len(s.frames) }
+func (s *Sequence) Len() int { return len(s.Durations) }
 
 // Duration returns the seconds one play of the sequence lasts.
 func (s *Sequence) Duration() float64 {
@@ -127,77 +99,63 @@ func (s *Sequence) Duration() float64 {
 	return t
 }
 
-// Add samples img, which shows for dur seconds, as the next frame; transparent pixels are composited over the background in 8-bit sRGB, as a display shows them.
+// Add appends a copy of img, which shows for dur seconds, as the next frame; transparent pixels are composited over the background in 8-bit sRGB, as a display shows them.
 func (s *Sequence) Add(img image.Image, dur float64) error {
-	b := img.Bounds()
-	if b.Dx() != s.Width || b.Dy() != s.Height {
-		return fmt.Errorf("frame %d is %dx%d, the first is %dx%d", len(s.frames)+1, b.Dx(), b.Dy(), s.Width, s.Height)
+	if err := s.check(img.Bounds().Dx(), img.Bounds().Dy(), dur); err != nil {
+		return err
 	}
-	if !(dur > 0) || math.IsInf(dur, 0) {
-		return fmt.Errorf("frame %d has a duration of %g s; it must be positive", len(s.frames)+1, dur)
-	}
-	if len(s.frames) >= MaxFrames {
-		return fmt.Errorf("more than %d frames", MaxFrames)
-	}
-	n, ok := img.(*image.NRGBA)
-	if !ok || n.Rect.Min != (image.Point{}) {
-		n = image.NewNRGBA(image.Rect(0, 0, s.Width, s.Height))
-		draw.Draw(n, n.Rect, img, b.Min, draw.Src)
-	}
-	sum := make([]float64, 3*s.GridW*s.GridH)
-	lum := make([]float32, s.patW*s.patH)
-	bg := [3]uint32{uint32(s.bg.R), uint32(s.bg.G), uint32(s.bg.B)}
-	for y := range s.Height {
-		row := n.Pix[y*n.Stride:]
-		base := s.cellY[y] * s.GridW
-		pbase := (y / s.patK) * s.patW
-		for x := range s.Width {
-			p := row[4*x : 4*x+4]
-			c := 3 * (base + s.cellX[x])
-			a := uint32(p[3])
-			var lin [3]float64
-			for k := range 3 {
-				v := uint32(p[k])
-				if a < 255 {
-					v = (a*v + (255-a)*bg[k] + 127) / 255
-				}
-				lin[k] = srgbLUT[v]
-				sum[c+k] += lin[k]
-			}
-			lum[pbase+x/s.patK] += float32(0.2126*lin[0] + 0.7152*lin[1] + 0.0722*lin[2])
-		}
-	}
-	f := make([]uint16, len(sum))
-	for i := range f {
-		f[i] = uint16(math.Round(min(max(sum[i]/s.cellArea[i/3], 0), 1) * 65535))
-	}
-	for i := range lum {
-		lum[i] /= s.patArea[i]
-	}
-	s.addPattern(lum)
-	s.frames = append(s.frames, f)
+	s.frames = append(s.frames, frameSource{img: toNRGBA(img)})
 	s.Durations = append(s.Durations, dur)
 	return nil
 }
 
-// addPattern finds the next frame's stripe patterns in its samples and matches them, tile by tile, against the frame before.
-func (s *Sequence) addPattern(lum []float32) {
-	cur := &patFrame{lum: lum}
-	var st patStat
-	var period int
-	cur.mask, st.pairs, period = findPatterns(lum, s.patW, s.patH)
-	if cur.mask != nil {
-		cur.shift = (period+1)/2 - 1
-		st.mask = bitset(cur.mask)
+// check reports why a w x h frame showing for dur seconds cannot be the next frame.
+func (s *Sequence) check(w, h int, dur float64) error {
+	if w != s.Width || h != s.Height {
+		return fmt.Errorf("frame %d is %dx%d, the first is %dx%d", s.Len()+1, w, h, s.Width, s.Height)
 	}
-	if prev := s.patLast; prev != nil {
-		st.in = motionOf(prev.lum, cur, s.patW, s.patH)
-		s.pats[len(s.pats)-1].out = reversedAll(motionOf(lum, prev, s.patW, s.patH))
-	} else {
-		s.patFirst = cur
+	if !(dur > 0) || math.IsInf(dur, 0) {
+		return fmt.Errorf("frame %d has a duration of %g s; it must be positive", s.Len()+1, dur)
 	}
-	s.patLast = cur
-	s.pats = append(s.pats, st)
+	if s.Len() >= MaxFrames {
+		return fmt.Errorf("more than %d frames", MaxFrames)
+	}
+	return nil
+}
+
+// toNRGBA returns img as an NRGBA image of its own at the origin, converting it as draw.Src does, so every source composites over the background alike.
+func toNRGBA(img image.Image) *image.NRGBA {
+	b := img.Bounds()
+	n := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	draw.Draw(n, n.Rect, img, b.Min, draw.Src)
+	return n
+}
+
+// each calls fn with every frame in order.
+func (s *Sequence) each(fn func(image.Image) error) error {
+	if s.gif != nil {
+		return composeGIF(s.gif, s.Width, s.Height, func(img *image.NRGBA, _ int) error { return fn(img) })
+	}
+	for i, f := range s.frames {
+		img := f.img
+		if img == nil {
+			d, err := decodePNG(f.path)
+			if err != nil {
+				return err
+			}
+			if b := d.Bounds(); b.Dx() != s.Width || b.Dy() != s.Height {
+				return fmt.Errorf("%s: frame %d is %dx%d, the first is %dx%d", f.path, i+1, b.Dx(), b.Dy(), s.Width, s.Height)
+			}
+			img = d
+			if n, ok := d.(*image.NRGBA); !ok || n.Rect.Min != (image.Point{}) {
+				img = toNRGBA(d)
+			}
+		}
+		if err := fn(img); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // decodePNG reads one PNG file.
@@ -214,25 +172,41 @@ func decodePNG(path string) (image.Image, error) {
 	return img, nil
 }
 
-// LoadPNGs reads the PNG files at paths, in order, each showing for 1/fps seconds.
+// pngSize reads a PNG file's size from its header.
+func pngSize(path string) (int, int, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer f.Close()
+	c, err := png.DecodeConfig(f)
+	if err != nil {
+		return 0, 0, fmt.Errorf("%s: %w", path, err)
+	}
+	return c.Width, c.Height, nil
+}
+
+// LoadPNGs lists the PNG files at paths, in order, each showing for 1/fps seconds; it reads their sizes now and their pixels when the sequence is analysed.
 func LoadPNGs(paths []string, fps float64, bg color.NRGBA) (*Sequence, error) {
 	if len(paths) == 0 {
 		return nil, errors.New("no PNG frames")
 	}
 	var s *Sequence
 	for _, p := range paths {
-		img, err := decodePNG(p)
+		w, h, err := pngSize(p)
 		if err != nil {
 			return nil, err
 		}
 		if s == nil {
-			if s, err = NewSequence(img.Bounds().Dx(), img.Bounds().Dy(), bg, SourcePNG); err != nil {
+			if s, err = NewSequence(w, h, bg, SourcePNG); err != nil {
 				return nil, fmt.Errorf("%s: %w", p, err)
 			}
 		}
-		if err := s.Add(img, 1/fps); err != nil {
+		if err := s.check(w, h, 1/fps); err != nil {
 			return nil, fmt.Errorf("%s: %w", p, err)
 		}
+		s.frames = append(s.frames, frameSource{path: p})
+		s.Durations = append(s.Durations, 1/fps)
 	}
 	return s, nil
 }
@@ -338,6 +312,22 @@ func LoadGIF(path string, bg color.NRGBA) (*Sequence, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	s.Loop = g.LoopCount >= 0
+	for i := range g.Image {
+		delay := DefaultGIFDelay
+		if i < len(g.Delay) && g.Delay[i] >= MinGIFDelay {
+			delay = g.Delay[i]
+		}
+		if err := s.check(w, h, float64(delay)/100); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		s.Durations = append(s.Durations, float64(delay)/100)
+	}
+	s.gif = g
+	return s, nil
+}
+
+// composeGIF composites g's frames on a w x h canvas with their disposal methods and calls fn with the canvas after each frame is drawn; fn must not keep the canvas.
+func composeGIF(g *gif.GIF, w, h int, fn func(*image.NRGBA, int) error) error {
 	canvas := image.NewNRGBA(image.Rect(0, 0, w, h))
 	var saved *image.NRGBA
 	for i, fr := range g.Image {
@@ -350,12 +340,8 @@ func LoadGIF(path string, bg color.NRGBA) (*Sequence, error) {
 			copy(saved.Pix, canvas.Pix)
 		}
 		draw.Draw(canvas, fr.Rect.Intersect(canvas.Rect), fr, fr.Rect.Min, draw.Over)
-		delay := DefaultGIFDelay
-		if i < len(g.Delay) && g.Delay[i] >= MinGIFDelay {
-			delay = g.Delay[i]
-		}
-		if err := s.Add(canvas, float64(delay)/100); err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
+		if err := fn(canvas, i); err != nil {
+			return err
 		}
 		switch disposal {
 		case gif.DisposalBackground:
@@ -364,7 +350,7 @@ func LoadGIF(path string, bg color.NRGBA) (*Sequence, error) {
 			copy(canvas.Pix, saved.Pix)
 		}
 	}
-	return s, nil
+	return nil
 }
 
 // LoadSheet reads a flipbook sheet of cols x rows equal cells, left to right and top to bottom, using the first count cells (0 for all), each showing for 1/fps seconds.

@@ -318,3 +318,38 @@ func TestNSGoAnimGraphModifiers(t *testing.T) {
 		}
 	}
 }
+
+// TestNSGoAnimGraphIdleAlt writes idle_alt as a base machine state entered with the template's exit time once an idle cycle ends at rest, and leaves the attack1 to attack2 combo out with a warning, since the attacks are a one-shot layer.
+func TestNSGoAnimGraphIdleAlt(t *testing.T) {
+	rig := loadKnight(t)
+	for i, a := range rig.Animations {
+		switch a.Name {
+		case "Victory":
+			rig.Animations[i].Name = "Idle2"
+		case "Attack":
+			rig.Animations[i].Name = "Attack1"
+		case "AttackHeavy":
+			rig.Animations[i].Name = "Attack2"
+		}
+	}
+	g, data := knightNSGoGraph(t, rig, AnimGraphTemplateFull)
+	if !slices.Contains(g.States, "idle_alt") || !slices.Contains(issueCodes(g.Issues), "warning combo Attack2") {
+		t.Fatalf("states %v, issues %q", g.States, issueCodes(g.Issues))
+	}
+	var in, out *resource.AnimGraphTransition
+	for i, tr := range g.Graph.Root.Layers[0].Machine.Transitions {
+		switch {
+		case tr.From == "locomotion" && tr.To == "idle_alt":
+			in = &g.Graph.Root.Layers[0].Machine.Transitions[i]
+		case tr.From == "idle_alt" && tr.To == "locomotion":
+			out = &g.Graph.Root.Layers[0].Machine.Transitions[i]
+		}
+	}
+	if in == nil || in.When != "speed == 0" || in.ExitTime != 1 || out == nil || out.When != "speed > 0.05" || out.ExitTime != 0 {
+		t.Fatalf("idle_alt transitions in %+v, out %+v", in, out)
+	}
+	lib := resource.NewLibrary(fstest.MapFS{"hero.animgraph.yaml": {Data: data}})
+	if _, err := anim3d.LoadGraph(lib, "hero.animgraph.yaml", rig); err != nil {
+		t.Fatalf("anim3d.LoadGraph: %v\n%s", err, data)
+	}
+}

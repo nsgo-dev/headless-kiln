@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaengine"
+	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
@@ -80,7 +81,7 @@ func TestEnginesoundEndToEnd(t *testing.T) {
 			t.Errorf("%s: %v Hz at %v rpm, want %v", l.File, l.FiringHz, l.RPM, want)
 		}
 	}
-	for _, want := range []string{"v8-on-00650.wav", "v8-on-02102.wav", "v8-on-06800.wav", "v8-off-00650.wav", "v8.engine.yaml"} {
+	for _, want := range []string{"v8-on-00650.wav", "v8-on-02102.wav", "v8-on-06800.wav", "v8-off-00650.wav", "v8.engine.yaml", "v8.soundblend.yaml"} {
 		if _, err := os.Stat(filepath.Join(dir, want)); err != nil {
 			t.Error(err)
 		}
@@ -90,8 +91,8 @@ func TestEnginesoundEndToEnd(t *testing.T) {
 	again := filepath.Join(t.TempDir(), "again")
 	runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "4", "-o", again)
 	first, second := readDir(t, dir), readDir(t, again)
-	if len(first) != 7 || len(second) != 7 {
-		t.Fatalf("%d and %d files, want 7", len(first), len(second))
+	if len(first) != 8 || len(second) != 8 {
+		t.Fatalf("%d and %d files, want 8", len(first), len(second))
 	}
 	for name, data := range first {
 		if !bytes.Equal(data, second[name]) {
@@ -102,6 +103,46 @@ func TestEnginesoundEndToEnd(t *testing.T) {
 	runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "5", "-o", other)
 	if bytes.Equal(first["v8-on-00650.wav"], readDir(t, other)["v8-on-00650.wav"]) {
 		t.Error("seed 5 wrote the same idle loop as seed 4")
+	}
+}
+
+// TestEnginesoundSoundBlend checks that the sound blend beside the manifest is the one NSGo Game makes of it, its layers named from the project root: the off-load set, then the on-load set, each loop at its rpm.
+func TestEnginesoundSoundBlend(t *testing.T) {
+	proj := t.TempDir()
+	if err := os.WriteFile(filepath.Join(proj, "game.yaml"), []byte("name: engine test\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(proj, "audio", "car")
+	doc := runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-o", dir)
+	if doc.SoundBlend != filepath.Join(dir, "v8.soundblend.yaml") || strings.Contains(strings.Join(doc.Notes, "\n"), "soundblend") {
+		t.Fatalf("sound blend %q, notes %v", doc.SoundBlend, doc.Notes)
+	}
+	data, err := os.ReadFile(doc.SoundBlend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := resource.ParseAs[*resource.SoundBlend](data)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	if !b.Pitch || len(b.Sets) != 2 || len(b.Sets[0].Layers) != 3 || len(b.Sets[1].Layers) != 3 {
+		t.Fatalf("blend %+v", b)
+	}
+	for si, load := range []string{"off", "on"} {
+		var loops []mediaengine.ManifestLoop
+		for _, l := range doc.Loops {
+			if l.Load == load {
+				loops = append(loops, l)
+			}
+		}
+		for li, l := range b.Sets[si].Layers {
+			if want := "audio/car/" + loops[li].File; l.Source != want || l.Value != float32(loops[li].RPM) {
+				t.Errorf("set %d layer %d = %+v, want %s at %v rpm", si, li, l, want, loops[li].RPM)
+			}
+			if _, err := os.Stat(filepath.Join(proj, filepath.FromSlash(l.Source))); err != nil {
+				t.Error(err)
+			}
+		}
 	}
 }
 

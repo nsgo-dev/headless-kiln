@@ -149,7 +149,12 @@ func defineFlashcheck(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 			}
 			var ds []diag.Diagnostic
 			var dirFPS int
-			seq, dirFPS, ds, err = flashcheckRender(a, args[0], f, set, bg)
+			tmp, err := os.MkdirTemp("", "kiln-flashcheck-")
+			if err != nil {
+				return err
+			}
+			defer os.RemoveAll(tmp)
+			seq, dirFPS, ds, err = flashcheckRender(a, args[0], tmp, f, set, bg)
 			doc.Diagnostics = append(doc.Diagnostics, ds...)
 			if err != nil {
 				if errors.Is(err, clikit.ErrReported) {
@@ -266,13 +271,8 @@ func parseGrid(s string) (int, int, bool) {
 	return c, r, ok && errC == nil && errR == nil && c >= 1 && r >= 1 && c*r <= mediaflash.MaxFrames
 }
 
-// flashcheckRender renders scene's -anim with kiln frames into a temporary directory and samples the frames; it returns the frame rate and the diagnostics kiln frames reported, and clikit.ErrReported when they hold an error.
-func flashcheckRender(a *cliassemble2.App, scene string, f flashcheckFlags, set map[string]bool, bg color.NRGBA) (*mediaflash.Sequence, int, []diag.Diagnostic, error) {
-	tmp, err := os.MkdirTemp("", "kiln-flashcheck-")
-	if err != nil {
-		return nil, 0, nil, err
-	}
-	defer os.RemoveAll(tmp)
+// flashcheckRender renders scene's -anim with kiln frames into tmp, which must outlive the analysis since the sequence reads its PNG frames then; it returns the frame rate and the diagnostics kiln frames reported, and clikit.ErrReported when they hold an error.
+func flashcheckRender(a *cliassemble2.App, scene, tmp string, f flashcheckFlags, set map[string]bool, bg color.NRGBA) (*mediaflash.Sequence, int, []diag.Diagnostic, error) {
 	size := f.size
 	if size == "" {
 		size = flashcheckSize

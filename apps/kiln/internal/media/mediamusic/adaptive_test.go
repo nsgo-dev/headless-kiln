@@ -246,6 +246,15 @@ func TestAdaptiveResourceRoundTrips(t *testing.T) {
 				t.Errorf("%s -> %s: %+v, want %+v", c.from, c.to, tr, c)
 			}
 		}
+		// Every stinger also plays over the music on the next beat.
+		if len(piece.Stingers) != len(StingerNames) {
+			t.Fatalf("stingers %+v", piece.Stingers)
+		}
+		for i, st := range piece.Stingers {
+			if st.Clip != StingerNames[i] || st.At != sound.TransitionBeat {
+				t.Errorf("stinger %d = %+v", i, st)
+			}
+		}
 		if len(m.Transitions) != 3*2+3+3 {
 			t.Errorf("%d transitions", len(m.Transitions))
 		}

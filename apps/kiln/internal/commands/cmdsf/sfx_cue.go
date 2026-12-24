@@ -109,8 +109,8 @@ func writeSfxCue(outDir, name, preset string, wavs []string, spatial cueSpatial)
 	if !ok {
 		style = cueStyles["random"]
 	}
-	// NSGo Game applies limit to each variant on its own, as every variant is its own sound.Effect (pkg/animclip/player.go:921 and pkg/sound/variants.go:650 in v0.7.0), so the cue's voices are shared out among the variants: ceil(voices / variants), at least 1 each (https://github.com/nsgo-dev/nsgo-game/issues/4243).
-	limit := max(1, (style.voices+len(wavs)-1)/len(wavs))
+	// NSGo Game's limit caps the voices of the whole sound, all variants together.
+	limit := style.voices
 	cue := &resource.Sound{
 		Header: resource.Header{Type: resource.KindSound, Version: resource.CurrentVersion},
 		Name:   name,

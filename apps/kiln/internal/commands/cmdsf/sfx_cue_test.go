@@ -20,25 +20,18 @@ func parseCue(t *testing.T, path string) *resource.Sound {
 	return cue
 }
 
-// cuePicks builds the cue NSGo Game's animclip.Player builds from a sound resource (pkg/animclip/player.go:850-881 in v0.7.0), with the variants' PCM as clips so it renders headless, and plays it n times; NSGo Game exports no loader for it (https://github.com/nsgo-dev/nsgo-game/issues/4243).
+// cuePicks builds the cue NSGo Game builds from a sound resource, Sound.CueOptions, with the variants' PCM as clips so it renders headless, and plays it n times.
 func cuePicks(t *testing.T, root string, res *resource.Sound, seed uint64, n int) ([]sound.CuePick, []sound.PCM) {
 	t.Helper()
-	opts := sound.CueOptions{
-		PitchMin:    float64(res.Pitch[0]),
-		PitchMax:    float64(res.Pitch[1]),
-		VolumeMin:   float64(res.Volume[0]),
-		VolumeMax:   float64(res.Volume[1]),
-		AllowRepeat: res.Mode == "random",
-	}
-	for _, v := range res.Variants {
+	opts := res.CueOptions()
+	for i, v := range res.Variants {
 		pcm, err := sound.DecodePCM(read(t, filepath.Join(root, filepath.FromSlash(v.Source))))
 		if err != nil {
 			t.Fatalf("%s: %v", v.Source, err)
 		}
-		opts.Clips = append(opts.Clips, sound.Clip{Name: v.Source, PCM: pcm})
-		opts.Weights = append(opts.Weights, float64(v.Weight))
+		opts.Clips[i].PCM = pcm
 	}
-	cue := sound.NewCue(seed, opts)
+	cue := sound.NewCue(res.CueSeed(seed), opts)
 	var picks []sound.CuePick
 	var out []sound.PCM
 	for range n {
@@ -72,8 +65,8 @@ func TestSfxCue(t *testing.T) {
 			t.Errorf("variant %d does not resolve to %s", i, doc.Files[i].WAV)
 		}
 	}
-	// hit: 6 voices shared by 4 variants is 2 each.
-	if cue.Pitch != [2]float32{0.92, 1.08} || cue.Volume != [2]float32{0.8, 1} || cue.Limit != 2 {
+	// hit: 6 voices across all 4 variants.
+	if cue.Pitch != [2]float32{0.92, 1.08} || cue.Volume != [2]float32{0.8, 1} || cue.Limit != 6 {
 		t.Errorf("pitch %v, volume %v, limit %d", cue.Pitch, cue.Volume, cue.Limit)
 	}
 	if s := cue.Spatial; s == nil || s.Near != 1 || s.Far != 25 || s.Rolloff != "inverse" {
@@ -117,14 +110,14 @@ func TestSfxCue(t *testing.T) {
 		t.Error("the cue changes between runs")
 	}
 
-	// Without game.yaml the variants are named from -o, and the run says so; a blip keeps 1 voice per variant at full volume.
+	// Without game.yaml the variants are named from -o, and the run says so; a blip keeps its 2 voices at full volume.
 	bare := filepath.Join(t.TempDir(), "ui")
 	doc = runSfx(t, "select", "-o", bare, "-variants", "3", "-name", "click")
 	if doc.Cue == nil || len(doc.Notes) != 1 {
 		t.Fatalf("cue = %+v, notes %v", doc.Cue, doc.Notes)
 	}
 	cue = parseCue(t, filepath.Join(bare, "click.sound.yaml"))
-	if cue.Variants[0].Source != "click-1.wav" || cue.Limit != 1 || cue.Volume != [2]float32{1, 1} || cue.Pitch != [2]float32{0.99, 1.01} || cue.Spatial != nil {
+	if cue.Variants[0].Source != "click-1.wav" || cue.Limit != 2 || cue.Volume != [2]float32{1, 1} || cue.Pitch != [2]float32{0.99, 1.01} || cue.Spatial != nil {
 		t.Errorf("cue = %+v", cue)
 	}
 
@@ -135,7 +128,7 @@ func TestSfxCue(t *testing.T) {
 		t.Errorf("one sound wrote a cue: %+v", doc.Cue)
 	}
 	doc = runSfx(t, doc.Files[0].Params, "-o", params, "-variants", "2")
-	if cue := parseCue(t, doc.Cue.File); cue.Pitch != [2]float32{0.9, 1.1} || cue.Limit != 2 {
+	if cue := parseCue(t, doc.Cue.File); cue.Pitch != [2]float32{0.9, 1.1} || cue.Limit != 3 {
 		t.Errorf("explosion params cue = %+v", cue)
 	}
 	off := filepath.Join(t.TempDir(), "off")

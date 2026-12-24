@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 )
 
-// NSGo Game's animgraph transitions have no exit time: a machine leaves a state only when a transition's when condition holds, and transitions without one are skipped by Update (nsgo-game v0.7.0 pkg/resource/animgraph.go AnimGraphTransition, pkg/anim3d/statemachine.go StateMachine.Update). So the template's states that return by exit time, the actions fired by a trigger, are written as one-shot layers, which play their clip once and return by themselves, and the ones that only make sense with an exit time (idle_alt after an idle cycle, the attack1 to attack2 combo window) are left out with a warning. https://github.com/nsgo-dev/nsgo-game/issues/4167
+// The template's actions fired by a trigger, which return by exit time, are written as one-shot layers over the base machine, which play their clip once and return by themselves and keep the template's priority over the states below them. A combo, attack2 following attack1 inside an exit-time window, needs both attacks as machine states, so it is left out with a warning; idle_alt, which follows a finished idle cycle, is a base machine state with the template's exit time.
 
 // Parameters of the NSGo Game graph that the Kiln JSON template declares only when their states exist, or declares differently. NSGo Game has no parameter defaults (bools start false), so the template's grounded, which defaults to true, is airborne here; blocking is the float weight of the upper-body block layer, which the game eases between 0 and 1.
 const (
@@ -169,6 +169,19 @@ func BuildNSGoAnimGraph(doc AnimGraphDocument, rig *gltf.Document, model string)
 			edge{50, resource.AnimGraphTransition{From: base, To: air, When: NSGoParamAirborne, XFade: xfade(base, air)}},
 			edge{10, resource.AnimGraphTransition{From: air, To: base, When: "!" + NSGoParamAirborne, XFade: xfade(air, base)}})
 	}
+	// idle_alt follows a finished idle cycle and returns when the character moves, with the template's conditions and exit time.
+	if _, ok := states["idle_alt"]; ok {
+		addState("idle_alt", states["idle_alt"].Loop)
+		for _, tr := range doc.Transitions {
+			if (tr.From == base && tr.To == "idle_alt") || (tr.From == "idle_alt" && tr.To == base) {
+				t := resource.AnimGraphTransition{From: tr.From, To: tr.To, When: tr.Condition, XFade: float32(tr.BlendSec)}
+				if tr.HasExitTime {
+					t.ExitTime = float32(tr.ExitTime)
+				}
+				edges = append(edges, edge{tr.Priority, t})
+			}
+		}
+	}
 	if _, ok := states["death"]; ok {
 		addState("death", false)
 		edges = append(edges, edge{100, resource.AnimGraphTransition{From: "*", To: "death", When: "dead", XFade: xfade("*", "death")}})
@@ -228,7 +241,7 @@ func BuildNSGoAnimGraph(doc AnimGraphDocument, rig *gltf.Document, model string)
 			attack = r
 			continue
 		}
-		warn("exit-time", states[r].Clip, "%s follows %s only at an exit time in the template, which NSGo Game's graph cannot express, so it is left out", r, attack)
+		warn("combo", states[r].Clip, "%s follows %s at an exit time in the template, which only a state of the base machine can do, and attacks are a one-shot layer above it, so it is left out", r, attack)
 	}
 	if st, ok := states["cast"]; ok {
 		if attack == "" {
@@ -245,9 +258,6 @@ func BuildNSGoAnimGraph(doc AnimGraphDocument, rig *gltf.Document, model string)
 	}
 	if _, ok := states["hit"]; ok {
 		oneShot("hit", "hit", false)
-	}
-	if st, ok := states["idle_alt"]; ok {
-		warn("exit-time", st.Clip, "idle_alt starts when an idle cycle ends, an exit time NSGo Game's graph cannot express, so it is left out")
 	}
 	played := map[string]bool{}
 	for _, l := range ag.Root.Layers {

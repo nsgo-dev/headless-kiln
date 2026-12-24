@@ -9,12 +9,12 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
-// pcm16Scale is the full-scale value audioconv.EncodeWAV multiplies a sample by before rounding to 16 bits. Its DecodeWAV divides 16-bit samples by 32768 instead, so quantized samples are stored as k/pcm16Scale to make EncodeWAV write exactly k (https://github.com/nsgo-dev/nsgo-game/issues/4131).
-const pcm16Scale = 32767.0
+// pcm16Scale is the full-scale value of a 16-bit sample k, which audioconv decodes as k/pcm16Scale and EncodeWAV writes back as exactly k.
+const pcm16Scale = 32768.0
 
 // Options are the steps Prepare runs, in this order: downmix, resample, trim, loop, gain and true-peak limiting, then 16-bit quantization.
 type Options struct {
-	// Mono mixes a stereo clip down to one channel, the mean of left and right.
+	// Mono mixes a clip down to one channel: stereo as the mean of left and right, and more channels as audioconv.ConvertChannels does. Without it a clip of more than two channels is folded down to stereo, as NSGo Game folds an Ogg Vorbis file of more channels.
 	Mono bool
 	// Rate resamples to this many Hz when above 0.
 	Rate int
@@ -83,25 +83,38 @@ func Prepare(in *audioconv.Buffer, o Options) (*audioconv.Buffer, Report, error)
 	if err := in.Validate(); err != nil {
 		return nil, Report{}, err
 	}
-	rep := Report{
-		InputRate:      in.SampleRate,
-		InputChannels:  in.Channels,
-		InputFrames:    in.Frames(),
-		LUFSBefore:     IntegratedLoudness(in),
-		TruePeakBefore: DB(TruePeak(in)),
-	}
+	rep := Report{InputRate: in.SampleRate, InputChannels: in.Channels, InputFrames: in.Frames()}
 	buf := in.Clone()
 	if o.Loop != nil {
 		buf.Loop = nil
 	}
 	changed := false
 	var err error
-	if o.Mono && buf.Channels == 2 {
-		if buf, err = audioconv.ConvertChannels(buf, 1); err != nil {
+	// IntegratedLoudness weighs every channel the same, which BS.1770 does only for the front left, right and centre, so a clip of more than two channels is measured once it is folded down.
+	if to := 2; buf.Channels > 2 || (o.Mono && buf.Channels == 2) {
+		if o.Mono {
+			to = 1
+		}
+		if buf, err = audioconv.ConvertChannels(buf, to); err != nil {
 			return nil, rep, err
+		}
+		if in.Channels > 2 {
+			rep.Notes = append(rep.Notes, fmt.Sprintf("folded %d channels down to %d", in.Channels, to))
+			// The fold's gains can sum past full scale; scale it back so it cannot clip, as NSGo Game scales an Ogg Vorbis fold.
+			if p := buf.Peak(); p > 1 {
+				for i := range buf.Samples {
+					buf.Samples[i] /= p
+				}
+				rep.Notes = append(rep.Notes, fmt.Sprintf("the fold peaked at %+.2f dBFS and was scaled to full scale", DB(p)))
+			}
 		}
 		changed = true
 	}
+	measured := in
+	if in.Channels > 2 {
+		measured = buf
+	}
+	rep.LUFSBefore, rep.TruePeakBefore = IntegratedLoudness(measured), DB(TruePeak(measured))
 	if o.Rate > 0 && o.Rate != buf.SampleRate {
 		if buf, err = Resample(buf, o.Rate); err != nil {
 			return nil, rep, err
@@ -217,21 +230,18 @@ func Prepare(in *audioconv.Buffer, o Options) (*audioconv.Buffer, Report, error)
 	return out, rep, nil
 }
 
-// quantize returns buf rounded to 16 bits with TPDF dither of one least significant bit peak (the sum of two uniform variables, from a PCG generator seeded with seed) and clipped to the 16-bit range, stored as k/pcm16Scale. When changed is false and every sample is already a 16-bit value k/32768, as audioconv decodes 16-bit files, the values are kept without dither and dithered is false.
+// quantize returns buf rounded to 16 bits with TPDF dither of one least significant bit peak (the sum of two uniform variables, from a PCG generator seeded with seed) and clipped to the 16-bit range, stored as k/pcm16Scale. When changed is false and every sample is already a 16-bit value, as audioconv decodes 16-bit files, the values are kept without dither and dithered is false.
 func quantize(buf *audioconv.Buffer, seed uint64, changed bool) (out *audioconv.Buffer, dithered bool) {
 	out = buf.Clone()
 	if !changed {
 		exact := true
 		for _, s := range buf.Samples {
-			if k := s * 32768; k != math.Trunc(k) || k < -32768 || k > 32767 {
+			if k := s * pcm16Scale; k != math.Trunc(k) || k < -32768 || k > 32767 {
 				exact = false
 				break
 			}
 		}
 		if exact {
-			for i, s := range buf.Samples {
-				out.Samples[i] = s * 32768 / pcm16Scale
-			}
 			return out, false
 		}
 	}

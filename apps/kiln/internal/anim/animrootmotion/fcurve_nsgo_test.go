@@ -56,7 +56,7 @@ func TestNSGoCurveBakesMissingEases(t *testing.T) {
 	}
 }
 
-// TestNSGoCurveCyclesExtrapolate writes a cycles modifier that repeats without end as NSGo Game's extrapolate mode, matching kiln a whole span past either end; one NSGo Game cannot express is baked.
+// TestNSGoCurveCyclesExtrapolate writes a cycles modifier as NSGo Game's extrapolation, matching kiln a whole span past either end: the same mode on both sides as extrapolate, different ones per side, a side without cycles as constant, and a repeat count as cyclesBefore and cyclesAfter, past which both hold. A side without cycles above other modifiers, which NSGo Game cannot express, is baked.
 func TestNSGoCurveCyclesExtrapolate(t *testing.T) {
 	for mod, want := range map[string]resource.Extrapolate{"cycles": resource.ExtrapolateCycle, "cycles:mode=offset": resource.ExtrapolateCycleOffset, "cycles:mode=mirror": resource.ExtrapolatePingPong} {
 		curve, rep := nsgoCurveRun(t, "bob = 0:0; 0.5:1@bezier; 1:0.5@sine-out; 1.5:0.25 | "+mod, NSGoCurveOptions{})
@@ -65,8 +65,20 @@ func TestNSGoCurveCyclesExtrapolate(t *testing.T) {
 		}
 	}
 	curve, rep := nsgoCurveRun(t, "bob = 0:0; 0.5:1@bezier; 1.5:0.25 | cycles:mode=offset,count=2", NSGoCurveOptions{End: 5})
-	if curve.Extrapolate != "" || rep.Exact || curve.Keys[len(curve.Keys)-1].Time != 5 || rep.MaxError > 1e-3 {
-		t.Errorf("counted cycles: extrapolate %q, report %+v", curve.Extrapolate, rep)
+	if curve.Extrapolate != resource.ExtrapolateCycleOffset || curve.CyclesBefore != 2 || curve.CyclesAfter != 2 || !rep.Exact || rep.MaxError > 1e-5 || rep.SampleStart != -4.5 || rep.SampleEnd != 6 {
+		t.Errorf("counted cycles: %+v, report %+v", curve, rep)
+	}
+	curve, rep = nsgoCurveRun(t, "bob = 0:0; 0.5:1@bezier; 1.5:0.25 | cycles:before=mirror,after=offset", NSGoCurveOptions{})
+	if curve.Extrapolate != "" || curve.ExtrapolateBefore != resource.ExtrapolatePingPong || curve.ExtrapolateAfter != resource.ExtrapolateCycleOffset || rep.Extrapolate != "pingPong/cycleOffset" || !rep.Exact || rep.MaxError > 1e-5 {
+		t.Errorf("per-side cycles: %+v, report %+v", curve, rep)
+	}
+	curve, rep = nsgoCurveRun(t, "bob = 0:0; 0.5:1@bezier; 1.5:0.25 | cycles:before=none,after=repeat,count=3", NSGoCurveOptions{})
+	if curve.ExtrapolateBefore != resource.ExtrapolateConstant || curve.ExtrapolateAfter != resource.ExtrapolateCycle || curve.CyclesBefore != 0 || curve.CyclesAfter != 3 || !rep.Exact || rep.MaxError > 1e-5 {
+		t.Errorf("one-sided cycles: %+v, report %+v", curve, rep)
+	}
+	curve, rep = nsgoCurveRun(t, "bob = 0:0; 1:1 | stepped:step=3 | cycles:before=none,after=repeat", NSGoCurveOptions{End: 3})
+	if curve.Extrapolate != "" || curve.ExtrapolateAfter != "" || rep.Exact {
+		t.Errorf("one-sided cycles over a modified curve: %+v, report %+v", curve, rep)
 	}
 }
 

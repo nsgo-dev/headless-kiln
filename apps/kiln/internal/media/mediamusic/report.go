@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/rhythm"
 )
 
-// LoopPoints are the loop region in frames (End exclusive) and seconds. StartSeconds is the loopStart a game passes to Music.PlayLooped, since NSGo Game does not read the WAV smpl loop at runtime: https://github.com/nsgo-dev/nsgo-game/issues/4151
+// LoopPoints are the loop region in frames (End exclusive) and seconds, as the WAV's smpl loop holds it for NSGo Game's Music.PlayAuthoredLoop; StartSeconds is also the loopStart Music.PlayLooped takes.
 type LoopPoints struct {
 	StartFrame   int     `json:"startFrame"`
 	EndFrame     int     `json:"endFrame"`

@@ -24,7 +24,7 @@ import (
 // AudiopackCommand conditions game audio clips and packs them into audio sprites.
 var AudiopackCommand = &clikit.Command{
 	Name:    "audiopack",
-	Args:    "<file.wav|dir>...",
+	Args:    "<file.wav|file.ogg|dir>...",
 	Summary: "Prepare game audio as Wwise and FMOD do on import: normalize to a BS.1770 loudness under a true-peak ceiling, trim silence at zero crossings, crossfade loops written as smpl loop points, downmix, resample and dither to 16 bits, and pack clips into a WAV audio sprite with Howler.js, Phaser and Kiln JSON",
 	Define:  audiopackDefine,
 }
@@ -139,7 +139,13 @@ func parseLoop(s string) (*mediaaudioprep.LoopSpec, error) {
 	return &mediaaudioprep.LoopSpec{CrossfadeSeconds: dur.Seconds()}, nil
 }
 
-// audiopackInputs expands the arguments into WAV files: a directory adds its *.wav files (not its subdirectories) in name order.
+// audiopackInput says whether name is an input audiopack reads, a .wav or .ogg file.
+func audiopackInput(name string) bool {
+	ext := filepath.Ext(name)
+	return strings.EqualFold(ext, ".wav") || strings.EqualFold(ext, ".ogg")
+}
+
+// audiopackInputs expands the arguments into WAV and Ogg Vorbis files: a directory adds its *.wav and *.ogg files (not its subdirectories) in name order.
 func audiopackInputs(args []string) ([]string, error) {
 	var files []string
 	for _, a := range args {
@@ -154,19 +160,19 @@ func audiopackInputs(args []string) ([]string, error) {
 			}
 			var found []string
 			for _, e := range entries {
-				if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".wav") {
+				if !e.IsDir() && audiopackInput(e.Name()) {
 					found = append(found, filepath.Join(a, e.Name()))
 				}
 			}
 			if len(found) == 0 {
-				return nil, clikit.Usagef("%s holds no .wav files", a)
+				return nil, clikit.Usagef("%s holds no .wav or .ogg files", a)
 			}
 			slices.Sort(found)
 			files = append(files, found...)
 			continue
 		}
-		if !strings.EqualFold(filepath.Ext(a), ".wav") {
-			return nil, clikit.Usagef("%s: audiopack reads WAV only (PCM 8, 16, 24 or 32-bit, or 32 or 64-bit float); NSGo Game decodes no OGG or MP3, so convert it to WAV first", a)
+		if !audiopackInput(a) {
+			return nil, clikit.Usagef("%s: audiopack reads WAV (PCM 8, 16, 24 or 32-bit, or 32 or 64-bit float) and Ogg Vorbis only, as NSGo Game decodes no MP3; convert it first", a)
 		}
 		files = append(files, a)
 	}
@@ -209,7 +215,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&trim, "trim", "", "trim leading and trailing silence below this `level`, such as -60dB, cutting at zero crossings")
 	fs.DurationVar(&preroll, "preroll", 10*time.Millisecond, "`duration` kept before the first frame above -trim")
 	fs.StringVar(&loop, "loop", "", "make each clip loop by `spec`: crossfade:<duration> folds that much of the tail into the head with an equal-power crossfade, auto picks the length; the loop end is a zero crossing with the head's slope")
-	fs.BoolVar(&mono, "mono", false, "mix stereo clips down to mono")
+	fs.BoolVar(&mono, "mono", false, "mix clips down to mono")
 	fs.IntVar(&rate, "rate", 0, "resample to this sample `rate` in Hz with a band-limited windowed-sinc filter (0 keeps each clip's)")
 	fs.StringVar(&sprite, "sprite", "", "also concatenate the processed clips into this audio sprite `file` (.wav), with <name>.json, <name>.howler.json and <name>.phaser.json beside it")
 	fs.DurationVar(&gap, "gap", 250*time.Millisecond, "`duration` of silence between clips in -sprite")
@@ -220,7 +226,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) == 0 {
-			return clikit.Usagef("audiopack takes one or more .wav files or directories")
+			return clikit.Usagef("audiopack takes one or more .wav or .ogg files or directories")
 		}
 		if outDir == "" && sprite == "" && busf.out == "" {
 			return clikit.Usagef("audiopack needs -o <dir>, -sprite <file.wav>, -buses <file.yaml> or several")
@@ -310,7 +316,7 @@ func audiopackDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return clikit.Usagef("%s and %s both make a clip named %q", prev, in, name)
 			}
 			names[name] = in
-			src, err := audioconv.ReadWAVFile(in)
+			src, err := audioconv.ReadFile(in)
 			if err != nil {
 				return lfsguard.Explain(in, fmt.Errorf("%s: %w", in, err))
 			}

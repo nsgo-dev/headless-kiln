@@ -7,25 +7,22 @@ import (
 	"go/format"
 	"math"
 	"strings"
+	"time"
 	"unicode"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/input"
 )
 
-// PatternVersion is the version of the NSGo pattern document.
-const PatternVersion = 1
-
-// Pattern is the rumble document NSGo Game's Haptics.PlayPattern would load. NSGo Game has no loadable pattern format yet; this follows the shape proposed in https://github.com/nsgo-dev/nsgo-game/issues/4139, {version: 1, steps: [{low, high, ms}]}.
-type Pattern struct {
-	Version int    `json:"version"`
-	Steps   []Step `json:"steps"`
-}
-
-// NSGoJSON returns a's steps as an indented Pattern document.
-func NSGoJSON(a Analysis) ([]byte, error) {
-	p := Pattern{Version: PatternVersion, Steps: a.Steps}
-	if p.Steps == nil {
-		p.Steps = []Step{}
+// NSGoYAML returns a's steps as an NSGo Game rumble pattern, the <name>.rumble.yaml input.EncodeRumblePattern writes and input.ParseRumblePattern or LoadRumblePatternFS reads for Haptics.PlayPattern. A silent clip is one pause as long as the clip, since a pattern holds at least one step; a pattern longer than input.MaxRumblePatternDuration is an error.
+func NSGoYAML(a Analysis) ([]byte, error) {
+	steps := make([]input.RumbleStep, 0, max(len(a.Steps), 1))
+	for _, s := range a.Steps {
+		steps = append(steps, input.RumbleStep{LowFreq: float32(s.Low), HighFreq: float32(s.High), Duration: time.Duration(s.Ms) * time.Millisecond})
 	}
-	return marshal(p)
+	if len(steps) == 0 {
+		steps = append(steps, input.RumbleStep{Duration: time.Duration(max(a.DurationMs, 1)) * time.Millisecond})
+	}
+	return input.EncodeRumblePattern(steps)
 }
 
 func marshal(v any) ([]byte, error) {
