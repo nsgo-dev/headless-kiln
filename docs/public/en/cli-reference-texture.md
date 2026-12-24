@@ -1026,7 +1026,7 @@ kiln textrim [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-alpha-threshold value` |  | alpha cutoff value in \[0, 254\] for alpha mode; pixels with alpha \<= threshold are trimmed |
+| `-alpha-threshold value` | `1` | lowest alpha value (1..255) a pixel needs to be kept in alpha mode; pixels below it are trimmed |
 | `-bg-color color` |  | background hex color (#RRGGBB or #RGB) for color mode; defaults to top-left pixel when empty |
 | `-even` |  | round output width and height up to even numbers |
 | `-in file` |  | input PNG or JPEG file (required) |
@@ -1833,7 +1833,7 @@ kiln texbounds [flags] <input-image>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-alpha-threshold value` |  | alpha cutoff value (0..254); pixels with A > threshold count as visible |
+| `-alpha-threshold value` | `1` | lowest alpha value (1..255) a pixel needs to count as visible |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-margin pixels` |  | transparent border padding in pixels (0..256) around the trimmed bounding box when writing -o |
 | `-o file` |  | optional output PNG file for the trimmed texture |

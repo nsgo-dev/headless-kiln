@@ -12367,7 +12367,7 @@ kiln dilate [flags] <input.png>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-alpha-threshold 0..254` |  | alpha threshold 0..254 for alpha mode (pixels with A > threshold are foreground) |
+| `-alpha-threshold 1..255` | `1` | lowest alpha 1..255 a pixel needs to count as foreground in alpha mode |
 | `-bg color` | `#000000` | background gutter hex color (#RRGGBB) for color mode |
 | `-bg-tolerance tolerance` | `8` | RGB distance tolerance from -bg for color mode |
 | `-json` |  | write one JSON document to stdout, also on failure |
