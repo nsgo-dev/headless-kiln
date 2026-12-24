@@ -60,7 +60,8 @@ type tckmdStyleSpec struct {
 
 type tckmdOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	TintRGB tckmdRGB
@@ -85,7 +86,8 @@ type tckmdReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -126,7 +128,6 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		styleStr  string
-		size      int
 		repeat    int
 		tintStr   string
 		wear      float64
@@ -136,7 +137,7 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&styleStr, "style", tckmdDefaultStyle, "desiccated terrain `style` ("+strings.Join(tckmdValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tckmdDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tckmdMinSize, tckmdMaxSize))
+	size := clikit.SizeVar(fs, tckmdDefaultSize, tckmdMinSize, tckmdMaxSize)
 	fs.IntVar(&repeat, "repeat", tckmdDefaultRepeat, fmt.Sprintf("primary polygonal mud-plate `repeats` per tile (%d..%d)", tckmdMinRepeat, tckmdMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex albedo tint blended over the style palette")
 	fs.Float64Var(&wear, "wear", tckmdDefaultWear, "rim chipping, micro-cracking, and windblown dust `wear` factor (0..1; uses style default when omitted)")
@@ -156,8 +157,8 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tckmdMinSize || size > tckmdMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tckmdMinSize, tckmdMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tckmdMinRepeat || repeat > tckmdMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tckmdMinRepeat, tckmdMaxRepeat, repeat)
@@ -195,7 +196,8 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tckmdOptions{
 			Style:   spec.name,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    normTint,
 			TintRGB: tintRGB,
@@ -231,7 +233,7 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.ao,
 			Height:           paths.height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             tckmdRound4(opts.Wear),
@@ -241,6 +243,9 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           tckmdRound4(maps.meanAO),
 			SeamlessEdgeDiff: tckmdRound4(maps.seamlessEdgeDiff),
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 
 		doc := tckmdResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcrackedmud"},
@@ -248,7 +253,7 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Repeat, report.Wear,
+				report.Albedo, opts.Width, opts.Height, report.Style, report.Repeat, report.Wear,
 				report.Seed, report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -384,15 +389,15 @@ func tckmdWritePNG(path string, img image.Image) error {
 }
 
 func tckmdSynthesize(opts tckmdOptions, spec tckmdStyleSpec) tckmdMaps {
-	n := opts.Size
-	albedo := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normal := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughness := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	w, h := opts.Width, opts.Height
+	albedo := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normal := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughness := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
-	heightBuf := make([]float64, n*n)
-	creviceAO := make([]float64, n*n)
+	heightBuf := make([]float64, w*h)
+	creviceAO := make([]float64, w*h)
 
 	seedBase := uint64(opts.Seed)*0x9e3779b97f4a7c15 ^ 0x517cc1b727220a95
 	warpPeriod := opts.Repeat
@@ -410,12 +415,15 @@ func tckmdSynthesize(opts tckmdOptions, spec tckmdStyleSpec) tckmdMaps {
 	}
 
 	var sumLuma, sumRough float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	// The crack-width floor is isotropic, so it follows the coarser pixel step.
+	invMin := 1.0 / float64(min(w, h))
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 
 			// Periodic domain warp for organic, meandering desiccation fissures.
 			wx := (tckmdPeriodicFBM(u, v, warpPeriod, 3, seedBase^0x1111) - 0.5) * 2.0 * spec.warpAmp
@@ -445,8 +453,8 @@ func tckmdSynthesize(opts tckmdOptions, spec tckmdStyleSpec) tckmdMaps {
 
 			// Eroded rim modulation: chips and irregular crack widths driven by -wear.
 			// Clamp minimum crack width to ~1 pixel in cell space to avoid sub-pixel aliasing at low resolutions.
-			primPixelW := float64(opts.Repeat) * invN
-			microPixelW := float64(microRepeat) * invN
+			primPixelW := float64(opts.Repeat) * invMin
+			microPixelW := float64(microRepeat) * invMin
 			rimChipNoise := tckmdPeriodicFBM(u+0.41, v+0.17, finePeriod, 3, seedBase^0xaaaa)
 			chipExpand := (rimChipNoise - 0.45) * 0.055 * (0.35 + opts.Wear)
 			effCrackW := tckmdClamp(spec.crackWidth*(0.82+0.42*opts.Wear)+chipExpand, math.Max(0.018, primPixelW*1.15), 0.24)
@@ -579,7 +587,7 @@ func tckmdSynthesize(opts tckmdOptions, spec tckmdStyleSpec) tckmdMaps {
 			h = tckmdClamp(h, 0, 1)
 			cAO = tckmdClamp(cAO, 0.08, 1.0)
 
-			idx := y*n + x
+			idx := y*w + x
 			heightBuf[idx] = h
 			creviceAO[idx] = cAO
 
@@ -613,20 +621,27 @@ func tckmdSynthesize(opts tckmdOptions, spec tckmdStyleSpec) tckmdMaps {
 	for i, h := range heightBuf {
 		nh := tckmdClamp((h-minH)/span, 0, 1)
 		heightBuf[i] = nh
-		heightImg.SetGray(i%n, i/n, color.Gray{Y: tckmdFloatToByte(nh)})
+		heightImg.SetGray(i%w, i/w, color.Gray{Y: tckmdFloatToByte(nh)})
 	}
 
 	// Compute seamless tangent-space normals (Sobel 3x3 periodic kernel) and periodic horizon AO.
-	strength := spec.normalStrength * (float64(n) / 256.0)
-	if strength < 1.2 {
-		strength = 1.2
+	strengthX := spec.normalStrength * (float64(w) / 256.0)
+	if strengthX < 1.2 {
+		strengthX = 1.2
 	}
-	if strength > 12.0 {
-		strength = 12.0
+	if strengthX > 12.0 {
+		strengthX = 12.0
+	}
+	strengthY := spec.normalStrength * (float64(h) / 256.0)
+	if strengthY < 1.2 {
+		strengthY = 1.2
+	}
+	if strengthY > 12.0 {
+		strengthY = 12.0
 	}
 
 	var sumAO float64
-	aoRadius := n / 64
+	aoRadius := min(w, h) / 64
 	if aoRadius < 1 {
 		aoRadius = 1
 	}
@@ -634,28 +649,28 @@ func tckmdSynthesize(opts tckmdOptions, spec tckmdStyleSpec) tckmdMaps {
 		aoRadius = 6
 	}
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// Periodic 3x3 Sobel gradient for smooth, artifact-free tangent normals.
-			tl := heightBuf[ym*n+xm]
-			tc := heightBuf[ym*n+x]
-			tr := heightBuf[ym*n+xp]
-			ml := heightBuf[y*n+xm]
-			mr := heightBuf[y*n+xp]
-			bl := heightBuf[yp*n+xm]
-			bc := heightBuf[yp*n+x]
-			br := heightBuf[yp*n+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			ml := heightBuf[y*w+xm]
+			mr := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * strength * 0.25
-			ny := dy * strength * 0.25
+			nx := -dx * strengthX * 0.25
+			ny := dy * strengthY * 0.25
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -670,28 +685,28 @@ func tckmdSynthesize(opts tckmdOptions, spec tckmdStyleSpec) tckmdMaps {
 			})
 
 			// Periodic 8-direction heightfield horizon occlusion combined with analytical crevice AO.
-			hc := heightBuf[y*n+x]
+			hc := heightBuf[y*w+x]
 			var occ float64
 			dirs := [8][2]int{
 				{aoRadius, 0}, {-aoRadius, 0}, {0, aoRadius}, {0, -aoRadius},
 				{aoRadius, aoRadius}, {-aoRadius, aoRadius}, {aoRadius, -aoRadius}, {-aoRadius, -aoRadius},
 			}
 			for _, d := range dirs {
-				sx := (x + d[0] + n) % n
-				sy := (y + d[1] + n) % n
-				diff := heightBuf[sy*n+sx] - hc
+				sx := (x + d[0] + w) % w
+				sy := (y + d[1] + h) % h
+				diff := heightBuf[sy*w+sx] - hc
 				if diff > 0 {
 					occ += diff
 				}
 			}
 			horizonAO := tckmdClamp(1.0-occ*0.42, 0.25, 1.0)
-			finalAO := tckmdClamp(creviceAO[y*n+x]*0.72+horizonAO*0.28, 0.08, 1.0)
+			finalAO := tckmdClamp(creviceAO[y*w+x]*0.72+horizonAO*0.28, 0.08, 1.0)
 			aoImg.SetGray(x, y, color.Gray{Y: tckmdFloatToByte(finalAO)})
 			sumAO += finalAO
 		}
 	}
 
-	totalPixels := float64(n * n)
+	totalPixels := float64(w * h)
 	return tckmdMaps{
 		albedo:           albedo,
 		normal:           normal,

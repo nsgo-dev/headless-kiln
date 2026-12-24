@@ -52,7 +52,8 @@ type tcrglRGB struct {
 
 type tcrglOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -72,7 +73,8 @@ type tcrglOutputs struct {
 type tcrglReport struct {
 	Out              string       `json:"out"`
 	Style            string       `json:"style"`
-	Size             int          `json:"size"`
+	Size             int          `json:"size,omitempty"`
+	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
 	Tint             string       `json:"tint,omitempty"`
 	Wear             float64      `json:"wear"`
@@ -192,7 +194,6 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -202,7 +203,7 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output `directory` (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or .png file prefix (required)")
 	fs.StringVar(&style, "style", tcrglDefaultStyle, "circuit board `style` ("+strings.Join(slices.Concat(tcrglStyleNames, tcrglBoardStyleNames), ", ")+"); the solder-mask board styles "+strings.Join(tcrglBoardStyleNames, ", ")+" default to -repeat 2 (1..16) and a per-style -wear, and a non-directory -o is a prefix for <prefix>_albedo.png and the other maps")
-	fs.IntVar(&size, "size", tcrglDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrglMinSize, tcrglMaxSize))
+	size := clikit.SizeVar(fs, tcrglDefaultSize, tcrglMinSize, tcrglMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrglDefaultRepeat, fmt.Sprintf("circuit pattern `repeats` across the tile (%d..%d)", tcrglMinRepeat, tcrglMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for substrate or conduit palette, or a board style's solder mask")
 	fs.Float64Var(&wear, "wear", tcrglDefaultWear, "surface scuffing, flux patina, tarnish, and dust `amount` (0..1)")
@@ -230,8 +231,8 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tcrglIsValidStyle(style) {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(slices.Concat(tcrglStyleNames, tcrglBoardStyleNames), ", "), style)
 		}
-		if size < tcrglMinSize || size > tcrglMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tcrglMinSize, tcrglMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tcrglMinRepeat || repeat > tcrglMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tcrglMinRepeat, tcrglMaxRepeat, repeat)
@@ -242,7 +243,8 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tcrglOptions{
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Wear:   wear,
 			Seed:   seed,
@@ -284,7 +286,7 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.Albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				paths.Albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.report.MeanLuminance, maps.report.MeanRoughness, maps.report.MeanAO, maps.report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -755,24 +757,24 @@ func tcrglBuildBoard(style string, repeat int, seed int64) *tcrglBoard {
 }
 
 func tcrglSynthesize(opts tcrglOptions) tcrglMaps {
-	size := opts.Size
+	width, height := opts.Width, opts.Height
 	pal := tcrglStylePalette(opts.Style, opts.HasTint, opts.TintRGB)
 	board := tcrglBuildBoard(opts.Style, opts.Repeat, opts.Seed)
 
-	nPix := size * size
+	nPix := width * height
 	albedoBuf := make([]tcrglRGB, nPix)
 	heightBuf := make([]float64, nPix)
 	roughBuf := make([]float64, nPix)
 	baseAOBuf := make([]float64, nPix)
 
 	g := float64(board.grid)
-	pxCell := g / float64(size) // size of 1 pixel in grid-cell units for crisp anti-aliasing
+	pxCell := g / float64(min(width, height)) // size of 1 pixel in grid-cell units for crisp anti-aliasing
 
-	for y := 0; y < size; y++ {
-		v := (float64(y) + 0.5) / float64(size)
-		for x := 0; x < size; x++ {
-			u := (float64(x) + 0.5) / float64(size)
-			idx := y*size + x
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) / float64(height)
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) / float64(width)
+			idx := y*width + x
 			col, h, r, ao := tcrglEvalPixel(board, pal, opts, u, v, pxCell)
 			albedoBuf[idx] = col
 			heightBuf[idx] = h
@@ -781,23 +783,30 @@ func tcrglSynthesize(opts tcrglOptions) tcrglMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, width, height))
 
 	// Normalize height scaling relative to resolution so normal strength stays consistent across sizes.
-	normScale := pal.normalStrength * (float64(size) / 256.0)
-	if normScale < 0.9 {
-		normScale = 0.9
+	normScaleX := pal.normalStrength * (float64(width) / 256.0)
+	if normScaleX < 0.9 {
+		normScaleX = 0.9
 	}
-	if normScale > 6.5 {
-		normScale = 6.5
+	if normScaleX > 6.5 {
+		normScaleX = 6.5
+	}
+	normScaleY := pal.normalStrength * (float64(height) / 256.0)
+	if normScaleY < 0.9 {
+		normScaleY = 0.9
+	}
+	if normScaleY > 6.5 {
+		normScaleY = 6.5
 	}
 
 	aoRadius1 := 1
-	aoRadius2 := int(math.Max(2, math.Round(float64(size)/128.0)))
+	aoRadius2 := int(math.Max(2, math.Round(float64(min(width, height))/128.0)))
 	aoDirs := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
@@ -805,30 +814,30 @@ func tcrglSynthesize(opts tcrglOptions) tcrglMaps {
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < size; y++ {
-		ym := tcrglWrapIdx(y-1, size)
-		yp := tcrglWrapIdx(y+1, size)
-		for x := 0; x < size; x++ {
-			xm := tcrglWrapIdx(x-1, size)
-			xp := tcrglWrapIdx(x+1, size)
-			idx := y*size + x
+	for y := 0; y < height; y++ {
+		ym := tcrglWrapIdx(y-1, height)
+		yp := tcrglWrapIdx(y+1, height)
+		for x := 0; x < width; x++ {
+			xm := tcrglWrapIdx(x-1, width)
+			xp := tcrglWrapIdx(x+1, width)
+			idx := y*width + x
 
 			// Periodic 3x3 Sobel gradient for tangent-space normal map.
-			hTL := heightBuf[ym*size+xm]
-			hT := heightBuf[ym*size+x]
-			hTR := heightBuf[ym*size+xp]
-			hL := heightBuf[y*size+xm]
+			hTL := heightBuf[ym*width+xm]
+			hT := heightBuf[ym*width+x]
+			hTR := heightBuf[ym*width+xp]
+			hL := heightBuf[y*width+xm]
 			hC := heightBuf[idx]
-			hR := heightBuf[y*size+xp]
-			hBL := heightBuf[yp*size+xm]
-			hB := heightBuf[yp*size+x]
-			hBR := heightBuf[yp*size+xp]
+			hR := heightBuf[y*width+xp]
+			hBL := heightBuf[yp*width+xm]
+			hB := heightBuf[yp*width+x]
+			hBR := heightBuf[yp*width+xp]
 
 			gx := (hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)
 			gy := (hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)
 
-			nx := -gx * normScale
-			ny := -gy * normScale
+			nx := -gx * normScaleX
+			ny := -gy * normScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -838,15 +847,15 @@ func tcrglSynthesize(opts tcrglOptions) tcrglMaps {
 			// Periodic multi-radius height-cavity AO.
 			var occ float64
 			for _, d := range aoDirs {
-				x1 := tcrglWrapIdx(x+d[0]*aoRadius1, size)
-				y1 := tcrglWrapIdx(y+d[1]*aoRadius1, size)
-				dh1 := heightBuf[y1*size+x1] - hC
+				x1 := tcrglWrapIdx(x+d[0]*aoRadius1, width)
+				y1 := tcrglWrapIdx(y+d[1]*aoRadius1, height)
+				dh1 := heightBuf[y1*width+x1] - hC
 				if dh1 > 0 {
 					occ += math.Min(dh1*2.4, 0.35)
 				}
-				x2 := tcrglWrapIdx(x+d[0]*aoRadius2, size)
-				y2 := tcrglWrapIdx(y+d[1]*aoRadius2, size)
-				dh2 := heightBuf[y2*size+x2] - hC
+				x2 := tcrglWrapIdx(x+d[0]*aoRadius2, width)
+				y2 := tcrglWrapIdx(y+d[1]*aoRadius2, height)
+				dh2 := heightBuf[y2*width+x2] - hC
 				if dh2 > 0 {
 					occ += math.Min(dh2*1.6, 0.25)
 				}
@@ -889,7 +898,7 @@ func tcrglSynthesize(opts tcrglOptions) tcrglMaps {
 	invN := 1.0 / float64(nPix)
 	seamDiff := tcrglSeamlessEdgeDiff(albedoImg)
 
-	return tcrglMaps{
+	maps := tcrglMaps{
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,
@@ -897,7 +906,7 @@ func tcrglSynthesize(opts tcrglOptions) tcrglMaps {
 		height:    heightImg,
 		report: tcrglReport{
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{width, height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -908,6 +917,10 @@ func tcrglSynthesize(opts tcrglOptions) tcrglMaps {
 			SeamlessEdgeDiff: seamDiff,
 		},
 	}
+	if width == height {
+		maps.report.Size = width
+	}
+	return maps
 }
 
 func tcrglEvalPixel(board *tcrglBoard, pal tcrglPalette, opts tcrglOptions, u, v, px float64) (tcrglRGB, float64, float64, float64) {

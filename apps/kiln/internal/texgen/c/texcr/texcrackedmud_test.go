@@ -114,7 +114,8 @@ func TestTexCrackedMudDeterminismAndSeedVariation(t *testing.T) {
 	}
 	opts := tckmdOptions{
 		Style:  "playa",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 5,
 		Wear:   0.40,
 		Seed:   777,
@@ -174,7 +175,8 @@ func TestTexCrackedMudSeamlessTileabilityAndNormals(t *testing.T) {
 		}
 		m := tckmdSynthesize(tckmdOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 6,
 			Wear:   spec.defaultWear,
 			Seed:   42,
@@ -209,7 +211,8 @@ func TestTexCrackedMudTintAndWearEffect(t *testing.T) {
 	// Verify redclay naturally has warm iron-rich red > blue.
 	base := tckmdSynthesize(tckmdOptions{
 		Style:  "redclay",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 4,
 		Wear:   0.4,
 		Seed:   42,
@@ -230,7 +233,8 @@ func TestTexCrackedMudTintAndWearEffect(t *testing.T) {
 	}
 	tinted := tckmdSynthesize(tckmdOptions{
 		Style:   "redclay",
-		Size:    48,
+		Width:   48,
+		Height:  48,
 		Repeat:  4,
 		Tint:    "#3366EE",
 		TintRGB: tintRGB,
@@ -248,8 +252,8 @@ func TestTexCrackedMudTintAndWearEffect(t *testing.T) {
 	}
 
 	// Verify higher wear changes height/AO due to wider eroded fissures and micro-cracks.
-	lowWear := tckmdSynthesize(tckmdOptions{Style: "playa", Size: 48, Repeat: 4, Wear: 0.05, Seed: 42}, spec)
-	highWear := tckmdSynthesize(tckmdOptions{Style: "playa", Size: 48, Repeat: 4, Wear: 0.95, Seed: 42}, spec)
+	lowWear := tckmdSynthesize(tckmdOptions{Style: "playa", Width: 48, Height: 48, Repeat: 4, Wear: 0.05, Seed: 42}, spec)
+	highWear := tckmdSynthesize(tckmdOptions{Style: "playa", Width: 48, Height: 48, Repeat: 4, Wear: 0.95, Seed: 42}, spec)
 	if bytes.Equal(lowWear.height.Pix, highWear.height.Pix) {
 		t.Fatal("expected -wear variation to affect synthesized heightmap")
 	}

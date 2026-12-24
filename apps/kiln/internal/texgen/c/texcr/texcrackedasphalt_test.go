@@ -132,7 +132,8 @@ func TestTexCrackedAsphaltSeamlessAndDeterminism(t *testing.T) {
 	// Exact toroidal periodicity at u=0 vs u=1 and v=0 vs v=1 for all styles.
 	for _, style := range []tcrkaStyle{tcrkaStyleTarSeal, tcrkaStylePatched, tcrkaStyleWet} {
 		opts := tcrkaOptions{
-			Size:       64,
+			Width:      64,
+			Height:     64,
 			Repeat:     4,
 			Style:      style,
 			TintName:   "slate",
@@ -194,7 +195,7 @@ func TestTexCrackedAsphaltTintAndWearEffects(t *testing.T) {
 		t.Fatalf("parse hex tint failed: active=%v err=%v", active, err)
 	}
 	greenMaps := tcrkaSynthesize(tcrkaOptions{
-		Size: 48, Repeat: 4, Style: tcrkaStyleTarSeal,
+		Width: 48, Height: 48, Repeat: 4, Style: tcrkaStyleTarSeal,
 		TintName: "#18cc44", TintRGB: hexRGB, TintActive: true,
 		Wear: 0.2, Seed: 42,
 	})
@@ -210,10 +211,10 @@ func TestTexCrackedAsphaltTintAndWearEffects(t *testing.T) {
 
 	// Higher wear increases crack density & raveling (deepens occlusion and increases roughness).
 	cleanMaps := tcrkaSynthesize(tcrkaOptions{
-		Size: 48, Repeat: 4, Style: tcrkaStyleTarSeal, TintName: "none", Wear: 0.0, Seed: 42,
+		Width: 48, Height: 48, Repeat: 4, Style: tcrkaStyleTarSeal, TintName: "none", Wear: 0.0, Seed: 42,
 	})
 	wornMaps := tcrkaSynthesize(tcrkaOptions{
-		Size: 48, Repeat: 4, Style: tcrkaStyleTarSeal, TintName: "none", Wear: 0.90, Seed: 42,
+		Width: 48, Height: 48, Repeat: 4, Style: tcrkaStyleTarSeal, TintName: "none", Wear: 0.90, Seed: 42,
 	})
 	if wornMaps.meanAO >= cleanMaps.meanAO-0.02 {
 		t.Fatalf("expected wear=0.90 AO (%.4f) < wear=0 AO (%.4f)",

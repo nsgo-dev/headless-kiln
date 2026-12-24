@@ -185,7 +185,8 @@ func TestTexClayCourtDeterminismAndSeamless(t *testing.T) {
 	for _, style := range tclycValidStyles {
 		m := tclycSynthesize(tclycOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.4,
 			Seed:   17,
@@ -206,14 +207,16 @@ func TestTexClayCourtDeterminismAndSeamless(t *testing.T) {
 func TestTexClayCourtWearAndTintVariations(t *testing.T) {
 	lowWear := tclycSynthesize(tclycOptions{
 		Style:  "redclay",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.0,
 		Seed:   42,
 	})
 	highWear := tclycSynthesize(tclycOptions{
 		Style:  "redclay",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.95,
 		Seed:   42,

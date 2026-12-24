@@ -120,7 +120,8 @@ func TestTexCircuitGoldBoardSeamlessTileability(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			spec, _ := tcrcbLookupStyle(style)
 			m := tcrcbSynthesize(tcrcbOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 2,
 				Wear:   spec.defaultWear,
@@ -149,7 +150,8 @@ func TestTexCircuitGoldBoardSeamlessTileability(t *testing.T) {
 
 func TestTexCircuitGoldBoardDeterminismAndSeedVariation(t *testing.T) {
 	opts := tcrcbOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "motherboard",
 		Repeat: 2,
 		Wear:   0.20,
@@ -188,7 +190,8 @@ func TestTexCircuitGoldBoardTintAndWear(t *testing.T) {
 		t.Fatalf("parse hex: %v", err)
 	}
 	mBlue := tcrcbSynthesize(tcrcbOptions{
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Style:   "motherboard",
 		Repeat:  2,
 		Tint:    "#1030B8",
@@ -207,8 +210,8 @@ func TestTexCircuitGoldBoardTintAndWear(t *testing.T) {
 		t.Fatalf("expected blue tint to dominate B channel: R=%.0f G=%.0f B=%.0f", sumR, sumG, sumB)
 	}
 
-	lowWear := tcrcbSynthesize(tcrcbOptions{Size: 64, Style: "motherboard", Repeat: 2, Wear: 0.0, Seed: 42})
-	highWear := tcrcbSynthesize(tcrcbOptions{Size: 64, Style: "motherboard", Repeat: 2, Wear: 0.95, Seed: 42})
+	lowWear := tcrcbSynthesize(tcrcbOptions{Width: 64, Height: 64, Style: "motherboard", Repeat: 2, Wear: 0.0, Seed: 42})
+	highWear := tcrcbSynthesize(tcrcbOptions{Width: 64, Height: 64, Style: "motherboard", Repeat: 2, Wear: 0.95, Seed: 42})
 	if highWear.MeanRoughness <= lowWear.MeanRoughness+0.05 {
 		t.Fatalf("expected high wear roughness (%.4f) > low wear roughness (%.4f)", highWear.MeanRoughness, lowWear.MeanRoughness)
 	}

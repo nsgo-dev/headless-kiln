@@ -38,7 +38,8 @@ var TexcrystalveinCommand = &clikit.Command{
 type tcrsvOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -52,7 +53,8 @@ type tcrsvReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -98,7 +100,6 @@ func tcrsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -108,7 +109,7 @@ func tcrsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for synthesized PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", tcrsvDefaultStyle, "crystal ore vein `style` ("+strings.Join(tcrsvStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcrsvDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrsvMinSize, tcrsvMaxSize))
+	size := clikit.SizeVar(fs, tcrsvDefaultSize, tcrsvMinSize, tcrsvMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrsvDefaultRepeat, fmt.Sprintf("periodic vein network `repeat` frequency per tile (%d..%d)", tcrsvMinRepeat, tcrsvMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional crystal `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tcrsvDefaultWear, fmt.Sprintf("cavern dust, crystal chipping, and rock erosion `wear` (%g..%g)", tcrsvMinWear, tcrsvMaxWear))
@@ -128,7 +129,7 @@ func tcrsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tcrsvCheckIntRange("size", size, tcrsvMinSize, tcrsvMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tcrsvCheckIntRange("repeat", repeat, tcrsvMinRepeat, tcrsvMaxRepeat); err != nil {
@@ -147,7 +148,8 @@ func tcrsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tcrsvOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -165,7 +167,7 @@ func tcrsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, crystal=%.3f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.CrystalFraction, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -270,8 +272,8 @@ func tcrsvWritePNG(path string, img image.Image) error {
 }
 
 func tcrsvSynthesize(opts tcrsvOptions) (*tcrsvMaps, error) {
-	size := opts.Size
-	total := size * size
+	width, height := opts.Width, opts.Height
+	total := width * height
 
 	hasTint := false
 	var tintCol tcrsvRGB
@@ -294,7 +296,7 @@ func tcrsvSynthesize(opts tcrsvOptions) (*tcrsvMaps, error) {
 	facetNXBuf := make([]float64, total)
 	facetNYBuf := make([]float64, total)
 	facetWtBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
 
 	var (
 		sumLuma       float64
@@ -311,11 +313,11 @@ func tcrsvSynthesize(opts tcrsvOptions) (*tcrsvMaps, error) {
 	facetP1 := max(4, rep*5)
 	facetP2 := max(6, rep*9)
 
-	for y := 0; y < size; y++ {
-		v := float64(y) / float64(size)
-		for x := 0; x < size; x++ {
-			u := float64(x) / float64(size)
-			idx := y*size + x
+	for y := 0; y < height; y++ {
+		v := float64(y) / float64(height)
+		for x := 0; x < width; x++ {
+			u := float64(x) / float64(width)
+			idx := y*width + x
 
 			// Periodic domain warp for organic branching fissures and metamorphic rock strata.
 			warpU1 := (tcrsvTileFBM(u, v, veinP1*2, veinP1*2, 4, seedBase^0x101) - 0.5) * 0.14
@@ -601,31 +603,32 @@ func tcrsvSynthesize(opts tcrsvOptions) (*tcrsvMaps, error) {
 	}
 
 	// Derive seamless toroidal tangent-space normals via 3x3 Sobel + faceted mineral cleavage tilt.
-	normalImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	normStr := tcrsvClamp(3.6*(float64(size)/256.0), 1.4, 10.0)
+	normalImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	normStrX := tcrsvClamp(3.6*(float64(width)/256.0), 1.4, 10.0)
+	normStrY := tcrsvClamp(3.6*(float64(height)/256.0), 1.4, 10.0)
 
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
-			idx := y*size + x
+	for y := 0; y < height; y++ {
+		ym := (y - 1 + height) % height
+		yp := (y + 1) % height
+		for x := 0; x < width; x++ {
+			xm := (x - 1 + width) % width
+			xp := (x + 1) % width
+			idx := y*width + x
 
-			tl := heightBuf[ym*size+xm]
-			tc := heightBuf[ym*size+x]
-			tr := heightBuf[ym*size+xp]
-			ml := heightBuf[y*size+xm]
-			mr := heightBuf[y*size+xp]
-			bl := heightBuf[yp*size+xm]
-			bc := heightBuf[yp*size+x]
-			br := heightBuf[yp*size+xp]
+			tl := heightBuf[ym*width+xm]
+			tc := heightBuf[ym*width+x]
+			tr := heightBuf[ym*width+xp]
+			ml := heightBuf[y*width+xm]
+			mr := heightBuf[y*width+xp]
+			bl := heightBuf[yp*width+xm]
+			bc := heightBuf[yp*width+x]
+			br := heightBuf[yp*width+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normStr
-			ny := -dy * normStr
+			nx := -dx * normStrX
+			ny := -dy * normStrY
 			if w := facetWtBuf[idx]; w > 0.001 {
 				nx += facetNXBuf[idx] * w * 0.85
 				ny += facetNYBuf[idx] * w * 0.85
@@ -642,30 +645,30 @@ func tcrsvSynthesize(opts tcrsvOptions) (*tcrsvMaps, error) {
 	}
 
 	// Derive seamless toroidal ambient occlusion, roughness, and height PNGs.
-	aoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, width, height))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, width, height))
 
-	aoStep1 := max(1, size/64)
-	aoStep2 := max(2, size/24)
+	aoStep1 := max(1, min(width, height)/64)
+	aoStep2 := max(2, min(width, height)/24)
 	var sumAO float64
 
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			idx := y*width + x
 			hc := heightBuf[idx]
 
 			occ := 0.0
 			for _, step := range [2]int{aoStep1, aoStep2} {
-				xm := (x - step + size) % size
-				xp := (x + step) % size
-				ym := (y - step + size) % size
-				yp := (y + step) % size
+				xm := (x - step + width) % width
+				xp := (x + step) % width
+				ym := (y - step + height) % height
+				yp := (y + step) % height
 
-				ring := (heightBuf[y*size+xm] + heightBuf[y*size+xp] +
-					heightBuf[ym*size+x] + heightBuf[yp*size+x] +
-					heightBuf[ym*size+xm] + heightBuf[ym*size+xp] +
-					heightBuf[yp*size+xm] + heightBuf[yp*size+xp]) * 0.125
+				ring := (heightBuf[y*width+xm] + heightBuf[y*width+xp] +
+					heightBuf[ym*width+x] + heightBuf[yp*width+x] +
+					heightBuf[ym*width+xm] + heightBuf[ym*width+xp] +
+					heightBuf[yp*width+xm] + heightBuf[yp*width+xp]) * 0.125
 				if diff := ring - hc; diff > 0 {
 					occ += diff
 				}
@@ -686,7 +689,7 @@ func tcrsvSynthesize(opts tcrsvOptions) (*tcrsvMaps, error) {
 	seamDiff := tcrsvSeamlessEdgeDiff(albedoImg)
 
 	report := tcrsvReport{
-		Size:             size,
+		Resolution:       [2]int{width, height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -699,6 +702,9 @@ func tcrsvSynthesize(opts tcrsvOptions) (*tcrsvMaps, error) {
 		MeanAO:           tcrsvRound4(sumAO * invN),
 		CrystalFraction:  tcrsvRound4(float64(crystalPixels) * invN),
 		SeamlessEdgeDiff: tcrsvRound4(seamDiff),
+	}
+	if width == height {
+		report.Size = width
 	}
 
 	return &tcrsvMaps{

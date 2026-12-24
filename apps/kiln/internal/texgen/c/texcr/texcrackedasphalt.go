@@ -46,7 +46,8 @@ type tcrkaRGB struct {
 }
 
 type tcrkaOptions struct {
-	Size       int
+	Width      int
+	Height     int
 	Repeat     int
 	Style      tcrkaStyle
 	TintName   string
@@ -71,7 +72,8 @@ type tcrkaReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -179,7 +181,6 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPath  string
 		styleStr string
-		size     int
 		repeat   int
 		tintStr  string
 		wear     float64
@@ -189,7 +190,7 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output directory, file prefix, or albedo PNG `path` for the 5-map PBR set (required)")
 	fs.StringVar(&styleStr, "style", string(tcrkaStyleTarSeal), "cracked asphalt surface `style` ("+strings.Join(tcrkaListStyles(), ", ")+")")
-	fs.IntVar(&size, "size", tcrkaDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrkaMinSize, tcrkaMaxSize))
+	size := clikit.SizeVar(fs, tcrkaDefaultSize, tcrkaMinSize, tcrkaMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrkaDefaultRepeat, fmt.Sprintf("crack network and patch `repeat` count per tile (%d..%d)", tcrkaMinRepeat, tcrkaMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "none", "optional mineral or dust `tint` (none, charcoal, slate, warm, cool, ochre, rust, or #RRGGBB)")
 	fs.Float64Var(&wear, "wear", tcrkaDefaultWear, fmt.Sprintf("crack density, pothole spalling, and aggregate raveling `wear` (%g..%g)", tcrkaMinWear, tcrkaMaxWear))
@@ -209,7 +210,7 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tcrkaCheckIntRange("size", size, tcrkaMinSize, tcrkaMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tcrkaCheckIntRange("repeat", repeat, tcrkaMinRepeat, tcrkaMaxRepeat); err != nil {
@@ -224,7 +225,8 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tcrkaOptions{
-			Size:       size,
+			Width:      size.W,
+			Height:     size.H,
 			Repeat:     repeat,
 			Style:      style,
 			TintName:   tintName,
@@ -260,7 +262,7 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            string(opts.Style),
 			Repeat:           opts.Repeat,
 			Tint:             opts.TintName,
@@ -272,6 +274,9 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanHeight:       tcrkaRound4(maps.meanHeight),
 			SeamlessEdgeDiff: tcrkaRound4(maps.seamlessEdgeDiff),
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 
 		doc := tcrkaResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcrackedasphalt"},
@@ -279,7 +284,7 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.TintName, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.TintName, opts.Wear, opts.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -336,28 +341,29 @@ func tcrkaWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tcrkaSynthesize(opts tcrkaOptions) tcrkaMaps {
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	heights := make([]float64, n*n)
-	slopesX := make([]float64, n*n)
-	slopesY := make([]float64, n*n)
+	heights := make([]float64, w*h)
+	slopesX := make([]float64, w*h)
+	slopesY := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumAO, sumHeight float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tcrkaEvalPixel(u, v, opts)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 			slopesX[idx] = s.slopeX
 			slopesY[idx] = s.slopeY
@@ -382,29 +388,30 @@ func tcrkaSynthesize(opts tcrkaOptions) tcrkaMaps {
 		}
 	}
 
-	normalStrength := tcrkaNormalStrength(opts.Style, n, opts.Repeat)
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	normalStrengthX := tcrkaNormalStrength(opts.Style, w, opts.Repeat)
+	normalStrengthY := tcrkaNormalStrength(opts.Style, h, opts.Repeat)
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			hTL := heights[ym*n+xm]
-			hTC := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hML := heights[y*n+xm]
-			hMR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hBC := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hTL := heights[ym*w+xm]
+			hTC := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hML := heights[y*w+xm]
+			hMR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hBC := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
 			dX := (hTR + 2.0*hMR + hBR) - (hTL + 2.0*hML + hBL)
 			dY := (hBL + 2.0*hBC + hBR) - (hTL + 2.0*hTC + hTR)
 
-			idx := y*n + x
-			nx := -(dX*normalStrength + slopesX[idx])
-			ny := -(dY*normalStrength + slopesY[idx])
+			idx := y*w + x
+			nx := -(dX*normalStrengthX + slopesX[idx])
+			ny := -(dY*normalStrengthY + slopesY[idx])
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -420,7 +427,7 @@ func tcrkaSynthesize(opts tcrkaOptions) tcrkaMaps {
 		}
 	}
 
-	total := float64(n * n)
+	total := float64(w * h)
 	return tcrkaMaps{
 		albedo:           albedoImg,
 		normal:           normalImg,
