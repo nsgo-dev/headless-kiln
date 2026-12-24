@@ -15,8 +15,6 @@ var Generators = []*clikit.Command{
 	TexwetcobbleCommand,
 	TexwetconcreteCommand,
 	TexwoodCommand,
-	TexwoodgrainCommand,
-	TexwoodplankCommand,
 	TexwoodshinglesCommand,
 	TexwovenburlapCommand,
 	TexwovenrattanCommand,

@@ -1,7 +1,6 @@
 package texw
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -13,11 +12,11 @@ import (
 	"strings"
 )
 
-var TexwoodgrainCommand = &clikit.Command{
-	Name:    "texwoodgrain",
-	Summary: "Synthesize seamless procedural continuous timber woodgrain PBR textures with growth rings, knots, pores, medullary rays, and varnish",
-	Define:  txwgDefine,
-}
+// txwgPattern is the -pattern value of gen tex wood that draws the continuous timber kiln gen tex woodgrain drew, before it was merged into wood; -preset picks its species.
+const txwgPattern = "timber"
+
+// txwgFlags are the wood flags -pattern timber reads, besides -pattern, -o, -seed and -json.
+var txwgFlags = []string{"size", "preset", "rings", "knots", "varnish"}
 
 const (
 	txwgDefaultSize    = 512
@@ -272,135 +271,122 @@ type txwgKnot struct {
 	spin     float64
 }
 
-func txwgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		out       string
-		presetStr string
-		rings     float64
-		knots     int
-		varnish   float64
-		seed      int64
-		asJSON    bool
-	)
-
-	fs.StringVar(&out, "o", "", "output albedo PNG `file` or path prefix for PBR maps (required)")
-	fs.StringVar(&presetStr, "preset", txwgDefaultPreset, "timber species `preset` ("+strings.Join(txwgPresetOrder, ", ")+")")
-	size := clikit.SizeVar(fs, txwgDefaultSize, txwgMinSize, txwgMaxSize)
-	fs.Float64Var(&rings, "rings", txwgDefaultRings, fmt.Sprintf("growth ring `frequency` per tile (%g..%g; uses preset default when omitted)", txwgMinRings, txwgMaxRings))
-	fs.IntVar(&knots, "knots", txwgDefaultKnots, fmt.Sprintf("number of organic warped wood `knots` (%d..%d; uses preset default when omitted)", txwgMinKnots, txwgMaxKnots))
-	fs.Float64Var(&varnish, "varnish", txwgDefaultVarnish, fmt.Sprintf("clearcoat gloss `smoothness` (%g..%g; uses preset default when omitted)", txwgMinVarnish, txwgMaxVarnish))
-	fs.Int64Var(&seed, "seed", txwgDefaultSeed, "deterministic integer `seed`")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex woodgrain takes no positional arguments, got %d", len(args))
-		}
-		out = strings.TrimSpace(out)
-		if out == "" {
-			return clikit.Usagef("gen tex woodgrain requires -o <output.png>")
-		}
-
-		presetKey := strings.ToLower(strings.TrimSpace(presetStr))
-		spec, ok := txwgPresets[presetKey]
-		if !ok {
-			return clikit.Usagef("-preset: unknown woodgrain preset %q (want one of %s)", presetStr, strings.Join(txwgPresetOrder, ", "))
-		}
-
-		if err := size.Check(); err != nil {
-			return err
-		}
-
-		explicit := make(map[string]bool)
-		fs.Visit(func(f *flag.Flag) {
-			explicit[f.Name] = true
-		})
-
-		effRings := spec.defaultRings
-		if explicit["rings"] {
-			if err := txwgCheckFloatRange("rings", rings, txwgMinRings, txwgMaxRings); err != nil {
-				return err
-			}
-			effRings = rings
-		}
-
-		effKnots := spec.defaultKnots
-		if explicit["knots"] {
-			if err := txwgCheckIntRange("knots", knots, txwgMinKnots, txwgMaxKnots); err != nil {
-				return err
-			}
-			effKnots = knots
-		}
-
-		effVarnish := spec.defaultVarnish
-		if explicit["varnish"] {
-			if err := txwgCheckFloatRange("varnish", varnish, txwgMinVarnish, txwgMaxVarnish); err != nil {
-				return err
-			}
-			effVarnish = varnish
-		}
-
-		opts := txwgOptions{
-			Width:   size.W,
-			Height:  size.H,
-			Preset:  spec.name,
-			Rings:   effRings,
-			Knots:   effKnots,
-			Varnish: effVarnish,
-			Seed:    seed,
-		}
-
-		maps := txwgSynthesize(opts, spec)
-		albedoPath, normalPath, roughPath, heightPath, aoPath := txwgResolvePaths(out)
-
-		if err := txwgWritePNG(albedoPath, maps.Albedo); err != nil {
-			return err
-		}
-		if err := txwgWritePNG(normalPath, maps.Normal); err != nil {
-			return err
-		}
-		if err := txwgWritePNG(roughPath, maps.Roughness); err != nil {
-			return err
-		}
-		if err := txwgWritePNG(heightPath, maps.Height); err != nil {
-			return err
-		}
-		if err := txwgWritePNG(aoPath, maps.AO); err != nil {
-			return err
-		}
-
-		report := txwgReport{
-			Output:           albedoPath,
-			OutNormal:        normalPath,
-			OutRoughness:     roughPath,
-			OutHeight:        heightPath,
-			OutAO:            aoPath,
-			Resolution:       [2]int{size.W, size.H},
-			Preset:           spec.name,
-			Rings:            effRings,
-			Knots:            effKnots,
-			Varnish:          effVarnish,
-			Seed:             seed,
-			MeanLuminance:    txwgRound4(maps.MeanLuminance),
-			MeanRoughness:    txwgRound4(maps.MeanRoughness),
-			SeamlessEdgeDiff: txwgRound4(maps.SeamlessEdgeDiff),
-		}
-		if size.W == size.H {
-			report.Size = size.W
-		}
-
-		doc := txwgResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "texwoodgrain"},
-			txwgReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, preset=%s, rings=%g, knots=%d, varnish=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				report.Output, size.W, size.H, report.Preset,
-				report.Rings, report.Knots, report.Varnish, report.Seed,
-				report.MeanLuminance, report.MeanRoughness, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// txwgRun draws woodgrain's continuous timber with woodgrain's generator, writing the albedo, normal, roughness, height and ao maps it wrote; -size is N or WxH, -preset takes its species, -knots a whole count, -rings, -knots and -varnish take the species' defaults when unset, and -size, -preset and -seed take its defaults and ranges, so every output woodgrain wrote is written byte for byte.
+func txwgRun(a *clikit.IO, set map[string]bool, v twodArgs) error {
+	if err := twodReject(set, txwgPattern, txwgFlags); err != nil {
+		return err
 	}
+	out := strings.TrimSpace(v.out)
+	if out == "" {
+		return clikit.Usagef("gen tex wood requires -o <output.png>")
+	}
+
+	presetStr := txwgDefaultPreset
+	if set["preset"] {
+		presetStr = v.preset
+	}
+	presetKey := strings.ToLower(strings.TrimSpace(presetStr))
+	spec, ok := txwgPresets[presetKey]
+	if !ok {
+		return clikit.Usagef("-preset: unknown species %q with -pattern %s (want one of %s)", presetStr, txwgPattern, strings.Join(txwgPresetOrder, ", "))
+	}
+
+	w, h, err := twodSize(set, v, txwgDefaultSize, txwgDefaultSize, txwgMinSize, txwgMaxSize)
+	if err != nil {
+		return err
+	}
+	seed := v.seed
+	if !set["seed"] {
+		seed = txwgDefaultSeed
+	}
+
+	effRings := spec.defaultRings
+	if set["rings"] {
+		if err := txwgCheckFloatRange("rings", v.rings, txwgMinRings, txwgMaxRings); err != nil {
+			return err
+		}
+		effRings = v.rings
+	}
+
+	effKnots := spec.defaultKnots
+	if set["knots"] {
+		if math.IsNaN(v.knots) || v.knots != math.Trunc(v.knots) {
+			return clikit.Usagef("-knots must be a whole number of knots with -pattern %s, got %v", txwgPattern, v.knots)
+		}
+		if v.knots < txwgMinKnots || v.knots > txwgMaxKnots {
+			return clikit.Usagef("-knots must be between %d and %d, got %v", txwgMinKnots, txwgMaxKnots, v.knots)
+		}
+		effKnots = int(v.knots)
+	}
+
+	effVarnish := spec.defaultVarnish
+	if set["varnish"] {
+		if err := txwgCheckFloatRange("varnish", v.varnish, txwgMinVarnish, txwgMaxVarnish); err != nil {
+			return err
+		}
+		effVarnish = v.varnish
+	}
+
+	opts := txwgOptions{
+		Width:   w,
+		Height:  h,
+		Preset:  spec.name,
+		Rings:   effRings,
+		Knots:   effKnots,
+		Varnish: effVarnish,
+		Seed:    seed,
+	}
+
+	maps := txwgSynthesize(opts, spec)
+	albedoPath, normalPath, roughPath, heightPath, aoPath := txwgResolvePaths(out)
+
+	if err := txwgWritePNG(albedoPath, maps.Albedo); err != nil {
+		return err
+	}
+	if err := txwgWritePNG(normalPath, maps.Normal); err != nil {
+		return err
+	}
+	if err := txwgWritePNG(roughPath, maps.Roughness); err != nil {
+		return err
+	}
+	if err := txwgWritePNG(heightPath, maps.Height); err != nil {
+		return err
+	}
+	if err := txwgWritePNG(aoPath, maps.AO); err != nil {
+		return err
+	}
+
+	report := txwgReport{
+		Output:           albedoPath,
+		OutNormal:        normalPath,
+		OutRoughness:     roughPath,
+		OutHeight:        heightPath,
+		OutAO:            aoPath,
+		Resolution:       [2]int{w, h},
+		Preset:           spec.name,
+		Rings:            effRings,
+		Knots:            effKnots,
+		Varnish:          effVarnish,
+		Seed:             seed,
+		MeanLuminance:    txwgRound4(maps.MeanLuminance),
+		MeanRoughness:    txwgRound4(maps.MeanRoughness),
+		SeamlessEdgeDiff: txwgRound4(maps.SeamlessEdgeDiff),
+	}
+	if w == h {
+		report.Size = w
+	}
+
+	doc := txwgResult{
+		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "texwood"},
+		txwgReport: report,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, preset=%s, rings=%g, knots=%d, varnish=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
+			report.Output, w, h, report.Preset,
+			report.Rings, report.Knots, report.Varnish, report.Seed,
+			report.MeanLuminance, report.MeanRoughness, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func txwgResolvePaths(out string) (albedo, normal, rough, height, ao string) {
