@@ -214,7 +214,7 @@ func TestTextureGeneratorSizeFlag(t *testing.T) {
 	}
 }
 
-// TestTextureGeneratorWxH renders every texture generator whose -size stands alone at a WxH twice as wide as it is tall, the smallest its range allows, and holds every PNG it writes to that size; a square-only generator must refuse WxH with "square only".
+// TestTextureGeneratorWxH renders every texture generator whose -size stands alone at a WxH twice as wide as it is tall, the smallest its range allows, and holds every PNG it writes to that size; a square-only generator must refuse WxH with "square only", and a -size that is not the shared clikit.Size fails.
 func TestTextureGeneratorWxH(t *testing.T) {
 	for _, g := range cligen.Catalog {
 		if g.Family != "tex" {
@@ -230,6 +230,7 @@ func TestTextureGeneratorWxH(t *testing.T) {
 		}
 		size, ok := f.Value.(*clikit.Size)
 		if !ok {
+			t.Errorf("kiln %s defines its own -size; use clikit.SizeVar, or clikit.SquareSizeVar when its image must be square", c.Name)
 			continue
 		}
 		hasO := fs.Lookup("o") != nil
