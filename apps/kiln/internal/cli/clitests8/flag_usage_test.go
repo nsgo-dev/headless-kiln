@@ -2,7 +2,9 @@ package clitests8
 
 import (
 	"flag"
+	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
@@ -207,6 +210,55 @@ func TestTextureGeneratorSizeFlag(t *testing.T) {
 		if code != clicore.ExitUsage || !strings.Contains(stderr, "give -size or -width and -height, not both") {
 			t.Errorf("kiln %s -size 64 -width 32: exit %d, stderr %q; want a usage error", c.Name, code, stderr)
 		}
+	}
+}
+
+// TestTextureGeneratorWxH renders every texture generator whose -size stands alone at a WxH twice as wide as it is tall, the smallest its range allows, and holds every PNG it writes to that size; a square-only generator must refuse WxH with "square only".
+func TestTextureGeneratorWxH(t *testing.T) {
+	for _, g := range cligen.Catalog {
+		if g.Family != "tex" {
+			continue
+		}
+		c := g.Named()
+		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		f := fs.Lookup("size")
+		if f == nil || fs.Lookup("width") != nil {
+			continue
+		}
+		size, ok := f.Value.(*clikit.Size)
+		if !ok {
+			continue
+		}
+		lo, hi := size.Range()
+		h := max(lo, 16)
+		w := min(2*h, hi)
+		t.Run(g.Kind, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			wxh := fmt.Sprintf("%dx%d", w, h)
+			code, _, stderr := clitest1.RunCapture(t, "gen", "tex", g.Kind, "-size", wxh, "-o", filepath.Join(dir, "out.png"))
+			if size.Square() {
+				if code != clicore.ExitUsage || !strings.Contains(stderr, "square only") {
+					t.Errorf("kiln %s -size %s: exit %d, stderr %q; want a square-only usage error", c.Name, wxh, code, stderr)
+				}
+				return
+			}
+			if code != clicore.ExitOK {
+				t.Fatalf("kiln %s -size %s: exit %d, stderr %q", c.Name, wxh, code, stderr)
+			}
+			pngs, _ := filepath.Glob(filepath.Join(dir, "*.png"))
+			if len(pngs) == 0 {
+				t.Fatalf("kiln %s -size %s wrote no PNG", c.Name, wxh)
+			}
+			for _, p := range pngs {
+				img := clitest3.ReadTestNRGBA(t, p)
+				if b := img.Bounds(); b.Dx() != w || b.Dy() != h {
+					t.Errorf("kiln %s -size %s: %s is %dx%d", c.Name, wxh, filepath.Base(p), b.Dx(), b.Dy())
+				}
+			}
+		})
 	}
 }
 

@@ -147,7 +147,8 @@ func TestTexAcousticCLIJSONAndAllStyles(t *testing.T) {
 func TestTexAcousticDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tacstStyles {
 		opts := tacstOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  style,
 			Repeat: 1,
 			Tint:   "charcoal",
@@ -192,7 +193,8 @@ func TestTexAcousticSeamlessTileability(t *testing.T) {
 			tint = "natural"
 		}
 		m := tacstSynthesize(tacstOptions{
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Style:  style,
 			Repeat: 2,
 			Tint:   tint,
@@ -224,8 +226,8 @@ func TestTexAcousticSeamlessTileability(t *testing.T) {
 }
 
 func TestTexAcousticTintsAndWear(t *testing.T) {
-	crimson := tacstSynthesize(tacstOptions{Size: 32, Style: "pyramid", Repeat: 1, Tint: "crimson", Wear: 0.1, Seed: 42})
-	cobalt := tacstSynthesize(tacstOptions{Size: 32, Style: "pyramid", Repeat: 1, Tint: "cobalt", Wear: 0.1, Seed: 42})
+	crimson := tacstSynthesize(tacstOptions{Width: 32, Height: 32, Style: "pyramid", Repeat: 1, Tint: "crimson", Wear: 0.1, Seed: 42})
+	cobalt := tacstSynthesize(tacstOptions{Width: 32, Height: 32, Style: "pyramid", Repeat: 1, Tint: "cobalt", Wear: 0.1, Seed: 42})
 
 	var crR, crG, crB float64
 	for i := 0; i < len(crimson.Albedo.Pix); i += 4 {
@@ -247,8 +249,8 @@ func TestTexAcousticTintsAndWear(t *testing.T) {
 		t.Fatalf("cobalt tint did not dominate B channel: R=%.0f G=%.0f B=%.0f", coR, coG, coB)
 	}
 
-	clean := tacstSynthesize(tacstOptions{Size: 32, Style: "wedge", Repeat: 1, Tint: "charcoal", Wear: 0.0, Seed: 42})
-	worn := tacstSynthesize(tacstOptions{Size: 32, Style: "wedge", Repeat: 1, Tint: "charcoal", Wear: 0.9, Seed: 42})
+	clean := tacstSynthesize(tacstOptions{Width: 32, Height: 32, Style: "wedge", Repeat: 1, Tint: "charcoal", Wear: 0.0, Seed: 42})
+	worn := tacstSynthesize(tacstOptions{Width: 32, Height: 32, Style: "wedge", Repeat: 1, Tint: "charcoal", Wear: 0.9, Seed: 42})
 	if bytes.Equal(clean.Albedo.Pix, worn.Albedo.Pix) {
 		t.Fatal("expected wear to visibly modify charcoal foam albedo")
 	}

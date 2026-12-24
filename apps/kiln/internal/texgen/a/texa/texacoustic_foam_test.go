@@ -120,7 +120,8 @@ func TestTexAcousticFoamSeamlessTileability(t *testing.T) {
 	for _, style := range tacfmStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tacfmSynthesize(tacfmOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 3, // odd repeat also verifies strict periodic tileability
 				Tint:   "slate",
@@ -154,7 +155,8 @@ func TestTexAcousticFoamSeamlessTileability(t *testing.T) {
 
 func TestTexAcousticFoamDeterminismAndSeedVariation(t *testing.T) {
 	opts := tacfmOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "pyramid",
 		Repeat: 2,
 		Tint:   "cobalt",
@@ -189,15 +191,15 @@ func TestTexAcousticFoamDeterminismAndSeedVariation(t *testing.T) {
 }
 
 func TestTexAcousticFoamTintsAndWear(t *testing.T) {
-	charcoal := tacfmSynthesize(tacfmOptions{Size: 64, Style: "wedge", Repeat: 2, Tint: "charcoal", Wear: 0.1, Seed: 42})
-	ochre := tacfmSynthesize(tacfmOptions{Size: 64, Style: "wedge", Repeat: 2, Tint: "ochre", Wear: 0.1, Seed: 42})
+	charcoal := tacfmSynthesize(tacfmOptions{Width: 64, Height: 64, Style: "wedge", Repeat: 2, Tint: "charcoal", Wear: 0.1, Seed: 42})
+	ochre := tacfmSynthesize(tacfmOptions{Width: 64, Height: 64, Style: "wedge", Repeat: 2, Tint: "ochre", Wear: 0.1, Seed: 42})
 	if charcoal.MeanLuminance >= ochre.MeanLuminance-0.2 {
 		t.Fatalf("expected charcoal luminance (%.4f) to be clearly darker than ochre (%.4f)",
 			charcoal.MeanLuminance, ochre.MeanLuminance)
 	}
 
-	fresh := tacfmSynthesize(tacfmOptions{Size: 64, Style: "eggcrate", Repeat: 2, Tint: "charcoal", Wear: 0.0, Seed: 42})
-	worn := tacfmSynthesize(tacfmOptions{Size: 64, Style: "eggcrate", Repeat: 2, Tint: "charcoal", Wear: 0.9, Seed: 42})
+	fresh := tacfmSynthesize(tacfmOptions{Width: 64, Height: 64, Style: "eggcrate", Repeat: 2, Tint: "charcoal", Wear: 0.0, Seed: 42})
+	worn := tacfmSynthesize(tacfmOptions{Width: 64, Height: 64, Style: "eggcrate", Repeat: 2, Tint: "charcoal", Wear: 0.9, Seed: 42})
 	if worn.MeanRoughness <= fresh.MeanRoughness {
 		t.Fatalf("expected high wear roughness (%.4f) > fresh roughness (%.4f)",
 			worn.MeanRoughness, fresh.MeanRoughness)

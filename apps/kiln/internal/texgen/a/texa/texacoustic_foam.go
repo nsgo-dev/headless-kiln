@@ -44,7 +44,8 @@ type tacfmResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -56,7 +57,8 @@ type tacfmResult struct {
 }
 
 type tacfmOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -108,7 +110,10 @@ type tacfmSample struct {
 // tacfmRun draws an acousticfoam style with acousticfoam's generator; -size, -repeat, -tint, -wear and -seed take acousticfoam's defaults and ranges when unset, so every output acousticfoam wrote is written byte for byte.
 func tacfmRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) error {
 	outPrefix := v.outPrefix
-	size := tacstPickInt(set, "size", v.size, tacfmDefaultSize)
+	w, h := tacfmDefaultSize, tacfmDefaultSize
+	if set["size"] {
+		w, h = v.size.W, v.size.H
+	}
 	repeat := tacstPickInt(set, "repeat", v.repeat, tacfmDefaultRepeat)
 	tint := tacstPick(set, "tint", v.tint, "charcoal")
 	wear := tacstPickFloat(set, "wear", v.wear, tacfmDefaultWear)
@@ -120,8 +125,8 @@ func tacfmRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) erro
 		return clikit.Usagef("-tint must be one of %s with -style %s, got %q", strings.Join(tacfmTints, ", "), v.style, tint)
 	}
 
-	if size < tacfmMinSize || size > tacfmMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tacfmMinSize, tacfmMaxSize, size)
+	if w < tacfmMinSize || w > tacfmMaxSize || h < tacfmMinSize || h > tacfmMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tacfmMinSize, tacfmMaxSize, v.size)
 	}
 	if repeat < tacfmMinRepeat || repeat > tacfmMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d, got %d", tacfmMinRepeat, tacfmMaxRepeat, repeat)
@@ -131,7 +136,8 @@ func tacfmRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) erro
 	}
 
 	opts := tacfmOptions{
-		Size:   size,
+		Width:  w,
+		Height: h,
 		Style:  style,
 		Repeat: repeat,
 		Tint:   tint,
@@ -166,7 +172,7 @@ func tacfmRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) erro
 		Roughness:        paths.roughness,
 		AO:               paths.ao,
 		Height:           paths.height,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -176,9 +182,12 @@ func tacfmRun(a *clikit.IO, set map[string]bool, style string, v tacstArgs) erro
 		MeanRoughness:    maps.MeanRoughness,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-			paths.albedo, opts.Size, opts.Size, v.style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+			paths.albedo, opts.Width, opts.Height, v.style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -278,8 +287,8 @@ func tacfmPaletteForTint(tint string) tacfmPalette {
 }
 
 func tacfmSynthesize(opts tacfmOptions) tacfmMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 	pal := tacfmPaletteForTint(opts.Tint)
 	seedU := uint64(opts.Seed)
 
@@ -288,7 +297,8 @@ func tacfmSynthesize(opts tacfmOptions) tacfmMaps {
 	roughBuf := make([]float64, total)
 	creviceBuf := make([]float64, total)
 
-	aa := 1.25 / float64(n)
+	// The bevel and seam widths are measured in tile units on both axes, so they take the antialiasing width of the shorter side.
+	aa := 1.25 / float64(min(w, h))
 	porePeriod := opts.Repeat * 14
 	if porePeriod < 24 {
 		porePeriod = 24
@@ -301,10 +311,10 @@ func tacfmSynthesize(opts tacfmOptions) tacfmMaps {
 		microPeriod = 192
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 
 			var samp tacfmSample
 			switch opts.Style {
@@ -377,7 +387,7 @@ func tacfmSynthesize(opts tacfmOptions) tacfmMaps {
 				samp.ridgeMask*0.02 +
 				wearRoughDelta
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = finalHeight
 			albedoBuf[idx] = col
 			roughBuf[idx] = tacfmClamp01(finalRough)
@@ -385,11 +395,11 @@ func tacfmSynthesize(opts tacfmOptions) tacfmMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 3.4
 	switch opts.Style {
@@ -398,34 +408,33 @@ func tacfmSynthesize(opts tacfmOptions) tacfmMaps {
 	case "eggcrate":
 		normalStrength = 3.0
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 1.0 {
-		gradScale = 1.0
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 1.0)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 1.0)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic 3x3 Sobel finite differences for strictly seamless tangent-space normals.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
