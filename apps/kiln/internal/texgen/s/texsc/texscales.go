@@ -40,6 +40,7 @@ func tsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediasprite.DefaultTexScalesWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediasprite.MinTexScalesDim, mediasprite.MaxTexScalesDim))
 	fs.IntVar(&height, "height", mediasprite.DefaultTexScalesHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediasprite.MinTexScalesDim, mediasprite.MaxTexScalesDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediasprite.MinTexScalesDim, mediasprite.MaxTexScalesDim)
 	fs.StringVar(&patternStr, "pattern", string(mediasprite.DefaultTexScalesPattern), "overlapping scale `pattern` ("+strings.Join(mediasprite.ListTexScalesPatterns(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediasprite.DefaultTexScalesPreset), "material color `preset` ("+strings.Join(mediasprite.ListTexScalesPresets(), ", ")+")")
 	fs.IntVar(&cols, "cols", mediasprite.DefaultTexScalesCols, fmt.Sprintf("scale `columns` across X (%d..%d)", mediasprite.MinTexScalesCols, mediasprite.MaxTexScalesCols))
@@ -53,6 +54,9 @@ func tsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex scales takes no positional arguments, got %d", len(args))
 		}

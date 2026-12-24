@@ -43,6 +43,7 @@ func tchvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexChevronWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexChevronDim, mediaexr.MaxTexChevronDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexChevronHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexChevronDim, mediaexr.MaxTexChevronDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexChevronDim, mediaexr.MaxTexChevronDim)
 	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexChevronPreset), "chevron material `preset` ("+strings.Join(mediaexr.ListTexChevronPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexChevronMode), "primary output PBR channel `mode` ("+strings.Join(mediaexr.ListTexChevronModes(), ", ")+")")
 	fs.IntVar(&cols, "cols", mediaexr.DefaultTexChevronCols, fmt.Sprintf("number of chevron V-column pairs across U `count` (%d..%d)", mediaexr.MinTexChevronCols, mediaexr.MaxTexChevronCols))
@@ -59,6 +60,9 @@ func tchvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex chevron takes no positional arguments, got %d", len(args))
 		}

@@ -37,6 +37,7 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output space skybox PNG `file` (required)")
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexNebulaWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexNebulaHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim)
 	fs.StringVar(&presetStr, "preset", mediatexnormal2height.DefaultTexNebulaPreset, "cosmic palette `preset` ("+strings.Join(mediatexnormal2height.ListTexNebulaPresets(), ", ")+")")
 	fs.Float64Var(&starDensity, "star-density", mediatexnormal2height.DefaultTexNebulaStarDensity, fmt.Sprintf("starfield density `multiplier` (%g..%g; 0 disables stars)", mediatexnormal2height.MinTexNebulaStarDensity, mediatexnormal2height.MaxTexNebulaStarDensity))
 	fs.Float64Var(&nebulaStrength, "nebula-strength", mediatexnormal2height.DefaultTexNebulaStrength, fmt.Sprintf("nebula cloud brightness `multiplier` (%g..%g; 0 disables nebula)", mediatexnormal2height.MinTexNebulaStrength, mediatexnormal2height.MaxTexNebulaStrength))
@@ -45,6 +46,9 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex nebula takes no positional arguments, got %d", len(args))
 		}

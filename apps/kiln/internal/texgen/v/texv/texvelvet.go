@@ -43,6 +43,7 @@ func tvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexwear.DefaultTexVelvetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexVelvetDim, mediatexwear.MaxTexVelvetDim))
 	fs.IntVar(&height, "height", mediatexwear.DefaultTexVelvetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexVelvetDim, mediatexwear.MaxTexVelvetDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexwear.MinTexVelvetDim, mediatexwear.MaxTexVelvetDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexwear.DefaultTexVelvetPreset), "velvet fabric `preset` ("+strings.Join(mediatexwear.ListTexVelvetPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexwear.DefaultTexVelvetMode), "primary output PBR channel `mode` ("+strings.Join(mediatexwear.ListTexVelvetModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexwear.DefaultTexVelvetScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", mediatexwear.MinTexVelvetScale, mediatexwear.MaxTexVelvetScale))
@@ -59,6 +60,9 @@ func tvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex velvet takes no positional arguments, got %d", len(args))
 		}

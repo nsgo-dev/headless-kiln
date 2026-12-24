@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
@@ -29,7 +28,6 @@ func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		profileStr      string
 		width           int
 		height          int
-		sizeStr         string
 		scale           int
 		distortion      float64
 		detail          int
@@ -49,7 +47,7 @@ func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&profileStr, "profile", string(mediatexwear.DefaultTexWaveProfile), "periodic wave `profile` ("+strings.Join(mediatexwear.ListTexWaveProfiles(), ", ")+")")
 	fs.IntVar(&width, "width", mediatexwear.DefaultTexWaveWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexwear.MinTexWaveDim, mediatexwear.MaxTexWaveDim))
 	fs.IntVar(&height, "height", mediatexwear.DefaultTexWaveHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexwear.MinTexWaveDim, mediatexwear.MaxTexWaveDim))
-	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", mediatexwear.MinTexWaveDim, mediatexwear.MaxTexWaveDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexwear.MinTexWaveDim, mediatexwear.MaxTexWaveDim)
 	fs.IntVar(&scale, "scale", mediatexwear.DefaultTexWaveScale, fmt.Sprintf("integer periodic wave `frequency` (%d..%d)", mediatexwear.MinTexWaveScale, mediatexwear.MaxTexWaveScale))
 	fs.Float64Var(&distortion, "distortion", mediatexwear.DefaultTexWaveDistortion, fmt.Sprintf("periodic fBM phase warp `amount` (%g..%g)", mediatexwear.MinTexWaveDistortion, mediatexwear.MaxTexWaveDistortion))
 	fs.IntVar(&detail, "detail", mediatexwear.DefaultTexWaveDetail, fmt.Sprintf("distortion fBM `octaves` (%d..%d)", mediatexwear.MinTexWaveDetail, mediatexwear.MaxTexWaveDetail))
@@ -64,27 +62,14 @@ func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex wave takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex wave requires -o <output.png>")
-		}
-
-		set := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-
-		if strings.TrimSpace(sizeStr) != "" {
-			sw, sh, err := twavParseSize(sizeStr)
-			if err != nil {
-				return clikit.Usagef("-size: %v", err)
-			}
-			if !set["width"] {
-				width = sw
-			}
-			if !set["height"] {
-				height = sh
-			}
 		}
 
 		waveType, err := mediatexwear.ParseTexWaveType(typeStr)
@@ -165,23 +150,6 @@ func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
-}
-
-func twavParseSize(raw string) (int, int, error) {
-	s := strings.ToLower(strings.TrimSpace(raw))
-	if ws, hs, ok := strings.Cut(s, "x"); ok {
-		w, errW := strconv.Atoi(strings.TrimSpace(ws))
-		h, errH := strconv.Atoi(strings.TrimSpace(hs))
-		if errW != nil || errH != nil {
-			return 0, 0, fmt.Errorf("want N or WxH with whole numbers, got %q", raw)
-		}
-		return w, h, nil
-	}
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return 0, 0, fmt.Errorf("want N or WxH with whole numbers, got %q", raw)
-	}
-	return n, n, nil
 }
 
 func twavCheckIntRange(name string, v, lo, hi int) error {

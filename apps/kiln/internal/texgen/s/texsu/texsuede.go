@@ -43,6 +43,7 @@ func tsudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexSuedeWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexSuedeDim, mediatexthatch.MaxTexSuedeDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexSuedeHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexSuedeDim, mediatexthatch.MaxTexSuedeDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexSuedeDim, mediatexthatch.MaxTexSuedeDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexSuedePreset), "suede material `preset` ("+strings.Join(mediatexthatch.ListTexSuedePresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexSuedeMode), "primary output PBR channel `mode` ("+strings.Join(mediatexthatch.ListTexSuedeModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexthatch.DefaultTexSuedeScale, fmt.Sprintf("directional nap cloud and panel repeat `scale` (%g..%g)", mediatexthatch.MinTexSuedeScale, mediatexthatch.MaxTexSuedeScale))
@@ -59,6 +60,9 @@ func tsudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex suede takes no positional arguments, got %d", len(args))
 		}

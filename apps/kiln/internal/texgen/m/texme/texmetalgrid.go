@@ -47,6 +47,7 @@ func tmgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale cutout opacity mask PNG `file`")
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMetalGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMetalGridDim, mediatexnormal2height.MaxTexMetalGridDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMetalGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMetalGridDim, mediatexnormal2height.MaxTexMetalGridDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexMetalGridDim, mediatexnormal2height.MaxTexMetalGridDim)
 	fs.StringVar(&styleStr, "style", string(mediatexnormal2height.DefaultTexMetalGridStyle), "metal grid `style` ("+strings.Join(mediatexnormal2height.ListTexMetalGridStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexMetalGridMode), "primary output `mode` ("+strings.Join(mediatexnormal2height.ListTexMetalGridModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexnormal2height.DefaultTexMetalGridScale, fmt.Sprintf("periodic cell repeat `frequency` (%d..%d)", mediatexnormal2height.MinTexMetalGridScale, mediatexnormal2height.MaxTexMetalGridScale))
@@ -59,6 +60,9 @@ func tmgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex metalgrid takes no positional arguments, got %d", len(args))
 		}

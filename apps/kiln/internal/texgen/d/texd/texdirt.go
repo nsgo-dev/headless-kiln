@@ -46,6 +46,7 @@ func tdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale clod/plate/pebble mask PNG `file`")
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexDirtWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexDirtDim, mediatexfoam.MaxTexDirtDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexDirtHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexDirtDim, mediatexfoam.MaxTexDirtDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexDirtDim, mediatexfoam.MaxTexDirtDim)
 	fs.StringVar(&styleStr, "style", string(mediatexfoam.DefaultTexDirtStyle), "dirt terrain `style` ("+strings.Join(mediatexfoam.ListTexDirtStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexDirtMode), "primary output `mode` ("+strings.Join(mediatexfoam.ListTexDirtModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexfoam.DefaultTexDirtScale, fmt.Sprintf("primary soil, crack, or furrow `frequency` (%g..%g)", mediatexfoam.MinTexDirtScale, mediatexfoam.MaxTexDirtScale))
@@ -57,6 +58,9 @@ func tdrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex dirt takes no positional arguments, got %d", len(args))
 		}

@@ -41,6 +41,7 @@ func tprlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output Perlin noise PNG `file` (required)")
 	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPerlinWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPerlinDim, mediatexpixelscale.MaxTexPerlinDim))
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPerlinHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPerlinDim, mediatexpixelscale.MaxTexPerlinDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexpixelscale.MinTexPerlinDim, mediatexpixelscale.MaxTexPerlinDim)
 	fs.StringVar(&modeStr, "mode", mediatexpixelscale.DefaultTexPerlinMode, "noise synthesis `mode` ("+strings.Join(mediatexpixelscale.ListTexPerlinModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexpixelscale.DefaultTexPerlinScale, fmt.Sprintf("base integer tiling `period` (%d..%d)", mediatexpixelscale.MinTexPerlinScale, mediatexpixelscale.MaxTexPerlinScale))
 	fs.IntVar(&octaves, "octaves", mediatexpixelscale.DefaultTexPerlinOctaves, fmt.Sprintf("fractal `octaves` count (%d..%d)", mediatexpixelscale.MinTexPerlinOctaves, mediatexpixelscale.MaxTexPerlinOctaves))
@@ -53,6 +54,9 @@ func tprlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex perlin takes no positional arguments, got %d", len(args))
 		}

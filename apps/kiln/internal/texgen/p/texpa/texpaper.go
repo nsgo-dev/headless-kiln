@@ -38,6 +38,7 @@ func tpprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPaperWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPaperDim, mediatexpixelscale.MaxTexPaperDim))
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPaperHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPaperDim, mediatexpixelscale.MaxTexPaperDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexpixelscale.MinTexPaperDim, mediatexpixelscale.MaxTexPaperDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexpixelscale.DefaultTexPaperMode), "paper synthesis `mode` ("+strings.Join(mediatexpixelscale.ListTexPaperModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexpixelscale.DefaultTexPaperPreset), "paper color `preset` ("+strings.Join(mediatexpixelscale.ListTexPaperPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexpixelscale.DefaultTexPaperScale, fmt.Sprintf("integer periodic crease, flute, or fiber `frequency` for seamless tiling (%d..%d)", mediatexpixelscale.MinTexPaperScale, mediatexpixelscale.MaxTexPaperScale))
@@ -49,6 +50,9 @@ func tpprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex paper takes no positional arguments, got %d", len(args))
 		}

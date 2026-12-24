@@ -44,6 +44,7 @@ func trfgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexRoofingWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexsandstone.MinTexRoofingDim, mediatexsandstone.MaxTexRoofingDim))
 	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexRoofingHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexRoofingDim, mediatexsandstone.MaxTexRoofingDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexsandstone.MinTexRoofingDim, mediatexsandstone.MaxTexRoofingDim)
 	fs.StringVar(&styleStr, "style", string(mediatexsandstone.DefaultTexRoofingStyle), "roofing tile `style` ("+strings.Join(mediatexsandstone.ListTexRoofingStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexRoofingMode), "primary output `mode` ("+strings.Join(mediatexsandstone.ListTexRoofingModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediatexsandstone.DefaultTexRoofingRows, fmt.Sprintf("tile or shingle `rows` across Y (%d..%d)", mediatexsandstone.MinTexRoofingRows, mediatexsandstone.MaxTexRoofingRows))
@@ -61,6 +62,9 @@ func trfgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex roofing takes no positional arguments, got %d", len(args))
 		}

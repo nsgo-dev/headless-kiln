@@ -38,6 +38,7 @@ func tsknDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSkinWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexspecaa.MinTexSkinDim, mediatexspecaa.MaxTexSkinDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSkinHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexSkinDim, mediatexspecaa.MaxTexSkinDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSkinDim, mediatexspecaa.MaxTexSkinDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSkinMode), "skin surface `mode` ("+strings.Join(mediatexspecaa.ListTexSkinModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexSkinPreset), "color palette `preset` ("+strings.Join(mediatexspecaa.ListTexSkinPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexspecaa.DefaultTexSkinScale, fmt.Sprintf("periodic pore or scale repeat `scale` across the tile (%d..%d)", mediatexspecaa.MinTexSkinScale, mediatexspecaa.MaxTexSkinScale))
@@ -49,6 +50,9 @@ func tsknDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex skin takes no positional arguments, got %d", len(args))
 		}

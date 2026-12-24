@@ -39,6 +39,7 @@ func tsmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSmokeWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", mediatexspecaa.MinTexSmokeDim, mediatexspecaa.MaxTexSmokeDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSmokeHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", mediatexspecaa.MinTexSmokeDim, mediatexspecaa.MaxTexSmokeDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSmokeDim, mediatexspecaa.MaxTexSmokeDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSmokeMode), "volumetric smoke `mode` ("+strings.Join(mediatexspecaa.ListTexSmokeModes(), ", ")+")")
 	fs.Float64Var(&density, "density", mediatexspecaa.DefaultTexSmokeDensity, fmt.Sprintf("peak smoke opacity `density` (%g..%g)", mediatexspecaa.MinTexSmokeDensity, mediatexspecaa.MaxTexSmokeDensity))
 	fs.Float64Var(&turbulence, "turbulence", mediatexspecaa.DefaultTexSmokeTurbulence, fmt.Sprintf("curl/fBm billow `turbulence` distortion (%g..%g)", mediatexspecaa.MinTexSmokeTurbulence, mediatexspecaa.MaxTexSmokeTurbulence))
@@ -51,6 +52,9 @@ func tsmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex smoke takes no positional arguments, got %d", len(args))
 		}

@@ -46,6 +46,7 @@ func tchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexChainmailWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexChainmailDim, mediaexr.MaxTexChainmailDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexChainmailHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexChainmailDim, mediaexr.MaxTexChainmailDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexChainmailDim, mediaexr.MaxTexChainmailDim)
 	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexChainmailPattern), "armor weave `pattern` ("+strings.Join(mediaexr.ListTexChainmailPatterns(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexChainmailMode), "primary output PBR `mode` ("+strings.Join(mediaexr.ListTexChainmailModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediaexr.DefaultTexChainmailRows, fmt.Sprintf("ring or scale repeat `rows` (%d..%d)", mediaexr.MinTexChainmailGrid, mediaexr.MaxTexChainmailGrid))
@@ -65,6 +66,9 @@ func tchmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex chainmail takes no positional arguments, got %d", len(args))
 		}

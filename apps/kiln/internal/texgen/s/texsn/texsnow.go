@@ -38,6 +38,7 @@ func tsnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSnowWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexspecaa.MinTexSnowDim, mediatexspecaa.MaxTexSnowDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSnowHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexSnowDim, mediatexspecaa.MaxTexSnowDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSnowDim, mediatexspecaa.MaxTexSnowDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSnowMode), "snow surface synthesis `mode` ("+strings.Join(mediatexspecaa.ListTexSnowModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexSnowPreset), "snow lighting and color `preset` ("+strings.Join(mediatexspecaa.ListTexSnowPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexspecaa.DefaultTexSnowScale, fmt.Sprintf("integer periodic drift `frequency` for seamless tiling (%d..%d)", mediatexspecaa.MinTexSnowScale, mediatexspecaa.MaxTexSnowScale))
@@ -49,6 +50,9 @@ func tsnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex snow takes no positional arguments, got %d", len(args))
 		}

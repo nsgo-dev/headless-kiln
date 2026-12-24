@@ -37,6 +37,7 @@ func tmtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMetalWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMetalDim, mediatexnormal2height.MaxTexMetalDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMetalHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMetalDim, mediatexnormal2height.MaxTexMetalDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexMetalDim, mediatexnormal2height.MaxTexMetalDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatexnormal2height.DefaultTexMetalPattern), "metal surface `pattern` ("+strings.Join(mediatexnormal2height.ListTexMetalPatterns(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexnormal2height.DefaultTexMetalPreset), "metal alloy color `preset` ("+strings.Join(mediatexnormal2height.ListTexMetalPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexnormal2height.DefaultTexMetalScale, fmt.Sprintf("integer tile repeat `count` across the texture (%d..%d)", mediatexnormal2height.MinTexMetalScale, mediatexnormal2height.MaxTexMetalScale))
@@ -47,6 +48,9 @@ func tmtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex metal takes no positional arguments, got %d", len(args))
 		}

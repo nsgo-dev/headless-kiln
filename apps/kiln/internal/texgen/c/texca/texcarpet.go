@@ -38,6 +38,7 @@ func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCarpetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCarpetDim, mediaexr.MaxTexCarpetDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCarpetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCarpetDim, mediaexr.MaxTexCarpetDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCarpetDim, mediaexr.MaxTexCarpetDim)
 	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexCarpetPattern), "carpet or mat `pattern` ("+strings.Join(mediaexr.ListTexCarpetPatterns(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexCarpetPreset), "color palette `preset` ("+strings.Join(mediaexr.ListTexCarpetPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCarpetScale, fmt.Sprintf("integer motif repeat `count` across the tile (%d..%d)", mediaexr.MinTexCarpetScale, mediaexr.MaxTexCarpetScale))
@@ -49,6 +50,9 @@ func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex carpet takes no positional arguments, got %d", len(args))
 		}

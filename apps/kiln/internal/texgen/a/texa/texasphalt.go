@@ -46,6 +46,7 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale paint-marking and puddle mask PNG `file`")
 	fs.IntVar(&width, "width", mediatexdelight.DefaultTexAsphaltWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim))
 	fs.IntVar(&height, "height", mediatexdelight.DefaultTexAsphaltHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim)
 	fs.StringVar(&styleStr, "style", string(mediatexdelight.DefaultTexAsphaltStyle), "road surface `style` ("+strings.Join(mediatexdelight.ListTexAsphaltStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexAsphaltMode), "primary output `mode` ("+strings.Join(mediatexdelight.ListTexAsphaltModes(), ", ")+")")
 	fs.Float64Var(&cracks, "cracks", mediatexdelight.DefaultTexAsphaltCracks, fmt.Sprintf("Voronoi fissure road crack `density` (%g..%g)", mediatexdelight.MinTexAsphaltCracks, mediatexdelight.MaxTexAsphaltCracks))
@@ -57,6 +58,9 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex asphalt takes no positional arguments, got %d", len(args))
 		}

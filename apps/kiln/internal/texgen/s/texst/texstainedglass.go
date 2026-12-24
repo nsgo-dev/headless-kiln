@@ -42,6 +42,7 @@ func tsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexStainedGlassWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexStainedGlassDim, mediatexthatch.MaxTexStainedGlassDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexStainedGlassHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexStainedGlassDim, mediatexthatch.MaxTexStainedGlassDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexStainedGlassDim, mediatexthatch.MaxTexStainedGlassDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatexthatch.DefaultTexStainedGlassPattern), "stained-glass layout `pattern` ("+strings.Join(mediatexthatch.ListTexStainedGlassPatterns(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexStainedGlassMode), "primary output PBR channel `mode` ("+strings.Join(mediatexthatch.ListTexStainedGlassModes(), ", ")+")")
 	fs.StringVar(&paletteStr, "palette", string(mediatexthatch.DefaultTexStainedGlassPalette), "jewel-tone glass color `palette` ("+strings.Join(mediatexthatch.ListTexStainedGlassPalettes(), ", ")+")")
@@ -57,6 +58,9 @@ func tsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex stainedglass takes no positional arguments, got %d", len(args))
 		}

@@ -45,6 +45,7 @@ func twlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outMetallic, "out-metallic", "", "optional extra grayscale metallic mask PNG `file`")
 	fs.IntVar(&width, "width", mediatexwear.DefaultTexWallpaperWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexWallpaperDim, mediatexwear.MaxTexWallpaperDim))
 	fs.IntVar(&height, "height", mediatexwear.DefaultTexWallpaperHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexWallpaperDim, mediatexwear.MaxTexWallpaperDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexwear.MinTexWallpaperDim, mediatexwear.MaxTexWallpaperDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatexwear.DefaultTexWallpaperPattern), "wallpaper motif `pattern` ("+strings.Join(mediatexwear.ListTexWallpaperPatterns(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexwear.DefaultTexWallpaperMode), "primary output `mode` ("+strings.Join(mediatexwear.ListTexWallpaperModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexwear.DefaultTexWallpaperScale, fmt.Sprintf("motif tile repeat `count` (%d..%d)", mediatexwear.MinTexWallpaperScale, mediatexwear.MaxTexWallpaperScale))
@@ -55,6 +56,9 @@ func twlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex wallpaper takes no positional arguments, got %d", len(args))
 		}

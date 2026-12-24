@@ -38,6 +38,7 @@ func tfirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFireWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", mediatexfoam.MinTexFireDim, mediatexfoam.MaxTexFireDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFireHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", mediatexfoam.MinTexFireDim, mediatexfoam.MaxTexFireDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexFireDim, mediatexfoam.MaxTexFireDim)
 	fs.StringVar(&modeStr, "style", string(mediatexfoam.DefaultTexFireMode), "fire VFX sprite `style` ("+strings.Join(mediatexfoam.ListTexFireModes(), ", ")+")")
 	fs.StringVar(&paletteStr, "palette", string(mediatexfoam.DefaultTexFirePalette), "temperature color `palette` ("+strings.Join(mediatexfoam.ListTexFirePalettes(), ", ")+")")
 	fs.Float64Var(&intensity, "intensity", mediatexfoam.DefaultTexFireIntensity, fmt.Sprintf("brightness and core temperature `multiplier` (%g..%g)", mediatexfoam.MinTexFireIntensity, mediatexfoam.MaxTexFireIntensity))
@@ -49,6 +50,9 @@ func tfirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex fire takes no positional arguments, got %d", len(args))
 		}

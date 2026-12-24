@@ -40,6 +40,7 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMarbleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMarbleDim, mediatexnormal2height.MaxTexMarbleDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMarbleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMarbleDim, mediatexnormal2height.MaxTexMarbleDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexMarbleDim, mediatexnormal2height.MaxTexMarbleDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatexnormal2height.DefaultTexMarblePattern), "stone `pattern` ("+strings.Join(mediatexnormal2height.ListTexMarblePatterns(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexnormal2height.DefaultTexMarblePreset), "stone color `preset` ("+strings.Join(mediatexnormal2height.ListTexMarblePresets(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexnormal2height.DefaultTexMarbleScale, fmt.Sprintf("periodic feature `frequency` (%g..%g; rounded to integer period for seamless tiling)", mediatexnormal2height.MinTexMarbleScale, mediatexnormal2height.MaxTexMarbleScale))
@@ -53,6 +54,9 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex marble takes no positional arguments, got %d", len(args))
 		}

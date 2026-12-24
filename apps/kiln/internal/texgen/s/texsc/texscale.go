@@ -176,7 +176,6 @@ func txscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outHeight    string
 		styleStr     string
 		modeStr      string
-		size         int
 		width        int
 		height       int
 		cols         int
@@ -190,9 +189,9 @@ func txscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "primary output scale texture PNG `file` (required)")
 	fs.StringVar(&styleStr, "style", string(txscStyleDragon), "scale material and geometry `style` ("+strings.Join(txscListStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(txscModeAlbedo), "primary output PBR channel `mode` ("+strings.Join(txscListModes(), ", ")+")")
-	fs.IntVar(&size, "size", txscDefaultDim, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", txscMinDim, txscMaxDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", txscMinDim, txscMaxDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", txscMinDim, txscMaxDim))
+	fs.IntVar(&width, "width", txscDefaultDim, fmt.Sprintf("output texture `width` in pixels (%d..%d)", txscMinDim, txscMaxDim))
+	fs.IntVar(&height, "height", txscDefaultDim, fmt.Sprintf("output texture `height` in pixels (%d..%d)", txscMinDim, txscMaxDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, txscMinDim, txscMaxDim)
 	fs.IntVar(&cols, "cols", txscDefaultCols, fmt.Sprintf("overlapping scale `columns` across X (%d..%d)", txscMinGrid, txscMaxGrid))
 	fs.IntVar(&rows, "rows", txscDefaultRows, fmt.Sprintf("overlapping scale `rows` across Y (%d..%d)", txscMinGrid, txscMaxGrid))
 	fs.Float64Var(&overlap, "overlap", txscDefaultOverlap, fmt.Sprintf("imbricated scale `overlap` factor (%g..%g)", txscMinOverlap, txscMaxOverlap))
@@ -207,6 +206,9 @@ func txscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex scale takes no positional arguments, got %d", len(args))
 		}
@@ -223,33 +225,13 @@ func txscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-mode: %v", err)
 		}
 
-		widthSet, heightSet := false, false
-		fs.Visit(func(f *flag.Flag) {
-			switch f.Name {
-			case "width":
-				widthSet = true
-			case "height":
-				heightSet = true
-			}
-		})
-
-		if err := txscCheckIntRange("size", size, txscMinDim, txscMaxDim); err != nil {
+		if err := txscCheckIntRange("width", width, txscMinDim, txscMaxDim); err != nil {
 			return err
 		}
-		w := size
-		if widthSet {
-			if err := txscCheckIntRange("width", width, txscMinDim, txscMaxDim); err != nil {
-				return err
-			}
-			w = width
+		if err := txscCheckIntRange("height", height, txscMinDim, txscMaxDim); err != nil {
+			return err
 		}
-		h := size
-		if heightSet {
-			if err := txscCheckIntRange("height", height, txscMinDim, txscMaxDim); err != nil {
-				return err
-			}
-			h = height
-		}
+		w, h := width, height
 		if err := txscCheckIntRange("cols", cols, txscMinGrid, txscMaxGrid); err != nil {
 			return err
 		}

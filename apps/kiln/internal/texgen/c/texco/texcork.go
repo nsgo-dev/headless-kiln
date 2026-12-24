@@ -43,6 +43,7 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexdelight.DefaultTexCorkWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim))
 	fs.IntVar(&height, "height", mediatexdelight.DefaultTexCorkHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexdelight.DefaultTexCorkPreset), "cork material `preset` ("+strings.Join(mediatexdelight.ListTexCorkPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexCorkMode), "primary output PBR channel `mode` ("+strings.Join(mediatexdelight.ListTexCorkModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexdelight.DefaultTexCorkScale, fmt.Sprintf("pattern tiling frequency `scale` (%g..%g)", mediatexdelight.MinTexCorkScale, mediatexdelight.MaxTexCorkScale))
@@ -59,6 +60,9 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex cork takes no positional arguments, got %d", len(args))
 		}

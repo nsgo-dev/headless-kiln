@@ -38,6 +38,7 @@ func tstnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexStoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexStoneDim, mediatexthatch.MaxTexStoneDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexStoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexStoneDim, mediatexthatch.MaxTexStoneDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexStoneDim, mediatexthatch.MaxTexStoneDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexStoneMode), "geological rock `mode` ("+strings.Join(mediatexthatch.ListTexStoneModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexStonePreset), "natural stone color `preset` ("+strings.Join(mediatexthatch.ListTexStonePresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexthatch.DefaultTexStoneScale, fmt.Sprintf("integer periodic rock/stratum `frequency` (%d..%d)", mediatexthatch.MinTexStoneScale, mediatexthatch.MaxTexStoneScale))
@@ -49,6 +50,9 @@ func tstnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex stone takes no positional arguments, got %d", len(args))
 		}

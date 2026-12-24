@@ -37,6 +37,7 @@ func tgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGoldWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGoldDim, mediatexheight2normal.MaxTexGoldDim))
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGoldHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGoldDim, mediatexheight2normal.MaxTexGoldDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGoldDim, mediatexheight2normal.MaxTexGoldDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGoldMode), "precious-metal synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexGoldModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexGoldPreset), "metal alloy color `preset` ("+strings.Join(mediatexheight2normal.ListTexGoldPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGoldScale, fmt.Sprintf("integer periodic motif `scale` across the texture (%d..%d)", mediatexheight2normal.MinTexGoldScale, mediatexheight2normal.MaxTexGoldScale))
@@ -47,6 +48,9 @@ func tgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex gold takes no positional arguments, got %d", len(args))
 		}

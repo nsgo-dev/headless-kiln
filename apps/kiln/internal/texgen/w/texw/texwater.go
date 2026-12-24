@@ -53,6 +53,7 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexwear.DefaultTexWaterWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexWaterDim, mediatexwear.MaxTexWaterDim))
 	fs.IntVar(&height, "height", mediatexwear.DefaultTexWaterHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexWaterDim, mediatexwear.MaxTexWaterDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexwear.MinTexWaterDim, mediatexwear.MaxTexWaterDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexwear.DefaultTexWaterMode), "water surface synthesis `mode` ("+strings.Join(mediatexwear.ListTexWaterModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexwear.DefaultTexWaterScale, fmt.Sprintf("periodic integer wave `frequency` for seamless tiling (%d..%d)", mediatexwear.MinTexWaterScale, mediatexwear.MaxTexWaterScale))
 	fs.Float64Var(&phase, "phase", mediatexwear.DefaultTexWaterPhase, "periodic animation `phase` in [0, 1) where 0 and 1 match identically")
@@ -72,6 +73,9 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&flipY, "directx", gerstner.FlipY, "with -preset, write the normal map in the DirectX convention (-Y, green down)")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex water takes no positional arguments, got %d", len(args))
 		}

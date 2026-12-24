@@ -25,7 +25,6 @@ func tchkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		styleStr   string
 		modeStr    string
-		size       int
 		width      int
 		height     int
 		scale      int
@@ -44,9 +43,9 @@ func tchkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&styleStr, "style", string(mediaexr.DefaultTexCheckerStyle), "checker pattern `style` ("+strings.Join(mediaexr.ListTexCheckerStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCheckerMode), "output `mode` ("+strings.Join(mediaexr.ListTexCheckerModes(), ", ")+")")
-	fs.IntVar(&size, "size", mediaexr.DefaultTexCheckerSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim))
+	fs.IntVar(&width, "width", mediaexr.DefaultTexCheckerSize, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim))
+	fs.IntVar(&height, "height", mediaexr.DefaultTexCheckerSize, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim)
 	fs.IntVar(&scale, "scale", 0, fmt.Sprintf("even checker `cells` for both -cols and -rows (%d..%d; overridden by -cols/-rows)", mediaexr.MinTexCheckerCells, mediaexr.MaxTexCheckerCells))
 	fs.IntVar(&cols, "cols", mediaexr.DefaultTexCheckerCols, fmt.Sprintf("even checker `columns` across X (%d..%d)", mediaexr.MinTexCheckerCells, mediaexr.MaxTexCheckerCells))
 	fs.IntVar(&rows, "rows", mediaexr.DefaultTexCheckerRows, fmt.Sprintf("even checker `rows` across Y (%d..%d)", mediaexr.MinTexCheckerCells, mediaexr.MaxTexCheckerCells))
@@ -61,6 +60,9 @@ func tchkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex checker takes no positional arguments, got %d", len(args))
 		}
@@ -76,14 +78,9 @@ func tchkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-mode: %v", err)
 		}
 
-		widthSet, heightSet := false, false
 		scaleSet, colsSet, rowsSet := false, false, false
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
-			case "width":
-				widthSet = true
-			case "height":
-				heightSet = true
 			case "scale":
 				scaleSet = true
 			case "cols":
@@ -93,23 +90,13 @@ func tchkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		})
 
-		if err := tchkCheckIntRange("size", size, mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim); err != nil {
+		if err := tchkCheckIntRange("width", width, mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim); err != nil {
 			return err
 		}
-		w := size
-		if widthSet {
-			if err := tchkCheckIntRange("width", width, mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim); err != nil {
-				return err
-			}
-			w = width
+		if err := tchkCheckIntRange("height", height, mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim); err != nil {
+			return err
 		}
-		h := size
-		if heightSet {
-			if err := tchkCheckIntRange("height", height, mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim); err != nil {
-				return err
-			}
-			h = height
-		}
+		w, h := width, height
 
 		finalCols := cols
 		finalRows := rows

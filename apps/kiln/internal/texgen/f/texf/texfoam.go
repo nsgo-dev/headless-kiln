@@ -43,6 +43,7 @@ func tfomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFoamWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFoamHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexfoam.DefaultTexFoamPreset), "foam material `preset` ("+strings.Join(mediatexfoam.ListTexFoamPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexFoamMode), "primary output PBR channel `mode` ("+strings.Join(mediatexfoam.ListTexFoamModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexfoam.DefaultTexFoamScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", mediatexfoam.MinTexFoamScale, mediatexfoam.MaxTexFoamScale))
@@ -59,6 +60,9 @@ func tfomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex foam takes no positional arguments, got %d", len(args))
 		}

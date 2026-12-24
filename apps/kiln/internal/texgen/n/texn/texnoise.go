@@ -42,6 +42,7 @@ func tnoiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&typeStr, "type", string(mediasprite.DefaultTexNoiseType), "noise `type` (perlin, fbm, ridged, voronoi-f1, voronoi-edge, voronoi-color, marble or wood-rings)")
 	fs.IntVar(&width, "width", mediasprite.DefaultTexNoiseWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediasprite.MinTexNoiseDim, mediasprite.MaxTexNoiseDim))
 	fs.IntVar(&height, "height", mediasprite.DefaultTexNoiseHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediasprite.MinTexNoiseDim, mediasprite.MaxTexNoiseDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediasprite.MinTexNoiseDim, mediasprite.MaxTexNoiseDim)
 	fs.IntVar(&scale, "scale", mediasprite.DefaultTexNoiseScale, fmt.Sprintf("integer periodic cell `frequency` (%d..%d)", mediasprite.MinTexNoiseScale, mediasprite.MaxTexNoiseScale))
 	fs.IntVar(&octaves, "octaves", mediasprite.DefaultTexNoiseOctaves, fmt.Sprintf("fractal `octaves` (%d..%d)", mediasprite.MinTexNoiseOctaves, mediasprite.MaxTexNoiseOctaves))
 	fs.IntVar(&lacunarity, "lacunarity", mediasprite.DefaultTexNoiseLacunarity, fmt.Sprintf("integer frequency `multiplier` per octave (%d..%d)", mediasprite.MinTexNoiseLacunarity, mediasprite.MaxTexNoiseLacunarity))
@@ -55,6 +56,9 @@ func tnoiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex noise takes no positional arguments, got %d", len(args))
 		}

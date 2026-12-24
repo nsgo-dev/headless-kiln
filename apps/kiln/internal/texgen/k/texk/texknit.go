@@ -42,6 +42,7 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexKnitWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexKnitHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim)
 	fs.StringVar(&styleStr, "style", string(mediatexmagic.DefaultTexKnitStyle), "knit or weave `style` ("+strings.Join(mediatexmagic.ListTexKnitStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexKnitMode), "primary output channel `mode` ("+strings.Join(mediatexmagic.ListTexKnitModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediatexmagic.DefaultTexKnitRows, fmt.Sprintf("vertical stitch repeat `rows` across the tile (%d..%d)", mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid))
@@ -57,6 +58,9 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex knit takes no positional arguments, got %d", len(args))
 		}

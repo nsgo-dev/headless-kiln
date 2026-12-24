@@ -49,6 +49,7 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output circuitry texture PNG `file` for -mode (required)")
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCircuitryWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCircuitryHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCircuitryDim, mediaexr.MaxTexCircuitryDim)
 	fs.StringVar(&styleStr, "style", string(mediaexr.DefaultTexCircuitryStyle), "circuitry visual `style` ("+strings.Join(mediaexr.ListTexCircuitryStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCircuitryMode), "primary output PBR `mode` ("+strings.Join(mediaexr.ListTexCircuitryModes(), ", ")+")")
 	fs.IntVar(&grid, "grid", mediaexr.DefaultTexCircuitryGrid, fmt.Sprintf("routing grid cell `count` (%d..%d)", mediaexr.MinTexCircuitryGrid, mediaexr.MaxTexCircuitryGrid))
@@ -67,6 +68,9 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&glow, "glow", mediaexr.DefaultTexCircuitGlow, fmt.Sprintf("with -preset, outer emissive glow `radius` in pixels around traces and vias (%g..%g)", mediaexr.MinTexCircuitGlow, mediaexr.MaxTexCircuitGlow))
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex circuitry takes no positional arguments, got %d", len(args))
 		}

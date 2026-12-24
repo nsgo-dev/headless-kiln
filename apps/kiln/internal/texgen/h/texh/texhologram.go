@@ -41,6 +41,7 @@ func thlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexHologramWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexHologramDim, mediatexmagic.MaxTexHologramDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexHologramHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexHologramDim, mediatexmagic.MaxTexHologramDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexHologramDim, mediatexmagic.MaxTexHologramDim)
 	fs.StringVar(&styleStr, "style", string(mediatexmagic.DefaultTexHologramStyle), "hologram `style` ("+strings.Join(mediatexmagic.ListTexHologramStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexHologramMode), "primary output `mode` ("+strings.Join(mediatexmagic.ListTexHologramModes(), ", ")+")")
 	fs.Float64Var(&density, "density", mediatexmagic.DefaultTexHologramDensity, fmt.Sprintf("line, cell, or column `density` multiplier (%g..%g)", mediatexmagic.MinTexHologramDensity, mediatexmagic.MaxTexHologramDensity))
@@ -55,6 +56,9 @@ func thlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex hologram takes no positional arguments, got %d", len(args))
 		}

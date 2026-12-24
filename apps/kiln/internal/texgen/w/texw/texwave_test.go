@@ -87,6 +87,7 @@ func TestTexWaveCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "wave", "-height", "4096", "-o", outPath},
 		{"gen", "tex", "wave", "-size", "not-a-size", "-o", outPath},
 		{"gen", "tex", "wave", "-size", "8x8", "-o", outPath},
+		{"gen", "tex", "wave", "-size", "64", "-height", "32", "-o", outPath},
 		{"gen", "tex", "wave", "-scale", "0", "-o", outPath},
 		{"gen", "tex", "wave", "-scale", "100", "-o", outPath},
 		{"gen", "tex", "wave", "-distortion", "-1", "-o", outPath},

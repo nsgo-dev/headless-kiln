@@ -45,6 +45,7 @@ func twrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale stripe pattern mask PNG `file`")
 	fs.IntVar(&width, "width", mediatexwear.DefaultTexWarningWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexWarningDim, mediatexwear.MaxTexWarningDim))
 	fs.IntVar(&height, "height", mediatexwear.DefaultTexWarningHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexWarningDim, mediatexwear.MaxTexWarningDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexwear.MinTexWarningDim, mediatexwear.MaxTexWarningDim)
 	fs.StringVar(&styleStr, "style", string(mediatexwear.DefaultTexWarningStyle), "hazard layout `style` ("+strings.Join(mediatexwear.ListTexWarningStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexwear.DefaultTexWarningMode), "primary output `mode` ("+strings.Join(mediatexwear.ListTexWarningModes(), ", ")+")")
 	fs.IntVar(&stripes, "stripes", mediatexwear.DefaultTexWarningStripes, fmt.Sprintf("stripe repeat `count` per tile (%d..%d)", mediatexwear.MinTexWarningStripes, mediatexwear.MaxTexWarningStripes))
@@ -55,6 +56,9 @@ func twrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex warning takes no positional arguments, got %d", len(args))
 		}

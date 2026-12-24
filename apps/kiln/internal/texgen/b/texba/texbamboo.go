@@ -48,6 +48,7 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion map PNG `file`")
 	fs.IntVar(&width, "width", mediaexr.DefaultTexBambooWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexBambooDim, mediaexr.MaxTexBambooDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexBambooHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexBambooDim, mediaexr.MaxTexBambooDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexBambooDim, mediaexr.MaxTexBambooDim)
 	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexBambooPreset), "bamboo surface `preset` ("+strings.Join(mediaexr.ListTexBambooPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexBambooMode), "primary output channel `mode` ("+strings.Join(mediaexr.ListTexBambooModes(), ", ")+")")
 	fs.IntVar(&poles, "poles", mediaexr.DefaultTexBambooPoles, fmt.Sprintf("vertical bamboo poles or weave repeats across X (%d..%d)", mediaexr.MinTexBambooPoles, mediaexr.MaxTexBambooPoles))
@@ -59,6 +60,9 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex bamboo takes no positional arguments, got %d", len(args))
 		}

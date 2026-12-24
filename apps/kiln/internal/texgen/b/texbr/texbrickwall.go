@@ -47,6 +47,7 @@ func tbkwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexBrickWallWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexBrickWallDim, mediaexr.MaxTexBrickWallDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexBrickWallHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexBrickWallDim, mediaexr.MaxTexBrickWallDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexBrickWallDim, mediaexr.MaxTexBrickWallDim)
 	fs.StringVar(&bondStr, "bond", string(mediaexr.DefaultTexBrickWallBond), "masonry `bond` pattern ("+strings.Join(mediaexr.ListTexBrickWallBonds(), ", ")+"), or "+tbkwNodeBond+", Blender's Brick Texture node: running rows staggered every -offset-freq rows and squashed every -squash-freq rows, one map at a time")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexBrickWallMode), "primary PBR output `mode` ("+strings.Join(mediaexr.ListTexBrickWallModes(), ", ")+"; with -bond "+tbkwNodeBond+": "+strings.Join(mediaexr.ListTexBrickModes(), ", ")+", default "+string(mediaexr.DefaultTexBrickMode)+")")
 	fs.IntVar(&rows, "rows", mediaexr.DefaultTexBrickWallRows, fmt.Sprintf("brick grid `rows` across Y (%d..%d)", mediaexr.MinTexBrickWallRows, mediaexr.MaxTexBrickWallRows))
@@ -67,6 +68,9 @@ func tbkwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	node.define(fs)
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex brickwall takes no positional arguments, got %d", len(args))
 		}

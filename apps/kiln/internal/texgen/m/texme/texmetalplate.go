@@ -47,6 +47,7 @@ func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&modeStr, "mode", string(mediacore.DefaultTexMetalPlateMode), "primary output `mode` ("+strings.Join(mediacore.ListTexMetalPlateModes(), ", ")+")")
 	fs.IntVar(&width, "width", mediacore.DefaultTexMetalPlateWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediacore.MinTexMetalPlateDim, mediacore.MaxTexMetalPlateDim))
 	fs.IntVar(&height, "height", mediacore.DefaultTexMetalPlateHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediacore.MinTexMetalPlateDim, mediacore.MaxTexMetalPlateDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediacore.MinTexMetalPlateDim, mediacore.MaxTexMetalPlateDim)
 	fs.IntVar(&rows, "rows", mediacore.DefaultTexMetalPlateRows, fmt.Sprintf("integer panel/pattern `rows` across Y (%d..%d)", mediacore.MinTexMetalPlateGrid, mediacore.MaxTexMetalPlateGrid))
 	fs.IntVar(&cols, "cols", mediacore.DefaultTexMetalPlateCols, fmt.Sprintf("integer panel/pattern `columns` across X (%d..%d)", mediacore.MinTexMetalPlateGrid, mediacore.MaxTexMetalPlateGrid))
 	fs.Float64Var(&seam, "seam", mediacore.DefaultTexMetalPlateSeam, fmt.Sprintf("panel seam groove `width` (%g..%g)", mediacore.MinTexMetalPlateSeam, mediacore.MaxTexMetalPlateSeam))
@@ -63,6 +64,9 @@ func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex metalplate takes no positional arguments, got %d", len(args))
 		}

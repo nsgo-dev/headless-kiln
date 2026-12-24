@@ -40,6 +40,7 @@ func tcstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCausticWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCausticDim, mediaexr.MaxTexCausticDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCausticHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCausticDim, mediaexr.MaxTexCausticDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCausticDim, mediaexr.MaxTexCausticDim)
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCausticMode), "caustic synthesis `mode` ("+strings.Join(mediaexr.ListTexCausticModes(), ", ")+")")
 	fs.IntVar(&cells, "cells", mediaexr.DefaultTexCausticCells, fmt.Sprintf("periodic cell grid `count` for seamless tiling (%d..%d)", mediaexr.MinTexCausticCells, mediaexr.MaxTexCausticCells))
 	fs.Float64Var(&phase, "phase", mediaexr.DefaultTexCausticPhase, "periodic animation `phase` in [0, 1) where 0 and 1 match identically")
@@ -53,6 +54,9 @@ func tcstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex caustic takes no positional arguments, got %d", len(args))
 		}

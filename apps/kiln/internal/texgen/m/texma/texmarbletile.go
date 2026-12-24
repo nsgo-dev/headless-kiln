@@ -49,6 +49,7 @@ func tmbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outMask, "out-mask", "", "optional companion tile-vs-grout mask PNG `file`")
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMarbleTileWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMarbleTileDim, mediatexnormal2height.MaxTexMarbleTileDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMarbleTileHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMarbleTileDim, mediatexnormal2height.MaxTexMarbleTileDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexMarbleTileDim, mediatexnormal2height.MaxTexMarbleTileDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatexnormal2height.DefaultTexMarbleTilePattern), "tile layout `pattern` ("+strings.Join(mediatexnormal2height.ListTexMarbleTilePatterns(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexMarbleTileMode), "primary output channel `mode` ("+strings.Join(mediatexnormal2height.ListTexMarbleTileModes(), ", ")+")")
 	fs.IntVar(&cols, "cols", mediatexnormal2height.DefaultTexMarbleTileCols, fmt.Sprintf("tile `columns` across X (%d..%d)", mediatexnormal2height.MinTexMarbleTileGrid, mediatexnormal2height.MaxTexMarbleTileGrid))
@@ -63,6 +64,9 @@ func tmbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex marbletile takes no positional arguments, got %d", len(args))
 		}

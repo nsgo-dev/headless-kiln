@@ -43,7 +43,6 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		shapeStr    string
 		width       int
 		height      int
-		sizeStr     string
 		colorHex    string
 		coreHex     string
 		softness    float64
@@ -64,7 +63,7 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&shapeStr, "shape", string(mediatexspecaa.DefaultTexSparkShape), "VFX sprite `shape` ("+strings.Join(slices.Concat(mediatexspecaa.ListTexSparkShapes(), tspkRadialShapeNames), ", ")+"); the radial shapes "+strings.Join(tspkRadialShapeNames, ", ")+" are 16..4096 pixels, take -falloff, -radius and -twist, count their rays or arms with -arms (1..32), and default to -color #38BDF8, -core-color #FFFFFF, -thickness 0.12 (0.01..0.5) and -noise 0 when those are unset")
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSparkWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSparkHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
-	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSparkDim, mediatexspecaa.MaxTexSparkDim)
 	fs.StringVar(&colorHex, "color", mediatexspecaa.DefaultTexSparkColor, "outer glow hex `#RRGGBB` color")
 	fs.StringVar(&coreHex, "core-color", mediatexspecaa.DefaultTexSparkCoreColor, "hot core hex `#RRGGBB` color")
 	fs.Float64Var(&softness, "softness", mediatexspecaa.DefaultTexSparkSoftness, fmt.Sprintf("falloff `softness` (> 0..%g)", mediatexspecaa.MaxTexSparkSoftness))
@@ -82,6 +81,9 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&twist, "twist", mediatexsandstone.DefaultTexRadialTwist, fmt.Sprintf("vortex: spiral `twist` factor (%g..%g)", mediatexsandstone.MinTexRadialTwist, mediatexsandstone.MaxTexRadialTwist))
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex spark takes no positional arguments, got %d", len(args))
 		}
@@ -91,19 +93,6 @@ func tspkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-
-		if strings.TrimSpace(sizeStr) != "" {
-			sw, sh, err := tspkParseSize(sizeStr)
-			if err != nil {
-				return clikit.Usagef("-size: %v", err)
-			}
-			if !set["width"] {
-				width = sw
-			}
-			if !set["height"] {
-				height = sh
-			}
-		}
 
 		if rs, ok := tspkRadialShapes[strings.ToLower(strings.TrimSpace(shapeStr))]; ok {
 			return tspkRadial(a, set, out, rs, width, height, colorHex, coreHex, thickness, arms, noiseAmt, opaqueBg, falloff, radius, twist, seed, asJSON)
@@ -257,23 +246,6 @@ func tspkRadial(a *clikit.IO, set map[string]bool, out string, shape mediatexsan
 			report.MeanIntensity, report.PeakIntensity, report.BorderMaxAlpha)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
-}
-
-func tspkParseSize(raw string) (int, int, error) {
-	s := strings.ToLower(strings.TrimSpace(raw))
-	if ws, hs, ok := strings.Cut(s, "x"); ok {
-		w, errW := strconv.Atoi(strings.TrimSpace(ws))
-		h, errH := strconv.Atoi(strings.TrimSpace(hs))
-		if errW != nil || errH != nil {
-			return 0, 0, fmt.Errorf("want N or WxH with whole numbers, got %q", raw)
-		}
-		return w, h, nil
-	}
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return 0, 0, fmt.Errorf("want N or WxH with whole numbers, got %q", raw)
-	}
-	return n, n, nil
 }
 
 func tspkCheckHex(name, raw string) error {

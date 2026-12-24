@@ -42,6 +42,7 @@ func tcldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCloudsWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCloudsDim, mediaexr.MaxTexCloudsDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCloudsHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCloudsDim, mediaexr.MaxTexCloudsDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCloudsDim, mediaexr.MaxTexCloudsDim)
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCloudsMode), "cloud synthesis `mode` ("+strings.Join(mediaexr.ListTexCloudsModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCloudsScale, fmt.Sprintf("base periodic cell `frequency` for seamless tiling (%d..%d)", mediaexr.MinTexCloudsScale, mediaexr.MaxTexCloudsScale))
 	fs.IntVar(&octaves, "octaves", mediaexr.DefaultTexCloudsOctaves, fmt.Sprintf("fBm detail `octaves` (%d..%d)", mediaexr.MinTexCloudsOctaves, mediaexr.MaxTexCloudsOctaves))
@@ -57,6 +58,9 @@ func tcldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex clouds takes no positional arguments, got %d", len(args))
 		}

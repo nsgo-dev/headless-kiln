@@ -45,6 +45,7 @@ func tfgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatrimsheet.DefaultTexFoliageCardWidth, fmt.Sprintf("output foliage card `width` in pixels (%d..%d)", mediatrimsheet.MinTexFoliageCardDim, mediatrimsheet.MaxTexFoliageCardDim))
 	fs.IntVar(&height, "height", mediatrimsheet.DefaultTexFoliageCardHeight, fmt.Sprintf("output foliage card `height` in pixels (%d..%d)", mediatrimsheet.MinTexFoliageCardDim, mediatrimsheet.MaxTexFoliageCardDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatrimsheet.MinTexFoliageCardDim, mediatrimsheet.MaxTexFoliageCardDim)
 	fs.StringVar(&kindStr, "kind", string(mediatrimsheet.DefaultTexFoliageCardKind), "foliage card `kind` ("+strings.Join(mediatrimsheet.ListTexFoliageCardKinds(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatrimsheet.DefaultTexFoliageCardMode), "primary output channel `mode` ("+strings.Join(mediatrimsheet.ListTexFoliageCardModes(), ", ")+")")
 	fs.Float64Var(&density, "density", mediatrimsheet.DefaultTexFoliageCardDensity, fmt.Sprintf("leaf/blade count `density` multiplier (%g..%g)", mediatrimsheet.MinTexFoliageCardDensity, mediatrimsheet.MaxTexFoliageCardDensity))
@@ -61,6 +62,9 @@ func tfgcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&season, "season", "", "draw a single RGBA alpha-cutout card in this seasonal colour `palette` ("+strings.Join(mediatrimsheet.ListTexFoliageSeasons(), ", ")+") instead, of -kind "+strings.Join(mediatrimsheet.ListTexFoliageTypes(), ", ")+" (branch when unset), with -density as its number of leaves, blades or leaflet pairs (4..128, 18 when unset) and -mode albedo or mask; it takes -width (64..4096), -height and -seed, and none of the card maps' own flags")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex foliagecard takes no positional arguments, got %d", len(args))
 		}

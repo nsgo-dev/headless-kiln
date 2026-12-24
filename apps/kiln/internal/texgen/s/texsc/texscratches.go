@@ -42,6 +42,7 @@ func tscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediasprite.DefaultTexScratchesWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediasprite.MinTexScratchesDim, mediasprite.MaxTexScratchesDim))
 	fs.IntVar(&height, "height", mediasprite.DefaultTexScratchesHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediasprite.MinTexScratchesDim, mediasprite.MaxTexScratchesDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediasprite.MinTexScratchesDim, mediasprite.MaxTexScratchesDim)
 	fs.StringVar(&modeStr, "mode", string(mediasprite.DefaultTexScratchesMode), "scratch synthesis `mode` ("+strings.Join(mediasprite.ListTexScratchesModes(), ", ")+")")
 	fs.IntVar(&count, "count", mediasprite.DefaultTexScratchesCount, fmt.Sprintf("number of scratches or crack branches `N` (%d..%d)", mediasprite.MinTexScratchesCount, mediasprite.MaxTexScratchesCount))
 	fs.Float64Var(&minLen, "min-len", mediasprite.DefaultTexScratchesMinLength, "minimum stroke `length` as fraction of image diagonal (0..1]")
@@ -57,6 +58,9 @@ func tscrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex scratches takes no positional arguments, got %d", len(args))
 		}

@@ -41,6 +41,7 @@ func tsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSlateWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexspecaa.MinTexSlateDim, mediatexspecaa.MaxTexSlateDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSlateHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexSlateDim, mediatexspecaa.MaxTexSlateDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSlateDim, mediatexspecaa.MaxTexSlateDim)
 	fs.StringVar(&styleStr, "style", string(mediatexspecaa.DefaultTexSlateStyle), "dark rock and slate `style` ("+strings.Join(mediatexspecaa.ListTexSlateStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSlateMode), "primary output `mode` ("+strings.Join(mediatexspecaa.ListTexSlateModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexspecaa.DefaultTexSlateScale, fmt.Sprintf("fracture or column spatial `frequency` (%d..%d)", mediatexspecaa.MinTexSlateScale, mediatexspecaa.MaxTexSlateScale))
@@ -55,6 +56,9 @@ func tsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex slate takes no positional arguments, got %d", len(args))
 		}

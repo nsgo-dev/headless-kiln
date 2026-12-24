@@ -46,6 +46,7 @@ func tmssDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale moss-coverage splatmask PNG `file`")
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMossWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMossDim, mediatexnormal2height.MaxTexMossDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMossHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMossDim, mediatexnormal2height.MaxTexMossDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexMossDim, mediatexnormal2height.MaxTexMossDim)
 	fs.StringVar(&styleStr, "style", string(mediatexnormal2height.DefaultTexMossStyle), "moss surface `style` ("+strings.Join(mediatexnormal2height.ListTexMossStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexMossMode), "primary output `mode` ("+strings.Join(mediatexnormal2height.ListTexMossModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexnormal2height.DefaultTexMossScale, fmt.Sprintf("noise and colony spatial `frequency` (%g..%g)", mediatexnormal2height.MinTexMossScale, mediatexnormal2height.MaxTexMossScale))
@@ -57,6 +58,9 @@ func tmssDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex moss takes no positional arguments, got %d", len(args))
 		}
