@@ -137,7 +137,7 @@ kiln gen mesh airhockey [flags]
 
 ## kiln gen mesh airlock
 
-Generate procedural sci-fi bulkhead airlock, iris hatch, decon chamber, vault blast door, submarine hatch, and breached airlock GLBs.
+Generate procedural sci-fi bulkhead airlock, iris hatch, decon chamber, vault blast door, submarine hatch, breached airlock, pressurized starship door, wheel-dogged bulkhead, and bunker blast door GLBs.
 
 ```sh
 kiln gen mesh airlock [flags]
@@ -145,36 +145,20 @@ kiln gen mesh airlock [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-depth depth` | `0.7` | overall bulkhead frame depth along Z in meters with starship, dogged-bulkhead, bunker (> 0) |
 | `-finish finish` | `titanium` | armor surface finish: titanium, white, industrial, olive, or rusted |
 | `-hazard` | `true` | include yellow/black caution threshold stripes |
+| `-height height` | `2.8` | overall assembly height along Y in meters with starship, dogged-bulkhead, bunker (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | include glowing status indicator, keypad display, and hazard beacon with starship, dogged-bulkhead, bunker |
 | `-locked` |  | set red locked status LEDs instead of green open status LEDs |
+| `-material material` | `steel` | surface material preset with starship, dogged-bulkhead, bunker: steel, titanium, naval, weathered, or ceramic; the other presets take -finish |
 | `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | door leaf opening fraction (0.0..1.0) |
-| `-preset preset` | `bulkhead` | airlock preset: bulkhead, iris, chamber, vault, submarine, or breached |
-| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-preset preset` | `bulkhead` | airlock preset: bulkhead, iris, chamber, vault, submarine, breached, or one of starship, dogged-bulkhead, bunker, the pressurized starship airlock, submarine wheel-dogged bulkhead and bunker blast vault door sized by -width, -depth and -height |
+| `-scale scale` | `1` | uniform scale multiplier (> 0); starship, dogged-bulkhead, bunker take -width, -depth and -height |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, bolt, and breach variation |
-
-## kiln gen mesh airlockdoor
-
-Generate procedural pressurized starship airlock, submarine wheel-dogged bulkhead, and bunker blast vault door GLBs.
-
-```sh
-kiln gen mesh airlockdoor [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `0.7` | overall bulkhead frame depth along Z in meters (> 0) |
-| `-height height` | `2.8` | overall assembly height along Y in meters (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | include glowing status indicator, keypad display, and hazard beacon |
-| `-material material` | `steel` | surface material preset: steel, titanium, naval, weathered, or ceramic |
-| `-o file` |  | output GLB file (required) |
-| `-open fraction` |  | door leaf opening fraction (0.0..1.0) |
-| `-seed seed` | `1` | deterministic PRNG seed for bolt, conduit, and detail variation |
-| `-style style` | `starship` | airlock door style: starship, submarine, or bunker |
-| `-width width` | `2.6` | overall assembly width along X in meters (> 0) |
+| `-width width` | `2.6` | overall assembly width along X in meters with starship, dogged-bulkhead, bunker (> 0) |
 
 ## kiln gen mesh airship
 
@@ -472,7 +456,7 @@ kiln gen mesh aqueduct [flags]
 
 ## kiln gen mesh arcade
 
-Generate procedural retro arcade cabinet GLBs (upright, candy, cocktail, pinball, racing).
+Generate procedural retro, Japanese candy, cyberpunk and racing simulator arcade cabinet GLBs.
 
 ```sh
 kiln gen mesh arcade [flags]
@@ -481,54 +465,19 @@ kiln gen mesh arcade [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-body-color color` |  | cabinet body color in #RRGGBB hex (empty = style default) |
+| `-depth depth` |  | cabinet depth along Z in meters with woodgrain-upright, candy-cab, cyber (0.50..1.60) or classic-upright, astro-candy, racer-pod (0.40..2.80); 0 uses style default |
+| `-height height` |  | cabinet height along Y in meters with woodgrain-upright, candy-cab, cyber (1.10..2.60) or classic-upright, astro-candy, racer-pod (0.80..2.60); 0 uses style default |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | illuminate emissive CRT screen and marquee (false = powered off) |
+| `-lit` | `true` | illuminate emissive CRT screen and marquee (false = powered off); not with classic-upright, astro-candy, racer-pod |
+| `-material preset` |  | material preset with woodgrain-upright, candy-cab, cyber: woodgrain, candywhite, obsidian, retrored, or neon (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-players players` | `2` | control players (1 or 2 joystick/button clusters on upright/candy/cocktail) |
+| `-players players` | `2` | control players (1 or 2 joystick/button clusters on upright/candy/cocktail; player stations, default 2, with classic-upright, astro-candy, racer-pod) |
 | `-screen-color color` | `#28e0ff` | emissive CRT screen color in #RRGGBB hex |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle proportion and control variation |
-| `-style style` | `upright` | arcade style: upright, candy, cocktail, pinball, or racing |
+| `-stool` | `true` | include matching cushioned arcade stool(s) with -style astro-candy |
+| `-style style` | `upright` | arcade style: upright, candy, cocktail, pinball, racing, one of woodgrain-upright, candy-cab, cyber, the woodgrain T-molding upright, sit-down candy cab and cyberpunk neon pod sized by -width, -depth and -height, or one of classic-upright, astro-candy, racer-pod, the classic marquee upright, Astro City candy cabinet with -stool and sit-down racing simulator pod |
 | `-trim-color color` | `#1a1d24` | bezel, deck, and trim color in #RRGGBB hex |
-
-## kiln gen mesh arcadebox
-
-Generate procedural retro & Japanese arcade cabinet GLBs (upright, candy, cyber).
-
-```sh
-kiln gen mesh arcadebox [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | cabinet depth in meters \[0.50, 1.60\] (0 uses style default) |
-| `-height height` |  | cabinet height in meters \[1.10, 2.60\] (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable emissive CRT screen, backlit marquee, coin reject buttons, and neon accents |
-| `-material preset` |  | material preset: woodgrain, candywhite, obsidian, retrored, or neon (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for control deck and trim detail variation |
-| `-style style` | `upright` | arcade cabinet style: upright, candy, or cyber |
-| `-width width` |  | cabinet width in meters \[0.45, 1.60\] (0 uses style default) |
-
-## kiln gen mesh arcadecab
-
-Generate procedural arcade cabinet GLBs (upright, candy, racer).
-
-```sh
-kiln gen mesh arcadecab [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | cabinet depth along Z in meters (0 uses style default, else 0.40..2.80) |
-| `-height height` |  | overall cabinet height along Y in meters (0 uses style default, else 0.80..2.60) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-players count` | `2` | player station count (1 or 2; single- or twin-seat for racer) |
-| `-seed seed` | `1` | deterministic PRNG seed for accent hues and screen/button variation |
-| `-stool` | `true` | include matching cushioned arcade stool(s) for candy cabinets |
-| `-style style` | `upright` | arcade cabinet style: upright, candy, or racer |
-| `-width width` |  | cabinet width along X in meters (0 uses style default, else 0.40..2.60) |
+| `-width width` |  | cabinet width along X in meters with woodgrain-upright, candy-cab, cyber (0.45..1.60) or classic-upright, astro-candy, racer-pod (0.40..2.60); 0 uses style default |
 
 ## kiln gen mesh arch
 
@@ -693,7 +642,7 @@ kiln gen mesh astrolabe [flags]
 
 ## kiln gen mesh atm
 
-Generate procedural urban bank ATM, store kiosk, walk-up bay, drive-up pedestal, heist-damaged ATM, and cyberpunk credit terminal GLBs.
+Generate procedural urban bank ATM, store kiosk, walk-up bay, drive-up pedestal, heist-damaged ATM, cyberpunk credit terminal, bank lobby kiosk, wall-mount cash dispenser, and neon crypto terminal GLBs.
 
 ```sh
 kiln gen mesh atm [flags]
@@ -703,32 +652,16 @@ kiln gen mesh atm [flags]
 | --- | --- | --- |
 | `-canopy` |  | include protective top rain hood/canopy (defaults true for walkup and driveup unless explicitly set) |
 | `-color color` |  | cabinet color scheme: navy, silver, black, green, or cyber (empty uses preset default) |
+| `-depth depth` |  | overall depth along Z in meters with lobby, wall, crypto-terminal (0 = preset default; 0.30..3.00) |
+| `-height height` |  | overall height along Y in meters with lobby, wall, crypto-terminal (0 = preset default; 1.00..3.50) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing screen, header marquee, and card-slot LED |
+| `-material preset` |  | material preset with lobby, wall, crypto-terminal: bank-blue, brushed-steel, obsidian, or neon-slate (empty uses preset default); the other presets take -color |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `bank` | ATM preset: bank, store, walkup, cyber, heist, or driveup |
-| `-scale scale` | `1` | uniform scale multiplier (> 0) |
+| `-preset preset` | `bank` | ATM preset: bank, store, walkup, cyber, heist, driveup, or one of lobby, wall, crypto-terminal, the freestanding bank lobby kiosk with privacy hood, recessed wall-mount street cash dispenser and cyberpunk neon crypto terminal sized by -width, -depth and -height |
+| `-scale scale` | `1` | uniform scale multiplier (> 0); lobby, wall, crypto-terminal take -width, -depth and -height |
 | `-seed seed` | `1` | deterministic PRNG seed for heist debris, wires, and subtle detail variation |
-
-## kiln gen mesh atmkiosk
-
-Generate procedural bank ATM & self-service street kiosk GLBs (lobby, wall, cyber).
-
-```sh
-kiln gen mesh atmkiosk [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall depth along Z in meters (0 = style default; 0.30..3.00) |
-| `-height height` |  | overall height along Y in meters (0 = style default; 1.00..3.50) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable recessed glowing touchscreen, backlit marquee header, green card-slot bezel, and status LEDs |
-| `-material preset` |  | material preset: bank-blue, brushed-steel, obsidian, or neon-slate (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for panel trim, vent louvers, and cyber conduit variation |
-| `-style style` | `lobby` | kiosk style: lobby, wall, or cyber |
-| `-width width` |  | overall width along X in meters (0 = style default; 0.40..4.00) |
+| `-width width` |  | overall width along X in meters with lobby, wall, crypto-terminal (0 = preset default; 0.40..4.00) |
 
 ## kiln gen mesh axe
 
@@ -4665,26 +4598,6 @@ kiln gen mesh crusher [flags]
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for rock and detail variation |
 
-## kiln gen mesh cryochamber
-
-Generate procedural sci-fi cryosleep stasis pod, deep-space sleeper coffin, and industrial bio-cryo tank GLBs (vertical, horizontal, industrial).
-
-```sh
-kiln gen mesh cryochamber [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | chamber depth in meters (0 uses style default; 0.50..4.00) |
-| `-height height` |  | chamber height in meters (0 uses style default; 0.60..4.50) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing ice-blue stasis interior lights, frost rings, and vitals telemetry screen |
-| `-o file` |  | output GLB file (required) |
-| `-open opening` |  | frosted-glass canopy hatch opening factor (0.0 closed .. 1.0 open) |
-| `-seed seed` | `1` | deterministic PRNG seed for telemetry readouts, hose sag, and gauge angles |
-| `-style style` | `vertical` | cryo chamber style: vertical, horizontal, or industrial |
-| `-width width` |  | chamber width in meters (0 uses style default; 0.50..4.50) |
-
 ## kiln gen mesh cryopod
 
 Generate procedural sci-fi cryopod, stasis tube, hypersleep chamber, medtank, specimen vat, and drop-pod cryo-capsule GLBs.
@@ -4720,21 +4633,21 @@ kiln gen mesh cryopodrack [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bays bays` | `4` | number of cryo-pod bays (2..6) |
-| `-depth depth` | `2.4` | overall rack depth in meters (1.0..8.0) |
-| `-height height` | `2.8` | overall rack height in meters (1.4..8.0) |
+| `-bays bays` | `4` | number of cryo-pod bays (2..6), or stacked berth tiers (1..3, default 2) with -style hibernation-rack |
+| `-depth depth` | `2.4` | overall rack depth in meters (1.0..8.0; with -style hibernation-rack >= 0, 0 or unset uses its default) |
+| `-height height` | `2.8` | overall rack height in meters (1.4..8.0; with -style hibernation-rack >= 0, 0 or unset uses its default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing biometric status strips and cryo-chamber frost lights |
 | `-material preset` | `starship` | material preset: starship, industrial, colony, or derelict |
 | `-o file` |  | output GLB file (required) |
-| `-open fraction` | `0.35` | cryo-drawer pod extension or canopy opening fraction in \[0.0, 1.0\] |
+| `-open fraction` | `0.35` | cryo-drawer pod extension or canopy opening fraction in \[0.0, 1.0\]; 0 or 1, default 0, with -style hibernation-rack |
 | `-seed seed` | `1` | deterministic PRNG seed for active bay selection, gauge needles, and conduit variation |
-| `-style style` | `wallbank` | cryo-rack style: wallbank, carousel, or colony |
-| `-width width` | `3.6` | overall rack width in meters (1.4..12.0) |
+| `-style style` | `wallbank` | cryo-rack style: wallbank, carousel, colony, or hibernation-rack, the stacked colony hibernation rack of cryo tubes |
+| `-width width` | `3.6` | overall rack width in meters (1.4..12.0; with -style hibernation-rack >= 0, 0 or unset uses its default) |
 
 ## kiln gen mesh cryotube
 
-Generate procedural sci-fi cryosleep tube, colony hibernation rack, and laboratory specimen cryo-chamber GLBs.
+Generate procedural sci-fi cryosleep tube and laboratory specimen cryo-chamber GLBs.
 
 ```sh
 kiln gen mesh cryotube [flags]
@@ -4749,8 +4662,7 @@ kiln gen mesh cryotube [flags]
 | `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | open fraction, 0 or 1: open canopy lid, extend a cryo-drawer, or raise the specimen flange |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle valve and berth detail variation |
-| `-style style` | `sleeper` | cryotube style: sleeper, rack, or specimen |
-| `-tiers tiers` | `2` | stacked berth tiers for rack style (1..3) |
+| `-style style` | `sleeper` | cryotube style: sleeper or specimen; kiln gen mesh cryopodrack -style hibernation-rack makes the stacked hibernation rack |
 | `-width metres` |  | optional overall width along X in metres (0 uses style default) |
 
 ## kiln gen mesh crypt
@@ -8220,7 +8132,7 @@ kiln gen mesh helicopter [flags]
 
 ## kiln gen mesh helipad
 
-Generate procedural helipad and VTOL landing pad GLBs (rooftop, offshore, hospital, military, scifi).
+Generate procedural helipad and VTOL landing pad GLBs (rooftop, offshore, hospital, military, scifi) and elevated landing deck platforms.
 
 ```sh
 kiln gen mesh helipad [flags]
@@ -8229,40 +8141,23 @@ kiln gen mesh helipad [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-deck-color color` | `#4c5259` | landing deck surface color in #RRGGBB hex |
-| `-deck-height height` | `1.8` | landing deck elevation height above ground in meters (> 0) |
+| `-deck-height height` | `1.8` | landing deck elevation height above ground in meters (> 0; 0.25..10.0, default 2.4, with rooftop-deck, military-deck, scifi-deck) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-color color` | `#28e070` | emissive perimeter beacon and hologram color in #RRGGBB hex |
 | `-light-count count` | `8` | perimeter beacon count (0..64) |
+| `-lit` | `true` | enable glowing perimeter touchdown beacons and mast obstruction lights with rooftop-deck, military-deck, scifi-deck; the other presets take -light-count |
 | `-marking-color color` | `#e6b81c` | painted H-marking and aiming circle color in #RRGGBB hex |
+| `-material preset` | `auto` | deck material preset with rooftop-deck, military-deck, scifi-deck: auto, concrete, steel, marston, or composite |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `rooftop` | helipad preset: rooftop, offshore, hospital, military, or scifi |
-| `-radius radius` | `7.5` | landing pad outer radius in meters (> 0) |
+| `-preset preset` | `rooftop` | helipad preset: rooftop, offshore, hospital, military, scifi, or one of rooftop-deck, military-deck, scifi-deck, the elevated rooftop, military and sci-fi landing deck platforms with stairs, windsock mast and refuel station |
+| `-radius radius` | `7.5` | landing pad outer radius in meters (> 0; 4.0..18.0, default 8, with rooftop-deck, military-deck, scifi-deck) |
 | `-safety-net` | `true` | add perimeter safety net frame, railings, sandbag wall, or blast deflectors |
 | `-seed seed` | `1` | deterministic PRNG seed for wind direction and prop variation |
 | `-segments segments` | `24` | radial segments for circular curves and poles (6..64) |
+| `-shape shape` | `octagon` | landing deck planform shape with rooftop-deck, military-deck, scifi-deck: octagon or circle |
 | `-steel-color color` | `#606a73` | structural steel truss and frame color in #RRGGBB hex |
+| `-width width` |  | optional lateral deck width override in meters with rooftop-deck, military-deck, scifi-deck (0 = match the diameter; 8.0..36.0) |
 | `-windsock` | `true` | add windsock pole or atmospheric sensor mast |
-
-## kiln gen mesh helipadprop
-
-Generate procedural helipad and VTOL landing deck platform GLBs (rooftop, military, scifi).
-
-```sh
-kiln gen mesh helipadprop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-diameter diameter` | `16` | landing deck outer diameter in meters (8.0..36.0) |
-| `-height height` | `2.4` | elevated deck height above ground in meters (0.25..10.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing perimeter touchdown beacons and mast obstruction lights |
-| `-material preset` | `auto` | deck material preset: auto, concrete, steel, marston, or composite |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for equipment layout and windsock heading |
-| `-shape shape` | `octagon` | landing deck planform shape: octagon or circle |
-| `-style style` | `rooftop` | helipad style: rooftop, military, or scifi |
-| `-width width` |  | optional lateral deck width override in meters (0 = match diameter; 8.0..36.0) |
 
 ## kiln gen mesh helm
 
@@ -9704,7 +9599,7 @@ kiln gen mesh lighthouse [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-light-color color` | `#ffdf7a` | emissive beacon and lantern color in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `coastal` | lighthouse preset: coastal, stone, harbor, pharos, or scifi |
+| `-preset preset` | `coastal` | lighthouse preset: coastal, stone, harbor, pharos, or scifi; kiln dock -type lighthouse makes a lighthouse on a waterline foundation, and kiln lighthouse makes coastal lighthouse kit props |
 | `-roof-color color` | `#2d5c4e` | roof, cupola, and ironwork color in #RRGGBB hex |
 | `-seed seed` | `1` | deterministic PRNG seed for architectural variation |
 | `-segments segments` | `24` | radial tower segments (8..64) |
@@ -15231,7 +15126,7 @@ kiln gen mesh starfighter [flags]
 
 ## kiln gen mesh stasis
 
-Generate procedural sci-fi stasis chamber, cryo-sleep bay, and alien containment pod GLBs (upright, horizontal, containment).
+Generate procedural sci-fi stasis chamber, cryo-sleep bay, alien containment pod, cryosleep pod, sleeper coffin, and industrial bio-cryo tank GLBs.
 
 ```sh
 kiln gen mesh stasis [flags]
@@ -15239,20 +15134,21 @@ kiln gen mesh stasis [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-depth depth` |  | overall depth in meters (0 = style default) |
+| `-depth depth` |  | overall depth in meters (0 = style default; 0.50..4.00 with cryosleep-pod, sleeper-coffin, industrial) |
 | `-glass-color #RRGGBB` |  | optional frosted cryo-glass #RRGGBB hex color override |
 | `-glow-color #RRGGBB` |  | optional emissive stasis accent #RRGGBB hex color override |
-| `-height height` |  | overall height in meters (0 = style default) |
+| `-height height` |  | overall height in meters (0 = style default; 0.60..4.50 with cryosleep-pod, sleeper-coffin, industrial) |
 | `-hoses hoses` | `4` | number of umbilical coolant hoses (0..8) |
 | `-hull-color #RRGGBB` |  | optional brushed titanium hull #RRGGBB hex color override |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | enable glowing ice-blue stasis interior lights, frost rings, and vitals telemetry screen with cryosleep-pod, sleeper-coffin, industrial; the other styles take -powered |
 | `-o file` |  | output GLB file (required) |
 | `-open factor` |  | hatch or canopy opening factor in \[0, 1\] |
-| `-powered` | `true` | illuminate emissive status lights, screens, and stasis field |
+| `-powered` | `true` | illuminate emissive status lights, screens, and stasis field; cryosleep-pod, sleeper-coffin, industrial take -lit |
 | `-seed seed` | `1` | deterministic PRNG seed for hose sag and interior detail variation |
 | `-segments segments` | `24` | radial subdivision segments (8..64) |
-| `-style style` | `upright` | stasis chamber style: upright, horizontal, or containment |
-| `-width width` |  | overall width in meters (0 = style default) |
+| `-style style` | `upright` | stasis chamber style: upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial, the cryosleep pod, deep-space sleeper coffin and industrial bio-cryo tank |
+| `-width width` |  | overall width in meters (0 = style default; 0.50..4.50 with cryosleep-pod, sleeper-coffin, industrial) |
 
 ## kiln gen mesh stasisvat
 
