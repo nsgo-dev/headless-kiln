@@ -403,6 +403,9 @@ func TestCurveFrames(t *testing.T) { checkGeometryFixture(t, "curve/frame_b52") 
 
 func TestTriangulate(t *testing.T) { checkGeometryFixture(t, "mesh/tri_b52") }
 
+// TestDistributePointsOnFaces holds Distribute Points on Faces to Blender point for point, in Random and Poisson Disk mode over several seeds and densities, with density, density factor and selection fields, the points' attributes, normals and rotations among them, inside instances and feeding Instance on Points.
+func TestDistributePointsOnFaces(t *testing.T) { checkGeometryFixture(t, "mesh/distribute_b52") }
+
 func TestSortElements(t *testing.T) { checkGeometryFixture(t, "mesh/sort_b52") }
 
 // TestSetMeshNormal holds Set Mesh Normal to Blender in each mode. Tangent space normals are held to four steps of the 16-bit numbers Blender stores them as: its single precision rounds them either way by one, and by up to three the azimuth of a normal pointing far below its face, such as the triangle's first corner of NormalTangentFlat. The normals read back from them are held to 1e-4.
