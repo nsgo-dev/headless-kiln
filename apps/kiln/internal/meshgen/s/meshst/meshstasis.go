@@ -35,7 +35,7 @@ const (
 
 var MeshstasisCommand = &clikit.Command{
 	Name:    "meshstasis",
-	Summary: "Generate procedural sci-fi stasis chamber, cryo-sleep bay, and alien containment pod GLBs (upright, horizontal, containment)",
+	Summary: "Generate procedural sci-fi stasis chamber, cryo-sleep bay, alien containment pod, cryosleep pod, sleeper coffin, and industrial bio-cryo tank GLBs",
 	Define:  mstsDefine,
 }
 
@@ -95,20 +95,22 @@ func mstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		glowColor  string
 		seed       int64
 		asJSON     bool
+		lit        bool
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mstsDefaultStyle, "stasis chamber `style`: upright, horizontal, or containment")
-	fs.Float64Var(&width, "width", 0, "overall `width` in meters (0 = style default)")
-	fs.Float64Var(&depth, "depth", 0, "overall `depth` in meters (0 = style default)")
-	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 = style default)")
+	fs.StringVar(&style, "style", mstsDefaultStyle, "stasis chamber `style`: upright, horizontal, containment, or one of "+strings.Join(mcrycStyleNames, ", ")+", the cryosleep pod, deep-space sleeper coffin and industrial bio-cryo tank")
+	fs.Float64Var(&width, "width", 0, "overall `width` in meters (0 = style default; 0.50..4.50 with "+strings.Join(mcrycStyleNames, ", ")+")")
+	fs.Float64Var(&depth, "depth", 0, "overall `depth` in meters (0 = style default; 0.50..4.00 with "+strings.Join(mcrycStyleNames, ", ")+")")
+	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 = style default; 0.60..4.50 with "+strings.Join(mcrycStyleNames, ", ")+")")
 	fs.Float64Var(&openAmt, "open", mstsDefaultOpen, "hatch or canopy opening `factor` in [0, 1]")
 	fs.IntVar(&hoses, "hoses", mstsDefaultHoses, "number of umbilical coolant `hoses` (0..8)")
 	fs.IntVar(&segments, "segments", mstsDefaultSegments, "radial subdivision `segments` (8..64)")
-	fs.BoolVar(&powered, "powered", mstsDefaultPowered, "illuminate emissive status lights, screens, and stasis field")
+	fs.BoolVar(&powered, "powered", mstsDefaultPowered, "illuminate emissive status lights, screens, and stasis field; "+strings.Join(mcrycStyleNames, ", ")+" take -lit")
 	fs.StringVar(&hullColor, "hull-color", "", "optional brushed titanium hull `#RRGGBB` hex color override")
 	fs.StringVar(&glassColor, "glass-color", "", "optional frosted cryo-glass `#RRGGBB` hex color override")
 	fs.StringVar(&glowColor, "glow-color", "", "optional emissive stasis accent `#RRGGBB` hex color override")
+	fs.BoolVar(&lit, "lit", mcrycDefaultLit, "enable glowing ice-blue stasis interior lights, frost rings, and vitals telemetry screen with "+strings.Join(mcrycStyleNames, ", ")+"; the other styles take -powered")
 	fs.Int64Var(&seed, "seed", mstsDefaultSeed, "deterministic PRNG `seed` for hose sag and interior detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -121,11 +123,21 @@ func mstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("gen mesh stasis needs -o <output.glb>")
 		}
 
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) {
+			set[f.Name] = true
+		})
 		style = strings.ToLower(strings.TrimSpace(style))
+		if mcrycStyles[style] != "" {
+			return mcrycRun(a, set, mcrycArgs{style: style, width: width, depth: depth, height: height, open: openAmt, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
 		switch style {
 		case "upright", "horizontal", "containment":
 		default:
-			return clikit.Usagef("-style must be upright, horizontal, or containment, got %q", style)
+			return clikit.Usagef("-style must be upright, horizontal, containment, or %s, got %q", strings.Join(mcrycStyleNames, ", "), style)
+		}
+		if set["lit"] {
+			return clikit.Usagef("-lit applies only to -style %s; the other styles take -powered", strings.Join(mcrycStyleNames, ", "))
 		}
 
 		if !mstsIsFinite(width) || width < 0 {
