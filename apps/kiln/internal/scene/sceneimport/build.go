@@ -72,10 +72,15 @@ type Report struct {
 	Stage  *BlendStage  `json:"-"`
 	// Scenes names a .blend file's scenes when it has more than one, in the order the GLB writes them as glTF scenes; the rest of the report describes the active scene, the GLB's default, with what the others leave out and the clips they add.
 	Scenes []string `json:"scenes,omitempty"`
+	// anyDraws, which ConvertBlend sets, says whether any scene of the .blend file draws anything.
+	anyDraws bool
 }
 
 // draws reports whether the import draws anything: triangles, points or curves.
 func (r *Report) draws() bool { return r.Triangles > 0 || r.Points > 0 || r.Curves > 0 }
+
+// Draws reports whether the converted file draws anything, triangles, points or curves, in any of its scenes; a .blend file of cameras, lights and empties alone draws nothing.
+func (r *Report) Draws() bool { return r.anyDraws || r.draws() }
 
 // WorldImage is a world baked to an equirectangular image of linear RGBA, top row first, laid out as NSGo Game's hdr sky reads it.
 type WorldImage struct {

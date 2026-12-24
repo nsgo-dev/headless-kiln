@@ -185,7 +185,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	return b, anims, rep, bi, err
 }
 
-// ConvertBlend converts a .blend file to a GLB, as ReadBlend reads it, with its PNG and JPEG images as they were in the file or beside it, as Blender's glTF exporter keeps them; images of other formats are written as PNG. Every scene of the file, a background set among them, is read the same way into a glTF scene of its own, named after it, in the file's order, the active scene the GLB's default, as Blender's glTF exporter writes them by default (exportBlendScenes); the report describes the active scene, with what the other scenes leave out and the clips they add.
+// ConvertBlend converts a .blend file to a GLB, as ReadBlend reads it, even one that draws nothing, whose objects are written as nodes, cameras and lights as Blender's glTF exporter writes them (Report.Draws tells), with its PNG and JPEG images as they were in the file or beside it, as Blender's glTF exporter keeps them; images of other formats are written as PNG. Every scene of the file, a background set among them, is read the same way into a glTF scene of its own, named after it, in the file's order, the active scene the GLB's default, as Blender's glTF exporter writes them by default (exportBlendScenes); the report describes the active scene, with what the other scenes leave out and the clips they add.
 func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byte, Report, error) {
 	opts.anyScene = true
 	active, err := readBlendScene(data, fsys, dir, opts)
@@ -211,21 +211,21 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 		return nil, active.rep, err
 	}
 	rep := active.rep
-	draws := rep.draws()
+	rep.anyDraws = rep.draws()
 	if len(parts) > 1 {
 		rep.Scenes = sc.Scenes
 		var others []sceneReport
 		for _, p := range parts[1:] {
 			others = append(others, sceneReport{name: p.name, rep: p.rep})
-			draws = draws || p.rep.draws()
+			rep.anyDraws = rep.anyDraws || p.rep.draws()
 		}
 		addSceneReports(&rep, others)
 	}
-	if !draws {
-		return nil, rep, errors.New("scene: the .blend file draws no triangles")
-	}
 	return glb, rep, nil
 }
+
+// ErrBlendDrawsNothing is the error of a command that needs a model given a .blend file none of whose scenes draws anything, such as one of cameras, lights and empties alone, which ConvertBlend writes as a GLB of its nodes as Blender's glTF exporter does (Report.Draws).
+var ErrBlendDrawsNothing = errors.New("scene: the .blend file draws no triangles, points or curves")
 
 // readBlendScene reads one scene of a .blend file, opts.scene or the active one, for exportBlendScenes.
 func readBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*blendScene, error) {
