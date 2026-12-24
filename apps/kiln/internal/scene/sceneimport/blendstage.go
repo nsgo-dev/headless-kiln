@@ -66,12 +66,13 @@ type stagedObject struct {
 	grid []byte
 }
 
-// stagedRoot is a root node of the GLB drawn as its own object, with the components of its rigid body.
+// stagedRoot is a root node of the GLB drawn as its own object, with the components of its rigid body and the Cycles visibility of the objects it draws, nil for Blender's defaults.
 type stagedRoot struct {
 	node       string
 	ix         *ixNode
 	m          polymesh.Mat4
 	components map[string]any
+	vis        *rootVisibility
 }
 
 // stagedJoint is a rigid body constraint as a joint3d object: its world transform in the GLB's frame, keeping the constraint object's own axes, its component and the roots, by index into BlendStage.roots, of the bodies it joins, which ModelObjects names.
@@ -127,12 +128,12 @@ func (r BlendRender) RenderDoc() *sceneformat.RenderDoc {
 // HasCamera reports whether the stage holds the scene's active camera.
 func (s *BlendStage) HasCamera() bool { return s.camera }
 
-// Stages reports whether the scene has anything to stage: a world, a camera, light, light probe, speaker or volume, or rigid bodies.
+// Stages reports whether the scene has anything to stage: a world, a camera, light, light probe, speaker or volume, rigid bodies or objects Cycles shows otherwise than by default.
 func (s *BlendStage) Stages() bool {
-	return s.world || s.env.Fog != nil || len(s.objects) > 0 || slices.ContainsFunc(s.roots, func(r stagedRoot) bool { return r.components != nil })
+	return s.world || s.env.Fog != nil || len(s.objects) > 0 || slices.ContainsFunc(s.roots, func(r stagedRoot) bool { return r.components != nil || r.vis != nil })
 }
 
-// Split reports whether rigid bodies draw the model as an object per root node, which ModelObjects returns.
+// Split reports whether rigid bodies, or objects Cycles shows otherwise than by default, draw the model as an object per root node, which ModelObjects returns.
 func (s *BlendStage) Split() bool { return len(s.roots) > 0 }
 
 // ClipTiming returns where in its clips a cutscene of the scene's frame range starts and how long it lasts, in seconds: the clips are keyed at each frame's own time, so the range starts at FrameStart / FPS and lasts (FrameEnd - FrameStart) / FPS.
@@ -227,7 +228,7 @@ func (s *BlendStage) Docs(k float64, offset [3]float64, hdr, prefix string, used
 	return &e, objects, files
 }
 
-// ModelObjects returns the objects that draw the model at path model when rigid bodies split it, one per root node with its rigid body's components and the node masks of the nodes below it, and the objects of the joints between them, placed by k and offset as Docs places the stage; nil when the model draws as one object.
+// ModelObjects returns the objects that draw the model at path model when the stage splits it (Split), one per root node with its rigid body's components, the Cycles visibility of the objects it draws and the node masks of the nodes below it, and the objects of the joints between them, placed by k and offset as Docs places the stage; nil when the model draws as one object.
 func (s *BlendStage) ModelObjects(model string, k float64, offset [3]float64, used map[string]bool) []sceneformat.ObjectDoc {
 	p := placement{k: k, offset: offset}
 	var out []sceneformat.ObjectDoc
@@ -240,6 +241,7 @@ func (s *BlendStage) ModelObjects(model string, k float64, offset [3]float64, us
 			doc.ScaleX, doc.ScaleY, doc.ScaleZ = ptr(f32(sc[0])), ptr(f32(sc[1])), ptr(f32(sc[2]))
 		}
 		doc.Components = r.components
+		r.vis.apply(&doc)
 		doc.NodeMasks = s.nodeMasksBelow(r.ix)
 		out = append(out, doc)
 	}
@@ -373,8 +375,8 @@ func decompose(m polymesh.Mat4) (t, r, s [3]float64) {
 // snap rounds v to a millionth.
 func snap(v float64) float64 { return math.Round(v*1e6) / 1e6 }
 
-// stage stages the scene around its GLB; the world image, which bi.world baked, gives the fog its colour.
-func (bi *blendImport) stage(world *WorldImage) *BlendStage {
+// stage stages the scene around its GLB; the world image, which bi.world baked, gives the fog its colour, and animated says the scene plays active clips, which a model drawn as one object plays in its cutscene.
+func (bi *blendImport) stage(world *WorldImage, animated bool) *BlendStage {
 	sc := bi.sc
 	st := sc.Staging()
 	s := &BlendStage{seen: map[string]bool{}, Render: BlendRender{Width: st.ResolutionX, Height: st.ResolutionY, PixelAspect: [2]float64{snap(st.PixelAspectX), snap(st.PixelAspectY)}, FPS: snap(sc.FPS), FrameStart: sc.FrameStart, FrameEnd: sc.FrameEnd, UnitScale: snap(st.UnitScale)}}
@@ -423,6 +425,7 @@ func (bi *blendImport) stage(world *WorldImage) *BlendStage {
 			bi.stageVolume(s, o, w)
 		}
 	}
+	bi.stageVisibility(s, st, animated)
 	bi.stageRigid(s, worlds)
 	return s
 }
