@@ -75,7 +75,7 @@ func (bi *blendImport) armatureSkins(keep map[*scene3d.Node]bool, used map[*scen
 	return out
 }
 
-// addArmatureSkins adds to glb a skin for each of skins on the joints below each node of its armature's name within scope (every node when scope is nil), with an accessor of its inverse bind matrices, as Blender's glTF exporter writes the skin of an armature no mesh deforms: named after the armature, its joints in bone order and no skeleton.
+// addArmatureSkins adds to glb a skin for each of skins on the joints below each node of its armature's name within scope (every node when scope is nil), with an accessor of its inverse bind matrices, as Blender's glTF exporter writes the skin of an armature no mesh deforms: named after the armature, its joints in bone order and no skeleton. It patches the GLB because scenemodel.ExportGLB writes only the skins of skinned drawables (https://github.com/nsgo-dev/nsgo-game/issues/5109); drop it once ExportGLB can export a skin no drawable uses.
 func addArmatureSkins(glb []byte, skins []armatureSkin, scope map[int]bool) ([]byte, error) {
 	if len(skins) == 0 {
 		return glb, nil
