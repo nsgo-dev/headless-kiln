@@ -1,4 +1,4 @@
-package meshpi
+package mesho
 
 import (
 	"bytes"
@@ -220,19 +220,19 @@ func TestMeshPipeOrganCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "pipeorgan",
-		"-style", "cathedral",
+		"gen", "mesh", "organ",
+		"-preset", "gothic-revival",
 		"-width", "5.4",
 		"-depth", "2.4",
 		"-height", "7.0",
-		"-pipes", "41",
+		"-pipe-count", "41",
 		"-manuals", "4",
 		"-lit=true",
 		"-seed", "11",
 		"-json",
 		"-o", outCathedral,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh pipeorgan cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh organ cathedral exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mporgResult
@@ -253,12 +253,12 @@ func TestMeshPipeOrganCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "pipeorgan",
-		"-style", "manor",
+		"gen", "mesh", "organ",
+		"-preset", "manor",
 		"-lit=false",
 		"-o", outManor,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh pipeorgan manor exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh organ manor exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outManor) ||
 		!strings.Contains(stdout.String(), "style=manor") ||
@@ -272,16 +272,18 @@ func TestMeshPipeOrganCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "pipeorgan"},
-		{"gen", "mesh", "pipeorgan", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "pipeorgan", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "pipeorgan", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "pipeorgan", "-depth", "-1", "-o", outPath},
-		{"gen", "mesh", "pipeorgan", "-height", "0.1", "-o", outPath},
-		{"gen", "mesh", "pipeorgan", "-pipes", "5", "-o", outPath},
-		{"gen", "mesh", "pipeorgan", "-pipes", "99", "-o", outPath},
-		{"gen", "mesh", "pipeorgan", "-manuals", "0", "-o", outPath},
-		{"gen", "mesh", "pipeorgan", "-manuals", "5", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "gothic-revival"},
+		{"gen", "mesh", "organ", "-preset", "gothic-revival", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "gothic-revival", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "gothic-revival", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "gothic-revival", "-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "gilded-baroque", "-pipe-count", "5", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "gilded-baroque", "-pipe-count", "99", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "gothic-revival", "-manuals", "0", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "gothic-revival", "-manuals", "5", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "manor", "-bench=false", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "gilded-baroque", "-segments", "12", "-o", outPath},
 	}
 
 	for _, args := range cases {

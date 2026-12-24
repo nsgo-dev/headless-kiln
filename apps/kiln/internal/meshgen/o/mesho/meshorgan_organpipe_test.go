@@ -13,6 +13,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
+// morgpTestPresets maps the builder's style names to the organ -preset values that run them.
+var morgpTestPresets = map[string]string{"cathedral": "grand-cathedral", "gothic": "gothic", "calliope": "calliope"}
+
 func TestMeshOrganPipeAllStylesAndMeshValidity(t *testing.T) {
 	dir := t.TempDir()
 
@@ -32,14 +35,14 @@ func TestMeshOrganPipeAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "organpipe",
-				"-style", tc.name,
+				"gen", "mesh", "organ",
+				"-preset", morgpTestPresets[tc.name],
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh organpipe %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh organ %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc morgpResult
@@ -175,8 +178,8 @@ func TestMeshOrganPipeBenchLitTogglesAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "mesh", "organpipe",
-		"-style", "calliope",
+		"gen", "mesh", "organ",
+		"-preset", "calliope",
 		"-bench=false",
 		"-lit=false",
 		"-width", "4.0",
@@ -210,8 +213,8 @@ func TestMeshOrganPipeDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "organpipe",
-			"-style", "gothic",
+			"gen", "mesh", "organ",
+			"-preset", "gothic",
 			"-seed", tc.seed,
 			"-o", tc.out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -244,15 +247,18 @@ func TestMeshOrganPipeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "organpipe"},
-		{"gen", "mesh", "organpipe", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "organpipe", "-style", "synth", "-o", outPath},
-		{"gen", "mesh", "organpipe", "-width", "0.5", "-o", outPath},
-		{"gen", "mesh", "organpipe", "-width", "25", "-o", outPath},
-		{"gen", "mesh", "organpipe", "-depth", "-1", "-o", outPath},
-		{"gen", "mesh", "organpipe", "-depth", "9", "-o", outPath},
-		{"gen", "mesh", "organpipe", "-height", "1.0", "-o", outPath},
-		{"gen", "mesh", "organpipe", "-height", "20", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "grand-cathedral"},
+		{"gen", "mesh", "organ", "-preset", "grand-cathedral", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "synth", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "grand-cathedral", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "grand-cathedral", "-width", "25", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "grand-cathedral", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "grand-cathedral", "-depth", "9", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "grand-cathedral", "-height", "1.0", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "grand-cathedral", "-height", "20", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "gothic", "-pipe-count", "20", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "calliope", "-wood-color", "#334455", "-o", outPath},
+		{"gen", "mesh", "organ", "-preset", "hammond", "-lit=false", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -1,12 +1,10 @@
 package mesho
 
 import (
-	"flag"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -18,21 +16,14 @@ import (
 )
 
 const (
-	morgpDefaultStyle = "cathedral"
-	morgpDefaultSeed  = int64(1)
-	morgpMinWidth     = 1.5
-	morgpMaxWidth     = 12.0
-	morgpMinDepth     = 0.8
-	morgpMaxDepth     = 6.0
-	morgpMinHeight    = 2.2
-	morgpMaxHeight    = 14.0
+	morgpDefaultSeed = int64(1)
+	morgpMinWidth    = 1.5
+	morgpMaxWidth    = 12.0
+	morgpMinDepth    = 0.8
+	morgpMaxDepth    = 6.0
+	morgpMinHeight   = 2.2
+	morgpMaxHeight   = 14.0
 )
-
-var MeshorganpipeCommand = &clikit.Command{
-	Name:    "meshorganpipe",
-	Summary: "Generate procedural cathedral, gothic, and steam-calliope pipe organ GLBs",
-	Define:  morgpDefine,
-}
 
 type morgpOptions struct {
 	Style  string
@@ -67,88 +58,72 @@ type morgpResult struct {
 	morgpReport
 }
 
-func morgpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		bench   bool
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// morgpPresets maps the -preset values of gen mesh organ that build the grand cathedral, haunted Gothic mansion and steampunk steam-calliope organs kiln gen mesh organpipe made, before it was merged into organ, to that builder's own style names.
+var morgpPresets = map[string]string{"grand-cathedral": "cathedral", "gothic": "gothic", "calliope": "calliope"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", morgpDefaultStyle, "organ `style`: cathedral, gothic, or calliope")
-	fs.Float64Var(&width, "width", 0, "overall organ `width` in meters (0 = style default, or 1.5..12.0)")
-	fs.Float64Var(&depth, "depth", 0, "overall organ `depth` in meters (0 = style default, or 0.8..6.0)")
-	fs.Float64Var(&height, "height", 0, "overall organ `height` in meters (0 = style default, or 2.2..14.0)")
-	fs.BoolVar(&bench, "bench", true, "include organist bench and radiating wooden pedalboard in front of console")
-	fs.BoolVar(&lit, "lit", true, "include glowing music-desk candelabra, brass lamps, or steam-gauge lights")
-	fs.Int64Var(&seed, "seed", morgpDefaultSeed, "deterministic PRNG `seed` for stop pulls, candle heights, and detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh organpipe takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh organpipe needs -o <output.glb>")
-		}
-
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !morgpValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be cathedral, gothic, or calliope, got %q", style)
-		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || (width != 0 && (width < morgpMinWidth || width > morgpMaxWidth)) {
-			return clikit.Usagef("-width must be 0 or in [%v, %v], got %v", morgpMinWidth, morgpMaxWidth, width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || (depth != 0 && (depth < morgpMinDepth || depth > morgpMaxDepth)) {
-			return clikit.Usagef("-depth must be 0 or in [%v, %v], got %v", morgpMinDepth, morgpMaxDepth, depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || (height != 0 && (height < morgpMinHeight || height > morgpMaxHeight)) {
-			return clikit.Usagef("-height must be 0 or in [%v, %v], got %v", morgpMinHeight, morgpMaxHeight, height)
-		}
-
-		opts := morgpOptions{
-			Style:  styleNorm,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Bench:  bench,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := morgpWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := morgpResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshorganpipe"},
-			morgpReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2fm, bench=%t, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Bench, rep.Lit,
-				rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
-	}
+// morgpArgs are the organ flags those presets read.
+type morgpArgs struct {
+	preset string
+	width  float64
+	depth  float64
+	height float64
+	bench  bool
+	lit    bool
+	seed   int64
+	out    string
+	asJSON bool
 }
 
-func morgpValidStyle(style string) bool {
-	switch style {
-	case "cathedral", "gothic", "calliope":
-		return true
-	default:
-		return false
+// morgpRun builds -preset grand-cathedral, gothic or calliope with that builder's own defaults for the flags left unset: the style's own size, -bench, -lit and -seed 1; -width takes 0 or 1.5 to 12 meters, -depth 0 or 0.8 to 6 and -height 0 or 2.2 to 14 with them.
+func morgpRun(a *clikit.IO, set map[string]bool, v morgpArgs) error {
+	for _, name := range []string{"pipe-count", "manuals", "segments", "wood-color", "pipe-color", "gold-color", "key-color", "glow-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+		}
 	}
+	styleNorm := morgpPresets[v.preset]
+	width := mporgPick(set, "width", v.width, 0)
+	depth := mporgPick(set, "depth", v.depth, 0)
+	height := mporgPick(set, "height", v.height, 0)
+	bench := mporgPick(set, "bench", v.bench, true)
+	lit := mporgPick(set, "lit", v.lit, true)
+	seed := mporgPick(set, "seed", v.seed, morgpDefaultSeed)
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || (width != 0 && (width < morgpMinWidth || width > morgpMaxWidth)) {
+		return clikit.Usagef("-width must be 0 or in [%v, %v] with -preset %s, got %v", morgpMinWidth, morgpMaxWidth, v.preset, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || (depth != 0 && (depth < morgpMinDepth || depth > morgpMaxDepth)) {
+		return clikit.Usagef("-depth must be 0 or in [%v, %v] with -preset %s, got %v", morgpMinDepth, morgpMaxDepth, v.preset, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || (height != 0 && (height < morgpMinHeight || height > morgpMaxHeight)) {
+		return clikit.Usagef("-height must be 0 or in [%v, %v] with -preset %s, got %v", morgpMinHeight, morgpMaxHeight, v.preset, height)
+	}
+
+	opts := morgpOptions{
+		Style:  styleNorm,
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Bench:  bench,
+		Lit:    lit,
+		Seed:   seed,
+	}
+
+	rep, err := morgpWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := morgpResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshorgan"},
+		morgpReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2fm, bench=%t, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Bench, rep.Lit,
+			rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func morgpDefaultDims(style string) (w, d, h float64) {

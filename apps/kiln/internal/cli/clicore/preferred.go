@@ -198,6 +198,8 @@ var MergedCommands = []Merged{
 	{"meshrunealtar", "gen mesh altar", "run it with -style arcane-enchanting for its default enchanting style, or druidic-table or obsidian-shrine for druidic and obsidian, each with its own defaults for the flags left unset; -width, -depth, -height, -pillars, -lit, -glow-intensity and -seed keep their names and ranges with these styles"},
 	{"meshmaildrop", "gen mesh mailbox", "run it with -style victorian-pillar for its default -style pillar, or navy-collection or retro-twin-slot for -style street and japanese; -width, -depth, -height, -open-angle and -seed keep their names, ranges and defaults with these styles"},
 	{"meshpostboxprop", "gen mesh mailbox", "run it with -style american, its default, british, or twin-slot for -style japanese; -open, the chute fraction, is -open-angle in degrees, 58, 54 or 55 times the fraction for american, british and twin-slot, and -width, -depth, -height, -material and -seed keep their names, ranges and defaults with these styles"},
+	{"meshpipeorgan", "gen mesh organ", "run it with -preset gothic-revival for its default -style cathedral, or gilded-baroque or manor for -style baroque and manor; -style is -preset, -pipes is -pipe-count, and -width, -depth, -height, -manuals, -lit and -seed keep their names, ranges and defaults with these presets"},
+	{"meshorganpipe", "gen mesh organ", "run it with -preset grand-cathedral for its default -style cathedral, or gothic or calliope, whose names it kept; -style is -preset, and -width, -depth, -height, -bench, -lit and -seed keep their names, ranges and defaults with these presets"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

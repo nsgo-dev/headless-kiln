@@ -228,6 +228,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh holotable` | `meshhologramtable` |
 | `gen mesh teleporter` | `meshteleporterpad` |
 | `gen mesh mailbox` | `meshmaildrop` and `meshpostboxprop` |
+| `gen mesh organ` | `meshpipeorgan` and `meshorganpipe` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |

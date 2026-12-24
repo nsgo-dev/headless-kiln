@@ -1,8 +1,7 @@
-package meshpi
+package mesho
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -35,12 +34,6 @@ const (
 	mporgMinManuals = 1
 	mporgMaxManuals = 4
 )
-
-var MeshpipeorganCommand = &clikit.Command{
-	Name:    "meshpipeorgan",
-	Summary: "Generate procedural cathedral, baroque, and haunted-manor pipe organ GLBs with multi-tier flue pipes, console manuals, drawstops, and pedalboard",
-	Define:  mporgDefine,
-}
 
 type mporgOptions struct {
 	Style      string
@@ -82,110 +75,92 @@ type mporgResult struct {
 	mporgReport
 }
 
-func mporgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		pipes   int
-		manuals int
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mporgPresets maps the -preset values of gen mesh organ that build the Gothic-Revival cathedral, gilded Baroque Werkprinzip and haunted-manor parlor pipe organs kiln gen mesh pipeorgan made, before it was merged into organ, to that builder's own style names.
+var mporgPresets = map[string]string{"gothic-revival": "cathedral", "gilded-baroque": "baroque", "manor": "manor"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mporgDefaultStyle, "organ `style`: cathedral, baroque, or manor")
-	fs.Float64Var(&width, "width", mporgDefaultWidth, "overall organ case `width` in meters (0.5..30)")
-	fs.Float64Var(&depth, "depth", mporgDefaultDepth, "overall organ case `depth` in meters (0.5..30)")
-	fs.Float64Var(&height, "height", mporgDefaultHeight, "overall organ case `height` in meters (0.5..30)")
-	fs.IntVar(&pipes, "pipes", mporgDefaultPipes, "number of facade flue `pipes` (9..81)")
-	fs.IntVar(&manuals, "manuals", mporgDefaultManuals, "number of stacked keyboard `manuals` (1..4)")
-	fs.BoolVar(&lit, "lit", mporgDefaultLit, "enable warm glowing music-desk lamps and candelabra sconces")
-	fs.Int64Var(&seed, "seed", mporgDefaultSeed, "deterministic PRNG `seed` for drawstop registration and pipe variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mporgArgs are the organ flags those presets read.
+type mporgArgs struct {
+	preset  string
+	width   float64
+	depth   float64
+	height  float64
+	pipes   int
+	manuals int
+	lit     bool
+	seed    int64
+	out     string
+	asJSON  bool
+}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh pipeorgan takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh pipeorgan needs -o <output.glb>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "cathedral", "baroque", "manor":
-		default:
-			return clikit.Usagef("-style must be cathedral, baroque, or manor, got %q", style)
-		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < mporgMinDim || width > mporgMaxDim {
-			return clikit.Usagef("-width must be finite and in [%v, %v], got %v", mporgMinDim, mporgMaxDim, width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mporgMinDim || depth > mporgMaxDim {
-			return clikit.Usagef("-depth must be finite and in [%v, %v], got %v", mporgMinDim, mporgMaxDim, depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < mporgMinDim || height > mporgMaxDim {
-			return clikit.Usagef("-height must be finite and in [%v, %v], got %v", mporgMinDim, mporgMaxDim, height)
-		}
-		if pipes < mporgMinPipes || pipes > mporgMaxPipes {
-			return clikit.Usagef("-pipes must be in [%d, %d], got %d", mporgMinPipes, mporgMaxPipes, pipes)
-		}
-		if manuals < mporgMinManuals || manuals > mporgMaxManuals {
-			return clikit.Usagef("-manuals must be in [%d, %d], got %d", mporgMinManuals, mporgMaxManuals, manuals)
-		}
-
-		var widthSet, depthSet, heightSet, pipesSet, manualsSet bool
-		fs.Visit(func(f *flag.Flag) {
-			switch f.Name {
-			case "width":
-				widthSet = true
-			case "depth":
-				depthSet = true
-			case "height":
-				heightSet = true
-			case "pipes":
-				pipesSet = true
-			case "manuals":
-				manualsSet = true
-			}
-		})
-
-		opts := mporgOptions{
-			Style:      style,
-			Width:      width,
-			WidthSet:   widthSet,
-			Depth:      depth,
-			DepthSet:   depthSet,
-			Height:     height,
-			HeightSet:  heightSet,
-			Pipes:      pipes,
-			PipesSet:   pipesSet,
-			Manuals:    manuals,
-			ManualsSet: manualsSet,
-			Lit:        lit,
-			Seed:       seed,
-		}
-
-		rep, err := mporgWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mporgResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshpipeorgan"},
-			mporgReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, pipes=%d, manuals=%d, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Pipes, rep.Manuals, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mporgPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mporgRun builds -preset gothic-revival, manor or gilded-baroque with that builder's own defaults for the flags left unset: the style's own size, pipes and manuals, -lit and -seed 1; -width, -depth and -height take 0.5 to 30 meters, -pipe-count 9 to 81 and -manuals 1 to 4 with them.
+func mporgRun(a *clikit.IO, set map[string]bool, v mporgArgs) error {
+	for _, name := range []string{"bench", "segments", "wood-color", "pipe-color", "gold-color", "key-color", "glow-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+		}
+	}
+	style := mporgPresets[v.preset]
+	width := mporgPick(set, "width", v.width, mporgDefaultWidth)
+	depth := mporgPick(set, "depth", v.depth, mporgDefaultDepth)
+	height := mporgPick(set, "height", v.height, mporgDefaultHeight)
+	pipes := mporgPick(set, "pipe-count", v.pipes, mporgDefaultPipes)
+	manuals := mporgPick(set, "manuals", v.manuals, mporgDefaultManuals)
+	lit := mporgPick(set, "lit", v.lit, mporgDefaultLit)
+	seed := mporgPick(set, "seed", v.seed, mporgDefaultSeed)
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < mporgMinDim || width > mporgMaxDim {
+		return clikit.Usagef("-width must be finite and in [%v, %v] with -preset %s, got %v", mporgMinDim, mporgMaxDim, v.preset, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mporgMinDim || depth > mporgMaxDim {
+		return clikit.Usagef("-depth must be finite and in [%v, %v] with -preset %s, got %v", mporgMinDim, mporgMaxDim, v.preset, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < mporgMinDim || height > mporgMaxDim {
+		return clikit.Usagef("-height must be finite and in [%v, %v] with -preset %s, got %v", mporgMinDim, mporgMaxDim, v.preset, height)
+	}
+	if pipes < mporgMinPipes || pipes > mporgMaxPipes {
+		return clikit.Usagef("-pipe-count must be in [%d, %d] with -preset %s, got %d", mporgMinPipes, mporgMaxPipes, v.preset, pipes)
+	}
+	if manuals < mporgMinManuals || manuals > mporgMaxManuals {
+		return clikit.Usagef("-manuals must be in [%d, %d] with -preset %s, got %d", mporgMinManuals, mporgMaxManuals, v.preset, manuals)
+	}
+
+	opts := mporgOptions{
+		Style:      style,
+		Width:      width,
+		WidthSet:   set["width"],
+		Depth:      depth,
+		DepthSet:   set["depth"],
+		Height:     height,
+		HeightSet:  set["height"],
+		Pipes:      pipes,
+		PipesSet:   set["pipe-count"],
+		Manuals:    manuals,
+		ManualsSet: set["manuals"],
+		Lit:        lit,
+		Seed:       seed,
+	}
+
+	rep, err := mporgWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mporgResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshorgan"},
+		mporgReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, pipes=%d, manuals=%d, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Pipes, rep.Manuals, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // =============================================================================
