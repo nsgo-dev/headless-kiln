@@ -299,7 +299,7 @@ func meshAnimated(o *blend.Object) bool {
 	})
 }
 
-// reportDataAnim reports the animation of the scene's objects' data that kiln does not follow, each property keeping its saved value: of a mesh, the properties its actions key or its drivers set that blend.Mesh.Animated leaves out, such as a UV map's or a colour attribute's values; of a curve, every property but its path time (eval_time), which Follow Path reads, and its drivers; of an armature, a driver on its Pose Position or Rest Position switch (pose_position), whose keys blend.Object.RestPositionAt follows, its other properties only drawing it in the viewport.
+// reportDataAnim reports the animation of the scene's objects' data that kiln does not follow, each property keeping its saved value: of a mesh, the properties its actions key or its drivers set that blend.Mesh.Animated leaves out; of a curve, every property but its path time (eval_time), which Follow Path reads, and its drivers; of an armature, a driver on its Pose Position or Rest Position switch (pose_position), whose keys blend.Object.RestPositionAt follows, its other properties only drawing it in the viewport.
 func (bi *blendImport) reportDataAnim() {
 	for _, o := range bi.sc.Objects {
 		if o.DataAnim == nil || bi.nodes[o] == nil {

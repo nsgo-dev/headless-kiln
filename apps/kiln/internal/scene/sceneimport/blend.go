@@ -1319,32 +1319,27 @@ func (bi *blendImport) cornerNormals(m *blend.Mesh) [][3]float32 {
 func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 	normals := bi.cornerNormals(m)
 	m, normals, undisplaced := bi.displace(o, m, normals)
-	var uv [][2]float32
-	if len(m.UVs) > 0 {
-		uv = m.UVs[0].Data
-	}
-	// Blender's exporter writes every UV map as a TEXCOORD set; kiln keeps the render one first, as TEXCOORD_0, which the materials are baked over, and the others follow in their order. A map without data, as one of a mesh without corners, is left out.
-	var uvSets [][][2]float32
-	if uv != nil {
-		for _, u := range m.UVs[1:] {
-			if len(u.Data) == len(m.CornerVerts) {
-				uvSets = append(uvSets, u.Data)
-			}
-		}
-	}
-	var uvTable customTable
-	uvRow := make([]float32, 0, 2*len(uvSets))
 	slots := bi.slots(o, m)
 	// The colour attribute a material draws as its base colour, the render one when it names none.
-	var col *blend.ColorAttribute
-	if name, ok := bi.vertexColor(slots); ok {
-		for i := range m.Colors {
-			if c := &m.Colors[i]; name == "" || c.Name == name {
-				col = c
-				break
-			}
-		}
+	var dc drawnCorners
+	dc.col, dc.colored = bi.vertexColor(slots)
+	// Blender's exporter writes every UV map as a TEXCOORD set; kiln keeps the render one first, as TEXCOORD_0, which the materials are baked over, and the others follow in their order. A map without data, as one of a mesh without corners, is left out.
+	drawn := dc.of(m)
+	var uv [][2]float32
+	var uvSets [][][2]float32
+	if len(drawn.uvs) > 0 {
+		uv = drawn.uvs[0]
 	}
+	if len(drawn.uvs) > 1 {
+		uvSets = drawn.uvs[1:]
+	}
+	col := drawn.col
+	var uvTable customTable
+	uvRow := make([]float32, 0, 2*len(uvSets))
+	// The UV maps and colour that change over the frames simTargets bakes split vertices on their values at every frame, so each vertex takes one offset at each.
+	frames := bi.drawnFrames(o, dc, drawn)
+	var frameTable customTable
+	var frameRow []float32
 	// Blender's exporter splits vertices on every attribute it writes; extra numbers the corner's values of them in table.
 	customs := bi.customAttributes(o, m)
 	var table customTable
@@ -1361,6 +1356,7 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 		col   [4]float32
 		extra int32
 		keyN  int32
+		frame int32
 	}
 	var w polymesh.Welder[key]
 	// corners holds a corner of each vertex, whose normal is the vertex's.
@@ -1417,6 +1413,13 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 						keyRow = append(keyRow, r[:]...)
 					}
 					kv.keyN = keyTable.id(keyRow)
+				}
+				if frames != nil {
+					frameRow = frameRow[:0]
+					for _, fd := range frames {
+						frameRow = fd.row(frameRow, c)
+					}
+					kv.frame = frameTable.id(frameRow)
 				}
 				vi := w.Vertex(kv)
 				if int(vi) == len(corners) {
@@ -1478,7 +1481,7 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 	if undisplaced != nil {
 		base = undisplaced
 	}
-	d.morph = bi.simTargets(o, base, corners, im, d.morph)
+	d.morph = bi.simTargets(o, base, corners, im, dc, drawn, d.morph)
 	if !bi.unskinned[o] {
 		d.skin = bi.skin(o, m)
 	}

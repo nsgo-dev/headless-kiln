@@ -137,10 +137,12 @@ type ixMorph struct {
 	weights []float64
 }
 
-// ixTarget is one morph target: per vertex of its mesh, the offsets of the position and, or nil, the normal.
+// ixTarget is one morph target: per vertex of its mesh, the offsets of the position and, or nil, the normal, the UV sets, v up, numbered uv then uvSets, and the colour, each set and the colour nil when the target leaves it.
 type ixTarget struct {
 	pos [][3]float64
 	nrm [][3]float64
+	uv  [][][2]float64
+	col [][4]float64
 }
 
 type ixMesh struct {
@@ -757,6 +759,46 @@ func (bd *builder) morphTargets(dr *scenemodel.Drawable, pi int, m *ixMesh, morp
 			}
 		}
 		targets[ti] = t
+	}
+	// A UV set or the colour one target offsets the others offset too, by nothing where they leave it, and the part's own sets bound which are written.
+	sets := []bool{m.uv != nil}
+	for range m.uvSets {
+		sets = append(sets, true)
+	}
+	for k, has := range sets {
+		if !has || !slices.ContainsFunc(m.targets, func(t ixTarget) bool { return k < len(t.uv) && t.uv[k] != nil }) {
+			continue
+		}
+		for ti := range targets {
+			t := &targets[ti]
+			if t.TexCoords == nil {
+				t.TexCoords = make([][]math3d.Vec2, len(sets))
+			}
+			t.TexCoords[k] = make([]math3d.Vec2, len(used))
+			if ti >= len(m.targets) || k >= len(m.targets[ti].uv) || m.targets[ti].uv[k] == nil {
+				continue
+			}
+			set := m.targets[ti].uv[k]
+			for i, v := range used {
+				if v < len(set) {
+					// The mesh's UVs are v down.
+					t.TexCoords[k][i] = math3d.Vec2{X: float32(set[v][0]), Y: float32(-set[v][1])}
+				}
+			}
+		}
+	}
+	if dr.Parts[pi].VertexColors != nil && slices.ContainsFunc(m.targets, func(t ixTarget) bool { return t.col != nil }) {
+		for ti := range targets {
+			d := make([]math3d.Vec4, len(used))
+			if ti < len(m.targets) && m.targets[ti].col != nil {
+				for i, v := range used {
+					if c := m.targets[ti].col; v < len(c) {
+						d[i] = math3d.Vec4{X: float32(c[v][0]), Y: float32(c[v][1]), Z: float32(c[v][2]), W: float32(c[v][3])}
+					}
+				}
+			}
+			targets[ti].Colors = [][]math3d.Vec4{d}
+		}
 	}
 	if err := dr.SetMorphTargets(pi, targets); err != nil {
 		return fmt.Errorf("scene: mesh %s: %w", m.name, err)

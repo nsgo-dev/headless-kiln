@@ -321,11 +321,23 @@ func (o *Object) ShownPose() map[string]Transform {
 	return o.Pose
 }
 
-// Animated returns a copy of m with the values vals sets on its own properties, by path and element, as the mesh data's actions blend them at a frame (AnimData.Blend with idType ME), and the paths it leaves out, sorted. It follows what moves or reshapes the mesh, as AnimAll keys it: vertex positions, keyed as vertices[i].co or, from Blender 4.0, as attributes["position"].data[i].vector, and the values of the other generic attributes, attributes["crease_edge"].data[i].value and the like, which modifiers and Geometry Nodes read, an integer truncated toward zero and a boolean on from 1 up as Blender sets them. UV maps and colour attributes, which NSGo Game's morph targets do not carry, and any other property of the mesh are left out. m is left as it is.
+// Animated returns a copy of m with the values vals sets on its own properties, by path and element, as the mesh data's actions blend them at a frame (AnimData.Blend with idType ME), and the paths it leaves out, sorted. It follows what AnimAll keys: vertex positions, keyed as vertices[i].co or, from Blender 4.0, as attributes["position"].data[i].vector; UV maps, as uv_layers["name"].data[i].uv or attributes["name"].data[i].vector; colour attributes, as attributes["name"].data[i].color, linear, or .color_srgb, or the same under color_attributes, a byte colour keeping the value Blender stores for it (byteColor); and the values of the other generic attributes, attributes["crease_edge"].data[i].value and the like, which modifiers and Geometry Nodes read, an integer truncated toward zero and a boolean on from 1 up as Blender sets them. Any other property of the mesh is left out. m is left as it is.
 func (m *Mesh) Animated(vals map[Channel]float64) (*Mesh, []string) {
 	out := *m
 	var left []string
 	movedPos, cloned := false, map[int]bool{}
+	clonedUV, clonedCol := map[int]bool{}, map[int]bool{}
+	// attr returns attribute i of out to change, its values copied the first time.
+	attr := func(i int) *Attribute {
+		if !cloned[i] {
+			if len(cloned) == 0 {
+				out.Attributes = slices.Clone(out.Attributes)
+			}
+			cloned[i] = true
+			out.Attributes[i].Values = slices.Clone(out.Attributes[i].Values)
+		}
+		return &out.Attributes[i]
+	}
 	for ch, v := range vals {
 		name, elem, field, ok := meshDataPath(ch.Path)
 		if ok && name == "position" && (field == "co" || field == "vector") && elem < len(out.Positions) && ch.Index >= 0 && ch.Index < 3 {
@@ -336,7 +348,47 @@ func (m *Mesh) Animated(vals map[Channel]float64) (*Mesh, []string) {
 			continue
 		}
 		i := slices.IndexFunc(out.Attributes, func(a Attribute) bool { return a.Name == name })
-		if !ok || field == "co" || i < 0 || !followedAttribute(&out, out.Attributes[i]) {
+		if u := slices.IndexFunc(out.UVs, func(u UVMap) bool { return u.Name == name }); ok && u >= 0 && (field == "uv" || field == "vector") {
+			if ch.Index < 0 || ch.Index >= 2 || elem >= len(out.UVs[u].Data) {
+				continue
+			}
+			if !clonedUV[u] {
+				if len(clonedUV) == 0 {
+					out.UVs = slices.Clone(out.UVs)
+				}
+				clonedUV[u] = true
+				out.UVs[u].Data = slices.Clone(out.UVs[u].Data)
+			}
+			out.UVs[u].Data[elem][ch.Index] = float32(v)
+			if i >= 0 && out.Attributes[i].Type == "float2" && (elem+1)*2 <= len(out.Attributes[i].Values) {
+				attr(i).Values[elem*2+ch.Index] = float32(v)
+			}
+			continue
+		}
+		if c := slices.IndexFunc(out.Colors, func(c ColorAttribute) bool { return c.Name == name }); ok && c >= 0 && (field == "color" || field == "color_srgb") {
+			if ch.Index < 0 || ch.Index >= 4 || elem >= len(out.Colors[c].Data) {
+				continue
+			}
+			if ch.Index < 3 && field == "color_srgb" {
+				v = srgbToLinearFloat(v)
+			}
+			if i >= 0 && out.Attributes[i].Type == "byte_color" {
+				v = byteColor(v, ch.Index == 3)
+			}
+			if !clonedCol[c] {
+				if len(clonedCol) == 0 {
+					out.Colors = slices.Clone(out.Colors)
+				}
+				clonedCol[c] = true
+				out.Colors[c].Data = slices.Clone(out.Colors[c].Data)
+			}
+			out.Colors[c].Data[elem][ch.Index] = float32(v)
+			if i >= 0 && (elem+1)*4 <= len(out.Attributes[i].Values) {
+				attr(i).Values[elem*4+ch.Index] = float32(v)
+			}
+			continue
+		}
+		if !ok || field == "co" || field == "uv" || field == "color" || field == "color_srgb" || i < 0 || !followedAttribute(&out, out.Attributes[i]) {
 			if !slices.Contains(left, ch.Path) {
 				left = append(left, ch.Path)
 			}
@@ -351,12 +403,7 @@ func (m *Mesh) Animated(vals map[Channel]float64) (*Mesh, []string) {
 			continue
 		}
 		if !cloned[i] {
-			if len(cloned) == 0 {
-				out.Attributes = slices.Clone(out.Attributes)
-				a = &out.Attributes[i]
-			}
-			cloned[i] = true
-			a.Values = slices.Clone(a.Values)
+			a = attr(i)
 			out.repoint(*a)
 		}
 		switch a.Type {
@@ -369,6 +416,27 @@ func (m *Mesh) Animated(vals map[Channel]float64) (*Mesh, []string) {
 	}
 	slices.Sort(left)
 	return &out, left
+}
+
+// srgbToLinearFloat is the linear value of sRGB value c, as Blender sets a float colour's color_srgb: none below 0, and above 1 the curve carried on.
+func srgbToLinearFloat(c float64) float64 {
+	if c < 0.04045 {
+		return max(c, 0) / 12.92
+	}
+	return math.Pow((c+0.055)/1.055, 2.4)
+}
+
+// byteColor is the linear value Blender keeps when it sets a byte colour's channel to linear value v: v clamped to [0, 1] and stored as a byte, in sRGB but for the alpha.
+func byteColor(v float64, alpha bool) float64 {
+	v = max(0, min(1, v))
+	if alpha {
+		return math.Round(v*255) / 255
+	}
+	s := 12.92 * v
+	if v >= 0.0031308 {
+		s = 1.055*math.Pow(v, 1/2.4) - 0.055
+	}
+	return float64(srgbToLinear(byte(math.Round(s * 255))))
 }
 
 // followedAttribute reports whether Animated sets the values of attribute a of m: a number attribute that is neither one of m's UV maps nor a colour.
@@ -413,22 +481,30 @@ func (m *Mesh) repoint(a Attribute) {
 	}
 }
 
-// meshDataPath splits path, the path of a mesh's own property, into the attribute it sets, the element and the field: position, i and co for vertices[i].co, and the attribute's name, i and the field after it for attributes["name"].data[i].field.
+// meshDataPath splits path, the path of a mesh's own property, into the attribute it sets, the element and the field: position, i and co for vertices[i].co, the attribute's name, i and the field after it (value, vector, color or color_srgb) for attributes["name"].data[i].field, the same with color or color_srgb under color_attributes, and the map's name, i and uv for uv_layers["name"].data[i].uv.
 func meshDataPath(path string) (name string, elem int, field string, ok bool) {
 	if rest, ok := strings.CutPrefix(path, "vertices["); ok {
 		idx, f, ok := strings.Cut(rest, "].")
 		i, err := strconv.Atoi(idx)
 		return "position", i, f, ok && err == nil && i >= 0 && f == "co"
 	}
-	rest, ok := strings.CutPrefix(path, `attributes["`)
-	if !ok {
-		return "", 0, "", false
+	fields := map[string]map[string]bool{
+		`attributes["`:       {"value": true, "vector": true, "color": true, "color_srgb": true},
+		`color_attributes["`: {"color": true, "color_srgb": true},
+		`uv_layers["`:        {"uv": true},
 	}
-	name, rest, ok = strings.Cut(rest, `"].data[`)
-	if !ok {
-		return "", 0, "", false
+	for prefix, allowed := range fields {
+		rest, ok := strings.CutPrefix(path, prefix)
+		if !ok {
+			continue
+		}
+		name, rest, ok = strings.Cut(rest, `"].data[`)
+		if !ok {
+			return "", 0, "", false
+		}
+		idx, field, ok := strings.Cut(rest, "].")
+		i, err := strconv.Atoi(idx)
+		return name, i, field, ok && err == nil && i >= 0 && allowed[field]
 	}
-	idx, field, ok := strings.Cut(rest, "].")
-	i, err := strconv.Atoi(idx)
-	return name, i, field, ok && err == nil && i >= 0 && (field == "value" || field == "vector")
+	return "", 0, "", false
 }
