@@ -159,7 +159,8 @@ func TestTexMuddyGroundSeamlessTileability(t *testing.T) {
 	for _, style := range tmdgdStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tmdgdSynthesize(tmdgdOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 2,
 				Wear:   0.5,
@@ -192,7 +193,8 @@ func TestTexMuddyGroundSeamlessTileability(t *testing.T) {
 
 func TestTexMuddyGroundDeterminismAndSeedVariation(t *testing.T) {
 	opts := tmdgdOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "trench",
 		Repeat: 2,
 		Wear:   0.6,
@@ -230,7 +232,8 @@ func TestTexMuddyGroundDeterminismAndSeedVariation(t *testing.T) {
 
 func TestTexMuddyGroundTintsAndWear(t *testing.T) {
 	base := tmdgdSynthesize(tmdgdOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "ruts",
 		Repeat: 2,
 		Wear:   0.5,
@@ -243,7 +246,8 @@ func TestTexMuddyGroundTintsAndWear(t *testing.T) {
 			t.Fatalf("tmdgdParseTint(%q) failed: ok=%v err=%v", tint, ok, err)
 		}
 		m := tmdgdSynthesize(tmdgdOptions{
-			Size:    64,
+			Width:   64,
+			Height:  64,
 			Style:   "ruts",
 			Repeat:  2,
 			Tint:    norm,
@@ -257,8 +261,8 @@ func TestTexMuddyGroundTintsAndWear(t *testing.T) {
 		}
 	}
 
-	dryWear := tmdgdSynthesize(tmdgdOptions{Size: 64, Style: "ruts", Repeat: 2, Wear: 0.1, Seed: 42})
-	wetWear := tmdgdSynthesize(tmdgdOptions{Size: 64, Style: "ruts", Repeat: 2, Wear: 0.9, Seed: 42})
+	dryWear := tmdgdSynthesize(tmdgdOptions{Width: 64, Height: 64, Style: "ruts", Repeat: 2, Wear: 0.1, Seed: 42})
+	wetWear := tmdgdSynthesize(tmdgdOptions{Width: 64, Height: 64, Style: "ruts", Repeat: 2, Wear: 0.9, Seed: 42})
 	if wetWear.PuddleCoverage <= dryWear.PuddleCoverage+0.05 {
 		t.Fatalf("expected high wear puddle coverage (%.4f) > low wear (%.4f)", wetWear.PuddleCoverage, dryWear.PuddleCoverage)
 	}

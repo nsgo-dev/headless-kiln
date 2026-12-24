@@ -43,7 +43,8 @@ type tmsrkxRGB struct {
 type tmsrkxOptions struct {
 	OutDir  string
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -73,7 +74,8 @@ type tmsrkxReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -117,7 +119,6 @@ func tmsrkxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -127,7 +128,7 @@ func tmsrkxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&styleStr, "style", tmsrkxDefaultStyle, "mossy rock material `style` (forest, lichen, stream)")
-	fs.IntVar(&size, "size", tmsrkxDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tmsrkxMinSize, tmsrkxMaxSize))
+	size := clikit.SizeVar(fs, tmsrkxDefaultSize, tmsrkxMinSize, tmsrkxMaxSize)
 	fs.IntVar(&repeat, "repeat", tmsrkxDefaultRepeat, fmt.Sprintf("rock formation `repeat` cells per tile (%d..%d)", tmsrkxMinRepeat, tmsrkxMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional rock base `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", tmsrkxDefaultWear, fmt.Sprintf("moss, lichen, and weathering `intensity` (%g..%g)", tmsrkxMinWear, tmsrkxMaxWear))
@@ -147,7 +148,7 @@ func tmsrkxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tmsrkxCheckIntRange("size", size, tmsrkxMinSize, tmsrkxMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tmsrkxCheckIntRange("repeat", repeat, tmsrkxMinRepeat, tmsrkxMaxRepeat); err != nil {
@@ -175,7 +176,8 @@ func tmsrkxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tmsrkxOptions{
 			OutDir:  outDir,
 			Style:   spec.name,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    tintHex,
 			HasTint: hasTint,
@@ -195,7 +197,7 @@ func tmsrkxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, organic=%.4f, seam=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Style, report.Repeat,
+				report.Output, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.OrganicCoverage, report.SeamlessEdgeDiff)
 		}
@@ -278,7 +280,7 @@ func tmsrkxGenerateFiles(opts tmsrkxOptions, spec tmsrkxStyleSpec) (tmsrkxReport
 		return tmsrkxReport{}, err
 	}
 
-	return tmsrkxReport{
+	report := tmsrkxReport{
 		Output:           opts.OutDir,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
@@ -286,7 +288,7 @@ func tmsrkxGenerateFiles(opts tmsrkxOptions, spec tmsrkxStyleSpec) (tmsrkxReport
 		AO:               aoPath,
 		Height:           heightPath,
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -297,28 +299,33 @@ func tmsrkxGenerateFiles(opts tmsrkxOptions, spec tmsrkxStyleSpec) (tmsrkxReport
 		MeanHeight:       tmsrkxRound4(maps.meanHeight),
 		OrganicCoverage:  tmsrkxRound4(maps.organicCoverage),
 		SeamlessEdgeDiff: tmsrkxRound4(maps.seamDiff),
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func tmsrkxSynthesize(opts tmsrkxOptions, spec tmsrkxStyleSpec) tmsrkxMaps {
-	n := opts.Size
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	w, h := opts.Width, opts.Height
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
-	heightBuf := make([]float64, n*n)
-	creviceBuf := make([]float64, n*n)
+	heightBuf := make([]float64, w*h)
+	creviceBuf := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumHeight, sumOrganic float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tmsrkxEvaluatePixel(u, v, opts, spec)
 
-			idx := y*n + x
+			idx := y*w + x
 			heightBuf[idx] = s.height
 			creviceBuf[idx] = s.crevice
 
@@ -338,11 +345,11 @@ func tmsrkxSynthesize(opts tmsrkxOptions, spec tmsrkxStyleSpec) tmsrkxMaps {
 		}
 	}
 
-	normalImg := tmsrkxComputeNormals(heightBuf, n, spec.normalStrength)
-	aoImg, meanAO := tmsrkxComputeAO(heightBuf, creviceBuf, n)
-	seamDiff := tmsrkxComputeSeamDiff(heightBuf, n)
+	normalImg := tmsrkxComputeNormals(heightBuf, w, h, spec.normalStrength)
+	aoImg, meanAO := tmsrkxComputeAO(heightBuf, creviceBuf, w, h)
+	seamDiff := tmsrkxComputeSeamDiff(heightBuf, w, h)
 
-	total := float64(n * n)
+	total := float64(w * h)
 	return tmsrkxMaps{
 		albedo:          albedoImg,
 		normal:          normalImg,
@@ -622,34 +629,33 @@ func tmsrkxEvalStream(u, v float64, rep int, wear float64, seed uint64, opts tms
 	}
 }
 
-func tmsrkxComputeNormals(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	scale := strength * float64(n) / 512.0
-	if scale < 0.8 {
-		scale = 0.8
-	}
+func tmsrkxComputeNormals(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := max(strength*float64(w)/512.0, 0.8)
+	scaleY := max(strength*float64(h)/512.0, 0.8)
 
-	for y := 0; y < n; y++ {
-		ym1 := tmsrkxMod(y-1, n)
-		yp1 := tmsrkxMod(y+1, n)
-		for x := 0; x < n; x++ {
-			xm1 := tmsrkxMod(x-1, n)
-			xp1 := tmsrkxMod(x+1, n)
+	for y := 0; y < h; y++ {
+		ym1 := tmsrkxMod(y-1, h)
+		yp1 := tmsrkxMod(y+1, h)
+		for x := 0; x < w; x++ {
+			xm1 := tmsrkxMod(x-1, w)
+			xp1 := tmsrkxMod(x+1, w)
 
-			tl := heightBuf[ym1*n+xm1]
-			tc := heightBuf[ym1*n+x]
-			tr := heightBuf[ym1*n+xp1]
-			ml := heightBuf[y*n+xm1]
-			mr := heightBuf[y*n+xp1]
-			bl := heightBuf[yp1*n+xm1]
-			bc := heightBuf[yp1*n+x]
-			br := heightBuf[yp1*n+xp1]
+			tl := heightBuf[ym1*w+xm1]
+			tc := heightBuf[ym1*w+x]
+			tr := heightBuf[ym1*w+xp1]
+			ml := heightBuf[y*w+xm1]
+			mr := heightBuf[y*w+xp1]
+			bl := heightBuf[yp1*w+xm1]
+			bc := heightBuf[yp1*w+x]
+			br := heightBuf[yp1*w+xp1]
 
 			dx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			dy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -dx * scale
-			ny := -dy * scale
+			nx := -dx * scaleX
+			ny := -dy * scaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -667,11 +673,13 @@ func tmsrkxComputeNormals(heightBuf []float64, n int, strength float64) *image.N
 	return img
 }
 
-func tmsrkxComputeAO(heightBuf, creviceBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
-	r1 := tmsrkxMaxInt(1, n/128)
-	r2 := tmsrkxMaxInt(2, n/48)
-	r3 := tmsrkxMaxInt(3, n/24)
+func tmsrkxComputeAO(heightBuf, creviceBuf []float64, w, h int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
+	// The occlusion radii are isotropic in pixels, so they follow the shorter side.
+	m := min(w, h)
+	r1 := tmsrkxMaxInt(1, m/128)
+	r2 := tmsrkxMaxInt(2, m/48)
+	r3 := tmsrkxMaxInt(3, m/24)
 	radii := [3]int{r1, r2, r3}
 	dirs := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
@@ -679,17 +687,17 @@ func tmsrkxComputeAO(heightBuf, creviceBuf []float64, n int) (*image.Gray, float
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			h0 := heightBuf[idx]
 			var occ float64
 			for _, rad := range radii {
 				var ringOcc float64
 				for _, d := range dirs {
-					sx := tmsrkxMod(x+d[0]*rad, n)
-					sy := tmsrkxMod(y+d[1]*rad, n)
-					dh := heightBuf[sy*n+sx] - h0
+					sx := tmsrkxMod(x+d[0]*rad, w)
+					sy := tmsrkxMod(y+d[1]*rad, h)
+					dh := heightBuf[sy*w+sx] - h0
 					if dh > 0 {
 						ringOcc += tmsrkxClamp(dh*2.6, 0, 1)
 					}
@@ -704,21 +712,21 @@ func tmsrkxComputeAO(heightBuf, creviceBuf []float64, n int) (*image.Gray, float
 			sumAO += ao
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
-func tmsrkxComputeSeamDiff(heightBuf []float64, n int) float64 {
-	if n < 2 {
+func tmsrkxComputeSeamDiff(heightBuf []float64, w, h int) float64 {
+	if w < 2 || h < 2 {
 		return 0
 	}
 	var sum float64
-	for y := 0; y < n; y++ {
-		sum += math.Abs(heightBuf[y*n] - heightBuf[y*n+(n-1)])
+	for y := 0; y < h; y++ {
+		sum += math.Abs(heightBuf[y*w] - heightBuf[y*w+(w-1)])
 	}
-	for x := 0; x < n; x++ {
-		sum += math.Abs(heightBuf[x] - heightBuf[(n-1)*n+x])
+	for x := 0; x < w; x++ {
+		sum += math.Abs(heightBuf[x] - heightBuf[(h-1)*w+x])
 	}
-	return sum / float64(2*n)
+	return sum / float64(w+h)
 }
 
 func tmsrkxFBM(u, v float64, px, py, octaves int, seed uint64) float64 {

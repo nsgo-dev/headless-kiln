@@ -38,7 +38,8 @@ var TexmudcrackCommand = &clikit.Command{
 type tmdckOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -52,7 +53,8 @@ type tmdckReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -96,7 +98,6 @@ func tmdckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -106,7 +107,7 @@ func tmdckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tmdckDefaultStyle, "mud-crack material `style` (baked, saltflat, damp)")
-	fs.IntVar(&size, "size", tmdckDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tmdckMinSize, tmdckMaxSize))
+	size := clikit.SizeVar(fs, tmdckDefaultSize, tmdckMinSize, tmdckMaxSize)
 	fs.IntVar(&repeat, "repeat", tmdckDefaultRepeat, fmt.Sprintf("periodic polygon plate `repeat` count per tile (%d..%d)", tmdckMinRepeat, tmdckMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", tmdckDefaultWear, fmt.Sprintf("desiccation, dust, erosion, and sub-crack `wear` intensity (%g..%g)", tmdckMinWear, tmdckMaxWear))
@@ -126,7 +127,7 @@ func tmdckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tmdckCheckIntRange("size", size, tmdckMinSize, tmdckMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tmdckCheckIntRange("repeat", repeat, tmdckMinRepeat, tmdckMaxRepeat); err != nil {
@@ -145,7 +146,8 @@ func tmdckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tmdckOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -163,7 +165,7 @@ func tmdckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -268,8 +270,8 @@ func tmdckWritePNG(path string, img image.Image) error {
 }
 
 func tmdckSynthesize(opts tmdckOptions) (*tmdckMaps, error) {
-	size := opts.Size
-	total := size * size
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tmdckRGB
@@ -287,7 +289,7 @@ func tmdckSynthesize(opts tmdckOptions) (*tmdckMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	rep := opts.Repeat
 	subRep := rep * 2
@@ -306,11 +308,11 @@ func tmdckSynthesize(opts tmdckOptions) (*tmdckMaps, error) {
 		crackCount int
 	)
 
-	for y := 0; y < size; y++ {
-		v := float64(y) / float64(size)
-		for x := 0; x < size; x++ {
-			u := float64(x) / float64(size)
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			// Periodic domain warp for organic jagged desiccation fractures.
 			wx := tmdckFBM(u, v, warpPeriod, 4, seedBase^0x11) - 0.5
@@ -500,10 +502,10 @@ func tmdckSynthesize(opts tmdckOptions) (*tmdckMaps, error) {
 		aoStrength = 1.4
 	}
 
-	normalImg := tmdckHeightToNormal(heightBuf, size, normalStrength)
-	roughImg := tmdckScalarToGray(roughBuf, size)
-	heightImg := tmdckScalarToGray(heightBuf, size)
-	aoImg, meanAO := tmdckBuildAO(heightBuf, aoBiasBuf, size, aoStrength)
+	normalImg := tmdckHeightToNormal(heightBuf, w, h, normalStrength)
+	roughImg := tmdckScalarToGray(roughBuf, w, h)
+	heightImg := tmdckScalarToGray(heightBuf, w, h)
+	aoImg, meanAO := tmdckBuildAO(heightBuf, aoBiasBuf, w, h, aoStrength)
 
 	invN := 1.0 / float64(total)
 	meanLuma := sumLuma * invN
@@ -511,10 +513,10 @@ func tmdckSynthesize(opts tmdckOptions) (*tmdckMaps, error) {
 	if variance < 0 {
 		variance = 0
 	}
-	seamDiff := tmdckSeamlessEdgeDiff(heightBuf, size)
+	seamDiff := tmdckSeamlessEdgeDiff(heightBuf, w, h)
 
 	repStats := tmdckReport{
-		Size:             size,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -527,6 +529,10 @@ func tmdckSynthesize(opts tmdckOptions) (*tmdckMaps, error) {
 		MeanAO:           tmdckRound4(meanAO),
 		CrackFraction:    tmdckRound4(float64(crackCount) * invN),
 		SeamlessEdgeDiff: tmdckRound4(seamDiff),
+	}
+
+	if w == h {
+		repStats.Size = w
 	}
 
 	return &tmdckMaps{
@@ -684,21 +690,20 @@ func tmdckValueNoise(u, v float64, period int, seed uint64) float64 {
 	return tmdckLerp(nx0, nx1, sy)
 }
 
-func tmdckHeightToNormal(h []float64, size int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	scale := strength * float64(size) / 256.0
-	if scale < 0.5 {
-		scale = 0.5
-	}
+func tmdckHeightToNormal(h []float64, width, height int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := max(strength*float64(width)/256.0, 0.5)
+	scaleY := max(strength*float64(height)/256.0, 0.5)
 
 	at := func(x, y int) float64 {
-		wx := tmdckMod(x, size)
-		wy := tmdckMod(y, size)
-		return h[wy*size+wx]
+		wx := tmdckMod(x, width)
+		wy := tmdckMod(y, height)
+		return h[wy*width+wx]
 	}
 
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
 			tl := at(x-1, y-1)
 			t := at(x, y-1)
 			tr := at(x+1, y-1)
@@ -711,8 +716,8 @@ func tmdckHeightToNormal(h []float64, size int, strength float64) *image.NRGBA {
 			dx := (tr + 2*r + br) - (tl + 2*l + bl)
 			dy := (bl + 2*b + br) - (tl + 2*t + tr)
 
-			nx := -dx * scale * 0.25
-			ny := -dy * scale * 0.25
+			nx := -dx * scaleX * 0.25
+			ny := -dy * scaleY * 0.25
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -729,20 +734,20 @@ func tmdckHeightToNormal(h []float64, size int, strength float64) *image.NRGBA {
 	return img
 }
 
-func tmdckBuildAO(h, bias []float64, size int, strength float64) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+func tmdckBuildAO(h, bias []float64, width, height int, strength float64) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	radii := []int{1, 2, 4}
 	var sumAO float64
 
 	at := func(x, y int) float64 {
-		wx := tmdckMod(x, size)
-		wy := tmdckMod(y, size)
-		return h[wy*size+wx]
+		wx := tmdckMod(x, width)
+		wy := tmdckMod(y, height)
+		return h[wy*width+wx]
 	}
 
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			idx := y*width + x
 			center := h[idx]
 			var occ float64
 			for _, rad := range radii {
@@ -762,14 +767,14 @@ func tmdckBuildAO(h, bias []float64, size int, strength float64) (*image.NRGBA, 
 			img.Pix[off+3] = 255
 		}
 	}
-	return img, sumAO / float64(size*size)
+	return img, sumAO / float64(width*height)
 }
 
-func tmdckScalarToGray(buf []float64, size int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			b := tmdckToByte(buf[y*size+x])
+func tmdckScalarToGray(buf []float64, width, height int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			b := tmdckToByte(buf[y*width+x])
 			off := img.PixOffset(x, y)
 			img.Pix[off+0] = b
 			img.Pix[off+1] = b
@@ -780,15 +785,15 @@ func tmdckScalarToGray(buf []float64, size int) *image.NRGBA {
 	return img
 }
 
-func tmdckSeamlessEdgeDiff(h []float64, size int) float64 {
+func tmdckSeamlessEdgeDiff(h []float64, width, height int) float64 {
 	var sum float64
-	for y := 0; y < size; y++ {
-		sum += math.Abs(h[y*size] - h[y*size+(size-1)])
+	for y := 0; y < height; y++ {
+		sum += math.Abs(h[y*width] - h[y*width+(width-1)])
 	}
-	for x := 0; x < size; x++ {
-		sum += math.Abs(h[x] - h[(size-1)*size+x])
+	for x := 0; x < width; x++ {
+		sum += math.Abs(h[x] - h[(height-1)*width+x])
 	}
-	return sum / float64(2*size)
+	return sum / float64(width+height)
 }
 
 func tmdckMix64(z uint64) uint64 {

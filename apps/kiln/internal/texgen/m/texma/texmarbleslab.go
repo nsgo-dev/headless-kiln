@@ -49,7 +49,8 @@ type tmrbsTintSpec struct {
 }
 
 type tmrbsOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   tmrbsTintSpec
@@ -73,7 +74,8 @@ type tmrbsResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -118,7 +120,6 @@ func tmrbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tintStr   string
 		wear      float64
@@ -128,7 +129,7 @@ func tmrbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tmrbsDefaultStyle, "marble slab `style` ("+strings.Join(tmrbsStyles, ", ")+")")
-	fs.IntVar(&size, "size", tmrbsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmrbsMinSize, tmrbsMaxSize))
+	size := clikit.SizeVar(fs, tmrbsDefaultSize, tmrbsMinSize, tmrbsMaxSize)
 	fs.IntVar(&repeat, "repeat", tmrbsDefaultRepeat, fmt.Sprintf("slab tile `repeats` per edge (%d..%d)", tmrbsMinRepeat, tmrbsMaxRepeat))
 	fs.StringVar(&tintStr, "tint", tmrbsDefaultTint, "mineral color `tint` ("+strings.Join(tmrbsTints, ", ")+", or #RRGGBB)")
 	fs.Float64Var(&wear, "wear", tmrbsDefaultWear, "surface acid-etching and scuff `wear` roughness intensity (0..1)")
@@ -154,8 +155,8 @@ func tmrbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("%v", err)
 		}
 
-		if size < tmrbsMinSize || size > tmrbsMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tmrbsMinSize, tmrbsMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tmrbsMinRepeat || repeat > tmrbsMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tmrbsMinRepeat, tmrbsMaxRepeat, repeat)
@@ -165,7 +166,8 @@ func tmrbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tmrbsOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tintSpec,
@@ -200,7 +202,7 @@ func tmrbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint.name,
@@ -211,9 +213,12 @@ func tmrbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           maps.MeanAO,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint.name, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint.name, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -313,9 +318,9 @@ func tmrbsWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tmrbsSynthesize(opts tmrbsOptions) tmrbsMaps {
-	n := opts.Size
-	total := n * n
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	total := w * h
+	rect := image.Rect(0, 0, w, h)
 
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
@@ -328,17 +333,18 @@ func tmrbsSynthesize(opts tmrbsOptions) tmrbsMaps {
 	albedoLuma := make([]float64, total)
 
 	seed := uint64(opts.Seed) ^ 0x9e3779b97f4a7c15
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tmrbsEvalSurface(u, v, opts, seed)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 			cavities[idx] = s.cavity
 
@@ -377,35 +383,35 @@ func tmrbsSynthesize(opts tmrbsOptions) tmrbsMaps {
 		aoStrength = 1.45
 	}
 
-	gradScale := normalStrength * (float64(n) / 256.0)
-	if gradScale < 0.9 {
-		gradScale = 0.9
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/256.0), 0.9)
+	gradScaleY := max(normalStrength*(float64(h)/256.0), 0.9)
 
-	aoR1 := tmrbsMaxInt(1, n/64)
-	aoR2 := tmrbsMaxInt(2, n/24)
+	// The occlusion radii are isotropic in pixels, so they follow the shorter side.
+	aoR1 := tmrbsMaxInt(1, min(w, h)/64)
+	aoR2 := tmrbsMaxInt(2, min(w, h)/24)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			// OpenGL tangent-space convention: +X right, +Y up, +Z out.
 			nx := -dx
@@ -423,8 +429,8 @@ func tmrbsSynthesize(opts tmrbsOptions) tmrbsMaps {
 				A: 255,
 			})
 
-			occ := tmrbsSampleAO(heights, n, x, y, hC, aoR1)*0.6 +
-				tmrbsSampleAO(heights, n, x, y, hC, aoR2)*0.4
+			occ := tmrbsSampleAO(heights, w, h, x, y, hC, aoR1)*0.6 +
+				tmrbsSampleAO(heights, w, h, x, y, hC, aoR2)*0.4
 			aoVal := tmrbsClamp01(1.0 - occ*aoStrength - cavities[idx]*0.52)
 			ao8 := tmrbsToByte(aoVal)
 			aoImg.SetNRGBA(x, y, color.NRGBA{R: ao8, G: ao8, B: ao8, A: 255})
@@ -433,13 +439,13 @@ func tmrbsSynthesize(opts tmrbsOptions) tmrbsMaps {
 	}
 
 	var edgeDiff float64
-	for y := 0; y < n; y++ {
-		edgeDiff += math.Abs(albedoLuma[y*n] - albedoLuma[y*n+(n-1)])
+	for y := 0; y < h; y++ {
+		edgeDiff += math.Abs(albedoLuma[y*w] - albedoLuma[y*w+(w-1)])
 	}
-	for x := 0; x < n; x++ {
-		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(n-1)*n+x])
+	for x := 0; x < w; x++ {
+		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(h-1)*w+x])
 	}
-	edgeDiff /= float64(2 * n)
+	edgeDiff /= float64(w + h)
 
 	invTotal := 1.0 / float64(total)
 	return tmrbsMaps{
@@ -455,16 +461,16 @@ func tmrbsSynthesize(opts tmrbsOptions) tmrbsMaps {
 	}
 }
 
-func tmrbsSampleAO(heights []float64, n, x, y int, centerH float64, r int) float64 {
+func tmrbsSampleAO(heights []float64, w, h, x, y int, centerH float64, r int) float64 {
 	var acc float64
 	offsets := [8][2]int{
 		{-r, 0}, {r, 0}, {0, -r}, {0, r},
 		{-r, -r}, {r, -r}, {-r, r}, {r, r},
 	}
 	for _, off := range offsets {
-		sx := ((x+off[0])%n + n) % n
-		sy := ((y+off[1])%n + n) % n
-		diff := heights[sy*n+sx] - centerH
+		sx := ((x+off[0])%w + w) % w
+		sy := ((y+off[1])%h + h) % h
+		diff := heights[sy*w+sx] - centerH
 		if diff > 0 {
 			acc += diff
 		}

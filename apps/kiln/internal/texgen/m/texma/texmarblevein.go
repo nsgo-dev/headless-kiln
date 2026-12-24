@@ -72,7 +72,8 @@ type tmrbvStyleSpec struct {
 
 type tmrbvOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	TintRGB *tmrbvRGB
@@ -97,7 +98,8 @@ type tmrbvReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -139,7 +141,6 @@ func tmrbvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out      string
 		styleStr string
-		size     int
 		repeat   int
 		tint     string
 		wear     float64
@@ -149,7 +150,7 @@ func tmrbvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output directory for seamless veined marble PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&styleStr, "style", tmrbvDefaultStyle, "marble stone `style` ("+strings.Join(tmrbvValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tmrbvDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tmrbvMinSize, tmrbvMaxSize))
+	size := clikit.SizeVar(fs, tmrbvDefaultSize, tmrbvMinSize, tmrbvMaxSize)
 	fs.IntVar(&repeat, "repeat", tmrbvDefaultRepeat, fmt.Sprintf("vein pattern tile `repeat` frequency (%d..%d)", tmrbvMinRepeat, tmrbvMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional base stone `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tmrbvDefaultWear, fmt.Sprintf("surface polish wear, micro-etching, and fissure `wear` (%g..%g)", tmrbvMinWear, tmrbvMaxWear))
@@ -169,7 +170,7 @@ func tmrbvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tmrbvCheckIntRange("size", size, tmrbvMinSize, tmrbvMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tmrbvCheckIntRange("repeat", repeat, tmrbvMinRepeat, tmrbvMaxRepeat); err != nil {
@@ -192,7 +193,8 @@ func tmrbvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tmrbvOptions{
 			Style:   spec.name,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    tintCanon,
 			TintRGB: tintRGB,
@@ -230,7 +232,7 @@ func tmrbvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.AO,
 			Height:           paths.Height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -242,13 +244,17 @@ func tmrbvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SeamlessEdgeDiff: tmrbvRound4(maps.seamDiff),
 		}
 
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
+
 		doc := tmrbvResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texmarblevein"},
 			tmrbvReport: report,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, veins=%.4f, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Style, report.Repeat,
+				report.Output, opts.Width, opts.Height, report.Style, report.Repeat,
 				report.Wear, report.Seed, report.VeinCoverage,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -356,24 +362,25 @@ func tmrbvResolvePaths(out string) (tmrbvOutputPaths, error) {
 }
 
 func tmrbvSynthesize(opts tmrbvOptions, spec tmrbvStyleSpec) tmrbvMaps {
-	n := opts.Size
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	w, h := opts.Width, opts.Height
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
-	heightBuf := make([]float64, n*n)
-	creviceBuf := make([]float64, n*n)
+	heightBuf := make([]float64, w*h)
+	creviceBuf := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumVein float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		rowOff := y * n
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		rowOff := y * w
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tmrbvEvalSample(u, v, opts, spec)
 
 			idx := rowOff + x
@@ -398,31 +405,30 @@ func tmrbvSynthesize(opts tmrbvOptions, spec tmrbvStyleSpec) tmrbvMaps {
 	}
 
 	// Build seamless tangent-space normal map via periodic 3x3 Sobel filter on heightBuf.
-	normalScale := spec.normalStrength * (1.0 + 0.45*opts.Wear) * (float64(n) / 512.0)
-	if normalScale < 0.8 {
-		normalScale = 0.8
-	}
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normalScaleX := max(spec.normalStrength*(1.0+0.45*opts.Wear)*(float64(w)/512.0), 0.8)
+	normalScaleY := max(spec.normalStrength*(1.0+0.45*opts.Wear)*(float64(h)/512.0), 0.8)
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			hTL := heightBuf[ym*n+xm]
-			hT := heightBuf[ym*n+x]
-			hTR := heightBuf[ym*n+xp]
-			hL := heightBuf[y*n+xm]
-			hR := heightBuf[y*n+xp]
-			hBL := heightBuf[yp*n+xm]
-			hB := heightBuf[yp*n+x]
-			hBR := heightBuf[yp*n+xp]
+			hTL := heightBuf[ym*w+xm]
+			hT := heightBuf[ym*w+x]
+			hTR := heightBuf[ym*w+xp]
+			hL := heightBuf[y*w+xm]
+			hR := heightBuf[y*w+xp]
+			hBL := heightBuf[yp*w+xm]
+			hB := heightBuf[yp*w+x]
+			hBR := heightBuf[yp*w+xp]
 
 			dx := (hTR + 2.0*hR + hBR - (hTL + 2.0*hL + hBL)) * 0.25
 			dy := (hBL + 2.0*hB + hBR - (hTL + 2.0*hT + hTR)) * 0.25
 
-			nx := -dx * normalScale
-			ny := -dy * normalScale
+			nx := -dx * normalScaleX
+			ny := -dy * normalScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -441,17 +447,17 @@ func tmrbvSynthesize(opts tmrbvOptions, spec tmrbvStyleSpec) tmrbvMaps {
 	// Build seamless ambient occlusion map from multi-ring periodic height cavities and vein grooves.
 	aoRadii := []int{1, 2, 4}
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		rowOff := y * n
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		rowOff := y * w
+		for x := 0; x < w; x++ {
 			hCenter := heightBuf[rowOff+x]
 			var occ float64
 			for _, rad := range aoRadii {
 				var ringAvg float64
 				for _, dir := range [][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}} {
-					sx := (x + dir[0]*rad + n) % n
-					sy := (y + dir[1]*rad + n) % n
-					ringAvg += heightBuf[sy*n+sx]
+					sx := (x + dir[0]*rad + w) % w
+					sy := (y + dir[1]*rad + h) % h
+					ringAvg += heightBuf[sy*w+sx]
 				}
 				ringAvg /= 8.0
 				if ringAvg > hCenter {
@@ -466,7 +472,7 @@ func tmrbvSynthesize(opts tmrbvOptions, spec tmrbvStyleSpec) tmrbvMaps {
 		}
 	}
 
-	totalPix := float64(n * n)
+	totalPix := float64(w * h)
 	return tmrbvMaps{
 		albedo:       albedoImg,
 		normal:       normalImg,

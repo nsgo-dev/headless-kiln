@@ -192,7 +192,8 @@ func TestTexMossRockDeterministicAndSeamless(t *testing.T) {
 		}
 		opts := tmsrkxOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 3,
 			Wear:   0.55,
 			Seed:   123,
@@ -223,8 +224,8 @@ func TestTexMossRockWearAndTintVariations(t *testing.T) {
 		if err != nil {
 			t.Fatalf("resolve %s: %v", style, err)
 		}
-		low := tmsrkxSynthesize(tmsrkxOptions{Style: style, Size: 64, Repeat: 3, Wear: 0.15, Seed: 77}, spec)
-		high := tmsrkxSynthesize(tmsrkxOptions{Style: style, Size: 64, Repeat: 3, Wear: 0.85, Seed: 77}, spec)
+		low := tmsrkxSynthesize(tmsrkxOptions{Style: style, Width: 64, Height: 64, Repeat: 3, Wear: 0.15, Seed: 77}, spec)
+		high := tmsrkxSynthesize(tmsrkxOptions{Style: style, Width: 64, Height: 64, Repeat: 3, Wear: 0.85, Seed: 77}, spec)
 		if high.organicCoverage <= low.organicCoverage+0.15 {
 			t.Fatalf("style=%s expected high wear organicCoverage (%.4f) > low wear (%.4f) + 0.15", style, high.organicCoverage, low.organicCoverage)
 		}

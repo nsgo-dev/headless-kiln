@@ -221,7 +221,8 @@ func TestTexMossyStoneSeamlessTiling(t *testing.T) {
 	for _, style := range tmsstStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tmsstOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 3, // Odd repeat verifies running-bond and Voronoi wrap seamlessly.
 				Tint:   "jungle",
@@ -265,7 +266,8 @@ func TestTexMossyStoneDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tmsstStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tmsstOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "granite",
@@ -304,7 +306,8 @@ func TestTexMossyStoneDeterminismAndSeedVariation(t *testing.T) {
 func TestTexMossyStoneTintsAndWearOvergrowth(t *testing.T) {
 	for _, tint := range tmsstTints {
 		m := tmsstSynthesize(tmsstOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "temple",
 			Repeat: 4,
 			Tint:   tint,
@@ -316,8 +319,8 @@ func TestTexMossyStoneTintsAndWearOvergrowth(t *testing.T) {
 		}
 	}
 
-	lowWear := tmsstSynthesize(tmsstOptions{Size: 48, Style: "temple", Repeat: 4, Tint: "jungle", Wear: 0.0, Seed: 42})
-	highWear := tmsstSynthesize(tmsstOptions{Size: 48, Style: "temple", Repeat: 4, Tint: "jungle", Wear: 0.9, Seed: 42})
+	lowWear := tmsstSynthesize(tmsstOptions{Width: 48, Height: 48, Style: "temple", Repeat: 4, Tint: "jungle", Wear: 0.0, Seed: 42})
+	highWear := tmsstSynthesize(tmsstOptions{Width: 48, Height: 48, Style: "temple", Repeat: 4, Tint: "jungle", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change temple albedo")
 	}

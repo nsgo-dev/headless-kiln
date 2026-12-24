@@ -234,7 +234,8 @@ func TestTexMarbleSlabSeamlessTiling(t *testing.T) {
 		for _, rep := range []int{3, 4} {
 			t.Run(style, func(t *testing.T) {
 				opts := tmrbsOptions{
-					Size:   96,
+					Width:  96,
+					Height: 96,
 					Style:  style,
 					Repeat: rep,
 					Tint:   tmrbsTintSpec{name: "natural"},
@@ -283,7 +284,8 @@ func TestTexMarbleSlabDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tmrbsStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tmrbsOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   tmrbsTintSpec{name: "natural"},
@@ -327,7 +329,8 @@ func TestTexMarbleSlabTintsAndWear(t *testing.T) {
 			t.Fatalf("parse tint %q: %v", tintStr, err)
 		}
 		m := tmrbsSynthesize(tmrbsOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "carrara",
 			Repeat: 2,
 			Tint:   tintSpec,
@@ -341,7 +344,8 @@ func TestTexMarbleSlabTintsAndWear(t *testing.T) {
 
 	for _, style := range tmrbsStyles {
 		lowWear := tmrbsSynthesize(tmrbsOptions{
-			Size:   48,
+			Width:  48,
+			Height: 48,
 			Style:  style,
 			Repeat: 4,
 			Tint:   tmrbsTintSpec{name: "natural"},
@@ -349,7 +353,8 @@ func TestTexMarbleSlabTintsAndWear(t *testing.T) {
 			Seed:   42,
 		})
 		highWear := tmrbsSynthesize(tmrbsOptions{
-			Size:   48,
+			Width:  48,
+			Height: 48,
 			Style:  style,
 			Repeat: 4,
 			Tint:   tmrbsTintSpec{name: "natural"},
