@@ -179,7 +179,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	if err == nil {
 		rep.EdgeMarks, rep.Seams = bi.edgeMarks()
 		rep.World = bi.world()
-		rep.Stage = bi.stage(rep.World)
+		rep.Stage = bi.stage(rep.World, len(rep.ActiveClips) > 0)
 		rep.Render = &rep.Stage.Render
 	}
 	return b, anims, rep, bi, err

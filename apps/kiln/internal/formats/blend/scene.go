@@ -1233,6 +1233,13 @@ type Staging struct {
 	DistanceModel string
 	// MistPass says a view layer renders the mist pass, which is where the world's mist settings show.
 	MistPass bool
+	// MotionBlur says the scene renders with motion blur, its shutter open for Shutter frames; Freestyle that a view layer it renders draws Freestyle lines.
+	MotionBlur bool
+	Shutter    float64
+	Freestyle  bool
+	// Compositor names the compositor node group the scene's renders go through, empty when it composites nothing or is off; Strips counts the strips of its video sequencer, which make its renders in place of the 3D scene when it has any and is on.
+	Compositor string
+	Strips     int
 }
 
 // Mist is a world's mist pass settings: where it starts and how deep it reaches, in Blender units, its falloff (quadratic, linear or inverse_quadratic) and its minimum intensity.
@@ -1314,6 +1321,19 @@ const (
 	speakerMuted     = 1 << 1
 )
 
+// The render settings bits this reader takes, found by toggling each bpy property and comparing the saved files' bytes rather than from Blender's source: motion blur and Freestyle in RenderData.mode, the compositor and the video sequencer in its scemode, and a view layer's own render and Freestyle switches in ViewLayer.flag.
+const (
+	renderMotionBlur = 1 << 14
+	renderFreestyle  = 1 << 25
+	renderCompositor = 1 << 6
+	renderSequencer  = 1 << 0
+	layerRenders     = 1 << 0
+	layerFreestyle   = 1 << 2
+)
+
+// passThrough are the compositor nodes that leave a render as it is when nothing else is in their node group: they read it, write it out or only arrange the others.
+var passThrough = map[string]bool{"CompositorNodeRLayers": true, "NodeGroupOutput": true, "CompositorNodeComposite": true, "CompositorNodeViewer": true, "NodeFrame": true, "NodeReroute": true}
+
 // Staging returns what the scene sets up around its objects, with Blender's defaults for a file without a scene.
 func (s *Scene) Staging() Staging {
 	st := Staging{ResolutionX: 1920, ResolutionY: 1080, PixelAspectX: 1, PixelAspectY: 1, ViewTransform: "Standard", Look: "None", Gamma: 1, Display: "sRGB", UnitScale: 1, DistanceModel: "inverse_clamped"}
@@ -1350,8 +1370,96 @@ func (s *Scene) Staging() Staging {
 		if vl.Int("passflag")&passMist != 0 {
 			st.MistPass = true
 		}
+		if rd.Int("mode")&renderFreestyle != 0 && vl.Int("flag")&(layerRenders|layerFreestyle) == layerRenders|layerFreestyle {
+			st.Freestyle = true
+		}
+	}
+	if rd.Int("mode")&renderMotionBlur != 0 {
+		st.MotionBlur, st.Shutter = true, rd.Float("blurfac")
+	}
+	if rd.Int("scemode")&renderCompositor != 0 {
+		// Blender 5.0 composites through a node group of its own; earlier files keep their tree in the scene and switch it on with use_nodes.
+		tree := v.Get("compositing_node_group")
+		if !v.Has("compositing_node_group") && v.Int("use_nodes") != 0 {
+			tree = v.Get("nodetree")
+		}
+		for _, n := range tree.List("nodes") {
+			if !passThrough[n.String("idname")] {
+				st.Compositor = tree.IDName()
+				if st.Compositor == "" {
+					st.Compositor = "Compositing"
+				}
+				break
+			}
+		}
+	}
+	if rd.Int("scemode")&renderSequencer != 0 {
+		st.Strips = len(v.Get("ed").List("seqbase"))
 	}
 	return st
+}
+
+// The bits of an object's Cycles visibility (Object.restrictflag) and of a view layer's collection settings (LayerCollection.flag) this reader takes, found by toggling each bpy property (Object.visible_camera and the like, is_holdout, is_shadow_catcher; LayerCollection.holdout and indirect_only) and comparing the saved files' bytes rather than from Blender's source.
+const (
+	obHideCamera        = 1 << 3
+	obHideDiffuse       = 1 << 4
+	obHideGlossy        = 1 << 5
+	obHideTransmission  = 1 << 6
+	obHideVolumeScatter = 1 << 7
+	obHideShadow        = 1 << 8
+	obHoldout           = 1 << 9
+	obShadowCatcher     = 1 << 10
+	layerExclude        = 1 << 4
+	layerHoldout        = 1 << 5
+	layerIndirectOnly   = 1 << 6
+)
+
+// RayVisibility is how an object shows in Cycles' renders: whether camera, diffuse, glossy, transmission, volume scatter and shadow rays see it, and whether it is a holdout, cut out of the picture, or a shadow catcher, which keeps only the shadows on it.
+type RayVisibility struct {
+	Camera, Diffuse, Glossy, Transmission, VolumeScatter, Shadow bool
+	Holdout, ShadowCatcher                                       bool
+}
+
+// RayVisibility returns how the object's own settings show it in Cycles' renders; Scene.LayerCollections gives the holdouts its collections add.
+func (o *Object) RayVisibility() RayVisibility {
+	f := o.Value.Int("restrictflag")
+	return RayVisibility{
+		Camera: f&obHideCamera == 0, Diffuse: f&obHideDiffuse == 0, Glossy: f&obHideGlossy == 0,
+		Transmission: f&obHideTransmission == 0, VolumeScatter: f&obHideVolumeScatter == 0, Shadow: f&obHideShadow == 0,
+		Holdout: f&obHoldout != 0, ShadowCatcher: f&obShadowCatcher != 0,
+	}
+}
+
+// LayerCollections returns what the scene's active view layer sets on its collections for renders: the objects that collections set to Holdout hold directly, which Cycles cuts out of the picture as it does a holdout object (as rendering a child collection of a holdout one shows, it does not cut out theirs), and the names of the collections set to Indirect Only. Collections the view layer excludes are skipped.
+func (s *Scene) LayerCollections() (holdout map[*Object]bool, indirect []string) {
+	var walk func(lcs []Value)
+	walk = func(lcs []Value) {
+		for _, lc := range lcs {
+			flag := lc.Int("flag")
+			if flag&layerExclude != 0 {
+				continue
+			}
+			col := lc.Get("collection")
+			if flag&layerHoldout != 0 && s.object != nil {
+				for _, co := range col.List("gobject") {
+					if o := s.Object(co.Get("ob")); o != nil {
+						if holdout == nil {
+							holdout = map[*Object]bool{}
+						}
+						holdout[o] = true
+					}
+				}
+			}
+			if flag&layerIndirectOnly != 0 {
+				indirect = append(indirect, col.IDName())
+			}
+			walk(lc.List("layer_collections"))
+		}
+	}
+	if s.viewLayer.Valid() {
+		walk(s.viewLayer.List("layer_collections"))
+	}
+	return holdout, indirect
 }
 
 // contextViewLayer is the view layer Blender makes active when it loads f: the one the first window showing scene shows, or, in a file saved without windows, scene's first, whether or not it renders.

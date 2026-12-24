@@ -1,0 +1,168 @@
+{
+ "collections": {
+  "Bounce": {
+   "holdout": false,
+   "indirect_only": true,
+   "objects": [
+    "Bounced"
+   ]
+  },
+  "Masked": {
+   "holdout": true,
+   "indirect_only": false,
+   "objects": [
+    "InMasked"
+   ]
+  }
+ },
+ "objects": {
+  "Both": {
+   "is_holdout": true,
+   "is_shadow_catcher": true,
+   "parent": null,
+   "type": "MESH",
+   "visible_camera": true,
+   "visible_diffuse": true,
+   "visible_glossy": true,
+   "visible_shadow": true,
+   "visible_transmission": true,
+   "visible_volume_scatter": true
+  },
+  "Bounced": {
+   "is_holdout": false,
+   "is_shadow_catcher": false,
+   "parent": null,
+   "type": "MESH",
+   "visible_camera": true,
+   "visible_diffuse": true,
+   "visible_glossy": true,
+   "visible_shadow": true,
+   "visible_transmission": true,
+   "visible_volume_scatter": true
+  },
+  "Catcher": {
+   "is_holdout": false,
+   "is_shadow_catcher": true,
+   "parent": null,
+   "type": "MESH",
+   "visible_camera": true,
+   "visible_diffuse": true,
+   "visible_glossy": true,
+   "visible_shadow": true,
+   "visible_transmission": true,
+   "visible_volume_scatter": true
+  },
+  "Child": {
+   "is_holdout": true,
+   "is_shadow_catcher": false,
+   "parent": "Parent",
+   "type": "MESH",
+   "visible_camera": true,
+   "visible_diffuse": true,
+   "visible_glossy": true,
+   "visible_shadow": true,
+   "visible_transmission": true,
+   "visible_volume_scatter": true
+  },
+  "Cutout": {
+   "is_holdout": true,
+   "is_shadow_catcher": false,
+   "parent": null,
+   "type": "MESH",
+   "visible_camera": true,
+   "visible_diffuse": true,
+   "visible_glossy": true,
+   "visible_shadow": true,
+   "visible_transmission": true,
+   "visible_volume_scatter": true
+  },
+  "Ghost": {
+   "is_holdout": false,
+   "is_shadow_catcher": false,
+   "parent": null,
+   "type": "MESH",
+   "visible_camera": false,
+   "visible_diffuse": true,
+   "visible_glossy": false,
+   "visible_shadow": false,
+   "visible_transmission": true,
+   "visible_volume_scatter": false
+  },
+  "InMasked": {
+   "is_holdout": false,
+   "is_shadow_catcher": false,
+   "parent": null,
+   "type": "MESH",
+   "visible_camera": true,
+   "visible_diffuse": true,
+   "visible_glossy": true,
+   "visible_shadow": true,
+   "visible_transmission": true,
+   "visible_volume_scatter": true
+  },
+  "Lamp": {
+   "is_holdout": false,
+   "is_shadow_catcher": true,
+   "parent": null,
+   "type": "LIGHT",
+   "visible_camera": false,
+   "visible_diffuse": false,
+   "visible_glossy": true,
+   "visible_shadow": true,
+   "visible_transmission": true,
+   "visible_volume_scatter": true
+  },
+  "Mover": {
+   "is_holdout": true,
+   "is_shadow_catcher": false,
+   "parent": null,
+   "type": "MESH",
+   "visible_camera": true,
+   "visible_diffuse": true,
+   "visible_glossy": true,
+   "visible_shadow": true,
+   "visible_transmission": true,
+   "visible_volume_scatter": true
+  },
+  "Parent": {
+   "is_holdout": false,
+   "is_shadow_catcher": false,
+   "parent": null,
+   "type": "MESH",
+   "visible_camera": true,
+   "visible_diffuse": true,
+   "visible_glossy": true,
+   "visible_shadow": true,
+   "visible_transmission": true,
+   "visible_volume_scatter": true
+  },
+  "Plain": {
+   "is_holdout": false,
+   "is_shadow_catcher": false,
+   "parent": null,
+   "type": "MESH",
+   "visible_camera": true,
+   "visible_diffuse": true,
+   "visible_glossy": true,
+   "visible_shadow": true,
+   "visible_transmission": true,
+   "visible_volume_scatter": true
+  }
+ },
+ "scenes": {
+  "Animated": {
+   "compositor": null,
+   "motion_blur_shutter": 0.5,
+   "strips": 0,
+   "use_freestyle": false,
+   "use_motion_blur": false
+  },
+  "Flags": {
+   "compositor": "Glow",
+   "motion_blur_shutter": 0.699999988079071,
+   "strips": 2,
+   "use_freestyle": true,
+   "use_motion_blur": true
+  }
+ }
+}

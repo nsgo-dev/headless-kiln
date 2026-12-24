@@ -106,13 +106,7 @@ func (bi *blendImport) stageRigid(s *BlendStage, worlds map[*ixNode]polymesh.Mat
 		s.drop("rigid_body", bi.sc.Name, "the rigid body world is baked, and the simulation clip plays its cache, so the scene gives its bodies no physics")
 		return
 	}
-	if len(s.roots) == 0 {
-		for _, root := range bi.ix.roots {
-			if drawsBelow(root) {
-				s.roots = append(s.roots, stagedRoot{node: root.name, ix: root, m: conj(root.m)})
-			}
-		}
-	}
+	bi.splitRoots(s)
 	root := map[*blend.Object]int{}
 	for i, r := range s.roots {
 		for o, n := range bi.nodes {

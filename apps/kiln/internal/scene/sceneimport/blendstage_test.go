@@ -484,3 +484,147 @@ func TestBlendSpeakersAndProbesKeepTheirNodes(t *testing.T) {
 		}
 	}
 }
+
+// TestBlendStageRenderFlags stages testdata/renderflags_b52.blend (testdata/gen/make_renderflags_fixtures.py) and holds each root object of the model to the Cycles visibility Blender gives its object: a holdout, its own or its collection's, a shadow catcher, the kinds of ray that do not see it and a shadow it does not cast; and checks that the settings scene objects cannot take, the render settings NSGo Game has no counterpart for and, in the animated scene, the visibility it leaves the model whole for are reported.
+func TestBlendStageRenderFlags(t *testing.T) {
+	data, err := os.ReadFile("testdata/renderflags_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("testdata/renderflags_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var truth struct {
+		Objects map[string]struct {
+			Type         string  `json:"type"`
+			Parent       *string `json:"parent"`
+			Camera       bool    `json:"visible_camera"`
+			Diffuse      bool    `json:"visible_diffuse"`
+			Glossy       bool    `json:"visible_glossy"`
+			Transmission bool    `json:"visible_transmission"`
+			Shadow       bool    `json:"visible_shadow"`
+			Holdout      bool    `json:"is_holdout"`
+			Catcher      bool    `json:"is_shadow_catcher"`
+		} `json:"objects"`
+		Collections map[string]struct {
+			Holdout bool     `json:"holdout"`
+			Objects []string `json:"objects"`
+		} `json:"collections"`
+		Scenes map[string]struct {
+			MotionBlur bool    `json:"use_motion_blur"`
+			Shutter    float64 `json:"motion_blur_shutter"`
+			Freestyle  bool    `json:"use_freestyle"`
+			Compositor *string `json:"compositor"`
+			Strips     int     `json:"strips"`
+		} `json:"scenes"`
+	}
+	if err := json.Unmarshal(raw, &truth); err != nil {
+		t.Fatal(err)
+	}
+	_, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{BakeSize: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := rep.Stage
+	if !s.Stages() || !s.Split() {
+		t.Fatalf("the stage does not split the model for its objects' visibility: stages %v, split %v", s.Stages(), s.Split())
+	}
+	roots := map[string]sceneformat.ObjectDoc{}
+	for _, o := range s.ModelObjects("m.glb", 1, [3]float64{}, map[string]bool{}) {
+		roots[o.ModelNode] = o
+	}
+	inHoldout := map[string]bool{}
+	for _, c := range truth.Collections {
+		for _, o := range c.Objects {
+			inHoldout[o] = inHoldout[o] || c.Holdout
+		}
+	}
+	checked := 0
+	for name, o := range truth.Objects {
+		if o.Type != "MESH" || o.Parent != nil || name == "Mover" {
+			continue
+		}
+		doc, ok := roots[name]
+		if !ok {
+			t.Errorf("no root object draws %s", name)
+			continue
+		}
+		checked++
+		holdout := o.Holdout || inHoldout[name]
+		if doc.Holdout != holdout || doc.ShadowCatcher != (o.Catcher && !holdout) {
+			t.Errorf("%s: holdout %v, shadow catcher %v; Blender's holdout %v, shadow catcher %v", name, doc.Holdout, doc.ShadowCatcher, holdout, o.Catcher)
+		}
+		if want := map[bool]sceneformat.CastShadowMode{true: "", false: sceneformat.CastShadowOff}[o.Shadow]; doc.CastShadow != want {
+			t.Errorf("%s: castShadow %q, want %q", name, doc.CastShadow, want)
+		}
+		rv := doc.RayVisibility
+		if all := o.Camera && o.Diffuse && o.Glossy && o.Transmission; all != (rv == nil) {
+			t.Errorf("%s: ray visibility %+v, Blender's camera %v, diffuse %v, glossy %v, transmission %v", name, rv, o.Camera, o.Diffuse, o.Glossy, o.Transmission)
+			continue
+		}
+		if rv == nil {
+			continue
+		}
+		for _, k := range []struct {
+			what string
+			got  *bool
+			seen bool
+		}{{"camera", rv.Camera, o.Camera}, {"diffuse", rv.Diffuse, o.Diffuse}, {"glossy", rv.Glossy, o.Glossy}, {"transmission", rv.Transmission, o.Transmission}} {
+			if hidden := k.got != nil && !*k.got; hidden == k.seen || k.got != nil && *k.got {
+				t.Errorf("%s: %s rays %v, Blender's %v", name, k.what, k.got, k.seen)
+			}
+		}
+	}
+	if checked != 8 {
+		t.Errorf("checked %d root objects, want 8", checked)
+	}
+	// Child is a holdout below Parent, which is not, and Parent's object draws them both.
+	if roots["Parent"].Holdout || !truth.Objects["Child"].Holdout {
+		t.Errorf("Parent is staged as a holdout, or Child is not one in the fixture")
+	}
+
+	sc := truth.Scenes["Flags"]
+	if !sc.MotionBlur || !sc.Freestyle || sc.Compositor == nil || sc.Strips != 2 {
+		t.Fatalf("fixture scene %+v", sc)
+	}
+	dropped := func(kind, target, part string) {
+		t.Helper()
+		if !slices.ContainsFunc(rep.Stage.Dropped, func(d Drop) bool {
+			return d.Kind == kind && d.Target == target && strings.Contains(d.Detail, part)
+		}) {
+			t.Errorf("no %s drop for %s saying %q in %+v", kind, target, part, rep.Stage.Dropped)
+		}
+	}
+	dropped("render", "Flags", "motion blur, the shutter open for 0.7 frames")
+	dropped("render", "Flags", "Freestyle")
+	dropped("render", *sc.Compositor, "compositor")
+	dropped("render", "Flags", "2 strips")
+	dropped("object_visibility", "Bounce", "Indirect Only")
+	dropped("object_visibility", "Lamp", "light's ray visibility")
+	dropped("object_visibility", "Both", "both a holdout and a shadow catcher")
+	dropped("object_visibility", "Ghost", "volume scatter")
+	dropped("object_visibility", "Child", "differ from Parent's")
+	for _, d := range rep.Stage.Dropped {
+		if d.Kind == "object_visibility" && (d.Target == "Plain" || d.Target == "Cutout" || d.Target == "Catcher" || d.Target == "InMasked") {
+			t.Errorf("staged object reported: %+v", d)
+		}
+	}
+
+	// The animated scene keeps its model whole, so that the cutscene plays its action, and reports its holdout.
+	if a := truth.Scenes["Animated"]; a.MotionBlur || a.Freestyle || a.Compositor != nil || a.Strips != 0 || !truth.Objects["Mover"].Holdout {
+		t.Fatalf("fixture scene Animated %+v", a)
+	}
+	_, _, arep, _, err := readBlend(data, fstest.MapFS{}, ".", BlendOptions{BakeSize: 8, scene: "Animated"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(arep.ActiveClips) == 0 || arep.Stage.Split() {
+		t.Errorf("Animated: active clips %+v, split %v", arep.ActiveClips, arep.Stage.Split())
+	}
+	rep = arep
+	dropped("object_visibility", "Mover", "stop its animation playing")
+	if slices.ContainsFunc(rep.Stage.Dropped, func(d Drop) bool { return d.Kind == "render" && d.Target == "Animated" }) {
+		t.Errorf("Animated reports render settings it does not use: %+v", rep.Stage.Dropped)
+	}
+}
