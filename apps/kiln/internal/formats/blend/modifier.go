@@ -5,6 +5,7 @@ package blend
 // Each evaluator takes the mesh the modifiers before it made and returns a new one, leaving its input as it was, and returns an error for a setting it does not cover so that the importer can report the modifier and go on without it.
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -41,8 +42,10 @@ const (
 	mirrorAxisX  = 8
 	mirrorGroups = 64
 	mirrorNoWeld = 128
-	mirrorBisect = 256 | 512 | 1024
 	mirrorUDIM   = 16384
+	// mirrorBisectX and mirrorBisectFlipX, shifted left by the axis, bisect along and flip the kept side of each axis' plane.
+	mirrorBisectX     = 256
+	mirrorBisectFlipX = 2048
 
 	// ArrayModifierData.offset_type
 	arrayConstant = 1
@@ -502,13 +505,10 @@ func (s mergeSets) roots() []int32 {
 	return out
 }
 
-// mirrorModifier mirrors the mesh across its object's X, Y and Z planes in turn, or those of the mirror object, each time adding a turned-over copy of what is there and merging each vertex with its own mirror image when they are within the merge distance.
+// mirrorModifier mirrors the mesh across its object's X, Y and Z planes in turn, or those of the mirror object, each time first cutting away what lies on the plane's negative side when that axis bisects (its positive side when it flips), then adding a turned-over copy of what is there and merging each vertex with its own mirror image when they are within the merge distance. Bisect applies only to the axes that mirror, as Blender's evaluated meshes show.
 func mirrorModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	v := md.Value
 	flag := v.Int("flag")
-	if flag&mirrorBisect != 0 {
-		return nil, errors.New("bisect is not evaluated")
-	}
 	if flag&mirrorUDIM != 0 {
 		return nil, errors.New("UDIM-aware UV mirroring is not evaluated")
 	}
@@ -527,6 +527,8 @@ func mirrorModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	}
 	// frame takes the object's space to the mirror's: the identity, or the mirror object's space seen from the object.
 	frame, back := Identity(), Identity()
+	// planes are the mirror planes bisect cuts along, in the object's space.
+	planes := [3]bisectPlane{{normal: [3]float64{1, 0, 0}}, {normal: [3]float64{0, 1, 0}}, {normal: [3]float64{0, 0, 1}}}
 	if mo := md.Objects["mirror_ob"]; mo != nil {
 		inv, ok := o.World.Inverse()
 		if !ok {
@@ -536,6 +538,7 @@ func mirrorModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		if frame, ok = back.Inverse(); !ok {
 			return nil, errors.New("the mirror object's transform cannot be inverted")
 		}
+		planes = mirrorPlanes(o.World, mo.World, back)
 	}
 	flipOffset, copyOffset := v.Floats("uv_offset"), v.Floats("uv_offset_copy")
 	uv := func(x [2]float32) [2]float32 {
@@ -558,11 +561,21 @@ func mirrorModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 			}
 		}
 	}
-	tol := v.Float("tolerance")
+	tol, cut := v.Float("tolerance"), v.Float("bisect_threshold")
+	// byteColours names the colour attributes stored as bytes, which bisect mixes in their sRGB bytes; the meshes join makes carry no generic attributes to tell them by.
+	byteColours := map[string]bool{}
+	for _, a := range m.Attributes {
+		if a.Type == "byte_color" {
+			byteColours[a.Name] = true
+		}
+	}
 	out := m
 	for a := range 3 {
 		if !axes[a] {
 			continue
+		}
+		if flag&(mirrorBisectX<<a) != 0 {
+			out = out.bisect(planes[a], cut, flag&(mirrorBisectFlipX<<a) != 0, byteColours)
 		}
 		s := Identity()
 		s[a*5] = -1
@@ -591,6 +604,443 @@ func mirrorModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		return m, nil
 	}
 	return out, nil
+}
+
+// bisectSource is where a vertex or corner of a bisected mesh takes its values from: element a's, or, for a cut, a's and b's mixed t of the way from a to b.
+type bisectSource struct {
+	a, b int32
+	t    float64
+}
+
+// bisectPlane is a plane through point, its distance function the dot product of normal with a point's offset from it: the distance along normal scaled by normal's length.
+type bisectPlane struct {
+	point, normal [3]float64
+}
+
+// mirrorPlanes returns the planes through the mirror object's origin, in the object's space, of the mirror object's axes, given the object's and mirror object's world transforms and the mirror's transform in the object's space. As Blender's evaluated meshes show it, the distance a vertex is held to the bisect threshold by is its distance from the plane in world space times the mirror object's scale along the axis, divided by the square of the object's largest scale; without a mirror object it is the plain distance in the object's space.
+func mirrorPlanes(world, mirror, back Mat4) [3]bisectPlane {
+	axis := func(m Mat4, i int) [3]float64 { return [3]float64{m[4*i], m[4*i+1], m[4*i+2]} }
+	var scale2 float64
+	for i := range 3 {
+		scale2 = max(scale2, dot3(axis(world, i), axis(world, i)))
+	}
+	var planes [3]bisectPlane
+	for a := range planes {
+		planes[a].point = [3]float64{back[12], back[13], back[14]}
+		for i := range 3 {
+			planes[a].normal[i] = dot3(axis(world, i), axis(mirror, a)) / scale2
+		}
+	}
+	return planes
+}
+
+// bisect cuts m along plane pl, keeping what lies on the side its normal points to, or the other side when flip is set; byteColours names the colour attributes stored as bytes. As Blender's evaluated meshes show it: a vertex whose distance from the plane, by pl's distance function, is under thr moves onto it along its normal and stays, and one further away on the other side goes, with its edges and faces. Each edge from a vertex kept off the plane to one that goes is cut where it crosses the plane, the cut vertices following the kept ones in the order of their edges, their weights, point colours and shape key positions mixed along the edge and their corners' UVs and colours along the face's side. A face across the plane keeps the parts of it on the kept side, closed along the plane: the cuts and vertices on the plane that bound the runs of corners kept, taken in their order along the plane, are joined in pairs, so a face crossing more than twice can keep several parts, or one with several sides on the plane. Each part starts at its earliest corner in the face, a cut counting at its side, and the parts follow their faces' order; Blender's own order of faces and of their first corners differs. The edges are Blender's in its order, on which the next axis' cuts depend: those kept whole and the halves of cut edges whose second vertex is kept, in the order of their edges, then the other kept halves, then the sides the parts close along the plane, face by face in the reverse of the order the edges, in turn, reach the faces to cut, an edge reaching its faces from the last.
+func (m *Mesh) bisect(pl bisectPlane, thr float64, flip bool, byteColours map[string]bool) *Mesh {
+	n := pl.normal
+	l2 := dot3(n, n)
+	if l2 == 0 {
+		return m
+	}
+	nv := len(m.Positions)
+	dist := make([]float64, nv)
+	side := make([]int8, nv)
+	for v := range m.Positions {
+		dist[v] = dot3(n, sub3(m.pos(int32(v)), pl.point))
+		switch {
+		case math.Abs(dist[v]) < thr:
+		case (dist[v] > 0) != flip:
+			side[v] = 1
+		default:
+			side[v] = -1
+		}
+	}
+	// snap moves vertices on the plane onto it.
+	snap := [3]float64{n[0] / l2, n[1] / l2, n[2] / l2}
+	crosses := func(u, w int32) bool { return side[u]*side[w] < 0 }
+	index := make([]int32, nv)
+	var verts []bisectSource
+	for v := range nv {
+		index[v] = -1
+		if side[v] >= 0 {
+			index[v] = int32(len(verts))
+			verts = append(verts, bisectSource{int32(v), int32(v), 0})
+		}
+	}
+	cuts := map[[2]int32]int32{}
+	// cutOf returns the vertex cut from the edge from u to w, adding it the first time, and how far along the edge it is.
+	cutOf := func(u, w int32) (int32, float64) {
+		t := dist[u] / (dist[u] - dist[w])
+		k := edgeKey(u, w)
+		i, ok := cuts[k]
+		if !ok {
+			i = int32(len(verts))
+			cuts[k] = i
+			verts = append(verts, bisectSource{u, w, t})
+		}
+		return i, t
+	}
+	edges := m.Edges
+	if edges == nil {
+		edges = m.faceEdges()
+	}
+	for _, e := range edges {
+		if crosses(e[0], e[1]) {
+			cutOf(e[0], e[1])
+		}
+	}
+	out := m.shell()
+	// item is one corner of a face, or a cut between two, with its vertex in out and its side of the plane.
+	type item struct {
+		v    int32
+		src  bisectSource
+		side int8
+	}
+	var corners []bisectSource
+	var faces []int32
+	// parts holds the first of each face's parts in out, and last their end.
+	parts := make([]int32, m.Faces()+1)
+	out.FaceOffsets = []int32{0}
+	for f := range m.Faces() {
+		parts[f] = int32(len(faces))
+		lo, hi := m.Face(f)
+		var items []item
+		pos, neg := false, false
+		for c := lo; c < hi; c++ {
+			d := c + 1
+			if d == hi {
+				d = lo
+			}
+			u, w := m.CornerVerts[c], m.CornerVerts[d]
+			items = append(items, item{index[u], bisectSource{int32(c), int32(c), 0}, side[u]})
+			pos, neg = pos || side[u] > 0, neg || side[u] < 0
+			if crosses(u, w) {
+				i, t := cutOf(u, w)
+				items = append(items, item{i, bisectSource{int32(c), int32(d), t}, 0})
+			}
+		}
+		var kept [][]int
+		switch {
+		case !neg:
+			kept = [][]int{make([]int, len(items))}
+			for i := range items {
+				kept[0][i] = i
+			}
+		case pos:
+			sides := make([]int8, len(items))
+			for i, it := range items {
+				sides[i] = it.side
+			}
+			dir := cross3(n, m.faceNormal(f))
+			kept = bisectParts(sides, func(i int) float64 { return dot3(dir, bisectPoint(m.Positions, verts[items[i].v], side, dist, snap)) })
+		}
+		for _, part := range kept {
+			for _, i := range part {
+				out.CornerVerts = append(out.CornerVerts, items[i].v)
+				corners = append(corners, items[i].src)
+			}
+			out.FaceOffsets = append(out.FaceOffsets, int32(len(out.CornerVerts)))
+			faces = append(faces, int32(f))
+		}
+	}
+	parts[m.Faces()] = int32(len(faces))
+	if len(faces) == 0 {
+		out.FaceOffsets = nil
+	}
+	out.SharpFaces, out.MaterialIndex = pick(m.SharpFaces, faces), pick(m.MaterialIndex, faces)
+	out.Positions = make([][3]float32, len(verts))
+	for i, s := range verts {
+		out.Positions[i] = f32(bisectPoint(m.Positions, s, side, dist, snap))
+	}
+	for _, sk := range m.ShapeKeys {
+		k := sk
+		k.Positions = make([][3]float32, len(verts))
+		for i, s := range verts {
+			k.Positions[i] = f32(bisectPoint(sk.Positions, s, side, dist, snap))
+		}
+		out.ShapeKeys = append(out.ShapeKeys, k)
+	}
+	if m.Weights != nil {
+		out.Weights = make([][]Weight, len(verts))
+		for i, s := range verts {
+			out.Weights[i] = mixWeights(at32(m.Weights, s.a), at32(m.Weights, s.b), s.t)
+		}
+	}
+	for _, uv := range m.UVs {
+		data := make([][2]float32, len(corners))
+		for i, s := range corners {
+			p, q := uv.Data[s.a], uv.Data[s.b]
+			for j := range 2 {
+				data[i][j] = float32(float64(p[j]) + (float64(q[j])-float64(p[j]))*s.t)
+			}
+		}
+		out.UVs = append(out.UVs, UVMap{Name: uv.Name, Data: data})
+	}
+	for _, col := range m.Colors {
+		src := verts
+		if col.Corner {
+			src = corners
+		}
+		data := make([][4]float32, len(src))
+		for i, s := range src {
+			data[i] = mixColor(col.Data[s.a], col.Data[s.b], s.t, byteColours[col.Name])
+		}
+		out.Colors = append(out.Colors, ColorAttribute{Name: col.Name, Corner: col.Corner, Data: data})
+	}
+	if m.Edges == nil {
+		return out
+	}
+	seen := map[[2]int32]bool{}
+	add := func(u, w int32, sharp bool) {
+		if k := edgeKey(u, w); !seen[k] {
+			seen[k] = true
+			out.Edges = append(out.Edges, [2]int32{u, w})
+			if m.SharpEdges != nil {
+				out.SharpEdges = append(out.SharpEdges, sharp)
+			}
+		}
+	}
+	type half struct {
+		u, w  int32
+		sharp bool
+	}
+	var halves []half
+	for e, ev := range m.Edges {
+		u, w := ev[0], ev[1]
+		sharp := m.SharpEdges != nil && m.SharpEdges[e]
+		switch {
+		case side[u] >= 0 && side[w] >= 0:
+			add(index[u], index[w], sharp)
+		case crosses(u, w):
+			i, _ := cutOf(u, w)
+			if side[w] > 0 {
+				add(i, index[w], sharp)
+			} else {
+				halves = append(halves, half{index[u], i, sharp})
+			}
+		}
+	}
+	for _, h := range halves {
+		add(h.u, h.w, h.sharp)
+	}
+	// The faces in the order their parts' sides on the plane are added: each edge that crosses the plane or has a vertex on it reaches the faces it is a side of, from the last, and the faces are taken in the reverse of the order they are first reached.
+	edgeFaces := map[[2]int32][]int32{}
+	for f := range m.Faces() {
+		lo, hi := m.Face(f)
+		for c := lo; c < hi; c++ {
+			d := c + 1
+			if d == hi {
+				d = lo
+			}
+			k := edgeKey(m.CornerVerts[c], m.CornerVerts[d])
+			edgeFaces[k] = append(edgeFaces[k], int32(f))
+		}
+	}
+	var order []int32
+	reached := make([]bool, m.Faces())
+	for _, e := range m.Edges {
+		if !crosses(e[0], e[1]) && side[e[0]] != 0 && side[e[1]] != 0 {
+			continue
+		}
+		fs := edgeFaces[edgeKey(e[0], e[1])]
+		for i := len(fs) - 1; i >= 0; i-- {
+			if f := fs[i]; !reached[f] {
+				reached[f] = true
+				order = append(order, f)
+			}
+		}
+	}
+	slices.Reverse(order)
+	closeFaces := func(from, to int32) {
+		for f := from; f < to; f++ {
+			lo, hi := out.Face(int(f))
+			for c := lo; c < hi; c++ {
+				d := c + 1
+				if d == hi {
+					d = lo
+				}
+				add(out.CornerVerts[c], out.CornerVerts[d], false)
+			}
+		}
+	}
+	for _, f := range order {
+		closeFaces(parts[f], parts[f+1])
+	}
+	// Any other side a face has that the edges lack.
+	closeFaces(0, int32(len(faces)))
+	return out
+}
+
+// bisectParts returns the parts a face keeps when bisected, given each of its items' (corners' and cuts') side of the plane, -1 for the side that goes, and their positions along the plane, each part as the items it runs through: the runs of items between ones that go that hold one off the plane, those whose ends are paired in their order along the plane joined into one.
+func bisectParts(sides []int8, along func(i int) float64) [][]int {
+	n := len(sides)
+	i0 := slices.Index(sides, -1)
+	var runs [][]int
+	var run []int
+	kept := false
+	for k := 1; k <= n; k++ {
+		i := (i0 + k) % n
+		if sides[i] >= 0 {
+			run = append(run, i)
+			kept = kept || sides[i] > 0
+			continue
+		}
+		if kept {
+			runs = append(runs, run)
+		}
+		run, kept = nil, false
+	}
+	parts := runs
+	if len(runs) > 1 {
+		type end struct {
+			run   int
+			start bool
+			at    float64
+		}
+		var ends []end
+		for r, run := range runs {
+			ends = append(ends, end{r, true, along(run[0])}, end{r, false, along(run[len(run)-1])})
+		}
+		slices.SortStableFunc(ends, func(p, q end) int { return cmp.Compare(p.at, q.at) })
+		// next is the run each run's end is joined to the start of.
+		next := make([]int, len(runs))
+		ok := true
+		for k := 0; k+1 < len(ends); k += 2 {
+			p, q := ends[k], ends[k+1]
+			if p.start == q.start {
+				ok = false
+				break
+			}
+			if p.start {
+				p, q = q, p
+			}
+			next[p.run] = q.run
+		}
+		if ok {
+			parts = nil
+			seen := make([]bool, len(runs))
+			for r := range runs {
+				var part []int
+				for x := r; !seen[x]; x = next[x] {
+					seen[x] = true
+					part = append(part, runs[x]...)
+				}
+				if part != nil {
+					parts = append(parts, part)
+				}
+			}
+		}
+	}
+	for p, part := range parts {
+		k := slices.Index(part, slices.Min(part))
+		parts[p] = append(part[k:len(part):len(part)], part[:k]...)
+	}
+	slices.SortFunc(parts, func(p, q []int) int { return p[0] - q[0] })
+	return parts
+}
+
+// bisectPoint is the position bisect gives a vertex of source s from positions ps: a kept vertex's own, moved onto the plane by snap times its distance dist from it when its side is 0, and a cut's mixed along its edge.
+func bisectPoint(ps [][3]float32, s bisectSource, side []int8, dist []float64, snap [3]float64) [3]float64 {
+	p := [3]float64{float64(ps[s.a][0]), float64(ps[s.a][1]), float64(ps[s.a][2])}
+	if s.a == s.b {
+		if side[s.a] == 0 {
+			for j := range 3 {
+				p[j] -= dist[s.a] * snap[j]
+			}
+		}
+		return p
+	}
+	for j := range 3 {
+		p[j] += (float64(ps[s.b][j]) - p[j]) * s.t
+	}
+	return p
+}
+
+func f32(p [3]float64) [3]float32 { return [3]float32{float32(p[0]), float32(p[1]), float32(p[2])} }
+
+func at32[T any](s []T, i int32) T {
+	var zero T
+	if int(i) < len(s) {
+		return s[i]
+	}
+	return zero
+}
+
+// mixWeights mixes two vertices' weights t of the way from a to b, a group only one of them is in weighing 0 in the other.
+func mixWeights(a, b []Weight, t float64) []Weight {
+	if t == 0 {
+		return slices.Clone(a)
+	}
+	var out []Weight
+	weight := func(ws []Weight, g int) float64 {
+		for _, w := range ws {
+			if w.Group == g {
+				return float64(w.Weight)
+			}
+		}
+		return 0
+	}
+	for _, ws := range [][]Weight{a, b} {
+		for _, w := range ws {
+			if !slices.ContainsFunc(out, func(x Weight) bool { return x.Group == w.Group }) {
+				wa, wb := weight(a, w.Group), weight(b, w.Group)
+				out = append(out, Weight{Group: w.Group, Weight: float32(wa + (wb-wa)*t)})
+			}
+		}
+	}
+	return out
+}
+
+// mixColor mixes two linear colours t of the way from a to b; a byte colour mixes in its sRGB bytes and is rounded back to them.
+func mixColor(a, b [4]float32, t float64, bytes bool) [4]float32 {
+	if t == 0 {
+		return a
+	}
+	var out [4]float32
+	for j := range 4 {
+		p, q := float64(a[j]), float64(b[j])
+		if !bytes {
+			out[j] = float32(p + (q-p)*t)
+			continue
+		}
+		if j < 3 {
+			p, q = srgbEncode(p), srgbEncode(q)
+		}
+		x := math.Round((p + (q-p)*t) * 255)
+		out[j] = float32(x / 255)
+		if j < 3 {
+			out[j] = srgbToLinear(byte(x))
+		}
+	}
+	return out
+}
+
+// srgbEncode is the sRGB transfer function of a linear value in [0, 1].
+func srgbEncode(v float64) float64 {
+	v = max(0, min(1, v))
+	if v < 0.0031308 {
+		return 12.92 * v
+	}
+	return 1.055*math.Pow(v, 1/2.4) - 0.055
+}
+
+// faceEdges lists the edges of m's faces in the order they first appear.
+func (m *Mesh) faceEdges() [][2]int32 {
+	var out [][2]int32
+	seen := map[[2]int32]bool{}
+	for f := range m.Faces() {
+		lo, hi := m.Face(f)
+		for c := lo; c < hi; c++ {
+			d := c + 1
+			if d == hi {
+				d = lo
+			}
+			if k := edgeKey(m.CornerVerts[c], m.CornerVerts[d]); !seen[k] {
+				seen[k] = true
+				out = append(out, [2]int32{m.CornerVerts[c], m.CornerVerts[d]})
+			}
+		}
+	}
+	return out
 }
 
 // arrayModifier repeats the mesh, each copy moved from the one before by the same offset: the offset object's transform relative to the object, then moved by the mesh's size times the relative offset and by the constant offset. When merging, each vertex of a copy goes into the nearest vertex of the copy before within the merge distance, and with caps each vertex of the last copy into the first's, the earlier vertex keeping its own values.
