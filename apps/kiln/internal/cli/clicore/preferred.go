@@ -215,6 +215,7 @@ var MergedCommands = []Merged{
 	{"harbor", "lighthouse", "run it with -type lighthouse-tower for its default, or granite-foghorn-shed and gooseneck-davit for -type foghorn-shed and lifeboat-davit, and buoy-bell, sea-wall, harbor-crane, anchor-monument or coastal-headland, whose names it kept; -style takes its new-england, nordic-stone, weathered-iron and storm-beacon styles with these types, new-england when unset, and -width, -depth, -height, -scene and -seed keep their names"},
 	{"texcheckerplate", "gen tex diamond", "run it with -preset gunmetal-deck for its default -style steel, or mirror-fivebar or rusted-catwalk for -style aluminum or rusted, which take its defaults when unset; -repeat is -cells, which takes 1 to 32 with these presets, and -o, -size, -tint, -wear and -seed keep their names"},
 	{"texcheckplate", "gen tex diamond", "run it with -preset teardrop for its default -style diamond, or fivebar-checker or studded for -style fivebar or studded, which take its defaults when unset; -repeat is -cells, and -o, -size, -tint, -wear and -seed keep their names"},
+	{"texcarbonweave", "gen tex carbonfiber", "run it with -preset scuffed-twill for its default -style twill, or scuffed-kevlar or scuffed-forged for -style kevlar or forged, which take its defaults when unset, so -tint is none unless given; -repeat is -cells, which takes 1 to 64 with these presets, and -o, -size, -tint, -wear and -seed keep their names"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

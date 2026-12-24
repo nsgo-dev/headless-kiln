@@ -242,6 +242,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh swing` | `meshswingframe` |
 | `gen mesh guardbooth` | `meshguardshack` |
 | `gen tex diamond` | `texcheckerplate` and `texcheckplate` |
+| `gen tex carbonfiber` | `texcarbonweave` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |

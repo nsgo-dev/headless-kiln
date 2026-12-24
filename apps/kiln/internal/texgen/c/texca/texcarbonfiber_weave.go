@@ -1,7 +1,6 @@
 package texca
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -13,12 +12,6 @@ import (
 	"strconv"
 	"strings"
 )
-
-var TexcarbonweaveCommand = &clikit.Command{
-	Name:    "texcarbonweave",
-	Summary: "Generate seamless procedural glossy 2x2 twill carbon-fiber, Kevlar-carbon hybrid, and forged chopped-tow carbon PBR textures",
-	Define:  tcbwvDefine,
-}
 
 const (
 	tcbwvMinSize       = 16
@@ -133,19 +126,6 @@ func tcbwvListStyles() []string {
 	}
 }
 
-func tcbwvParseStyle(raw string) (tcbwvStyle, error) {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case string(tcbwvStyleTwill):
-		return tcbwvStyleTwill, nil
-	case string(tcbwvStyleKevlar):
-		return tcbwvStyleKevlar, nil
-	case string(tcbwvStyleForged):
-		return tcbwvStyleForged, nil
-	default:
-		return "", fmt.Errorf("unknown style %q (want one of: %s)", raw, strings.Join(tcbwvListStyles(), ", "))
-	}
-}
-
 func tcbwvParseTint(raw string) (string, tcbwvRGB, bool, error) {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	switch s {
@@ -180,115 +160,107 @@ func tcbwvParseTint(raw string) (string, tcbwvRGB, bool, error) {
 	return "", tcbwvRGB{}, false, fmt.Errorf("invalid tint %q (want none, charcoal, red, blue, gold, green, or #RRGGBB)", raw)
 }
 
-func tcbwvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		styleStr string
-		size     int
-		repeat   int
-		tintStr  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
+// txcfWeavePresets maps the -preset values of gen tex carbonfiber that draw what kiln gen tex carbonweave drew, before it was merged into carbonfiber, to that command's -style values.
+var txcfWeavePresets = map[string]tcbwvStyle{"scuffed-twill": tcbwvStyleTwill, "scuffed-kevlar": tcbwvStyleKevlar, "scuffed-forged": tcbwvStyleForged}
 
-	fs.StringVar(&outPath, "o", "", "output directory, file prefix, or albedo PNG `path` for the 5-map PBR set (required)")
-	fs.StringVar(&styleStr, "style", string(tcbwvStyleTwill), "carbon-fiber composite `style` ("+strings.Join(tcbwvListStyles(), ", ")+")")
-	fs.IntVar(&size, "size", tcbwvDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcbwvMinSize, tcbwvMaxSize))
-	fs.IntVar(&repeat, "repeat", tcbwvDefaultRepeat, fmt.Sprintf("weave or chopped-tow pattern `repeat` count per tile (%d..%d)", tcbwvMinRepeat, tcbwvMaxRepeat))
-	fs.StringVar(&tintStr, "tint", "none", "optional clearcoat or resin `tint` (none, charcoal, red, blue, gold, green, or #RRGGBB)")
-	fs.Float64Var(&wear, "wear", tcbwvDefaultWear, fmt.Sprintf("clearcoat micro-scratch, scuffing, and resin-haze `wear` (%g..%g)", tcbwvMinWear, tcbwvMaxWear))
-	fs.Int64Var(&seed, "seed", tcbwvDefaultSeed, "deterministic integer `seed` for filament, flake, and wear variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// txcfWeaveArgs are the carbonfiber flags the merged carbonweave presets read.
+type txcfWeaveArgs struct {
+	preset, outPath, tintStr string
+	size, repeat             int
+	wear                     float64
+	seed                     int64
+	asJSON                   bool
+}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex carbonweave takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen tex carbonweave requires -o <path>")
-		}
-
-		style, err := tcbwvParseStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if err := tcbwvCheckIntRange("size", size, tcbwvMinSize, tcbwvMaxSize); err != nil {
-			return err
-		}
-		if err := tcbwvCheckIntRange("repeat", repeat, tcbwvMinRepeat, tcbwvMaxRepeat); err != nil {
-			return err
-		}
-		tintName, tintRGB, tintActive, err := tcbwvParseTint(tintStr)
-		if err != nil {
-			return clikit.Usagef("-tint: %v", err)
-		}
-		if err := tcbwvCheckFloatRange("wear", wear, tcbwvMinWear, tcbwvMaxWear); err != nil {
-			return err
-		}
-
-		opts := tcbwvOptions{
-			Size:       size,
-			Repeat:     repeat,
-			Style:      style,
-			TintName:   tintName,
-			TintRGB:    tintRGB,
-			TintActive: tintActive,
-			Wear:       wear,
-			Seed:       seed,
-		}
-
-		maps := tcbwvSynthesize(opts)
-		paths := tcbwvResolvePaths(outPath)
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{paths.albedo, maps.albedo},
-			{paths.normal, maps.normal},
-			{paths.roughness, maps.roughness},
-			{paths.ao, maps.ao},
-			{paths.height, maps.height},
-		}
-		for _, item := range toWrite {
-			if err := tcbwvWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		report := tcbwvReport{
-			Output:           outPath,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            string(opts.Style),
-			Repeat:           opts.Repeat,
-			Tint:             opts.TintName,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    tcbwvRound4(maps.meanLuminance),
-			MeanRoughness:    tcbwvRound4(maps.meanRoughness),
-			MeanAO:           tcbwvRound4(maps.meanAO),
-			MeanHeight:       tcbwvRound4(maps.meanHeight),
-			SeamlessEdgeDiff: tcbwvRound4(maps.seamlessEdgeDiff),
-		}
-
-		doc := tcbwvResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcarbonweave"},
-			tcbwvReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.TintName, opts.Wear, opts.Seed,
-				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tcbwvRun draws the -preset values in txcfWeavePresets, the generator kiln gen tex carbonweave ran before it was merged into carbonfiber: -cells, -tint and -wear take its defaults when unset.
+func tcbwvRun(a *clikit.IO, set map[string]bool, v txcfWeaveArgs) error {
+	if set["gloss"] {
+		return clikit.Usagef("-gloss does not apply to -preset %s", v.preset)
 	}
+	outPath, size, repeat, tintStr, wear, seed, asJSON := v.outPath, v.size, v.repeat, v.tintStr, v.wear, v.seed, v.asJSON
+	if !set["cells"] {
+		repeat = tcbwvDefaultRepeat
+	}
+	if !set["tint"] {
+		tintStr = "none"
+	}
+	if !set["wear"] {
+		wear = tcbwvDefaultWear
+	}
+	style := txcfWeavePresets[v.preset]
+	if err := tcbwvCheckIntRange("size", size, tcbwvMinSize, tcbwvMaxSize); err != nil {
+		return err
+	}
+	if err := tcbwvCheckIntRange("cells", repeat, tcbwvMinRepeat, tcbwvMaxRepeat); err != nil {
+		return err
+	}
+	tintName, tintRGB, tintActive, err := tcbwvParseTint(tintStr)
+	if err != nil {
+		return clikit.Usagef("-tint: %v", err)
+	}
+	if err := tcbwvCheckFloatRange("wear", wear, tcbwvMinWear, tcbwvMaxWear); err != nil {
+		return err
+	}
+	opts := tcbwvOptions{
+		Size:       size,
+		Repeat:     repeat,
+		Style:      style,
+		TintName:   tintName,
+		TintRGB:    tintRGB,
+		TintActive: tintActive,
+		Wear:       wear,
+		Seed:       seed,
+	}
+
+	maps := tcbwvSynthesize(opts)
+	paths := tcbwvResolvePaths(outPath)
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{paths.albedo, maps.albedo},
+		{paths.normal, maps.normal},
+		{paths.roughness, maps.roughness},
+		{paths.ao, maps.ao},
+		{paths.height, maps.height},
+	}
+	for _, item := range toWrite {
+		if err := tcbwvWritePNG(item.path, item.img); err != nil {
+			return err
+		}
+	}
+
+	report := tcbwvReport{
+		Output:           outPath,
+		Albedo:           paths.albedo,
+		Normal:           paths.normal,
+		Roughness:        paths.roughness,
+		AO:               paths.ao,
+		Height:           paths.height,
+		Size:             opts.Size,
+		Style:            string(opts.Style),
+		Repeat:           opts.Repeat,
+		Tint:             opts.TintName,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    tcbwvRound4(maps.meanLuminance),
+		MeanRoughness:    tcbwvRound4(maps.meanRoughness),
+		MeanAO:           tcbwvRound4(maps.meanAO),
+		MeanHeight:       tcbwvRound4(maps.meanHeight),
+		SeamlessEdgeDiff: tcbwvRound4(maps.seamlessEdgeDiff),
+	}
+
+	doc := tcbwvResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcarbonfiber"},
+		tcbwvReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.TintName, opts.Wear, opts.Seed,
+			report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tcbwvResolvePaths(outPath string) tcbwvPaths {
