@@ -280,6 +280,20 @@ func TestTexParquetWoodWearAndTintVariations(t *testing.T) {
 	}
 }
 
+func TestTexParquetWoodNonSquare(t *testing.T) {
+	outDir := filepath.Join(t.TempDir(), "wood")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-size", "64x32", "-o", outDir}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
+	}
+	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		img := tprqwReadPNG(t, filepath.Join(outDir, name))
+		if b := img.Bounds(); b.Dx() != 64 || b.Dy() != 32 {
+			t.Errorf("%s is %dx%d, want 64x32", name, b.Dx(), b.Dy())
+		}
+	}
+}
+
 func TestTexParquetWoodCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outDir := filepath.Join(dir, "out")
@@ -296,7 +310,6 @@ func TestTexParquetWoodCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-wear", "1.5", "-o", outDir},
 		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-color1", "not-hex", "-o", outDir},
 		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-color1", "#12345", "-o", outDir},
-		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-size", "64x32", "-o", outDir},
 		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-height", "64", "-o", outDir},
 		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-gloss", "0.5", "-o", outDir},
 		{"gen", "tex", "parquet", "-pattern", "oak-herringbone", "-out-height", outDir + ".png", "-o", outDir},
