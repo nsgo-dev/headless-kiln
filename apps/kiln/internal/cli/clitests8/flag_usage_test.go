@@ -232,6 +232,7 @@ func TestTextureGeneratorWxH(t *testing.T) {
 		if !ok {
 			continue
 		}
+		hasO := fs.Lookup("o") != nil
 		lo, hi := size.Range()
 		h := max(lo, 16)
 		w := min(2*h, hi)
@@ -239,7 +240,11 @@ func TestTextureGeneratorWxH(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
 			wxh := fmt.Sprintf("%dx%d", w, h)
-			code, _, stderr := clitest1.RunCapture(t, "gen", "tex", g.Kind, "-size", wxh, "-o", filepath.Join(dir, "out.png"))
+			out := []string{"-o", filepath.Join(dir, "out.png")}
+			if !hasO {
+				out = []string{"-out-dir", dir}
+			}
+			code, _, stderr := clitest1.RunCapture(t, append([]string{"gen", "tex", g.Kind, "-size", wxh}, out...)...)
 			if size.Square() {
 				if code != clicore.ExitUsage || !strings.Contains(stderr, "square only") {
 					t.Errorf("kiln %s -size %s: exit %d, stderr %q; want a square-only usage error", c.Name, wxh, code, stderr)
