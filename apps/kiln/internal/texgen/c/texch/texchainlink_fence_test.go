@@ -95,7 +95,7 @@ func tchlfDecodeNRGBA(t *testing.T, path string) *image.NRGBA {
 	return out
 }
 
-func TestTexChainlinkFenceCLIJSONAndAllStyles(t *testing.T) {
+func TestTexChainlinkFenceStyleCLIJSONAndAllStyles(t *testing.T) {
 	dir := t.TempDir()
 	meanLumaByStyle := make(map[string]float64, len(tchlfStyles))
 	meanRoughByStyle := make(map[string]float64, len(tchlfStyles))
@@ -105,7 +105,7 @@ func TestTexChainlinkFenceCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "clf_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "chainlinkfence",
+				"gen", "tex", "chainlink", "-style", "galvanized",
 				"-o", prefix,
 				"-style", style,
 				"-size", "64",
@@ -208,7 +208,7 @@ func TestTexChainlinkFenceCLIJSONAndAllStyles(t *testing.T) {
 	}
 }
 
-func TestTexChainlinkFenceSeamlessTiling(t *testing.T) {
+func TestTexChainlinkFenceStyleSeamlessTiling(t *testing.T) {
 	for _, style := range tchlfStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tchlfOptions{
@@ -252,7 +252,7 @@ func TestTexChainlinkFenceSeamlessTiling(t *testing.T) {
 	}
 }
 
-func TestTexChainlinkFenceDeterminismAndSeedVariation(t *testing.T) {
+func TestTexChainlinkFenceStyleDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tchlfStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tchlfOptions{
@@ -292,7 +292,7 @@ func TestTexChainlinkFenceDeterminismAndSeedVariation(t *testing.T) {
 	}
 }
 
-func TestTexChainlinkFenceTintsAndWear(t *testing.T) {
+func TestTexChainlinkFenceStyleTintsAndWear(t *testing.T) {
 	for _, tint := range tchlfTints {
 		m := tchlfSynthesize(tchlfOptions{
 			Size:   32,
@@ -323,7 +323,7 @@ func TestTexChainlinkFenceTintsAndWear(t *testing.T) {
 	}
 }
 
-func TestTexChainlinkFenceOutputModesAndTextOutput(t *testing.T) {
+func TestTexChainlinkFenceStyleOutputModesAndTextOutput(t *testing.T) {
 	dir := t.TempDir()
 
 	// Directory output mode.
@@ -333,7 +333,7 @@ func TestTexChainlinkFenceOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "chainlinkfence",
+		"gen", "tex", "chainlink", "-style", "galvanized",
 		"-o", outDir,
 		"-style", "vinyl",
 		"-size", "32",
@@ -358,7 +358,7 @@ func TestTexChainlinkFenceOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "chainlinkfence",
+		"gen", "tex", "chainlink", "-style", "galvanized",
 		"-o", pngPath,
 		"-style", "rusted",
 		"-size", "32",
@@ -371,7 +371,7 @@ func TestTexChainlinkFenceOutputModesAndTextOutput(t *testing.T) {
 	}
 }
 
-func TestTexChainlinkFenceCLIValidationErrors(t *testing.T) {
+func TestTexChainlinkFenceStyleCLIValidationErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "clf")
 
@@ -380,16 +380,16 @@ func TestTexChainlinkFenceCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "chainlinkfence", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "chainlinkfence", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "chainlinkfence", "-o", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "chainlinkfence", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "chainlinkfence", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "chainlinkfence", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "chainlinkfence", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "chainlinkfence", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "chainlinkfence", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "chainlinkfence", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "chainlink", "-style", "galvanized", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "chainlink", "-style", "galvanized", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "chainlink", "-style", "galvanized", "-o", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "chainlink", "-style", "galvanized", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "chainlink", "-style", "galvanized", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "chainlink", "-style", "galvanized", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "chainlink", "-style", "galvanized", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "chainlink", "-style", "galvanized", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "chainlink", "-style", "galvanized", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "chainlink", "-style", "galvanized", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

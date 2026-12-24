@@ -120,10 +120,10 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
-	fs.StringVar(&style, "style", tchlkDefaultStyle, "wire-mesh fencing `style` ("+strings.Join(tchlkStyles, ", ")+")")
+	fs.StringVar(&style, "style", tchlkDefaultStyle, "wire-mesh fencing `style` ("+strings.Join(tchlkStyles, ", ")+"), or a diamond chain-link fence: galvanized (zinc-spangled wire), rusted (corroded perimeter mesh) or vinyl (polymer-coated wire)")
 	fs.IntVar(&size, "size", tchlkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tchlkMinSize, tchlkMaxSize))
-	fs.IntVar(&repeat, "repeat", tchlkDefaultRepeat, fmt.Sprintf("mesh cell `repeats` per tile (%d..%d)", tchlkMinRepeat, tchlkMaxRepeat))
-	fs.StringVar(&tint, "tint", tchlkDefaultTint, "wire finish `tint` ("+strings.Join(tchlkTints, ", ")+", or #RRGGBB hex)")
+	fs.IntVar(&repeat, "repeat", tchlkDefaultRepeat, fmt.Sprintf("mesh cell `repeats` per tile (%d..%d; with galvanized, rusted or vinyl %d by default and %d..%d)", tchlkMinRepeat, tchlkMaxRepeat, tchlfDefaultRepeat, tchlfMinRepeat, tchlfMaxRepeat))
+	fs.StringVar(&tint, "tint", tchlkDefaultTint, "wire finish `tint` ("+strings.Join(tchlkTints, ", ")+", or #RRGGBB hex; with galvanized, rusted or vinyl "+strings.Join(tchlfTints, ", ")+", default "+tchlfDefaultTint+")")
 	fs.Float64Var(&wear, "wear", tchlkDefaultWear, "rust, oxidation, zinc flaking, and grime `wear` intensity (0..1)")
 	fs.Int64Var(&seed, "seed", tchlkDefaultSeed, "deterministic integer `seed` for zinc spangle, rust, and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -138,8 +138,13 @@ func tchlkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		if tchlfIsValidStyle(style) {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return tchlfRun(a, set, outPrefix, style, size, repeat, tint, wear, seed, asJSON)
+		}
 		if !tchlkIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tchlkStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(append(append([]string{}, tchlkStyles...), tchlfStyles...), ", "), style)
 		}
 
 		tint = strings.TrimSpace(tint)
