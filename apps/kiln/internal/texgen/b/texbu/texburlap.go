@@ -44,7 +44,8 @@ type tbrlpResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Style            string  `json:"style"`
 	Tint             string  `json:"tint,omitempty"`
@@ -58,7 +59,8 @@ type tbrlpResult struct {
 }
 
 type tbrlpOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Style   string
 	Tint    string
@@ -122,7 +124,6 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -132,7 +133,7 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tbrlpDefaultStyle, "coarse burlap fabric `style` ("+strings.Join(tbrlpStyles, ", ")+")")
-	fs.IntVar(&size, "size", tbrlpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tbrlpMinSize, tbrlpMaxSize))
+	size := clikit.SizeVar(fs, tbrlpDefaultSize, tbrlpMinSize, tbrlpMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrlpDefaultRepeat, fmt.Sprintf("plain-weave cycle `repeats` per tile (%d..%d)", tbrlpMinRepeat, tbrlpMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RGB` or #RRGGBB hex color tint blended onto the fabric albedo")
 	fs.Float64Var(&wear, "wear", tbrlpDefaultWear, fmt.Sprintf("fraying, stray fiber fuzz, dust, and age-stain `wear` (%g..%g)", tbrlpMinWear, tbrlpMaxWear))
@@ -153,8 +154,8 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tbrlpStyles, ", "), style)
 		}
 
-		if size < tbrlpMinSize || size > tbrlpMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tbrlpMinSize, tbrlpMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tbrlpMinRepeat || repeat > tbrlpMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tbrlpMinRepeat, tbrlpMaxRepeat, repeat)
@@ -177,7 +178,8 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tbrlpOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Style:   style,
 			Tint:    tint,
@@ -214,7 +216,7 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Style:            opts.Style,
 			Tint:             opts.Tint,
@@ -226,9 +228,12 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			GapFraction:      maps.GapFraction,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, gap=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.GapFraction, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -369,7 +374,7 @@ func tbrlpStyleProfile(style string) tbrlpStyleSpec {
 
 // tbrlpSynthesize generates all five seamless tileable PBR maps for a burlap fabric tile.
 func tbrlpSynthesize(opts tbrlpOptions) tbrlpMaps {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	spec := tbrlpStyleProfile(opts.Style)
 	// Each weave repeat cycle has 2 warp and 2 weft yarns so plain-weave parity always wraps seamlessly.
 	threads := opts.Repeat * 2
@@ -377,7 +382,7 @@ func tbrlpSynthesize(opts tbrlpOptions) tbrlpMaps {
 	seedU := uint64(opts.Seed)*0x9e3779b97f4a7c15 ^ 0x517cc1b727220a95
 	wear := tbrlpClamp01(opts.Wear)
 
-	total := n * n
+	total := w * h
 	heights := make([]float64, total)
 	albedoBuf := make([]tbrlpRGB, total)
 	roughBuf := make([]float64, total)
@@ -390,11 +395,11 @@ func tbrlpSynthesize(opts tbrlpOptions) tbrlpMaps {
 	dustPeriod := max(3, opts.Repeat)
 	fiberPeriod := max(8, threads*2)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			// Evaluate warp (vertical) and weft (horizontal) yarns with periodic wander and slubbing.
 			warpH, warpCover, warpTwist, warpUnder, warpID, warpAlong := tbrlpEvalYarn(
@@ -554,7 +559,7 @@ func tbrlpSynthesize(opts tbrlpOptions) tbrlpMaps {
 	}
 
 	// Build output images.
-	rect := image.Rect(0, 0, n, n)
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
@@ -564,18 +569,17 @@ func tbrlpSynthesize(opts tbrlpOptions) tbrlpMaps {
 	var sumLuma, sumRough, sumAO float64
 
 	// Periodic Sobel normal generation and local horizon AO.
-	normalScale := spec.normalStrength * (float64(n) / 512.0)
-	if normalScale < 1.2 {
-		normalScale = 1.2
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	normalScaleX := max(spec.normalStrength*(float64(w)/512.0), 1.2)
+	normalScaleY := max(spec.normalStrength*(float64(h)/512.0), 1.2)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Albedo.
 			c := albedoBuf[idx]
@@ -598,20 +602,20 @@ func tbrlpSynthesize(opts tbrlpOptions) tbrlpMaps {
 			sumRough += rVal
 
 			// Tangent-space normal via periodic 3x3 Sobel filter.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
 			dx := (hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)
 			dy := (hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)
 
-			nx := -dx * normalScale
-			ny := -dy * normalScale
+			nx := -dx * normalScaleX
+			ny := -dy * normalScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen

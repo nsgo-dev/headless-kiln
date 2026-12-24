@@ -206,7 +206,8 @@ func TestTexBrassPlateSeamlessTiling(t *testing.T) {
 	for _, style := range tbrspStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tbrspOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "antique",
@@ -250,7 +251,8 @@ func TestTexBrassPlateDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tbrspStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tbrspOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 2,
 				Tint:   "naval",
@@ -289,7 +291,8 @@ func TestTexBrassPlateDeterminismAndSeedVariation(t *testing.T) {
 func TestTexBrassPlateTintsAndWear(t *testing.T) {
 	for _, tint := range tbrspTints {
 		m := tbrspSynthesize(tbrspOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "riveted",
 			Repeat: 2,
 			Tint:   tint,
@@ -301,8 +304,8 @@ func TestTexBrassPlateTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := tbrspSynthesize(tbrspOptions{Size: 48, Style: "naval", Repeat: 2, Tint: "antique", Wear: 0.0, Seed: 42})
-	highWear := tbrspSynthesize(tbrspOptions{Size: 48, Style: "naval", Repeat: 2, Tint: "antique", Wear: 0.9, Seed: 42})
+	lowWear := tbrspSynthesize(tbrspOptions{Width: 48, Height: 48, Style: "naval", Repeat: 2, Tint: "antique", Wear: 0.0, Seed: 42})
+	highWear := tbrspSynthesize(tbrspOptions{Width: 48, Height: 48, Style: "naval", Repeat: 2, Tint: "antique", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change naval brass albedo")
 	}

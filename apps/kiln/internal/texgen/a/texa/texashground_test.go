@@ -172,7 +172,8 @@ func TestTexAshGroundDeterminismAndSeamless(t *testing.T) {
 	for _, style := range tashgStyles {
 		maps, err := tashgSynthesize(tashgOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 3,
 			Wear:   0.4,
 			Seed:   42,
@@ -199,11 +200,11 @@ func TestTexAshGroundDeterminismAndSeamless(t *testing.T) {
 func TestTexAshGroundWearAndTintVariations(t *testing.T) {
 	// Wear variation should visibly alter ash/cinder/ember distribution.
 	for _, style := range tashgStyles {
-		lowWear, err := tashgSynthesize(tashgOptions{Style: style, Size: 64, Repeat: 3, Wear: 0.05, Seed: 15})
+		lowWear, err := tashgSynthesize(tashgOptions{Style: style, Width: 64, Height: 64, Repeat: 3, Wear: 0.05, Seed: 15})
 		if err != nil {
 			t.Fatalf("lowWear %s: %v", style, err)
 		}
-		highWear, err := tashgSynthesize(tashgOptions{Style: style, Size: 64, Repeat: 3, Wear: 0.95, Seed: 15})
+		highWear, err := tashgSynthesize(tashgOptions{Style: style, Width: 64, Height: 64, Repeat: 3, Wear: 0.95, Seed: 15})
 		if err != nil {
 			t.Fatalf("highWear %s: %v", style, err)
 		}
@@ -216,11 +217,11 @@ func TestTexAshGroundWearAndTintVariations(t *testing.T) {
 	}
 
 	// Tint variation should shift channel dominance appropriately.
-	redMaps, err := tashgSynthesize(tashgOptions{Style: "volcanic", Size: 64, Repeat: 3, Tint: "#D94436", Wear: 0.3, Seed: 11})
+	redMaps, err := tashgSynthesize(tashgOptions{Style: "volcanic", Width: 64, Height: 64, Repeat: 3, Tint: "#D94436", Wear: 0.3, Seed: 11})
 	if err != nil {
 		t.Fatalf("red tint: %v", err)
 	}
-	blueMaps, err := tashgSynthesize(tashgOptions{Style: "volcanic", Size: 64, Repeat: 3, Tint: "#365FD9", Wear: 0.3, Seed: 11})
+	blueMaps, err := tashgSynthesize(tashgOptions{Style: "volcanic", Width: 64, Height: 64, Repeat: 3, Tint: "#365FD9", Wear: 0.3, Seed: 11})
 	if err != nil {
 		t.Fatalf("blue tint: %v", err)
 	}

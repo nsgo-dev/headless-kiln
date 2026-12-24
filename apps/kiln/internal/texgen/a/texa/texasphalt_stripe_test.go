@@ -143,7 +143,8 @@ func TestTexAsphaltStripeTextOutput(t *testing.T) {
 func TestTexAsphaltStripeDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range taspsStyles {
 		opts := taspsOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  style,
 			Repeat: 2,
 			Wear:   0.30,
@@ -181,7 +182,8 @@ func TestTexAsphaltStripeSeamlessTileability(t *testing.T) {
 	for _, style := range taspsStyles {
 		t.Run(style, func(t *testing.T) {
 			m := taspsSynthesize(taspsOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 2,
 				Wear:   0.30,
@@ -215,8 +217,8 @@ func TestTexAsphaltStripeSeamlessTileability(t *testing.T) {
 
 func TestTexAsphaltStripeWearAndTintVariations(t *testing.T) {
 	for _, style := range taspsStyles {
-		fresh := taspsSynthesize(taspsOptions{Size: 64, Style: style, Repeat: 2, Wear: 0.0, Seed: 42})
-		worn := taspsSynthesize(taspsOptions{Size: 64, Style: style, Repeat: 2, Wear: 0.9, Seed: 42})
+		fresh := taspsSynthesize(taspsOptions{Width: 64, Height: 64, Style: style, Repeat: 2, Wear: 0.0, Seed: 42})
+		worn := taspsSynthesize(taspsOptions{Width: 64, Height: 64, Style: style, Repeat: 2, Wear: 0.9, Seed: 42})
 		if worn.PaintCoverage >= fresh.PaintCoverage {
 			t.Fatalf("style %s: expected worn paintCoverage (%.4f) < fresh paintCoverage (%.4f)",
 				style, worn.PaintCoverage, fresh.PaintCoverage)
@@ -267,6 +269,20 @@ func TestTexAsphaltStripeWearAndTintVariations(t *testing.T) {
 	}
 }
 
+func TestTexAsphaltStripeNonSquare(t *testing.T) {
+	outDir := filepath.Join(t.TempDir(), "zebra")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "tex", "asphalt", "-style", "zebra", "-o", outDir, "-size", "64x32"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
+	}
+	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		img := taspsReadPNG(t, filepath.Join(outDir, name))
+		if b := img.Bounds(); b.Dx() != 64 || b.Dy() != 32 {
+			t.Errorf("%s is %dx%d, want 64x32", name, b.Dx(), b.Dy())
+		}
+	}
+}
+
 func TestTexAsphaltStripeValidationErrors(t *testing.T) {
 	cases := []struct {
 		name string
@@ -283,7 +299,6 @@ func TestTexAsphaltStripeValidationErrors(t *testing.T) {
 		{"repeat too large", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-repeat", "64"}},
 		{"wear negative", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-wear", "-0.1"}},
 		{"wear over one", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-wear", "1.5"}},
-		{"non-square size", []string{"gen", "tex", "asphalt", "-style", "zebra", "-o", "foo", "-size", "64x32"}},
 		{"asphalt-only flag", []string{"gen", "tex", "asphalt", "-style", "parking", "-o", "foo", "-puddles", "0.5"}},
 		{"stripe-only flag", []string{"gen", "tex", "asphalt", "-style", "dashed", "-o", "foo.png", "-repeat", "3"}},
 	}

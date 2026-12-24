@@ -48,7 +48,8 @@ type tbrtiPalette struct {
 }
 
 type tbrtiOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -72,7 +73,8 @@ type tbrtiResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -107,7 +109,6 @@ func tbrtiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -117,7 +118,7 @@ func tbrtiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tbrtiDefaultStyle, "brushed titanium surface `style` ("+strings.Join(tbrtiStyles, ", ")+")")
-	fs.IntVar(&size, "size", tbrtiDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tbrtiMinSize, tbrtiMaxSize))
+	size := clikit.SizeVar(fs, tbrtiDefaultSize, tbrtiMinSize, tbrtiMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrtiDefaultRepeat, fmt.Sprintf("pattern tile `repeats` per edge (%d..%d)", tbrtiMinRepeat, tbrtiMaxRepeat))
 	fs.StringVar(&tint, "tint", tbrtiDefaultTint, "titanium alloy finish `tint` ("+strings.Join(tbrtiTints, ", ")+")")
 	fs.Float64Var(&wear, "wear", tbrtiDefaultWear, "surface micro-scratch, scuff, and oxide `wear` intensity (0..1)")
@@ -143,8 +144,8 @@ func tbrtiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tbrtiTints, ", "), tint)
 		}
 
-		if size < tbrtiMinSize || size > tbrtiMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tbrtiMinSize, tbrtiMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tbrtiMinRepeat || repeat > tbrtiMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tbrtiMinRepeat, tbrtiMaxRepeat, repeat)
@@ -154,7 +155,8 @@ func tbrtiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tbrtiOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tint,
@@ -189,7 +191,7 @@ func tbrtiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -200,9 +202,12 @@ func tbrtiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           maps.MeanAO,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -323,9 +328,9 @@ func tbrtiWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tbrtiSynthesize(opts tbrtiOptions) tbrtiMaps {
-	n := opts.Size
-	total := n * n
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	total := w * h
+	rect := image.Rect(0, 0, w, h)
 
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
@@ -339,17 +344,18 @@ func tbrtiSynthesize(opts tbrtiOptions) tbrtiMaps {
 
 	pal := tbrtiLookupPalette(opts.Tint)
 	seed := uint64(opts.Seed) ^ 0x517cc1b727220a95
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tbrtiEvalSurface(u, v, opts, pal, seed)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 			cavities[idx] = s.cavity
 
@@ -388,35 +394,35 @@ func tbrtiSynthesize(opts tbrtiOptions) tbrtiMaps {
 		aoStrength = 1.45
 	}
 
-	gradScale := normalStrength * (float64(n) / 256.0)
-	if gradScale < 1.0 {
-		gradScale = 1.0
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/256.0), 1.0)
+	gradScaleY := max(normalStrength*(float64(h)/256.0), 1.0)
 
-	aoR1 := tbrtiMaxInt(1, n/64)
-	aoR2 := tbrtiMaxInt(2, n/24)
+	// The AO ring radii are fractions of the tile, so each axis takes its own from its side.
+	aoR1X, aoR1Y := tbrtiMaxInt(1, w/64), tbrtiMaxInt(1, h/64)
+	aoR2X, aoR2Y := tbrtiMaxInt(2, w/24), tbrtiMaxInt(2, h/24)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			// OpenGL tangent-space convention: +X right, +Y up, +Z out.
 			nx := -dx
@@ -434,8 +440,8 @@ func tbrtiSynthesize(opts tbrtiOptions) tbrtiMaps {
 				A: 255,
 			})
 
-			occ := tbrtiSampleAO(heights, n, x, y, hC, aoR1)*0.6 +
-				tbrtiSampleAO(heights, n, x, y, hC, aoR2)*0.4
+			occ := tbrtiSampleAO(heights, w, h, x, y, hC, aoR1X, aoR1Y)*0.6 +
+				tbrtiSampleAO(heights, w, h, x, y, hC, aoR2X, aoR2Y)*0.4
 			aoVal := tbrtiClamp01(1.0 - occ*aoStrength - cavities[idx]*0.55)
 			ao8 := tbrtiToByte(aoVal)
 			aoImg.SetNRGBA(x, y, color.NRGBA{R: ao8, G: ao8, B: ao8, A: 255})
@@ -444,13 +450,13 @@ func tbrtiSynthesize(opts tbrtiOptions) tbrtiMaps {
 	}
 
 	var edgeDiff float64
-	for y := 0; y < n; y++ {
-		edgeDiff += math.Abs(albedoLuma[y*n] - albedoLuma[y*n+(n-1)])
+	for y := 0; y < h; y++ {
+		edgeDiff += math.Abs(albedoLuma[y*w] - albedoLuma[y*w+(w-1)])
 	}
-	for x := 0; x < n; x++ {
-		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(n-1)*n+x])
+	for x := 0; x < w; x++ {
+		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(h-1)*w+x])
 	}
-	edgeDiff /= float64(2 * n)
+	edgeDiff /= float64(w + h)
 
 	return tbrtiMaps{
 		Albedo:           albedoImg,
@@ -465,16 +471,16 @@ func tbrtiSynthesize(opts tbrtiOptions) tbrtiMaps {
 	}
 }
 
-func tbrtiSampleAO(heights []float64, n, x, y int, hC float64, radius int) float64 {
+func tbrtiSampleAO(heights []float64, w, h, x, y int, hC float64, radiusX, radiusY int) float64 {
 	var acc float64
 	dirs := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 	for _, d := range dirs {
-		sx := ((x+d[0]*radius)%n + n) % n
-		sy := ((y+d[1]*radius)%n + n) % n
-		diff := heights[sy*n+sx] - hC
+		sx := ((x+d[0]*radiusX)%w + w) % w
+		sy := ((y+d[1]*radiusY)%h + h) % h
+		diff := heights[sy*w+sx] - hC
 		if diff > 0 {
 			acc += diff
 		}

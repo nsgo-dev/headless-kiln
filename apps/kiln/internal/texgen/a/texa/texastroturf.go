@@ -39,7 +39,8 @@ var TexastroturfCommand = &clikit.Command{
 type tatrfOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -53,7 +54,8 @@ type tatrfReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -96,7 +98,6 @@ func tatrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -106,7 +107,7 @@ func tatrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tatrfDefaultStyle, "synthetic turf `style` ("+strings.Join(tatrfStyles, ", ")+")")
-	fs.IntVar(&size, "size", tatrfDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tatrfMinSize, tatrfMaxSize))
+	size := clikit.SizeVar(fs, tatrfDefaultSize, tatrfMinSize, tatrfMaxSize)
 	fs.IntVar(&repeat, "repeat", tatrfDefaultRepeat, fmt.Sprintf("pattern tiling `repeat` count per tile (%d..%d)", tatrfMinRepeat, tatrfMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex grass color tint override")
 	fs.Float64Var(&wear, "wear", tatrfDefaultWear, fmt.Sprintf("surface foot-traffic and scuff `wear` intensity (%g..%g)", tatrfMinWear, tatrfMaxWear))
@@ -126,7 +127,7 @@ func tatrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tatrfCheckIntRange("size", size, tatrfMinSize, tatrfMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tatrfCheckIntRange("repeat", repeat, tatrfMinRepeat, tatrfMaxRepeat); err != nil {
@@ -146,7 +147,8 @@ func tatrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tatrfOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -164,7 +166,7 @@ func tatrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -269,8 +271,8 @@ func tatrfWritePNG(path string, img image.Image) error {
 }
 
 func tatrfSynthesize(opts tatrfOptions) (*tatrfMaps, error) {
-	size := opts.Size
-	total := size * size
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintRGB tatrfRGB
@@ -288,9 +290,9 @@ func tatrfSynthesize(opts tatrfOptions) (*tatrfMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma   float64
@@ -299,14 +301,15 @@ func tatrfSynthesize(opts tatrfOptions) (*tatrfMaps, error) {
 		sumRough  float64
 	)
 
-	invSize := 1.0 / float64(size)
-	for y := 0; y < size; y++ {
-		v := float64(y) * invSize
-		for x := 0; x < size; x++ {
-			u := float64(x) * invSize
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := tatrfEvalSurface(u, v, opts, hasTint, tintRGB, seedBase)
 
-			idx := y*size + x
+			idx := y*w + x
 			hVal := tatrfClamp01(s.height)
 			rVal := tatrfClamp01(s.roughness)
 			heightBuf[idx] = hVal
@@ -350,8 +353,8 @@ func tatrfSynthesize(opts tatrfOptions) (*tatrfMaps, error) {
 		aoStrength = 1.60
 	}
 
-	normalImg := tatrfBuildNormalMap(heightBuf, size, normalStrength)
-	aoImg, meanAO := tatrfBuildAOMap(heightBuf, aoBiasBuf, size, aoStrength)
+	normalImg := tatrfBuildNormalMap(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := tatrfBuildAOMap(heightBuf, aoBiasBuf, w, h, aoStrength)
 	seamDiff := tatrfComputeSeamlessDiff(albedoImg)
 
 	invTotal := 1.0 / float64(total)
@@ -363,7 +366,7 @@ func tatrfSynthesize(opts tatrfOptions) (*tatrfMaps, error) {
 
 	rep := tatrfReport{
 		OutDir:           opts.OutDir,
-		Size:             size,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -375,6 +378,9 @@ func tatrfSynthesize(opts tatrfOptions) (*tatrfMaps, error) {
 		MeanRoughness:    math.Round(sumRough*invTotal*10000) / 10000,
 		MeanAO:           math.Round(meanAO*10000) / 10000,
 		SeamlessEdgeDiff: math.Round(seamDiff*10000) / 10000,
+	}
+	if w == h {
+		rep.Size = w
 	}
 
 	return &tatrfMaps{
@@ -669,16 +675,16 @@ func tatrfEvalBackyard(u, v float64, opts tatrfOptions, hasTint bool, tintRGB ta
 	}
 }
 
-func tatrfBuildNormalMap(heightBuf []float64, size int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+func tatrfBuildNormalMap(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		xx := tatrfModInt(x, size)
-		yy := tatrfModInt(y, size)
-		return heightBuf[yy*size+xx]
+		xx := tatrfModInt(x, w)
+		yy := tatrfModInt(y, h)
+		return heightBuf[yy*w+xx]
 	}
 
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			t := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -710,10 +716,10 @@ func tatrfBuildNormalMap(heightBuf []float64, size int, strength float64) *image
 	return img
 }
 
-func tatrfBuildAOMap(heightBuf, aoBiasBuf []float64, size int, strength float64) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+func tatrfBuildAOMap(heightBuf, aoBiasBuf []float64, w, h int, strength float64) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tatrfModInt(y, size)*size+tatrfModInt(x, size)]
+		return heightBuf[tatrfModInt(y, h)*w+tatrfModInt(x, w)]
 	}
 
 	offsets := [8][2]int{
@@ -722,17 +728,17 @@ func tatrfBuildAOMap(heightBuf, aoBiasBuf []float64, size int, strength float64)
 	}
 
 	var sumAO float64
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
-			h := heightBuf[idx]
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			hc := heightBuf[idx]
 			var avg float64
 			for _, off := range offsets {
 				avg += sample(x+off[0], y+off[1])
 			}
 			avg /= float64(len(offsets))
 
-			cavity := avg - h
+			cavity := avg - hc
 			if cavity < 0 {
 				cavity = 0
 			}
@@ -742,7 +748,7 @@ func tatrfBuildAOMap(heightBuf, aoBiasBuf []float64, size int, strength float64)
 			img.SetNRGBA(x, y, color.NRGBA{R: b, G: b, B: b, A: 255})
 		}
 	}
-	return img, sumAO / float64(size*size)
+	return img, sumAO / float64(w*h)
 }
 
 func tatrfComputeSeamlessDiff(img *image.NRGBA) float64 {

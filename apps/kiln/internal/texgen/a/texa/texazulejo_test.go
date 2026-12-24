@@ -167,7 +167,8 @@ func TestTexAzulejoCLIJSONAndAllStyles(t *testing.T) {
 func TestTexAzulejoSeamlessTileability(t *testing.T) {
 	for _, style := range tazljStyles {
 		m := tazljSynthesize(tazljOptions{
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Style:  style,
 			Repeat: 4,
 			Wear:   0.22,
@@ -193,7 +194,8 @@ func TestTexAzulejoSeamlessTileability(t *testing.T) {
 
 func TestTexAzulejoDeterminismAndSeedVariation(t *testing.T) {
 	opts := tazljOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "lisbon",
 		Repeat: 2,
 		Wear:   0.25,
@@ -224,14 +226,16 @@ func TestTexAzulejoTintAndWearEffects(t *testing.T) {
 		t.Fatalf("parse hex: %v", err)
 	}
 	base := tazljSynthesize(tazljOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "lisbon",
 		Repeat: 2,
 		Wear:   0.1,
 		Seed:   42,
 	})
 	tinted := tazljSynthesize(tazljOptions{
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Style:   "lisbon",
 		Repeat:  2,
 		Tint:    "#1E7A3A",
@@ -245,7 +249,8 @@ func TestTexAzulejoTintAndWearEffects(t *testing.T) {
 	}
 
 	worn := tazljSynthesize(tazljOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "lisbon",
 		Repeat: 2,
 		Wear:   0.85,

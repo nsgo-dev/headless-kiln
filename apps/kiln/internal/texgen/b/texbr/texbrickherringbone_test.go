@@ -200,7 +200,8 @@ func TestTexBrickHerringboneDeterministicAndSeamless(t *testing.T) {
 	for _, style := range tbrkhStyles {
 		maps, err := tbrkhSynthesize(tbrkhOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 4,
 			Wear:   0.4,
 			Seed:   42,
@@ -228,7 +229,8 @@ func TestTexBrickHerringboneWearAndTintVariations(t *testing.T) {
 	// Wear variation: higher wear widens joints, chips shoulders, and lowers AO.
 	lowWear, err := tbrkhSynthesize(tbrkhOptions{
 		Style:  "redclay",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.05,
 		Seed:   42,
@@ -238,7 +240,8 @@ func TestTexBrickHerringboneWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tbrkhSynthesize(tbrkhOptions{
 		Style:  "redclay",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.95,
 		Seed:   42,
@@ -257,7 +260,8 @@ func TestTexBrickHerringboneWearAndTintVariations(t *testing.T) {
 	// Tint variation: cobalt blue tint should clearly raise B channel on terracotta bricks.
 	base, err := tbrkhSynthesize(tbrkhOptions{
 		Style:  "terracotta",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 4,
 		Wear:   0.3,
 		Seed:   42,
@@ -267,7 +271,8 @@ func TestTexBrickHerringboneWearAndTintVariations(t *testing.T) {
 	}
 	tinted, err := tbrkhSynthesize(tbrkhOptions{
 		Style:  "terracotta",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 4,
 		Tint:   "#2E5FA8",
 		Wear:   0.3,

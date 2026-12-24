@@ -210,7 +210,8 @@ func TestTexAgedConcreteTileabilityContinuity(t *testing.T) {
 			}
 			maps, rep := tagcnGenerate(tagcnOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 4,
 				Tint:   "natural",
 				Wear:   spec.defaultWear,
@@ -250,7 +251,8 @@ func TestTexAgedConcreteTintAndWearParameters(t *testing.T) {
 	}
 	_, repLowWear := tagcnGenerate(tagcnOptions{
 		Style:  "bunker",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "natural",
 		Wear:   0.05,
@@ -258,7 +260,8 @@ func TestTexAgedConcreteTintAndWearParameters(t *testing.T) {
 	}, bunkerSpec)
 	_, repHighWear := tagcnGenerate(tagcnOptions{
 		Style:  "bunker",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "natural",
 		Wear:   0.95,
@@ -276,7 +279,8 @@ func TestTexAgedConcreteTintAndWearParameters(t *testing.T) {
 
 	mapsWarm, _ := tagcnGenerate(tagcnOptions{
 		Style:  "formwork",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "warm",
 		Wear:   0.45,
@@ -284,7 +288,8 @@ func TestTexAgedConcreteTintAndWearParameters(t *testing.T) {
 	}, bunkerSpec)
 	mapsCool, _ := tagcnGenerate(tagcnOptions{
 		Style:  "formwork",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "cool",
 		Wear:   0.45,

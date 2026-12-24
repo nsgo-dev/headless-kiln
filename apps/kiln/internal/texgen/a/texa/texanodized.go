@@ -52,7 +52,8 @@ type tandzRGB struct {
 }
 
 type tandzOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	TintHex string
@@ -89,7 +90,8 @@ type tandzReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -111,7 +113,6 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -121,7 +122,7 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` where albedo.png, normal.png, roughness.png, ao.png, and height.png are written (required)")
 	fs.StringVar(&styleStr, "style", tandzDefaultStyle, "anodized metal `style` (gunmetal, titanium, cobalt)")
-	fs.IntVar(&size, "size", tandzDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tandzMinSize, tandzMaxSize))
+	size := clikit.SizeVar(fs, tandzDefaultSize, tandzMinSize, tandzMaxSize)
 	fs.IntVar(&repeat, "repeat", tandzDefaultRepeat, fmt.Sprintf("machined panel or rib tiling `repeat` count (%d..%d)", tandzMinRepeat, tandzMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for the anodized alloy dye")
 	fs.Float64Var(&wear, "wear", tandzDefaultWear, fmt.Sprintf("edge abrasion and micro-scratch `wear` intensity (%g..%g)", tandzMinWear, tandzMaxWear))
@@ -141,7 +142,7 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tandzCheckIntRange("size", size, tandzMinSize, tandzMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tandzCheckIntRange("repeat", repeat, tandzMinRepeat, tandzMaxRepeat); err != nil {
@@ -164,7 +165,8 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tandzOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Style:   style,
 			Repeat:  repeat,
 			TintHex: normalizedTint,
@@ -185,7 +187,7 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style,
 				report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -266,14 +268,14 @@ func tandzGenerateDir(outDir string, opts tandzOptions) (tandzReport, error) {
 		}
 	}
 
-	return tandzReport{
+	report := tandzReport{
 		OutDir:           cleanDir,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughPath,
 		AO:               aoPath,
 		Height:           heightPath,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.TintHex,
@@ -284,7 +286,11 @@ func tandzGenerateDir(outDir string, opts tandzOptions) (tandzReport, error) {
 		MeanRoughness:    tandzRound4(maps.meanRoughness),
 		MeanAO:           tandzRound4(maps.meanAO),
 		SeamlessEdgeDiff: tandzRound4(maps.seamlessEdgeDiff),
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func tandzWritePNG(path string, img *image.NRGBA) error {
@@ -304,22 +310,23 @@ func tandzWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tandzSynthesize(opts tandzOptions) tandzMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	albedoBuf := make([]tandzRGB, total)
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	creviceBuf := make([]float64, total)
 
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	var lumaSum, heightSum, roughSum float64
 
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := tandzEvalPixel(u, v, opts)
 			idx := row + x
 			albedoBuf[idx] = s.albedo
@@ -338,24 +345,25 @@ func tandzSynthesize(opts tandzOptions) tandzMaps {
 	var aoSum float64
 	r1 := 1
 	r2 := 2
-	if n >= 256 {
+	// The AO sampling radius is in pixels on both axes, so it follows the shorter side.
+	if min(w, h) >= 256 {
 		r2 = 3
 	}
-	for y := 0; y < n; y++ {
-		ym1 := (y - r1 + n) % n
-		yp1 := (y + r1) % n
-		ym2 := (y - r2 + n) % n
-		yp2 := (y + r2) % n
-		row := y * n
-		for x := 0; x < n; x++ {
-			xm1 := (x - r1 + n) % n
-			xp1 := (x + r1) % n
-			xm2 := (x - r2 + n) % n
-			xp2 := (x + r2) % n
+	for y := 0; y < h; y++ {
+		ym1 := (y - r1 + h) % h
+		yp1 := (y + r1) % h
+		ym2 := (y - r2 + h) % h
+		yp2 := (y + r2) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm1 := (x - r1 + w) % w
+			xp1 := (x + r1) % w
+			xm2 := (x - r2 + w) % w
+			xp2 := (x + r2) % w
 
 			hc := heightBuf[row+x]
-			avg1 := 0.25 * (heightBuf[row+xm1] + heightBuf[row+xp1] + heightBuf[ym1*n+x] + heightBuf[yp1*n+x])
-			avg2 := 0.25 * (heightBuf[row+xm2] + heightBuf[row+xp2] + heightBuf[ym2*n+x] + heightBuf[yp2*n+x])
+			avg1 := 0.25 * (heightBuf[row+xm1] + heightBuf[row+xp1] + heightBuf[ym1*w+x] + heightBuf[yp1*w+x])
+			avg2 := 0.25 * (heightBuf[row+xm2] + heightBuf[row+xp2] + heightBuf[ym2*w+x] + heightBuf[yp2*w+x])
 			cavity := math.Max(0.0, (0.58*avg1+0.42*avg2)-hc)
 			ao := tandzClamp01(1.0 - cavity*3.4 - creviceBuf[row+x]*0.42)
 			aoBuf[row+x] = ao
@@ -364,25 +372,24 @@ func tandzSynthesize(opts tandzOptions) tandzMaps {
 	}
 
 	// Derive seamless toroidal tangent-space normal map via 3x3 Sobel filter.
-	normStrength := tandzNormalStrength(opts.Style) * (float64(n) / 512.0)
-	if normStrength < 1.2 {
-		normStrength = 1.2
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	normStrengthX := max(tandzNormalStrength(opts.Style)*(float64(w)/512.0), 1.2)
+	normStrengthY := max(tandzNormalStrength(opts.Style)*(float64(h)/512.0), 1.2)
 
-	rect := image.Rect(0, 0, n, n)
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		row := y * n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 			idx := row + x
 
 			c := albedoBuf[idx]
@@ -402,20 +409,20 @@ func tandzSynthesize(opts tandzOptions) tandzMaps {
 			hb := tandzFloatToByte(heightBuf[idx])
 			heightImg.SetNRGBA(x, y, color.NRGBA{R: hb, G: hb, B: hb, A: 255})
 
-			tl := heightBuf[ym*n+xm]
-			tc := heightBuf[ym*n+x]
-			tr := heightBuf[ym*n+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
 			ml := heightBuf[row+xm]
 			mr := heightBuf[row+xp]
-			bl := heightBuf[yp*n+xm]
-			bc := heightBuf[yp*n+x]
-			br := heightBuf[yp*n+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normStrength
-			ny := dy * normStrength
+			nx := -dx * normStrengthX
+			ny := dy * normStrengthY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen

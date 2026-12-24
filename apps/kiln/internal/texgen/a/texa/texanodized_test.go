@@ -188,7 +188,8 @@ func TestTexAnodizedSeamlessAndDeterministic(t *testing.T) {
 	// Exact mathematical periodicity across tile boundaries (u=0 vs u=1, v=0 vs v=1).
 	for _, style := range tandzStyles {
 		opts := tandzOptions{
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Style:  style,
 			Repeat: 3,
 			Wear:   0.45,
@@ -221,14 +222,16 @@ func TestTexAnodizedSeamlessAndDeterministic(t *testing.T) {
 func TestTexAnodizedWearAndTintVariations(t *testing.T) {
 	// Wear variation: higher wear exposes more bright bare silver on gunmetal, raising luminance and lowering roughness.
 	clean := tandzSynthesize(tandzOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  tandzStyleGunmetal,
 		Repeat: 3,
 		Wear:   0.0,
 		Seed:   42,
 	})
 	worn := tandzSynthesize(tandzOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  tandzStyleGunmetal,
 		Repeat: 3,
 		Wear:   1.0,

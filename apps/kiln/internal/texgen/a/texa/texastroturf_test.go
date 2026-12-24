@@ -166,7 +166,8 @@ func TestTexAstroTurfSeamlessAndDeterministic(t *testing.T) {
 		for _, rep := range []int{1, 3, 4} {
 			opts := tatrfOptions{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: rep,
 				Wear:   0.4,
 				Seed:   123,
@@ -244,7 +245,8 @@ func TestTexAstroTurfWearAndTintVariations(t *testing.T) {
 	// Wear variation on backyard style: higher wear should flatten height and increase roughness.
 	fresh, err := tatrfSynthesize(tatrfOptions{
 		Style:  "backyard",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.0,
 		Seed:   55,
@@ -254,7 +256,8 @@ func TestTexAstroTurfWearAndTintVariations(t *testing.T) {
 	}
 	worn, err := tatrfSynthesize(tatrfOptions{
 		Style:  "backyard",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   1.0,
 		Seed:   55,
@@ -272,7 +275,8 @@ func TestTexAstroTurfWearAndTintVariations(t *testing.T) {
 	// Tint override: applying a blue tint should shift mean blue channel substantially above default green.
 	base, err := tatrfSynthesize(tatrfOptions{
 		Style:  "stadium",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Wear:   0.2,
 		Seed:   11,
@@ -282,7 +286,8 @@ func TestTexAstroTurfWearAndTintVariations(t *testing.T) {
 	}
 	tinted, err := tatrfSynthesize(tatrfOptions{
 		Style:  "stadium",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Tint:   "#1E6BFF",
 		Wear:   0.2,

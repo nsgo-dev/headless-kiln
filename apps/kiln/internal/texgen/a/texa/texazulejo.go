@@ -42,7 +42,8 @@ type tazljResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -54,7 +55,8 @@ type tazljResult struct {
 }
 
 type tazljOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	Tint    string
@@ -98,7 +100,6 @@ func tazljDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -108,7 +109,7 @@ func tazljDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tazljDefaultStyle, "azulejo ceramic `style` ("+strings.Join(tazljStyles, ", ")+")")
-	fs.IntVar(&size, "size", tazljDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tazljMinSize, tazljMaxSize))
+	size := clikit.SizeVar(fs, tazljDefaultSize, tazljMinSize, tazljMaxSize)
 	fs.IntVar(&repeat, "repeat", tazljDefaultRepeat, fmt.Sprintf("tile `repeats` per axis (%d..%d)", tazljMinRepeat, tazljMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex glaze tint for primary pigment")
 	fs.Float64Var(&wear, "wear", tazljDefaultWear, "glaze craquelure, chipping, and grout aging `amount` (0..1)")
@@ -129,8 +130,8 @@ func tazljDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tazljStyles, ", "), style)
 		}
 
-		if size < tazljMinSize || size > tazljMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tazljMinSize, tazljMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tazljMinRepeat || repeat > tazljMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tazljMinRepeat, tazljMaxRepeat, repeat)
@@ -153,7 +154,8 @@ func tazljDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tazljOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Style:   style,
 			Repeat:  repeat,
 			Tint:    tint,
@@ -190,7 +192,7 @@ func tazljDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -200,9 +202,12 @@ func tazljDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    maps.MeanRoughness,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -263,20 +268,21 @@ func tazljResolvePaths(outPrefix string) tazljOutputPaths {
 }
 
 func tazljSynthesize(opts tazljOptions) tazljMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	albedoBuf := make([]tazljRGB, total)
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBuf := make([]float64, total)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 			s := tazljEvalPixel(u, v, opts)
 			albedoBuf[idx] = s.albedo
 			heightBuf[idx] = tazljClamp01(s.height)
@@ -285,11 +291,11 @@ func tazljSynthesize(opts tazljOptions) tazljMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 3.2
 	switch opts.Style {
@@ -298,34 +304,33 @@ func tazljSynthesize(opts tazljOptions) tazljMaps {
 	case "talavera":
 		normalStrength = 3.6
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 1.0 {
-		gradScale = 1.0
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 1.0)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 1.0)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heightBuf[ym*n+xm]
-			hT := heightBuf[ym*n+x]
-			hTR := heightBuf[ym*n+xp]
-			hL := heightBuf[y*n+xm]
+			hTL := heightBuf[ym*w+xm]
+			hT := heightBuf[ym*w+x]
+			hTR := heightBuf[ym*w+xp]
+			hL := heightBuf[y*w+xm]
 			hC := heightBuf[idx]
-			hR := heightBuf[y*n+xp]
-			hBL := heightBuf[yp*n+xm]
-			hB := heightBuf[yp*n+x]
-			hBR := heightBuf[yp*n+xp]
+			hR := heightBuf[y*w+xp]
+			hBL := heightBuf[yp*w+xm]
+			hB := heightBuf[yp*w+x]
+			hBR := heightBuf[yp*w+xp]
 
 			// Periodic Sobel finite differences for strictly seamless tangent-space normals.
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy

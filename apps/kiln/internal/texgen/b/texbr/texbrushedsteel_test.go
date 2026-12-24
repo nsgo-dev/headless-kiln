@@ -187,7 +187,8 @@ func TestTexBrushedSteelDeterminismAndSeamless(t *testing.T) {
 	// Verify exact toroidal periodicity at u=0 vs u=1 and v=0 vs v=1 for every style.
 	for _, style := range []tbrstStyle{tbrstStyleLinear, tbrstStylePerlage, tbrstStyleMilled} {
 		opts := tbrstOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Style:  style,
 			Tint:   "steel",
