@@ -210,6 +210,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh airlock` | `meshairlockdoor` |
 | `gen mesh atm` | `meshatmkiosk` |
 | `gen mesh helipad` | `meshhelipadprop` |
+| `lighthouse` | `harbor` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

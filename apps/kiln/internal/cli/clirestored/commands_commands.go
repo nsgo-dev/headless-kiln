@@ -133,7 +133,6 @@ var (
 	greenhouseCommand   = cliassemble2.FromKit(cmdg.GreenhouseCommand)
 	gymCommand          = cliassemble2.FromKit(cmdg.GymCommand)
 	HangarCommand       = cliassemble2.FromKit(cmdh.HangarCommand)
-	harborCommand       = cliassemble2.FromKit(cmdh.HarborCommand)
 	HelipadCommand      = cliassemble2.FromKit(cmdh.HelipadCommand)
 	IslandsCommand      = cliassemble2.FromKit(cmdi.IslandsCommand)
 	izakayaCommand      = cliassemble2.FromKit(cmdi.IzakayaCommand)
