@@ -175,7 +175,7 @@ func (s *Spline) nurbs(legacy bool) []Sample {
 	return out
 }
 
-// endTangents returns the directions an open spline leaves its first point and reaches its last: a Bezier spline's along its end handles, a NURBS spline's its derivative at the ends of its range, zero where the spline gives none.
+// endTangents returns the directions an open spline leaves its first point and reaches its last: a Bézier spline's along its end handles, a NURBS spline's along its first and last legs of control points, which Blender's bevel takes even where the curve, short of its end points, leaves another way; zero where the spline gives none.
 func (s *Spline) endTangents() (Vec3, Vec3) {
 	n := len(s.Points)
 	if n < 2 || s.U.Cyclic {
@@ -190,14 +190,7 @@ func (s *Spline) endTangents() (Vec3, Vec3) {
 		if !validNURBS(d) {
 			return Vec3{}, Vec3{}
 		}
-		s2 := *s
-		s2.U = d
-		knots := d.Knots()
-		lo, hi := nurbsRange(d)
-		u0, u1 := knots[lo], knots[hi]
-		h := (u1 - u0) * 1e-7
-		at := func(u float64) Vec3 { return s2.nurbsAt(knots, u, spanOf(knots, lo, hi, u)).Pos }
-		return sub(at(u0+h), at(u0)), sub(at(u1), at(u1-h))
+		return sub(s.Points[1].Pos, s.Points[0].Pos), sub(s.Points[n-1].Pos, s.Points[n-2].Pos)
 	}
 	return Vec3{}, Vec3{}
 }

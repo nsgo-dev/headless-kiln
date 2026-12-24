@@ -115,7 +115,7 @@ func (c *Curve) Mesh() (*Mesh, error) {
 			continue
 		}
 		for _, o := range prof {
-			if !o.Closed || len(o.Points) < 3 {
+			if len(o.Points) < 3 {
 				continue
 			}
 			tris := triangulateOutline(o.Points)

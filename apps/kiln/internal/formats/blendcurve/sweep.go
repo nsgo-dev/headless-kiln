@@ -29,7 +29,7 @@ type Curve struct {
 	ThreeD bool
 	// Front and Back are the fill mode: a 2D curve's filled faces, and which side of the round bevel is kept (both: the outer half, one: that quarter).
 	Front, Back bool
-	// FillCaps closes the ends of an open curve swept with a closed profile.
+	// FillCaps closes the ends of an open curve swept with a profile of three points or more, an open one (a half or quarter bevel) closed by a straight side, as Blender closes it.
 	FillCaps bool
 	// CDT fills a 2D curve with Blender's CDT fill solver, by FillLoops, outlines that cross split where they do, by the Non-Zero fill rule with NonZero and else Even-Odd; without it the fill is the Sweep Line solver's, each outline at an even depth of nesting less those directly inside it.
 	CDT, NonZero bool
@@ -40,6 +40,8 @@ type Curve struct {
 	Twist           TwistMode
 	// Profile, when set, replaces the round bevel: the outlines of a bevel object, in its X (out) and Y (up).
 	Profile []Outline
+	// CustomProfile, when set, replaces the round bevel's quarter circle with a custom profile's samples (SampleProfile), BevelResolution+2 points from (1, 0) to (0, 1), mirrored into each quarter.
+	CustomProfile [][2]float64
 	// Taper is the first evaluated outline of the taper object, nil for none; its Y along its X scales the bevel from the curve's start to its end.
 	Taper     []Vec3
 	TaperMode TaperMode
@@ -283,7 +285,7 @@ func frames2D(p *Path) {
 	}
 }
 
-// profile returns the round bevel's outlines, or the bevel object's.
+// profile returns the round or custom bevel's outlines, or the bevel object's.
 func (c *Curve) profile() []Outline {
 	if c.Profile != nil {
 		return c.Profile
@@ -297,14 +299,34 @@ func (c *Curve) profile() []Outline {
 	}
 	res := max(0, c.BevelResolution)
 	q := res + 1
+	custom := c.CustomProfile
+	if len(custom) != q+1 {
+		custom = nil
+	}
+	// unit is point i of the quarter from angle from: on the circle, or the custom profile mirrored into that quarter, as Blender draws it.
+	unit := func(from float64, i int) (float64, float64) {
+		if custom == nil {
+			a := (from + 90*float64(i)/float64(q)) * math.Pi / 180
+			return math.Cos(a), math.Sin(a)
+		}
+		switch from {
+		case -90:
+			return custom[q-i][0], -custom[q-i][1]
+		case 0:
+			return custom[i][0], custom[i][1]
+		case 90:
+			return -custom[q-i][0], custom[q-i][1]
+		}
+		return -custom[i][0], -custom[i][1]
+	}
 	arc := func(center, from float64, skipFirst, skipLast bool) [][2]float64 {
 		var pts [][2]float64
 		for i := 0; i <= q; i++ {
 			if (i == 0 && skipFirst) || (i == q && skipLast) {
 				continue
 			}
-			a := (from + 90*float64(i)/float64(q)) * math.Pi / 180
-			pts = append(pts, [2]float64{r * math.Cos(a), center + r*math.Sin(a)})
+			x, y := unit(from, i)
+			pts = append(pts, [2]float64{r * x, center + r*y})
 		}
 		return pts
 	}
@@ -322,7 +344,7 @@ func (c *Curve) profile() []Outline {
 		if e > 0 {
 			pts = append(pts, [2]float64{r, e})
 		}
-	case e == 0:
+	case e == 0 && custom == nil:
 		nr := 4 + 2*res
 		for k := range nr {
 			a := float64(k+1) * 2 * math.Pi / float64(nr)
@@ -330,9 +352,10 @@ func (c *Curve) profile() []Outline {
 		}
 		return []Outline{{Points: pts, Closed: true}}
 	default:
-		pts = append(arc(-e, -90, false, false), arc(e, 0, false, false)...)
+		// Without extrusion a custom profile's quarters meet, and the points they share are drawn once.
+		pts = append(arc(-e, -90, false, false), arc(e, 0, e == 0, false)...)
 		pts = append(pts, arc(e, 90, true, false)...)
-		pts = append(pts, arc(-e, 180, false, true)...)
+		pts = append(pts, arc(-e, 180, e == 0, true)...)
 		return []Outline{{Points: pts, Closed: true}}
 	}
 	return []Outline{{Points: pts}}
