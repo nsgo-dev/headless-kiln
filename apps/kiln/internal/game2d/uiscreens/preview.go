@@ -49,10 +49,15 @@ func Preview(doc *gamewidget.ScreenDoc, t *Theme, strings map[string]string) (*i
 }
 
 func renderAt(doc *gamewidget.ScreenDoc, t *Theme, strings map[string]string, scale float32) (*image.RGBA, error) {
+	pw := int(math.Round(float64(doc.DesignWidth * scale)))
+	ph := int(math.Round(float64(doc.DesignHeight * scale)))
 	s, err := Build(doc, t, strings, doc.DesignWidth, doc.DesignHeight, core.Edges{})
 	if err != nil {
 		return nil, err
 	}
+	// The root's Viewport fits the design into the preview's pixels.
+	window := core.Bounds{Size: core.Size{Width: core.Points(pw), Height: core.Points(ph)}}
+	s.Layout(window)
 	if v, ok := s.Nodes["score_value"].(*gamewidget.Label); ok && strings["hud.score"] != "" {
 		v.Text = "12500"
 	}
@@ -64,11 +69,7 @@ func renderAt(doc *gamewidget.ScreenDoc, t *Theme, strings map[string]string, sc
 	if len(s.FocusOrder) > 0 {
 		s.Root.SetFocus(s.FocusOrder[0])
 	}
-	pw := int(math.Round(float64(doc.DesignWidth * scale)))
-	ph := int(math.Round(float64(doc.DesignHeight * scale)))
-	// Draw at the design size under our own scale rather than letting the root's Viewport fit the design into pw x ph: Viewport.Rect computes its centring offset as (window - virtual*scale)/2, which arm64 fuses into one FMA, so a design that fits exactly gets a -5e-7 offset there and 0 on amd64, and the software rasterizer then fills an extra pixel row along edges that land on whole pixels (https://github.com/nsgo-dev/nsgo-game/issues/4320). At the design size the scale is 1 and the offset is exactly 0 on every architecture.
 	d := &core.Drawing{}
-	d.Scale(float32(pw)/doc.DesignWidth, float32(ph)/doc.DesignHeight)
-	s.Root.Draw(d, core.Bounds{Size: core.Size{Width: core.Points(doc.DesignWidth), Height: core.Points(doc.DesignHeight)}})
+	s.Root.Draw(d, window)
 	return softraster.RenderOps(pw, ph, d, softraster.Options{Background: previewGround}), nil
 }

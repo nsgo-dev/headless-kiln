@@ -86,7 +86,7 @@ type HLODProxyReport struct {
 	// Begin is the camera distance from the proxy's centre beyond which it draws, fading in over BeginMargin.
 	Begin       float64 `json:"begin"`
 	BeginMargin float64 `json:"beginMargin"`
-	// End is, for a level 1 proxy under a level 2 one, the distance beyond which it fades out; 0 draws it however far.
+	// End is, for a level 1 proxy under a level 2 one, the camera distance from the level 2 proxy's centre by which it has faded out, as that proxy fades in; 0 draws it however far.
 	End float64 `json:"end,omitempty"`
 	// Visible reports what HLODOptions.Visible removed.
 	Visible *scenemeshvisible.Report `json:"visible,omitempty"`
@@ -130,8 +130,6 @@ func ParseHLODMode(s string) (HLODMode, error) {
 type hlodSource struct {
 	built   *scenemodel.Built
 	objects []string
-	// centers holds, per object, the centres of its parts' world bounds, the points NSGo Game measures each part's camera distance from.
-	centers map[string][]math3d.Vec3
 	tris    int
 	mats    int
 }
@@ -145,7 +143,7 @@ type hlodCellObject struct {
 
 // BuildHLOD clusters the static, visible top-level objects of sc by the XZ cell of their world bounds centre, as kiln partition assigns cells, builds one proxy per cell and, with Levels 2, one per 2x2 block of level 1 proxies, and works out the visibility ranges that hand each object over to its proxy. sc is left as it was.
 //
-// NSGo Game measures each part's camera distance from the centre of its own bounds, and fade "dependencies" fades like "self" with no link between a proxy and what it replaces (https://github.com/nsgo-dev/nsgo-game/issues/4086), so the hand-over is in distances alone: a proxy draws beyond D, where its bounding sphere covers Screen of the screen height, fading in over a tenth of D, and each object it replaces fades out over that band pushed out by R, the farthest any of their parts' centres lies from the proxy's. Wherever the proxy has not begun to draw, every part it replaces is still fully drawn.
+// Each replaced object names its proxy as its visibilityRange parent, so NSGo Game measures both from the proxy's centre and fades the object out over the band the proxy fades in over, in complementary pixels: a proxy draws beyond D, where its bounding sphere covers Screen of the screen height, fading in over a tenth of D, and wherever it has not begun to draw, every object it replaces is fully drawn.
 func BuildHLOD(sc *sceneclothedit1.Scene, opts HLODOptions) (*HLODResult, error) {
 	if sc == nil || sc.Built == nil || sc.Doc == nil {
 		return nil, errors.New("hlod: needs a 3D scene")
@@ -212,23 +210,14 @@ func BuildHLOD(sc *sceneclothedit1.Scene, opts HLODOptions) (*HLODResult, error)
 			p.Report.Cell = []int{block.ix, block.iz}
 			ranges := map[string]sceneformat.VisibilityRangeDoc{}
 			hlodHandOver(p, src, cotHalf, opts.Screen, ranges)
-			// A level 1 proxy must finish fading in before it starts fading out; a coarse block that would switch sooner switches later instead.
+			// A level 1 proxy must finish fading in before it starts fading out as the level 2 one fades in; a coarse block that would switch sooner switches later instead.
 			for _, c := range children {
-				r := ranges[c.Report.ID]
-				if need := c.Range.Begin + c.Range.BeginMargin; r.End-r.EndMargin < need {
-					shift := need - (r.End - r.EndMargin)
-					p.Range.Begin += shift
-					for k, v := range ranges {
-						v.End += shift
-						ranges[k] = v
-					}
-				}
+				p.Range.Begin = max(p.Range.Begin, c.Range.Begin+c.Range.BeginMargin)
 			}
 			p.Report.Begin = float64(p.Range.Begin)
 			for _, c := range children {
-				r := ranges[c.Report.ID]
-				c.Range.End, c.Range.EndMargin = r.End, r.EndMargin
-				c.Report.End = float64(r.End)
+				c.Range.Parent = ranges[c.Report.ID].Parent
+				c.Report.End = float64(p.Range.Begin + p.Range.BeginMargin)
 			}
 			level2 = append(level2, p)
 		}
@@ -253,24 +242,16 @@ func hlodFOV(b *scenemodel.Built) float64 {
 	return hlodDefaultFOV
 }
 
-// hlodHandOver sets p's visibility range from its bounds and adds to ranges the range each object of src takes: p draws from D, where its bounding sphere covers screen of the screen height, fading in over D/10, and each object fades out over the same band pushed out by the farthest of their part centres from p's centre.
+// hlodHandOver sets p's visibility range from its bounds and adds to ranges the range each object of src takes: p draws from D, where its bounding sphere covers screen of the screen height, fading in over D/10, and each object names p as its parent, fading out over the same band.
 func hlodHandOver(p *HLODProxy, src *hlodSource, cotHalf, screen float64, ranges map[string]sceneformat.VisibilityRangeDoc) {
 	bounds := proxyBounds(p.Built)
-	center := bounds.Center()
 	radius := float64(bounds.HalfExtents().Len())
 	d := radius * cotHalf / screen
 	margin := d / 10
-	reach := 0.0
-	for _, id := range src.objects {
-		for _, c := range src.centers[id] {
-			reach = max(reach, float64(c.Sub(center).Len()))
-		}
-	}
 	p.Range = sceneformat.VisibilityRangeDoc{Begin: float32(d), BeginMargin: float32(margin), Fade: sceneformat.VisibilityFadeDependencies}
 	p.Report.Begin, p.Report.BeginMargin = float64(p.Range.Begin), float64(p.Range.BeginMargin)
-	end := float32(d + margin + reach)
 	for _, id := range src.objects {
-		ranges[id] = sceneformat.VisibilityRangeDoc{End: end, EndMargin: float32(margin), Fade: sceneformat.VisibilityFadeDependencies}
+		ranges[id] = sceneformat.VisibilityRangeDoc{Fade: sceneformat.VisibilityFadeDependencies, Parent: p.Report.ID}
 	}
 }
 
@@ -415,7 +396,6 @@ func hlodSourceFromObjects(objs []hlodCellObject) *hlodSource {
 				if scenecore2.TriangleCount(p.Mesh) == 0 {
 					continue
 				}
-				src.centers[o.id] = append(src.centers[o.id], p.Mesh.Bounds().Transform(w).Center())
 				p.Mesh = scenecore2.CloneMesh(p.Mesh)
 				p = scenelod.TransformPart(p, w)
 				src.Add(p, mats.Id(p.Material))
@@ -436,7 +416,6 @@ func hlodSourceFromProxies(ps []*HLODProxy) *hlodSource {
 		for _, d := range px.Built.Drawables {
 			for pi := range d.Parts {
 				p := d.Parts[pi]
-				src.centers[id] = append(src.centers[id], p.Mesh.Bounds().Center())
 				p.Mesh = scenecore2.CloneMesh(p.Mesh)
 				src.Add(p, mats.Id(p.Material))
 			}
@@ -456,7 +435,6 @@ func newHLODSource() *hlodSource {
 			Objects:   map[string]*scene3d.Node{"source": n},
 			Drawables: []*scenemodel.Drawable{{Node: n, Object: "source"}},
 		},
-		centers: map[string][]math3d.Vec3{},
 	}
 }
 

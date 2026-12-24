@@ -23,7 +23,6 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
-	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 const gameModulePath = "github.com/nsgo-dev/nsgo-game"
@@ -323,7 +322,7 @@ func BakeProbes(s *sceneclothedit1.Scene, opts ProbeBakeOptions) []diag.Diagnost
 			}
 			cube = dec
 		}
-		pref, err := prefilterReflectionProbe(cube)
+		pref, err := PrefilterReflectionProbe(cube)
 		if err != nil {
 			ds = append(ds, s.ProbeBakeFailedDiag(rp.Object, "reflectionProbe", err))
 			continue
@@ -421,17 +420,6 @@ func BakeProbes(s *sceneclothedit1.Scene, opts ProbeBakeOptions) []diag.Diagnost
 	}
 	diag.Sort(ds)
 	return ds
-}
-
-// prefilterReflectionProbe matches scenemodel's buildReflectionProbe prefilter parameters (pkg/scenemodel/probes.go:204-210).
-func prefilterReflectionProbe(cube *render3d.HDRCubemap) (*render3d.HDRCubemap, error) {
-	baseSize := min(cube.Size, 32)
-	maxMips := int(gpu.MaxMipLevels(uint32(baseSize), uint32(baseSize)))
-	return render3d.PrefilterEnvironmentHDR(cube, render3d.PrefilterOptions{
-		BaseSize:    baseSize,
-		MipLevels:   min(maxMips, 5),
-		SampleCount: 16,
-	})
 }
 
 func safeProbeFileName(id string) string {

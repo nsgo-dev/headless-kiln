@@ -42,7 +42,7 @@ float2 KilnInteriorUV(float2 uv, float3 dir, float cell, float cols, float rows,
 - **Unreal**：一个 Custom 表达式，`uv` 来自 `TexCoord[0]`，`cell` 和 `lit` 来自 `TexCoord[1]`，`dir` 是取反的 `CameraVector` 经世界到切线空间的 Transform Vector，`cols`、`rows` 和 `depth` 为标量参数。
 - **Unity（URP Shader Graph）**：一个 Custom Function 节点，输入 UV0、UV1，`dir` 为切线空间中取反的 View Direction 节点。Unity 的 glTF 导入器会翻转 V，所以 lit 读作 `1 - uv1.y`，贴图集的行从底部数起：`rows - 1 - floor(cell / cols)`。
 - **Godot**：一个 spatial 着色器，带 `uniform sampler2D rooms : source_color` 和浮点 uniform `cols`、`rows`、`depth`，`uv` 来自 `UV`，`cell` 和 `lit` 来自 `UV2`，`dir = vec3(-dot(VIEW, TANGENT), dot(VIEW, BINORMAL), dot(VIEW, NORMAL))`。
-- **NSGo Game**：加 `-engine nsgo`（同时给 `-atlas` 和 `-facade`），kiln 会写出着色器 `kiln_interior.wgsl`、绑定图集及其网格的 `<name>.interior.material.yaml`，以及 `<name>.scene.yaml`：它绘制去掉窗户的外立面 `<name>.shell.glb`，并用该材质绘制 `<name>.windows.glb`。NSGo Game 的自定义着色器只读 `TEXCOORD_0`，所以 `<name>.windows.glb` 里每扇窗的 u 平移了 `2 * cell`。房间按烘焙结果不打光绘制，在开启 `environment.glow` 的场景里会被编码两次（[nsgo-game#4242](https://github.com/nsgo-dev/nsgo-game/issues/4242)）。
+- **NSGo Game**：加 `-engine nsgo`（同时给 `-atlas` 和 `-facade`），kiln 会写出着色器 `kiln_interior.wgsl`、绑定图集及其网格的 `<name>.interior.material.yaml`，以及 `<name>.scene.yaml`：它绘制去掉窗户的外立面 `<name>.shell.glb`，并用该材质绘制 `<name>.windows.glb`。着色器从 `TEXCOORD_0` 读取每扇窗的格子：`<name>.windows.glb` 里每扇窗的 u 平移了 `2 * cell`。房间按烘焙结果不打光绘制。
 
 以 sRGB 导入贴图集且不生成 mipmap，否则会混合相邻的房间。家具被烘焙在墙面上，所以它随墙面滑动，而不是立在房间里；这是该技术本身的局限。
 

@@ -159,7 +159,7 @@ kiln texatlas [flags] <dir|png|psd|ora...>
 
 ## kiln texarray
 
-Stack same-size layer textures into a sliced sheet that Unity and Godot import as a 2D texture array, with engine import settings.
+Stack same-size layer textures into a sliced sheet that engines import as a 2D texture array, with engine import settings, or into a KTX2 texture array.
 
 ```sh
 kiln texarray [flags] [layer.png...]
@@ -167,14 +167,14 @@ kiln texarray [flags] [layer.png...]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-engine engines` |  | comma-separated engines to write import settings for beside the sheet: unity (.meta), godot (.import), unreal (\<sheet>\_texarray.py building a Texture2DArray from the layer textures) or nsgo (.import.yaml, as one 2D texture) |
+| `-engine engines` |  | comma-separated engines to write import settings for beside the sheet: unity (.meta), godot (.import), unreal (\<sheet>\_texarray.py building a Texture2DArray from the layer textures) or nsgo (.import.yaml, cutting the sheet into a texture array) |
 | `-in png` |  | layer png or quoted glob such as 'layer\*.png' (sorted by name); further layers follow as arguments, or repeat -in; layers keep the order given |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layout layout` | `columns` | sheet layout: columns (one row), rows (one column) or grid (the factor pair of the layer count closest to square) |
 | `-linear` |  | the layers are linear data such as ORM or masks |
-| `-mips` | `true` | have the engines generate mipmaps for each slice |
+| `-mips` | `true` | give each slice mipmaps: the engines generate them on import, and a .ktx2 holds them |
 | `-normal` |  | the layers are tangent-space normal maps (linear, in each engine's normal format) |
-| `-o file` |  | output sheet file: .png (required); .ktx2 is refused because NSGo Game's KTX2 encoder and loader have no array layers |
+| `-o file` |  | output file (required): a .png sheet, or a .ktx2 2D texture array with one RGBA8 layer per input, which takes no -engine or -layout |
 | `-out-dir directory` |  | directory to write the sheet and its settings into; -o is then a file name inside it |
 | `-srgb` |  | the layers are sRGB color (the default when the PNGs carry no linear tag) |
 | `-unity-root folder` |  | -unitypackage: project folder the sheet goes in (default Assets/Kiln/\<-o file name>) |

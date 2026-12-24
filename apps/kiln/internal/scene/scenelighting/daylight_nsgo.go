@@ -46,7 +46,7 @@ type DaylightGradientReport struct {
 	MaxError       DaylightGradientError `json:"maxError"`
 }
 
-// DaylightGradientTarget is Kiln's daylight curve at one hour in the terms of an NSGo Game day-night stop: Ambient and SunColor are sRGB in [0, 1], AmbientAlpha is the 2D darkness, SunDirection is the unit travel direction of the sun's rays, and both intensities carry the exposure multiplier Kiln's scene snapshots set. The stop has no exposure, fog or sky fields: https://github.com/nsgo-dev/nsgo-game/issues/4160.
+// DaylightGradientTarget is Kiln's daylight curve at one hour in the terms of an NSGo Game day-night stop: Ambient and SunColor are sRGB in [0, 1], AmbientAlpha is the 2D darkness, SunDirection is the unit travel direction of the sun's rays, and both intensities carry the exposure multiplier Kiln's scene snapshots set. NSGo Game's stop now also keys exposure, fog, sky and moon (pkg/gametime/daynight.go:36-61), which this fit does not emit yet: https://github.com/nsgo-dev/nsgo-game/issues/4160.
 type DaylightGradientTarget struct {
 	Hour             float64
 	Ambient          [3]float64

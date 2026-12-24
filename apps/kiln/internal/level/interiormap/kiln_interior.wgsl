@@ -1,6 +1,6 @@
 // Kiln interior mapping for NSGo Game custom materials, written by kiln interiormap -engine nsgo: every window shows a furnished room behind it, a box interior_depth times as deep as it is wide, from the room atlas kiln interiormap -atlas baked.
 // NSGo Game: <name>.interior.material.yaml names this file as its shader, binds the atlas as texture param interior_rooms and sets float params interior_cols and interior_rows (the atlas grid, rooms across and variants down), interior_depth (the bake's room depth over width) and interior_cell (a cell's width in pixels); <name>.scene.yaml draws <name>.windows.glb through it over <name>.shell.glb, the rest of the facade.
-// Each window's TEXCOORD_0 is its own UVs, u to the right and v down seen from outside, with u moved 2 * cell along, where cell is the window's atlas cell, variant * interior_cols + room: NSGo Game feeds a custom shader only POSITION, NORMAL and TEXCOORD_0 (render3d/custom_material.go:1658 and mesh.go:227 of v0.7.0) and no tangents, so the cell rides in TEXCOORD_0 instead of TEXCOORD_1 and the window's axes come from its normal, as kiln interiormap levelled them.
+// Each window's TEXCOORD_0 is its own UVs, u to the right and v down seen from outside, with u moved 2 * cell along, where cell is the window's atlas cell, variant * interior_cols + room. The cell rides in TEXCOORD_0, so the material declares no vertexInputs, and the window's axes come from its normal, as kiln interiormap levelled them, since NSGo Game feeds a custom shader no tangents.
 
 struct PBRDrawUniform {
 	model: mat4x4<f32>,
@@ -79,6 +79,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 	let col = cell - row * material.interior_cols;
 	let atlas_uv = (vec2<f32>(col, row) + room) / vec2<f32>(material.interior_cols, material.interior_rows);
 	let c = textureSampleLevel(interior_rooms, interior_rooms_sampler, atlas_uv, 0.0);
-	// The rooms draw unlit, as baked: NSGo Game gives a custom shader no scene lights and no output encoding, and uploads params.texture without sRGB decoding (https://github.com/nsgo-dev/nsgo-game/issues/4242), so the atlas's sRGB texels pass straight through to the 8-bit target, and a scene with environment.glow would encode them twice.
+	// The rooms draw unlit, as baked: NSGo Game samples params.texture as stored, so the atlas's sRGB texels pass straight through to a target that wants sRGB, and are decoded for one that wants linear colour, such as a scene with environment.glow or an sRGB-format target.
+	if (scene_output_linear()) {
+		return vec4<f32>(scene_srgb_to_linear(c.rgb), 1.0);
+	}
 	return vec4<f32>(c.rgb, 1.0);
 }

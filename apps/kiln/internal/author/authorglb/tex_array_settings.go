@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 )
 
 // godotMaxSlices is the largest slices/horizontal or slices/vertical Godot's layered importer accepts.
@@ -17,6 +19,9 @@ func texArraySettings(paths []string, engine string, targets []TexTarget, opts T
 	arr := *opts.Array
 	if arr.Columns < 1 || arr.Rows < 1 {
 		return TexSettingsReport{}, fmt.Errorf("texsettings: an array needs at least one column and one row, got %dx%d", arr.Columns, arr.Rows)
+	}
+	if engine == TexEngineNSGo && arr.Columns*arr.Rows > importsettings.MaxTextureArrayLayers {
+		return TexSettingsReport{}, fmt.Errorf("texsettings: NSGo Game imports at most %d layers, got %dx%d", importsettings.MaxTextureArrayLayers, arr.Columns, arr.Rows)
 	}
 	if engine == TexEngineGodot && (arr.Columns > godotMaxSlices || arr.Rows > godotMaxSlices) {
 		return TexSettingsReport{}, fmt.Errorf("texsettings: Godot imports at most %d slices across and down, got %dx%d", godotMaxSlices, arr.Columns, arr.Rows)
@@ -79,8 +84,6 @@ func texArrayNotes(engine string, texs []TexSettingsTexture, targets []TexTarget
 	var notes []string
 	switch engine {
 	case TexEngineNSGo:
-		// https://github.com/nsgo-dev/nsgo-game/issues/4095
-		notes = append(notes, "NSGo Game has no texture arrays: its import settings have no array shape and its KTX2 loader rejects layerCount > 1, so the sidecar imports the sheet as one 2D texture")
 		notes = append(notes, texSettingsNotes(engine, texs, targets)...)
 	case TexEngineUnity:
 		notes = append(notes, texSettingsNotes(engine, texs, targets)...)

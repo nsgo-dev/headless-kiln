@@ -19,6 +19,9 @@ type File struct {
 	Data []byte
 }
 
+// AngleFade is the start and end, in degrees between a surface's normal and the projection, over which every engine but Godot fades a decal on turned surfaces, so the second face of a corner stays bare.
+var AngleFade = [2]float64{60, 85}
+
 // Godot fades: a decal fades out on surfaces turned past normal_fade from its projection, and toward its box's top and bottom over upper_fade and lower_fade.
 const (
 	godotNormalFade = 0.4
@@ -108,7 +111,7 @@ var manuals = map[string][]string{
 
 // EngineSidecar is the plan in Unity's or Unreal's axes, for its script.
 func EngineSidecar(res *Result, engine, textures string) ([]byte, error) {
-	sc := Sidecar{Version: SidecarVersion, Engine: engine, AngleFade: [2]float64{60, 85}, Layers: res.Layers, Decals: []engineDecal{}, Manual: manuals[engine]}
+	sc := Sidecar{Version: SidecarVersion, Engine: engine, AngleFade: AngleFade, Layers: res.Layers, Decals: []engineDecal{}, Manual: manuals[engine]}
 	var conv func([3]float64) [3]float64
 	switch engine {
 	case "unity":

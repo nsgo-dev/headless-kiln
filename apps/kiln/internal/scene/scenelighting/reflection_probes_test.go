@@ -74,7 +74,7 @@ func TestEncodeReflectionProbeKTX2Layout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.FaceCount != 6 || h.PixelWidth != 16 || h.PixelHeight != 16 || h.VkFormat != vkFormatR16G16B16A16SFloat || h.TypeSize != 2 {
+	if h.FaceCount != 6 || h.PixelWidth != 16 || h.PixelHeight != 16 || h.VkFormat != ktx2.VkFormatR16G16B16A16SFloat || h.TypeSize != 2 {
 		t.Fatalf("header %+v", h)
 	}
 	// NSGo Game prefilters a 16px probe into min(MaxMipLevels(16), 5) = 5 levels.
@@ -89,5 +89,22 @@ func TestEncodeReflectionProbeKTX2Layout(t *testing.T) {
 	}
 	if err := ktx2.Validate(data); err != nil {
 		t.Fatal(err)
+	}
+	// NSGo Game reads the file back as the prefiltered chain, to half-float precision.
+	back, err := render3d.DecodeCubemapKTX2(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if back.Size != pref.Size || len(back.Mips) != len(pref.Mips) {
+		t.Fatalf("decoded %d px with %d mips, want %d px with %d", back.Size, len(back.Mips), pref.Size, len(pref.Mips))
+	}
+	for f := range 6 {
+		for i, c := range back.Faces[f] {
+			for ch := range 3 {
+				if d := c[ch] - pref.Faces[f][i][ch]; d > 4e-3 || d < -4e-3 {
+					t.Fatalf("face %d texel %d channel %d: %v, wrote %v", f, i, ch, c[ch], pref.Faces[f][i][ch])
+				}
+			}
+		}
 	}
 }

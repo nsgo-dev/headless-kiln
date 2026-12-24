@@ -4,16 +4,23 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/draw"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
@@ -157,7 +164,7 @@ func TestVATNSGoPlayback(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
 		t.Fatal(err)
 	}
-	if res.Format != "png8" || res.VertexCount != 76 || res.FrameCount != 10 || res.NSGo == nil || res.NSGo.Scene != filepath.Join(out, "column.scene.yaml") {
+	if res.Format != "png16" || res.VertexCount != 76 || res.FrameCount != 10 || res.NSGo == nil || res.NSGo.Scene != filepath.Join(out, "column.scene.yaml") {
 		t.Fatalf("vat result %+v nsgo %+v", res, res.NSGo)
 	}
 
@@ -172,6 +179,10 @@ func TestVATNSGoPlayback(t *testing.T) {
 	}
 	if m.Shader != "column-vat/nsgo/"+clitexpack.VATNSGoShaderFile || m.Params.Textures["vat_pos"].Path != "column-vat/pos.png" || m.Params.Textures["vat_norm"].Path != "column-vat/norm.png" {
 		t.Fatalf("shader %q textures %v", m.Shader, m.Params.Textures)
+	}
+	// The png16 textures reach the shader as floats rather than truncated to 8 bits.
+	if m.Params.TexturePrecision["vat_pos"] != resource.TexturePrecisionFloat || m.Params.TexturePrecision["vat_norm"] != resource.TexturePrecisionFloat {
+		t.Fatalf("texture precision %v, want float for vat_pos and vat_norm", m.Params.TexturePrecision)
 	}
 	for k, v := range map[string]float32{clitexpack.VATNSGoTime: 0.5, "vat_fps": 10, "vat_frame_count": 10, "vat_start_row": 0, "vat_rows_per_frame": 1, "vat_tex_width": 76, "vat_loop": 1, "vat_delta": 0} {
 		if got, ok := m.Params.Scalars[k]; !ok || got != v {
@@ -194,12 +205,13 @@ func TestVATNSGoPlayback(t *testing.T) {
 		t.Fatal(err)
 	}
 	objs := doc.Layers[0].Objects
-	if len(objs) != 2 || objs[1].Model != "column-vat/nsgo/column.glb" || objs[1].Material != "column-vat/nsgo/column.material.yaml" || objs[1].CastShadow != sceneformat.CastShadowOff || !(objs[1].ExtraCullMargin > 0) {
+	// The VAT casts the shadow of its animated shape, through the shader's vs_shadow, under the scene's key light.
+	if len(objs) != 4 || objs[1].Light == nil || !objs[1].Light.Shadows || objs[3].Model != "column-vat/nsgo/column.glb" || objs[3].Material != "column-vat/nsgo/column.material.yaml" || objs[3].CastShadow != "" || !(objs[3].ExtraCullMargin > 0) {
 		t.Fatalf("scene objects %+v", objs)
 	}
 	writeScene := func(name string, obj sceneformat.ObjectDoc) string {
 		d := *doc
-		d.Layers = []sceneformat.LayerDoc{{Name: "main", Objects: []sceneformat.ObjectDoc{objs[0], obj}}}
+		d.Layers = []sceneformat.LayerDoc{{Name: "main", Objects: append(slices.Clone(objs[:3]), obj)}}
 		enc, err := sceneformat.Encode(&d)
 		if err != nil {
 			t.Fatal(err)
@@ -216,12 +228,11 @@ func TestVATNSGoPlayback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Unlit (vat_ambient 1) at each time, the VAT draws the column where the source animation puts it.
+	// Unlit at each time, the VAT draws the column where the source animation puts it.
 	var masks [][]bool
 	var vats []*image.NRGBA
 	for _, tm := range []float32{0.2, 0.5} {
 		m.Params.Scalars[clitexpack.VATNSGoTime] = tm
-		m.Params.Scalars[clitexpack.VATNSGoAmbient] = 1
 		enc, err := resource.Encode(m)
 		if err != nil {
 			t.Fatal(err)
@@ -230,8 +241,8 @@ func TestVATNSGoPlayback(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, name+".material.yaml"), enc, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		vatScene := writeScene(name, sceneformat.ObjectDoc{ID: "vat", Model: objs[1].Model, Material: name + ".material.yaml", CastShadow: sceneformat.CastShadowOff, ExtraCullMargin: objs[1].ExtraCullMargin})
-		vat := vatNSGoRender(t, vatScene, filepath.Join(dir, name+".png"))
+		vatScene := writeScene(name, sceneformat.ObjectDoc{ID: "vat", Model: objs[3].Model, Material: name + ".material.yaml", ExtraCullMargin: objs[3].ExtraCullMargin})
+		vat := vatNSGoRender(t, vatScene, filepath.Join(dir, name+".png"), "-shading", "unlit")
 		ref := vatNSGoRender(t, src, filepath.Join(dir, fmt.Sprintf("source-%02.0f.png", tm*10)), "-anim", cut, "-t", fmt.Sprint(tm), "-shading", "unlit")
 		vm, rm := vatNSGoMask(vat), vatNSGoMask(ref)
 		diff, covered := vatNSGoMismatch(vm, rm)
@@ -249,12 +260,44 @@ func TestVATNSGoPlayback(t *testing.T) {
 		t.Errorf("the VAT at 0.2 s matches the source at 0.5 s: %d of %d pixels differ", diff, covered)
 	}
 
+	// The shader adds the scene time to vat_time: the 0.2 s material seeked 0.3 s into the scene draws the pose the 0.5 s material draws at time 0, and not its own.
+	seekMask := func(scene string, at time.Duration) []bool {
+		sc, ds, err := sceneclothedit1.Load(filepath.Join(dir, scene), scenecore2.LoadOptions{})
+		if err != nil || sc == nil || sc.Built == nil {
+			t.Fatalf("load %s: %v %v", scene, err, ds)
+		}
+		cam, ok := sc.Built.ActiveCamera(64.0 / 36)
+		if !ok {
+			t.Fatalf("%s has no camera", scene)
+		}
+		sess, err := renderanime.NewSession(sc.Built, rendercore.Options{W: 64, H: 36, SS: 1, MSAA: 4, Device: rendercore.DeviceCPU, Shading: "unlit"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer sess.Close()
+		sc.Built.SeekTime(at)
+		frame, _, err := sess.Frame(cam)
+		if err != nil {
+			t.Fatal(err)
+		}
+		img := image.NewNRGBA(frame.Bounds())
+		draw.Draw(img, img.Bounds(), frame, frame.Bounds().Min, draw.Src)
+		return vatNSGoMask(img)
+	}
+	seeked, at05, at02 := seekMask("unlit-02.scene.yaml", 300*time.Millisecond), seekMask("unlit-05.scene.yaml", 0), seekMask("unlit-02.scene.yaml", 0)
+	if diff, covered := vatNSGoMismatch(seeked, at05); covered < 60 || diff > covered/12 {
+		t.Errorf("seeked 0.3 s past vat_time 0.2, the VAT and the 0.5 s material differ on %d of %d covered pixels", diff, covered)
+	}
+	if diff, covered := vatNSGoMismatch(seeked, at02); diff < covered/6 {
+		t.Errorf("seeking the scene does not move the VAT: %d of %d pixels differ from the unseeked pose", diff, covered)
+	}
+
 	// The written scene draws the lit pose at -nsgo-time.
 	lit := vatNSGoRender(t, res.NSGo.Scene, filepath.Join(dir, "lit.png"), "-asset-root", dir)
 	gametest.AssertGoldenTolerant(t, filepath.Join("clitests13", "testdata", "vat-nsgo.png"), lit, clitest1.PixelTolerance)
 }
 
-// TestVATNSGoUsage checks that -nsgo refuses what NSGo Game cannot play: rigid and bones bundles, which look up channels custom shaders lack, and textures above 8 bits, which NSGo Game truncates.
+// TestVATNSGoUsage checks that -nsgo refuses what its player cannot play: rigid and bones bundles, which it does not play, and EXR textures, which hold values the shader does not decode.
 func TestVATNSGoUsage(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "column.glb")
@@ -264,9 +307,8 @@ func TestVATNSGoUsage(t *testing.T) {
 		want string
 	}{
 		{[]string{"-nsgo", "-mode", "rigid"}, "-mode soft"},
-		{[]string{"-nsgo", "-format", "png16"}, "png8"},
-		{[]string{"-nsgo", "-bit-depth", "16"}, "png8"},
-		{[]string{"-nsgo", "-format", "exr-float"}, "png8"},
+		{[]string{"-nsgo", "-format", "exr-float"}, "png8 or png16"},
+		{[]string{"-nsgo", "-format", "exr-half"}, "png8 or png16"},
 		{[]string{"-nsgo-time", "1"}, "needs -nsgo"},
 		{[]string{"-nsgo", "-nsgo-time", "-1"}, ">= 0"},
 	} {
@@ -278,5 +320,17 @@ func TestVATNSGoUsage(t *testing.T) {
 	}
 	if code, _, stderr := clitest1.RunCapture(t, "vat", in, "-out-dir", filepath.Join(dir, "ok"), "-nsgo", "-bit-depth", "8"); code != clicore.ExitOK {
 		t.Errorf("-nsgo -bit-depth 8: exit %d: %s", code, stderr)
+	}
+	// An 8-bit bundle needs no texturePrecision.
+	data, err := os.ReadFile(filepath.Join(dir, "ok", clitexpack.VATNSGoDir, "column.material.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := resource.ParseAs[*resource.Material](data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Params.TexturePrecision) != 0 {
+		t.Errorf("png8 bundle texture precision %v, want none", m.Params.TexturePrecision)
 	}
 }

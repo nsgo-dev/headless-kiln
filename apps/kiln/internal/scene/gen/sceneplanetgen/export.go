@@ -142,7 +142,7 @@ func writePNG(path string, img image.Image) error {
 	return mediaexr.WriteFile(path, buf.Bytes())
 }
 
-// SceneYAML is an NSGo Game version 4 scene of the planet seen from space: every tile's LOD0 and the ocean shell in place around the origin, a sun, a camera framing the whole planet, and, with an atmosphere, an atmosphere object whose properties carry the Nishita sky parameters. NSGo Game's physical sky has no atmosphere parameters of its own and draws Earth's sky from the ground, so they ride along as properties for surface views (kiln render -sky nishita) and engines.
+// SceneYAML is an NSGo Game version 4 scene of the planet seen from space: every tile's LOD0 and the ocean shell in place around the origin, a sun, a camera framing the whole planet, and, with an atmosphere, an atmosphere object whose properties carry the Nishita sky parameters. NSGo Game's physical sky is a background seen from one altitude, which cannot wrap the planet's own geometry, so they ride along as properties for surface views (kiln render -sky nishita) and engines.
 func SceneYAML(m Manifest) string {
 	var b strings.Builder
 	top := m.Radius + m.MaxElevation

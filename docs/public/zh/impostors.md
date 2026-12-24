@@ -26,7 +26,7 @@ kiln billboard -mode octahedral -grid 8 -mesh out/tree-impostor/card.glb -shader
 
 - `impostor.material.yaml` 用 `kiln_impostor.wgsl` 绘制卡片，把贴图集绑定到它的 `impostor_albedo`、`impostor_normal` 和 `impostor_depth` 贴图，绘制双面，线性过滤、不用 mipmap 并钳制边缘。
 - `model.glb` 是模型（`.glb` 输入原样复制，其他输入导出而来），`card.glb` 是卡片，除非 `-mesh` 指定了其他文件。
-- `impostor.scene.yaml` 把两者都放在原点，并用 `visibilityRange` 按相机距离在两者间切换。模型绘制到 JSON 中的 `lodDistance` 为止，在这个距离上包围球在 1080 像素高、60° 的视野里不高于一个烘焙格子；更远处绘制卡片。两者在这个距离的最后十分之一内抖动过渡，卡片的着色器反转了 NSGo Game 的抖动阈值，使两者填满互补的像素（[nsgo-game#4086](https://github.com/nsgo-dev/nsgo-game/issues/4086)）。可以把这两个物体复制到关卡中，或修改它们的距离。
+- `impostor.scene.yaml` 把两者都放在原点，并用 `visibilityRange` 按相机距离在两者间切换。模型绘制到 JSON 中的 `lodDistance` 为止，在这个距离上包围球在 1080 像素高、60° 的视野里不高于一个烘焙格子；更远处绘制卡片。模型把卡片设为它的 HLOD `parent`，所以两者在这个距离的最后十分之一内以互补的像素抖动过渡。可以把这两个物体复制到关卡中，或修改它们的距离。
 - 所有路径都相对于项目根目录，即 `-o` 所在或其上层最近的含有 `game.yaml` 的目录。`-shader-out` 在其外时，WGSL 会另复制一份到 `<-o>/shaders`；`-mesh` 在其外时，会另在 `-o` 中写出 `card.glb`。
 
 ## 绘制卡片
@@ -80,5 +80,5 @@ kiln animimpostor hero.glb -clips idle,walk -views 8 -depth -shader unity-hlsl,u
 | Godot | `TIME` | `instance uniform` `kiln_clip`、`kiln_time_offset`、`kiln_speed`，用 `set_instance_shader_parameter` 设置 |
 | NSGo Game | 物体的 `tint` | 材质参数 `kiln_clip`、`kiln_time_offset`、`kiln_speed` |
 
-- `impostor.scene.yaml` 在 NSGo Game 中为每个片段画一张卡片，经 `impostor.material.yaml` 使用 `shaders/kiln_anim_impostor.wgsl`。NSGo Game 不给自定义着色器提供时钟，材质参数在场景编译时就固定了（[nsgo-game#4130](https://github.com/nsgo-dev/nsgo-game/issues/4130)），所以由游戏把每张卡片的播放位置写进它的 `tint`：红色是片段序号，绿色 × 256 + 蓝色是以毫秒计的时间。白色的 `tint` 则在 `kiln_time` 处播放 `kiln_clip`。WGSL 把每一页绑定为单独的贴图，总共最多 16 张。
-- `-scene-sprites` 改为写出旧的场景，以 `sprite3d` 播放 `strips/` 中每个片段的正面视角。它不需要游戏设置播放位置就能播放，但 `sprite3d` 不能按相机方向挑选格子（[nsgo-game#4127](https://github.com/nsgo-dev/nsgo-game/issues/4127)）。
+- `impostor.scene.yaml` 在 NSGo Game 中为每个片段画一张卡片，经 `impostor.material.yaml` 使用 `shaders/kiln_anim_impostor.wgsl`。由游戏把每张卡片的播放位置写进它的 `tint`：红色是片段序号，绿色 × 256 + 蓝色是以毫秒计的时间。白色的 `tint` 则在 `kiln_time` 处播放 `kiln_clip`。WGSL 把每一页绑定为单独的贴图，总共最多 16 张。
+- `-scene-sprites` 改为写出旧的场景，以 `sprite3d` 播放 `strips/` 中每个片段的正面视角。它不需要游戏设置播放位置就能播放，但从任何方向看都显示正面视角。

@@ -19,7 +19,7 @@ type Texture struct {
 	Normal *image.NRGBA
 }
 
-// sheetKinds are the kinds kiln decalgen draws; MakeTextures splits its sheet into one image per decal, since a scene's decal names a whole texture and no atlas rectangle (https://github.com/nsgo-dev/nsgo-game/issues/4219).
+// sheetKinds are the kinds kiln decalgen draws; MakeTextures splits its sheet into one image per decal, since Godot's Decal node takes a whole texture and no atlas rectangle.
 var sheetKinds = map[string]mediatrimsheet.DecalType{"crack": mediatrimsheet.DecalCrack, "scorch": mediatrimsheet.DecalScorch, "bullet-hole": mediatrimsheet.DecalBulletHole}
 
 // MakeTextures draws the textures names lists ("<kind>_<variant>") at size pixels square from seed, in the order given.

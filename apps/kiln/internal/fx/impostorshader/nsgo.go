@@ -79,7 +79,7 @@ const (
 // LODFadeShare is the share of the switch distance over which the model fades out as the card fades in.
 const LODFadeShare = 0.1
 
-// NSGoLODScene returns an NSGo Game scene (version 4) drawing s.Model up to s.Distance from the camera and the card s.Card through s.Material beyond it, both at the origin, crossing over the last LODFadeShare of the distance through each object's visibilityRange (sceneformat ObjectDoc.VisibilityRange, format.go:1214 of v0.7.0). With fade self the model dithers out over the band while the card dithers in over the same band. NSGo Game evaluates fade dependencies as it does self (render3d/visibility.go:174 of v0.7.0) and dithers every object with one threshold pattern, so two objects crossing over drop the same pixels; the WGSL shader inverts the threshold instead, so the two cover complementary pixels (https://github.com/nsgo-dev/nsgo-game/issues/4086).
+// NSGoLODScene returns an NSGo Game scene (version 4) drawing s.Model up to s.Distance from the camera and the card s.Card through s.Material beyond it, both at the origin, crossing over the last LODFadeShare of the distance through each object's visibilityRange. The model names the card as its HLOD parent with fade dependencies, so it fades out over the band the card fades in over, and the card's shader keeps the pixels the model drops.
 func NSGoLODScene(s LODScene) (*sceneformat.SceneDoc, error) {
 	if !(s.Distance > 0) || math.IsInf(s.Distance, 0) || !(s.Radius > 0) {
 		return nil, fmt.Errorf("impostorshader: far-LOD scene: distance %v and radius %v must be positive", s.Distance, s.Radius)
@@ -87,8 +87,8 @@ func NSGoLODScene(s LODScene) (*sceneformat.SceneDoc, error) {
 	end := float32(s.Distance)
 	band := float32(s.Distance * LODFadeShare)
 	return &sceneformat.SceneDoc{Version: 4, Name: s.Name, Layers: []sceneformat.LayerDoc{{Name: "main", Objects: []sceneformat.ObjectDoc{
-		{ID: LODObjectModel, Model: s.Model, VisibilityRange: &sceneformat.VisibilityRangeDoc{End: end, EndMargin: band, Fade: sceneformat.VisibilityFadeSelf}},
+		{ID: LODObjectModel, Model: s.Model, VisibilityRange: &sceneformat.VisibilityRangeDoc{Fade: sceneformat.VisibilityFadeDependencies, Parent: LODObjectImpostor}},
 		// The card's vertices are only a quad the vertex stage replaces with one covering the bounding sphere, so its cull bounds grow by the sphere's diameter.
-		{ID: LODObjectImpostor, Model: s.Card, Material: s.Material, CastShadow: sceneformat.CastShadowOff, ExtraCullMargin: float32(2 * s.Radius), VisibilityRange: &sceneformat.VisibilityRangeDoc{Begin: end - band, BeginMargin: band, Fade: sceneformat.VisibilityFadeSelf}},
+		{ID: LODObjectImpostor, Model: s.Card, Material: s.Material, CastShadow: sceneformat.CastShadowOff, ExtraCullMargin: float32(2 * s.Radius), VisibilityRange: &sceneformat.VisibilityRangeDoc{Begin: end - band, BeginMargin: band, Fade: sceneformat.VisibilityFadeDependencies}},
 	}}}}, nil
 }

@@ -76,8 +76,6 @@ const (
 	dfdModelBC5     = 132
 	dfdChannelRed   = 0
 	dfdChannelGreen = 1
-	// dfdChannelETC2Color is KHR_DF_CHANNEL_ETC2_COLOR; NSGo Game's ktx2.DFDChannelETC2Color is 0, which the Khronos Data Format Specification assigns to KHR_DF_CHANNEL_ETC2_RED (https://github.com/nsgo-dev/nsgo-game/issues/4096).
-	dfdChannelETC2Color = 2
 )
 
 type texBlockFormat struct {
@@ -113,9 +111,9 @@ var texBlockFormatTable = map[string]texBlockFormat{
 	TexFormatBC7: {name: TexFormatBC7, nsgo: ktx2.FormatBC7, blockBytes: 16, channels: "rgba", vk: ktx2.VkFormatBC7UnormBlock, vkSRGB: ktx2.VkFormatBC7SRGBBlock,
 		dxgi: dxgiBC7Unorm, dxgiSRGB: dxgiBC7SRGB, dfdModel: ktx2.DFDModelBC7, dfdSamples: dfdSamples(127, ktx2.DFDChannelBC7Color)},
 	TexFormatETC2: {name: TexFormatETC2, nsgo: ktx2.FormatETC2, blockBytes: 8, channels: "rgb", vk: ktx2.VkFormatETC2R8G8B8UnormBlk, vkSRGB: ktx2.VkFormatETC2R8G8B8SRGBBlk,
-		dfdModel: ktx2.DFDModelETC2, dfdSamples: dfdSamples(63, dfdChannelETC2Color)},
+		dfdModel: ktx2.DFDModelETC2, dfdSamples: dfdSamples(63, ktx2.DFDChannelETC2Color)},
 	TexFormatETC2RGBA: {name: TexFormatETC2RGBA, nsgo: ktx2.FormatETC2RGBA, blockBytes: 16, channels: "rgba", vk: ktx2.VkFormatETC2R8G8B8A8UnormBlk, vkSRGB: ktx2.VkFormatETC2R8G8B8A8SRGBBlk,
-		dfdModel: ktx2.DFDModelETC2, dfdSamples: dfdSamples(63, ktx2.DFDChannelETC2Alpha, dfdChannelETC2Color)},
+		dfdModel: ktx2.DFDModelETC2, dfdSamples: dfdSamples(63, ktx2.DFDChannelETC2Alpha, ktx2.DFDChannelETC2Color)},
 	TexFormatEACR11: {name: TexFormatEACR11, blockBytes: 8, channels: "r", vk: vkEACR11Unorm,
 		dfdModel: ktx2.DFDModelETC2, dfdSamples: dfdSamples(63, dfdChannelRed)},
 	TexFormatEACRG11: {name: TexFormatEACRG11, blockBytes: 16, channels: "rg", vk: vkEACRG11Unorm,

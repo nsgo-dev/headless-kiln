@@ -533,7 +533,7 @@ func texSettingsWrite(engine, model string, texs []TexSettingsTexture, targets [
 	return written, nil
 }
 
-// nsgoTexImage sets the image section of a texture's NSGo Game sidecar: the first target's format and size apply everywhere, and each other target overrides them on its platforms. Settings a person put in the sidecar for other platforms or atlases stay.
+// nsgoTexImage sets the image section of a texture's NSGo Game sidecar: the first target's format and size apply everywhere, each other target overrides them on its platforms, and an array sheet is cut into its texture array's layers. Settings a person put in the sidecar for other platforms or atlases stay.
 func nsgoTexImage(f *importsettings.File, t TexSettingsTexture, targets []TexTarget) {
 	if f.Image == nil {
 		f.Image = &importsettings.Image{}
@@ -542,6 +542,9 @@ func nsgoTexImage(f *importsettings.File, t TexSettingsTexture, targets []TexTar
 	srgb, mips := t.SRGB, !t.noMips
 	base := t.Targets[0]
 	im.Format, im.MaxSize, im.SRGB, im.Mipmaps = base.Format, base.MaxSize, &srgb, &mips
+	if t.Array != nil {
+		im.Array = &importsettings.TextureArray{Columns: t.Array.Columns, Rows: t.Array.Rows}
+	}
 	for _, tg := range texTargetPlatforms {
 		for _, p := range tg {
 			delete(im.Targets, p)
