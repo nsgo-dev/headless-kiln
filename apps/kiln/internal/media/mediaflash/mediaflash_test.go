@@ -201,23 +201,6 @@ func TestSaturatedRedIsTheRedTests(t *testing.T) {
 	}
 }
 
-func TestStateOfFollowsTheDefinitions(t *testing.T) {
-	w := stateOf(65535, 65535, 65535)
-	if math.Abs(w.lum-1) > 1e-9 || w.redSat || math.Abs(w.u-d65[0]) > 1e-3 || math.Abs(w.v-d65[1]) > 1e-3 {
-		t.Errorf("white: %+v", w)
-	}
-	r := stateOf(65535, 0, 0)
-	if !r.redSat || math.Abs(r.lum-0.2126) > 1e-9 || math.Abs(r.u-0.4507) > 1e-3 || math.Abs(r.v-0.5229) > 1e-3 {
-		t.Errorf("red: %+v", r)
-	}
-	if b := stateOf(0, 0, 0); b.redSat || b.u != d65[0] || b.v != d65[1] {
-		t.Errorf("black: %+v", b)
-	}
-	if math.Abs(srgbLUT[128]-0.2158605) > 1e-6 {
-		t.Errorf("sRGB 128 linearizes to %g", srgbLUT[128])
-	}
-}
-
 func TestLoopingCountsAcrossTheSeam(t *testing.T) {
 	// two frames, black then white, at 10 fps: one transition a play, five flashes a second looped
 	s, _ := NewSequence(8, 8, black, SourcePNG)

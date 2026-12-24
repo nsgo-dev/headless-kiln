@@ -30,7 +30,7 @@ var RumbleCommand = &clikit.Command{
 }
 
 // rumbleFormats are the -format values and the extension each writes.
-var rumbleFormats = map[string]string{"nsgo": ".rumble.json", "ahap": ".ahap", "unity": ".haptic"}
+var rumbleFormats = map[string]string{"nsgo": ".rumble.yaml", "ahap": ".ahap", "unity": ".haptic"}
 
 type rumbleClipResult struct {
 	Name       string   `json:"name"`
@@ -71,8 +71,8 @@ func rumbleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		preview string
 		asJSON  bool
 	)
-	fs.StringVar(&outDir, "o", ".", "output `dir` for each clip's pattern, <name>.rumble.json, <name>.ahap or <name>.haptic by -format")
-	fs.StringVar(&form, "format", "nsgo", "pattern `format`: nsgo (NSGo Game rumble steps, {version: 1, steps: [{low, high, ms}]}, as proposed in nsgo-dev/nsgo-game#4139), ahap (Apple Core Haptics) or unity (Nice Vibrations .haptic)")
+	fs.StringVar(&outDir, "o", ".", "output `dir` for each clip's pattern, <name>.rumble.yaml, <name>.ahap or <name>.haptic by -format")
+	fs.StringVar(&form, "format", "nsgo", "pattern `format`: nsgo (an NSGo Game rumble pattern, which input.LoadRumblePatternFS reads for Haptics.PlayPattern), ahap (Apple Core Haptics) or unity (Nice Vibrations .haptic)")
 	fs.StringVar(&goPath, "go", "", "also write every clip's steps as []input.RumbleStep variables for Haptics.PlayPattern to this Go `file`")
 	fs.StringVar(&goPkg, "go-package", "rumble", "package `name` of the -go file")
 	fs.StringVar(&preview, "preview", "", "plot the waveform, both motors and the transients to this `file` (.png); with several clips, <file>-<name>.png each")
@@ -119,7 +119,7 @@ func rumbleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			var data []byte
 			switch form {
 			case "nsgo":
-				data, err = mediarumble.NSGoJSON(an)
+				data, err = mediarumble.NSGoYAML(an)
 			case "ahap":
 				data, err = mediarumble.AHAP(an, c.name+" from "+filepath.ToSlash(c.input)+" by kiln rumble")
 			case "unity":

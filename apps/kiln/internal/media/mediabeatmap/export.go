@@ -47,7 +47,7 @@ func Beats(timing *rhythm.Timing, first int, seconds float64) []Beat {
 // Quantizations kiln audiobake -quantize takes, as the note value a beat, a quarter note, is divided into.
 var Quantizations = map[string]int{"1/4": 1, "1/8": 2, "1/16": 4}
 
-// Note is a note marker on a strong onset. It is Kiln's own type because NSGo Game keeps its chart format in the rhythm template: https://github.com/nsgo-dev/nsgo-game/issues/4141
+// Note is a note marker on a strong onset, with the strength and bar position an NSGo Game rhythm chart has no place for; Chart turns markers into one.
 type Note struct {
 	Time float64 `json:"time"`
 	// Beat is the onset's beat, on the -quantize grid when one is set; Bar and InBar place it in its bar.
@@ -79,6 +79,26 @@ func Notes(timing *rhythm.Timing, onsets []Onset, minStrength float64, perBeat i
 		out = append(out, Note{Time: r6(t), Beat: beat, Bar: bar, InBar: r6(in), Strength: on.Strength})
 	}
 	return out
+}
+
+// Chart returns notes as an NSGo Game rhythm chart of one lane timed by the beat map at beatMap, a path relative to the chart's directory: a tap in lane 0 on each note's beat, leaving out the notes of a pickup before beat 0, which a chart cannot hold, and reporting how many were left out. id names the chart; it is shown as name at level 1.
+func Chart(notes []Note, beatMap, id, name string) (*rhythm.Chart, int, error) {
+	c := &rhythm.Chart{Version: rhythm.ChartVersion, BeatMap: beatMap, ID: id, Name: name, Level: 1}
+	dropped := 0
+	for _, n := range notes {
+		if n.Beat < 0 {
+			dropped++
+			continue
+		}
+		c.Notes = append(c.Notes, rhythm.Note{Beat: n.Beat})
+	}
+	if len(c.Notes) == 0 {
+		return nil, dropped, errors.New("beatmap: no note at or after beat 0 for the chart; lower -note-strength")
+	}
+	if err := c.Validate(); err != nil {
+		return nil, dropped, err
+	}
+	return c, dropped, nil
 }
 
 // OsuTimingPoints writes m as the [TimingPoints] section of an osu! beatmap (file format v14): an uninherited point per tempo, `time,beatLength,meter,sampleSet,sampleIndex,volume,uninherited,effects`, time in whole milliseconds and the beat length in milliseconds, with the default sample set at full volume and no effects.

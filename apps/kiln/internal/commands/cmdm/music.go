@@ -97,7 +97,7 @@ func musicDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				}
 			}
 		} else {
-			// NSGo Game's music clips loop whole files, so an adaptive level cannot loop after an intro: https://github.com/nsgo-dev/nsgo-game/issues/4151
+			// NSGo Game's interactive music loops a clip's whole file: a music resource's clip has no loop point (pkg/resource/music.go:25) and InteractiveMusic loops each clip's whole Sound and reads no smpl loop (pkg/sound/interactive.go:1808, launchSoundClip), so an adaptive level cannot loop after an intro.
 			for _, f := range []string{"intro-bars", "split", "stems"} {
 				if set[f] {
 					return clikit.Usagef("-%s does not combine with -adaptive, whose levels loop whole files and always write their stems", f)

@@ -23,8 +23,6 @@ const (
 	ZoneGroup = "kiln-acoustics"
 	// ZoneHolderID is the id of the object holding the zones.
 	ZoneHolderID = "acoustics"
-	// OutdoorsZoneID is the zone over the whole level outside every room, Wwise's outdoors room, which keeps the effects bus audible since a scene cannot set the zone router's default bus: https://github.com/nsgo-dev/nsgo-game/issues/4166
-	OutdoorsZoneID = "acoustics_outdoors"
 	// DefaultListenerSpeed is the walking speed in m/s a zone's fade is the time to cross its doorway margin at, a person's typical walking pace.
 	DefaultListenerSpeed = 1.4
 )
@@ -145,9 +143,9 @@ func layoutReverb(a *project.Audio, name string) (*project.Reverb, bool) {
 	return nil, false
 }
 
-// PlanZones lays out a sound zone per room of lv and one over the whole level outside them, with the diagnostics acoustics-zone-overlap, acoustics-send-bus-undefined and acoustics-rt60-range, their File left for the caller.
+// PlanZones lays out a sound zone per room of lv, with the diagnostics acoustics-zone-overlap, acoustics-send-bus-undefined and acoustics-rt60-range, their File left for the caller.
 //
-// Every zone plays on mediabuses.Effects, the bus NSGo Game plays a sound without a bus on: sceneformat's SoundScene3D.Update drives the sends from the zones' own buses (ZoneRouter.ApplySoftware with no source buses), and fades every zone bus to 0 outside all zones, which the outdoors zone prevents within the level. A room's box is its bounds grown over its doorways, so neighbouring zones overlap through each doorway and the listener never falls between them; its fade is the time to walk the doorway's depth. Its send goes to the reverb bus of its room class and makes that bus's reverb return, for a sound's dry level at the listener, the energy Sabine's diffuse field has over the direct sound at the send distance.
+// Every zone plays on mediabuses.Effects, the bus NSGo Game plays a sound without a bus on: sceneformat's SoundScene3D.Update drives the sends from the zones' own buses (ZoneRouter.ApplySoftware with no source buses), and fades every zone bus but the router's default bus to 0 outside all zones, so ApplyZones makes it the scene's soundZoneDefaultBus. A room's box is its bounds grown over its doorways, so neighbouring zones overlap through each doorway and the listener never falls between them; its fade is the time to walk the doorway's depth. Its send goes to the reverb bus of its room class and makes that bus's reverb return, for a sound's dry level at the listener, the energy Sabine's diffuse field has over the direct sound at the send distance.
 func PlanZones(lv *Level, o ZoneOptions) (*SoundZones, error) {
 	if !(o.ListenerSpeed > 0) || math.IsInf(o.ListenerSpeed, 0) {
 		return nil, fmt.Errorf("acoustics: the listener speed must be a finite number above 0, got %v", o.ListenerSpeed)
@@ -234,7 +232,6 @@ func PlanZones(lv *Level, o ZoneOptions) (*SoundZones, error) {
 	}
 
 	raw := make([]scenecore4.Box, len(lv.Rooms))
-	level := lv.Rooms[0].Bounds
 	for i := range lv.Rooms {
 		r := &lv.Rooms[i]
 		raw[i] = r.Bounds
@@ -244,7 +241,6 @@ func PlanZones(lv *Level, o ZoneOptions) (*SoundZones, error) {
 			box = union(box, portalBox(p))
 			margin = math.Max(margin, p.Depth)
 		}
-		level = union(level, box)
 		z := SoundZone{ID: ids[i], Room: r.Name, Bus: mediabuses.Effects, Margin: round6(margin), Fade: round3(margin / o.ListenerSpeed), Priority: priority[i]}
 		for k := range 3 {
 			z.Center[k], z.Size[k] = round6((box.Min[k]+box.Max[k])/2), round6(box.Max[k]-box.Min[k])
@@ -268,27 +264,15 @@ func PlanZones(lv *Level, o ZoneOptions) (*SoundZones, error) {
 		}
 		zs.Zones = append(zs.Zones, z)
 	}
-	if lv.Mesh != nil {
-		for _, p := range lv.Mesh.Positions {
-			level = union(level, scenecore4.Box{Min: p, Max: p})
-		}
-	}
-	margin := 2 * lv.CellSize
-	out := SoundZone{ID: OutdoorsZoneID, Bus: mediabuses.Effects, Margin: round6(margin), Fade: round3(margin / o.ListenerSpeed)}
-	for k := range 3 {
-		// A margin beyond the level's geometry keeps a listener on its outer surfaces inside.
-		out.Center[k], out.Size[k] = round6((level.Min[k]+level.Max[k])/2), round6(level.Max[k]-level.Min[k]+2*margin)
-	}
-	zs.Zones = append([]SoundZone{out}, zs.Zones...)
-
 	for i := range lv.Portals {
 		zs.Margins = append(zs.Margins, roundBox(portalBox(&lv.Portals[i])))
 	}
 
-	// Overlaps thicker than a doorway's margin, beyond what the doorways explain, where the higher priority's send plays instead of the other room's.
+	// Overlaps thicker than a doorway's margin, two cells, beyond what the doorways explain, where the higher priority's send plays instead of the other room's.
+	margin := 2 * lv.CellSize
 	for i := range lv.Rooms {
 		for j := i + 1; j < len(lv.Rooms); j++ {
-			a, b := &zs.Zones[i+1], &zs.Zones[j+1]
+			a, b := &zs.Zones[i], &zs.Zones[j]
 			if a.SendBus == b.SendBus && a.ReverbSend == b.ReverbSend {
 				continue
 			}
@@ -315,10 +299,13 @@ func sendName(z *SoundZone) string {
 	return z.SendBus
 }
 
-// ApplyZones puts zs's zones into doc as the children of one object tagged ZoneGroup, each an NSGo Game soundZone box whose properties carry its room, replacing every object an earlier run tagged. It returns the holding object's id, empty when there are no zones.
+// ApplyZones puts zs's zones into doc as the children of one object tagged ZoneGroup, each an NSGo Game soundZone box whose properties carry its room, replacing every object an earlier run tagged, and makes zs.Bus the scene's soundZoneDefaultBus, so the bus stays audible outside every zone. It returns the holding object's id, empty when there are no zones.
 func ApplyZones(doc *sceneformat.SceneDoc, zs *SoundZones) (string, error) {
 	if doc == nil {
 		return "", errors.New("acoustics: nil scene document")
+	}
+	if b := doc.SoundZoneDefaultBus; len(zs.Zones) > 0 && b != "" && b != zs.Bus {
+		return "", fmt.Errorf("acoustics: the scene's soundZoneDefaultBus is %q, but the zones play on %q, which would fall silent outside them", b, zs.Bus)
 	}
 	var prune func(objs []sceneformat.ObjectDoc) []sceneformat.ObjectDoc
 	prune = func(objs []sceneformat.ObjectDoc) []sceneformat.ObjectDoc {
@@ -378,6 +365,7 @@ func ApplyZones(doc *sceneformat.SceneDoc, zs *SoundZones) (string, error) {
 			continue
 		}
 		l.Objects = append(l.Objects, holder)
+		doc.SoundZoneDefaultBus = zs.Bus
 		return ZoneHolderID, nil
 	}
 	return "", errors.New("acoustics: the scene has no world-space layer")

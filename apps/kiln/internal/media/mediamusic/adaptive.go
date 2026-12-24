@@ -274,6 +274,7 @@ func (s *Song) BarSeconds() float64  { return BeatsPerBar * 60 / s.BPM }
 // Transitions returns the piece's transition rules, as NSGo Game's InteractiveMusic.SwitchTo looks them up: exact from and to first, then from *.
 //   - A level up lands on the next Sync point and fades the old level out over a beat; up to the highest level it plays the danger stinger first, so the highest level starts on the bar after it.
 //   - A level down lands on the next Sync point, fades the old level out over a bar and the new one in over a beat.
+//   - A level starts from its top rather than with NSGo Game's sameBar enter: InteractiveMusic launches a clip entered partway through audio.Player on an engine frame (pkg/sound/interactive.go:1273), which would lose the sample-aligned start of every stem.
 //   - Any clip, a stinger included, goes to a level on the next Sync point with a beat's fade out.
 //   - Any clip goes to a stinger on the next beat with a beat's fade out; the stinger then plays its Next level.
 func (a *Adaptive) Transitions() []resource.MusicTransition {
@@ -303,7 +304,7 @@ func (a *Adaptive) Transitions() []resource.MusicTransition {
 	return out
 }
 
-// Music returns the piece as an NSGo Game music resource titled title: a looping clip per level listing its stems, stem(owner, ch) naming the file of channel ch that level owner owns, a one-shot clip per stinger, stinger(i) naming stinger i's file, and the transitions.
+// Music returns the piece as an NSGo Game music resource titled title: a looping clip per level listing its stems, stem(owner, ch) naming the file of channel ch that level owner owns, a one-shot clip per stinger, stinger(i) naming stinger i's file, the transitions, and the stingers again as clips InteractiveMusic.Stinger plays over the music on the next beat.
 func (a *Adaptive) Music(title string, stem func(owner, ch int) string, stinger func(i int) string) *resource.Music {
 	m := &resource.Music{Header: resource.NewHeader(resource.KindMusic), Name: title, BPM: float32(a.Base.BPM), BeatsPerBar: BeatsPerBar, Transitions: a.Transitions()}
 	for _, lv := range a.Levels {
@@ -317,6 +318,7 @@ func (a *Adaptive) Music(title string, stem func(owner, ch int) string, stinger 
 	}
 	for i, st := range a.Stingers {
 		m.Clips = append(m.Clips, resource.MusicClip{Name: st.Name, Source: stinger(i), Next: st.Next})
+		m.Stingers = append(m.Stingers, resource.MusicStinger{Clip: st.Name, At: SyncBeat})
 	}
 	return m
 }

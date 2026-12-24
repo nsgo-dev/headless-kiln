@@ -9,11 +9,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaaudioprep"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediarumble"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasfx"
+	"github.com/nsgo-dev/nsgo-game/pkg/input"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
@@ -76,18 +77,13 @@ func stepsMs(t *testing.T, path string) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var p mediarumble.Pattern
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&p); err != nil || p.Version != 1 {
-		t.Fatalf("%s: %v, version %d", path, err, p.Version)
+	steps, err := input.ParseRumblePattern(data)
+	if err != nil {
+		t.Fatalf("%s: %v", path, err)
 	}
 	n := 0
-	for _, s := range p.Steps {
-		if s.Ms <= 0 || s.Low < 0 || s.Low > 1 || s.High < 0 || s.High > 1 {
-			t.Fatalf("%s: step %+v", path, s)
-		}
-		n += s.Ms
+	for _, s := range steps {
+		n += int(s.Duration / time.Millisecond)
 	}
 	return n
 }
@@ -106,7 +102,7 @@ func TestRumbleEndToEnd(t *testing.T) {
 	}
 	for i, want := range []string{"explosion", "hit", "laser"} {
 		c := doc.Clips[i]
-		if c.Name != want || c.Output != filepath.Join(out, want+".rumble.json") || c.Steps == 0 || c.DurationMs <= 0 {
+		if c.Name != want || c.Output != filepath.Join(out, want+".rumble.yaml") || c.Steps == 0 || c.DurationMs <= 0 {
 			t.Fatalf("clip %d: %+v", i, c)
 		}
 		if got := stepsMs(t, c.Output); got != c.DurationMs {
@@ -139,7 +135,7 @@ func TestRumbleEndToEnd(t *testing.T) {
 	again := filepath.Join(dir, "again")
 	runRumble(t, sfx, "-o", again, "-preview", filepath.Join(dir, "plots2", "p.png"), "-go", filepath.Join(dir, "gen2", "rumble.go"), "-go-package", "fx")
 	for _, n := range []string{"explosion", "hit", "laser"} {
-		if !bytes.Equal(read(t, filepath.Join(out, n+".rumble.json")), read(t, filepath.Join(again, n+".rumble.json"))) {
+		if !bytes.Equal(read(t, filepath.Join(out, n+".rumble.yaml")), read(t, filepath.Join(again, n+".rumble.yaml"))) {
 			t.Errorf("%s pattern differs between runs", n)
 		}
 		if !bytes.Equal(read(t, filepath.Join(dir, "plots", "p-"+n+".png")), read(t, filepath.Join(dir, "plots2", "p-"+n+".png"))) {
@@ -221,7 +217,8 @@ func TestRumbleSilenceAndUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := runRumble(t, silent, "-o", dir)
-	if c := doc.Clips[0]; c.Steps != 0 || len(c.Notes) == 0 || stepsMs(t, c.Output) != 0 {
+	// NSGo Game patterns need a step, so silence is one pause as long as the sound.
+	if c := doc.Clips[0]; c.Steps != 0 || len(c.Notes) == 0 || stepsMs(t, c.Output) != c.DurationMs {
 		t.Fatalf("silent clip %+v", c)
 	}
 	other := filepath.Join(dir, "b")

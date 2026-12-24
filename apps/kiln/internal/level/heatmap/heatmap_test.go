@@ -8,9 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sessionstats"
 )
 
 // groundMinimap bakes kiln minimap's projection for a flat 10 m square from x, z = 0 to 10, with no padding, so pixel (i, j) covers world [i, i+1) x [j, j+1) times 10/size.
@@ -355,5 +358,42 @@ func TestBuildRejects(t *testing.T) {
 	}
 	if _, err := ParseRamps("thermal,plaid"); err == nil {
 		t.Error("an unknown ramp accepted")
+	}
+}
+
+// TestReadsNSGoEventLog checks that an NSGo Game sessionstats.EventLog, the playtest log a game records, reads as it is: positions, types, sessions and times, its version and fields left aside.
+func TestReadsNSGoEventLog(t *testing.T) {
+	var out bytes.Buffer
+	player := math3d.Vec3{X: 1.5, Y: 0.25, Z: -2}
+	log, err := sessionstats.NewEventLog(&out, sessionstats.EventLogOptions{
+		Session:     "playtest-1",
+		SampleEvery: 500 * time.Millisecond,
+		Sample:      func() (math3d.Vec3, bool) { return player, true },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 25 {
+		log.Step(20 * time.Millisecond)
+	}
+	if err := log.Record("death", math3d.Vec3{X: 4, Z: 3}, map[string]any{"cause": "spikes"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := log.Close(); err != nil {
+		t.Fatal(err)
+	}
+	want, err := sessionstats.ReadEvents(bytes.NewReader(out.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, bad, err := ReadEvents(bytes.NewReader(out.Bytes()), FormatOf("playtest-1.jsonl", out.Bytes()), IdentityAxes)
+	if err != nil || len(bad) != 0 || len(got) != len(want) || len(got) < 2 {
+		t.Fatalf("read %d events (want %d), bad rows %v: %v\n%s", len(got), len(want), bad, err, out.String())
+	}
+	for i, w := range want {
+		g := got[i]
+		if g.Type != w.Type || g.Session != w.Session || !g.HasT || g.T != w.Time.Seconds() || g.Pos != [3]float64{float64(w.Pos.X), float64(w.Pos.Y), float64(w.Pos.Z)} {
+			t.Errorf("event %d read as %+v, logged %+v", i, g, w)
+		}
 	}
 }

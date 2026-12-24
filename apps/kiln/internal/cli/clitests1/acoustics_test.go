@@ -321,7 +321,7 @@ func TestAcousticsCLINSGo(t *testing.T) {
 	}
 	doc, written := run(clicore.ExitOK)
 	zs := doc.SoundZones
-	if !doc.OK || len(doc.Rooms) != 3 || len(doc.Portals) != 2 || zs == nil || len(zs.Zones) != 4 || doc.Scene != scene {
+	if !doc.OK || len(doc.Rooms) != 3 || len(doc.Portals) != 2 || zs == nil || len(zs.Zones) != 3 || doc.Scene != scene {
 		t.Fatalf("ok %v, %d rooms, %d portals, zones %+v; want three rooms and their zones in %s", doc.OK, len(doc.Rooms), len(doc.Portals), zs, scene)
 	}
 	// The booth, the room and the hall are a small, a medium and a large room, each with a reverb bus of its own.
@@ -332,20 +332,20 @@ func TestAcousticsCLINSGo(t *testing.T) {
 	if !slices.Equal(classes, []string{"small", "medium", "large"}) {
 		t.Errorf("reverb classes %q, want one bus per class", classes)
 	}
-	for _, z := range zs.Zones[1:] {
+	for _, z := range zs.Zones {
 		if z.SendBus != mediabuses.ReverbBusOf(zs.Reverbs, z.Room) || !(z.ReverbSend > 0 && z.ReverbSend <= 1) || z.Fade <= 0 {
 			t.Errorf("zone %+v", z)
 		}
 	}
-	if n := strings.Count(string(written), "soundZone:"); n != 4 || !strings.Contains(string(written), "kiln-acoustics") || !strings.Contains(string(written), "id: booth_floor") {
+	if n := strings.Count(string(written), "soundZone:"); n != 3 || !strings.Contains(string(written), "soundZoneDefaultBus: effects") || !strings.Contains(string(written), "kiln-acoustics") || !strings.Contains(string(written), "id: booth_floor") {
 		t.Errorf("the scene holds %d sound zones:\n%s", n, written)
 	}
 	sc, ds, err := climesh.LoadProjectScene(scene, "", "")
 	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		t.Fatalf("the scene with its zones does not load: %v %v", err, ds)
 	}
-	if got := sceneformat.ExtractSoundZones3D(sc.Doc); len(got) != 4 {
-		t.Errorf("NSGo Game reads %d zones from the scene, want 4", len(got))
+	if got := sceneformat.ExtractSoundZones3D(sc.Doc); len(got) != 3 || sc.Doc.SoundZoneDefaultBus != "effects" {
+		t.Errorf("NSGo Game reads %d zones and default bus %q from the scene, want 3 and effects", len(got), sc.Doc.SoundZoneDefaultBus)
 	}
 	img, err := os.ReadFile(filepath.Join(out, acoustics.ZonesPreviewFile("level")))
 	if err != nil {

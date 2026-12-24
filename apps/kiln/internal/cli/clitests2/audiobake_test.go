@@ -257,6 +257,31 @@ func TestAudiobakeCLIBeatmap(t *testing.T) {
 		t.Fatalf("click wav: %v", err)
 	}
 
+	// The markers as an NSGo Game chart beside the beat map, which NSGo Game loads with it.
+	chart := filepath.Join(dir, "out", "clicks-easy.chart.yaml")
+	if code, stdout, stderr := clitest1.RunCapture(t, "audiobake", "-sound", wav, "-beatmap", bm, "-chart", chart, "-quantize", "1/8"); code != clicore.ExitOK || !strings.Contains(stdout, "wrote "+chart) {
+		t.Fatalf("audiobake -chart: %d %s %s", code, stdout, stderr)
+	}
+	data, err := os.ReadFile(chart)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := rhythm.ParseChart(data)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, data)
+	}
+	if c.ID != "clicks-easy" || c.BeatMap != "clicks.beatmap.yaml" || c.Level != 1 || len(c.Notes) != 23 {
+		t.Fatalf("chart %+v", c)
+	}
+	for k, n := range c.Notes {
+		if n.Beat != float64(k) || n.Lane != 0 || n.Length != 0 {
+			t.Errorf("chart note %d = %+v", k, n)
+		}
+	}
+	if err := c.ValidatePlay(1, 24); err != nil {
+		t.Error(err)
+	}
+
 	// osu! timing points, and text output.
 	osu := filepath.Join(dir, "clicks.osu.txt")
 	code, stdout, stderr := clitest1.RunCapture(t, "audiobake", "-sound", wav, "-beatmap", osu, "-format", "osu")
@@ -266,7 +291,7 @@ func TestAudiobakeCLIBeatmap(t *testing.T) {
 	if !strings.Contains(stdout, "4/4 (inferred), 1 tempo") || !strings.Contains(stdout, "wrote "+osu) {
 		t.Errorf("stdout %q", stdout)
 	}
-	data, err := os.ReadFile(osu)
+	data, err = os.ReadFile(osu)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,6 +313,8 @@ func TestAudiobakeCLIBeatmapErrors(t *testing.T) {
 		{"-sound", wav, "-notes", filepath.Join(dir, "n.json"), "-quantize", "1/3"},
 		{"-sound", wav, "-beatmap", bm, "-min-bpm", "180", "-max-bpm", "90"},
 		{"-sound", wav, "-click", filepath.Join(dir, "c.mp3")},
+		{"-sound", wav, "-chart", filepath.Join(dir, "c.chart.yaml")},
+		{"-sound", wav, "-beatmap", bm, "-chart", filepath.Join(dir, "charts", "c.chart.yaml")},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"audiobake"}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("audiobake %v: exit %d, want usage", args, code)

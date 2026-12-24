@@ -25,29 +25,31 @@ var (
 	previewFloor   = color.NRGBA{44, 49, 56, 255}
 	previewWall    = color.NRGBA{200, 204, 210, 255}
 	previewNoSend  = color.NRGBA{120, 126, 134, 255}
-	previewOutdoor = color.NRGBA{150, 156, 164, 255}
 	previewMargin  = color.NRGBA{255, 255, 255, 255}
 )
 
-// ZonesPreview draws zs over lv from above, X to the right and Z down, size pixels along the longer side: the floors in dark grey and the walls in light grey, each room's zone filled in its reverb bus's class colour (teal small, amber medium, violet large, grey without a send) more opaquely the higher its send, outlined in it, the doorway margins two zones share hatched in white, and the outdoors zone dashed.
+// ZonesPreview draws zs over lv from above, X to the right and Z down, size pixels along the longer side: the floors in dark grey and the walls in light grey, each room's zone filled in its reverb bus's class colour (teal small, amber medium, violet large, grey without a send) more opaquely the higher its send, outlined in it, and the doorway margins two zones share hatched in white, over the level grown by two cells.
 func ZonesPreview(lv *Level, zs *SoundZones, size int) *image.NRGBA {
-	var outdoor *SoundZone
+	bounds, found := scenecore4.Box{Max: [3]float64{1, 1, 1}}, false
+	grow := func(b scenecore4.Box) {
+		if !found {
+			bounds, found = b, true
+		}
+		bounds = union(bounds, b)
+	}
 	for i := range zs.Zones {
-		if zs.Zones[i].ID == OutdoorsZoneID {
-			outdoor = &zs.Zones[i]
+		grow(zs.Zones[i].Box())
+	}
+	if lv.Mesh != nil {
+		for _, p := range lv.Mesh.Positions {
+			grow(scenecore4.Box{Min: p, Max: p})
 		}
 	}
-	var bounds scenecore4.Box
-	switch {
-	case outdoor != nil:
-		bounds = outdoor.Box()
-	case lv.Mesh != nil && len(lv.Mesh.Positions) > 0:
-		bounds = scenecore4.Box{Min: lv.Mesh.Positions[0], Max: lv.Mesh.Positions[0]}
-		for _, p := range lv.Mesh.Positions {
-			bounds = union(bounds, scenecore4.Box{Min: p, Max: p})
+	if found {
+		for k := range 3 {
+			bounds.Min[k] -= 2 * lv.CellSize
+			bounds.Max[k] += 2 * lv.CellSize
 		}
-	default:
-		bounds = scenecore4.Box{Max: [3]float64{1, 1, 1}}
 	}
 	w, h := bounds.Max[0]-bounds.Min[0], bounds.Max[2]-bounds.Min[2]
 	scale := float64(size) / math.Max(math.Max(w, h), 1e-6)
@@ -81,9 +83,6 @@ func ZonesPreview(lv *Level, zs *SoundZones, size int) *image.NRGBA {
 	}
 	for i := range zs.Zones {
 		z := &zs.Zones[i]
-		if z.ID == OutdoorsZoneID {
-			continue
-		}
 		c, ok := classColors[busClass[z.SendBus]]
 		if !ok {
 			c = previewNoSend
@@ -109,9 +108,6 @@ func ZonesPreview(lv *Level, zs *SoundZones, size int) *image.NRGBA {
 				}
 			}
 		}
-	}
-	if outdoor != nil {
-		frame(img, rect(outdoor.Box()), previewOutdoor, 1, 8)
 	}
 	return img
 }

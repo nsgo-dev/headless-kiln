@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
@@ -13,7 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// ExtrasKey is the key of an animation's glTF extras that holds its warp windows, beside the "events" NSGo Game reads; NSGo Game has no type for them yet (https://github.com/nsgo-dev/nsgo-game/issues/4137).
+// ExtrasKey is the key of an animation's glTF extras that holds its warp windows, beside the "events" NSGo Game reads. NSGo Game takes a window as a ranged clip event instead, which EncodeEngine writes for EngineNSGo.
 const ExtrasKey = "motion_warp"
 
 // Version is the version of the extras and sidecar schema.
@@ -153,12 +154,16 @@ func DecodeSidecar(data []byte) (Sidecar, error) {
 
 // Engines engine-shaped files are written for, as kiln rig events -engine names them.
 const (
+	EngineNSGo   = "nsgo"
 	EngineUnity  = "unity"
 	EngineUnreal = "unreal"
 )
 
 // Engines lists the engine names.
-var Engines = []string{EngineUnity, EngineUnreal}
+var Engines = []string{EngineNSGo, EngineUnity, EngineUnreal}
+
+// NSGoEventName is the name of the ranged clip event each window becomes for NSGo Game; its payload is the warp target's name.
+const NSGoEventName = "motion_warp"
 
 // unityEvent is a UnityEngine.AnimationEvent, with time in seconds as AnimationClip.events holds it.
 type unityEvent struct {
@@ -246,10 +251,24 @@ func unrealVec(v [3]float64) [3]json.Number {
 	return [3]json.Number{num(100 * v[2]), num(-100 * v[0]), num(100 * v[1])}
 }
 
-// EncodeEngine writes s's windows in engine's shape: for Unity, each window as a MotionWarpBegin and a MotionWarpEnd AnimationEvent carrying the target name, with the Animator.MatchTarget arguments that do the same warp; for Unreal, each window as an AnimNotifyState_MotionWarping with a skew-warp root motion modifier. The output depends only on its inputs.
+// EncodeEngine writes s's windows in engine's shape: for NSGo Game, an events sidecar (anim3d.LoadEventsSidecar) holding each window as a ranged NSGoEventName event over its span, whose payload is the target and whose data lists the warped components ("warp") and the target offset, so the game builds an anim3d.MotionWarp from the event's Span for anim3d.WarpRootMotion; for Unity, each window as a MotionWarpBegin and a MotionWarpEnd AnimationEvent carrying the target name, with the Animator.MatchTarget arguments that do the same warp; for Unreal, each window as an AnimNotifyState_MotionWarping with a skew-warp root motion modifier. The output depends only on its inputs.
 func EncodeEngine(engine string, s Sidecar) ([]byte, error) {
 	var doc any
 	switch engine {
+	case EngineNSGo:
+		clips := map[string][]anim3d.ClipEvent{}
+		for _, c := range s.Clips {
+			evs := []anim3d.ClipEvent{}
+			for _, w := range c.Windows {
+				if _, err := w.Mode(); err != nil {
+					return nil, err
+				}
+				off := w.TargetOffset
+				evs = append(evs, anim3d.ClipEvent{Time: float32(w.Start), Duration: float32(w.End - w.Start), Name: NSGoEventName, Payload: w.Target, Data: map[string]any{"warp": slices.Clone(w.Warp), "target_offset": []float64{off[0], off[1], off[2]}}})
+			}
+			clips[c.Name] = evs
+		}
+		return anim3d.MarshalEventsSidecar(clips)
 	case EngineUnity:
 		u := unityDoc{Format: "kiln-unity-motion-warp", Version: Version, Model: s.Model, Clips: []unityClip{}}
 		for _, c := range s.Clips {

@@ -7,13 +7,15 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
-// writeTestWAV writes interleaved samples as a WAV of the given format: 1 (PCM) at 24 bits or 3 (IEEE float) at 32 bits, the depths audioconv reads but does not write.
+// writeTestWAV writes interleaved samples as a WAV of the given format: 1 (PCM) at 24 bits, at the scale of 8388607 some tools write, or 3 (IEEE float) at 32 bits, which audioconv reads but does not write.
 func writeTestWAV(t *testing.T, path string, rate, channels, format, bits int, samples []float64) {
 	t.Helper()
 	bps := bits / 8
@@ -226,13 +228,13 @@ func TestAudiopackEndToEnd(t *testing.T) {
 func TestAudiopackUsage(t *testing.T) {
 	dir := t.TempDir()
 	audiopackFixtures(t, dir)
-	ogg := filepath.Join(dir, "music.ogg")
-	if err := os.WriteFile(ogg, []byte("OggS"), 0o644); err != nil {
+	mp3 := filepath.Join(dir, "music.mp3")
+	if err := os.WriteFile(mp3, []byte("ID3"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
 		{filepath.Join(dir, "jump.wav")},
-		{ogg, "-o", dir + "/out"},
+		{mp3, "-o", dir + "/out"},
 		{filepath.Join(dir, "jump.wav"), "-o", dir + "/out", "-loop", "pingpong"},
 		{filepath.Join(dir, "jump.wav"), "-o", dir + "/out", "-trim", "loud"},
 		{filepath.Join(dir, "jump.wav"), "-o", dir + "/out", "-lufs", "3"},
@@ -244,6 +246,41 @@ func TestAudiopackUsage(t *testing.T) {
 		if code := Run(append([]string{"audiopack"}, args...), bytes.NewReader(nil), &out, &errBuf); code != ExitUsage {
 			t.Errorf("audiopack %v exited %d, want %d: %s", args, code, ExitUsage, errBuf.String())
 		}
+	}
+}
+
+// TestAudiopackOggAndSurround checks that audiopack reads Ogg Vorbis and folds a 5.1 WAV down to stereo, both of which NSGo Game's audioconv decodes.
+func TestAudiopackOggAndSurround(t *testing.T) {
+	dir := t.TempDir()
+	const rate, frames = 48000, 24000
+	surround := &audioconv.Buffer{SampleRate: rate, Channels: 6, ChannelMask: 0x3f, Samples: make([]float64, 6*frames)}
+	for i := range frames {
+		for c := range 6 {
+			surround.Samples[6*i+c] = 0.5 * math.Sin(2*math.Pi*float64(220*(c+1))*float64(i)/rate)
+		}
+	}
+	wav := filepath.Join(dir, "room.wav")
+	if err := audioconv.WriteWAVFile(wav, surround); err != nil {
+		t.Fatal(err)
+	}
+	doc := runAudiopack(t, "testdata/chime.ogg", wav, "-lufs", "-18", "-o", filepath.Join(dir, "out"))
+	if len(doc.Clips) != 2 {
+		t.Fatalf("%d clips", len(doc.Clips))
+	}
+	for _, c := range doc.Clips {
+		buf, err := audioconv.ReadWAVFile(c.Output)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if buf.Channels != 2 || c.Channels != 2 || c.LUFSAfter == nil || math.Abs(*c.LUFSAfter+18) > 0.5 {
+			t.Errorf("%s: %d channels (report %d), %v LUFS", c.Name, buf.Channels, c.Channels, c.LUFSAfter)
+		}
+	}
+	if c := doc.Clips[0]; c.Name != "chime" || c.InputChannels != 2 || c.InputSampleRate != 22050 {
+		t.Errorf("chime read as %+v", c)
+	}
+	if c := doc.Clips[1]; c.Name != "room" || c.InputChannels != 6 || !slices.ContainsFunc(c.Notes, func(n string) bool { return strings.HasPrefix(n, "folded 6 channels down to 2") }) {
+		t.Errorf("5.1 clip %+v", c)
 	}
 }
 

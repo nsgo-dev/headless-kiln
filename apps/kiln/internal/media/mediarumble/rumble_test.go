@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/input"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
@@ -130,12 +131,14 @@ func TestSilenceHasNoSteps(t *testing.T) {
 	if len(a.Steps) != 0 || len(a.Transients) != 0 {
 		t.Fatalf("silence: steps %+v transients %+v", a.Steps, a.Transients)
 	}
-	js, err := NSGoJSON(a)
+	data, err := NSGoYAML(a)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(js, []byte(`"steps": []`)) {
-		t.Fatalf("silent pattern = %s", js)
+	// A pattern holds at least one step, so silence is one pause as long as the clip.
+	steps, err := input.ParseRumblePattern(data)
+	if err != nil || len(steps) != 1 || steps[0] != (input.RumbleStep{Duration: 500 * time.Millisecond}) {
+		t.Fatalf("silent pattern %v:\n%s", err, data)
 	}
 }
 
@@ -399,16 +402,27 @@ func TestHapticSchema(t *testing.T) {
 	}
 }
 
-func TestPatternJSONIsStrict(t *testing.T) {
+// TestPatternYAMLLoads checks that NSGo Game's ParseRumblePattern reads the pattern back as the analysed steps.
+func TestPatternYAMLLoads(t *testing.T) {
 	a := analyze(t, boom(), DefaultOptions())
-	data, err := NSGoJSON(a)
+	data, err := NSGoYAML(a)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var p Pattern
-	strict(t, data, &p)
-	if p.Version != 1 || !reflect.DeepEqual(p.Steps, a.Steps) || totalMs(p.Steps) != 900 {
-		t.Fatalf("round trip: %+v", p)
+	steps, err := input.ParseRumblePattern(data)
+	if err != nil || len(steps) != len(a.Steps) {
+		t.Fatalf("%v: %d steps for %d:\n%s", err, len(steps), len(a.Steps), data)
+	}
+	var ms int
+	for i, s := range steps {
+		w := a.Steps[i]
+		if s.LowFreq != float32(w.Low) || s.HighFreq != float32(w.High) || s.Duration != time.Duration(w.Ms)*time.Millisecond {
+			t.Errorf("step %d = %+v, want %+v", i, s, w)
+		}
+		ms += w.Ms
+	}
+	if ms != 900 {
+		t.Errorf("steps last %d ms", ms)
 	}
 }
 
@@ -506,7 +520,7 @@ func TestDeterministic(t *testing.T) {
 		a := analyze(t, boom(), DefaultOptions())
 		var out bytes.Buffer
 		for _, f := range []func() ([]byte, error){
-			func() ([]byte, error) { return NSGoJSON(a) },
+			func() ([]byte, error) { return NSGoYAML(a) },
 			func() ([]byte, error) { return AHAP(a, "boom") },
 			func() ([]byte, error) { return Haptic(a, "boom") },
 			func() ([]byte, error) { return GoSource("rumble", []GoClip{{Name: "boom", Steps: a.Steps}}) },

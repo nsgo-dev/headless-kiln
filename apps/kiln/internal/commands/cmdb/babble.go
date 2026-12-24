@@ -16,13 +16,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaaudioprep"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediababble"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/dialogue"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 )
 
 // BabbleCommand synthesizes non-verbal character voices timed to a typewriter's text reveal.
 var BabbleCommand = &clikit.Command{
 	Name:    "babble",
-	Args:    "[lines.txt | subtitles.srt | subtitles.vtt]",
+	Args:    "[lines.txt | subtitles.srt | subtitles.vtt | dialogue.yarn]",
 	Summary: "Synthesize non-verbal character voices for dialogue text, as the voice blips and syllable babble of indie and retro dialogue boxes do: a short blip per revealed character or a vowel-formant syllable per vowel group with consonant bursts, the same word always sounding the same, with punctuation pauses and a question's rising end, timed to NSGo Game's typewriter; writes a 16-bit WAV per line or one audio sprite, and a cue JSON per line of each glyph's reveal time and each sound's start and end",
 	Define:  babbleDefine,
 }
@@ -83,7 +84,7 @@ func babbleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&o.Speed, "speed", o.Speed, "typewriter reveal rate in `characters` per second")
 	fs.IntVar(&o.Every, "every", o.Every, "in blip mode, blip on every `n`th voiced character")
 	fs.StringVar(&pauses, "pauses", "default", "punctuation `pauses`: default (NSGo Game's text.DefaultPunctuationPause) or none")
-	fs.StringVar(&castFile, "cast", "", "cast `file` (YAML) mapping speaker names, given as \"Name: text\" line prefixes, to voices")
+	fs.StringVar(&castFile, "cast", "", "cast `file` (YAML) mapping speaker names, given as \"Name: text\" line prefixes or the speakers of a Yarn file, to voices")
 	fs.Uint64Var(&o.Seed, "seed", o.Seed, "random `seed` of the letters' pitches and the noise; the same input, flags and seed write the same bytes")
 	fs.IntVar(&o.Rate, "rate", o.Rate, "sample rate in `Hz`")
 	fs.Float64Var(&lufs, "lufs", -18, "integrated loudness each line is normalized to, in `LUFS`, under a -1 dBTP ceiling; 0 keeps the synthesized level")
@@ -96,7 +97,7 @@ func babbleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		if len(args) > 1 || (len(args) == 1) == set["text"] {
-			return clikit.Usagef("babble takes either -text or one lines.txt, .srt or .vtt file")
+			return clikit.Usagef("babble takes either -text or one lines.txt, .srt, .vtt or .yarn file")
 		}
 		base, ok := mediababble.LookupPreset(preset)
 		if !ok {
@@ -162,7 +163,19 @@ func babbleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if name == "" {
 				name = strings.TrimSuffix(filepath.Base(args[0]), filepath.Ext(args[0]))
 			}
-			if ext == ".srt" || ext == ".vtt" {
+			switch ext {
+			case ".yarn":
+				script, err := dialogue.ParseYarn(string(data))
+				if err != nil {
+					return fmt.Errorf("%s: %w", args[0], err)
+				}
+				// The spoken lines, in source order through every branch; choice options are what the player picks, not what a character says.
+				for _, sl := range script.Lines() {
+					if !sl.Option && strings.TrimSpace(sl.Text) != "" {
+						lines = append(lines, babbleLine{text: sl.Text, speaker: sl.Speaker})
+					}
+				}
+			case ".srt", ".vtt":
 				cues, err := authormorph.ParseSubtitles(data, ext)
 				if err != nil {
 					return fmt.Errorf("%s: %w", args[0], err)
@@ -170,7 +183,7 @@ func babbleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				for _, c := range cues {
 					lines = append(lines, babbleLine{text: c.Text, subtitle: &mediababble.CueSpan{Start: c.Start, End: c.End}})
 				}
-			} else {
+			default:
 				for l := range strings.SplitSeq(strings.ReplaceAll(string(bytes.TrimPrefix(data, []byte("\uFEFF"))), "\r\n", "\n"), "\n") {
 					if l = strings.TrimSpace(l); l != "" {
 						lines = append(lines, babbleLine{text: l})
@@ -196,11 +209,13 @@ func babbleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		var out []rendered
 		for i, l := range lines {
-			text, speaker := l.text, ""
+			text, speaker := l.text, l.speaker
 			v, lo := base, o
 			if castFile != "" {
-				if speaker, text = cast.SplitSpeaker(l.text); speaker != "" {
-					cv := cast.Speakers[speaker]
+				if speaker == "" {
+					speaker, text = cast.SplitSpeaker(l.text)
+				}
+				if cv, ok := cast.Speakers[speaker]; ok && speaker != "" {
 					v = cv.Resolve()
 					if cv.Speed != nil {
 						lo.Speed = *cv.Speed

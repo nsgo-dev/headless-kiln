@@ -14,7 +14,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
 	"github.com/nsgo-dev/nsgo-game/pkg/rhythm"
+	"github.com/nsgo-dev/nsgo-game/pkg/sound"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
+	"github.com/nsgo-dev/nsgo/audio"
 )
 
 func runMusic(t *testing.T, args ...string) musicResult {
@@ -68,6 +70,15 @@ func TestMusicEndToEnd(t *testing.T) {
 	if mix.Loop == nil || mix.Loop.Start != loopStart || mix.Loop.End != frames {
 		t.Fatalf("smpl loop %+v, want %d..%d", mix.Loop, loopStart, frames)
 	}
+	// NSGo Game's Music.PlayAuthoredLoop reads the same loop from the file.
+	data, err := os.ReadFile(doc.Files.Audio)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, end, ok := sound.WAVLoop(audio.Source{Data: data})
+	if !ok || start.Seconds()-doc.Loop.StartSeconds > 1e-6 || doc.Loop.StartSeconds-start.Seconds() > 1e-6 || math.Abs(end.Seconds()-doc.Loop.EndSeconds) > 1e-6 {
+		t.Errorf("sound.WAVLoop = %v..%v (%v), want %v s to the end", start, end, ok, doc.Loop.StartSeconds)
+	}
 	// No click at the seam: the jump from the loop's last frame to its first is no larger than the steps within the loop.
 	x := mix.Samples
 	seam := math.Abs(x[loopStart] - x[frames-1])
@@ -108,7 +119,7 @@ func TestMusicEndToEnd(t *testing.T) {
 		t.Errorf("the stems sum to the mix within %g", worst)
 	}
 
-	data, err := os.ReadFile(doc.Files.BeatMap)
+	data, err = os.ReadFile(doc.Files.BeatMap)
 	if err != nil {
 		t.Fatal(err)
 	}

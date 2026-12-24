@@ -77,8 +77,8 @@ func TestSoundZonesPlan(t *testing.T) {
 		t.Fatalf("%d rooms and %d portals, want 2 and 1", len(lv.Rooms), len(lv.Portals))
 	}
 	zs := planZones(t, lv, DefaultZoneOptions())
-	if len(zs.Zones) != 3 || zs.Zones[0].ID != OutdoorsZoneID || zs.Zones[0].SendBus != "" || zs.Zones[0].Priority != 0 {
-		t.Fatalf("zones %+v, want the outdoors zone and one per room", zs.Zones)
+	if len(zs.Zones) != 2 {
+		t.Fatalf("zones %+v, want one per room", zs.Zones)
 	}
 	west, east := zoneOf(t, zs, lv.Rooms[0].Name), zoneOf(t, zs, lv.Rooms[1].Name)
 	if lv.Rooms[0].Bounds.Min[0] > 1 {
@@ -117,16 +117,13 @@ func TestSoundZonesPlan(t *testing.T) {
 	if len(zs.Margins) != 1 || !contains(zs.Margins[0], p.Center) {
 		t.Errorf("margins %+v", zs.Margins)
 	}
-	// The smaller room wins where zones overlap, and every room beats the outdoors.
+	// The smaller room wins where zones overlap.
 	small, large := west, east
 	if lv.Rooms[1].Volume < lv.Rooms[0].Volume {
 		small, large = east, west
 	}
 	if !(small.Priority > large.Priority && large.Priority > 0) {
 		t.Errorf("priorities %d (smaller room) and %d, want the smaller room higher", small.Priority, large.Priority)
-	}
-	if !contains(zs.Zones[0].Box(), [3]float64{0, 0, 0}) || !contains(zs.Zones[0].Box(), [3]float64{8, 3, 4}) {
-		t.Errorf("outdoors box %+v does not hold the level", zs.Zones[0].Box())
 	}
 	// The booth rings for less than NSGo Game's reverb can.
 	if got := codesOf(zs.Diagnostics); !slices.Equal(got, []string{diag.CodeAcousticsRT60Range + ":" + west.ID}) {
@@ -171,9 +168,14 @@ func zoneScene(t *testing.T, zs *SoundZones) ([]byte, *sceneformat.SoundScene3D)
 	if id, err := ApplyZones(doc, zs); err != nil || id != ZoneHolderID {
 		t.Fatalf("ApplyZones: %q, %v", id, err)
 	}
-	// A second run replaces the zones it wrote.
-	if _, err := ApplyZones(doc, zs); err != nil {
-		t.Fatal(err)
+	// A second run replaces the zones it wrote; a scene whose default bus is another refuses them.
+	if _, err := ApplyZones(doc, zs); err != nil || doc.SoundZoneDefaultBus != zs.Bus {
+		t.Fatalf("ApplyZones again: %v, default bus %q", err, doc.SoundZoneDefaultBus)
+	}
+	other := *doc
+	other.SoundZoneDefaultBus = "music"
+	if _, err := ApplyZones(&other, zs); err == nil {
+		t.Error("ApplyZones replaced another default bus")
 	}
 	data, err := sceneformat.Encode(doc)
 	if err != nil {
@@ -259,7 +261,7 @@ func TestSoundZonesRouter(t *testing.T) {
 	approx("west send in the west room", w, west.ReverbSend)
 	approx("east send in the west room", e, 0)
 
-	// Walking at the listener speed through the doorway: one switch, never through the outdoors, and the effects bus stays at full level.
+	// Walking at the listener speed through the doorway: one switch, never outside both zones, and the effects bus stays at full level.
 	a, b := centre(west), centre(east)
 	dist := math.Hypot(b[0]-a[0], b[2]-a[2])
 	frame := 20 * time.Millisecond
@@ -303,6 +305,23 @@ func TestSoundZonesRouter(t *testing.T) {
 	approx("east send in the east room", e, east.ReverbSend)
 	if wt := ss.Zones.BusWeight(mediabuses.Effects); wt != 1 {
 		t.Errorf("effects bus at %v in the east room", wt)
+	}
+
+	// Outside every zone the scene's default bus keeps the effects bus at full level, dry.
+	for range 100 {
+		ss.Update(listener([3]float64{100, 0, 100}), 50*time.Millisecond)
+	}
+	if z, ok := ss.Zones.ActiveZone(); ok || ss.Zones.DefaultBus() != mediabuses.Effects {
+		t.Fatalf("outside the level: zone %+v, default bus %q", z, ss.Zones.DefaultBus())
+	}
+	if wt := ss.Zones.BusWeight(mediabuses.Effects); wt != 1 {
+		t.Errorf("effects bus at %v outside the level", wt)
+	}
+	w, e = sends()
+	approx("west send outside", w, 0)
+	approx("east send outside", e, 0)
+	for range 100 {
+		ss.Update(listener(centre(east)), 50*time.Millisecond)
 	}
 
 	// The send reaches the east room's reverb bus: an impulse on the effects bus comes back with the east bus's reverb tail.
@@ -390,7 +409,7 @@ func TestSoundZonesDiagnostics(t *testing.T) {
 
 	// A fixed send distance far from the rooms clamps the sends at 1.
 	zs = planZones(t, lv, ZoneOptions{ListenerSpeed: DefaultListenerSpeed, SendDistance: 50})
-	for _, z := range zs.Zones[1:] {
+	for _, z := range zs.Zones {
 		if z.ReverbSend != 1 || !z.SendClamped || zs.SendDistance != 50 {
 			t.Errorf("zone %s at 50 m: send %v clamped %v", z.ID, z.ReverbSend, z.SendClamped)
 		}

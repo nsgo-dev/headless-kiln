@@ -253,3 +253,24 @@ func TestBabbleFlagErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestBabbleYarn voices every spoken line of a Yarn script, through both branches of a choice and an <<if>>, taking speakers from the script and leaving the options the player picks unvoiced.
+func TestBabbleYarn(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "cast.yaml", "speakers:\n  Aiko: {voice: squeak, pitch: 700}\n")
+	yarn := writeFile(t, dir, "intro.yarn", "title: Start\n---\nAiko: Hi there! #line:aiko01\n-> Wave\n    Guard: Halt.\n-> Leave\n    <<if $brave>>\n        The wind howls.\n    <<endif>>\n===\n")
+	out := filepath.Join(dir, "out")
+	doc := runBabble(t, yarn, "-cast", filepath.Join(dir, "cast.yaml"), "-voice", "mumble", "-o", out)
+	want := []struct{ text, speaker, voice string }{{"Hi there!", "Aiko", "squeak"}, {"Halt.", "Guard", "mumble"}, {"The wind howls.", "", "mumble"}}
+	if len(doc.Lines) != len(want) {
+		t.Fatalf("%d lines %+v, want %d", len(doc.Lines), doc.Lines, len(want))
+	}
+	for i, w := range want {
+		if l := doc.Lines[i]; l.Text != w.text || l.Speaker != w.speaker || l.Voice != w.voice {
+			t.Errorf("line %d %+v, want %+v", i+1, l, w)
+		}
+	}
+	if c := readCue(t, doc.Lines[0].Cue); c.Voice.Pitch != 700 || len(c.Glyphs) != len("Hi there!") {
+		t.Errorf("Aiko's cue %+v", c)
+	}
+}

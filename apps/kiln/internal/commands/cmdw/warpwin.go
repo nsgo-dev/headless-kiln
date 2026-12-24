@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -78,7 +79,7 @@ func warpwinDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&effector, "effector", "", "-window and -auto lunge: the `joint` whose position at a window's end is its target offset, such as the striking hand (default: the root itself)")
 	fs.StringVar(&out, "o", "", "write a copy of the input with the windows in the clip's glTF extras.motion_warp to this `file` (.glb)")
 	fs.StringVar(&sidecar, "sidecar", "", "write every clip's windows to this JSON `file`")
-	fs.StringVar(&engines, "engine", "", "also write `unity` (MotionWarpBegin and MotionWarpEnd AnimationEvents with Animator.MatchTarget arguments) or unreal (AnimNotifyState_MotionWarping notify states) shaped JSON beside -sidecar or -o as <stem>.warp.<engine>.json, comma-separated for both")
+	fs.StringVar(&engines, "engine", "", "also write `nsgo` (an NSGo Game events sidecar of ranged motion_warp events), unity (MotionWarpBegin and MotionWarpEnd AnimationEvents with Animator.MatchTarget arguments) or unreal (AnimNotifyState_MotionWarping notify states) shaped JSON beside -sidecar or -o as <stem>.warp.<engine>.json, comma-separated for more than one")
 	fs.StringVar(&plot, "plot", "", "draw the clip's root trajectory from above, authored and warped toward each -target, with the windows highlighted, to this `file` (.png)")
 	fs.Var(&targets, "target", "-plot: a warp target `name:x,y,z[,yaw]` in the clip's space, meters and degrees, repeatable; each draws one warped playback")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -102,8 +103,8 @@ func warpwinDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		engineList := splitList(engines)
 		for _, e := range engineList {
-			if e != animwarp.EngineUnity && e != animwarp.EngineUnreal {
-				return clikit.Usagef("-engine must be unity or unreal, got %q", e)
+			if !slices.Contains(animwarp.Engines, e) {
+				return clikit.Usagef("-engine must be nsgo, unity or unreal, got %q", e)
 			}
 		}
 		if out != "" && !strings.EqualFold(filepath.Ext(out), ".glb") {

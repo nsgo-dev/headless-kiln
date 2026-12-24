@@ -224,6 +224,26 @@ func TestEncodeEngine(t *testing.T) {
 	if x, _ := ns[0].Modifier.TargetOffset[0].Float64(); math.Abs(x-100*off[2]) > 1e-3 {
 		t.Errorf("unreal offset x %v, glTF offset %v", ns[0].Modifier.TargetOffset, off)
 	}
+	// NSGo Game loads each window as a ranged event whose span is the window, the MotionWarp anim3d.WarpRootMotion bends root motion over.
+	raw, err = EncodeEngine(EngineNSGo, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clips, err := anim3d.LoadEventsSidecar(raw)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, raw)
+	}
+	evs := clips[s.Clips[0].Name]
+	if len(evs) != len(s.Clips[0].Windows) {
+		t.Fatalf("nsgo events %+v", evs)
+	}
+	for i, w := range s.Clips[0].Windows {
+		ev := evs[i]
+		start, end := ev.Span()
+		if ev.Name != NSGoEventName || ev.Payload != w.Target || math.Abs(start.Seconds()-w.Start) > 1e-6 || math.Abs(end.Seconds()-w.End) > 1e-6 || !reflect.DeepEqual(ev.Data["warp"], toAny(w.Warp)) {
+			t.Errorf("nsgo event %d %+v, window %+v", i, ev, w)
+		}
+	}
 	if _, err := EncodeEngine("godot", s); err == nil {
 		t.Error("godot accepted")
 	}
@@ -259,4 +279,13 @@ func TestPlotScenarios(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// toAny is ss as JSON decodes it into an any.
+func toAny(ss []string) []any {
+	out := make([]any, len(ss))
+	for i, v := range ss {
+		out[i] = v
+	}
+	return out
 }

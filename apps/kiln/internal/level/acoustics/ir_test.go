@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/sound"
 	"github.com/nsgo-dev/nsgo-game/pkg/tooling/audioconv"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
@@ -139,6 +140,10 @@ func TestIRRT60MatchesRoom(t *testing.T) {
 			}
 			if back.Channels != 2 || back.SampleRate != DefaultIRRate || back.Frames() != ir.Buf.Frames() {
 				t.Fatalf("decoded %d channels at %d Hz, %d frames", back.Channels, back.SampleRate, back.Frames())
+			}
+			// NSGo Game's convolution reverb loads the file as it is.
+			if conv, err := sound.DecodeImpulseResponse(data); err != nil || conv.Channels != 2 || conv.Frames() != ir.Buf.Frames() {
+				t.Fatalf("sound.DecodeImpulseResponse: %v", err)
 			}
 			rt := MeasureRT60(back, ir.Info.MixingTime)
 			for b := range 3 {

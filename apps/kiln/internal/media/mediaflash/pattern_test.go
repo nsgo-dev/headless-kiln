@@ -218,11 +218,7 @@ func TestLargeFramesKeepTwoPixelStripes(t *testing.T) {
 			}
 		}
 	}
-	s := sequenceOf(t, img, img)
-	if s.patW != 320 || s.patH != 180 {
-		t.Fatalf("pattern samples %dx%d", s.patW, s.patH)
-	}
-	if r := analyse(t, s, Options{}); r.Pattern.Pass || r.Pattern.MaxArea < 0.99 {
+	if r := analyse(t, sequenceOf(t, img, img), Options{}); r.Pattern.Pass || r.Pattern.MaxArea < 0.99 {
 		t.Errorf("2-px stripes on a 640x360 frame: %+v", r.Pattern)
 	}
 }

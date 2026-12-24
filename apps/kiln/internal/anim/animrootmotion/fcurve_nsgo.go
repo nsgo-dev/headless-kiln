@@ -123,7 +123,7 @@ func WriteNSGoCurves(dir string, curves []MatAnimCurve, o NSGoCurveOptions) ([]N
 	return reps, nil
 }
 
-// NSGoCurve converts a scalar curve, as ParseCurveKey reads it, into an NSGo Game curve resource. Linear, constant and bezier (auto-clamped) segments and the easings NSGo Game shares map key for key, a trailing cycles modifier that repeats without end on both sides maps to extrapolate, and anything else is baked at o.FPS into keys with Bezier handles along kiln's slopes. The report measures NSGo Game's Curve.Eval against kiln's evaluation.
+// NSGoCurve converts a scalar curve, as ParseCurveKey reads it, into an NSGo Game curve resource. Linear, constant and bezier (auto-clamped) segments and the easings NSGo Game shares map key for key, a trailing cycles modifier at full influence maps to extrapolate on each side with its repeat count, and anything else is baked at o.FPS into keys with Bezier handles along kiln's slopes. The report measures NSGo Game's Curve.Eval against kiln's evaluation.
 func NSGoCurve(c MatAnimCurve, o NSGoCurveOptions) (*resource.Curve, NSGoCurveReport, error) {
 	rep := NSGoCurveReport{Name: c.Target, Extrapolate: string(resource.ExtrapolateConstant)}
 	fps := o.FPS
@@ -172,14 +172,19 @@ func NSGoCurve(c MatAnimCurve, o NSGoCurveOptions) (*resource.Curve, NSGoCurveRe
 
 	out := &resource.Curve{Header: resource.NewHeader(resource.KindCurve), Name: c.Target}
 	rest := mods
+	extrapolated, cycles := false, 0
 	if n := len(mods); n > 0 {
-		if mode, ok := nsgoCycleExtrapolate(mods[n-1]); ok {
-			out.Extrapolate, rest = mode, mods[:n-1]
-			rep.Extrapolate = string(mode)
+		if before, after, ok := nsgoCycleExtrapolate(mods[n-1], n == 1); ok {
+			nsgoSetExtrapolation(out, before, after, mods[n-1].Count)
+			rest, extrapolated, cycles = mods[:n-1], true, mods[n-1].Count
+			rep.Extrapolate = string(before)
+			if after != before {
+				rep.Extrapolate += "/" + string(after)
+			}
 		}
 	}
 	hi := max(last, o.End)
-	if out.Extrapolate != "" {
+	if extrapolated {
 		hi = last
 	}
 	if len(rest) == 0 {
@@ -193,7 +198,7 @@ func NSGoCurve(c MatAnimCurve, o NSGoCurveOptions) (*resource.Curve, NSGoCurveRe
 			return nil, rep, fmt.Errorf("%s: baking %d keys exceeds %d; lower -fps or -end", c.Target, len(times), afcvMaxBakeKeys)
 		}
 		out.Keys = nsgoBakeKeys(times, func(t float64) float64 { return restCurve(t)[0] }, stepped)
-		// NSGo Game v0.7.0's Curve has no modifiers; only an Animation track carries noise (pkg/resource/curve.go:761), so the stack is baked (https://github.com/nsgo-dev/nsgo-game/issues/4221).
+		// NSGo Game's Curve has no modifier stack; its one modifier, Noise, is NSGo Game's own seeded fractal noise rather than Blender's noise modifier, so the stack is baked.
 		names := make([]string, len(rest))
 		for i, m := range rest {
 			names[i] = m.Kind
@@ -212,10 +217,13 @@ func NSGoCurve(c MatAnimCurve, o NSGoCurveOptions) (*resource.Curve, NSGoCurveRe
 
 	// Sample past the ends too where NSGo Game's extrapolation, not baked keys, carries the curve.
 	lo, sampleHi := first, hi
-	if len(rest) == 0 || out.Extrapolate != "" {
+	if len(rest) == 0 || extrapolated {
 		pad := last - first
-		if out.Extrapolate == "" {
+		if !extrapolated {
 			pad /= 4
+		} else if cycles > 0 {
+			// Past the counted repeats too, where the curve holds.
+			pad *= float64(cycles + 1)
 		}
 		if pad <= 0 {
 			pad = 1
@@ -227,20 +235,35 @@ func NSGoCurve(c MatAnimCurve, o NSGoCurveOptions) (*resource.Curve, NSGoCurveRe
 	return out, rep, nil
 }
 
-// nsgoCycleExtrapolate maps a cycles modifier that repeats the same way without end on both sides, at full influence over all frames, to NSGo Game's extrapolate mode. NSGo Game v0.7.0's Curve has one extrapolate for both ends and no repeat count (pkg/resource/curve.go:669), so any other cycles is baked instead (https://github.com/nsgo-dev/nsgo-game/issues/4221).
-func nsgoCycleExtrapolate(m FCurveModifier) (resource.Extrapolate, bool) {
-	if m.Kind != FCurveCycles || m.afcvWeighted() || m.Count != 0 || m.Before != m.After {
-		return "", false
+// nsgoCycleExtrapolate maps a cycles modifier at full influence over all frames to NSGo Game's extrapolation on each side, whose cycleCount limit holds at the end of the last repetition as kiln's count does. A side without cycles shows the curve below the modifier, which NSGo Game's constant extrapolation matches only when nothing else modifies the curve (alone), so otherwise such a modifier is baked.
+func nsgoCycleExtrapolate(m FCurveModifier, alone bool) (before, after resource.Extrapolate, ok bool) {
+	if m.Kind != FCurveCycles || m.afcvWeighted() {
+		return "", "", false
 	}
-	switch m.Before {
-	case "repeat":
-		return resource.ExtrapolateCycle, true
-	case "offset":
-		return resource.ExtrapolateCycleOffset, true
-	case "mirror":
-		return resource.ExtrapolatePingPong, true
+	modes := map[string]resource.Extrapolate{"repeat": resource.ExtrapolateCycle, "offset": resource.ExtrapolateCycleOffset, "mirror": resource.ExtrapolatePingPong}
+	if alone {
+		modes[afcvCycleModeOff] = resource.ExtrapolateConstant
 	}
-	return "", false
+	before, okB := modes[m.Before]
+	after, okA := modes[m.After]
+	return before, after, okB && okA && (m.Before != afcvCycleModeOff || m.After != afcvCycleModeOff)
+}
+
+// nsgoSetExtrapolation writes before and after to c, as one Extrapolate when they agree, with count, when above 0, limiting each cycling side's repetitions.
+func nsgoSetExtrapolation(c *resource.Curve, before, after resource.Extrapolate, count int) {
+	if before == after {
+		c.Extrapolate = before
+	} else {
+		c.ExtrapolateBefore, c.ExtrapolateAfter = before, after
+	}
+	if count > 0 {
+		if before != resource.ExtrapolateConstant {
+			c.CyclesBefore = count
+		}
+		if after != resource.ExtrapolateConstant {
+			c.CyclesAfter = count
+		}
+	}
 }
 
 // nsgoEase returns the NSGo Game Interp that evaluates a kiln easing the same, within nsgoEaseTolerance; an easing NSGo Game lacks or evaluates with another formula, such as elastic-in-out, reports false, and its segments are baked.
@@ -376,7 +399,11 @@ func nsgoBakeKeys(times []float64, f func(float64) float64, step bool) []resourc
 func nsgoCurveError(c *resource.Curve, kiln func(float64) float64, lo, hi float64) (maxErr, valueRange float64) {
 	vmin, vmax := math.Inf(1), math.Inf(-1)
 	first, last := float64(c.Keys[0].Time), float64(c.Keys[len(c.Keys)-1].Time)
-	repeats := c.Extrapolate != "" && c.Extrapolate != resource.ExtrapolateConstant && c.Extrapolate != resource.ExtrapolateLinear && last > first
+	cycling := func(e resource.Extrapolate) bool {
+		return e != resource.ExtrapolateConstant && e != resource.ExtrapolateLinear
+	}
+	before, after := c.Extrapolation()
+	repeats := (cycling(before) || cycling(after)) && last > first
 	for i := range nsgoCurveSamples {
 		t32 := float32(lo + (hi-lo)*float64(i)/float64(nsgoCurveSamples-1))
 		t := float64(t32)
