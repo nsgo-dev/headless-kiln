@@ -1,7 +1,6 @@
 package texco
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -27,11 +26,11 @@ const (
 var tcprpStyles = []string{"roof", "riveted", "statue"}
 var tcprpTints = []string{"verdigris", "copper", "bronze", "brass", "antique"}
 
-var TexcopperpatinaCommand = &clikit.Command{
-	Name:    "texcopperpatina",
-	Summary: "Synthesize seamless procedural oxidized verdigris copper, riveted boiler plate, and patinated statue bronze PBR textures (albedo, normal, roughness, ao, height)",
-	Define:  tcprpDefine,
-}
+// txcpPatinaPresets maps the -preset values of gen tex copper that draw what kiln gen tex copperpatina drew, before it was merged into copper, to that command's -style values.
+var txcpPatinaPresets = map[string]string{"standing-seam": "roof", "boiler-plate": "riveted", "statue": "statue"}
+
+// txcpPatinaNames are the keys of txcpPatinaPresets in kiln gen tex copperpatina's order of its styles.
+var txcpPatinaNames = []string{"standing-seam", "boiler-plate", "statue"}
 
 type tcprpResult struct {
 	clikit.Result
@@ -106,110 +105,80 @@ type tcprpOutputPaths struct {
 	height    string
 }
 
-func tcprpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPrefix string
-		style     string
-		size      int
-		repeat    int
-		tint      string
-		wear      float64
-		seed      int64
-		asJSON    bool
-	)
-
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
-	fs.StringVar(&style, "style", "roof", "copper patina surface `style` ("+strings.Join(tcprpStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcprpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcprpMinSize, tcprpMaxSize))
-	fs.IntVar(&repeat, "repeat", tcprpDefaultRepeat, fmt.Sprintf("panel, plate, or casting pattern `repeats` per tile (%d..%d)", tcprpMinRepeat, tcprpMaxRepeat))
-	fs.StringVar(&tint, "tint", "verdigris", "metal alloy and patina `tint` ("+strings.Join(tcprpTints, ", ")+")")
-	fs.Float64Var(&wear, "wear", tcprpDefaultWear, "verdigris oxidation and patina buildup `wear` (0..1)")
-	fs.Int64Var(&seed, "seed", tcprpDefaultSeed, "deterministic integer `seed` for oxidation streaks, hammering, and patina")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex copperpatina takes no positional arguments, got %d", len(args))
-		}
-		outPrefix = strings.TrimSpace(outPrefix)
-		if outPrefix == "" {
-			return clikit.Usagef("gen tex copperpatina requires -o <prefix>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !tcprpIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tcprpStyles, ", "), style)
-		}
-
-		tint = strings.ToLower(strings.TrimSpace(tint))
-		if !tcprpIsValidTint(tint) {
-			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tcprpTints, ", "), tint)
-		}
-
-		if size < tcprpMinSize || size > tcprpMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tcprpMinSize, tcprpMaxSize, size)
-		}
-		if repeat < tcprpMinRepeat || repeat > tcprpMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tcprpMinRepeat, tcprpMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
-		}
-
-		opts := tcprpOptions{
-			Size:   size,
-			Style:  style,
-			Repeat: repeat,
-			Tint:   tint,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		maps := tcprpSynthesize(opts)
-		paths := tcprpResolvePaths(outPrefix)
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{paths.albedo, maps.Albedo},
-			{paths.normal, maps.Normal},
-			{paths.roughness, maps.Roughness},
-			{paths.ao, maps.AO},
-			{paths.height, maps.Height},
-		}
-		for _, item := range toWrite {
-			if err := tcprpWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tcprpResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texcopperpatina"},
-			OutPrefix:        outPrefix,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			MeanAO:           maps.MeanAO,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tcprpRun draws the -preset values in txcpPatinaPresets with the generator kiln gen tex copperpatina ran before it was merged into copper: -o is the file prefix or directory of its maps, its -wear is -patina, and -patina takes its default when unset.
+func tcprpRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+	if !set["patina"] {
+		wear = tcprpDefaultWear
 	}
+	style := txcpPatinaPresets[mergedPreset]
+	tint = strings.ToLower(strings.TrimSpace(tint))
+	if !tcprpIsValidTint(tint) {
+		return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tcprpTints, ", "), tint)
+	}
+
+	if size < tcprpMinSize || size > tcprpMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tcprpMinSize, tcprpMaxSize, size)
+	}
+	if repeat < tcprpMinRepeat || repeat > tcprpMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d, got %d", tcprpMinRepeat, tcprpMaxRepeat, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
+		return clikit.Usagef("-patina must be between 0 and 1, got %v", wear)
+	}
+
+	opts := tcprpOptions{
+		Size:   size,
+		Style:  style,
+		Repeat: repeat,
+		Tint:   tint,
+		Wear:   wear,
+		Seed:   seed,
+	}
+
+	maps := tcprpSynthesize(opts)
+	paths := tcprpResolvePaths(outPrefix)
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{paths.albedo, maps.Albedo},
+		{paths.normal, maps.Normal},
+		{paths.roughness, maps.Roughness},
+		{paths.ao, maps.AO},
+		{paths.height, maps.Height},
+	}
+	for _, item := range toWrite {
+		if err := tcprpWritePNG(item.path, item.img); err != nil {
+			return err
+		}
+	}
+
+	doc := tcprpResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texcopper"},
+		OutPrefix:        outPrefix,
+		Albedo:           paths.albedo,
+		Normal:           paths.normal,
+		Roughness:        paths.roughness,
+		AO:               paths.ao,
+		Height:           paths.height,
+		Size:             opts.Size,
+		Style:            opts.Style,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		MeanRoughness:    maps.MeanRoughness,
+		MeanAO:           maps.MeanAO,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tcprpResolvePaths(outPrefix string) tcprpOutputPaths {

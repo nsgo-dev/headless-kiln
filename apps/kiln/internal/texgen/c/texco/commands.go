@@ -10,7 +10,6 @@ var Generators = []*clikit.Command{
 	TexconcreteCommand,
 	TexconcreteformCommand,
 	TexcopperCommand,
-	TexcopperpatinaCommand,
 	TexcoralCommand,
 	TexcorkCommand,
 	TexcorrugatedCommand,
