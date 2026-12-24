@@ -2,6 +2,7 @@ package blendmod
 
 import (
 	"errors"
+	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -167,7 +168,7 @@ func (g *dynamicGrid) move(i int, q [3]float64, moves [][3]float64) ([3]float64,
 	return scale3(d, 1/total), true
 }
 
-// SurfaceDeform is the Surface Deform modifier with its bind data, as Blender's evaluated meshes show it. Binding stores, for each vertex, a set of places on the target's faces, each a weighted sum of a face's vertices (all of a polygon's, three of them, or two and the polygon's centre), its distance along the face's normal and its influence. A vertex goes to the influence-weighted mean of those places on the target as it is now, each off its face along the face's Newell normal by its distance, taken into the object's space by the transform the objects had when it was bound, so moving the target object alone moves nothing. The strength and the vertex group weight blend each vertex between where it was and where it goes, and a vertex a sparse bind left out stays put. An unbound modifier leaves the mesh as it is, as Blender does; a target with modifiers or shape keys of its own, or whose vertex or face count has changed since binding, is an error.
+// SurfaceDeform is the Surface Deform modifier with its bind data, as Blender's evaluated meshes show it. Binding stores, for each vertex, a set of places on the target's faces, each a weighted sum of a face's vertices (all of a polygon's, three of them, or two and the polygon's centre), its distance along the face's normal and its influence. A vertex goes to the influence-weighted mean of those places on the target as it is now, each off its face along the face's Newell normal by its distance, taken into the object's space by the transform the objects had when it was bound, so moving the target object alone moves nothing; each step is rounded to float32 in the order Blender takes it, which a vertex bound far from the target shows. The strength and the vertex group weight blend each vertex between where it was and where it goes, and a vertex a sparse bind left out stays put. An unbound modifier leaves the mesh as it is, as Blender does; a target with modifiers or shape keys of its own, or whose vertex or face count has changed since binding, is an error.
 func SurfaceDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	target := md.Objects["target"]
@@ -184,11 +185,21 @@ func SurfaceDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Me
 	case int(v.Int("num_mesh_verts")) != len(m.Positions):
 		return nil, errors.New("a mesh whose vertex count changed since it was bound is not evaluated")
 	}
-	var toObject blend.Mat4
-	copy(toObject[:], v.Floats("mat"))
-	tp := make([][3]float64, len(target.Mesh.Positions))
+	// Blender works the places out in float32 one rounded operation at a time, and a vertex bound far from the target sits on weights in the hundreds over faces a fraction of a unit across and on a normal scaled by the distance, so kiln rounds as Blender does or it ends up a part in a thousand of the mesh away from it (observed against Blender 5.2's evaluated meshes): every product and sum below is held to float32, the explicit conversions keeping Go from fusing a multiply and an add.
+	var toObject [4][4]float32
+	for i, x := range v.Floats("mat") {
+		if i < 16 {
+			toObject[i/4][i%4] = float32(x)
+		}
+	}
+	tp := make([][3]float32, len(target.Mesh.Positions))
 	for i, p := range target.Mesh.Positions {
-		tp[i] = toObject.Point(f64(p))
+		for r := range 3 {
+			s := float32(toObject[0][r] * p[0])
+			s += float32(toObject[1][r] * p[1])
+			s += float32(toObject[2][r] * p[2])
+			tp[i][r] = s + toObject[3][r]
+		}
 	}
 	goal := make([][3]float64, len(m.Positions))
 	bound := make([]bool, len(m.Positions))
@@ -197,19 +208,19 @@ func SurfaceDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Me
 		if i < 0 || i >= len(goal) {
 			continue
 		}
-		var acc [3]float64
-		var total float64
+		var acc [3]float32
+		var total float32
 		for _, b := range sv.Elems("binds") {
 			p, ok := surfacePlace(b, tp)
 			if !ok {
 				continue
 			}
-			inf := b.Float("influence")
-			acc = add(acc, scale3(p, inf))
+			inf := float32(b.Float("influence"))
+			acc = madd32(acc, p, inf)
 			total += inf
 		}
 		if total != 0 {
-			goal[i], bound[i] = scale3(acc, 1/total), true
+			goal[i], bound[i] = f64(scale32(acc, 1/total)), true
 		}
 	}
 	strength := v.Float("strength")
@@ -222,48 +233,68 @@ func SurfaceDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Me
 	}), nil
 }
 
-// surfacePlace is where one bind record puts its vertex on the target's vertices tp, false for a record naming vertices the target lacks.
-func surfacePlace(b blend.Value, tp [][3]float64) ([3]float64, bool) {
+// surfacePlace is where one bind record puts its vertex on the target's vertices tp, false for a record naming vertices the target lacks: the weighted sum of its face's vertices, or of two of them and the polygon's centre, off the face along its Newell normal by its distance, each step rounded to float32 in the order Blender takes it.
+func surfacePlace(b blend.Value, tp [][3]float32) ([3]float32, bool) {
 	inds := b.Int32s("vert_inds")
 	ws := b.Float32s("vert_weights")
-	pts := make([][3]float64, len(inds))
-	var centre [3]float64
+	pts := make([][3]float32, len(inds))
+	var sum [3]float32
 	for k, ix := range inds {
 		if ix < 0 || int(ix) >= len(tp) {
-			return [3]float64{}, false
+			return [3]float32{}, false
 		}
 		pts[k] = tp[ix]
-		centre = add(centre, pts[k])
+		for j := range 3 {
+			sum[j] += pts[k][j]
+		}
 	}
 	if len(pts) < 3 {
-		return [3]float64{}, false
+		return [3]float32{}, false
 	}
-	centre = scale3(centre, 1/float64(len(pts)))
-	var normal [3]float64
-	for k := range pts {
-		normal = add(normal, cross(pts[k], pts[(k+1)%len(pts)]))
+	centre := scale32(sum, 1/float32(len(pts)))
+	// Newell's normal over the vertices themselves, each edge from the one before, the last vertex before the first.
+	var normal [3]float32
+	prev := pts[len(pts)-1]
+	for _, q := range pts {
+		normal[0] += float32((prev[1] - q[1]) * (prev[2] + q[2]))
+		normal[1] += float32((prev[2] - q[2]) * (prev[0] + q[0]))
+		normal[2] += float32((prev[0] - q[0]) * (prev[1] + q[1]))
+		prev = q
 	}
-	normal = unit(normal)
-	var p [3]float64
+	l := float32(math.Sqrt(float64(float32(normal[0]*normal[0]) + float32(normal[1]*normal[1]) + float32(normal[2]*normal[2]))))
+	if l > 0 {
+		normal = scale32(normal, 1/l)
+	}
+	var p [3]float32
 	switch b.Int("mode") {
 	case surfaceModePolygon:
 		if len(ws) < len(pts) {
-			return [3]float64{}, false
+			return [3]float32{}, false
 		}
 		for k := range pts {
-			p = add(p, scale3(pts[k], float64(ws[k])))
+			p = madd32(p, pts[k], ws[k])
 		}
 	case surfaceModeTri, surfaceModeCentred:
 		if len(ws) < 3 {
-			return [3]float64{}, false
+			return [3]float32{}, false
 		}
 		third := pts[2]
 		if b.Int("mode") == surfaceModeCentred {
 			third = centre
 		}
-		p = add(add(scale3(pts[0], float64(ws[0])), scale3(pts[1], float64(ws[1]))), scale3(third, float64(ws[2])))
+		p = madd32(madd32(scale32(pts[0], ws[0]), pts[1], ws[1]), third, ws[2])
 	default:
-		return [3]float64{}, false
+		return [3]float32{}, false
 	}
-	return add(p, scale3(normal, b.Float("normal_dist"))), true
+	return madd32(p, normal, float32(b.Float("normal_dist"))), true
+}
+
+// scale32 is a scaled by k, each product rounded to float32.
+func scale32(a [3]float32, k float32) [3]float32 {
+	return [3]float32{float32(a[0] * k), float32(a[1] * k), float32(a[2] * k)}
+}
+
+// madd32 is acc plus a scaled by k, the product rounded to float32 before it is added, as an unfused multiply and add round it.
+func madd32(acc, a [3]float32, k float32) [3]float32 {
+	return [3]float32{acc[0] + float32(a[0]*k), acc[1] + float32(a[1]*k), acc[2] + float32(a[2]*k)}
 }
