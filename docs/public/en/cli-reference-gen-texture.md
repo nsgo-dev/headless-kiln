@@ -3953,7 +3953,7 @@ kiln gen tex sanddunes [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height), or their file prefix or directory with quartz-sahara, beach and pebbled-mars (required) |
 | `-repeat repeat` | `4` | primary wind or wave ripple repeat count per tile (1..32; 2..32, 6 by default, with quartz-sahara, beach and pebbled-mars) |
 | `-seed seed` | `42` | deterministic integer seed for ripples, grains, and weathering |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `sahara` | sand dune style (sahara, shore, mars), or quartz-sahara (golden quartz-flecked desert ripples), beach (wet tide ripples with glossy troughs and shell specks) or pebbled-mars (red dunes with a dark basalt pebble lag) |
 | `-tint #RRGGBB` |  | optional base sand #RRGGBB hex color override |
 | `-wear intensity` | `0.35` | wind scour, trough sediment, shell, or gravel intensity (0..1; the style's own default with quartz-sahara, beach and pebbled-mars) |
@@ -3998,7 +3998,7 @@ kiln gen tex sandstonewall [flags]
 | `-o directory` |  | output directory for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
 | `-repeat repeat` | `4` | masonry course repeat factor per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for block layout, strata, and erosion |
-| `-size size` | `512` | square output texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `ashlar` | sandstone masonry style (ashlar, petra, adobe) |
 | `-tint #RRGGBB` |  | optional base sandstone #RRGGBB hex color override |
 | `-wear factor` | `0.35` | wind erosion, plaster spalling, and mortar recession factor (0..1) |
@@ -4099,7 +4099,7 @@ kiln gen tex scalesarmor [flags]
 | `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
 | `-repeat repeat` | `4` | seamless scale grid repeat factor (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for forging, scratches, and patina |
-| `-size size` | `512` | square texture size in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `steel` | scale armor style (steel, dragon, bronze) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex base metal or lacquer tint override |
 | `-wear intensity` | `0.35` | surface wear, scratches, polish, and patina intensity (0..1) |
@@ -4169,7 +4169,7 @@ kiln gen tex sequin [flags]
 | `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
 | `-repeat repeats` | `12` | sequin column repeats per tile (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for disc tilt, shimmer, and flip variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `round` | sequin geometry style (round, diamond, mermaid) |
 | `-tint tint` | `gold` | metallic or iridescent tint (gold, silver, rose, emerald, sapphire, obsidian, holo, or #RRGGBB; defaults by style when omitted) |
 | `-wear amount` | `0.12` | surface scuffing, micro-scratches, and edge tarnish amount (0..1) |
@@ -4218,7 +4218,7 @@ kiln gen tex shoji [flags]
 | `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
 | `-repeat repeats` | `4` | lattice cell repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for wood grain, washi fibers, and wear variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `grid` | Japanese shoji lattice style (grid, asanoha, koshi) |
 | `-tint tint` | `hinoki` | wood and washi color tint (hinoki, cedar, smoked, ebony, ivory) |
 | `-wear wear` | `0.2` | paper aging, foxing, and wood patina wear (0..1) |
@@ -4237,7 +4237,7 @@ kiln gen tex silverplate [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
 | `-repeat repeat` | `3` | integer periodic motif repeat across the tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `sterling` | silver plate style (sterling, engraved, tarnished) |
 | `-tint #RRGGBB` |  | optional #RRGGBB or #RGB hex color override for the silver alloy |
 | `-wear wear` | `0.25` | surface handling smudge, patina, and scratch wear (0..1) |
@@ -4329,7 +4329,7 @@ kiln gen tex slatecliff [flags]
 | `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
 | `-repeat repeats` | `4` | strata pattern repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for geological variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `slate` | cliff rockface style (slate, canyon, shale) |
 | `-tint tint` | `bluegrey` | mineral rockface tint (bluegrey, ochre, charcoal, moss, iron) |
 | `-wear wear` | `0.35` | erosion, crevice debris, and weathering wear intensity (0..1) |
@@ -4348,7 +4348,7 @@ kiln gen tex slatefloor [flags]
 | `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
 | `-repeat repeats` | `4` | tile course repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `ashlar` | slate floor style (ashlar, multicolor, honed) |
 | `-tint tint` | `charcoal` | slate stone tint (charcoal, bluegrey, autumn, sage, graphite) |
 | `-wear wear` | `0.3` | surface scuffing, edge chipping, and crevice dust wear intensity (0..1) |
@@ -4457,7 +4457,7 @@ kiln gen tex snowdrift [flags]
 | `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
 | `-repeat repeats` | `3` | wind drift pattern repeats across tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for snowdrift variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `powder` | snowdrift surface style (powder, crust, slush) |
 | `-tint color` |  | optional snow albedo #RRGGBB hex color override |
 | `-wear wear` | `0.35` | wind scour, refreeze glaze, or slush rut wear (0..1) |
@@ -4476,7 +4476,7 @@ kiln gen tex snowtrack [flags]
 | `-o prefix` |  | output directory or file prefix for 5-map PBR PNGs (required) |
 | `-repeat repeats` | `2` | periodic track or rib repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for drift, tracks, and crystal sparkle |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `tire` | snow track style (tire, corduroy, trail) |
 | `-tint tint` | `fresh` | snow and ice color tint (fresh, alpine, slush, twilight) |
 | `-wear wear` | `0.35` | compaction, slush thaw, and grit wear intensity (0..1) |
@@ -4495,7 +4495,7 @@ kiln gen tex solarcell [flags]
 | `-o directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required) |
 | `-repeat repeats` | `4` | solar cell grid repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for wafer variation, grain shimmer, and weathering |
-| `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `mono` | photovoltaic solar panel style (mono, satellite, thinfilm) |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for the photovoltaic wafer palette |
 | `-wear amount` | `0.15` | surface dust, micro-scratches, and glass hazing amount (0..1) |
@@ -4571,7 +4571,7 @@ kiln gen tex stainedwood [flags]
 | `-o prefix` |  | output directory or file prefix for 5-map PBR PNGs (required) |
 | `-repeat repeats` | `4` | periodic plank courses or siding boards repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for grain, knots, char scales, and board variation |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `walnut` | stained wood style (walnut, charred, barnwood) |
 | `-tint tint` | `espresso` | wood stain and patina tint (espresso, amber, ash, mahogany) |
 | `-wear wear` | `0.35` | varnish scuff, char flaking, and weathering wear intensity (0..1) |
@@ -4616,7 +4616,7 @@ kiln gen tex stonewall [flags]
 | `-preset preset` | `castle` | stone wall material preset (castle, drystone, dungeon, sandstone, basalt, ruin) |
 | `-rows courses` | `6` | masonry courses per tile (2..32) |
 | `-seed seed` | `42` | deterministic integer seed |
-| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
+| `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
 | `-weathering weathering` | `0.25` | surface chipping and erosion weathering factor (0..1; uses preset default when omitted) |
 
 ## kiln gen tex stripes
@@ -4664,7 +4664,7 @@ kiln gen tex stucco [flags]
 | `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
 | `-out-normal file` |  | optional companion tangent-space normal map PNG file |
 | `-out-roughness file` |  | optional companion grayscale roughness map PNG file |
-| `-preset preset` | `mediterranean` | stucco material preset (mediterranean, tuscan, adobe, weathered, venetian), or one that writes five square maps in the -o directory: lime-stucco (troweled Mediterranean lime stucco), sunbaked-adobe (sun-baked adobe plaster) or peeling (peeling painted colonial wall) |
+| `-preset preset` | `mediterranean` | stucco material preset (mediterranean, tuscan, adobe, weathered, venetian), or one that writes five maps in the -o directory: lime-stucco (troweled Mediterranean lime stucco), sunbaked-adobe (sun-baked adobe plaster) or peeling (peeling painted colonial wall) |
 | `-repeat repeat` | `3` | with lime-stucco, sunbaked-adobe and peeling, macro plaster pattern repeat count per tile (1..32) |
 | `-scale scale` | `4` | spatial pattern repeat scale (0.5..32) |
 | `-seed seed` | `1` | deterministic integer seed (42 by default with lime-stucco, sunbaked-adobe and peeling) |
