@@ -206,7 +206,8 @@ func TestTexWovenRattanSeamlessTiling(t *testing.T) {
 	for _, style := range twvrtStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := twvrtOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "natural",
@@ -250,7 +251,8 @@ func TestTexWovenRattanDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range twvrtStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := twvrtOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "honey",
@@ -289,7 +291,8 @@ func TestTexWovenRattanDeterminismAndSeedVariation(t *testing.T) {
 func TestTexWovenRattanTintsAndWear(t *testing.T) {
 	for _, tint := range twvrtTints {
 		m := twvrtSynthesize(twvrtOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "cane",
 			Repeat: 2,
 			Tint:   tint,
@@ -301,8 +304,8 @@ func TestTexWovenRattanTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := twvrtSynthesize(twvrtOptions{Size: 48, Style: "wicker", Repeat: 3, Tint: "natural", Wear: 0.0, Seed: 42})
-	highWear := twvrtSynthesize(twvrtOptions{Size: 48, Style: "wicker", Repeat: 3, Tint: "natural", Wear: 0.9, Seed: 42})
+	lowWear := twvrtSynthesize(twvrtOptions{Width: 48, Height: 48, Style: "wicker", Repeat: 3, Tint: "natural", Wear: 0.0, Seed: 42})
+	highWear := twvrtSynthesize(twvrtOptions{Width: 48, Height: 48, Style: "wicker", Repeat: 3, Tint: "natural", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change wicker albedo")
 	}

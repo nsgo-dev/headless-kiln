@@ -48,7 +48,8 @@ type twvrtPalette struct {
 }
 
 type twvrtOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -72,7 +73,8 @@ type twvrtResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -118,7 +120,6 @@ func twvrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -128,7 +129,7 @@ func twvrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", twvrtDefaultStyle, "woven rattan basketry `style` ("+strings.Join(twvrtStyles, ", ")+")")
-	fs.IntVar(&size, "size", twvrtDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", twvrtMinSize, twvrtMaxSize))
+	size := clikit.SizeVar(fs, twvrtDefaultSize, twvrtMinSize, twvrtMaxSize)
 	fs.IntVar(&repeat, "repeat", twvrtDefaultRepeat, fmt.Sprintf("weave pattern `repeats` per edge (%d..%d)", twvrtMinRepeat, twvrtMaxRepeat))
 	fs.StringVar(&tint, "tint", twvrtDefaultTint, "rattan and cane finish `tint` ("+strings.Join(twvrtTints, ", ")+")")
 	fs.Float64Var(&wear, "wear", twvrtDefaultWear, "fiber fraying, sun-bleach scuffing, and crevice patina `wear` intensity (0..1)")
@@ -154,8 +155,8 @@ func twvrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(twvrtTints, ", "), tint)
 		}
 
-		if size < twvrtMinSize || size > twvrtMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", twvrtMinSize, twvrtMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < twvrtMinRepeat || repeat > twvrtMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", twvrtMinRepeat, twvrtMaxRepeat, repeat)
@@ -165,7 +166,8 @@ func twvrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := twvrtOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tint,
@@ -200,7 +202,7 @@ func twvrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -211,9 +213,12 @@ func twvrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           maps.MeanAO,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -334,9 +339,9 @@ func twvrtWritePNG(path string, img *image.NRGBA) error {
 }
 
 func twvrtSynthesize(opts twvrtOptions) twvrtMaps {
-	n := opts.Size
-	total := n * n
-	rect := image.Rect(0, 0, n, n)
+	nw, nh := opts.Width, opts.Height
+	total := nw * nh
+	rect := image.Rect(0, 0, nw, nh)
 
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
@@ -350,17 +355,18 @@ func twvrtSynthesize(opts twvrtOptions) twvrtMaps {
 
 	pal := twvrtLookupPalette(opts.Tint)
 	seed := uint64(opts.Seed) ^ 0x517cc1b727220a95
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(nw)
+	invH := 1.0 / float64(nh)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < nh; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < nw; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := twvrtEvalSurface(u, v, opts, pal, seed)
 
-			idx := y*n + x
+			idx := y*nw + x
 			heights[idx] = s.height
 			cavities[idx] = s.cavity
 
@@ -399,35 +405,34 @@ func twvrtSynthesize(opts twvrtOptions) twvrtMaps {
 		aoStrength = 1.35
 	}
 
-	gradScale := normalStrength * (float64(n) / 256.0)
-	if gradScale < 1.1 {
-		gradScale = 1.1
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(nw)/256.0), 1.1)
+	gradScaleY := max(normalStrength*(float64(nh)/256.0), 1.1)
 
-	aoR1 := twvrtMaxInt(1, n/64)
-	aoR2 := twvrtMaxInt(2, n/24)
+	aoR1 := twvrtMaxInt(1, min(nw, nh)/64)
+	aoR2 := twvrtMaxInt(2, min(nw, nh)/24)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < nh; y++ {
+		ym := (y - 1 + nh) % nh
+		yp := (y + 1) % nh
+		for x := 0; x < nw; x++ {
+			xm := (x - 1 + nw) % nw
+			xp := (x + 1) % nw
+			idx := y*nw + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*nw+xm]
+			hT := heights[ym*nw+x]
+			hTR := heights[ym*nw+xp]
+			hL := heights[y*nw+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*nw+xp]
+			hBL := heights[yp*nw+xm]
+			hB := heights[yp*nw+x]
+			hBR := heights[yp*nw+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			// OpenGL tangent-space convention: +X right, +Y up, +Z out.
 			nx := -dx
@@ -445,8 +450,8 @@ func twvrtSynthesize(opts twvrtOptions) twvrtMaps {
 				A: 255,
 			})
 
-			occ := twvrtSampleAO(heights, n, x, y, hC, aoR1)*0.6 +
-				twvrtSampleAO(heights, n, x, y, hC, aoR2)*0.4
+			occ := twvrtSampleAO(heights, nw, nh, x, y, hC, aoR1)*0.6 +
+				twvrtSampleAO(heights, nw, nh, x, y, hC, aoR2)*0.4
 			aoVal := twvrtClamp01(1.0 - occ*aoStrength - cavities[idx]*0.62)
 			ao8 := twvrtToByte(aoVal)
 			aoImg.SetNRGBA(x, y, color.NRGBA{R: ao8, G: ao8, B: ao8, A: 255})
@@ -455,13 +460,13 @@ func twvrtSynthesize(opts twvrtOptions) twvrtMaps {
 	}
 
 	var edgeDiff float64
-	for y := 0; y < n; y++ {
-		edgeDiff += math.Abs(albedoLuma[y*n] - albedoLuma[y*n+(n-1)])
+	for y := 0; y < nh; y++ {
+		edgeDiff += math.Abs(albedoLuma[y*nw] - albedoLuma[y*nw+(nw-1)])
 	}
-	for x := 0; x < n; x++ {
-		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(n-1)*n+x])
+	for x := 0; x < nw; x++ {
+		edgeDiff += math.Abs(albedoLuma[x] - albedoLuma[(nh-1)*nw+x])
 	}
-	edgeDiff /= float64(2 * n)
+	edgeDiff /= float64(nw + nh)
 
 	invTotal := 1.0 / float64(total)
 	return twvrtMaps{
@@ -477,16 +482,16 @@ func twvrtSynthesize(opts twvrtOptions) twvrtMaps {
 	}
 }
 
-func twvrtSampleAO(heights []float64, n, x, y int, centerH float64, r int) float64 {
+func twvrtSampleAO(heights []float64, w, h, x, y int, centerH float64, r int) float64 {
 	var acc float64
 	offsets := [8][2]int{
 		{-r, 0}, {r, 0}, {0, -r}, {0, r},
 		{-r, -r}, {r, -r}, {-r, r}, {r, r},
 	}
 	for _, off := range offsets {
-		sx := ((x+off[0])%n + n) % n
-		sy := ((y+off[1])%n + n) % n
-		diff := heights[sy*n+sx] - centerH
+		sx := ((x+off[0])%w + w) % w
+		sy := ((y+off[1])%h + h) % h
+		diff := heights[sy*w+sx] - centerH
 		if diff > 0 {
 			acc += diff
 		}

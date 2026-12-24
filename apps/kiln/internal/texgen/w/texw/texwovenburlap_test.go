@@ -206,7 +206,8 @@ func TestTexWovenBurlapSeamlessTiling(t *testing.T) {
 	for _, style := range twvbrStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := twvbrOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "natural",
@@ -253,7 +254,8 @@ func TestTexWovenBurlapDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range twvbrStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := twvbrOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "khaki",
@@ -292,7 +294,8 @@ func TestTexWovenBurlapDeterminismAndSeedVariation(t *testing.T) {
 func TestTexWovenBurlapTintsAndWear(t *testing.T) {
 	for _, tint := range twvbrTints {
 		m := twvbrSynthesize(twvbrOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "jute",
 			Repeat: 2,
 			Tint:   tint,
@@ -304,8 +307,8 @@ func TestTexWovenBurlapTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := twvbrSynthesize(twvbrOptions{Size: 48, Style: "hemp", Repeat: 4, Tint: "oatmeal", Wear: 0.0, Seed: 42})
-	highWear := twvbrSynthesize(twvbrOptions{Size: 48, Style: "hemp", Repeat: 4, Tint: "oatmeal", Wear: 0.95, Seed: 42})
+	lowWear := twvbrSynthesize(twvbrOptions{Width: 48, Height: 48, Style: "hemp", Repeat: 4, Tint: "oatmeal", Wear: 0.0, Seed: 42})
+	highWear := twvbrSynthesize(twvbrOptions{Width: 48, Height: 48, Style: "hemp", Repeat: 4, Tint: "oatmeal", Wear: 0.95, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change hemp albedo")
 	}

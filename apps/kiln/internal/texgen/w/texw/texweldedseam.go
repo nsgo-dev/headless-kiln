@@ -41,7 +41,8 @@ type twldsResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -53,7 +54,8 @@ type twldsResult struct {
 }
 
 type twldsOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	TintHex string
@@ -90,7 +92,6 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -100,7 +101,7 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&style, "style", "hull", "welded steel plate `style` ("+strings.Join(twldsStyles, ", ")+")")
-	fs.IntVar(&size, "size", twldsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", twldsMinSize, twldsMaxSize))
+	size := clikit.SizeVar(fs, twldsDefaultSize, twldsMinSize, twldsMaxSize)
 	fs.IntVar(&repeat, "repeat", twldsDefaultRepeat, fmt.Sprintf("plate pattern `repeats` per tile (%d..%d)", twldsMinRepeat, twldsMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional base paint or steel `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", twldsDefaultWear, "surface `wear`, rust, scratches, and oxidation intensity (0..1)")
@@ -121,8 +122,8 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(twldsStyles, ", "), style)
 		}
 
-		if size < twldsMinSize || size > twldsMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", twldsMinSize, twldsMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < twldsMinRepeat || repeat > twldsMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", twldsMinRepeat, twldsMaxRepeat, repeat)
@@ -148,7 +149,8 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := twldsOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Style:   style,
 			Repeat:  repeat,
 			TintHex: normHex,
@@ -185,7 +187,7 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.TintHex,
@@ -195,9 +197,12 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    maps.MeanRoughness,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -260,8 +265,8 @@ func twldsWritePNG(path string, img *image.NRGBA) error {
 }
 
 func twldsSynthesize(opts twldsOptions) twldsMaps {
-	n := opts.Size
-	total := n * n
+	nw, nh := opts.Width, opts.Height
+	total := nw * nh
 
 	heights := make([]float64, total)
 	anisoX := make([]float64, total)
@@ -279,11 +284,11 @@ func twldsSynthesize(opts twldsOptions) twldsMaps {
 		twldsSynthesizeHull(opts, heights, anisoX, anisoY, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
 
 	normalStrength := 3.4
 	switch opts.Style {
@@ -292,33 +297,32 @@ func twldsSynthesize(opts twldsOptions) twldsMaps {
 	case "tig":
 		normalStrength = 3.0
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.95 {
-		gradScale = 0.95
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(nw)/512.0), 0.95)
+	gradScaleY := max(normalStrength*(float64(nh)/512.0), 0.95)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < nh; y++ {
+		ym := (y - 1 + nh) % nh
+		yp := (y + 1) % nh
+		for x := 0; x < nw; x++ {
+			xm := (x - 1 + nw) % nw
+			xp := (x + 1) % nw
+			idx := y*nw + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*nw+xm]
+			hT := heights[ym*nw+x]
+			hTR := heights[ym*nw+xp]
+			hL := heights[y*nw+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*nw+xp]
+			hBL := heights[yp*nw+xm]
+			hB := heights[yp*nw+x]
+			hBR := heights[yp*nw+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + anisoX[idx]*0.09
 			ny := -dy + anisoY[idx]*0.09
@@ -387,7 +391,7 @@ func twldsSynthesizeHull(
 	albedoBuf []twldsRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	nw, nh := opts.Width, opts.Height
 	rep := opts.Repeat
 	cols := rep
 	rows := rep * 2 // even row count guarantees seamless running-bond stagger
@@ -408,8 +412,8 @@ func twldsSynthesizeHull(
 	ripplesH := float64(rep) * 28.0
 	ripplesV := float64(rep) * 28.0
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
+	for y := 0; y < nh; y++ {
+		v := float64(y) / float64(nh)
 		vy := v*float64(rows) + 0.5
 		rowIdx := int(math.Floor(vy))
 		rowWrap := twldsModInt(rowIdx, rows)
@@ -420,9 +424,9 @@ func twldsSynthesizeHull(
 			rowShift = 0.5
 		}
 
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+		for x := 0; x < nw; x++ {
+			u := float64(x) / float64(nw)
+			idx := y*nw + x
 
 			ux := u*float64(cols) + rowShift + 0.25
 			colIdx := int(math.Floor(ux))
@@ -569,7 +573,7 @@ func twldsSynthesizeArmor(
 	albedoBuf []twldsRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	nw, nh := opts.Width, opts.Height
 	rep := opts.Repeat
 	cols := rep
 	rows := rep * 2
@@ -588,8 +592,8 @@ func twldsSynthesizeArmor(
 	rivetsPerRow := 6
 	rivetsPerCol := 2
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
+	for y := 0; y < nh; y++ {
+		v := float64(y) / float64(nh)
 		vy := v*float64(rows) + 0.5
 		rowIdx := int(math.Floor(vy))
 		rowWrap := twldsModInt(rowIdx, rows)
@@ -600,9 +604,9 @@ func twldsSynthesizeArmor(
 			rowShift = 0.5
 		}
 
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+		for x := 0; x < nw; x++ {
+			u := float64(x) / float64(nw)
+			idx := y*nw + x
 
 			ux := u*float64(cols) + rowShift + 0.25
 			colIdx := int(math.Floor(ux))
@@ -771,7 +775,7 @@ func twldsSynthesizeTIG(
 	albedoBuf []twldsRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	nw, nh := opts.Width, opts.Height
 	rep := opts.Repeat
 	wear := opts.Wear
 	seed := opts.Seed
@@ -790,16 +794,16 @@ func twldsSynthesizeTIG(
 	hazWidth := 0.145
 	dimesPerTile := float64(rep) * 32.0
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
+	for y := 0; y < nh; y++ {
+		v := float64(y) / float64(nh)
 		vy := v*float64(rep) + 0.5
 		rowIdx := int(math.Floor(vy))
 		rowWrap := twldsModInt(rowIdx, rep)
 		localV := vy - float64(rowIdx)
 
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+		for x := 0; x < nw; x++ {
+			u := float64(x) / float64(nw)
+			idx := y*nw + x
 
 			ux := u*float64(rep) + 0.5
 			colIdx := int(math.Floor(ux))

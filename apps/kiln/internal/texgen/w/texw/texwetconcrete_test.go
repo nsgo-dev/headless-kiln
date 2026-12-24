@@ -172,7 +172,8 @@ func TestTexWetConcreteExactPeriodicity(t *testing.T) {
 	for _, style := range twtcnValidStyles {
 		opts := twtcnOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 4,
 			Wear:   0.5,
 			Seed:   123,
@@ -207,11 +208,11 @@ func TestTexWetConcreteExactPeriodicity(t *testing.T) {
 func TestTexWetConcreteWearAndTintVariations(t *testing.T) {
 	// Verify -wear increases puddle coverage across all styles.
 	for _, style := range twtcnValidStyles {
-		lowWear, err := twtcnSynthesize(twtcnOptions{Style: style, Size: 64, Repeat: 4, Wear: 0.0, Seed: 17})
+		lowWear, err := twtcnSynthesize(twtcnOptions{Style: style, Width: 64, Height: 64, Repeat: 4, Wear: 0.0, Seed: 17})
 		if err != nil {
 			t.Fatalf("%s lowWear: %v", style, err)
 		}
-		highWear, err := twtcnSynthesize(twtcnOptions{Style: style, Size: 64, Repeat: 4, Wear: 1.0, Seed: 17})
+		highWear, err := twtcnSynthesize(twtcnOptions{Style: style, Width: 64, Height: 64, Repeat: 4, Wear: 1.0, Seed: 17})
 		if err != nil {
 			t.Fatalf("%s highWear: %v", style, err)
 		}
@@ -222,11 +223,11 @@ func TestTexWetConcreteWearAndTintVariations(t *testing.T) {
 	}
 
 	// Verify -tint shifts albedo toward the requested hue.
-	baseSidewalk, err := twtcnSynthesize(twtcnOptions{Style: "sidewalk", Size: 48, Repeat: 4, Wear: 0.35, Seed: 5})
+	baseSidewalk, err := twtcnSynthesize(twtcnOptions{Style: "sidewalk", Width: 48, Height: 48, Repeat: 4, Wear: 0.35, Seed: 5})
 	if err != nil {
 		t.Fatalf("baseSidewalk: %v", err)
 	}
-	redSidewalk, err := twtcnSynthesize(twtcnOptions{Style: "sidewalk", Size: 48, Repeat: 4, Wear: 0.35, Tint: "#CC3322", Seed: 5})
+	redSidewalk, err := twtcnSynthesize(twtcnOptions{Style: "sidewalk", Width: 48, Height: 48, Repeat: 4, Wear: 0.35, Tint: "#CC3322", Seed: 5})
 	if err != nil {
 		t.Fatalf("redSidewalk: %v", err)
 	}

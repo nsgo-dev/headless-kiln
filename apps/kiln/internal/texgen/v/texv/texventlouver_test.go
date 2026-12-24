@@ -112,7 +112,8 @@ func TestTexVentLouverSeamlessTileability(t *testing.T) {
 	for _, style := range tvntlStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tvntlSynthesize(tvntlOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 3,
 				Wear:   0.40,
@@ -145,7 +146,8 @@ func TestTexVentLouverSeamlessTileability(t *testing.T) {
 
 func TestTexVentLouverDeterminismAndSeedVariation(t *testing.T) {
 	opts := tvntlOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "factory",
 		Repeat: 3,
 		Wear:   0.50,
@@ -184,7 +186,8 @@ func TestTexVentLouverDeterminismAndSeedVariation(t *testing.T) {
 func TestTexVentLouverTintWearAndSciFiIndicators(t *testing.T) {
 	// Hex tint override shifts color channel dominance cleanly.
 	blueTint := tvntlSynthesize(tvntlOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "hvac",
 		Repeat: 3,
 		Tint:   "#2255cc",
@@ -202,8 +205,8 @@ func TestTexVentLouverTintWearAndSciFiIndicators(t *testing.T) {
 	}
 
 	// Higher wear on factory storm louvers increases dust/rust/chipping differences.
-	freshFactory := tvntlSynthesize(tvntlOptions{Size: 64, Style: "factory", Repeat: 3, Wear: 0.0, Seed: 42})
-	wornFactory := tvntlSynthesize(tvntlOptions{Size: 64, Style: "factory", Repeat: 3, Wear: 0.95, Seed: 42})
+	freshFactory := tvntlSynthesize(tvntlOptions{Width: 64, Height: 64, Style: "factory", Repeat: 3, Wear: 0.0, Seed: 42})
+	wornFactory := tvntlSynthesize(tvntlOptions{Width: 64, Height: 64, Style: "factory", Repeat: 3, Wear: 0.95, Seed: 42})
 	if bytes.Equal(freshFactory.Albedo.Pix, wornFactory.Albedo.Pix) {
 		t.Fatal("expected factory wear=0.95 to differ from wear=0.0")
 	}
@@ -213,7 +216,7 @@ func TestTexVentLouverTintWearAndSciFiIndicators(t *testing.T) {
 	}
 
 	// Sci-fi style should contain glowing amber/cyan indicator micro-slit pixels.
-	scifi := tvntlSynthesize(tvntlOptions{Size: 128, Style: "scifi", Repeat: 3, Wear: 0.30, Seed: 42})
+	scifi := tvntlSynthesize(tvntlOptions{Width: 128, Height: 128, Style: "scifi", Repeat: 3, Wear: 0.30, Seed: 42})
 	var glowCount int
 	for i := 0; i < len(scifi.Albedo.Pix); i += 4 {
 		r := scifi.Albedo.Pix[i]

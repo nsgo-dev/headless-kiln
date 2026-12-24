@@ -216,7 +216,8 @@ func TestTexVolcanicRockSeamlessTiling(t *testing.T) {
 	for _, style := range tvlcrStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tvlcrOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "charcoal",
@@ -260,7 +261,8 @@ func TestTexVolcanicRockDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tvlcrStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tvlcrOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "ember",
@@ -299,7 +301,8 @@ func TestTexVolcanicRockDeterminismAndSeedVariation(t *testing.T) {
 func TestTexVolcanicRockTintsAndWear(t *testing.T) {
 	for _, tint := range tvlcrTints {
 		m := tvlcrSynthesize(tvlcrOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "basalt",
 			Repeat: 4,
 			Tint:   tint,
@@ -311,8 +314,8 @@ func TestTexVolcanicRockTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := tvlcrSynthesize(tvlcrOptions{Size: 48, Style: "obsidian", Repeat: 4, Tint: "charcoal", Wear: 0.0, Seed: 42})
-	highWear := tvlcrSynthesize(tvlcrOptions{Size: 48, Style: "obsidian", Repeat: 4, Tint: "charcoal", Wear: 0.9, Seed: 42})
+	lowWear := tvlcrSynthesize(tvlcrOptions{Width: 48, Height: 48, Style: "obsidian", Repeat: 4, Tint: "charcoal", Wear: 0.0, Seed: 42})
+	highWear := tvlcrSynthesize(tvlcrOptions{Width: 48, Height: 48, Style: "obsidian", Repeat: 4, Tint: "charcoal", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change obsidian albedo")
 	}

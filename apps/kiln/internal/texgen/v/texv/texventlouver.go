@@ -43,7 +43,8 @@ type tvntlResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -57,7 +58,8 @@ type tvntlResult struct {
 }
 
 type tvntlOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -114,7 +116,6 @@ func tvntlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -124,7 +125,7 @@ func tvntlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output directory or file `prefix` for 5-map PBR PNG output (required)")
 	fs.StringVar(&style, "style", "hvac", "louver vent architectural `style` ("+strings.Join(tvntlStyles, ", ")+")")
-	fs.IntVar(&size, "size", tvntlDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tvntlMinSize, tvntlMaxSize))
+	size := clikit.SizeVar(fs, tvntlDefaultSize, tvntlMinSize, tvntlMaxSize)
 	fs.IntVar(&repeat, "repeat", tvntlDefaultRepeat, fmt.Sprintf("periodic louver bay `repeats` per tile (%d..%d)", tvntlMinRepeat, tvntlMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional #RRGGBB hex color `tint` override for frame and louver blades")
 	fs.Float64Var(&wear, "wear", tvntlDefaultWear, fmt.Sprintf("dust, rust streaks, paint chipping, soot, and edge-wear `intensity` (%g..%g)", tvntlMinWear, tvntlMaxWear))
@@ -145,8 +146,8 @@ func tvntlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tvntlStyles, ", "), style)
 		}
 
-		if size < tvntlMinSize || size > tvntlMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tvntlMinSize, tvntlMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tvntlMinRepeat || repeat > tvntlMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tvntlMinRepeat, tvntlMaxRepeat, repeat)
@@ -161,7 +162,8 @@ func tvntlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tvntlOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   normTint,
@@ -196,7 +198,7 @@ func tvntlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -208,13 +210,16 @@ func tvntlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanHeight:       maps.MeanHeight,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			tintLabel := opts.Tint
 			if tintLabel == "" {
 				tintLabel = "default"
 			}
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -347,8 +352,8 @@ func tvntlResolvePaths(outPrefix string) tvntlOutputPaths {
 }
 
 func tvntlSynthesize(opts tvntlOptions) tvntlMaps {
-	n := opts.Size
-	total := n * n
+	nw, nh := opts.Width, opts.Height
+	total := nw * nh
 
 	_, pal, err := tvntlResolvePalette(opts.Style, opts.Tint)
 	if err != nil {
@@ -369,11 +374,11 @@ func tvntlSynthesize(opts tvntlOptions) tvntlMaps {
 		tvntlSynthesizeHVAC(opts, pal, heights, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, nw, nh))
+	roughImg := image.NewGray(image.Rect(0, 0, nw, nh))
+	aoImg := image.NewGray(image.Rect(0, 0, nw, nh))
+	heightImg := image.NewGray(image.Rect(0, 0, nw, nh))
 
 	normalStrength := 3.8
 	switch opts.Style {
@@ -382,34 +387,33 @@ func tvntlSynthesize(opts tvntlOptions) tvntlMaps {
 	case "scifi":
 		normalStrength = 4.6
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.90 {
-		gradScale = 0.90
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(nw)/512.0), 0.90)
+	gradScaleY := max(normalStrength*(float64(nh)/512.0), 0.90)
 
 	var sumLuma, sumRough, sumAO, sumHeight float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < nh; y++ {
+		ym := (y - 1 + nh) % nh
+		yp := (y + 1) % nh
+		for x := 0; x < nw; x++ {
+			xm := (x - 1 + nw) % nw
+			xp := (x + 1) % nw
+			idx := y*nw + x
 
 			// Periodic 3x3 Sobel finite differences for strictly seamless tangent-space normals.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*nw+xm]
+			hT := heights[ym*nw+x]
+			hTR := heights[ym*nw+xp]
+			hL := heights[y*nw+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*nw+xp]
+			hBL := heights[yp*nw+xm]
+			hB := heights[yp*nw+x]
+			hBR := heights[yp*nw+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -481,8 +485,9 @@ func tvntlSynthesizeHVAC(
 	albedoBuf []tvntlRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	nw, nh := opts.Width, opts.Height
+	invW := 1.0 / float64(nw)
+	invH := 1.0 / float64(nh)
 	rep := float64(opts.Repeat)
 	wear := opts.Wear
 	seed := opts.Seed
@@ -513,8 +518,8 @@ func tvntlSynthesizeHVAC(
 		spangleFreq = 18
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < nh; y++ {
+		v := (float64(y) + 0.5) * invH
 		vScaled := v * rep
 		vCell := vScaled - math.Floor(vScaled)
 		distV := math.Min(vCell, 1.0-vCell)
@@ -522,12 +527,12 @@ func tvntlSynthesizeHVAC(
 		// Fine horizontal sheet-metal brushing along u.
 		brushLine := tvntlPeriodicNoise1D(v, brushFreqY, seed^0x1123)
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+		for x := 0; x < nw; x++ {
+			u := (float64(x) + 0.5) * invW
 			uScaled := u * rep
 			uCell := uScaled - math.Floor(uScaled)
 			distU := math.Min(uCell, 1.0-uCell)
-			idx := y*n + x
+			idx := y*nw + x
 
 			// Galvanized zinc crystal spangle and subtle directional steel grain.
 			spangle := tvntlPeriodicVoronoi(u, v, spangleFreq, spangleFreq, seed^0x3347)
@@ -677,8 +682,9 @@ func tvntlSynthesizeFactory(
 	albedoBuf []tvntlRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	nw, nh := opts.Width, opts.Height
+	invW := 1.0 / float64(nw)
+	invH := 1.0 / float64(nh)
 	rep := float64(opts.Repeat)
 	wear := opts.Wear
 	seed := opts.Seed
@@ -700,18 +706,18 @@ func tvntlSynthesizeFactory(
 		{0.948, 0.30}, {0.948, 0.50}, {0.948, 0.70},
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < nh; y++ {
+		v := (float64(y) + 0.5) * invH
 		vScaled := v * rep
 		vCell := vScaled - math.Floor(vScaled)
 		distV := math.Min(vCell, 1.0-vCell)
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+		for x := 0; x < nw; x++ {
+			u := (float64(x) + 0.5) * invW
 			uScaled := u * rep
 			uCell := uScaled - math.Floor(uScaled)
 			distU := math.Min(uCell, 1.0-uCell)
-			idx := y*n + x
+			idx := y*nw + x
 
 			// Industrial painted enamel orange-peel, weathering blotches, and vertical streak noise.
 			paintPeel := tvntlPeriodicFBM(u, v, opts.Repeat*14, opts.Repeat*14, 3, seed^0x2311)
@@ -868,8 +874,9 @@ func tvntlSynthesizeSciFi(
 	albedoBuf []tvntlRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	nw, nh := opts.Width, opts.Height
+	invW := 1.0 / float64(nw)
+	invH := 1.0 / float64(nh)
 	rep := float64(opts.Repeat)
 	wear := opts.Wear
 	seed := opts.Seed
@@ -890,20 +897,20 @@ func tvntlSynthesizeSciFi(
 		{0.50, 0.048}, {0.50, 0.952},
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < nh; y++ {
+		v := (float64(y) + 0.5) * invH
 		vScaled := v * rep
 		vCell := vScaled - math.Floor(vScaled)
 		bayY := int(math.Floor(vScaled))
 		distV := math.Min(vCell, 1.0-vCell)
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+		for x := 0; x < nw; x++ {
+			u := (float64(x) + 0.5) * invW
 			uScaled := u * rep
 			uCell := uScaled - math.Floor(uScaled)
 			bayX := int(math.Floor(uScaled))
 			distU := math.Min(uCell, 1.0-uCell)
-			idx := y*n + x
+			idx := y*nw + x
 
 			// Fine bead-blasted matte alloy micro-grain and exhaust heat-soot plume noise.
 			bead := tvntlPeriodicFBM(u, v, opts.Repeat*18, opts.Repeat*18, 3, seed^0x3141)
