@@ -6,6 +6,5 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 // Generators are the package's mesh generators, which make a model from their flags alone; kiln gen runs them.
 var Generators = []*clikit.Command{
 	MeshswingCommand,
-	MeshswingframeCommand,
 	MeshswordCommand,
 }

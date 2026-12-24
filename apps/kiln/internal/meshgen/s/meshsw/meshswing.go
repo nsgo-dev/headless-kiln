@@ -13,7 +13,7 @@ import (
 
 var MeshswingCommand = &clikit.Command{
 	Name:    "meshswing",
-	Summary: "Generate procedural park swing sets, garden porch swings, tire swings, seesaws, and playground slides",
+	Summary: "Generate procedural park swing sets, garden porch swings, tire swings, seesaws, playground slides, steel A-frame swing sets, porch swing arbors, and tire-swing stands",
 	Define:  mswgDefine,
 }
 
@@ -34,11 +34,12 @@ func mswgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		frameColor string
 		seatColor  string
 		asJSON     bool
+		frame      mswfrFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style,
-		fmt.Sprintf("playground prop `style`: %s", strings.Join(authormeshtelevision.MeshSwingStyles(), ", ")))
+		fmt.Sprintf("playground prop `style`: %s; or steel-aframe, porch-arbor or tire-stand for the playground steel A-frame swing set, garden timber porch swing arbor and rustic tire-swing stand, which take -depth and -seed, -swing-angle -30 to 30, and default to -width 3.2, -height 2.5, -seats 2 and -seed 1 (kiln gen mesh seesaw and kiln gen mesh slideset make fuller seesaws and slides)", strings.Join(authormeshtelevision.MeshSwingStyles(), ", ")))
 	fs.Float64Var(&width, "width", defaults.Width, "overall frame `width` along X in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall frame `height` along +Y in meters (> 0)")
 	fs.IntVar(&seats, "seats", defaults.Seats, "number of suspended swing `seats` on park style (1..4)")
@@ -46,6 +47,7 @@ func mswgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&frameColor, "frame-color", "", "optional frame material `color` override in #RRGGBB hex")
 	fs.StringVar(&seatColor, "seat-color", "", "optional seat, plank, tire, or chute `color` override in #RRGGBB hex")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	frame.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -57,10 +59,20 @@ func mswgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mswfrStyles[style]; ok {
+			return mswfrRun(a, set, mswfrArgs{style: style, width: width, height: height, seats: seats, swing: swingAngle, out: outPath, asJSON: asJSON, flags: frame})
+		}
 		switch style {
 		case "park", "porch", "tire", "seesaw", "slide":
 		default:
-			return clikit.Usagef("-style must be park, porch, tire, seesaw, or slide, got %q", style)
+			return clikit.Usagef("-style must be park, porch, tire, seesaw, slide, steel-aframe, porch-arbor, or tire-stand, got %q", style)
+		}
+		for _, name := range mswfrOnly {
+			if set[name] {
+				return clikit.Usagef("-%s does not apply to -style %s", name, style)
+			}
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
