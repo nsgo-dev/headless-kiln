@@ -1193,8 +1193,16 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	return d, true
 }
 
-// modified returns mesh object o's mesh after the modifiers kiln evaluates, reporting those it does not; for a Curves object, the mesh without elements that carries its curves (blend.Mesh.Curves) after them, with what else its Geometry Nodes modifiers make.
-func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.modifiedAt(o, bi.at, true) }
+// modified returns mesh object o's mesh after the modifiers kiln evaluates at the frame the scene is posed at (posedMesh), reporting those it does not; for a Curves object, the mesh without elements that carries its curves (blend.Mesh.Curves) after them, with what else its Geometry Nodes modifiers make.
+func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.posedMesh(o, true) }
+
+// posedMesh is modifiedAt at the frame the scene is posed at, bi.at's, with the properties of o's modifiers that its actions animate or its drivers set at their values there (animateModifiers) rather than the ones the file saves, as Blender's glTF exporter evaluates the stack at that frame.
+func (bi *blendImport) posedMesh(o *blend.Object, report bool) *blend.Mesh {
+	if animatedModifiers(o) != nil {
+		defer bi.animateModifiers(o, bi.solvedAt(bi.at.Frame).st)()
+	}
+	return bi.modifiedAt(o, bi.at, report)
+}
 
 // restPositionFlag is the object's modifier flag that adds the rest_position attribute to its evaluated mesh (Object.add_rest_position_attribute), which Deform Curves on Surface moves hair from.
 const restPositionFlag = 1

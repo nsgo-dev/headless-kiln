@@ -171,6 +171,66 @@ func TestBlendAnimatedModifiersBake(t *testing.T) {
 	}
 }
 
+// TestBlendAnimatedModifierBase reads meshes whose Bevel width or segments the object's action keys to values other than the saved ones at frame 0, at frame 7 or both (testdata/gen/make_modbase_fixtures.py): the mesh each draws at rest is Blender's at frame 0, where its glTF exporter takes the scene, and with -pose current Blender's at frame 7, where the file was saved, within 1e-4. The width keeps the vertex count, so its mesh draws on its node with morph targets; the segments change it, so the mesh hangs as the child "Stepped posed".
+func TestBlendAnimatedModifierBase(t *testing.T) {
+	data, err := os.ReadFile("testdata/modbase_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile("testdata/modbase_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ pose, frame string }{{PoseRest, "0"}, {PoseCurrent, "7"}} {
+		_, _, rep, bi, err := readBlend(data, os.DirFS("testdata"), ".", BlendOptions{Pose: tc.pose, FileName: "modbase_b52.blend"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range rep.Dropped {
+			t.Errorf("%s: dropped %+v", tc.pose, d)
+		}
+		check := func(name string, m *ixMesh) {
+			t.Helper()
+			ps := want[tc.frame][name]
+			if slices.Max(m.points) != len(ps)-1 {
+				t.Fatalf("%s at frame %s: %d vertices, Blender %d", name, tc.frame, slices.Max(m.points)+1, len(ps))
+			}
+			// Blender's Bevel numbers the vertices it makes otherwise than kiln's, so each vertex is matched to the nearest of Blender's.
+			near := func(a, b [3]float64) bool {
+				return math.Abs(a[0]-b[0]) <= 1e-4 && math.Abs(a[1]-b[1]) <= 1e-4 && math.Abs(a[2]-b[2]) <= 1e-4
+			}
+			for _, p := range m.pos {
+				if !slices.ContainsFunc(ps, func(q [3]float64) bool { return near(p, q) }) {
+					t.Fatalf("%s at frame %s: vertex %v is none of Blender's", name, tc.frame, p)
+				}
+			}
+			for _, q := range ps {
+				if !slices.ContainsFunc(m.pos, func(p [3]float64) bool { return near(p, q) }) {
+					t.Fatalf("%s at frame %s: Blender's vertex %v is not drawn", name, tc.frame, q)
+				}
+			}
+		}
+		_, d := simDraw(t, bi, "Beveled")
+		if d.morph == nil || len(d.mesh.targets) != 12 {
+			t.Fatalf("Beveled: morph %+v", d.morph)
+		}
+		check("Beveled", d.mesh)
+		for o, n := range bi.nodes {
+			if o.Name != "Stepped" {
+				continue
+			}
+			if len(n.kids) != 13 || n.kids[12].name != "Stepped posed" || len(n.kids[12].draws) != 1 {
+				t.Fatalf("Stepped: node %+v", n)
+			}
+			check("Stepped", n.kids[12].draws[0].mesh)
+		}
+	}
+}
+
 // TestBlendModifierInputsBake reads meshes whose modifier stacks change over the scene's frames 1 to 12 through what their modifiers read (testdata/gen/make_timemod3_fixtures.py): a Displace whose strength a driver sets from an animated empty, a Hook to an empty that only a Copy Location constraint to an animated empty moves, and a Hook to a bone of an animated armature. Each gets a morph target per frame that moves its mesh to where Blender evaluates it, within 1e-4, and nothing is reported.
 func TestBlendModifierInputsBake(t *testing.T) {
 	data, err := os.ReadFile(timemodFixtures + "/timemod3_b52.blend")
@@ -481,7 +541,7 @@ func nearRows(t *testing.T, what string, got, want [][]float64, gotV, wantV []in
 	}
 }
 
-// TestBlendDataMorphs reads datamorph_b52.blend (generator testdata/gen/make_datamorph_fixtures.py, Blender 5.2, saved at frame 3): a grid whose mesh action keys corners of its two UV maps and of the float colour its material reads, a quad whose byte point colour is keyed linear and in sRGB, and a grid under a UV Warp modifier whose offset and rotation are keyed. Each gets a morph target per frame whose offsets take every vertex to the position, UVs and colour of its corners as Blender evaluates them at that frame, within 1e-4, the vertices split where corners that share them at frame 3 part later, nothing is reported, and the GLB carries the offsets as TEXCOORD_n and COLOR_0 targets.
+// TestBlendDataMorphs reads datamorph_b52.blend (generator testdata/gen/make_datamorph_fixtures.py, Blender 5.2, saved at frame 3): a grid whose mesh action keys corners of its two UV maps and of the float colour its material reads, a quad whose byte point colour is keyed linear and in sRGB, and a grid under a UV Warp modifier whose offset and rotation are keyed. Each gets a morph target per frame whose offsets take every vertex to the position, UVs and colour of its corners as Blender evaluates them at that frame, within 1e-4, the drawn mesh is the file's at frame 3 but for the UV Warp, taken at frame 0, where the scene is posed, the vertices split where corners that share them there part later, nothing is reported, and the GLB carries the offsets as TEXCOORD_n and COLOR_0 targets.
 func TestBlendDataMorphs(t *testing.T) {
 	data, err := os.ReadFile("testdata/datamorph_b52.blend")
 	if err != nil {
@@ -570,8 +630,12 @@ func TestBlendDataMorphs(t *testing.T) {
 				got = append(got, r)
 			}
 			wf := f
-			if f == 0 {
-				// The mesh as drawn is Blender's at frame 3.
+			switch {
+			case f == 0 && tc.name == "Warped":
+				// The mesh as drawn takes its modifier's keyed values at frame 0, where the scene is posed, which the keys hold at frame 1's.
+				wf = 1
+			case f == 0:
+				// The mesh's own keyed data stays as the file saves it, Blender's at frame 3.
 				wf = 3
 			}
 			rows, vs := blenderRows(tc.name, wf, true, false)
