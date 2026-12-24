@@ -16,21 +16,6 @@ import (
 // NSGoAgent names the one agent type -engine nsgo writes a mesh for: the agent NSGo Game bakes for when game.yaml declares none.
 const NSGoAgent = project.DefaultNavAgent
 
-// NSGoAreas is <stem>.navmesh.areas.json, the areas and costs NSGo Game's navigation mesh file has no place for. PolygonAreas holds one NavArea per polygon of the pathfind3d.NavMesh that navbake3d's Mesh.NavMesh builds, which makes one polygon of each polygon in the file, in file order (one of each detail triangle before NSGo Game #4389), so a game sets them with SetPolygonArea and searches with a NavFilter whose AreaCosts are Areas' costs.
-type NSGoAreas struct {
-	NavMesh      string     `json:"navMesh"`
-	Agent        string     `json:"agent"`
-	Areas        []NSGoArea `json:"areas"`
-	PolygonAreas []int      `json:"polygonAreas"`
-}
-
-// NSGoArea is one kiln area as an NSGo Game NavArea ID and its cost multiplier per metre.
-type NSGoArea struct {
-	Name string  `json:"name"`
-	ID   int     `json:"id"`
-	Cost float64 `json:"cost"`
-}
-
 // nsgoAreaIDs are NSGo Game's named NavAreas for kiln's built-in areas and the area names that match them; any other area takes the next free ID from nsgoFirstCustomArea.
 var nsgoAreaIDs = map[string]pathfind3d.NavArea{
 	Walk:       pathfind3d.NavAreaDefault,
@@ -49,13 +34,13 @@ var nsgoAreaIDs = map[string]pathfind3d.NavArea{
 // nsgoFirstCustomArea is the first NavArea ID after NSGo Game's named ones.
 const nsgoFirstCustomArea = pathfind3d.NavAreaTeleport + 1
 
-// nsgoMinTriangle2 is the smallest squared doubled area, in m^4, of a triangle -engine nsgo keeps, well above the 1e-10 pathfind3d's buildNavMesh skips a polygon under, so every polygon written with a triangle stays a polygon of the runtime mesh and PolygonAreas lines up with it.
+// nsgoMinTriangle2 is the smallest squared doubled area, in m^4, of a triangle -engine nsgo keeps, well above the 1e-10 pathfind3d's buildNavMesh skips a polygon under, so every polygon written with a triangle stays a polygon of the runtime mesh.
 const nsgoMinTriangle2 = 1e-8
 
 // nsgoStepInset is how far into each polygon, in metres, a step's off-mesh link starts and ends, so each end lies inside the polygon it belongs to.
 const nsgoStepInset = 0.05
 
-// NSGoFiles returns the NSGo Game files of nm, named after stem: <stem>.navmesh.yaml, a navbake3d file (version 1, as navbake3d.Parse reads) with one mesh for agent NSGoAgent and every kiln step connection as an off-mesh link; with areas <stem>.navmesh.areas.json, the NSGoAreas the game applies to the mesh; and <stem>.navmesh.scene.yaml, a scene whose navMesh names the mesh by its path from the output directory. The diagnostics say what the files carry differently from kiln's mesh.
+// NSGoFiles returns the NSGo Game files of nm, named after stem: <stem>.navmesh.yaml, a navbake3d file (version 1, as navbake3d.Parse reads) with one mesh for agent NSGoAgent, each polygon's area, every kiln step connection as an off-mesh link and the areas with their names and costs, which File.NavFilter turns into the filter File.NavMeshSet gives its agents; and <stem>.navmesh.scene.yaml, a scene whose navMesh names the mesh by its path from the output directory. The diagnostics say what the files carry differently from kiln's mesh.
 func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, []diag.Diagnostic, error) {
 	var ds []diag.Diagnostic
 	add := func(sev, field, msg, fix string) {
@@ -63,7 +48,7 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 	}
 
 	areaIDs := map[string]pathfind3d.NavArea{}
-	var areas []NSGoArea
+	var areas []navbake3d.Area
 	used := map[pathfind3d.NavArea]bool{}
 	next := int(nsgoFirstCustomArea)
 	for _, a := range nm.Areas {
@@ -78,7 +63,8 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 			id = pathfind3d.NavArea(next)
 		}
 		used[id], areaIDs[a.Name] = true, id
-		areas = append(areas, NSGoArea{Name: a.Name, ID: int(id), Cost: a.Cost})
+		// Kiln leaves its unwalkable areas out of the mesh, so no area is written excluded.
+		areas = append(areas, navbake3d.Area{ID: id, Name: a.Name, Cost: float32(a.Cost)})
 	}
 
 	nsgoAgent, agentDs := nsgoAgentType(agent)
@@ -97,7 +83,6 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 		mesh.Vertices = append(mesh.Vertices, navbake3d.Point{float32(v[0]), float32(v[1]), float32(v[2])})
 		return vertIndex[vi]
 	}
-	var polyAreas []int
 	// outline holds each kiln polygon's corners as written, counter-clockwise from above, nil for a polygon left out.
 	outline := make([][][3]float64, len(nm.Polys))
 	maxVerts, split, dropped, slivers := 3, 0, 0, 0
@@ -119,14 +104,14 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 				pts[i], pts[j] = pts[j], pts[i]
 			}
 		}
-		id := int(areaIDs[polyArea(p)])
+		id := areaIDs[polyArea(p)]
 		pieces := nsgoPieces(len(vs))
 		if len(pieces) > 1 {
 			split++
 		}
 		kept := false
 		for _, piece := range pieces {
-			var poly navbake3d.Polygon
+			poly := navbake3d.Polygon{Area: id}
 			for _, k := range piece {
 				poly.Vertices = append(poly.Vertices, vertex(vs[k]))
 			}
@@ -141,7 +126,6 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 				continue
 			}
 			kept = true
-			polyAreas = append(polyAreas, id)
 			maxVerts = max(maxVerts, len(piece))
 			mesh.Polygons = append(mesh.Polygons, poly)
 		}
@@ -152,7 +136,7 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 		}
 	}
 	if dropped > 0 || slivers > 0 {
-		add(diag.Warning, "polygons", fmt.Sprintf("%d polygons and %d sliver triangles under %g m^2 left out, since NSGo Game's pathfind3d skips a degenerate polygon (pathfind3d/navmesh.go:272 in NSGo Game v0.7.0) and the area list would no longer line up", dropped, slivers, math.Sqrt(nsgoMinTriangle2)/2), "")
+		add(diag.Warning, "polygons", fmt.Sprintf("%d polygons and %d sliver triangles under %g m^2 left out, since NSGo Game's pathfind3d skips a degenerate polygon (pathfind3d/navmesh.go:272 in NSGo Game v0.7.0)", dropped, slivers, math.Sqrt(nsgoMinTriangle2)/2), "")
 	}
 	if split > 0 {
 		add(diag.Info, "polygons", fmt.Sprintf("%d polygons with more than %d corners split into fans, as navbake3d allows no more (navbake3d/config.go:43 in NSGo Game v0.7.0)", split, navbake3d.MaxVertsPerPolyLimit), "")
@@ -197,6 +181,7 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 			DetailSampleMaxError:   navbake3d.DefaultDetailSampleMaxError,
 			LayerMask:              navbake3d.LayerAll,
 		},
+		Areas:  areas,
 		Meshes: []navbake3d.Mesh{mesh},
 	}
 	data, err := navbake3d.Encode(f)
@@ -204,16 +189,6 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 		return nil, nil, fmt.Errorf("navmesh: -engine nsgo: %w", err)
 	}
 	files := []File{{Name: stem + ".navmesh.yaml", Data: data}}
-
-	if len(areas) > 0 {
-		// The areas and their costs go beside the mesh. navbake3d polygons carry an area now (Polygon.Area, pkg/pathfind3d/navbake3d/format.go:92); writing them into the mesh is pending because kiln's sidecar, which the docs tell games to read, also carries the costs and still has no scene field to go in (https://github.com/nsgo-dev/nsgo-game/issues/4227).
-		data, err := encodeJSON(NSGoAreas{NavMesh: stem + ".navmesh.yaml", Agent: NSGoAgent, Areas: areas, PolygonAreas: polyAreas})
-		if err != nil {
-			return nil, nil, err
-		}
-		files = append(files, File{Name: stem + ".navmesh.areas.json", Data: data})
-		add(diag.Info, "polygons", fmt.Sprintf("NSGo Game's navigation mesh file has no polygon areas (navbake3d/format.go:72 in NSGo Game v0.7.0), so the %d areas and their costs are in %s.navmesh.areas.json", len(areas), stem), "after Mesh.NavMesh, call SetPolygonArea(i, polygonAreas[i]) for each polygon and search with a NavFilter whose AreaCosts map each area's id to its cost")
-	}
 
 	scene := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Name: stem + " navigation", NavMesh: stem + ".navmesh.yaml"}
 	if err := sceneformat.Validate(scene); err != nil {
@@ -227,22 +202,22 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 	return files, ds, nil
 }
 
-// nsgoAgentType is agent as the navbake3d agent type NSGoAgent, with the field path and message of each value it records in place of a zero, where kiln reads 0 as no erosion, no headroom check, no steps or flat ground only. Height and MaxClimb set the runtime mesh's VerticalTolerance, so a missing height takes navbake3d's default rather than a sliver. A navbake3d File reads a zero radius or maxClimb as kiln does now (pkg/pathfind3d/navbake3d/config.go:58-64); recording zeros as they are is pending with the area migration (https://github.com/nsgo-dev/nsgo-game/issues/4227).
+// nsgoAgentType is agent as the navbake3d agent type NSGoAgent, with the field path and message of each value it records in place of a zero. A navbake3d File reads a zero radius or maxClimb as kiln does, as no erosion or no steps (navbake3d/config.go:58-64), so they are written as they are; it still requires a positive height and maxSlope (navbake3d/config.go:240-247), where kiln reads 0 as no headroom check or flat ground only. Height and MaxClimb set the runtime mesh's VerticalTolerance, so a missing height takes navbake3d's default rather than a sliver.
 func nsgoAgentType(agent Agent) (navbake3d.AgentType, [][2]string) {
 	var notes [][2]string
-	val := func(field string, v float64, placeholder float32) float32 {
+	positive := func(field string, v float64, placeholder float32) float32 {
 		if v > 0 {
 			return float32(v)
 		}
-		notes = append(notes, [2]string{"meshes[0].agent." + field, fmt.Sprintf("agent %s 0 recorded as %g, since navbake3d requires a positive %s (navbake3d/config.go:177 in NSGo Game v0.7.0); the polygons are kiln's either way", field, placeholder, field)})
+		notes = append(notes, [2]string{"meshes[0].agent." + field, fmt.Sprintf("agent %s 0 recorded as %g, since navbake3d requires a positive %s (navbake3d/config.go:240-247); the polygons are kiln's either way", field, placeholder, field)})
 		return placeholder
 	}
 	return navbake3d.AgentType{
 		Name:     NSGoAgent,
-		Radius:   val("radius", agent.Radius, 1e-3),
-		Height:   val("height", agent.Height, navbake3d.DefaultAgentHeight),
-		MaxSlope: val("maxSlope", agent.MaxSlope, 1e-3),
-		MaxClimb: val("maxClimb", agent.MaxClimb, 1e-3),
+		Radius:   float32(agent.Radius),
+		Height:   positive("height", agent.Height, navbake3d.DefaultAgentHeight),
+		MaxSlope: positive("maxSlope", agent.MaxSlope, 1e-3),
+		MaxClimb: float32(agent.MaxClimb),
 	}, notes
 }
 
