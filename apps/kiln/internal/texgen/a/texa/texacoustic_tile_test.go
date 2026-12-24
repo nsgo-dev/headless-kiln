@@ -129,7 +129,8 @@ func TestTexAcousticTileSeamlessTileability(t *testing.T) {
 	for _, style := range tacstxStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tacstxSynthesize(tacstxOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Wear:   0.35,
@@ -164,7 +165,8 @@ func TestTexAcousticTileDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tacstxStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tacstxOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Wear:   0.35,
@@ -207,7 +209,8 @@ func TestTexAcousticTileTintAndWearVariations(t *testing.T) {
 	for _, style := range tacstxStyles {
 		t.Run("tint_"+style, func(t *testing.T) {
 			m := tacstxSynthesize(tacstxOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "#2255cc",
@@ -227,24 +230,24 @@ func TestTexAcousticTileTintAndWearVariations(t *testing.T) {
 	}
 
 	// Wear on ceiling tile introduces yellowing/aging (lowers luminance and blue channel relative to red).
-	freshCeiling := tacstxSynthesize(tacstxOptions{Size: 64, Style: "ceiling", Repeat: 4, Wear: 0.0, Seed: 42})
-	wornCeiling := tacstxSynthesize(tacstxOptions{Size: 64, Style: "ceiling", Repeat: 4, Wear: 0.9, Seed: 42})
+	freshCeiling := tacstxSynthesize(tacstxOptions{Width: 64, Height: 64, Style: "ceiling", Repeat: 4, Wear: 0.0, Seed: 42})
+	wornCeiling := tacstxSynthesize(tacstxOptions{Width: 64, Height: 64, Style: "ceiling", Repeat: 4, Wear: 0.9, Seed: 42})
 	if wornCeiling.MeanLuminance >= freshCeiling.MeanLuminance-0.02 {
 		t.Fatalf("expected worn ceiling luminance (%.4f) < fresh ceiling luminance (%.4f)",
 			wornCeiling.MeanLuminance, freshCeiling.MeanLuminance)
 	}
 
 	// Wear on foam introduces settled dust and rubbed crest highlights (raises luminance slightly).
-	freshFoam := tacstxSynthesize(tacstxOptions{Size: 64, Style: "foam", Repeat: 4, Wear: 0.0, Seed: 42})
-	wornFoam := tacstxSynthesize(tacstxOptions{Size: 64, Style: "foam", Repeat: 4, Wear: 0.9, Seed: 42})
+	freshFoam := tacstxSynthesize(tacstxOptions{Width: 64, Height: 64, Style: "foam", Repeat: 4, Wear: 0.0, Seed: 42})
+	wornFoam := tacstxSynthesize(tacstxOptions{Width: 64, Height: 64, Style: "foam", Repeat: 4, Wear: 0.9, Seed: 42})
 	if wornFoam.MeanLuminance <= freshFoam.MeanLuminance+0.01 {
 		t.Fatalf("expected worn dusty foam luminance (%.4f) > fresh foam luminance (%.4f)",
 			wornFoam.MeanLuminance, freshFoam.MeanLuminance)
 	}
 
 	// Wear on slatted oak increases surface roughness from dry-grain scuffing.
-	freshSlat := tacstxSynthesize(tacstxOptions{Size: 64, Style: "slat", Repeat: 4, Wear: 0.0, Seed: 42})
-	wornSlat := tacstxSynthesize(tacstxOptions{Size: 64, Style: "slat", Repeat: 4, Wear: 0.9, Seed: 42})
+	freshSlat := tacstxSynthesize(tacstxOptions{Width: 64, Height: 64, Style: "slat", Repeat: 4, Wear: 0.0, Seed: 42})
+	wornSlat := tacstxSynthesize(tacstxOptions{Width: 64, Height: 64, Style: "slat", Repeat: 4, Wear: 0.9, Seed: 42})
 	if wornSlat.MeanRoughness <= freshSlat.MeanRoughness+0.01 {
 		t.Fatalf("expected worn slat roughness (%.4f) > fresh slat roughness (%.4f)",
 			wornSlat.MeanRoughness, freshSlat.MeanRoughness)

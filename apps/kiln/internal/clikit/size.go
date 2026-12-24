@@ -65,3 +65,62 @@ func ParseSize(raw string) (w, h int, err error) {
 	}
 	return w, h, nil
 }
+
+// Size is the -size N|WxH of a texture generator that has no -width and -height: W and H are its output's sides in pixels. A square-only Size, for a generator whose output must be N by N, rejects unequal sides with an error saying so.
+type Size struct {
+	W, H     int
+	min, max int
+	square   bool
+}
+
+// SizeVar defines -size N|WxH on fs, def by def pixels unless given, each side within min..max once Check runs.
+func SizeVar(fs *flag.FlagSet, def, min, max int) *Size {
+	s := &Size{W: def, H: def, min: min, max: max}
+	fs.Var(s, "size", fmt.Sprintf("output size `N|WxH` in pixels, each side %d..%d", min, max))
+	return s
+}
+
+// SquareSizeVar defines -size N on fs for a generator whose output must be square: WxH is accepted only when W equals H, and unequal sides fail with "square only".
+func SquareSizeVar(fs *flag.FlagSet, def, min, max int) *Size {
+	s := &Size{W: def, H: def, min: min, max: max, square: true}
+	fs.Var(s, "size", fmt.Sprintf("output size `N` in pixels (%d..%d); square only", min, max))
+	return s
+}
+
+// String is N for a square size and WxH otherwise.
+func (s *Size) String() string {
+	if s == nil {
+		return ""
+	}
+	if s.W == s.H {
+		return strconv.Itoa(s.W)
+	}
+	return fmt.Sprintf("%dx%d", s.W, s.H)
+}
+
+// Set reads N or WxH.
+func (s *Size) Set(raw string) error {
+	w, h, err := ParseSize(raw)
+	if err != nil {
+		return err
+	}
+	if s.square && w != h {
+		return fmt.Errorf("square only: this generator draws an N by N image, so give -size N, got %s", raw)
+	}
+	s.W, s.H = w, h
+	return nil
+}
+
+// Check returns a usage error when a side is outside min..max.
+func (s *Size) Check() error {
+	if s.W < s.min || s.W > s.max || s.H < s.min || s.H > s.max {
+		return Usagef("-size must be between %d and %d, got %s", s.min, s.max, s)
+	}
+	return nil
+}
+
+// Range is the smallest and largest side Check accepts.
+func (s *Size) Range() (min, max int) { return s.min, s.max }
+
+// Square reports whether the size is square only.
+func (s *Size) Square() bool { return s.square }
