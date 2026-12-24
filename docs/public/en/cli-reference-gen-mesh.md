@@ -7202,7 +7202,7 @@ kiln gen mesh gem [flags]
 
 ## kiln gen mesh generator
 
-Generate a procedural diesel, portable, transformer, steam dynamo, or sci-fi fusion power generator GLB.
+Generate a procedural diesel, portable, transformer, steam dynamo, or sci-fi fusion power generator GLB, or a skid-diesel, outrigger-fusion or roll-cage generator pod.
 
 ```sh
 kiln gen mesh generator [flags]
@@ -7211,33 +7211,18 @@ kiln gen mesh generator [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-body-color #RRGGBB` |  | optional sRGB #RRGGBB override for the painted housing/engine/armor material |
+| `-depth depth` | `0.95` | with -style skid-diesel, outrigger-fusion or roll-cage, overall generator pod depth in meters (> 0) |
 | `-frame-color #RRGGBB` |  | optional sRGB #RRGGBB override for the structural frame/skid/muffler material |
 | `-glow-color #RRGGBB` |  | optional sRGB #RRGGBB override for the emissive indicator/worklight/core material |
+| `-height height` | `1.25` | with -style skid-diesel, outrigger-fusion or roll-cage, overall generator pod height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate status LEDs, floodlights, firebox, or fusion energy core |
+| `-material preset` |  | with -style skid-diesel, outrigger-fusion or roll-cage, material preset: olive, desert, safety, scifi, or weathered (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
 | `-scale float` | `1` | overall uniform scale multiplier in \[0.5, 2.0\] |
-| `-style string` | `diesel` | generator style: diesel, portable, transformer, steam, or fusion |
-
-## kiln gen mesh generatorpod
-
-Generate procedural field and portable power generator pod GLBs (diesel, fusion, portable).
-
-```sh
-kiln gen mesh generatorpod [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `0.95` | overall generator pod depth in meters (> 0) |
-| `-height height` | `1.25` | overall generator pod height in meters (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | illuminate status LEDs, backlit gauges, and fusion containment coils |
-| `-material preset` |  | material preset: olive, desert, safety, scifi, or weathered (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for control switch, gauge, and hardware variation |
-| `-style style` | `diesel` | generator pod style: diesel, fusion, or portable |
-| `-width width` | `1.6` | overall generator pod width in meters (> 0) |
+| `-seed seed` | `1` | with -style skid-diesel, outrigger-fusion or roll-cage, deterministic PRNG seed for control switch, gauge, and hardware variation |
+| `-style string` | `diesel` | generator style: diesel, portable, transformer, steam, or fusion, or skid-diesel, outrigger-fusion or roll-cage for the skid-mounted military diesel, armored fusion pod on hydraulic outriggers and roll-cage construction generator pods, which take -material, -width, -depth, -height and -seed and default to 1.6 x 0.95 x 1.25 m |
+| `-width width` | `1.6` | with -style skid-diesel, outrigger-fusion or roll-cage, overall generator pod width in meters (> 0) |
 
 ## kiln gen mesh glassblower
 
@@ -8523,26 +8508,6 @@ kiln gen mesh hologram [flags]
 | `-style style` | `pedestal` | hologram projector style: pedestal, kiosk, or starmap |
 | `-width width` | `1.8` | overall footprint width in meters (> 0) |
 
-## kiln gen mesh hologramtable
-
-Generate procedural sci-fi tactical war-room hologram table GLBs.
-
-```sh
-kiln gen mesh hologramtable [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall table depth in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
-| `-height height` |  | overall table height in meters (0 = style default; otherwise in \[0.7, 2.5\]) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | project floating translucent holographic display and illuminate emitter accents |
-| `-material material` |  | chassis material preset: titanium, obsidian, military, cyber, or brass (empty = style default) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for holographic projection and panel layout |
-| `-style style` | `starmap` | hologram table style: starmap, terrain, or citygrid |
-| `-width width` |  | overall table width in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
-
 ## kiln gen mesh holotable
 
 Generate procedural sci-fi bridge and war-room holographic projection table GLBs.
@@ -8553,15 +8518,18 @@ kiln gen mesh holotable [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-depth depth` |  | with -preset starmap, terrain or citygrid, overall table depth in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
 | `-finish finish` | `titanium` | console chassis finish: titanium, dark, white, military, or gold |
+| `-height height` |  | with -preset starmap, terrain or citygrid, overall table height in meters (0 = style default; otherwise in \[0.7, 2.5\]) |
 | `-holo-color color` | `cyan` | hologram emission color: cyan, amber, emerald, crimson, or violet |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing holographic projection and illuminated perimeter UI pads |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `planet` | holo-table preset: planet, tactical, fleet, city, relic, or off |
+| `-preset preset` | `planet` | holo-table preset: planet, tactical, fleet, city, relic, or off, or starmap, terrain or citygrid for the war-room hologram tables, which take -width, -depth and -height, -finish titanium, obsidian, military, cyber or brass, and default to each style's own size and chassis |
 | `-rings` | `true` | include floating orbital or grid calibration rings |
 | `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for projection layout and cable variation |
+| `-width width` |  | with -preset starmap, terrain or citygrid, overall table width in meters (0 = style default; otherwise in \[1.2, 6.0\]) |
 
 ## kiln gen mesh hoopball
 
@@ -12790,7 +12758,7 @@ kiln gen mesh quadbike [flags]
 
 ## kiln gen mesh radar
 
-Generate procedural parabolic satellite dish, military surveillance radar, naval scanner, rooftop dish, and deep-space radio telescope GLBs.
+Generate procedural military surveillance radar and naval scanner GLBs.
 
 ```sh
 kiln gen mesh radar [flags]
@@ -12804,8 +12772,8 @@ kiln gen mesh radar [flags]
 | `-elev angle` | `35` | dish pitch tilt angle in degrees (0..85) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-radius meters` |  | dish radius or scanner half-width in meters (0 uses style default: dish/military 1.5, naval 0.85, rooftop 0.45, observatory 4.0) |
-| `-style style` | `dish` | radar style: dish, military, naval, rooftop, or observatory |
+| `-radius meters` |  | scanner half-width in meters (0 uses style default: military 1.5, naval 0.85) |
+| `-style style` | `military` | radar style: military or naval; kiln gen mesh satellitedish makes the dish, rooftop and observatory dishes |
 | `-yaw angle` |  | azimuth rotation angle in degrees (-180..180) |
 
 ## kiln gen mesh radararray
@@ -12898,28 +12866,6 @@ kiln gen mesh radio [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for dial needles, knobs, and switch states |
 | `-segments segments` | `20` | radial curve segments (8..64) |
 | `-width width` |  | cabinet width in metres (0 uses preset default) |
-
-## kiln gen mesh radiodish
-
-Generate procedural deep-space observatory, tactical military satellite uplink, and rooftop telecom parabolic radio dish GLBs (observatory, tactical, rooftop).
-
-```sh
-kiln gen mesh radiodish [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-diameter diameter` |  | parabolic reflector diameter in meters (> 0; 0 uses style default) |
-| `-elev pitch` | `35` | dish elevation pitch in degrees (0=horizon .. 90=zenith) |
-| `-height height` |  | pedestal elevation-pivot height in meters (> 0; 0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` |  | enable glowing aviation warning strobe and transceiver status LEDs |
-| `-material preset` |  | material preset: white, olive, arctic, weathered, or industrial (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-ribs ribs` | `12` | number of rear radial truss ribs (6..24) |
-| `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
-| `-style style` | `observatory` | radio dish style: observatory, tactical, or rooftop |
-| `-yaw yaw` |  | azimuth yaw rotation in degrees around +Y |
 
 ## kiln gen mesh radiotower
 
@@ -13068,34 +13014,9 @@ kiln gen mesh reachstacker [flags]
 | `-style style` | `container` | reach stacker style: container, timber, or coil |
 | `-width width` | `4.2` | overall vehicle width in meters (> 0) |
 
-## kiln gen mesh reactor
-
-Generate procedural sci-fi and arcane reactor core GLBs (tokamak, warp, fission, arcane, compact).
-
-```sh
-kiln gen mesh reactor [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-coils count` | `12` | radial magnet coils, rods, claws, or radiator fins count (4..32) |
-| `-core-color color` | `#28d8ff` | emissive plasma, warp, or crystal core color in #RRGGBB hex |
-| `-hazard-color color` | `#e6a818` | hazard collar and accent trim color in #RRGGBB hex |
-| `-height height` | `3.2` | overall reactor height in meters (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-metal-color color` | `#5a6572` | armored chassis color in #RRGGBB hex |
-| `-o file` |  | output GLB file (required) |
-| `-pipes count` | `6` | coolant manifold pipes, conduits, or siphons count (2..16) |
-| `-preset preset` | `tokamak` | reactor preset: tokamak, warp, fission, arcane, or compact |
-| `-radius radius` | `1.6` | base horizontal radius in meters (> 0) |
-| `-rings rings` | `5` | containment, energy, gimbal, or fuel-cell rings (2..16) |
-| `-seed seed` | `1` | deterministic PRNG seed for structural variation |
-| `-segments segments` | `24` | radial lathe and torus segments (8..64) |
-| `-trim-color color` | `#b8783e` | copper/brass coils and coolant pipes color in #RRGGBB hex |
-
 ## kiln gen mesh reactorcore
 
-Generate procedural sci-fi warp core, toroidal tokamak fusion chamber, and heavy-water fission reactor GLBs.
+Generate procedural sci-fi warp core, toroidal tokamak fusion chamber, heavy-water fission reactor, and room-sized tokamak, warp, fission, arcane, and compact reactor core GLBs.
 
 ```sh
 kiln gen mesh reactorcore [flags]
@@ -13105,15 +13026,21 @@ kiln gen mesh reactorcore [flags]
 | --- | --- | --- |
 | `-catwalk` | `true` | include circular service catwalk with safety railings and access ladder |
 | `-coils count` |  | magnetic containment coil ring count (0 = style default; otherwise in \[3, 16\]) |
+| `-core-color color` | `#28d8ff` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, emissive plasma, warp, or crystal core color in #RRGGBB hex |
 | `-diameter diameter` |  | overall reactor diameter in meters (0 = style default; otherwise in \[2.0, 24.0\]) |
+| `-hazard-color color` | `#e6a818` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, hazard collar and accent trim color in #RRGGBB hex |
 | `-height height` |  | overall reactor height in meters (0 = style default; otherwise in \[2.5, 32.0\]) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing plasma/Cherenkov energy core and radiation status beacons |
 | `-material preset` | `titanium` | material preset: titanium, industrial, copper, ceramic, or weathered |
+| `-metal-color color` | `#5a6572` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, armored chassis color in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
 | `-pipes count` |  | heavy coolant manifold pipe count (0 = style default; otherwise in \[2, 12\]) |
+| `-rings rings` | `5` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, containment, energy, gimbal, or fuel-cell rings (2..16) |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, valve, and hardware variation |
-| `-style style` | `warp` | reactor core style: warp, tokamak, or fission |
+| `-segments segments` | `24` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, radial lathe and torus segments (8..64) |
+| `-style style` | `warp` | reactor core style: warp, tokamak, or fission, or solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact for the room-sized tokamak with a central solenoid, dilithium warp core, pressurized fission vessel, arcane crystal cradle and boxy outpost power unit, which take -rings, -segments and the color flags, -coils 4 to 32 and -pipes 2 to 16, and default to 3.2 m across and 3.2 m high with 12 coils and 6 pipes |
+| `-trim-color color` | `#b8783e` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, copper/brass coils and coolant pipes color in #RRGGBB hex |
 
 ## kiln gen mesh reactorroom
 
@@ -13759,7 +13686,7 @@ kiln gen mesh satellite [flags]
 
 ## kiln gen mesh satellitedish
 
-Generate procedural radio telescope, military radar, rooftop satellite dish, comms array, radome, and sci-fi uplink GLBs.
+Generate procedural radio telescope, military radar, rooftop satellite dish, comms array, radome, sci-fi uplink, ribbed radio dish, pedestal dish, and concrete-pier telescope GLBs.
 
 ```sh
 kiln gen mesh satellitedish [flags]
@@ -13767,12 +13694,19 @@ kiln gen mesh satellitedish [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-accent-color color` |  | with -preset pedestal, rooftop-plate or observatory-pier, feed-horn, trim, and counterweight accent color in #RRGGBB hex (empty uses style default) |
+| `-base-color color` |  | with -preset pedestal, rooftop-plate or observatory-pier, pedestal or pier base color in #RRGGBB hex (empty uses style default) |
 | `-beacon` | `true` | include red aviation/status warning beacon |
+| `-diameter diameter` |  | with -preset observatory, tactical or rooftop-sled, parabolic reflector diameter in meters (> 0; 0 uses style default); with -preset pedestal, rooftop-plate or observatory-pier, dish diameter, twice its radius (0.3..50; style default when omitted) |
+| `-dish-color color` |  | with -preset pedestal, rooftop-plate or observatory-pier, dish base color in #RRGGBB hex (empty uses style default) |
 | `-elev degrees` | `45` | dish elevation tilt angle in degrees (15..85) |
 | `-finish finish` |  | surface finish: white, olive, galvanized, rusted, or scifi (empty uses preset default) |
+| `-height height` |  | with -preset observatory, tactical or rooftop-sled, pedestal elevation-pivot height in meters (> 0; 0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` |  | with -preset observatory, tactical or rooftop-sled, enable glowing aviation warning strobe and transceiver status LEDs |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `telescope` | dish preset: telescope, military, rooftop, array, radome, or scifi |
+| `-preset preset` | `telescope` | dish preset: telescope, military, rooftop, array, radome, or scifi; observatory, tactical or rooftop-sled for the ribbed deep-space observatory, tactical uplink and sled-mounted rooftop telecom radio dishes, which take -diameter, -height, -ribs, -lit, -finish white, olive, arctic, weathered or industrial, -yaw at any angle and -elev 0 to 90, and default to -elev 35; or pedestal, rooftop-plate or observatory-pier for the pedestal satellite dish, footplate rooftop dish and concrete-pier radio telescope, which take -diameter 0.3 to 50, the color flags, -yaw -180 to 180 and -elev 0 to 85, and default to -elev 35 |
+| `-ribs ribs` | `12` | with -preset observatory, tactical or rooftop-sled, number of rear radial truss ribs (6..24) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic variation seed |
 | `-yaw degrees` |  | dish azimuth yaw rotation in degrees (0..360) |
@@ -14079,31 +14013,9 @@ kiln gen mesh sentrybox [flags]
 | `-style style` | `royal` | sentry box style: royal, military, or stone |
 | `-width width` |  | footprint width in metres (0 uses style default) |
 
-## kiln gen mesh serverblade
-
-Generate procedural data center blade server rack, liquid-cooled AI GPU supercomputer, and retro mainframe tape-drive cabinet GLBs.
-
-```sh
-kiln gen mesh serverblade [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blades slots` | `12` | number of horizontal blade/node slots (4..24) |
-| `-depth depth` | `1.1` | overall cabinet depth along Z in meters (> 0) |
-| `-height height` | `2.1` | overall cabinet height along Y in meters (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | include emissive status and activity LED arrays |
-| `-material material` | `obsidian` | surface material preset: obsidian, titanium, cleanroom, or retro |
-| `-o file` |  | output GLB file (required) |
-| `-open` |  | swing the front perforated mesh/glass door open to expose interior bays |
-| `-seed seed` | `1` | deterministic PRNG seed for LED activity patterns, cable routing, and tape reel angles |
-| `-style style` | `enterprise` | cabinet style: enterprise, liquid, or mainframe |
-| `-width width` | `0.8` | overall cabinet width along X in meters (> 0) |
-
 ## kiln gen mesh serverrack
 
-Generate procedural datacenter, network, retro tape mainframe, tactical, and quantum AI server rack GLBs.
+Generate procedural datacenter, network, retro tape mainframe, tactical, quantum AI, blade enterprise, liquid-cooled and mainframe server rack GLBs.
 
 ```sh
 kiln gen mesh serverrack [flags]
@@ -14120,9 +14032,11 @@ kiln gen mesh serverrack [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-led-a-color #RRGGBB` |  | optional #RRGGBB override for primary emissive status LEDs / coolant tubes |
 | `-led-b-color #RRGGBB` |  | optional #RRGGBB override for secondary emissive status LEDs |
+| `-lit` | `true` | with -preset enterprise, liquid or mainframe, include emissive status and activity LED arrays |
+| `-material material` | `obsidian` | with -preset enterprise, liquid or mainframe, surface material preset: obsidian, titanium, cleanroom, or retro |
 | `-metal-color #RRGGBB` |  | optional #RRGGBB override for brushed aluminum faceplates and hardware |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `datacenter` | server rack preset: datacenter, network, retro, tactical, or quantum |
+| `-preset preset` | `datacenter` | server rack preset: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots |
 | `-seed seed` | `1` | deterministic PRNG seed for blade layout, LEDs, and cables |
 | `-segments segments` | `14` | radial segments for cylinders, reels, and cables (6..48) |
 | `-units count` |  | rack unit count U in \[4, 48\] (0 uses preset default) |
@@ -15080,29 +14994,9 @@ kiln gen mesh sofa [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cushion and pillow angle variation |
 | `-style style` | `modern` | sofa style: modern, chesterfield, sectional, loveseat, or daybed |
 
-## kiln gen mesh solar
-
-Generate procedural base-building solar panel array, sun-tracking pedestal, rooftop rack, portable camp charger, and spacecraft solar wing GLBs.
-
-```sh
-kiln gen mesh solar [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-base-color color` |  | concrete/steel/hull base color in #RRGGBB hex (empty uses style default) |
-| `-cell-color color` |  | photovoltaic silicon cell color in #RRGGBB hex (empty uses style default) |
-| `-frame-color color` |  | aluminum/frame rail color in #RRGGBB hex (empty uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-panels modules` | `3` | number of side-by-side panel modules (1..6) |
-| `-style style` | `array` | solar generator style: array, tracker, rooftop, portable, or wing |
-| `-tilt angle` | `30` | panel pitch tilt angle in degrees (0..75) |
-| `-yaw rotation` |  | azimuth rotation in degrees for tracker style (-180..180) |
-
 ## kiln gen mesh solararray
 
-Generate procedural ground-mount tracking solar farm, deployable orbital gold-foil wing, and off-grid camp solar array GLBs (ground, orbital, camp).
+Generate procedural ground-mount tracking solar farm, deployable orbital gold-foil wing, off-grid camp, base-building panel row, sun tracker, rooftop rack, portable charger, spacecraft wing, outpost pod, station dual wing, and hex-petal heliostat solar array GLBs.
 
 ```sh
 kiln gen mesh solararray [flags]
@@ -15110,16 +15004,22 @@ kiln gen mesh solararray [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-base-color color` |  | with -style panel-row, tracker, rooftop, portable or wing, concrete/steel/hull base color in #RRGGBB hex (empty uses style default) |
+| `-cell-color color` |  | with -style panel-row, tracker, rooftop, portable or wing, photovoltaic silicon cell color in #RRGGBB hex (empty uses style default) |
+| `-deploy ratio` | `1` | with -style outpost, dual-wing or hex-petal, wing deployment ratio in \[0, 1\] (0=stowed, 1=deployed) |
 | `-depth depth` | `2.6` | overall array depth in meters (0.4..25.0) |
+| `-frame-color color` |  | with -style panel-row, tracker, rooftop, portable or wing, aluminum/frame rail color in #RRGGBB hex (empty uses style default) |
 | `-height height` | `2.8` | overall installation height in meters (0.3..15.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate inverter charge-status and telemetry LEDs |
 | `-material preset` |  | material preset: monocrystalline, polycrystalline, orbital-gold, or tactical-matte (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
+| `-panels modules` |  | with -style panel-row, tracker, rooftop, portable or wing, number of side-by-side panel modules (1..6); with -style outpost, dual-wing or hex-petal, photovoltaic panels per wing or petals for hex-petal (2..8); style default when omitted |
 | `-seed seed` | `1` | deterministic PRNG seed for cell variation and cable routing |
-| `-style style` | `ground` | solar array style: ground, orbital, or camp |
+| `-style style` | `ground` | solar array style: ground, orbital, or camp; panel-row, tracker, rooftop, portable or wing for the base-building panel row, sun-tracking pedestal, rooftop rack, portable camp charger and spacecraft solar wing, which take -panels 1 to 6, -tilt 0 to 75, -yaw and the color flags and default to 3 panels at 30 degrees; or outpost, dual-wing or hex-petal for the deployable outpost power pod, space-station dual wing and hex-petal heliostat, which take -panels 2 to 8, -tilt -60 to 60 and -deploy and default to 3.6 x 2.2 x 2.8 m at 28 degrees |
 | `-tilt tilt` | `32` | panel elevation tilt angle in degrees (-85..85) |
 | `-width width` | `4.8` | overall array width in meters (0.6..40.0) |
+| `-yaw rotation` |  | with -style panel-row, tracker, rooftop, portable or wing, azimuth rotation in degrees for the tracker (-180..180) |
 
 ## kiln gen mesh solarheater
 
@@ -15141,27 +15041,6 @@ kiln gen mesh solarheater [flags]
 | `-tilt tilt` | `35` | collector tilt angle in degrees (10.0..65.0) |
 | `-tubes tube` | `18` | evacuated glass tube or riser count (6..36) |
 | `-width width` |  | overall collector width along X in meters (0 = style default; 0.8..12.0) |
-
-## kiln gen mesh solarpod
-
-Generate procedural sci-fi solar power pod, orbital photovoltaic wing, and sun-tracker array GLBs.
-
-```sh
-kiln gen mesh solarpod [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-deploy ratio` | `1` | wing deployment ratio in \[0, 1\] (0=stowed, 1=deployed) |
-| `-depth depth` | `2.2` | overall footprint depth in meters (> 0) |
-| `-height height` | `2.8` | overall deployed height in meters (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-panels panels` | `4` | photovoltaic panels per wing or petals for tracker (2..8; style default when omitted) |
-| `-seed seed` | `1` | deterministic PRNG seed for structural and status variation |
-| `-style style` | `outpost` | solar pod style: outpost, orbital, or tracker |
-| `-tilt tilt` | `28` | solar array elevation tilt angle in degrees (-60..60) |
-| `-width width` | `3.6` | overall deployed width in meters (> 0) |
 
 ## kiln gen mesh solartower
 
@@ -16519,7 +16398,7 @@ kiln gen mesh taxi [flags]
 
 ## kiln gen mesh teleporter
 
-Generate procedural sci-fi teleporter pad, transporter chamber, ring-gate arch, Tesla platform, alien plinth, and booth GLBs.
+Generate procedural sci-fi teleporter pad, transporter chamber, ring-gate arch, Tesla platform, alien plinth, booth, starship transporter pad, quantum gate, and arcane rune circle GLBs.
 
 ```sh
 kiln gen mesh teleporter [flags]
@@ -16529,32 +16408,15 @@ kiln gen mesh teleporter [flags]
 | --- | --- | --- |
 | `-active` | `true` | include bright glowing energy rings and beam or portal field |
 | `-color color` | `cyan` | energy glow color: cyan, amber, violet, emerald, or crimson |
+| `-diameter diameter` | `4.4` | with -preset starship, quantum or arcane, overall platform diameter in meters (2.0..14.0) |
 | `-finish finish` | `titanium` | hull surface finish: titanium, white, dark, brass, or obsidian (tesla defaults to brass, alien defaults to obsidian) |
+| `-height height` | `3.6` | with -preset starship, quantum or arcane, overall pylon or arch height in meters (1.6..12.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `pad` | teleporter preset: pad, chamber, arch, tesla, alien, or pod |
+| `-preset preset` | `pad` | teleporter preset: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default |
 | `-pylons pylons` | `3` | number of outer emitter pylons (3..6) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing, chevron offset, and crystal variation |
-
-## kiln gen mesh teleporterpad
-
-Generate procedural sci-fi and arcane teleporter pad GLBs (starship, quantum, arcane).
-
-```sh
-kiln gen mesh teleporterpad [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-diameter diameter` | `4.4` | overall platform diameter in meters (2.0..14.0) |
-| `-height height` | `3.6` | overall pylon or arch height in meters (1.6..12.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing teleportation disc, emitter rings, conduits, and focus nodes |
-| `-material material` | `default` | surface material preset: default, titanium, obsidian, brass, marble, or rust |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for conduit, rune, and crystal variation |
-| `-style style` | `starship` | teleporter pad style: starship, quantum, or arcane |
 
 ## kiln gen mesh telescope
 
