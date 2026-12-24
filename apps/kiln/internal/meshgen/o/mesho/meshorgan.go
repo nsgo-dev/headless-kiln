@@ -12,7 +12,7 @@ import (
 
 var MeshorganCommand = &clikit.Command{
 	Name:    "meshorgan",
-	Summary: "Generate procedural pipe and console organ GLBs (cathedral, hammond, baroque, haunted, theater)",
+	Summary: "Generate procedural pipe and console organ GLBs (cathedral, hammond, baroque, haunted, theater, gothic-revival, gilded-baroque, manor, grand-cathedral, gothic, calliope)",
 	Define:  morgDefine,
 }
 
@@ -39,16 +39,17 @@ func morgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		goldColor string
 		keyColor  string
 		glowColor string
+		lit       bool
 		asJSON    bool
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "organ `preset`: cathedral, hammond, baroque, haunted, or theater")
-	fs.Float64Var(&width, "width", defaults.Width, "overall organ `width` in meters (0 = preset default)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "overall organ `depth` in meters (0 = preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall organ `height` in meters (0 = preset default)")
-	fs.IntVar(&pipeCount, "pipe-count", defaults.PipeCount, "number of facade organ `pipes` or drawbars (0 = preset default, or 5..96)")
-	fs.IntVar(&manuals, "manuals", defaults.Manuals, "number of keyboard `manuals` (0 = preset default, or 1..5)")
+	fs.StringVar(&preset, "preset", defaults.Preset, "organ `preset`: cathedral, hammond, baroque, haunted, or theater; gothic-revival, gilded-baroque or manor for the Gothic-Revival cathedral, gilded Baroque and haunted-manor parlor pipe organs, which take -lit and default to their own size, -pipe-count and -manuals; or grand-cathedral, gothic or calliope for the grand cathedral, haunted Gothic mansion and steam-calliope organs, which take -lit and -bench and default to their own size")
+	fs.Float64Var(&width, "width", defaults.Width, "overall organ `width` in meters (0 = preset default; 0.5..30 with -preset gothic-revival, gilded-baroque or manor, 0 or 1.5..12 with grand-cathedral, gothic or calliope)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "overall organ `depth` in meters (0 = preset default; 0.5..30 with -preset gothic-revival, gilded-baroque or manor, 0 or 0.8..6 with grand-cathedral, gothic or calliope)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall organ `height` in meters (0 = preset default; 0.5..30 with -preset gothic-revival, gilded-baroque or manor, 0 or 2.2..14 with grand-cathedral, gothic or calliope)")
+	fs.IntVar(&pipeCount, "pipe-count", defaults.PipeCount, "number of facade organ `pipes` or drawbars (0 = preset default, or 5..96; 9..81 with -preset gothic-revival, gilded-baroque or manor)")
+	fs.IntVar(&manuals, "manuals", defaults.Manuals, "number of keyboard `manuals` (0 = preset default, or 1..5; 1..4 with -preset gothic-revival, gilded-baroque or manor)")
 	fs.BoolVar(&bench, "bench", defaults.Bench, "include a matching grounded organ bench in front of the console")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for cylindrical pipes, turned legs, and finials (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for drawstop, drawbar, and candle variation")
@@ -57,6 +58,7 @@ func morgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&goldColor, "gold-color", "", "optional gilded trim/hardware `color` override in #RRGGBB hex")
 	fs.StringVar(&keyColor, "key-color", "", "optional ivory key/candle `color` override in #RRGGBB hex")
 	fs.StringVar(&glowColor, "glow-color", "", "optional emissive lamp/candle/tab `color` override in #RRGGBB hex")
+	fs.BoolVar(&lit, "lit", true, "with -preset gothic-revival, gilded-baroque, manor, grand-cathedral, gothic or calliope, enable glowing music-desk lamps, candelabra and sconces, or steam-gauge lights")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -69,10 +71,21 @@ func morgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mporgPresets[preset]; ok {
+			return mporgRun(a, set, mporgArgs{preset: preset, width: width, depth: depth, height: height, pipes: pipeCount, manuals: manuals, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
+		if _, ok := morgpPresets[preset]; ok {
+			return morgpRun(a, set, morgpArgs{preset: preset, width: width, depth: depth, height: height, bench: bench, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
 		switch preset {
 		case "cathedral", "hammond", "baroque", "haunted", "theater":
 		default:
-			return clikit.Usagef("-preset must be cathedral, hammond, baroque, haunted, or theater, got %q", preset)
+			return clikit.Usagef("-preset must be cathedral, hammond, baroque, haunted, theater, gothic-revival, gilded-baroque, manor, grand-cathedral, gothic, or calliope, got %q", preset)
+		}
+		if set["lit"] {
+			return clikit.Usagef("-lit does not apply to -preset %s", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
