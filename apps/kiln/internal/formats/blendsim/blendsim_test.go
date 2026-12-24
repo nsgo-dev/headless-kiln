@@ -3,6 +3,7 @@ package blendsim
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -323,6 +324,11 @@ func readRigid(t *testing.T, name string) (*blend.Scene, map[string]map[string]b
 	if err := json.Unmarshal(js, &rows); err != nil {
 		t.Fatal(err)
 	}
+	return sc, rigidMats(rows)
+}
+
+// rigidMats turns the rows of each body's world matrix at each frame, as the fixtures write them, into matrices.
+func rigidMats(rows map[string]map[string][16]float64) map[string]map[string]blend.Mat4 {
 	want := map[string]map[string]blend.Mat4{}
 	for f, obs := range rows {
 		want[f] = map[string]blend.Mat4{}
@@ -334,7 +340,7 @@ func readRigid(t *testing.T, name string) (*blend.Scene, map[string]map[string]b
 			want[f][o] = m
 		}
 	}
-	return sc, want
+	return want
 }
 
 // TestRigidMatchesBlender places the bodies of a baked rigid body pile at frames before, inside and after its cache as Blender does, and leaves the passive ground where it is.
@@ -374,6 +380,79 @@ func TestRigidMatchesBlender(t *testing.T) {
 					t.Fatalf("%s at frame %s: %v, Blender %v", name, f, got, m)
 				}
 			}
+		}
+	}
+}
+
+// TestRigidBlowUp reads a cache held in the file whose bodies Bullet gave NaN positions at frame 88: the bodies are where Blender shows them up to frame 87, BlowUps names the frame, and from it on each body holds its frame 87 pose instead of a matrix that is not a number.
+func TestRigidBlowUp(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "blowup_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := blend.ReadOptions(data, blend.Options{FileName: "blowup_b52.blend"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(filepath.Join("testdata", "blowup_b52.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fix struct {
+		Frames map[string]map[string][16]float64
+		Blowup map[string]int
+	}
+	if err := json.Unmarshal(js, &fix); err != nil {
+		t.Fatal(err)
+	}
+	w, err := ReadRigidWorld(sc, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w == nil || w.Cache == nil || w.Cache.Disk || len(w.Cache.Frames()) != 100 || len(w.Bodies) != 3 {
+		t.Fatalf("world %+v", w)
+	}
+	near := func(what string, got, want blend.Mat4) {
+		t.Helper()
+		for i := range 16 {
+			if math.IsNaN(got[i]) || math.Abs(got[i]-want[i]) > 1e-4 {
+				t.Fatalf("%s: %v, want %v", what, got, want)
+			}
+		}
+	}
+	want := rigidMats(fix.Frames)
+	for f, obs := range want {
+		frame, err := strconv.ParseFloat(f, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, m := range obs {
+			got, ok, err := w.BodyTransform(object(t, sc, name), frame)
+			if err != nil || !ok {
+				t.Fatalf("%s at frame %s: %v, %v", name, f, ok, err)
+			}
+			near(name+" at frame "+f, got, m)
+		}
+	}
+	blown, err := w.BlowUps()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(blown) != len(fix.Blowup) {
+		t.Fatalf("blow-ups %v, Blender %v", blown, fix.Blowup)
+	}
+	for name, f := range fix.Blowup {
+		o := object(t, sc, name)
+		if blown[o] != f || f != 88 {
+			t.Errorf("%s blows up at %d, Blender %d", name, blown[o], f)
+		}
+		last := want[strconv.Itoa(f-1)][name]
+		for _, frame := range []float64{float64(f) - 0.5, float64(f), 95, 100, 120} {
+			got, ok, err := w.BodyTransform(o, frame)
+			if err != nil || !ok {
+				t.Fatalf("%s at frame %g: %v, %v", name, frame, ok, err)
+			}
+			near(fmt.Sprintf("%s at frame %g", name, frame), got, last)
 		}
 	}
 }

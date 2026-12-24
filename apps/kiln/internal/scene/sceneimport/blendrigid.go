@@ -17,7 +17,7 @@ type rigidAnim struct {
 	n *ixNode
 }
 
-// readRigid reads the scene's rigid body world into bi.rigid. A world Blender mutes simulates nothing and is left out, as is one whose cache kiln cannot read. With a baked cache, the active bodies at the model's roots play it (bi.rigidAnims) and stageRigid gives no body physics.
+// readRigid reads the scene's rigid body world into bi.rigid. A world Blender mutes simulates nothing and is left out, as is one whose cache kiln cannot read. With a baked cache, the active bodies at the model's roots play it (bi.rigidAnims) and stageRigid gives no body physics; a body the cache holds as not finite from some frame, as a simulation that blew up leaves it, is reported.
 func (bi *blendImport) readRigid() {
 	w, err := blendsim.ReadRigidWorld(bi.sc, func(p string) ([]byte, error) { return bi.sc.ReadFile(bi.sc.Value, p) })
 	if err != nil {
@@ -49,6 +49,19 @@ func (bi *blendImport) readRigid() {
 			continue
 		}
 		bi.rigidAnims = append(bi.rigidAnims, rigidAnim{o: b.Object, n: n})
+	}
+	if len(bi.rigidAnims) == 0 {
+		return
+	}
+	blown, err := w.BlowUps()
+	if err != nil {
+		bi.bd.drop("rigid_body", bi.sc.Name, fmt.Sprintf("the baked cache: %v", err))
+		return
+	}
+	for _, ra := range bi.rigidAnims {
+		if f, ok := blown[ra.o]; ok {
+			bi.bd.drop("rigid_body", ra.o.Name, fmt.Sprintf("the baked cache holds the body's location or rotation as not a number from frame %d, where Blender's simulation blew up; the body holds its last finite cached pose from there", f))
+		}
 	}
 }
 

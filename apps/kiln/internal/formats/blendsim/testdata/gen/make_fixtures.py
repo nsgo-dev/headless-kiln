@@ -2,7 +2,7 @@
 #
 #   timeout 300 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> <suffix> [only=<scene>,...]
 #
-# <suffix> names the Blender the files come from (b52), and only= remakes just the scenes it names (cloth, clothdisk, soft, fluid, rigid, joints, fields). Each scene is baked, saved on frame 12 (the fluid scene on frame 3) and written with <name>_<suffix>.json beside it: the evaluated mesh's vertices in object space at the frames FRAMES lists (the fluid scene's at frames 0 to 6), as Blender shows them, and whether its faces are shaded smooth. The fluid scene keeps only its liquid mesh caches, in fluid_<suffix>_<domain>/mesh. The rigid scene, a baked pile, writes instead each body's world matrix, row by row, at the frames FRAMES lists; the joints scene, bodies of every shape joined by constraints of every kind and not baked, writes no .json. The fields scene, force fields of every type beside a soft body, a rigid body world and an unbaked liquid domain with its flows and effectors, writes each field's settings and world matrix.
+# <suffix> names the Blender the files come from (b52), and only= remakes just the scenes it names (cloth, clothdisk, soft, fluid, rigid, joints, fields, blowup). Each scene is baked, saved on frame 12 (the fluid scene on frame 3) and written with <name>_<suffix>.json beside it: the evaluated mesh's vertices in object space at the frames FRAMES lists (the fluid scene's at frames 0 to 6), as Blender shows them, and whether its faces are shaded smooth. The fluid scene keeps only its liquid mesh caches, in fluid_<suffix>_<domain>/mesh. The rigid scene, a baked pile, writes instead each body's world matrix, row by row, at the frames FRAMES lists; the joints scene, bodies of every shape joined by constraints of every kind and not baked, writes no .json. The fields scene, force fields of every type beside a soft body, a rigid body world and an unbaked liquid domain with its flows and effectors, writes each field's settings and world matrix. The blowup scene, two bodies held by constraints of every kind and pushed by fields until Bullet gives them positions that are not numbers, bakes 100 frames in memory and writes each body's world matrix at frames 1, 2, 5, 12, 40 and the last frame before the first body blows up, under frames, and the first frame each body is not a number, under blowup.
 import bpy
 import json
 import math
@@ -319,6 +319,55 @@ def scene_fields():
         json.dump(out, fp)
 
 
-for name, fn in [("cloth", scene_cloth), ("clothdisk", scene_clothdisk), ("soft", scene_soft), ("fluid", scene_fluid), ("rigid", scene_rigid), ("joints", scene_joints), ("fields", scene_fields)]:
+
+def scene_blowup():
+    reset()
+    sc = bpy.context.scene
+    bpy.ops.mesh.primitive_plane_add(size=20, location=(8, 6, 0))
+    rigid_body(bpy.context.object, type="PASSIVE").name = "Ground"
+    bodies = []
+    for i, (name, shape) in enumerate([("Box", "BOX"), ("Ball", "SPHERE")]):
+        bpy.ops.mesh.primitive_cube_add(size=0.5, location=(2 * i, 6, 3))
+        ob = bpy.context.object
+        ob.name = name
+        bodies.append(rigid_body(ob, collision_shape=shape))
+    # Constraints of every kind holding the same two bodies, pushed by a drag and a vortex field, fight until Bullet's solver gives the bodies positions that are not numbers, which the cache keeps.
+    for i, kind in enumerate(["FIXED", "POINT", "HINGE", "SLIDER", "PISTON", "GENERIC", "GENERIC_SPRING", "MOTOR"]):
+        e = bpy.data.objects.new("Joint" + kind.title().replace("_", ""), None)
+        sc.collection.objects.link(e)
+        e.location = (2 * i, 10, 3)
+        with bpy.context.temp_override(object=e, active_object=e):
+            bpy.ops.rigidbody.constraint_add(type=kind)
+        e.rigid_body_constraint.object1, e.rigid_body_constraint.object2 = bodies
+    for i, kind in enumerate(["DRAG", "VORTEX"]):
+        e = bpy.data.objects.new(kind.title() + "Field", None)
+        sc.collection.objects.link(e)
+        e.location = (2 * i, 22, 0)
+        with bpy.context.temp_override(object=e, active_object=e):
+            bpy.ops.object.forcefield_toggle()
+        e.field.type = kind
+    pc = sc.rigidbody_world.point_cache
+    pc.frame_start, pc.frame_end = 1, 100
+    bpy.ops.ptcache.bake_all(bake=True)
+    assert pc.is_baked and not pc.use_disk_cache, pc.info
+    blowup = {}
+    for f in range(1, 101):
+        sc.frame_set(f)
+        for ob in bodies:
+            if ob.name not in blowup and any(math.isnan(v) for row in ob.matrix_world for v in row):
+                blowup[ob.name] = f
+    assert len(blowup) == len(bodies), blowup
+    frames = {}
+    for f in (1, 2, 5, 12, 40, min(blowup.values()) - 1):
+        sc.frame_set(f)
+        frames[str(f)] = {ob.name: [v for row in ob.matrix_world for v in row] for ob in bodies}
+    sc.frame_set(12)
+    path = os.path.join(OUT, f"blowup_{SUFFIX}.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+    with open(path[:-6] + ".json", "w") as fp:
+        json.dump({"frames": frames, "blowup": blowup}, fp)
+
+
+for name, fn in [("cloth", scene_cloth), ("clothdisk", scene_clothdisk), ("soft", scene_soft), ("fluid", scene_fluid), ("rigid", scene_rigid), ("joints", scene_joints), ("fields", scene_fields), ("blowup", scene_blowup)]:
     if not ONLY or name in ONLY:
         fn()

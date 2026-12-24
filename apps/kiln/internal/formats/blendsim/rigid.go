@@ -3,6 +3,7 @@ package blendsim
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -229,17 +230,9 @@ func readConstraint(o *blend.Object, byBlock map[*blend.Block]*blend.Object) *Ri
 	return c
 }
 
-// BodyTransform returns the world transform the baked cache gives body o at frame: its cached location and rotation with the scale of its world transform, between cached frames the locations blended linearly and the rotations spherically, and before the cache's first frame or after its last the first or last one's. ok is false when the cache does not move o: it holds no frames, o is not in the world's collection, or o is a passive or kinematic body, whose rotation the cache leaves zero.
+// BodyTransform returns the world transform the baked cache gives body o at frame: its cached location and rotation with the scale of its world transform, between cached frames the locations blended linearly and the rotations spherically, and before the cache's first frame or after its last the first or last one's. A frame at which the cache holds o's location or rotation as not finite, as Blender caches the bodies of a simulation that blew up (BlowUps), takes the last cached frame before it where they are finite, and a frame between the two the finite one's. ok is false when the cache does not move o: it holds no frames, o is not in the world's collection, o is a passive or kinematic body, whose rotation the cache leaves zero, or the cache holds no finite pose of o before frame.
 func (w *RigidWorld) BodyTransform(o *blend.Object, frame float64) (m blend.Mat4, ok bool, err error) {
-	if w.Cache == nil {
-		return m, false, nil
-	}
-	i := -1
-	for j, c := range w.cached {
-		if c == o {
-			i = j
-		}
-	}
+	i := w.point(o)
 	if i < 0 {
 		return m, false, nil
 	}
@@ -247,31 +240,100 @@ func (w *RigidWorld) BodyTransform(o *blend.Object, frame float64) (m blend.Mat4
 	if err != nil {
 		return m, false, err
 	}
-	pose := func(fr *Frame) ([3]float64, [4]float64, bool) {
-		if i >= fr.Points || fr.Location == nil || fr.Rotation == nil {
-			return [3]float64{}, [4]float64{}, false
-		}
-		p, q := fr.Location[i], fr.Rotation[i]
-		if q == ([4]float32{}) {
-			return [3]float64{}, [4]float64{}, false
-		}
-		return [3]float64{float64(p[0]), float64(p[1]), float64(p[2])}, [4]float64{float64(q[0]), float64(q[1]), float64(q[2]), float64(q[3])}, true
-	}
-	p, q, ok := pose(lo)
+	p, q, ok, finite := bodyPose(lo, i)
 	if !ok {
 		return m, false, nil
 	}
+	if !finite {
+		if p, q, ok, err = w.lastFinite(i, lo.Frame); !ok {
+			return m, false, err
+		}
+		return compose(p, q, o.World), true, nil
+	}
 	if hi != lo && t > 0 {
-		p1, q1, ok := pose(hi)
+		p1, q1, ok, finite := bodyPose(hi, i)
 		if !ok {
 			return m, false, nil
 		}
-		for k := range 3 {
-			p[k] += t * (p1[k] - p[k])
+		if finite {
+			for k := range 3 {
+				p[k] += t * (p1[k] - p[k])
+			}
+			q = slerp(q, q1, t)
 		}
-		q = slerp(q, q1, t)
 	}
 	return compose(p, q, o.World), true, nil
+}
+
+// BlowUps returns, for each body whose pose the cache holds as not finite at some frame, the first such frame, nil when the cache holds no frames. Blender caches NaN locations once Bullet's solver fails, as constraints that fight each other can make it, and gives such a body a NaN location from then on.
+func (w *RigidWorld) BlowUps() (map[*blend.Object]int, error) {
+	if w.Cache == nil {
+		return nil, nil
+	}
+	out := map[*blend.Object]int{}
+	for _, f := range w.Cache.Frames() {
+		fr, err := w.Cache.Frame(f)
+		if err != nil {
+			return nil, err
+		}
+		for i, o := range w.cached {
+			if _, seen := out[o]; o == nil || seen {
+				continue
+			}
+			if _, _, ok, finite := bodyPose(fr, i); ok && !finite {
+				out[o] = f
+			}
+		}
+	}
+	return out, nil
+}
+
+// point returns the index of body o's point in the cache, -1 when the cache holds no frames or does not hold o.
+func (w *RigidWorld) point(o *blend.Object) int {
+	if w.Cache == nil {
+		return -1
+	}
+	return slices.Index(w.cached, o)
+}
+
+// lastFinite returns the pose of the body at point i of the last cached frame before frame at which it is finite, ok false when there is none or the cache does not move the body there.
+func (w *RigidWorld) lastFinite(i, frame int) (p [3]float64, q [4]float64, ok bool, err error) {
+	fs := w.Cache.Frames()
+	for j := len(fs) - 1; j >= 0; j-- {
+		if fs[j] >= frame {
+			continue
+		}
+		fr, err := w.Cache.Frame(fs[j])
+		if err != nil {
+			return p, q, false, err
+		}
+		p, q, ok, finite := bodyPose(fr, i)
+		if !ok || finite {
+			return p, q, ok, nil
+		}
+	}
+	return p, q, false, nil
+}
+
+// bodyPose returns the location and rotation (w first) frame fr caches for the body at point i. ok is false when fr does not hold them or leaves the rotation zero, as it does for a passive or kinematic body; finite is false when one of them is NaN or infinite.
+func bodyPose(fr *Frame, i int) (p [3]float64, q [4]float64, ok, finite bool) {
+	if i >= fr.Points || fr.Location == nil || fr.Rotation == nil {
+		return p, q, false, false
+	}
+	l, r := fr.Location[i], fr.Rotation[i]
+	if r == ([4]float32{}) {
+		return p, q, false, false
+	}
+	finite = true
+	for k, v := range l {
+		p[k] = float64(v)
+		finite = finite && !math.IsNaN(p[k]) && !math.IsInf(p[k], 0)
+	}
+	for k, v := range r {
+		q[k] = float64(v)
+		finite = finite && !math.IsNaN(q[k]) && !math.IsInf(q[k], 0)
+	}
+	return p, q, true, finite
 }
 
 // compose returns the transform at location p, turned by quaternion q (w first), with the scale along each axis of world.
