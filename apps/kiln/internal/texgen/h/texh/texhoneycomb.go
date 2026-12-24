@@ -50,7 +50,8 @@ var TexhoneycombCommand = &clikit.Command{
 
 type txhcOptions struct {
 	Preset string
-	Size   int
+	Width  int
+	Height int
 	Cells  int
 	Bevel  float64
 	Depth  float64
@@ -84,7 +85,8 @@ type txhcReport struct {
 	Height           string  `json:"height"`
 	AO               string  `json:"ao"`
 	Preset           string  `json:"preset"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Cells            int     `json:"cells"`
 	Rows             int     `json:"rows"`
 	Bevel            float64 `json:"bevel"`
@@ -119,7 +121,6 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPath string
 		preset  string
-		size    int
 		cells   int
 		bevel   float64
 		depth   float64
@@ -129,7 +130,7 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix; writes albedo, normal, roughness, metallic, height, and ao PNGs (required)")
 	fs.StringVar(&preset, "preset", txhcDefaultPreset, "honeycomb material `preset` ("+strings.Join(txhcPresets, ", ")+")")
-	fs.IntVar(&size, "size", txhcDefaultSize, fmt.Sprintf("output texture resolution in `pixels` (%d..%d)", txhcMinSize, txhcMaxSize))
+	size := clikit.SizeVar(fs, txhcDefaultSize, txhcMinSize, txhcMaxSize)
 	fs.IntVar(&cells, "cells", txhcDefaultCells, fmt.Sprintf("hexagonal cell `columns` per tile (%d..%d)", txhcMinCells, txhcMaxCells))
 	fs.Float64Var(&bevel, "bevel", txhcDefaultBevel, fmt.Sprintf("cell wall `bevel` thickness (%g..%g)", txhcMinBevel, txhcMaxBevel))
 	fs.Float64Var(&depth, "depth", txhcDefaultDepth, fmt.Sprintf("cell cavity relief `depth` (%g..%g)", txhcMinDepth, txhcMaxDepth))
@@ -148,7 +149,7 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := txhcCheckIntRange("size", size, txhcMinSize, txhcMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := txhcCheckIntRange("cells", cells, txhcMinCells, txhcMaxCells); err != nil {
@@ -163,7 +164,8 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := txhcOptions{
 			Preset: normPreset,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Cells:  cells,
 			Bevel:  bevel,
 			Depth:  depth,
@@ -181,7 +183,7 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, preset=%s, cells=%dx%d, bevel=%.2f, depth=%.2f, seed=%d, luma=%.4f, rough=%.4f, metal=%.4f, seam=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Preset,
+				report.Output, report.Resolution[0], report.Resolution[1], report.Preset,
 				report.Cells, report.Rows, report.Bevel, report.Depth, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanMetallic, report.SeamlessEdgeDiff)
 		}
@@ -299,30 +301,31 @@ func txhcWritePNG(path string, img image.Image) error {
 }
 
 func txhcSynthesize(opts txhcOptions) (txhcMaps, txhcReport) {
-	size := opts.Size
+	w, h := opts.Width, opts.Height
 	nx := opts.Cells
 	ny := txhcPeriodicRows(nx)
 	wg := float64(nx)
 	hg := float64(ny) * txhcHalfSqrt3
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewGray(image.Rect(0, 0, size, size))
-	metalImg := image.NewGray(image.Rect(0, 0, size, size))
-	heightImg := image.NewGray(image.Rect(0, 0, size, size))
-	aoImg := image.NewGray(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	metalImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
 
-	heights := make([]float64, size*size)
-	aoBias := make([]float64, size*size)
+	heights := make([]float64, w*h)
+	aoBias := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumMetal float64
-	invSize := 1.0 / float64(size)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < size; y++ {
-		v := (float64(y) + 0.5) * invSize
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
 		py := v * hg
-		for x := 0; x < size; x++ {
-			u := (float64(x) + 0.5) * invSize
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			px := u * wg
 
 			// Optional organic periodic warp for beeswax so walls look hand-built yet remain tileable.
@@ -339,7 +342,7 @@ func txhcSynthesize(opts txhcOptions) (txhcMaps, txhcReport) {
 			hs := txhcEvalHex(samplePX, samplePY, nx, ny)
 			col, hVal, roughVal, metalVal, cavityAO := txhcShadePixel(opts, u, v, hs, nx, ny)
 
-			idx := y*size + x
+			idx := y*w + x
 			heights[idx] = hVal
 			aoBias[idx] = cavityAO
 
@@ -360,30 +363,32 @@ func txhcSynthesize(opts txhcOptions) (txhcMaps, txhcReport) {
 	}
 
 	// Derive seamless tangent-space normal map and cavity AO from the periodic heightfield.
-	normalStrength := txhcNormalStrength(opts.Preset, opts.Size, opts.Cells)
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normalStrengthX := txhcNormalStrength(opts.Preset, w, opts.Cells)
+	normalStrengthY := txhcNormalStrength(opts.Preset, h, opts.Cells)
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// 3x3 Sobel filter with periodic wrapping.
-			hTL := heights[ym*size+xm]
-			hT := heights[ym*size+x]
-			hTR := heights[ym*size+xp]
-			hL := heights[y*size+xm]
-			hC := heights[y*size+x]
-			hR := heights[y*size+xp]
-			hBL := heights[yp*size+xm]
-			hB := heights[yp*size+x]
-			hBR := heights[yp*size+xp]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
+			hC := heights[y*w+x]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
 			dx := (hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)
 			dy := (hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)
 
-			nxv := -dx * normalStrength
-			nyv := dy * normalStrength // OpenGL +Y up
+			nxv := -dx * normalStrengthX
+			nyv := dy * normalStrengthY // OpenGL +Y up
 			nzv := 1.0
 			invLen := 1.0 / math.Sqrt(nxv*nxv+nyv*nyv+nzv*nzv)
 			nxv *= invLen
@@ -400,15 +405,15 @@ func txhcSynthesize(opts txhcOptions) (txhcMaps, txhcReport) {
 			// Local height-difference AO combined with analytical cell-crevice occlusion.
 			avgNbr := (hTL + hT + hTR + hL + hR + hBL + hB + hBR) / 8.0
 			localOcc := txhcClamp((avgNbr-hC)*2.8, 0, 0.45)
-			aoVal := txhcClamp(aoBias[y*size+x]*(1.0-localOcc), 0.05, 1.0)
+			aoVal := txhcClamp(aoBias[y*w+x]*(1.0-localOcc), 0.05, 1.0)
 			aoImg.SetGray(x, y, color.Gray{Y: txhcToByte(aoVal)})
 		}
 	}
 
-	totalPx := float64(size * size)
+	totalPx := float64(w * h)
 	report := txhcReport{
 		Preset:           opts.Preset,
-		Size:             size,
+		Resolution:       [2]int{w, h},
 		Cells:            nx,
 		Rows:             ny,
 		Bevel:            opts.Bevel,
@@ -418,6 +423,9 @@ func txhcSynthesize(opts txhcOptions) (txhcMaps, txhcReport) {
 		MeanRoughness:    sumRough / totalPx,
 		MeanMetallic:     sumMetal / totalPx,
 		SeamlessEdgeDiff: txhcSeamlessEdgeDiff(albedoImg),
+	}
+	if w == h {
+		report.Size = w
 	}
 
 	return txhcMaps{

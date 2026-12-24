@@ -126,7 +126,8 @@ func TestTexGoldLeafSeamlessAndDeterministic(t *testing.T) {
 	for _, style := range tgldlStyles {
 		opts := tgldlOptions{
 			Style:  style,
-			Size:   96,
+			Width:  96,
+			Height: 96,
 			Repeat: 3,
 			Wear:   0.35,
 			Seed:   123,
@@ -184,7 +185,8 @@ func TestTexGoldLeafWearAndTintVariations(t *testing.T) {
 	// Wear variation on antique style: higher wear should increase roughness and lower luminance.
 	lowWear, err := tgldlSynthesize(tgldlOptions{
 		Style:  "antique",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.05,
 		Seed:   42,
@@ -194,7 +196,8 @@ func TestTexGoldLeafWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tgldlSynthesize(tgldlOptions{
 		Style:  "antique",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 3,
 		Wear:   0.90,
 		Seed:   42,
@@ -212,7 +215,8 @@ func TestTexGoldLeafWearAndTintVariations(t *testing.T) {
 	// Tint variation on baroque style: rose-copper vs cool silver-blue tint.
 	rose, err := tgldlSynthesize(tgldlOptions{
 		Style:  "baroque",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 3,
 		Tint:   "#E88A7A",
 		Wear:   0.1,
@@ -223,7 +227,8 @@ func TestTexGoldLeafWearAndTintVariations(t *testing.T) {
 	}
 	cool, err := tgldlSynthesize(tgldlOptions{
 		Style:  "baroque",
-		Size:   48,
+		Width:  48,
+		Height: 48,
 		Repeat: 3,
 		Tint:   "#7AB8E8",
 		Wear:   0.1,

@@ -38,7 +38,8 @@ var TexhologridCommand = &clikit.Command{
 type thlgrOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -56,7 +57,8 @@ type thlgrPaths struct {
 type thlgrReport struct {
 	OutDir           string     `json:"outDir"`
 	Style            string     `json:"style"`
-	Size             int        `json:"size"`
+	Size             int        `json:"size,omitempty"`
+	Resolution       [2]int     `json:"resolution"`
 	Repeat           int        `json:"repeat"`
 	Tint             string     `json:"tint,omitempty"`
 	Wear             float64    `json:"wear"`
@@ -99,7 +101,6 @@ func thlgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -109,7 +110,7 @@ func thlgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for synthesized PBR PNG maps (required)")
 	fs.StringVar(&styleStr, "style", thlgrDefaultStyle, "holographic grid `style` (tactical, cyber, alien)")
-	fs.IntVar(&size, "size", thlgrDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", thlgrMinSize, thlgrMaxSize))
+	size := clikit.SizeVar(fs, thlgrDefaultSize, thlgrMinSize, thlgrMaxSize)
 	fs.IntVar(&repeat, "repeat", thlgrDefaultRepeat, fmt.Sprintf("grid pattern `repeat` count per tile (%d..%d)", thlgrMinRepeat, thlgrMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for energy grid and glow")
 	fs.Float64Var(&wear, "wear", thlgrDefaultWear, fmt.Sprintf("surface scuffing, micro-scratch, and wear `intensity` (%g..%g)", thlgrMinWear, thlgrMaxWear))
@@ -128,7 +129,7 @@ func thlgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := thlgrCheckIntRange("size", size, thlgrMinSize, thlgrMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := thlgrCheckIntRange("repeat", repeat, thlgrMinRepeat, thlgrMaxRepeat); err != nil {
@@ -147,7 +148,8 @@ func thlgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := thlgrOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -165,7 +167,7 @@ func thlgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -268,8 +270,8 @@ func thlgrWritePNG(path string, img image.Image) error {
 }
 
 func thlgrSynthesize(opts thlgrOptions) (*thlgrMaps, error) {
-	size := opts.Size
-	total := size * size
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintCol thlgrRGB
@@ -284,9 +286,9 @@ func thlgrSynthesize(opts thlgrOptions) (*thlgrMaps, error) {
 
 	seedBase := uint64(opts.Seed)*0x9E3779B97F4A7C15 ^ 0xBF58476D1CE4E5B9
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	heightBuf := make([]float64, total)
 	cavityBuf := make([]float64, total)
@@ -298,11 +300,11 @@ func thlgrSynthesize(opts thlgrOptions) (*thlgrMaps, error) {
 		sumHeight float64
 	)
 
-	for y := 0; y < size; y++ {
-		v := (float64(y) + 0.5) / float64(size)
-		for x := 0; x < size; x++ {
-			u := (float64(x) + 0.5) / float64(size)
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			var smp thlgrSample
 			switch opts.Style {
@@ -357,8 +359,8 @@ func thlgrSynthesize(opts thlgrOptions) (*thlgrMaps, error) {
 	case "alien":
 		normalStrength = 5.5
 	}
-	normalImg := thlgrBuildNormalMap(heightBuf, size, normalStrength)
-	aoImg, meanAO := thlgrBuildAOMap(heightBuf, cavityBuf, size)
+	normalImg := thlgrBuildNormalMap(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := thlgrBuildAOMap(heightBuf, cavityBuf, w, h)
 
 	invTotal := 1.0 / float64(total)
 	meanLuma := sumLuma * invTotal
@@ -371,7 +373,7 @@ func thlgrSynthesize(opts thlgrOptions) (*thlgrMaps, error) {
 	rep := thlgrReport{
 		OutDir:           opts.OutDir,
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{w, h},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -382,6 +384,9 @@ func thlgrSynthesize(opts thlgrOptions) (*thlgrMaps, error) {
 		MeanHeight:       sumHeight * invTotal,
 		MeanAO:           meanAO,
 		SeamlessEdgeDiff: seamDiff,
+	}
+	if w == h {
+		rep.Size = w
 	}
 
 	return &thlgrMaps{
@@ -848,13 +853,13 @@ func thlgrEvalAlien(u, v float64, repeat int, wear float64, hasTint bool, tintCo
 	}
 }
 
-func thlgrBuildNormalMap(height []float64, size int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+func thlgrBuildNormalMap(height []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sampleH := func(x, y int) float64 {
-		return height[thlgrMod(y, size)*size+thlgrMod(x, size)]
+		return height[thlgrMod(y, h)*w+thlgrMod(x, w)]
 	}
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sampleH(x-1, y-1)
 			t := sampleH(x, y-1)
 			tr := sampleH(x+1, y-1)
@@ -875,7 +880,7 @@ func thlgrBuildNormalMap(height []float64, size int, strength float64) *image.NR
 			ny *= invLen
 			nz *= invLen
 
-			off := (y*size + x) * 4
+			off := (y*w + x) * 4
 			img.Pix[off+0] = thlgrToU8(nx*0.5 + 0.5)
 			img.Pix[off+1] = thlgrToU8(ny*0.5 + 0.5)
 			img.Pix[off+2] = thlgrToU8(nz*0.5 + 0.5)
@@ -885,15 +890,15 @@ func thlgrBuildNormalMap(height []float64, size int, strength float64) *image.NR
 	return img
 }
 
-func thlgrBuildAOMap(height, cavity []float64, size int) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+func thlgrBuildAOMap(height, cavity []float64, w, h int) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sampleH := func(x, y int) float64 {
-		return height[thlgrMod(y, size)*size+thlgrMod(x, size)]
+		return height[thlgrMod(y, h)*w+thlgrMod(x, w)]
 	}
 
 	r1 := 1
 	r2 := 3
-	if size >= 256 {
+	if min(w, h) >= 256 {
 		r2 = 4
 	}
 	offsets := [8][2]int{
@@ -902,9 +907,9 @@ func thlgrBuildAOMap(height, cavity []float64, size int) (*image.NRGBA, float64)
 	}
 
 	var sumAO float64
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := height[idx]
 			var occ float64
 			for _, d := range offsets {
@@ -925,7 +930,7 @@ func thlgrBuildAOMap(height, cavity []float64, size int) (*image.NRGBA, float64)
 			img.Pix[off+3] = 255
 		}
 	}
-	return img, sumAO / float64(size*size)
+	return img, sumAO / float64(w*h)
 }
 
 func thlgrSeamlessEdgeDiff(img *image.NRGBA) float64 {

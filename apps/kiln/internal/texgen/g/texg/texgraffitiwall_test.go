@@ -165,7 +165,8 @@ func TestTexGraffitiWallDeterministicAndSeamless(t *testing.T) {
 	for _, style := range []string{"concrete", "brick", "subway"} {
 		maps, err := tgrfwSynthesize(tgrfwOptions{
 			Style:  style,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 2,
 			Wear:   0.35,
 			Seed:   9,
@@ -193,7 +194,8 @@ func TestTexGraffitiWallDeterministicAndSeamless(t *testing.T) {
 func TestTexGraffitiWallWearAndTintVariations(t *testing.T) {
 	lowWear, err := tgrfwSynthesize(tgrfwOptions{
 		Style:  "subway",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   0.0,
 		Seed:   21,
@@ -203,7 +205,8 @@ func TestTexGraffitiWallWearAndTintVariations(t *testing.T) {
 	}
 	highWear, err := tgrfwSynthesize(tgrfwOptions{
 		Style:  "subway",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Wear:   1.0,
 		Seed:   21,
@@ -223,7 +226,8 @@ func TestTexGraffitiWallWearAndTintVariations(t *testing.T) {
 
 	redTint, err := tgrfwSynthesize(tgrfwOptions{
 		Style:  "concrete",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "#FF2020",
 		Wear:   0.2,
@@ -234,7 +238,8 @@ func TestTexGraffitiWallWearAndTintVariations(t *testing.T) {
 	}
 	blueTint, err := tgrfwSynthesize(tgrfwOptions{
 		Style:  "concrete",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "#2040FF",
 		Wear:   0.2,

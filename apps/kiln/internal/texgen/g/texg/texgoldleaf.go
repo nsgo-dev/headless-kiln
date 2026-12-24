@@ -39,7 +39,8 @@ var TexgoldleafCommand = &clikit.Command{
 type tgldlOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -55,7 +56,8 @@ type tgldlResult struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -88,7 +90,6 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -98,7 +99,7 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
 	fs.StringVar(&style, "style", tgldlDefaultStyle, "gold-leaf gilding `style` ("+strings.Join(tgldlStyles, ", ")+")")
-	fs.IntVar(&size, "size", tgldlDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tgldlMinSize, tgldlMaxSize))
+	size := clikit.SizeVar(fs, tgldlDefaultSize, tgldlMinSize, tgldlMaxSize)
 	fs.IntVar(&repeat, "repeat", tgldlDefaultRepeat, fmt.Sprintf("tileable pattern `repeats` across each axis (%d..%d)", tgldlMinRepeat, tgldlMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional hex `#RRGGBB` color tint override for the gold foil")
 	fs.Float64Var(&wear, "wear", tgldlDefaultWear, fmt.Sprintf("rubbing, tarnish, and bole exposure `intensity` (%g..%g)", tgldlMinWear, tgldlMaxWear))
@@ -118,8 +119,8 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tgldlMinSize || size > tgldlMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tgldlMinSize, tgldlMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tgldlMinRepeat || repeat > tgldlMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tgldlMinRepeat, tgldlMaxRepeat, repeat)
@@ -138,7 +139,8 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tgldlOptions{
 			OutDir: outDir,
 			Style:  styleNorm,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tint,
 			Wear:   wear,
@@ -185,7 +187,7 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               aoPath,
 			Height:           heightPath,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -196,9 +198,12 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanHeight:       maps.MeanHeight,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				outDir, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -247,8 +252,8 @@ func tgldlWritePNG(path string, img image.Image) error {
 }
 
 func tgldlSynthesize(opts tgldlOptions) (*tgldlMaps, error) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintCol tgldlRGB
@@ -268,15 +273,15 @@ func tgldlSynthesize(opts tgldlOptions) (*tgldlMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var sumLuma, sumRough, sumHeight float64
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			var col tgldlRGB
 			var hVal, rough, aoBias float64
@@ -321,10 +326,10 @@ func tgldlSynthesize(opts tgldlOptions) (*tgldlMaps, error) {
 		normalStrength = 3.8
 	}
 
-	normalImg := tgldlHeightToNormal(heightBuf, n, normalStrength)
-	aoImg, meanAO := tgldlComputeAO(heightBuf, aoBiasBuf, n)
-	roughImg := tgldlScalarToGray(roughBuf, n)
-	heightImg := tgldlScalarToGray(heightBuf, n)
+	normalImg := tgldlHeightToNormal(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := tgldlComputeAO(heightBuf, aoBiasBuf, w, h)
+	roughImg := tgldlScalarToGray(roughBuf, w, h)
+	heightImg := tgldlScalarToGray(heightBuf, w, h)
 
 	invTotal := 1.0 / float64(total)
 	return &tgldlMaps{
@@ -593,24 +598,24 @@ func tgldlApplyTint(base, tint tgldlRGB) tgldlRGB {
 	return tgldlLerpRGB(base, tinted, 0.85)
 }
 
-func tgldlHeightToNormal(h []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+func tgldlHeightToNormal(hb []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// 3x3 periodic Sobel gradient for smooth, tileable tangent-space normals.
-			tl := h[ym*n+xm]
-			tc := h[ym*n+x]
-			tr := h[ym*n+xp]
-			ml := h[y*n+xm]
-			mr := h[y*n+xp]
-			bl := h[yp*n+xm]
-			bc := h[yp*n+x]
-			br := h[yp*n+xp]
+			tl := hb[ym*w+xm]
+			tc := hb[ym*w+x]
+			tr := hb[ym*w+xp]
+			ml := hb[y*w+xm]
+			mr := hb[y*w+xp]
+			bl := hb[yp*w+xm]
+			bc := hb[yp*w+x]
+			br := hb[yp*w+xp]
 
 			dx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			dy := (bl + 2*bc + br) - (tl + 2*tc + tr)
@@ -634,23 +639,23 @@ func tgldlHeightToNormal(h []float64, n int, strength float64) *image.NRGBA {
 	return img
 }
 
-func tgldlComputeAO(h, bias []float64, n int) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tgldlComputeAO(hb, bias []float64, w, h int) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	offsets := [][2]int{
 		{-1, 0}, {1, 0}, {0, -1}, {0, 1},
 		{-2, -2}, {2, -2}, {-2, 2}, {2, 2},
 		{-4, 0}, {4, 0}, {0, -4}, {0, 4},
 	}
 	var sum float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
-			hc := h[idx]
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			hc := hb[idx]
 			var occ float64
 			for _, off := range offsets {
-				sx := (x + off[0]%n + n) % n
-				sy := (y + off[1]%n + n) % n
-				diff := h[sy*n+sx] - hc
+				sx := (x + off[0]%w + w) % w
+				sy := (y + off[1]%h + h) % h
+				diff := hb[sy*w+sx] - hc
 				if diff > 0 {
 					occ += diff
 				}
@@ -662,14 +667,14 @@ func tgldlComputeAO(h, bias []float64, n int) (*image.NRGBA, float64) {
 			img.SetNRGBA(x, y, color.NRGBA{R: v8, G: v8, B: v8, A: 255})
 		}
 	}
-	return img, sum / float64(n*n)
+	return img, sum / float64(w*h)
 }
 
-func tgldlScalarToGray(buf []float64, n int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			v8 := tgldlToByte(buf[y*n+x])
+func tgldlScalarToGray(buf []float64, w, h int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			v8 := tgldlToByte(buf[y*w+x])
 			img.SetNRGBA(x, y, color.NRGBA{R: v8, G: v8, B: v8, A: 255})
 		}
 	}

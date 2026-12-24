@@ -19,7 +19,8 @@ func TestTexHerringboneStylesAndMetrics(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			maps, err := thrrgSynthesize(thrrgConfig{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: 3,
 				Seed:   42,
 			})
@@ -114,7 +115,8 @@ func TestTexHerringboneDeterminismSeedAndTint(t *testing.T) {
 
 	cfg := thrrgConfig{
 		Style:   "parquet",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  4,
 		Wear:    0.30,
 		WearSet: true,

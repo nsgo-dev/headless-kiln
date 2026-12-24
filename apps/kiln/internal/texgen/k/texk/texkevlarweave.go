@@ -43,7 +43,8 @@ type tkvlwResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -57,7 +58,8 @@ type tkvlwResult struct {
 }
 
 type tkvlwOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -107,7 +109,6 @@ func tkvlwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -117,7 +118,7 @@ func tkvlwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output `directory` or file prefix for 5-map PBR PNG output (required)")
 	fs.StringVar(&style, "style", "ballistic", "tactical fabric weave `style` ("+strings.Join(tkvlwStyles, ", ")+")")
-	fs.IntVar(&size, "size", tkvlwDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tkvlwMinSize, tkvlwMaxSize))
+	size := clikit.SizeVar(fs, tkvlwDefaultSize, tkvlwMinSize, tkvlwMaxSize)
 	fs.IntVar(&repeat, "repeat", tkvlwDefaultRepeat, fmt.Sprintf("periodic weave pattern `repeats` per tile (%d..%d)", tkvlwMinRepeat, tkvlwMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional hex color `override` (#RRGGBB) for primary fabric fibers")
 	fs.Float64Var(&wear, "wear", tkvlwDefaultWear, fmt.Sprintf("tactical scuffing, crest abrasion, and dust `intensity` (%g..%g)", tkvlwMinWear, tkvlwMaxWear))
@@ -138,8 +139,8 @@ func tkvlwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tkvlwStyles, ", "), style)
 		}
 
-		if size < tkvlwMinSize || size > tkvlwMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tkvlwMinSize, tkvlwMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tkvlwMinRepeat || repeat > tkvlwMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tkvlwMinRepeat, tkvlwMaxRepeat, repeat)
@@ -154,7 +155,8 @@ func tkvlwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tkvlwOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   normTint,
@@ -189,7 +191,7 @@ func tkvlwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -201,13 +203,16 @@ func tkvlwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanHeight:       maps.MeanHeight,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			tintLabel := opts.Tint
 			if tintLabel == "" {
 				tintLabel = "default"
 			}
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, tintLabel, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -356,8 +361,8 @@ func tkvlwResolvePaths(outPrefix string) tkvlwOutputPaths {
 }
 
 func tkvlwSynthesize(opts tkvlwOptions) tkvlwMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	_, pal, err := tkvlwResolvePalette(opts.Style, opts.Tint)
 	if err != nil {
@@ -378,11 +383,11 @@ func tkvlwSynthesize(opts tkvlwOptions) tkvlwMaps {
 		tkvlwSynthesizeBallistic(opts, pal, heights, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	normalStrength := 3.4
 	switch opts.Style {
@@ -391,15 +396,20 @@ func tkvlwSynthesize(opts tkvlwOptions) tkvlwMaps {
 	case "ripstop":
 		normalStrength = 3.2
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := normalStrength * (float64(w) / 512.0)
+	if gradScaleX < 0.85 {
+		gradScaleX = 0.85
+	}
+	gradScaleY := normalStrength * (float64(h) / 512.0)
+	if gradScaleY < 0.85 {
+		gradScaleY = 0.85
 	}
 
 	var sumLuma, sumRough, sumAO, sumHeight float64
 
 	// Compute toroidal AO radius proportional to resolution.
-	aoRadius := n / 64
+	aoRadius := min(w, h) / 64
 	if aoRadius < 1 {
 		aoRadius = 1
 	}
@@ -407,27 +417,27 @@ func tkvlwSynthesize(opts tkvlwOptions) tkvlwMaps {
 		aoRadius = 6
 	}
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		row := y * n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 			idx := row + x
 
 			// 3x3 toroidal Sobel height gradient for crisp, seamless tangent-space normals.
-			hTL := heights[ym*n+xm]
-			hTC := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hML := heights[y*n+xm]
-			hMR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hBC := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hTL := heights[ym*w+xm]
+			hTC := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hML := heights[y*w+xm]
+			hMR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hBC := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2.0*hMR + hBR) - (hTL + 2.0*hML + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2.0*hBC + hBR) - (hTL + 2.0*hTC + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2.0*hMR + hBR) - (hTL + 2.0*hML + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2.0*hBC + hBR) - (hTL + 2.0*hTC + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -451,9 +461,9 @@ func tkvlwSynthesize(opts tkvlwOptions) tkvlwMaps {
 				{-aoRadius, 0}, {aoRadius, 0}, {0, -aoRadius}, {0, aoRadius},
 				{-aoRadius, -aoRadius}, {aoRadius, -aoRadius}, {-aoRadius, aoRadius}, {aoRadius, aoRadius},
 			} {
-				sx := (x + d[0] + n) % n
-				sy := (y + d[1] + n) % n
-				dh := heights[sy*n+sx] - hC
+				sx := (x + d[0] + w) % w
+				sy := (y + d[1] + h) % h
+				dh := heights[sy*w+sx] - hC
 				if dh > 0 {
 					occ += dh
 				}
@@ -500,7 +510,7 @@ func tkvlwSynthesize(opts tkvlwOptions) tkvlwMaps {
 
 // tkvlwSynthesizeBallistic generates a dense matte-black 2x2 basket-weave ballistic Cordura/Kevlar body-armor fabric.
 func tkvlwSynthesizeBallistic(opts tkvlwOptions, pal tkvlwPalette, heights []float64, albedo []tkvlwRGB, rough, cavity []float64) {
-	n := opts.Size
+	w, hgt := opts.Width, opts.Height
 	// Each repeat holds one full 2x2 basket-weave macro-tile (2x2 basket blocks = 4x4 individual yarns).
 	macroCells := opts.Repeat
 	strands := macroCells * 2 // number of 2x2 basket blocks per axis (even for periodic parity)
@@ -508,11 +518,11 @@ func tkvlwSynthesizeBallistic(opts tkvlwOptions, pal tkvlwPalette, heights []flo
 	wear := opts.Wear
 	seed := opts.Seed
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
+	for y := 0; y < hgt; y++ {
+		v := float64(y) / float64(hgt)
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
 			idx := row + x
 
 			// Subtle organic tension distortion (strictly periodic on torus).
@@ -652,18 +662,18 @@ func tkvlwBasketBundleProfile(across, along float64, isOver bool) (float64, floa
 
 // tkvlwSynthesizeAramid generates a golden-amber and dark-carbon hybrid 2x2 twill aramid aerospace composite cloth.
 func tkvlwSynthesizeAramid(opts tkvlwOptions, pal tkvlwPalette, heights []float64, albedo []tkvlwRGB, rough, cavity []float64) {
-	n := opts.Size
+	w, hgt := opts.Width, opts.Height
 	// 2x2 twill period is 4 yarns per axis per repeat.
 	yarns := opts.Repeat * 4
 
 	wear := opts.Wear
 	seed := opts.Seed
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
+	for y := 0; y < hgt; y++ {
+		v := float64(y) / float64(hgt)
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
 			idx := row + x
 
 			// Very tight aerospace composite alignment with minimal periodic fiber wander.
@@ -806,7 +816,7 @@ func tkvlwTwillTowProfile(across, along float64, isOver bool) (float64, float64,
 // tkvlwSynthesizeRipstop generates rugged olive-drab military ripstop nylon fabric with fine plain weave
 // reinforced by a crisp raised square grid of thicker ripstop threads.
 func tkvlwSynthesizeRipstop(opts tkvlwOptions, pal tkvlwPalette, heights []float64, albedo []tkvlwRGB, rough, cavity []float64) {
-	n := opts.Size
+	w, hgt := opts.Width, opts.Height
 	// Ripstop reinforcement grid repeats `opts.Repeat` times per tile; fine plain weave is 8x finer.
 	gridCells := opts.Repeat
 	fineCells := gridCells * 8
@@ -814,11 +824,11 @@ func tkvlwSynthesizeRipstop(opts tkvlwOptions, pal tkvlwPalette, heights []float
 	wear := opts.Wear
 	seed := opts.Seed
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
+	for y := 0; y < hgt; y++ {
+		v := float64(y) / float64(hgt)
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
 			idx := row + x
 
 			// Subtle fabric tension wave (strictly periodic).

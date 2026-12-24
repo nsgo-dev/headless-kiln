@@ -44,7 +44,8 @@ type tknrlResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -58,7 +59,8 @@ type tknrlResult struct {
 }
 
 type tknrlOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -105,7 +107,6 @@ func tknrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -115,7 +116,7 @@ func tknrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG output (required)")
 	fs.StringVar(&style, "style", "diamond", "machined knurling pattern `style` ("+strings.Join(tknrlStyles, ", ")+")")
-	fs.IntVar(&size, "size", tknrlDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tknrlMinSize, tknrlMaxSize))
+	size := clikit.SizeVar(fs, tknrlDefaultSize, tknrlMinSize, tknrlMaxSize)
 	fs.IntVar(&repeat, "repeat", tknrlDefaultRepeat, fmt.Sprintf("periodic knurling pitch `repeats` per tile (%d..%d)", tknrlMinRepeat, tknrlMaxRepeat))
 	fs.StringVar(&tint, "tint", "steel", "metal alloy finish `tint` ("+strings.Join(tknrlTints, ", ")+", or #RRGGBB)")
 	fs.Float64Var(&wear, "wear", tknrlDefaultWear, fmt.Sprintf("peak burnishing, edge wear, and oiled crevice grime `intensity` (%g..%g)", tknrlMinWear, tknrlMaxWear))
@@ -136,8 +137,8 @@ func tknrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tknrlStyles, ", "), style)
 		}
 
-		if size < tknrlMinSize || size > tknrlMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tknrlMinSize, tknrlMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tknrlMinRepeat || repeat > tknrlMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tknrlMinRepeat, tknrlMaxRepeat, repeat)
@@ -162,7 +163,8 @@ func tknrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tknrlOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   normTint,
@@ -197,7 +199,7 @@ func tknrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -209,9 +211,12 @@ func tknrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanHeight:       maps.MeanHeight,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -358,8 +363,8 @@ func tknrlResolvePaths(outPrefix string) tknrlOutputPaths {
 }
 
 func tknrlSynthesize(opts tknrlOptions) tknrlMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	_, pal, err := tknrlResolveTint(opts.Tint)
 	if err != nil {
@@ -380,11 +385,11 @@ func tknrlSynthesize(opts tknrlOptions) tknrlMaps {
 		tknrlSynthesizeDiamond(opts, pal, heights, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	normalStrength := 3.6
 	switch opts.Style {
@@ -393,34 +398,39 @@ func tknrlSynthesize(opts tknrlOptions) tknrlMaps {
 	case "annular":
 		normalStrength = 4.0
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := normalStrength * (float64(w) / 512.0)
+	if gradScaleX < 0.85 {
+		gradScaleX = 0.85
+	}
+	gradScaleY := normalStrength * (float64(h) / 512.0)
+	if gradScaleY < 0.85 {
+		gradScaleY = 0.85
 	}
 
 	var sumLuma, sumRough, sumAO, sumHeight float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic 3x3 Sobel finite differences for strictly seamless normal map.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -489,8 +499,9 @@ func tknrlSynthesizeDiamond(
 	albedoBuf []tknrlRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, hgt := opts.Width, opts.Height
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(hgt)
 	rep := float64(opts.Repeat)
 	wear := opts.Wear
 	seed := opts.Seed
@@ -503,12 +514,12 @@ func tknrlSynthesizeDiamond(
 	}
 	chatterFreq := opts.Repeat * 2
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < hgt; y++ {
+		v := (float64(y) + 0.5) * invH
 		latheStrip := tknrlPeriodicNoise1D(v, latheFreq, seed^0x1357)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			// 45-degree diagonal periodic coordinates.
 			d1 := (u + v) * rep
@@ -575,8 +586,9 @@ func tknrlSynthesizeStraight(
 	albedoBuf []tknrlRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, hgt := opts.Width, opts.Height
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(hgt)
 	rep := float64(opts.Repeat)
 	wear := opts.Wear
 	seed := opts.Seed
@@ -587,14 +599,14 @@ func tknrlSynthesizeStraight(
 		turnFreq = 32
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < hgt; y++ {
+		v := (float64(y) + 0.5) * invH
 		// Fine circumferential lathe turning striations perpendicular to the straight flutes.
 		turnLine := tknrlPeriodicNoise1D(v, turnFreq, seed^0x3141)
 		macroTurn := tknrlPeriodicNoise1D(v, opts.Repeat, seed^0x2718)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			// Parallel vertical fluted V-ridges along u.
 			tri := tknrlTriWave(u * rep)
@@ -647,8 +659,9 @@ func tknrlSynthesizeAnnular(
 	albedoBuf []tknrlRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
-	invN := 1.0 / float64(n)
+	w, hgt := opts.Width, opts.Height
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(hgt)
 	rep := float64(opts.Repeat)
 	wear := opts.Wear
 	seed := opts.Seed
@@ -664,16 +677,16 @@ func tknrlSynthesizeAnnular(
 		beadFreq = 32
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < hgt; y++ {
+		v := (float64(y) + 0.5) * invH
 		// Annular groove profile in v: wide checkered band with crisp chamfered ring channel.
 		annTri := tknrlTriWave(v * annularRep)
 		annGroove := tknrlSmoothstep(0.04, 0.14, annTri)
 		annRim := tknrlSmoothstep(0.06, 0.14, annTri) * (1.0 - tknrlSmoothstep(0.14, 0.22, annTri))
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			// Cross-hatched checkering: flat diamond islands separated by recessed channels.
 			d1 := (u + v) * rep

@@ -38,7 +38,8 @@ var TexgranitepolishCommand = &clikit.Command{
 type tgrnpOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -52,7 +53,8 @@ type tgrnpReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -76,7 +78,8 @@ type tgrnpRGB struct {
 }
 
 type tgrnpMaps struct {
-	size      int
+	width     int
+	height    int
 	albedo    *image.NRGBA
 	normal    *image.NRGBA
 	roughness *image.NRGBA
@@ -98,7 +101,6 @@ func tgrnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -108,7 +110,7 @@ func tgrnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for polished granite PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tgrnpDefaultStyle, "polished granite `style` ("+strings.Join(tgrnpValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tgrnpDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tgrnpMinSize, tgrnpMaxSize))
+	size := clikit.SizeVar(fs, tgrnpDefaultSize, tgrnpMinSize, tgrnpMaxSize)
 	fs.IntVar(&repeat, "repeat", tgrnpDefaultRepeat, fmt.Sprintf("crystal pattern tile `repeat` frequency (%d..%d)", tgrnpMinRepeat, tgrnpMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional base stone `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tgrnpDefaultWear, fmt.Sprintf("surface polish wear, micro-scratches, and pitting `intensity` (%g..%g)", tgrnpMinWear, tgrnpMaxWear))
@@ -128,8 +130,8 @@ func tgrnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tgrnpMinSize || size > tgrnpMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tgrnpMinSize, tgrnpMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tgrnpMinRepeat || repeat > tgrnpMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tgrnpMinRepeat, tgrnpMaxRepeat, repeat)
@@ -147,7 +149,8 @@ func tgrnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tgrnpOptions{
 			OutDir: outDir,
 			Style:  parsedStyle,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tint,
 			Wear:   wear,
@@ -165,7 +168,7 @@ func tgrnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -274,8 +277,8 @@ func tgrnpSynthesize(opts tgrnpOptions) (*tgrnpMaps, error) {
 		hasTint = true
 	}
 
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 	seed := tgrnpMix64(uint64(opts.Seed) ^ 0x9E3779B97F4A7C15)
 
 	albedoBuf := make([]tgrnpRGB, total)
@@ -292,16 +295,17 @@ func tgrnpSynthesize(opts tgrnpOptions) (*tgrnpMaps, error) {
 	warpP := rep * 4
 	macroP := rep * 2
 
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	wear := tgrnpClamp01(opts.Wear)
 
 	var sumLuma, sumLumaSq, sumRough, sumAO, sumHeight float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		rowOff := y * n
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		rowOff := y * w
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			idx := rowOff + x
 
 			// Subtle periodic domain warp for natural interlocking igneous crystal boundaries.
@@ -405,39 +409,39 @@ func tgrnpSynthesize(opts tgrnpOptions) (*tgrnpMaps, error) {
 	}
 
 	// Build final images, deriving seamless periodic normal and cavity AO from heightBuf.
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.6 + 1.2*wear
 	aoTotal := 0.0
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		ym2 := (y - 2 + n) % n
-		yp2 := (y + 2) % n
-		rowOff := y * n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		ym2 := (y - 2 + h) % h
+		yp2 := (y + 2) % h
+		rowOff := y * w
 
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			xm2 := (x - 2 + n) % n
-			xp2 := (x + 2) % n
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			xm2 := (x - 2 + w) % w
+			xp2 := (x + 2) % w
 			idx := rowOff + x
 
 			// Periodic Scharr gradient for crisp, artifact-free tangent-space normals.
-			hTL := heightBuf[ym*n+xm]
-			hT := heightBuf[ym*n+x]
-			hTR := heightBuf[ym*n+xp]
+			hTL := heightBuf[ym*w+xm]
+			hT := heightBuf[ym*w+x]
+			hTR := heightBuf[ym*w+xp]
 			hL := heightBuf[rowOff+xm]
 			hC := heightBuf[idx]
 			hR := heightBuf[rowOff+xp]
-			hBL := heightBuf[yp*n+xm]
-			hB := heightBuf[yp*n+x]
-			hBR := heightBuf[yp*n+xp]
+			hBL := heightBuf[yp*w+xm]
+			hB := heightBuf[yp*w+x]
+			hBR := heightBuf[yp*w+xp]
 
 			gx := ((3*hTR + 10*hR + 3*hBR) - (3*hTL + 10*hL + 3*hBL)) / 32.0
 			gy := ((3*hBL + 10*hB + 3*hBR) - (3*hTL + 10*hT + 3*hTR)) / 32.0
@@ -452,7 +456,7 @@ func tgrnpSynthesize(opts tgrnpOptions) (*tgrnpMaps, error) {
 			nz *= invLen
 
 			// Subtle periodic cavity AO from local neighborhood height average.
-			localMean := (hT + hB + hL + hR + heightBuf[ym2*n+x] + heightBuf[yp2*n+x] + heightBuf[rowOff+xm2] + heightBuf[rowOff+xp2]) * 0.125
+			localMean := (hT + hB + hL + hR + heightBuf[ym2*w+x] + heightBuf[yp2*w+x] + heightBuf[rowOff+xm2] + heightBuf[rowOff+xp2]) * 0.125
 			cavity := math.Max(0.0, localMean-hC)
 			aoVal := tgrnpClamp(aoBuf[idx]-cavity*2.2, 0.25, 1.0)
 			aoTotal += aoVal
@@ -495,7 +499,7 @@ func tgrnpSynthesize(opts tgrnpOptions) (*tgrnpMaps, error) {
 	seamDiff := tgrnpSeamlessEdgeDiff(albedoImg)
 
 	report := tgrnpReport{
-		Size:             opts.Size,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -508,9 +512,13 @@ func tgrnpSynthesize(opts tgrnpOptions) (*tgrnpMaps, error) {
 		MeanHeight:       tgrnpRound4(sumHeight * invTotal),
 		SeamlessEdgeDiff: tgrnpRound4(seamDiff),
 	}
+	if w == h {
+		report.Size = w
+	}
 
 	return &tgrnpMaps{
-		size:      n,
+		width:     w,
+		height:    h,
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,

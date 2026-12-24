@@ -128,7 +128,8 @@ func TestTexKevlarWeaveSeamlessTileability(t *testing.T) {
 	for _, style := range tkvlwStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tkvlwSynthesize(tkvlwOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "",
@@ -162,7 +163,8 @@ func TestTexKevlarWeaveSeamlessTileability(t *testing.T) {
 
 func TestTexKevlarWeaveDeterminismAndSeedVariation(t *testing.T) {
 	opts := tkvlwOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "ballistic",
 		Repeat: 4,
 		Tint:   "",
@@ -201,7 +203,7 @@ func TestTexKevlarWeaveDeterminismAndSeedVariation(t *testing.T) {
 
 func TestTexKevlarWeaveTintAndWearVariations(t *testing.T) {
 	// Default palettes: aramid should show warm golden dominance (R, G > B), ripstop should show olive green (G > B).
-	aramid := tkvlwSynthesize(tkvlwOptions{Size: 64, Style: "aramid", Repeat: 4, Wear: 0.1, Seed: 42})
+	aramid := tkvlwSynthesize(tkvlwOptions{Width: 64, Height: 64, Style: "aramid", Repeat: 4, Wear: 0.1, Seed: 42})
 	var aR, aG, aB float64
 	for i := 0; i < len(aramid.Albedo.Pix); i += 4 {
 		aR += float64(aramid.Albedo.Pix[i])
@@ -212,7 +214,7 @@ func TestTexKevlarWeaveTintAndWearVariations(t *testing.T) {
 		t.Fatalf("aramid default palette did not show golden-amber warmth: R=%.0f G=%.0f B=%.0f", aR, aG, aB)
 	}
 
-	ripstop := tkvlwSynthesize(tkvlwOptions{Size: 64, Style: "ripstop", Repeat: 4, Wear: 0.1, Seed: 42})
+	ripstop := tkvlwSynthesize(tkvlwOptions{Width: 64, Height: 64, Style: "ripstop", Repeat: 4, Wear: 0.1, Seed: 42})
 	var rR, rG, rB float64
 	for i := 0; i < len(ripstop.Albedo.Pix); i += 4 {
 		rR += float64(ripstop.Albedo.Pix[i])
@@ -225,7 +227,7 @@ func TestTexKevlarWeaveTintAndWearVariations(t *testing.T) {
 
 	// Hex tint override should visibly shift channel dominance across all styles.
 	for _, style := range tkvlwStyles {
-		tinted := tkvlwSynthesize(tkvlwOptions{Size: 64, Style: style, Repeat: 4, Tint: "#2255cc", Wear: 0.1, Seed: 42})
+		tinted := tkvlwSynthesize(tkvlwOptions{Width: 64, Height: 64, Style: style, Repeat: 4, Tint: "#2255cc", Wear: 0.1, Seed: 42})
 		var sumR, sumB float64
 		for i := 0; i < len(tinted.Albedo.Pix); i += 4 {
 			sumR += float64(tinted.Albedo.Pix[i])
@@ -237,14 +239,14 @@ func TestTexKevlarWeaveTintAndWearVariations(t *testing.T) {
 	}
 
 	// Wear should increase roughness on glossy aramid and lift scuff luminance on matte-black ballistic.
-	freshAramid := tkvlwSynthesize(tkvlwOptions{Size: 64, Style: "aramid", Repeat: 4, Wear: 0.0, Seed: 42})
-	wornAramid := tkvlwSynthesize(tkvlwOptions{Size: 64, Style: "aramid", Repeat: 4, Wear: 0.9, Seed: 42})
+	freshAramid := tkvlwSynthesize(tkvlwOptions{Width: 64, Height: 64, Style: "aramid", Repeat: 4, Wear: 0.0, Seed: 42})
+	wornAramid := tkvlwSynthesize(tkvlwOptions{Width: 64, Height: 64, Style: "aramid", Repeat: 4, Wear: 0.9, Seed: 42})
 	if wornAramid.MeanRoughness <= freshAramid.MeanRoughness+0.03 {
 		t.Fatalf("expected worn aramid roughness (%.4f) > fresh (%.4f)", wornAramid.MeanRoughness, freshAramid.MeanRoughness)
 	}
 
-	freshBallistic := tkvlwSynthesize(tkvlwOptions{Size: 64, Style: "ballistic", Repeat: 4, Wear: 0.0, Seed: 42})
-	wornBallistic := tkvlwSynthesize(tkvlwOptions{Size: 64, Style: "ballistic", Repeat: 4, Wear: 0.9, Seed: 42})
+	freshBallistic := tkvlwSynthesize(tkvlwOptions{Width: 64, Height: 64, Style: "ballistic", Repeat: 4, Wear: 0.0, Seed: 42})
+	wornBallistic := tkvlwSynthesize(tkvlwOptions{Width: 64, Height: 64, Style: "ballistic", Repeat: 4, Wear: 0.9, Seed: 42})
 	if wornBallistic.MeanLuminance <= freshBallistic.MeanLuminance+0.01 {
 		t.Fatalf("expected worn ballistic luminance (%.4f) > fresh (%.4f) from crest scuffing",
 			wornBallistic.MeanLuminance, freshBallistic.MeanLuminance)
