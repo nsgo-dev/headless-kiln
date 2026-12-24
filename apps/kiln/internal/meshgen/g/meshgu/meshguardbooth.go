@@ -42,7 +42,7 @@ const (
 
 var MeshguardboothCommand = &clikit.Command{
 	Name:    "meshguardbooth",
-	Summary: "Generate procedural guard booth, checkpoint, sentry box, tollbooth, and barrier gate GLBs (military, parking, sentry, toll, industrial, scifi)",
+	Summary: "Generate procedural guard booth, checkpoint, sentry box, tollbooth, barrier gate, and guard shack GLBs (military, parking, sentry, toll, industrial, scifi, modern, concrete-checkpoint, vintage)",
 	Define:  mgdbDefine,
 }
 
@@ -89,10 +89,11 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		finish   string
 		seed     int64
 		asJSON   bool
+		shack    mgrdsFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgdbPresetMilitary, "guard booth `preset`: military, parking, sentry, toll, industrial, or scifi")
+	fs.StringVar(&preset, "preset", mgdbPresetMilitary, "guard booth `preset`: military, parking, sentry, toll, industrial, or scifi, or modern, concrete-checkpoint or vintage for the modern security shack, sandbagged concrete military checkpoint and vintage gatehouse with a sliding pass window, which take -width, -depth, -height and -open, -finish aluminum, concrete, timber, steel or weathered, and default to their own cladding")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&gate, "gate", true, "include adjacent striped drop-arm barrier gate (defaults false for sentry unless set)")
 	fs.Float64Var(&gateOpen, "gate-open", 0, "barrier arm raise `fraction` in [0, 1]: 1 raises the arm fully and turns the lane signals to open")
@@ -100,6 +101,7 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&finish, "finish", "", "material `finish`: olive, white, wood, industrial, or scifi (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed` for subtle procedural variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	shack.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -111,8 +113,18 @@ func mgdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mgrdsPresets[preset]; ok {
+			return mgrdsRun(a, set, mgrdsArgs{preset: preset, finish: finish, lit: lit, seed: seed, out: outPath, asJSON: asJSON, flags: shack})
+		}
 		if !mgdbValidPreset(preset) {
-			return clikit.Usagef("-preset must be military, parking, sentry, toll, industrial, or scifi, got %q", preset)
+			return clikit.Usagef("-preset must be military, parking, sentry, toll, industrial, scifi, modern, concrete-checkpoint, or vintage, got %q", preset)
+		}
+		for _, name := range mgrdsOnly {
+			if set[name] {
+				return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+			}
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mgdbMinScale || scale > mgdbMaxScale {
