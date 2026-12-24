@@ -40,7 +40,7 @@ const (
 
 var MeshkilnCommand = &clikit.Command{
 	Name:    "meshkiln",
-	Summary: "Generate procedural pottery, brick oven, studio, anagama, and industrial rotary kiln GLBs",
+	Summary: "Generate procedural pottery, brick oven, studio, anagama, industrial rotary, brick beehive, tunnel anagama, and electric kiln GLBs",
 	Define:  mklnDefine,
 }
 
@@ -87,10 +87,11 @@ func mklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		finish  string
 		seed    int64
 		asJSON  bool
+		pottery mpklnFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mklnDefaultPreset, "kiln `preset`: beehive, bottle, studio, anagama, brickoven, or rotary")
+	fs.StringVar(&preset, "preset", mklnDefaultPreset, "kiln `preset`: beehive, bottle, studio, anagama, brickoven, or rotary, or brick-beehive, tunnel-anagama or electric for the brick bottle kiln, wood-fired tunnel kiln and electric studio kiln with interior shelves, which take -width, -depth, -height and -open 1 to open the door or lid, and default to their own size, a closed door and -lit false")
 	fs.Float64Var(&scale, "scale", mklnDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&glow, "lit", mklnDefaultGlow, "include glowing firemouth coals, embers, or burner glow")
 	fs.IntVar(&pots, "pots", mklnDefaultPots, "number of terracotta ceramic vessels or amphorae beside kiln (0..8)")
@@ -98,6 +99,7 @@ func mklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&finish, "finish", mklnDefaultFinish, "surface `finish`: brick, clay, stone, steel, or weathered")
 	fs.Int64Var(&seed, "seed", mklnDefaultSeed, "deterministic PRNG `seed` for pottery, ember, and masonry variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	pottery.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -109,10 +111,20 @@ func mklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mpklnPresets[preset]; ok {
+			return mpklnRun(a, set, mpklnArgs{preset: preset, lit: glow, seed: seed, out: outPath, asJSON: asJSON, flags: pottery})
+		}
 		switch preset {
 		case "beehive", "bottle", "studio", "anagama", "brickoven", "rotary":
 		default:
-			return clikit.Usagef("-preset must be beehive, bottle, studio, anagama, brickoven, or rotary, got %q", preset)
+			return clikit.Usagef("-preset must be beehive, bottle, studio, anagama, brickoven, rotary, brick-beehive, tunnel-anagama, or electric, got %q", preset)
+		}
+		for _, name := range mpklnOnly {
+			if set[name] {
+				return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+			}
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
