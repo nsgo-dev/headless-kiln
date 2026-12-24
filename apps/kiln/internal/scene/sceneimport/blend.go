@@ -1333,9 +1333,12 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 	normals := bi.cornerNormals(m)
 	m, normals, undisplaced := bi.displace(o, m, normals)
 	slots := bi.slots(o, m)
-	// The colour attribute a material draws as its base colour, the render one when it names none.
+	// The colour attribute a material draws as its base colour, the render one when it names none, or the render one of a mesh without materials, is COLOR_0, as Blender's exporter writes them.
 	var dc drawnCorners
 	dc.col, dc.colored = bi.vertexColor(slots)
+	if !dc.colored && !slices.ContainsFunc(slots, func(mt *blend.Material) bool { return mt != nil }) {
+		dc.colored = true
+	}
 	// Blender's exporter writes every UV map as a TEXCOORD set; kiln keeps the render one first, as TEXCOORD_0, which the materials are baked over, and the others follow in their order. A map without data, as one of a mesh without corners, is left out.
 	drawn := dc.of(m)
 	var uv [][2]float32
@@ -1347,6 +1350,15 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 		uvSets = drawn.uvs[1:]
 	}
 	col := drawn.col
+	// Blender's exporter writes the other colour attributes too, as COLOR_1 on, which a game's shaders read as masks; kiln writes them in the mesh's order, the render one first, each channel held to [0, 1] as Blender's normalised integers hold it. Where no material reads a colour, the builder gives them a white COLOR_0, as Blender's exporter does, so the materials draw as they do without it.
+	var extraCols []*blend.ColorAttribute
+	for i := range m.Colors {
+		if c := &m.Colors[i]; c != col {
+			extraCols = append(extraCols, c)
+		}
+	}
+	var colTable customTable
+	colRow := make([]float32, 0, 4*len(extraCols))
 	var uvTable customTable
 	uvRow := make([]float32, 0, 2*len(uvSets))
 	// The UV maps and colour that change over the frames simTargets bakes split vertices on their values at every frame, so each vertex takes one offset at each.
@@ -1367,6 +1379,7 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 		uv    [2]float32
 		uvs   int32
 		col   [4]float32
+		cols  int32
 		extra int32
 		keyN  int32
 		frame int32
@@ -1404,6 +1417,19 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 						uvRow = append(uvRow, set[c][0], 1-set[c][1])
 					}
 					kv.uvs = uvTable.id(uvRow)
+				}
+				if extraCols != nil {
+					colRow = colRow[:0]
+					for _, ec := range extraCols {
+						x := ec.Data[m.CornerVerts[c]]
+						if ec.Corner {
+							x = ec.Data[c]
+						}
+						for _, v := range x {
+							colRow = append(colRow, clamp32(v))
+						}
+					}
+					kv.cols = colTable.id(colRow)
 				}
 				if col != nil {
 					if col.Corner {
@@ -1471,6 +1497,15 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 		}
 		if col != nil {
 			im.col = append(im.col, [4]float64{float64(k.col[0]), float64(k.col[1]), float64(k.col[2]), float64(k.col[3])})
+		}
+		if extraCols != nil {
+			r := colTable.rows[k.cols]
+			for i := range extraCols {
+				if i == len(im.cols) {
+					im.cols = append(im.cols, make([][4]float64, 0, len(w.Keys)))
+				}
+				im.cols[i] = append(im.cols[i], [4]float64{float64(r[4*i]), float64(r[4*i+1]), float64(r[4*i+2]), float64(r[4*i+3])})
+			}
 		}
 		im.points = append(im.points, int(k.v))
 	}
