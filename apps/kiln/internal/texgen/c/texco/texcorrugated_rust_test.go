@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func TestTexCorrugatedRustAllStylesAndMetrics(t *testing.T) {
+func TestTexCorrugatedRustStylesAllStylesAndMetrics(t *testing.T) {
 	reports := make(map[string]tcrgrReport, len(tcrgrStyleNames))
 
 	for _, style := range tcrgrStyleNames {
@@ -89,18 +89,18 @@ func TestTexCorrugatedRustAllStylesAndMetrics(t *testing.T) {
 	}
 }
 
-func TestTexCorrugatedRustCLI5MapsAndJSON(t *testing.T) {
+func TestTexCorrugatedRustStylesCLI5MapsAndJSON(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "corrugated_rust")
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "corrugatedrust",
+		"gen", "tex", "corrugated", "-style", "rusted-iron",
 		"-o", outDir,
 		"-style", "shanty",
 		"-size", "64",
 		"-repeat", "3",
 		"-wear", "0.65",
-		"-tint", "#3A7D7C",
+		"-color", "#3A7D7C",
 		"-seed", "77",
 		"-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -157,7 +157,7 @@ func TestTexCorrugatedRustCLI5MapsAndJSON(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "corrugatedrust",
+		"gen", "tex", "corrugated", "-style", "rusted-iron",
 		"-o", textDir,
 		"-style", "barn",
 		"-size", "32",
@@ -172,7 +172,7 @@ func TestTexCorrugatedRustCLI5MapsAndJSON(t *testing.T) {
 	}
 }
 
-func TestTexCorrugatedRustDeterminismAndSeamless(t *testing.T) {
+func TestTexCorrugatedRustStylesDeterminismAndSeamless(t *testing.T) {
 	dirA := filepath.Join(t.TempDir(), "a")
 	dirB := filepath.Join(t.TempDir(), "b")
 	dirC := filepath.Join(t.TempDir(), "c")
@@ -248,7 +248,7 @@ func TestTexCorrugatedRustDeterminismAndSeamless(t *testing.T) {
 	}
 }
 
-func TestTexCorrugatedRustWearAndTintVariations(t *testing.T) {
+func TestTexCorrugatedRustStylesWearAndTintVariations(t *testing.T) {
 	lowWear, err := tcrgrSynthesize(tcrgrConfig{
 		Style:  "rust",
 		Size:   64,
@@ -311,23 +311,23 @@ func TestTexCorrugatedRustWearAndTintVariations(t *testing.T) {
 	}
 }
 
-func TestTexCorrugatedRustCLIUsageErrors(t *testing.T) {
+func TestTexCorrugatedRustStylesCLIUsageErrors(t *testing.T) {
 	tmp := t.TempDir()
 	cases := []struct {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"gen", "tex", "corrugatedrust"}},
-		{"extra positional", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "extra"}},
-		{"unknown style", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-style", "marble"}},
-		{"size too small", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-size", "16"}},
-		{"size too large", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-size", "8192"}},
-		{"repeat zero", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-wear", "1.2"}},
-		{"invalid tint", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-tint", "not-hex"}},
-		{"short tint", []string{"gen", "tex", "corrugatedrust", "-o", tmp, "-tint", "#12345"}},
+		{"missing out", []string{"gen", "tex", "corrugated", "-style", "rusted-iron"}},
+		{"extra positional", []string{"gen", "tex", "corrugated", "-style", "rusted-iron", "-o", tmp, "extra"}},
+		{"unknown style", []string{"gen", "tex", "corrugated", "-style", "rusted-iron", "-o", tmp, "-style", "marble"}},
+		{"size too small", []string{"gen", "tex", "corrugated", "-style", "rusted-iron", "-o", tmp, "-size", "16"}},
+		{"size too large", []string{"gen", "tex", "corrugated", "-style", "rusted-iron", "-o", tmp, "-size", "8192"}},
+		{"repeat zero", []string{"gen", "tex", "corrugated", "-style", "rusted-iron", "-o", tmp, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "corrugated", "-style", "rusted-iron", "-o", tmp, "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "corrugated", "-style", "rusted-iron", "-o", tmp, "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "corrugated", "-style", "rusted-iron", "-o", tmp, "-wear", "1.2"}},
+		{"invalid tint", []string{"gen", "tex", "corrugated", "-style", "rusted-iron", "-o", tmp, "-color", "not-hex"}},
+		{"short tint", []string{"gen", "tex", "corrugated", "-style", "rusted-iron", "-o", tmp, "-color", "#12345"}},
 	}
 
 	for _, tc := range cases {

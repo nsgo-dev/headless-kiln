@@ -124,26 +124,30 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		seams        int
 		colorHex     string
 		seed         int64
+		repeat       int
+		tint         string
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary corrugated metal PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output primary corrugated metal PNG `file`, or the directory or file prefix of a merged style's maps (required)")
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outMetallic, "out-metallic", "", "optional companion grayscale metallic map PNG `file`")
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion seamless grayscale heightmap PNG `file`")
-	fs.StringVar(&styleStr, "style", txcrDefaultStyle, "corrugated metal `style` (galvanized, container, rusted, painted)")
+	fs.StringVar(&styleStr, "style", txcrDefaultStyle, "corrugated metal `style` (galvanized, container, rusted, painted), or one that writes its albedo, normal, roughness, AO and height maps beside -o: galvanized-tin (zinc-spangled roofing with lap seams and screws), scrap-siding (dented rust-streaked scrap sheets), box-rib (enamelled trapezoidal warehouse cladding), rusted-iron (rusted sinusoidal sheets with bolted seams), shanty (flaking painted ribbed siding) or barn (aged zinc roofing)")
 	fs.StringVar(&modeStr, "mode", txcrDefaultMode, "primary output PBR channel `mode` (albedo, normal, roughness, metallic, ao, height)")
 	fs.IntVar(&width, "width", txcrDefaultSize, fmt.Sprintf("output texture `width` in pixels (%d..%d)", txcrMinDim, txcrMaxDim))
 	fs.IntVar(&height, "height", txcrDefaultSize, fmt.Sprintf("output texture `height` in pixels (%d..%d)", txcrMinDim, txcrMaxDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, txcrMinDim, txcrMaxDim)
 	fs.IntVar(&ribs, "ribs", txcrDefaultRibs, fmt.Sprintf("corrugated `ribs` across tile width (%d..%d)", txcrMinRibs, txcrMaxRibs))
 	fs.Float64Var(&depth, "depth", txcrDefaultDepth, fmt.Sprintf("corrugation profile relief `depth` (%g..%g)", txcrMinDepth, txcrMaxDepth))
-	fs.Float64Var(&wear, "wear", txcrDefaultWear, fmt.Sprintf("rust, paint chipping, dents, and grime `intensity` (%g..%g)", txcrMinWear, txcrMaxWear))
+	fs.Float64Var(&wear, "wear", txcrDefaultWear, fmt.Sprintf("rust, paint chipping, dents, and grime `intensity` (%g..%g; %g by default with rusted-iron, shanty and barn)", txcrMinWear, txcrMaxWear, tcrgrDefaultWear))
 	fs.IntVar(&seams, "seams", txcrDefaultSeams, fmt.Sprintf("horizontal sheet overlap `seams` per tile (%d..%d)", txcrMinSeams, txcrMaxSeams))
-	fs.StringVar(&colorHex, "color", "", "optional base paint or metal tint `#RRGGBB` hex color override")
-	fs.Int64Var(&seed, "seed", txcrDefaultSeed, "deterministic integer `seed` for spangle, rust, and weathering")
+	fs.StringVar(&colorHex, "color", "", "optional base paint or metal tint `#RRGGBB` hex color override (not with galvanized-tin, scrap-siding or box-rib, which take -tint)")
+	fs.IntVar(&repeat, "repeat", tcrgtDefaultRepeat, fmt.Sprintf("with the merged styles, corrugation tile `repeats` per edge (galvanized-tin, scrap-siding and box-rib %d..%d, rusted-iron, shanty and barn %d..%d)", tcrgtMinRepeat, tcrgtMaxRepeat, tcrgrMinRepeat, tcrgrMaxRepeat))
+	fs.StringVar(&tint, "tint", tcrgtDefaultTint, "with -style galvanized-tin, scrap-siding or box-rib, sheet metal or enamel `tint` ("+strings.Join(tcrgtTints, ", ")+")")
+	fs.Int64Var(&seed, "seed", txcrDefaultSeed, fmt.Sprintf("deterministic integer `seed` for spangle, rust, and weathering (%d by default with galvanized-tin, scrap-siding and box-rib)", tcrgtDefaultSeed))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -156,6 +160,28 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out = strings.TrimSpace(out)
 		if out == "" {
 			return clikit.Usagef("gen tex corrugated requires -o <output.png>")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		merged := txcrMergedArgs{
+			style: strings.ToLower(strings.TrimSpace(styleStr)), out: out, tint: tint, color: colorHex,
+			size: width, repeat: repeat, wear: wear, seed: seed, asJSON: asJSON,
+		}
+		_, tin := txcrTinStyles[merged.style]
+		_, rust := txcrRustStyles[merged.style]
+		if (tin || rust) && width != height {
+			return clikit.Usagef("-size takes one number, N, with -style %s, whose maps are square", merged.style)
+		}
+		if tin {
+			return tcrgtRun(a, set, merged)
+		}
+		if rust {
+			return tcrgrRun(a, set, merged)
+		}
+		for _, name := range []string{"repeat", "tint"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies to the styles of the merged corrugatedtin and corrugatedrust only", name)
+			}
 		}
 
 		style, err := txcrParseStyle(styleStr)
@@ -234,8 +260,30 @@ func txcrParseStyle(s string) (string, error) {
 	case "galvanized", "container", "rusted", "painted":
 		return strings.ToLower(strings.TrimSpace(s)), nil
 	default:
-		return "", fmt.Errorf("expected galvanized, container, rusted, or painted, got %q", s)
+		return "", fmt.Errorf("expected galvanized, container, rusted, painted, galvanized-tin, scrap-siding, box-rib, rusted-iron, shanty, or barn, got %q", s)
 	}
+}
+
+// txcrMergedArgs are the corrugated flags the styles of the merged kiln gen tex corrugatedtin and corrugatedrust read.
+type txcrMergedArgs struct {
+	style, out, tint, color string
+	size, repeat            int
+	wear                    float64
+	seed                    int64
+	asJSON                  bool
+}
+
+// txcrOwnOnly are the corrugated flags that only its own styles read: the merged styles write their maps beside -o, square, -size N on a side.
+var txcrOwnOnly = []string{"mode", "width", "height", "ribs", "depth", "seams", "out-normal", "out-roughness", "out-metallic", "out-ao", "out-height"}
+
+// txcrRejectOwn fails when a flag the merged -style style cannot honour is set: one of txcrOwnOnly or of also.
+func txcrRejectOwn(set map[string]bool, style string, also ...string) error {
+	for _, name := range append(append([]string{}, txcrOwnOnly...), also...) {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, style)
+		}
+	}
+	return nil
 }
 
 func txcrParseMode(s string) (string, error) {

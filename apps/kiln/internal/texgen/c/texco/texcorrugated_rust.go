@@ -1,7 +1,6 @@
 package texco
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -34,11 +33,8 @@ var tcrgrStyleNames = []string{
 	"barn",
 }
 
-var TexcorrugatedrustCommand = &clikit.Command{
-	Name:    "texcorrugatedrust",
-	Summary: "Synthesize seamless procedural rusted corrugated iron, flaking shanty cladding, and weathered galvanized barn tin PBR textures",
-	Define:  tcrgrDefine,
-}
+// txcrRustStyles maps the -style values of gen tex corrugated that draw what kiln gen tex corrugatedrust drew, before it was merged into corrugated, to that command's -style values.
+var txcrRustStyles = map[string]string{"rusted-iron": "rust", "shanty": "shanty", "barn": "barn"}
 
 type tcrgrConfig struct {
 	Style  string
@@ -92,80 +88,65 @@ type tcrgrMaps struct {
 	report    tcrgrReport
 }
 
-func tcrgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		out    string
-		style  string
-		size   int
-		repeat int
-		tint   string
-		wear   float64
-		seed   int64
-		asJSON bool
-	)
-
-	fs.StringVar(&out, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
-	fs.StringVar(&style, "style", tcrgrDefaultStyle, "corrugated weathered metal `style` ("+strings.Join(tcrgrStyleNames, ", ")+")")
-	fs.IntVar(&size, "size", tcrgrDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrgrMinSize, tcrgrMaxSize))
-	fs.IntVar(&repeat, "repeat", tcrgrDefaultRepeat, fmt.Sprintf("corrugation tile `repeat` density across the sheet (%d..%d)", tcrgrMinRepeat, tcrgrMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional base metal or paint `#RRGGBB` hex color override")
-	fs.Float64Var(&wear, "wear", tcrgrDefaultWear, fmt.Sprintf("corrosion, flaking, oxidation, and denting `intensity` (%g..%g)", tcrgrMinWear, tcrgrMaxWear))
-	fs.Int64Var(&seed, "seed", tcrgrDefaultSeed, "deterministic integer `seed` for corrosion, spangle, and weathering")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex corrugatedrust takes no positional arguments, got %d", len(args))
-		}
-		out = strings.TrimSpace(out)
-		if out == "" {
-			return clikit.Usagef("gen tex corrugatedrust requires -o <directory>")
-		}
-		parsedStyle, err := tcrgrParseStyle(style)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if err := tcrgrCheckIntRange("size", size, tcrgrMinSize, tcrgrMaxSize); err != nil {
-			return err
-		}
-		if err := tcrgrCheckIntRange("repeat", repeat, tcrgrMinRepeat, tcrgrMaxRepeat); err != nil {
-			return err
-		}
-		if err := tcrgrCheckFloatRange("wear", wear, tcrgrMinWear, tcrgrMaxWear); err != nil {
-			return err
-		}
-		tint = strings.TrimSpace(tint)
-		if tint != "" {
-			if _, err := tcrgrParseHexColor(tint); err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-		}
-
-		cfg := tcrgrConfig{
-			Style:  parsedStyle,
-			Size:   size,
-			Repeat: repeat,
-			Tint:   tint,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		report, err := tcrgrGenerateFiles(out, cfg)
-		if err != nil {
-			return err
-		}
-
-		doc := tcrgrResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcorrugatedrust"},
-			tcrgrReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, rust=%.4f, seam=%.4f)\n",
-				report.Out, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
-				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.RustFraction, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tcrgrRun draws the -style values in txcrRustStyles, the generator kiln gen tex corrugatedrust ran before it was merged into corrugated: its -tint is -color, and -repeat, -wear and -seed take its defaults when unset.
+func tcrgrRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
+	if err := txcrRejectOwn(set, v.style, "tint"); err != nil {
+		return err
 	}
+	out, size, repeat, tint, wear, seed, asJSON := v.out, v.size, v.repeat, v.color, v.wear, v.seed, v.asJSON
+	if !set["repeat"] {
+		repeat = tcrgrDefaultRepeat
+	}
+	if !set["wear"] {
+		wear = tcrgrDefaultWear
+	}
+	if !set["seed"] {
+		seed = tcrgrDefaultSeed
+	}
+	parsedStyle, err := tcrgrParseStyle(txcrRustStyles[v.style])
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
+	}
+	if err := tcrgrCheckIntRange("size", size, tcrgrMinSize, tcrgrMaxSize); err != nil {
+		return err
+	}
+	if err := tcrgrCheckIntRange("repeat", repeat, tcrgrMinRepeat, tcrgrMaxRepeat); err != nil {
+		return err
+	}
+	if err := tcrgrCheckFloatRange("wear", wear, tcrgrMinWear, tcrgrMaxWear); err != nil {
+		return err
+	}
+	tint = strings.TrimSpace(tint)
+	if tint != "" {
+		if _, err := tcrgrParseHexColor(tint); err != nil {
+			return clikit.Usagef("-color: %v", err)
+		}
+	}
+
+	cfg := tcrgrConfig{
+		Style:  parsedStyle,
+		Size:   size,
+		Repeat: repeat,
+		Tint:   tint,
+		Wear:   wear,
+		Seed:   seed,
+	}
+
+	report, err := tcrgrGenerateFiles(out, cfg)
+	if err != nil {
+		return err
+	}
+
+	doc := tcrgrResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcorrugated"},
+		tcrgrReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, rust=%.4f, seam=%.4f)\n",
+			report.Out, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+			report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.RustFraction, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tcrgrParseStyle(s string) (string, error) {
