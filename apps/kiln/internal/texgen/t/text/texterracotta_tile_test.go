@@ -19,7 +19,8 @@ func TestTexTerracottaTileStylesAndMetrics(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			maps, err := ttrctxSynthesize(ttrctxConfig{
 				Style:  style,
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Repeat: 4,
 				Seed:   42,
 			})
@@ -127,7 +128,8 @@ func TestTexTerracottaTileDeterminismSeedWearAndTint(t *testing.T) {
 
 	cfg := ttrctxConfig{
 		Style:   "saltillo",
-		Size:    64,
+		Width:   64,
+		Height:  64,
 		Repeat:  4,
 		Wear:    0.20,
 		WearSet: true,

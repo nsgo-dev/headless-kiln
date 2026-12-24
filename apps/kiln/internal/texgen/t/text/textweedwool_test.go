@@ -144,7 +144,8 @@ func TestTexTweedWoolExactToroidalPeriodicity(t *testing.T) {
 	for _, style := range []ttwdwStyle{ttwdwStyleHerringbone, ttwdwStyleHoundstooth, ttwdwStyleTartan} {
 		for _, rep := range []int{1, 2, 4} {
 			opts := ttwdwOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: rep,
 				Wear:   0.3,

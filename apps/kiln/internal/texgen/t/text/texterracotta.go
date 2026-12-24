@@ -54,7 +54,8 @@ type ttrctResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Style            string  `json:"style"`
 	Tint             string  `json:"tint"`
@@ -67,7 +68,8 @@ type ttrctResult struct {
 }
 
 type ttrctOptions struct {
-	Size      int
+	Width     int
+	Height    int
 	Repeat    int
 	Style     string
 	Tint      string
@@ -115,7 +117,6 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -125,7 +126,8 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG output, the directory or .png file prefix with mexican-saltillo, tomette and quarry (required)")
 	fs.StringVar(&style, "style", ttrctDefaultStyle, "terracotta tile `style` ("+strings.Join(ttrctStyles, ", ")+"), or mexican-saltillo (Mexican Saltillo pavers), tomette (Provençal hexagonal tomettes) or quarry (weathered courtyard quarry tiles)")
-	fs.IntVar(&size, "size", ttrctDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d; %d..%d with mexican-saltillo, tomette and quarry)", ttrctMinSize, ttrctMaxSize, ttrctxMinSize, ttrctxMaxSize))
+	size := clikit.SizeVar(fs, ttrctDefaultSize, ttrctMinSize, ttrctMaxSize)
+	fs.Lookup("size").Usage = fmt.Sprintf("output size `N|WxH` in pixels, each side %d..%d (%d..%d with mexican-saltillo, tomette and quarry)", ttrctMinSize, ttrctMaxSize, ttrctxMinSize, ttrctxMaxSize)
 	fs.IntVar(&repeat, "repeat", ttrctDefaultRepeat, fmt.Sprintf("tile pattern `repeats` per axis (%d..%d)", ttrctMinRepeat, ttrctMaxRepeat))
 	fs.StringVar(&tint, "tint", ttrctDefaultTint, "clay base `tint` ("+strings.Join(ttrctNamedTintOrder, ", ")+" or #RRGGBB; with mexican-saltillo, tomette and quarry only #RRGGBB, unset by default)")
 	fs.Float64Var(&wear, "wear", ttrctDefaultWear, "surface `wear`, efflorescence, and chipped edge patina (0..1; the style's own default with mexican-saltillo, tomette and quarry)")
@@ -151,8 +153,8 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, %s, got %q", strings.Join(ttrctStyles, ", "), strings.Join(ttrctTileNames, ", "), style)
 		}
 
-		if size < ttrctMinSize || size > ttrctMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", ttrctMinSize, ttrctMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < ttrctMinRepeat || repeat > ttrctMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", ttrctMinRepeat, ttrctMaxRepeat, repeat)
@@ -168,7 +170,8 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := ttrctOptions{
-			Size:      size,
+			Width:     size.W,
+			Height:    size.H,
 			Repeat:    repeat,
 			Style:     style,
 			Tint:      tintNorm,
@@ -204,7 +207,7 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Style:            opts.Style,
 			Tint:             opts.Tint,
@@ -215,9 +218,12 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           ttrctRound4(maps.MeanAO),
 			SeamlessEdgeDiff: ttrctRound4(maps.SeamlessEdgeDiff),
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				doc.MeanLuminance, doc.MeanRoughness, doc.MeanAO, doc.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -280,8 +286,8 @@ func ttrctResolveTint(raw string) (string, ttrctRGB, error) {
 }
 
 func ttrctSynthesize(opts ttrctOptions) ttrctMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]ttrctRGB, total)
@@ -344,11 +350,11 @@ func ttrctSynthesize(opts ttrctOptions) ttrctMaps {
 		pitFreq = 24
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
+			idx := y*w + x
 
 			var sample ttrctCellSample
 			switch opts.Style {
@@ -497,11 +503,11 @@ func ttrctSynthesize(opts ttrctOptions) ttrctMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	normalStrength := 3.0
 	switch opts.Style {
@@ -512,34 +518,33 @@ func ttrctSynthesize(opts ttrctOptions) ttrctMaps {
 	case "hex":
 		normalStrength = 3.4
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.8 {
-		gradScale = 0.8
-	}
+	// Each axis spans one tile, so its slope scales with its own side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.8)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.8)
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Strictly periodic Sobel gradient for seamless normal map.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy

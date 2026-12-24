@@ -54,7 +54,7 @@ func TestTexTatamiWeaveAllStylesAndMaps(t *testing.T) {
 			code := Run([]string{
 				"gen", "tex", "tatami", "-style", "weave-fresh",
 				"-o", outDir,
-				"-style", "weave-"+tc.name,
+				"-style", "weave-" + tc.name,
 				"-size", "64",
 				"-repeat", "2",
 				"-wear", "0.25",
@@ -146,7 +146,8 @@ func TestTexTatamiWeaveToroidalPeriodicity(t *testing.T) {
 	for _, style := range []tttmwStyle{tttmwStyleFresh, tttmwStyleAged, tttmwStyleRyukyu} {
 		for _, repeat := range []int{1, 2, 3} {
 			opts := tttmwOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: repeat,
 				Wear:   0.35,

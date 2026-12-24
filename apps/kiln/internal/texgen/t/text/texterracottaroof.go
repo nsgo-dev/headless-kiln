@@ -36,7 +36,8 @@ var TexterracottaroofCommand = &clikit.Command{
 }
 
 type ttrcrOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -52,7 +53,8 @@ type ttrcrResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -88,7 +90,6 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -98,7 +99,7 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
 	fs.StringVar(&styleStr, "style", ttrcrDefaultStyle, "terracotta roof tile `style` ("+strings.Join(ttrcrStyles, ", ")+")")
-	fs.IntVar(&size, "size", ttrcrDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ttrcrMinSize, ttrcrMaxSize))
+	size := clikit.SizeVar(fs, ttrcrDefaultSize, ttrcrMinSize, ttrcrMaxSize)
 	fs.IntVar(&repeat, "repeat", ttrcrDefaultRepeat, fmt.Sprintf("tile course `repeats` per seamless texture (%d..%d)", ttrcrMinRepeat, ttrcrMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for clay or glaze base")
 	fs.Float64Var(&wear, "wear", ttrcrDefaultWear, fmt.Sprintf("weathering, dust, lichen, moss, and glaze wear `intensity` (%g..%g)", ttrcrMinWear, ttrcrMaxWear))
@@ -118,8 +119,8 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < ttrcrMinSize || size > ttrcrMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", ttrcrMinSize, ttrcrMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < ttrcrMinRepeat || repeat > ttrcrMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", ttrcrMinRepeat, ttrcrMaxRepeat, repeat)
@@ -136,7 +137,8 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := ttrcrOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tintHex,
@@ -183,7 +185,7 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        roughnessPath,
 			AO:               aoPath,
 			Height:           heightPath,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -196,9 +198,12 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ContrastStdDev:   maps.ContrastStdDev,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				outDir, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -260,15 +265,15 @@ func ttrcrSynthesize(opts ttrcrOptions) (*ttrcrMaps, error) {
 		tintRGB = c
 	}
 
-	size := opts.Size
-	rect := image.Rect(0, 0, size, size)
+	w, h := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	heights := make([]float64, size*size)
+	heights := make([]float64, w*h)
 
 	// Two barrel columns per course repeat yields authentic ~2:1 barrel tile aspect ratios.
 	cols := opts.Repeat * 2
@@ -281,13 +286,13 @@ func ttrcrSynthesize(opts ttrcrOptions) (*ttrcrMaps, error) {
 		sumRough   float64
 		sumAO      float64
 		sumHeight  float64
-		totalCount = float64(size * size)
+		totalCount = float64(w * h)
 	)
 
-	for y := 0; y < size; y++ {
-		v := float64(y) / float64(size)
-		for x := 0; x < size; x++ {
-			u := float64(x) / float64(size)
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
 
 			colRGB, hVal, roughVal, aoVal := ttrcrEvalPixel(
 				u, v, cols, rows, opts.Style, opts.Wear, hasTint, tintRGB, seedU,
@@ -298,7 +303,7 @@ func ttrcrSynthesize(opts ttrcrOptions) (*ttrcrMaps, error) {
 			aoVal = ttrcrClamp01(aoVal)
 			colRGB = ttrcrClampRGB(colRGB)
 
-			heights[y*size+x] = hVal
+			heights[y*w+x] = hVal
 
 			off := albedoImg.PixOffset(x, y)
 			albedoImg.Pix[off] = ttrcrFloatToByte(colRGB.r)
@@ -334,34 +339,30 @@ func ttrcrSynthesize(opts ttrcrOptions) (*ttrcrMaps, error) {
 	}
 
 	// Derive seamless tangent-space normal map from height field via periodic Sobel filter.
-	normalStrength := 3.4 * math.Sqrt(float64(size)/256.0)
-	if normalStrength < 1.8 {
-		normalStrength = 1.8
-	}
-	if normalStrength > 6.5 {
-		normalStrength = 6.5
-	}
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
+	// Each axis spans one tile, so its slope scales with its own side.
+	normalStrengthX := min(max(3.4*math.Sqrt(float64(w)/256.0), 1.8), 6.5)
+	normalStrengthY := min(max(3.4*math.Sqrt(float64(h)/256.0), 1.8), 6.5)
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			tl := heights[ym*size+xm]
-			tc := heights[ym*size+x]
-			tr := heights[ym*size+xp]
-			ml := heights[y*size+xm]
-			mr := heights[y*size+xp]
-			bl := heights[yp*size+xm]
-			bc := heights[yp*size+x]
-			br := heights[yp*size+xp]
+			tl := heights[ym*w+xm]
+			tc := heights[ym*w+x]
+			tr := heights[ym*w+xp]
+			ml := heights[y*w+xm]
+			mr := heights[y*w+xp]
+			bl := heights[yp*w+xm]
+			bc := heights[yp*w+x]
+			br := heights[yp*w+xp]
 
 			dhdx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dhdy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dhdx * normalStrength
-			ny := -dhdy * normalStrength
+			nx := -dhdx * normalStrengthX
+			ny := -dhdy * normalStrengthY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen

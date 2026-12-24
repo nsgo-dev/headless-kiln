@@ -67,7 +67,8 @@ type ttrvtTintSpec struct {
 
 type ttrvtOptions struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -90,7 +91,8 @@ type ttrvtReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
 	Wear             float64 `json:"wear"`
@@ -175,7 +177,6 @@ func ttrvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out      string
 		styleStr string
-		size     int
 		repeat   int
 		tintStr  string
 		wear     float64
@@ -185,7 +186,7 @@ func ttrvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", ttrvtDefaultStyle, "travertine stone `style` ("+strings.Join(ttrvtValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", ttrvtDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ttrvtMinSize, ttrvtMaxSize))
+	size := clikit.SizeVar(fs, ttrvtDefaultSize, ttrvtMinSize, ttrvtMaxSize)
 	fs.IntVar(&repeat, "repeat", ttrvtDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", ttrvtMinRepeat, ttrvtMaxRepeat))
 	fs.StringVar(&tintStr, "tint", ttrvtDefaultTint, "mineral color `tint` ("+strings.Join(ttrvtValidTints, ", ")+", or #RRGGBB)")
 	fs.Float64Var(&wear, "wear", ttrvtDefaultWear, "surface pitting, chipping, and weathering `wear` (0..1; uses style default when omitted)")
@@ -209,7 +210,7 @@ func ttrvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-tint: %v", err)
 		}
-		if err := ttrvtCheckIntRange("size", size, ttrvtMinSize, ttrvtMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := ttrvtCheckIntRange("repeat", repeat, ttrvtMinRepeat, ttrvtMaxRepeat); err != nil {
@@ -233,7 +234,8 @@ func ttrvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := ttrvtOptions{
 			Style:  styleSpec.name,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintSpec.name,
 			Wear:   effectiveWear,
@@ -270,7 +272,7 @@ func ttrvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.AO,
 			Height:           paths.Height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             ttrvtRound4(opts.Wear),
@@ -280,6 +282,9 @@ func ttrvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           ttrvtRound4(maps.meanAO),
 			SeamlessEdgeDiff: ttrvtRound4(maps.seamDiff),
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 
 		doc := ttrvtResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "textravertine"},
@@ -287,7 +292,7 @@ func ttrvtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Repeat, report.Tint,
+				report.Albedo, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Tint,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -468,25 +473,26 @@ func ttrvtResolvePaths(out string) (ttrvtOutputPaths, error) {
 }
 
 func ttrvtSynthesize(opts ttrvtOptions, style ttrvtStyleSpec, tint ttrvtTintSpec) ttrvtMaps {
-	n := opts.Size
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	w, h := opts.Width, opts.Height
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
-	heightBuf := make([]float64, n*n)
-	cavityBuf := make([]float64, n*n)
+	heightBuf := make([]float64, w*h)
+	cavityBuf := make([]float64, w*h)
 
 	var sumLuma, sumRough float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			col, h, rough, cavity := ttrvtEvaluatePixel(u, v, opts, style, tint)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			col, hVal, rough, cavity := ttrvtEvaluatePixel(u, v, opts, style, tint)
 
-			idx := y*n + x
-			heightBuf[idx] = h
+			idx := y*w + x
+			heightBuf[idx] = hVal
 			cavityBuf[idx] = cavity
 
 			albedoImg.SetNRGBA(x, y, color.NRGBA{
@@ -496,18 +502,18 @@ func ttrvtSynthesize(opts ttrvtOptions, style ttrvtStyleSpec, tint ttrvtTintSpec
 				A: 255,
 			})
 			roughImg.SetGray(x, y, color.Gray{Y: ttrvtToByte(rough)})
-			heightImg.SetGray(x, y, color.Gray{Y: ttrvtToByte(h)})
+			heightImg.SetGray(x, y, color.Gray{Y: ttrvtToByte(hVal)})
 
 			sumLuma += ttrvtLuma(col)
 			sumRough += rough
 		}
 	}
 
-	normalImg := ttrvtComputeNormals(heightBuf, n, style.normalStrength)
-	aoImg, meanAO := ttrvtComputeAO(heightBuf, cavityBuf, n)
+	normalImg := ttrvtComputeNormals(heightBuf, w, h, style.normalStrength)
+	aoImg, meanAO := ttrvtComputeAO(heightBuf, cavityBuf, w, h)
 	seamDiff := ttrvtComputeSeamDiff(albedoImg)
 
-	total := float64(n * n)
+	total := float64(w * h)
 	return ttrvtMaps{
 		albedo:    albedoImg,
 		normal:    normalImg,
@@ -885,22 +891,20 @@ func ttrvtSampleVersaillesPavers(u, v float64, repeat int, jointWidth, bevelWidt
 	}
 }
 
-func ttrvtComputeNormals(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func ttrvtComputeNormals(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		wx := ((x % n) + n) % n
-		wy := ((y % n) + n) % n
-		return heightBuf[wy*n+wx]
+		wx := ((x % w) + w) % w
+		wy := ((y % h) + h) % h
+		return heightBuf[wy*w+wx]
 	}
 
-	// Scale gradient strength with resolution so normals remain consistent across sizes.
-	resScale := strength * (float64(n) / 512.0)
-	if resScale < strength*0.5 {
-		resScale = strength * 0.5
-	}
+	// Scale gradient strength with resolution so normals remain consistent across sizes; each axis spans one tile, so its slope scales with its own side.
+	resScaleX := max(strength*(float64(w)/512.0), strength*0.5)
+	resScaleY := max(strength*(float64(h)/512.0), strength*0.5)
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			t := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -914,8 +918,8 @@ func ttrvtComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 			dhdx := (tr + 2*r + br) - (tl + 2*l + bl)
 			dhdy := (bl + 2*b + br) - (tl + 2*t + tr)
 
-			nx := -dhdx * resScale
-			ny := dhdy * resScale
+			nx := -dhdx * resScaleX
+			ny := dhdy * resScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -933,16 +937,16 @@ func ttrvtComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 	return img
 }
 
-func ttrvtComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func ttrvtComputeAO(heightBuf, cavityBuf []float64, w, h int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
 	sampleH := func(x, y int) float64 {
-		wx := ((x % n) + n) % n
-		wy := ((y % n) + n) % n
-		return heightBuf[wy*n+wx]
+		wx := ((x % w) + w) % w
+		wy := ((y % h) + h) % h
+		return heightBuf[wy*w+wx]
 	}
 
-	r1 := ttrvtMaxInt(1, n/128)
-	r2 := ttrvtMaxInt(2, n/48)
+	r1 := ttrvtMaxInt(1, min(w, h)/128)
+	r2 := ttrvtMaxInt(2, min(w, h)/48)
 	offsets := [][2]int{
 		{r1, 0}, {-r1, 0}, {0, r1}, {0, -r1},
 		{r1, r1}, {-r1, r1}, {r1, -r1}, {-r1, -r1},
@@ -950,9 +954,9 @@ func ttrvtComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hCenter := heightBuf[idx]
 			occ := 0.0
 			for _, off := range offsets {
@@ -972,7 +976,7 @@ func ttrvtComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64
 			sumAO += ao
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
 func ttrvtComputeSeamDiff(img *image.NRGBA) float64 {

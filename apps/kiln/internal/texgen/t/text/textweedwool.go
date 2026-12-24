@@ -47,7 +47,8 @@ type ttwdwRGB struct {
 }
 
 type ttwdwOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   ttwdwStyle
 	Repeat  int
 	Tint    string
@@ -79,7 +80,8 @@ type ttwdwReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -102,7 +104,6 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintStr  string
 		wear     float64
@@ -112,7 +113,7 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&styleStr, "style", string(ttwdwStyleHerringbone), "wool weave `style` (herringbone, houndstooth, tartan)")
-	fs.IntVar(&size, "size", ttwdwDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", ttwdwMinSize, ttwdwMaxSize))
+	size := clikit.SizeVar(fs, ttwdwDefaultSize, ttwdwMinSize, ttwdwMaxSize)
 	fs.IntVar(&repeat, "repeat", ttwdwDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", ttwdwMinRepeat, ttwdwMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional hex color `override` (e.g. #4a6b52 or #7a3b2e)")
 	fs.Float64Var(&wear, "wear", ttwdwDefaultWear, fmt.Sprintf("fabric nap wear, pilling, and fading `intensity` (%g..%g)", ttwdwMinWear, ttwdwMaxWear))
@@ -132,7 +133,7 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := ttwdwCheckIntRange("size", size, ttwdwMinSize, ttwdwMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := ttwdwCheckIntRange("repeat", repeat, ttwdwMinRepeat, ttwdwMaxRepeat); err != nil {
@@ -156,7 +157,8 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := ttwdwOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Style:   style,
 			Repeat:  repeat,
 			Tint:    normHex,
@@ -177,7 +179,7 @@ func ttwdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -280,20 +282,21 @@ func ttwdwWritePNG(path string, img *image.NRGBA) error {
 }
 
 func ttwdwSynthesize(opts ttwdwOptions) (ttwdwMaps, ttwdwReport) {
-	sz := opts.Size
-	n := sz * sz
+	w, h := opts.Width, opts.Height
+	n := w * h
 
 	albedos := make([]ttwdwRGB, n)
 	heights := make([]float64, n)
 	roughs := make([]float64, n)
 	creviceAOs := make([]float64, n)
 
-	invSz := 1.0 / float64(sz)
-	for y := 0; y < sz; y++ {
-		v := float64(y) * invSz
-		row := y * sz
-		for x := 0; x < sz; x++ {
-			u := float64(x) * invSz
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := ttwdwEvalSample(u, v, opts)
 			idx := row + x
 			albedos[idx] = s.albedo
@@ -303,18 +306,19 @@ func ttwdwSynthesize(opts ttwdwOptions) (ttwdwMaps, ttwdwReport) {
 		}
 	}
 
-	rect := image.Rect(0, 0, sz, sz)
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	// Resolution-scaled gradient factor keeps yarn bump depth consistent across output sizes.
-	gradScale := ttwdwNormalScale * float64(sz) * 0.014
+	// Resolution-scaled gradient factor keeps yarn bump depth consistent across output sizes; each axis spans one tile, so its slope scales with its own side.
+	gradScaleX := ttwdwNormalScale * float64(w) * 0.014
+	gradScaleY := ttwdwNormalScale * float64(h) * 0.014
 
 	// Toroidal horizon/cavity AO offsets scaled with texture resolution.
-	aoRad := max(1, sz/96)
+	aoRad := max(1, min(w, h)/96)
 	aoOffsets := [8][2]int{
 		{aoRad, 0}, {-aoRad, 0}, {0, aoRad}, {0, -aoRad},
 		{aoRad, aoRad}, {-aoRad, aoRad}, {aoRad, -aoRad}, {-aoRad, -aoRad},
@@ -322,13 +326,13 @@ func ttwdwSynthesize(opts ttwdwOptions) (ttwdwMaps, ttwdwReport) {
 
 	var sumH, sumR, sumAO, sumLum, sumLum2 float64
 
-	for y := 0; y < sz; y++ {
-		ym1 := (y - 1 + sz) % sz
-		yp1 := (y + 1) % sz
-		row := y * sz
-		for x := 0; x < sz; x++ {
-			xm1 := (x - 1 + sz) % sz
-			xp1 := (x + 1) % sz
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
 			idx := row + x
 
 			c := albedos[idx]
@@ -352,20 +356,20 @@ func ttwdwSynthesize(opts ttwdwOptions) (ttwdwMaps, ttwdwReport) {
 			roughImg.SetNRGBA(x, y, color.NRGBA{R: rb, G: rb, B: rb, A: 255})
 
 			// Toroidal Sobel gradient for seamless OpenGL (+Y up) tangent-space normal map.
-			hTL := heights[ym1*sz+xm1]
-			hT := heights[ym1*sz+x]
-			hTR := heights[ym1*sz+xp1]
+			hTL := heights[ym1*w+xm1]
+			hT := heights[ym1*w+x]
+			hTR := heights[ym1*w+xp1]
 			hL := heights[row+xm1]
 			hR := heights[row+xp1]
-			hBL := heights[yp1*sz+xm1]
-			hB := heights[yp1*sz+x]
-			hBR := heights[yp1*sz+xp1]
+			hBL := heights[yp1*w+xm1]
+			hB := heights[yp1*w+x]
+			hBR := heights[yp1*w+xp1]
 
 			dx := ((hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)) * 0.125
 			dy := ((hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)) * 0.125
 
-			nx := -dx * gradScale
-			ny := dy * gradScale
+			nx := -dx * gradScaleX
+			ny := dy * gradScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -381,9 +385,9 @@ func ttwdwSynthesize(opts ttwdwOptions) (ttwdwMaps, ttwdwReport) {
 
 			occ := 0.0
 			for _, off := range aoOffsets {
-				ox := (x + off[0] + sz) % sz
-				oy := (y + off[1] + sz) % sz
-				diff := heights[oy*sz+ox] - hv
+				ox := (x + off[0] + w) % w
+				oy := (y + off[1] + h) % h
+				diff := heights[oy*w+ox] - hv
 				if diff > 0 {
 					occ += diff
 				}
@@ -403,10 +407,10 @@ func ttwdwSynthesize(opts ttwdwOptions) (ttwdwMaps, ttwdwReport) {
 		variance = 0
 	}
 
-	seamDiff := ttwdwComputeSeamMAE(albedos, sz)
+	seamDiff := ttwdwComputeSeamMAE(albedos, w, h)
 
 	report := ttwdwReport{
-		Size:             sz,
+		Resolution:       [2]int{w, h},
 		Style:            string(opts.Style),
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -418,6 +422,9 @@ func ttwdwSynthesize(opts ttwdwOptions) (ttwdwMaps, ttwdwReport) {
 		MeanLuminance:    meanLum,
 		ContrastStdDev:   math.Sqrt(variance),
 		SeamlessEdgeDiff: seamDiff,
+	}
+	if w == h {
+		report.Size = w
 	}
 
 	return ttwdwMaps{
@@ -863,21 +870,21 @@ func ttwdwYarnProfile(d, halfW float64) float64 {
 	return math.Sqrt(math.Max(0.0, 1.0-t*t))
 }
 
-func ttwdwComputeSeamMAE(albedos []ttwdwRGB, sz int) float64 {
-	if sz <= 1 {
+func ttwdwComputeSeamMAE(albedos []ttwdwRGB, w, h int) float64 {
+	if w <= 1 || h <= 1 {
 		return 0
 	}
 	var sum float64
 	count := 0
-	for y := 0; y < sz; y++ {
-		a := albedos[y*sz]
-		b := albedos[y*sz+(sz-1)]
+	for y := 0; y < h; y++ {
+		a := albedos[y*w]
+		b := albedos[y*w+(w-1)]
 		sum += math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)
 		count += 3
 	}
-	for x := 0; x < sz; x++ {
+	for x := 0; x < w; x++ {
 		a := albedos[x]
-		b := albedos[(sz-1)*sz+x]
+		b := albedos[(h-1)*w+x]
 		sum += math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)
 		count += 3
 	}

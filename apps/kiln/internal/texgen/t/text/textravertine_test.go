@@ -254,7 +254,8 @@ func TestTexTravertineExactPeriodicity(t *testing.T) {
 		}
 		opts := ttrvtOptions{
 			Style:  styleName,
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Repeat: 2,
 			Tint:   tint.name,
 			Wear:   0.55,

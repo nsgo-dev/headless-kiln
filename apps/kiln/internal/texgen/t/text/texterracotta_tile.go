@@ -41,7 +41,8 @@ var ttrctTileNames = []string{"mexican-saltillo", "tomette", "quarry"}
 
 type ttrctxConfig struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -62,7 +63,8 @@ type ttrctxOutputs struct {
 type ttrctxReport struct {
 	Out              string        `json:"out"`
 	Style            string        `json:"style"`
-	Size             int           `json:"size"`
+	Size             int           `json:"size,omitempty"`
+	Resolution       [2]int        `json:"resolution"`
 	Repeat           int           `json:"repeat"`
 	Tint             string        `json:"tint,omitempty"`
 	Wear             float64       `json:"wear"`
@@ -126,7 +128,7 @@ type ttrctxMaps struct {
 }
 
 // ttrctxRun draws the -style values in ttrctTileStyles with the generator kiln gen tex terracottatile ran before it was merged into terracotta: -o is the directory or .png file prefix of its maps, -tint and -seed take its defaults when unset, so -tint takes only #RRGGBB and is unset unless given, and -wear its style's default.
-func ttrctxRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+func ttrctxRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["repeat"] {
 		repeat = ttrctxDefaultRepeat
 	}
@@ -143,7 +145,10 @@ func ttrctxRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size,
 	if err != nil {
 		return clikit.Usagef("-style: %v", err)
 	}
-	if err := ttrctxCheckIntRange("size", size, ttrctxMinSize, ttrctxMaxSize); err != nil {
+	if err := ttrctxCheckIntRange("size", size.W, ttrctxMinSize, ttrctxMaxSize); err != nil {
+		return err
+	}
+	if err := ttrctxCheckIntRange("size", size.H, ttrctxMinSize, ttrctxMaxSize); err != nil {
 		return err
 	}
 	if err := ttrctxCheckIntRange("repeat", repeat, ttrctxMinRepeat, ttrctxMaxRepeat); err != nil {
@@ -173,7 +178,8 @@ func ttrctxRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size,
 
 	cfg := ttrctxConfig{
 		Style:   spec.name,
-		Size:    size,
+		Width:   size.W,
+		Height:  size.H,
 		Repeat:  repeat,
 		Tint:    normHex,
 		HasTint: hasTint,
@@ -194,7 +200,7 @@ func ttrctxRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size,
 	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			report.Out, report.Size, report.Size, report.Style, report.Repeat,
+			report.Out, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 			report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 			report.MeanAO, report.SeamlessEdgeDiff)
 	}
@@ -331,8 +337,8 @@ func ttrctxSynthesize(cfg ttrctxConfig) (*ttrctxMaps, error) {
 	if err != nil {
 		return nil, err
 	}
-	if cfg.Size < ttrctxMinSize || cfg.Size > ttrctxMaxSize {
-		return nil, fmt.Errorf("size %d out of range [%d..%d]", cfg.Size, ttrctxMinSize, ttrctxMaxSize)
+	if cfg.Width < ttrctxMinSize || cfg.Width > ttrctxMaxSize || cfg.Height < ttrctxMinSize || cfg.Height > ttrctxMaxSize {
+		return nil, fmt.Errorf("size %dx%d out of range [%d..%d]", cfg.Width, cfg.Height, ttrctxMinSize, ttrctxMaxSize)
 	}
 	if cfg.Repeat < ttrctxMinRepeat || cfg.Repeat > ttrctxMaxRepeat {
 		return nil, fmt.Errorf("repeat %d out of range [%d..%d]", cfg.Repeat, ttrctxMinRepeat, ttrctxMaxRepeat)
@@ -342,23 +348,24 @@ func ttrctxSynthesize(cfg ttrctxConfig) (*ttrctxMaps, error) {
 		wear = ttrctxClamp(cfg.Wear, 0, 1)
 	}
 
-	n := cfg.Size
-	albedo := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughness := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightBuf := make([]float64, n*n)
-	creviceBuf := make([]float64, n*n)
+	w, h := cfg.Width, cfg.Height
+	albedo := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughness := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightBuf := make([]float64, w*h)
+	creviceBuf := make([]float64, w*h)
 
 	seedU := uint64(cfg.Seed) ^ 0x9e3779b97f4a7c15
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			var (
 				col     ttrctxRGB
@@ -394,14 +401,14 @@ func ttrctxSynthesize(cfg ttrctxConfig) (*ttrctxMaps, error) {
 		}
 	}
 
-	normalImg := ttrctxBuildNormal(heightBuf, n, spec.normalStrength)
-	aoImg, meanAO := ttrctxBuildAO(heightBuf, creviceBuf, n, spec.aoStrength)
+	normalImg := ttrctxBuildNormal(heightBuf, w, h, spec.normalStrength)
+	aoImg, meanAO := ttrctxBuildAO(heightBuf, creviceBuf, w, h, spec.aoStrength)
 	seamDiff := ttrctxEdgeDiff(albedo)
 
-	totalPixels := float64(n * n)
+	totalPixels := float64(w * h)
 	report := ttrctxReport{
 		Style:            spec.name,
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Repeat:           cfg.Repeat,
 		Tint:             cfg.Tint,
 		Wear:             wear,
@@ -410,6 +417,9 @@ func ttrctxSynthesize(cfg ttrctxConfig) (*ttrctxMaps, error) {
 		MeanRoughness:    sumRough / totalPixels,
 		MeanAO:           meanAO,
 		SeamlessEdgeDiff: seamDiff,
+	}
+	if w == h {
+		report.Size = w
 	}
 
 	return &ttrctxMaps{
@@ -818,20 +828,19 @@ func ttrctxEvalQuarry(u, v float64, cfg ttrctxConfig, wear float64, seed uint64)
 	return col, rough, hVal, crevice
 }
 
-func ttrctxBuildNormal(height []float64, n int, strength float64) *image.NRGBA {
-	out := image.NewNRGBA(image.Rect(0, 0, n, n))
-	scale := strength * float64(n) / 512.0
-	if scale < strength*0.45 {
-		scale = strength * 0.45
-	}
+func ttrctxBuildNormal(height []float64, w, h int, strength float64) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, w, h))
+	// Each axis spans one tile, so its slope scales with its own side.
+	scaleX := max(strength*float64(w)/512.0, strength*0.45)
+	scaleY := max(strength*float64(h)/512.0, strength*0.45)
 	sample := func(x, y int) float64 {
-		wx := ttrctxModInt(x, n)
-		wy := ttrctxModInt(y, n)
-		return height[wy*n+wx]
+		wx := ttrctxModInt(x, w)
+		wy := ttrctxModInt(y, h)
+		return height[wy*w+wx]
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -844,8 +853,8 @@ func ttrctxBuildNormal(height []float64, n int, strength float64) *image.NRGBA {
 			dx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			dy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -dx * scale
-			ny := -dy * scale
+			nx := -dx * scaleX
+			ny := -dy * scaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -863,8 +872,8 @@ func ttrctxBuildNormal(height []float64, n int, strength float64) *image.NRGBA {
 	return out
 }
 
-func ttrctxBuildAO(height, crevice []float64, n int, strength float64) (*image.Gray, float64) {
-	out := image.NewGray(image.Rect(0, 0, n, n))
+func ttrctxBuildAO(height, crevice []float64, w, h int, strength float64) (*image.Gray, float64) {
+	out := image.NewGray(image.Rect(0, 0, w, h))
 	radii := []int{1, 2, 4}
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
@@ -872,17 +881,17 @@ func ttrctxBuildAO(height, crevice []float64, n int, strength float64) (*image.G
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			h0 := height[idx]
 			occ := 0.0
 			for _, r := range radii {
 				localHigher := 0.0
 				for _, off := range offsets {
-					wx := ttrctxModInt(x+off[0]*r, n)
-					wy := ttrctxModInt(y+off[1]*r, n)
-					dh := height[wy*n+wx] - h0
+					wx := ttrctxModInt(x+off[0]*r, w)
+					wy := ttrctxModInt(y+off[1]*r, h)
+					dh := height[wy*w+wx] - h0
 					if dh > 0 {
 						localHigher += dh
 					}
@@ -896,7 +905,7 @@ func ttrctxBuildAO(height, crevice []float64, n int, strength float64) (*image.G
 			sumAO += aoVal
 		}
 	}
-	return out, sumAO / float64(n*n)
+	return out, sumAO / float64(w*h)
 }
 
 func ttrctxEdgeDiff(img *image.NRGBA) float64 {
