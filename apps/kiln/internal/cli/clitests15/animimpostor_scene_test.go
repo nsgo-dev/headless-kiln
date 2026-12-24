@@ -165,19 +165,22 @@ func checkShaderScene(t *testing.T, out string, m *animimpostor.Metadata) {
 	gametest.AssertGoldenTolerant(t, filepath.Join("clitests15", "testdata", "animimpostor-shader-scene.png"), later, clitest1.PixelTolerance)
 }
 
-// checkSpriteScene holds the -scene-sprites scene in dir: NSGo Game plays each clip's front-view strip as a sprite3d flipbook.
+// checkSpriteScene holds the -scene-sprites scene in dir: NSGo Game plays each clip's range of the sprite sheet as a sprite3d flipbook with the bake's view directions, and rendered on the CPU through the camera that baked a cell, from three yaws at two scene times, the walk shows that cell's silhouette and not the others'.
 func checkSpriteScene(t *testing.T, dir string, m *animimpostor.Metadata) {
 	s := loadImpostorScene(t, dir)
 	if len(s.Built.Sprites3D) != 2 {
 		t.Fatalf("the scene draws %d sprite3d flipbooks, want 2", len(s.Built.Sprites3D))
 	}
-	for _, f := range []string{"strips/00_walk.png", "strips/01_idle.png"} {
-		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
-			t.Errorf("missing %s: %v", f, err)
-		}
+	if _, err := os.Stat(filepath.Join(dir, animimpostor.SpriteSheetFile)); err != nil {
+		t.Fatalf("missing %s: %v", animimpostor.SpriteSheetFile, err)
 	}
-	if s.Built.Sprites3D[0].Doc.Frames != [2]int{8, 1} {
-		t.Errorf("walk sprite grid %v, want 8x1", s.Built.Sprites3D[0].Doc.Frames)
+	// 16 frames from each of the 8 yaw views: 8 bands of 2 rows of 8, the walk the first 8 cells of each band and the idle the next 8.
+	walk, idle := s.Built.Sprites3D[0].Doc, s.Built.Sprites3D[1].Doc
+	if walk.Frames != [2]int{8, 16} || walk.Directions != 8 || walk.Range == nil || *walk.Range != [2]int{0, 8} {
+		t.Fatalf("walk sprite grid %v directions %d range %v, want 8x16, 8 and [0 8]", walk.Frames, walk.Directions, walk.Range)
+	}
+	if idle.Range == nil || *idle.Range != [2]int{8, 8} || idle.Directions != 8 {
+		t.Fatalf("idle sprite directions %d range %v, want 8 and [8 8]", idle.Directions, idle.Range)
 	}
 	s.Built.SeekTime(0)
 	first := renderSceneCamera(t, s)
@@ -187,6 +190,47 @@ func checkSpriteScene(t *testing.T, dir string, m *animimpostor.Metadata) {
 		t.Error("the scene shows the same picture at two times: the sprites do not play")
 	}
 	gametest.AssertGoldenTolerant(t, filepath.Join("clitests15", "testdata", "animimpostor-scene.png"), later, clitest1.PixelTolerance)
+
+	// The walk alone, through each cell's camera moved onto the sprite, which centres the cell on its object.
+	s.Built.Objects["clip01_idle"].SetVisible(false)
+	pos := s.Built.Objects["clip00_walk"].WorldMatrix().TransformPoint(math3d.Vec3{})
+	sess, err := renderanime.NewSession(s.Built, rendercore.Options{W: m.Cell.Width, H: m.Cell.Height, SS: 1, MSAA: 4, FXAA: rendercore.FXAAOff, Transparent: true, Device: rendercore.DeviceCPU})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	type shot struct{ view, frame int }
+	shots := []shot{{0, 1}, {2, 1}, {5, 1}, {0, 3}, {2, 3}, {5, 3}}
+	got := map[shot][]bool{}
+	for _, sh := range shots {
+		v, c := m.Views[sh.view], m.Cell
+		right := math3d.Vec3{X: float32(v.Right[0]), Y: float32(v.Right[1]), Z: float32(v.Right[2])}
+		up := math3d.Vec3{X: float32(v.Up[0]), Y: float32(v.Up[1]), Z: float32(v.Up[2])}
+		piv := math3d.Vec3{X: float32(m.Pivot.World[0]), Y: float32(m.Pivot.World[1]), Z: float32(m.Pivot.World[2])}
+		shift := pos.Sub(piv).Add(right.Scale(float32((c.Pivot[0] - 0.5) * c.WorldWidth))).Add(up.Scale(float32((0.5 - c.Pivot[1]) * c.WorldHeight)))
+		s.Built.SeekTime(time.Duration((float64(sh.frame) + 0.5) / m.Clips[0].FPS * float64(time.Second)))
+		img, _, err := sess.Frame(cellCamera(m, sh.view, shift))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[sh], _ = clitest4.OpaqueMask(img)
+	}
+	for _, sh := range shots {
+		own, _ := clitest4.OpaqueMask(impostorCell(t, dir, m, sh.view, sh.frame))
+		ownIoU := clitest4.MaskIoU(got[sh], own)
+		if ownIoU < 0.85 {
+			t.Errorf("view %d frame %d: silhouette IoU %.3f against its cell, want at least 0.85", sh.view, sh.frame, ownIoU)
+		}
+		for _, other := range shots {
+			if other == sh {
+				continue
+			}
+			cell, _ := clitest4.OpaqueMask(impostorCell(t, dir, m, other.view, other.frame))
+			if iou := clitest4.MaskIoU(got[sh], cell); iou >= ownIoU {
+				t.Errorf("view %d frame %d: IoU %.3f against view %d frame %d's cell, not below %.3f against its own", sh.view, sh.frame, iou, other.view, other.frame, ownIoU)
+			}
+		}
+	}
 }
 
 // checkAnimShaders runs -shader end to end: every target's files, the same bytes from a second run elsewhere with the targets reordered, the scene sharing -shader wgsl's file, and the flags' usage errors.

@@ -598,7 +598,7 @@ kiln animimpostor [flags] <rig.glb|.gltf|scene.yaml>
 | `-root-motion mode` | `in-place` | root travel mode: in-place keeps the root's X and Z at rest in every cell and writes each frame's travel to the JSON, keep leaves it in the cells |
 | `-root-node name` |  | root node name whose travel is root motion (default the highest node with a translation channel, root before hips) |
 | `-scene` | `true` | write impostor.scene.yaml, an NSGo Game scene with one card per clip drawn by the animated WGSL shader (shaders/kiln\_anim\_impostor.wgsl through impostor.material.yaml), each card playing its clip at the scene time; needs a -mesh |
-| `-scene-sprites` |  | write the scene with sprite3d flipbooks of each clip's front view from strips/ instead, which show the front view from every direction |
+| `-scene-sprites` |  | write the scene with sprite3d flipbooks instead, each clip playing its frames of impostor.sprites.png from the view direction the camera sees it from |
 | `-shader targets` |  | comma-separated runtime animated impostor shader targets to write, with the bake's views, framing, pages and clips filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader); each plays a clip and time set per instance |
 | `-shader-blend` | `true` | blend the two nearest yaw views in the shaders instead of picking the nearest (hemi and octa grids always blend three) |
 | `-shader-out directory` |  | output directory for -shader files (default \<-o>/shaders) |

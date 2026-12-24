@@ -98,7 +98,7 @@ func defineAnimimpostor(a *cliassemble2.App, fs *flag.FlagSet) func(args []strin
 	fs.Float64Var(&alphaCutoff, "alpha-cutoff", scenevfx.DefaultBillboardAlphaCutoff, "card material's alpha mask `cutoff` (0-1)")
 	fs.BoolVar(&ktx2, "ktx2", false, "also write every atlas page as a UASTC KTX2 texture with mipmaps")
 	fs.BoolVar(&scene, "scene", true, "write impostor.scene.yaml, an NSGo Game scene with one card per clip drawn by the animated WGSL shader (shaders/kiln_anim_impostor.wgsl through impostor.material.yaml), each card playing its clip at the scene time; needs a -mesh")
-	fs.BoolVar(&sceneSprite, "scene-sprites", false, "write the scene with sprite3d flipbooks of each clip's front view from strips/ instead, which show the front view from every direction")
+	fs.BoolVar(&sceneSprite, "scene-sprites", false, "write the scene with sprite3d flipbooks instead, each clip playing its frames of impostor.sprites.png from the view direction the camera sees it from")
 	fs.StringVar(&shaderList, "shader", "", "comma-separated runtime animated impostor shader `targets` to write, with the bake's views, framing, pages and clips filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader); each plays a clip and time set per instance")
 	fs.StringVar(&shaderOut, "shader-out", "", "output `directory` for -shader files (default <-o>/shaders)")
 	fs.BoolVar(&shaderBlend, "shader-blend", true, "blend the two nearest yaw views in the shaders instead of picking the nearest (hemi and octa grids always blend three)")

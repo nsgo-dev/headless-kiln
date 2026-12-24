@@ -133,8 +133,8 @@ func TestAnimimpostor(t *testing.T) {
 				t.Errorf("missing %s: %v", f, err)
 			}
 		}
-		if _, err := os.Stat(filepath.Join(out, "strips")); !os.IsNotExist(err) {
-			t.Errorf("strips/ written for the shader scene: %v", err)
+		if _, err := os.Stat(filepath.Join(out, animimpostor.SpriteSheetFile)); !os.IsNotExist(err) {
+			t.Errorf("%s written for the shader scene: %v", animimpostor.SpriteSheetFile, err)
 		}
 		if b := clitest2.DecodePNGFile(t, filepath.Join(out, "albedo.png")).Bounds(); b.Dx() != 512 || b.Dy() != 384 {
 			t.Errorf("albedo.png is %v", b)

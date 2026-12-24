@@ -29,10 +29,11 @@ const (
 	MeshCross = scenevfx.BillboardModeCross
 	MeshNone  = "none"
 
-	// MetadataFile, MeshFile and SceneFile are the names Write gives the JSON, the card and the NSGo Game scene in its directory.
-	MetadataFile = "impostor.json"
-	MeshFile     = "impostor.glb"
-	SceneFile    = "impostor.scene.yaml"
+	// MetadataFile, MeshFile, SceneFile and SpriteSheetFile are the names Write gives the JSON, the card, the NSGo Game scene and the -scene-sprites sheet in its directory.
+	MetadataFile    = "impostor.json"
+	MeshFile        = "impostor.glb"
+	SceneFile       = "impostor.scene.yaml"
+	SpriteSheetFile = "impostor.sprites.png"
 )
 
 // WriteOptions are the files Write adds to the atlases.
@@ -46,7 +47,7 @@ type WriteOptions struct {
 	KTX2 bool
 	// Scene writes an NSGo Game scene with one card per clip, side by side, drawn through the animated WGSL shader (ShaderDir) by the material file MaterialFile; each card's shaderParams pick its clip, and every card plays at the scene time (frame.time, pkg/render3d/frame.go:18). It needs a Mesh.
 	Scene bool
-	// SceneSprites writes the scene with sprite3d flipbooks of each clip's front view instead, each clip's strip under strips/, which play by themselves but show the front view from every direction; sprite3d now takes a range and view directions (pkg/sceneformat/format.go:1757-1764), which this scene does not use yet (https://github.com/nsgo-dev/nsgo-game/issues/4127).
+	// SceneSprites writes the scene with sprite3d flipbooks instead: SpriteSheetFile holds every frame from each view direction (spriteViews), and each clip's sprite3d plays its range of frames from the direction the camera sees it from (sprite3d range and directions, pkg/sceneformat/format.go).
 	SceneSprites bool
 	// BlendViews blends the two nearest yaw views in the scene's shader.
 	BlendViews bool
@@ -122,24 +123,14 @@ func (r *Result) Write(dir string, wo WriteOptions) ([]string, error) {
 
 	m.Scene = ""
 	if wo.Scene && wo.SceneSprites {
-		front := m.nearestView(math3d.Vec3{Z: 1})
-		var objs []sceneSprite
-		for ci, c := range m.Clips {
-			cells := make([]*image.RGBA, c.Frames)
-			for n := range cells {
-				cells[n] = r.cell(front, c.FirstFrame+n)
-			}
-			strip, err := mediatexdelight.PackAtlasGrid(cells, c.Frames, 1)
-			if err != nil {
-				return written, err
-			}
-			name := fmt.Sprintf("strips/%02d_%s.png", ci, safeName(c.Name))
-			if err := put(name, func(path string) error { return mediaexr.WritePNG(path, strip) }); err != nil {
-				return written, err
-			}
-			objs = append(objs, sceneSprite{id: clipObjectID(ci, c.Name), texture: name, frames: c.Frames, fps: c.FPS})
+		sheet, grid, err := r.spriteSheet()
+		if err != nil {
+			return written, err
 		}
-		data := []byte(m.sceneYAML(objs))
+		if err := put(SpriteSheetFile, func(path string) error { return mediaexr.WritePNG(path, sheet) }); err != nil {
+			return written, err
+		}
+		data := []byte(m.sceneYAML(grid))
 		if err := put(SceneFile, func(path string) error { return mediaexr.WriteFile(path, data) }); err != nil {
 			return written, err
 		}
@@ -245,10 +236,50 @@ func (r *Result) cardGLB(wo WriteOptions) ([]byte, error) {
 	return data, err
 }
 
-type sceneSprite struct {
-	id, texture string
-	frames      int
-	fps         float64
+// spriteGrid is the layout of the -scene-sprites sheet: Dirs bands of rows, one per view direction counter-clockwise from the front, each holding every frame of every clip in reading order in Cols x Rows cells.
+type spriteGrid struct {
+	Cols, Rows, Dirs int
+}
+
+// spriteDirections is how many view directions the sprite sheet of a hemi or octa bake holds, from the views nearest the horizon.
+const spriteDirections = 8
+
+// spriteViews returns the views the sprite sheet holds, one per direction counter-clockwise from the front as sprite3d numbers them: a yaw bake's own views, or the hemi or octa views nearest spriteDirections horizontal directions.
+func (m *Metadata) spriteViews() []int {
+	n := len(m.Views)
+	if m.Layout != LayoutYaw {
+		n = spriteDirections
+	}
+	out := make([]int, n)
+	for k := range out {
+		s, c := math.Sincos(2 * math.Pi * float64(k) / float64(n))
+		out[k] = m.nearestView(math3d.Vec3{X: float32(s), Z: float32(c)})
+	}
+	return out
+}
+
+// spriteSheet packs every frame of every clip from each of spriteViews into one sheet for sprite3d: a band of rows per direction, frames in reading order within it, the band about as wide as the sheet is tall.
+func (r *Result) spriteSheet() (*image.RGBA, spriteGrid, error) {
+	m := r.Meta
+	views := m.spriteViews()
+	total := len(m.Frames)
+	cols := int(math.Round(math.Sqrt(float64(len(views)*total*m.Cell.Height) / float64(m.Cell.Width))))
+	cols = min(max(cols, 1), total)
+	rows := (total + cols - 1) / cols
+	cols = (total + rows - 1) / rows
+	g := spriteGrid{Cols: cols, Rows: rows, Dirs: len(views)}
+	cells := make([]*image.RGBA, 0, cols*rows*len(views))
+	for _, v := range views {
+		for i := range cols * rows {
+			if i < total {
+				cells = append(cells, r.cell(v, i))
+			} else {
+				cells = append(cells, image.NewRGBA(image.Rect(0, 0, m.Cell.Width, m.Cell.Height)))
+			}
+		}
+	}
+	sheet, err := mediatexdelight.PackAtlasGrid(cells, cols, rows*len(views))
+	return sheet, g, err
 }
 
 // sceneHead starts an NSGo Game scene of n clips side by side on the ground, with a camera framing them; place returns clip i's x.
@@ -263,12 +294,19 @@ func (m *Metadata) sceneHead(n int) (b *strings.Builder, place func(i int) float
 	return b, func(i int) float64 { return (float64(i) - float64(n-1)/2) * spacing }
 }
 
-// sceneYAML returns an NSGo Game scene with one camera-turning sprite3d per clip, side by side on the ground, each playing its clip's strip.
-func (m *Metadata) sceneYAML(objs []sceneSprite) string {
-	b, place := m.sceneHead(len(objs))
-	for i, o := range objs {
-		fmt.Fprintf(b, "      - id: %s\n        x: %s\n        \"y\": %s\n        sprite3d:\n          texture: %s\n          frames: [%d, 1]\n          fps: %s\n          pixelSize: %s\n          billboard: axial\n",
-			o.id, num(place(i)), num((m.Cell.Pivot[1]-0.5)*m.Cell.WorldHeight), o.texture, o.frames, num(o.fps), num(1/m.Cell.PixelsPerMetre))
+// sceneYAML returns an NSGo Game scene with one camera-turning sprite3d per clip, side by side on the ground, each playing its clip's range of SpriteSheetFile, laid out as g, from the view direction the camera sees it from.
+func (m *Metadata) sceneYAML(g spriteGrid) string {
+	b, place := m.sceneHead(len(m.Clips))
+	for ci, c := range m.Clips {
+		fmt.Fprintf(b, "      - id: %s\n        x: %s\n        \"y\": %s\n        sprite3d:\n          texture: %s\n          frames: [%d, %d]\n          range: [%d, %d]\n          fps: %s\n",
+			clipObjectID(ci, c.Name), num(place(ci)), num((m.Cell.Pivot[1]-0.5)*m.Cell.WorldHeight), SpriteSheetFile, g.Cols, g.Rows*g.Dirs, c.FirstFrame, c.Frames, num(c.FPS))
+		if !c.Loop {
+			b.WriteString("          loop: false\n")
+		}
+		if g.Dirs > 1 {
+			fmt.Fprintf(b, "          directions: %d\n", g.Dirs)
+		}
+		fmt.Fprintf(b, "          pixelSize: %s\n          billboard: axial\n", num(1/m.Cell.PixelsPerMetre))
 	}
 	return b.String()
 }
