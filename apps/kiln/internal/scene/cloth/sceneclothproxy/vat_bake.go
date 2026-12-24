@@ -70,7 +70,7 @@ type VATBakeOptions struct {
 	Format string
 	// ObjectID optionally restricts baking to a single object and its descendants.
 	ObjectID string
-	// MergedMesh also writes MergedMeshGLB (soft mode only).
+	// MergedMesh also writes MergedMeshGLB.
 	MergedMesh bool
 }
 
@@ -121,19 +121,29 @@ type VATMetadata struct {
 	BoneTexture  string     `json:"boneTexture,omitempty"`
 	MeshFile     string     `json:"meshFile"`
 	// Bones names each bone of a bones bundle in texture order, the order JOINTS_0 indexes.
-	Bones  []string  `json:"bones,omitempty"`
-	Clips  []VATClip `json:"clips"`
-	Decode VATDecode `json:"decode"`
+	Bones []string `json:"bones,omitempty"`
+	// BoneRange holds the ranges a png16 bones texture is remapped into.
+	BoneRange *VATBoneRange `json:"boneRange,omitempty"`
+	Clips     []VATClip     `json:"clips"`
+	Decode    VATDecode     `json:"decode"`
+}
+
+// VATBoneRange is how a png16 bones texture remaps its matrices into 0..1: each texel's rgb is 0.5 + 0.5 * the row's first three entries / Scale, and its alpha the row's translation remapped from TranslationMin..TranslationMax of that row (x for row 0, y for row 1, z for row 2).
+type VATBoneRange struct {
+	Scale          float64    `json:"scale"`
+	TranslationMin [3]float64 `json:"translationMin"`
+	TranslationMax [3]float64 `json:"translationMax"`
 }
 
 // VATBakeResult holds the baked VAT textures, static rest-pose GLB, and shader metadata.
-// PNG formats fill the Image fields and EXR formats the EXR fields; rigid mode leaves the normal texture empty and fills the rotation texture, and bones mode fills only BoneEXR.
-// MergedMeshGLB, written with VATBakeOptions.MergedMesh, is the rest-pose mesh as one primitive in texel order, so vertex i reads column i % texWidth of row i / texWidth, for a renderer whose shaders get no TEXCOORD_1; RestBoundsMin and RestBoundsMax bound it.
+// PNG formats fill the Image fields and EXR formats the EXR fields; rigid mode leaves the normal texture empty and fills the rotation texture, and bones mode fills only BoneImage or BoneEXR.
+// MergedMeshGLB, written with VATBakeOptions.MergedMesh, is the mesh as one primitive, for a renderer whose shaders read no TEXCOORD_1 or skin: in soft mode the rest pose in texel order, so vertex i reads column i % texWidth of row i / texWidth; in rigid mode the rest pose with each vertex's piece in the VATPieceAttribute attribute; in bones mode the bind-space mesh with its joints and weights in the VATJointsAttribute and VATWeightsAttribute attributes. RestBoundsMin and RestBoundsMax bound it, and PoseBoundsMin and PoseBoundsMax bound every vertex in every baked frame, in world space.
 type VATBakeResult struct {
 	Metadata      VATMetadata
 	PositionImage image.Image
 	NormalImage   image.Image
 	RotationImage image.Image
+	BoneImage     image.Image
 	PositionEXR   *mediaexr.LinearImage
 	NormalEXR     *mediaexr.LinearImage
 	RotationEXR   *mediaexr.LinearImage
@@ -142,6 +152,8 @@ type VATBakeResult struct {
 	MergedMeshGLB []byte
 	RestBoundsMin [3]float64
 	RestBoundsMax [3]float64
+	PoseBoundsMin [3]float64
+	PoseBoundsMax [3]float64
 }
 
 type vatPartTarget struct {
@@ -198,9 +210,6 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	}
 	if mode != VATModeSoft && opts.Delta {
 		return nil, errors.New("vat bake: delta encoding applies to soft mode only")
-	}
-	if mode != VATModeSoft && opts.MergedMesh {
-		return nil, errors.New("vat bake: the merged mesh applies to soft mode only")
 	}
 	fps := opts.FPS
 	if fps == 0 {
@@ -402,7 +411,7 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	case VATModeRigid:
 		res, vatClips, err = bakeVATRigid(clips, pieces, targets, restPositions, poseAt, fps, opts.Frames > 0, texWidth, texHeight, rowsPerFrame, format, bitDepth)
 	case VATModeBones:
-		res, vatClips = bakeVATBones(clips, bones, targets, vertexCount, poseAt, fps, opts.Frames > 0, texWidth, texHeight, rowsPerFrame)
+		res, vatClips = bakeVATBones(clips, bones, targets, vertexCount, poseAt, fps, opts.Frames > 0, texWidth, texHeight, rowsPerFrame, format)
 	default:
 		res, vatClips = bakeVATSoft(clips, targets, vertexCount, restPositions, poseAt, fps, opts.Frames > 0, texWidth, texHeight, rowsPerFrame, opts.Delta, format, bitDepth)
 	}
@@ -480,7 +489,14 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 	m.Decode = vatDecodeDoc(mode, format, opts.Delta)
 	res.StaticMeshGLB = staticGLB
 	if opts.MergedMesh {
-		if res.MergedMeshGLB, res.RestBoundsMin, res.RestBoundsMax, err = buildVATMergedGLB(targets, restPositions, restNormals); err != nil {
+		var custom map[string]render3d.VertexAttribute
+		switch mode {
+		case VATModeRigid:
+			custom = vatRigidMergedAttributes(targets, pieces)
+		case VATModeBones:
+			custom = bones.mergedAttributes()
+		}
+		if res.MergedMeshGLB, res.RestBoundsMin, res.RestBoundsMax, err = buildVATMergedGLB(targets, meshPositions, meshNormals, custom); err != nil {
 			return nil, fmt.Errorf("vat bake: export merged mesh: %w", err)
 		}
 	}
@@ -621,7 +637,19 @@ func bakeVATSoft(
 		vatClips[ci].Loop = loop
 	}
 
-	res := &VATBakeResult{Metadata: VATMetadata{BoundsMin: boundsMin, BoundsMax: boundsMax}}
+	// The bounds are the posed positions' own, unless they bound deltas.
+	poseMin, poseMax := boundsMin, boundsMax
+	if delta {
+		poseMin = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+		poseMax = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+		for _, fp := range framePositions {
+			for _, v := range fp {
+				vatGrowBounds(&poseMin, &poseMax, v)
+			}
+		}
+	}
+
+	res := &VATBakeResult{Metadata: VATMetadata{BoundsMin: boundsMin, BoundsMax: boundsMax}, PoseBoundsMin: poseMin, PoseBoundsMax: poseMax}
 	if strings.HasPrefix(format, "png") {
 		res.PositionImage, res.NormalImage = bakeVATImages(framePositions, frameNormals, restPositions, boundsMin, boundsMax, texWidth, texHeight, rowsPerFrame, delta, bitDepth)
 		return res, vatClips
@@ -782,7 +810,19 @@ func bakeVATRigid(
 		}
 	}
 
-	res := &VATBakeResult{Metadata: VATMetadata{BoundsMin: boundsMin, BoundsMax: boundsMax}}
+	// Every vertex of every piece, moved as each frame moves its piece.
+	poseMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	poseMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, pf := range frames {
+		for _, tgt := range targets {
+			f := pf[tgt.piece]
+			for v := range tgt.vertCount {
+				vatGrowBounds(&poseMin, &poseMax, vatRigidApply(f.rot, f.pos, pieces[tgt.piece].pivot, restPositions[tgt.baseVert+v]))
+			}
+		}
+	}
+
+	res := &VATBakeResult{Metadata: VATMetadata{BoundsMin: boundsMin, BoundsMax: boundsMax}, PoseBoundsMin: poseMin, PoseBoundsMax: poseMax}
 	if strings.HasPrefix(format, "png") {
 		res.PositionImage = pos.png(bitDepth, func(v [4]float64) [4]float64 {
 			n := vatNormalizeBounds([3]float64{v[0], v[1], v[2]}, boundsMin, boundsMax)

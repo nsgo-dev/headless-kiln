@@ -34,10 +34,10 @@ func TestVATBakeBonesDefaultsAndRefusals(t *testing.T) {
 	}
 
 	for name, opts := range map[string]sceneclothproxy.VATBakeOptions{
-		"png format": {Mode: sceneclothproxy.VATModeBones, Format: sceneclothproxy.VATFormatPNG16},
-		"bit depth":  {Mode: sceneclothproxy.VATModeBones, BitDepth: 8},
-		"delta":      {Mode: sceneclothproxy.VATModeBones, Delta: true},
-		"max width":  {Mode: sceneclothproxy.VATModeBones, MaxWidth: 2},
+		"png8 format": {Mode: sceneclothproxy.VATModeBones, Format: sceneclothproxy.VATFormatPNG8},
+		"bit depth":   {Mode: sceneclothproxy.VATModeBones, BitDepth: 8},
+		"delta":       {Mode: sceneclothproxy.VATModeBones, Delta: true},
+		"max width":   {Mode: sceneclothproxy.VATModeBones, MaxWidth: 2},
 	} {
 		if _, err := sceneclothproxy.BakeVAT(built, opts); err == nil {
 			t.Errorf("%s: bones bake succeeded", name)

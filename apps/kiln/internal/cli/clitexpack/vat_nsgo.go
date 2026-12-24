@@ -13,12 +13,14 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-// kiln vat -nsgo plays a soft bundle by @builtin(vertex_index), which NSGo Game draws as the glTF vertex index of the part (indexed draws with base vertex 0, pkg/render3d/mesh.go:443), so it writes the rest-pose mesh as one primitive in texel order (sceneclothproxy.VATBakeResult.MergedMeshGLB) and needs no lookup UVs. A png16 bundle's material names both textures in params.texturePrecision, so NSGo Game uploads them as floats and the shader reads every bit they were baked with; EXR bundles hold unremapped values the shader does not decode. The shader plays at frame.time, the scene time, plus the vat_time param, lights itself with the scene through scene_light_pbr and scene_output, and casts the shadow of the animated shape through vs_shadow (docs/public/en/scenemodel.md, custom shader materials).
+// kiln vat -nsgo writes the bundle's mesh as one primitive (sceneclothproxy.VATBakeResult.MergedMeshGLB). A soft bundle's player finds each vertex's texel from @builtin(vertex_index), which NSGo Game draws as the glTF vertex index of the part (indexed draws with base vertex 0, pkg/render3d/mesh.go:443), so its mesh is in texel order and needs no lookup UVs. A rigid bundle's mesh carries each vertex's piece, and a bones bundle's its bones and weights, as glTF application attributes its material reads through vertexInputs, so NSGo Game skins nothing itself. A png16 bundle's material names its textures in params.texturePrecision, so NSGo Game uploads them as floats and the shader reads every bit they were baked with; EXR bundles hold unremapped values the shaders do not decode. Each shader plays at frame.time, the scene time, plus the vat_time param, lights itself with the scene through scene_light_pbr and scene_output, and casts the shadow of the animated shape through vs_shadow (docs/public/en/scenemodel.md, custom shader materials).
 
-// Files kiln vat -nsgo writes into the bundle's nsgo directory, where the material and mesh take the input's name, as the scene beside vat.json does.
+// Files kiln vat -nsgo writes into the bundle's nsgo directory, where the material and mesh take the input's name, as the scene beside vat.json does: the shader of the bundle's mode, and the material and mesh.
 const (
-	VATNSGoDir        = "nsgo"
-	VATNSGoShaderFile = "kiln_vat.wgsl"
+	VATNSGoDir             = "nsgo"
+	VATNSGoShaderFile      = "kiln_vat.wgsl"
+	VATNSGoRigidShaderFile = "kiln_vat_rigid.wgsl"
+	VATNSGoBonesShaderFile = "kiln_vat_bones.wgsl"
 )
 
 // The NSGo Game material's params beyond the textures and vat.json constants: the playback offset in seconds, added to the scene time, and the base colour.
@@ -128,7 +130,25 @@ type VATNSGo struct {
 	Scene    string `json:"scene"`
 }
 
-// writeVATNSGo writes the NSGo Game shader, material and merged mesh of a soft PNG bundle in outDir into its nsgo directory and the scene drawing them into outDir, where kiln render finds its files when outDir is the project root, naming files by their slash-separated paths from the project root, the nearest directory at or above outDir holding game.yaml, else outDir. The material starts at playback time t.
+// vatNSGoPlayer is what a bundle mode's NSGo Game player is made of: its shader file and source, the material's texture params, each naming a vat.json texture, and the mesh attributes the shader reads.
+type vatNSGoPlayer struct {
+	file, source string
+	textures     map[string]string
+	inputs       []string
+}
+
+// vatNSGoPlayerOf returns the player of bundle m's mode.
+func vatNSGoPlayerOf(m sceneclothproxy.VATMetadata) vatNSGoPlayer {
+	switch m.Mode {
+	case sceneclothproxy.VATModeRigid:
+		return vatNSGoPlayer{VATNSGoRigidShaderFile, VATNSGoRigidWGSL, map[string]string{"vat_pos": m.PosTexture, "vat_rot": m.RotTexture}, []string{"custom:" + sceneclothproxy.VATPieceAttribute}}
+	case sceneclothproxy.VATModeBones:
+		return vatNSGoPlayer{VATNSGoBonesShaderFile, VATNSGoBonesWGSL, map[string]string{"vat_bones": m.BoneTexture}, []string{"custom:" + sceneclothproxy.VATJointsAttribute, "custom:" + sceneclothproxy.VATWeightsAttribute}}
+	}
+	return vatNSGoPlayer{VATNSGoShaderFile, VATNSGoWGSL, map[string]string{"vat_pos": m.PosTexture, "vat_norm": m.NormTexture}, nil}
+}
+
+// writeVATNSGo writes the NSGo Game shader, material and merged mesh of a PNG bundle in outDir into its nsgo directory and the scene drawing them into outDir, where kiln render finds its files when outDir is the project root, naming files by their slash-separated paths from the project root, the nearest directory at or above outDir holding game.yaml, else outDir. The material starts at playback time t.
 func writeVATNSGo(outDir, stem string, res *sceneclothproxy.VATBakeResult, t float64) (*VATNSGo, error) {
 	root, err := climesh.NSGoProjectRoot(outDir)
 	if err != nil {
@@ -146,13 +166,12 @@ func writeVATNSGo(outDir, stem string, res *sceneclothproxy.VATBakeResult, t flo
 		return filepath.ToSlash(r), nil
 	}
 	m := res.Metadata
+	player := vatNSGoPlayerOf(m)
 	names := map[string]string{
-		"shader":   filepath.Join(VATNSGoDir, VATNSGoShaderFile),
+		"shader":   filepath.Join(VATNSGoDir, player.file),
 		"material": filepath.Join(VATNSGoDir, stem+".material.yaml"),
 		"mesh":     filepath.Join(VATNSGoDir, stem+".glb"),
 		"scene":    stem + ".scene.yaml",
-		"pos":      m.PosTexture,
-		"norm":     m.NormTexture,
 	}
 	refs := map[string]string{}
 	for k, name := range names {
@@ -160,7 +179,13 @@ func writeVATNSGo(outDir, stem string, res *sceneclothproxy.VATBakeResult, t flo
 			return nil, err
 		}
 	}
-	material, err := VATNSGoMaterial(stem, refs["shader"], refs["pos"], refs["norm"], m, t)
+	textures := map[string]string{}
+	for param, name := range player.textures {
+		if textures[param], err = rel(name); err != nil {
+			return nil, err
+		}
+	}
+	material, err := VATNSGoMaterial(stem, refs["shader"], textures, m, t)
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +199,7 @@ func writeVATNSGo(outDir, stem string, res *sceneclothproxy.VATBakeResult, t flo
 	for _, f := range []struct {
 		name string
 		data []byte
-	}{{names["shader"], []byte(VATNSGoWGSL)}, {names["material"], material}, {names["mesh"], res.MergedMeshGLB}, {names["scene"], scene}} {
+	}{{names["shader"], []byte(player.source)}, {names["material"], material}, {names["mesh"], res.MergedMeshGLB}, {names["scene"], scene}} {
 		if err := mediaexr.WriteFile(filepath.Join(outDir, f.name), f.data); err != nil {
 			return nil, err
 		}
@@ -187,8 +212,8 @@ func writeVATNSGo(outDir, stem string, res *sceneclothproxy.VATBakeResult, t flo
 	}, nil
 }
 
-// VATNSGoMaterial returns the NSGo Game material file (pkg/resource/material.go of v0.7.0) playing the first clip of bundle m through shader at time t, with its position and normal textures and vat.json's constants as params. It is encoded with resource.Encode and parsed back with resource.ParseAs.
-func VATNSGoMaterial(name, shader, pos, norm string, m sceneclothproxy.VATMetadata, t float64) ([]byte, error) {
+// VATNSGoMaterial returns the NSGo Game material file (pkg/resource/material.go) playing the first clip of bundle m through shader at time t, with textures, which map each texture param to its file, the vertex inputs of m's mode and vat.json's constants as params. It is encoded with resource.Encode and parsed back with resource.ParseAs.
+func VATNSGoMaterial(name, shader string, textures map[string]string, m sceneclothproxy.VATMetadata, t float64) ([]byte, error) {
 	if len(m.Clips) == 0 {
 		return nil, fmt.Errorf("vat: NSGo Game material %s: the bundle has no clips", name)
 	}
@@ -200,37 +225,54 @@ func VATNSGoMaterial(name, shader, pos, norm string, m sceneclothproxy.VATMetada
 		return 0
 	}
 	vec := func(v [3]float64) [3]float32 { return [3]float32{float32(v[0]), float32(v[1]), float32(v[2])} }
+	params := resource.ShaderParams{
+		Textures: map[string]resource.ShaderTexture{},
+		Colors:   map[string]string{VATNSGoColor: vatNSGoDefaultColor},
+		Vec3: map[string][3]float32{
+			"vat_bounds_min": vec(m.BoundsMin),
+			"vat_bounds_max": vec(m.BoundsMax),
+		},
+		Scalars: map[string]float32{
+			VATNSGoTime:          float32(t),
+			"vat_fps":            float32(c.FPS),
+			"vat_frame_count":    float32(c.FrameCount),
+			"vat_start_row":      float32(c.StartRow),
+			"vat_loop":           flag(c.Loop),
+			"vat_rows_per_frame": float32(m.RowsPerFrame),
+			"vat_tex_width":      float32(m.TexWidth),
+		},
+	}
 	// A 16-bit bundle reaches the shader as 32-bit floats, keeping every bit it was baked with.
-	var precision map[string]string
 	if m.Format == sceneclothproxy.VATFormatPNG16 {
-		precision = map[string]string{"vat_pos": resource.TexturePrecisionFloat, "vat_norm": resource.TexturePrecisionFloat}
+		params.TexturePrecision = map[string]string{}
+	}
+	for param, path := range textures {
+		params.Textures[param] = resource.ShaderTexture{Path: path}
+		if params.TexturePrecision != nil {
+			params.TexturePrecision[param] = resource.TexturePrecisionFloat
+		}
+	}
+	switch m.Mode {
+	case sceneclothproxy.VATModeSoft:
+		params.Scalars["vat_delta"] = flag(m.DeltaMode)
+	case sceneclothproxy.VATModeBones:
+		r := m.BoneRange
+		if r == nil {
+			return nil, fmt.Errorf("vat: NSGo Game material %s: the bones bundle is not png16", name)
+		}
+		params.Scalars["vat_bone_scale"] = float32(r.Scale)
+		params.Vec3["vat_bone_translation_min"] = vec(r.TranslationMin)
+		params.Vec3["vat_bone_translation_max"] = vec(r.TranslationMax)
 	}
 	repeat := false
 	mat := &resource.Material{
-		Header: resource.NewHeader(resource.KindMaterial),
-		Name:   name + " VAT",
-		Shader: shader,
-		Filter: "nearest",
-		Repeat: &repeat,
-		Params: resource.ShaderParams{
-			Textures:         map[string]resource.ShaderTexture{"vat_pos": {Path: pos}, "vat_norm": {Path: norm}},
-			TexturePrecision: precision,
-			Colors:           map[string]string{VATNSGoColor: vatNSGoDefaultColor},
-			Vec3: map[string][3]float32{
-				"vat_bounds_min": vec(m.BoundsMin),
-				"vat_bounds_max": vec(m.BoundsMax),
-			},
-			Scalars: map[string]float32{
-				VATNSGoTime:          float32(t),
-				"vat_fps":            float32(c.FPS),
-				"vat_frame_count":    float32(c.FrameCount),
-				"vat_start_row":      float32(c.StartRow),
-				"vat_loop":           flag(c.Loop),
-				"vat_rows_per_frame": float32(m.RowsPerFrame),
-				"vat_tex_width":      float32(m.TexWidth),
-				"vat_delta":          flag(m.DeltaMode),
-			},
-		},
+		Header:       resource.NewHeader(resource.KindMaterial),
+		Name:         name + " VAT",
+		Shader:       shader,
+		Filter:       "nearest",
+		Repeat:       &repeat,
+		VertexInputs: vatNSGoPlayerOf(m).inputs,
+		Params:       params,
 	}
 	data, err := resource.Encode(mat)
 	if err != nil {
@@ -242,15 +284,9 @@ func VATNSGoMaterial(name, shader, pos, norm string, m sceneclothproxy.VATMetada
 	return data, nil
 }
 
-// vatNSGoScene returns the NSGo Game scene drawing mesh with material, framed by a camera looking at the bounds' centre and lit by a key light and a hemisphere light. The shader moves the vertices away from the rest-pose bounds NSGo Game culls with, so the object grows its cull bounds until they hold every frame.
+// vatNSGoScene returns the NSGo Game scene drawing mesh with material, framed by a camera looking at the centre of every pose and lit by a key light and a hemisphere light. The shader moves the vertices away from the mesh's bounds, which NSGo Game culls with, so the object grows its cull bounds until they hold every frame.
 func vatNSGoScene(name, mesh, material string, res *sceneclothproxy.VATBakeResult) ([]byte, error) {
-	m := res.Metadata
-	lo, hi := m.BoundsMin, m.BoundsMax
-	if m.DeltaMode {
-		for k := range 3 {
-			lo[k], hi[k] = res.RestBoundsMin[k]+m.BoundsMin[k], res.RestBoundsMax[k]+m.BoundsMax[k]
-		}
-	}
+	lo, hi := res.PoseBoundsMin, res.PoseBoundsMax
 	margin, radius := 0.0, 0.0
 	var center [3]float64
 	for k := range 3 {
