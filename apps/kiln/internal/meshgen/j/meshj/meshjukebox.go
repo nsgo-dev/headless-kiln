@@ -12,7 +12,7 @@ import (
 
 var MeshjukeboxCommand = &clikit.Command{
 	Name:    "meshjukebox",
-	Summary: "Generate procedural jukebox hero prop GLBs (wurlitzer, chrome, wallbox, cyberpunk, steampunk)",
+	Summary: "Generate procedural jukebox hero prop GLBs (wurlitzer, chrome, wallbox, cyberpunk, steampunk, classic, diner, holographic)",
 	Define:  mjbkDefine,
 }
 
@@ -39,10 +39,11 @@ func mjbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		neonAColor  string
 		neonBColor  string
 		asJSON      bool
+		prop        mjkxpFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "jukebox `preset`: wurlitzer, chrome, wallbox, cyberpunk, or steampunk")
+	fs.StringVar(&preset, "preset", defaults.Preset, "jukebox `preset`: wurlitzer, chrome, wallbox, cyberpunk, or steampunk, or classic, diner or holographic for the 1950s arched bubble-tube, 1970s diner vinyl and cyberpunk holographic wall-mount jukeboxes, which take -material and -lit and default to their own size and material and -seed 1")
 	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in meters (0 = preset default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in meters (0 = preset default)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (0 = preset default)")
@@ -56,6 +57,7 @@ func mjbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&neonAColor, "neon-a-color", defaults.NeonAColor, "primary emissive neon `color` in #RRGGBB hex (empty = preset default)")
 	fs.StringVar(&neonBColor, "neon-b-color", defaults.NeonBColor, "secondary emissive neon or title backlight `color` in #RRGGBB hex (empty = preset default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	prop.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -67,10 +69,20 @@ func mjbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mjkxpPresets[preset]; ok {
+			return mjkxpRun(a, set, mjkxpArgs{preset: preset, width: width, depth: depth, height: height, seed: seed, out: outPath, asJSON: asJSON, flags: prop})
+		}
 		switch preset {
 		case "wurlitzer", "chrome", "wallbox", "cyberpunk", "steampunk":
 		default:
-			return clikit.Usagef("-preset must be wurlitzer, chrome, wallbox, cyberpunk, or steampunk, got %q", preset)
+			return clikit.Usagef("-preset must be wurlitzer, chrome, wallbox, cyberpunk, steampunk, classic, diner, or holographic, got %q", preset)
+		}
+		for _, name := range mjkxpOnly {
+			if set[name] {
+				return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+			}
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
