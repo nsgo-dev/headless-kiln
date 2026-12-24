@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gametime"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 func TestDaylightGradientRoundTripsThroughNSGoGame(t *testing.T) {
@@ -73,12 +74,12 @@ func TestDaylightGradientMatchesKilnCurves(t *testing.T) {
 				t.Fatal(err)
 			}
 			e := DaylightGradientErrorOf(parsed.Sample(h), want)
-			if e.SunDirectionDeg > tol.SunDirectionDeg || e.SunColor > tol.SunColor || e.Ambient > tol.Ambient || e.AmbientAlpha > tol.AmbientAlpha || e.Intensity > tol.Intensity || e.AmbientIntensity > tol.AmbientIntensity {
+			if !e.Within(tol) {
 				t.Fatalf("%+v at %.3fh: error %+v over tolerance %+v", opts, h, e, tol)
 			}
 		}
 		m := report.MaxError
-		if m.SunDirectionDeg > tol.SunDirectionDeg || m.SunColor > tol.SunColor || m.Ambient > tol.Ambient || m.AmbientAlpha > tol.AmbientAlpha || m.Intensity > tol.Intensity || m.AmbientIntensity > tol.AmbientIntensity {
+		if !m.Within(tol) {
 			t.Errorf("%+v: reported max error %+v over tolerance %+v", opts, m, tol)
 		}
 		t.Logf("%+v: stops=%d maxError=%+v", opts, report.Stops, m)
@@ -177,5 +178,62 @@ func TestDaylightGradientSunBelowHorizonAtMidnight(t *testing.T) {
 	}
 	if math.IsNaN(float64(noon.AmbientIntensity)) || noon.AmbientIntensity <= midnight.AmbientIntensity {
 		t.Errorf("ambient intensity noon %v, midnight %v", noon.AmbientIntensity, midnight.AmbientIntensity)
+	}
+}
+
+// TestDaylightGradientStopsMatchSnapshots holds every stop of the gradient to the time-of-day snapshot StampDaylightScene writes at its hour: the sun's and moon's strength, the ambient fill, exposure, the gradient sky's zenith and horizon and the fog's colour and density, colours within one 8-bit step.
+func TestDaylightGradientStopsMatchSnapshots(t *testing.T) {
+	for _, opts := range []DaylightOptions{DefaultDaylightOptions(), {LatitudeDeg: 25, DayOfYear: 200, Biome: DaylightBiomeDesert}} {
+		dn, _, err := GenerateDaylightGradient(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prof, err := lookupDaylightBiomeProfile(opts.Biome)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dn.Stops[0].MoonColor != prof.moonColorHex {
+			t.Errorf("moonColor %q, want the biome's %q", dn.Stops[0].MoonColor, prof.moonColorHex)
+		}
+		near := func(a, b string) bool {
+			la, lb := HexToLinearRGB(a), HexToLinearRGB(b)
+			for i := range 3 {
+				if math.Abs(LinearToSRGB(la[i])-LinearToSRGB(lb[i]))*255 > 1.01 {
+					return false
+				}
+			}
+			return true
+		}
+		for _, s := range dn.Stops {
+			kf := evaluateDaylightKeyframe(s.Hour, opts.LatitudeDeg, solarDeclinationDeg(daylightDay(opts)), prof)
+			doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Name: "daylight", Layers: []sceneformat.LayerDoc{{Name: "main"}}}
+			if _, err := StampDaylightScene(doc, kf); err != nil {
+				t.Fatal(err)
+			}
+			env := doc.Environment
+			lights := map[string]float32{}
+			for _, o := range doc.Layers[0].Objects {
+				if o.Light != nil {
+					lights[o.ID] = *o.Light.Intensity
+				}
+			}
+			at := func(field string, ok bool) {
+				if !ok {
+					t.Errorf("%+v at %.4fh: %s differs from the snapshot's: stop %+v, environment %+v, lights %v", opts, s.Hour, field, s, env, lights)
+				}
+			}
+			at("intensity", s.Intensity == lights["daylight_sun"])
+			at("moonIntensity", *s.MoonIntensity == lights["daylight_moon"])
+			at("ambientIntensity", s.AmbientIntensity == *env.AmbientIntensity)
+			at("exposure", *s.Exposure == *env.Exposure)
+			at("skyZenith", near(s.SkyZenith, env.Sky.Zenith))
+			at("skyHorizon", near(s.SkyHorizon, env.Sky.Horizon))
+			if env.Fog.Mode == sceneformat.FogOff {
+				at("fogDensity", *s.FogDensity == 0)
+			} else {
+				at("fogDensity", *s.FogDensity == env.Fog.Density)
+				at("fogColor", near(s.FogColor, env.Fog.Color))
+			}
+		}
 	}
 }

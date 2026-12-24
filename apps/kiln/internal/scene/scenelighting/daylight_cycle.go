@@ -532,8 +532,8 @@ func evaluateDaylightKeyframe(hour, latDeg, declDeg float64, prof daylightBiomeP
 	// Moon activates smoothly as the sun dips below the horizon (+6° -> -6°).
 	nightMask := daylightSmoothstep(6.0, -6.0, elevDeg)
 	moonAltScale := 0.0
-	if moonUp > -0.05 {
-		moonAltScale = 0.25 + 0.75*daylightSmoothstep(-0.05, 0.45, moonUp)
+	if moonUp > daylightMoonThresholdUp {
+		moonAltScale = 0.25 + 0.75*daylightSmoothstep(daylightMoonThresholdUp, 0.45, moonUp)
 	}
 	moonIntensity := prof.moonPeakIntensity * nightMask * moonAltScale
 
@@ -809,6 +809,9 @@ func StampDaylightScene(doc *sceneformat.SceneDoc, kf DaylightKeyframe) (Dayligh
 	}
 	return report, nil
 }
+
+// daylightMoonThresholdUp is the height of the moon, as the up component of its direction, above which its light is on, at a quarter of its strength.
+const daylightMoonThresholdUp = -0.05
 
 // daylightAmbientHorizonWeight is how far the hemisphere ambient tint sits from the sky's zenith colour toward its horizon colour.
 const daylightAmbientHorizonWeight = 0.55
