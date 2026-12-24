@@ -1,4 +1,4 @@
-# Builds testdata/deform/time/timemod8_<suffix>.blend, meshes whose own data the actions and drivers of their meshes animate over the scene's frames 1 to 12, as AnimAll keys it: Moved, a grid with no modifiers, two of whose vertices are keyed as vertices[i].co and one as attributes["position"].data[i].vector, whose first vertex a driver raises with the frame, and whose UV map's first corner is keyed too; and Creased, a cube under a Subdivision Surface modifier whose crease_edge attribute keys four edges from 0 to 1 and one of whose vertices is keyed as it moves, so the keyed data flows through the modifier. The file is saved at frame 5. timemod8_<suffix>.json records each mesh's vertices, in its own space, as Blender evaluates them at every frame of the range.
+# Builds testdata/deform/time/timemod8_<suffix>.blend, meshes whose own data the actions and drivers of their meshes animate over the scene's frames 1 to 12, as AnimAll keys it: Moved, a grid with no modifiers, two of whose vertices are keyed as vertices[i].co and one as attributes["position"].data[i].vector, whose first vertex a driver raises with the frame, and whose UV map's first corner is keyed too; and Creased, a cube under a Subdivision Surface modifier whose crease_edge attribute keys four edges from 0 to 1 and one of whose vertices is keyed as it moves, so the keyed data flows through the modifier. The file is saved at frame 5. timemod8_<suffix>.json records each mesh's vertices, in its own space, as Blender evaluates them at every frame of the range and at frame 0, where Blender's glTF exporter poses the scene.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_timemod8_fixtures.py -- <testdata dir>/deform/time <suffix>
 import bpy
@@ -81,7 +81,7 @@ linear(me)
 
 objects = (moved, creased)
 truth = {}
-for f in range(scene.frame_start, scene.frame_end + 1):
+for f in [0, *range(scene.frame_start, scene.frame_end + 1)]:
     scene.frame_set(f)
     dg = bpy.context.evaluated_depsgraph_get()
     frame = {}

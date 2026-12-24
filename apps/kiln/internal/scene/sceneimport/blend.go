@@ -1196,10 +1196,22 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 // modified returns mesh object o's mesh after the modifiers kiln evaluates at the frame the scene is posed at (posedMesh), reporting those it does not; for a Curves object, the mesh without elements that carries its curves (blend.Mesh.Curves) after them, with what else its Geometry Nodes modifiers make.
 func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.posedMesh(o, true) }
 
-// posedMesh is modifiedAt at the frame the scene is posed at, bi.at's, with the properties of o's modifiers that its actions animate or its drivers set at their values there (animateModifiers) rather than the ones the file saves, as Blender's glTF exporter evaluates the stack at that frame.
+// posedMesh is modifiedAt at the frame the scene is posed at, bi.at's, with the properties of o's modifiers and of its mesh data that its actions animate or its drivers set at their values there (animateModifiers, meshValues) rather than the ones the file saves, as Blender's glTF exporter evaluates the mesh at that frame.
 func (bi *blendImport) posedMesh(o *blend.Object, report bool) *blend.Mesh {
-	if animatedModifiers(o) != nil {
-		defer bi.animateModifiers(o, bi.solvedAt(bi.at.Frame).st)()
+	mods, data := animatedModifiers(o) != nil, meshAnimated(o)
+	if !mods && !data {
+		return bi.modifiedAt(o, bi.at, report)
+	}
+	st := bi.solvedAt(bi.at.Frame).st
+	if mods {
+		defer bi.animateModifiers(o, st)()
+	}
+	if data {
+		if vals := bi.meshValues(o, st); len(vals) > 0 {
+			saved := o.Mesh
+			o.Mesh, _ = o.Mesh.Animated(vals)
+			defer func() { o.Mesh = saved }()
+		}
 	}
 	return bi.modifiedAt(o, bi.at, report)
 }
