@@ -32,7 +32,7 @@ var taspStripeStyles = map[string]string{"centerline": "highway", "zebra": "cros
 // taspStripeNames are the keys of taspStripeStyles in kiln gen tex asphaltstripe's order of its styles.
 var taspStripeNames = []string{"centerline", "zebra", "parking"}
 
-// taspOwnOnly are the asphalt flags that the styles in taspStripeStyles reject: they write five square maps in the -o directory.
+// taspOwnOnly are the asphalt flags that the styles in taspStripeStyles reject: they write five maps in the -o directory at -size.
 var taspOwnOnly = []string{"mode", "width", "height", "cracks", "puddles", "base-color", "out-height", "out-roughness", "out-mask"}
 
 type taspsResult struct {
@@ -43,7 +43,8 @@ type taspsResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -56,7 +57,8 @@ type taspsResult struct {
 }
 
 type taspsOptions struct {
-	Size      int
+	Width     int
+	Height    int
 	Style     string
 	Repeat    int
 	Tint      string
@@ -91,7 +93,7 @@ type taspsOutputPaths struct {
 }
 
 // taspsRun draws the -style values in taspStripeStyles with the generator kiln gen tex asphaltstripe ran before it was merged into asphalt: -o is the directory of its maps, its -tint is -paint-color, and -paint-color, -wear and -seed take its defaults when unset, so -paint-color is unset unless given.
-func taspsRun(a *clikit.IO, set map[string]bool, outDir, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+func taspsRun(a *clikit.IO, set map[string]bool, outDir, mergedStyle string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["paint-color"] {
 		tint = ""
 	}
@@ -102,8 +104,8 @@ func taspsRun(a *clikit.IO, set map[string]bool, outDir, mergedStyle string, siz
 		seed = taspsDefaultSeed
 	}
 	style := taspStripeStyles[mergedStyle]
-	if size < taspsMinSize || size > taspsMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", taspsMinSize, taspsMaxSize, size)
+	if size.W < taspsMinSize || size.W > taspsMaxSize || size.H < taspsMinSize || size.H > taspsMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", taspsMinSize, taspsMaxSize, size)
 	}
 	if repeat < taspsMinRepeat || repeat > taspsMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d, got %d", taspsMinRepeat, taspsMaxRepeat, repeat)
@@ -129,7 +131,8 @@ func taspsRun(a *clikit.IO, set map[string]bool, outDir, mergedStyle string, siz
 	}
 
 	opts := taspsOptions{
-		Size:      size,
+		Width:     size.W,
+		Height:    size.H,
 		Style:     style,
 		Repeat:    repeat,
 		Tint:      normTint,
@@ -166,7 +169,7 @@ func taspsRun(a *clikit.IO, set map[string]bool, outDir, mergedStyle string, siz
 		Roughness:        paths.roughness,
 		AO:               paths.ao,
 		Height:           paths.height,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -177,9 +180,12 @@ func taspsRun(a *clikit.IO, set map[string]bool, outDir, mergedStyle string, siz
 		PaintCoverage:    maps.PaintCoverage,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, paint=%.4f, seam=%.4f)\n",
-			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+			paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.PaintCoverage, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -241,8 +247,8 @@ func taspsWritePNG(path string, img *image.NRGBA) error {
 }
 
 func taspsSynthesize(opts taspsOptions) taspsMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]taspsRGB, total)
@@ -259,11 +265,11 @@ func taspsSynthesize(opts taspsOptions) taspsMaps {
 		paintSum = taspsSynthesizeHighway(opts, heights, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.6
 	switch opts.Style {
@@ -272,33 +278,32 @@ func taspsSynthesize(opts taspsOptions) taspsMaps {
 	case "parking":
 		normalStrength = 2.5
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.90 {
-		gradScale = 0.90
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.90)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.90)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -433,7 +438,7 @@ func taspsSynthesizeHighway(
 	albedoBuf []taspsRGB,
 	roughBuf, cavityBuf []float64,
 ) float64 {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
 	wear := opts.Wear
 	seed := opts.Seed
@@ -459,13 +464,13 @@ func taspsSynthesizeHighway(
 	paintSum := 0.0
 	crackFreq := max(2, rep*2)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
-			agg := taspsSampleAggregate(u, v, rep, n, seed)
+			agg := taspsSampleAggregate(u, v, rep, min(w, h), seed)
 
 			// Base crushed-aggregate tarmac color & roughness.
 			tone := 0.35 + agg.pebble*0.40 + (agg.cellTone-0.5)*0.22 + (agg.macro-0.5)*0.24
@@ -548,7 +553,7 @@ func taspsSynthesizeCrosswalk(
 	albedoBuf []taspsRGB,
 	roughBuf, cavityBuf []float64,
 ) float64 {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
 	wear := opts.Wear
 	seed := opts.Seed
@@ -574,14 +579,14 @@ func taspsSynthesizeCrosswalk(
 	barCount := rep * 2
 	crackFreq := max(3, rep*3)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
 		lv := v*float64(rep) - math.Floor(v*float64(rep))
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
-			agg := taspsSampleAggregate(u, v, rep, n, seed+300)
+			agg := taspsSampleAggregate(u, v, rep, min(w, h), seed+300)
 
 			tone := 0.35 + agg.pebble*0.40 + (agg.cellTone-0.5)*0.24 + (agg.macro-0.5)*0.26
 			col := taspsLerpRGB(asphaltDark, asphaltMid, taspsClamp01(tone))
@@ -660,7 +665,7 @@ func taspsSynthesizeParking(
 	albedoBuf []taspsRGB,
 	roughBuf, cavityBuf []float64,
 ) float64 {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
 	wear := opts.Wear
 	seed := opts.Seed
@@ -686,14 +691,14 @@ func taspsSynthesizeParking(
 	paintSum := 0.0
 	alligatorFreq := max(5, rep*4)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
 		lv := v*float64(rep) - math.Floor(v*float64(rep))
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
-			agg := taspsSampleAggregate(u, v, rep, n, seed+600)
+			agg := taspsSampleAggregate(u, v, rep, min(w, h), seed+600)
 
 			// Weathered grey-black parking-lot asphalt.
 			tone := 0.38 + agg.pebble*0.36 + (agg.cellTone-0.5)*0.22 + (agg.macro-0.5)*0.28

@@ -110,7 +110,8 @@ func TestTexBurlapCLIJSONAndAllStyles(t *testing.T) {
 func TestTexBurlapSeamlessTileability(t *testing.T) {
 	for _, style := range tbrlpStyles {
 		m := tbrlpSynthesize(tbrlpOptions{
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 6,
 			Style:  style,
 			Wear:   0.35,
@@ -141,7 +142,8 @@ func TestTexBurlapSeamlessTileability(t *testing.T) {
 
 func TestTexBurlapDeterminismAndSeedVariation(t *testing.T) {
 	opts := tbrlpOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 4,
 		Style:  "sack",
 		Wear:   0.4,
@@ -185,7 +187,8 @@ func TestTexBurlapTintAndWear(t *testing.T) {
 	}
 
 	mRed := tbrlpSynthesize(tbrlpOptions{
-		Size:    48,
+		Width:   48,
+		Height:  48,
 		Repeat:  4,
 		Style:   "sandbag",
 		Tint:    normRed,
@@ -195,7 +198,8 @@ func TestTexBurlapTintAndWear(t *testing.T) {
 		Seed:    42,
 	})
 	mBlue := tbrlpSynthesize(tbrlpOptions{
-		Size:    48,
+		Width:   48,
+		Height:  48,
 		Repeat:  4,
 		Style:   "sandbag",
 		Tint:    normBlue,
@@ -217,8 +221,8 @@ func TestTexBurlapTintAndWear(t *testing.T) {
 			redR/redB, blueR/blueB)
 	}
 
-	mClean := tbrlpSynthesize(tbrlpOptions{Size: 48, Repeat: 4, Style: "striped", Wear: 0.0, Seed: 42})
-	mWorn := tbrlpSynthesize(tbrlpOptions{Size: 48, Repeat: 4, Style: "striped", Wear: 0.9, Seed: 42})
+	mClean := tbrlpSynthesize(tbrlpOptions{Width: 48, Height: 48, Repeat: 4, Style: "striped", Wear: 0.0, Seed: 42})
+	mWorn := tbrlpSynthesize(tbrlpOptions{Width: 48, Height: 48, Repeat: 4, Style: "striped", Wear: 0.9, Seed: 42})
 	if bytes.Equal(mClean.Albedo.Pix, mWorn.Albedo.Pix) {
 		t.Fatal("expected -wear to modify burlap albedo")
 	}

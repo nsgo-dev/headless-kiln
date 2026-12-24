@@ -232,7 +232,8 @@ func TestTexBrushedTitaniumSeamlessTiling(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			for _, rep := range []int{1, 4} {
 				opts := tbrtiOptions{
-					Size:   128,
+					Width:  128,
+					Height: 128,
 					Style:  style,
 					Repeat: rep,
 					Tint:   "raw",
@@ -256,7 +257,8 @@ func TestTexBrushedTitaniumSeamlessTiling(t *testing.T) {
 			}
 
 			opts := tbrtiOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "raw",
@@ -285,7 +287,8 @@ func TestTexBrushedTitaniumDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tbrtiStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tbrtiOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "gunmetal",
@@ -324,7 +327,8 @@ func TestTexBrushedTitaniumDeterminismAndSeedVariation(t *testing.T) {
 func TestTexBrushedTitaniumTintsAndWear(t *testing.T) {
 	for _, tint := range tbrtiTints {
 		m := tbrtiSynthesize(tbrtiOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "linear",
 			Repeat: 4,
 			Tint:   tint,
@@ -336,8 +340,8 @@ func TestTexBrushedTitaniumTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := tbrtiSynthesize(tbrtiOptions{Size: 48, Style: "heattint", Repeat: 4, Tint: "raw", Wear: 0.0, Seed: 42})
-	highWear := tbrtiSynthesize(tbrtiOptions{Size: 48, Style: "heattint", Repeat: 4, Tint: "raw", Wear: 0.9, Seed: 42})
+	lowWear := tbrtiSynthesize(tbrtiOptions{Width: 48, Height: 48, Style: "heattint", Repeat: 4, Tint: "raw", Wear: 0.0, Seed: 42})
+	highWear := tbrtiSynthesize(tbrtiOptions{Width: 48, Height: 48, Style: "heattint", Repeat: 4, Tint: "raw", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change heattint albedo")
 	}

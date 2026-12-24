@@ -199,7 +199,8 @@ func TestTexBirchTileabilityContinuity(t *testing.T) {
 			}
 			maps, rep := tbrchGenerate(tbrchOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 2,
 				Tint:   "natural",
 				Wear:   spec.defaultWear,
@@ -239,7 +240,8 @@ func TestTexBirchTintAndWearParameters(t *testing.T) {
 	}
 	_, repLowWear := tbrchGenerate(tbrchOptions{
 		Style:  "paper",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "natural",
 		Wear:   0.05,
@@ -247,7 +249,8 @@ func TestTexBirchTintAndWearParameters(t *testing.T) {
 	}, paperSpec)
 	_, repHighWear := tbrchGenerate(tbrchOptions{
 		Style:  "paper",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "natural",
 		Wear:   0.95,
@@ -261,7 +264,8 @@ func TestTexBirchTintAndWearParameters(t *testing.T) {
 
 	mapsWarm, _ := tbrchGenerate(tbrchOptions{
 		Style:  "paper",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "warm",
 		Wear:   0.45,
@@ -269,7 +273,8 @@ func TestTexBirchTintAndWearParameters(t *testing.T) {
 	}, paperSpec)
 	mapsCool, _ := tbrchGenerate(tbrchOptions{
 		Style:  "paper",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "cool",
 		Wear:   0.45,

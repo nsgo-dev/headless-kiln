@@ -47,7 +47,8 @@ type tbrchReport struct {
 	OutRoughness     string  `json:"outRoughness"`
 	OutAO            string  `json:"outAO"`
 	OutHeight        string  `json:"outHeight"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -62,7 +63,8 @@ type tbrchReport struct {
 
 type tbrchOptions struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -121,7 +123,6 @@ func tbrchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -131,7 +132,7 @@ func tbrchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", tbrchDefaultStyle, "birch bark `style` ("+strings.Join(tbrchStyleList, ", ")+")")
-	fs.IntVar(&size, "size", tbrchDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tbrchMinSize, tbrchMaxSize))
+	size := clikit.SizeVar(fs, tbrchDefaultSize, tbrchMinSize, tbrchMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrchDefaultRepeat, fmt.Sprintf("periodic bark pattern `repeat` count per tile (%d..%d)", tbrchMinRepeat, tbrchMaxRepeat))
 	fs.StringVar(&tint, "tint", tbrchDefaultTint, "bark color `tint` ("+strings.Join(tbrchTintList, ", ")+")")
 	fs.Float64Var(&wear, "wear", tbrchDefaultWear, "peeling, fissure, and weathering `wear` intensity (0..1; uses style default when omitted)")
@@ -155,7 +156,7 @@ func tbrchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-tint: %v", err)
 		}
-		if err := tbrchCheckIntRange("size", size, tbrchMinSize, tbrchMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tbrchCheckIntRange("repeat", repeat, tbrchMinRepeat, tbrchMaxRepeat); err != nil {
@@ -178,7 +179,8 @@ func tbrchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tbrchOptions{
 			Style:  spec.name,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintKey,
 			Wear:   effectiveWear,
@@ -216,7 +218,7 @@ func tbrchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, peel=%.3f, moss=%.3f, seam=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Style, report.Repeat, report.Tint,
+				report.Output, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Tint,
 				report.Wear, report.Seed, report.PeelCoverage, report.MossCoverage, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -404,10 +406,11 @@ func tbrchResolveOutputPaths(out string) tbrchOutputPaths {
 }
 
 func tbrchGenerate(opts tbrchOptions, spec tbrchStyleSpec) (tbrchMaps, tbrchReport) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 	rep := opts.Repeat
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	seedBase := uint64(opts.Seed)*0x9e3779b97f4a7c15 ^ 0xbf58476d1ce4e5b9
 	sWarp := seedBase ^ 0x1337c0de55aa1122
@@ -436,11 +439,11 @@ func tbrchGenerate(opts tbrchOptions, spec tbrchStyleSpec) (tbrchMaps, tbrchRepo
 	fissCellsU := 5 * rep
 	fissCellsV := 3 * rep
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			idx := row + x
 
 			// 1. Domain warp for organic circumferential bark flow (periodic in [0,1)^2).
@@ -619,47 +622,46 @@ func tbrchGenerate(opts tbrchOptions, spec tbrchStyleSpec) (tbrchMaps, tbrchRepo
 		hBuf[i] = tbrchClamp01((hBuf[i] - minH) / hSpan)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	// Resolution-normalized Sobel normal strength.
-	normScale := spec.normalStrength * (float64(n) / 256.0)
-	if normScale < 1.4 {
-		normScale = 1.4
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	normScaleX := max(spec.normalStrength*(float64(w)/256.0), 1.4)
+	normScaleY := max(spec.normalStrength*(float64(h)/256.0), 1.4)
 
 	var sumLuma, sumRough float64
-	for y := 0; y < n; y++ {
-		ym1 := (y - 1 + n) % n
-		yp1 := (y + 1) % n
-		ym2 := (y - 2 + n) % n
-		yp2 := (y + 2) % n
-		row := y * n
-		for x := 0; x < n; x++ {
-			xm1 := (x - 1 + n) % n
-			xp1 := (x + 1) % n
-			xm2 := (x - 2 + n) % n
-			xp2 := (x + 2) % n
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		ym2 := (y - 2 + h) % h
+		yp2 := (y + 2) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
+			xm2 := (x - 2 + w) % w
+			xp2 := (x + 2) % w
 			idx := row + x
 
 			// Periodic 3x3 Sobel gradient for strictly seamless tangent-space normals.
-			tl := hBuf[ym1*n+xm1]
-			tc := hBuf[ym1*n+x]
-			tr := hBuf[ym1*n+xp1]
+			tl := hBuf[ym1*w+xm1]
+			tc := hBuf[ym1*w+x]
+			tr := hBuf[ym1*w+xp1]
 			ml := hBuf[row+xm1]
 			mr := hBuf[row+xp1]
-			bl := hBuf[yp1*n+xm1]
-			bc := hBuf[yp1*n+x]
-			br := hBuf[yp1*n+xp1]
+			bl := hBuf[yp1*w+xm1]
+			bc := hBuf[yp1*w+x]
+			br := hBuf[yp1*w+xp1]
 
 			dx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			dy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -dx * normScale * 0.25
-			ny := -dy * normScale * 0.25
+			nx := -dx * normScaleX * 0.25
+			ny := -dy * normScaleY * 0.25
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -667,8 +669,8 @@ func tbrchGenerate(opts tbrchOptions, spec tbrchStyleSpec) (tbrchMaps, tbrchRepo
 			nz *= invLen
 
 			// Local height-cavity AO combined with analytical peel/fissure AO.
-			avgNbr := (hBuf[ym1*n+x] + hBuf[yp1*n+x] + hBuf[row+xm1] + hBuf[row+xp1] +
-				hBuf[ym2*n+x] + hBuf[yp2*n+x] + hBuf[row+xm2] + hBuf[row+xp2]) * 0.125
+			avgNbr := (hBuf[ym1*w+x] + hBuf[yp1*w+x] + hBuf[row+xm1] + hBuf[row+xp1] +
+				hBuf[ym2*w+x] + hBuf[yp2*w+x] + hBuf[row+xm2] + hBuf[row+xp2]) * 0.125
 			cavity := tbrchClamp01(1.0 - math.Max(0, avgNbr-hBuf[idx])*3.4)
 			finalAO := tbrchClamp01(aoBuf[idx] * (0.68 + 0.32*cavity))
 
@@ -702,7 +704,7 @@ func tbrchGenerate(opts tbrchOptions, spec tbrchStyleSpec) (tbrchMaps, tbrchRepo
 
 	invTotal := 1.0 / float64(total)
 	report := tbrchReport{
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -713,6 +715,9 @@ func tbrchGenerate(opts tbrchOptions, spec tbrchStyleSpec) (tbrchMaps, tbrchRepo
 		MeanLuminance:    sumLuma * invTotal,
 		MeanRoughness:    sumRough * invTotal,
 		SeamlessEdgeDiff: tbrchMeasureSeamDiff(albedoImg),
+	}
+	if w == h {
+		report.Size = w
 	}
 
 	return tbrchMaps{

@@ -38,7 +38,8 @@ var TexashgroundCommand = &clikit.Command{
 type tashgOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -52,7 +53,8 @@ type tashgReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -89,7 +91,6 @@ func tashgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -99,7 +100,7 @@ func tashgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", tashgDefaultStyle, "ash ground `style` ("+strings.Join(tashgStyles, ", ")+")")
-	fs.IntVar(&size, "size", tashgDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tashgMinSize, tashgMaxSize))
+	size := clikit.SizeVar(fs, tashgDefaultSize, tashgMinSize, tashgMaxSize)
 	fs.IntVar(&repeat, "repeat", tashgDefaultRepeat, fmt.Sprintf("tiling pattern `repeat` frequency per tile (%d..%d)", tashgMinRepeat, tashgMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color tint override for base ash and soot tone")
 	fs.Float64Var(&wear, "wear", tashgDefaultWear, fmt.Sprintf("erosion, ash buildup, and surface `wear` (%g..%g)", tashgMinWear, tashgMaxWear))
@@ -119,7 +120,7 @@ func tashgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tashgCheckIntRange("size", size, tashgMinSize, tashgMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tashgCheckIntRange("repeat", repeat, tashgMinRepeat, tashgMaxRepeat); err != nil {
@@ -138,7 +139,8 @@ func tashgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tashgOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -156,7 +158,7 @@ func tashgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -261,8 +263,8 @@ func tashgWritePNG(path string, img image.Image) error {
 }
 
 func tashgSynthesize(opts tashgOptions) (*tashgMaps, error) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintCol tashgRGB
@@ -282,7 +284,7 @@ func tashgSynthesize(opts tashgOptions) (*tashgMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoBiasBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma     float64
@@ -292,11 +294,11 @@ func tashgSynthesize(opts tashgOptions) (*tashgMaps, error) {
 		emberPixels int
 	)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			var col tashgRGB
 			var hVal, rough, aoBias, emberAmt float64
@@ -350,36 +352,38 @@ func tashgSynthesize(opts tashgOptions) (*tashgMaps, error) {
 	}
 
 	// Derive seamless toroidal tangent-space normals via 3x3 Sobel filter.
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 	normScale := 3.6
 	if opts.Style == "embers" {
 		normScale = 4.6
 	} else if opts.Style == "wildfire" {
 		normScale = 4.0
 	}
-	normStr := tashgClamp(normScale*(float64(n)/256.0), 1.4, 10.0)
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	normStrX := tashgClamp(normScale*(float64(w)/256.0), 1.4, 10.0)
+	normStrY := tashgClamp(normScale*(float64(h)/256.0), 1.4, 10.0)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			tl := heightBuf[ym*n+xm]
-			tc := heightBuf[ym*n+x]
-			tr := heightBuf[ym*n+xp]
-			ml := heightBuf[y*n+xm]
-			mr := heightBuf[y*n+xp]
-			bl := heightBuf[yp*n+xm]
-			bc := heightBuf[yp*n+x]
-			br := heightBuf[yp*n+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			ml := heightBuf[y*w+xm]
+			mr := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normStr
-			ny := -dy * normStr
+			nx := -dx * normStrX
+			ny := -dy * normStrY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 
@@ -392,30 +396,31 @@ func tashgSynthesize(opts tashgOptions) (*tashgMaps, error) {
 	}
 
 	// Derive seamless toroidal ambient occlusion, roughness, and height PNGs.
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
-	aoStep1 := max(1, n/64)
-	aoStep2 := max(2, n/24)
+	// The AO ring offsets are fractions of the tile, so each axis takes its own from its side.
+	aoStepsX := [2]int{max(1, w/64), max(2, w/24)}
+	aoStepsY := [2]int{max(1, h/64), max(2, h/24)}
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := heightBuf[idx]
 
 			occ := 0.0
-			for _, step := range [2]int{aoStep1, aoStep2} {
-				xm := (x - step + n) % n
-				xp := (x + step) % n
-				ym := (y - step + n) % n
-				yp := (y + step) % n
+			for i := range 2 {
+				xm := (x - aoStepsX[i] + w) % w
+				xp := (x + aoStepsX[i]) % w
+				ym := (y - aoStepsY[i] + h) % h
+				yp := (y + aoStepsY[i]) % h
 
-				ring := (heightBuf[y*n+xm] + heightBuf[y*n+xp] +
-					heightBuf[ym*n+x] + heightBuf[yp*n+x] +
-					heightBuf[ym*n+xm] + heightBuf[ym*n+xp] +
-					heightBuf[yp*n+xm] + heightBuf[yp*n+xp]) * 0.125
+				ring := (heightBuf[y*w+xm] + heightBuf[y*w+xp] +
+					heightBuf[ym*w+x] + heightBuf[yp*w+x] +
+					heightBuf[ym*w+xm] + heightBuf[ym*w+xp] +
+					heightBuf[yp*w+xm] + heightBuf[yp*w+xp]) * 0.125
 				if diff := ring - hc; diff > 0 {
 					occ += diff
 				}
@@ -436,7 +441,7 @@ func tashgSynthesize(opts tashgOptions) (*tashgMaps, error) {
 	seamDiff := tashgSeamlessEdgeDiff(albedoImg)
 
 	report := tashgReport{
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -449,6 +454,9 @@ func tashgSynthesize(opts tashgOptions) (*tashgMaps, error) {
 		MeanAO:           tashgRound4(sumAO * invN),
 		EmberFraction:    tashgRound4(float64(emberPixels) * invN),
 		SeamlessEdgeDiff: tashgRound4(seamDiff),
+	}
+	if w == h {
+		report.Size = w
 	}
 
 	return &tashgMaps{

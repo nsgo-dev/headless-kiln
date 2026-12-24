@@ -48,7 +48,7 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexdelight.DefaultTexAsphaltWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim))
 	fs.IntVar(&height, "height", mediatexdelight.DefaultTexAsphaltHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim)
-	fs.StringVar(&styleStr, "style", string(mediatexdelight.DefaultTexAsphaltStyle), "road surface `style` ("+strings.Join(mediatexdelight.ListTexAsphaltStyles(), ", ")+"), or striped road asphalt that writes five square maps in the -o directory: centerline (highway lanes with a yellow centerline), zebra (zebra crosswalk) or parking (parking stall lines)")
+	fs.StringVar(&styleStr, "style", string(mediatexdelight.DefaultTexAsphaltStyle), "road surface `style` ("+strings.Join(mediatexdelight.ListTexAsphaltStyles(), ", ")+"), or striped road asphalt that writes five maps in the -o directory: centerline (highway lanes with a yellow centerline), zebra (zebra crosswalk) or parking (parking stall lines)")
 	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexAsphaltMode), "primary output `mode` ("+strings.Join(mediatexdelight.ListTexAsphaltModes(), ", ")+")")
 	fs.Float64Var(&cracks, "cracks", mediatexdelight.DefaultTexAsphaltCracks, fmt.Sprintf("Voronoi fissure road crack `density` (%g..%g)", mediatexdelight.MinTexAsphaltCracks, mediatexdelight.MaxTexAsphaltCracks))
 	fs.Float64Var(&puddles, "puddles", mediatexdelight.DefaultTexAsphaltPuddles, fmt.Sprintf("rain puddle wet `coverage` (%g..%g)", mediatexdelight.MinTexAsphaltPuddles, mediatexdelight.MaxTexAsphaltPuddles))
@@ -77,12 +77,9 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 					return clikit.Usagef("-%s does not apply to -style %s", name, key)
 				}
 			}
-			size := taspsDefaultSize
+			size := &clikit.Size{W: taspsDefaultSize, H: taspsDefaultSize}
 			if set["size"] {
-				if width != height {
-					return clikit.Usagef("-size takes one number, N, with -style %s, whose maps are square", key)
-				}
-				size = width
+				size.W, size.H = width, height
 			}
 			return taspsRun(a, set, strings.TrimSpace(out), key, size, repeat, paintColor, wear, seed, asJSON)
 		}
