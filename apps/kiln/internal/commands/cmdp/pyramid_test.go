@@ -22,7 +22,7 @@ func TestPyramidCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"pyramid",
 				"-type", preset,
-				"-style", "royal-lapis",
+				"-finish", "royal-lapis",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestPyramidCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"pyramid",
 		"-type", "tomb-chamber",
-		"-style", "obsidian-curse",
+		"-finish", "obsidian-curse",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestPyramidCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"pyramid", "-type", "stepped-pyramid", "-style", "alabaster-temple", "-seed", "99", "-o", out,
+			"pyramid", "-type", "stepped-pyramid", "-finish", "alabaster-temple", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln pyramid failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestPyramidCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"pyramid", "-type", "stepped-pyramid", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"pyramid", "extra", "-o", outPath}},
 		{"bad type", []string{"pyramid", "-type", "sphinx-gate", "-o", outPath}},
-		{"bad style", []string{"pyramid", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"pyramid", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"pyramid", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"pyramid", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"pyramid", "-height", "-2", "-o", outPath}},

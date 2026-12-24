@@ -89,7 +89,7 @@ func mchkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", mchkpDefaultStyle, "checkpoint `style`: military, quarantine, or scifi")
-	fs.StringVar(&preset, "preset", mchkpDefaultPreset, "material `preset`: auto, olive, desert, hazmat, titanium, or weathered")
+	fs.StringVar(&preset, "finish", mchkpDefaultPreset, "material `finish`: auto, olive, desert, hazmat, titanium, or weathered")
 	fs.Float64Var(&width, "width", mchkpDefaultWidth, "checkpoint overall `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mchkpDefaultDepth, "checkpoint overall `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", mchkpDefaultHeight, "checkpoint overhead gantry `height` in meters (> 0)")
@@ -119,7 +119,7 @@ func mchkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "auto", "olive", "desert", "hazmat", "titanium", "weathered":
 		default:
-			return clikit.Usagef("-preset must be auto, olive, desert, hazmat, titanium, or weathered, got %q", preset)
+			return clikit.Usagef("-finish must be auto, olive, desert, hazmat, titanium, or weathered, got %q", preset)
 		}
 
 		if !mchkpIsFinite(width) || width <= 0 {

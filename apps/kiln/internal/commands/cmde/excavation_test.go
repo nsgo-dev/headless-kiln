@@ -19,7 +19,7 @@ func TestExcavationCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"excavation", "-type", "grid-trench", "-style", "sahara-sand",
+		"excavation", "-type", "grid-trench", "-finish", "sahara-sand",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestExcavationCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"excavation", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"excavation", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("excavation -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestExcavationCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"excavation", "-type", "shade-canopy", "-style", "jungle-clay",
+		"excavation", "-type", "shade-canopy", "-finish", "jungle-clay",
 		"-width", "4.8", "-depth", "4.0", "-height", "3.0",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestExcavationCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"excavation", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"excavation", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"excavation", "-type", "submarine", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"excavation", "-style", "neon-purple", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"excavation", "-finish", "neon-purple", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative width", []string{"excavation", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero depth", []string{"excavation", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"excavation", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

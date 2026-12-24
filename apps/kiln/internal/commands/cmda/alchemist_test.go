@@ -22,7 +22,7 @@ func TestAlchemistCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"alchemist",
 				"-type", preset,
-				"-style", "crimson-elixir",
+				"-finish", "crimson-elixir",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestAlchemistCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"alchemist",
 		"-type", "alchemist-study",
-		"-style", "shadow-occult",
+		"-finish", "shadow-occult",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestAlchemistCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"alchemist", "-type", "alembic-table", "-style", "amber-apothecary", "-seed", "99", "-o", out,
+			"alchemist", "-type", "alembic-table", "-finish", "amber-apothecary", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln alchemist failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestAlchemistCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"alchemist", "-type", "alembic-table", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"alchemist", "extra", "-o", outPath}},
 		{"bad type", []string{"alchemist", "-type", "cauldron-tower", "-o", outPath}},
-		{"bad style", []string{"alchemist", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"alchemist", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"alchemist", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"alchemist", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"alchemist", "-height", "-2", "-o", outPath}},

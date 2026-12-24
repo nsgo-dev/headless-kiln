@@ -64,8 +64,8 @@ func airpDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&airportType, "type", sceneoffice.DefaultAirportType,
 		fmt.Sprintf("airport or airfield prop `preset`: %s", strings.Join(sceneoffice.AirportTypes(), ", ")))
-	fs.StringVar(&style, "style", sceneoffice.DefaultAirportStyle,
-		fmt.Sprintf("architectural and lighting `style`: %s", strings.Join(sceneoffice.AirportStyles(), ", ")))
+	fs.StringVar(&style, "finish", sceneoffice.DefaultAirportStyle,
+		fmt.Sprintf("architectural and lighting `finish`: %s", strings.Join(sceneoffice.AirportStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override asset width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override asset depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override asset height in `metres` (0 uses preset default)")

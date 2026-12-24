@@ -60,13 +60,13 @@ func wdfmDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&preset, "type", scenewrinkle.DefaultWindfarmType,
 		fmt.Sprintf("windfarm prop `preset`: %s", strings.Join(scenewrinkle.WindfarmTypes(), ", ")))
-	fs.StringVar(&style, "style", scenewrinkle.DefaultWindfarmStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenewrinkle.WindfarmStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenewrinkle.DefaultWindfarmStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenewrinkle.WindfarmStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with style-matched windfarm lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched windfarm lighting")
 	fs.Int64Var(&seed, "seed", scenewrinkle.DefaultWindfarmSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

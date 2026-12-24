@@ -23,7 +23,7 @@ func TestSolarfarmCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"solarfarm", "-type", "solar-tracker", "-style", "desert-utility",
+		"solarfarm", "-type", "solar-tracker", "-finish", "desert-utility",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestSolarfarmCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"solarfarm", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"solarfarm", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("solarfarm -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestSolarfarmCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"solarfarm", "-type", "battery-bank", "-style", "orbital-gold",
+		"solarfarm", "-type", "battery-bank", "-finish", "orbital-gold",
 		"-width", "6.8", "-depth", "2.8", "-height", "3.2",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestSolarfarmCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"solarfarm", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"solarfarm", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"solarfarm", "-type", "wind-turbine", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"solarfarm", "-style", "neon-purple", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"solarfarm", "-finish", "neon-purple", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"solarfarm", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"solarfarm", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"solarfarm", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

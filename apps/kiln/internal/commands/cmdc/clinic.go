@@ -60,8 +60,8 @@ func clncDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&clinicType, "type", sceneclinic.DefaultClinicType,
 		fmt.Sprintf("hospital/clinic prop `preset`: %s", strings.Join(sceneclinic.ClinicTypes(), ", ")))
-	fs.StringVar(&style, "style", sceneclinic.DefaultClinicStyle,
-		fmt.Sprintf("clinic material `style`: %s", strings.Join(sceneclinic.ClinicStyles(), ", ")))
+	fs.StringVar(&style, "finish", sceneclinic.DefaultClinicStyle,
+		fmt.Sprintf("clinic material `finish`: %s", strings.Join(sceneclinic.ClinicStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

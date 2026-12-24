@@ -24,7 +24,7 @@ func TestSewerCLIJSONAndScene(t *testing.T) {
 		args := []string{
 			"sewer",
 			"-type", "sewer-cistern",
-			"-style", "brick",
+			"-finish", "brick",
 			"-water", "slime",
 			"-seed", "11",
 			"-o", outPath,
@@ -94,10 +94,10 @@ func TestSewerCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := cliassetgraph.Run([]string{
-			"sewer", "-type", preset, "-style", style, "-water", water, "-o", out,
+			"sewer", "-type", preset, "-finish", style, "-water", water, "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != clicore.ExitOK {
-			t.Fatalf("sewer -type %s -style %s -water %s exited %d: stderr=%s", preset, style, water, code, stderr.String())
+			t.Fatalf("sewer -type %s -finish %s -water %s exited %d: stderr=%s", preset, style, water, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), preset) {
 			t.Errorf("stdout missing preset %q: %q", preset, stdout.String())
@@ -120,7 +120,7 @@ func TestSewerCLIUsageErrors(t *testing.T) {
 		{"positional", []string{"sewer", "-o", out, "extra"}},
 		{"bad_ext", []string{"sewer", "-o", filepath.Join(dir, "sewer.obj")}},
 		{"bad_type", []string{"sewer", "-type", "castle", "-o", out}},
-		{"bad_style", []string{"sewer", "-style", "wood", "-o", out}},
+		{"bad_style", []string{"sewer", "-finish", "wood", "-o", out}},
 		{"bad_water", []string{"sewer", "-water", "acid", "-o", out}},
 		{"neg_width", []string{"sewer", "-width", "-1", "-o", out}},
 		{"neg_depth", []string{"sewer", "-depth", "-1", "-o", out}},

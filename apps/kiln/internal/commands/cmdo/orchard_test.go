@@ -22,7 +22,7 @@ func TestOrchardCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"orchard",
 				"-type", preset,
-				"-style", "spring-blossom",
+				"-finish", "spring-blossom",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestOrchardCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"orchard",
 		"-type", "orchard-grove",
-		"-style", "golden-harvest",
+		"-finish", "golden-harvest",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestOrchardCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"orchard", "-type", "cider-press", "-style", "citrus-mediterranean", "-seed", "99", "-o", out,
+			"orchard", "-type", "cider-press", "-finish", "citrus-mediterranean", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln orchard failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestOrchardCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"orchard", "-type", "fruit-tree", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"orchard", "extra", "-o", outPath}},
 		{"bad type", []string{"orchard", "-type", "vineyard", "-o", outPath}},
-		{"bad style", []string{"orchard", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"orchard", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"orchard", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"orchard", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"orchard", "-height", "-2", "-o", outPath}},

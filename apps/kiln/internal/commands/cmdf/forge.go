@@ -60,8 +60,8 @@ func defineForge(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenebiome.DefaultForgeType,
 		fmt.Sprintf("blacksmith workshop `preset`: %s", strings.Join(scenebiome.ForgeTypes(), ", ")))
-	fs.StringVar(&style, "style", scenebiome.DefaultForgeStyle,
-		fmt.Sprintf("masonry and metal `style`: %s", strings.Join(scenebiome.ForgeStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenebiome.DefaultForgeStyle,
+		fmt.Sprintf("masonry and metal `finish`: %s", strings.Join(scenebiome.ForgeStyles(), ", ")))
 	fs.BoolVar(&lit, "lit", scenebiome.DefaultForgeLit, "toggle glowing embers and white-hot steel billet (false for cold unlit forge)")
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")

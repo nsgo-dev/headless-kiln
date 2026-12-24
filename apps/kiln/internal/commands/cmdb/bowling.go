@@ -59,8 +59,8 @@ func bwlgDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&bowlingType, "type", scenebowlinggen.DefaultBowlingType,
 		fmt.Sprintf("bowling prop `preset`: %s", strings.Join(scenebowlinggen.BowlingTypes(), ", ")))
-	fs.StringVar(&style, "style", scenebowlinggen.DefaultBowlingStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenebowlinggen.BowlingStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenebowlinggen.DefaultBowlingStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenebowlinggen.BowlingStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

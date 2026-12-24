@@ -19,7 +19,7 @@ func TestSushiCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"sushi", "-type", "neta-showcase", "-style", "kyoto-lacquer",
+		"sushi", "-type", "neta-showcase", "-finish", "kyoto-lacquer",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestSushiCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"sushi", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"sushi", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("sushi -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestSushiCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"sushi", "-type", "tatami-booth", "-style", "modern-slate",
+		"sushi", "-type", "tatami-booth", "-finish", "modern-slate",
 		"-width", "2.6", "-depth", "1.9", "-height", "1.8",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestSushiCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"sushi", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"sushi", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"sushi", "-type", "ramen-cart", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"sushi", "-style", "cyber-gold", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"sushi", "-finish", "cyber-gold", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"sushi", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"sushi", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"sushi", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

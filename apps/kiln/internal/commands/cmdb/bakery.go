@@ -65,8 +65,8 @@ func bkyDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenefloristry.DefaultBakeryType,
 		fmt.Sprintf("bakery interior `preset`: %s", strings.Join(scenefloristry.BakeryTypes(), ", ")))
-	fs.StringVar(&style, "style", scenefloristry.DefaultBakeryStyle,
-		fmt.Sprintf("material and finish `style`: %s", strings.Join(scenefloristry.BakeryStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenefloristry.DefaultBakeryStyle,
+		fmt.Sprintf("material and finish `finish`: %s", strings.Join(scenefloristry.BakeryStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

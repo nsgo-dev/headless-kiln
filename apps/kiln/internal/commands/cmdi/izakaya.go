@@ -62,8 +62,8 @@ func izkyDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&izakayaType, "type", scenevertex.DefaultIzakayaType,
 		fmt.Sprintf("izakaya `preset`: %s", strings.Join(scenevertex.IzakayaTypes(), ", ")))
-	fs.StringVar(&style, "style", scenevertex.DefaultIzakayaStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenevertex.IzakayaStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenevertex.DefaultIzakayaStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenevertex.IzakayaStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override asset width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override asset depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override asset height in `metres` (0 uses preset default)")

@@ -61,8 +61,8 @@ func schlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&schoolType, "type", scenesculptgrid.DefaultSchoolType,
 		fmt.Sprintf("school `preset`: %s", strings.Join(scenesculptgrid.SchoolTypes(), ", ")))
-	fs.StringVar(&style, "style", scenesculptgrid.DefaultSchoolStyle,
-		fmt.Sprintf("visual `style`: %s", strings.Join(scenesculptgrid.SchoolStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenesculptgrid.DefaultSchoolStyle,
+		fmt.Sprintf("visual `finish`: %s", strings.Join(scenesculptgrid.SchoolStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

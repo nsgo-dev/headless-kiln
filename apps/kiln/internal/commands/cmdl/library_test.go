@@ -22,7 +22,7 @@ func TestLibraryCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"library",
 				"-type", preset,
-				"-style", "arcane",
+				"-finish", "arcane",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestLibraryCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"library",
 		"-type", "observatory-study",
-		"-style", "gothic",
+		"-finish", "gothic",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestLibraryCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"library", "-type", "orrery", "-style", "royal-ivory", "-seed", "99", "-o", out,
+			"library", "-type", "orrery", "-finish", "royal-ivory", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln library failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestLibraryCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"library", "-type", "grand-bookcase", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"library", "extra", "-o", outPath}},
 		{"bad type", []string{"library", "-type", "alchemy-vat", "-o", outPath}},
-		{"bad style", []string{"library", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"library", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"library", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"library", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"library", "-height", "-2", "-o", outPath}},

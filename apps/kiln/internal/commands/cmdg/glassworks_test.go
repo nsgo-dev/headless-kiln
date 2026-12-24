@@ -19,7 +19,7 @@ func TestGlassworksCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"glassworks", "-type", "glory-furnace", "-style", "murano-amber",
+		"glassworks", "-type", "glory-furnace", "-finish", "murano-amber",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestGlassworksCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"glassworks", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"glassworks", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("glassworks -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestGlassworksCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"glassworks", "-type", "stained-glass-frame", "-style", "bohemian-cobalt",
+		"glassworks", "-type", "stained-glass-frame", "-finish", "bohemian-cobalt",
 		"-width", "1.40", "-depth", "0.58", "-height", "2.15",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestGlassworksCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"glassworks", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"glassworks", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"glassworks", "-type", "pottery-wheel", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"glassworks", "-style", "neon-obsidian", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"glassworks", "-finish", "neon-obsidian", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"glassworks", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"glassworks", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"glassworks", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

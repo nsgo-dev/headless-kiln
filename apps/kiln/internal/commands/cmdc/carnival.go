@@ -60,8 +60,8 @@ func carnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&carnType, "type", scenecarnivalgen.DefaultCarnivalType,
 		fmt.Sprintf("carnival `preset`: %s", strings.Join(scenecarnivalgen.CarnivalTypes(), ", ")))
-	fs.StringVar(&style, "style", scenecarnivalgen.DefaultCarnivalStyle,
-		fmt.Sprintf("material `style`: %s", strings.Join(scenecarnivalgen.CarnivalStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenecarnivalgen.DefaultCarnivalStyle,
+		fmt.Sprintf("material `finish`: %s", strings.Join(scenecarnivalgen.CarnivalStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

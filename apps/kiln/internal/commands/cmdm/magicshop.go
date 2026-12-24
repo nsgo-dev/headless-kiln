@@ -63,13 +63,13 @@ func mgshDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&preset, "type", scenetemple.DefaultMagicshopType,
 		fmt.Sprintf("magic shop prop `preset`: %s", strings.Join(scenetemple.MagicshopTypes(), ", ")))
-	fs.StringVar(&style, "style", scenetemple.DefaultMagicshopStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenetemple.MagicshopStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenetemple.DefaultMagicshopStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenetemple.MagicshopStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with style-matched arcane lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched arcane lighting")
 	fs.Int64Var(&seed, "seed", scenetemple.DefaultMagicshopSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

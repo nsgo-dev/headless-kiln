@@ -19,7 +19,7 @@ func TestFloristryCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"floristry", "-type", "floral-cooler", "-style", "parisian-pastel",
+		"floristry", "-type", "floral-cooler", "-finish", "parisian-pastel",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestFloristryCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"floristry", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"floristry", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("floristry -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestFloristryCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"floristry", "-type", "flower-cart", "-style", "terracotta-bloom",
+		"floristry", "-type", "flower-cart", "-finish", "terracotta-bloom",
 		"-width", "2.1", "-depth", "1.1", "-height", "2.3",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestFloristryCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"floristry", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"floristry", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"floristry", "-type", "greenhouse-dome", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"floristry", "-style", "neon-cactus", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"floristry", "-finish", "neon-cactus", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative width", []string{"floristry", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero depth", []string{"floristry", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"floristry", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

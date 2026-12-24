@@ -63,13 +63,13 @@ func skirDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&skiType, "type", scenetannery.DefaultSkiType,
 		fmt.Sprintf("ski resort `preset`: %s", strings.Join(scenetannery.SkiTypes(), ", ")))
-	fs.StringVar(&style, "style", scenetannery.DefaultSkiStyle,
-		fmt.Sprintf("visual `style`: %s", strings.Join(scenetannery.SkiStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenetannery.DefaultSkiStyle,
+		fmt.Sprintf("visual `finish`: %s", strings.Join(scenetannery.SkiStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with style-matched alpine lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched alpine lighting")
 	fs.Int64Var(&seed, "seed", scenetannery.DefaultSkiSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

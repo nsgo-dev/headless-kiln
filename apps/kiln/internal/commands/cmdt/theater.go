@@ -59,8 +59,8 @@ func thtrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&thtrType, "type", scenetoyshop.DefaultTheaterType,
 		fmt.Sprintf("theater `preset`: %s", strings.Join(scenetoyshop.TheaterTypes(), ", ")))
-	fs.StringVar(&style, "style", scenetoyshop.DefaultTheaterStyle,
-		fmt.Sprintf("material `style`: %s", strings.Join(scenetoyshop.TheaterStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenetoyshop.DefaultTheaterStyle,
+		fmt.Sprintf("material `finish`: %s", strings.Join(scenetoyshop.TheaterStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

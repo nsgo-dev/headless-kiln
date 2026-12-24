@@ -26,7 +26,7 @@ func TestSkiCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"ski",
 				"-type", preset,
-				"-style", "modern-alpine",
+				"-finish", "modern-alpine",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -75,7 +75,7 @@ func TestSkiCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"ski",
 		"-type", "alpine-station",
-		"-style", "night-powder",
+		"-finish", "night-powder",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -114,7 +114,7 @@ func TestSkiCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"ski", "-type", "gondola-cabin", "-style", "retro-80s", "-seed", "99", "-o", out,
+			"ski", "-type", "gondola-cabin", "-finish", "retro-80s", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln ski failed: %s", stderr.String())
@@ -148,7 +148,7 @@ func TestSkiCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"ski", "-type", "lift-tower", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"ski", "extra", "-o", outPath}},
 		{"bad type", []string{"ski", "-type", "ice-rink", "-o", outPath}},
-		{"bad style", []string{"ski", "-style", "tropical-beach", "-o", outPath}},
+		{"bad style", []string{"ski", "-finish", "tropical-beach", "-o", outPath}},
 		{"non-positive width", []string{"ski", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"ski", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"ski", "-height", "-2", "-o", outPath}},

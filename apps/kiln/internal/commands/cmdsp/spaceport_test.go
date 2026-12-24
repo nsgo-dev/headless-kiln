@@ -19,7 +19,7 @@ func TestSpaceportCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"spaceport", "-type", "landing-beacon", "-style", "orbital-white",
+		"spaceport", "-type", "landing-beacon", "-finish", "orbital-white",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestSpaceportCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"spaceport", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"spaceport", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("spaceport -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestSpaceportCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"spaceport", "-type", "flight-kiosk", "-style", "solaris-gold",
+		"spaceport", "-type", "flight-kiosk", "-finish", "solaris-gold",
 		"-width", "2.8", "-depth", "1.9", "-height", "3.1",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestSpaceportCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"spaceport", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"spaceport", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"spaceport", "-type", "warp-gate", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"spaceport", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"spaceport", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"spaceport", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"spaceport", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"spaceport", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

@@ -19,7 +19,7 @@ func TestNewsstandCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"newsstand", "-type", "corner-newsstand", "-style", "manhattan-green",
+		"newsstand", "-type", "corner-newsstand", "-finish", "manhattan-green",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestNewsstandCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"newsstand", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"newsstand", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("newsstand -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestNewsstandCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"newsstand", "-type", "phone-booth", "-style", "london-red",
+		"newsstand", "-type", "phone-booth", "-finish", "london-red",
 		"-width", "1.15", "-depth", "1.15", "-height", "2.65",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestNewsstandCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"newsstand", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"newsstand", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"newsstand", "-type", "hotdog-cart", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"newsstand", "-style", "cyber-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"newsstand", "-finish", "cyber-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"newsstand", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"newsstand", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"newsstand", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

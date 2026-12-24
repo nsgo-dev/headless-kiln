@@ -60,13 +60,13 @@ func rcrdDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&preset, "type", scenesculptgrid.DefaultRecordshopType,
 		fmt.Sprintf("recordshop prop `preset`: %s", strings.Join(scenesculptgrid.RecordshopTypes(), ", ")))
-	fs.StringVar(&style, "style", scenesculptgrid.DefaultRecordshopStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenesculptgrid.RecordshopStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenesculptgrid.DefaultRecordshopStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenesculptgrid.RecordshopStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with style-matched record shop lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched record shop lighting")
 	fs.Int64Var(&seed, "seed", scenesculptgrid.DefaultRecordshopSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

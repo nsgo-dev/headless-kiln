@@ -19,7 +19,7 @@ func TestTanneryCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"tannery", "-type", "hide-frame", "-style", "medieval-oak",
+		"tannery", "-type", "hide-frame", "-finish", "medieval-oak",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestTanneryCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"tannery", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"tannery", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("tannery -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestTanneryCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"tannery", "-type", "soaking-vat", "-style", "nordic-birch",
+		"tannery", "-type", "soaking-vat", "-finish", "nordic-birch",
 		"-width", "1.8", "-depth", "1.8", "-height", "1.2",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestTanneryCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"tannery", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"tannery", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"tannery", "-type", "spinning-wheel", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"tannery", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"tannery", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"tannery", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"tannery", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"tannery", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

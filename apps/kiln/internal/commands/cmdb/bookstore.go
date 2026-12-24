@@ -60,8 +60,8 @@ func bkstDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenebookstoregen.DefaultBookstoreType,
 		fmt.Sprintf("bookstore `preset`: %s", strings.Join(scenebookstoregen.BookstoreTypes(), ", ")))
-	fs.StringVar(&style, "style", scenebookstoregen.DefaultBookstoreStyle,
-		fmt.Sprintf("interior material `style`: %s", strings.Join(scenebookstoregen.BookstoreStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenebookstoregen.DefaultBookstoreStyle,
+		fmt.Sprintf("interior material `finish`: %s", strings.Join(scenebookstoregen.BookstoreStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

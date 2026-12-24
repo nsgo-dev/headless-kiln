@@ -23,7 +23,7 @@ func TestWatchmakerCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"watchmaker", "-type", "horology-bench", "-style", "geneva-brass",
+		"watchmaker", "-type", "horology-bench", "-finish", "geneva-brass",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestWatchmakerCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"watchmaker", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"watchmaker", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("watchmaker -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestWatchmakerCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"watchmaker", "-type", "grandfather-clock", "-style", "blackforest-walnut",
+		"watchmaker", "-type", "grandfather-clock", "-finish", "blackforest-walnut",
 		"-width", "0.9", "-depth", "0.55", "-height", "2.6",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestWatchmakerCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"watchmaker", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"watchmaker", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"watchmaker", "-type", "sundial", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"watchmaker", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"watchmaker", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"watchmaker", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"watchmaker", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"watchmaker", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

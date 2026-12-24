@@ -19,7 +19,7 @@ func TestTollboothCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"tollbooth", "-type", "booth-cabin", "-style", "interstate-concrete",
+		"tollbooth", "-type", "booth-cabin", "-finish", "interstate-concrete",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestTollboothCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"tollbooth", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"tollbooth", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("tollbooth -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestTollboothCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"tollbooth", "-type", "boom-barrier", "-style", "european-autoroute",
+		"tollbooth", "-type", "boom-barrier", "-finish", "european-autoroute",
 		"-width", "4.8", "-depth", "1.0", "-height", "1.45",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestTollboothCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"tollbooth", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"tollbooth", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"tollbooth", "-type", "drawbridge", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"tollbooth", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"tollbooth", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"tollbooth", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"tollbooth", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"tollbooth", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

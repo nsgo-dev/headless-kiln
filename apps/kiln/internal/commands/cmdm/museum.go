@@ -60,8 +60,8 @@ func musmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenelighting.DefaultMuseumType,
 		fmt.Sprintf("museum prop `preset`: %s", strings.Join(scenelighting.MuseumTypes(), ", ")))
-	fs.StringVar(&style, "style", scenelighting.DefaultMuseumStyle,
-		fmt.Sprintf("curatorial material `style`: %s", strings.Join(scenelighting.MuseumStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenelighting.DefaultMuseumStyle,
+		fmt.Sprintf("curatorial material `finish`: %s", strings.Join(scenelighting.MuseumStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

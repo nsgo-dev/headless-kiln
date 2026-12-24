@@ -19,7 +19,7 @@ func TestPrintshopCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"printshop", "-type", "letterpress-machine", "-style", "gutenberg-iron",
+		"printshop", "-type", "letterpress-machine", "-finish", "gutenberg-iron",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestPrintshopCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"printshop", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"printshop", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("printshop -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestPrintshopCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"printshop", "-type", "ink-bench", "-style", "fleet-street",
+		"printshop", "-type", "ink-bench", "-finish", "fleet-street",
 		"-width", "2.2", "-depth", "1.1", "-height", "1.7",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestPrintshopCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"printshop", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"printshop", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"printshop", "-type", "laser-printer", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"printshop", "-style", "cyber-ink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"printshop", "-finish", "cyber-ink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"printshop", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"printshop", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"printshop", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

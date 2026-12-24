@@ -19,7 +19,7 @@ func TestBreweryCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"brewery", "-type", "mash-tun", "-style", "copper-heritage",
+		"brewery", "-type", "mash-tun", "-finish", "copper-heritage",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestBreweryCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"brewery", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"brewery", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("brewery -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestBreweryCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"brewery", "-type", "taproom-bar", "-style", "bavarian-oak",
+		"brewery", "-type", "taproom-bar", "-finish", "bavarian-oak",
 		"-width", "3.6", "-depth", "1.4", "-height", "2.6",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestBreweryCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"brewery", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"brewery", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"brewery", "-type", "espresso-machine", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"brewery", "-style", "neon-lime", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"brewery", "-finish", "neon-lime", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative width", []string{"brewery", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero depth", []string{"brewery", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"brewery", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

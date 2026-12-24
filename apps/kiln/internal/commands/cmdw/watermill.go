@@ -61,8 +61,8 @@ func wtmlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenevfx.DefaultWatermillType,
 		fmt.Sprintf("medieval watermill `preset`: %s", strings.Join(scenevfx.WatermillTypes(), ", ")))
-	fs.StringVar(&style, "style", scenevfx.DefaultWatermillStyle,
-		fmt.Sprintf("regional material `style`: %s", strings.Join(scenevfx.WatermillStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenevfx.DefaultWatermillStyle,
+		fmt.Sprintf("regional material `finish`: %s", strings.Join(scenevfx.WatermillStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

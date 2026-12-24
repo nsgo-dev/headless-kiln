@@ -22,7 +22,7 @@ func TestMallCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"mall",
 				"-type", preset,
-				"-style", "retro-80s-neon",
+				"-finish", "retro-80s-neon",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestMallCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"mall",
 		"-type", "mall-concourse",
-		"-style", "luxury-brass",
+		"-finish", "luxury-brass",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestMallCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"mall", "-type", "atrium-fountain", "-style", "abandoned-mall", "-seed", "99", "-o", out,
+			"mall", "-type", "atrium-fountain", "-finish", "abandoned-mall", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln mall failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestMallCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"mall", "-type", "glass-kiosk", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"mall", "extra", "-o", outPath}},
 		{"bad type", []string{"mall", "-type", "escalator", "-o", outPath}},
-		{"bad style", []string{"mall", "-style", "steampunk", "-o", outPath}},
+		{"bad style", []string{"mall", "-finish", "steampunk", "-o", outPath}},
 		{"non-positive width", []string{"mall", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"mall", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"mall", "-height", "-2", "-o", outPath}},

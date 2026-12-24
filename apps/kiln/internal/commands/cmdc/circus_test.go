@@ -22,7 +22,7 @@ func TestCircusCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"circus",
 				"-type", preset,
-				"-style", "royal-gold",
+				"-finish", "royal-gold",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestCircusCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"circus",
 		"-type", "circus-ground",
-		"-style", "midnight-troupe",
+		"-finish", "midnight-troupe",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestCircusCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"circus", "-type", "big-top-tent", "-style", "faded-creepy", "-seed", "99", "-o", out,
+			"circus", "-type", "big-top-tent", "-finish", "faded-creepy", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln circus failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestCircusCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"circus", "-type", "big-top-tent", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"circus", "extra", "-o", outPath}},
 		{"bad type", []string{"circus", "-type", "ferris-wheel", "-o", outPath}},
-		{"bad style", []string{"circus", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"circus", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"circus", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"circus", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"circus", "-height", "-2", "-o", outPath}},

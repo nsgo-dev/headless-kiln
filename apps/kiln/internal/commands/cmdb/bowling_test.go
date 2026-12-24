@@ -21,7 +21,7 @@ func TestBowlingCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"bowling", "-type", "bowling-lane", "-style", "cosmic-neon",
+		"bowling", "-type", "bowling-lane", "-finish", "cosmic-neon",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -71,7 +71,7 @@ func TestBowlingCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"bowling", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"bowling", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("bowling -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -92,7 +92,7 @@ func TestBowlingCLIDimensionOverrides(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"bowling", "-type", "lounge-sofa", "-style", "dive-alley",
+		"bowling", "-type", "lounge-sofa", "-finish", "dive-alley",
 		"-width", "2.8", "-depth", "2.2", "-height", "1.15",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -119,7 +119,7 @@ func TestBowlingCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"bowling", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"bowling", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"bowling", "-type", "air-hockey", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"bowling", "-style", "steampunk", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"bowling", "-finish", "steampunk", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"bowling", "-width", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative depth", []string{"bowling", "-depth", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"bowling", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

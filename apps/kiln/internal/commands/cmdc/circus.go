@@ -60,8 +60,8 @@ func crcsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&circusType, "type", sceneclinic.DefaultCircusType,
 		fmt.Sprintf("circus `preset`: %s", strings.Join(sceneclinic.CircusTypes(), ", ")))
-	fs.StringVar(&style, "style", sceneclinic.DefaultCircusStyle,
-		fmt.Sprintf("visual `style`: %s", strings.Join(sceneclinic.CircusStyles(), ", ")))
+	fs.StringVar(&style, "finish", sceneclinic.DefaultCircusStyle,
+		fmt.Sprintf("visual `finish`: %s", strings.Join(sceneclinic.CircusStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

@@ -63,8 +63,8 @@ func defineTemple(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&templeType, "type", scenetemple.DefaultTempleType,
 		fmt.Sprintf("temple architecture `preset`: %s", strings.Join(scenetemple.TempleTypes(), ", ")))
-	fs.StringVar(&style, "style", scenetemple.DefaultTempleStyle,
-		fmt.Sprintf("stone/timber/trim material `style`: %s", strings.Join(scenetemple.TempleStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenetemple.DefaultTempleStyle,
+		fmt.Sprintf("stone/timber/trim material `finish`: %s", strings.Join(scenetemple.TempleStyles(), ", ")))
 	fs.IntVar(&tiers, "tiers", scenetemple.DefaultTempleTiers,
 		fmt.Sprintf("number of terraces on step-pyramid or stories on pagoda `count` (%d..%d)", scenetemple.MinTempleTiers, scenetemple.MaxTempleTiers))
 	fs.Float64Var(&weathered, "weathered", scenetemple.DefaultTempleWeathered,

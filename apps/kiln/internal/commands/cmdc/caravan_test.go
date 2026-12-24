@@ -20,7 +20,7 @@ func TestCaravanCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"caravan", "-type", "silk-pavilion", "-style", "samarkand-crimson",
+		"caravan", "-type", "silk-pavilion", "-finish", "samarkand-crimson",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -70,7 +70,7 @@ func TestCaravanCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"caravan", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"caravan", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("caravan -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -91,7 +91,7 @@ func TestCaravanCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"caravan", "-type", "carpet-divan", "-style", "saffron-gold",
+		"caravan", "-type", "carpet-divan", "-finish", "saffron-gold",
 		"-width", "3.0", "-depth", "2.2", "-height", "1.05",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -118,7 +118,7 @@ func TestCaravanCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"caravan", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"caravan", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"caravan", "-type", "mirage-palace", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"caravan", "-style", "neon-oasis", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"caravan", "-finish", "neon-oasis", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"caravan", "-width", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative depth", []string{"caravan", "-depth", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"caravan", "-height", "-0.5", "-o", filepath.Join(dir, "a.glb")}},

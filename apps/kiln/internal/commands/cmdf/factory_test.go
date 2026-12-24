@@ -26,7 +26,7 @@ func TestFactoryCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"factory",
 				"-type", preset,
-				"-style", "robotics-orange",
+				"-finish", "robotics-orange",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -75,7 +75,7 @@ func TestFactoryCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"factory",
 		"-type", "assembly-line",
-		"-style", "rust-foundry",
+		"-finish", "rust-foundry",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -114,7 +114,7 @@ func TestFactoryCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"factory", "-type", "conveyor-belt", "-style", "cleanroom-white", "-seed", "99", "-o", out,
+			"factory", "-type", "conveyor-belt", "-finish", "cleanroom-white", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln factory failed: %s", stderr.String())
@@ -148,7 +148,7 @@ func TestFactoryCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"factory", "-type", "conveyor-belt", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"factory", "extra", "-o", outPath}},
 		{"bad type", []string{"factory", "-type", "forklift", "-o", outPath}},
-		{"bad style", []string{"factory", "-style", "neon-pink", "-o", outPath}},
+		{"bad style", []string{"factory", "-finish", "neon-pink", "-o", outPath}},
 		{"non-positive width", []string{"factory", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"factory", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"factory", "-height", "-2", "-o", outPath}},

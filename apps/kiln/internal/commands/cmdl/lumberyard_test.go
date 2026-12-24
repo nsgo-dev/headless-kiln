@@ -22,7 +22,7 @@ func TestLumberyardCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"lumberyard",
 			"-type", "log-crib",
-			"-style", "pacific-cedar",
+			"-finish", "pacific-cedar",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestLumberyardCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"lumberyard",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestLumberyardCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"lumberyard", "-type", "log-crib"}},
 		{"bad extension", []string{"lumberyard", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"lumberyard", "-type", "spaceship", "-o", outGLB}},
-		{"unknown style", []string{"lumberyard", "-style", "neon", "-o", outGLB}},
+		{"unknown style", []string{"lumberyard", "-finish", "neon", "-o", outGLB}},
 		{"negative width", []string{"lumberyard", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"lumberyard", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"lumberyard", "-height", "0", "-o", outGLB}},

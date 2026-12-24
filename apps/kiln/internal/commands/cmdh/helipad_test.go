@@ -20,7 +20,7 @@ func TestHelipadCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"helipad", "-type", "landing-deck", "-style", "rooftop-civil",
+		"helipad", "-type", "landing-deck", "-finish", "rooftop-civil",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -70,7 +70,7 @@ func TestHelipadCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"helipad", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"helipad", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("helipad -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -91,7 +91,7 @@ func TestHelipadCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"helipad", "-type", "windsock-mast", "-style", "hospital-medevac",
+		"helipad", "-type", "windsock-mast", "-finish", "hospital-medevac",
 		"-width", "2.4", "-depth", "1.4", "-height", "5.8",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -118,7 +118,7 @@ func TestHelipadCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"helipad", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"helipad", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"helipad", "-type", "aircraft-carrier", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"helipad", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"helipad", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"helipad", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"helipad", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"helipad", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

@@ -80,7 +80,7 @@ func defineStairs(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON        bool
 	)
 	fs.StringVar(&stairsType, "type", sceneobject.DefaultStairsType, "traversal `type`: straight, l-shaped, u-shaped, spiral, ramp, or ladder")
-	fs.StringVar(&style, "style", sceneobject.DefaultStairsStyle, "material `style`: stone, wood, metal, scifi, or concrete")
+	fs.StringVar(&style, "finish", sceneobject.DefaultStairsStyle, "material `finish`: stone, wood, metal, scifi, or concrete")
 	fs.Float64Var(&height, "height", sceneobject.DefaultStairsHeight, "total floor-to-floor rise in `metres`")
 	fs.Float64Var(&width, "width", sceneobject.DefaultStairsWidth, "flight, ramp, or ladder width in `metres` (0.55m default for ladders unless set)")
 	fs.Float64Var(&stepHeight, "step-height", sceneobject.DefaultStairsStepHeight, "maximum riser height in `metres` for character-controller step-up compliance")

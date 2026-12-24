@@ -23,7 +23,7 @@ func TestDatacenterCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"datacenter", "-type", "quantum-core", "-style", "cyber-cyan",
+		"datacenter", "-type", "quantum-core", "-finish", "cyber-cyan",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestDatacenterCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"datacenter", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"datacenter", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("datacenter -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestDatacenterCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"datacenter", "-type", "holo-terminal", "-style", "breach-crimson",
+		"datacenter", "-type", "holo-terminal", "-finish", "breach-crimson",
 		"-width", "2.4", "-depth", "1.8", "-height", "2.6",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestDatacenterCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"datacenter", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"datacenter", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"datacenter", "-type", "flux-capacitor", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"datacenter", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"datacenter", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"datacenter", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"datacenter", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"datacenter", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

@@ -22,7 +22,7 @@ func TestFarmCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"farm",
 			"-type", "barn",
-			"-style", "autumn",
+			"-finish", "autumn",
 			"-crop", "pumpkin",
 			"-seed", "19",
 			"-o", outPath,
@@ -83,7 +83,7 @@ func TestFarmCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"farm",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-crop", crop,
 			"-seed", "5",
 			"-scene", outScene,
@@ -134,7 +134,7 @@ func TestFarmCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"farm", "-type", "barn"}},
 		{"bad extension", []string{"farm", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"farm", "-type", "spaceship", "-o", outGLB}},
-		{"unknown style", []string{"farm", "-style", "neon", "-o", outGLB}},
+		{"unknown style", []string{"farm", "-finish", "neon", "-o", outGLB}},
 		{"unknown crop", []string{"farm", "-crop", "cactus", "-o", outGLB}},
 		{"negative width", []string{"farm", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"farm", "-depth", "0", "-o", outGLB}},

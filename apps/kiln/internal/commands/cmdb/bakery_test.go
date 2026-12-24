@@ -26,7 +26,7 @@ func TestBakeryCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"bakery",
 			"-type", "brick-oven",
-			"-style", "parisian-cafe",
+			"-finish", "parisian-cafe",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -84,7 +84,7 @@ func TestBakeryCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"bakery",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -134,7 +134,7 @@ func TestBakeryCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"bakery", "-type", "brick-oven"}},
 		{"bad extension", []string{"bakery", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"bakery", "-type", "forge-anvil", "-o", outGLB}},
-		{"unknown style", []string{"bakery", "-style", "cyberpunk", "-o", outGLB}},
+		{"unknown style", []string{"bakery", "-finish", "cyberpunk", "-o", outGLB}},
 		{"negative width", []string{"bakery", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"bakery", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"bakery", "-height", "0", "-o", outGLB}},

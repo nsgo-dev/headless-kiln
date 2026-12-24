@@ -22,7 +22,7 @@ func TestGymCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"gym",
 				"-type", preset,
-				"-style", "modern-chrome",
+				"-finish", "modern-chrome",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestGymCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"gym",
 		"-type", "fitness-studio",
-		"-style", "neon-crossfit",
+		"-finish", "neon-crossfit",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestGymCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gym", "-type", "boxing-ring", "-style", "underground-iron", "-seed", "99", "-o", out,
+			"gym", "-type", "boxing-ring", "-finish", "underground-iron", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln gym failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestGymCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"gym", "-type", "boxing-ring", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"gym", "extra", "-o", outPath}},
 		{"bad type", []string{"gym", "-type", "sauna-room", "-o", outPath}},
-		{"bad style", []string{"gym", "-style", "pastel-spa", "-o", outPath}},
+		{"bad style", []string{"gym", "-finish", "pastel-spa", "-o", outPath}},
 		{"non-positive width", []string{"gym", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"gym", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"gym", "-height", "-2", "-o", outPath}},

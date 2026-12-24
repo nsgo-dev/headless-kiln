@@ -22,7 +22,7 @@ func TestGreenhouseCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"greenhouse",
 			"-type", "glass-house",
-			"-style", "victorian-iron",
+			"-finish", "victorian-iron",
 			"-seed", "17",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestGreenhouseCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"greenhouse",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestGreenhouseCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"greenhouse", "-type", "glass-house"}},
 		{"bad extension", []string{"greenhouse", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"greenhouse", "-type", "spaceship", "-o", outGLB}},
-		{"unknown style", []string{"greenhouse", "-style", "neon", "-o", outGLB}},
+		{"unknown style", []string{"greenhouse", "-finish", "neon", "-o", outGLB}},
 		{"negative width", []string{"greenhouse", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"greenhouse", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"greenhouse", "-height", "0", "-o", outGLB}},

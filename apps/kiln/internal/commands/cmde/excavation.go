@@ -59,13 +59,13 @@ func excvDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&preset, "type", scenefactory.DefaultExcavationType,
 		fmt.Sprintf("excavation prop `preset`: %s", strings.Join(scenefactory.ExcavationTypes(), ", ")))
-	fs.StringVar(&style, "style", scenefactory.DefaultExcavationStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenefactory.ExcavationStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenefactory.DefaultExcavationStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenefactory.ExcavationStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with style-matched dig site lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched dig site lighting")
 	fs.Int64Var(&seed, "seed", scenefactory.DefaultExcavationSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

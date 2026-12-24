@@ -22,7 +22,7 @@ func TestMuseumCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"museum",
 			"-type", "pedestal-case",
-			"-style", "nocturne-heist",
+			"-finish", "nocturne-heist",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestMuseumCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"museum",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestMuseumCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"museum", "-type", "pedestal-case"}},
 		{"bad extension", []string{"museum", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"museum", "-type", "gift-shop", "-o", outGLB}},
-		{"unknown style", []string{"museum", "-style", "cyberpunk", "-o", outGLB}},
+		{"unknown style", []string{"museum", "-finish", "cyberpunk", "-o", outGLB}},
 		{"negative width", []string{"museum", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"museum", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"museum", "-height", "0", "-o", outGLB}},

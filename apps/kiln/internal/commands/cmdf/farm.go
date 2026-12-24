@@ -60,8 +60,8 @@ func defineFarm(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenebiome.DefaultFarmType,
 		fmt.Sprintf("rural farm `preset`: %s", strings.Join(scenebiome.FarmTypes(), ", ")))
-	fs.StringVar(&style, "style", scenebiome.DefaultFarmStyle,
-		fmt.Sprintf("architectural and seasonal material `style`: %s", strings.Join(scenebiome.FarmStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenebiome.DefaultFarmStyle,
+		fmt.Sprintf("architectural and seasonal material `finish`: %s", strings.Join(scenebiome.FarmStyles(), ", ")))
 	fs.StringVar(&crop, "crop", scenebiome.DefaultFarmCrop,
 		fmt.Sprintf("crop variety for crop-plot, farm-cart, and farmstead `crop`: %s", strings.Join(scenebiome.FarmCrops(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")

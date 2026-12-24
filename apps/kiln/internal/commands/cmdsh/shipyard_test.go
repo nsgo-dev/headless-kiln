@@ -22,7 +22,7 @@ func TestShipyardCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"shipyard",
 				"-type", preset,
-				"-style", "victorian-iron",
+				"-finish", "victorian-iron",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -71,7 +71,7 @@ func TestShipyardCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"shipyard",
 		"-type", "shipyard-bay",
-		"-style", "industrial-dock",
+		"-finish", "industrial-dock",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -110,7 +110,7 @@ func TestShipyardCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"shipyard", "-type", "drydock-gate", "-style", "nordic-tar", "-seed", "99", "-o", out,
+			"shipyard", "-type", "drydock-gate", "-finish", "nordic-tar", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln shipyard failed: %s", stderr.String())
@@ -144,7 +144,7 @@ func TestShipyardCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"shipyard", "-type", "keel-cradle", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"shipyard", "extra", "-o", outPath}},
 		{"bad type", []string{"shipyard", "-type", "submarine", "-o", outPath}},
-		{"bad style", []string{"shipyard", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"shipyard", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"shipyard", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"shipyard", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"shipyard", "-height", "-2", "-o", outPath}},

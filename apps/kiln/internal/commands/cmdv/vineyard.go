@@ -60,13 +60,13 @@ func vnydDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&preset, "type", scenewaterbody.DefaultVineyardType,
 		fmt.Sprintf("vineyard prop `preset`: %s", strings.Join(scenewaterbody.VineyardTypes(), ", ")))
-	fs.StringVar(&style, "style", scenewaterbody.DefaultVineyardStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenewaterbody.VineyardStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenewaterbody.DefaultVineyardStyle,
+		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenewaterbody.VineyardStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with style-matched Mediterranean vineyard lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched Mediterranean vineyard lighting")
 	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultVineyardSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

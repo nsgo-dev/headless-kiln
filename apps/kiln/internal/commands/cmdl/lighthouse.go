@@ -61,13 +61,13 @@ func lghtDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&preset, "type", scenemarina.DefaultLighthouseType,
 		fmt.Sprintf("lighthouse prop `preset`: %s, or one of the coastal kit types %s; kiln gen mesh lighthouse makes a single parametric lighthouse tower", strings.Join(scenemarina.LighthouseTypes(), ", "), strings.Join(hrbrTypeNames, ", ")))
-	fs.StringVar(&style, "style", scenemarina.DefaultLighthouseStyle,
-		fmt.Sprintf("material and lighting `style`: %s, or with the coastal kit types %s (default %s)", strings.Join(scenemarina.LighthouseStyles(), ", "), strings.Join(sceneprop.HarborStyles(), ", "), sceneprop.DefaultHarborStyle))
+	fs.StringVar(&style, "finish", scenemarina.DefaultLighthouseStyle,
+		fmt.Sprintf("material and lighting `finish`: %s, or with the coastal kit types %s (default %s)", strings.Join(scenemarina.LighthouseStyles(), ", "), strings.Join(sceneprop.HarborStyles(), ", "), sceneprop.DefaultHarborStyle))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
-		"optional NSGo Game v4 `.scene.yaml` path with style-matched coastal lighthouse lighting")
+		"optional NSGo Game v4 `.scene.yaml` path with finish-matched coastal lighthouse lighting")
 	fs.Int64Var(&seed, "seed", scenemarina.DefaultLighthouseSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
@@ -115,7 +115,7 @@ func lghtDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return hrbrRun(a, set, hrbrArgs{assetType: preset, style: style, width: width, depth: depth, height: height, sceneOut: sceneOut, seed: seed, out: out, asJSON: asJSON})
 		}
 		if slices.Contains(sceneprop.HarborStyles(), style) {
-			return clikit.Usagef("-style %s applies only to -type %s", style, strings.Join(hrbrTypeNames, ", "))
+			return clikit.Usagef("-finish %s applies only to -type %s", style, strings.Join(hrbrTypeNames, ", "))
 		}
 
 		opts := scenemarina.LighthouseOptions{

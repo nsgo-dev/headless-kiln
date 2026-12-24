@@ -62,8 +62,8 @@ func olrgDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenepagoda.DefaultOilrigType,
 		fmt.Sprintf("offshore oil rig `preset`: %s", strings.Join(scenepagoda.OilrigTypes(), ", ")))
-	fs.StringVar(&style, "style", scenepagoda.DefaultOilrigStyle,
-		fmt.Sprintf("offshore industrial material `style`: %s", strings.Join(scenepagoda.OilrigStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenepagoda.DefaultOilrigStyle,
+		fmt.Sprintf("offshore industrial material `finish`: %s", strings.Join(scenepagoda.OilrigStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

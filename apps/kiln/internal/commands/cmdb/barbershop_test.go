@@ -19,7 +19,7 @@ func TestBarbershopCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"barbershop", "-type", "barber-chair", "-style", "brooklyn-crimson",
+		"barbershop", "-type", "barber-chair", "-finish", "brooklyn-crimson",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestBarbershopCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"barbershop", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"barbershop", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("barbershop -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestBarbershopCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"barbershop", "-type", "barber-pole", "-style", "vintage-mint",
+		"barbershop", "-type", "barber-pole", "-finish", "vintage-mint",
 		"-width", "0.42", "-depth", "0.48", "-height", "1.25",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestBarbershopCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"barbershop", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"barbershop", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"barbershop", "-type", "sauna-bench", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"barbershop", "-style", "neon-velvet", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"barbershop", "-finish", "neon-velvet", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"barbershop", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"barbershop", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"barbershop", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

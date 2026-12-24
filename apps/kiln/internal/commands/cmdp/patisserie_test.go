@@ -19,7 +19,7 @@ func TestPatisserieCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"patisserie", "-type", "pastry-vitrine", "-style", "paris-pistachio",
+		"patisserie", "-type", "pastry-vitrine", "-finish", "paris-pistachio",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestPatisserieCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"patisserie", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"patisserie", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("patisserie -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestPatisserieCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"patisserie", "-type", "marble-cafe-counter", "-style", "belgian-cocoa",
+		"patisserie", "-type", "marble-cafe-counter", "-finish", "belgian-cocoa",
 		"-width", "3.0", "-depth", "1.1", "-height", "1.25",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestPatisserieCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"patisserie", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"patisserie", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"patisserie", "-type", "baguette-cannon", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"patisserie", "-style", "neon-slush", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"patisserie", "-finish", "neon-slush", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative width", []string{"patisserie", "-width", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero depth", []string{"patisserie", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"patisserie", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},

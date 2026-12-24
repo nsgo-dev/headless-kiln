@@ -60,8 +60,8 @@ func shydDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenestable.DefaultShipyardType,
 		fmt.Sprintf("drydock shipyard `preset`: %s", strings.Join(scenestable.ShipyardTypes(), ", ")))
-	fs.StringVar(&style, "style", scenestable.DefaultShipyardStyle,
-		fmt.Sprintf("maritime material `style`: %s", strings.Join(scenestable.ShipyardStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenestable.DefaultShipyardStyle,
+		fmt.Sprintf("maritime material `finish`: %s", strings.Join(scenestable.ShipyardStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

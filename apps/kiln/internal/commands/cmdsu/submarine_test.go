@@ -23,7 +23,7 @@ func TestSubmarineCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"submarine", "-type", "periscope-station", "-style", "cold-war-steel",
+		"submarine", "-type", "periscope-station", "-finish", "cold-war-steel",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestSubmarineCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"submarine", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"submarine", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("submarine -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestSubmarineCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"submarine", "-type", "sonar-desk", "-style", "red-alert",
+		"submarine", "-type", "sonar-desk", "-finish", "red-alert",
 		"-width", "2.8", "-depth", "1.9", "-height", "2.4",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestSubmarineCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"submarine", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"submarine", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"submarine", "-type", "aircraft-carrier", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"submarine", "-style", "neon-coral", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"submarine", "-finish", "neon-coral", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"submarine", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"submarine", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"submarine", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

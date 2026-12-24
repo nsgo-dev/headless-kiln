@@ -22,7 +22,7 @@ func TestSubwayCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"subway",
 			"-type", "turnstile",
-			"-style", "tokyo-modern",
+			"-finish", "tokyo-modern",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestSubwayCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"subway",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestSubwayCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"subway", "-type", "turnstile"}},
 		{"bad extension", []string{"subway", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"subway", "-type", "hover-train", "-o", outGLB}},
-		{"unknown style", []string{"subway", "-style", "mars-base", "-o", outGLB}},
+		{"unknown style", []string{"subway", "-finish", "mars-base", "-o", outGLB}},
 		{"negative width", []string{"subway", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"subway", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"subway", "-height", "0", "-o", outGLB}},

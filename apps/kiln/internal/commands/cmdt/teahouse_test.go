@@ -19,7 +19,7 @@ func TestTeahouseCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"teahouse", "-type", "tea-table", "-style", "kyoto-cedar",
+		"teahouse", "-type", "tea-table", "-finish", "kyoto-cedar",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestTeahouseCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"teahouse", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"teahouse", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("teahouse -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestTeahouseCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"teahouse", "-type", "garden-bridge", "-style", "snow-hinoki",
+		"teahouse", "-type", "garden-bridge", "-finish", "snow-hinoki",
 		"-width", "5.2", "-depth", "2.1", "-height", "1.9",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestTeahouseCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"teahouse", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"teahouse", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"teahouse", "-type", "espresso-bar", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"teahouse", "-style", "cyber-tea", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"teahouse", "-finish", "cyber-tea", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"teahouse", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"teahouse", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"teahouse", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

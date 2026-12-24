@@ -19,7 +19,7 @@ func TestApiaryCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"apiary", "-type", "langstroth-hive", "-style", "meadow-pastel",
+		"apiary", "-type", "langstroth-hive", "-finish", "meadow-pastel",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestApiaryCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"apiary", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"apiary", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("apiary -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestApiaryCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"apiary", "-type", "honey-stall", "-style", "alpine-larch",
+		"apiary", "-type", "honey-stall", "-finish", "alpine-larch",
 		"-width", "2.6", "-depth", "1.3", "-height", "2.5",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestApiaryCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"apiary", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"apiary", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"apiary", "-type", "bee-barn", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"apiary", "-style", "neon-honey", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"apiary", "-finish", "neon-honey", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"apiary", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"apiary", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"apiary", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

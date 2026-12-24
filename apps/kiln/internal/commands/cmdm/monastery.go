@@ -59,8 +59,8 @@ func mnstDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&monasteryType, "type", scenelighting.DefaultMonasteryType,
 		fmt.Sprintf("monastery `preset`: %s", strings.Join(scenelighting.MonasteryTypes(), ", ")))
-	fs.StringVar(&style, "style", scenelighting.DefaultMonasteryStyle,
-		fmt.Sprintf("visual `style`: %s", strings.Join(scenelighting.MonasteryStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenelighting.DefaultMonasteryStyle,
+		fmt.Sprintf("visual `finish`: %s", strings.Join(scenelighting.MonasteryStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

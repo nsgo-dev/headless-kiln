@@ -22,7 +22,7 @@ func TestWindmillCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"windmill",
 			"-type", "dutch-windmill",
-			"-style", "dutch-brick",
+			"-finish", "dutch-brick",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestWindmillCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"windmill",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestWindmillCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"windmill", "-type", "dutch-windmill"}},
 		{"bad extension", []string{"windmill", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"windmill", "-type", "spaceship", "-o", outGLB}},
-		{"unknown style", []string{"windmill", "-style", "neon", "-o", outGLB}},
+		{"unknown style", []string{"windmill", "-finish", "neon", "-o", outGLB}},
 		{"negative width", []string{"windmill", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"windmill", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"windmill", "-height", "0", "-o", outGLB}},

@@ -61,8 +61,8 @@ func bthsDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenebathhousegen.DefaultBathhouseType,
 		fmt.Sprintf("bathhouse `preset`: %s", strings.Join(scenebathhousegen.BathhouseTypes(), ", ")))
-	fs.StringVar(&style, "style", scenebathhousegen.DefaultBathhouseStyle,
-		fmt.Sprintf("material and atmosphere `style`: %s", strings.Join(scenebathhousegen.BathhouseStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenebathhousegen.DefaultBathhouseStyle,
+		fmt.Sprintf("material and atmosphere `finish`: %s", strings.Join(scenebathhousegen.BathhouseStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

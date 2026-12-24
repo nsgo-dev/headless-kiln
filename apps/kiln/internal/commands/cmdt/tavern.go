@@ -61,8 +61,8 @@ func defineTavern(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenebiome.DefaultTavernType,
 		fmt.Sprintf("tavern interior `preset`: %s", strings.Join(scenebiome.TavernTypes(), ", ")))
-	fs.StringVar(&style, "style", scenebiome.DefaultTavernStyle,
-		fmt.Sprintf("material and wood `style`: %s", strings.Join(scenebiome.TavernStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenebiome.DefaultTavernStyle,
+		fmt.Sprintf("material and wood `finish`: %s", strings.Join(scenebiome.TavernStyles(), ", ")))
 	fs.Float64Var(&clutter, "clutter", scenebiome.DefaultTavernClutter, "prop clutter `density` in [0, 1] (tankards, bottles, candles, plates, casks)")
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")

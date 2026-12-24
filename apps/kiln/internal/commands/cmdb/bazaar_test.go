@@ -22,7 +22,7 @@ func TestBazaarCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"bazaar",
 			"-type", "spice-stall",
-			"-style", "persian-cobalt",
+			"-finish", "persian-cobalt",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -80,7 +80,7 @@ func TestBazaarCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"bazaar",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "5",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -130,7 +130,7 @@ func TestBazaarCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"bazaar", "-type", "spice-stall", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"bazaar", "extra", "-o", outPath}},
 		{"bad type", []string{"bazaar", "-type", "camel-cart", "-o", outPath}},
-		{"bad style", []string{"bazaar", "-style", "neon-oasis", "-o", outPath}},
+		{"bad style", []string{"bazaar", "-finish", "neon-oasis", "-o", outPath}},
 		{"non-positive width", []string{"bazaar", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"bazaar", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"bazaar", "-height", "-2", "-o", outPath}},

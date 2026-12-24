@@ -19,7 +19,7 @@ func TestBotanicalCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"botanical", "-type", "glass-gazebo", "-style", "kew-white",
+		"botanical", "-type", "glass-gazebo", "-finish", "kew-white",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestBotanicalCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"botanical", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"botanical", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("botanical -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestBotanicalCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"botanical", "-type", "koi-fountain", "-style", "verdigris-iron",
+		"botanical", "-type", "koi-fountain", "-finish", "verdigris-iron",
 		"-width", "4.8", "-depth", "4.8", "-height", "2.6",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestBotanicalCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"botanical", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"botanical", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"botanical", "-type", "cactus-dome", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"botanical", "-style", "neon-moss", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"botanical", "-finish", "neon-moss", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"botanical", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"botanical", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"botanical", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

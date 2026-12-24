@@ -58,8 +58,8 @@ func subwDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenesubway.DefaultSubwayType,
 		fmt.Sprintf("metro / subway prop `preset`: %s", strings.Join(scenesubway.SubwayTypes(), ", ")))
-	fs.StringVar(&style, "style", scenesubway.DefaultSubwayStyle,
-		fmt.Sprintf("station architectural `style`: %s", strings.Join(scenesubway.SubwayStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenesubway.DefaultSubwayStyle,
+		fmt.Sprintf("station architectural `finish`: %s", strings.Join(scenesubway.SubwayStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

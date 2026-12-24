@@ -21,7 +21,7 @@ func TestTempleCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"temple", "-type", "step-pyramid", "-style", "jade-stone",
+		"temple", "-type", "step-pyramid", "-finish", "jade-stone",
 		"-tiers", "5", "-weathered", "0.4", "-seed", "19",
 		"-scene", sceneOut, "-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -72,10 +72,10 @@ func TestTempleCLIAllTypesAndStyles(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"temple", "-type", preset, "-style", st, "-seed", "3", "-o", out,
+			"temple", "-type", preset, "-finish", st, "-seed", "3", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("temple -type %s -style %s: exit=%d stderr=%s", preset, st, code, stderr.String())
+			t.Fatalf("temple -type %s -finish %s: exit=%d stderr=%s", preset, st, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), preset) || !strings.Contains(stdout.String(), st) {
 			t.Errorf("stdout missing preset/style: %q", stdout.String())
@@ -93,7 +93,7 @@ func TestTempleCLIExplicitWeatheredZeroAndOverrides(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"temple", "-type", "pagoda", "-style", "crimson-wood",
+		"temple", "-type", "pagoda", "-finish", "crimson-wood",
 		"-tiers", "3", "-weathered", "0",
 		"-width", "7", "-depth", "7", "-height", "12",
 		"-o", out, "-json",
@@ -122,7 +122,7 @@ func TestTempleCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"temple", "-o", out, "extra"}},
 		{"bad ext", []string{"temple", "-o", filepath.Join(dir, "t.obj")}},
 		{"unknown type", []string{"temple", "-type", "castle", "-o", out}},
-		{"unknown style", []string{"temple", "-style", "neon", "-o", out}},
+		{"unknown style", []string{"temple", "-finish", "neon", "-o", out}},
 		{"tiers zero", []string{"temple", "-tiers", "0", "-o", out}},
 		{"tiers too high", []string{"temple", "-tiers", "20", "-o", out}},
 		{"weathered negative", []string{"temple", "-weathered", "-0.2", "-o", out}},

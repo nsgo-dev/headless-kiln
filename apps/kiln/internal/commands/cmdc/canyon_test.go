@@ -20,7 +20,7 @@ func TestCanyonCLISingleAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"canyon", "-type", "mesa-butte", "-style", "utah-ochre",
+		"canyon", "-type", "mesa-butte", "-finish", "utah-ochre",
 		"-width", "14.0", "-depth", "11.0", "-height", "7.2", "-seed", "13",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -58,7 +58,7 @@ func TestCanyonCLIWithScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"canyon", "-type", "canyon-diorama", "-style", "moonlit-slate",
+		"canyon", "-type", "canyon-diorama", "-finish", "moonlit-slate",
 		"-seed", "7", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -94,10 +94,10 @@ func TestCanyonCLIAllTypesAndStyles(t *testing.T) {
 		out := filepath.Join(dir, ct+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"canyon", "-type", ct, "-style", st, "-seed", "5", "-o", out,
+			"canyon", "-type", ct, "-finish", st, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("canyon -type %s -style %s: exit=%d stderr=%s", ct, st, code, stderr.String())
+			t.Fatalf("canyon -type %s -finish %s: exit=%d stderr=%s", ct, st, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), ct) || !strings.Contains(stdout.String(), st) {
 			t.Errorf("stdout missing type/style: %q", stdout.String())
@@ -119,7 +119,7 @@ func TestCanyonCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"canyon", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"canyon", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"canyon", "-type", "glacier", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"canyon", "-style", "neon", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"canyon", "-finish", "neon", "-o", filepath.Join(dir, "a.glb")}},
 		{"zero width", []string{"canyon", "-width", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"bad width", []string{"canyon", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"bad depth", []string{"canyon", "-depth", "-2", "-o", filepath.Join(dir, "a.glb")}},

@@ -19,7 +19,7 @@ func TestBroadcastCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"broadcast", "-type", "mixing-console", "-style", "analog-walnut",
+		"broadcast", "-type", "mixing-console", "-finish", "analog-walnut",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -69,7 +69,7 @@ func TestBroadcastCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"broadcast", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"broadcast", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("broadcast -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -90,7 +90,7 @@ func TestBroadcastCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"broadcast", "-type", "monitor-wall", "-style", "newsroom-steel",
+		"broadcast", "-type", "monitor-wall", "-finish", "newsroom-steel",
 		"-width", "3.4", "-depth", "0.9", "-height", "2.4",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -117,7 +117,7 @@ func TestBroadcastCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"broadcast", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"broadcast", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"broadcast", "-type", "satellite-dish", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"broadcast", "-style", "pastel-disco", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"broadcast", "-finish", "pastel-disco", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"broadcast", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"broadcast", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"broadcast", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

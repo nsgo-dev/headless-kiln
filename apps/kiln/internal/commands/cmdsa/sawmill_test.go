@@ -23,7 +23,7 @@ func TestSawmillCLIDeterminismAndJSON(t *testing.T) {
 		code := Run([]string{
 			"sawmill",
 			"-type", "band-sawmill",
-			"-style", "pacific-pine",
+			"-finish", "pacific-pine",
 			"-seed", "19",
 			"-o", outPath,
 			"-json",
@@ -81,7 +81,7 @@ func TestSawmillCLIAllPresetsAndScene(t *testing.T) {
 		code := Run([]string{
 			"sawmill",
 			"-type", preset,
-			"-style", style,
+			"-finish", style,
 			"-seed", "7",
 			"-scene", outScene,
 			"-o", outGLB,
@@ -134,7 +134,7 @@ func TestSawmillCLIInvalidFlags(t *testing.T) {
 		{"missing -o", []string{"sawmill", "-type", "band-sawmill"}},
 		{"bad extension", []string{"sawmill", "-o", filepath.Join(dir, "out.obj")}},
 		{"unknown type", []string{"sawmill", "-type", "quarry", "-o", outGLB}},
-		{"unknown style", []string{"sawmill", "-style", "neon", "-o", outGLB}},
+		{"unknown style", []string{"sawmill", "-finish", "neon", "-o", outGLB}},
 		{"negative width", []string{"sawmill", "-width", "-1", "-o", outGLB}},
 		{"zero depth override", []string{"sawmill", "-depth", "0", "-o", outGLB}},
 		{"zero height override", []string{"sawmill", "-height", "0", "-o", outGLB}},

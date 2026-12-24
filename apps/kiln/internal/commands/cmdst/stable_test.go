@@ -26,7 +26,7 @@ func TestStableCLIAllPresets(t *testing.T) {
 			code := Run([]string{
 				"stable",
 				"-type", preset,
-				"-style", "frontier-red",
+				"-finish", "frontier-red",
 				"-seed", "11",
 				"-o", outPath,
 				"-json",
@@ -75,7 +75,7 @@ func TestStableCLISceneExport(t *testing.T) {
 	code := Run([]string{
 		"stable",
 		"-type", "ranch-courtyard",
-		"-style", "royal-stone",
+		"-finish", "royal-stone",
 		"-scene", scenePath,
 		"-seed", "7",
 		"-o", outPath,
@@ -114,7 +114,7 @@ func TestStableCLIDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"stable", "-type", "feed-barn", "-style", "weathered-ranch", "-seed", "99", "-o", out,
+			"stable", "-type", "feed-barn", "-finish", "weathered-ranch", "-seed", "99", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("kiln stable failed: %s", stderr.String())
@@ -148,7 +148,7 @@ func TestStableCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"stable", "-type", "horse-stall", "-o", filepath.Join(dir, "out.obj")}},
 		{"positional arg", []string{"stable", "extra", "-o", outPath}},
 		{"bad type", []string{"stable", "-type", "chicken-coop", "-o", outPath}},
-		{"bad style", []string{"stable", "-style", "cyberpunk", "-o", outPath}},
+		{"bad style", []string{"stable", "-finish", "cyberpunk", "-o", outPath}},
 		{"non-positive width", []string{"stable", "-width", "-1", "-o", outPath}},
 		{"non-positive depth", []string{"stable", "-depth", "0", "-o", outPath}},
 		{"non-positive height", []string{"stable", "-height", "-2", "-o", outPath}},

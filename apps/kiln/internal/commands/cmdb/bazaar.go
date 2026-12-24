@@ -61,8 +61,8 @@ func bzrkDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&assetType, "type", scenebazaargen.DefaultBazaarType,
 		fmt.Sprintf("bazaar `preset`: %s", strings.Join(scenebazaargen.BazaarTypes(), ", ")))
-	fs.StringVar(&style, "style", scenebazaargen.DefaultBazaarStyle,
-		fmt.Sprintf("material and atmosphere `style`: %s", strings.Join(scenebazaargen.BazaarStyles(), ", ")))
+	fs.StringVar(&style, "finish", scenebazaargen.DefaultBazaarStyle,
+		fmt.Sprintf("material and atmosphere `finish`: %s", strings.Join(scenebazaargen.BazaarStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "optional depth override in `metres` (> 0; 0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "optional height override in `metres` (> 0; 0 uses preset default)")

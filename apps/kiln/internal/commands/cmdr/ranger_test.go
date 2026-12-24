@@ -23,7 +23,7 @@ func TestRangerCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"ranger", "-type", "lookout-tower", "-style", "cascade-cedar",
+		"ranger", "-type", "lookout-tower", "-finish", "cascade-cedar",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -73,7 +73,7 @@ func TestRangerCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"ranger", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"ranger", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("ranger -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -94,7 +94,7 @@ func TestRangerCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"ranger", "-type", "ranger-cabin", "-style", "snowy-timber",
+		"ranger", "-type", "ranger-cabin", "-finish", "snowy-timber",
 		"-width", "7.0", "-depth", "5.5", "-height", "4.2",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -121,7 +121,7 @@ func TestRangerCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"ranger", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"ranger", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"ranger", "-type", "space-station", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"ranger", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"ranger", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"ranger", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"ranger", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"ranger", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

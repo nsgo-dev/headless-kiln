@@ -21,7 +21,7 @@ func TestOfficeCLISingleJSONAndScene(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"office", "-type", "workstation", "-style", "night-ops",
+		"office", "-type", "workstation", "-finish", "night-ops",
 		"-seed", "13", "-o", out, "-scene", sceneOut, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -71,7 +71,7 @@ func TestOfficeCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"office", "-type", preset, "-style", style, "-seed", "5", "-o", out,
+			"office", "-type", preset, "-finish", style, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("office -type %s: exit=%d stderr=%s", preset, code, stderr.String())
@@ -92,7 +92,7 @@ func TestOfficeCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"office", "-type", "conference-table", "-style", "startup-wood",
+		"office", "-type", "conference-table", "-finish", "startup-wood",
 		"-width", "4.2", "-depth", "2.8", "-height", "2.4",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -119,7 +119,7 @@ func TestOfficeCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"office", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"office", "-o", filepath.Join(dir, "a.obj")}},
 		{"unknown type", []string{"office", "-type", "pantry", "-o", filepath.Join(dir, "a.glb")}},
-		{"unknown style", []string{"office", "-style", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown style", []string{"office", "-finish", "neon-pink", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"office", "-width", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative depth", []string{"office", "-depth", "-1", "-o", filepath.Join(dir, "a.glb")}},
 		{"negative height", []string{"office", "-height", "-2", "-o", filepath.Join(dir, "a.glb")}},
