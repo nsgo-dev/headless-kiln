@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexnormal2height"
 )
 
 var TexmetalplateCommand = &clikit.Command{
@@ -40,11 +41,14 @@ func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outHeight    string
 		outRoughness string
 		outMetallic  string
+		tint         string
+		scale        int
+		wear         float64
 		asJSON       bool
 	)
 
-	fs.StringVar(&patternStr, "pattern", string(mediacore.DefaultTexMetalPlatePattern), "metal plate `pattern` ("+strings.Join(mediacore.ListTexMetalPlatePatterns(), ", ")+")")
-	fs.StringVar(&modeStr, "mode", string(mediacore.DefaultTexMetalPlateMode), "primary output `mode` ("+strings.Join(mediacore.ListTexMetalPlateModes(), ", ")+")")
+	fs.StringVar(&patternStr, "pattern", string(mediacore.DefaultTexMetalPlatePattern), "metal plate `pattern` ("+strings.Join(mediacore.ListTexMetalPlatePatterns(), ", ")+"), or an alloy surface tinted by -tint and weathered by -wear: brushed (anisotropic streaks), diamond-plate (raised diamond tread bars), zinc-corrugated (spangled corrugated ribs), riveted-hull (staggered armour panels with corner rivets) or hex-mesh (perforated hexagonal grating)")
+	fs.StringVar(&modeStr, "mode", string(mediacore.DefaultTexMetalPlateMode), "primary output `mode` ("+strings.Join(mediacore.ListTexMetalPlateModes(), ", ")+"; albedo or height with the alloy patterns)")
 	fs.IntVar(&width, "width", mediacore.DefaultTexMetalPlateWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediacore.MinTexMetalPlateDim, mediacore.MaxTexMetalPlateDim))
 	fs.IntVar(&height, "height", mediacore.DefaultTexMetalPlateHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediacore.MinTexMetalPlateDim, mediacore.MaxTexMetalPlateDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediacore.MinTexMetalPlateDim, mediacore.MaxTexMetalPlateDim)
@@ -61,6 +65,9 @@ func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional grayscale roughness PNG `file`")
 	fs.StringVar(&outMetallic, "out-metallic", "", "optional grayscale metallic mask PNG `file`")
+	fs.StringVar(&tint, "tint", string(mediatexnormal2height.DefaultTexMetalPreset), "with the alloy patterns, metal alloy colour `preset` ("+strings.Join(mediatexnormal2height.ListTexMetalPresets(), ", ")+")")
+	fs.IntVar(&scale, "scale", mediatexnormal2height.DefaultTexMetalScale, fmt.Sprintf("with the alloy patterns, integer tile repeat `count` across the texture (%d..%d)", mediatexnormal2height.MinTexMetalScale, mediatexnormal2height.MaxTexMetalScale))
+	fs.Float64Var(&wear, "wear", mediatexnormal2height.DefaultTexMetalWear, fmt.Sprintf("with the alloy patterns, patina, rust, grime, and micro-scratch `amount` (%g..%g)", mediatexnormal2height.MinTexMetalWear, mediatexnormal2height.MaxTexMetalWear))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,10 +80,23 @@ func tmtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex metalplate requires -o <output.png>")
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if key := strings.ToLower(strings.TrimSpace(patternStr)); tmtpAlloyPatterns[key] != "" {
+			return tmtlRun(a, set, tmtpAlloyArgs{
+				pattern: key, mode: strings.ToLower(strings.TrimSpace(modeStr)), tint: tint, out: out,
+				width: width, height: height, scale: scale, wear: wear, seed: seed, asJSON: asJSON,
+			})
+		}
+		for _, name := range tmtpAlloyOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -pattern %s only", name, strings.Join(tmtpAlloyNames, ", "))
+			}
+		}
 
 		pattern, err := mediacore.ParseTexMetalPlatePattern(patternStr)
 		if err != nil {
-			return clikit.Usagef("-pattern: %v", err)
+			return clikit.Usagef("-pattern: %v, or %s", err, strings.Join(tmtpAlloyNames, ", "))
 		}
 		mode, err := mediacore.ParseTexMetalPlateMode(modeStr)
 		if err != nil {
