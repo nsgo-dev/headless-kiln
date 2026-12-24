@@ -9,17 +9,17 @@ import (
 	"testing"
 )
 
-func TestTexMetalCLIOperations(t *testing.T) {
+func TestTexMetalPlateAlloyCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "metal_diamond.png")
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "metal",
+		"gen", "tex", "metalplate", "-pattern", "brushed",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "diamond-plate",
-		"-preset", "copper",
+		"-tint", "copper",
 		"-scale", "6",
 		"-wear", "0.35",
 		"-seed", "19",
@@ -54,13 +54,13 @@ func TestTexMetalCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "tex", "metal",
+		"gen", "tex", "metalplate", "-pattern", "brushed",
 		"-width", "64",
 		"-height", "64",
-		"-pattern", "riveted",
-		"-preset", "gunmetal",
+		"-pattern", "riveted-hull",
+		"-tint", "gunmetal",
 		"-scale", "4",
-		"-heightmap",
+		"-mode", "height",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen tex metal heightmap exit %d, stderr=%s", code, stderr.String())
@@ -80,26 +80,43 @@ func TestTexMetalCLIOperations(t *testing.T) {
 	}
 }
 
-func TestTexMetalCLIUsageErrors(t *testing.T) {
+func TestTexMetalPlateAlloyCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"gen", "tex", "metal"},
-		{"gen", "tex", "metal", "extra-arg", "-o", outPath},
-		{"gen", "tex", "metal", "-pattern", "unknown", "-o", outPath},
-		{"gen", "tex", "metal", "-preset", "unknown", "-o", outPath},
-		{"gen", "tex", "metal", "-width", "8", "-o", outPath},
-		{"gen", "tex", "metal", "-width", "8192", "-o", outPath},
-		{"gen", "tex", "metal", "-height", "8", "-o", outPath},
-		{"gen", "tex", "metal", "-height", "8192", "-o", outPath},
-		{"gen", "tex", "metal", "-scale", "1", "-o", outPath},
-		{"gen", "tex", "metal", "-scale", "128", "-o", outPath},
-		{"gen", "tex", "metal", "-wear", "-0.1", "-o", outPath},
-		{"gen", "tex", "metal", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed"},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "extra-arg", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-tint", "unknown", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-width", "8", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-height", "8", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-scale", "128", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+}
+
+func TestTexMetalPlateAlloyFlags(t *testing.T) {
+	outPath := filepath.Join(t.TempDir(), "out.png")
+	for _, args := range [][]string{
+		{"gen", "tex", "metalplate", "-pattern", "riveted", "-tint", "copper", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "grate", "-scale", "4", "-o", outPath},
+		{"gen", "tex", "metalplate", "-wear", "0.5", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "brushed", "-rust", "0.5", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "hex-mesh", "-mode", "roughness", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "riveted-hull", "-out-height", outPath + ".h.png", "-o", outPath},
+	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
