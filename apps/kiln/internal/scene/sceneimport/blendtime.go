@@ -351,7 +351,7 @@ func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 	}
 	var frames []int
 	var meshes []*blend.Mesh
-	posed := bi.modifiedAt(o, bi.at, false)
+	posed := bi.posedMesh(o, false)
 	reshaped := false
 	for f := bi.sc.FrameStart; f <= bi.sc.FrameEnd; f++ {
 		m := bi.meshAt(o, placed, float64(f))
