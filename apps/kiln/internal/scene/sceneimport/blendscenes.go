@@ -27,6 +27,8 @@ type blendScene struct {
 	bi    *blendImport
 	// keep holds the nodes the export keeps though they draw nothing.
 	keep map[*scene3d.Node]bool
+	// skins are the skins of the armatures no mesh deforms, which addArmatureSkins adds.
+	skins []armatureSkin
 	// extras are the custom properties written outside the built scene, nil without BlendOptions.Extras.
 	extras *blendExtras
 }
@@ -134,6 +136,9 @@ func exportBlendScenes(parts []*blendScene, order []string) ([]byte, error) {
 			return nil, fmt.Errorf("scene: add the .blend point clouds: %w", err)
 		}
 		p.rep.Dropped = append(p.rep.Dropped, drops...)
+		if glb, err = addArmatureSkins(glb, p.skins, scope); err != nil {
+			return nil, fmt.Errorf("scene: add the skins of the .blend armatures no mesh deforms: %w", err)
+		}
 		var actions map[string]json.RawMessage
 		if p.extras != nil {
 			actions = p.extras.actions
