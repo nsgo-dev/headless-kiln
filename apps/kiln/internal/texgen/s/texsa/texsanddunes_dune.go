@@ -41,7 +41,8 @@ type tsndnResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -54,7 +55,8 @@ type tsndnResult struct {
 }
 
 type tsndnOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	Tint    string
@@ -103,7 +105,7 @@ type tsndnStyleSpec struct {
 }
 
 // tsndnRun draws the -style values in tsndnsDuneStyles with the generator kiln gen tex sanddune ran before it was merged into sanddunes: -o is the file prefix or directory of its maps, -repeat takes its default when unset and -wear its style's default.
-func tsndnRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+func tsndnRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	style := tsndnsDuneStyles[mergedStyle]
 	if !set["repeat"] {
 		repeat = tsndnDefaultRepeat
@@ -113,8 +115,8 @@ func tsndnRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, 
 		return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tsndnStyles, ", "), style)
 	}
 
-	if size < tsndnMinSize || size > tsndnMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tsndnMinSize, tsndnMaxSize, size)
+	if size.W < tsndnMinSize || size.W > tsndnMaxSize || size.H < tsndnMinSize || size.H > tsndnMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tsndnMinSize, tsndnMaxSize, size)
 	}
 	if repeat < tsndnMinRepeat || repeat > tsndnMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d, got %d", tsndnMinRepeat, tsndnMaxRepeat, repeat)
@@ -141,7 +143,8 @@ func tsndnRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, 
 	}
 
 	opts := tsndnOptions{
-		Size:    size,
+		Width:   size.W,
+		Height:  size.H,
 		Style:   spec.name,
 		Repeat:  repeat,
 		Tint:    tint,
@@ -178,7 +181,7 @@ func tsndnRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, 
 		Roughness:        paths.roughness,
 		AO:               paths.ao,
 		Height:           paths.height,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -189,9 +192,12 @@ func tsndnRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, 
 		MeanAO:           maps.MeanAO,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+			paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -292,8 +298,8 @@ func tsndnResolvePaths(outPrefix string) tsndnOutputPaths {
 
 func tsndnSynthesize(opts tsndnOptions) tsndnMaps {
 	spec, _ := tsndnLookupStyle(opts.Style)
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]tsndnRGB, total)
@@ -329,11 +335,11 @@ func tsndnSynthesize(opts tsndnOptions) tsndnMaps {
 	seedBase := uint64(opts.Seed)*0x9e3779b97f4a7c15 ^ 0x517cc1b727220a95
 	wear := tsndnClamp01(opts.Wear)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			// Broad dune undulation and organic meandering phase warp (strictly periodic).
 			macroDune := tsndnPeriodicFBM(u, v, 2, 2, 3, seedBase^0x11)
@@ -502,40 +508,39 @@ func tsndnSynthesize(opts tsndnOptions) tsndnMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
-	gradScale := spec.normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(spec.normalStrength*(float64(w)/512.0), 0.85)
+	gradScaleY := max(spec.normalStrength*(float64(h)/512.0), 0.85)
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic 3x3 Sobel finite differences for strictly seamless tangent-space normals.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy

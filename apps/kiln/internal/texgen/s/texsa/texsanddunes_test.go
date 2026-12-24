@@ -189,7 +189,8 @@ func TestTexSandDunesDeterministicAndSeamless(t *testing.T) {
 	for _, style := range tsndnsStyles {
 		maps := tsndnsSynthesize(tsndnsOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 4,
 			Wear:   0.4,
 			Seed:   19,
@@ -218,8 +219,8 @@ func TestTexSandDunesWearAndTintVariations(t *testing.T) {
 	dir := t.TempDir()
 
 	// Verify -wear changes surface features measurably.
-	lowWear := tsndnsSynthesize(tsndnsOptions{Style: "mars", Size: 64, Repeat: 4, Wear: 0.0, Seed: 42})
-	highWear := tsndnsSynthesize(tsndnsOptions{Style: "mars", Size: 64, Repeat: 4, Wear: 1.0, Seed: 42})
+	lowWear := tsndnsSynthesize(tsndnsOptions{Style: "mars", Width: 64, Height: 64, Repeat: 4, Wear: 0.0, Seed: 42})
+	highWear := tsndnsSynthesize(tsndnsOptions{Style: "mars", Width: 64, Height: 64, Repeat: 4, Wear: 1.0, Seed: 42})
 	if bytes.Equal(lowWear.albedo.Pix, highWear.albedo.Pix) {
 		t.Fatal("expected -wear 0.0 and 1.0 to produce different albedo maps")
 	}

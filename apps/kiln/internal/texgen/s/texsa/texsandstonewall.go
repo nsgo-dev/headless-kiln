@@ -43,7 +43,8 @@ type tsndwRGB struct {
 type tsndwOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -58,7 +59,8 @@ type tsndwReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -116,7 +118,6 @@ func tsndwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -126,7 +127,7 @@ func tsndwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
 	fs.StringVar(&styleStr, "style", tsndwDefaultStyle, "sandstone masonry `style` ("+strings.Join(tsndwValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tsndwDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tsndwMinSize, tsndwMaxSize))
+	size := clikit.SizeVar(fs, tsndwDefaultSize, tsndwMinSize, tsndwMaxSize)
 	fs.IntVar(&repeat, "repeat", tsndwDefaultRepeat, fmt.Sprintf("masonry course `repeat` factor per tile (%d..%d)", tsndwMinRepeat, tsndwMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base sandstone `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tsndwDefaultWear, fmt.Sprintf("wind erosion, plaster spalling, and mortar recession `factor` (%g..%g)", tsndwMinWear, tsndwMaxWear))
@@ -146,7 +147,7 @@ func tsndwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tsndwCheckIntRange("size", size, tsndwMinSize, tsndwMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tsndwCheckIntRange("repeat", repeat, tsndwMinRepeat, tsndwMaxRepeat); err != nil {
@@ -166,7 +167,8 @@ func tsndwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tsndwOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -184,7 +186,7 @@ func tsndwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, mortar=%.4f, erosion=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.Output, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.MortarFraction, report.ErosionFraction)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -263,7 +265,7 @@ func tsndwGenerateFiles(opts tsndwOptions) (tsndwReport, error) {
 		}
 	}
 
-	return tsndwReport{
+	report := tsndwReport{
 		Output:           opts.OutDir,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
@@ -271,7 +273,7 @@ func tsndwGenerateFiles(opts tsndwOptions) (tsndwReport, error) {
 		AO:               aoPath,
 		Height:           heightPath,
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -282,7 +284,11 @@ func tsndwGenerateFiles(opts tsndwOptions) (tsndwReport, error) {
 		MortarFraction:   tsndwRound4(maps.mortarFraction),
 		ErosionFraction:  tsndwRound4(maps.erosionFraction),
 		SeamlessEdgeDiff: tsndwRound4(maps.seamDiff),
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func tsndwWritePNG(path string, img image.Image) error {
@@ -312,11 +318,11 @@ func tsndwSynthesize(opts tsndwOptions) (*tsndwMaps, error) {
 		hasTint = true
 	}
 
-	n := opts.Size
-	total := n * n
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	w, h := opts.Width, opts.Height
+	total := w * h
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	heightBuf := make([]float64, total)
 	blockMaskBuf := make([]float64, total)
@@ -329,14 +335,15 @@ func tsndwSynthesize(opts tsndwOptions) (*tsndwMaps, error) {
 		erosionPixels int
 	)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			ev := tsndwEvaluatePixel(u, v, opts, hasTint, tintCol)
 
-			idx := y*n + x
+			idx := y*w + x
 			heightBuf[idx] = ev.height
 			blockMaskBuf[idx] = ev.blockMask
 			aoBiasBuf[idx] = ev.aoBias
@@ -368,8 +375,8 @@ func tsndwSynthesize(opts tsndwOptions) (*tsndwMaps, error) {
 	case "adobe":
 		normStrength = 4.0
 	}
-	normalImg := tsndwComputeNormals(heightBuf, n, normStrength)
-	aoImg, meanAO := tsndwComputeAO(heightBuf, blockMaskBuf, aoBiasBuf, n)
+	normalImg := tsndwComputeNormals(heightBuf, w, h, normStrength)
+	aoImg, meanAO := tsndwComputeAO(heightBuf, blockMaskBuf, aoBiasBuf, w, h)
 	seamDiff := tsndwComputeSeamDiff(albedoImg)
 
 	invTotal := 1.0 / float64(total)
@@ -922,19 +929,18 @@ func tsndwSampleAdobeBricks(u, v float64, rows int, wear float64, seed uint64) t
 	}
 }
 
-func tsndwComputeNormals(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tsndwComputeNormals(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tsndwMod(y, n)*n+tsndwMod(x, n)]
+		return heightBuf[tsndwMod(y, h)*w+tsndwMod(x, w)]
 	}
 
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := max(strength*(float64(w)/512.0), strength*0.5)
+	scaleY := max(strength*(float64(h)/512.0), strength*0.5)
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -947,8 +953,8 @@ func tsndwComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 			gx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -gx * scale
-			ny := gy * scale // OpenGL +Y up convention
+			nx := -gx * scaleX
+			ny := gy * scaleY // OpenGL +Y up convention
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -966,32 +972,33 @@ func tsndwComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 	return img
 }
 
-func tsndwComputeAO(heightBuf, blockMaskBuf, aoBiasBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func tsndwComputeAO(heightBuf, blockMaskBuf, aoBiasBuf []float64, w, h int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tsndwMod(y, n)*n+tsndwMod(x, n)]
+		return heightBuf[tsndwMod(y, h)*w+tsndwMod(x, w)]
 	}
 
-	r1 := tsndwMaxInt(1, n/128)
-	r2 := tsndwMaxInt(2, n/48)
+	// The occlusion ring is isotropic in pixels, so its radii follow the shorter side.
+	r1 := tsndwMaxInt(1, min(w, h)/128)
+	r2 := tsndwMaxInt(2, min(w, h)/48)
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
 		{1, 1}, {-1, 1}, {1, -1}, {-1, -1},
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
-			h := heightBuf[idx]
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			hc := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - hc
 				if dh1 > 0 {
 					occ += dh1 * 0.65
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - hc
 				if dh2 > 0 {
 					occ += dh2 * 0.35
 				}
@@ -1005,7 +1012,7 @@ func tsndwComputeAO(heightBuf, blockMaskBuf, aoBiasBuf []float64, n int) (*image
 			img.SetGray(x, y, color.Gray{Y: tsndwToByte(aoVal)})
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
 func tsndwComputeSeamDiff(img *image.NRGBA) float64 {

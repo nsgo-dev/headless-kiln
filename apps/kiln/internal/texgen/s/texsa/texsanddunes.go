@@ -38,7 +38,8 @@ var TexsanddunesCommand = &clikit.Command{
 type tsndnsOptions struct {
 	OutDir  string
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	TintHex string
 	HasTint bool
@@ -58,7 +59,8 @@ type tsndnsPaths struct {
 type tsndnsReport struct {
 	OutDir           string      `json:"outDir"`
 	Style            string      `json:"style"`
-	Size             int         `json:"size"`
+	Size             int         `json:"size,omitempty"`
+	Resolution       [2]int      `json:"resolution"`
 	Repeat           int         `json:"repeat"`
 	Tint             string      `json:"tint,omitempty"`
 	Wear             float64     `json:"wear"`
@@ -94,7 +96,6 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -104,7 +105,7 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height), or their file prefix or directory with quartz-sahara, beach and pebbled-mars (required)")
 	fs.StringVar(&styleStr, "style", tsndnsDefaultStyle, "sand dune `style` ("+strings.Join(tsndnsStyles, ", ")+"), or quartz-sahara (golden quartz-flecked desert ripples), beach (wet tide ripples with glossy troughs and shell specks) or pebbled-mars (red dunes with a dark basalt pebble lag)")
-	fs.IntVar(&size, "size", tsndnsDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tsndnsMinSize, tsndnsMaxSize))
+	size := clikit.SizeVar(fs, tsndnsDefaultSize, tsndnsMinSize, tsndnsMaxSize)
 	fs.IntVar(&repeat, "repeat", tsndnsDefaultRepeat, fmt.Sprintf("primary wind or wave ripple `repeat` count per tile (%d..%d; %d..%d, %d by default, with quartz-sahara, beach and pebbled-mars)", tsndnsMinRepeat, tsndnsMaxRepeat, tsndnMinRepeat, tsndnMaxRepeat, tsndnDefaultRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base sand `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tsndnsDefaultWear, fmt.Sprintf("wind scour, trough sediment, shell, or gravel `intensity` (%g..%g; the style's own default with quartz-sahara, beach and pebbled-mars)", tsndnsMinWear, tsndnsMaxWear))
@@ -129,8 +130,8 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tsndnsMinSize || size > tsndnsMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tsndnsMinSize, tsndnsMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tsndnsMinRepeat || repeat > tsndnsMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tsndnsMinRepeat, tsndnsMaxRepeat, repeat)
@@ -142,7 +143,8 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tsndnsOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Wear:   wear,
 			Seed:   seed,
@@ -199,7 +201,7 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				outDir, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				rep.MeanLuminance, rep.MeanRoughness, rep.MeanAO, rep.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -320,8 +322,8 @@ func tsndnsStyleConfig(style string) tsndnsStyleParams {
 }
 
 func tsndnsSynthesize(opts tsndnsOptions) tsndnsMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 	cfg := tsndnsStyleConfig(opts.Style)
 	if opts.HasTint {
 		cfg = tsndnsApplyTint(cfg, opts.TintRGB)
@@ -345,11 +347,11 @@ func tsndnsSynthesize(opts tsndnsOptions) tsndnsMaps {
 	minH = math.MaxFloat64
 	maxH = -math.MaxFloat64
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			// Broad dune undulation (strictly periodic).
 			swell := tsndnsPeriodicFBM(u, v, 2, 2, 3, 2, 0.5, seed^0x1111)
@@ -518,34 +520,30 @@ func tsndnsSynthesize(opts tsndnsOptions) tsndnsMaps {
 		heights[i] = tsndnsClamp01((heights[i] - minH) / hRange)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	// Scale normal strength relative to resolution so slopes look consistent across sizes.
-	normScale := cfg.normalStrength * (float64(n) / 128.0)
-	if normScale < 1.2 {
-		normScale = 1.2
-	}
-	if normScale > 10.0 {
-		normScale = 10.0
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normScaleX := min(max(cfg.normalStrength*(float64(w)/128.0), 1.2), 10.0)
+	normScaleY := min(max(cfg.normalStrength*(float64(h)/128.0), 1.2), 10.0)
 
-	// AO sample radius scaled with resolution (at least 1 pixel).
-	aoR1 := tsndnsClampInt(n/48, 1, 12)
-	aoR2 := tsndnsClampInt(n/18, 2, 28)
+	// AO sample radius scaled with resolution (at least 1 pixel); the ring is isotropic in pixels, so it follows the shorter side.
+	aoR1 := tsndnsClampInt(min(w, h)/48, 1, 12)
+	aoR2 := tsndnsClampInt(min(w, h)/18, 2, 28)
 
 	var sumLuma, sumLumaSq, sumHeight, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Albedo.
 			c := albedoRGB[idx]
@@ -567,20 +565,20 @@ func tsndnsSynthesize(opts tsndnsOptions) tsndnsMaps {
 			tsndnsSetNRGBA(roughImg, x, y, rb, rb, rb)
 
 			// Periodic 3x3 Sobel normal map.
-			tl := heights[ym*n+xm]
-			tc := heights[ym*n+x]
-			tr := heights[ym*n+xp]
-			ml := heights[y*n+xm]
-			mr := heights[y*n+xp]
-			bl := heights[yp*n+xm]
-			bc := heights[yp*n+x]
-			br := heights[yp*n+xp]
+			tl := heights[ym*w+xm]
+			tc := heights[ym*w+x]
+			tr := heights[ym*w+xp]
+			ml := heights[y*w+xm]
+			mr := heights[y*w+xp]
+			bl := heights[yp*w+xm]
+			bc := heights[yp*w+x]
+			br := heights[yp*w+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normScale
-			ny := -dy * normScale
+			nx := -dx * normScaleX
+			ny := -dy * normScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -593,8 +591,8 @@ func tsndnsSynthesize(opts tsndnsOptions) tsndnsMaps {
 			)
 
 			// Periodic multi-radius horizon AO combined with trough concavity.
-			avgNeigh := tsndnsSampleRingAvg(heights, n, x, y, aoR1)*0.6 +
-				tsndnsSampleRingAvg(heights, n, x, y, aoR2)*0.4
+			avgNeigh := tsndnsSampleRingAvg(heights, w, h, x, y, aoR1)*0.6 +
+				tsndnsSampleRingAvg(heights, w, h, x, y, aoR2)*0.4
 			concavity := math.Max(0.0, avgNeigh-hVal)
 			aoVal := tsndnsClamp01(extraAO[idx] - concavity*cfg.aoStrength*2.2)
 			if aoVal < 0.25 {
@@ -615,7 +613,7 @@ func tsndnsSynthesize(opts tsndnsOptions) tsndnsMaps {
 
 	report := tsndnsReport{
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.TintHex,
 		Wear:             opts.Wear,
@@ -626,6 +624,10 @@ func tsndnsSynthesize(opts tsndnsOptions) tsndnsMaps {
 		MeanRoughness:    tsndnsRound4(sumRough * invN),
 		MeanAO:           tsndnsRound4(sumAO * invN),
 		SeamlessEdgeDiff: tsndnsRound4(tsndnsSeamlessEdgeDiff(albedoImg)),
+	}
+
+	if w == h {
+		report.Size = w
 	}
 
 	return tsndnsMaps{
@@ -678,15 +680,15 @@ func tsndnsAsymmetricWave(phase, skew, sharpness float64) float64 {
 	return w
 }
 
-func tsndnsSampleRingAvg(heights []float64, n, x, y, r int) float64 {
-	xp := (x + r) % n
-	xm := (x - r + n) % n
-	yp := (y + r) % n
-	ym := (y - r + n) % n
-	sum := heights[y*n+xp] + heights[y*n+xm] +
-		heights[yp*n+x] + heights[ym*n+x] +
-		heights[yp*n+xp] + heights[yp*n+xm] +
-		heights[ym*n+xp] + heights[ym*n+xm]
+func tsndnsSampleRingAvg(heights []float64, w, h, x, y, r int) float64 {
+	xp := (x + r) % w
+	xm := (x - r + w) % w
+	yp := (y + r) % h
+	ym := (y - r + h) % h
+	sum := heights[y*w+xp] + heights[y*w+xm] +
+		heights[yp*w+x] + heights[ym*w+x] +
+		heights[yp*w+xp] + heights[yp*w+xm] +
+		heights[ym*w+xp] + heights[ym*w+xm]
 	return sum * 0.125
 }
 

@@ -41,7 +41,8 @@ type tshojResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -53,7 +54,8 @@ type tshojResult struct {
 }
 
 type tshojOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -110,7 +112,6 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -120,7 +121,7 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&style, "style", "grid", "Japanese shoji lattice `style` ("+strings.Join(tshojStyles, ", ")+")")
-	fs.IntVar(&size, "size", tshojDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tshojMinSize, tshojMaxSize))
+	size := clikit.SizeVar(fs, tshojDefaultSize, tshojMinSize, tshojMaxSize)
 	fs.IntVar(&repeat, "repeat", tshojDefaultRepeat, fmt.Sprintf("lattice cell `repeats` per tile (%d..%d)", tshojMinRepeat, tshojMaxRepeat))
 	fs.StringVar(&tint, "tint", "hinoki", "wood and washi color `tint` ("+strings.Join(tshojTints, ", ")+")")
 	fs.Float64Var(&wear, "wear", tshojDefaultWear, "paper aging, foxing, and wood patina `wear` (0..1)")
@@ -146,8 +147,8 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tshojTints, ", "), tint)
 		}
 
-		if size < tshojMinSize || size > tshojMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tshojMinSize, tshojMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tshojMinRepeat || repeat > tshojMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tshojMinRepeat, tshojMaxRepeat, repeat)
@@ -157,7 +158,8 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tshojOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tint,
@@ -192,7 +194,7 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -202,9 +204,12 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    maps.MeanRoughness,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -319,8 +324,8 @@ func tshojPaletteForTint(tint string) tshojPalette {
 }
 
 func tshojSynthesize(opts tshojOptions) tshojMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 	pal := tshojPaletteForTint(opts.Tint)
 	seedU := uint64(opts.Seed)
 
@@ -330,12 +335,13 @@ func tshojSynthesize(opts tshojOptions) tshojMaps {
 	creviceBuf := make([]float64, total)
 
 	// Pixel footprint in UV space for smooth anti-aliased bevel transitions.
-	aa := 1.25 / float64(n)
+	// The anti-aliasing width is isotropic, so it covers a pixel of the shorter side, the larger footprint in UV.
+	aa := 1.25 / float64(min(w, h))
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 
 			var samp tshojSample
 			switch opts.Style {
@@ -375,7 +381,7 @@ func tshojSynthesize(opts tshojOptions) tshojMaps {
 				finalCol = tshojScaleRGB(finalCol, darken)
 			}
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = tshojClamp01(finalHeight)
 			albedoBuf[idx] = finalCol
 			roughBuf[idx] = tshojClamp01(finalRough)
@@ -383,11 +389,11 @@ func tshojSynthesize(opts tshojOptions) tshojMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.6
 	switch opts.Style {
@@ -396,34 +402,33 @@ func tshojSynthesize(opts tshojOptions) tshojMaps {
 	case "asanoha":
 		normalStrength = 2.8
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.8 {
-		gradScale = 0.8
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.8)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.8)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic 3x3 Sobel finite differences for strictly seamless tangent-space normals.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy

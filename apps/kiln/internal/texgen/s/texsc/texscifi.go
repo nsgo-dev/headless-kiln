@@ -48,7 +48,8 @@ var TexscifiCommand = &clikit.Command{
 
 type txsfConfig struct {
 	Preset   string
-	Size     int
+	Width    int
+	Height   int
 	Panels   int
 	Bevel    float64
 	Wear     float64
@@ -70,7 +71,8 @@ type txsfOutputs struct {
 type txsfReport struct {
 	Out              string      `json:"out"`
 	Preset           string      `json:"preset"`
-	Size             int         `json:"size"`
+	Size             int         `json:"size,omitempty"`
+	Resolution       [2]int      `json:"resolution"`
 	Panels           int         `json:"panels"`
 	Bevel            float64     `json:"bevel"`
 	Wear             float64     `json:"wear"`
@@ -216,11 +218,10 @@ func txsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if width != height {
-			return clikit.Usagef("-size takes one number, N, with -preset %s, whose maps are square", spec.name)
+		if err := txsfCheckIntRange("size", width, txsfMinSize, txsfMaxSize); err != nil {
+			return err
 		}
-		size := width
-		if err := txsfCheckIntRange("size", size, txsfMinSize, txsfMaxSize); err != nil {
+		if err := txsfCheckIntRange("size", height, txsfMinSize, txsfMaxSize); err != nil {
 			return err
 		}
 		if err := txsfCheckIntRange("panels", panels, txsfMinPanels, txsfMaxPanels); err != nil {
@@ -242,7 +243,8 @@ func txsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		cfg := txsfConfig{
 			Preset:   spec.name,
-			Size:     size,
+			Width:    width,
+			Height:   height,
 			Panels:   panels,
 			Bevel:    bevel,
 			Wear:     wear,
@@ -262,7 +264,7 @@ func txsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, preset=%s, panels=%d, bevel=%.3f, wear=%.2f, emissive=%t, seed=%d, luma=%.4f, seam=%.4f)\n",
-				report.Out, report.Size, report.Size, report.Preset, report.Panels,
+				report.Out, report.Resolution[0], report.Resolution[1], report.Preset, report.Panels,
 				report.Bevel, report.Wear, report.Emissive, report.Seed,
 				report.MeanLuminance, report.SeamlessEdgeDiff)
 		}
@@ -560,8 +562,8 @@ func txsfSynthesize(cfg txsfConfig) (txsfMaps, error) {
 	if err != nil {
 		return txsfMaps{}, err
 	}
-	if cfg.Size < txsfMinSize || cfg.Size > txsfMaxSize {
-		return txsfMaps{}, fmt.Errorf("size %d out of range [%d..%d]", cfg.Size, txsfMinSize, txsfMaxSize)
+	if cfg.Width < txsfMinSize || cfg.Width > txsfMaxSize || cfg.Height < txsfMinSize || cfg.Height > txsfMaxSize {
+		return txsfMaps{}, fmt.Errorf("size %dx%d out of range [%d..%d]", cfg.Width, cfg.Height, txsfMinSize, txsfMaxSize)
 	}
 	if cfg.Panels < txsfMinPanels || cfg.Panels > txsfMaxPanels {
 		return txsfMaps{}, fmt.Errorf("panels %d out of range [%d..%d]", cfg.Panels, txsfMinPanels, txsfMaxPanels)
@@ -576,8 +578,8 @@ func txsfSynthesize(cfg txsfConfig) (txsfMaps, error) {
 	}
 	wear = txsfClamp(wear, 0, 1)
 
-	size := cfg.Size
-	n := size * size
+	w, h := cfg.Width, cfg.Height
+	n := w * h
 	seed := uint64(cfg.Seed) ^ 0x9E3779B97F4A7C15
 
 	cellPanels := txsfBuildCellPanels(cfg.Panels, spec, seed)
@@ -598,8 +600,8 @@ func txsfSynthesize(cfg txsfConfig) (txsfMaps, error) {
 	bevelW := cfg.Bevel * cellSize
 	noisePeriod := max(cfg.Panels*2, 4)
 
-	for y := 0; y < size; y++ {
-		v := (float64(y) + 0.5) / float64(size)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
 		gy := int(math.Floor(v * float64(cfg.Panels)))
 		if gy >= cfg.Panels {
 			gy = cfg.Panels - 1
@@ -609,8 +611,8 @@ func txsfSynthesize(cfg txsfConfig) (txsfMaps, error) {
 			rowShift = spec.rowStagger * cellSize
 		}
 
-		for x := 0; x < size; x++ {
-			u := (float64(x) + 0.5) / float64(size)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 			us := txsfWrap01(u + rowShift)
 
 			gx := int(math.Floor(us * float64(cfg.Panels)))
@@ -771,7 +773,7 @@ func txsfSynthesize(cfg txsfConfig) (txsfMaps, error) {
 				}
 			}
 
-			idx := y*size + x
+			idx := y*w + x
 			heightBuf[idx] = txsfClamp(h, 0, 1)
 			aoBuf[idx] = txsfClamp(creviceAO, 0.12, 1.0)
 			roughBuf[idx] = txsfClamp(rough, 0.05, 0.98)
@@ -786,59 +788,55 @@ func txsfSynthesize(cfg txsfConfig) (txsfMaps, error) {
 	}
 
 	// Periodic local horizon AO refinement wrapped modulo size.
-	txsfRefinePeriodicAO(heightBuf, aoBuf, size)
+	txsfRefinePeriodicAO(heightBuf, aoBuf, w, h)
 
 	// Periodic soft emissive bloom halo when emissive accents are enabled.
 	if cfg.Emissive {
-		txsfAddPeriodicEmissiveBloom(emissR, emissG, emissB, size)
+		txsfAddPeriodicEmissiveBloom(emissR, emissG, emissB, w, h)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, size, size))
-	roughImg := image.NewGray(image.Rect(0, 0, size, size))
-	metalImg := image.NewGray(image.Rect(0, 0, size, size))
-	heightImg := image.NewGray(image.Rect(0, 0, size, size))
-	aoImg := image.NewGray(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	metalImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
 	var emissiveImg *image.NRGBA
 	if cfg.Emissive {
-		emissiveImg = image.NewNRGBA(image.Rect(0, 0, size, size))
+		emissiveImg = image.NewNRGBA(image.Rect(0, 0, w, h))
 	}
 
 	// Scale normal strength gently with resolution so bevels keep consistent slope appearance.
-	slopeScale := spec.normalStrength * (float64(size) / 256.0)
-	if slopeScale < spec.normalStrength*0.75 {
-		slopeScale = spec.normalStrength * 0.75
-	}
-	if slopeScale > spec.normalStrength*3.0 {
-		slopeScale = spec.normalStrength * 3.0
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	slopeScaleX := min(max(spec.normalStrength*(float64(w)/256.0), spec.normalStrength*0.75), spec.normalStrength*3.0)
+	slopeScaleY := min(max(spec.normalStrength*(float64(h)/256.0), spec.normalStrength*0.75), spec.normalStrength*3.0)
 
 	var sumLuma, sumRough, sumMetal float64
 	emissivePixels := 0
 
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic 3x3 Sobel normal derivation (+Y up tangent space).
-			hTL := heightBuf[ym*size+xm]
-			hT := heightBuf[ym*size+x]
-			hTR := heightBuf[ym*size+xp]
-			hL := heightBuf[y*size+xm]
-			hR := heightBuf[y*size+xp]
-			hBL := heightBuf[yp*size+xm]
-			hB := heightBuf[yp*size+x]
-			hBR := heightBuf[yp*size+xp]
+			hTL := heightBuf[ym*w+xm]
+			hT := heightBuf[ym*w+x]
+			hTR := heightBuf[ym*w+xp]
+			hL := heightBuf[y*w+xm]
+			hR := heightBuf[y*w+xp]
+			hBL := heightBuf[yp*w+xm]
+			hB := heightBuf[yp*w+x]
+			hBR := heightBuf[yp*w+xp]
 
 			dx := (hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)
 			dy := (hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)
 
-			nx := -dx * slopeScale
-			ny := dy * slopeScale
+			nx := -dx * slopeScaleX
+			ny := dy * slopeScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -893,7 +891,7 @@ func txsfSynthesize(cfg txsfConfig) (txsfMaps, error) {
 
 	rep := txsfReport{
 		Preset:           spec.name,
-		Size:             size,
+		Resolution:       [2]int{w, h},
 		Panels:           cfg.Panels,
 		Bevel:            cfg.Bevel,
 		Wear:             wear,
@@ -904,6 +902,9 @@ func txsfSynthesize(cfg txsfConfig) (txsfMaps, error) {
 		MeanMetallic:     math.Round((sumMetal/float64(n))*10000) / 10000,
 		EmissiveFraction: math.Round((float64(emissivePixels)/float64(n))*10000) / 10000,
 		SeamlessEdgeDiff: math.Round(seamDiff*10000) / 10000,
+	}
+	if w == h {
+		rep.Size = w
 	}
 
 	return txsfMaps{
@@ -1323,20 +1324,20 @@ func txsfApplyEmissiveStrip(lu, lv, pw, ph, innerMargin float64, panel txsfPanel
 	return h, col, rough, metal, em, ao
 }
 
-func txsfRefinePeriodicAO(heightBuf, aoBuf []float64, size int) {
+func txsfRefinePeriodicAO(heightBuf, aoBuf []float64, w, h int) {
 	offsets := [8][2]int{
 		{-2, 0}, {2, 0}, {0, -2}, {0, 2},
 		{-4, -4}, {4, -4}, {-4, 4}, {4, 4},
 	}
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			h0 := heightBuf[idx]
 			var occ float64
 			for _, off := range offsets {
-				sx := (x + off[0] + size) % size
-				sy := (y + off[1] + size) % size
-				diff := heightBuf[sy*size+sx] - h0
+				sx := (x + off[0] + w) % w
+				sy := (y + off[1] + h) % h
+				diff := heightBuf[sy*w+sx] - h0
 				if diff > 0 {
 					occ += diff
 				}
@@ -1347,13 +1348,14 @@ func txsfRefinePeriodicAO(heightBuf, aoBuf []float64, size int) {
 	}
 }
 
-func txsfAddPeriodicEmissiveBloom(er, eg, eb []float64, size int) {
-	n := size * size
+func txsfAddPeriodicEmissiveBloom(er, eg, eb []float64, width, height int) {
+	n := width * height
 	tmpR := make([]float64, n)
 	tmpG := make([]float64, n)
 	tmpB := make([]float64, n)
 	radius := 2
-	if size >= 256 {
+	// The blur kernel is isotropic in pixels, so its radius follows the shorter side.
+	if min(width, height) >= 256 {
 		radius = 3
 	}
 	weights := make([]float64, radius*2+1)
@@ -1368,12 +1370,12 @@ func txsfAddPeriodicEmissiveBloom(er, eg, eb []float64, size int) {
 	}
 
 	// Horizontal periodic pass.
-	for y := 0; y < size; y++ {
-		row := y * size
-		for x := 0; x < size; x++ {
+	for y := 0; y < height; y++ {
+		row := y * width
+		for x := 0; x < width; x++ {
 			var r, g, b float64
 			for k := -radius; k <= radius; k++ {
-				sx := (x + k + size) % size
+				sx := (x + k + width) % width
 				w := weights[k+radius]
 				r += er[row+sx] * w
 				g += eg[row+sx] * w
@@ -1386,18 +1388,18 @@ func txsfAddPeriodicEmissiveBloom(er, eg, eb []float64, size int) {
 	}
 
 	// Vertical periodic pass blended additively onto sharp emissive cores.
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
 			var r, g, b float64
 			for k := -radius; k <= radius; k++ {
-				sy := (y + k + size) % size
+				sy := (y + k + height) % height
 				w := weights[k+radius]
-				idx := sy*size + x
+				idx := sy*width + x
 				r += tmpR[idx] * w
 				g += tmpG[idx] * w
 				b += tmpB[idx] * w
 			}
-			idx := y*size + x
+			idx := y*width + x
 			er[idx] = txsfClamp(math.Max(er[idx], r*0.65)+r*0.22, 0, 1)
 			eg[idx] = txsfClamp(math.Max(eg[idx], g*0.65)+g*0.22, 0, 1)
 			eb[idx] = txsfClamp(math.Max(eb[idx], b*0.65)+b*0.22, 0, 1)

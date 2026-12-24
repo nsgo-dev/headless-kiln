@@ -42,7 +42,8 @@ type tsqnxResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -54,7 +55,8 @@ type tsqnxResult struct {
 }
 
 type tsqnxOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -116,7 +118,6 @@ func tsqnxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -126,7 +127,7 @@ func tsqnxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", "round", "sequin geometry `style` ("+strings.Join(tsqnxStyles, ", ")+")")
-	fs.IntVar(&size, "size", tsqnxDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tsqnxMinSize, tsqnxMaxSize))
+	size := clikit.SizeVar(fs, tsqnxDefaultSize, tsqnxMinSize, tsqnxMaxSize)
 	fs.IntVar(&repeat, "repeat", tsqnxDefaultRepeat, fmt.Sprintf("sequin column `repeats` per tile (%d..%d)", tsqnxMinRepeat, tsqnxMaxRepeat))
 	fs.StringVar(&tint, "tint", "gold", "metallic or iridescent `tint` ("+strings.Join(tsqnxTints, ", ")+", or #RRGGBB; defaults by style when omitted)")
 	fs.Float64Var(&wear, "wear", tsqnxDefaultWear, "surface scuffing, micro-scratches, and edge tarnish `amount` (0..1)")
@@ -147,8 +148,8 @@ func tsqnxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tsqnxStyles, ", "), style)
 		}
 
-		if size < tsqnxMinSize || size > tsqnxMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tsqnxMinSize, tsqnxMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tsqnxMinRepeat || repeat > tsqnxMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tsqnxMinRepeat, tsqnxMaxRepeat, repeat)
@@ -173,7 +174,8 @@ func tsqnxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tsqnxOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tint,
@@ -208,7 +210,7 @@ func tsqnxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -218,9 +220,12 @@ func tsqnxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanRoughness:    maps.MeanRoughness,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -381,8 +386,8 @@ func tsqnxResolvePalette(tint string) (tsqnxPalette, error) {
 }
 
 func tsqnxSynthesize(opts tsqnxOptions) tsqnxMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 	pal, _ := tsqnxResolvePalette(opts.Tint)
 
 	cols := opts.Repeat
@@ -427,11 +432,11 @@ func tsqnxSynthesize(opts tsqnxOptions) tsqnxMaps {
 		wearPeriod = 4
 	}
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) / float64(h)
 		r0 := int(math.Floor(v*rowF)) % rows
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / float64(w)
 			c0 := int(math.Floor(u*colF)) % cols
 
 			found := false
@@ -498,7 +503,7 @@ func tsqnxSynthesize(opts tsqnxOptions) tsqnxMaps {
 				}
 			}
 
-			idx := y*n + x
+			idx := y*w + x
 			if !found {
 				// Dark woven velvet backing fabric visible in inter-sequin gaps.
 				warp := 0.5 + 0.5*math.Sin(u*float64(weavePeriod)*2.0*math.Pi)
@@ -683,11 +688,11 @@ func tsqnxSynthesize(opts tsqnxOptions) tsqnxMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.6
 	if opts.Style == "diamond" {
@@ -695,36 +700,32 @@ func tsqnxSynthesize(opts tsqnxOptions) tsqnxMaps {
 	} else if opts.Style == "mermaid" {
 		normalStrength = 2.4
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.75 {
-		gradScale = 0.75
-	}
-	if gradScale > 5.0 {
-		gradScale = 5.0
-	}
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := min(max(normalStrength*(float64(w)/512.0), 0.75), 5.0)
+	gradScaleY := min(max(normalStrength*(float64(h)/512.0), 0.75), 5.0)
 
 	var sumLuma, sumRough float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			// Combine height-derived Sobel gradient with explicit per-disc tilt and facet normal.
 			nx := -dx + tiltXBuf[idx]*0.34

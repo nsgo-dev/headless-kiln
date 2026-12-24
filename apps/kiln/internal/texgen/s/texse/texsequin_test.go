@@ -174,7 +174,8 @@ func TestTexSequinSeamlessTileability(t *testing.T) {
 	for _, style := range tsqnxStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tsqnxSynthesize(tsqnxOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 6,
 				Tint:   tsqnxDefaultTintForStyle(style),
@@ -199,7 +200,8 @@ func TestTexSequinSeamlessTileability(t *testing.T) {
 
 func TestTexSequinDeterminismAndSeedVariation(t *testing.T) {
 	opts := tsqnxOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "mermaid",
 		Repeat: 6,
 		Tint:   "emerald",
@@ -239,7 +241,8 @@ func TestTexSequinDeterminismAndSeedVariation(t *testing.T) {
 func TestTexSequinTintsAndWear(t *testing.T) {
 	for _, tint := range append(append([]string(nil), tsqnxTints...), "#ff4080") {
 		m := tsqnxSynthesize(tsqnxOptions{
-			Size:   48,
+			Width:  48,
+			Height: 48,
 			Style:  "round",
 			Repeat: 4,
 			Tint:   tint,
@@ -251,8 +254,8 @@ func TestTexSequinTintsAndWear(t *testing.T) {
 		}
 	}
 
-	pristine := tsqnxSynthesize(tsqnxOptions{Size: 64, Style: "round", Repeat: 6, Tint: "gold", Wear: 0.0, Seed: 42})
-	worn := tsqnxSynthesize(tsqnxOptions{Size: 64, Style: "round", Repeat: 6, Tint: "gold", Wear: 0.9, Seed: 42})
+	pristine := tsqnxSynthesize(tsqnxOptions{Width: 64, Height: 64, Style: "round", Repeat: 6, Tint: "gold", Wear: 0.0, Seed: 42})
+	worn := tsqnxSynthesize(tsqnxOptions{Width: 64, Height: 64, Style: "round", Repeat: 6, Tint: "gold", Wear: 0.9, Seed: 42})
 	if worn.MeanRoughness <= pristine.MeanRoughness+0.05 {
 		t.Fatalf("expected worn roughness (%.4f) > pristine roughness (%.4f) + 0.05", worn.MeanRoughness, pristine.MeanRoughness)
 	}

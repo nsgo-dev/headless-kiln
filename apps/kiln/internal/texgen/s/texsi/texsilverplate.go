@@ -45,7 +45,8 @@ var TexsilverplateCommand = &clikit.Command{
 type tslvpOptions struct {
 	OutDir  string
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -62,7 +63,8 @@ type tslvpReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -117,7 +119,6 @@ func tslvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintStr  string
 		wear     float64
@@ -127,7 +128,7 @@ func tslvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
 	fs.StringVar(&styleStr, "style", tslvpStyleSterling, "silver plate `style` ("+strings.Join(tslvpStyles, ", ")+")")
-	fs.IntVar(&size, "size", tslvpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tslvpMinSize, tslvpMaxSize))
+	size := clikit.SizeVar(fs, tslvpDefaultSize, tslvpMinSize, tslvpMaxSize)
 	fs.IntVar(&repeat, "repeat", tslvpDefaultRepeat, fmt.Sprintf("integer periodic motif `repeat` across the tile (%d..%d)", tslvpMinRepeat, tslvpMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` or #RGB hex color override for the silver alloy")
 	fs.Float64Var(&wear, "wear", tslvpDefaultWear, fmt.Sprintf("surface handling smudge, patina, and scratch `wear` (%g..%g)", tslvpMinWear, tslvpMaxWear))
@@ -147,8 +148,8 @@ func tslvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tslvpMinSize || size > tslvpMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tslvpMinSize, tslvpMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tslvpMinRepeat || repeat > tslvpMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tslvpMinRepeat, tslvpMaxRepeat, repeat)
@@ -172,7 +173,8 @@ func tslvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tslvpOptions{
 			OutDir:  outDir,
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    tintNorm,
 			HasTint: hasTint,
@@ -192,7 +194,7 @@ func tslvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -260,7 +262,7 @@ func tslvpGenerateDir(opts tslvpOptions) (tslvpReport, error) {
 		}
 	}
 
-	return tslvpReport{
+	report := tslvpReport{
 		OutDir:           opts.OutDir,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
@@ -268,7 +270,7 @@ func tslvpGenerateDir(opts tslvpOptions) (tslvpReport, error) {
 		AO:               aoPath,
 		Height:           heightPath,
 		Style:            opts.Style,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -278,7 +280,11 @@ func tslvpGenerateDir(opts tslvpOptions) (tslvpReport, error) {
 		MeanAO:           tslvpRound4(maps.meanAO),
 		MeanHeight:       tslvpRound4(maps.meanHeight),
 		SeamlessEdgeDiff: tslvpRound4(maps.seamlessEdgeDiff),
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func tslvpBuildScratches(opts tslvpOptions) []tslvpScratch {
@@ -335,8 +341,8 @@ func tslvpBuildScratches(opts tslvpOptions) []tslvpScratch {
 }
 
 func tslvpSynthesize(opts tslvpOptions) tslvpMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	albedoBuf := make([]tslvpRGB, total)
 	heightBuf := make([]float64, total)
@@ -345,14 +351,15 @@ func tslvpSynthesize(opts tslvpOptions) tslvpMaps {
 
 	scratches := tslvpBuildScratches(opts)
 
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	var sumHeight, sumRough float64
 
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := tslvpEvalPixel(u, v, opts, scratches)
 			idx := row + x
 			albedoBuf[idx] = s.albedo
@@ -377,21 +384,21 @@ func tslvpSynthesize(opts tslvpOptions) tslvpMaps {
 		creviceWeight = 0.52
 	}
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		ym2 := (y - 2 + n) % n
-		yp2 := (y + 2) % n
-		row := y * n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			xm2 := (x - 2 + n) % n
-			xp2 := (x + 2) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		ym2 := (y - 2 + h) % h
+		yp2 := (y + 2) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			xm2 := (x - 2 + w) % w
+			xp2 := (x + 2) % w
 
 			hc := heightBuf[row+x]
-			avg1 := 0.25 * (heightBuf[row+xm] + heightBuf[row+xp] + heightBuf[ym*n+x] + heightBuf[yp*n+x])
-			avg2 := 0.25 * (heightBuf[row+xm2] + heightBuf[row+xp2] + heightBuf[ym2*n+x] + heightBuf[yp2*n+x])
+			avg1 := 0.25 * (heightBuf[row+xm] + heightBuf[row+xp] + heightBuf[ym*w+x] + heightBuf[yp*w+x])
+			avg2 := 0.25 * (heightBuf[row+xm2] + heightBuf[row+xp2] + heightBuf[ym2*w+x] + heightBuf[yp2*w+x])
 			cavity := math.Max(0, (0.6*avg1+0.4*avg2)-hc)
 			ao := tslvpClamp01(1.0 - cavity*aoStrength - creviceBuf[row+x]*creviceWeight)
 			aoBuf[row+x] = ao
@@ -400,7 +407,7 @@ func tslvpSynthesize(opts tslvpOptions) tslvpMaps {
 	}
 
 	// Derive seamless toroidal tangent-space normals via 3x3 Sobel filter.
-	rect := image.Rect(0, 0, n, n)
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
@@ -416,17 +423,19 @@ func tslvpSynthesize(opts tslvpOptions) tslvpMaps {
 	case tslvpStyleTarnished:
 		baseNormalStr = 2.6
 	}
-	normalStr := tslvpClamp(baseNormalStr*(float64(n)/256.0), 0.75, 10.0)
+	// Each axis spans one tile, so the slope along it scales with that side.
+	normalStrX := tslvpClamp(baseNormalStr*(float64(w)/256.0), 0.75, 10.0)
+	normalStrY := tslvpClamp(baseNormalStr*(float64(h)/256.0), 0.75, 10.0)
 
 	var sumLuma float64
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		row := y * n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		row := y * w
 		rowOff := y * albedoImg.Stride
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 			idx := row + x
 			o := rowOff + x*4
 
@@ -441,20 +450,20 @@ func tslvpSynthesize(opts tslvpOptions) tslvpMaps {
 
 			sumLuma += (0.2126*float64(r8) + 0.7152*float64(g8) + 0.0722*float64(b8)) / 255.0
 
-			tl := heightBuf[ym*n+xm]
-			tc := heightBuf[ym*n+x]
-			tr := heightBuf[ym*n+xp]
+			tl := heightBuf[ym*w+xm]
+			tc := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
 			ml := heightBuf[row+xm]
 			mr := heightBuf[row+xp]
-			bl := heightBuf[yp*n+xm]
-			bc := heightBuf[yp*n+x]
-			br := heightBuf[yp*n+xp]
+			bl := heightBuf[yp*w+xm]
+			bc := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			dy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -dx * normalStr
-			ny := -dy * normalStr
+			nx := -dx * normalStrX
+			ny := -dy * normalStrY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 

@@ -36,7 +36,8 @@ var TexscalesarmorCommand = &clikit.Command{
 type tsclaOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -50,7 +51,8 @@ type tsclaReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -74,7 +76,8 @@ type tsclaRGB struct {
 }
 
 type tsclaMaps struct {
-	size      int
+	sizeW     int
+	sizeH     int
 	albedo    *image.NRGBA
 	normal    *image.NRGBA
 	roughness *image.NRGBA
@@ -100,7 +103,6 @@ func tsclaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -110,7 +112,7 @@ func tsclaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tsclaDefaultStyle, "scale armor `style` (steel, dragon, bronze)")
-	fs.IntVar(&size, "size", tsclaDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tsclaMinSize, tsclaMaxSize))
+	size := clikit.SizeVar(fs, tsclaDefaultSize, tsclaMinSize, tsclaMaxSize)
 	fs.IntVar(&repeat, "repeat", tsclaDefaultRepeat, fmt.Sprintf("seamless scale grid `repeat` factor (%d..%d)", tsclaMinRepeat, tsclaMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex base metal or lacquer tint override")
 	fs.Float64Var(&wear, "wear", tsclaDefaultWear, fmt.Sprintf("surface wear, scratches, polish, and patina `intensity` (%g..%g)", tsclaMinWear, tsclaMaxWear))
@@ -130,7 +132,7 @@ func tsclaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tsclaCheckIntRange("size", size, tsclaMinSize, tsclaMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tsclaCheckIntRange("repeat", repeat, tsclaMinRepeat, tsclaMaxRepeat); err != nil {
@@ -149,7 +151,8 @@ func tsclaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tsclaOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -167,7 +170,7 @@ func tsclaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -271,8 +274,8 @@ func tsclaWritePNG(path string, img image.Image) error {
 }
 
 func tsclaSynthesize(opts tsclaOptions) (*tsclaMaps, error) {
-	size := opts.Size
-	total := size * size
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor tsclaRGB
@@ -299,7 +302,7 @@ func tsclaSynthesize(opts tsclaOptions) (*tsclaMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoAnalytical := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma   float64
@@ -311,11 +314,11 @@ func tsclaSynthesize(opts tsclaOptions) (*tsclaMaps, error) {
 	wear := opts.Wear
 	freqScale := opts.Repeat
 
-	for y := 0; y < size; y++ {
-		v := float64(y) / float64(size)
-		for x := 0; x < size; x++ {
-			u := float64(x) / float64(size)
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			hit := tsclaEvalScaleGrid(u, v, cols, rows, opts.Style, seedBase)
 
@@ -385,10 +388,10 @@ func tsclaSynthesize(opts tsclaOptions) (*tsclaMaps, error) {
 		normalStrength = 3.8
 	}
 
-	normalImg := tsclaBuildNormalMap(heightBuf, size, normalStrength)
-	aoImg, meanAO := tsclaBuildAOMap(heightBuf, aoAnalytical, size)
-	roughImg := tsclaGrayImage(roughBuf, size)
-	heightImg := tsclaGrayImage(heightBuf, size)
+	normalImg := tsclaBuildNormalMap(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := tsclaBuildAOMap(heightBuf, aoAnalytical, w, h)
+	roughImg := tsclaGrayImage(roughBuf, w, h)
+	heightImg := tsclaGrayImage(heightBuf, w, h)
 
 	invN := 1.0 / float64(total)
 	meanLuma := sumLuma * invN
@@ -396,7 +399,7 @@ func tsclaSynthesize(opts tsclaOptions) (*tsclaMaps, error) {
 	seamDiff := tsclaComputeSeamlessDiff(albedoImg, heightImg)
 
 	rep := tsclaReport{
-		Size:             size,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -409,9 +412,13 @@ func tsclaSynthesize(opts tsclaOptions) (*tsclaMaps, error) {
 		MeanAO:           meanAO,
 		SeamlessEdgeDiff: seamDiff,
 	}
+	if w == h {
+		rep.Size = w
+	}
 
 	return &tsclaMaps{
-		size:      size,
+		sizeW:     w,
+		sizeH:     h,
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,
@@ -900,31 +907,30 @@ func tsclaShadeBronze(
 	return col, hVal, rough, aoVal
 }
 
-func tsclaBuildNormalMap(height []float64, size int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	scale := strength * float64(size) / 256.0
-	if scale < 1.2 {
-		scale = 1.2
-	}
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
+func tsclaBuildNormalMap(height []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := max(strength*float64(w)/256.0, 1.2)
+	scaleY := max(strength*float64(h)/256.0, 1.2)
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// Periodic 3x3 Sobel kernel for clean, tileable tangent-space gradients.
-			tl := height[ym*size+xm]
-			tc := height[ym*size+x]
-			tr := height[ym*size+xp]
-			ml := height[y*size+xm]
-			mr := height[y*size+xp]
-			bl := height[yp*size+xm]
-			bc := height[yp*size+x]
-			br := height[yp*size+xp]
+			tl := height[ym*w+xm]
+			tc := height[ym*w+x]
+			tr := height[ym*w+xp]
+			ml := height[y*w+xm]
+			mr := height[y*w+xp]
+			bl := height[yp*w+xm]
+			bc := height[yp*w+x]
+			br := height[yp*w+xp]
 
-			dx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25 * scale
-			dy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25 * scale
+			dx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25 * scaleX
+			dy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25 * scaleY
 
 			nx := -dx
 			ny := -dy
@@ -934,7 +940,7 @@ func tsclaBuildNormalMap(height []float64, size int, strength float64) *image.NR
 			ny *= invLen
 			nz *= invLen
 
-			off := (y*size + x) * 4
+			off := (y*w + x) * 4
 			img.Pix[off+0] = tsclaToByte(nx*0.5 + 0.5)
 			img.Pix[off+1] = tsclaToByte(ny*0.5 + 0.5)
 			img.Pix[off+2] = tsclaToByte(nz*0.5 + 0.5)
@@ -944,10 +950,11 @@ func tsclaBuildNormalMap(height []float64, size int, strength float64) *image.NR
 	return img
 }
 
-func tsclaBuildAOMap(height, analytical []float64, size int) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	rSmall := max(1, size/128)
-	rMed := max(2, size/48)
+func tsclaBuildAOMap(height, analytical []float64, w, h int) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	// The occlusion taps are isotropic in pixels, so their radii follow the shorter side.
+	rSmall := max(1, min(w, h)/128)
+	rMed := max(2, min(w, h)/48)
 
 	offsets := [8][2]int{
 		{1, 0}, {-1, 0}, {0, 1}, {0, -1},
@@ -955,22 +962,22 @@ func tsclaBuildAOMap(height, analytical []float64, size int) (*image.NRGBA, floa
 	}
 
 	var sumAO float64
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			h0 := height[idx]
 
 			var occ float64
 			for _, o := range offsets {
-				xs := (x + o[0]*rSmall + size) % size
-				ys := (y + o[1]*rSmall + size) % size
-				ds := height[ys*size+xs] - h0
+				xs := (x + o[0]*rSmall + w) % w
+				ys := (y + o[1]*rSmall + h) % h
+				ds := height[ys*w+xs] - h0
 				if ds > 0 {
 					occ += ds
 				}
-				xm := (x + o[0]*rMed + size) % size
-				ym := (y + o[1]*rMed + size) % size
-				dm := height[ym*size+xm] - h0
+				xm := (x + o[0]*rMed + w) % w
+				ym := (y + o[1]*rMed + h) % h
+				dm := height[ym*w+xm] - h0
 				if dm > 0 {
 					occ += dm * 0.75
 				}
@@ -988,11 +995,11 @@ func tsclaBuildAOMap(height, analytical []float64, size int) (*image.NRGBA, floa
 			img.Pix[off+3] = 255
 		}
 	}
-	return img, sumAO / float64(size*size)
+	return img, sumAO / float64(w*h)
 }
 
-func tsclaGrayImage(buf []float64, size int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
+func tsclaGrayImage(buf []float64, w, h int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for i, v := range buf {
 		b := tsclaToByte(v)
 		off := i * 4
