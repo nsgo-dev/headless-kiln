@@ -37,24 +37,26 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		baseColor    string
 		paintColor   string
 		seed         int64
+		repeat       int
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary asphalt PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output primary asphalt PNG `file`, or the directory of the albedo, normal, roughness, AO and height maps with centerline, zebra and parking (required)")
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale paint-marking and puddle mask PNG `file`")
 	fs.IntVar(&width, "width", mediatexdelight.DefaultTexAsphaltWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim))
 	fs.IntVar(&height, "height", mediatexdelight.DefaultTexAsphaltHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim)
-	fs.StringVar(&styleStr, "style", string(mediatexdelight.DefaultTexAsphaltStyle), "road surface `style` ("+strings.Join(mediatexdelight.ListTexAsphaltStyles(), ", ")+")")
+	fs.StringVar(&styleStr, "style", string(mediatexdelight.DefaultTexAsphaltStyle), "road surface `style` ("+strings.Join(mediatexdelight.ListTexAsphaltStyles(), ", ")+"), or striped road asphalt that writes five square maps in the -o directory: centerline (highway lanes with a yellow centerline), zebra (zebra crosswalk) or parking (parking stall lines)")
 	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexAsphaltMode), "primary output `mode` ("+strings.Join(mediatexdelight.ListTexAsphaltModes(), ", ")+")")
 	fs.Float64Var(&cracks, "cracks", mediatexdelight.DefaultTexAsphaltCracks, fmt.Sprintf("Voronoi fissure road crack `density` (%g..%g)", mediatexdelight.MinTexAsphaltCracks, mediatexdelight.MaxTexAsphaltCracks))
 	fs.Float64Var(&puddles, "puddles", mediatexdelight.DefaultTexAsphaltPuddles, fmt.Sprintf("rain puddle wet `coverage` (%g..%g)", mediatexdelight.MinTexAsphaltPuddles, mediatexdelight.MaxTexAsphaltPuddles))
-	fs.Float64Var(&wear, "wear", mediatexdelight.DefaultTexAsphaltWear, fmt.Sprintf("paint chipping and tire-track wear `intensity` (%g..%g)", mediatexdelight.MinTexAsphaltWear, mediatexdelight.MaxTexAsphaltWear))
+	fs.Float64Var(&wear, "wear", mediatexdelight.DefaultTexAsphaltWear, fmt.Sprintf("paint chipping and tire-track wear `intensity` (%g..%g; %g by default with centerline, zebra and parking)", mediatexdelight.MinTexAsphaltWear, mediatexdelight.MaxTexAsphaltWear, taspsDefaultWear))
 	fs.StringVar(&baseColor, "base-color", mediatexdelight.DefaultTexAsphaltBaseColor, "base asphalt `#RRGGBB` hex color")
-	fs.StringVar(&paintColor, "paint-color", mediatexdelight.DefaultTexAsphaltPaintColor, "road marking paint `#RRGGBB` hex color")
-	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexAsphaltSeed, "deterministic integer `seed`")
+	fs.StringVar(&paintColor, "paint-color", mediatexdelight.DefaultTexAsphaltPaintColor, "road marking paint `#RRGGBB` hex color (unset by default with centerline, zebra and parking, which pick their own paint)")
+	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexAsphaltSeed, fmt.Sprintf("deterministic integer `seed` (%d by default with centerline, zebra and parking)", taspsDefaultSeed))
+	fs.IntVar(&repeat, "repeat", taspsDefaultRepeat, fmt.Sprintf("with centerline, zebra and parking, lane or stripe pattern `repeats` per tile (%d..%d)", taspsMinRepeat, taspsMaxRepeat))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -67,10 +69,30 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex asphalt requires -o <output.png>")
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if key := strings.ToLower(strings.TrimSpace(styleStr)); taspStripeStyles[key] != "" {
+			for _, name := range taspOwnOnly {
+				if set[name] {
+					return clikit.Usagef("-%s does not apply to -style %s", name, key)
+				}
+			}
+			size := taspsDefaultSize
+			if set["size"] {
+				if width != height {
+					return clikit.Usagef("-size takes one number, N, with -style %s, whose maps are square", key)
+				}
+				size = width
+			}
+			return taspsRun(a, set, strings.TrimSpace(out), key, size, repeat, paintColor, wear, seed, asJSON)
+		}
+		if set["repeat"] {
+			return clikit.Usagef("-repeat applies to -style %s only", strings.Join(taspStripeNames, ", "))
+		}
 
 		style, err := mediatexdelight.ParseTexAsphaltStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style: %v, or %s", err, strings.Join(taspStripeNames, ", "))
 		}
 		mode, err := mediatexdelight.ParseTexAsphaltMode(modeStr)
 		if err != nil {

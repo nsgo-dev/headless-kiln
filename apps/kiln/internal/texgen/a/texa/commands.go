@@ -10,7 +10,6 @@ var Generators = []*clikit.Command{
 	TexanodizedCommand,
 	TexashgroundCommand,
 	TexasphaltCommand,
-	TexasphaltstripeCommand,
 	TexastroturfCommand,
 	TexazulejoCommand,
 }

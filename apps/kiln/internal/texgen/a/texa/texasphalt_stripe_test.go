@@ -20,9 +20,9 @@ func TestTexAsphaltStripeCLIJSONAndAllStyles(t *testing.T) {
 			outDir := filepath.Join(baseDir, "asphalt_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "asphaltstripe",
+				"gen", "tex", "asphalt",
 				"-o", outDir,
-				"-style", style,
+				"-style", taspStripeStyleOf[style],
 				"-size", "64",
 				"-repeat", "2",
 				"-wear", "0.25",
@@ -120,7 +120,7 @@ func TestTexAsphaltStripeTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "parking_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "asphaltstripe",
+		"gen", "tex", "asphalt",
 		"-o", outDir,
 		"-style", "parking",
 		"-size", "32",
@@ -229,12 +229,12 @@ func TestTexAsphaltStripeWearAndTintVariations(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "tinted")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "asphaltstripe",
+		"gen", "tex", "asphalt",
 		"-o", outDir,
-		"-style", "highway",
+		"-style", "centerline",
 		"-size", "64",
 		"-repeat", "2",
-		"-tint", "#2288EE",
+		"-paint-color", "#2288EE",
 		"-wear", "0.1",
 		"-seed", "42",
 		"-json",
@@ -272,17 +272,20 @@ func TestTexAsphaltStripeValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"gen", "tex", "asphaltstripe"}},
-		{"positional arg", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-style", "cobble"}},
-		{"bad tint short", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-tint", "#FFF"}},
-		{"bad tint chars", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-tint", "#ZZZZZZ"}},
-		{"size too small", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "asphaltstripe", "-o", "foo", "-wear", "1.5"}},
+		{"missing out", []string{"gen", "tex", "asphalt", "-style", "centerline"}},
+		{"positional arg", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-style", "cobble"}},
+		{"bad tint short", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-paint-color", "#FFF"}},
+		{"bad tint chars", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-paint-color", "#ZZZZZZ"}},
+		{"size too small", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "asphalt", "-style", "centerline", "-o", "foo", "-wear", "1.5"}},
+		{"non-square size", []string{"gen", "tex", "asphalt", "-style", "zebra", "-o", "foo", "-size", "64x32"}},
+		{"asphalt-only flag", []string{"gen", "tex", "asphalt", "-style", "parking", "-o", "foo", "-puddles", "0.5"}},
+		{"stripe-only flag", []string{"gen", "tex", "asphalt", "-style", "dashed", "-o", "foo.png", "-repeat", "3"}},
 	}
 
 	for _, tc := range cases {
@@ -336,3 +339,6 @@ func taspsChannelRange(img *image.NRGBA) (minV, maxV uint8) {
 	}
 	return minV, maxV
 }
+
+// taspStripeStyleOf maps kiln gen tex asphaltstripe's former -style values to the gen tex asphalt values that draw them.
+var taspStripeStyleOf = map[string]string{"highway": "centerline", "crosswalk": "zebra", "parking": "parking"}

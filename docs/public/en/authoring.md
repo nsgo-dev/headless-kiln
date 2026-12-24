@@ -263,6 +263,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex terrazzo` | `texterrazzotile` |
 | `gen tex cork` | `texcorkboard` |
 | `gen tex copper` | `texcopperpatina` |
+| `gen tex asphalt` | `texasphaltstripe` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |

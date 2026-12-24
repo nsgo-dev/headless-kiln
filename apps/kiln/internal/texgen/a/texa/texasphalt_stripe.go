@@ -1,7 +1,6 @@
 package texa
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -27,11 +26,14 @@ const (
 
 var taspsStyles = []string{"highway", "crosswalk", "parking"}
 
-var TexasphaltstripeCommand = &clikit.Command{
-	Name:    "texasphaltstripe",
-	Summary: "Synthesize seamless procedural striped road asphalt PBR textures (highway centerline, zebra crosswalk, parking stall)",
-	Define:  taspsDefine,
-}
+// taspStripeStyles maps the -style values of gen tex asphalt that draw what kiln gen tex asphaltstripe drew, before it was merged into asphalt, to that command's -style values.
+var taspStripeStyles = map[string]string{"centerline": "highway", "zebra": "crosswalk", "parking": "parking"}
+
+// taspStripeNames are the keys of taspStripeStyles in kiln gen tex asphaltstripe's order of its styles.
+var taspStripeNames = []string{"centerline", "zebra", "parking"}
+
+// taspOwnOnly are the asphalt flags that the styles in taspStripeStyles reject: they write five square maps in the -o directory.
+var taspOwnOnly = []string{"mode", "width", "height", "cracks", "puddles", "base-color", "out-height", "out-roughness", "out-mask"}
 
 type taspsResult struct {
 	clikit.Result
@@ -88,123 +90,99 @@ type taspsOutputPaths struct {
 	height    string
 }
 
-func taspsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir string
-		style  string
-		size   int
-		repeat int
-		tint   string
-		wear   float64
-		seed   int64
-		asJSON bool
-	)
-
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
-	fs.StringVar(&style, "style", "highway", "road asphalt stripe `style` ("+strings.Join(taspsStyles, ", ")+")")
-	fs.IntVar(&size, "size", taspsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", taspsMinSize, taspsMaxSize))
-	fs.IntVar(&repeat, "repeat", taspsDefaultRepeat, fmt.Sprintf("lane or stripe pattern `repeats` per tile (%d..%d)", taspsMinRepeat, taspsMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for road marking paint")
-	fs.Float64Var(&wear, "wear", taspsDefaultWear, "surface `wear`, paint chipping, tire scuffing, and crack weathering factor (0..1)")
-	fs.Int64Var(&seed, "seed", taspsDefaultSeed, "deterministic integer `seed` for aggregate, cracks, and wear variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex asphaltstripe takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clikit.Usagef("gen tex asphaltstripe requires -o <directory>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !taspsContains(taspsStyles, style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(taspsStyles, ", "), style)
-		}
-
-		if size < taspsMinSize || size > taspsMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", taspsMinSize, taspsMaxSize, size)
-		}
-		if repeat < taspsMinRepeat || repeat > taspsMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", taspsMinRepeat, taspsMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
-		}
-
-		tint = strings.TrimSpace(tint)
-		var (
-			hasTint   bool
-			tintColor taspsRGB
-			normTint  string
-		)
-		if tint != "" {
-			parsed, normalized, err := taspsParseHexColor(tint)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			hasTint = true
-			tintColor = parsed
-			normTint = normalized
-		}
-
-		opts := taspsOptions{
-			Size:      size,
-			Style:     style,
-			Repeat:    repeat,
-			Tint:      normTint,
-			HasTint:   hasTint,
-			TintColor: tintColor,
-			Wear:      wear,
-			Seed:      seed,
-		}
-
-		maps := taspsSynthesize(opts)
-		paths := taspsResolvePaths(outDir)
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{paths.albedo, maps.Albedo},
-			{paths.normal, maps.Normal},
-			{paths.roughness, maps.Roughness},
-			{paths.ao, maps.AO},
-			{paths.height, maps.Height},
-		}
-		for _, item := range toWrite {
-			if err := taspsWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := taspsResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texasphaltstripe"},
-			OutDir:           outDir,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			PaintCoverage:    maps.PaintCoverage,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, paint=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.PaintCoverage, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// taspsRun draws the -style values in taspStripeStyles with the generator kiln gen tex asphaltstripe ran before it was merged into asphalt: -o is the directory of its maps, its -tint is -paint-color, and -paint-color, -wear and -seed take its defaults when unset, so -paint-color is unset unless given.
+func taspsRun(a *clikit.IO, set map[string]bool, outDir, mergedStyle string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+	if !set["paint-color"] {
+		tint = ""
 	}
+	if !set["wear"] {
+		wear = taspsDefaultWear
+	}
+	if !set["seed"] {
+		seed = taspsDefaultSeed
+	}
+	style := taspStripeStyles[mergedStyle]
+	if size < taspsMinSize || size > taspsMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", taspsMinSize, taspsMaxSize, size)
+	}
+	if repeat < taspsMinRepeat || repeat > taspsMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d, got %d", taspsMinRepeat, taspsMaxRepeat, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
+		return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
+	}
+
+	tint = strings.TrimSpace(tint)
+	var (
+		hasTint   bool
+		tintColor taspsRGB
+		normTint  string
+	)
+	if tint != "" {
+		parsed, normalized, err := taspsParseHexColor(tint)
+		if err != nil {
+			return clikit.Usagef("-paint-color: %v", err)
+		}
+		hasTint = true
+		tintColor = parsed
+		normTint = normalized
+	}
+
+	opts := taspsOptions{
+		Size:      size,
+		Style:     style,
+		Repeat:    repeat,
+		Tint:      normTint,
+		HasTint:   hasTint,
+		TintColor: tintColor,
+		Wear:      wear,
+		Seed:      seed,
+	}
+
+	maps := taspsSynthesize(opts)
+	paths := taspsResolvePaths(outDir)
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{paths.albedo, maps.Albedo},
+		{paths.normal, maps.Normal},
+		{paths.roughness, maps.Roughness},
+		{paths.ao, maps.AO},
+		{paths.height, maps.Height},
+	}
+	for _, item := range toWrite {
+		if err := taspsWritePNG(item.path, item.img); err != nil {
+			return err
+		}
+	}
+
+	doc := taspsResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texasphalt"},
+		OutDir:           outDir,
+		Albedo:           paths.albedo,
+		Normal:           paths.normal,
+		Roughness:        paths.roughness,
+		AO:               paths.ao,
+		Height:           paths.height,
+		Size:             opts.Size,
+		Style:            opts.Style,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		MeanRoughness:    maps.MeanRoughness,
+		PaintCoverage:    maps.PaintCoverage,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, paint=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.PaintCoverage, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func taspsContains(list []string, val string) bool {
