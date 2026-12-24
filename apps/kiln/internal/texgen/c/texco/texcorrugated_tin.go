@@ -1,7 +1,6 @@
 package texco
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -29,11 +28,8 @@ const (
 var tcrgtStyles = []string{"galvanized", "rusted", "painted"}
 var tcrgtTints = []string{"zinc", "oxide", "slate", "olive", "ochre"}
 
-var TexcorrugatedtinCommand = &clikit.Command{
-	Name:    "texcorrugatedtin",
-	Summary: "Synthesize seamless procedural corrugated tin, galvanized roofing, rust-streaked siding, and painted warehouse cladding PBR textures",
-	Define:  tcrgtDefine,
-}
+// txcrTinStyles maps the -style values of gen tex corrugated that draw what kiln gen tex corrugatedtin drew, before it was merged into corrugated, to that command's -style values.
+var txcrTinStyles = map[string]string{"galvanized-tin": "galvanized", "scrap-siding": "rusted", "box-rib": "painted"}
 
 type tcrgtRGB struct {
 	r, g, b float64
@@ -106,119 +102,94 @@ type tcrgtSample struct {
 	cavity    float64
 }
 
-func tcrgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPrefix string
-		style     string
-		size      int
-		repeat    int
-		tint      string
-		wear      float64
-		seed      int64
-		asJSON    bool
-	)
-
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
-	fs.StringVar(&style, "style", tcrgtDefaultStyle, "corrugated sheet metal `style` ("+strings.Join(tcrgtStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcrgtDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcrgtMinSize, tcrgtMaxSize))
-	fs.IntVar(&repeat, "repeat", tcrgtDefaultRepeat, fmt.Sprintf("corrugation tile `repeats` per edge (%d..%d)", tcrgtMinRepeat, tcrgtMaxRepeat))
-	fs.StringVar(&tint, "tint", tcrgtDefaultTint, "sheet metal or enamel `tint` ("+strings.Join(tcrgtTints, ", ")+")")
-	fs.Float64Var(&wear, "wear", tcrgtDefaultWear, "oxidation, rust streaks, and paint-chipping `wear` intensity (0..1)")
-	fs.Int64Var(&seed, "seed", tcrgtDefaultSeed, "deterministic integer `seed` for surface variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex corrugatedtin takes no positional arguments, got %d", len(args))
-		}
-		outPrefix = strings.TrimSpace(outPrefix)
-		if outPrefix == "" {
-			return clikit.Usagef("gen tex corrugatedtin requires -o <prefix>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !tcrgtIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tcrgtStyles, ", "), style)
-		}
-
-		tint = strings.ToLower(strings.TrimSpace(tint))
-		if !tcrgtIsValidTint(tint) {
-			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tcrgtTints, ", "), tint)
-		}
-
-		if size < tcrgtMinSize || size > tcrgtMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tcrgtMinSize, tcrgtMaxSize, size)
-		}
-		if repeat < tcrgtMinRepeat || repeat > tcrgtMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tcrgtMinRepeat, tcrgtMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
-		}
-
-		opts := tcrgtOptions{
-			Size:   size,
-			Style:  style,
-			Repeat: repeat,
-			Tint:   tint,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		maps := tcrgtSynthesize(opts)
-		paths := tcrgtResolvePaths(outPrefix)
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{paths.albedo, maps.Albedo},
-			{paths.normal, maps.Normal},
-			{paths.roughness, maps.Roughness},
-			{paths.ao, maps.AO},
-			{paths.height, maps.Height},
-		}
-		for _, item := range toWrite {
-			if err := tcrgtWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tcrgtResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texcorrugatedtin"},
-			OutPrefix:        outPrefix,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			MeanAO:           maps.MeanAO,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tcrgtRun draws the -style values in txcrTinStyles, the generator kiln gen tex corrugatedtin ran before it was merged into corrugated: -repeat, -tint, -wear and -seed take its defaults when unset.
+func tcrgtRun(a *clikit.IO, set map[string]bool, v txcrMergedArgs) error {
+	if err := txcrRejectOwn(set, v.style, "color"); err != nil {
+		return err
 	}
-}
+	outPrefix, size, repeat, tint, wear, seed, asJSON := v.out, v.size, v.repeat, v.tint, v.wear, v.seed, v.asJSON
+	if !set["repeat"] {
+		repeat = tcrgtDefaultRepeat
+	}
+	if !set["tint"] {
+		tint = tcrgtDefaultTint
+	}
+	if !set["wear"] {
+		wear = tcrgtDefaultWear
+	}
+	if !set["seed"] {
+		seed = tcrgtDefaultSeed
+	}
+	style := txcrTinStyles[v.style]
 
-func tcrgtIsValidStyle(s string) bool {
-	for _, v := range tcrgtStyles {
-		if s == v {
-			return true
+	tint = strings.ToLower(strings.TrimSpace(tint))
+	if !tcrgtIsValidTint(tint) {
+		return clikit.Usagef("-tint must be one of %s with -style %s, got %q", strings.Join(tcrgtTints, ", "), v.style, tint)
+	}
+
+	if size < tcrgtMinSize || size > tcrgtMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tcrgtMinSize, tcrgtMaxSize, size)
+	}
+	if repeat < tcrgtMinRepeat || repeat > tcrgtMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d, got %d", tcrgtMinRepeat, tcrgtMaxRepeat, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
+		return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
+	}
+
+	opts := tcrgtOptions{
+		Size:   size,
+		Style:  style,
+		Repeat: repeat,
+		Tint:   tint,
+		Wear:   wear,
+		Seed:   seed,
+	}
+
+	maps := tcrgtSynthesize(opts)
+	paths := tcrgtResolvePaths(outPrefix)
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{paths.albedo, maps.Albedo},
+		{paths.normal, maps.Normal},
+		{paths.roughness, maps.Roughness},
+		{paths.ao, maps.AO},
+		{paths.height, maps.Height},
+	}
+	for _, item := range toWrite {
+		if err := tcrgtWritePNG(item.path, item.img); err != nil {
+			return err
 		}
 	}
-	return false
+
+	doc := tcrgtResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texcorrugated"},
+		OutPrefix:        outPrefix,
+		Albedo:           paths.albedo,
+		Normal:           paths.normal,
+		Roughness:        paths.roughness,
+		AO:               paths.ao,
+		Height:           paths.height,
+		Size:             opts.Size,
+		Style:            opts.Style,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		MeanRoughness:    maps.MeanRoughness,
+		MeanAO:           maps.MeanAO,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tcrgtIsValidTint(t string) bool {

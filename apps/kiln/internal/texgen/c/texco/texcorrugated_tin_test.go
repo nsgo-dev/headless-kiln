@@ -95,7 +95,7 @@ func tcrgtDecodeNRGBA(t *testing.T, path string) *image.NRGBA {
 	return out
 }
 
-func TestTexCorrugatedTinCLIJSONAndAllStyles(t *testing.T) {
+func TestTexCorrugatedTinStylesCLIJSONAndAllStyles(t *testing.T) {
 	dir := t.TempDir()
 	meanRoughByStyle := make(map[string]float64, len(tcrgtStyles))
 
@@ -104,9 +104,9 @@ func TestTexCorrugatedTinCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "ct_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "corrugatedtin",
+				"gen", "tex", "corrugated", "-style", "galvanized-tin",
 				"-o", prefix,
-				"-style", style,
+				"-style", tcrgtStyleFor(style),
 				"-size", "64",
 				"-repeat", "4",
 				"-tint", "zinc",
@@ -202,7 +202,7 @@ func TestTexCorrugatedTinCLIJSONAndAllStyles(t *testing.T) {
 	}
 }
 
-func TestTexCorrugatedTinSeamlessTiling(t *testing.T) {
+func TestTexCorrugatedTinStylesSeamlessTiling(t *testing.T) {
 	for _, style := range tcrgtStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcrgtOptions{
@@ -246,7 +246,7 @@ func TestTexCorrugatedTinSeamlessTiling(t *testing.T) {
 	}
 }
 
-func TestTexCorrugatedTinDeterminismAndSeedVariation(t *testing.T) {
+func TestTexCorrugatedTinStylesDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tcrgtStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tcrgtOptions{
@@ -286,7 +286,7 @@ func TestTexCorrugatedTinDeterminismAndSeedVariation(t *testing.T) {
 	}
 }
 
-func TestTexCorrugatedTinTintsAndWear(t *testing.T) {
+func TestTexCorrugatedTinStylesTintsAndWear(t *testing.T) {
 	for _, tint := range tcrgtTints {
 		m := tcrgtSynthesize(tcrgtOptions{
 			Size:   32,
@@ -311,7 +311,7 @@ func TestTexCorrugatedTinTintsAndWear(t *testing.T) {
 	}
 }
 
-func TestTexCorrugatedTinOutputModesAndTextOutput(t *testing.T) {
+func TestTexCorrugatedTinStylesOutputModesAndTextOutput(t *testing.T) {
 	dir := t.TempDir()
 
 	// Directory output mode.
@@ -321,9 +321,9 @@ func TestTexCorrugatedTinOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "corrugatedtin",
+		"gen", "tex", "corrugated", "-style", "galvanized-tin",
 		"-o", outDir,
-		"-style", "painted",
+		"-style", tcrgtStyleFor("painted"),
 		"-size", "32",
 		"-repeat", "2",
 		"-tint", "slate",
@@ -346,9 +346,9 @@ func TestTexCorrugatedTinOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "corrugatedtin",
+		"gen", "tex", "corrugated", "-style", "galvanized-tin",
 		"-o", pngPath,
-		"-style", "rusted",
+		"-style", tcrgtStyleFor("rusted"),
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -359,7 +359,7 @@ func TestTexCorrugatedTinOutputModesAndTextOutput(t *testing.T) {
 	}
 }
 
-func TestTexCorrugatedTinCLIValidationErrors(t *testing.T) {
+func TestTexCorrugatedTinStylesCLIValidationErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "ct")
 
@@ -368,16 +368,16 @@ func TestTexCorrugatedTinCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "corrugatedtin", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "corrugatedtin", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "corrugatedtin", "-o", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "corrugatedtin", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "corrugatedtin", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "corrugatedtin", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"gen", "tex", "corrugatedtin", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "corrugatedtin", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "corrugatedtin", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "corrugatedtin", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "corrugated", "-style", "galvanized-tin", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "corrugated", "-style", "galvanized-tin", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "corrugated", "-style", "galvanized-tin", "-o", out, "-style", tcrgtStyleFor("wood"), "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "corrugated", "-style", "galvanized-tin", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "corrugated", "-style", "galvanized-tin", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "corrugated", "-style", "galvanized-tin", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "corrugated", "-style", "galvanized-tin", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "corrugated", "-style", "galvanized-tin", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "corrugated", "-style", "galvanized-tin", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "corrugated", "-style", "galvanized-tin", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -399,5 +399,32 @@ func TestTexCorrugatedTinCLIValidationErrors(t *testing.T) {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})
+	}
+}
+
+// tcrgtStyleFor returns the gen tex corrugated -style that draws kiln gen tex corrugatedtin's -style style, or style itself when there is none.
+func tcrgtStyleFor(style string) string {
+	for merged, s := range txcrTinStyles {
+		if s == style {
+			return merged
+		}
+	}
+	return style
+}
+
+func TestTexCorrugatedMergedStyleFlags(t *testing.T) {
+	dir := t.TempDir()
+	for _, args := range [][]string{
+		{"gen", "tex", "corrugated", "-o", filepath.Join(dir, "a.png"), "-repeat", "3"},
+		{"gen", "tex", "corrugated", "-o", filepath.Join(dir, "a.png"), "-tint", "olive"},
+		{"gen", "tex", "corrugated", "-o", dir, "-style", "box-rib", "-color", "#336699"},
+		{"gen", "tex", "corrugated", "-o", dir, "-style", "shanty", "-tint", "olive"},
+		{"gen", "tex", "corrugated", "-o", dir, "-style", "barn", "-ribs", "12"},
+		{"gen", "tex", "corrugated", "-o", dir, "-style", "galvanized-tin", "-out-normal", filepath.Join(dir, "n.png")},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
 	}
 }

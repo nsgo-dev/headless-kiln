@@ -216,6 +216,8 @@ var MergedCommands = []Merged{
 	{"texcheckerplate", "gen tex diamond", "run it with -preset gunmetal-deck for its default -style steel, or mirror-fivebar or rusted-catwalk for -style aluminum or rusted, which take its defaults when unset; -repeat is -cells, which takes 1 to 32 with these presets, and -o, -size, -tint, -wear and -seed keep their names"},
 	{"texcheckplate", "gen tex diamond", "run it with -preset teardrop for its default -style diamond, or fivebar-checker or studded for -style fivebar or studded, which take its defaults when unset; -repeat is -cells, and -o, -size, -tint, -wear and -seed keep their names"},
 	{"texcarbonweave", "gen tex carbonfiber", "run it with -preset scuffed-twill for its default -style twill, or scuffed-kevlar or scuffed-forged for -style kevlar or forged, which take its defaults when unset, so -tint is none unless given; -repeat is -cells, which takes 1 to 64 with these presets, and -o, -size, -tint, -wear and -seed keep their names"},
+	{"texcorrugatedtin", "gen tex corrugated", "run it with -style galvanized-tin for its default -style galvanized, or scrap-siding or box-rib for -style rusted or painted, which take its defaults when unset, so -seed defaults to 42; -o, -size, -repeat, -tint, -wear and -seed keep their names"},
+	{"texcorrugatedrust", "gen tex corrugated", "run it with -style rusted-iron for its default -style rust, while shanty and barn keep their names, which take its defaults when unset, so -wear defaults to 0.55; -tint is -color, and -o, -size, -repeat, -wear and -seed keep their names"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
