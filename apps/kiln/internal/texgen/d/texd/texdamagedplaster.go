@@ -68,7 +68,8 @@ type tdmplStyleSpec struct {
 
 type tdmplOptions struct {
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   tdmplTintSpec
 	Wear   float64
@@ -91,7 +92,8 @@ type tdmplReport struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
 	Wear             float64 `json:"wear"`
@@ -147,7 +149,6 @@ func tdmplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out      string
 		styleStr string
-		size     int
 		repeat   int
 		tintStr  string
 		wear     float64
@@ -157,7 +158,7 @@ func tdmplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
 	fs.StringVar(&styleStr, "style", tdmplDefaultStyle, "damaged plaster material `style` ("+strings.Join(tdmplValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tdmplDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tdmplMinSize, tdmplMaxSize))
+	size := clikit.SizeVar(fs, tdmplDefaultSize, tdmplMinSize, tdmplMaxSize)
 	fs.IntVar(&repeat, "repeat", tdmplDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tdmplMinRepeat, tdmplMaxRepeat))
 	fs.StringVar(&tintStr, "tint", tdmplDefaultTint, "plaster color `tint` ("+strings.Join(tdmplValidTints, ", ")+", or #RRGGBB)")
 	fs.Float64Var(&wear, "wear", tdmplDefaultWear, fmt.Sprintf("plaster spalling and peeling `wear` factor (%g..%g)", tdmplMinWear, tdmplMaxWear))
@@ -181,7 +182,7 @@ func tdmplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-tint: %v", err)
 		}
-		if err := tdmplCheckIntRange("size", size, tdmplMinSize, tdmplMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tdmplCheckIntRange("repeat", repeat, tdmplMinRepeat, tdmplMaxRepeat); err != nil {
@@ -193,7 +194,8 @@ func tdmplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tdmplOptions{
 			Style:  spec.name,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tint,
 			Wear:   wear,
@@ -230,7 +232,7 @@ func tdmplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               paths.AO,
 			Height:           paths.Height,
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint.name,
 			Wear:             opts.Wear,
@@ -241,13 +243,17 @@ func tdmplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			SeamlessEdgeDiff: tdmplRound4(maps.seamDiff),
 		}
 
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
+
 		doc := tdmplResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texdamagedplaster"},
 			tdmplReport: report,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Albedo, report.Size, report.Size, report.Style, report.Repeat,
+				report.Albedo, opts.Width, opts.Height, report.Style, report.Repeat,
 				report.Tint, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -379,24 +385,25 @@ func tdmplResolvePaths(out string) (tdmplOutputPaths, error) {
 }
 
 func tdmplSynthesize(opts tdmplOptions, spec tdmplStyleSpec) tdmplMaps {
-	n := opts.Size
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	w, h := opts.Width, opts.Height
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
-	heightBuf := make([]float64, n*n)
-	cavityBuf := make([]float64, n*n)
+	heightBuf := make([]float64, w*h)
+	cavityBuf := make([]float64, w*h)
 
 	var sumLuma, sumRough float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			sample := tdmplEvaluatePixel(u, v, opts, spec)
 
-			idx := y*n + x
+			idx := y*w + x
 			heightBuf[idx] = sample.height
 			cavityBuf[idx] = sample.cavity
 
@@ -414,11 +421,11 @@ func tdmplSynthesize(opts tdmplOptions, spec tdmplStyleSpec) tdmplMaps {
 		}
 	}
 
-	normalImg := tdmplComputeNormals(heightBuf, n, spec.normalStrength)
-	aoImg, meanAO := tdmplComputeAO(heightBuf, cavityBuf, n)
+	normalImg := tdmplComputeNormals(heightBuf, w, h, spec.normalStrength)
+	aoImg, meanAO := tdmplComputeAO(heightBuf, cavityBuf, w, h)
 	seamDiff := tdmplComputeSeamDiff(albedoImg)
 
-	total := float64(n * n)
+	total := float64(w * h)
 	return tdmplMaps{
 		albedo:    albedoImg,
 		normal:    normalImg,
@@ -829,19 +836,24 @@ func tdmplApplyTint(base, tint tdmplRGB) tdmplRGB {
 	return tdmplMixRGB(base, recolored, 0.72)
 }
 
-func tdmplComputeNormals(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func tdmplComputeNormals(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tdmplMod(y, n)*n+tdmplMod(x, n)]
+		return heightBuf[tdmplMod(y, h)*w+tdmplMod(x, w)]
 	}
 
-	scale := strength * (float64(n) / 512.0)
-	if scale < strength*0.5 {
-		scale = strength * 0.5
+	// Each axis spans one tile, so the slope along it scales with that side.
+	scaleX := strength * (float64(w) / 512.0)
+	if scaleX < strength*0.5 {
+		scaleX = strength * 0.5
+	}
+	scaleY := strength * (float64(h) / 512.0)
+	if scaleY < strength*0.5 {
+		scaleY = strength * 0.5
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := sample(x-1, y-1)
 			tc := sample(x, y-1)
 			tr := sample(x+1, y-1)
@@ -854,8 +866,8 @@ func tdmplComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 			gx := (tr + 2*mr + br) - (tl + 2*ml + bl)
 			gy := (bl + 2*bc + br) - (tl + 2*tc + tr)
 
-			nx := -gx * scale
-			ny := gy * scale // OpenGL +Y up convention
+			nx := -gx * scaleX
+			ny := gy * scaleY // OpenGL +Y up convention
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -873,12 +885,13 @@ func tdmplComputeNormals(heightBuf []float64, n int, strength float64) *image.NR
 	return img
 }
 
-func tdmplComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64) {
-	img := image.NewGray(image.Rect(0, 0, n, n))
+func tdmplComputeAO(heightBuf, cavityBuf []float64, w, h int) (*image.Gray, float64) {
+	img := image.NewGray(image.Rect(0, 0, w, h))
 	sample := func(x, y int) float64 {
-		return heightBuf[tdmplMod(y, n)*n+tdmplMod(x, n)]
+		return heightBuf[tdmplMod(y, h)*w+tdmplMod(x, w)]
 	}
 
+	n := min(w, h)
 	r1 := tdmplMaxInt(1, n/128)
 	r2 := tdmplMaxInt(2, n/48)
 	offsets := [8][2]int{
@@ -887,18 +900,18 @@ func tdmplComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
-			h := heightBuf[idx]
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			hc := heightBuf[idx]
 
 			var occ float64
 			for _, off := range offsets {
-				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - h
+				dh1 := sample(x+off[0]*r1, y+off[1]*r1) - hc
 				if dh1 > 0 {
 					occ += dh1 * 1.15
 				}
-				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - h
+				dh2 := sample(x+off[0]*r2, y+off[1]*r2) - hc
 				if dh2 > 0 {
 					occ += dh2 * 0.65
 				}
@@ -909,7 +922,7 @@ func tdmplComputeAO(heightBuf, cavityBuf []float64, n int) (*image.Gray, float64
 			sumAO += ao
 		}
 	}
-	return img, sumAO / float64(n*n)
+	return img, sumAO / float64(w*h)
 }
 
 func tdmplComputeSeamDiff(img *image.NRGBA) float64 {

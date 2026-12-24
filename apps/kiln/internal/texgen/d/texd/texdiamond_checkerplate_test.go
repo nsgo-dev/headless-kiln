@@ -167,7 +167,8 @@ func TestTexDiamondCheckerPlateTextOutputAndPNGPath(t *testing.T) {
 func TestTexDiamondCheckerPlateDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tchkpxStyles {
 		opts := tchkpxOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  style,
 			Repeat: 2,
 			Wear:   0.35,
@@ -203,8 +204,8 @@ func TestTexDiamondCheckerPlateDeterminismAndSeedVariation(t *testing.T) {
 
 func TestTexDiamondCheckerPlateWearAndTintVariations(t *testing.T) {
 	// Wear variation on rusted catwalk plate increases rust roughness noticeably.
-	lowWear := tchkpxSynthesize(tchkpxOptions{Size: 64, Style: "rusted", Repeat: 2, Wear: 0.05, Seed: 42})
-	highWear := tchkpxSynthesize(tchkpxOptions{Size: 64, Style: "rusted", Repeat: 2, Wear: 0.95, Seed: 42})
+	lowWear := tchkpxSynthesize(tchkpxOptions{Width: 64, Height: 64, Style: "rusted", Repeat: 2, Wear: 0.05, Seed: 42})
+	highWear := tchkpxSynthesize(tchkpxOptions{Width: 64, Height: 64, Style: "rusted", Repeat: 2, Wear: 0.95, Seed: 42})
 	if highWear.MeanRoughness <= lowWear.MeanRoughness+0.06 {
 		t.Fatalf("expected high-wear rusted roughness (%.4f) > low-wear (%.4f) + 0.06", highWear.MeanRoughness, lowWear.MeanRoughness)
 	}
@@ -253,7 +254,8 @@ func TestTexDiamondCheckerPlateSeamlessTileability(t *testing.T) {
 	for _, style := range tchkpxStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tchkpxSynthesize(tchkpxOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 3,
 				Wear:   0.35,

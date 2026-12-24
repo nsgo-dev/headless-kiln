@@ -48,7 +48,8 @@ type tflceResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint"`
@@ -61,7 +62,8 @@ type tflceResult struct {
 }
 
 type tflceOptions struct {
-	Size      int
+	Width     int
+	Height    int
 	Style     string
 	Repeat    int
 	Tint      string
@@ -133,7 +135,6 @@ func tflceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		style     string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -143,7 +144,7 @@ func tflceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output directory, file prefix, or PNG `path` for synthesized PBR maps (required)")
 	fs.StringVar(&style, "style", tflceStyleSherpa, "fleece and wool fabric `style` ("+strings.Join(tflceStyles, ", ")+")")
-	fs.IntVar(&size, "size", tflceDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tflceMinSize, tflceMaxSize))
+	size := clikit.SizeVar(fs, tflceDefaultSize, tflceMinSize, tflceMaxSize)
 	fs.IntVar(&repeat, "repeat", tflceDefaultRepeat, fmt.Sprintf("periodic pattern `repeats` per tile (%d..%d)", tflceMinRepeat, tflceMaxRepeat))
 	fs.StringVar(&tint, "tint", "natural", "wool dye `tint` ("+strings.Join(tflceNamedTints, ", ")+", or #RRGGBB hex)")
 	fs.Float64Var(&wear, "wear", tflceDefaultWear, "surface matting, pilling, and wear `intensity` (0..1)")
@@ -164,8 +165,8 @@ func tflceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tflceStyles, ", "), style)
 		}
 
-		if size < tflceMinSize || size > tflceMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tflceMinSize, tflceMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tflceMinRepeat || repeat > tflceMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tflceMinRepeat, tflceMaxRepeat, repeat)
@@ -180,7 +181,8 @@ func tflceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tflceOptions{
-			Size:      size,
+			Width:     size.W,
+			Height:    size.H,
 			Style:     style,
 			Repeat:    repeat,
 			Tint:      normTint,
@@ -217,7 +219,7 @@ func tflceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -228,9 +230,12 @@ func tflceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           maps.MeanAO,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -346,8 +351,8 @@ func tflceResolvePaths(outPrefix string) tflceOutputPaths {
 }
 
 func tflceSynthesize(opts tflceOptions) tflceMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	anisoX := make([]float64, total)
@@ -365,11 +370,11 @@ func tflceSynthesize(opts tflceOptions) tflceMaps {
 		tflceSynthesizeSherpa(opts, heights, anisoX, anisoY, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.6
 	cavityWeight := 0.56
@@ -389,34 +394,39 @@ func tflceSynthesize(opts tflceOptions) tflceMaps {
 		creviceWeight = 0.26
 	}
 
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.8 {
-		gradScale = 0.8
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := normalStrength * (float64(w) / 512.0)
+	if gradScaleX < 0.8 {
+		gradScaleX = 0.8
+	}
+	gradScaleY := normalStrength * (float64(h) / 512.0)
+	if gradScaleY < 0.8 {
+		gradScaleY = 0.8
 	}
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic Sobel finite differences for strictly seamless tangent-space normals.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + anisoX[idx]*0.15
 			ny := -dy + anisoY[idx]*0.15
@@ -487,7 +497,7 @@ func tflceSynthesizeSherpa(
 	albedoBuf []tflceRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	pal := tflceStylePalette(opts)
 	seedU := uint64(opts.Seed)
 
@@ -504,10 +514,10 @@ func tflceSynthesizeSherpa(
 
 	wear := opts.Wear
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) / float64(height)
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) / float64(width)
 
 			// Periodic domain warp so wool tufts have organic curly silhouettes instead of sharp Voronoi polygons.
 			warpU := (tflcePeriodicFBM(u, v, warpPeriod, 3, seedU^0x1a2b) - 0.5) * 0.12 / float64(opts.Repeat)
@@ -578,7 +588,7 @@ func tflceSynthesizeSherpa(
 			tangX := -math.Sin(angle) * curlDir * pocketMask * 0.65
 			tangY := math.Cos(angle) * curlDir * pocketMask * 0.65
 
-			idx := y*n + x
+			idx := y*width + x
 			heights[idx] = h
 			anisoX[idx] = tangX
 			anisoY[idx] = tangY
@@ -597,7 +607,7 @@ func tflceSynthesizeFelt(
 	albedoBuf []tflceRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	pal := tflceStylePalette(opts)
 	seedU := uint64(opts.Seed)
 	wear := opts.Wear
@@ -632,10 +642,10 @@ func tflceSynthesizeFelt(
 	}
 	grainPeriod := coarseGrid * 2
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) / float64(height)
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) / float64(width)
 
 			// Base matted wool body + mottled heathering.
 			heatherMacro := tflcePeriodicFBM(u, v, heatherPeriod, 3, seedU^0x3311)
@@ -692,7 +702,7 @@ func tflceSynthesizeFelt(
 
 			cavity := tflceClamp01((1.0-cCov)*0.45*(1.0-heatherMid) + (1.0-h)*0.30)
 
-			idx := y*n + x
+			idx := y*width + x
 			heights[idx] = h
 			anisoX[idx] = cAx*cCov*0.7 + fAx*fCov*0.45
 			anisoY[idx] = cAy*cCov*0.7 + fAy*fCov*0.45
@@ -711,7 +721,7 @@ func tflceSynthesizePolar(
 	albedoBuf []tflceRGB,
 	roughBuf, cavityBuf []float64,
 ) {
-	n := opts.Size
+	width, height := opts.Width, opts.Height
 	pal := tflceStylePalette(opts)
 	seedU := uint64(opts.Seed)
 	wear := opts.Wear
@@ -745,10 +755,10 @@ func tflceSynthesizePolar(
 	// Higher wear activates more pilling clusters across the polar fleece surface.
 	pillThreshold := 0.25 + 0.65*wear
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) / float64(n)
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) / float64(n)
+	for y := 0; y < height; y++ {
+		v := (float64(y) + 0.5) / float64(height)
+		for x := 0; x < width; x++ {
+			u := (float64(x) + 0.5) / float64(width)
 
 			// Gentle organic waviness in the brushed nap direction.
 			napWave := (tflcePeriodicFBM(u, v, warpPeriod, 2, seedU^0x11aa) - 0.5) * 0.08
@@ -801,7 +811,7 @@ func tflceSynthesizePolar(
 			ax := (napA - 0.5) * 0.45
 			ay := 0.35 + (napB-0.5)*0.55
 
-			idx := y*n + x
+			idx := y*width + x
 			heights[idx] = h
 			anisoX[idx] = ax
 			anisoY[idx] = ay

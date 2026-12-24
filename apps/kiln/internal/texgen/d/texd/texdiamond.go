@@ -47,7 +47,8 @@ const (
 )
 
 type txdmOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Cells  int
 	Preset txdmPreset
 	Wear   float64
@@ -66,7 +67,8 @@ type txdmPaths struct {
 
 type txdmReport struct {
 	Preset           string    `json:"preset"`
-	Size             int       `json:"size"`
+	Size             int       `json:"size,omitempty"`
+	Resolution       [2]int    `json:"resolution"`
 	Cells            int       `json:"cells"`
 	Wear             float64   `json:"wear"`
 	Relief           float64   `json:"relief"`
@@ -125,7 +127,8 @@ var txdmMergedPresets = []string{"gunmetal-deck", "mirror-fivebar", "rusted-catw
 // txdmMergedArgs are the diamond flags the merged checker plate and tread plate presets read.
 type txdmMergedArgs struct {
 	preset, out, tint string
-	size, cells       int
+	size              *clikit.Size
+	cells             int
 	wear              float64
 	seed              int64
 	asJSON            bool
@@ -135,7 +138,6 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPath   string
 		presetStr string
-		size      int
 		cells     int
 		wear      float64
 		relief    float64
@@ -146,7 +148,7 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output directory, file prefix, or albedo PNG `path` for synthesized PBR maps (required)")
 	fs.StringVar(&presetStr, "preset", string(txdmPresetAluminum), "diamond-plate material `preset` ("+strings.Join(txdmListPresets(), ", ")+"), or a plate with -tint and without -relief: gunmetal-deck (heavy rolled-steel diamond tread), mirror-fivebar (brushed silver five-bar), rusted-catwalk (rust-pooled catwalk), teardrop (raised teardrop tread), fivebar-checker (five-bar checker plate) or studded (round studs with drain rings)")
-	fs.IntVar(&size, "size", txdmDefaultSize, fmt.Sprintf("square texture resolution `pixels` (%d..%d)", txdmMinSize, txdmMaxSize))
+	size := clikit.SizeVar(fs, txdmDefaultSize, txdmMinSize, txdmMaxSize)
 	fs.IntVar(&cells, "cells", txdmDefaultCells, fmt.Sprintf("periodic tread cell repeat `count` per tile (%d..%d; with -preset gunmetal-deck, mirror-fivebar or rusted-catwalk %d by default and %d..%d, with teardrop, fivebar-checker or studded %d..%d)", txdmMinCells, txdmMaxCells, tchkpxDefaultRepeat, tchkpxMinRepeat, tchkpxMaxRepeat, tchkpMinRepeat, tchkpMaxRepeat))
 	fs.Float64Var(&wear, "wear", txdmDefaultWear, fmt.Sprintf("crest polish, paint-chip, grime, and rust `contrast` (%g..%g; %g by default with the merged plate presets)", txdmMinWear, txdmMaxWear, tchkpxDefaultWear))
 	fs.Float64Var(&relief, "relief", txdmDefaultRelief, fmt.Sprintf("normal map bump depth and height `relief` (%g..%g)", txdmMinRelief, txdmMaxRelief))
@@ -181,7 +183,7 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-preset: %v", err)
 		}
-		if err := txdmCheckIntRange("size", size, txdmMinSize, txdmMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := txdmCheckIntRange("cells", cells, txdmMinCells, txdmMaxCells); err != nil {
@@ -195,7 +197,8 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := txdmOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Cells:  cells,
 			Preset: preset,
 			Wear:   wear,
@@ -217,7 +220,7 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, preset=%s, cells=%d, wear=%.2f, relief=%.2f, seed=%d, lugs=%.3f, luma=%.4f, rough=%.4f, metal=%.4f, seam=%.4f)\n",
-				paths.Albedo, size, size, preset, cells, wear, relief, seed,
+				paths.Albedo, size.W, size.H, preset, cells, wear, relief, seed,
 				maps.report.LugCoverage, maps.report.MeanLuminance,
 				maps.report.MeanRoughness, maps.report.MeanMetallic,
 				maps.report.SeamlessEdgeDiff)
@@ -322,8 +325,8 @@ func txdmWritePNG(path string, img image.Image) error {
 
 // txdmSynthesize generates all six seamless tileable PBR maps for the given options.
 func txdmSynthesize(opts txdmOptions) txdmMaps {
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, h)
 	albedo := image.NewNRGBA(rect)
 	normal := image.NewNRGBA(rect)
 	roughness := image.NewGray(rect)
@@ -331,12 +334,13 @@ func txdmSynthesize(opts txdmOptions) txdmMaps {
 	heightImg := image.NewGray(rect)
 	aoImg := image.NewGray(rect)
 
-	heights := make([]float64, n*n)
-	lugMasks := make([]float64, n*n)
-	crevices := make([]float64, n*n)
+	heights := make([]float64, w*h)
+	lugMasks := make([]float64, w*h)
+	crevices := make([]float64, w*h)
 
 	seed := uint64(opts.Seed) ^ 0x9e3779b97f4a7c15
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	cellsF := float64(opts.Cells)
 
 	var (
@@ -347,11 +351,11 @@ func txdmSynthesize(opts txdmOptions) txdmMaps {
 	)
 
 	// Pass 1: evaluate periodic height field, lug mask, crevice mask, and surface material channels.
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			var lugH, lugMask, crevice float64
 			if opts.Preset == txdmPresetFivebar {
@@ -387,8 +391,8 @@ func txdmSynthesize(opts txdmOptions) txdmMaps {
 				microH = (brushNoise-0.5)*0.018 + scratchNoise*0.012*opts.Wear
 			}
 
-			h := txdmClamp01(baseH + lugH*lugSpan + microH - crevice*0.04)
-			heights[idx] = h
+			hgt := txdmClamp01(baseH + lugH*lugSpan + microH - crevice*0.04)
+			heights[idx] = hgt
 			lugMasks[idx] = lugMask
 			crevices[idx] = crevice
 
@@ -407,7 +411,7 @@ func txdmSynthesize(opts txdmOptions) txdmMaps {
 			metallic.SetGray(x, y, color.Gray{Y: txdmToByte(metal)})
 
 			// Height map reflects relief scaling around midpoint 0.5 so relief=0 flattens cleanly.
-			hOut := txdmClamp01(0.5 + (h-0.5)*txdmClamp(opts.Relief, 0.0, 2.0))
+			hOut := txdmClamp01(0.5 + (hgt-0.5)*txdmClamp(opts.Relief, 0.0, 2.0))
 			heightImg.SetGray(x, y, color.Gray{Y: txdmToByte(hOut)})
 
 			lugSum += lugMask
@@ -418,36 +422,38 @@ func txdmSynthesize(opts txdmOptions) txdmMaps {
 	}
 
 	// Pass 2: periodic Sobel tangent-space normal map and cavity AO map.
-	normalScale := opts.Relief * float64(n) / 128.0 * 1.45
+	// Each axis spans one tile, so the slope along it scales with that side; the AO radius is isotropic in pixels and follows the shorter side.
+	normalScaleX := opts.Relief * float64(w) / 128.0 * 1.45
+	normalScaleY := opts.Relief * float64(h) / 128.0 * 1.45
 	aoRadius := 1
-	if n >= 256 {
+	if min(w, h) >= 256 {
 		aoRadius = 2
 	}
-	if n >= 1024 {
+	if min(w, h) >= 1024 {
 		aoRadius = 3
 	}
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
-			hTL := heights[ym*n+xm]
-			hTC := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hML := heights[y*n+xm]
-			hMR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hBC := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hTL := heights[ym*w+xm]
+			hTC := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hML := heights[y*w+xm]
+			hMR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hBC := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
 			dx := (hTR + 2.0*hMR + hBR) - (hTL + 2.0*hML + hBL)
 			dy := (hBL + 2.0*hBC + hBR) - (hTL + 2.0*hTC + hTR)
 
-			nx := -dx * normalScale
-			ny := -dy * normalScale
+			nx := -dx * normalScaleX
+			ny := -dy * normalScaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -462,17 +468,17 @@ func txdmSynthesize(opts txdmOptions) txdmMaps {
 			})
 
 			// Periodic neighborhood cavity occlusion combined with geometric lug shoulder crevice.
-			centerH := heights[y*n+x]
+			centerH := heights[y*w+x]
 			var occ float64
 			samples := 0
 			for oy := -aoRadius; oy <= aoRadius; oy++ {
-				sy := (y + oy + n) % n
+				sy := (y + oy + h) % h
 				for ox := -aoRadius; ox <= aoRadius; ox++ {
 					if ox == 0 && oy == 0 {
 						continue
 					}
-					sx := (x + ox + n) % n
-					diff := heights[sy*n+sx] - centerH
+					sx := (x + ox + w) % w
+					diff := heights[sy*w+sx] - centerH
 					if diff > 0 {
 						occ += diff
 					}
@@ -480,18 +486,18 @@ func txdmSynthesize(opts txdmOptions) txdmMaps {
 				}
 			}
 			avgOcc := occ / float64(samples)
-			crevice := crevices[y*n+x]
+			crevice := crevices[y*w+x]
 			aoVal := txdmClamp01(1.0 - (avgOcc*1.85+crevice*0.28)*txdmClamp(opts.Relief, 0.25, 2.0))
 			aoImg.SetGray(x, y, color.Gray{Y: txdmToByte(aoVal)})
 		}
 	}
 
-	totalPixels := float64(n * n)
+	totalPixels := float64(w * h)
 	seamDiff := txdmComputeSeamlessEdgeDiff(albedo)
 
 	report := txdmReport{
 		Preset:           string(opts.Preset),
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Cells:            opts.Cells,
 		Wear:             opts.Wear,
 		Relief:           opts.Relief,
@@ -501,6 +507,9 @@ func txdmSynthesize(opts txdmOptions) txdmMaps {
 		MeanRoughness:    roughSum / totalPixels,
 		MeanMetallic:     metalSum / totalPixels,
 		SeamlessEdgeDiff: seamDiff,
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
 	}
 
 	return txdmMaps{

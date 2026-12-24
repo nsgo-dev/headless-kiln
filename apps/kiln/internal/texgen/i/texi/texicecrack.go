@@ -38,7 +38,8 @@ var TexicecrackCommand = &clikit.Command{
 type ticrkOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -52,7 +53,8 @@ type ticrkReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -77,7 +79,7 @@ type ticrkRGB struct {
 }
 
 type ticrkMaps struct {
-	size      int
+	w, h      int
 	albedo    *image.NRGBA
 	normal    *image.NRGBA
 	roughness *image.NRGBA
@@ -97,7 +99,6 @@ func ticrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -107,7 +108,7 @@ func ticrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", ticrkDefaultStyle, "cracked ice `style` ("+strings.Join(ticrkStyles, ", ")+")")
-	fs.IntVar(&size, "size", ticrkDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", ticrkMinSize, ticrkMaxSize))
+	size := clikit.SizeVar(fs, ticrkDefaultSize, ticrkMinSize, ticrkMaxSize)
 	fs.IntVar(&repeat, "repeat", ticrkDefaultRepeat, fmt.Sprintf("periodic fracture cell `repeat` count per tile (%d..%d)", ticrkMinRepeat, ticrkMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex ice tint color override")
 	fs.Float64Var(&wear, "wear", ticrkDefaultWear, fmt.Sprintf("fracture weathering, frost, and scratch `intensity` (%g..%g)", ticrkMinWear, ticrkMaxWear))
@@ -127,7 +128,7 @@ func ticrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := ticrkCheckIntRange("size", size, ticrkMinSize, ticrkMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := ticrkCheckIntRange("repeat", repeat, ticrkMinRepeat, ticrkMaxRepeat); err != nil {
@@ -147,7 +148,8 @@ func ticrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := ticrkOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -165,7 +167,7 @@ func ticrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, crack=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
+				report.OutDir, opts.Width, opts.Height, report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.CrackFraction, report.SeamlessEdgeDiff)
 		}
@@ -271,8 +273,8 @@ func ticrkWritePNG(path string, img image.Image) error {
 }
 
 func ticrkSynthesize(opts ticrkOptions) (*ticrkMaps, error) {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	var customTint ticrkRGB
 	hasTint := false
@@ -292,7 +294,7 @@ func ticrkSynthesize(opts ticrkOptions) (*ticrkMaps, error) {
 	heightBuf := make([]float64, total)
 	roughBuf := make([]float64, total)
 	aoCrackBuf := make([]float64, total)
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var (
 		sumLuma    float64
@@ -311,11 +313,11 @@ func ticrkSynthesize(opts ticrkOptions) (*ticrkMaps, error) {
 	freqBubbleB := rep * 10
 	freqMicro := rep * 8
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			// Domain warp for organic jagged ice fracture lines.
 			wx := (ticrkTileFBM(u, v, freqWarp, 4, seedBase^0x111) - 0.5) * 0.085
@@ -552,10 +554,10 @@ func ticrkSynthesize(opts ticrkOptions) (*ticrkMaps, error) {
 		normalStrength = 3.8
 	}
 
-	normalImg := ticrkBuildNormalMap(heightBuf, n, normalStrength)
-	aoImg, meanAO := ticrkBuildAOMap(heightBuf, aoCrackBuf, n)
-	roughImg := ticrkBuildGrayscaleMap(roughBuf, n)
-	heightImg := ticrkBuildGrayscaleMap(heightBuf, n)
+	normalImg := ticrkBuildNormalMap(heightBuf, w, h, normalStrength)
+	aoImg, meanAO := ticrkBuildAOMap(heightBuf, aoCrackBuf, w, h)
+	roughImg := ticrkBuildGrayscaleMap(roughBuf, w, h)
+	heightImg := ticrkBuildGrayscaleMap(heightBuf, w, h)
 
 	invTotal := 1.0 / float64(total)
 	meanLuma := sumLuma * invTotal
@@ -567,7 +569,7 @@ func ticrkSynthesize(opts ticrkOptions) (*ticrkMaps, error) {
 	seamDiff := ticrkComputeSeamlessEdgeDiff(heightImg, albedoImg)
 
 	report := ticrkReport{
-		Size:             n,
+		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -581,9 +583,13 @@ func ticrkSynthesize(opts ticrkOptions) (*ticrkMaps, error) {
 		CrackFraction:    float64(crackCount) * invTotal,
 		SeamlessEdgeDiff: seamDiff,
 	}
+	if w == h {
+		report.Size = w
+	}
 
 	return &ticrkMaps{
-		size:      n,
+		w:         w,
+		h:         h,
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,
@@ -638,24 +644,24 @@ func ticrkPeriodicScratches(u, v float64, repeat int, seed uint64) float64 {
 	return ticrkClamp(acc, 0, 1)
 }
 
-func ticrkBuildNormalMap(heightBuf []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+func ticrkBuildNormalMap(heightBuf []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// Periodic 3x3 Sobel filter for crisp, artifact-free tangent-space normals.
-			tl := heightBuf[ym*n+xm]
-			t := heightBuf[ym*n+x]
-			tr := heightBuf[ym*n+xp]
-			l := heightBuf[y*n+xm]
-			r := heightBuf[y*n+xp]
-			bl := heightBuf[yp*n+xm]
-			b := heightBuf[yp*n+x]
-			br := heightBuf[yp*n+xp]
+			tl := heightBuf[ym*w+xm]
+			t := heightBuf[ym*w+x]
+			tr := heightBuf[ym*w+xp]
+			l := heightBuf[y*w+xm]
+			r := heightBuf[y*w+xp]
+			bl := heightBuf[yp*w+xm]
+			b := heightBuf[yp*w+x]
+			br := heightBuf[yp*w+xp]
 
 			dx := (tr + 2.0*r + br) - (tl + 2.0*l + bl)
 			dy := (bl + 2.0*b + br) - (tl + 2.0*t + tr)
@@ -678,28 +684,28 @@ func ticrkBuildNormalMap(heightBuf []float64, n int, strength float64) *image.NR
 	return img
 }
 
-func ticrkBuildAOMap(heightBuf, aoCrackBuf []float64, n int) (*image.NRGBA, float64) {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
+func ticrkBuildAOMap(heightBuf, aoCrackBuf []float64, w, h int) (*image.NRGBA, float64) {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	var sum float64
 	rad1 := 1
 	rad2 := 3
-	if n < 32 {
+	if min(w, h) < 32 {
 		rad2 = 2
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			hc := heightBuf[idx]
 
 			// Periodic local neighborhood height average for cavity occlusion.
 			var neigh float64
 			for _, rad := range []int{rad1, rad2} {
-				xm := (x - rad + n) % n
-				xp := (x + rad) % n
-				ym := (y - rad + n) % n
-				yp := (y + rad) % n
-				neigh += heightBuf[ym*n+x] + heightBuf[yp*n+x] + heightBuf[y*n+xm] + heightBuf[y*n+xp]
+				xm := (x - rad + w) % w
+				xp := (x + rad) % w
+				ym := (y - rad + h) % h
+				yp := (y + rad) % h
+				neigh += heightBuf[ym*w+x] + heightBuf[yp*w+x] + heightBuf[y*w+xm] + heightBuf[y*w+xp]
 			}
 			avgNeigh := neigh / 8.0
 			cavity := ticrkClamp((avgNeigh-hc)*2.4, 0, 0.55)
@@ -714,14 +720,14 @@ func ticrkBuildAOMap(heightBuf, aoCrackBuf []float64, n int) (*image.NRGBA, floa
 			img.Pix[off+3] = 255
 		}
 	}
-	return img, sum / float64(n*n)
+	return img, sum / float64(w*h)
 }
 
-func ticrkBuildGrayscaleMap(buf []float64, n int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			bVal := ticrkFloatToByte(buf[y*n+x])
+func ticrkBuildGrayscaleMap(buf []float64, w, h int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			bVal := ticrkFloatToByte(buf[y*w+x])
 			off := img.PixOffset(x, y)
 			img.Pix[off+0] = bVal
 			img.Pix[off+1] = bVal
@@ -733,34 +739,34 @@ func ticrkBuildGrayscaleMap(buf []float64, n int) *image.NRGBA {
 }
 
 func ticrkComputeSeamlessEdgeDiff(heightImg, albedoImg *image.NRGBA) float64 {
-	n := heightImg.Bounds().Dx()
-	if n <= 1 {
+	w, h := heightImg.Bounds().Dx(), heightImg.Bounds().Dy()
+	if w <= 1 || h <= 1 {
 		return 0
 	}
 	var sum float64
-	for y := 0; y < n; y++ {
+	for y := 0; y < h; y++ {
 		o0 := heightImg.PixOffset(0, y)
-		o1 := heightImg.PixOffset(n-1, y)
+		o1 := heightImg.PixOffset(w-1, y)
 		sum += math.Abs(float64(heightImg.Pix[o0])-float64(heightImg.Pix[o1])) / 255.0
 
 		a0 := albedoImg.PixOffset(0, y)
-		a1 := albedoImg.PixOffset(n-1, y)
+		a1 := albedoImg.PixOffset(w-1, y)
 		sum += (math.Abs(float64(albedoImg.Pix[a0])-float64(albedoImg.Pix[a1])) +
 			math.Abs(float64(albedoImg.Pix[a0+1])-float64(albedoImg.Pix[a1+1])) +
 			math.Abs(float64(albedoImg.Pix[a0+2])-float64(albedoImg.Pix[a1+2]))) / (3.0 * 255.0)
 	}
-	for x := 0; x < n; x++ {
+	for x := 0; x < w; x++ {
 		o0 := heightImg.PixOffset(x, 0)
-		o1 := heightImg.PixOffset(x, n-1)
+		o1 := heightImg.PixOffset(x, h-1)
 		sum += math.Abs(float64(heightImg.Pix[o0])-float64(heightImg.Pix[o1])) / 255.0
 
 		a0 := albedoImg.PixOffset(x, 0)
-		a1 := albedoImg.PixOffset(x, n-1)
+		a1 := albedoImg.PixOffset(x, h-1)
 		sum += (math.Abs(float64(albedoImg.Pix[a0])-float64(albedoImg.Pix[a1])) +
 			math.Abs(float64(albedoImg.Pix[a0+1])-float64(albedoImg.Pix[a1+1])) +
 			math.Abs(float64(albedoImg.Pix[a0+2])-float64(albedoImg.Pix[a1+2]))) / (3.0 * 255.0)
 	}
-	return sum / float64(4*n)
+	return sum / float64(2*w+2*h)
 }
 
 func ticrkTileVoronoi(u, v float64, period int, seed uint64) ticrkVoronoiSample {

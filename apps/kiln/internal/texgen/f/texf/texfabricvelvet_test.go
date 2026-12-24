@@ -148,7 +148,8 @@ func TestTexFabricVelvetSeamlessAndDeterministic(t *testing.T) {
 	// Exact mathematical periodicity across tile boundaries (u=0 vs u=1, v=0 vs v=1).
 	for _, style := range tfbvlStyles {
 		opts := tfbvlOptions{
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Style:  style,
 			Repeat: 3,
 			Wear:   0.25,
@@ -227,8 +228,8 @@ func TestTexFabricVelvetWearAndTintVariations(t *testing.T) {
 
 	// Wear variation across all styles.
 	for _, style := range tfbvlStyles {
-		clean := tfbvlSynthesize(tfbvlOptions{Size: 48, Style: style, Repeat: 3, Wear: 0.0, Seed: 42})
-		worn := tfbvlSynthesize(tfbvlOptions{Size: 48, Style: style, Repeat: 3, Wear: 0.9, Seed: 42})
+		clean := tfbvlSynthesize(tfbvlOptions{Width: 48, Height: 48, Style: style, Repeat: 3, Wear: 0.0, Seed: 42})
+		worn := tfbvlSynthesize(tfbvlOptions{Width: 48, Height: 48, Style: style, Repeat: 3, Wear: 0.9, Seed: 42})
 		if bytes.Equal(clean.Albedo.Pix, worn.Albedo.Pix) {
 			t.Fatalf("style=%s expected -wear 0.9 to alter albedo vs -wear 0.0", style)
 		}

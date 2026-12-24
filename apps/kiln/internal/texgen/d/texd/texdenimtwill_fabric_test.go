@@ -205,7 +205,8 @@ func TestTexDenimFabricTileabilityContinuity(t *testing.T) {
 			}
 			maps, rep := tdnmfGenerate(tdnmfOptions{
 				Style:  style,
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Repeat: 4,
 				Tint:   "natural",
 				Wear:   spec.defaultWear,
@@ -245,7 +246,8 @@ func TestTexDenimFabricTintAndWearParameters(t *testing.T) {
 	}
 	_, repLowWear := tdnmfGenerate(tdnmfOptions{
 		Style:  "stonewash",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "natural",
 		Wear:   0.05,
@@ -253,7 +255,8 @@ func TestTexDenimFabricTintAndWearParameters(t *testing.T) {
 	}, stoneSpec)
 	_, repHighWear := tdnmfGenerate(tdnmfOptions{
 		Style:  "stonewash",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "natural",
 		Wear:   0.95,
@@ -267,7 +270,8 @@ func TestTexDenimFabricTintAndWearParameters(t *testing.T) {
 
 	mapsWarm, _ := tdnmfGenerate(tdnmfOptions{
 		Style:  "stonewash",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "warm",
 		Wear:   0.55,
@@ -275,7 +279,8 @@ func TestTexDenimFabricTintAndWearParameters(t *testing.T) {
 	}, stoneSpec)
 	mapsCool, _ := tdnmfGenerate(tdnmfOptions{
 		Style:  "stonewash",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 2,
 		Tint:   "cool",
 		Wear:   0.55,

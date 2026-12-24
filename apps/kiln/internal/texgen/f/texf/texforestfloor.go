@@ -42,7 +42,8 @@ var TexforestfloorCommand = &clikit.Command{
 
 type tfrflConfig struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	TintRGB tfrflRGB
@@ -62,7 +63,8 @@ type tfrflOutputs struct {
 type tfrflReport struct {
 	Out              string       `json:"out"`
 	Style            string       `json:"style"`
-	Size             int          `json:"size"`
+	Size             int          `json:"size,omitempty"`
+	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
 	Tint             string       `json:"tint,omitempty"`
 	Wear             float64      `json:"wear"`
@@ -93,7 +95,7 @@ type tfrflMaps struct {
 }
 
 type tfrflCanvas struct {
-	size   int
+	w, h   int
 	r      []float64
 	g      []float64
 	b      []float64
@@ -110,7 +112,6 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out    string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -120,7 +121,7 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output `directory`, prefix, or .png path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", tfrflDefaultStyle, "woodland terrain `style` ("+strings.Join(tfrflStyleNames, ", ")+")")
-	fs.IntVar(&size, "size", tfrflDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tfrflMinSize, tfrflMaxSize))
+	size := clikit.SizeVar(fs, tfrflDefaultSize, tfrflMinSize, tfrflMaxSize)
 	fs.IntVar(&repeat, "repeat", tfrflDefaultRepeat, fmt.Sprintf("base pattern tiling `repeat` density (%d..%d)", tfrflMinRepeat, tfrflMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex albedo color tint")
 	fs.Float64Var(&wear, "wear", tfrflDefaultWear, fmt.Sprintf("decay, moisture, and weathering `intensity` (%g..%g)", tfrflMinWear, tfrflMaxWear))
@@ -140,7 +141,7 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !tfrflIsValidStyle(styleKey) {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tfrflStyleNames, ", "), style)
 		}
-		if err := tfrflCheckIntRange("size", size, tfrflMinSize, tfrflMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tfrflCheckIntRange("repeat", repeat, tfrflMinRepeat, tfrflMaxRepeat); err != nil {
@@ -165,7 +166,8 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		cfg := tfrflConfig{
 			Style:   styleKey,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			Tint:    normTint,
 			TintRGB: tintRGB,
@@ -185,7 +187,7 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Maps.Albedo, report.Size, report.Size, report.Style, report.Repeat,
+				report.Maps.Albedo, cfg.Width, cfg.Height, report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.SeamlessEdgeDiff)
 		}
@@ -306,10 +308,11 @@ func tfrflGenerateFiles(out string, cfg tfrflConfig) (tfrflReport, error) {
 	return report, nil
 }
 
-func tfrflNewCanvas(size int) *tfrflCanvas {
-	n := size * size
+func tfrflNewCanvas(w, h int) *tfrflCanvas {
+	n := w * h
 	c := &tfrflCanvas{
-		size:   size,
+		w:      w,
+		h:      h,
 		r:      make([]float64, n),
 		g:      make([]float64, n),
 		b:      make([]float64, n),
@@ -327,14 +330,15 @@ func tfrflSynthesize(cfg tfrflConfig) (*tfrflMaps, error) {
 	if !tfrflIsValidStyle(cfg.Style) {
 		return nil, fmt.Errorf("unknown style %q", cfg.Style)
 	}
-	if cfg.Size < tfrflMinSize || cfg.Size > tfrflMaxSize {
-		return nil, fmt.Errorf("size %d out of range [%d, %d]", cfg.Size, tfrflMinSize, tfrflMaxSize)
+	if cfg.Width < tfrflMinSize || cfg.Width > tfrflMaxSize || cfg.Height < tfrflMinSize || cfg.Height > tfrflMaxSize {
+		return nil, fmt.Errorf("size %dx%d out of range [%d, %d]", cfg.Width, cfg.Height, tfrflMinSize, tfrflMaxSize)
 	}
 	if cfg.Repeat < tfrflMinRepeat || cfg.Repeat > tfrflMaxRepeat {
 		return nil, fmt.Errorf("repeat %d out of range [%d, %d]", cfg.Repeat, tfrflMinRepeat, tfrflMaxRepeat)
 	}
 
-	c := tfrflNewCanvas(cfg.Size)
+	w, h := cfg.Width, cfg.Height
+	c := tfrflNewCanvas(w, h)
 	rng := tfrflNewRNG(uint64(cfg.Seed) ^ tfrflStyleSalt(cfg.Style))
 
 	var normalStrength float64
@@ -357,18 +361,18 @@ func tfrflSynthesize(cfg tfrflConfig) (*tfrflMaps, error) {
 	tfrflNormalizeHeight(c)
 	tfrflBakeCavityAO(c)
 
-	albedo := image.NewNRGBA(image.Rect(0, 0, cfg.Size, cfg.Size))
-	normal := image.NewNRGBA(image.Rect(0, 0, cfg.Size, cfg.Size))
-	roughness := image.NewNRGBA(image.Rect(0, 0, cfg.Size, cfg.Size))
-	ao := image.NewNRGBA(image.Rect(0, 0, cfg.Size, cfg.Size))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, cfg.Size, cfg.Size))
+	albedo := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normal := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughness := image.NewNRGBA(image.Rect(0, 0, w, h))
+	ao := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	var sumLuma, sumRough, sumAO float64
-	total := float64(cfg.Size * cfg.Size)
+	total := float64(w * h)
 
-	for y := 0; y < cfg.Size; y++ {
-		for x := 0; x < cfg.Size; x++ {
-			idx := y*cfg.Size + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 
 			cr := tfrflClamp01(c.r[idx])
 			cg := tfrflClamp01(c.g[idx])
@@ -397,19 +401,19 @@ func tfrflSynthesize(cfg tfrflConfig) (*tfrflMaps, error) {
 			heightImg.SetNRGBA(x, y, color.NRGBA{R: hu8, G: hu8, B: hu8, A: 255})
 
 			// Periodic Sobel gradient for tangent-space normal map.
-			xm := (x - 1 + cfg.Size) % cfg.Size
-			xp := (x + 1) % cfg.Size
-			ym := (y - 1 + cfg.Size) % cfg.Size
-			yp := (y + 1) % cfg.Size
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			ym := (y - 1 + h) % h
+			yp := (y + 1) % h
 
-			tl := c.height[ym*cfg.Size+xm]
-			tc := c.height[ym*cfg.Size+x]
-			tr := c.height[ym*cfg.Size+xp]
-			ml := c.height[y*cfg.Size+xm]
-			mr := c.height[y*cfg.Size+xp]
-			bl := c.height[yp*cfg.Size+xm]
-			bc := c.height[yp*cfg.Size+x]
-			br := c.height[yp*cfg.Size+xp]
+			tl := c.height[ym*w+xm]
+			tc := c.height[ym*w+x]
+			tr := c.height[ym*w+xp]
+			ml := c.height[y*w+xm]
+			mr := c.height[y*w+xp]
+			bl := c.height[yp*w+xm]
+			bc := c.height[yp*w+x]
+			br := c.height[yp*w+xp]
 
 			dx := ((tr + 2*mr + br) - (tl + 2*ml + bl)) * 0.25 * normalStrength
 			dy := ((bl + 2*bc + br) - (tl + 2*tc + tr)) * 0.25 * normalStrength
@@ -432,7 +436,7 @@ func tfrflSynthesize(cfg tfrflConfig) (*tfrflMaps, error) {
 
 	seamDiff := tfrflSeamlessEdgeDiff(albedo)
 
-	return &tfrflMaps{
+	maps := &tfrflMaps{
 		albedo:    albedo,
 		normal:    normal,
 		roughness: roughness,
@@ -440,7 +444,7 @@ func tfrflSynthesize(cfg tfrflConfig) (*tfrflMaps, error) {
 		height:    heightImg,
 		report: tfrflReport{
 			Style:            cfg.Style,
-			Size:             cfg.Size,
+			Resolution:       [2]int{w, h},
 			Repeat:           cfg.Repeat,
 			Tint:             cfg.Tint,
 			Wear:             cfg.Wear,
@@ -450,13 +454,17 @@ func tfrflSynthesize(cfg tfrflConfig) (*tfrflMaps, error) {
 			MeanAO:           sumAO / total,
 			SeamlessEdgeDiff: seamDiff,
 		},
-	}, nil
+	}
+	if w == h {
+		maps.report.Size = w
+	}
+	return maps, nil
 }
 
 // --- Style 1: Autumn Fallen Leaf Litter ---
 
 func tfrflBuildAutumn(c *tfrflCanvas, cfg tfrflConfig, rng *tfrflRNG) {
-	size := c.size
+	cw, ch := c.w, c.h
 	basePeriod := cfg.Repeat * 2
 	seedSoil := uint64(cfg.Seed)*1315423911 + 17
 
@@ -464,11 +472,11 @@ func tfrflBuildAutumn(c *tfrflCanvas, cfg tfrflConfig, rng *tfrflRNG) {
 	soilMid := tfrflRGB{0.19, 0.135, 0.09}
 	soilLight := tfrflRGB{0.27, 0.195, 0.13}
 
-	for y := 0; y < size; y++ {
-		v := float64(y) / float64(size)
-		for x := 0; x < size; x++ {
-			u := float64(x) / float64(size)
-			idx := y*size + x
+	for y := 0; y < ch; y++ {
+		v := float64(y) / float64(ch)
+		for x := 0; x < cw; x++ {
+			u := float64(x) / float64(cw)
+			idx := y*cw + x
 
 			macro := tfrflPeriodicFBM(u, v, basePeriod, 4, seedSoil)
 			clod := tfrflPeriodicWorley(u, v, basePeriod*2, seedSoil+91)
@@ -570,7 +578,7 @@ func tfrflBuildAutumn(c *tfrflCanvas, cfg tfrflConfig, rng *tfrflRNG) {
 // --- Style 2: Boreal Conifer Pine-Needle Duff ---
 
 func tfrflBuildNeedles(c *tfrflCanvas, cfg tfrflConfig, rng *tfrflRNG) {
-	size := c.size
+	cw, ch := c.w, c.h
 	basePeriod := cfg.Repeat * 2
 	seedDuff := uint64(cfg.Seed)*2654435761 + 53
 
@@ -578,11 +586,11 @@ func tfrflBuildNeedles(c *tfrflCanvas, cfg tfrflConfig, rng *tfrflRNG) {
 	duffMid := tfrflRGB{0.22, 0.15, 0.095}
 	duffWarm := tfrflRGB{0.31, 0.21, 0.12}
 
-	for y := 0; y < size; y++ {
-		v := float64(y) / float64(size)
-		for x := 0; x < size; x++ {
-			u := float64(x) / float64(size)
-			idx := y*size + x
+	for y := 0; y < ch; y++ {
+		v := float64(y) / float64(ch)
+		for x := 0; x < cw; x++ {
+			u := float64(x) / float64(cw)
+			idx := y*cw + x
 
 			macro := tfrflPeriodicFBM(u, v, basePeriod, 4, seedDuff)
 			fibers := tfrflPeriodicFBM(u, v, basePeriod*5, 3, seedDuff+137)
@@ -670,7 +678,7 @@ func tfrflBuildNeedles(c *tfrflCanvas, cfg tfrflConfig, rng *tfrflRNG) {
 // --- Style 3: Damp Root-Laced Forest Humus ---
 
 func tfrflBuildHumus(c *tfrflCanvas, cfg tfrflConfig, rng *tfrflRNG) {
-	size := c.size
+	cw, ch := c.w, c.h
 	basePeriod := cfg.Repeat * 2
 	seedHumus := uint64(cfg.Seed)*2246822519 + 101
 
@@ -683,11 +691,11 @@ func tfrflBuildHumus(c *tfrflCanvas, cfg tfrflConfig, rng *tfrflRNG) {
 	// Wetness threshold increases with wear.
 	wetThresh := 0.42 + 0.16*cfg.Wear
 
-	for y := 0; y < size; y++ {
-		v := float64(y) / float64(size)
-		for x := 0; x < size; x++ {
-			u := float64(x) / float64(size)
-			idx := y*size + x
+	for y := 0; y < ch; y++ {
+		v := float64(y) / float64(ch)
+		for x := 0; x < cw; x++ {
+			u := float64(x) / float64(cw)
+			idx := y*cw + x
 
 			macro := tfrflPeriodicFBM(u, v, basePeriod, 4, seedHumus)
 			clods := tfrflPeriodicWorley(u, v, basePeriod*3, seedHumus+47)
@@ -786,29 +794,33 @@ func tfrflBuildHumus(c *tfrflCanvas, cfg tfrflConfig, rng *tfrflRNG) {
 // --- Toroidally Wrapped Organic Geometry Splatters ---
 
 func tfrflSplatLeaf(c *tfrflCanvas, cx, cy, angle, length, width, baseElev, curl float64, isMaple bool, baseCol tfrflRGB, baseRough, wear float64, salt uint64) {
-	size := c.size
+	cw, ch := c.w, c.h
 	cosA := math.Cos(angle)
 	sinA := math.Sin(angle)
 
 	// Bounding radius with margin for contact AO shadow halo.
 	maxR := math.Max(length, width) * 0.72
-	radPx := int(math.Ceil(maxR*float64(size))) + 2
-	if radPx > size/2 {
-		radPx = size / 2
+	radPxX := int(math.Ceil(maxR*float64(cw))) + 2
+	if radPxX > cw/2 {
+		radPxX = cw / 2
 	}
-	centerX := int(math.Round(cx * float64(size)))
-	centerY := int(math.Round(cy * float64(size)))
+	radPxY := int(math.Ceil(maxR*float64(ch))) + 2
+	if radPxY > ch/2 {
+		radPxY = ch / 2
+	}
+	centerX := int(math.Round(cx * float64(cw)))
+	centerY := int(math.Round(cy * float64(ch)))
 
 	veinCol := tfrflScaleRGB(baseCol, 0.72)
 	edgeCol := tfrflScaleRGB(baseCol, 0.76-0.12*wear)
 
-	for dy := -radPx; dy <= radPx; dy++ {
-		py := ((centerY+dy)%size + size) % size
-		v := float64(py) / float64(size)
+	for dy := -radPxY; dy <= radPxY; dy++ {
+		py := ((centerY+dy)%ch + ch) % ch
+		v := float64(py) / float64(ch)
 		dv := tfrflWrapDelta(v - cy)
-		for dx := -radPx; dx <= radPx; dx++ {
-			px := ((centerX+dx)%size + size) % size
-			u := float64(px) / float64(size)
+		for dx := -radPxX; dx <= radPxX; dx++ {
+			px := ((centerX+dx)%cw + cw) % cw
+			u := float64(px) / float64(cw)
 			du := tfrflWrapDelta(u - cx)
 
 			// Local leaf coordinates: lx along midrib [-1, 1], ly across width [-1, 1].
@@ -844,7 +856,7 @@ func tfrflSplatLeaf(c *tfrflCanvas, cx, cy, angle, length, width, baseElev, curl
 				}
 			}
 
-			idx := py*size + px
+			idx := py*cw + px
 
 			// Soft contact AO shadow halo just outside the leaf edge.
 			if dist > 0 {
@@ -895,28 +907,32 @@ func tfrflSplatLeaf(c *tfrflCanvas, cx, cy, angle, length, width, baseElev, curl
 }
 
 func tfrflSplatNeedle(c *tfrflCanvas, cx, cy, angle, length, width, bend, baseElev float64, col tfrflRGB, rough float64) {
-	size := c.size
+	cw, ch := c.w, c.h
 	cosA := math.Cos(angle)
 	sinA := math.Sin(angle)
 
 	maxR := length*0.6 + width*2.0
-	radPx := int(math.Ceil(maxR*float64(size))) + 2
-	if radPx > size/2 {
-		radPx = size / 2
+	radPxX := int(math.Ceil(maxR*float64(cw))) + 2
+	if radPxX > cw/2 {
+		radPxX = cw / 2
 	}
-	centerX := int(math.Round(cx * float64(size)))
-	centerY := int(math.Round(cy * float64(size)))
+	radPxY := int(math.Ceil(maxR*float64(ch))) + 2
+	if radPxY > ch/2 {
+		radPxY = ch / 2
+	}
+	centerX := int(math.Round(cx * float64(cw)))
+	centerY := int(math.Round(cy * float64(ch)))
 
 	halfLen := length * 0.5
-	halfWid := math.Max(width*0.5, 0.65/float64(size))
+	halfWid := math.Max(width*0.5, 0.65/float64(min(cw, ch)))
 
-	for dy := -radPx; dy <= radPx; dy++ {
-		py := ((centerY+dy)%size + size) % size
-		v := float64(py) / float64(size)
+	for dy := -radPxY; dy <= radPxY; dy++ {
+		py := ((centerY+dy)%ch + ch) % ch
+		v := float64(py) / float64(ch)
 		dv := tfrflWrapDelta(v - cy)
-		for dx := -radPx; dx <= radPx; dx++ {
-			px := ((centerX+dx)%size + size) % size
-			u := float64(px) / float64(size)
+		for dx := -radPxX; dx <= radPxX; dx++ {
+			px := ((centerX+dx)%cw + cw) % cw
+			u := float64(px) / float64(cw)
 			du := tfrflWrapDelta(u - cx)
 
 			lx := du*cosA + dv*sinA
@@ -935,7 +951,7 @@ func tfrflSplatNeedle(c *tfrflCanvas, cx, cy, angle, length, width, bend, baseEl
 			localW := halfWid * taper
 			normD := math.Abs(curveY) / localW
 
-			idx := py*size + px
+			idx := py*cw + px
 			if normD > 1.0 || math.Abs(t) > 1.0 {
 				// Fine contact AO crevice beside needle.
 				if normD < 2.2 && math.Abs(t) < 1.02 {
@@ -968,28 +984,32 @@ func tfrflSplatNeedle(c *tfrflCanvas, cx, cy, angle, length, width, bend, baseEl
 }
 
 func tfrflSplatTwig(c *tfrflCanvas, cx, cy, angle, length, width, bend, baseElev float64, col tfrflRGB, rough float64) {
-	size := c.size
+	cw, ch := c.w, c.h
 	cosA := math.Cos(angle)
 	sinA := math.Sin(angle)
 
 	maxR := length*0.62 + width*2.0
-	radPx := int(math.Ceil(maxR*float64(size))) + 2
-	if radPx > size/2 {
-		radPx = size / 2
+	radPxX := int(math.Ceil(maxR*float64(cw))) + 2
+	if radPxX > cw/2 {
+		radPxX = cw / 2
 	}
-	centerX := int(math.Round(cx * float64(size)))
-	centerY := int(math.Round(cy * float64(size)))
+	radPxY := int(math.Ceil(maxR*float64(ch))) + 2
+	if radPxY > ch/2 {
+		radPxY = ch / 2
+	}
+	centerX := int(math.Round(cx * float64(cw)))
+	centerY := int(math.Round(cy * float64(ch)))
 
 	halfLen := length * 0.5
-	halfWid := math.Max(width*0.5, 0.9/float64(size))
+	halfWid := math.Max(width*0.5, 0.9/float64(min(cw, ch)))
 
-	for dy := -radPx; dy <= radPx; dy++ {
-		py := ((centerY+dy)%size + size) % size
-		v := float64(py) / float64(size)
+	for dy := -radPxY; dy <= radPxY; dy++ {
+		py := ((centerY+dy)%ch + ch) % ch
+		v := float64(py) / float64(ch)
 		dv := tfrflWrapDelta(v - cy)
-		for dx := -radPx; dx <= radPx; dx++ {
-			px := ((centerX+dx)%size + size) % size
-			u := float64(px) / float64(size)
+		for dx := -radPxX; dx <= radPxX; dx++ {
+			px := ((centerX+dx)%cw + cw) % cw
+			u := float64(px) / float64(cw)
 			du := tfrflWrapDelta(u - cx)
 
 			lx := du*cosA + dv*sinA
@@ -1004,7 +1024,7 @@ func tfrflSplatTwig(c *tfrflCanvas, cx, cy, angle, length, width, bend, baseElev
 			localW := halfWid * taper
 			normD := math.Abs(curveY) / localW
 
-			idx := py*size + px
+			idx := py*cw + px
 			if normD > 1.0 || math.Abs(t) > 1.0 {
 				if normD < 2.4 && math.Abs(t) < 1.03 {
 					s := 1.0 - (normD-1.0)/1.4
@@ -1031,25 +1051,29 @@ func tfrflSplatTwig(c *tfrflCanvas, cx, cy, angle, length, width, bend, baseElev
 }
 
 func tfrflSplatBarkChip(c *tfrflCanvas, cx, cy, angle, rx, ry, baseElev float64, col tfrflRGB, rough float64, salt uint64) {
-	size := c.size
+	cw, ch := c.w, c.h
 	cosA := math.Cos(angle)
 	sinA := math.Sin(angle)
 
 	maxR := math.Max(rx, ry) * 1.35
-	radPx := int(math.Ceil(maxR*float64(size))) + 2
-	if radPx > size/2 {
-		radPx = size / 2
+	radPxX := int(math.Ceil(maxR*float64(cw))) + 2
+	if radPxX > cw/2 {
+		radPxX = cw / 2
 	}
-	centerX := int(math.Round(cx * float64(size)))
-	centerY := int(math.Round(cy * float64(size)))
+	radPxY := int(math.Ceil(maxR*float64(ch))) + 2
+	if radPxY > ch/2 {
+		radPxY = ch / 2
+	}
+	centerX := int(math.Round(cx * float64(cw)))
+	centerY := int(math.Round(cy * float64(ch)))
 
-	for dy := -radPx; dy <= radPx; dy++ {
-		py := ((centerY+dy)%size + size) % size
-		v := float64(py) / float64(size)
+	for dy := -radPxY; dy <= radPxY; dy++ {
+		py := ((centerY+dy)%ch + ch) % ch
+		v := float64(py) / float64(ch)
 		dv := tfrflWrapDelta(v - cy)
-		for dx := -radPx; dx <= radPx; dx++ {
-			px := ((centerX+dx)%size + size) % size
-			u := float64(px) / float64(size)
+		for dx := -radPxX; dx <= radPxX; dx++ {
+			px := ((centerX+dx)%cw + cw) % cw
+			u := float64(px) / float64(cw)
 			du := tfrflWrapDelta(u - cx)
 
 			lx := (du*cosA + dv*sinA) / rx
@@ -1059,7 +1083,7 @@ func tfrflSplatBarkChip(c *tfrflCanvas, cx, cy, angle, rx, ry, baseElev float64,
 			jagged := 0.86 + 0.16*math.Sin(theta*3.0+float64(salt%13)) + 0.08*math.Cos(theta*5.0)
 			dist := math.Hypot(lx, ly) - jagged
 
-			idx := py*size + px
+			idx := py*cw + px
 			if dist > 0 {
 				if dist < 0.25 {
 					s := 1.0 - dist/0.25
@@ -1083,25 +1107,29 @@ func tfrflSplatBarkChip(c *tfrflCanvas, cx, cy, angle, rx, ry, baseElev float64,
 }
 
 func tfrflSplatConeScale(c *tfrflCanvas, cx, cy, angle, rx, ry, baseElev float64, colBase, colTip tfrflRGB, rough float64) {
-	size := c.size
+	cw, ch := c.w, c.h
 	cosA := math.Cos(angle)
 	sinA := math.Sin(angle)
 
 	maxR := math.Max(rx, ry) * 1.3
-	radPx := int(math.Ceil(maxR*float64(size))) + 2
-	if radPx > size/2 {
-		radPx = size / 2
+	radPxX := int(math.Ceil(maxR*float64(cw))) + 2
+	if radPxX > cw/2 {
+		radPxX = cw / 2
 	}
-	centerX := int(math.Round(cx * float64(size)))
-	centerY := int(math.Round(cy * float64(size)))
+	radPxY := int(math.Ceil(maxR*float64(ch))) + 2
+	if radPxY > ch/2 {
+		radPxY = ch / 2
+	}
+	centerX := int(math.Round(cx * float64(cw)))
+	centerY := int(math.Round(cy * float64(ch)))
 
-	for dy := -radPx; dy <= radPx; dy++ {
-		py := ((centerY+dy)%size + size) % size
-		v := float64(py) / float64(size)
+	for dy := -radPxY; dy <= radPxY; dy++ {
+		py := ((centerY+dy)%ch + ch) % ch
+		v := float64(py) / float64(ch)
 		dv := tfrflWrapDelta(v - cy)
-		for dx := -radPx; dx <= radPx; dx++ {
-			px := ((centerX+dx)%size + size) % size
-			u := float64(px) / float64(size)
+		for dx := -radPxX; dx <= radPxX; dx++ {
+			px := ((centerX+dx)%cw + cw) % cw
+			u := float64(px) / float64(cw)
 			du := tfrflWrapDelta(u - cx)
 
 			lx := (du*cosA + dv*sinA) / rx
@@ -1110,7 +1138,7 @@ func tfrflSplatConeScale(c *tfrflCanvas, cx, cy, angle, rx, ry, baseElev float64
 			// Rounded diamond/teardrop cone scale shape.
 			taper := 0.55 + 0.45*tfrflClamp01((lx+1.0)*0.5)
 			dist := math.Hypot(lx, ly/taper) - 1.0
-			idx := py*size + px
+			idx := py*cw + px
 			if dist > 0 {
 				if dist < 0.24 {
 					s := 1.0 - dist/0.24
@@ -1136,28 +1164,32 @@ func tfrflSplatConeScale(c *tfrflCanvas, cx, cy, angle, rx, ry, baseElev float64
 }
 
 func tfrflSplatRoot(c *tfrflCanvas, cx, cy, angle, length, width, waveAmp, waveFreq, baseElev float64, col tfrflRGB, rough float64) {
-	size := c.size
+	cw, ch := c.w, c.h
 	cosA := math.Cos(angle)
 	sinA := math.Sin(angle)
 
 	maxR := length*0.65 + math.Abs(waveAmp)*length + width*2.0
-	radPx := int(math.Ceil(maxR*float64(size))) + 2
-	if radPx > size/2 {
-		radPx = size / 2
+	radPxX := int(math.Ceil(maxR*float64(cw))) + 2
+	if radPxX > cw/2 {
+		radPxX = cw / 2
 	}
-	centerX := int(math.Round(cx * float64(size)))
-	centerY := int(math.Round(cy * float64(size)))
+	radPxY := int(math.Ceil(maxR*float64(ch))) + 2
+	if radPxY > ch/2 {
+		radPxY = ch / 2
+	}
+	centerX := int(math.Round(cx * float64(cw)))
+	centerY := int(math.Round(cy * float64(ch)))
 
 	halfLen := length * 0.5
-	halfWid := math.Max(width*0.5, 1.0/float64(size))
+	halfWid := math.Max(width*0.5, 1.0/float64(min(cw, ch)))
 
-	for dy := -radPx; dy <= radPx; dy++ {
-		py := ((centerY+dy)%size + size) % size
-		v := float64(py) / float64(size)
+	for dy := -radPxY; dy <= radPxY; dy++ {
+		py := ((centerY+dy)%ch + ch) % ch
+		v := float64(py) / float64(ch)
 		dv := tfrflWrapDelta(v - cy)
-		for dx := -radPx; dx <= radPx; dx++ {
-			px := ((centerX+dx)%size + size) % size
-			u := float64(px) / float64(size)
+		for dx := -radPxX; dx <= radPxX; dx++ {
+			px := ((centerX+dx)%cw + cw) % cw
+			u := float64(px) / float64(cw)
 			du := tfrflWrapDelta(u - cx)
 
 			lx := du*cosA + dv*sinA
@@ -1176,7 +1208,7 @@ func tfrflSplatRoot(c *tfrflCanvas, cx, cy, angle, length, width, waveAmp, waveF
 			localW := halfWid * (0.55 + 0.55*arch)
 			normD := math.Abs(ly-centerYCurve) / localW
 
-			idx := py*size + px
+			idx := py*cw + px
 			if normD > 1.0 {
 				if normD < 2.2 {
 					s := (1.0 - (normD-1.0)/1.2) * arch
@@ -1204,32 +1236,36 @@ func tfrflSplatRoot(c *tfrflCanvas, cx, cy, angle, length, width, waveAmp, waveF
 }
 
 func tfrflSplatPebble(c *tfrflCanvas, cx, cy, angle, rx, ry, baseElev float64, col tfrflRGB, rough float64) {
-	size := c.size
+	cw, ch := c.w, c.h
 	cosA := math.Cos(angle)
 	sinA := math.Sin(angle)
 
 	maxR := math.Max(rx, ry) * 1.35
-	radPx := int(math.Ceil(maxR*float64(size))) + 2
-	if radPx > size/2 {
-		radPx = size / 2
+	radPxX := int(math.Ceil(maxR*float64(cw))) + 2
+	if radPxX > cw/2 {
+		radPxX = cw / 2
 	}
-	centerX := int(math.Round(cx * float64(size)))
-	centerY := int(math.Round(cy * float64(size)))
+	radPxY := int(math.Ceil(maxR*float64(ch))) + 2
+	if radPxY > ch/2 {
+		radPxY = ch / 2
+	}
+	centerX := int(math.Round(cx * float64(cw)))
+	centerY := int(math.Round(cy * float64(ch)))
 
-	for dy := -radPx; dy <= radPx; dy++ {
-		py := ((centerY+dy)%size + size) % size
-		v := float64(py) / float64(size)
+	for dy := -radPxY; dy <= radPxY; dy++ {
+		py := ((centerY+dy)%ch + ch) % ch
+		v := float64(py) / float64(ch)
 		dv := tfrflWrapDelta(v - cy)
-		for dx := -radPx; dx <= radPx; dx++ {
-			px := ((centerX+dx)%size + size) % size
-			u := float64(px) / float64(size)
+		for dx := -radPxX; dx <= radPxX; dx++ {
+			px := ((centerX+dx)%cw + cw) % cw
+			u := float64(px) / float64(cw)
 			du := tfrflWrapDelta(u - cx)
 
 			lx := (du*cosA + dv*sinA) / rx
 			ly := (-du*sinA + dv*cosA) / ry
 			d2 := lx*lx + ly*ly
 
-			idx := py*size + px
+			idx := py*cw + px
 			if d2 > 1.0 {
 				d := math.Sqrt(d2)
 				if d < 1.32 {
@@ -1291,32 +1327,33 @@ func tfrflNormalizeHeight(c *tfrflCanvas) {
 }
 
 func tfrflBakeCavityAO(c *tfrflCanvas) {
-	size := c.size
-	out := make([]float64, size*size)
-	r1 := tfrflClampInt(size/64, 1, 6)
-	r2 := tfrflClampInt(size/24, 2, 14)
+	cw, ch := c.w, c.h
+	out := make([]float64, cw*ch)
+	// The horizon radii are isotropic in pixels, so they follow the shorter side.
+	r1 := tfrflClampInt(min(cw, ch)/64, 1, 6)
+	r2 := tfrflClampInt(min(cw, ch)/24, 2, 14)
 
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
-			idx := y*size + x
+	for y := 0; y < ch; y++ {
+		for x := 0; x < cw; x++ {
+			idx := y*cw + x
 			h0 := c.height[idx]
 			var occ float64
 
 			// 8-direction periodic horizon samples at two radii.
 			for _, rad := range [2]int{r1, r2} {
-				xm := (x - rad + size) % size
-				xp := (x + rad) % size
-				ym := (y - rad + size) % size
-				yp := (y + rad) % size
+				xm := (x - rad + cw) % cw
+				xp := (x + rad) % cw
+				ym := (y - rad + ch) % ch
+				yp := (y + rad) % ch
 
-				avg := (c.height[ym*size+x] +
-					c.height[yp*size+x] +
-					c.height[y*size+xm] +
-					c.height[y*size+xp] +
-					c.height[ym*size+xm] +
-					c.height[ym*size+xp] +
-					c.height[yp*size+xm] +
-					c.height[yp*size+xp]) * 0.125
+				avg := (c.height[ym*cw+x] +
+					c.height[yp*cw+x] +
+					c.height[y*cw+xm] +
+					c.height[y*cw+xp] +
+					c.height[ym*cw+xm] +
+					c.height[ym*cw+xp] +
+					c.height[yp*cw+xm] +
+					c.height[yp*cw+xp]) * 0.125
 
 				if avg > h0 {
 					occ += (avg - h0) * 1.45

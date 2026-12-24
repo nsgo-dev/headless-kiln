@@ -47,7 +47,8 @@ type tchkpRGB struct {
 
 type tchkpOptions struct {
 	Style   string
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	TintRGB tchkpRGB
@@ -67,7 +68,8 @@ type tchkpPaths struct {
 type tchkpReport struct {
 	Out              string     `json:"out"`
 	Style            string     `json:"style"`
-	Size             int        `json:"size"`
+	Size             int        `json:"size,omitempty"`
+	Resolution       [2]int     `json:"resolution"`
 	Repeat           int        `json:"repeat"`
 	Tint             string     `json:"tint,omitempty"`
 	Wear             float64    `json:"wear"`
@@ -117,8 +119,8 @@ func tchkpRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
 		wear = tchkpDefaultWear
 	}
 	style := txdmCheckplatePresets[v.preset]
-	if size < tchkpMinSize || size > tchkpMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tchkpMinSize, tchkpMaxSize, size)
+	if size.W < tchkpMinSize || size.W > tchkpMaxSize || size.H < tchkpMinSize || size.H > tchkpMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tchkpMinSize, tchkpMaxSize, size)
 	}
 	if repeat < tchkpMinRepeat || repeat > tchkpMaxRepeat {
 		return clikit.Usagef("-cells must be between %d and %d with -preset %s, got %d", tchkpMinRepeat, tchkpMaxRepeat, v.preset, repeat)
@@ -134,7 +136,8 @@ func tchkpRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
 
 	opts := tchkpOptions{
 		Style:   style,
-		Size:    size,
+		Width:   size.W,
+		Height:  size.H,
 		Repeat:  repeat,
 		Tint:    normTint,
 		TintRGB: tintRGB,
@@ -158,7 +161,7 @@ func tchkpRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
 	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			paths.Albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+			paths.Albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 			maps.report.MeanLuminance, maps.report.MeanRoughness, maps.report.MeanAO, maps.report.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -256,8 +259,8 @@ func tchkpWritePNG(path string, img image.Image) error {
 }
 
 func tchkpSynthesize(opts tchkpOptions) tchkpMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]tchkpRGB, total)
@@ -328,11 +331,11 @@ func tchkpSynthesize(opts tchkpOptions) tchkpMaps {
 	midP := tchkpMaxInt(4, opts.Repeat*2)
 	fineP := tchkpMaxInt(8, opts.Repeat*6)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) / float64(n)
-		for x := 0; x < n; x++ {
-			u := float64(x) / float64(n)
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := float64(y) / float64(h)
+		for x := 0; x < w; x++ {
+			u := float64(x) / float64(w)
+			idx := y*w + x
 
 			// Evaluate style-specific periodic geometric tread profile.
 			var s tchkpSample
@@ -421,41 +424,45 @@ func tchkpSynthesize(opts tchkpOptions) tchkpMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewGray(image.Rect(0, 0, n, n))
-	aoImg := image.NewGray(image.Rect(0, 0, n, n))
-	heightImg := image.NewGray(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewGray(image.Rect(0, 0, w, h))
+	aoImg := image.NewGray(image.Rect(0, 0, w, h))
+	heightImg := image.NewGray(image.Rect(0, 0, w, h))
 
 	// Scale Sobel gradient strength relative to 512px baseline so normals stay crisp at any resolution.
-	gradScale := normalGain * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
+	gradScaleX := normalGain * (float64(w) / 512.0)
+	if gradScaleX < 0.85 {
+		gradScaleX = 0.85
+	}
+	gradScaleY := normalGain * (float64(h) / 512.0)
+	if gradScaleY < 0.85 {
+		gradScaleY = 0.85
 	}
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
 			// Periodic 3x3 Sobel filter for seamless tangent-space normal map.
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + microNX[idx]
 			ny := -dy + microNY[idx]
@@ -499,7 +506,7 @@ func tchkpSynthesize(opts tchkpOptions) tchkpMaps {
 	invTotal := 1.0 / float64(total)
 	seamDiff := tchkpSeamlessEdgeDiff(albedoImg)
 
-	return tchkpMaps{
+	maps := tchkpMaps{
 		albedo:    albedoImg,
 		normal:    normalImg,
 		roughness: roughImg,
@@ -507,7 +514,7 @@ func tchkpSynthesize(opts tchkpOptions) tchkpMaps {
 		height:    heightImg,
 		report: tchkpReport{
 			Style:            opts.Style,
-			Size:             opts.Size,
+			Resolution:       [2]int{w, h},
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
 			Wear:             opts.Wear,
@@ -519,6 +526,10 @@ func tchkpSynthesize(opts tchkpOptions) tchkpMaps {
 			SeamlessEdgeDiff: seamDiff,
 		},
 	}
+	if w == h {
+		maps.report.Size = w
+	}
+	return maps
 }
 
 // tchkpSampleDiamond evaluates one periodic 2x2 alternating 90-degree raised teardrop/diamond steel tread unit.

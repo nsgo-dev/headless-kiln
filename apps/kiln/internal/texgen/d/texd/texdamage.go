@@ -25,7 +25,6 @@ func tdmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	defaults := mediatexdelight.DefaultTexDamageOptions()
 	var (
 		outPath   string
-		size      int
 		style     string
 		intensity float64
 		radius    float64
@@ -35,7 +34,7 @@ func tdmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output transparent RGBA PNG `file` (required)")
-	fs.IntVar(&size, "size", defaults.Size, fmt.Sprintf("square decal `size` in pixels (%d..%d)", mediatexdelight.MinTexDamageSize, mediatexdelight.MaxTexDamageSize))
+	size := clikit.SquareSizeVar(fs, defaults.Size, mediatexdelight.MinTexDamageSize, mediatexdelight.MaxTexDamageSize)
 	fs.StringVar(&style, "style", defaults.Style, "damage decal `style` ("+strings.Join(mediatexdelight.ListTexDamageStyles(), ", ")+")")
 	fs.Float64Var(&intensity, "intensity", defaults.Intensity, fmt.Sprintf("opacity and density `multiplier` in (0..%g]", mediatexdelight.MaxTexDamageIntensity))
 	fs.Float64Var(&radius, "radius", defaults.Radius, fmt.Sprintf("normalized decal spread `radius` in (%g..%g]", mediatexdelight.MinTexDamageRadius, mediatexdelight.MaxTexDamageRadius))
@@ -50,8 +49,8 @@ func tdmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("gen tex damage requires -o <output.png>")
 		}
-		if size < mediatexdelight.MinTexDamageSize || size > mediatexdelight.MaxTexDamageSize {
-			return clikit.Usagef("-size must be in [%d, %d], got %d", mediatexdelight.MinTexDamageSize, mediatexdelight.MaxTexDamageSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		normStyle, err := mediatexdelight.ParseTexDamageStyle(style)
 		if err != nil {
@@ -75,7 +74,7 @@ func tdmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := mediatexdelight.TexDamageOptions{
-			Size:      size,
+			Size:      size.W,
 			Style:     normStyle,
 			Intensity: intensity,
 			Radius:    radius,

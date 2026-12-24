@@ -47,7 +47,8 @@ type tfbvlRGB struct {
 }
 
 type tfbvlOptions struct {
-	Size    int
+	Width   int
+	Height  int
 	Style   string
 	Repeat  int
 	Tint    string
@@ -86,7 +87,8 @@ type tfbvlReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -108,7 +110,6 @@ func tfbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintStr  string
 		wear     float64
@@ -118,7 +119,7 @@ func tfbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", tfbvlStyleRoyal, "velvet fabric `style` ("+strings.Join(tfbvlStyles, ", ")+")")
-	fs.IntVar(&size, "size", tfbvlDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tfbvlMinSize, tfbvlMaxSize))
+	size := clikit.SizeVar(fs, tfbvlDefaultSize, tfbvlMinSize, tfbvlMaxSize)
 	fs.IntVar(&repeat, "repeat", tfbvlDefaultRepeat, fmt.Sprintf("pattern tiling `repeat` count per tile (%d..%d)", tfbvlMinRepeat, tfbvlMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional hex color `override` (e.g. #8B1A2B or 1A6B3C)")
 	fs.Float64Var(&wear, "wear", tfbvlDefaultWear, fmt.Sprintf("fabric rubbing, fray, and aging `wear` intensity (%g..%g)", tfbvlMinWear, tfbvlMaxWear))
@@ -138,8 +139,8 @@ func tfbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tfbvlMinSize || size > tfbvlMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tfbvlMinSize, tfbvlMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tfbvlMinRepeat || repeat > tfbvlMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tfbvlMinRepeat, tfbvlMaxRepeat, repeat)
@@ -162,7 +163,8 @@ func tfbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := tfbvlOptions{
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Style:   style,
 			Repeat:  repeat,
 			Tint:    normalizedTint,
@@ -183,7 +185,7 @@ func tfbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.Out, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.Out, opts.Width, opts.Height, report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -251,14 +253,14 @@ func tfbvlGenerateDir(outDir string, opts tfbvlOptions) (tfbvlReport, error) {
 		}
 	}
 
-	return tfbvlReport{
+	report := tfbvlReport{
 		Out:              outDir,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughPath,
 		AO:               aoPath,
 		Height:           heightPath,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -269,12 +271,16 @@ func tfbvlGenerateDir(outDir string, opts tfbvlOptions) (tfbvlReport, error) {
 		MeanAO:           maps.MeanAO,
 		MeanHeight:       maps.MeanHeight,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func tfbvlSynthesize(opts tfbvlOptions) tfbvlMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	albedoBuf := make([]tfbvlRGB, total)
 	heightBuf := make([]float64, total)
@@ -283,12 +289,13 @@ func tfbvlSynthesize(opts tfbvlOptions) tfbvlMaps {
 	anisoXBuf := make([]float64, total)
 	anisoYBuf := make([]float64, total)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := tfbvlEvalPixel(u, v, opts)
 			idx := row + x
 			albedoBuf[idx] = s.albedo
@@ -300,11 +307,11 @@ func tfbvlSynthesize(opts tfbvlOptions) tfbvlMaps {
 		}
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 2.2
 	anisoScale := 0.16
@@ -316,39 +323,44 @@ func tfbvlSynthesize(opts tfbvlOptions) tfbvlMaps {
 		normalStrength = 2.8
 		anisoScale = 0.22
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
+	// Each axis spans one tile, so the slope along it scales with that side.
+	gradScaleX := normalStrength * (float64(w) / 512.0)
+	if gradScaleX < 0.85 {
+		gradScaleX = 0.85
+	}
+	gradScaleY := normalStrength * (float64(h) / 512.0)
+	if gradScaleY < 0.85 {
+		gradScaleY = 0.85
 	}
 
 	var sumLuma, sumRough, sumAO, sumHeight float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		ym2 := (y - 2 + n) % n
-		yp2 := (y + 2) % n
-		row := y * n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			xm2 := (x - 2 + n) % n
-			xp2 := (x + 2) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		ym2 := (y - 2 + h) % h
+		yp2 := (y + 2) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			xm2 := (x - 2 + w) % w
+			xp2 := (x + 2) % w
 			idx := row + x
 
-			hTL := heightBuf[ym*n+xm]
-			hT := heightBuf[ym*n+x]
-			hTR := heightBuf[ym*n+xp]
+			hTL := heightBuf[ym*w+xm]
+			hT := heightBuf[ym*w+x]
+			hTR := heightBuf[ym*w+xp]
 			hL := heightBuf[row+xm]
 			hC := heightBuf[idx]
 			hR := heightBuf[row+xp]
-			hBL := heightBuf[yp*n+xm]
-			hB := heightBuf[yp*n+x]
-			hBR := heightBuf[yp*n+xp]
+			hBL := heightBuf[yp*w+xm]
+			hB := heightBuf[yp*w+x]
+			hBR := heightBuf[yp*w+xp]
 
 			// Periodic 3x3 Sobel gradient for strictly seamless tangent-space normals.
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx + anisoXBuf[idx]*anisoScale
 			ny := -dy + anisoYBuf[idx]*anisoScale
@@ -367,7 +379,7 @@ func tfbvlSynthesize(opts tfbvlOptions) tfbvlMaps {
 
 			// Seamless multi-ring toroidal cavity AO combined with analytical crevice term.
 			avg1 := 0.25 * (hL + hR + hT + hB)
-			avg2 := 0.25 * (heightBuf[row+xm2] + heightBuf[row+xp2] + heightBuf[ym2*n+x] + heightBuf[yp2*n+x])
+			avg2 := 0.25 * (heightBuf[row+xm2] + heightBuf[row+xp2] + heightBuf[ym2*w+x] + heightBuf[yp2*w+x])
 			cavity := math.Max(0, (0.6*avg1+0.4*avg2)-hC)
 			ao := tfbvlClamp01(1.0 - cavity*2.4 - creviceBuf[idx]*0.42)
 			aoByte := tfbvlToByte(ao)
@@ -566,11 +578,14 @@ func tfbvlEvalDamask(u, v float64, opts tfbvlOptions) tfbvlSample {
 
 	// Fine woven brocade warp/weft thread structure on raised motifs (band-limited to avoid Nyquist aliasing).
 	threadFreq := float64(rep * 24)
-	threadAA := 1.0 - tfbvlSmoothstep(float64(opts.Size)*0.15, float64(opts.Size)*0.40, threadFreq)
+	// Warp threads run across u and are sampled by the width, weft threads across v by the height, and the diagonal twill by the shorter side.
+	threadAAX := 1.0 - tfbvlSmoothstep(float64(opts.Width)*0.15, float64(opts.Width)*0.40, threadFreq)
+	threadAAY := 1.0 - tfbvlSmoothstep(float64(opts.Height)*0.15, float64(opts.Height)*0.40, threadFreq)
 	twillFreq := float64(rep * 18)
-	twillAA := 1.0 - tfbvlSmoothstep(float64(opts.Size)*0.15, float64(opts.Size)*0.40, twillFreq)
-	warp := 0.5 + 0.5*threadAA*math.Sin(2.0*math.Pi*u*threadFreq)
-	weft := 0.5 + 0.5*threadAA*math.Sin(2.0*math.Pi*v*threadFreq)
+	twillSide := float64(min(opts.Width, opts.Height))
+	twillAA := 1.0 - tfbvlSmoothstep(twillSide*0.15, twillSide*0.40, twillFreq)
+	warp := 0.5 + 0.5*threadAAX*math.Sin(2.0*math.Pi*u*threadFreq)
+	weft := 0.5 + 0.5*threadAAY*math.Sin(2.0*math.Pi*v*threadFreq)
 	// Satin twill rib weave for brocade silk threads.
 	twill := 0.5 + 0.5*twillAA*math.Sin(2.0*math.Pi*(u+v)*twillFreq)
 	brocadeWeave := 0.45*warp + 0.30*weft + 0.25*twill
