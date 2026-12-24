@@ -13,7 +13,7 @@ import (
 )
 
 func TestMeshDugoutAllStylesAndGeometry(t *testing.T) {
-	styles := []string{mdgotStyleBaseball, mdgotStyleSoccer, mdgotStylePark}
+	styles := []string{mdgotStyleBaseball, mdgotStyleSoccer}
 	dir := t.TempDir()
 
 	for idx, style := range styles {
@@ -130,8 +130,8 @@ func TestMeshDugoutDeterminismGearAndDimensions(t *testing.T) {
 		t.Fatalf("expected byte-identical deterministic GLB output, got len %d vs %d", len(bytesA), len(bytesB))
 	}
 
-	// Gear toggle reduces triangle count for all three styles.
-	for _, style := range []string{mdgotStyleBaseball, mdgotStyleSoccer, mdgotStylePark} {
+	// Gear toggle reduces triangle count for both styles.
+	for _, style := range []string{mdgotStyleBaseball, mdgotStyleSoccer} {
 		withGear := mdgotOptions{
 			Style:  style,
 			Width:  6.0,
@@ -214,25 +214,35 @@ func TestMeshDugoutCLIOperationsAndErrors(t *testing.T) {
 		t.Fatalf("expected grounded boundsMin[1]=0, got %v", doc.BoundsMin[1])
 	}
 
-	// Plain text run for park style with gear=false.
-	outPark := filepath.Join(dir, "park.glb")
+	// Plain text run for baseball style with gear=false.
+	outBaseball := filepath.Join(dir, "baseball.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "dugout",
-		"-style", "park",
+		"-style", "baseball",
 		"-width", "5.5",
 		"-depth", "2.0",
 		"-height", "2.4",
 		"-gear=false",
-		"-o", outPark,
+		"-o", outBaseball,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh dugout park exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh dugout baseball exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outPark) ||
-		!strings.Contains(stdout.String(), "style=park") ||
+	if !strings.Contains(stdout.String(), outBaseball) ||
+		!strings.Contains(stdout.String(), "style=baseball") ||
 		!strings.Contains(stdout.String(), "gear=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
+	}
+
+	// The park style moved to gen mesh baseball -preset park-dugout.
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"gen", "mesh", "dugout", "-style", "park", "-o", filepath.Join(dir, "park.glb")}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("gen mesh dugout -style park exit %d, want %d", code, ExitUsage)
+	}
+	if !strings.Contains(stderr.String(), "gen mesh baseball -preset park-dugout") || !strings.Contains(stderr.String(), "-fence-height for -height") {
+		t.Fatalf("stderr %q does not name the replacement", stderr.String())
 	}
 
 	// CLI usage errors must return ExitUsage.

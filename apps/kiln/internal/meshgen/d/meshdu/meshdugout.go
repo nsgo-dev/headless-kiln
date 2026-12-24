@@ -25,7 +25,6 @@ import (
 const (
 	mdgotStyleBaseball = "baseball"
 	mdgotStyleSoccer   = "soccer"
-	mdgotStylePark     = "park"
 
 	mdgotDefaultStyle  = mdgotStyleBaseball
 	mdgotDefaultWidth  = 6.0
@@ -43,7 +42,7 @@ const (
 
 var MeshdugoutCommand = &clikit.Command{
 	Name:    "meshdugout",
-	Summary: "Generate procedural stadium baseball dugouts, curved soccer team shelters, and chain-link park softball dugouts",
+	Summary: "Generate procedural stadium baseball dugouts and curved soccer team shelters",
 	Define:  mdgotDefine,
 }
 
@@ -90,7 +89,7 @@ func mdgotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mdgotDefaultStyle, "dugout `style`: baseball, soccer, or park")
+	fs.StringVar(&style, "style", mdgotDefaultStyle, "dugout `style`: baseball or soccer (kiln gen mesh baseball -preset park-dugout builds the chain-link park softball dugout)")
 	fs.Float64Var(&width, "width", mdgotDefaultWidth, "shelter span `width` along X in meters (2.4 to 18)")
 	fs.Float64Var(&depth, "depth", mdgotDefaultDepth, "shelter `depth` along Z in meters (1.2 to 5)")
 	fs.Float64Var(&height, "height", mdgotDefaultHeight, "overall roof `height` along +Y in meters (1.8 to 4.5)")
@@ -108,8 +107,11 @@ func mdgotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		if style == "park" {
+			return clikit.Usagef("-style park moved to kiln gen mesh baseball -preset park-dugout, which takes -width, -depth, -gear and -seed with the same defaults and ranges and -fence-height for -height")
+		}
 		if !mdgotValidStyle(style) {
-			return clikit.Usagef("-style must be baseball, soccer, or park, got %q", style)
+			return clikit.Usagef("-style must be baseball or soccer, got %q", style)
 		}
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < mdgotMinWidth || width > mdgotMaxWidth {
 			return clikit.Usagef("-width must be finite in [%.1f, %.1f], got %v", mdgotMinWidth, mdgotMaxWidth, width)
@@ -149,7 +151,7 @@ func mdgotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func mdgotValidStyle(s string) bool {
 	switch s {
-	case mdgotStyleBaseball, mdgotStyleSoccer, mdgotStylePark:
+	case mdgotStyleBaseball, mdgotStyleSoccer:
 		return true
 	default:
 		return false
@@ -301,57 +303,6 @@ func mdgotPaletteFor(style string) mdgotPalette {
 				doubleSided: true,
 			},
 		}
-	case mdgotStylePark:
-		return mdgotPalette{
-			structure: mdgotMatSpec{
-				name:      "dugout_park_concrete",
-				color:     [4]float32{0.54, 0.53, 0.50, 1.0}, // Weathered community park concrete pad
-				roughness: 0.90,
-				metallic:  0.00,
-			},
-			metal: mdgotMatSpec{
-				name:      "dugout_galvanized_pipe",
-				color:     [4]float32{0.64, 0.66, 0.67, 1.0}, // Galvanized tubular steel posts & rails
-				roughness: 0.42,
-				metallic:  0.82,
-			},
-			roof: mdgotMatSpec{
-				name:      "dugout_corrugated_roof",
-				color:     [4]float32{0.56, 0.59, 0.61, 1.0}, // Corrugated galvanized metal roof sheets
-				roughness: 0.46,
-				metallic:  0.76,
-			},
-			seat: mdgotMatSpec{
-				name:      "dugout_aluminum_bench",
-				color:     [4]float32{0.72, 0.74, 0.75, 1.0}, // Weathered anodized aluminum bench planks
-				roughness: 0.38,
-				metallic:  0.80,
-			},
-			accent: mdgotMatSpec{
-				name:      "dugout_team_bag",
-				color:     [4]float32{0.14, 0.28, 0.54, 1.0}, // Navy canvas gear bag & cooler jug
-				roughness: 0.78,
-				metallic:  0.02,
-			},
-			wood: mdgotMatSpec{
-				name:      "dugout_softball_bats",
-				color:     [4]float32{0.74, 0.58, 0.38, 1.0}, // Turned ash & alloy-wrapped softball bats
-				roughness: 0.52,
-				metallic:  0.08,
-			},
-			gear: mdgotMatSpec{
-				name:      "dugout_park_gear",
-				color:     [4]float32{0.88, 0.86, 0.22, 1.0}, // Optic-yellow softballs, white jug lid & grips
-				roughness: 0.48,
-				metallic:  0.02,
-			},
-			screen: mdgotMatSpec{
-				name:      "dugout_chainlink_wire",
-				color:     [4]float32{0.52, 0.54, 0.56, 1.0}, // Galvanized chain-link wire diamond mesh
-				roughness: 0.44,
-				metallic:  0.84,
-			},
-		}
 	default: // "baseball"
 		return mdgotPalette{
 			structure: mdgotMatSpec{
@@ -451,8 +402,6 @@ func mdgotBuild(opts mdgotOptions) (*scenemodel.Built, mdgotReport, error) {
 	switch normOpts.Style {
 	case mdgotStyleSoccer:
 		mdgotBuildSoccer(b, normOpts, rng)
-	case mdgotStylePark:
-		mdgotBuildPark(b, normOpts, rng)
 	default:
 		mdgotBuildBaseball(b, normOpts, rng)
 	}
@@ -1119,227 +1068,6 @@ func mdgotBuildSoccerGear(b *mdgotBuckets, opts mdgotOptions, rng *mdgotRNG, dec
 	ballZ := caddyZ + 0.04
 	mdgotAddHemisphere(b.gear, ballX, deckH+0.11, ballZ, 0.11, 0.11, 0.11, 6, 12, true)
 	mdgotAddHemisphere(b.seat, ballX, deckH+0.11, ballZ, 0.112, 0.042, 0.112, 3, 8, true)
-}
-
-// -----------------------------------------------------------------------------
-// Style 3: Community park galvanized chain-link softball dugout
-// -----------------------------------------------------------------------------
-
-func mdgotBuildPark(b *mdgotBuckets, opts mdgotOptions, rng *mdgotRNG) {
-	w, d, h := opts.Width, opts.Depth, opts.Height
-	hw, hd := w*0.5, d*0.5
-	padH := 0.08
-	frontH := h - 0.08
-	rearH := h - 0.36
-	if rearH < 1.55 {
-		rearH = 1.55
-	}
-
-	// 1. Weathered community concrete pad.
-	mdgotAddBox(b.structure, 0, padH*0.5, 0, w+0.16, padH, d+0.16)
-
-	// 2. Galvanized steel tubular fence posts, top rails, mid rails, and corner braces.
-	postR := 0.030
-	railR := 0.022
-	rearZ := -hd + 0.06
-	frontZ := hd - 0.06
-	postCount := int(math.Max(3, math.Round(w/1.9)+1))
-	for i := 0; i < postCount; i++ {
-		px := -hw + 0.06 + (w-0.12)*float64(i)/float64(postCount-1)
-		// Rear galvanized posts.
-		mdgotAddCylinderY(b.metal, px, padH, rearZ, postR, postR, rearH-padH, 8)
-		// Front roof support posts (outer posts + spaced interior posts, leaving clear sightlines).
-		if i == 0 || i == postCount-1 || i == postCount/2 {
-			mdgotAddCylinderY(b.metal, px, padH, frontZ, postR, postR, frontH-padH, 8)
-		}
-		// Sloped roof rafter pipe connecting front to rear.
-		mdgotAddCylinderAxis(b.metal,
-			[3]float64{px, rearH, rearZ},
-			[3]float64{px, frontH, frontZ},
-			railR, railR, 8)
-	}
-	// Rear horizontal rails (top, mid, bottom).
-	mdgotAddCylinderAxis(b.metal, [3]float64{-hw + 0.06, rearH, rearZ}, [3]float64{hw - 0.06, rearH, rearZ}, railR, railR, 8)
-	mdgotAddCylinderAxis(b.metal, [3]float64{-hw + 0.06, padH + (rearH-padH)*0.5, rearZ}, [3]float64{hw - 0.06, padH + (rearH-padH)*0.5, rearZ}, railR*0.85, railR*0.85, 8)
-	mdgotAddCylinderAxis(b.metal, [3]float64{-hw + 0.06, padH + 0.06, rearZ}, [3]float64{hw - 0.06, padH + 0.06, rearZ}, railR*0.85, railR*0.85, 8)
-	// Front header rail.
-	mdgotAddCylinderAxis(b.metal, [3]float64{-hw + 0.06, frontH, frontZ}, [3]float64{hw - 0.06, frontH, frontZ}, railR, railR, 8)
-
-	// Side horizontal rails & mid posts.
-	for _, side := range []float64{-1, 1} {
-		sx := side * (hw - 0.06)
-		mdgotAddCylinderAxis(b.metal, [3]float64{sx, rearH, rearZ}, [3]float64{sx, frontH, frontZ}, railR, railR, 8)
-		mdgotAddCylinderAxis(b.metal, [3]float64{sx, padH + (rearH-padH)*0.5, rearZ}, [3]float64{sx, padH + (rearH-padH)*0.5, frontZ}, railR*0.85, railR*0.85, 8)
-		mdgotAddCylinderAxis(b.metal, [3]float64{sx, padH + 0.06, rearZ}, [3]float64{sx, padH + 0.06, frontZ}, railR*0.85, railR*0.85, 8)
-		// Diagonal corner wind-brace strut.
-		mdgotAddCylinderAxis(b.metal, [3]float64{sx, padH + 0.08, rearZ}, [3]float64{sx, rearH - 0.10, rearZ + (frontZ-rearZ)*0.48}, railR*0.75, railR*0.75, 6)
-	}
-
-	// 3. Chain-link wire mesh panels on rear wall, both side walls, and partial front foul-ball wing.
-	mdgotAddChainLinkPanel(b.screen,
-		[3]float64{-hw + 0.06, padH + 0.06, rearZ},
-		[3]float64{hw - 0.06, padH + 0.06, rearZ},
-		rearH-padH-0.08, 0.28, 0.008)
-	for _, side := range []float64{-1, 1} {
-		sx := side * (hw - 0.06)
-		mdgotAddChainLinkPanel(b.screen,
-			[3]float64{sx, padH + 0.06, rearZ},
-			[3]float64{sx, padH + 0.06, frontZ},
-			rearH-padH-0.08, 0.28, 0.008)
-	}
-	// Front protective chain-link wing covering the left 58% of the front opening (right 42% open entry).
-	frontWingEndX := -hw + 0.06 + (w-0.12)*0.58
-	mdgotAddCylinderY(b.metal, frontWingEndX, padH, frontZ, postR*0.9, postR*0.9, frontH-padH, 8)
-	mdgotAddCylinderAxis(b.metal, [3]float64{-hw + 0.06, padH + (frontH-padH)*0.5, frontZ}, [3]float64{frontWingEndX, padH + (frontH-padH)*0.5, frontZ}, railR*0.85, railR*0.85, 8)
-	mdgotAddCylinderAxis(b.metal, [3]float64{-hw + 0.06, padH + 0.06, frontZ}, [3]float64{frontWingEndX, padH + 0.06, frontZ}, railR*0.85, railR*0.85, 8)
-	mdgotAddChainLinkPanel(b.screen,
-		[3]float64{-hw + 0.06, padH + 0.06, frontZ},
-		[3]float64{frontWingEndX, padH + 0.06, frontZ},
-		frontH-padH-0.08, 0.28, 0.008)
-
-	// 4. Corrugated galvanized metal shed roof with front/rear overhang.
-	overX := 0.20
-	overZ := 0.24
-	mdgotAddCorrugatedRoof(b.roof, -hw-overX, hw+overX, rearZ-overZ, frontZ+overZ, rearH+0.03, frontH+0.03, 0.022, 0.010)
-	// Transverse roof purlins beneath corrugated sheets.
-	for _, frac := range []float64{0.20, 0.50, 0.80} {
-		pz := rearZ + (frontZ-rearZ)*frac
-		py := rearH + (frontH-rearH)*frac - 0.015
-		mdgotAddBox(b.metal, 0, py, pz, w+0.12, 0.045, 0.045)
-	}
-
-	// 5. Weathered anodized aluminum players' bench.
-	benchSpan := w - 0.65
-	benchSeatY := padH + 0.43
-	benchZ := rearZ + 0.42
-	if benchSpan > 0.8 {
-		// Ribbed aluminum seat plank & backrest plank.
-		mdgotAddBox(b.seat, 0, benchSeatY, benchZ-0.08, benchSpan, 0.038, 0.14)
-		mdgotAddBox(b.seat, 0, benchSeatY, benchZ+0.08, benchSpan, 0.038, 0.14)
-		mdgotAddRotBox(b.seat, 0, benchSeatY+0.34, benchZ-0.21, benchSpan, 0.20, 0.035, -0.14, 0, 0)
-		// Galvanized U-frame tubular legs.
-		legCount := int(math.Max(2, math.Round(benchSpan/1.5)+1))
-		for i := 0; i < legCount; i++ {
-			lx := -benchSpan*0.44 + benchSpan*0.88*float64(i)/float64(legCount-1)
-			mdgotAddCylinderY(b.metal, lx, padH, benchZ-0.14, 0.020, 0.020, benchSeatY-padH, 8)
-			mdgotAddCylinderY(b.metal, lx, padH, benchZ+0.14, 0.020, 0.020, benchSeatY-padH, 8)
-			mdgotAddCylinderAxis(b.metal, [3]float64{lx, benchSeatY - 0.02, benchZ - 0.18}, [3]float64{lx, benchSeatY - 0.02, benchZ + 0.16}, 0.020, 0.020, 8)
-			// Backrest upright support.
-			mdgotAddCylinderAxis(b.metal, [3]float64{lx, benchSeatY - 0.02, benchZ - 0.16}, [3]float64{lx, benchSeatY + 0.36, benchZ - 0.22}, 0.018, 0.018, 6)
-		}
-	}
-
-	// 6. Optional park softball gear: equipment duffel bag, fence bat rack with stacked bats, water jug & softballs.
-	if opts.Gear {
-		mdgotBuildParkGear(b, opts, rng, padH, rearZ, frontZ, benchSeatY, benchZ)
-	}
-}
-
-func mdgotAddCorrugatedRoof(sm *mdgotSubmesh, x0, x1, zRear, zFront, yRear, yFront, amp, thick float64) {
-	spanX := x1 - x0
-	waves := int(math.Max(10, math.Round(spanX/0.22)))
-	steps := waves * 2
-	for i := 0; i < steps; i++ {
-		xa := x0 + spanX*float64(i)/float64(steps)
-		xb := x0 + spanX*float64(i+1)/float64(steps)
-		oa := amp
-		if i%2 == 1 {
-			oa = -amp
-		}
-		ob := -oa
-
-		fl := [2]float64{xa, zFront}
-		fr := [2]float64{xb, zFront}
-		br := [2]float64{xb, zRear}
-		bl := [2]float64{xa, zRear}
-
-		yFA := yFront + oa
-		yFB := yFront + ob
-		yRA := yRear + oa
-		yRB := yRear + ob
-
-		// Top sheet quad.
-		p0 := math3d.Vec3{X: float32(fl[0]), Y: float32(yFA + thick), Z: float32(fl[1])}
-		p1 := math3d.Vec3{X: float32(fr[0]), Y: float32(yFB + thick), Z: float32(fr[1])}
-		p2 := math3d.Vec3{X: float32(br[0]), Y: float32(yRB + thick), Z: float32(br[1])}
-		p3 := math3d.Vec3{X: float32(bl[0]), Y: float32(yRA + thick), Z: float32(bl[1])}
-		u0 := float32(i) / float32(steps)
-		u1 := float32(i+1) / float32(steps)
-		mdgotAddQuad(sm, p0, p1, p2, p3,
-			math3d.Vec2{X: u0, Y: 0}, math3d.Vec2{X: u1, Y: 0},
-			math3d.Vec2{X: u1, Y: 1}, math3d.Vec2{X: u0, Y: 1})
-
-		// Underside quad.
-		q0 := math3d.Vec3{X: float32(fl[0]), Y: float32(yFA), Z: float32(fl[1])}
-		q1 := math3d.Vec3{X: float32(fr[0]), Y: float32(yFB), Z: float32(fr[1])}
-		q2 := math3d.Vec3{X: float32(br[0]), Y: float32(yRB), Z: float32(br[1])}
-		q3 := math3d.Vec3{X: float32(bl[0]), Y: float32(yRA), Z: float32(bl[1])}
-		mdgotAddQuad(sm, q3, q2, q1, q0,
-			math3d.Vec2{X: u0, Y: 1}, math3d.Vec2{X: u1, Y: 1},
-			math3d.Vec2{X: u1, Y: 0}, math3d.Vec2{X: u0, Y: 0})
-
-		// Front and rear thickness edge caps.
-		mdgotAddQuad(sm, q0, q1, p1, p0,
-			math3d.Vec2{X: u0, Y: 0}, math3d.Vec2{X: u1, Y: 0},
-			math3d.Vec2{X: u1, Y: 0.1}, math3d.Vec2{X: u0, Y: 0.1})
-		mdgotAddQuad(sm, q2, q3, p3, p2,
-			math3d.Vec2{X: u1, Y: 0}, math3d.Vec2{X: u0, Y: 0},
-			math3d.Vec2{X: u0, Y: 0.1}, math3d.Vec2{X: u1, Y: 0.1})
-	}
-}
-
-func mdgotBuildParkGear(b *mdgotBuckets, opts mdgotOptions, rng *mdgotRNG, padH, rearZ, frontZ, benchSeatY, benchZ float64) {
-	hw := opts.Width * 0.5
-
-	// A. Team Canvas Equipment Duffel Bag resting on the concrete pad near the left-front corner.
-	bagX := -hw + 0.55
-	bagZ := frontZ - 0.36
-	if bagZ < benchZ+0.36 {
-		bagZ = benchZ + 0.36
-	}
-	bagYaw := 0.18 + rng.rangeF64(-0.12, 0.12)
-	// Main cylindrical-boxy duffel body + end pockets.
-	mdgotAddRotBox(b.accent, bagX, padH+0.16, bagZ, 0.72, 0.30, 0.34, 0, bagYaw, 0)
-	mdgotAddRotBox(b.accent, bagX-math.Cos(bagYaw)*0.38, padH+0.15, bagZ+math.Sin(bagYaw)*0.38, 0.08, 0.26, 0.30, 0, bagYaw, 0)
-	mdgotAddRotBox(b.accent, bagX+math.Cos(bagYaw)*0.38, padH+0.15, bagZ-math.Sin(bagYaw)*0.38, 0.08, 0.26, 0.30, 0, bagYaw, 0)
-	// Zipper strip & carry straps.
-	mdgotAddRotBox(b.gear, bagX, padH+0.315, bagZ, 0.64, 0.016, 0.04, 0, bagYaw, 0)
-	mdgotAddRotBox(b.seat, bagX, padH+0.33, bagZ+0.09, 0.24, 0.02, 0.025, 0, bagYaw, 0)
-	mdgotAddRotBox(b.seat, bagX, padH+0.33, bagZ-0.09, 0.24, 0.02, 0.025, 0, bagYaw, 0)
-
-	// B. Fence-hooked steel bat rack & stacked softball bats leaning on the front chain-link wing.
-	rackStartX := -hw + 0.35
-	rackSpan := math.Min(0.85, opts.Width*0.24)
-	rackY := padH + 0.92
-	mdgotAddBox(b.metal, rackStartX+rackSpan*0.5, rackY, frontZ-0.06, rackSpan, 0.04, 0.09)
-	batCount := 5
-	for i := 0; i < batCount; i++ {
-		bx := rackStartX + 0.07 + (rackSpan-0.14)*float64(i)/float64(batCount-1)
-		lean := rng.rangeF64(-0.03, 0.03)
-		// Hanging bat from knob at rackY down toward pad.
-		mdgotAddBaseballBat(b, [3]float64{bx, rackY, frontZ - 0.08}, [3]float64{bx + lean, rackY - 0.82, frontZ - 0.11})
-	}
-	// Two extra bats leaning against the right side fence.
-	for i := 0; i < 2; i++ {
-		bz := rearZ + 0.55 + float64(i)*0.22
-		mdgotAddBaseballBat(b,
-			[3]float64{hw - 0.24, padH + 0.02, bz},
-			[3]float64{hw - 0.09, padH + 0.85, bz + rng.rangeF64(-0.05, 0.05)})
-	}
-
-	// C. Community Water Jug resting on the right end of the aluminum bench.
-	jugX := hw - 0.55
-	jugBaseY := benchSeatY + 0.02
-	mdgotAddCylinderY(b.accent, jugX, jugBaseY, benchZ, 0.14, 0.145, 0.34, 14)
-	mdgotAddCylinderY(b.gear, jugX, jugBaseY+0.34, benchZ, 0.148, 0.142, 0.05, 14)
-	mdgotAddBox(b.gear, jugX, jugBaseY+0.07, benchZ+0.15, 0.035, 0.04, 0.05)
-
-	// D. Three optic-yellow softballs resting near the equipment bag.
-	for i := 0; i < 3; i++ {
-		sx := bagX + 0.48 + float64(i)*0.11 + rng.rangeF64(-0.02, 0.02)
-		sz := bagZ - 0.08 + float64(i%2)*0.12 + rng.rangeF64(-0.02, 0.02)
-		mdgotAddHemisphere(b.gear, sx, padH+0.048, sz, 0.048, 0.048, 0.048, 4, 8, true)
-	}
 }
 
 // -----------------------------------------------------------------------------
