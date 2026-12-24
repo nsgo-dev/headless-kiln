@@ -42,6 +42,7 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexTerrazzoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexTerrazzoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim)
 	fs.StringVar(&styleStr, "style", string(mediatexthatch.DefaultTexTerrazzoStyle), "terrazzo `style` ("+strings.Join(mediatexthatch.ListTexTerrazzoStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexTerrazzoMode), "primary output `mode` ("+strings.Join(mediatexthatch.ListTexTerrazzoModes(), ", ")+")")
 	fs.Float64Var(&density, "density", mediatexthatch.DefaultTexTerrazzoDensity, fmt.Sprintf("stone chip scatter `density` multiplier (%g..%g)", mediatexthatch.MinTexTerrazzoDensity, mediatexthatch.MaxTexTerrazzoDensity))
@@ -56,6 +57,9 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex terrazzo takes no positional arguments, got %d", len(args))
 		}

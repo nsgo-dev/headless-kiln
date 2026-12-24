@@ -41,6 +41,7 @@ func tdotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexDotsWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexDotsDim, mediatexfoam.MaxTexDotsDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexDotsHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexDotsDim, mediatexfoam.MaxTexDotsDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexDotsDim, mediatexfoam.MaxTexDotsDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatexfoam.DefaultTexDotsPattern), "dot `pattern` ("+strings.Join(mediatexfoam.ListTexDotsPatterns(), ", ")+")")
 	fs.IntVar(&cols, "cols", mediatexfoam.DefaultTexDotsCols, fmt.Sprintf("dot grid `columns` across the tile (%d..%d)", mediatexfoam.MinTexDotsGrid, mediatexfoam.MaxTexDotsGrid))
 	fs.IntVar(&rows, "rows", mediatexfoam.DefaultTexDotsRows, fmt.Sprintf("dot grid `rows` across the tile (%d..%d; odd counts round up to even for hex-stagger)", mediatexfoam.MinTexDotsGrid, mediatexfoam.MaxTexDotsGrid))
@@ -55,6 +56,9 @@ func tdotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex dots takes no positional arguments, got %d", len(args))
 		}

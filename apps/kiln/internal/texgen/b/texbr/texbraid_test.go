@@ -221,12 +221,12 @@ func TestTexBraidDeterminismAndModes(t *testing.T) {
 		t.Fatal("different seeds produced identical PNG bytes")
 	}
 
-	// Verify -size with explicit -width override and non-albedo primary modes.
+	// Verify -size WxH and non-albedo primary modes.
 	for _, mode := range []string{"normal", "roughness", "metallic", "height", "ao"} {
 		outM := filepath.Join(dir, "mode_"+mode+".png")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "tex", "braid", "-style", "wire", "-mode", mode, "-size", "32", "-width", "48", "-o", outM,
+			"gen", "tex", "braid", "-style", "wire", "-mode", mode, "-size", "48x32", "-o", outM,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("gen tex braid mode=%s failed: %d %s", mode, code, stderr.String())
 		}
@@ -247,6 +247,7 @@ func TestTexBraidUsageErrors(t *testing.T) {
 		{"gen", "tex", "braid", "-style", "unknown", "-o", out},
 		{"gen", "tex", "braid", "-mode", "unknown", "-o", out},
 		{"gen", "tex", "braid", "-size", "8", "-o", out},
+		{"gen", "tex", "braid", "-size", "32", "-width", "48", "-o", out},
 		{"gen", "tex", "braid", "-size", "4096", "-o", out},
 		{"gen", "tex", "braid", "-width", "8", "-o", out},
 		{"gen", "tex", "braid", "-height", "4096", "-o", out},

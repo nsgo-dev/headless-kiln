@@ -24,7 +24,6 @@ type tmagResult struct {
 func tmagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		modeStr    string
-		size       int
 		width      int
 		height     int
 		scale      int
@@ -39,9 +38,9 @@ func tmagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexMagicMode), "output `mode` ("+strings.Join(mediatexmagic.ListTexMagicModes(), ", ")+")")
-	fs.IntVar(&size, "size", mediatexmagic.DefaultTexMagicSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim))
+	fs.IntVar(&width, "width", mediatexmagic.DefaultTexMagicSize, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim))
+	fs.IntVar(&height, "height", mediatexmagic.DefaultTexMagicSize, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim)
 	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexMagicScale, fmt.Sprintf("integer periodic torus `frequency` (%d..%d)", mediatexmagic.MinTexMagicScale, mediatexmagic.MaxTexMagicScale))
 	fs.IntVar(&depth, "depth", mediatexmagic.DefaultTexMagicDepth, fmt.Sprintf("trigonometric cascade `depth` (%d..%d)", mediatexmagic.MinTexMagicDepth, mediatexmagic.MaxTexMagicDepth))
 	fs.Float64Var(&distortion, "distortion", mediatexmagic.DefaultTexMagicDistortion, fmt.Sprintf("trigonometric cascade `distortion` (%g..%g)", mediatexmagic.MinTexMagicDistortion, mediatexmagic.MaxTexMagicDistortion))
@@ -53,6 +52,9 @@ func tmagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex magic takes no positional arguments, got %d", len(args))
 		}
@@ -64,32 +66,13 @@ func tmagDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-mode: %v", err)
 		}
 
-		widthSet, heightSet := false, false
-		fs.Visit(func(f *flag.Flag) {
-			switch f.Name {
-			case "width":
-				widthSet = true
-			case "height":
-				heightSet = true
-			}
-		})
-		if err := tmagCheckIntRange("size", size, mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim); err != nil {
+		if err := tmagCheckIntRange("width", width, mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim); err != nil {
 			return err
 		}
-		w := size
-		if widthSet {
-			if err := tmagCheckIntRange("width", width, mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim); err != nil {
-				return err
-			}
-			w = width
+		if err := tmagCheckIntRange("height", height, mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim); err != nil {
+			return err
 		}
-		h := size
-		if heightSet {
-			if err := tmagCheckIntRange("height", height, mediatexmagic.MinTexMagicDim, mediatexmagic.MaxTexMagicDim); err != nil {
-				return err
-			}
-			h = height
-		}
+		w, h := width, height
 		if err := tmagCheckIntRange("scale", scale, mediatexmagic.MinTexMagicScale, mediatexmagic.MaxTexMagicScale); err != nil {
 			return err
 		}

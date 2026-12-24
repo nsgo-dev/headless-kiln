@@ -37,6 +37,7 @@ func tbarkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexBarkWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexBarkDim, mediaexr.MaxTexBarkDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexBarkHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexBarkDim, mediaexr.MaxTexBarkDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexBarkDim, mediaexr.MaxTexBarkDim)
 	fs.StringVar(&speciesStr, "species", string(mediaexr.DefaultTexBarkSpecies), "tree bark `species` ("+strings.Join(mediaexr.ListTexBarkSpecies(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediaexr.DefaultTexBarkScale, fmt.Sprintf("integer periodic base `frequency` for seamless tiling (%d..%d)", mediaexr.MinTexBarkScale, mediaexr.MaxTexBarkScale))
 	fs.Float64Var(&depth, "depth", mediaexr.DefaultTexBarkDepth, fmt.Sprintf("furrow and fissure `depth` contrast (%g..%g)", mediaexr.MinTexBarkDepth, mediaexr.MaxTexBarkDepth))
@@ -47,6 +48,9 @@ func tbarkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex bark takes no positional arguments, got %d", len(args))
 		}

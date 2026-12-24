@@ -38,6 +38,7 @@ func tgemDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGemWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGemDim, mediatexheight2normal.MaxTexGemDim))
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGemHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGemDim, mediatexheight2normal.MaxTexGemDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGemDim, mediatexheight2normal.MaxTexGemDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGemMode), "crystal synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexGemModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexGemPreset), "gemstone palette `preset` ("+strings.Join(mediatexheight2normal.ListTexGemPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGemScale, fmt.Sprintf("integer periodic crystal facet `frequency` for seamless tiling (%d..%d)", mediatexheight2normal.MinTexGemScale, mediatexheight2normal.MaxTexGemScale))
@@ -49,6 +50,9 @@ func tgemDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex gem takes no positional arguments, got %d", len(args))
 		}

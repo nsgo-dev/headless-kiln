@@ -33,7 +33,6 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		dither       bool
 		invert       bool
 		alphaFromFac bool
-		size         int
 		width        int
 		height       int
 		out          string
@@ -50,13 +49,16 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&repeatStr, "repeat", string(mediatexheight2normal.DefaultTexGradientRepeat), "coordinate wrap `mode` ("+strings.Join(mediatexheight2normal.ListTexGradientRepeatModes(), ", ")+")")
 	fs.BoolVar(&invert, "invert", false, "invert gradient factor (1 - fac)")
 	fs.BoolVar(&alphaFromFac, "alpha-from-fac", false, "write gradient factor into the alpha channel for transparent particle masks")
-	fs.IntVar(&size, "size", mediatexheight2normal.DefaultTexGradientSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim))
+	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGradientSize, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim))
+	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGradientSize, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim)
 	fs.StringVar(&out, "o", "", "output gradient PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex gradient takes no positional arguments, got %d", len(args))
 		}
@@ -72,32 +74,13 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-repeat: %v", err)
 		}
 
-		widthSet, heightSet := false, false
-		fs.Visit(func(f *flag.Flag) {
-			switch f.Name {
-			case "width":
-				widthSet = true
-			case "height":
-				heightSet = true
-			}
-		})
-		if err := tgradCheckIntRange("size", size, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim); err != nil {
+		if err := tgradCheckIntRange("width", width, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim); err != nil {
 			return err
 		}
-		w := size
-		if widthSet {
-			if err := tgradCheckIntRange("width", width, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim); err != nil {
-				return err
-			}
-			w = width
+		if err := tgradCheckIntRange("height", height, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim); err != nil {
+			return err
 		}
-		h := size
-		if heightSet {
-			if err := tgradCheckIntRange("height", height, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim); err != nil {
-				return err
-			}
-			h = height
-		}
+		w, h := width, height
 		if math.IsNaN(angle) || math.IsInf(angle, 0) {
 			return clikit.Usagef("-angle must be finite, got %v", angle)
 		}

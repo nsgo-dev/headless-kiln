@@ -40,6 +40,7 @@ func tnonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexNeonWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexNeonDim, mediatexnormal2height.MaxTexNeonDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexNeonHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexNeonDim, mediatexnormal2height.MaxTexNeonDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexNeonDim, mediatexnormal2height.MaxTexNeonDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexNeonMode), "neon sign `mode` ("+strings.Join(mediatexnormal2height.ListTexNeonModes(), ", ")+")")
 	fs.StringVar(&paletteStr, "palette", string(mediatexnormal2height.DefaultTexNeonPalette), "dual-color neon `palette` ("+strings.Join(mediatexnormal2height.ListTexNeonPalettes(), ", ")+")")
 	fs.Float64Var(&tubeWidth, "tube-width", mediatexnormal2height.DefaultTexNeonTubeWidth, fmt.Sprintf("neon glass tube core width in `pixels` (%g..%g)", mediatexnormal2height.MinTexNeonTubeWidth, mediatexnormal2height.MaxTexNeonTubeWidth))
@@ -53,6 +54,9 @@ func tnonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex neon takes no positional arguments, got %d", len(args))
 		}

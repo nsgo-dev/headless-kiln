@@ -40,6 +40,7 @@ func tltnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLightningWidth, fmt.Sprintf("output sprite `width` in pixels (%d..%d)", mediatexmagic.MinTexLightningDim, mediatexmagic.MaxTexLightningDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLightningHeight, fmt.Sprintf("output sprite `height` in pixels (%d..%d)", mediatexmagic.MinTexLightningDim, mediatexmagic.MaxTexLightningDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexLightningDim, mediatexmagic.MaxTexLightningDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexLightningMode), "lightning VFX `mode` ("+strings.Join(mediatexmagic.ListTexLightningModes(), ", ")+")")
 	fs.IntVar(&bolts, "bolts", mediatexmagic.DefaultTexLightningBolts, fmt.Sprintf("number of main discharge `bolts` (%d..%d)", mediatexmagic.MinTexLightningBolts, mediatexmagic.MaxTexLightningBolts))
 	fs.IntVar(&branches, "branches", mediatexmagic.DefaultTexLightningBranches, fmt.Sprintf("number of forked secondary `branches` (%d..%d)", mediatexmagic.MinTexLightningBranches, mediatexmagic.MaxTexLightningBranches))
@@ -53,6 +54,9 @@ func tltnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex lightning takes no positional arguments, got %d", len(args))
 		}

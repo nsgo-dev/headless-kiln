@@ -40,6 +40,7 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&typeStr, "type", string(mediatexsandstone.TexRampLinear), "ramp `type` (linear, radial, angular, diamond, checker or grid)")
 	fs.IntVar(&width, "width", 256, "output width in `pixels` (1..4096)")
 	fs.IntVar(&height, "height", 256, "output height in `pixels` (1..4096)")
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, 1, 4096)
 	fs.StringVar(&stopsSpec, "stops", "", "comma-separated hex color `stops` (#RRGGBB or #RRGGBBAA with optional :pos in 0..1; defaults to #000000,#ffffff)")
 	fs.Float64Var(&angle, "angle", 0.0, "orientation angle in `degrees` for linear and angular ramps")
 	fs.Float64Var(&gamma, "gamma", 1.0, "falloff curve `exponent` (0.1..8.0)")
@@ -51,6 +52,9 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex ramp takes no positional arguments, got %d", len(args))
 		}

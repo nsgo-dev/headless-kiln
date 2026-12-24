@@ -26,7 +26,6 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		featureStr string
 		metricStr  string
 		exponent   float64
-		size       int
 		width      int
 		height     int
 		scale      int
@@ -45,9 +44,9 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&featureStr, "feature", string(mediatexwear.DefaultTexVoronoiFeature), "Voronoi `feature` ("+strings.Join(mediatexwear.ListTexVoronoiFeatures(), ", ")+")")
 	fs.StringVar(&metricStr, "metric", string(mediatexwear.DefaultTexVoronoiMetric), "distance `metric` ("+strings.Join(mediatexwear.ListTexVoronoiMetrics(), ", ")+")")
 	fs.Float64Var(&exponent, "exponent", mediatexwear.DefaultTexVoronoiExponent, fmt.Sprintf("Minkowski distance `exponent` (%g..%g)", mediatexwear.MinTexVoronoiExponent, mediatexwear.MaxTexVoronoiExponent))
-	fs.IntVar(&size, "size", mediatexwear.DefaultTexVoronoiSize, fmt.Sprintf("square texture `pixels` (%d..%d) when -width or -height is unset", mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("output texture `width` in pixels (%d..%d; defaults to -size)", mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("output texture `height` in pixels (%d..%d; defaults to -size)", mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim))
+	fs.IntVar(&width, "width", mediatexwear.DefaultTexVoronoiSize, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim))
+	fs.IntVar(&height, "height", mediatexwear.DefaultTexVoronoiSize, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim)
 	fs.IntVar(&scale, "scale", mediatexwear.DefaultTexVoronoiScale, fmt.Sprintf("integer periodic cell grid `frequency` (%d..%d)", mediatexwear.MinTexVoronoiScale, mediatexwear.MaxTexVoronoiScale))
 	fs.Float64Var(&randomness, "randomness", mediatexwear.DefaultTexVoronoiRandomness, fmt.Sprintf("cell point jitter `amount` (%g..%g)", mediatexwear.MinTexVoronoiRandomness, mediatexwear.MaxTexVoronoiRandomness))
 	fs.Float64Var(&smoothness, "smoothness", mediatexwear.DefaultTexVoronoiSmoothness, fmt.Sprintf("polynomial smoothing `radius` for smooth-f1 (%g..%g)", mediatexwear.MinTexVoronoiSmoothness, mediatexwear.MaxTexVoronoiSmoothness))
@@ -61,6 +60,9 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex voronoi takes no positional arguments, got %d", len(args))
 		}
@@ -76,32 +78,13 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-metric: %v", err)
 		}
 
-		widthSet, heightSet := false, false
-		fs.Visit(func(f *flag.Flag) {
-			switch f.Name {
-			case "width":
-				widthSet = true
-			case "height":
-				heightSet = true
-			}
-		})
-		if err := tvorCheckIntRange("size", size, mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim); err != nil {
+		if err := tvorCheckIntRange("width", width, mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim); err != nil {
 			return err
 		}
-		w := size
-		if widthSet {
-			if err := tvorCheckIntRange("width", width, mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim); err != nil {
-				return err
-			}
-			w = width
+		if err := tvorCheckIntRange("height", height, mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim); err != nil {
+			return err
 		}
-		h := size
-		if heightSet {
-			if err := tvorCheckIntRange("height", height, mediatexwear.MinTexVoronoiDim, mediatexwear.MaxTexVoronoiDim); err != nil {
-				return err
-			}
-			h = height
-		}
+		w, h := width, height
 		if err := tvorCheckIntRange("scale", scale, mediatexwear.MinTexVoronoiScale, mediatexwear.MaxTexVoronoiScale); err != nil {
 			return err
 		}

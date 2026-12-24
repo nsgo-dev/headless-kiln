@@ -48,6 +48,7 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCobblestoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCobblestoneDim, mediaexr.MaxTexCobblestoneDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCobblestoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCobblestoneDim, mediaexr.MaxTexCobblestoneDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCobblestoneDim, mediaexr.MaxTexCobblestoneDim)
 	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexCobblestonePattern), "paving `pattern` ("+strings.Join(mediaexr.ListTexCobblestonePatterns(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCobblestoneMode), "primary output `mode` ("+strings.Join(mediaexr.ListTexCobblestoneModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCobblestoneScale, fmt.Sprintf("tile cell grid `count` for seamless tiling (%d..%d)", mediaexr.MinTexCobblestoneScale, mediaexr.MaxTexCobblestoneScale))
@@ -67,6 +68,9 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	tcblsDefinePreset(fs, &preset, &heightMap)
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex cobblestone takes no positional arguments, got %d", len(args))
 		}

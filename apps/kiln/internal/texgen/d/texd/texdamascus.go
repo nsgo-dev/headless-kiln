@@ -105,7 +105,6 @@ type txdmsResult struct {
 
 func txdmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
-		size         int
 		width        int
 		height       int
 		styleStr     string
@@ -125,9 +124,9 @@ func txdmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.IntVar(&size, "size", txdmsDefaultDim, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", txdmsMinDim, txdmsMaxDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("optional output texture `width` in pixels (%d..%d; overrides -size)", txdmsMinDim, txdmsMaxDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("optional output texture `height` in pixels (%d..%d; overrides -size)", txdmsMinDim, txdmsMaxDim))
+	fs.IntVar(&width, "width", txdmsDefaultDim, fmt.Sprintf("output texture `width` in pixels (%d..%d)", txdmsMinDim, txdmsMaxDim))
+	fs.IntVar(&height, "height", txdmsDefaultDim, fmt.Sprintf("output texture `height` in pixels (%d..%d)", txdmsMinDim, txdmsMaxDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, txdmsMinDim, txdmsMaxDim)
 	fs.StringVar(&styleStr, "style", txdmsStyleSteel, "folded-metal `style` (steel, mokume, valyrian)")
 	fs.StringVar(&modeStr, "mode", txdmsModeAlbedo, "primary output PBR channel `mode` (albedo, normal, roughness, metallic, height, ao)")
 	fs.IntVar(&layers, "layers", txdmsDefaultLayers, fmt.Sprintf("folded billet lamination band `count` (%d..%d)", txdmsMinLayers, txdmsMaxLayers))
@@ -145,6 +144,9 @@ func txdmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex damascus takes no positional arguments, got %d", len(args))
 		}
@@ -161,23 +163,13 @@ func txdmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-mode: %v", err)
 		}
 
-		if err := txdmsCheckIntRange("size", size, txdmsMinDim, txdmsMaxDim); err != nil {
+		if err := txdmsCheckIntRange("width", width, txdmsMinDim, txdmsMaxDim); err != nil {
 			return err
 		}
-		w := size
-		h := size
-		if width != 0 {
-			if err := txdmsCheckIntRange("width", width, txdmsMinDim, txdmsMaxDim); err != nil {
-				return err
-			}
-			w = width
+		if err := txdmsCheckIntRange("height", height, txdmsMinDim, txdmsMaxDim); err != nil {
+			return err
 		}
-		if height != 0 {
-			if err := txdmsCheckIntRange("height", height, txdmsMinDim, txdmsMaxDim); err != nil {
-				return err
-			}
-			h = height
-		}
+		w, h := width, height
 		if err := txdmsCheckIntRange("layers", layers, txdmsMinLayers, txdmsMaxLayers); err != nil {
 			return err
 		}

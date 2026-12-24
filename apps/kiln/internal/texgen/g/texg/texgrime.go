@@ -42,6 +42,7 @@ func tgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output grime mask or composited PNG `file` (required)")
 	fs.IntVar(&width, "width", defaults.Width, "output mask `width` in pixels when -in is not given (1..4096)")
 	fs.IntVar(&height, "height", defaults.Height, "output mask `height` in pixels when -in is not given (1..4096)")
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, 1, 4096)
 	fs.StringVar(&style, "style", defaults.Style, "grime weathering `style` (streaks, ground, splatter or soot)")
 	fs.Float64Var(&amount, "amount", defaults.Amount, "grime coverage and intensity `amount` (0..1)")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "procedural pattern frequency `scale` (>0)")
@@ -52,6 +53,9 @@ func tgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex grime takes no positional arguments, got %d", len(args))
 		}

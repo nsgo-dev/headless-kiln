@@ -48,6 +48,7 @@ func tthcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion map PNG `file`")
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexThatchWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexThatchDim, mediatexthatch.MaxTexThatchDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexThatchHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexThatchDim, mediatexthatch.MaxTexThatchDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexThatchDim, mediatexthatch.MaxTexThatchDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexThatchPreset), "thatch material `preset` ("+strings.Join(mediatexthatch.ListTexThatchPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexThatchMode), "primary output PBR channel `mode` ("+strings.Join(mediatexthatch.ListTexThatchModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexthatch.DefaultTexThatchScale, fmt.Sprintf("tiling pattern `scale` multiplier (%g..%g)", mediatexthatch.MinTexThatchScale, mediatexthatch.MaxTexThatchScale))
@@ -59,6 +60,9 @@ func tthcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex thatch takes no positional arguments, got %d", len(args))
 		}

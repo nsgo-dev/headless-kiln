@@ -41,6 +41,7 @@ func tsndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexSandstoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexsandstone.MinTexSandstoneDim, mediatexsandstone.MaxTexSandstoneDim))
 	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexSandstoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexSandstoneDim, mediatexsandstone.MaxTexSandstoneDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexsandstone.MinTexSandstoneDim, mediatexsandstone.MaxTexSandstoneDim)
 	fs.StringVar(&styleStr, "style", string(mediatexsandstone.DefaultTexSandstoneStyle), "sandstone geological `style` ("+strings.Join(mediatexsandstone.ListTexSandstoneStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexSandstoneMode), "primary output PBR channel `mode` ("+strings.Join(mediatexsandstone.ListTexSandstoneModes(), ", ")+")")
 	fs.IntVar(&strata, "strata", mediatexsandstone.DefaultTexSandstoneStrata, fmt.Sprintf("horizontal sedimentary layer frequency `count` (%d..%d)", mediatexsandstone.MinTexSandstoneStrata, mediatexsandstone.MaxTexSandstoneStrata))
@@ -55,6 +56,9 @@ func tsndsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex sandstone takes no positional arguments, got %d", len(args))
 		}

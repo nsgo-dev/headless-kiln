@@ -39,6 +39,7 @@ func trstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexRustWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexsandstone.MinTexRustDim, mediatexsandstone.MaxTexRustDim))
 	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexRustHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexRustDim, mediatexsandstone.MaxTexRustDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexsandstone.MinTexRustDim, mediatexsandstone.MaxTexRustDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexRustMode), "corrosion synthesis `mode` ("+strings.Join(mediatexsandstone.ListTexRustModes(), ", ")+")")
 	fs.Float64Var(&coverage, "coverage", mediatexsandstone.DefaultTexRustCoverage, fmt.Sprintf("rust or corrosion `coverage` fraction (%g..%g)", mediatexsandstone.MinTexRustCoverage, mediatexsandstone.MaxTexRustCoverage))
 	fs.IntVar(&scale, "scale", mediatexsandstone.DefaultTexRustScale, fmt.Sprintf("base integer periodic `frequency` for seamless tiling (%d..%d)", mediatexsandstone.MinTexRustScale, mediatexsandstone.MaxTexRustScale))
@@ -51,6 +52,9 @@ func trstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex rust takes no positional arguments, got %d", len(args))
 		}

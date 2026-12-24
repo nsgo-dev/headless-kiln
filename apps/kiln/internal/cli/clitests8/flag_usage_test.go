@@ -182,6 +182,34 @@ func TestWidthPointsAtWxHSize(t *testing.T) {
 	}
 }
 
+// TestTextureGeneratorSizeFlag holds every texture generator that takes -width and -height to the same -size N|WxH, and to one answer when both are given: a usage error, never one side quietly winning.
+func TestTextureGeneratorSizeFlag(t *testing.T) {
+	for _, g := range cligen.Catalog {
+		if g.Family != "tex" {
+			continue
+		}
+		c := g.Named()
+		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		if fs.Lookup("width") == nil {
+			continue
+		}
+		size := fs.Lookup("size")
+		if size == nil {
+			t.Errorf("kiln %s takes -width but not -size", c.Name)
+			continue
+		}
+		if name, _ := flag.UnquoteUsage(size); name != "N|WxH" {
+			t.Errorf("kiln %s -size takes %q, want N|WxH", c.Name, name)
+		}
+		code, _, stderr := clitest1.RunCapture(t, "gen", "tex", g.Kind, "-size", "64", "-width", "32")
+		if code != clicore.ExitUsage || !strings.Contains(stderr, "give -size or -width and -height, not both") {
+			t.Errorf("kiln %s -size 64 -width 32: exit %d, stderr %q; want a usage error", c.Name, code, stderr)
+		}
+	}
+}
+
 // TestRenamedFlagsAreUsed holds clikit.RenamedFlags and CommandRenamedFlags to the commands: every new name is a flag of some command, or of the command named, and no command defines both a flag's old and new names.
 func TestRenamedFlagsAreUsed(t *testing.T) {
 	cmds := cliassetgraph.Commands[:len(cliassetgraph.Commands):len(cliassetgraph.Commands)]

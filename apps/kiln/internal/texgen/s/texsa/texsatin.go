@@ -43,6 +43,7 @@ func tsatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediasprite.DefaultTexSatinWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediasprite.MinTexSatinDim, mediasprite.MaxTexSatinDim))
 	fs.IntVar(&height, "height", mediasprite.DefaultTexSatinHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediasprite.MinTexSatinDim, mediasprite.MaxTexSatinDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediasprite.MinTexSatinDim, mediasprite.MaxTexSatinDim)
 	fs.StringVar(&presetStr, "preset", string(mediasprite.DefaultTexSatinPreset), "silk satin material `preset` ("+strings.Join(mediasprite.ListTexSatinPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediasprite.DefaultTexSatinMode), "primary output PBR channel `mode` ("+strings.Join(mediasprite.ListTexSatinModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediasprite.DefaultTexSatinScale, fmt.Sprintf("drape and motif tiling `scale` multiplier (%g..%g)", mediasprite.MinTexSatinScale, mediasprite.MaxTexSatinScale))
@@ -59,6 +60,9 @@ func tsatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex satin takes no positional arguments, got %d", len(args))
 		}

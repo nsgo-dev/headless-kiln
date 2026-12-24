@@ -39,6 +39,7 @@ func ticeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexIceWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexIceHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim)
 	fs.StringVar(&modeStr, "style", string(mediatexmagic.DefaultTexIceMode), "ice `style` ("+strings.Join(mediatexmagic.ListTexIceModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexIceScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", mediatexmagic.MinTexIceScale, mediatexmagic.MaxTexIceScale))
 	fs.Float64Var(&cracks, "cracks", mediatexmagic.DefaultTexIceCracks, fmt.Sprintf("fracture and fissure `density` (%g..%g)", mediatexmagic.MinTexIceCracks, mediatexmagic.MaxTexIceCracks))
@@ -51,6 +52,9 @@ func ticeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex ice takes no positional arguments, got %d", len(args))
 		}

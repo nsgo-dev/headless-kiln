@@ -43,6 +43,7 @@ func tpsyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPaisleyWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPaisleyDim, mediatexpixelscale.MaxTexPaisleyDim))
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPaisleyHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPaisleyDim, mediatexpixelscale.MaxTexPaisleyDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexpixelscale.MinTexPaisleyDim, mediatexpixelscale.MaxTexPaisleyDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexpixelscale.DefaultTexPaisleyPreset), "paisley textile `preset` ("+strings.Join(mediatexpixelscale.ListTexPaisleyPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexpixelscale.DefaultTexPaisleyMode), "primary output PBR channel `mode` ("+strings.Join(mediatexpixelscale.ListTexPaisleyModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexpixelscale.DefaultTexPaisleyScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", mediatexpixelscale.MinTexPaisleyScale, mediatexpixelscale.MaxTexPaisleyScale))
@@ -59,6 +60,9 @@ func tpsyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex paisley takes no positional arguments, got %d", len(args))
 		}

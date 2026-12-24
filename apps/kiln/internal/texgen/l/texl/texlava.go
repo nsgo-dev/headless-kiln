@@ -39,6 +39,7 @@ func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLavaWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLavaHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim)
 	fs.StringVar(&modeStr, "style", string(mediatexmagic.DefaultTexLavaMode), "lava `style` ("+strings.Join(mediatexmagic.ListTexLavaModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexLavaScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", mediatexmagic.MinTexLavaScale, mediatexmagic.MaxTexLavaScale))
 	fs.Float64Var(&heat, "heat", mediatexmagic.DefaultTexLavaHeat, fmt.Sprintf("molten glow fraction and blackbody temperature `intensity` (%g..%g)", mediatexmagic.MinTexLavaHeat, mediatexmagic.MaxTexLavaHeat))
@@ -51,6 +52,9 @@ func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex lava takes no positional arguments, got %d", len(args))
 		}

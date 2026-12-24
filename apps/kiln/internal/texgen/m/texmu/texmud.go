@@ -39,6 +39,7 @@ func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMudWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMudDim, mediatexnormal2height.MaxTexMudDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMudHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMudDim, mediatexnormal2height.MaxTexMudDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexMudDim, mediatexnormal2height.MaxTexMudDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexMudMode), "mud terrain synthesis `mode` ("+strings.Join(mediatexnormal2height.ListTexMudModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexnormal2height.DefaultTexMudPreset), "soil color `preset` ("+strings.Join(mediatexnormal2height.ListTexMudPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexnormal2height.DefaultTexMudScale, fmt.Sprintf("integer periodic lump or rut `frequency` for seamless tiling (%d..%d)", mediatexnormal2height.MinTexMudScale, mediatexnormal2height.MaxTexMudScale))
@@ -51,6 +52,9 @@ func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex mud takes no positional arguments, got %d", len(args))
 		}

@@ -41,6 +41,7 @@ func tcrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCarbonWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCarbonDim, mediaexr.MaxTexCarbonDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCarbonHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCarbonDim, mediaexr.MaxTexCarbonDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCarbonDim, mediaexr.MaxTexCarbonDim)
 	fs.StringVar(&styleStr, "style", string(mediaexr.DefaultTexCarbonStyle), "carbon composite `style` ("+strings.Join(mediaexr.ListTexCarbonStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCarbonMode), "primary output PBR `mode` ("+strings.Join(mediaexr.ListTexCarbonModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCarbonScale, fmt.Sprintf("weave or flake repeat `scale` (%d..%d)", mediaexr.MinTexCarbonScale, mediaexr.MaxTexCarbonScale))
@@ -55,6 +56,9 @@ func tcrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex carbon takes no positional arguments, got %d", len(args))
 		}

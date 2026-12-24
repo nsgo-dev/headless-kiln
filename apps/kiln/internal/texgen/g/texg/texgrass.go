@@ -38,6 +38,7 @@ func tgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGrassWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGrassDim, mediatexheight2normal.MaxTexGrassDim))
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGrassHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGrassDim, mediatexheight2normal.MaxTexGrassDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGrassDim, mediatexheight2normal.MaxTexGrassDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGrassMode), "ground foliage synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexGrassModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexGrassPreset), "foliage color palette `preset` ("+strings.Join(mediatexheight2normal.ListTexGrassPresets(), ", ")+")")
 	fs.Float64Var(&density, "density", mediatexheight2normal.DefaultTexGrassDensity, fmt.Sprintf("blade, leaf, or clump coverage `density` (%g..%g)", mediatexheight2normal.MinTexGrassDensity, mediatexheight2normal.MaxTexGrassDensity))
@@ -49,6 +50,9 @@ func tgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex grass takes no positional arguments, got %d", len(args))
 		}

@@ -37,6 +37,7 @@ func tknrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexKnurlWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexKnurlDim, mediatexmagic.MaxTexKnurlDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexKnurlHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexKnurlDim, mediatexmagic.MaxTexKnurlDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexKnurlDim, mediatexmagic.MaxTexKnurlDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatexmagic.DefaultTexKnurlPattern), "knurl/grip surface `pattern` ("+strings.Join(mediatexmagic.ListTexKnurlPatterns(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexKnurlPreset), "material color `preset` ("+strings.Join(mediatexmagic.ListTexKnurlPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexKnurlScale, fmt.Sprintf("integer tile repeat `count` across the texture (%d..%d)", mediatexmagic.MinTexKnurlScale, mediatexmagic.MaxTexKnurlScale))
@@ -47,6 +48,9 @@ func tknrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex knurl takes no positional arguments, got %d", len(args))
 		}

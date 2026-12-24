@@ -41,6 +41,7 @@ func tgrdGridDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim))
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGridMode), "pattern `mode` ("+strings.Join(mediatexheight2normal.ListTexGridModes(), ", ")+")")
 	fs.IntVar(&cells, "cells", mediatexheight2normal.DefaultTexGridCells, fmt.Sprintf("major cell or polar ring `count` (%d..%d)", mediatexheight2normal.MinTexGridCells, mediatexheight2normal.MaxTexGridCells))
 	fs.IntVar(&subdivisions, "subdiv", mediatexheight2normal.DefaultTexGridSubdivisions, fmt.Sprintf("minor subdivisions per major cell or polar spoke `multiplier` (%d..%d)", mediatexheight2normal.MinTexGridSubdivisions, mediatexheight2normal.MaxTexGridSubdivisions))
@@ -55,6 +56,9 @@ func tgrdGridDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex grid takes no positional arguments, got %d", len(args))
 		}

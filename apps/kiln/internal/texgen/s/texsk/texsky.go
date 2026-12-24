@@ -39,6 +39,7 @@ func tskyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSkyWidth, fmt.Sprintf("output skybox `width` in pixels (%d..%d)", mediatexspecaa.MinTexSkyDim, mediatexspecaa.MaxTexSkyDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSkyHeight, fmt.Sprintf("output skybox `height` in pixels (%d..%d)", mediatexspecaa.MinTexSkyDim, mediatexspecaa.MaxTexSkyDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSkyDim, mediatexspecaa.MaxTexSkyDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexSkyPreset), "sky dome `preset` ("+strings.Join(mediatexspecaa.ListTexSkyPresets(), ", ")+")")
 	fs.Float64Var(&sunElevation, "sun-elevation", 0, fmt.Sprintf("sun elevation `degrees` (%g..%g; defaults per preset)", mediatexspecaa.MinTexSkySunElevation, mediatexspecaa.MaxTexSkySunElevation))
 	fs.Float64Var(&sunAzimuth, "sun-azimuth", mediatexspecaa.DefaultTexSkySunAzimuth, fmt.Sprintf("sun compass heading `degrees` (%g..%g)", mediatexspecaa.MinTexSkySunAzimuth, mediatexspecaa.MaxTexSkySunAzimuth))
@@ -51,6 +52,9 @@ func tskyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex sky takes no positional arguments, got %d", len(args))
 		}

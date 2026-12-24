@@ -39,6 +39,7 @@ func tfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFabricWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexFabricDim, mediatexfoam.MaxTexFabricDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFabricHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFabricDim, mediatexfoam.MaxTexFabricDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexFabricDim, mediatexfoam.MaxTexFabricDim)
 	fs.StringVar(&weaveStr, "weave", string(mediatexfoam.DefaultTexFabricWeave), "fabric `weave` pattern ("+strings.Join(mediatexfoam.ListTexFabricWeaves(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexfoam.DefaultTexFabricPreset), "color palette `preset` ("+strings.Join(mediatexfoam.ListTexFabricPresets(), ", ")+")")
 	fs.IntVar(&threads, "threads", mediatexfoam.DefaultTexFabricThreads, fmt.Sprintf("seamless thread or cell repeat `count` across the tile (%d..%d)", mediatexfoam.MinTexFabricThreads, mediatexfoam.MaxTexFabricThreads))
@@ -51,6 +52,9 @@ func tfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex fabric takes no positional arguments, got %d", len(args))
 		}

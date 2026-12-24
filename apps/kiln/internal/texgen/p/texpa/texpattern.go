@@ -41,6 +41,7 @@ func tpatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&typeStr, "type", string(mediatexpixelscale.DefaultTexPatternType), "geometric pattern `type` ("+strings.Join(mediatexpixelscale.ListTexPatternTypes(), ", ")+")")
 	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPatternWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPatternDim, mediatexpixelscale.MaxTexPatternDim))
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPatternHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPatternDim, mediatexpixelscale.MaxTexPatternDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexpixelscale.MinTexPatternDim, mediatexpixelscale.MaxTexPatternDim)
 	fs.IntVar(&scale, "scale", mediatexpixelscale.DefaultTexPatternScale, fmt.Sprintf("integer periodic repeat `count` (%d..%d)", mediatexpixelscale.MinTexPatternScale, mediatexpixelscale.MaxTexPatternScale))
 	fs.Float64Var(&grout, "grout", mediatexpixelscale.DefaultTexPatternGrout, fmt.Sprintf("mortar or border thickness `fraction` (%g..%g)", mediatexpixelscale.MinTexPatternGrout, mediatexpixelscale.MaxTexPatternGrout))
 	fs.StringVar(&colorA, "color1", mediatexpixelscale.DefaultTexPatternColorA, "primary tile `#RRGGBB` hex color")
@@ -53,6 +54,9 @@ func tpatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex pattern takes no positional arguments, got %d", len(args))
 		}

@@ -43,6 +43,7 @@ func tlceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLaceWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexLaceDim, mediatexmagic.MaxTexLaceDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLaceHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexLaceDim, mediatexmagic.MaxTexLaceDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexLaceDim, mediatexmagic.MaxTexLaceDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexLacePreset), "lace fabric `preset` ("+strings.Join(mediatexmagic.ListTexLacePresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexLaceMode), "primary output PBR channel `mode` ("+strings.Join(mediatexmagic.ListTexLaceModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexmagic.DefaultTexLaceScale, fmt.Sprintf("pattern repeat `scale` (%g..%g)", mediatexmagic.MinTexLaceScale, mediatexmagic.MaxTexLaceScale))
@@ -59,6 +60,9 @@ func tlceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex lace takes no positional arguments, got %d", len(args))
 		}

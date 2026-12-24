@@ -40,6 +40,7 @@ func twodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatrimsheet.DefaultTexWoodWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatrimsheet.MinTexWoodDim, mediatrimsheet.MaxTexWoodDim))
 	fs.IntVar(&height, "height", mediatrimsheet.DefaultTexWoodHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatrimsheet.MinTexWoodDim, mediatrimsheet.MaxTexWoodDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatrimsheet.MinTexWoodDim, mediatrimsheet.MaxTexWoodDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatrimsheet.DefaultTexWoodPattern), "wood layout `pattern` ("+strings.Join(mediatrimsheet.ListTexWoodPatterns(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatrimsheet.DefaultTexWoodPreset), "wood species color `preset` ("+strings.Join(mediatrimsheet.ListTexWoodPresets(), ", ")+")")
 	fs.IntVar(&planksX, "planks-x", mediatrimsheet.DefaultTexWoodPlanksX, fmt.Sprintf("plank `columns` across X for planks and herringbone (%d..%d)", mediatrimsheet.MinTexWoodPlanksX, mediatrimsheet.MaxTexWoodPlanksX))
@@ -53,6 +54,9 @@ func twodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex wood takes no positional arguments, got %d", len(args))
 		}

@@ -129,7 +129,6 @@ type txbrMaps struct {
 
 func txbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
-		size           int
 		width          int
 		height         int
 		styleStr       string
@@ -148,9 +147,9 @@ func txbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 
-	fs.IntVar(&size, "size", txbrDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d; overridden by -width/-height)", txbrMinDim, txbrMaxDim))
 	fs.IntVar(&width, "width", txbrDefaultSize, fmt.Sprintf("output texture `width` in pixels (%d..%d)", txbrMinDim, txbrMaxDim))
 	fs.IntVar(&height, "height", txbrDefaultSize, fmt.Sprintf("output texture `height` in pixels (%d..%d)", txbrMinDim, txbrMaxDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, txbrMinDim, txbrMaxDim)
 	fs.StringVar(&styleStr, "style", string(txbrDefaultStyle), "braid material `style` (rope, wicker, wire)")
 	fs.StringVar(&modeStr, "mode", string(txbrDefaultMode), "primary output PBR channel `mode` (albedo, normal, roughness, metallic, height, ao)")
 	fs.IntVar(&strands, "strands", txbrDefaultStrands, fmt.Sprintf("periodic braid repeat `count` per tile (%d..%d)", txbrMinStrands, txbrMaxStrands))
@@ -167,26 +166,14 @@ func txbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex braid takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex braid requires -o <output.png>")
-		}
-
-		set := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-
-		if set["size"] {
-			if err := txbrCheckIntRange("size", size, txbrMinDim, txbrMaxDim); err != nil {
-				return err
-			}
-			if !set["width"] {
-				width = size
-			}
-			if !set["height"] {
-				height = size
-			}
 		}
 
 		style, err := txbrParseStyle(styleStr)

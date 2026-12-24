@@ -40,6 +40,7 @@ func tstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexStripesWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexStripesDim, mediatexthatch.MaxTexStripesDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexStripesHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexStripesDim, mediatexthatch.MaxTexStripesDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexStripesDim, mediatexthatch.MaxTexStripesDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatexthatch.DefaultTexStripesPattern), "stripe `pattern` ("+strings.Join(mediatexthatch.ListTexStripesPatterns(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexStripesPreset), "color palette `preset` ("+strings.Join(mediatexthatch.ListTexStripesPresets(), ", ")+")")
 	fs.IntVar(&repeat, "repeat", mediatexthatch.DefaultTexStripesRepeat, fmt.Sprintf("integer tile `repeat` count for seamless tiling (%d..%d)", mediatexthatch.MinTexStripesRepeat, mediatexthatch.MaxTexStripesRepeat))
@@ -53,6 +54,9 @@ func tstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex stripes takes no positional arguments, got %d", len(args))
 		}

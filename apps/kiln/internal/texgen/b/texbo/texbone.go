@@ -43,6 +43,7 @@ func tbonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexBoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexBoneDim, mediaexr.MaxTexBoneDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexBoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexBoneDim, mediaexr.MaxTexBoneDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexBoneDim, mediaexr.MaxTexBoneDim)
 	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexBonePreset), "bone material `preset` ("+strings.Join(mediaexr.ListTexBonePresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexBoneMode), "primary output PBR channel `mode` ("+strings.Join(mediaexr.ListTexBoneModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediaexr.DefaultTexBoneScale, fmt.Sprintf("feature tiling `scale` multiplier (%g..%g)", mediaexr.MinTexBoneScale, mediaexr.MaxTexBoneScale))
@@ -59,6 +60,9 @@ func tbonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex bone takes no positional arguments, got %d", len(args))
 		}

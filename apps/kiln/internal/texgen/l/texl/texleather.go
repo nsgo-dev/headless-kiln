@@ -37,6 +37,7 @@ func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLeatherWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexLeatherDim, mediatexmagic.MaxTexLeatherDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLeatherHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexLeatherDim, mediatexmagic.MaxTexLeatherDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexLeatherDim, mediatexmagic.MaxTexLeatherDim)
 	fs.StringVar(&modeStr, "style", string(mediatexmagic.DefaultTexLeatherMode), "leather surface `style` ("+strings.Join(mediatexmagic.ListTexLeatherModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexLeatherPreset), "color palette `preset` ("+strings.Join(mediatexmagic.ListTexLeatherPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexLeatherScale, fmt.Sprintf("periodic cell or panel repeat `scale` across the tile (%d..%d)", mediatexmagic.MinTexLeatherScale, mediatexmagic.MaxTexLeatherScale))
@@ -47,6 +48,9 @@ func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex leather takes no positional arguments, got %d", len(args))
 		}

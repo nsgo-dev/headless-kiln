@@ -37,6 +37,7 @@ func tdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexdelight.DefaultTexDecalWidth, fmt.Sprintf("output decal `width` in pixels (%d..%d)", mediatexdelight.MinTexDecalDim, mediatexdelight.MaxTexDecalDim))
 	fs.IntVar(&height, "height", mediatexdelight.DefaultTexDecalHeight, fmt.Sprintf("output decal `height` in pixels (%d..%d)", mediatexdelight.MinTexDecalDim, mediatexdelight.MaxTexDecalDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexdelight.MinTexDecalDim, mediatexdelight.MaxTexDecalDim)
 	fs.StringVar(&typeStr, "type", string(mediatexdelight.DefaultTexDecalType), "game decal `type` ("+strings.Join(mediatexdelight.ListTexDecalTypes(), ", ")+")")
 	fs.Float64Var(&radius, "radius", mediatexdelight.DefaultTexDecalRadius, fmt.Sprintf("normalized outer decal `radius` (%g..%g)", mediatexdelight.MinTexDecalRadius, mediatexdelight.MaxTexDecalRadius))
 	fs.Float64Var(&intensity, "intensity", mediatexdelight.DefaultTexDecalIntensity, fmt.Sprintf("peak decal opacity `intensity` (%g..%g)", mediatexdelight.MinTexDecalIntensity, mediatexdelight.MaxTexDecalIntensity))
@@ -47,6 +48,9 @@ func tdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex decal takes no positional arguments, got %d", len(args))
 		}

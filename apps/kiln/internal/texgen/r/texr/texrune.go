@@ -39,6 +39,7 @@ func trunDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexRuneWidth, fmt.Sprintf("output decal `width` in pixels (%d..%d)", mediatexsandstone.MinTexRuneDim, mediatexsandstone.MaxTexRuneDim))
 	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexRuneHeight, fmt.Sprintf("output decal `height` in pixels (%d..%d)", mediatexsandstone.MinTexRuneDim, mediatexsandstone.MaxTexRuneDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexsandstone.MinTexRuneDim, mediatexsandstone.MaxTexRuneDim)
 	fs.StringVar(&styleStr, "style", string(mediatexsandstone.DefaultTexRuneStyle), "rune decal `style` ("+strings.Join(mediatexsandstone.ListTexRuneStyles(), ", ")+")")
 	fs.IntVar(&points, "points", mediatexsandstone.DefaultTexRunePoints, fmt.Sprintf("inscribed star/polygon symmetry `order` (%d..%d)", mediatexsandstone.MinTexRunePoints, mediatexsandstone.MaxTexRunePoints))
 	fs.Float64Var(&lineWidth, "line-width", mediatexsandstone.DefaultTexRuneLineWidth, fmt.Sprintf("primary stroke `thickness` in pixels (%g..%g)", mediatexsandstone.MinTexRuneLineWidth, mediatexsandstone.MaxTexRuneLineWidth))
@@ -51,6 +52,9 @@ func trunDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex rune takes no positional arguments, got %d", len(args))
 		}

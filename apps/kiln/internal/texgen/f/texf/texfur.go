@@ -38,6 +38,7 @@ func tfurDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexFurWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexFurDim, mediatexheight2normal.MaxTexFurDim))
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexFurHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexFurDim, mediatexheight2normal.MaxTexFurDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexFurDim, mediatexheight2normal.MaxTexFurDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexFurMode), "fur or wool synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexFurModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexFurPreset), "coat color palette `preset` ("+strings.Join(mediatexheight2normal.ListTexFurPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexFurScale, fmt.Sprintf("integer periodic clump/pattern `frequency` for seamless tiling (%d..%d)", mediatexheight2normal.MinTexFurScale, mediatexheight2normal.MaxTexFurScale))
@@ -49,6 +50,9 @@ func tfurDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex fur takes no positional arguments, got %d", len(args))
 		}

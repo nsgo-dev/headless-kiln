@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
@@ -27,7 +26,6 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		modeStr    string
 		width      int
 		height     int
-		sizeStr    string
 		scale      int
 		octaves    int
 		strength   float64
@@ -46,7 +44,7 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&modeStr, "mode", string(mediatrimsheet.DefaultTexFlowMode), "flow field `mode` ("+strings.Join(mediatrimsheet.ListTexFlowModes(), ", ")+")")
 	fs.IntVar(&width, "width", mediatrimsheet.DefaultTexFlowWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatrimsheet.MinTexFlowDim, mediatrimsheet.MaxTexFlowDim))
 	fs.IntVar(&height, "height", mediatrimsheet.DefaultTexFlowHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatrimsheet.MinTexFlowDim, mediatrimsheet.MaxTexFlowDim))
-	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", mediatrimsheet.MinTexFlowDim, mediatrimsheet.MaxTexFlowDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatrimsheet.MinTexFlowDim, mediatrimsheet.MaxTexFlowDim)
 	fs.IntVar(&scale, "scale", mediatrimsheet.DefaultTexFlowScale, fmt.Sprintf("integer periodic curl frequency `scale` (%d..%d)", mediatrimsheet.MinTexFlowScale, mediatrimsheet.MaxTexFlowScale))
 	fs.IntVar(&octaves, "octaves", mediatrimsheet.DefaultTexFlowOctaves, fmt.Sprintf("periodic curl fBM `octaves` (%d..%d)", mediatrimsheet.MinTexFlowOctaves, mediatrimsheet.MaxTexFlowOctaves))
 	fs.Float64Var(&strength, "strength", mediatrimsheet.DefaultTexFlowStrength, fmt.Sprintf("velocity field magnitude `multiplier` (non-zero, -%g..%g; negative reverses the flow)", mediatrimsheet.MaxTexFlowStrength, mediatrimsheet.MaxTexFlowStrength))
@@ -62,27 +60,14 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex flow takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex flow requires -o <output.png>")
-		}
-
-		set := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-
-		if strings.TrimSpace(sizeStr) != "" {
-			sw, sh, err := tflwParseSize(sizeStr)
-			if err != nil {
-				return clikit.Usagef("-size: %v", err)
-			}
-			if !set["width"] {
-				width = sw
-			}
-			if !set["height"] {
-				height = sh
-			}
 		}
 
 		mode, err := mediatrimsheet.ParseTexFlowMode(modeStr)
@@ -154,23 +139,6 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
-}
-
-func tflwParseSize(raw string) (int, int, error) {
-	s := strings.ToLower(strings.TrimSpace(raw))
-	if ws, hs, ok := strings.Cut(s, "x"); ok {
-		w, errW := strconv.Atoi(strings.TrimSpace(ws))
-		h, errH := strconv.Atoi(strings.TrimSpace(hs))
-		if errW != nil || errH != nil {
-			return 0, 0, fmt.Errorf("want N or WxH with whole numbers, got %q", raw)
-		}
-		return w, h, nil
-	}
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return 0, 0, fmt.Errorf("want N or WxH with whole numbers, got %q", raw)
-	}
-	return n, n, nil
 }
 
 func tflwCheckIntRange(name string, v, lo, hi int) error {

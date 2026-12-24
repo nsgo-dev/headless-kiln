@@ -37,6 +37,7 @@ func tcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCamoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCamoDim, mediaexr.MaxTexCamoDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCamoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCamoDim, mediaexr.MaxTexCamoDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCamoDim, mediaexr.MaxTexCamoDim)
 	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexCamoPattern), "camouflage `pattern` ("+strings.Join(mediaexr.ListTexCamoPatterns(), ", ")+")")
 	fs.StringVar(&paletteStr, "palette", string(mediaexr.DefaultTexCamoPalette), "4-color camouflage `palette` ("+strings.Join(mediaexr.ListTexCamoPalettes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCamoScale, fmt.Sprintf("integer periodic base `frequency` for seamless tiling (%d..%d)", mediaexr.MinTexCamoScale, mediaexr.MaxTexCamoScale))
@@ -47,6 +48,9 @@ func tcamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex camo takes no positional arguments, got %d", len(args))
 		}

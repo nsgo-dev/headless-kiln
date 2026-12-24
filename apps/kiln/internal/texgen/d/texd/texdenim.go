@@ -45,6 +45,7 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale warp/weft or yarn/gap mask PNG `file`")
 	fs.IntVar(&width, "width", mediacore.DefaultTexDenimWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediacore.MinTexDenimDim, mediacore.MaxTexDenimDim))
 	fs.IntVar(&height, "height", mediacore.DefaultTexDenimHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediacore.MinTexDenimDim, mediacore.MaxTexDenimDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediacore.MinTexDenimDim, mediacore.MaxTexDenimDim)
 	fs.StringVar(&styleStr, "style", string(mediacore.DefaultTexDenimStyle), "woven textile `style` ("+strings.Join(mediacore.ListTexDenimStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediacore.DefaultTexDenimMode), "primary output `mode` ("+strings.Join(mediacore.ListTexDenimModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediacore.DefaultTexDenimScale, fmt.Sprintf("thread repeat `frequency` across the tile (%d..%d)", mediacore.MinTexDenimScale, mediacore.MaxTexDenimScale))
@@ -55,6 +56,9 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex denim takes no positional arguments, got %d", len(args))
 		}

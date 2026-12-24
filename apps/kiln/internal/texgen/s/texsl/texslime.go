@@ -39,6 +39,7 @@ func tslmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSlimeWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexspecaa.MinTexSlimeDim, mediatexspecaa.MaxTexSlimeDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSlimeHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexSlimeDim, mediatexspecaa.MaxTexSlimeDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSlimeDim, mediatexspecaa.MaxTexSlimeDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSlimeMode), "slime synthesis `mode` ("+strings.Join(mediatexspecaa.ListTexSlimeModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexSlimePreset), "color palette `preset` ("+strings.Join(mediatexspecaa.ListTexSlimePresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexspecaa.DefaultTexSlimeScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", mediatexspecaa.MinTexSlimeScale, mediatexspecaa.MaxTexSlimeScale))
@@ -51,6 +52,9 @@ func tslmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex slime takes no positional arguments, got %d", len(args))
 		}

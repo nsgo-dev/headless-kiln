@@ -44,6 +44,7 @@ func tpqtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output parquet texture PNG `file` (required)")
 	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexParquetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim))
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexParquetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim)
 	fs.StringVar(&patternStr, "pattern", mediatexpixelscale.DefaultTexParquetPattern, "parquet layout `pattern` ("+strings.Join(mediatexpixelscale.ListTexParquetPatterns(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", mediatexpixelscale.DefaultTexParquetMode, "primary output channel `mode` ("+strings.Join(mediatexpixelscale.ListTexParquetModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexpixelscale.DefaultTexParquetScale, fmt.Sprintf("tile repeat `count` across texture (%d..%d)", mediatexpixelscale.MinTexParquetScale, mediatexpixelscale.MaxTexParquetScale))
@@ -59,6 +60,9 @@ func tpqtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex parquet takes no positional arguments, got %d", len(args))
 		}

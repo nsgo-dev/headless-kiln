@@ -43,6 +43,7 @@ func tfthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFeatherWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexFeatherDim, mediatexfoam.MaxTexFeatherDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFeatherHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFeatherDim, mediatexfoam.MaxTexFeatherDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexFeatherDim, mediatexfoam.MaxTexFeatherDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexfoam.DefaultTexFeatherPreset), "plumage species `preset` ("+strings.Join(mediatexfoam.ListTexFeatherPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexFeatherMode), "primary output PBR channel `mode` ("+strings.Join(mediatexfoam.ListTexFeatherModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediatexfoam.DefaultTexFeatherRows, fmt.Sprintf("overlapping feather `rows` across the tile (%d..%d)", mediatexfoam.MinTexFeatherGrid, mediatexfoam.MaxTexFeatherGrid))
@@ -59,6 +60,9 @@ func tfthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex feather takes no positional arguments, got %d", len(args))
 		}

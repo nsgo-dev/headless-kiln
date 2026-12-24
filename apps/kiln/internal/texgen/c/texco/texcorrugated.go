@@ -116,7 +116,6 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outHeight    string
 		styleStr     string
 		modeStr      string
-		size         int
 		width        int
 		height       int
 		ribs         int
@@ -136,9 +135,9 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional companion seamless grayscale heightmap PNG `file`")
 	fs.StringVar(&styleStr, "style", txcrDefaultStyle, "corrugated metal `style` (galvanized, container, rusted, painted)")
 	fs.StringVar(&modeStr, "mode", txcrDefaultMode, "primary output PBR channel `mode` (albedo, normal, roughness, metallic, ao, height)")
-	fs.IntVar(&size, "size", txcrDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", txcrMinDim, txcrMaxDim))
-	fs.IntVar(&width, "width", 0, fmt.Sprintf("optional output texture `width` in pixels (%d..%d; 0 uses -size)", txcrMinDim, txcrMaxDim))
-	fs.IntVar(&height, "height", 0, fmt.Sprintf("optional output texture `height` in pixels (%d..%d; 0 uses -size)", txcrMinDim, txcrMaxDim))
+	fs.IntVar(&width, "width", txcrDefaultSize, fmt.Sprintf("output texture `width` in pixels (%d..%d)", txcrMinDim, txcrMaxDim))
+	fs.IntVar(&height, "height", txcrDefaultSize, fmt.Sprintf("output texture `height` in pixels (%d..%d)", txcrMinDim, txcrMaxDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, txcrMinDim, txcrMaxDim)
 	fs.IntVar(&ribs, "ribs", txcrDefaultRibs, fmt.Sprintf("corrugated `ribs` across tile width (%d..%d)", txcrMinRibs, txcrMaxRibs))
 	fs.Float64Var(&depth, "depth", txcrDefaultDepth, fmt.Sprintf("corrugation profile relief `depth` (%g..%g)", txcrMinDepth, txcrMaxDepth))
 	fs.Float64Var(&wear, "wear", txcrDefaultWear, fmt.Sprintf("rust, paint chipping, dents, and grime `intensity` (%g..%g)", txcrMinWear, txcrMaxWear))
@@ -148,6 +147,9 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex corrugated takes no positional arguments, got %d", len(args))
 		}
@@ -164,23 +166,13 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-mode: %v", err)
 		}
-		if err := txcrCheckIntRange("size", size, txcrMinDim, txcrMaxDim); err != nil {
+		if err := txcrCheckIntRange("width", width, txcrMinDim, txcrMaxDim); err != nil {
 			return err
 		}
-		w := size
-		if width != 0 {
-			if err := txcrCheckIntRange("width", width, txcrMinDim, txcrMaxDim); err != nil {
-				return err
-			}
-			w = width
+		if err := txcrCheckIntRange("height", height, txcrMinDim, txcrMaxDim); err != nil {
+			return err
 		}
-		h := size
-		if height != 0 {
-			if err := txcrCheckIntRange("height", height, txcrMinDim, txcrMaxDim); err != nil {
-				return err
-			}
-			h = height
-		}
+		w, h := width, height
 		if err := txcrCheckIntRange("ribs", ribs, txcrMinRibs, txcrMaxRibs); err != nil {
 			return err
 		}

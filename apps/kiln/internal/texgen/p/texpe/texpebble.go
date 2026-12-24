@@ -51,6 +51,7 @@ func tpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion map PNG `file`")
 	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPebbleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPebbleDim, mediatexpixelscale.MaxTexPebbleDim))
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPebbleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPebbleDim, mediatexpixelscale.MaxTexPebbleDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexpixelscale.MinTexPebbleDim, mediatexpixelscale.MaxTexPebbleDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexpixelscale.DefaultTexPebblePreset), "pebble surface `preset` ("+strings.Join(mediatexpixelscale.ListTexPebblePresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexpixelscale.DefaultTexPebbleMode), "primary output PBR channel `mode` ("+strings.Join(mediatexpixelscale.ListTexPebbleModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexpixelscale.DefaultTexPebbleScale, fmt.Sprintf("tiling `scale` multiplier (%g..%g)", mediatexpixelscale.MinTexPebbleScale, mediatexpixelscale.MaxTexPebbleScale))
@@ -63,6 +64,9 @@ func tpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex pebble takes no positional arguments, got %d", len(args))
 		}

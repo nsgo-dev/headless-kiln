@@ -45,6 +45,7 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCeramicWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCeramicDim, mediaexr.MaxTexCeramicDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCeramicHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCeramicDim, mediaexr.MaxTexCeramicDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCeramicDim, mediaexr.MaxTexCeramicDim)
 	fs.StringVar(&styleStr, "style", string(mediaexr.DefaultTexCeramicStyle), "ceramic tile `style` ("+strings.Join(mediaexr.ListTexCeramicStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCeramicMode), "primary PBR output `mode` ("+strings.Join(mediaexr.ListTexCeramicModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediaexr.DefaultTexCeramicRows, fmt.Sprintf("tile grid `rows` across Y (%d..%d)", mediaexr.MinTexCeramicRows, mediaexr.MaxTexCeramicRows))
@@ -63,6 +64,9 @@ func tcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	preset.define(fs)
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex ceramic takes no positional arguments, got %d", len(args))
 		}

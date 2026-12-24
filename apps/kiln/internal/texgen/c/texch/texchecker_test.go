@@ -82,6 +82,7 @@ func TestTexCheckerCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "checker", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "checker", "-mode", "unknown", "-o", outPath},
 		{"gen", "tex", "checker", "-size", "8", "-o", outPath},
+		{"gen", "tex", "checker", "-size", "64", "-width", "32", "-o", outPath},
 		{"gen", "tex", "checker", "-width", "0", "-o", outPath},
 		{"gen", "tex", "checker", "-height", "4096", "-o", outPath},
 		{"gen", "tex", "checker", "-scale", "3", "-o", outPath},

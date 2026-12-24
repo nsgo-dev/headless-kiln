@@ -38,6 +38,7 @@ func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexPlasterWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexsandstone.MinTexPlasterDim, mediatexsandstone.MaxTexPlasterDim))
 	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexPlasterHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexPlasterDim, mediatexsandstone.MaxTexPlasterDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexsandstone.MinTexPlasterDim, mediatexsandstone.MaxTexPlasterDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexPlasterMode), "plaster synthesis `mode` ("+strings.Join(mediatexsandstone.ListTexPlasterModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexsandstone.DefaultTexPlasterPreset), "architectural plaster palette `preset` ("+strings.Join(mediatexsandstone.ListTexPlasterPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexsandstone.DefaultTexPlasterScale, fmt.Sprintf("base integer periodic `frequency` for seamless tiling (%d..%d)", mediatexsandstone.MinTexPlasterScale, mediatexsandstone.MaxTexPlasterScale))
@@ -49,6 +50,9 @@ func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex plaster takes no positional arguments, got %d", len(args))
 		}

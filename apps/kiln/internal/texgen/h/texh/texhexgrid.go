@@ -41,6 +41,7 @@ func thxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output hex-grid texture PNG `file` (required)")
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexHexGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexHexGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim)
 	fs.StringVar(&styleStr, "style", mediatexmagic.DefaultTexHexGridStyle, "hex-grid visual `style` ("+strings.Join(mediatexmagic.ListTexHexGridStyles(), ", ")+")")
 	fs.IntVar(&cols, "cols", mediatexmagic.DefaultTexHexGridCols, fmt.Sprintf("horizontal hex `columns` (%d..%d; odd values round up to even for seamless tiling)", mediatexmagic.MinTexHexGridCols, mediatexmagic.MaxTexHexGridCols))
 	fs.IntVar(&rows, "rows", mediatexmagic.DefaultTexHexGridRows, fmt.Sprintf("vertical hex `rows` (%d..%d)", mediatexmagic.MinTexHexGridRows, mediatexmagic.MaxTexHexGridRows))
@@ -53,6 +54,9 @@ func thxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex hexgrid takes no positional arguments, got %d", len(args))
 		}

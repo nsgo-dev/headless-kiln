@@ -51,6 +51,7 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion map PNG `file`")
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexShingleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexspecaa.MinTexShingleDim, mediatexspecaa.MaxTexShingleDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexShingleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexShingleDim, mediatexspecaa.MaxTexShingleDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexShingleDim, mediatexspecaa.MaxTexShingleDim)
 	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexShinglePreset), "shingle material and geometry `preset` ("+strings.Join(mediatexspecaa.ListTexShinglePresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexShingleMode), "primary output channel `mode` ("+strings.Join(mediatexspecaa.ListTexShingleModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediatexspecaa.DefaultTexShingleRows, fmt.Sprintf("shingle course `rows` across Y (%d..%d)", mediatexspecaa.MinTexShingleRows, mediatexspecaa.MaxTexShingleRows))
@@ -63,6 +64,9 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex shingle takes no positional arguments, got %d", len(args))
 		}

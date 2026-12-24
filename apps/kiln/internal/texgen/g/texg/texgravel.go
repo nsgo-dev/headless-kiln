@@ -46,6 +46,7 @@ func tgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale stone-vs-soil mask PNG `file`")
 	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGravelWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGravelDim, mediatexheight2normal.MaxTexGravelDim))
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGravelHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGravelDim, mediatexheight2normal.MaxTexGravelDim))
+	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGravelDim, mediatexheight2normal.MaxTexGravelDim)
 	fs.StringVar(&styleStr, "style", string(mediatexheight2normal.DefaultTexGravelStyle), "gravel surface `style` ("+strings.Join(mediatexheight2normal.ListTexGravelStyles(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGravelMode), "primary output `mode` ("+strings.Join(mediatexheight2normal.ListTexGravelModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGravelScale, fmt.Sprintf("primary stone grid `density` across tile (%d..%d)", mediatexheight2normal.MinTexGravelScale, mediatexheight2normal.MaxTexGravelScale))
@@ -57,6 +58,9 @@ func tgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if err := sizeFlag.Apply(); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex gravel takes no positional arguments, got %d", len(args))
 		}
