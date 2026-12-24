@@ -16,12 +16,12 @@ func TestTexAcousticFoamCLIJSONAndAllStyles(t *testing.T) {
 	meanRoughByStyle := make(map[string]float64, len(tacfmStyles))
 	meanLumaByStyle := make(map[string]float64, len(tacfmStyles))
 
-	for _, style := range tacfmStyles {
+	for _, style := range tacfmStyleNames {
 		t.Run(style, func(t *testing.T) {
 			prefix := filepath.Join(dir, "foam_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "acousticfoam",
+				"gen", "tex", "acoustic", "-style", "foam-wedge",
 				"-o", prefix,
 				"-style", style,
 				"-size", "64",
@@ -61,7 +61,7 @@ func TestTexAcousticFoamCLIJSONAndAllStyles(t *testing.T) {
 			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
-			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "charcoal" || doc.Seed != 101 {
+			if doc.Size != 64 || doc.Style != tacfmStyleValues[style] || doc.Repeat != 2 || doc.Tint != "charcoal" || doc.Seed != 101 {
 				t.Fatalf("unexpected report fields: %+v", doc)
 			}
 			if doc.SeamlessEdgeDiff > 0.08 {
@@ -74,8 +74,8 @@ func TestTexAcousticFoamCLIJSONAndAllStyles(t *testing.T) {
 				t.Fatalf("style %s: meanRoughness=%.4f out of plausible matte foam range", style, doc.MeanRoughness)
 			}
 
-			meanRoughByStyle[style] = doc.MeanRoughness
-			meanLumaByStyle[style] = doc.MeanLuminance
+			meanRoughByStyle[tacfmStyleValues[style]] = doc.MeanRoughness
+			meanLumaByStyle[tacfmStyleValues[style]] = doc.MeanLuminance
 
 			paths := []struct {
 				name string
@@ -217,9 +217,9 @@ func TestTexAcousticFoamOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "acousticfoam",
+		"gen", "tex", "acoustic", "-style", "foam-wedge",
 		"-o", outDir,
-		"-style", "pyramid",
+		"-style", "foam-pyramid",
 		"-size", "32",
 		"-repeat", "2",
 		"-tint", "crimson",
@@ -228,7 +228,7 @@ func TestTexAcousticFoamOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("dir mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "style=pyramid") || !strings.Contains(stdout.String(), "tint=crimson") {
+	if !strings.Contains(stdout.String(), "style=foam-pyramid") || !strings.Contains(stdout.String(), "tint=crimson") {
 		t.Fatalf("unexpected text output: %s", stdout.String())
 	}
 	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
@@ -242,7 +242,7 @@ func TestTexAcousticFoamOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "acousticfoam",
+		"gen", "tex", "acoustic", "-style", "foam-wedge",
 		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -264,16 +264,16 @@ func TestTexAcousticFoamCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "acousticfoam", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "acousticfoam", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "acousticfoam", "-o", out, "-style", "baffle", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "acousticfoam", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "acousticfoam", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "acousticfoam", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "acousticfoam", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "acousticfoam", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "acousticfoam", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "acousticfoam", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "acoustic", "-style", "foam-wedge", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "acoustic", "-style", "foam-wedge", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "acoustic", "-style", "foam-wedge", "-o", out, "-style", "baffle", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "acoustic", "-style", "foam-wedge", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "acoustic", "-style", "foam-wedge", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "acoustic", "-style", "foam-wedge", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "acoustic", "-style", "foam-wedge", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "acoustic", "-style", "foam-wedge", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "acoustic", "-style", "foam-wedge", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "acoustic", "-style", "foam-wedge", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

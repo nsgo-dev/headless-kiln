@@ -29,7 +29,7 @@ var tacstTints = []string{"charcoal", "slate", "crimson", "cobalt", "ochre", "wa
 
 var TexacousticCommand = &clikit.Command{
 	Name:    "texacoustic",
-	Summary: "Synthesize seamless procedural recording studio acoustic foam and timber diffuser PBR textures (wedge, pyramid, diffuser)",
+	Summary: "Synthesize seamless procedural recording studio acoustic foam, timber diffuser, mineral ceiling tile and slatted panel PBR textures (wedge, pyramid, diffuser, foam-wedge, foam-pyramid, eggcrate, foam-tile, ceiling, slat)",
 	Define:  tacstDefine,
 }
 
@@ -99,11 +99,11 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
-	fs.StringVar(&style, "style", "wedge", "acoustic panel `style` ("+strings.Join(tacstStyles, ", ")+")")
+	fs.StringVar(&style, "style", "wedge", "acoustic panel `style` ("+strings.Join(tacstStyles, ", ")+"), the oxidizing polyurethane foam profiles "+strings.Join(tacfmStyleNames, ", ")+", or the tiles "+strings.Join(tacstxStyleNames, ", "))
 	fs.IntVar(&size, "size", tacstDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tacstMinSize, tacstMaxSize))
-	fs.IntVar(&repeat, "repeat", tacstDefaultRepeat, fmt.Sprintf("panel tile `repeats` per axis (%d..%d)", tacstMinRepeat, tacstMaxRepeat))
-	fs.StringVar(&tint, "tint", "charcoal", "surface color `tint` ("+strings.Join(tacstTints, ", ")+"; defaults to natural for diffuser)")
-	fs.Float64Var(&wear, "wear", tacstDefaultWear, "dust, ridge scuffing, and aging `wear` factor (0..1)")
+	fs.IntVar(&repeat, "repeat", tacstDefaultRepeat, fmt.Sprintf("panel tile `repeats` per axis (%d..%d; default %d with the foam profiles and %d, up to %d, with the tiles)", tacstMinRepeat, tacstMaxRepeat, tacfmDefaultRepeat, tacstxDefaultRepeat, tacstxMaxRepeat))
+	fs.StringVar(&tint, "tint", "charcoal", "surface color `tint` ("+strings.Join(tacstTints, ", ")+"; defaults to natural for diffuser; "+strings.Join(tacfmTints, ", ")+" for the foam profiles; an optional #RRGGBB color for the tiles)")
+	fs.Float64Var(&wear, "wear", tacstDefaultWear, fmt.Sprintf("dust, ridge scuffing, and aging `wear` factor (0..1; default %g with the foam profiles and %g with the tiles)", tacfmDefaultWear, tacstxDefaultWear))
 	fs.Int64Var(&seed, "seed", tacstDefaultSeed, "deterministic integer `seed` for micro-grain and block variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -117,8 +117,18 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		merged := tacstArgs{style: style, outPrefix: outPrefix, size: size, repeat: repeat, tint: tint, wear: wear, seed: seed, asJSON: asJSON}
+		if r, ok := tacfmStyleValues[style]; ok {
+			return tacfmRun(a, set, r, merged)
+		}
+		if r, ok := tacstxStyleValues[style]; ok {
+			return tacstxRun(a, set, r, merged)
+		}
 		if !tacstInList(style, tacstStyles) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tacstStyles, ", "), style)
+			all := append(append(append([]string{}, tacstStyles...), tacfmStyleNames...), tacstxStyleNames...)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(all, ", "), style)
 		}
 
 		tint = strings.ToLower(strings.TrimSpace(tint))
@@ -200,6 +210,43 @@ func tacstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+}
+
+// tacstArgs are the acoustic flags the merged foam and tile styles read.
+type tacstArgs struct {
+	style, outPrefix, tint string
+	size, repeat           int
+	wear                   float64
+	seed                   int64
+	asJSON                 bool
+}
+
+func tacstPick(set map[string]bool, name, flagValue, rDefault string) string {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
+}
+
+func tacstPickInt(set map[string]bool, name string, flagValue, rDefault int) int {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
+}
+
+func tacstPickInt64(set map[string]bool, name string, flagValue, rDefault int64) int64 {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
+}
+
+func tacstPickFloat(set map[string]bool, name string, flagValue, rDefault float64) float64 {
+	if set[name] {
+		return flagValue
+	}
+	return rDefault
 }
 
 func tacstInList(val string, list []string) bool {

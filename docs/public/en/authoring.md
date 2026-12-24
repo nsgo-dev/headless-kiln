@@ -211,6 +211,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh atm` | `meshatmkiosk` |
 | `gen mesh helipad` | `meshhelipadprop` |
 | `lighthouse` | `harbor` |
+| `gen tex acoustic` | `texacousticfoam` and `texacoustictile` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |
