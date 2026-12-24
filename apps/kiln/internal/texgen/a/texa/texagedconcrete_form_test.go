@@ -1,4 +1,4 @@
-package texco
+package texa
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func TestTexConcreteFormCLIAllStylesAndMaps(t *testing.T) {
+func TestTexAgedConcreteFormCLIAllStylesAndMaps(t *testing.T) {
 	dir := t.TempDir()
 	reports := make(map[string]tcnfmResult, len(tcnfmStyles))
 
@@ -21,9 +21,9 @@ func TestTexConcreteFormCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, "form_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "concreteform",
+				"gen", "tex", "agedconcrete",
 				"-o", outDir,
-				"-style", style,
+				"-style", tagcnFormStyleOf[style],
 				"-size", "64",
 				"-repeat", "2",
 				"-wear", "0.35",
@@ -122,9 +122,9 @@ func TestTexConcreteFormCLIAllStylesAndMaps(t *testing.T) {
 	textDir := filepath.Join(dir, "text_mode")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "concreteform",
+		"gen", "tex", "agedconcrete",
 		"-o", textDir,
-		"-style", "brutalist",
+		"-style", "snap-tie",
 		"-size", "32",
 		"-repeat", "2",
 	}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
@@ -135,7 +135,7 @@ func TestTexConcreteFormCLIAllStylesAndMaps(t *testing.T) {
 	}
 }
 
-func TestTexConcreteFormDeterminismAndSeamless(t *testing.T) {
+func TestTexAgedConcreteFormDeterminismAndSeamless(t *testing.T) {
 	dir := t.TempDir()
 	dirA := filepath.Join(dir, "a")
 	dirB := filepath.Join(dir, "b")
@@ -151,7 +151,7 @@ func TestTexConcreteFormDeterminismAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "tex", "concreteform",
+			"gen", "tex", "agedconcrete",
 			"-o", tc.outDir,
 			"-style", "board",
 			"-size", "64",
@@ -209,7 +209,7 @@ func TestTexConcreteFormDeterminismAndSeamless(t *testing.T) {
 	}
 }
 
-func TestTexConcreteFormWearAndTintVariations(t *testing.T) {
+func TestTexAgedConcreteFormWearAndTintVariations(t *testing.T) {
 	// Wear variation across all styles.
 	for _, style := range tcnfmStyles {
 		clean, err := tcnfmSynthesize(tcnfmOptions{
@@ -278,22 +278,23 @@ func TestTexConcreteFormWearAndTintVariations(t *testing.T) {
 	}
 }
 
-func TestTexConcreteFormCLIValidation(t *testing.T) {
+func TestTexAgedConcreteFormCLIValidation(t *testing.T) {
 	dir := t.TempDir()
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"gen", "tex", "concreteform"},
-		{"gen", "tex", "concreteform", "extra-arg", "-o", outDir},
-		{"gen", "tex", "concreteform", "-style", "unknown", "-o", outDir},
-		{"gen", "tex", "concreteform", "-size", "8", "-o", outDir},
-		{"gen", "tex", "concreteform", "-size", "8192", "-o", outDir},
-		{"gen", "tex", "concreteform", "-repeat", "0", "-o", outDir},
-		{"gen", "tex", "concreteform", "-repeat", "64", "-o", outDir},
-		{"gen", "tex", "concreteform", "-wear", "-0.1", "-o", outDir},
-		{"gen", "tex", "concreteform", "-wear", "1.5", "-o", outDir},
-		{"gen", "tex", "concreteform", "-tint", "not-hex", "-o", outDir},
-		{"gen", "tex", "concreteform", "-tint", "#12345", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "board"},
+		{"gen", "tex", "agedconcrete", "-style", "board", "extra-arg", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "board", "-style", "unknown", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "board", "-size", "8", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "board", "-size", "8192", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "board", "-repeat", "0", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "board", "-repeat", "64", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "board", "-wear", "-0.1", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "board", "-wear", "1.5", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "board", "-tint", "not-hex", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "board", "-tint", "#12345", "-o", outDir},
+		{"gen", "tex", "agedconcrete", "-style", "ribbed", "-tint", "warm", "-o", outDir},
 	}
 
 	for _, args := range cases {
@@ -361,3 +362,6 @@ func tcnfmMeanRGB(img *image.NRGBA) (float64, float64, float64) {
 	inv := 1.0 / float64(n)
 	return sumR * inv, sumG * inv, sumB * inv
 }
+
+// tagcnFormStyleOf maps kiln gen tex concreteform's former -style values to the gen tex agedconcrete values that draw them.
+var tagcnFormStyleOf = map[string]string{"board": "board", "brutalist": "snap-tie", "ribbed": "ribbed"}

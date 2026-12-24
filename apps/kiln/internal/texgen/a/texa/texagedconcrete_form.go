@@ -1,7 +1,6 @@
-package texco
+package texa
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -29,11 +28,11 @@ const (
 
 var tcnfmStyles = []string{"board", "brutalist", "ribbed"}
 
-var TexconcreteformCommand = &clikit.Command{
-	Name:    "texconcreteform",
-	Summary: "Synthesize seamless procedural architectural formwork concrete PBR texture sets (board, brutalist, ribbed)",
-	Define:  tcnfmDefine,
-}
+// tagcnFormStyles maps the -style values of gen tex agedconcrete that draw what kiln gen tex concreteform drew, before it was merged into agedconcrete, to that command's -style values.
+var tagcnFormStyles = map[string]string{"board": "board", "snap-tie": "brutalist", "ribbed": "ribbed"}
+
+// tagcnFormNames are the keys of tagcnFormStyles in kiln gen tex concreteform's order of its styles.
+var tagcnFormNames = []string{"board", "snap-tie", "ribbed"}
 
 type tcnfmOptions struct {
 	OutDir string
@@ -83,82 +82,62 @@ type tcnfmMaps struct {
 	report    tcnfmReport
 }
 
-func tcnfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir   string
-		styleStr string
-		size     int
-		repeat   int
-		tintHex  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
-
-	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
-	fs.StringVar(&styleStr, "style", tcnfmDefaultStyle, "formwork concrete `style` ("+strings.Join(tcnfmStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcnfmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcnfmMinSize, tcnfmMaxSize))
-	fs.IntVar(&repeat, "repeat", tcnfmDefaultRepeat, fmt.Sprintf("formwork pattern `repeat` count per tile (%d..%d)", tcnfmMinRepeat, tcnfmMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for concrete tint")
-	fs.Float64Var(&wear, "wear", tcnfmDefaultWear, fmt.Sprintf("weathering, chipping, and streaking `intensity` (%g..%g)", tcnfmMinWear, tcnfmMaxWear))
-	fs.Int64Var(&seed, "seed", tcnfmDefaultSeed, "deterministic integer `seed` for concrete grain and weathering")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex concreteform takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clikit.Usagef("gen tex concreteform requires -o <directory>")
-		}
-
-		style, err := tcnfmParseStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if err := tcnfmCheckIntRange("size", size, tcnfmMinSize, tcnfmMaxSize); err != nil {
-			return err
-		}
-		if err := tcnfmCheckIntRange("repeat", repeat, tcnfmMinRepeat, tcnfmMaxRepeat); err != nil {
-			return err
-		}
-		if err := tcnfmCheckFloatRange("wear", wear, tcnfmMinWear, tcnfmMaxWear); err != nil {
-			return err
-		}
-		tintHex = strings.TrimSpace(tintHex)
-		if tintHex != "" {
-			if _, err := tcnfmParseHexColor(tintHex); err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-		}
-
-		opts := tcnfmOptions{
-			OutDir: outDir,
-			Style:  style,
-			Size:   size,
-			Repeat: repeat,
-			Tint:   tintHex,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		report, err := tcnfmGenerateFiles(opts)
-		if err != nil {
-			return err
-		}
-
-		doc := tcnfmResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texconcreteform"},
-			tcnfmReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
-				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tcnfmRun draws the -style values in tagcnFormStyles with the generator kiln gen tex concreteform ran before it was merged into agedconcrete: -o is the directory of its maps, and -repeat, -tint and -wear take its defaults when unset, so -tint takes only #RRGGBB and is unset unless given.
+func tcnfmRun(a *clikit.IO, set map[string]bool, outDir, mergedStyle string, size, repeat int, tintHex string, wear float64, seed int64, asJSON bool) error {
+	if !set["repeat"] {
+		repeat = tcnfmDefaultRepeat
 	}
+	if !set["tint"] {
+		tintHex = ""
+	}
+	if !set["wear"] {
+		wear = tcnfmDefaultWear
+	}
+	style, err := tcnfmParseStyle(tagcnFormStyles[mergedStyle])
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
+	}
+	if err := tcnfmCheckIntRange("size", size, tcnfmMinSize, tcnfmMaxSize); err != nil {
+		return err
+	}
+	if err := tcnfmCheckIntRange("repeat", repeat, tcnfmMinRepeat, tcnfmMaxRepeat); err != nil {
+		return err
+	}
+	if err := tcnfmCheckFloatRange("wear", wear, tcnfmMinWear, tcnfmMaxWear); err != nil {
+		return err
+	}
+	tintHex = strings.TrimSpace(tintHex)
+	if tintHex != "" {
+		if _, err := tcnfmParseHexColor(tintHex); err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+	}
+
+	opts := tcnfmOptions{
+		OutDir: outDir,
+		Style:  style,
+		Size:   size,
+		Repeat: repeat,
+		Tint:   tintHex,
+		Wear:   wear,
+		Seed:   seed,
+	}
+
+	report, err := tcnfmGenerateFiles(opts)
+	if err != nil {
+		return err
+	}
+
+	doc := tcnfmResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texagedconcrete"},
+		tcnfmReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+			report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tcnfmParseStyle(s string) (string, error) {
