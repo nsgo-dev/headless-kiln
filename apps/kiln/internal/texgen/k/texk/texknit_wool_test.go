@@ -60,7 +60,7 @@ func TestTexKnitWoolAllStylesAndMaps(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen tex knitwool %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen tex knit wool %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc tknwlResult
@@ -216,7 +216,7 @@ func TestTexKnitWoolDeterminismAndSeedVariation(t *testing.T) {
 			"-repeat", "2",
 			"-seed", run.seed,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("gen tex knitwool failed: %d %s", code, stderr.String())
+			t.Fatalf("gen tex knit wool failed: %d %s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), run.outDir) || !strings.Contains(stdout.String(), "style=aran-cable") {
 			t.Fatalf("unexpected text stdout: %q", stdout.String())
