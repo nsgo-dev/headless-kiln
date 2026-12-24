@@ -140,8 +140,12 @@ func TestNSGoPrefab(t *testing.T) {
 		if len(shapes) != 1 || shapes[0].(map[string]any)["node"] != b.Node {
 			t.Errorf("%s collider shapes %v, want the hull of its own mesh", b.Node, shapes)
 		}
-		if !hasNote(n, b.Node, "centerOfMass", Approximated) || !hasNote(n, b.Node, "inertia", Approximated) {
-			t.Errorf("%s: no centre of mass and inertia notes in %+v", b.Node, n.Notes)
+		// body3d carries kiln's centre of mass and principal inertia, rather than NSGo Game deriving them from the collider at uniform density.
+		if com, in := body["centerOfMass"], body["inertia"]; len(anyList(com)) != 3 || num(anyList(com)[1]) != b.CenterOfMass[1] || len(anyList(in)) != 3 || num(anyList(in)[0]) != b.InertiaDiagonal[0] || body["inertiaRotation"] == nil {
+			t.Errorf("%s body3d %v, want centre of mass %v and inertia %v", b.Node, body, b.CenterOfMass, b.InertiaDiagonal)
+		}
+		if hasNote(n, b.Node, "centerOfMass", Approximated) || hasNote(n, b.Node, "inertia", Approximated) {
+			t.Errorf("%s: centre of mass or inertia noted as approximated in %+v", b.Node, n.Notes)
 		}
 	}
 	if !hasNote(n, "Door", "surfaces", Approximated) {
@@ -154,8 +158,10 @@ func TestNSGoPrefab(t *testing.T) {
 		}
 	}
 	hinge := findObject(t, doc, "Door_hinge").Components[sceneformat.Joint3DComponentName].(map[string]any)
-	if hinge["kind"] != "hinge" || hinge["bodyB"] != "Door" || hinge["bodyA"] != nil || num(hinge["axisY"]) != -1 || num(hinge["max"]) != math.Pi/2 {
-		t.Errorf("door hinge %v", hinge)
+	// The door hangs on the static frame: joint3d anchors it to the frame's triangle mesh, about the reversed axis, with no anchor body of its own.
+	hingeObject := findObject(t, doc, "Door_hinge")
+	if hinge["kind"] != "hinge" || hinge["bodyA"] != "Door" || hinge["bodyB"] != "Frame" || num(hinge["axisY"]) != 1 || num(hinge["max"]) != math.Pi/2 || hingeObject.Components[sceneformat.Body3DComponentName] != nil {
+		t.Errorf("door hinge %v on %v", hinge, hingeObject.Components)
 	}
 	if shelf := findObject(t, doc, "Shelf_fixed").Components[sceneformat.Joint3DComponentName].(map[string]any); num(shelf["breakForce"]) != 400 || shelf["breakTorque"] != nil {
 		t.Errorf("shelf joint %v, want breakForce 400", shelf)
@@ -172,11 +178,11 @@ func TestNSGoPrefab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pm, ok := r.(*resource.PhysicsMaterial); !ok || *pm.Friction != 0.45 || *pm.Restitution != 0.2 {
+	if pm, ok := r.(*resource.PhysicsMaterial); !ok || *pm.Friction != 0.45 || *pm.Restitution != 0.2 || pm.StaticFriction == nil || pm.FrictionCombine == "" {
 		t.Errorf("wood material %+v", r)
 	}
-	if !hasNote(n, "wood.physics.yaml", "staticFriction", Dropped) {
-		t.Error("want wood's static friction noted as dropped")
+	if hasNote(n, "wood.physics.yaml", "staticFriction", Dropped) || hasNote(n, "wood.physics.yaml", "combine", Dropped) {
+		t.Error("wood's static friction or combine modes noted as dropped")
 	}
 	if len(rep.Written) != 4 {
 		t.Errorf("written %v, want the model, its sidecar, the prefab and one material", rep.Written)
@@ -359,9 +365,19 @@ func TestNSGoModelOutsidePrefabDir(t *testing.T) {
 	}
 }
 
-// jointGap returns how far apart a joint's two anchors are in world space.
+// jointGap returns how far apart a joint's two anchors are in world space. A nil body is the world, its anchor a world position.
 func jointGap(a, b *physics3d.Body, la, lb physics3d.Vec3) float64 {
-	pa := a.Pos.Add(a.Rot.RotateVec(la))
-	pb := b.Pos.Add(b.Rot.RotateVec(lb))
-	return float64(pa.Sub(pb).Len())
+	anchor := func(b *physics3d.Body, l physics3d.Vec3) physics3d.Vec3 {
+		if b == nil {
+			return l
+		}
+		return b.Pos.Add(b.Rot.RotateVec(l))
+	}
+	return float64(anchor(a, la).Sub(anchor(b, lb)).Len())
+}
+
+// anyList is v as a YAML list, nil when it is not one.
+func anyList(v any) []any {
+	l, _ := v.([]any)
+	return l
 }

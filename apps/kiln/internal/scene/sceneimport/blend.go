@@ -120,7 +120,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bd.mayDrawNothing = opts.anyScene
 	bi := &blendImport{
 		sc: sc, bd: bd, ix: &ixScene{up: "z", unit: 1},
-		tex:            &textures{fsys: fsys, dir: dir, cache: map[string]*scenemodel.Texture{}, sources: map[string][]byte{}, report: &rep, drop: bd.drop},
+		tex:            &textures{fsys: fsys, dir: dir, cache: map[string]*scenemodel.Texture{}, keepEncoded: true, report: &rep, drop: bd.drop},
 		mats:           map[blendMatKey]int{},
 		shaders:        map[*blend.Material]*blendshader.Shader{},
 		named:          map[string]bool{},
@@ -564,12 +564,12 @@ func (bi *blendImport) cameraDoc(c *blend.Camera) *sceneformat.Camera3DDoc {
 	return doc
 }
 
-// lightDoc is o's light as Blender's glTF exporter writes it in its default standard lighting mode: a sun's strength as lux (W/m² × 683 lm/W), a point or spot light's watts as candela (W / 4π × 683 lm/W), both scaled by the exposure, and a spot's cone. Its colour is the light's linear colour as 8-bit sRGB, all a scene light holds, so it reaches the GLB within 0.005 of Blender's (https://github.com/nsgo-dev/nsgo-game/issues/4842). An area light, which glTF has no light for, is reported and left out.
+// lightDoc is o's light as Blender's glTF exporter writes it in its default standard lighting mode: a sun's strength as lux (W/m² × 683 lm/W), a point or spot light's watts as candela (W / 4π × 683 lm/W), both scaled by the exposure, and a spot's cone. Its colour is the light's linear colour at full precision, as Blender's exporter writes it. An area light, which glTF has no light for, is reported and left out.
 func (bi *blendImport) lightDoc(o *blend.Object) *sceneformat.LightDoc {
 	l := o.Light
 	col, scale := bi.lightColour(o)
 	intensity := l.Energy * math.Exp2(l.Exposure) * scale
-	doc := &sceneformat.LightDoc{Color: linearHex(col)}
+	doc := &sceneformat.LightDoc{ColorLinear: linearColour(col)}
 	switch l.Type {
 	case "sun":
 		doc.Kind = sceneformat.LightDirectional
@@ -593,7 +593,12 @@ func (bi *blendImport) lightDoc(o *blend.Object) *sceneformat.LightDoc {
 	return doc
 }
 
-// linearHex writes a linear colour as the sRGB CSS colour scene light colours take, rounded to 8 bits, as LightDoc holds no finer colour (https://github.com/nsgo-dev/nsgo-game/issues/4842).
+// linearColour is a linear colour as the full-precision linear colour a scene light takes (LightDoc.ColorLinear), each channel clamped to [0, 1].
+func linearColour(c [3]float64) *[3]float32 {
+	return &[3]float32{f32(max(0, min(1, c[0]))), f32(max(0, min(1, c[1]))), f32(max(0, min(1, c[2])))}
+}
+
+// linearHex writes a linear colour as the sRGB CSS colour a fog takes, rounded to 8 bits, as FogDoc and FogVolumeDoc hold no finer colour.
 func linearHex(c [3]float64) string {
 	var b [3]uint8
 	for i, v := range c {

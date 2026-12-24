@@ -439,7 +439,16 @@ layers:
 			modelObjects = stage.ModelObjects(relModel, scale, offset, used)
 			var env *sceneformat.EnvironmentDoc
 			env, staged, stageFiles = stage.Docs(scale, offset, relModel+climesh.WorldSuffix, sceneStem+".", used)
-			y, err := stagedYAML(map[string]any{"environment": env}, "")
+			settings := map[string]any{"render": stage.Render.RenderDoc()}
+			if ph := stage.Physics3D(scale); ph != nil {
+				settings["physics3d"] = ph
+			}
+			y, err := stagedYAML(settings, "")
+			if err != nil {
+				return err
+			}
+			b.WriteString(y)
+			y, err = stagedYAML(map[string]any{"environment": env}, "")
 			if err != nil {
 				return err
 			}
@@ -475,7 +484,7 @@ layers:
 			}
 			b.WriteString(climesh.MapImportYAML(mapRep, clicore.SanitizeFilePart(stem), place.String(), relModel, look.MaterialRef(modelMat), used))
 		} else if len(modelObjects) > 0 {
-			// Light links put each root object of the model on the render layers of the lights that reach it.
+			// Rigid bodies draw each root object of the model as an object of its own.
 			y, err := stagedYAML(modelObjects, "      ")
 			if err != nil {
 				return err
@@ -486,6 +495,16 @@ layers:
 			b.WriteString(place.String())
 			fmt.Fprintf(&b, "        model: %q\n", relModel)
 			b.WriteString(look.MaterialRef(modelMat))
+			if stage != nil {
+				// Light links put the model's nodes on the render layers of the lights that reach them.
+				if masks := stage.NodeMasks(); masks != nil {
+					y, err := stagedYAML(map[string]any{"nodeMasks": masks}, "        ")
+					if err != nil {
+						return err
+					}
+					b.WriteString(y)
+				}
+			}
 		}
 		if len(staged) > 0 {
 			y, err := stagedYAML(staged, "      ")
@@ -525,7 +544,7 @@ layers:
 		switch {
 		case blendRep == nil || len(blendRep.ActiveClips) == 0:
 		case len(modelObjects) > 0:
-			blendRep.Dropped = append(blendRep.Dropped, sceneimport.Drop{Kind: "animation", Target: stem, Detail: "the active actions are not played in a cutscene, as light links split the model into an object per root node"})
+			blendRep.Dropped = append(blendRep.Dropped, sceneimport.Drop{Kind: "animation", Target: stem, Detail: "the active actions are not played in a cutscene, as rigid bodies split the model into an object per root node"})
 		case stage != nil:
 			// The staged scene plays the scene's frame range once, as Blender renders its animation.
 			offset, length := stage.ClipTiming()
@@ -591,7 +610,7 @@ func VRMDroppedDiagnostics(path string, dropped []scenelod.VRMDropped) []diag.Di
 	return out
 }
 
-// writeActiveClips writes <scene stem>.cutscene.yaml beside the scene at scenePath: a track per clip that plays it on the model object target from the start, so kiln frames -anim plays what Blender plays. With a length, the cutscene plays that long from offset into each clip once, as Blender renders the scene's frame range; without one, each clip loops from its start, the cutscene as long as the longest. It stands in for a starting clip on the model object, which NSGo Game's scene files have no field for (https://github.com/nsgo-dev/nsgo-game/issues/4819).
+// writeActiveClips writes <scene stem>.cutscene.yaml beside the scene at scenePath: a track per clip that plays it on the model object target from the start, so kiln frames -anim plays what Blender plays. With a length, the cutscene plays that long from offset into each clip once, as Blender renders the scene's frame range; without one, each clip loops from its start, the cutscene as long as the longest. It plays them in a cutscene rather than on a gltfAnimation component by design: that component poses the model at its startTime whenever the scene builds (scenemodel/gltf_animation.go buildGLTFAnimation), while Kiln keeps the GLB's rest pose for static renders and exports (https://github.com/nsgo-dev/nsgo-game/issues/4819).
 func writeActiveClips(scenePath, target string, clips []sceneimport.ActiveClip, offset, length float64) (string, error) {
 	sec := func(d float64) string { return strconv.FormatFloat(d, 'f', -1, 64) + "s" }
 	ranged := length > 0

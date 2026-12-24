@@ -189,20 +189,31 @@ func TestBlendSceneImport(t *testing.T) {
 			objects[o.ID] = o
 		}
 	}
-	for _, id := range []string{"cam", "key_light", "fill_light", "ground", "stage", "PlaneProbe"} {
+	for _, id := range []string{"cam", "key_light", "fill_light", "ground", "Lit", "PlaneProbe"} {
 		if _, ok := objects[id]; ok {
 			t.Errorf("staged scene has object %s", id)
 		}
 	}
-	cam, spot, lit, speaker := objects["Camera"].Camera, objects["Spot"].Light, objects["Lit"], objects["Speaker"].Sound
+	// The scene keeps Blender's render settings, at half a metre a Blender unit.
+	if r := doc.Render; r == nil || r.Resolution == nil || *r.Resolution != [2]int{640, 360} || r.FrameRange == nil || *r.FrameRange != [2]int{10, 70} || r.FPS == nil || math.Abs(float64(*r.FPS)-30/1.001) > 1e-4 {
+		t.Errorf("scene render settings %+v", doc.Render)
+	}
+	// Light links put the model's nodes on render layers through the model object's node masks.
+	cam, spot, model, speaker := objects["Camera"].Camera, objects["Spot"].Light, objects["stage"], objects["Speaker"].Sound
+	layer := func(node string) uint32 {
+		if m, ok := model.NodeMasks[node]; ok && m.LightMask != nil {
+			return *m.LightMask
+		}
+		return 1
+	}
 	if cam == nil || !cam.Current || cam.FocalLength == nil || *cam.FocalLength != 35 || cam.Near == nil || math.Abs(float64(*cam.Near)-0.025) > 1e-6 || cam.DOF == nil {
 		t.Errorf("camera %+v", cam)
 	}
-	if spot == nil || spot.LightMask == 0 || spot.LightMask&lit.Layers == 0 || spot.LightMask&objects["Floor"].Layers != 0 && objects["Floor"].Layers != 0 || spot.LightMask&1 != 0 {
-		t.Errorf("spot light %+v, Lit on layers %b, Floor on %b", spot, lit.Layers, objects["Floor"].Layers)
+	if spot == nil || spot.LightMask == 0 || spot.LightMask&layer("Lit") == 0 || spot.LightMask&layer("Floor") != 0 || spot.LightMask&1 != 0 {
+		t.Errorf("spot light %+v, node masks %+v", spot, model.NodeMasks)
 	}
-	if lit.Model == "" || lit.ModelNode != "Lit" || objects["VolumeProbe"].LightProbeGrid == nil || objects["SphereProbe"].ReflectionProbe == nil {
-		t.Errorf("Lit %+v, probes %+v %+v", lit, objects["VolumeProbe"], objects["SphereProbe"])
+	if model.Model == "" || model.ModelNode != "" || objects["VolumeProbe"].LightProbeGrid == nil || objects["SphereProbe"].ReflectionProbe == nil {
+		t.Errorf("model %+v, probes %+v %+v", model, objects["VolumeProbe"], objects["SphereProbe"])
 	}
 	if speaker == nil || !speaker.Autoplay || speaker.Rolloff != "exponential" || math.Abs(float64(speaker.Near)-1) > 1e-6 {
 		t.Errorf("speaker %+v", speaker)

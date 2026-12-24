@@ -38,16 +38,10 @@ const (
 	Dropped      = "dropped"
 )
 
-// NSGoAnchorRadius is the radius in metres of the sphere collider of the static body a joint to the world or to a static node holds its body to, and NSGoAnchorDrop how far under the pivot the sphere sits. joint3d needs a body on both sides (sceneformat/physics_joint3d.go resolveJoint3DComponent, NSGo Game v0.7.0), and a static node is a triangle mesh with no body; the anchor body stays at the pivot, where the joint takes its anchor from, while its collider sits out of the way of everything else. https://github.com/nsgo-dev/nsgo-game/issues/4207
-const (
-	NSGoAnchorRadius = 0.001
-	NSGoAnchorDrop   = 1000
-)
-
 // NSGoFluidDrag is the linear and angular fluid drag, per second, of the water volume -buoyancy adds, which settles a floating body instead of leaving it bobbing.
 const NSGoFluidDrag = 2
 
-// nsgoFiles returns the NSGo Game prefab of an, which draws the model at modelRel (its path from the prefab's directory), and the physics materials it names, with the report and any warnings. Each body is an object drawing its node with a dynamic body3d of its mass and its surface's physics material, colliding as the convex hulls of its meshes or as its kiln collision nodes; each static node an object with a static triangle mesh; each joint a joint3d at its pivot with the node as bodyB, so its limits keep their sign; and with -buoyancy each body a trigger3d water volume with its fluid density, its surface at the body's waterline.
+// nsgoFiles returns the NSGo Game prefab of an, which draws the model at modelRel (its path from the prefab's directory), and the physics materials it names, with the report and any warnings. Each body is an object drawing its node with a dynamic body3d of its mass, centre of mass and inertia and its surface's physics material, colliding as the convex hulls of its meshes or as its kiln collision nodes; each static node an object with a static triangle mesh; each joint a joint3d at its pivot with the node as bodyB, so its limits keep their sign, or as bodyA, about the reversed axis, when the world or a static node holds it; and with -buoyancy each body a trigger3d water volume with its fluid density, its surface at the body's waterline.
 func nsgoFiles(an *Analysis, modelRel, stem string) ([]File, *NSGoReport, []string, error) {
 	if !fs.ValidPath(modelRel) {
 		return nil, nil, nil, fmt.Errorf("physprop: -engine nsgo names the model by its path from the prefab's directory, as NSGo Game reads paths from the project root, and %q leaves it; give -out-dir the model's directory or one above it", modelRel)
@@ -116,10 +110,17 @@ func nsgoFiles(an *Analysis, modelRel, stem string) ([]File, *NSGoReport, []stri
 			}
 			o.Components[sceneformat.Collider3DComponentName] = component(col)
 		}
+		// The centre of mass and the principal moments about it, along their axes in the node's space, which the object takes.
+		body := o.Components[sceneformat.Body3DComponentName].(map[string]any)
+		body["centerOfMass"] = []any{b.CenterOfMass[0], b.CenterOfMass[1], b.CenterOfMass[2]}
+		if d := b.InertiaDiagonal; d[0] > 0 && d[1] > 0 && d[2] > 0 {
+			rx, ry, rz := eulerXYZ(b.InertiaOrientation)
+			body["inertia"] = []any{d[0], d[1], d[2]}
+			body["inertiaRotation"] = []any{r6(rx), r6(ry), r6(rz)}
+		} else {
+			note(b.Node, "inertia", Approximated, "a principal moment of (%s, %s, %s) kg*m^2 is not positive, which body3d's inertia must be, so NSGo Game computes it from the collider and mass", fnum(d[0]), fnum(d[1]), fnum(d[2]))
+		}
 		objs = append(objs, o)
-		com, d := b.CenterOfMass, b.InertiaDiagonal
-		note(b.Node, "centerOfMass", Approximated, "body3d has no centre of mass: NSGo Game puts it at its collider's centroid at uniform density; kiln's is (%s, %s, %s) m in the node's space", fnum(com[0]), fnum(com[1]), fnum(com[2]))
-		note(b.Node, "inertia", Approximated, "body3d has no inertia: NSGo Game computes it from its collider and mass; kiln's principal moments are (%s, %s, %s) kg*m^2", fnum(d[0]), fnum(d[1]), fnum(d[2]))
 		if len(b.Surfaces) > 1 {
 			note(b.Node, "surfaces", Approximated, "it is %s, and a body takes one physics material: the dominant %s's", strings.Join(b.Surfaces, ", "), b.surface)
 		}
@@ -179,20 +180,22 @@ func nsgoFiles(an *Analysis, modelRel, stem string) ([]File, *NSGoReport, []stri
 	}
 	for _, j := range an.Joints {
 		o := sceneformat.ObjectDoc{ID: id(j.Name), X: float32(j.Pivot[0]), Y: float32(j.Pivot[1]), PosZ: float32(j.Pivot[2]), Components: map[string]any{}}
-		joint := map[string]any{"kind": j.Type, "bodyB": j.Node}
-		if dynamic[j.To] {
-			joint["bodyA"] = j.To
-		} else {
-			// The world, or a static node, which is a triangle mesh with no body: a static anchor at the pivot holds the joint, as both stand still.
-			o.Components[sceneformat.Body3DComponentName] = component(map[string]any{"kind": "static"})
-			o.Components[sceneformat.Collider3DComponentName] = component(map[string]any{"shape": "sphere", "radius": NSGoAnchorRadius, "offsetY": -NSGoAnchorDrop})
+		joint := map[string]any{"kind": j.Type, "bodyA": j.To, "bodyB": j.Node}
+		axis := j.Axis
+		if !dynamic[j.To] {
+			// The world, or a static node, holds the body: joint3d takes the body as bodyA and anchors it to the world, or to the static node's triangle mesh, which it then stops colliding with. The axis turns about so that the body's angle and offset along it keep their sign.
+			joint["bodyA"], joint["bodyB"] = j.Node, j.To
+			if j.To == "" {
+				delete(joint, "bodyB")
+			}
+			axis = [3]float64{-axis[0], -axis[1], -axis[2]}
 		}
 		unit := 1.0
 		if j.Type == Hinge {
 			unit = math.Pi / 180
 		}
 		if j.Type != Fixed {
-			joint["axisX"], joint["axisY"], joint["axisZ"] = j.Axis[0], j.Axis[1], j.Axis[2]
+			joint["axisX"], joint["axisY"], joint["axisZ"] = axis[0], axis[1], axis[2]
 		}
 		if l := j.Limits; l != nil {
 			joint["limits"], joint["min"], joint["max"] = true, l[0]*unit, l[1]*unit
@@ -235,8 +238,6 @@ func nsgoFiles(an *Analysis, modelRel, stem string) ([]File, *NSGoReport, []stri
 		file := name + ".physics.yaml"
 		files = append(files, File{Name: file, Data: data})
 		rep.Materials = append(rep.Materials, file)
-		note(file, "staticFriction", Dropped, "a physics material has one friction: %s's dynamic %s goes in, its static %s does not", name, fnum(s.Friction), fnum(s.StaticFriction))
-		note(file, "combine", Dropped, "a physics material has no combine modes: %s's %s friction and %s restitution combine do not carry over", name, s.FrictionCombine, s.BounceCombine)
 	}
 	return files, rep, warnings, nil
 }

@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-// BlendRender is what a .blend file sets for its renders that a scene file has no place for (https://github.com/nsgo-dev/nsgo-game/issues/4863): the picture's size in pixels and its pixels' aspect, the frame rate and range, and metres per Blender unit.
+// BlendRender is what a .blend file sets for its renders: the picture's size in pixels and its pixels' aspect, the frame rate and range, which the scene file's render settings carry (RenderDoc), and metres per Blender unit.
 type BlendRender struct {
 	Width       int        `json:"width"`
 	Height      int        `json:"height"`
@@ -31,7 +31,7 @@ type BlendRender struct {
 	UnitScale   float64    `json:"unitScale"`
 }
 
-// BlendStage is how kiln import stages a .blend scene around its GLB in a scene file, as Cycles renders it: the world as an hdr sky, its volume or mist as fog, the colour management as tonemapping, exposure and gamma, and the cameras, lights, light probes, speakers and volumes as objects, all in the GLB's frame and Blender's units until Docs places them. A light that links its light or shadows to collections splits the model into an object per root node, on render layers the light's masks pick, as NSGo Game's lights mask whole objects rather than nodes (https://github.com/nsgo-dev/nsgo-game/issues/4864).
+// BlendStage is how kiln import stages a .blend scene around its GLB in a scene file, as Cycles renders it: the world as an hdr sky, its volume or mist as fog, the colour management as tonemapping, exposure and gamma, and the cameras, lights, light probes, speakers and volumes as objects, all in the GLB's frame and Blender's units until Docs places them. A light that links its light or shadows to collections puts the model's nodes on render layers the light's masks pick, through the model object's node masks.
 type BlendStage struct {
 	Render BlendRender
 	// Dropped lists what the staging leaves out or approximates, which kiln import adds to the report.
@@ -41,11 +41,15 @@ type BlendStage struct {
 	objects []stagedObject
 	roots   []stagedRoot
 	joints  []stagedJoint
-	sounds  []stagedSound
-	camera  bool
-	clipAt  float64
-	clipLen float64
-	seen    map[string]bool
+	// gravity is the rigid body world's gravity in the GLB's frame, nil when the stage gives the model no rigid bodies.
+	gravity *[3]float64
+	// nodeMasks holds the render layer light links put each drawing node of the model on, by node name, where it differs from the node above it.
+	nodeMasks map[string]uint32
+	sounds    []stagedSound
+	camera    bool
+	clipAt    float64
+	clipLen   float64
+	seen      map[string]bool
 }
 
 // stagedObject is one camera, light, light probe, speaker or fog volume: its world transform in the GLB's frame, which a camera, light or speaker faces down the local -Z of and a fog volume fills the unit box of, and its doc in Blender units, with an area light's size and a probe's half extents before its object's scale.
@@ -62,12 +66,11 @@ type stagedObject struct {
 	grid []byte
 }
 
-// stagedRoot is a root node of the GLB drawn as its own object, on the render layers its light links put it on, with the components of its rigid body.
+// stagedRoot is a root node of the GLB drawn as its own object, with the components of its rigid body.
 type stagedRoot struct {
 	node       string
 	ix         *ixNode
 	m          polymesh.Mat4
-	layers     uint32
 	components map[string]any
 }
 
@@ -103,6 +106,24 @@ func (s *BlendStage) drop(kind, target, format string, args ...any) {
 	s.Dropped = append(s.Dropped, d)
 }
 
+// RenderDoc returns the scene file's render settings for r: the picture's size, its pixels' aspect, the frame rate and the frame range, each left out where Blender's is not valid.
+func (r BlendRender) RenderDoc() *sceneformat.RenderDoc {
+	doc := &sceneformat.RenderDoc{}
+	if r.Width > 0 && r.Height > 0 {
+		doc.Resolution = &[2]int{r.Width, r.Height}
+	}
+	if a := r.PixelAspect; a[0] > 0 && a[1] > 0 && a[0] != a[1] {
+		doc.PixelAspect = ptr(f32(a[0] / a[1]))
+	}
+	if r.FPS > 0 {
+		doc.FPS = ptr(f32(r.FPS))
+	}
+	if r.FrameEnd >= r.FrameStart {
+		doc.FrameRange = &[2]int{r.FrameStart, r.FrameEnd}
+	}
+	return doc
+}
+
 // HasCamera reports whether the stage holds the scene's active camera.
 func (s *BlendStage) HasCamera() bool { return s.camera }
 
@@ -111,7 +132,7 @@ func (s *BlendStage) Stages() bool {
 	return s.world || s.env.Fog != nil || len(s.objects) > 0 || slices.ContainsFunc(s.roots, func(r stagedRoot) bool { return r.components != nil })
 }
 
-// Split reports whether light links or rigid bodies draw the model as an object per root node, which ModelObjects returns.
+// Split reports whether rigid bodies draw the model as an object per root node, which ModelObjects returns.
 func (s *BlendStage) Split() bool { return len(s.roots) > 0 }
 
 // ClipTiming returns where in its clips a cutscene of the scene's frame range starts and how long it lasts, in seconds: the clips are keyed at each frame's own time, so the range starts at FrameStart / FPS and lasts (FrameEnd - FrameStart) / FPS.
@@ -163,6 +184,7 @@ func (s *BlendStage) Docs(k float64, offset [3]float64, hdr, prefix string, used
 			if l.Kind != sceneformat.LightDirectional && l.Intensity != nil {
 				l.Intensity = ptr(f32(float64(*l.Intensity) * k * k))
 			}
+			l.Radius = f32(float64(l.Radius) * k)
 			if l.Kind == sceneformat.LightArea {
 				l.Size = [2]float32{f32(o.area[0] * sc[0]), f32(o.area[1] * sc[1])}
 			}
@@ -172,6 +194,7 @@ func (s *BlendStage) Docs(k float64, offset [3]float64, hdr, prefix string, used
 			size := [3]float32{f32(2 * o.extent[0] * sc[0]), f32(2 * o.extent[1] * sc[1]), f32(2 * o.extent[2] * sc[2])}
 			rp.Size = &size
 			rp.BlendDistance = f32(o.falloff * o.extent[0] * min(sc[0], sc[1], sc[2]))
+			rp.ClipNear, rp.ClipFar = scaled(rp.ClipNear, k), scaled(rp.ClipFar, k)
 			doc.ReflectionProbe = &rp
 		case doc.LightProbeGrid != nil:
 			g := *doc.LightProbeGrid
@@ -204,15 +227,12 @@ func (s *BlendStage) Docs(k float64, offset [3]float64, hdr, prefix string, used
 	return &e, objects, files
 }
 
-// ModelObjects returns the objects that draw the model at path model when light links or rigid bodies split it, one per root node with its rigid body's components, and the objects of the joints between them, placed by k and offset as Docs places the stage; nil when the model draws as one object.
+// ModelObjects returns the objects that draw the model at path model when rigid bodies split it, one per root node with its rigid body's components and the node masks of the nodes below it, and the objects of the joints between them, placed by k and offset as Docs places the stage; nil when the model draws as one object.
 func (s *BlendStage) ModelObjects(model string, k float64, offset [3]float64, used map[string]bool) []sceneformat.ObjectDoc {
 	p := placement{k: k, offset: offset}
 	var out []sceneformat.ObjectDoc
 	for _, r := range s.roots {
 		doc := sceneformat.ObjectDoc{ID: uniqueID(r.node, used), Model: model, ModelNode: r.node}
-		if r.layers != 1 {
-			doc.Layers = r.layers
-		}
 		t, rot, sc := decompose(p.apply(r.m))
 		doc.X, doc.Y, doc.PosZ = f32(t[0]), f32(t[1]), f32(t[2])
 		doc.RotX, doc.RotY, doc.RotZ = f32(rot[0]), f32(rot[1]), f32(rot[2])
@@ -220,6 +240,7 @@ func (s *BlendStage) ModelObjects(model string, k float64, offset [3]float64, us
 			doc.ScaleX, doc.ScaleY, doc.ScaleZ = ptr(f32(sc[0])), ptr(f32(sc[1])), ptr(f32(sc[2]))
 		}
 		doc.Components = r.components
+		doc.NodeMasks = s.nodeMasksBelow(r.ix)
 		out = append(out, doc)
 	}
 	for _, j := range s.joints {
@@ -231,11 +252,49 @@ func (s *BlendStage) ModelObjects(model string, k float64, offset [3]float64, us
 		doc.RotX, doc.RotY, doc.RotZ = f32(rot[0]), f32(rot[1]), f32(rot[2])
 		out = append(out, doc)
 	}
-	// The scene cannot scale gravity with the model, as NSGo Game has no per-scene 3D gravity (https://github.com/nsgo-dev/nsgo-game/issues/4909).
-	if k != 1 && slices.ContainsFunc(s.roots, func(r stagedRoot) bool { return r.components != nil }) {
-		s.drop("rigid_body", "scale", "the scene scales the model by %.6g but not the project's gravity, so its rigid bodies move as they would in a world that many times as large", k)
+	return out
+}
+
+// NodeMasks returns the node masks of the object that draws the whole model when rigid bodies do not split it: the render layer light links put each drawing node on, for its lighting and its shadows, by node name; nil without light links.
+func (s *BlendStage) NodeMasks() map[string]sceneformat.NodeMasksDoc {
+	return s.nodeMasksBelow(nil)
+}
+
+// nodeMasksBelow returns the node masks of the nodes at and below root, all of the model's for nil.
+func (s *BlendStage) nodeMasksBelow(root *ixNode) map[string]sceneformat.NodeMasksDoc {
+	if len(s.nodeMasks) == 0 {
+		return nil
+	}
+	out := map[string]sceneformat.NodeMasksDoc{}
+	var walk func(n *ixNode)
+	walk = func(n *ixNode) {
+		if l, ok := s.nodeMasks[n.name]; ok {
+			out[n.name] = sceneformat.NodeMasksDoc{LightMask: ptr(l), ShadowMask: ptr(l)}
+		}
+		for _, k := range n.kids {
+			walk(k)
+		}
+	}
+	if root != nil {
+		walk(root)
+	} else {
+		for n := range s.nodeMasks {
+			out[n] = sceneformat.NodeMasksDoc{LightMask: ptr(s.nodeMasks[n]), ShadowMask: ptr(s.nodeMasks[n])}
+		}
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	return out
+}
+
+// Physics3D returns the scene's 3D physics settings when the stage gives the model rigid bodies, nil otherwise: the rigid body world's gravity in the GLB's frame, scaled by k as Docs and ModelObjects place the model, so the bodies fall as Blender's do at the model's size.
+func (s *BlendStage) Physics3D(k float64) *sceneformat.Physics3DDoc {
+	if s.gravity == nil || !slices.ContainsFunc(s.roots, func(r stagedRoot) bool { return r.components != nil }) {
+		return nil
+	}
+	g := *s.gravity
+	return &sceneformat.Physics3DDoc{Gravity: &[3]float32{f32(snap(g[0] * k)), f32(snap(g[1] * k)), f32(snap(g[2] * k))}}
 }
 
 // soundResource writes the .sound.yaml resource a speaker's emitter plays: its audio file and pitch.
@@ -323,7 +382,7 @@ func (bi *blendImport) stage(world *WorldImage) *BlendStage {
 		s.clipAt, s.clipLen = float64(sc.FrameStart)/sc.FPS, max(0, float64(sc.FrameEnd-sc.FrameStart))/sc.FPS
 	}
 	if st.PixelAspectX != st.PixelAspectY {
-		s.drop("render", sc.Name, "NSGo Game renders square pixels, so the cameras are fitted to the picture's aspect with its %.6g:%.6g pixels, %.6g; render at that aspect to frame them as Blender does (https://github.com/nsgo-dev/nsgo-game/issues/4863)", st.PixelAspectX, st.PixelAspectY, float64(st.ResolutionX)*st.PixelAspectX/(float64(st.ResolutionY)*st.PixelAspectY))
+		s.drop("render", sc.Name, "the scene's render settings keep the picture's %.6g:%.6g pixels, which NSGo Game's renders draw, but kiln's renders draw square pixels: render at the picture's aspect, %.6g, to frame the cameras as Blender does", st.PixelAspectX, st.PixelAspectY, float64(st.ResolutionX)*st.PixelAspectX/(float64(st.ResolutionY)*st.PixelAspectY))
 	}
 	bi.stageColour(s, st)
 	bi.stageWorld(s, st, world)
@@ -562,7 +621,8 @@ func (bi *blendImport) stageCamera(s *BlendStage, o *blend.Object, w polymesh.Ma
 			}
 			doc.DOF = dof
 			if d.Blades > 0 || math.Abs(d.Ratio-1) > 1e-6 {
-				s.drop("camera", o.Name, "the aperture's blades and ratio are left out: NSGo Game's bokeh is round (https://github.com/nsgo-dev/nsgo-game/issues/4626)")
+				// lightbake.CameraAperture shapes RenderCamera's bokeh, but a scene camera's depth of field (sceneformat.DOFDoc) has no blades or ratio to carry it (https://github.com/nsgo-dev/nsgo-game/issues/4626).
+				s.drop("camera", o.Name, "the aperture's blades and ratio are left out: NSGo Game's scene cameras have round bokeh")
 			}
 		}
 	}
@@ -607,7 +667,7 @@ func (bi *blendImport) stageLight(s *BlendStage, o *blend.Object) *sceneformat.L
 	l := o.Light
 	col, scale := bi.lightColour(o)
 	power := l.Energy * math.Exp2(l.Exposure) * scale
-	doc := &sceneformat.LightDoc{Color: linearHex(col)}
+	doc := &sceneformat.LightDoc{ColorLinear: linearColour(col)}
 	if l.UseTemperature {
 		t := max(1000, min(40000, l.Temperature))
 		if t != l.Temperature {
@@ -628,9 +688,8 @@ func (bi *blendImport) stageLight(s *BlendStage, o *blend.Object) *sceneformat.L
 	case "point", "spot":
 		doc.Kind = sceneformat.LightPoint
 		power /= 4 * math.Pi
-		if l.Radius > 0 {
-			s.drop("light", o.Name, "the light's radius %.6g, which softens its shadows, is left out: NSGo Game's point and spot lights are points (https://github.com/nsgo-dev/nsgo-game/issues/4613)", l.Radius)
-		}
+		// The radius softens the light's shadows in path-traced renders and lightmap bakes, as in Cycles, and leaves what it lights as bright.
+		doc.Radius = f32(max(0, l.Radius))
 		if l.Type == "spot" {
 			doc.Kind = sceneformat.LightSpot
 			// Cycles fades a spot over the outer part of its cone where the cosine of the angle is within the blend of the cone's.
@@ -657,8 +716,8 @@ func (bi *blendImport) stageLight(s *BlendStage, o *blend.Object) *sceneformat.L
 			sx, sy := axisLength(o.World, 0), axisLength(o.World, 1)
 			power *= a * sx * sy
 		}
-		if l.Spread < math.Pi-1e-6 {
-			s.drop("light", o.Name, "the area light's spread of %.4g° is left out: NSGo Game's area lights spread their light over a hemisphere (https://github.com/nsgo-dev/nsgo-game/issues/4613)", l.Spread*180/math.Pi)
+		if l.Spread > 0 && l.Spread < math.Pi-1e-6 {
+			doc.Spread = ptr(f32(l.Spread * 180 / math.Pi))
 		}
 		if l.Shadow {
 			s.drop("light", o.Name, "the area light's shadows are left out, as NSGo Game's area lights cast none")
@@ -681,11 +740,14 @@ func (bi *blendImport) stageProbe(s *BlendStage, o *blend.Object, w polymesh.Mat
 	switch p.Type {
 	case "sphere":
 		rp := &sceneformat.ReflectionProbeDoc{}
-		so := stagedObject{name: o.Name, m: w, doc: sceneformat.ObjectDoc{ReflectionProbe: rp}, extent: [3]float64{p.Distance, p.Distance, p.Distance}, falloff: p.Falloff}
 		if !p.Box {
-			s.drop("light_probe", o.Name, "the sphere probe's ellipsoid influence is drawn as the box around it, as NSGo Game's reflection probes are boxes (https://github.com/nsgo-dev/nsgo-game/issues/4862)")
+			// The ellipsoid inscribed in the influence's box.
+			rp.Shape = sceneformat.ReflectionProbeShapeSphere
 		}
-		s.drop("light_probe", o.Name, "the sphere probe's clipping distances %.6g to %.6g are left out, as NSGo Game's reflection probes capture without clipping (https://github.com/nsgo-dev/nsgo-game/issues/4862)", p.ClipStart, p.ClipEnd)
+		if p.ClipStart > 0 && p.ClipEnd > p.ClipStart {
+			rp.ClipNear, rp.ClipFar = ptr(f32(p.ClipStart)), ptr(f32(p.ClipEnd))
+		}
+		so := stagedObject{name: o.Name, m: w, doc: sceneformat.ObjectDoc{ReflectionProbe: rp}, extent: [3]float64{p.Distance, p.Distance, p.Distance}, falloff: p.Falloff}
 		if p.Parallax {
 			s.drop("light_probe", o.Name, "the sphere probe's custom parallax volume is left out; its influence box is the parallax box")
 		}
@@ -706,7 +768,8 @@ func (bi *blendImport) stageProbe(s *BlendStage, o *blend.Object, w polymesh.Mat
 		}
 		s.objects = append(s.objects, stagedObject{name: o.Name, m: w, doc: sceneformat.ObjectDoc{LightProbeGrid: g}})
 	default:
-		s.drop("light_probe", o.Name, "the plane probe is left out, as NSGo Game's scene files have no planar reflection (https://github.com/nsgo-dev/nsgo-game/issues/4862)")
+		// NSGo Game's planarReflectionProbe draws a mirror plane of its own over the scene (scenemodel/planar_reflection.go), where Blender's plane probe only gives the glossy surfaces at it their reflections (https://github.com/nsgo-dev/nsgo-game/issues/4862).
+		s.drop("light_probe", o.Name, "the plane probe is left out, as NSGo Game's planar reflection probes draw a mirror of their own rather than lending reflections to the surfaces at them")
 	}
 }
 
@@ -742,8 +805,8 @@ func (bi *blendImport) stageSpeaker(s *BlendStage, o *blend.Object, st blend.Sta
 		s.drop("speaker", o.Name, "the scene's distance model none, which plays every speaker at full volume, is drawn with the listener's rolloff")
 	}
 	if sp.DistanceMax < 1e30 {
-		doc.Far = f32(sp.DistanceMax)
-		s.drop("speaker", o.Name, "past its maximum distance %.6g Blender keeps the speaker at the volume it has there and NSGo Game stops it (https://github.com/nsgo-dev/nsgo-game/issues/4865)", sp.DistanceMax)
+		// Past its maximum distance Blender keeps the speaker at the volume it has there.
+		doc.Far, doc.FarMode = f32(sp.DistanceMax), "clamp"
 	}
 	if sp.ConeAngleOuter < 360 {
 		doc.Cone = &sceneformat.SoundConeDoc{Inner: f32(min(sp.ConeAngleInner, sp.ConeAngleOuter) * math.Pi / 180), Outer: f32(sp.ConeAngleOuter * math.Pi / 180), OuterGain: f32(max(0, min(1, sp.ConeVolumeOuter)))}
@@ -856,7 +919,7 @@ func (bi *blendImport) stageVolume(s *BlendStage, o *blend.Object, w polymesh.Ma
 	s.objects = append(s.objects, stagedObject{name: o.Name, m: m, doc: sceneformat.ObjectDoc{FogVolume: fv}, grid: buf.Bytes()})
 }
 
-// stageLinks puts the model's root nodes on render layers by the lights that reach them and the lights they shadow, and returns each linked light's light and shadow masks. The objects in no linking collection keep layer 1, which the scene's other objects are on.
+// stageLinks puts the model's drawing nodes on render layers for lighting and shadowing by the lights that reach them and the lights they shadow, which the model object's node masks carry, and returns each linked light's light and shadow masks. The objects in no linking collection keep layer 1, which the scene's other objects are on.
 func (bi *blendImport) stageLinks(s *BlendStage) map[*blend.Object][2]uint32 {
 	var lights []*blend.Object
 	for _, o := range bi.sc.Objects {
@@ -877,42 +940,33 @@ func (bi *blendImport) stageLinks(s *BlendStage) map[*blend.Object][2]uint32 {
 	for o, n := range bi.nodes {
 		nodeObject[n] = o
 	}
+	// Each drawing node names its layer where it differs from the one it inherits from the node above it, layer 1 at the roots.
+	layers := map[string]uint32{}
+	var walk func(n *ixNode, inherited uint32)
+	walk = func(n *ixNode, inherited uint32) {
+		if o := nodeObject[n]; o != nil && len(n.draws) > 0 {
+			sig := signature(o)
+			if _, ok := bits[sig]; !ok {
+				bits[sig] = len(order)
+				order = append(order, sig)
+			}
+			if layer := uint32(1) << min(bits[sig], 31); layer != inherited {
+				layers[n.name] = layer
+				inherited = layer
+			}
+		}
+		for _, k := range n.kids {
+			walk(k, inherited)
+		}
+	}
 	for _, root := range bi.ix.roots {
-		var sig string
-		mixed := false
-		var walk func(n *ixNode)
-		walk = func(n *ixNode) {
-			if o := nodeObject[n]; o != nil && len(n.draws) > 0 {
-				g := signature(o)
-				switch {
-				case sig == "":
-					sig = g
-				case g != sig:
-					mixed = true
-				}
-			}
-			for _, k := range n.kids {
-				walk(k)
-			}
-		}
-		walk(root)
-		if sig == "" {
-			continue
-		}
-		if mixed {
-			s.drop("light_linking", root.name, "objects below %s are linked to lights differently from one another; the scene draws them all as the first of them is linked, as it draws each root object of the model on one set of render layers (https://github.com/nsgo-dev/nsgo-game/issues/4864)", root.name)
-		}
-		if _, ok := bits[sig]; !ok {
-			bits[sig] = len(order)
-			order = append(order, sig)
-		}
-		s.roots = append(s.roots, stagedRoot{node: root.name, ix: root, m: conj(root.m), layers: 1 << bits[sig]})
+		walk(root, 1)
 	}
 	if len(order) > 31 {
 		s.drop("light_linking", bi.sc.Name, "the lights link %d different sets of objects, more than NSGo Game's 31 render layers, and the links are left out", len(order))
-		s.roots = nil
 		return nil
 	}
+	s.nodeMasks = layers
 	masks := map[*blend.Object][2]uint32{}
 	for i, l := range lights {
 		var m [2]uint32

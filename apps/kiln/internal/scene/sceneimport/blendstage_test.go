@@ -48,6 +48,8 @@ type stageRecord struct {
 		SizeY            float64     `json:"size_y"`
 		Receiver         *string     `json:"receiver"`
 		Blocker          *string     `json:"blocker"`
+		SoftSize         float64     `json:"shadow_soft_size"`
+		Spread           float64     `json:"spread"`
 		Matrix           [16]float64 `json:"matrix"`
 	} `json:"lights"`
 	Cameras map[string]struct {
@@ -71,6 +73,8 @@ type stageRecord struct {
 	Probes map[string]struct {
 		Type          string      `json:"type"`
 		InfluenceType string      `json:"influence_type"`
+		ClipStart     float64     `json:"clip_start"`
+		ClipEnd       float64     `json:"clip_end"`
 		Distance      float64     `json:"influence_distance"`
 		Falloff       float64     `json:"falloff"`
 		Intensity     float64     `json:"intensity"`
@@ -187,24 +191,24 @@ func TestBlendStageMatchesBlender(t *testing.T) {
 	near("fog density", float64(env.Fog.Density), rec.World.VolumeDensity, 1e-6)
 
 	// Lights.
-	var lit, shade, floor uint32
-	for _, m := range s.ModelObjects("m.glb", 1, [3]float64{}, used) {
-		nearVec(m.ID+" position", [3]float64{float64(m.X), float64(m.Y), float64(m.PosZ)}, glbPoint(column(rec.Meshes[m.ID].Matrix, 3)), 1e-5)
-		layers := m.Layers
-		if layers == 0 {
-			layers = 1
-		}
-		switch m.ID {
-		case "Lit":
-			lit = layers
-		case "Shade":
-			shade = layers
-		case "Floor":
-			floor = layers
-		}
+	// Light links put the model's nodes on render layers through the model object's node masks, rather than splitting it into an object per root node.
+	if s.Split() || s.ModelObjects("m.glb", 1, [3]float64{}, used) != nil {
+		t.Fatal("light links split the model")
 	}
-	if lit == 0 || shade == 0 || floor == 0 {
-		t.Fatalf("model objects' layers: Lit %b, Shade %b, Floor %b", lit, shade, floor)
+	nodeMasks := s.NodeMasks()
+	layerOf := func(node string) uint32 {
+		m, ok := nodeMasks[node]
+		if !ok {
+			return 1
+		}
+		if m.LightMask == nil || m.ShadowMask == nil || *m.LightMask != *m.ShadowMask {
+			t.Fatalf("%s node masks %+v", node, m)
+		}
+		return *m.LightMask
+	}
+	lit, shade, floor := layerOf("Lit"), layerOf("Shade"), layerOf("Floor")
+	if len(nodeMasks) == 0 {
+		t.Fatalf("no node masks: Lit %b, Shade %b, Floor %b", lit, shade, floor)
 	}
 	reaches := func(mask, layers uint32) bool { return mask == 0 || mask&layers != 0 }
 	for name, l := range rec.Lights {
@@ -235,13 +239,28 @@ func TestBlendStageMatchesBlender(t *testing.T) {
 				want /= math.Pi
 			}
 			near(name+" intensity", float64(*d.Intensity), want, 1e-5)
-			col := linearHex(l.Color)
-			if d.Color != col {
-				t.Errorf("%s colour %s, want %s", name, d.Color, col)
+			// The colour keeps Blender's linear float32 channels rather than rounding them to 8-bit sRGB.
+			if d.Color != "" || d.ColorLinear == nil {
+				t.Errorf("%s colour %q, linear %v", name, d.Color, d.ColorLinear)
+			} else {
+				nearVec(name+" colour", [3]float64{float64(d.ColorLinear[0]), float64(d.ColorLinear[1]), float64(d.ColorLinear[2])}, l.Color, 1e-7)
 			}
 		}
 		if d.Shadows != (l.UseShadow && l.Type != "AREA") {
 			t.Errorf("%s shadows %v, Blender %v", name, d.Shadows, l.UseShadow)
+		}
+		// A point or spot light's radius and an area light's spread soften and focus it in path-traced renders.
+		if l.Type == "POINT" || l.Type == "SPOT" {
+			near(name+" radius", float64(d.Radius), l.SoftSize, 1e-6)
+		}
+		if l.Type == "AREA" && l.Spread < math.Pi-1e-6 {
+			if d.Spread == nil {
+				t.Errorf("%s: no spread, Blender %.6g rad", name, l.Spread)
+			} else {
+				near(name+" spread", float64(*d.Spread), l.Spread*180/math.Pi, 1e-5)
+			}
+		} else if d.Spread != nil {
+			t.Errorf("%s spread %v, Blender %.6g rad", name, *d.Spread, l.Spread)
 		}
 		switch l.Type {
 		case "SUN":
@@ -338,6 +357,16 @@ func TestBlendStageMatchesBlender(t *testing.T) {
 			size := *o.ReflectionProbe.Size
 			nearVec(name+" size", [3]float64{float64(size[0]), float64(size[1]), float64(size[2])}, [3]float64{2 * p.Distance * scale[0], 2 * p.Distance * scale[1], 2 * p.Distance * scale[2]}, 1e-5)
 			near(name+" blend distance", float64(o.ReflectionProbe.BlendDistance), p.Falloff*p.Distance*min(scale[0], scale[1], scale[2]), 1e-5)
+			// An ellipsoid influence is the sphere inscribed in its box, and the probe captures between Blender's clipping distances.
+			if want := map[string]string{"BOX": "", "ELIPSOID": sceneformat.ReflectionProbeShapeSphere}[p.InfluenceType]; o.ReflectionProbe.Shape != want {
+				t.Errorf("%s shape %q, Blender %s", name, o.ReflectionProbe.Shape, p.InfluenceType)
+			}
+			if rp := o.ReflectionProbe; rp.ClipNear == nil || rp.ClipFar == nil {
+				t.Errorf("%s: no clipping distances, Blender %.6g to %.6g", name, p.ClipStart, p.ClipEnd)
+			} else {
+				near(name+" clip near", float64(*rp.ClipNear), p.ClipStart, 1e-6)
+				near(name+" clip far", float64(*rp.ClipFar), p.ClipEnd, 1e-6)
+			}
 		case "VOLUME":
 			if !ok || o.LightProbeGrid == nil {
 				t.Errorf("probe %s not a probe grid", name)
@@ -377,6 +406,10 @@ func TestBlendStageMatchesBlender(t *testing.T) {
 		near(name+" rolloff factor", float64(d.RolloffFactor), sp.Attenuation, 1e-6)
 		if sp.DistanceMax < 1e30 {
 			near(name+" far", float64(d.Far), sp.DistanceMax, 1e-6)
+			// Blender keeps a speaker past its maximum distance at the volume it has there.
+			if d.FarMode != "clamp" {
+				t.Errorf("%s far mode %q, want clamp", name, d.FarMode)
+			}
 		}
 		if sp.ConeOuter < 360 {
 			near(name+" cone outer", float64(d.Cone.Outer), sp.ConeOuter*math.Pi/180, 1e-6)
@@ -410,6 +443,7 @@ func TestBlendStageMatchesBlender(t *testing.T) {
 		switch {
 		case o.Light != nil && o.Light.Kind != sceneformat.LightDirectional:
 			near(o.ID+" intensity at half scale", float64(*o.Light.Intensity), float64(*full.Light.Intensity)/4, 1e-5)
+			near(o.ID+" radius at half scale", float64(o.Light.Radius), float64(full.Light.Radius)/2, 1e-6)
 		case o.Camera != nil:
 			near(o.ID+" near at half scale", float64(*o.Camera.Near), float64(*full.Camera.Near)/2, 1e-6)
 			if o.Camera.DOF != nil {

@@ -2,6 +2,7 @@
 package sceneimport
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"io/fs"
@@ -957,10 +958,10 @@ type textures struct {
 	fsys  fs.FS
 	dir   string
 	cache map[string]*scenemodel.Texture
-	// sources, when not nil, collects the bytes of each PNG or JPEG image decoded, by texture name, for keepSourceImages.
-	sources map[string][]byte
-	report  *Report
-	drop    func(kind, target, detail string)
+	// keepEncoded keeps the bytes of each PNG or JPEG image decoded on its texture (scenemodel.Texture.Encoded), which ExportGLB writes unchanged, so a JPEG stays the same JPEG.
+	keepEncoded bool
+	report      *Report
+	drop        func(kind, target, detail string)
 }
 
 func (t *textures) load(file, user string) *scenemodel.Texture {
@@ -1002,8 +1003,10 @@ func (t *textures) decode(key, name string, data []byte, user string) *scenemode
 	}
 	tex := &scenemodel.Texture{Name: name, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
 	t.cache[key] = tex
-	if t.sources != nil && imageMime(data) != "" {
-		t.sources[name] = data
+	if t.keepEncoded {
+		if mime := imageMime(data); mime != "" {
+			tex.Encoded = &scenemodel.EncodedImage{Bytes: data, MimeType: mime}
+		}
 	}
 	t.report.Textures++
 	return tex
@@ -1025,4 +1028,15 @@ func smoothNormals(m render3d.Mesh) []math3d.Vec3 {
 		out[i] = n.Norm()
 	}
 	return out
+}
+
+// imageMime is the glTF mime type of an encoded PNG or JPEG image, "" for any other format, which glTF's core does not carry.
+func imageMime(data []byte) string {
+	switch {
+	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
+		return "image/png"
+	case bytes.HasPrefix(data, []byte{0xFF, 0xD8, 0xFF}):
+		return "image/jpeg"
+	}
+	return ""
 }

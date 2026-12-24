@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -106,7 +107,7 @@ func TestBlendRigidStage(t *testing.T) {
 		t.Fatal("the rigid bodies do not split the model")
 	}
 	objs := rep.Stage.ModelObjects("m.glb", 1, [3]float64{}, map[string]bool{})
-	raw, err := sceneformat.Encode(&sceneformat.SceneDoc{Version: 4, Name: "joints", Layers: []sceneformat.LayerDoc{{Name: "main", Objects: objs}}})
+	raw, err := sceneformat.Encode(&sceneformat.SceneDoc{Version: 4, Name: "joints", Physics3D: rep.Stage.Physics3D(1), Layers: []sceneformat.LayerDoc{{Name: "main", Objects: objs}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,6 +143,24 @@ func TestBlendRigidStage(t *testing.T) {
 	if b := ph.Bodies["Cone"]; math.Abs(float64(b.Mass)-5) > 1e-4 {
 		t.Errorf("cone mass %v", b.Mass)
 	}
+	// The dynamic Mesh body collides as its triangles, as Bullet's mesh shape does.
+	if b := ph.Bodies["Mesh"]; kinds["Mesh"] != "dynamic" || b.Shape.Kind != physics3d.ShapeTriMesh {
+		t.Errorf("Mesh body %s with shape kind %v, want a dynamic triangle mesh", kinds["Mesh"], b.Shape.Kind)
+	}
+	// The scene falls with the rigid body world's gravity, in the GLB's frame, and at half a metre a Blender unit with half of it.
+	_, _, _, bi, err := readBlend(data, os.DirFS(simFixtures), ".", BlendOptions{FileName: "joints_b52.blend"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bg := bi.rigid.Gravity
+	want := [3]float64{bg[0], bg[2], -bg[1]}
+	g := ph.World.Gravity
+	if math.Abs(float64(g.X)-want[0])+math.Abs(float64(g.Y)-want[1])+math.Abs(float64(g.Z)-want[2]) > 1e-4 || want == [3]float64{} {
+		t.Errorf("world gravity %v, Blender's %v in the GLB's frame", g, want)
+	}
+	if h := *rep.Stage.Physics3D(0.5).Gravity; math.Abs(float64(h[1])-want[1]/2) > 1e-4 {
+		t.Errorf("gravity at half scale %v, want %v", h, want[1]/2)
+	}
 	joints := map[string]string{}
 	for id, j := range ph.Joints {
 		joints[id] = strings.TrimPrefix(fmt.Sprintf("%T", j), "*physics3d.")
@@ -155,7 +174,7 @@ func TestBlendRigidStage(t *testing.T) {
 	if len(joints) != len(wantJoints) {
 		t.Errorf("joints %v", joints)
 	}
-	for _, want := range []string{"collision margin", "collision collections", "triangle mesh colliders are static", "mesh is flat", "breaks on an impulse", "springs pull", "motor's most impulse", "Bullet"} {
+	for _, want := range []string{"collision margin", "collision collections", "mesh is flat", "breaks on an impulse", "springs pull", "motor's most impulse", "Bullet"} {
 		if !slices.ContainsFunc(rep.Stage.Dropped, func(d Drop) bool { return strings.Contains(d.Detail, want) }) {
 			t.Errorf("no report of %q in %+v", want, rep.Stage.Dropped)
 		}
