@@ -39,7 +39,8 @@ var TexredclayCommand = &clikit.Command{
 type trdclOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -53,7 +54,8 @@ type trdclReport struct {
 	Roughness      string  `json:"roughness"`
 	AO             string  `json:"ao"`
 	Height         string  `json:"height"`
-	Size           int     `json:"size"`
+	Size           int     `json:"size,omitempty"`
+	Resolution     [2]int  `json:"resolution"`
 	Style          string  `json:"style"`
 	Repeat         int     `json:"repeat"`
 	Tint           string  `json:"tint,omitempty"`
@@ -96,7 +98,6 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -106,7 +107,7 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
 	fs.StringVar(&styleStr, "style", trdclDefaultStyle, "red clay terrain `style` ("+strings.Join(trdclStyles, ", ")+")")
-	fs.IntVar(&size, "size", trdclDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", trdclMinSize, trdclMaxSize))
+	size := clikit.SizeVar(fs, trdclDefaultSize, trdclMinSize, trdclMaxSize)
 	fs.IntVar(&repeat, "repeat", trdclDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", trdclMinRepeat, trdclMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional base clay `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", trdclDefaultWear, fmt.Sprintf("weathering, desiccation cracking, and dust `wear` (%g..%g)", trdclMinWear, trdclMaxWear))
@@ -126,7 +127,7 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := trdclCheckIntRange("size", size, trdclMinSize, trdclMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := trdclCheckIntRange("repeat", repeat, trdclMinRepeat, trdclMaxRepeat); err != nil {
@@ -146,7 +147,8 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := trdclOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -164,7 +166,7 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat, report.Wear, report.Seed,
 				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.SeamDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -270,8 +272,8 @@ func trdclWritePNG(path string, img *image.NRGBA) error {
 }
 
 func trdclSynthesize(opts trdclOptions) (*trdclMaps, error) {
-	size := opts.Size
-	total := size * size
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	hasTint := false
 	var tintColor trdclRGB
@@ -291,14 +293,15 @@ func trdclSynthesize(opts trdclOptions) (*trdclMaps, error) {
 	aoBiasBuf := make([]float64, total)
 	albedoBuf := make([]trdclRGB, total)
 
-	invSize := 1.0 / float64(size)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 	var sumLuma, sumLumaSq, sumHeight, sumRough float64
 
-	for y := 0; y < size; y++ {
-		v := float64(y) * invSize
-		row := y * size
-		for x := 0; x < size; x++ {
-			u := float64(x) * invSize
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			var s trdclSample
 			switch opts.Style {
 			case "laterite":
@@ -333,7 +336,7 @@ func trdclSynthesize(opts trdclOptions) (*trdclMaps, error) {
 		}
 	}
 
-	rect := image.Rect(0, 0, size, size)
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
@@ -348,19 +351,21 @@ func trdclSynthesize(opts trdclOptions) (*trdclMaps, error) {
 	case "terracotta":
 		styleNorm = 3.0
 	}
-	normStrength := trdclClamp(styleNorm*(float64(size)/256.0), 1.4, 14.0)
+	// Each axis spans one tile, so the slope and the AO ring offsets scale with that axis's side.
+	normStrengthX := trdclClamp(styleNorm*(float64(w)/256.0), 1.4, 14.0)
+	normStrengthY := trdclClamp(styleNorm*(float64(h)/256.0), 1.4, 14.0)
 
-	aoStep1 := max(1, size/64)
-	aoStep2 := max(2, size/24)
+	aoStep1X, aoStep1Y := max(1, w/64), max(1, h/64)
+	aoStep2X, aoStep2Y := max(2, w/24), max(2, h/24)
 	var sumAO float64
 
-	for y := 0; y < size; y++ {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		row := y * size
-		for x := 0; x < size; x++ {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 			idx := row + x
 
 			c := albedoBuf[idx]
@@ -377,20 +382,20 @@ func trdclSynthesize(opts trdclOptions) (*trdclMaps, error) {
 			trdclSetGray(roughImg, x, y, rv)
 
 			// Toroidal 3x3 Sobel normal map (OpenGL +Y up).
-			hTL := heightBuf[ym*size+xm]
-			hT := heightBuf[ym*size+x]
-			hTR := heightBuf[ym*size+xp]
+			hTL := heightBuf[ym*w+xm]
+			hT := heightBuf[ym*w+x]
+			hTR := heightBuf[ym*w+xp]
 			hL := heightBuf[row+xm]
 			hR := heightBuf[row+xp]
-			hBL := heightBuf[yp*size+xm]
-			hB := heightBuf[yp*size+x]
-			hBR := heightBuf[yp*size+xp]
+			hBL := heightBuf[yp*w+xm]
+			hB := heightBuf[yp*w+x]
+			hBR := heightBuf[yp*w+xp]
 
 			dx := ((hTR + 2.0*hR + hBR) - (hTL + 2.0*hL + hBL)) * 0.125
 			dy := ((hBL + 2.0*hB + hBR) - (hTL + 2.0*hT + hTR)) * 0.125
 
-			nx := -dx * normStrength
-			ny := dy * normStrength
+			nx := -dx * normStrengthX
+			ny := dy * normStrengthY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 
@@ -403,16 +408,16 @@ func trdclSynthesize(opts trdclOptions) (*trdclMaps, error) {
 
 			// Two-ring toroidal horizon occlusion combined with analytical crack/pit AO.
 			occ := 0.0
-			for _, step := range [2]int{aoStep1, aoStep2} {
-				axm := (x - step + size) % size
-				axp := (x + step) % size
-				aym := (y - step + size) % size
-				ayp := (y + step) % size
+			for _, step := range [2][2]int{{aoStep1X, aoStep1Y}, {aoStep2X, aoStep2Y}} {
+				axm := (x - step[0] + w) % w
+				axp := (x + step[0]) % w
+				aym := (y - step[1] + h) % h
+				ayp := (y + step[1]) % h
 
 				ring := (heightBuf[row+axm] + heightBuf[row+axp] +
-					heightBuf[aym*size+x] + heightBuf[ayp*size+x] +
-					heightBuf[aym*size+axm] + heightBuf[aym*size+axp] +
-					heightBuf[ayp*size+axm] + heightBuf[ayp*size+axp]) * 0.125
+					heightBuf[aym*w+x] + heightBuf[ayp*w+x] +
+					heightBuf[aym*w+axm] + heightBuf[aym*w+axp] +
+					heightBuf[ayp*w+axm] + heightBuf[ayp*w+axp]) * 0.125
 				if diff := ring - hv; diff > 0 {
 					occ += diff
 				}
@@ -427,10 +432,10 @@ func trdclSynthesize(opts trdclOptions) (*trdclMaps, error) {
 	invN := 1.0 / float64(total)
 	meanLuma := sumLuma * invN
 	variance := math.Max(0, sumLumaSq*invN-meanLuma*meanLuma)
-	seamDiff := trdclComputeSeamDiff(albedoBuf, size)
+	seamDiff := trdclComputeSeamDiff(albedoBuf, w, h)
 
 	rep := trdclReport{
-		Size:           size,
+		Resolution:     [2]int{w, h},
 		Style:          opts.Style,
 		Repeat:         opts.Repeat,
 		Tint:           opts.Tint,
@@ -442,6 +447,9 @@ func trdclSynthesize(opts trdclOptions) (*trdclMaps, error) {
 		MeanRoughness:  trdclRound4(sumRough * invN),
 		MeanAO:         trdclRound4(sumAO * invN),
 		SeamDiff:       trdclRound4(seamDiff),
+	}
+	if w == h {
+		rep.Size = w
 	}
 
 	return &trdclMaps{
@@ -861,22 +869,22 @@ func trdclPeriodicVoronoi(u, v float64, px, py int, jitter float64, seed uint64)
 	return best1, best2, best2 - best1, bestID
 }
 
-func trdclComputeSeamDiff(albedo []trdclRGB, size int) float64 {
-	if size < 2 {
+func trdclComputeSeamDiff(albedo []trdclRGB, w, h int) float64 {
+	if w < 2 || h < 2 {
 		return 0
 	}
 	var sum float64
-	for y := 0; y < size; y++ {
-		a := albedo[y*size]
-		b := albedo[y*size+(size-1)]
+	for y := 0; y < h; y++ {
+		a := albedo[y*w]
+		b := albedo[y*w+(w-1)]
 		sum += (math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)) / 3.0
 	}
-	for x := 0; x < size; x++ {
+	for x := 0; x < w; x++ {
 		a := albedo[x]
-		b := albedo[(size-1)*size+x]
+		b := albedo[(h-1)*w+x]
 		sum += (math.Abs(a.r-b.r) + math.Abs(a.g-b.g) + math.Abs(a.b-b.b)) / 3.0
 	}
-	return sum / float64(2*size)
+	return sum / float64(w+h)
 }
 
 func trdclWrapInt(v, period int) int {

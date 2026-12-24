@@ -41,7 +41,8 @@ type trbrgResult struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -54,7 +55,8 @@ type trbrgResult struct {
 }
 
 type trbrgOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Style  string
 	Repeat int
 	Tint   string
@@ -99,7 +101,6 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir string
 		style  string
-		size   int
 		repeat int
 		tint   string
 		wear   float64
@@ -109,7 +110,7 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", "coin", "rubber flooring `style` ("+strings.Join(trbrgStyles, ", ")+")")
-	fs.IntVar(&size, "size", trbrgDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", trbrgMinSize, trbrgMaxSize))
+	size := clikit.SizeVar(fs, trbrgDefaultSize, trbrgMinSize, trbrgMaxSize)
 	fs.IntVar(&repeat, "repeat", trbrgDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", trbrgMinRepeat, trbrgMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` or #RGB hex base rubber color override")
 	fs.Float64Var(&wear, "wear", trbrgDefaultWear, "surface `wear`, scuffing, and dust accumulation factor (0..1)")
@@ -130,8 +131,8 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(trbrgStyles, ", "), style)
 		}
 
-		if size < trbrgMinSize || size > trbrgMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", trbrgMinSize, trbrgMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < trbrgMinRepeat || repeat > trbrgMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", trbrgMinRepeat, trbrgMaxRepeat, repeat)
@@ -148,7 +149,8 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := trbrgOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Style:  style,
 			Repeat: repeat,
 			Tint:   tint,
@@ -183,7 +185,7 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Roughness:        paths.roughness,
 			AO:               paths.ao,
 			Height:           paths.height,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Style:            opts.Style,
 			Repeat:           opts.Repeat,
 			Tint:             opts.Tint,
@@ -194,9 +196,12 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeanAO:           maps.MeanAO,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				paths.albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -290,8 +295,8 @@ func trbrgPaletteForOptions(style, tintHex string) trbrgPalette {
 }
 
 func trbrgSynthesize(opts trbrgOptions) trbrgMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	heights := make([]float64, total)
 	albedoBuf := make([]trbrgRGB, total)
@@ -309,11 +314,11 @@ func trbrgSynthesize(opts trbrgOptions) trbrgMaps {
 		trbrgSynthesizeCoin(opts, pal, heights, albedoBuf, roughBuf, cavityBuf)
 	}
 
-	albedoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	normalImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	roughImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	aoImg := image.NewNRGBA(image.Rect(0, 0, n, n))
-	heightImg := image.NewNRGBA(image.Rect(0, 0, n, n))
+	albedoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	normalImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, w, h))
+	heightImg := image.NewNRGBA(image.Rect(0, 0, w, h))
 
 	normalStrength := 3.2
 	switch opts.Style {
@@ -322,33 +327,32 @@ func trbrgSynthesize(opts trbrgOptions) trbrgMaps {
 	case "ribbed":
 		normalStrength = 3.5
 	}
-	gradScale := normalStrength * (float64(n) / 512.0)
-	if gradScale < 0.95 {
-		gradScale = 0.95
-	}
+	// Each axis spans one tile, so the slope scales with that axis's side.
+	gradScaleX := max(normalStrength*(float64(w)/512.0), 0.95)
+	gradScaleY := max(normalStrength*(float64(h)/512.0), 0.95)
 
 	var sumLuma, sumRough, sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
+			idx := y*w + x
 
-			hTL := heights[ym*n+xm]
-			hT := heights[ym*n+x]
-			hTR := heights[ym*n+xp]
-			hL := heights[y*n+xm]
+			hTL := heights[ym*w+xm]
+			hT := heights[ym*w+x]
+			hTR := heights[ym*w+xp]
+			hL := heights[y*w+xm]
 			hC := heights[idx]
-			hR := heights[y*n+xp]
-			hBL := heights[yp*n+xm]
-			hB := heights[yp*n+x]
-			hBR := heights[yp*n+xp]
+			hR := heights[y*w+xp]
+			hBL := heights[yp*w+xm]
+			hB := heights[yp*w+x]
+			hBR := heights[yp*w+xp]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -420,11 +424,12 @@ func trbrgSynthesizeCoin(
 	roughBuf []float64,
 	cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
 	wear := opts.Wear
 	seed := opts.Seed
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	const (
 		studR  = 0.345
@@ -432,20 +437,20 @@ func trbrgSynthesizeCoin(
 		outerR = studR + bevelW
 	)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
 		gy := v * float64(rep)
 		cy := int(math.Floor(gy))
 		fy := gy - float64(cy) - 0.5
 		cellY := trbrgModInt(cy, rep)
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			gx := u * float64(rep)
 			cx := int(math.Floor(gx))
 			fx := gx - float64(cx) - 0.5
 			cellX := trbrgModInt(cx, rep)
-			idx := y*n + x
+			idx := y*w + x
 
 			r := math.Hypot(fx, fy)
 
@@ -473,8 +478,8 @@ func trbrgSynthesizeCoin(
 			}
 
 			// Base height profile + molded rubber grain.
-			h := 0.22 + 0.66*studMask + crownDome + moldRing
-			h += (grain-0.5)*0.032 + (finePebble-0.5)*0.016*(0.45+0.55*valleyMask)
+			hgt := 0.22 + 0.66*studMask + crownDome + moldRing
+			hgt += (grain-0.5)*0.032 + (finePebble-0.5)*0.016*(0.45+0.55*valleyMask)
 
 			// Ambient occlusion: deepest right around the beveled fillet base of each stud.
 			filletRing := math.Exp(-math.Pow((r-(outerR+0.015))/0.055, 2.0))
@@ -499,7 +504,7 @@ func trbrgSynthesizeCoin(
 			rough := trbrgLerp(valleyRough, topRough, studMask)
 			rough += bevelMask * 0.05
 
-			heights[idx] = trbrgClamp01(h)
+			heights[idx] = trbrgClamp01(hgt)
 			albedoBuf[idx] = col
 			roughBuf[idx] = trbrgClamp01(rough)
 			cavityBuf[idx] = cavity
@@ -518,11 +523,12 @@ func trbrgSynthesizePerforated(
 	roughBuf []float64,
 	cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
 	wear := opts.Wear
 	seed := opts.Seed
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	const (
 		holeR      = 0.245
@@ -532,18 +538,18 @@ func trbrgSynthesizePerforated(
 		nibBevelR  = 0.155
 	)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
 		gy := v * float64(rep)
 		cy := int(math.Floor(gy))
 		fy := gy - float64(cy) - 0.5
 
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			gx := u * float64(rep)
 			cx := int(math.Floor(gx))
 			fx := gx - float64(cx) - 0.5
-			idx := y*n + x
+			idx := y*w + x
 
 			// Radial distance to cell-center drain hole.
 			rHole := math.Hypot(fx, fy)
@@ -575,8 +581,8 @@ func trbrgSynthesizePerforated(
 
 			// Assemble mat height field.
 			webH := 0.58 + 0.085*lipMask - 0.075*grooveMask + 0.30*nibMask
-			h := trbrgLerp(0.04, webH, holeSlope)
-			h += (grain-0.5)*0.030*holeSlope + (fineGrain-0.5)*0.015*holeSlope
+			hgt := trbrgLerp(0.04, webH, holeSlope)
+			hgt += (grain-0.5)*0.030*holeSlope + (fineGrain-0.5)*0.015*holeSlope
 
 			// Strong AO cavity contrast: deep drain holes near black, dark beveled hole walls,
 			// subtle groove and nib-base contact shadows.
@@ -606,7 +612,7 @@ func trbrgSynthesizePerforated(
 			rough := trbrgLerp(webRough, nibRough, nibMask)
 			rough = trbrgLerp(0.92, rough, holeSlope)
 
-			heights[idx] = trbrgClamp01(h)
+			heights[idx] = trbrgClamp01(hgt)
 			albedoBuf[idx] = col
 			roughBuf[idx] = trbrgClamp01(rough)
 			cavityBuf[idx] = cavity
@@ -625,20 +631,21 @@ func trbrgSynthesizeRibbed(
 	roughBuf []float64,
 	cavityBuf []float64,
 ) {
-	n := opts.Size
+	w, h := opts.Width, opts.Height
 	rep := opts.Repeat
 	wear := opts.Wear
 	seed := opts.Seed
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
 	// Four fine traction ribs per pattern repeat (16 crisp ribs at default repeat=4).
 	ribCount := rep * 4
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
+			idx := y*w + x
 
 			gu := u * float64(ribCount)
 			ribIdx := trbrgModInt(int(math.Floor(gu)), ribCount)
@@ -682,8 +689,8 @@ func trbrgSynthesizeRibbed(
 
 			// Height with fine rubber grain and faint wear flattening on trafficked peaks.
 			wearFlatten := peakMask * wear * 0.035 * traffic
-			h := 0.16 + 0.72*ribProfile - wearFlatten
-			h += (grain-0.5)*0.028 + (extrusion-0.5)*0.014
+			hgt := 0.16 + 0.72*ribProfile - wearFlatten
+			hgt += (grain-0.5)*0.028 + (extrusion-0.5)*0.014
 
 			// AO: deep shadow along narrow V-groove bottoms, bright along tread peaks.
 			cavity := trbrgClamp01(grooveMask*0.72 + (1.0-ribProfile)*0.22)
@@ -707,7 +714,7 @@ func trbrgSynthesizeRibbed(
 			grooveRough := 0.78 + 0.12*grooveDust + 0.06*wear + (grain-0.5)*0.06
 			rough := trbrgLerp(grooveRough, peakRough, trbrgSmoothstep(0.15, 0.85, ribProfile))
 
-			heights[idx] = trbrgClamp01(h)
+			heights[idx] = trbrgClamp01(hgt)
 			albedoBuf[idx] = col
 			roughBuf[idx] = trbrgClamp01(rough)
 			cavityBuf[idx] = cavity

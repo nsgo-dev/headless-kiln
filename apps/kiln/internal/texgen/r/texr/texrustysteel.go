@@ -57,7 +57,8 @@ var TexrustysteelCommand = &clikit.Command{
 }
 
 type trstsOptions struct {
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Style  trstsStyle
 	Tint   string
@@ -75,7 +76,8 @@ type trstsOutputs struct {
 
 type trstsReport struct {
 	Out              string       `json:"out"`
-	Size             int          `json:"size"`
+	Size             int          `json:"size,omitempty"`
+	Resolution       [2]int       `json:"resolution"`
 	Repeat           int          `json:"repeat"`
 	Style            string       `json:"style"`
 	Tint             string       `json:"tint"`
@@ -137,7 +139,6 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outPrefix string
 		styleStr  string
-		size      int
 		repeat    int
 		tint      string
 		wear      float64
@@ -147,7 +148,8 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
 	fs.StringVar(&styleStr, "style", string(trstsStyleHull), "corroded steel surface `style` ("+strings.Join(trstsStyles, ", ")+"), or a steel plate grid with a hex -tint: hull-plate (weathered ship-hull plates), peeling (peeling painted bulkhead) or flaked (flaked oxide scale)")
-	fs.IntVar(&size, "size", trstsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d; %d..%d with hull-plate, peeling or flaked)", trstsMinSize, trstsMaxSize, trstpMinSize, trstpMaxSize))
+	size := clikit.SizeVar(fs, trstsDefaultSize, trstsMinSize, trstsMaxSize)
+	fs.Lookup("size").Usage = fmt.Sprintf("output size `N|WxH` in pixels, each side %d..%d (%d..%d with hull-plate, peeling or flaked)", trstsMinSize, trstsMaxSize, trstpMinSize, trstpMaxSize)
 	fs.IntVar(&repeat, "repeat", trstsDefaultRepeat, fmt.Sprintf("integer periodic plate/pattern `repeat` count per tile (%d..%d; with hull-plate, peeling or flaked %d by default and %d..%d)", trstsMinRepeat, trstsMaxRepeat, trstpDefaultRepeat, trstpMinRepeat, trstpMaxRepeat))
 	fs.StringVar(&tint, "tint", "oxide", "oxide or industrial paint `tint` ("+strings.Join(trstsNamedTints, ", ")+" or #RRGGBB; with hull-plate, peeling or flaked only #RRGGBB, unset by default)")
 	fs.Float64Var(&wear, "wear", trstsDefaultWear, fmt.Sprintf("corrosion, pitting, rust bleed-through, and paint flaking `wear` coverage (%g..%g; the style's own default with hull-plate, peeling or flaked)", trstsMinWear, trstsMaxWear))
@@ -172,8 +174,8 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < trstsMinSize || size > trstsMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", trstsMinSize, trstsMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < trstsMinRepeat || repeat > trstsMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", trstsMinRepeat, trstsMaxRepeat, repeat)
@@ -188,7 +190,8 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := trstsOptions{
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Style:  style,
 			Tint:   tintNorm,
@@ -217,7 +220,7 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		report := trstsReport{
 			Out:              outPrefix,
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Style:            string(opts.Style),
 			Tint:             opts.Tint,
@@ -231,6 +234,9 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ContrastStdDev:   maps.ContrastStdDev,
 			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			report.Size = opts.Width
+		}
 
 		doc := trstsResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texrustysteel"},
@@ -238,7 +244,7 @@ func trstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.Albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+				paths.Albedo, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
 				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -330,27 +336,28 @@ func trstsNewState(opts trstsOptions) trstsState {
 
 func trstsGenerate(opts trstsOptions) trstsMaps {
 	st := trstsNewState(opts)
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, h)
 
 	albedo := image.NewNRGBA(rect)
 	roughness := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	heights := make([]float64, n*n)
-	rawAO := make([]float64, n*n)
+	heights := make([]float64, w*h)
+	rawAO := make([]float64, w*h)
 
 	var sumLuma, sumLumaSq, sumRough, sumHeight float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := trstsEvalSample(u, v, &st)
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = s.height
 			rawAO[idx] = s.ao
 
@@ -381,10 +388,10 @@ func trstsGenerate(opts trstsOptions) trstsMaps {
 	case trstsStyleBlistered:
 		normalStrength = 3.8
 	}
-	normal := trstsBuildNormalMap(heights, n, normalStrength)
-	aoMean := trstsBuildAOMap(heights, rawAO, n, aoImg)
+	normal := trstsBuildNormalMap(heights, w, h, normalStrength)
+	aoMean := trstsBuildAOMap(heights, rawAO, w, h, aoImg)
 
-	total := float64(n * n)
+	total := float64(w * h)
 	meanLuma := sumLuma / total
 	variance := sumLumaSq/total - meanLuma*meanLuma
 	if variance < 0 {
@@ -898,24 +905,20 @@ func trstsPeriodicRidgedFBM(u, v float64, freqX, freqY, octaves int, seed uint64
 
 // trstsBuildNormalMap computes a 100% seamless tangent-space normal map from a
 // periodic heightfield using a wrapped 3x3 Sobel kernel.
-func trstsBuildNormalMap(heights []float64, n int, strength float64) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	scale := strength * (float64(n) / 256.0)
-	if scale < 0.8 {
-		scale = 0.8
-	}
-	if scale > 8.0 {
-		scale = 8.0
-	}
+func trstsBuildNormalMap(heights []float64, w, h int, strength float64) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	// Each axis spans one tile, so the slope scales with that axis's side.
+	scaleX := min(max(strength*(float64(w)/256.0), 0.8), 8.0)
+	scaleY := min(max(strength*(float64(h)/256.0), 0.8), 8.0)
 
 	at := func(x, y int) float64 {
-		wx := ((x % n) + n) % n
-		wy := ((y % n) + n) % n
-		return heights[wy*n+wx]
+		wx := ((x % w) + w) % w
+		wy := ((y % h) + h) % h
+		return heights[wy*w+wx]
 	}
 
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			tl := at(x-1, y-1)
 			tc := at(x, y-1)
 			tr := at(x+1, y-1)
@@ -928,8 +931,8 @@ func trstsBuildNormalMap(heights []float64, n int, strength float64) *image.NRGB
 			gx := (tr + 2.0*mr + br) - (tl + 2.0*ml + bl)
 			gy := (bl + 2.0*bc + br) - (tl + 2.0*tc + tr)
 
-			nx := -gx * scale
-			ny := -gy * scale
+			nx := -gx * scaleX
+			ny := -gy * scaleY
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -949,17 +952,17 @@ func trstsBuildNormalMap(heights []float64, n int, strength float64) *image.NRGB
 
 // trstsBuildAOMap combines per-pixel analytic AO with wrapped neighborhood cavity
 // occlusion from the heightfield so pits and crevices darken seamlessly across tile edges.
-func trstsBuildAOMap(heights, rawAO []float64, n int, dst *image.NRGBA) float64 {
+func trstsBuildAOMap(heights, rawAO []float64, w, h int, dst *image.NRGBA) float64 {
 	atH := func(x, y int) float64 {
-		wx := ((x % n) + n) % n
-		wy := ((y % n) + n) % n
-		return heights[wy*n+wx]
+		wx := ((x % w) + w) % w
+		wy := ((y % h) + h) % h
+		return heights[wy*w+wx]
 	}
 
 	var sumAO float64
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			idx := y*n + x
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
 			h0 := heights[idx]
 			avg := (atH(x-1, y) + atH(x+1, y) + atH(x, y-1) + atH(x, y+1) +
 				atH(x-2, y) + atH(x+2, y) + atH(x, y-2) + atH(x, y+2)) * 0.125
@@ -973,7 +976,7 @@ func trstsBuildAOMap(heights, rawAO []float64, n int, dst *image.NRGBA) float64 
 			dst.SetNRGBA(x, y, color.NRGBA{R: b, G: b, B: b, A: 255})
 		}
 	}
-	return sumAO / float64(n*n)
+	return sumAO / float64(w*h)
 }
 
 func trstsPeriodicFBM(u, v float64, freqX, freqY, octaves int, seed uint64) float64 {

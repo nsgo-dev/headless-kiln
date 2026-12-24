@@ -213,7 +213,8 @@ func TestTexQuiltedLeatherSeamlessTiling(t *testing.T) {
 		for _, rep := range []int{3, 4} {
 			t.Run(style, func(t *testing.T) {
 				opts := tqltlOptions{
-					Size:   128,
+					Width:  128,
+					Height: 128,
 					Style:  style,
 					Repeat: rep,
 					Tint:   "cognac",
@@ -260,7 +261,8 @@ func TestTexQuiltedLeatherDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tqltlStyles {
 		t.Run(style, func(t *testing.T) {
 			opts := tqltlOptions{
-				Size:   64,
+				Width:  64,
+				Height: 64,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "espresso",
@@ -299,7 +301,8 @@ func TestTexQuiltedLeatherDeterminismAndSeedVariation(t *testing.T) {
 func TestTexQuiltedLeatherTintsAndWear(t *testing.T) {
 	for _, tint := range tqltlTints {
 		m := tqltlSynthesize(tqltlOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Style:  "chesterfield",
 			Repeat: 2,
 			Tint:   tint,
@@ -311,8 +314,8 @@ func TestTexQuiltedLeatherTintsAndWear(t *testing.T) {
 		}
 	}
 
-	lowWear := tqltlSynthesize(tqltlOptions{Size: 48, Style: "gambeson", Repeat: 3, Tint: "cognac", Wear: 0.0, Seed: 42})
-	highWear := tqltlSynthesize(tqltlOptions{Size: 48, Style: "gambeson", Repeat: 3, Tint: "cognac", Wear: 0.9, Seed: 42})
+	lowWear := tqltlSynthesize(tqltlOptions{Width: 48, Height: 48, Style: "gambeson", Repeat: 3, Tint: "cognac", Wear: 0.0, Seed: 42})
+	highWear := tqltlSynthesize(tqltlOptions{Width: 48, Height: 48, Style: "gambeson", Repeat: 3, Tint: "cognac", Wear: 0.9, Seed: 42})
 	if bytes.Equal(lowWear.Albedo.Pix, highWear.Albedo.Pix) {
 		t.Fatal("expected high wear to visibly change gambeson albedo")
 	}

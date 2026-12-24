@@ -124,7 +124,8 @@ func TestTexRattanDirectoryOutput(t *testing.T) {
 func TestTexRattanDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range trttnStyles {
 		opts := trttnOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  style,
 			Repeat: 2,
 			Tint:   "natural",
@@ -163,7 +164,8 @@ func TestTexRattanTintsAndWear(t *testing.T) {
 	lumaByTint := make(map[string]float64, len(trttnTints))
 	for _, tint := range trttnTints {
 		m := trttnSynthesize(trttnOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  "wicker",
 			Repeat: 2,
 			Tint:   tint,
@@ -183,8 +185,8 @@ func TestTexRattanTintsAndWear(t *testing.T) {
 		t.Fatalf("expected walnut (%.4f) brighter than ebony (%.4f)", lumaByTint["walnut"], lumaByTint["ebony"])
 	}
 
-	fresh := trttnSynthesize(trttnOptions{Size: 64, Style: "herringbone", Repeat: 2, Tint: "honey", Wear: 0.0, Seed: 42})
-	worn := trttnSynthesize(trttnOptions{Size: 64, Style: "herringbone", Repeat: 2, Tint: "honey", Wear: 0.9, Seed: 42})
+	fresh := trttnSynthesize(trttnOptions{Width: 64, Height: 64, Style: "herringbone", Repeat: 2, Tint: "honey", Wear: 0.0, Seed: 42})
+	worn := trttnSynthesize(trttnOptions{Width: 64, Height: 64, Style: "herringbone", Repeat: 2, Tint: "honey", Wear: 0.9, Seed: 42})
 	if worn.MeanRoughness <= fresh.MeanRoughness+0.12 {
 		t.Fatalf("expected worn rattan roughness (%.4f) > fresh roughness (%.4f) + 0.12", worn.MeanRoughness, fresh.MeanRoughness)
 	}
@@ -194,7 +196,8 @@ func TestTexRattanSeamlessTileability(t *testing.T) {
 	for _, style := range trttnStyles {
 		t.Run(style, func(t *testing.T) {
 			m := trttnSynthesize(trttnOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 3,
 				Tint:   "natural",

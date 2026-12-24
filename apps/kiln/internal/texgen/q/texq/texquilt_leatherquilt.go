@@ -51,7 +51,8 @@ var tlthqStyleNames = []string{"burnished-chesterfield", "brass-gambeson", "cock
 
 type tlthqOptions struct {
 	Style   tlthqStyle
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	Tint    string
 	HasTint bool
@@ -69,7 +70,8 @@ type tlthqResult struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -108,7 +110,10 @@ type tlthqMaps struct {
 // tlthqRun draws a leatherquilt style with leatherquilt's generator into the directory -o; -size, -repeat, -tint, -wear and -seed take leatherquilt's defaults and ranges when unset, and -tint is an optional hex color, so every output leatherquilt wrote is written byte for byte.
 func tlthqRun(a *clikit.IO, set map[string]bool, rStyle string, v tqultArgs) error {
 	outDir := v.outPrefix
-	size := tqultPickInt(set, "size", v.size, tlthqDefaultSize)
+	w, h := tlthqDefaultSize, tlthqDefaultSize
+	if set["size"] {
+		w, h = v.size.W, v.size.H
+	}
 	repeat := tqultPickInt(set, "repeat", v.repeat, tlthqDefaultRepeat)
 	tintStr := tqultPick(set, "tint", v.tint, "")
 	wear := tqultPickFloat(set, "wear", v.wear, tlthqDefaultWear)
@@ -119,8 +124,8 @@ func tlthqRun(a *clikit.IO, set map[string]bool, rStyle string, v tqultArgs) err
 	if err != nil {
 		return clikit.Usagef("-style: %v", err)
 	}
-	if size < tlthqMinSize || size > tlthqMaxSize {
-		return clikit.Usagef("-size must be between %d and %d, got %d", tlthqMinSize, tlthqMaxSize, size)
+	if w < tlthqMinSize || w > tlthqMaxSize || h < tlthqMinSize || h > tlthqMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %s", tlthqMinSize, tlthqMaxSize, v.size)
 	}
 	if repeat < tlthqMinRepeat || repeat > tlthqMaxRepeat {
 		return clikit.Usagef("-repeat must be between %d and %d, got %d", tlthqMinRepeat, tlthqMaxRepeat, repeat)
@@ -145,7 +150,8 @@ func tlthqRun(a *clikit.IO, set map[string]bool, rStyle string, v tqultArgs) err
 
 	opts := tlthqOptions{
 		Style:   style,
-		Size:    size,
+		Width:   w,
+		Height:  h,
 		Repeat:  repeat,
 		Tint:    tintNorm,
 		HasTint: hasTint,
@@ -191,7 +197,7 @@ func tlthqRun(a *clikit.IO, set map[string]bool, rStyle string, v tqultArgs) err
 		AO:               aoPath,
 		Height:           heightPath,
 		Style:            string(opts.Style),
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
 		Wear:             opts.Wear,
@@ -202,9 +208,12 @@ func tlthqRun(a *clikit.IO, set map[string]bool, rStyle string, v tqultArgs) err
 		MeanHeight:       maps.MeanHeight,
 		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
 	}
+	if opts.Width == opts.Height {
+		doc.Size = opts.Width
+	}
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-			outDir, opts.Size, opts.Size, v.style, opts.Repeat, opts.Wear, opts.Seed,
+			outDir, opts.Width, opts.Height, v.style, opts.Repeat, opts.Wear, opts.Seed,
 			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
 	}
 	return a.Finish(asJSON, &doc, &doc.Result)
@@ -257,30 +266,31 @@ func tlthqWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tlthqSynthesize(opts tlthqOptions) tlthqMaps {
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, h)
 	albedo := image.NewNRGBA(rect)
 	normal := image.NewNRGBA(rect)
 	roughness := image.NewNRGBA(rect)
 	ao := image.NewNRGBA(rect)
 	heightImg := image.NewNRGBA(rect)
 
-	heights := make([]float64, n*n)
-	creviceAO := make([]float64, n*n)
+	heights := make([]float64, w*h)
+	creviceAO := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumHeight float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 			s := tlthqEvalSample(u, v, opts)
 
-			idx := y*n + x
-			h := tlthqClamp01(s.height)
+			idx := y*w + x
+			hv := tlthqClamp01(s.height)
 			r := tlthqClamp01(s.roughness)
-			heights[idx] = h
+			heights[idx] = hv
 			creviceAO[idx] = tlthqClamp01(s.creviceAO)
 
 			ar := tlthqClamp01(s.albedo.r)
@@ -295,47 +305,45 @@ func tlthqSynthesize(opts tlthqOptions) tlthqMaps {
 			})
 			rb := tlthqFloatToByte(r)
 			roughness.SetNRGBA(x, y, color.NRGBA{R: rb, G: rb, B: rb, A: 255})
-			hb := tlthqFloatToByte(h)
+			hb := tlthqFloatToByte(hv)
 			heightImg.SetNRGBA(x, y, color.NRGBA{R: hb, G: hb, B: hb, A: 255})
 
 			sumLuma += 0.2126*ar + 0.7152*ag + 0.0722*ab
 			sumRough += r
-			sumHeight += h
+			sumHeight += hv
 		}
 	}
 
 	normalStrength := tlthqNormalStrength(opts.Style)
 	// Scale normal strength relative to resolution so slopes remain consistent across sizes.
-	slopeScale := normalStrength * (float64(n) / 256.0)
+	// Each axis spans one tile, so the slope along it scales with that side.
+	slopeScaleX := normalStrength * (float64(w) / 256.0)
+	slopeScaleY := normalStrength * (float64(h) / 256.0)
 	var sumAO float64
 
-	aoRadius := n / 48
-	if aoRadius < 2 {
-		aoRadius = 2
-	}
-	if aoRadius > 10 {
-		aoRadius = 10
-	}
+	// The cavity probe reaches the same fraction of the tile along each axis.
+	aoRadiusX := min(max(w/48, 2), 10)
+	aoRadiusY := min(max(h/48, 2), 10)
 
-	for y := 0; y < n; y++ {
-		ym := (y - 1 + n) % n
-		yp := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm := (x - 1 + n) % n
-			xp := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym := (y - 1 + h) % h
+		yp := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm := (x - 1 + w) % w
+			xp := (x + 1) % w
 
 			// 3x3 Sobel filter with periodic wrapping for seamless tangent-space normals.
-			tl := heights[ym*n+xm]
-			tc := heights[ym*n+x]
-			tr := heights[ym*n+xp]
-			ml := heights[y*n+xm]
-			mr := heights[y*n+xp]
-			bl := heights[yp*n+xm]
-			bc := heights[yp*n+x]
-			br := heights[yp*n+xp]
+			tl := heights[ym*w+xm]
+			tc := heights[ym*w+x]
+			tr := heights[ym*w+xp]
+			ml := heights[y*w+xm]
+			mr := heights[y*w+xp]
+			bl := heights[yp*w+xm]
+			bc := heights[yp*w+x]
+			br := heights[yp*w+xp]
 
-			dx := ((tr + 2.0*mr + br) - (tl + 2.0*ml + bl)) * 0.25 * slopeScale
-			dy := ((bl + 2.0*bc + br) - (tl + 2.0*tc + tr)) * 0.25 * slopeScale
+			dx := ((tr + 2.0*mr + br) - (tl + 2.0*ml + bl)) * 0.25 * slopeScaleX
+			dy := ((bl + 2.0*bc + br) - (tl + 2.0*tc + tr)) * 0.25 * slopeScaleY
 
 			nx := -dx
 			ny := -dy
@@ -353,28 +361,28 @@ func tlthqSynthesize(opts tlthqOptions) tlthqMaps {
 			})
 
 			// Combine analytical crevice AO with local heightfield cavity occlusion.
-			hc := heights[y*n+x]
+			hc := heights[y*w+x]
 			var occ float64
 			for _, off := range [][2]int{
-				{aoRadius, 0}, {-aoRadius, 0}, {0, aoRadius}, {0, -aoRadius},
-				{aoRadius, aoRadius}, {-aoRadius, aoRadius}, {aoRadius, -aoRadius}, {-aoRadius, -aoRadius},
+				{aoRadiusX, 0}, {-aoRadiusX, 0}, {0, aoRadiusY}, {0, -aoRadiusY},
+				{aoRadiusX, aoRadiusY}, {-aoRadiusX, aoRadiusY}, {aoRadiusX, -aoRadiusY}, {-aoRadiusX, -aoRadiusY},
 			} {
-				sx := (x + off[0] + n) % n
-				sy := (y + off[1] + n) % n
-				diff := heights[sy*n+sx] - hc
+				sx := (x + off[0] + w) % w
+				sy := (y + off[1] + h) % h
+				diff := heights[sy*w+sx] - hc
 				if diff > 0 {
 					occ += math.Min(diff*1.9, 1.0)
 				}
 			}
 			cavityAO := tlthqClamp01(1.0 - (occ/8.0)*0.55)
-			finalAO := tlthqClamp01(creviceAO[y*n+x] * (0.55 + 0.45*cavityAO))
+			finalAO := tlthqClamp01(creviceAO[y*w+x] * (0.55 + 0.45*cavityAO))
 			aob := tlthqFloatToByte(finalAO)
 			ao.SetNRGBA(x, y, color.NRGBA{R: aob, G: aob, B: aob, A: 255})
 			sumAO += finalAO
 		}
 	}
 
-	totalPixels := float64(n * n)
+	totalPixels := float64(w * h)
 	return tlthqMaps{
 		Albedo:           albedo,
 		Normal:           normal,

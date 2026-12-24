@@ -110,7 +110,7 @@ func TestTexRubberMatCLIJSONAndAllStyles(t *testing.T) {
 
 func TestTexRubberMatStyleCharacteristics(t *testing.T) {
 	// Gym style should contain chromatic EPDM rubber flecks (R-B or B-R color spread).
-	gym := trbmtSynthesize(trbmtOptions{Size: 128, Style: "gym", Repeat: 4, Tint: "charcoal", Wear: 0.2, Seed: 42})
+	gym := trbmtSynthesize(trbmtOptions{Width: 128, Height: 128, Style: "gym", Repeat: 4, Tint: "charcoal", Wear: 0.2, Seed: 42})
 	chromaticPixels := 0
 	for i := 0; i < len(gym.Albedo.Pix); i += 4 {
 		r := int(gym.Albedo.Pix[i])
@@ -127,7 +127,7 @@ func TestTexRubberMatStyleCharacteristics(t *testing.T) {
 	}
 
 	// Drainage style should have deep dark hole AO and strong height relief.
-	drain := trbmtSynthesize(trbmtOptions{Size: 128, Style: "drainage", Repeat: 4, Tint: "charcoal", Wear: 0.25, Seed: 42})
+	drain := trbmtSynthesize(trbmtOptions{Width: 128, Height: 128, Style: "drainage", Repeat: 4, Tint: "charcoal", Wear: 0.25, Seed: 42})
 	var minAO, maxAO uint8 = 255, 0
 	var minH, maxH uint8 = 255, 0
 	for i := 0; i < len(drain.AO.Pix); i++ {
@@ -152,7 +152,7 @@ func TestTexRubberMatStyleCharacteristics(t *testing.T) {
 	}
 
 	// Ribbed style should have strong periodic height modulation along X.
-	ribbed := trbmtSynthesize(trbmtOptions{Size: 128, Style: "ribbed", Repeat: 2, Tint: "charcoal", Wear: 0.4, Seed: 42})
+	ribbed := trbmtSynthesize(trbmtOptions{Width: 128, Height: 128, Style: "ribbed", Repeat: 2, Tint: "charcoal", Wear: 0.4, Seed: 42})
 	minH, maxH = 255, 0
 	for x := 0; x < 128; x++ {
 		h := ribbed.Height.GrayAt(x, 64).Y
@@ -172,7 +172,8 @@ func TestTexRubberMatSeamlessTileability(t *testing.T) {
 	for _, style := range trbmtStyles {
 		for _, rep := range []int{3, 4} {
 			m := trbmtSynthesize(trbmtOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: rep,
 				Tint:   "charcoal",
@@ -202,7 +203,8 @@ func TestTexRubberMatSeamlessTileability(t *testing.T) {
 
 func TestTexRubberMatDeterminismAndSeedVariation(t *testing.T) {
 	opts := trbmtOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "gym",
 		Repeat: 4,
 		Tint:   "charcoal",

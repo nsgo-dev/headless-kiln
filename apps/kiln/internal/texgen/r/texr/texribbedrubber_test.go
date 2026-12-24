@@ -123,7 +123,8 @@ func TestTexRibbedRubberSeamlessTileability(t *testing.T) {
 	for _, style := range trbrrStyles {
 		t.Run(style, func(t *testing.T) {
 			m := trbrrSynthesize(trbrrOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 4,
 				Tint:   "slate",
@@ -157,7 +158,8 @@ func TestTexRibbedRubberSeamlessTileability(t *testing.T) {
 
 func TestTexRibbedRubberDeterminismAndSeedVariation(t *testing.T) {
 	opts := trbrrOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Style:  "truckbed",
 		Repeat: 2,
 		Tint:   "charcoal",
@@ -192,15 +194,15 @@ func TestTexRibbedRubberDeterminismAndSeedVariation(t *testing.T) {
 }
 
 func TestTexRibbedRubberTintsAndWear(t *testing.T) {
-	black := trbrrSynthesize(trbrrOptions{Size: 64, Style: "corrugated", Repeat: 2, Tint: "black", Wear: 0.1, Seed: 42})
-	safety := trbrrSynthesize(trbrrOptions{Size: 64, Style: "corrugated", Repeat: 2, Tint: "safety", Wear: 0.1, Seed: 42})
+	black := trbrrSynthesize(trbrrOptions{Width: 64, Height: 64, Style: "corrugated", Repeat: 2, Tint: "black", Wear: 0.1, Seed: 42})
+	safety := trbrrSynthesize(trbrrOptions{Width: 64, Height: 64, Style: "corrugated", Repeat: 2, Tint: "safety", Wear: 0.1, Seed: 42})
 	if black.MeanLuminance >= safety.MeanLuminance-0.2 {
 		t.Fatalf("expected black rubber luminance (%.4f) to be clearly darker than safety (%.4f)",
 			black.MeanLuminance, safety.MeanLuminance)
 	}
 
-	fresh := trbrrSynthesize(trbrrOptions{Size: 64, Style: "corrugated", Repeat: 2, Tint: "charcoal", Wear: 0.0, Seed: 42})
-	worn := trbrrSynthesize(trbrrOptions{Size: 64, Style: "corrugated", Repeat: 2, Tint: "charcoal", Wear: 0.9, Seed: 42})
+	fresh := trbrrSynthesize(trbrrOptions{Width: 64, Height: 64, Style: "corrugated", Repeat: 2, Tint: "charcoal", Wear: 0.0, Seed: 42})
+	worn := trbrrSynthesize(trbrrOptions{Width: 64, Height: 64, Style: "corrugated", Repeat: 2, Tint: "charcoal", Wear: 0.9, Seed: 42})
 	if worn.MeanLuminance <= fresh.MeanLuminance {
 		t.Fatalf("expected high wear luminance (%.4f) > fresh luminance (%.4f) due to pale scuffs and groove dust",
 			worn.MeanLuminance, fresh.MeanLuminance)
