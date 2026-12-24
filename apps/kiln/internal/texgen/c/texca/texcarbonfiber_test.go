@@ -105,7 +105,8 @@ func TestTexCarbonFiberCLIJSONAndAllPresets(t *testing.T) {
 
 func TestTexCarbonFiberDeterminismAndSeedVariation(t *testing.T) {
 	opts := txcfOptions{
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Preset: "forged",
 		Cells:  4,
 		Gloss:  0.88,
@@ -139,7 +140,8 @@ func TestTexCarbonFiberDeterminismAndSeedVariation(t *testing.T) {
 func TestTexCarbonFiberTintsAndGloss(t *testing.T) {
 	for _, tint := range txcfTints {
 		m := txcfSynthesize(txcfOptions{
-			Size:   32,
+			Width:  32,
+			Height: 32,
 			Preset: "tinted",
 			Cells:  2,
 			Gloss:  0.9,
@@ -172,8 +174,8 @@ func TestTexCarbonFiberTintsAndGloss(t *testing.T) {
 		}
 	}
 
-	lowGloss := txcfSynthesize(txcfOptions{Size: 32, Preset: "twill", Cells: 2, Gloss: 0.1, Tint: "charcoal", Seed: 42})
-	highGloss := txcfSynthesize(txcfOptions{Size: 32, Preset: "twill", Cells: 2, Gloss: 0.95, Tint: "charcoal", Seed: 42})
+	lowGloss := txcfSynthesize(txcfOptions{Width: 32, Height: 32, Preset: "twill", Cells: 2, Gloss: 0.1, Tint: "charcoal", Seed: 42})
+	highGloss := txcfSynthesize(txcfOptions{Width: 32, Height: 32, Preset: "twill", Cells: 2, Gloss: 0.95, Tint: "charcoal", Seed: 42})
 	if lowGloss.MeanRoughness <= highGloss.MeanRoughness+0.3 {
 		t.Fatalf("expected low gloss roughness (%.4f) > high gloss roughness (%.4f)", lowGloss.MeanRoughness, highGloss.MeanRoughness)
 	}
@@ -182,7 +184,8 @@ func TestTexCarbonFiberTintsAndGloss(t *testing.T) {
 func TestTexCarbonFiberSeamlessTileability(t *testing.T) {
 	for _, preset := range txcfPresets {
 		m := txcfSynthesize(txcfOptions{
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Preset: preset,
 			Cells:  4,
 			Gloss:  txcfPresetDefaultGloss(preset),

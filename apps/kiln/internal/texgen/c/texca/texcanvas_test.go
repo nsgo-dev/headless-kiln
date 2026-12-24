@@ -134,7 +134,8 @@ func TestTexCanvasExactPeriodicityAndSeamlessness(t *testing.T) {
 		}
 		opts := tcnvsOptions{
 			Style:  style,
-			Size:   128,
+			Width:  128,
+			Height: 128,
 			Repeat: 8,
 			Wear:   0.5,
 			Seed:   123,
@@ -179,7 +180,8 @@ func TestTexCanvasDeterminismAndSeedVariation(t *testing.T) {
 	spec, _ := tcnvsResolveStyle("aged")
 	opts := tcnvsOptions{
 		Style:  "aged",
-		Size:   64,
+		Width:  64,
+		Height: 64,
 		Repeat: 8,
 		Wear:   0.65,
 		Seed:   777,

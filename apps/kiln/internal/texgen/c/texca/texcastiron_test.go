@@ -138,7 +138,8 @@ func TestTexCastIronTextOutput(t *testing.T) {
 func TestTexCastIronDeterminismAndSeedVariation(t *testing.T) {
 	for _, style := range tcstiStyles {
 		opts := tcstiOptions{
-			Size:   64,
+			Width:  64,
+			Height: 64,
 			Style:  style,
 			Repeat: 3,
 			Wear:   0.25,
@@ -174,8 +175,8 @@ func TestTexCastIronDeterminismAndSeedVariation(t *testing.T) {
 
 func TestTexCastIronWearAndTintVariations(t *testing.T) {
 	// Higher wear on forged wrought iron polishes ridges brighter and lowers mean roughness.
-	fresh := tcstiSynthesize(tcstiOptions{Size: 64, Style: "forged", Repeat: 3, Wear: 0.0, Seed: 42})
-	worn := tcstiSynthesize(tcstiOptions{Size: 64, Style: "forged", Repeat: 3, Wear: 0.9, Seed: 42})
+	fresh := tcstiSynthesize(tcstiOptions{Width: 64, Height: 64, Style: "forged", Repeat: 3, Wear: 0.0, Seed: 42})
+	worn := tcstiSynthesize(tcstiOptions{Width: 64, Height: 64, Style: "forged", Repeat: 3, Wear: 0.9, Seed: 42})
 	if worn.MeanLuminance <= fresh.MeanLuminance+0.015 {
 		t.Fatalf("expected worn forged luminance (%.4f) > fresh (%.4f) + 0.015", worn.MeanLuminance, fresh.MeanLuminance)
 	}
@@ -212,7 +213,7 @@ func TestTexCastIronWearAndTintVariations(t *testing.T) {
 	}
 
 	tintedImg := tcstiReadPNG(t, doc.Albedo)
-	untinted := tcstiSynthesize(tcstiOptions{Size: 64, Style: "victorian", Repeat: 2, Wear: tcstiDefaultWear, Seed: tcstiDefaultSeed})
+	untinted := tcstiSynthesize(tcstiOptions{Width: 64, Height: 64, Style: "victorian", Repeat: 2, Wear: tcstiDefaultWear, Seed: tcstiDefaultSeed})
 	if bytes.Equal(tintedImg.Pix, untinted.Albedo.Pix) {
 		t.Fatalf("expected -tint override to change albedo pixels")
 	}
@@ -227,7 +228,8 @@ func TestTexCastIronSeamlessTileability(t *testing.T) {
 	for _, style := range tcstiStyles {
 		t.Run(style, func(t *testing.T) {
 			m := tcstiSynthesize(tcstiOptions{
-				Size:   128,
+				Width:  128,
+				Height: 128,
 				Style:  style,
 				Repeat: 3,
 				Wear:   0.25,

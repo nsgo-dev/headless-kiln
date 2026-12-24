@@ -49,7 +49,8 @@ var TexcanvasfabricCommand = &clikit.Command{
 
 type tcnvfOptions struct {
 	Style   tcnvfStyle
-	Size    int
+	Width   int
+	Height  int
 	Repeat  int
 	TintHex string
 	HasTint bool
@@ -92,7 +93,8 @@ type tcnvfResult struct {
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
 	Style            string  `json:"style"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
 	Wear             float64 `json:"wear"`
@@ -109,7 +111,6 @@ func tcnvfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tint     string
 		wear     float64
@@ -119,7 +120,7 @@ func tcnvfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", string(tcnvfStyleSailcloth), "canvas fabric `style` ("+strings.Join(tcnvfStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcnvfDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcnvfMinSize, tcnvfMaxSize))
+	size := clikit.SizeVar(fs, tcnvfDefaultSize, tcnvfMinSize, tcnvfMaxSize)
 	fs.IntVar(&repeat, "repeat", tcnvfDefaultRepeat, fmt.Sprintf("macro weave and seam `repeat` count per tile (%d..%d)", tcnvfMinRepeat, tcnvfMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional hex color `#RRGGBB` override for fabric dye tint")
 	fs.Float64Var(&wear, "wear", tcnvfDefaultWear, fmt.Sprintf("fading, creasing, staining, or fraying `wear` intensity (%g..%g)", tcnvfMinWear, tcnvfMaxWear))
@@ -139,8 +140,8 @@ func tcnvfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if size < tcnvfMinSize || size > tcnvfMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tcnvfMinSize, tcnvfMaxSize, size)
+		if err := size.Check(); err != nil {
+			return err
 		}
 		if repeat < tcnvfMinRepeat || repeat > tcnvfMaxRepeat {
 			return clikit.Usagef("-repeat must be between %d and %d, got %d", tcnvfMinRepeat, tcnvfMaxRepeat, repeat)
@@ -164,7 +165,8 @@ func tcnvfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		opts := tcnvfOptions{
 			Style:   style,
-			Size:    size,
+			Width:   size.W,
+			Height:  size.H,
 			Repeat:  repeat,
 			TintHex: tintHex,
 			HasTint: hasTint,
@@ -210,7 +212,7 @@ func tcnvfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AO:               aoPath,
 			Height:           heightPath,
 			Style:            string(opts.Style),
-			Size:             opts.Size,
+			Resolution:       [2]int{opts.Width, opts.Height},
 			Repeat:           opts.Repeat,
 			Tint:             opts.TintHex,
 			Wear:             opts.Wear,
@@ -222,9 +224,12 @@ func tcnvfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ContrastStdDev:   maps.contrastStdDev,
 			SeamlessEdgeDiff: maps.seamlessEdgeDiff,
 		}
+		if opts.Width == opts.Height {
+			doc.Size = opts.Width
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				outDir, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
+				outDir, opts.Width, opts.Height, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
 				maps.meanLuminance, maps.meanRoughness, maps.meanAO, maps.seamlessEdgeDiff)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -277,20 +282,21 @@ func tcnvfWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tcnvfSynthesize(opts tcnvfOptions) tcnvfMaps {
-	n := opts.Size
-	total := n * n
+	w, h := opts.Width, opts.Height
+	total := w * h
 
 	albedos := make([]tcnvfRGB, total)
 	heights := make([]float64, total)
 	roughs := make([]float64, total)
 	creviceAOs := make([]float64, total)
 
-	invN := 1.0 / float64(n)
-	for y := 0; y < n; y++ {
-		v := float64(y) * invN
-		row := y * n
-		for x := 0; x < n; x++ {
-			u := float64(x) * invN
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
+	for y := 0; y < h; y++ {
+		v := float64(y) * invH
+		row := y * w
+		for x := 0; x < w; x++ {
+			u := float64(x) * invW
 			s := tcnvfEvalSample(u, v, opts)
 			idx := row + x
 			albedos[idx] = s.albedo
@@ -300,7 +306,7 @@ func tcnvfSynthesize(opts tcnvfOptions) tcnvfMaps {
 		}
 	}
 
-	rect := image.Rect(0, 0, n, n)
+	rect := image.Rect(0, 0, w, h)
 	albedoImg := image.NewNRGBA(rect)
 	normalImg := image.NewNRGBA(rect)
 	roughImg := image.NewNRGBA(rect)
@@ -317,12 +323,11 @@ func tcnvfSynthesize(opts tcnvfOptions) tcnvfMaps {
 	case tcnvfStyleBurlap:
 		normalStrength = 3.4
 	}
-	gradScale := normalStrength * (float64(n) / 256.0)
-	if gradScale < 0.85 {
-		gradScale = 0.85
-	}
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	gradScaleX := max(normalStrength*(float64(w)/256.0), 0.85)
+	gradScaleY := max(normalStrength*(float64(h)/256.0), 0.85)
 
-	aoRad := max(1, n/96)
+	aoRad := max(1, min(w, h)/96)
 	aoOffsets := [8][2]int{
 		{aoRad, 0}, {-aoRad, 0}, {0, aoRad}, {0, -aoRad},
 		{aoRad, aoRad}, {-aoRad, aoRad}, {aoRad, -aoRad}, {-aoRad, -aoRad},
@@ -330,13 +335,13 @@ func tcnvfSynthesize(opts tcnvfOptions) tcnvfMaps {
 
 	var sumLuma, sumLuma2, sumRough, sumAO, sumHeight float64
 
-	for y := 0; y < n; y++ {
-		ym1 := (y - 1 + n) % n
-		yp1 := (y + 1) % n
-		row := y * n
-		for x := 0; x < n; x++ {
-			xm1 := (x - 1 + n) % n
-			xp1 := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		row := y * w
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
 			idx := row + x
 
 			c := albedos[idx]
@@ -355,18 +360,18 @@ func tcnvfSynthesize(opts tcnvfOptions) tcnvfMaps {
 			sumLuma2 += lum * lum
 
 			// Toroidal 3x3 Sobel normal gradient.
-			hTL := heights[ym1*n+xm1]
-			hT := heights[ym1*n+x]
-			hTR := heights[ym1*n+xp1]
+			hTL := heights[ym1*w+xm1]
+			hT := heights[ym1*w+x]
+			hTR := heights[ym1*w+xp1]
 			hL := heights[row+xm1]
 			hC := heights[idx]
 			hR := heights[row+xp1]
-			hBL := heights[yp1*n+xm1]
-			hB := heights[yp1*n+x]
-			hBR := heights[yp1*n+xp1]
+			hBL := heights[yp1*w+xm1]
+			hB := heights[yp1*w+x]
+			hBR := heights[yp1*w+xp1]
 
-			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScale
-			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScale
+			dx := ((hTR + 2*hR + hBR) - (hTL + 2*hL + hBL)) * 0.25 * gradScaleX
+			dy := ((hBL + 2*hB + hBR) - (hTL + 2*hT + hTR)) * 0.25 * gradScaleY
 
 			nx := -dx
 			ny := -dy
@@ -386,9 +391,9 @@ func tcnvfSynthesize(opts tcnvfOptions) tcnvfMaps {
 			// Combine geometric crevice AO with toroidal height-cavity AO.
 			var occ float64
 			for _, off := range aoOffsets {
-				sx := (x + off[0] + n) % n
-				sy := (y + off[1] + n) % n
-				diff := heights[sy*n+sx] - hC
+				sx := (x + off[0] + w) % w
+				sy := (y + off[1] + h) % h
+				diff := heights[sy*w+sx] - hC
 				if diff > 0 {
 					occ += diff
 				}

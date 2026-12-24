@@ -38,7 +38,8 @@ var TexceramicmosaicCommand = &clikit.Command{
 type tcrmcOptions struct {
 	OutDir string
 	Style  string
-	Size   int
+	Width  int
+	Height int
 	Repeat int
 	Tint   string
 	Wear   float64
@@ -52,7 +53,8 @@ type tcrmcReport struct {
 	Roughness        string  `json:"roughness"`
 	AO               string  `json:"ao"`
 	Height           string  `json:"height"`
-	Size             int     `json:"size"`
+	Size             int     `json:"size,omitempty"`
+	Resolution       [2]int  `json:"resolution"`
 	Style            string  `json:"style"`
 	Repeat           int     `json:"repeat"`
 	Tint             string  `json:"tint,omitempty"`
@@ -102,7 +104,6 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		outDir   string
 		styleStr string
-		size     int
 		repeat   int
 		tintHex  string
 		wear     float64
@@ -112,7 +113,7 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
 	fs.StringVar(&styleStr, "style", tcrmcDefaultStyle, "ceramic or tesserae mosaic `style` ("+strings.Join(tcrmcStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcrmcDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tcrmcMinSize, tcrmcMaxSize))
+	size := clikit.SizeVar(fs, tcrmcDefaultSize, tcrmcMinSize, tcrmcMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrmcDefaultRepeat, fmt.Sprintf("mosaic pattern `repeat` count per tile axis (%d..%d)", tcrmcMinRepeat, tcrmcMaxRepeat))
 	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color tint override for mosaic glaze or stone")
 	fs.Float64Var(&wear, "wear", tcrmcDefaultWear, fmt.Sprintf("aging, crazing, chipping, and grime `wear` (%g..%g)", tcrmcMinWear, tcrmcMaxWear))
@@ -132,7 +133,7 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
 		}
-		if err := tcrmcCheckIntRange("size", size, tcrmcMinSize, tcrmcMaxSize); err != nil {
+		if err := size.Check(); err != nil {
 			return err
 		}
 		if err := tcrmcCheckIntRange("repeat", repeat, tcrmcMinRepeat, tcrmcMaxRepeat); err != nil {
@@ -152,7 +153,8 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts := tcrmcOptions{
 			OutDir: outDir,
 			Style:  style,
-			Size:   size,
+			Width:  size.W,
+			Height: size.H,
 			Repeat: repeat,
 			Tint:   tintHex,
 			Wear:   wear,
@@ -170,7 +172,7 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, grout=%.4f, seam=%.4f)\n",
-				report.OutDir, report.Size, report.Size, report.Style, report.Repeat,
+				report.OutDir, report.Resolution[0], report.Resolution[1], report.Style, report.Repeat,
 				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
 				report.MeanAO, report.GroutFraction, report.SeamlessEdgeDiff)
 		}
@@ -250,14 +252,14 @@ func tcrmcGenerateFiles(opts tcrmcOptions) (tcrmcReport, error) {
 		}
 	}
 
-	return tcrmcReport{
+	report := tcrmcReport{
 		OutDir:           opts.OutDir,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughnessPath,
 		AO:               aoPath,
 		Height:           heightPath,
-		Size:             opts.Size,
+		Resolution:       [2]int{opts.Width, opts.Height},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,
 		Tint:             opts.Tint,
@@ -269,7 +271,11 @@ func tcrmcGenerateFiles(opts tcrmcOptions) (tcrmcReport, error) {
 		MeanHeight:       tcrmcRound4(maps.meanHeight),
 		GroutFraction:    tcrmcRound4(maps.groutFraction),
 		SeamlessEdgeDiff: tcrmcRound4(maps.seamlessEdgeDiff),
-	}, nil
+	}
+	if opts.Width == opts.Height {
+		report.Size = opts.Width
+	}
+	return report, nil
 }
 
 func tcrmcWritePNG(path string, img *image.NRGBA) error {
@@ -288,8 +294,8 @@ func tcrmcWritePNG(path string, img *image.NRGBA) error {
 }
 
 func tcrmcSynthesize(opts tcrmcOptions) (*tcrmcMaps, error) {
-	n := opts.Size
-	rect := image.Rect(0, 0, n, n)
+	w, h := opts.Width, opts.Height
+	rect := image.Rect(0, 0, w, h)
 	albedo := image.NewNRGBA(rect)
 	normal := image.NewNRGBA(rect)
 	roughness := image.NewNRGBA(rect)
@@ -308,18 +314,19 @@ func tcrmcSynthesize(opts tcrmcOptions) (*tcrmcMaps, error) {
 	}
 
 	seedU := tcrmcMixSeed(opts.Seed)
-	heights := make([]float64, n*n)
-	grouts := make([]float64, n*n)
-	tiltXs := make([]float64, n*n)
-	tiltYs := make([]float64, n*n)
+	heights := make([]float64, w*h)
+	grouts := make([]float64, w*h)
+	tiltXs := make([]float64, w*h)
+	tiltYs := make([]float64, w*h)
 
 	var sumLuma, sumRough, sumHeight, sumGrout float64
-	invN := 1.0 / float64(n)
+	invW := 1.0 / float64(w)
+	invH := 1.0 / float64(h)
 
-	for y := 0; y < n; y++ {
-		v := (float64(y) + 0.5) * invN
-		for x := 0; x < n; x++ {
-			u := (float64(x) + 0.5) * invN
+	for y := 0; y < h; y++ {
+		v := (float64(y) + 0.5) * invH
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) * invW
 
 			var s tcrmcSample
 			switch opts.Style {
@@ -333,7 +340,7 @@ func tcrmcSynthesize(opts tcrmcOptions) (*tcrmcMaps, error) {
 				return nil, fmt.Errorf("unsupported style %q", opts.Style)
 			}
 
-			idx := y*n + x
+			idx := y*w + x
 			heights[idx] = tcrmcClamp(s.height, 0, 1)
 			grouts[idx] = tcrmcClamp(s.grout, 0, 1)
 			tiltXs[idx] = s.tiltX
@@ -375,38 +382,38 @@ func tcrmcSynthesize(opts tcrmcOptions) (*tcrmcMaps, error) {
 		normalScale = 3.8
 		aoStrength = 1.35
 	}
-	resScale := float64(n) / 512.0
-	if resScale < 0.35 {
-		resScale = 0.35
-	}
-	gradStrength := normalScale * resScale
+	// Each axis spans one tile, so a pixel step along it covers 1/w or 1/h of the tile and the slope scales with that side.
+	resScaleX := max(float64(w)/512.0, 0.35)
+	resScaleY := max(float64(h)/512.0, 0.35)
+	gradStrengthX := normalScale * resScaleX
+	gradStrengthY := normalScale * resScaleY
 
-	aoRadius := max(1, n/64)
+	aoRadius := max(1, min(w, h)/64)
 	var sumAO float64
 
-	for y := 0; y < n; y++ {
-		ym1 := (y - 1 + n) % n
-		yp1 := (y + 1) % n
-		for x := 0; x < n; x++ {
-			xm1 := (x - 1 + n) % n
-			xp1 := (x + 1) % n
+	for y := 0; y < h; y++ {
+		ym1 := (y - 1 + h) % h
+		yp1 := (y + 1) % h
+		for x := 0; x < w; x++ {
+			xm1 := (x - 1 + w) % w
+			xp1 := (x + 1) % w
 
 			// Periodic Sobel height gradient for crisp, seamless tangent-space normals.
-			tl := heights[ym1*n+xm1]
-			tc := heights[ym1*n+x]
-			tr := heights[ym1*n+xp1]
-			ml := heights[y*n+xm1]
-			mr := heights[y*n+xp1]
-			bl := heights[yp1*n+xm1]
-			bc := heights[yp1*n+x]
-			br := heights[yp1*n+xp1]
+			tl := heights[ym1*w+xm1]
+			tc := heights[ym1*w+x]
+			tr := heights[ym1*w+xp1]
+			ml := heights[y*w+xm1]
+			mr := heights[y*w+xp1]
+			bl := heights[yp1*w+xm1]
+			bc := heights[yp1*w+x]
+			br := heights[yp1*w+xp1]
 
 			dhdx := (tr + 2.0*mr + br - tl - 2.0*ml - bl) * 0.125
 			dhdy := (bl + 2.0*bc + br - tl - 2.0*tc - tr) * 0.125
 
-			idx := y*n + x
-			nx := -dhdx*gradStrength + tiltXs[idx]
-			ny := -dhdy*gradStrength + tiltYs[idx]
+			idx := y*w + x
+			nx := -dhdx*gradStrengthX + tiltXs[idx]
+			ny := -dhdy*gradStrengthY + tiltYs[idx]
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -423,9 +430,9 @@ func tcrmcSynthesize(opts tcrmcOptions) (*tcrmcMaps, error) {
 			hCenter := heights[idx]
 			var hRing float64
 			for _, d := range tcrmcAOKernel {
-				sx := (x + d[0]*aoRadius + n*4) % n
-				sy := (y + d[1]*aoRadius + n*4) % n
-				hRing += heights[sy*n+sx]
+				sx := (x + d[0]*aoRadius + w*4) % w
+				sy := (y + d[1]*aoRadius + h*4) % h
+				hRing += heights[sy*w+sx]
 			}
 			hRing /= float64(len(tcrmcAOKernel))
 			cavity := math.Max(0, hRing-hCenter)
@@ -436,7 +443,7 @@ func tcrmcSynthesize(opts tcrmcOptions) (*tcrmcMaps, error) {
 		}
 	}
 
-	totalPx := float64(n * n)
+	totalPx := float64(w * h)
 	seamDiff := tcrmcComputeSeamlessEdgeDiff(heightImg, albedo)
 
 	return &tcrmcMaps{
@@ -875,36 +882,46 @@ func tcrmcApplyTint(base, tint tcrmcRGB, strength float64) tcrmcRGB {
 }
 
 func tcrmcComputeSeamlessEdgeDiff(heightImg, albedoImg *image.NRGBA) float64 {
-	n := heightImg.Bounds().Dx()
-	if n < 2 {
+	b := heightImg.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w < 2 || h < 2 {
 		return 0
 	}
+	// Rows pair the left and right edges, columns the top and bottom ones; a square image keeps the original interleaved summation order.
 	var sum float64
-	for i := 0; i < n; i++ {
-		// Left vs right edge height & albedo difference.
-		hl := float64(heightImg.Pix[heightImg.PixOffset(0, i)]) / 255.0
-		hr := float64(heightImg.Pix[heightImg.PixOffset(n-1, i)]) / 255.0
-		sum += math.Abs(hl - hr)
+	for i := 0; i < max(w, h); i++ {
+		if i < h {
+			// Left vs right edge height & albedo difference.
+			hl := float64(heightImg.Pix[heightImg.PixOffset(0, i)]) / 255.0
+			hr := float64(heightImg.Pix[heightImg.PixOffset(w-1, i)]) / 255.0
+			sum += math.Abs(hl - hr)
+		}
 
-		// Top vs bottom edge height difference.
-		ht := float64(heightImg.Pix[heightImg.PixOffset(i, 0)]) / 255.0
-		hb := float64(heightImg.Pix[heightImg.PixOffset(i, n-1)]) / 255.0
-		sum += math.Abs(ht - hb)
+		if i < w {
+			// Top vs bottom edge height difference.
+			ht := float64(heightImg.Pix[heightImg.PixOffset(i, 0)]) / 255.0
+			hb := float64(heightImg.Pix[heightImg.PixOffset(i, h-1)]) / 255.0
+			sum += math.Abs(ht - hb)
+		}
 
-		// Albedo luminance wrap difference.
-		alOff := albedoImg.PixOffset(0, i)
-		arOff := albedoImg.PixOffset(n-1, i)
-		al := (float64(albedoImg.Pix[alOff]) + float64(albedoImg.Pix[alOff+1]) + float64(albedoImg.Pix[alOff+2])) / (3.0 * 255.0)
-		ar := (float64(albedoImg.Pix[arOff]) + float64(albedoImg.Pix[arOff+1]) + float64(albedoImg.Pix[arOff+2])) / (3.0 * 255.0)
-		sum += math.Abs(al - ar)
+		if i < h {
+			// Albedo luminance wrap difference.
+			alOff := albedoImg.PixOffset(0, i)
+			arOff := albedoImg.PixOffset(w-1, i)
+			al := (float64(albedoImg.Pix[alOff]) + float64(albedoImg.Pix[alOff+1]) + float64(albedoImg.Pix[alOff+2])) / (3.0 * 255.0)
+			ar := (float64(albedoImg.Pix[arOff]) + float64(albedoImg.Pix[arOff+1]) + float64(albedoImg.Pix[arOff+2])) / (3.0 * 255.0)
+			sum += math.Abs(al - ar)
+		}
 
-		atOff := albedoImg.PixOffset(i, 0)
-		abOff := albedoImg.PixOffset(i, n-1)
-		at := (float64(albedoImg.Pix[atOff]) + float64(albedoImg.Pix[atOff+1]) + float64(albedoImg.Pix[atOff+2])) / (3.0 * 255.0)
-		ab := (float64(albedoImg.Pix[abOff]) + float64(albedoImg.Pix[abOff+1]) + float64(albedoImg.Pix[abOff+2])) / (3.0 * 255.0)
-		sum += math.Abs(at - ab)
+		if i < w {
+			atOff := albedoImg.PixOffset(i, 0)
+			abOff := albedoImg.PixOffset(i, h-1)
+			at := (float64(albedoImg.Pix[atOff]) + float64(albedoImg.Pix[atOff+1]) + float64(albedoImg.Pix[atOff+2])) / (3.0 * 255.0)
+			ab := (float64(albedoImg.Pix[abOff]) + float64(albedoImg.Pix[abOff+1]) + float64(albedoImg.Pix[abOff+2])) / (3.0 * 255.0)
+			sum += math.Abs(at - ab)
+		}
 	}
-	return sum / float64(4*n)
+	return sum / float64(2*(w+h))
 }
 
 func tcrmcTileFBM(u, v float64, px, py, octaves int, seed uint64) float64 {
