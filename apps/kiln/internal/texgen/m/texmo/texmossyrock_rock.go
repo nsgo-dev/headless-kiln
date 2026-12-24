@@ -1,7 +1,6 @@
 package texmo
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -30,11 +29,11 @@ const (
 
 var tmsrkxValidStyles = []string{"forest", "lichen", "stream"}
 
-var TexmossrockCommand = &clikit.Command{
-	Name:    "texmossrock",
-	Summary: "Synthesize seamless procedural mossy granite boulder, lichen-crusted cliff stone, and wet stream-bed rock PBR textures",
-	Define:  tmsrkxDefine,
-}
+// tmsrkRockStyles maps the -style values of gen tex mossyrock that draw what kiln gen tex mossrock drew, before it was merged into mossyrock, to that command's -style values.
+var tmsrkRockStyles = map[string]string{"mossy-granite": "forest", "lichen": "lichen", "stream": "stream"}
+
+// tmsrkRockNames are the keys of tmsrkRockStyles in kiln gen tex mossrock's order of its styles.
+var tmsrkRockNames = []string{"mossy-granite", "lichen", "stream"}
 
 type tmsrkxRGB struct {
 	r, g, b float64
@@ -113,94 +112,71 @@ type tmsrkxSample struct {
 	organic float64
 }
 
-func tmsrkxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir   string
-		styleStr string
-		size     int
-		repeat   int
-		tintHex  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
-
-	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
-	fs.StringVar(&styleStr, "style", tmsrkxDefaultStyle, "mossy rock material `style` (forest, lichen, stream)")
-	fs.IntVar(&size, "size", tmsrkxDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tmsrkxMinSize, tmsrkxMaxSize))
-	fs.IntVar(&repeat, "repeat", tmsrkxDefaultRepeat, fmt.Sprintf("rock formation `repeat` cells per tile (%d..%d)", tmsrkxMinRepeat, tmsrkxMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional rock base `#RRGGBB` hex color tint override")
-	fs.Float64Var(&wear, "wear", tmsrkxDefaultWear, fmt.Sprintf("moss, lichen, and weathering `intensity` (%g..%g)", tmsrkxMinWear, tmsrkxMaxWear))
-	fs.Int64Var(&seed, "seed", tmsrkxDefaultSeed, "deterministic integer `seed` for rock fracture and organic growth")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex mossrock takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clikit.Usagef("gen tex mossrock requires -o <directory>")
-		}
-
-		spec, err := tmsrkxResolveStyle(styleStr)
-		if err != nil {
-			return clikit.Usagef("-style: %v", err)
-		}
-		if err := tmsrkxCheckIntRange("size", size, tmsrkxMinSize, tmsrkxMaxSize); err != nil {
-			return err
-		}
-		if err := tmsrkxCheckIntRange("repeat", repeat, tmsrkxMinRepeat, tmsrkxMaxRepeat); err != nil {
-			return err
-		}
-		if err := tmsrkxCheckFloatRange("wear", wear, tmsrkxMinWear, tmsrkxMaxWear); err != nil {
-			return err
-		}
-
-		tintHex = strings.TrimSpace(tintHex)
-		var (
-			hasTint bool
-			tintRGB tmsrkxRGB
-		)
-		if tintHex != "" {
-			parsed, normHex, err := tmsrkxParseHexColor(tintHex)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			hasTint = true
-			tintRGB = parsed
-			tintHex = normHex
-		}
-
-		opts := tmsrkxOptions{
-			OutDir:  outDir,
-			Style:   spec.name,
-			Size:    size,
-			Repeat:  repeat,
-			Tint:    tintHex,
-			HasTint: hasTint,
-			TintRGB: tintRGB,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		report, err := tmsrkxGenerateFiles(opts, spec)
-		if err != nil {
-			return err
-		}
-
-		doc := tmsrkxResult{
-			Result:       clikit.Result{Version: clikit.JSONVersion, Command: "texmossrock"},
-			tmsrkxReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, organic=%.4f, seam=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Style, report.Repeat,
-				report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
-				report.MeanAO, report.OrganicCoverage, report.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tmsrkxRun draws the -style values in tmsrkRockStyles with the generator kiln gen tex mossrock ran before it was merged into mossyrock: -o is the directory of its maps, and -repeat and -wear take its defaults when unset.
+func tmsrkxRun(a *clikit.IO, set map[string]bool, outDir, mergedStyle string, size, repeat int, tintHex string, wear float64, seed int64, asJSON bool) error {
+	if !set["repeat"] {
+		repeat = tmsrkxDefaultRepeat
 	}
+	if !set["wear"] {
+		wear = tmsrkxDefaultWear
+	}
+	spec, err := tmsrkxResolveStyle(tmsrkRockStyles[mergedStyle])
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
+	}
+	if err := tmsrkxCheckIntRange("size", size, tmsrkxMinSize, tmsrkxMaxSize); err != nil {
+		return err
+	}
+	if err := tmsrkxCheckIntRange("repeat", repeat, tmsrkxMinRepeat, tmsrkxMaxRepeat); err != nil {
+		return err
+	}
+	if err := tmsrkxCheckFloatRange("wear", wear, tmsrkxMinWear, tmsrkxMaxWear); err != nil {
+		return err
+	}
+
+	tintHex = strings.TrimSpace(tintHex)
+	var (
+		hasTint bool
+		tintRGB tmsrkxRGB
+	)
+	if tintHex != "" {
+		parsed, normHex, err := tmsrkxParseHexColor(tintHex)
+		if err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+		hasTint = true
+		tintRGB = parsed
+		tintHex = normHex
+	}
+
+	opts := tmsrkxOptions{
+		OutDir:  outDir,
+		Style:   spec.name,
+		Size:    size,
+		Repeat:  repeat,
+		Tint:    tintHex,
+		HasTint: hasTint,
+		TintRGB: tintRGB,
+		Wear:    wear,
+		Seed:    seed,
+	}
+
+	report, err := tmsrkxGenerateFiles(opts, spec)
+	if err != nil {
+		return err
+	}
+
+	doc := tmsrkxResult{
+		Result:       clikit.Result{Version: clikit.JSONVersion, Command: "texmossyrock"},
+		tmsrkxReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, organic=%.4f, seam=%.4f)\n",
+			report.Output, report.Size, report.Size, report.Style, report.Repeat,
+			report.Wear, report.Seed, report.MeanLuminance, report.MeanRoughness,
+			report.MeanAO, report.OrganicCoverage, report.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tmsrkxResolveStyle(raw string) (tmsrkxStyleSpec, error) {

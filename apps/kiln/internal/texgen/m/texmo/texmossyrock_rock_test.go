@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func TestTexMossRockAllStylesAndMaps(t *testing.T) {
+func TestTexMossyRockRockAllStylesAndMaps(t *testing.T) {
 	roughByStyle := make(map[string]float64, len(tmsrkxValidStyles))
 	lumaByStyle := make(map[string]float64, len(tmsrkxValidStyles))
 
@@ -21,9 +21,9 @@ func TestTexMossRockAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "mossrock",
+				"gen", "tex", "mossyrock",
 				"-o", outDir,
-				"-style", style,
+				"-style", tmsrkRockStyleOf[style],
 				"-size", "64",
 				"-repeat", "3",
 				"-wear", "0.55",
@@ -120,11 +120,11 @@ func TestTexMossRockAllStylesAndMaps(t *testing.T) {
 	}
 }
 
-func TestTexMossRockTextOutput(t *testing.T) {
+func TestTexMossyRockRockTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "text_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "mossrock",
+		"gen", "tex", "mossyrock",
 		"-o", outDir,
 		"-style", "lichen",
 		"-size", "48",
@@ -141,13 +141,13 @@ func TestTexMossRockTextOutput(t *testing.T) {
 	}
 }
 
-func TestTexMossRockDeterministicAndSeamless(t *testing.T) {
+func TestTexMossyRockRockDeterministicAndSeamless(t *testing.T) {
 	runOnce := func(outDir, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "mossrock",
+			"gen", "tex", "mossyrock",
 			"-o", outDir,
-			"-style", "forest",
+			"-style", "mossy-granite",
 			"-size", "48",
 			"-repeat", "3",
 			"-wear", "0.5",
@@ -216,7 +216,7 @@ func TestTexMossRockDeterministicAndSeamless(t *testing.T) {
 	}
 }
 
-func TestTexMossRockWearAndTintVariations(t *testing.T) {
+func TestTexMossyRockRockWearAndTintVariations(t *testing.T) {
 	// Higher wear must increase organic (moss/lichen) coverage across all styles.
 	for _, style := range tmsrkxValidStyles {
 		spec, err := tmsrkxResolveStyle(style)
@@ -236,14 +236,14 @@ func TestTexMossRockWearAndTintVariations(t *testing.T) {
 
 	var stdoutBase, stderrBase bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "mossrock", "-o", baseDir, "-style", "forest", "-size", "64", "-wear", "0.2", "-seed", "11", "-json",
+		"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", baseDir, "-style", "mossy-granite", "-size", "64", "-wear", "0.2", "-seed", "11", "-json",
 	}, nil, &stdoutBase, &stderrBase); code != ExitOK {
 		t.Fatalf("base run failed: %d stderr=%s", code, stderrBase.String())
 	}
 
 	var stdoutTint, stderrTint bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "mossrock", "-o", tintDir, "-style", "forest", "-size", "64", "-wear", "0.2", "-tint", "#b84a32", "-seed", "11", "-json",
+		"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", tintDir, "-style", "mossy-granite", "-size", "64", "-wear", "0.2", "-tint", "#b84a32", "-seed", "11", "-json",
 	}, nil, &stdoutTint, &stderrTint); code != ExitOK {
 		t.Fatalf("tint run failed: %d stderr=%s", code, stderrTint.String())
 	}
@@ -265,23 +265,23 @@ func TestTexMossRockWearAndTintVariations(t *testing.T) {
 	}
 }
 
-func TestTexMossRockCLIValidationErrors(t *testing.T) {
+func TestTexMossyRockRockCLIValidationErrors(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 	cases := []struct {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"gen", "tex", "mossrock", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "mossrock", "-o", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "mossrock", "-o", outDir, "-style", "marble", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "mossrock", "-o", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "mossrock", "-o", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "mossrock", "-o", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "mossrock", "-o", outDir, "-repeat", "32", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "mossrock", "-o", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "mossrock", "-o", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-short", []string{"gen", "tex", "mossrock", "-o", outDir, "-tint", "#12345", "-json"}},
-		{"bad-tint-chars", []string{"gen", "tex", "mossrock", "-o", outDir, "-tint", "#ZZZZZZ", "-json"}},
+		{"missing-out", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", outDir, "-style", "marble", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", outDir, "-repeat", "32", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-short", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", outDir, "-tint", "#12345", "-json"}},
+		{"bad-tint-chars", []string{"gen", "tex", "mossyrock", "-style", "mossy-granite", "-o", outDir, "-tint", "#ZZZZZZ", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -323,3 +323,6 @@ func tmsrkxTestMeanRGB(img image.Image) (float64, float64, float64) {
 	n := float64(b.Dx() * b.Dy())
 	return sr / n, sg / n, sb / n
 }
+
+// tmsrkRockStyleOf maps kiln gen tex mossrock's former -style values to the gen tex mossyrock values that draw them.
+var tmsrkRockStyleOf = map[string]string{"forest": "mossy-granite", "lichen": "lichen", "stream": "stream"}
