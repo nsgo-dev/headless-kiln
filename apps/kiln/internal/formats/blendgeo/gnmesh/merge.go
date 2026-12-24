@@ -52,7 +52,7 @@ func mergeByDistance(x *gn.Exec) error {
 	}, sel)
 }
 
-// mergePoints merges the selected mesh vertices and point cloud points of each merge ID into the first of them.
+// mergePoints merges the selected mesh vertices and point cloud points of each merge ID into the first of them. An unlinked Merge ID reads the index, as in Blender 5.2, so it merges nothing.
 func mergePoints(x *gn.Exec) error {
 	sel, err := x.Field("Selection", gn.TBool)
 	if err != nil {

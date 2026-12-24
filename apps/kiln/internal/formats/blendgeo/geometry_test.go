@@ -401,6 +401,9 @@ func TestDeformCurvesOnSurface(t *testing.T) { checkGeometryFixture(t, "curve/ha
 // TestCurveFrames holds the normals of curves, Set Curve Normal, Curve to Points and Curve to Mesh with profiles to Blender.
 func TestCurveFrames(t *testing.T) { checkGeometryFixture(t, "curve/frame_b52") }
 
+// TestPassThrough holds to Blender what Curve to Mesh keeps of the components it does not convert, in its input and in instances, with profiles that hold no curves, and Merge Points with its Merge ID unlinked.
+func TestPassThrough(t *testing.T) { checkGeometryFixture(t, "curve/passthrough_b52") }
+
 func TestTriangulate(t *testing.T) { checkGeometryFixture(t, "mesh/tri_b52") }
 
 // TestDistributePointsOnFaces holds Distribute Points on Faces to Blender point for point, in Random and Poisson Disk mode over several seeds and densities, with density, density factor and selection fields, the points' attributes, normals and rotations among them, inside instances and feeding Instance on Points.

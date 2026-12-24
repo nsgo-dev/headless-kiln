@@ -4,7 +4,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
-// curveToMesh sweeps each profile curve along each curve, scaled by Scale, a field on the curve's points. Without a profile, each curve becomes a wire through its evaluated points, closed for a cyclic curve.
+// curveToMesh sweeps each profile curve along each curve, scaled by Scale, a field on the curve's points. Without a profile, or with a Profile Curve input that holds no curves, each curve becomes a wire through its evaluated points, closed for a cyclic curve.
+//
+// It does so in the Curve input and in every geometry its instances place, as Blender 5.2 does: a geometry with curves has its mesh replaced by the swept one, one without keeps its mesh, and each keeps only its mesh and instances, losing its point cloud, volume and Grease Pencil.
 //
 // Each pair of a curve and a profile, curves first, gives a ring of the profile's evaluated points at each of the curve's evaluated points, placed along the curve's normal, the tangent crossed with the normal, and the tangent; then the edges along the curve for each profile point, the edges around each ring, and a quad for each pair of segments. With Fill Caps, a closed profile on an open curve also closes the first ring, wound backwards, and the last; the caps are sharp faces and their edges sharp, and Fill Caps on gives the mesh those attributes even where it caps nothing. The curve's point attributes are interpolated to the rings' vertices and its curve attributes given to them, then the profile's, which do not replace the curve's.
 func curveToMesh(x *gn.Exec) error {
@@ -18,11 +20,9 @@ func curveToMesh(x *gn.Exec) error {
 		if err != nil {
 			return err
 		}
-		if pg.Curves == nil || pg.Curves.Size(gn.Curve) == 0 {
-			x.Set("Mesh", gn.GeometryValue(&gn.Geometry{}))
-			return nil
+		if pg.Curves != nil && pg.Curves.Size(gn.Curve) > 0 {
+			profile = pg.Curves
 		}
-		profile = pg.Curves
 	}
 	scale, err := x.Field("Scale", gn.TFloat)
 	if err != nil {
@@ -32,13 +32,20 @@ func curveToMesh(x *gn.Exec) error {
 	if err != nil {
 		return err
 	}
-	out := &gn.Geometry{}
-	if g.Curves != nil && g.Curves.Size(gn.Curve) > 0 {
-		s, err := gn.NewContext(g.Curves, gn.Point).EvalFull(scale)
-		if err != nil {
-			return err
+	out, err := gn.ModifyAll(g, func(g *gn.Geometry) (*gn.Geometry, error) {
+		o := g.Copy()
+		o.Points, o.Curves, o.Volume, o.GreasePencil = nil, nil, nil, nil
+		if g.Curves != nil && g.Curves.Size(gn.Curve) > 0 {
+			s, err := gn.NewContext(g.Curves, gn.Point).EvalFull(scale)
+			if err != nil {
+				return nil, err
+			}
+			o.Mesh = sweep(g.Curves, profile, s, caps.B[0])
 		}
-		out.Mesh = sweep(g.Curves, profile, s, caps.B[0])
+		return o, nil
+	})
+	if err != nil {
+		return err
 	}
 	x.Set("Mesh", gn.GeometryValue(out))
 	return nil
