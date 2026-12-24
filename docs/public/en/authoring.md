@@ -244,6 +244,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex diamond` | `texcheckerplate` and `texcheckplate` |
 | `gen tex carbonfiber` | `texcarbonweave` |
 | `gen tex corrugated` | `texcorrugatedtin` and `texcorrugatedrust` |
+| `gen tex chainlink` | `texchainlinkfence` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |

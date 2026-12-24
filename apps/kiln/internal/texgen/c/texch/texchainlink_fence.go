@@ -1,7 +1,6 @@
 package texch
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -27,14 +26,9 @@ const (
 	tchlfInvSqrt2      = 0.7071067811865475
 )
 
+// tchlfStyles are the styles of kiln gen tex chainlinkfence, which gen tex chainlink draws under the same names since chainlinkfence was merged into it.
 var tchlfStyles = []string{"galvanized", "rusted", "vinyl"}
 var tchlfTints = []string{"zinc", "steel", "green", "black", "rust"}
-
-var TexchainlinkfenceCommand = &clikit.Command{
-	Name:    "texchainlinkfence",
-	Summary: "Synthesize seamless procedural galvanized diamond chain-link fence, rust-weathered perimeter mesh, and vinyl-coated security fence PBR textures",
-	Define:  tchlfDefine,
-}
 
 type tchlfRGB struct {
 	r, g, b float64
@@ -115,110 +109,89 @@ type tchlfWireGeom struct {
 	strandID   float64
 }
 
-func tchlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPrefix string
-		style     string
-		size      int
-		repeat    int
-		tint      string
-		wear      float64
-		seed      int64
-		asJSON    bool
-	)
-
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
-	fs.StringVar(&style, "style", tchlfDefaultStyle, "chain-link wire mesh `style` ("+strings.Join(tchlfStyles, ", ")+")")
-	fs.IntVar(&size, "size", tchlfDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tchlfMinSize, tchlfMaxSize))
-	fs.IntVar(&repeat, "repeat", tchlfDefaultRepeat, fmt.Sprintf("diamond mesh tile `repeats` per edge (%d..%d)", tchlfMinRepeat, tchlfMaxRepeat))
-	fs.StringVar(&tint, "tint", tchlfDefaultTint, "wire coating or metal finish `tint` ("+strings.Join(tchlfTints, ", ")+")")
-	fs.Float64Var(&wear, "wear", tchlfDefaultWear, "oxidation, rust, and vinyl chipping `wear` intensity (0..1)")
-	fs.Int64Var(&seed, "seed", tchlfDefaultSeed, "deterministic integer `seed` for surface variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex chainlinkfence takes no positional arguments, got %d", len(args))
-		}
-		outPrefix = strings.TrimSpace(outPrefix)
-		if outPrefix == "" {
-			return clikit.Usagef("gen tex chainlinkfence requires -o <prefix>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !tchlfIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tchlfStyles, ", "), style)
-		}
-
-		tint = strings.ToLower(strings.TrimSpace(tint))
-		if !tchlfIsValidTint(tint) {
-			return clikit.Usagef("-tint must be one of %s, got %q", strings.Join(tchlfTints, ", "), tint)
-		}
-
-		if size < tchlfMinSize || size > tchlfMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tchlfMinSize, tchlfMaxSize, size)
-		}
-		if repeat < tchlfMinRepeat || repeat > tchlfMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tchlfMinRepeat, tchlfMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
-		}
-
-		opts := tchlfOptions{
-			Size:   size,
-			Style:  style,
-			Repeat: repeat,
-			Tint:   tint,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		maps := tchlfSynthesize(opts)
-		paths := tchlfResolvePaths(outPrefix)
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{paths.albedo, maps.Albedo},
-			{paths.normal, maps.Normal},
-			{paths.roughness, maps.Roughness},
-			{paths.ao, maps.AO},
-			{paths.height, maps.Height},
-		}
-		for _, item := range toWrite {
-			if err := tchlfWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tchlfResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texchainlinkfence"},
-			OutPrefix:        outPrefix,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			MeanAO:           maps.MeanAO,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+// tchlfRun draws the -style values in tchlfStyles, the generator kiln gen tex chainlinkfence ran before it was merged into chainlink: -repeat, -tint and -wear take its defaults when unset.
+func tchlfRun(a *clikit.IO, set map[string]bool, outPrefix, style string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+	if !set["repeat"] {
+		repeat = tchlfDefaultRepeat
 	}
+	if !set["tint"] {
+		tint = tchlfDefaultTint
+	}
+	if !set["wear"] {
+		wear = tchlfDefaultWear
+	}
+	if !set["seed"] {
+		seed = tchlfDefaultSeed
+	}
+
+	tint = strings.ToLower(strings.TrimSpace(tint))
+	if !tchlfIsValidTint(tint) {
+		return clikit.Usagef("-tint must be one of %s with -style %s, got %q", strings.Join(tchlfTints, ", "), style, tint)
+	}
+
+	if size < tchlfMinSize || size > tchlfMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tchlfMinSize, tchlfMaxSize, size)
+	}
+	if repeat < tchlfMinRepeat || repeat > tchlfMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d with -style %s, got %d", tchlfMinRepeat, tchlfMaxRepeat, style, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
+		return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
+	}
+
+	opts := tchlfOptions{
+		Size:   size,
+		Style:  style,
+		Repeat: repeat,
+		Tint:   tint,
+		Wear:   wear,
+		Seed:   seed,
+	}
+
+	maps := tchlfSynthesize(opts)
+	paths := tchlfResolvePaths(outPrefix)
+
+	toWrite := []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{paths.albedo, maps.Albedo},
+		{paths.normal, maps.Normal},
+		{paths.roughness, maps.Roughness},
+		{paths.ao, maps.AO},
+		{paths.height, maps.Height},
+	}
+	for _, item := range toWrite {
+		if err := tchlfWritePNG(item.path, item.img); err != nil {
+			return err
+		}
+	}
+
+	doc := tchlfResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texchainlink"},
+		OutPrefix:        outPrefix,
+		Albedo:           paths.albedo,
+		Normal:           paths.normal,
+		Roughness:        paths.roughness,
+		AO:               paths.ao,
+		Height:           paths.height,
+		Size:             opts.Size,
+		Style:            opts.Style,
+		Repeat:           opts.Repeat,
+		Tint:             opts.Tint,
+		Wear:             opts.Wear,
+		Seed:             opts.Seed,
+		MeanLuminance:    maps.MeanLuminance,
+		MeanRoughness:    maps.MeanRoughness,
+		MeanAO:           maps.MeanAO,
+		SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, tint=%s, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Tint, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.MeanAO, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tchlfIsValidStyle(s string) bool {
