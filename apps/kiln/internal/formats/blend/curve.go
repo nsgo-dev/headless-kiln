@@ -404,9 +404,7 @@ func (r *reader) curve(o *Object, cu Value, splines []blendcurve.Spline) *blendc
 			c.Profile = r.bevelProfile(r.f.View(b))
 		}
 	case bevelProfile:
-		if c.Depth > 0 {
-			r.warn("curve", o.Name, "the custom bevel profile is read as a round bevel%s", keepGLTF)
-		}
+		c.CustomProfile = customProfile(cu.Get("bevel_profile"), c.BevelResolution+1)
 	}
 	if b := cu.Deref("taperobj"); b != nil {
 		if paths := r.outlines(r.f.View(b)); len(paths) > 0 {
@@ -441,6 +439,38 @@ func (r *reader) outlines(ob Value) []outline {
 		}
 	}
 	return out
+}
+
+// Custom bevel profile flags (CurveProfile.flag) and the vector handle type (CurveProfilePoint.h1, h2).
+const (
+	profileSampleStraight = 1 << 2
+	profileSampleEven     = 1 << 3
+	handleVector          = 2
+)
+
+// customProfile samples a custom bevel profile (CurveProfile) for a bevel of segments a quarter, from its control points and the handles Blender stores with them; nil if it has none.
+func customProfile(prof Value, segments int) [][2]float64 {
+	if !prof.Valid() {
+		return nil
+	}
+	path := prof.Elems("path")
+	path = path[:min(len(path), max(0, int(prof.Int("path_len"))))]
+	pts := make([]blendcurve.ProfilePoint, 0, len(path))
+	for _, p := range path {
+		h1, h2 := p.Floats("h1_loc"), p.Floats("h2_loc")
+		if len(h1) < 2 || len(h2) < 2 {
+			return nil
+		}
+		pts = append(pts, blendcurve.ProfilePoint{
+			Pos:         [2]float64{p.Float("x"), p.Float("y")},
+			Left:        [2]float64{h1[0], h1[1]},
+			Right:       [2]float64{h2[0], h2[1]},
+			LeftVector:  p.Int("h1") == handleVector,
+			RightVector: p.Int("h2") == handleVector,
+		})
+	}
+	flag := prof.Int("flag")
+	return blendcurve.SampleProfile(pts, segments, flag&profileSampleStraight != 0, flag&profileSampleEven != 0)
 }
 
 // bevelProfile reads a bevel object's outlines, scaled by its scale: its -X out from the curve and its Y up.

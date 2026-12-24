@@ -2,7 +2,7 @@
 //
 // It is written from Blender's documented behaviour (Bezier segments at the spline's resolution, NURBS from their order, knots and weights, bevel depth and resolution, extrude, offset, fill modes, taper and bevel objects, twist modes) and held to the meshes Blender 5.2 evaluates by the fixtures under formats/blend/testdata, vertex for vertex; it shares no code with Blender.
 //
-// Blender evaluates a curve in two ways, and Curve.Mesh follows both. Without bevel or extrude a curve takes its points from Blender's curve geometry (Spline.Evaluate, NURBS at Resolution points per knot span): a wire of them, or for a filled 2D curve one face up over its closed splines. With either it is swept along Blender's bevel list (Curve.Paths, NURBS at Resolution points per control point), its 2D fills and end caps first and the swept surfaces after them, spline by spline. The tangent twist mode, twist smoothing, bevel start and end factors and custom bevel profiles are not modelled; the caller reports them.
+// Blender evaluates a curve in two ways, and Curve.Mesh follows both. Without bevel or extrude a curve takes its points from Blender's curve geometry (Spline.Evaluate, NURBS at Resolution points per knot span): a wire of them, or for a filled 2D curve one face up over its closed splines. With either it is swept along Blender's bevel list (Curve.Paths, NURBS at Resolution points per control point), its 2D fills and end caps first and the swept surfaces after them, spline by spline. The tangent twist mode, twist smoothing and bevel start and end factors are not modelled; the caller reports them.
 package blendcurve
 
 import "math"
