@@ -298,7 +298,7 @@ kiln gen mesh ambulance [flags]
 | `-light-color color` |  | emergency lightbar and strobe emissive color in #RRGGBB hex |
 | `-lit` |  | with -preset modular, euro or field, light the headlights, emergency roof lightbar and perimeter scene flashers |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | with -preset modular, euro or field, open the rear twin medical bay doors to expose the interior stretcher cot |
+| `-open fraction` |  | open fraction, 0 or 1: with -preset modular, euro or field, open the rear twin medical bay doors to expose the interior stretcher cot |
 | `-paint-color color` |  | body paint PBR base color in #RRGGBB hex |
 | `-preset preset` | `box` | ambulance preset: box, van, military, vintage, or cyberpunk, or modular, euro, or field for the detailed modular box EMS ambulance, European high-roof paramedic van and 4x4 military field ambulance, which take -open and -lit and default to 2.35 x 6.40 x 2.85 m |
 | `-seed seed` | `1` | deterministic PRNG seed |
@@ -321,7 +321,7 @@ kiln gen mesh ammobox [flags]
 | `-finish finish` |  | surface finish: olive, tan, wood, black, or scifi (default: preset finish) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open lid or hatch to reveal internal ammo |
+| `-open fraction` |  | open fraction, 0 or 1: open lid or hatch to reveal internal ammo |
 | `-preset preset` | `can` | ammo box preset: can, crate, open, belted, scifi, or stack |
 | `-rounds int` | `12` | number of visible brass cartridges or energy cells (0..24) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
@@ -1396,7 +1396,7 @@ kiln gen mesh beekeeping [flags]
 | `-height height` | `1.25` | reference assembly height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | prop hive lid open to reveal golden honeycomb frames |
+| `-open fraction` |  | open fraction, 0 or 1: prop hive lid open to reveal golden honeycomb frames |
 | `-seed seed` | `1` | deterministic PRNG seed for prop and color variation |
 | `-style style` | `apiary` | beekeeping style: apiary, skep, or harvest |
 | `-supers boxes` | `2` | number of stacked hive super boxes (1..5) |
@@ -1683,7 +1683,7 @@ kiln gen mesh birdcage [flags]
 | `-height height` |  | total height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open the cage door or raise the sliding gate |
+| `-open fraction` |  | open fraction, 0 or 1: open the cage door or raise the sliding gate |
 | `-radius radius` |  | cage radius in meters (0 uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle procedural variation |
 | `-style style` | `victorian` | birdcage style: victorian, bamboo, or aviary |
@@ -2200,7 +2200,7 @@ kiln gen mesh boxtruck [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable emissive headlights, taillights, and roof clearance markers |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open rear cargo doors, deploy hydraulic liftgate/ramp, and populate interior cargo |
+| `-open fraction` |  | open fraction, 0 or 1: open rear cargo doors, deploy hydraulic liftgate/ramp, and populate interior cargo |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo arrangement and detail variation |
 | `-style style` | `moving` | box truck style: moving, reefer, or armored |
 | `-width width` | `2.5` | overall truck body width in meters (1.8..3.6) |
@@ -2566,7 +2566,7 @@ kiln gen mesh cablecar [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate headlights and warm interior cabin lights |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | slide cabin doors open |
+| `-open fraction` |  | open fraction, 0 or 1: slide cabin doors open |
 | `-seed seed` | `1` | deterministic PRNG seed for livery, trim, and detail variation |
 | `-style style` | `street` | cable car style: street, aerial, or funicular |
 | `-width metres` |  | optional overall width in metres (0 uses style default) |
@@ -2941,7 +2941,7 @@ kiln gen mesh cargotruck [flags]
 | `-lit` | `true` | enable emissive headlights, clearance markers, and taillights |
 | `-material preset` |  | material preset: olive, desert, arctic, white, express, titanium, or hazard (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open hinged tailgate, rear cargo doors, or armored loading ramp |
+| `-open fraction` |  | open fraction, 0 or 1: open hinged tailgate, rear cargo doors, or armored loading ramp |
 | `-seed seed` | `1` | deterministic PRNG seed for canopy, tread, and cargo variation |
 | `-style style` | `military` | truck style: military, boxvan, or scifi |
 | `-width width` |  | overall truck width along X in meters (0 uses style default) |
@@ -3087,7 +3087,7 @@ kiln gen mesh cashregister [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate the display screen, price flags, or holographic emitter |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | slide the cash drawer open to reveal compartments, banknotes, and coins |
+| `-open fraction` |  | open fraction, 0 or 1: slide the cash drawer open to reveal compartments, banknotes, and coins |
 | `-preset preset` | `antique` | cash register preset: antique, retro, pos, cafe, open, or scifi |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-scanner` |  | include a countertop handheld barcode scanner and card terminal |
@@ -3318,7 +3318,7 @@ kiln gen mesh centrifuge [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable backlit LED display, indicator lights, and glowing sample vials |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open lid, door, hatch, or canopy revealing rotor and sample tubes |
+| `-open fraction` |  | open fraction, 0 or 1: open lid, door, hatch, or canopy revealing rotor and sample tubes |
 | `-preset preset` | `bench` | centrifuge preset: bench, floor, industrial, aerospace, vintage, or scifi |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for rotor angle and sample variation |
@@ -4154,7 +4154,7 @@ kiln gen mesh compass [flags]
 | `-heading degrees` |  | magnetic needle bearing degrees (0..360) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open` | `true` | open hinged lid, hood shutter, gnomon, or astrolabe rings |
+| `-open fraction` | `1` | open fraction, 0 or 1: open hinged lid, hood shutter, gnomon, or astrolabe rings |
 | `-preset preset` | `pocket` | compass preset: pocket, binnacle, lensatic, arcane, sundial, or chart |
 | `-scale scale` | `1` | uniform scale multiplier (0.01..100) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
@@ -4322,7 +4322,7 @@ kiln gen mesh controlpanel [flags]
 | `-lit` | `true` | enable emissive display screen, status LEDs, and indicator lamps |
 | `-material material` | `steel` | enclosure material preset: steel, enamel, titanium, weathered, or hazard |
 | `-o file` |  | output GLB file (required) |
-| `-open angle` |  | hinged service cover door opening angle in degrees (0..135) |
+| `-open-angle angle` |  | hinged service cover door opening angle in degrees (0..135) |
 | `-seed seed` | `1` | deterministic PRNG seed for dial readings, switch angles, and indicator variation |
 | `-style style` | `industrial` | panel style: industrial, scifi, or nuclear |
 | `-width width` |  | target overall width in meters (0 uses style default; 0.20..2.50) |
@@ -4383,7 +4383,7 @@ kiln gen mesh cooler [flags]
 | `-drinks int` | `4` | number of beverage cans or bottles nestled in ice (0..10) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open lid to reveal interior ice bed and drinks |
+| `-open fraction` |  | open fraction, 0 or 1: open lid to reveal interior ice bed and drinks |
 | `-preset preset` | `classic` | cooler preset: classic, rotomolded, vintage, jug, wheeled, or cryo |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for ice and drink placement |
@@ -4702,8 +4702,8 @@ kiln gen mesh cryopod [flags]
 | `-height height` | `2.35` | overall prop height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.2` | horizontal chamber length in meters (> 0, used by hypersleep) |
-| `-lid-open factor` |  | canopy or hatch opening factor in \[0, 1\] |
 | `-o file` |  | output GLB file (required) |
+| `-open factor` |  | canopy or hatch opening factor in \[0, 1\] |
 | `-pipe-count int` | `4` | number of coolant hoses, neural cables, or thruster vents (0..12) |
 | `-preset preset` | `stasis` | cryopod preset: stasis, hypersleep, medtank, specimen, or capsule |
 | `-radius radius` | `0.55` | chamber radius / half-width in meters (> 0) |
@@ -4747,7 +4747,7 @@ kiln gen mesh cryotube [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive ice-blue displays, status LEDs, and bioluminescent core glow |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open canopy lid, extend a cryo-drawer, or raise the specimen flange |
+| `-open fraction` |  | open fraction, 0 or 1: open canopy lid, extend a cryo-drawer, or raise the specimen flange |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle valve and berth detail variation |
 | `-style style` | `sleeper` | cryotube style: sleeper, rack, or specimen |
 | `-tiers tiers` | `2` | stacked berth tiers for rack style (1..3) |
@@ -5089,7 +5089,7 @@ kiln gen mesh deliveryvan [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing LED headlights, taillights, and roof clearance marker lights |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open rear barn doors, sliding side door, awning, or hydraulic liftgate to expose cargo |
+| `-open fraction` |  | open fraction, 0 or 1: open rear barn doors, sliding side door, awning, or hydraulic liftgate to expose cargo |
 | `-seed seed` | `1` | deterministic PRNG seed for parcel stack layout and wheel tread phase |
 | `-style style` | `courier` | delivery van style: courier (high-roof parcel van), box (cutaway freight box), or camper (overland conversion) |
 | `-width meters` |  | optional target width along X in meters (0 uses style default) |
@@ -5649,8 +5649,8 @@ kiln gen mesh dropcrate [flags]
 | `-harness` | `true` | include parachute harness, D-rings, or retro-thruster ring |
 | `-height height` | `1.1` | crate body height along Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lid-open factor` |  | hatch or lid opening factor in \[0, 1\] |
 | `-o file` |  | output GLB file (required) |
+| `-open factor` |  | hatch or lid opening factor in \[0, 1\] |
 | `-seed seed` | `1` | deterministic PRNG seed for panel, bolt, and trim variation |
 | `-style style` | `orbital` | drop crate style: orbital, airdrop, or medical |
 | `-width width` | `1.2` | crate body width along X in meters (> 0) |
@@ -6066,7 +6066,7 @@ kiln gen mesh fieldtent [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material preset` | `auto` | canopy material preset: auto, olive, tan, white, crimson, royal, or weathered |
 | `-o file` |  | output GLB file (required) |
-| `-open` | `true` | roll back entrance flaps to open the tent doorway |
+| `-open fraction` | `1` | open fraction, 0 or 1: roll back entrance flaps to open the tent doorway |
 | `-seed seed` | `1` | deterministic PRNG seed for cloth sag, stake tilt, and banner wave |
 | `-style style` | `military` | field tent style: military, medical, or pavilion |
 | `-width width` |  | overall footprint width in meters including guy-lines (0 uses style default; 1.8..24.0) |
@@ -6448,7 +6448,7 @@ kiln gen mesh foodtruck [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include warm lit serving window, headlights, lanterns, and menu sign |
 | `-o file` |  | output GLB file (required) |
-| `-open` | `true` | open side serving hatch and fold-down counter |
+| `-open fraction` | `1` | open fraction, 0 or 1: open side serving hatch and fold-down counter |
 | `-preset preset` | `taco` | food truck preset: taco, coffee, ramen, icecream, burger, or cyber |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop and signage variation |
@@ -6689,7 +6689,7 @@ kiln gen mesh fridge [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include interior lighting, backlit marquee, or digital display glow |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | swing door open to reveal interior shelves and stocked drinks/food |
+| `-open fraction` |  | open fraction, 0 or 1: swing door open to reveal interior shelves and stocked drinks/food |
 | `-preset preset` | `retro` | refrigerator preset: retro, modern, store, commercial, mini, or abandoned |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for stocked items and weathering variation |
@@ -7319,7 +7319,7 @@ kiln gen mesh gondolalift [flags]
 | `-lit` |  | illuminate interior dome light and exterior marker LEDs |
 | `-metal-color color` |  | with -style red-alpine, tramway, vintage or scifi, brushed steel hanger, ferro, or carriage color in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | slide bi-parting cabin doors open |
+| `-open fraction` |  | open fraction, 0 or 1: slide bi-parting cabin doors open |
 | `-seats seats` |  | with -style red-alpine, tramway, vintage or scifi, passenger seats count (0 uses the style's own, otherwise 2..32) |
 | `-seed seed` | `1` | deterministic PRNG seed for interior strap and detail variation |
 | `-segments segments` | `20` | with -style red-alpine, tramway, vintage or scifi, radial and hull curve segments (8..64) |
@@ -7693,7 +7693,7 @@ kiln gen mesh grill [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing charcoal embers |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open the grill lid or swing the grate to reveal coals |
+| `-open fraction` |  | open fraction, 0 or 1: open the grill lid or swing the grate to reveal coals |
 | `-preset preset` | `kettle` | grill preset: kettle, gas, smoker, park, hibachi, or brick |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for coal, food, and brick variation |
@@ -8821,7 +8821,7 @@ kiln gen mesh icecreamcart [flags]
 | `-height height` |  | countertop height in meters (0 uses style default, otherwise 0.6..1.6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | prop freezer lid open to showcase ice-cream tubs |
+| `-open fraction` |  | open fraction, 0 or 1: prop freezer lid open to showcase ice-cream tubs |
 | `-palette palette` |  | enamel palette: pastel, mint, vintage, or cream (empty uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for scoop swirl and cone variation |
 | `-style style` | `pushcart` | cart style: pushcart, gelato, or tricycle |
@@ -8843,7 +8843,7 @@ kiln gen mesh icecreamtruck [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing roof sign, serving counter lights, and headlights |
 | `-o file` |  | output GLB file (required) |
-| `-open` | `true` | deploy striped awning, flip-down serving counter, and open serving window |
+| `-open fraction` | `1` | open fraction, 0 or 1: deploy striped awning, flip-down serving counter, and open serving window |
 | `-seed seed` | `1` | deterministic PRNG seed for menu tiles and counter props |
 | `-style style` | `retro` | ice-cream truck style: retro, gelato, or beach |
 | `-width width` |  | overall truck body width in meters (0 uses style default) |
@@ -9916,7 +9916,7 @@ kiln gen mesh lootbox [flags]
 | `-beacon` |  | attach a vertical signal antenna and strobe beacon |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | hinge lid open at an angle revealing interior tray and loot |
+| `-open fraction` |  | open fraction, 0 or 1: hinge lid open at an angle revealing interior tray and loot |
 | `-preset preset` | `scifi` | lootbox preset: scifi, airdrop, weaponcase, legendary, cyber, or open |
 | `-rarity tier` | `rare` | rarity emissive tier: common, rare, epic, legendary, or mythic |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
@@ -10056,7 +10056,7 @@ kiln gen mesh mailtruck [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing headlights, red taillights, and amber roof beacon |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open curbside sliding door and rear cargo door to reveal mail trays and parcels |
+| `-open fraction` |  | open fraction, 0 or 1: open curbside sliding door and rear cargo door to reveal mail trays and parcels |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and parcel layout |
 | `-style style` | `llv` | mail truck style: llv, royal, or vintage |
 | `-width width` |  | vehicle body width in meters (0 uses style default) |
@@ -10320,7 +10320,7 @@ kiln gen mesh medkit [flags]
 | `-emblem emblem` | `cross` | medical emblem relief: cross, caduceus, heart, or plus |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open lid or cabinet door with interior medical supplies (defaults true for -preset open) |
+| `-open fraction` |  | open fraction, 0 or 1: open lid or cabinet door with interior medical supplies (defaults true for -preset open) |
 | `-preset preset` | `classic` | medkit preset: classic, military, scifi, open, aed, or wallstation |
 | `-scale scale` | `1` | uniform scale factor (0.1..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for interior supply and detail variation |
@@ -11204,7 +11204,7 @@ kiln gen mesh oven [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include warm interior oven glow or pizza hearth flames |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | hinge oven door ajar revealing interior wire racks |
+| `-open fraction` |  | open fraction, 0 or 1: hinge oven door ajar revealing interior wire racks |
 | `-preset preset` | `range` | oven preset: range, pizza, commercial, vintage, bakery, or retro |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
@@ -11598,7 +11598,7 @@ kiln gen mesh pillory [flags]
 | `-finish finish` |  | material finish: oak, darkwood, weathered, or iron (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | raise hinged top yoke open (defaults to true for weathered preset) |
+| `-open fraction` |  | open fraction, 0 or 1: raise hinged top yoke open (defaults to true for weathered preset) |
 | `-padlock` | `true` | include forged iron padlock and chain |
 | `-preset preset` | `standing` | pillory preset: standing, stocks, double, platform, dungeon, or weathered |
 | `-scale factor` | `1` | uniform scale factor (0.1..10.0) |
@@ -12240,7 +12240,7 @@ kiln gen mesh potterykiln [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing firebox embers, heat coils, and pyrometer readout |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open kiln door or lid to reveal interior shelves and ceramic vessels |
+| `-open fraction` |  | open fraction, 0 or 1: open kiln door or lid to reveal interior shelves and ceramic vessels |
 | `-seed seed` | `1` | deterministic PRNG seed for pottery and firewood variation |
 | `-style style` | `beehive` | kiln style: beehive, anagama, or electric |
 | `-width width` |  | overall kiln width in meters (0 uses style default; 0.2..30.0) |
@@ -12386,7 +12386,7 @@ kiln gen mesh printeroffice [flags]
 | `-lit` | `true` | enable emissive glowing LCD control panel and status indicator LEDs |
 | `-material preset` |  | material preset: office, charcoal, beige, industrial, or cleanroom (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | articulate scanner lid or print-zone hood open, extend paper trays, and pull out the shredder bin |
+| `-open fraction` |  | open fraction, 0 or 1: articulate scanner lid or print-zone hood open, extend paper trays, and pull out the shredder bin |
 | `-paper` | `true` | include stacked paper trays, rolled blueprint media, fanfold continuous paper, reams, or shredder waste |
 | `-seed seed` | `1` | deterministic PRNG seed for printhead position and paper sheet variation |
 | `-style style` | `copier` | printer style: copier, copier-jammed, plotter, dotmatrix, desktop, or shredder |
@@ -13332,7 +13332,7 @@ kiln gen mesh roundhouse [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable warm doorway lantern and clerestory illumination |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | swing or roll stall doors open |
+| `-open fraction` |  | open fraction, 0 or 1: swing or roll stall doors open |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-style style` | `brick` | roundhouse style: brick, timber, or industrial |
 | `-width width` | `5.4` | single stall bay front width in meters (3 to 12) |
@@ -13786,7 +13786,7 @@ kiln gen mesh seedcabinet [flags]
 | `-height height` |  | cabinet height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open open` | `3` | number of drawers pulled partly open |
+| `-open-drawers open` | `3` | number of drawers pulled partly open |
 | `-rows rows` |  | drawer rows (0 uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for drawer and prop variation |
 | `-style style` | `apothecary` | cabinet style: apothecary, botanical, or generalstore |
@@ -14523,7 +14523,7 @@ kiln gen mesh sleepingbag [flags]
 | `-color color` |  | outer shell color: orange, olive, blue, red, tan, or plaid (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-open` | `true` | fold back top flap revealing inner lining |
+| `-open fraction` | `1` | open fraction, 0 or 1: fold back top flap revealing inner lining |
 | `-pad` | `true` | include foam sleeping pad or tarp beneath |
 | `-pillow` | `true` | include camp pillow or frontier pillow log |
 | `-preset preset` | `mummy` | sleeping bag preset: mummy, rectangular, rolled, cot, frontier, or shelter |
@@ -15062,7 +15062,7 @@ kiln gen mesh spellbook [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing arcane sigil and gem accents |
 | `-o file` |  | output GLB file (required) |
-| `-open` | `true` | open fanned pages instead of clasped closed cover (defaults per preset when omitted) |
+| `-open fraction` | `1` | open fraction, 0 or 1: open fanned pages instead of clasped closed cover (defaults per preset when omitted) |
 | `-preset preset` | `lectern` | spellbook preset: lectern, closed, floating, chained, stack, or altar |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for page flutter, stack rotation, and rune variation |
@@ -15776,7 +15776,7 @@ kiln gen mesh subwaytrain [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | enable glowing headlights, red tail markers, amber LED headsign, and warm cabin strip |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | slide passenger doors open to reveal interior seats and grab poles |
+| `-open fraction` |  | open fraction, 0 or 1: slide passenger doors open to reveal interior seats and grab poles |
 | `-seed seed` | `1` | deterministic PRNG seed for underbody and rooftop detail variation |
 | `-style style` | `metro` | subway car style: metro, commuter, or retro |
 | `-width width` | `2.95` | carbody width in meters (2.0..4.5) |
@@ -16900,7 +16900,7 @@ kiln gen mesh tramcar [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive headlights, taillights, LED destination headsign, and cabin interior glow |
 | `-o .glb` |  | output .glb file (required) |
-| `-open` |  | slide or fold passenger doors open to expose boarding steps and cabin interior |
+| `-open fraction` |  | open fraction, 0 or 1: slide or fold passenger doors open to expose boarding steps and cabin interior |
 | `-seed seed` | `1` | deterministic PRNG seed for livery and equipment variation |
 | `-style style` | `modern` | tramcar style: modern, lisbon, or doubledeck |
 | `-width metres` | `2.45` | overall tramcar width in metres (> 0) |
@@ -17233,7 +17233,7 @@ kiln gen mesh turnstile [flags]
 | `-lanes lanes` | `1` | number of side-by-side passage lanes (1..4) |
 | `-lit` | `true` | include emissive green/red lane status arrows and contactless card pad glow |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | retract speedgate wings / cyber barriers and show green go status |
+| `-open fraction` |  | open fraction, 0 or 1: retract speedgate wings / cyber barriers and show green go status |
 | `-preset preset` | `subway` | turnstile preset: subway, speedgate, fullheight, vintage, stadium, or cyber |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle rotor angle and detail variation |
@@ -17448,7 +17448,7 @@ kiln gen mesh ventduct [flags]
 | `-lit` | `true` | enable warning beacon and status indicator lights |
 | `-material material` | `galvanized` | surface material preset: galvanized, brushed, painted, weathered, or gunmetal (spiral defaults to brushed, scifi defaults to gunmetal) |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | swing hinged access vent cover open for crawlspace entry |
+| `-open fraction` |  | open fraction, 0 or 1: swing hinged access vent cover open for crawlspace entry |
 | `-sections sections` | `3` | number of modular flanged duct sections (1..6) |
 | `-seed seed` | `1` | deterministic PRNG seed for blade angle and mechanical detail variation |
 | `-style style` | `rect` | ventilation duct style: rect, spiral, or scifi |
@@ -17776,7 +17776,7 @@ kiln gen mesh washingmachine [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing LED cycle timer display |
 | `-o file` |  | output GLB file (required) |
-| `-open` |  | open porthole door or top lid to reveal stainless inner drum |
+| `-open fraction` |  | open fraction, 0 or 1: open porthole door or top lid to reveal stainless inner drum |
 | `-preset preset` | `frontload` | washing machine preset: frontload, laundromat, stacked, topload, vintage, or abandoned |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
