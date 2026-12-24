@@ -89,6 +89,60 @@ func TestBlendRigidBaked(t *testing.T) {
 	}
 }
 
+// TestBlendRigidBlowUp converts a file whose baked cache, held in the file, holds its bodies as not a number from frame 88, where Bullet's solver failed: the simulation clip keys the bodies where Blender shows them up to frame 87 and holds that pose from there, and the blow-up is reported.
+func TestBlendRigidBlowUp(t *testing.T) {
+	data, err := os.ReadFile(simFixtures + "/blowup_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(simFixtures + "/blowup_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fix struct {
+		Frames map[string]map[string][16]float64
+	}
+	if err := json.Unmarshal(js, &fix); err != nil {
+		t.Fatal(err)
+	}
+	opts := BlendOptions{Pose: PoseCurrent, FileName: "blowup_b52.blend"}
+	if _, _, err := ConvertBlend(data, os.DirFS(simFixtures), ".", opts); err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(simFixtures), ".", opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := bi.ix.clips[slices.IndexFunc(bi.ix.clips, func(c ixClip) bool { return c.name == simClipName })]
+	if len(c.times) != 100 || len(c.channels) != 2 {
+		t.Fatalf("clip times %d, %d channels", len(c.times), len(c.channels))
+	}
+	for _, ch := range c.channels {
+		at := func(f int) polymesh.Mat4 {
+			var m polymesh.Mat4
+			for i, v := range fix.Frames[strconv.Itoa(f)][ch.node.name] {
+				m[4*(i%4)+i/4] = v
+			}
+			return m
+		}
+		for _, f := range []int{1, 5, 12, 40, 87} {
+			nearMat(t, fmt.Sprintf("%s keyed at frame %d", ch.node.name, f), ch.matrices[f-1], at(f))
+		}
+		for _, f := range []int{88, 100} {
+			nearMat(t, fmt.Sprintf("%s keyed at frame %d", ch.node.name, f), ch.matrices[f-1], at(87))
+		}
+		if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+			return d.Kind == "rigid_body" && d.Target == ch.node.name && strings.Contains(d.Detail, "not a number from frame 88")
+		}) {
+			t.Errorf("no blow-up report for %s in %+v", ch.node.name, rep.Dropped)
+		}
+	}
+	// A body turned by its cached rotation and scaled as its object is keeps its transform whole.
+	if i := slices.IndexFunc(rep.Dropped, func(d Drop) bool { return d.Kind == "shear" }); i >= 0 {
+		t.Errorf("reported %+v", rep.Dropped[i])
+	}
+}
+
 // TestBlendRigidStage opens the bodies and constraints of an unbaked rigid body world in NSGo Game: every body at the model's roots, each shape and constraint kind mapped, with what they approximate reported.
 func TestBlendRigidStage(t *testing.T) {
 	data, err := os.ReadFile(simFixtures + "/joints_b52.blend")
