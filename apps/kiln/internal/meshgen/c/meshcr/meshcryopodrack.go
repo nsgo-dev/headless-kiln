@@ -125,13 +125,13 @@ func mcrprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcrprDefaultStyle, "cryo-rack `style`: wallbank, carousel, or colony")
+	fs.StringVar(&style, "style", mcrprDefaultStyle, "cryo-rack `style`: wallbank, carousel, colony, or "+mcrprTubeRackStyle+", the stacked colony hibernation rack of cryo tubes")
 	fs.StringVar(&material, "material", mcrprDefaultMaterial, "material `preset`: starship, industrial, colony, or derelict")
-	fs.Float64Var(&width, "width", mcrprDefaultWidth, "overall rack `width` in meters (1.4..12.0)")
-	fs.Float64Var(&depth, "depth", mcrprDefaultDepth, "overall rack `depth` in meters (1.0..8.0)")
-	fs.Float64Var(&height, "height", mcrprDefaultHeight, "overall rack `height` in meters (1.4..8.0)")
-	fs.IntVar(&bays, "bays", mcrprDefaultBays, "number of cryo-pod `bays` (2..6)")
-	fs.Float64Var(&open, "open", mcrprDefaultOpen, "cryo-drawer pod extension or canopy opening `fraction` in [0.0, 1.0]")
+	fs.Float64Var(&width, "width", mcrprDefaultWidth, "overall rack `width` in meters (1.4..12.0; with -style "+mcrprTubeRackStyle+" >= 0, 0 or unset uses its default)")
+	fs.Float64Var(&depth, "depth", mcrprDefaultDepth, "overall rack `depth` in meters (1.0..8.0; with -style "+mcrprTubeRackStyle+" >= 0, 0 or unset uses its default)")
+	fs.Float64Var(&height, "height", mcrprDefaultHeight, "overall rack `height` in meters (1.4..8.0; with -style "+mcrprTubeRackStyle+" >= 0, 0 or unset uses its default)")
+	fs.IntVar(&bays, "bays", mcrprDefaultBays, "number of cryo-pod `bays` (2..6), or stacked berth tiers (1..3, default 2) with -style "+mcrprTubeRackStyle)
+	fs.Float64Var(&open, "open", mcrprDefaultOpen, "cryo-drawer pod extension or canopy opening `fraction` in [0.0, 1.0]; 0 or 1, default 0, with -style "+mcrprTubeRackStyle)
 	fs.BoolVar(&lit, "lit", mcrprDefaultLit, "enable glowing biometric status strips and cryo-chamber frost lights")
 	fs.Int64Var(&seed, "seed", mcrprDefaultSeed, "deterministic PRNG `seed` for active bay selection, gauge needles, and conduit variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -146,8 +146,15 @@ func mcrprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
+		if styleNorm == mcrprTubeRackStyle {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) {
+				set[f.Name] = true
+			})
+			return mcrprTubeRun(a, set, mcrprTubeArgs{width: width, depth: depth, height: height, open: open, bays: bays, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
 		if !mcrprValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be wallbank, carousel, or colony, got %q", style)
+			return clikit.Usagef("-style must be wallbank, carousel, colony, or %s, got %q", mcrprTubeRackStyle, style)
 		}
 		matNorm := strings.ToLower(strings.TrimSpace(material))
 		if !mcrprValidMaterial(matNorm) {

@@ -26,7 +26,7 @@ const (
 
 var MeshcryotubeCommand = &clikit.Command{
 	Name:    "meshcryotube",
-	Summary: "Generate procedural sci-fi cryosleep tube, colony hibernation rack, and laboratory specimen cryo-chamber GLBs",
+	Summary: "Generate procedural sci-fi cryosleep tube and laboratory specimen cryo-chamber GLBs",
 	Define:  mcrtbDefine,
 }
 
@@ -86,7 +86,6 @@ func mcrtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		width   float64
 		depth   float64
 		height  float64
-		tiers   int
 		open    bool
 		glow    bool
 		seed    int64
@@ -94,11 +93,10 @@ func mcrtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "cryotube `style`: sleeper, rack, or specimen")
+	fs.StringVar(&style, "style", defaults.Style, "cryotube `style`: sleeper or specimen; kiln gen mesh cryopodrack -style "+mcrprTubeRackStyle+" makes the stacked hibernation rack")
 	fs.Float64Var(&width, "width", defaults.Width, "optional overall width along X in `metres` (0 uses style default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "optional overall depth along Z in `metres` (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "optional overall height along Y in `metres` (0 uses style default)")
-	fs.IntVar(&tiers, "tiers", defaults.Tiers, "stacked berth `tiers` for rack style (1..3)")
 	clikit.OpenSwitchVar(fs, &open, "open", defaults.Open, "open `fraction`, 0 or 1: open canopy lid, extend a cryo-drawer, or raise the specimen flange")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "enable emissive ice-blue displays, status LEDs, and bioluminescent core glow")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle valve and berth detail variation")
@@ -115,9 +113,11 @@ func mcrtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		switch style {
-		case "sleeper", "rack", "specimen":
+		case "sleeper", "specimen":
+		case "rack":
+			return clikit.Usagef("-style rack moved to kiln gen mesh cryopodrack: run it with -style %s, where -tiers is -bays", mcrprTubeRackStyle)
 		default:
-			return clikit.Usagef("-style must be sleeper, rack, or specimen, got %q", style)
+			return clikit.Usagef("-style must be sleeper or specimen, got %q", style)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
@@ -129,16 +129,13 @@ func mcrtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
 			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
 		}
-		if tiers < 1 || tiers > 3 {
-			return clikit.Usagef("-tiers must be in [1, 3], got %d", tiers)
-		}
 
 		opts := mcrtbOptions{
 			Style:  style,
 			Width:  width,
 			Depth:  depth,
 			Height: height,
-			Tiers:  tiers,
+			Tiers:  defaults.Tiers,
 			Open:   open,
 			Glow:   glow,
 			Seed:   seed,
