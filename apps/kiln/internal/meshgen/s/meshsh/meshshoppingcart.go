@@ -46,7 +46,7 @@ const (
 
 var MeshshoppingcartCommand = &clikit.Command{
 	Name:    "meshshoppingcart",
-	Summary: "Generate procedural shopping cart, nested corral, warehouse flatbed, survivor loot cart, and grocery basket GLBs (classic, nested, flatbed, survivor, basket, full)",
+	Summary: "Generate procedural shopping cart, nested corral, warehouse flatbed, survivor loot cart, grocery basket, wire grocery cart, platform push cart, and double-basket trolley GLBs (classic, nested, flatbed, survivor, basket, full, grocery, platform, double)",
 	Define:  mshcDefine,
 }
 
@@ -90,16 +90,18 @@ func mshcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		color   string
 		seed    int64
 		asJSON  bool
+		cart    mshpcFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mshcDefaultPreset, "shopping cart `preset`: classic, nested, flatbed, survivor, basket, or full")
+	fs.StringVar(&preset, "preset", mshcDefaultPreset, "shopping cart `preset`: classic, nested, flatbed, survivor, basket, or full, or grocery, platform or double for the chrome wire-mesh grocery cart, heavy-duty warehouse platform push cart and compact double-basket trolley, which take -material, -length, -width, -height and -seat and default to their own size, -material chrome, -seat and -seed 1")
 	fs.Float64Var(&scale, "scale", mshcDefaultScale, "uniform world `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&items, "items", false, "populate cart or basket with grocery or scavenged items")
 	fs.IntVar(&count, "count", mshcDefaultCount, "number of interlocked carts for nested preset or stacked baskets (2..5)")
 	fs.StringVar(&color, "color", mshcDefaultColor, "plastic accent and finish `color`: red, blue, green, yellow, or rusted")
 	fs.Int64Var(&seed, "seed", mshcDefaultSeed, "deterministic PRNG `seed` for caster angles and item placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	cart.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -111,10 +113,20 @@ func mshcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mshpcPresets[preset]; ok {
+			return mshpcRun(a, set, preset, seed, outPath, asJSON, cart)
+		}
 		switch preset {
 		case mshcPresetClassic, mshcPresetNested, mshcPresetFlatbed, mshcPresetSurvivor, mshcPresetBasket, mshcPresetFull:
 		default:
-			return clikit.Usagef("-preset must be classic, nested, flatbed, survivor, basket, or full, got %q", preset)
+			return clikit.Usagef("-preset must be classic, nested, flatbed, survivor, basket, full, grocery, platform, or double, got %q", preset)
+		}
+		for _, name := range mshpcOnly {
+			if set[name] {
+				return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+			}
 		}
 
 		if !mshcIsFinite(scale) || scale < mshcMinScale || scale > mshcMaxScale {

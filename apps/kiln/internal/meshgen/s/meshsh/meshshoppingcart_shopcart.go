@@ -18,7 +18,6 @@ import (
 )
 
 const (
-	mshpcDefaultStyle    = "grocery"
 	mshpcDefaultMaterial = "chrome"
 	mshpcDefaultLength   = 1.05
 	mshpcDefaultWidth    = 0.60
@@ -26,12 +25,6 @@ const (
 	mshpcDefaultSeat     = true
 	mshpcDefaultSeed     = int64(1)
 )
-
-var MeshshopcartCommand = &clikit.Command{
-	Name:    "meshshopcart",
-	Summary: "Generate procedural supermarket shopping cart, warehouse flatbed platform push cart, and compact double-basket rolling trolley GLBs (grocery, flatbed, double)",
-	Define:  mshpcDefine,
-}
 
 type mshpcOptions struct {
 	style    string
@@ -62,115 +55,111 @@ type mshpcResult struct {
 	BoundsMax [3]float64 `json:"boundsMax"`
 }
 
-func mshpcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		material string
-		length   float64
-		width    float64
-		height   float64
-		seat     bool
-		seed     int64
-		asJSON   bool
-	)
+// mshpcPresets maps the -preset values of gen mesh shoppingcart that build the chrome wire-mesh grocery cart, heavy-duty warehouse platform push cart and double-basket rolling trolley kiln gen mesh shopcart made, before it was merged into shoppingcart, to that builder's own style names.
+var mshpcPresets = map[string]string{"grocery": "grocery", "platform": "flatbed", "double": "double"}
 
-	fs.StringVar(&outPath, "o", "", "output `.glb` file (required)")
-	fs.StringVar(&style, "style", mshpcDefaultStyle, "cart `style`: grocery, flatbed, or double")
-	fs.StringVar(&material, "material", mshpcDefaultMaterial, "material `preset`: chrome, galvanized, painted, or weathered")
-	fs.Float64Var(&length, "length", mshpcDefaultLength, "overall cart length in `metres` (> 0)")
-	fs.Float64Var(&width, "width", mshpcDefaultWidth, "overall cart width in `metres` (> 0)")
-	fs.Float64Var(&height, "height", mshpcDefaultHeight, "overall cart height in `metres` (> 0)")
-	fs.BoolVar(&seat, "seat", mshpcDefaultSeat, "include fold-down child seat flap (grocery) or rear utility/purse tray (flatbed, double)")
-	fs.Int64Var(&seed, "seed", mshpcDefaultSeed, "deterministic PRNG `seed` for caster swivel angles and subtle prop variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mshpcOnly are the flags that only those presets read.
+var mshpcOnly = []string{"material", "length", "width", "height", "seat"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh shopcart takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh shopcart needs -o <output.glb>")
-		}
-		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-o must end in .glb, got %q", outPath)
-		}
+// mshpcFlags are those presets' own flags.
+type mshpcFlags struct {
+	material string
+	length   float64
+	width    float64
+	height   float64
+	seat     bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "grocery", "flatbed", "double":
-		default:
-			return clikit.Usagef("-style must be grocery, flatbed, or double, got %q", style)
-		}
+func (f *mshpcFlags) define(fs *flag.FlagSet) {
+	fs.StringVar(&f.material, "material", mshpcDefaultMaterial, "with -preset grocery, platform or double, material `preset`: chrome, galvanized, painted, or weathered")
+	fs.Float64Var(&f.length, "length", mshpcDefaultLength, "with -preset grocery, platform or double, overall cart length in `metres` (> 0)")
+	fs.Float64Var(&f.width, "width", mshpcDefaultWidth, "with -preset grocery, platform or double, overall cart width in `metres` (> 0)")
+	fs.Float64Var(&f.height, "height", mshpcDefaultHeight, "with -preset grocery, platform or double, overall cart height in `metres` (> 0)")
+	fs.BoolVar(&f.seat, "seat", mshpcDefaultSeat, "with -preset grocery, platform or double, include fold-down child seat flap (grocery) or rear utility/purse tray (platform, double)")
+}
 
-		material = strings.ToLower(strings.TrimSpace(material))
-		switch material {
-		case "chrome", "galvanized", "painted", "weathered":
-		default:
-			return clikit.Usagef("-material must be chrome, galvanized, painted, or weathered, got %q", material)
+// mshpcRun builds -preset grocery, platform or double with that builder's own defaults for the flags left unset, including -seed 1; the output must end in .glb with them.
+func mshpcRun(a *clikit.IO, set map[string]bool, preset string, seed int64, outPath string, asJSON bool, f mshpcFlags) error {
+	for _, name := range []string{"scale", "items", "count", "color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
 		}
-
-		if !mshpcIsFinite(length) || length <= 0 {
-			return clikit.Usagef("-length must be finite and > 0, got %v", length)
-		}
-		if !mshpcIsFinite(width) || width <= 0 {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
-		}
-		if !mshpcIsFinite(height) || height <= 0 {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-
-		opts := mshpcOptions{
-			style:    style,
-			material: material,
-			length:   length,
-			width:    width,
-			height:   height,
-			seat:     seat,
-			seed:     seed,
-		}
-
-		built, stats, err := mshpcBuild(opts)
-		if err != nil {
-			return err
-		}
-
-		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-		if err != nil {
-			return fmt.Errorf("gen mesh shopcart: export glb: %w", err)
-		}
-		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("gen mesh shopcart: mkdir: %w", err)
-		}
-		if err := mshpcWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("gen mesh shopcart: write glb: %w", err)
-		}
-
-		doc := mshpcResult{
-			Result:    clikit.Result{Version: clikit.JSONVersion, Command: "meshshopcart"},
-			Output:    outPath,
-			Style:     opts.style,
-			Material:  opts.material,
-			Length:    opts.length,
-			Width:     opts.width,
-			Height:    opts.height,
-			Seat:      opts.seat,
-			Seed:      opts.seed,
-			Vertices:  stats.vertices,
-			Triangles: stats.triangles,
-			Materials: stats.materials,
-			Submeshes: stats.submeshes,
-			Bytes:     len(glbBytes),
-			BoundsMin: stats.boundsMin,
-			BoundsMax: stats.boundsMax,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, mat=%s, %.2fx%.2fx%.2fm, seat=%t, mats=%d, verts=%d, tris=%d)\n",
-				doc.Output, doc.Style, doc.Material, doc.Width, doc.Height, doc.Length, doc.Seat, doc.Materials, doc.Vertices, doc.Triangles)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	if !set["seed"] {
+		seed = mshpcDefaultSeed
+	}
+	if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
+		return clikit.Usagef("-o must end in .glb, got %q", outPath)
+	}
+
+	style := mshpcPresets[preset]
+	material := strings.ToLower(strings.TrimSpace(f.material))
+	switch material {
+	case "chrome", "galvanized", "painted", "weathered":
+	default:
+		return clikit.Usagef("-material must be chrome, galvanized, painted, or weathered, got %q", material)
+	}
+	length, width, height := f.length, f.width, f.height
+
+	if !mshpcIsFinite(length) || length <= 0 {
+		return clikit.Usagef("-length must be finite and > 0, got %v", length)
+	}
+	if !mshpcIsFinite(width) || width <= 0 {
+		return clikit.Usagef("-width must be finite and > 0, got %v", width)
+	}
+	if !mshpcIsFinite(height) || height <= 0 {
+		return clikit.Usagef("-height must be finite and > 0, got %v", height)
+	}
+
+	opts := mshpcOptions{
+		style:    style,
+		material: material,
+		length:   length,
+		width:    width,
+		height:   height,
+		seat:     f.seat,
+		seed:     seed,
+	}
+
+	built, stats, err := mshpcBuild(opts)
+	if err != nil {
+		return err
+	}
+
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		return fmt.Errorf("gen mesh shoppingcart: export glb: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return fmt.Errorf("gen mesh shoppingcart: mkdir: %w", err)
+	}
+	if err := mshpcWriteFileAtomic(outPath, glbBytes); err != nil {
+		return fmt.Errorf("gen mesh shoppingcart: write glb: %w", err)
+	}
+
+	doc := mshpcResult{
+		Result:    clikit.Result{Version: clikit.JSONVersion, Command: "meshshoppingcart"},
+		Output:    outPath,
+		Style:     opts.style,
+		Material:  opts.material,
+		Length:    opts.length,
+		Width:     opts.width,
+		Height:    opts.height,
+		Seat:      opts.seat,
+		Seed:      opts.seed,
+		Vertices:  stats.vertices,
+		Triangles: stats.triangles,
+		Materials: stats.materials,
+		Submeshes: stats.submeshes,
+		Bytes:     len(glbBytes),
+		BoundsMin: stats.boundsMin,
+		BoundsMax: stats.boundsMax,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, mat=%s, %.2fx%.2fx%.2fm, seat=%t, mats=%d, verts=%d, tris=%d)\n",
+			doc.Output, doc.Style, doc.Material, doc.Width, doc.Height, doc.Length, doc.Seat, doc.Materials, doc.Vertices, doc.Triangles)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 // ---------------------------------------------------------------------------
