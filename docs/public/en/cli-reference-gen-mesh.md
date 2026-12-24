@@ -7721,7 +7721,7 @@ kiln gen mesh grindstone [flags]
 
 ## kiln gen mesh guardbooth
 
-Generate procedural guard booth, checkpoint, sentry box, tollbooth, and barrier gate GLBs (military, parking, sentry, toll, industrial, scifi).
+Generate procedural guard booth, checkpoint, sentry box, tollbooth, barrier gate, and guard shack GLBs (military, parking, sentry, toll, industrial, scifi, modern, concrete-checkpoint, vintage).
 
 ```sh
 kiln gen mesh guardbooth [flags]
@@ -7729,36 +7729,19 @@ kiln gen mesh guardbooth [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-depth depth` | `2` | with -preset modern, concrete-checkpoint or vintage, booth depth along Z in meters (1.2..6.0) |
 | `-finish finish` |  | material finish: olive, white, wood, industrial, or scifi (empty uses preset default) |
 | `-gate` | `true` | include adjacent striped drop-arm barrier gate (defaults false for sentry unless set) |
 | `-gate-open fraction` |  | barrier arm raise fraction in \[0, 1\]: 1 raises the arm fully and turns the lane signals to open |
+| `-height height` | `2.8` | with -preset modern, concrete-checkpoint or vintage, booth height along Y in meters (2.1..5.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive interior desk light, warning beacon, and status strips |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `military` | guard booth preset: military, parking, sentry, toll, industrial, or scifi |
+| `-open fraction` | `0.35` | with -preset modern, concrete-checkpoint or vintage, sliding pass window and hinged entrance door opening fraction in \[0.0, 1.0\] |
+| `-preset preset` | `military` | guard booth preset: military, parking, sentry, toll, industrial, or scifi, or modern, concrete-checkpoint or vintage for the modern security shack, sandbagged concrete military checkpoint and vintage gatehouse with a sliding pass window, which take -width, -depth, -height and -open, -finish aluminum, concrete, timber, steel or weathered, and default to their own cladding |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle procedural variation |
-
-## kiln gen mesh guardshack
-
-Generate procedural security checkpoint and gatehouse guard shack GLBs (modern, military, vintage).
-
-```sh
-kiln gen mesh guardshack [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `2` | booth depth along Z in meters (1.2..6.0) |
-| `-height height` | `2.8` | booth height along Y in meters (2.1..5.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing interior lamp, exterior security lights, and rooftop beacon/searchlight |
-| `-material preset` |  | cladding preset: aluminum, concrete, timber, steel, or weathered (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-open fraction` | `0.35` | sliding pass window and hinged entrance door opening fraction in \[0.0, 1.0\] |
-| `-seed seed` | `1` | deterministic PRNG seed for sandbag, rooftop fixture, and interior prop variation |
-| `-style style` | `modern` | guard shack style: modern, military, or vintage |
-| `-width width` | `2.4` | booth width along X in meters (1.4..8.0) |
+| `-width width` | `2.4` | with -preset modern, concrete-checkpoint or vintage, booth width along X in meters (1.4..8.0) |
 
 ## kiln gen mesh guardtower
 
@@ -9071,7 +9054,7 @@ kiln gen mesh jetty [flags]
 
 ## kiln gen mesh jukebox
 
-Generate procedural jukebox hero prop GLBs (wurlitzer, chrome, wallbox, cyberpunk, steampunk).
+Generate procedural jukebox hero prop GLBs (wurlitzer, chrome, wallbox, cyberpunk, steampunk, classic, diner, holographic).
 
 ```sh
 kiln gen mesh jukebox [flags]
@@ -9085,35 +9068,17 @@ kiln gen mesh jukebox [flags]
 | `-grille-color color` |  | speaker grille cloth or baffle color in #RRGGBB hex (empty = preset default) |
 | `-height height` |  | overall prop height in meters (0 = preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | with -preset classic, diner or holographic, illuminate rainbow/neon pilasters, bubble-tube trim, and backlit song-title strip |
+| `-material material` |  | with -preset classic, diner or holographic, cabinet material preset: walnut, cherry, turquoise, chrome, or obsidian (empty uses style default) |
 | `-neon-a-color color` |  | primary emissive neon color in #RRGGBB hex (empty = preset default) |
 | `-neon-b-color color` |  | secondary emissive neon or title backlight color in #RRGGBB hex (empty = preset default) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `wurlitzer` | jukebox preset: wurlitzer, chrome, wallbox, cyberpunk, or steampunk |
+| `-preset preset` | `wurlitzer` | jukebox preset: wurlitzer, chrome, wallbox, cyberpunk, or steampunk, or classic, diner or holographic for the 1950s arched bubble-tube, 1970s diner vinyl and cyberpunk holographic wall-mount jukeboxes, which take -material and -lit and default to their own size and material and -seed 1 |
 | `-records records` |  | visible vinyl records, pages, bars, or gears (1..24, 0 = preset default) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical and light variation |
 | `-segments segments` | `20` | radial arch and dome segments (8..64) |
 | `-width width` |  | cabinet width in meters (0 = preset default) |
 | `-wood-color color` |  | cabinet wood, paint, or chassis color in #RRGGBB hex (empty = preset default) |
-
-## kiln gen mesh jukeboxprop
-
-Generate procedural 1950s Wurlitzer arched bubble-tube jukebox, 1970s diner vinyl jukebox, and cyberpunk holographic wall-mount jukebox GLBs.
-
-```sh
-kiln gen mesh jukeboxprop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall depth in metres (0 preserves style proportion) |
-| `-height height` |  | overall height in metres (0 uses style default: 1.54 classic, 1.42 diner, 1.28 cyber) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | illuminate rainbow/neon pilasters, bubble-tube trim, and backlit song-title strip |
-| `-material material` |  | cabinet material preset: walnut, cherry, turquoise, chrome, or obsidian (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for bubble-tube beads, vinyl rack variation, and equalizer bars |
-| `-style style` | `classic` | jukebox style: classic, diner, or cyber |
-| `-width width` |  | overall width in metres (0 preserves style proportion) |
 
 ## kiln gen mesh junkship
 
@@ -9244,7 +9209,7 @@ kiln gen mesh key [flags]
 
 ## kiln gen mesh kiln
 
-Generate procedural pottery, brick oven, studio, anagama, and industrial rotary kiln GLBs.
+Generate procedural pottery, brick oven, studio, anagama, industrial rotary, brick beehive, tunnel anagama, and electric kiln GLBs.
 
 ```sh
 kiln gen mesh kiln [flags]
@@ -9253,14 +9218,18 @@ kiln gen mesh kiln [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-chimney multiplier` | `1` | chimney height multiplier (0.5..2.0) |
+| `-depth depth` |  | with -preset brick-beehive, tunnel-anagama or electric, overall kiln depth in meters (0 uses style default; 0.2..30.0) |
 | `-finish finish` | `brick` | surface finish: brick, clay, stone, steel, or weathered |
+| `-height height` |  | with -preset brick-beehive, tunnel-anagama or electric, overall kiln height in meters (0 uses style default; 0.2..30.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing firemouth coals, embers, or burner glow |
 | `-o file` |  | output GLB file (required) |
+| `-open fraction` |  | with -preset brick-beehive, tunnel-anagama or electric, open fraction, 0 or 1: open kiln door or lid to reveal interior shelves and ceramic vessels |
 | `-pots int` | `4` | number of terracotta ceramic vessels or amphorae beside kiln (0..8) |
-| `-preset preset` | `beehive` | kiln preset: beehive, bottle, studio, anagama, brickoven, or rotary |
+| `-preset preset` | `beehive` | kiln preset: beehive, bottle, studio, anagama, brickoven, or rotary, or brick-beehive, tunnel-anagama or electric for the brick bottle kiln, wood-fired tunnel kiln and electric studio kiln with interior shelves, which take -width, -depth, -height and -open 1 to open the door or lid, and default to their own size, a closed door and -lit false |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for pottery, ember, and masonry variation |
+| `-width width` |  | with -preset brick-beehive, tunnel-anagama or electric, overall kiln width in meters (0 uses style default; 0.2..30.0) |
 
 ## kiln gen mesh kiosk
 
@@ -10003,7 +9972,7 @@ kiln gen mesh mahjong [flags]
 
 ## kiln gen mesh mailbox
 
-Generate grounded procedural mailbox props (suburban, pillar, street, japanese, wall).
+Generate grounded procedural mailbox and postbox props (suburban, pillar, street, japanese, wall, victorian-pillar, navy-collection, retro-twin-slot, american, british, twin-slot).
 
 ```sh
 kiln gen mesh mailbox [flags]
@@ -10012,34 +9981,18 @@ kiln gen mesh mailbox [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-body-color color` |  | mailbox body material color in #RRGGBB hex (default depends on style) |
+| `-depth depth` |  | with -style victorian-pillar, navy-collection or retro-twin-slot, overall prop depth in meters (0 uses style default; 0.15..6.0); with -style american, british or twin-slot, overall depth along Z (0 = style default; 0.25..2.0) |
 | `-flag-color color` |  | flag, handle, or trim material color in #RRGGBB hex (default depends on style) |
 | `-flag-up` |  | raise the outgoing-mail signal flag vertically on suburban mailboxes |
 | `-height height` | `1.25` | overall prop height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` | `default` | with -style american, british or twin-slot, material preset: default, postal-blue, royal-red, weathered, vintage-green, or brushed-steel |
 | `-o file` |  | output GLB file (required) |
 | `-open-angle angle` |  | front mail door, chute, or lid opening angle in degrees (0..110) |
 | `-post-color color` |  | post, plinth, or mount material color in #RRGGBB hex (default depends on style) |
 | `-seed seed` |  | deterministic variation seed (0 disables variation) |
-| `-style style` | `suburban` | mailbox style: suburban, pillar, street, japanese, or wall |
-
-## kiln gen mesh maildrop
-
-Generate procedural urban street postbox and mail-drop prop GLBs (pillar, street, japanese).
-
-```sh
-kiln gen mesh maildrop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall prop depth in meters (0 uses style default; 0.15..6.0) |
-| `-height height` |  | overall prop height in meters (0 uses style default; 0.15..6.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-open-angle angle` |  | mail chute or slot flap opening angle in degrees (0..65) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
-| `-style style` | `pillar` | postbox style: pillar, street, or japanese |
-| `-width width` |  | overall prop width in meters (0 uses style default; 0.15..6.0) |
+| `-style style` | `suburban` | mailbox style: suburban, pillar, street, japanese, or wall; victorian-pillar, navy-collection or retro-twin-slot for the Victorian pillar postbox, navy-blue street collection box and retro twin-slot Japanese postbox, which take -width and -depth and -open-angle 0 to 65, and default to their own size, -open-angle 0 and -seed 1; or american, british or twin-slot for the American collection mailbox, British royal pillar postbox and Japanese twin-slot pedestal postbox, which take -width, -depth and -material and -open-angle up to 58, 54 and 55 degrees, and default to their own size, a closed chute and -seed 1 |
+| `-width width` |  | with -style victorian-pillar, navy-collection or retro-twin-slot, overall prop width in meters (0 uses style default; 0.15..6.0); with -style american, british or twin-slot, overall width along X (0 = style default; 0.25..2.0) |
 
 ## kiln gen mesh mailtruck
 
@@ -11106,7 +11059,7 @@ kiln gen mesh operatingtable [flags]
 
 ## kiln gen mesh organ
 
-Generate procedural pipe and console organ GLBs (cathedral, hammond, baroque, haunted, theater).
+Generate procedural pipe and console organ GLBs (cathedral, hammond, baroque, haunted, theater, gothic-revival, gilded-baroque, manor, grand-cathedral, gothic, calliope).
 
 ```sh
 kiln gen mesh organ [flags]
@@ -11115,41 +11068,22 @@ kiln gen mesh organ [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bench` | `true` | include a matching grounded organ bench in front of the console |
-| `-depth depth` |  | overall organ depth in meters (0 = preset default) |
+| `-depth depth` |  | overall organ depth in meters (0 = preset default; 0.5..30 with -preset gothic-revival, gilded-baroque or manor, 0 or 0.8..6 with grand-cathedral, gothic or calliope) |
 | `-glow-color color` |  | optional emissive lamp/candle/tab color override in #RRGGBB hex |
 | `-gold-color color` |  | optional gilded trim/hardware color override in #RRGGBB hex |
-| `-height height` |  | overall organ height in meters (0 = preset default) |
+| `-height height` |  | overall organ height in meters (0 = preset default; 0.5..30 with -preset gothic-revival, gilded-baroque or manor, 0 or 2.2..14 with grand-cathedral, gothic or calliope) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-key-color color` |  | optional ivory key/candle color override in #RRGGBB hex |
-| `-manuals manuals` |  | number of keyboard manuals (0 = preset default, or 1..5) |
+| `-lit` | `true` | with -preset gothic-revival, gilded-baroque, manor, grand-cathedral, gothic or calliope, enable glowing music-desk lamps, candelabra and sconces, or steam-gauge lights |
+| `-manuals manuals` |  | number of keyboard manuals (0 = preset default, or 1..5; 1..4 with -preset gothic-revival, gilded-baroque or manor) |
 | `-o file` |  | output GLB file (required) |
 | `-pipe-color color` |  | optional organ pipe/metal color override in #RRGGBB hex |
-| `-pipe-count pipes` |  | number of facade organ pipes or drawbars (0 = preset default, or 5..96) |
-| `-preset preset` | `cathedral` | organ preset: cathedral, hammond, baroque, haunted, or theater |
+| `-pipe-count pipes` |  | number of facade organ pipes or drawbars (0 = preset default, or 5..96; 9..81 with -preset gothic-revival, gilded-baroque or manor) |
+| `-preset preset` | `cathedral` | organ preset: cathedral, hammond, baroque, haunted, or theater; gothic-revival, gilded-baroque or manor for the Gothic-Revival cathedral, gilded Baroque and haunted-manor parlor pipe organs, which take -lit and default to their own size, -pipe-count and -manuals; or grand-cathedral, gothic or calliope for the grand cathedral, haunted Gothic mansion and steam-calliope organs, which take -lit and -bench and default to their own size |
 | `-seed seed` | `1` | deterministic PRNG seed for drawstop, drawbar, and candle variation |
 | `-segments segments` | `16` | radial segments for cylindrical pipes, turned legs, and finials (6..48) |
-| `-width width` |  | overall organ width in meters (0 = preset default) |
+| `-width width` |  | overall organ width in meters (0 = preset default; 0.5..30 with -preset gothic-revival, gilded-baroque or manor, 0 or 1.5..12 with grand-cathedral, gothic or calliope) |
 | `-wood-color color` |  | optional organ case wood color override in #RRGGBB hex |
-
-## kiln gen mesh organpipe
-
-Generate procedural cathedral, gothic, and steam-calliope pipe organ GLBs.
-
-```sh
-kiln gen mesh organpipe [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bench` | `true` | include organist bench and radiating wooden pedalboard in front of console |
-| `-depth depth` |  | overall organ depth in meters (0 = style default, or 0.8..6.0) |
-| `-height height` |  | overall organ height in meters (0 = style default, or 2.2..14.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | include glowing music-desk candelabra, brass lamps, or steam-gauge lights |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for stop pulls, candle heights, and detail variation |
-| `-style style` | `cathedral` | organ style: cathedral, gothic, or calliope |
-| `-width width` |  | overall organ width in meters (0 = style default, or 1.5..12.0) |
 
 ## kiln gen mesh orrery
 
@@ -11330,27 +11264,6 @@ kiln gen mesh patrolboat [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for deck hardware, antennas, and equipment variation |
 | `-style style` | `gunboat` | patrol boat style: gunboat, coastguard, or stealth |
 
-## kiln gen mesh payphonebooth
-
-Generate procedural street telephone booth and payphone kiosk GLBs (british, nyc, japanese).
-
-```sh
-kiln gen mesh payphonebooth [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `1.05` | overall booth depth in meters (0.75..2.20) |
-| `-height height` | `2.45` | overall booth height in meters (1.95..3.60) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable illuminated interior ceiling lamp and backlit transom sign |
-| `-material preset` | `default` | material preset: default, weathered, chrome, or night |
-| `-o file` |  | output GLB file (required) |
-| `-open fraction` | `0.25` | door opening fraction in \[0.0, 1.0\] (0 = closed, 1 = fully open) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle interior and hardware variation |
-| `-style style` | `british` | booth style: british, nyc, or japanese |
-| `-width width` | `1.05` | overall booth width in meters (0.75..2.20) |
-
 ## kiln gen mesh pendulumtrap
 
 Generate procedural dungeon swinging pendulum trap GLBs (axe, scythe, flail).
@@ -11411,7 +11324,7 @@ kiln gen mesh periscope [flags]
 
 ## kiln gen mesh phonebooth
 
-Generate grounded streetscape phone booths (british, retro, japanese, police, cyberpunk) with glass and lighting.
+Generate grounded streetscape phone booths (british, retro, japanese, police, cyberpunk, k6, nyc, green-kiosk) with glass and lighting.
 
 ```sh
 kiln gen mesh phonebooth [flags]
@@ -11420,15 +11333,18 @@ kiln gen mesh phonebooth [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-body-color color` |  | frame/body base color in #RRGGBB hex (empty uses style default) |
+| `-depth depth` | `1.05` | with -style k6, nyc or green-kiosk, overall booth depth in meters (0.75..2.20) |
 | `-door-angle angle` |  | front door opening angle in degrees (0..110) |
 | `-glass-color color` |  | translucent glass color in #RRGGBB hex (empty uses style default) |
 | `-glow-color color` |  | emissive lamp/sign color in #RRGGBB hex (empty uses style default) |
 | `-height height` | `2.4` | overall booth height in meters |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate interior ceiling lamp, top header sign, and beacon |
+| `-material preset` | `default` | with -style k6, nyc or green-kiosk, material preset: default, weathered, chrome, or night |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle geometry variation |
-| `-style style` | `british` | phone booth style: british, retro, japanese, police, or cyberpunk |
+| `-style style` | `british` | phone booth style: british, retro, japanese, police, or cyberpunk, or k6, nyc or green-kiosk for the red K6 domed phone box, 1980s NYC folding-door payphone booth and green-frame Japanese telephone kiosk, which take -material, -width and -depth, -height 1.95 to 3.60 and -door-angle 0 to 85 (80 for nyc), and default to -height 2.45 and the door a quarter open |
+| `-width width` | `1.05` | with -style k6, nyc or green-kiosk, overall booth width in meters (0.75..2.20) |
 
 ## kiln gen mesh phonograph
 
@@ -11670,27 +11586,6 @@ kiln gen mesh pingpong [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-scoreboard` |  | include a flip scoreboard prop beside the table |
 | `-seed seed` | `1` | deterministic PRNG seed for paddle and ball placement |
-
-## kiln gen mesh pipeorgan
-
-Generate procedural cathedral, baroque, and haunted-manor pipe organ GLBs with multi-tier flue pipes, console manuals, drawstops, and pedalboard.
-
-```sh
-kiln gen mesh pipeorgan [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `2.2` | overall organ case depth in meters (0.5..30) |
-| `-height height` | `6.4` | overall organ case height in meters (0.5..30) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable warm glowing music-desk lamps and candelabra sconces |
-| `-manuals manuals` | `3` | number of stacked keyboard manuals (1..4) |
-| `-o file` |  | output GLB file (required) |
-| `-pipes pipes` | `35` | number of facade flue pipes (9..81) |
-| `-seed seed` | `1` | deterministic PRNG seed for drawstop registration and pipe variation |
-| `-style style` | `cathedral` | organ style: cathedral, baroque, or manor |
-| `-width width` | `4.8` | overall organ case width in meters (0.5..30) |
 
 ## kiln gen mesh pirateship
 
@@ -12113,26 +12008,6 @@ kiln gen mesh portico [flags]
 | `-style style` | `doric` | portico style: doric, corinthian, or ruined |
 | `-width width` | `12` | overall portico width along X in meters (> 0) |
 
-## kiln gen mesh postboxprop
-
-Generate procedural street postal mailbox and pillar postbox GLBs (american, british, japanese).
-
-```sh
-kiln gen mesh postboxprop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall depth along Z in meters (0 = style default; 0.25..2.0) |
-| `-height height` |  | overall height along Y in meters (0 = style default; 0.60..3.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-material preset` | `default` | material preset: default, postal-blue, royal-red, weathered, vintage-green, or brushed-steel |
-| `-o file` |  | output GLB file (required) |
-| `-open fraction` |  | articulated pull-down mail drop chute opening fraction in \[0.0, 1.0\] |
-| `-seed seed` | `1` | deterministic PRNG seed for bolt rotation and hardware detail variation |
-| `-style style` | `american` | postbox style: american, british, or japanese |
-| `-width width` |  | overall width along X in meters (0 = style default; 0.25..2.0) |
-
 ## kiln gen mesh postoffice
 
 Generate procedural post office civic building GLBs (classical, village, frontier, british, modern).
@@ -12224,26 +12099,6 @@ kiln gen mesh pottery [flags]
 | `-segments N` | `24` | radial lathe segments N (6..128) |
 | `-style style` | `amphora` | vessel silhouette style: amphora, urn, pot, vase, planter |
 | `-trim-color color` | `#D4A373` | decorative collar/glaze band PBR hex color (#RRGGBB) |
-
-## kiln gen mesh potterykiln
-
-Generate procedural pottery kiln GLBs (beehive brick bottle kiln, anagama wood-fired tunnel kiln, electric studio kiln).
-
-```sh
-kiln gen mesh potterykiln [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall kiln depth in meters (0 uses style default; 0.2..30.0) |
-| `-height height` |  | overall kiln height in meters (0 uses style default; 0.2..30.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` |  | enable glowing firebox embers, heat coils, and pyrometer readout |
-| `-o file` |  | output GLB file (required) |
-| `-open fraction` |  | open fraction, 0 or 1: open kiln door or lid to reveal interior shelves and ceramic vessels |
-| `-seed seed` | `1` | deterministic PRNG seed for pottery and firewood variation |
-| `-style style` | `beehive` | kiln style: beehive, anagama, or electric |
-| `-width width` |  | overall kiln width in meters (0 uses style default; 0.2..30.0) |
 
 ## kiln gen mesh potterywheel
 
@@ -14112,29 +13967,9 @@ kiln gen mesh shootinggallery [flags]
 | `-targets targets` | `6` | number of targets per track or rail (2..16) |
 | `-width width` | `3.8` | overall gallery width in meters (1.5..12.0) |
 
-## kiln gen mesh shopcart
-
-Generate procedural supermarket shopping cart, warehouse flatbed platform push cart, and compact double-basket rolling trolley GLBs (grocery, flatbed, double).
-
-```sh
-kiln gen mesh shopcart [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-height metres` | `1.02` | overall cart height in metres (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length metres` | `1.05` | overall cart length in metres (> 0) |
-| `-material preset` | `chrome` | material preset: chrome, galvanized, painted, or weathered |
-| `-o .glb` |  | output .glb file (required) |
-| `-seat` | `true` | include fold-down child seat flap (grocery) or rear utility/purse tray (flatbed, double) |
-| `-seed seed` | `1` | deterministic PRNG seed for caster swivel angles and subtle prop variation |
-| `-style style` | `grocery` | cart style: grocery, flatbed, or double |
-| `-width metres` | `0.6` | overall cart width in metres (> 0) |
-
 ## kiln gen mesh shoppingcart
 
-Generate procedural shopping cart, nested corral, warehouse flatbed, survivor loot cart, and grocery basket GLBs (classic, nested, flatbed, survivor, basket, full).
+Generate procedural shopping cart, nested corral, warehouse flatbed, survivor loot cart, grocery basket, wire grocery cart, platform push cart, and double-basket trolley GLBs (classic, nested, flatbed, survivor, basket, full, grocery, platform, double).
 
 ```sh
 kiln gen mesh shoppingcart [flags]
@@ -14144,12 +13979,17 @@ kiln gen mesh shoppingcart [flags]
 | --- | --- | --- |
 | `-color color` | `red` | plastic accent and finish color: red, blue, green, yellow, or rusted |
 | `-count int` | `4` | number of interlocked carts for nested preset or stacked baskets (2..5) |
+| `-height metres` | `1.02` | with -preset grocery, platform or double, overall cart height in metres (> 0) |
 | `-items` |  | populate cart or basket with grocery or scavenged items |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `1.05` | with -preset grocery, platform or double, overall cart length in metres (> 0) |
+| `-material preset` | `chrome` | with -preset grocery, platform or double, material preset: chrome, galvanized, painted, or weathered |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `classic` | shopping cart preset: classic, nested, flatbed, survivor, basket, or full |
+| `-preset preset` | `classic` | shopping cart preset: classic, nested, flatbed, survivor, basket, or full, or grocery, platform or double for the chrome wire-mesh grocery cart, heavy-duty warehouse platform push cart and compact double-basket trolley, which take -material, -length, -width, -height and -seat and default to their own size, -material chrome, -seat and -seed 1 |
 | `-scale scale` | `1` | uniform world scale multiplier (0.1..10.0) |
+| `-seat` | `true` | with -preset grocery, platform or double, include fold-down child seat flap (grocery) or rear utility/purse tray (platform, double) |
 | `-seed seed` | `1` | deterministic PRNG seed for caster angles and item placement |
+| `-width metres` | `0.6` | with -preset grocery, platform or double, overall cart width in metres (> 0) |
 
 ## kiln gen mesh shotgun
 
@@ -15928,7 +15768,7 @@ kiln gen mesh surfboardrack [flags]
 
 ## kiln gen mesh swing
 
-Generate procedural park swing sets, garden porch swings, tire swings, seesaws, and playground slides.
+Generate procedural park swing sets, garden porch swings, tire swings, seesaws, playground slides, steel A-frame swing sets, porch swing arbors, and tire-swing stands.
 
 ```sh
 kiln gen mesh swing [flags]
@@ -15936,35 +15776,17 @@ kiln gen mesh swing [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-depth depth` | `2` | with -style steel-aframe, porch-arbor or tire-stand, overall A-frame base depth in meters (> 0) |
 | `-frame-color color` |  | optional frame material color override in #RRGGBB hex |
 | `-height height` | `2.4` | overall frame height along +Y in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-seat-color color` |  | optional seat, plank, tire, or chute color override in #RRGGBB hex |
 | `-seats seats` | `2` | number of suspended swing seats on park style (1..4) |
-| `-style style` | `park` | playground prop style: park, porch, tire, seesaw, slide |
+| `-seed seed` | `1` | with -style steel-aframe, porch-arbor or tire-stand, deterministic PRNG seed for subtle structural variation |
+| `-style style` | `park` | playground prop style: park, porch, tire, seesaw, slide; or steel-aframe, porch-arbor or tire-stand for the playground steel A-frame swing set, garden timber porch swing arbor and rustic tire-swing stand, which take -depth and -seed, -swing-angle -30 to 30, and default to -width 3.2, -height 2.5, -seats 2 and -seed 1 (kiln gen mesh seesaw and kiln gen mesh slideset make fuller seesaws and slides) |
 | `-swing-angle angle` |  | seat swing or seesaw tilt angle in degrees (-45..45) |
 | `-width width` | `3.4` | overall frame width along X in meters (> 0) |
-
-## kiln gen mesh swingframe
-
-Generate procedural playground steel A-frame swing set, garden timber porch swing arbor, and rustic tire-swing stand GLBs (park, porch, tire).
-
-```sh
-kiln gen mesh swingframe [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `2` | overall A-frame base depth in meters (> 0) |
-| `-height height` | `2.5` | overall frame height in meters (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-seats seats` | `2` | number of swing seats for park style (1..4) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
-| `-style style` | `park` | swing frame style: park, porch, or tire |
-| `-swing angle` |  | swing deflection angle in degrees (-30..30) |
-| `-width width` | `3.2` | overall frame span width in meters (> 0) |
 
 ## kiln gen mesh sword
 
