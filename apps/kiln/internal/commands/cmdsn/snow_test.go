@@ -231,3 +231,106 @@ layers:
 		}
 	}
 }
+
+// TestSnowCLICSGPrimitive covers a CSG primitive, which takes no children, and a CSG combiner, which does: the primitive's shell is its sibling and lies on its top.
+func TestSnowCLICSGPrimitive(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "yard.scene.yaml")
+	scene := `version: 4
+layers:
+  - name: main
+    objects:
+      - id: yard
+        x: 1
+        children:
+          - id: bench
+            "y": 0.5
+            csg: {shape: box, size: [2, 1, 1]}
+      - id: arch
+        x: 5
+        csg: {}
+        children:
+          - id: wall
+            csg: {shape: box, size: [2, 2, 1]}
+          - id: gate
+            csg: {shape: box, op: subtract, size: [1, 1, 2]}
+`
+	if err := os.WriteFile(in, []byte(scene), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doc, _ := runSnow(t, in)
+	raw, err := os.ReadFile(doc.Output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sdoc, err := sceneformat.ParseWith(raw, sceneformat.ParseOptions{File: doc.Output})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := func(objs []sceneformat.ObjectDoc) string {
+		var out []string
+		for _, o := range objs {
+			out = append(out, o.ID)
+		}
+		return strings.Join(out, " ")
+	}
+	objs := sdoc.Layers[0].Objects
+	if ids(objs) != "yard arch" || ids(objs[0].Children) != "bench bench_snow" || ids(objs[1].Children) != "wall gate arch_snow" {
+		t.Fatalf("written objects %q, in yard %q, in arch %q", ids(objs), ids(objs[0].Children), ids(objs[1].Children))
+	}
+
+	sc, ds, err := sceneclothedit1.Load(doc.Output, scenecore2.LoadOptions{})
+	if err != nil || len(ds) != 0 {
+		t.Fatalf("%v %v", err, ds)
+	}
+	m := sceneclothedit3.ObjectWorldMesh(sc, "bench_snow")
+	if len(m.Verts) == 0 {
+		t.Fatal("bench_snow draws nothing")
+	}
+	reach := snowcover.DefaultLip + 2*doc.Edge
+	for _, v := range m.Verts {
+		if v[1] < 1-0.1*snowcover.DefaultThickness-snowcover.DefaultLip/2-1e-4 || math.Abs(v[0]-1) > 1+reach || math.Abs(v[2]) > 0.5+reach {
+			t.Fatalf("bench_snow vertex %v is off the bench's top", v)
+		}
+	}
+}
+
+// TestSnowCLISceneFailureLeavesNoFiles writes the new scene where a directory stands, after its shells, and checks the shells are taken back, apart from a file that was there before.
+func TestSnowCLISceneFailureLeavesNoFiles(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "yard.scene.yaml")
+	scene := `version: 4
+layers:
+  - name: main
+    objects:
+      - id: bench
+        csg: {shape: box, size: [2, 1, 1]}
+      - id: table
+        x: 5
+        csg: {shape: box, size: [2, 1, 1]}
+`
+	if err := os.WriteFile(in, []byte(scene), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "yard-snow.table.glb"), []byte("older"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "yard-snow.scene.yaml", "full"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"snow", in}, strings.NewReader(""), &stdout, &stderr); code != ExitFailed {
+		t.Fatalf("exit %d, want %d: %s%s", code, ExitFailed, stdout.String(), stderr.String())
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if got := strings.Join(names, " "); got != "yard-snow.scene.yaml yard-snow.table.glb yard.scene.yaml" {
+		t.Fatalf("a failing run left %s", got)
+	}
+}

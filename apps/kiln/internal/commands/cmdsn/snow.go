@@ -69,7 +69,7 @@ func snowDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	for i, m := range snowcover.Materials {
 		names[i] = m.Name
 	}
-	fs.StringVar(&out, "o", "", "output `file`: for a model, the .glb with the shell added (default out/<name>-<material>.glb); for a scene, a new .scene.yaml beside it (default <name>-<material>.scene.yaml), with each object's shell in <scene name>.<object>.glb beside it, drawn as its child <object>_<material>, or its sibling where it is scaled unevenly")
+	fs.StringVar(&out, "o", "", "output `file`: for a model, the .glb with the shell added (default out/<name>-<material>.glb); for a scene, a new .scene.yaml beside it (default <name>-<material>.scene.yaml), with each object's shell in <scene name>.<object>.glb beside it, drawn as its child <object>_<material>, or its sibling where it is a CSG primitive or scaled unevenly")
 	fs.StringVar(&dir, "dir", "0,1,0", "cover `direction` the receiving surfaces face, x,y,z or an axis such as y or -z")
 	fs.Float64Var(&o.Angle, "angle", o.Angle, "largest angle in `degrees` between a receiving surface's normal and the cover direction, below 90")
 	fs.Float64Var(&thickness, "thickness", 0, "cover depth in `metres` where fully exposed (default the material's: "+materialThicknesses()+")")
@@ -286,7 +286,7 @@ func snowModel(in, out string, only bool, o snowcover.Options, part snowPart, do
 	return nil
 }
 
-// snowScene covers every object of the scene at in, with all of them hiding the sky from each other, writes each object's shell beside out and writes out as the scene with the shells added as children.
+// snowScene covers every object of the scene at in, with all of them hiding the sky from each other, writes each object's shell beside out and writes out as the scene with the shells added as children. Nothing is written until the new scene has encoded and validated, and a failed write takes back the files before it.
 func snowScene(in, out string, o snowcover.Options, part snowPart, doc *SnowResult) error {
 	raw, err := os.ReadFile(in)
 	if err != nil {
@@ -327,6 +327,7 @@ func snowScene(in, out string, o snowcover.Options, part snowPart, doc *SnowResu
 	doc.Edge, doc.Stats = res.Edge, res.Total
 	stem := strings.TrimSuffix(filepath.Base(out), ".scene.yaml")
 	dir := filepath.Dir(out)
+	var files []outFile
 	for _, sh := range res.Shells {
 		ob := &objects[sh.Owner]
 		node := sc.Built.Objects[ob.Object]
@@ -334,10 +335,10 @@ func snowScene(in, out string, o snowcover.Options, part snowPart, doc *SnowResu
 			ob.Skipped = "has no node"
 			continue
 		}
-		// A shell is its object's child, so it moves with it, unless the object is scaled unevenly, where a child would shear: then it is a sibling.
+		// A shell is its object's child, so it moves with it, unless the object is a CSG primitive, which takes no children, or is scaled unevenly, where a child would shear: then it is a sibling.
 		parent := sceneobject.FindObjectDoc(sdoc, ob.Object)
 		anchor := node
-		if !uniformScale(parent) {
+		if csgPrimitive(parent) || !uniformScale(parent) {
 			anchor = node.Parent()
 		}
 		w := math3d.Mat4Identity()
@@ -349,9 +350,7 @@ func snowScene(in, out string, o snowcover.Options, part snowPart, doc *SnowResu
 		if err != nil {
 			return err
 		}
-		if err := writeOut(filepath.Join(dir, ref), glb); err != nil {
-			return err
-		}
+		files = append(files, outFile{filepath.Join(dir, ref), glb})
 		ob.Model = filepath.Join(dir, ref)
 		shell := sceneformat.ObjectDoc{ID: ob.Object + suffix, Model: ref}
 		if anchor == node {
@@ -374,12 +373,14 @@ func snowScene(in, out string, o snowcover.Options, part snowPart, doc *SnowResu
 	if _, err := sceneformat.ParseWith(encoded, sceneformat.ParseOptions{File: out}); err != nil {
 		return fmt.Errorf("snow: the written scene does not validate: %w", err)
 	}
-	if err := writeOut(out, encoded); err != nil {
+	if err := writeAll(append(files, outFile{out, encoded})); err != nil {
 		return err
 	}
 	doc.Output = out
 	return nil
 }
+
+func csgPrimitive(o *sceneformat.ObjectDoc) bool { return o.CSG != nil && o.CSG.Shape != "" }
 
 func uniformScale(o *sceneformat.ObjectDoc) bool {
 	get := func(p *float32) float32 {
@@ -496,6 +497,30 @@ func writeOut(path string, data []byte) error {
 		return err
 	}
 	return mediaexr.WriteFile(path, data)
+}
+
+// outFile is a file a run writes.
+type outFile struct {
+	path string
+	data []byte
+}
+
+// writeAll writes files in order; when one fails it removes those before it that were not there already.
+func writeAll(files []outFile) error {
+	var added []string
+	for _, f := range files {
+		_, statErr := os.Stat(f.path)
+		if err := writeOut(f.path, f.data); err != nil {
+			for _, path := range added {
+				os.Remove(path)
+			}
+			return err
+		}
+		if errors.Is(statErr, os.ErrNotExist) {
+			added = append(added, f.path)
+		}
+	}
+	return nil
 }
 
 func sanitize(s string) string {
