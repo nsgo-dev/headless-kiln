@@ -201,7 +201,7 @@ func TestLookdevModesDrawPosedMeshes(t *testing.T) {
 		t.Run(fx.name, func(t *testing.T) {
 			b := posedSphere(t, fx.skin, fx.morph)
 			baked := bakedScene(b)
-			// AO's radius, the shadow catcher's ground and the denoiser's position scale follow Built.WorldBounds, which leaves out the morph targets of a drawable without a skin; those compare only where the bounds agree.
+			// AO's radius, the shadow catcher's ground and the denoiser's position scale follow Built.WorldBounds, which leaves out the morph targets of a drawable without a skin (https://github.com/nsgo-dev/nsgo-game/issues/5146); those compare only where the bounds agree.
 			bb, _ := b.WorldBounds()
 			wb, _ := baked.WorldBounds()
 			sameBounds := bb.Min.Sub(wb.Min).Len() < 1e-5 && bb.Max.Sub(wb.Max).Len() < 1e-5
