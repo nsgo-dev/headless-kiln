@@ -146,11 +146,11 @@ func splineWeights(kind int64, t float64) [4]float64 {
 	return [4]float64{-c*t3 + 2*c*t2 - c*t, (2-c)*t3 + (c-3)*t2 + 1, (c-2)*t3 + (3-2*c)*t2 + c*t, c*t3 - c*t2}
 }
 
-// latticeModifiers are the evaluators latticePoints runs a lattice object's own modifiers with: the deform modifiers, and Armature (latticeArmature), which an imported mesh's skin stands for but a lattice's points need run. They are set in init, as Modifiers holds Lattice.
+// latticeModifiers are the evaluators latticePoints runs a lattice object's own modifiers with: the deform modifiers, and Armature (ArmaturePoints), which an imported mesh's skin stands for but a lattice's points need run. They are set in init, as Modifiers holds Lattice.
 var latticeModifiers map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error)
 
 func init() {
-	latticeModifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){"armature": latticeArmature}
+	latticeModifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){"armature": ArmaturePoints}
 	for k, f := range Modifiers {
 		latticeModifiers[k] = f
 	}
@@ -214,19 +214,17 @@ const (
 	armatureInvertGroup    = 1 << 4
 )
 
-// latticeArmature is the Armature modifier on a lattice's points, by vertex groups: every point moves by the weighted mean of how the deforming bones it is weighted to have moved from rest to the pose the file keeps (each bone's pose matrix after the inverse of its rest one, in the armature's space), its weights over those bones' groups normalised, a point weighted to none staying put; then the modifier's own vertex group blends it back by its weight. Bone envelopes and preserving volume are errors.
-func latticeArmature(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
+// ArmaturePoints is the Armature modifier on points that have no skin to stand for it, a lattice's or a curve's control points: every point moves by the weighted mean of how the deforming bones that hold it have moved from rest to the pose of blend.Object.PoseMat (each bone's pose matrix after the inverse of its rest one, in the armature's space), its weights normalised, a point no bone holds staying put. With vertex groups on the bones a point is weighted to hold it, each times its envelope where the bone multiplies them; with bone envelopes on, a point in no deforming bone's group is held by the bones' envelopes. A curve has no vertex groups, so only envelopes move it. Then the modifier's own vertex group blends the point back by its weight. Preserving volume is an error.
+func ArmaturePoints(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	flag := v.Int("deformflag")
-	switch {
-	case flag&armatureEnvelopes != 0:
-		return nil, errors.New("deforming by bone envelopes is not evaluated")
-	case flag&armaturePreserveVolume != 0:
-		return nil, errors.New("preserving volume is not evaluated")
-	}
+	groups, envelopes := flag&armatureGroups != 0 && m.Weights != nil, flag&armatureEnvelopes != 0
 	arm := md.Objects["object"]
-	if arm == nil || arm.Armature == nil || flag&armatureGroups == 0 || m.Weights == nil {
+	if arm == nil || arm.Armature == nil || (!groups && !envelopes) {
 		return m, nil
+	}
+	if flag&armaturePreserveVolume != 0 {
+		return nil, errors.New("preserving volume is not evaluated")
 	}
 	inv, ok := o.World.Inverse()
 	if !ok {
@@ -236,11 +234,17 @@ func latticeArmature(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.
 	if !ok {
 		return nil, errors.New("the armature's transform cannot be inverted")
 	}
-	// bones holds, for each vertex group that names a deforming bone, how the bone moves points in the object's space.
-	bones := map[int]blend.Mat4{}
+	toArmature := armInv.Mul(o.World)
+	// moves holds how each deforming bone that can hold a point moves points in the object's space, byGroup those that name a vertex group.
+	type move struct {
+		b *blend.Bone
+		m blend.Mat4
+	}
+	var moves []move
+	byGroup := map[int]move{}
 	for _, b := range arm.Armature.Bones {
 		g := slices.Index(o.VertexGroups, b.Name)
-		if !b.Deform || g < 0 {
+		if !b.Deform || (g < 0 && !envelopes) {
 			continue
 		}
 		p, ok := arm.PoseMat(b.Name)
@@ -251,27 +255,45 @@ func latticeArmature(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.
 		if !ok {
 			return nil, fmt.Errorf("the rest transform of bone %q cannot be inverted", b.Name)
 		}
-		bones[g] = inv.Mul(arm.World).Mul(p).Mul(rest).Mul(armInv).Mul(o.World)
+		mv := move{b: b, m: inv.Mul(arm.World).Mul(p).Mul(rest).Mul(toArmature)}
+		moves = append(moves, mv)
+		if g >= 0 && groups {
+			byGroup[g] = mv
+		}
 	}
 	mask := groupWeights(o, m, v.String("defgrp_name"), flag&armatureInvertGroup != 0)
 	return moved(m, func(vi int, p [3]float64) [3]float64 {
-		if vi >= len(m.Weights) {
-			return p
-		}
 		var sum [3]float64
 		total := 0.0
-		for _, w := range m.Weights[vi] {
-			b, ok := bones[w.Group]
-			if !ok || w.Weight <= 0 {
-				continue
-			}
-			q := b.Point(p)
+		add := func(mv move, w float64) {
+			q := mv.m.Point(p)
 			for k := range 3 {
-				sum[k] += float64(w.Weight) * q[k]
+				sum[k] += w * q[k]
 			}
-			total += float64(w.Weight)
+			total += w
 		}
-		if total == 0 {
+		at := toArmature.Point(p)
+		grouped := false
+		if groups && vi < len(m.Weights) {
+			for _, w := range m.Weights[vi] {
+				mv, ok := byGroup[w.Group]
+				if !ok || w.Weight <= 0 {
+					continue
+				}
+				grouped = true
+				f := float64(w.Weight)
+				if envelopes && mv.b.Envelope.Multiply {
+					f *= mv.b.EnvelopeFalloff(at)
+				}
+				add(mv, f)
+			}
+		}
+		if envelopes && !grouped {
+			for _, mv := range moves {
+				add(mv, mv.b.Envelope.Weight*mv.b.EnvelopeFalloff(at))
+			}
+		}
+		if total <= 0 {
 			return p
 		}
 		return lerp3(p, [3]float64{sum[0] / total, sum[1] / total, sum[2] / total}, weightAt(mask, vi))

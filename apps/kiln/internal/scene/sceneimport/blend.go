@@ -1907,7 +1907,7 @@ func (bi *blendImport) armatureWeights(o *blend.Object, m *blend.Mesh, sk *blend
 				j := group[x.Group]
 				w := float64(x.Weight)
 				if b := sk.Armature.Bones[j]; envelopes && b.Envelope.Multiply {
-					w *= envelopeFalloff(b, p)
+					w *= b.EnvelopeFalloff(p)
 				}
 				if w > 0 {
 					out[v] = append(out[v], ixInfluence{joint: j, weight: w})
@@ -1924,7 +1924,7 @@ func (bi *blendImport) armatureWeights(o *blend.Object, m *blend.Mesh, sk *blend
 				if !b.Deform {
 					continue
 				}
-				if w := b.Envelope.Weight * envelopeFalloff(b, p); w > 0 {
+				if w := b.Envelope.Weight * b.EnvelopeFalloff(p); w > 0 {
 					out[v] = append(out[v], ixInfluence{joint: j, weight: w})
 				}
 			}
@@ -1945,33 +1945,6 @@ const (
 	armatureEnvelopes      = 2
 	armaturePreserveVolume = 4
 )
-
-// envelopeFalloff is how much bone b's envelope holds p in armature space, before the bone's envelope weight: 1 within the radius about the closest point of the bone (the head and tail radii interpolated along it), falling off as one less the square of how far past the radius p is over the envelope distance, and 0 beyond that. A bone that multiplies its vertex group weights by its envelope scales them by this alone, leaving its envelope weight out.
-func envelopeFalloff(b *blend.Bone, p [3]float64) float64 {
-	e := b.Envelope
-	ax := [3]float64{b.Tail[0] - b.Head[0], b.Tail[1] - b.Head[1], b.Tail[2] - b.Head[2]}
-	l2 := ax[0]*ax[0] + ax[1]*ax[1] + ax[2]*ax[2]
-	t := 0.0
-	if l2 > 0 {
-		t = ((p[0]-b.Head[0])*ax[0] + (p[1]-b.Head[1])*ax[1] + (p[2]-b.Head[2])*ax[2]) / l2
-		t = max(0, min(1, t))
-	}
-	var d2 float64
-	for k := range 3 {
-		x := p[k] - (b.Head[k] + t*ax[k])
-		d2 += x * x
-	}
-	d := math.Sqrt(d2)
-	rad := e.HeadRadius + t*(e.TailRadius-e.HeadRadius)
-	switch {
-	case d <= rad:
-		return 1
-	case e.Distance <= 0 || d >= rad+e.Distance:
-		return 0
-	}
-	x := (d - rad) / e.Distance
-	return 1 - x*x
-}
 
 func clamp32(v float32) float32 { return float32(clamp01(float64(v))) }
 

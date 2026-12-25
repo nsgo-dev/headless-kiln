@@ -28,7 +28,7 @@ func pathParented(o *blend.Object) bool {
 
 // parentPath is the transform curve object o.Parent puts its path-parented child o through, between the curve's matrix and o's parent inverse, at the state: to the point of its first spline's path at its path time, turned with Follow by o's own track and up axes along the path, and scaled with Radius by the path's radius there, as a Follow Path constraint with Follow Curve and Curve Radius on places its owner (followPath), as Blender 5.2 does.
 func (sv *solver) parentPath(o *blend.Object) (blend.Mat4, bool) {
-	p := sv.s.pathOf(o.Parent)
+	p := sv.pathOf(o.Parent)
 	if p == nil {
 		return blend.Identity(), false
 	}
@@ -46,7 +46,7 @@ func (sv *solver) parentPath(o *blend.Object) (blend.Mat4, bool) {
 
 // FollowPaths places every object a curve parent moves along its path (PathParented) where the path puts it at state st, as the importer poses the scene: the path's transform joins the object's parent inverse, so its Local and World, and the World of every object below it, carry it. Solve puts the path's transform at its own state in place of that one.
 func (s *Stacks) FollowPaths(st *blend.State) {
-	sv := &solver{s: s, st: st}
+	sv := newSolver(s, st)
 	for _, o := range s.sc.Objects {
 		if _, ok := s.pathed[o]; !ok {
 			continue
@@ -83,29 +83,68 @@ type curvePath struct {
 	length float64
 }
 
-// pathOf is the path of curve object o, nil for an object that is not a curve or has no points.
+// pathOf is the path of curve object o as the file saved the scene, its control points where the modifiers that move them (blend.Object.PointModifiers) put them there; nil for an object that is not a curve or has no points. Those of the modifiers kiln cannot evaluate, or evaluates without everything they read, are reported (pointWarnings).
 func (s *Stacks) pathOf(o *blend.Object) *curvePath {
 	if p, ok := s.paths[o]; ok {
 		return p
 	}
 	var p *curvePath
-	if cu := o.Curve(); cu != nil {
-		if ps := cu.Paths(); len(ps) > 0 && len(ps[0].Points) > 0 {
-			pts := ps[0].Points
-			if start, end := ps[0].Ends(); !cu.ThreeD && !ps[0].Cyclic && len(pts) > 1 {
-				// A 2D path's end points turn along the spline's end tangents, as a 3D one's do.
-				if vec3(start).length() > 0 {
-					pts[0].Dir = blendcurve.Vec3(vec3(start).normalized())
-				}
-				if vec3(end).length() > 0 {
-					pts[len(pts)-1].Dir = blendcurve.Vec3(vec3(end).normalized())
-				}
-			}
-			p = newPath(pts, ps[0].Cyclic)
-		}
+	if o != nil {
+		s.pointWarnings(o)
+		p = pathFrom(o, s.sc)
 	}
 	s.paths[o] = p
 	return p
+}
+
+// pathOf is the path of curve object o at the solver's state: where the objects and bones its modifiers read put its control points then, or the file's when it has no such modifier.
+func (sv *solver) pathOf(o *blend.Object) *curvePath {
+	if o == nil {
+		return nil
+	}
+	points, _ := o.PointModifiers()
+	if len(points) == 0 {
+		return sv.s.pathOf(o)
+	}
+	if p, ok := sv.paths[o]; ok {
+		return p
+	}
+	unplace := sv.placePoints(o, points)
+	defer unplace()
+	at := *sv.s.sc
+	at.Frame = sv.frame
+	p := pathFrom(o, &at)
+	sv.paths[o] = p
+	return p
+}
+
+// pathFrom is the path of curve object o, its control points moved by its modifiers with the objects they read where they stand and scene at's frame; a modifier kiln cannot evaluate leaves them where they were.
+func pathFrom(o *blend.Object, at *blend.Scene) *curvePath {
+	cu, err := o.DeformedCurve(func(on *blend.Object, m *blend.Mesh, md blend.Modifier) *blend.Mesh {
+		out, err := evalPoints(on, m, md, at)
+		if err != nil {
+			return m
+		}
+		return out
+	})
+	if cu == nil || err != nil {
+		return nil
+	}
+	ps := cu.Paths()
+	if len(ps) == 0 || len(ps[0].Points) == 0 {
+		return nil
+	}
+	pts := ps[0].Points
+	if start, end := ps[0].Ends(); !cu.ThreeD && !ps[0].Cyclic && len(pts) > 1 {
+		// A 2D path's end points turn along the spline's end tangents, as a 3D one's do.
+		if vec3(start).length() > 0 {
+			pts[0].Dir = blendcurve.Vec3(vec3(start).normalized())
+		}
+		if vec3(end).length() > 0 {
+			pts[len(pts)-1].Dir = blendcurve.Vec3(vec3(end).normalized())
+		}
+	}
+	return newPath(pts, ps[0].Cyclic)
 }
 
 func newPath(pts []blendcurve.PathPoint, cyclic bool) *curvePath {
@@ -192,7 +231,7 @@ func (sv *solver) pathTime(o *blend.Object, offset float64) float64 {
 	return (ctime - offset) / dur
 }
 
-// pathFrame is the frame Follow Path turns its owner to at a path point: the forward axis along the path, the up axis along the curve's normal there (which its tilt has turned) made square to it.
+// pathFrame is the frame Follow Path turns its owner to at a path point: the forward axis along the path, the up axis along the curve's normal there (which its tilt has turned) made square to it. An up axis that is the forward one, which only a path-parented object can have, gives way to Z, or to Y when Z is forward, as in Blender 5.2.
 func pathFrame(ps pathSample, forward, up int64) mat3 {
 	fwd, normal := ps.frame.col(1), ps.frame.col(2)
 	fi := int(forward % 3)
@@ -201,7 +240,9 @@ func pathFrame(ps pathSample, forward, up int64) mat3 {
 	}
 	ui := int(up)
 	if ui == fi {
-		return ident3()
+		if ui = 2; fi == 2 {
+			ui = 1
+		}
 	}
 	u := normal.sub(fwd.scale(normal.dot(fwd)))
 	if u.length() < 1e-12 {
@@ -226,7 +267,7 @@ func followPath(x *solveCtx) (blend.Mat4, bool) {
 	}
 	d := x.c.Data
 	co := x.c.Targets[0].Object
-	p := x.sv.s.pathOf(co)
+	p := x.sv.pathOf(co)
 	if p == nil {
 		return x.own, false
 	}
@@ -285,7 +326,7 @@ const clampCyclic = 1
 func clampTo(x *solveCtx) (blend.Mat4, bool) {
 	d := x.c.Data
 	co := x.c.Targets[0].Object
-	p := x.sv.s.pathOf(co)
+	p := x.sv.pathOf(co)
 	lo, hi, ok := curveBounds(co)
 	if p == nil || !ok {
 		return x.own, false

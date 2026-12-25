@@ -56,6 +56,9 @@ func TestSplineModifiersMatchBlender(t *testing.T) {
 			if onMesh := o.Name == "CastOffSpline" || o.Name == "SmoothBeforeHook"; onMesh != (len(rest) == len(o.Modifiers)) {
 				t.Fatalf("%d of %d modifiers left for the mesh", len(rest), len(o.Modifiers))
 			}
+			if o.Name == "HookAfterArray" && (len(rest) != 2 || rest[0].Kind != "array" || rest[1].Kind != "cast") {
+				t.Fatalf("%d modifiers left for the mesh, want the array and the cast after it", len(rest))
+			}
 			for _, md := range rest {
 				m = run(o, m, md)
 			}

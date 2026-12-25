@@ -39,7 +39,7 @@ func (bi *blendImport) readConstraints() {
 		}
 		for _, cs := range stacks {
 			for _, c := range cs {
-				if !c.Off && timeDriven(c) {
+				if !c.Off && timeDriven(bi.cons, c) {
 					bi.bd.drop("animation", o.Name, fmt.Sprintf("its %s constraint %q moves it over time, which clips bake only for an object an action animates; it keeps the posed frame's place", c.Kind, c.Name))
 				}
 			}
@@ -47,15 +47,17 @@ func (bi *blendImport) readConstraints() {
 	}
 }
 
-// timeDriven reports whether c moves its owner as the frame changes whatever its targets do: a cache or motion tracking constraint, or a Follow Path along a curve whose path time is animated.
-func timeDriven(c *blendconstraint.Constraint) bool {
+// timeDriven reports whether c moves its owner as the frame changes whatever its targets do: a cache or motion tracking constraint, a Follow Path along a curve whose path time is animated, or one that follows a curve whose Wave modifier moves its control points.
+func timeDriven(s *blendconstraint.Stacks, c *blendconstraint.Constraint) bool {
 	switch c.Kind {
 	case "transform_cache", "follow_track", "camera_solver", "object_solver":
 		return true
 	case "follow_path":
-		return len(c.Targets) > 0 && c.Targets[0].Object != nil && len(c.Targets[0].Object.DataAnim.Actions()) > 0
+		if len(c.Targets) > 0 && c.Targets[0].Object != nil && len(c.Targets[0].Object.DataAnim.Actions()) > 0 {
+			return true
+		}
 	}
-	return false
+	return s.PathWaves(c)
 }
 
 // constrainPose places the node of every constrained object, and the joint of every bone its constraints move when bones is set, where its constraints put it at state st. A node below a constrained one keeps its own matrix, as Blender's children follow their parent's constrained matrix, but for a bone that does not inherit its parent's rotation and scale fully, whose matrix relative to its parent then changes (constraintMoved).
@@ -141,7 +143,7 @@ type clipMoves struct {
 	depends       map[*blendconstraint.Constraint][]blendconstraint.Target
 }
 
-// clipMoves finds what moves in the clip that uses make, growing it from the objects the clip's actions animate until nothing more follows: an object follows its parent, or the bone it hangs from, and a constrained object or bone what its constraints read (follows).
+// clipMoves finds what moves in the clip that uses make, growing it from the objects the clip's actions animate until nothing more follows: an object follows its parent, or the bone it hangs from, or the path of its curve parent (pathMoves), and a constrained object or bone what its constraints read (follows).
 func (bi *blendImport) clipMoves(uses []blendUse) *clipMoves {
 	m := &clipMoves{bi: bi, played: map[*blend.Object]bool{}, moved: map[*blend.Object]bool{}, bent: map[*blend.Object]map[*blend.Bone]bool{}, depends: map[*blendconstraint.Constraint][]blendconstraint.Target{}}
 	for _, u := range uses {
@@ -152,7 +154,7 @@ func (bi *blendImport) clipMoves(uses []blendUse) *clipMoves {
 	for grown := true; grown; {
 		grown = false
 		for _, o := range bi.sc.Objects {
-			if !m.moved[o] && (o.Parent != nil && m.moves(o.Parent, o.ParentBone) || m.follows(o, nil, bi.cons.Objects[o])) {
+			if !m.moved[o] && (o.Parent != nil && m.moves(o.Parent, o.ParentBone) || m.pathMoves(o) || m.follows(o, nil, bi.cons.Objects[o])) {
 				m.moved[o], grown = true, true
 			}
 			if len(bi.cons.Bones[o]) == 0 || o.Armature == nil {
@@ -186,6 +188,11 @@ func (m *clipMoves) moves(o *blend.Object, bone string) bool {
 	return false
 }
 
+// pathMoves reports whether the path that object o's curve parent moves it along changes in the clip with something the curve's modifiers read.
+func (m *clipMoves) pathMoves(o *blend.Object) bool {
+	return m.bi.cons.PathParented(o) && slices.ContainsFunc(m.bi.cons.PathReads(o.Parent), func(t blendconstraint.Target) bool { return m.moves(t.Object, t.Bone) })
+}
+
 // follows reports whether the place the constraints cs give their owner, o or its bone b, relative to its parent can change in the clip: always for an object the clip's actions animate, and otherwise when a constraint reads something that moves, or reads something that does not move with an owner that does. A bone does not move against its own armature, so one that reads only bones of it follows them alone.
 func (m *clipMoves) follows(o *blend.Object, b *blend.Bone, cs []*blendconstraint.Constraint) bool {
 	if !anyOn(cs) {
@@ -217,7 +224,7 @@ func (m *clipMoves) follows(o *blend.Object, b *blend.Bone, cs []*blendconstrain
 			outside = true
 		}
 		// A constraint that moves its owner over time by itself is baked only for an object an action animates or whose target moves, as readConstraints reports.
-		if m.moved[o] && outside && !timeDriven(c) {
+		if m.moved[o] && outside && !timeDriven(m.bi.cons, c) {
 			return true
 		}
 	}
@@ -320,8 +327,8 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 		if cs := bi.cons.Objects[o]; bi.nodes[o] != nil && m.follows(o, nil, cs) {
 			items = append(items, item{o: o, n: bi.nodes[o]})
 			bake(cs)
-		} else if bi.cons.PathParented(o) && bi.nodes[o] != nil && (m.played[o] || m.played[o.Parent]) {
-			// Its curve parent's path time can change over the clip.
+		} else if bi.cons.PathParented(o) && bi.nodes[o] != nil && (m.played[o] || m.played[o.Parent] || m.pathMoves(o)) {
+			// Its curve parent's path time, or the path itself, can change over the clip.
 			items = append(items, item{o: o, n: bi.nodes[o]})
 		}
 		if o.Armature == nil {

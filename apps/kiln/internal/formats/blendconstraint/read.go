@@ -91,6 +91,7 @@ func Read(sc *blend.Scene) *Stacks {
 		}
 		if pathParented(o) {
 			s.pathed[o] = blend.Identity()
+			s.pathOf(o.Parent)
 		}
 		if pose := o.Value.Get("pose"); o.Armature != nil && pose.Valid() {
 			s.itasc[o] = pose.Int("iksolver") == ikSolverITaSC
@@ -200,6 +201,10 @@ func (s *Stacks) stack(o *blend.Object, bone string, list []blend.Value) []*Cons
 		}
 		if sameAxes(c) && !c.Off {
 			s.warn(owner, fmt.Sprintf("the %s constraint %q has the same axis for its direction and up, which Blender holds invalid, so it leaves its owner as it is", c.Kind, c.Name))
+		}
+		if c.followsPath() && !c.Off {
+			// Reading the path reports what kiln leaves out of it.
+			s.pathOf(c.Targets[0].Object)
 		}
 		if c.Kind == "spline_ik" && !c.Off {
 			s.splineWarnings(o, bone, owner, c)
