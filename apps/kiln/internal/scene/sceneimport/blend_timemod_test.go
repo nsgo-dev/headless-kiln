@@ -527,6 +527,7 @@ func TestBlendNodeReadsBake(t *testing.T) {
 			t.Errorf("%s: morph %+v, %d targets", name, d.morph, len(d.mesh.targets))
 			continue
 		}
+		nearVertices(t, name+" as posed", func(i int) [3]float64 { return d.mesh.pos[i] }, d.mesh.points, want["0"][name])
 		for f := 1; f <= 12; f++ {
 			tg := d.mesh.targets[f-1]
 			nearVertices(t, fmt.Sprintf("%s frame %d", name, f), func(i int) [3]float64 {
@@ -547,7 +548,7 @@ func TestBlendNodeReadsBake(t *testing.T) {
 	}
 }
 
-// TestBlendMeshReadsBake reads readmesh_b52.blend (generator testdata/gen/make_readmesh_fixtures.py, Blender 5.2, saved at frame 4): meshes whose Geometry Nodes, Boolean, Array, Shrinkwrap and Surface Deform modifiers read an object with a keyed vertex or attribute, directly, through another object's nodes, in a Boolean's collection or at each step of a simulation zone, or an object whose zone steps with its own keyed vertex. Each is drawn as Blender evaluates it at frame 0, but for the one that reads an object that moves, and gets a morph target per frame that takes its vertices to where Blender has them, within 1e-4 and in any order for the Booleans, and one that reads only the object's place is not evaluated at every frame. A mesh of loose edges that changes, in its vertices' places or their number, is reported and gets nothing; one that does not is not.
+// TestBlendMeshReadsBake reads readmesh_b52.blend (generator testdata/gen/make_readmesh_fixtures.py, Blender 5.2, saved at frame 4): meshes whose Geometry Nodes, Boolean, Array, Shrinkwrap and Surface Deform modifiers read an object with a keyed vertex or attribute, directly, through another object's nodes, in a Boolean's collection or at each step of a simulation zone, or an object whose zone steps with its own keyed vertex. Each is drawn as Blender evaluates it at frame 0 and gets a morph target per frame that takes its vertices to where Blender has them, within 1e-4 and in any order for the Booleans, and one that reads only the object's place is not evaluated at every frame. A mesh of loose edges that changes, in its vertices' places or their number, is reported and gets nothing; one that does not is not.
 func TestBlendMeshReadsBake(t *testing.T) {
 	const dir = "testdata/nodereads"
 	data, err := os.ReadFile(dir + "/readmesh_b52.blend")
@@ -573,10 +574,6 @@ func TestBlendMeshReadsBake(t *testing.T) {
 			continue
 		}
 		for f := range 7 {
-			if f == 0 && name == "Cuts" {
-				// The posed mesh reads an animated object where the file saved it.
-				continue
-			}
 			at := func(i int) [3]float64 {
 				p := d.mesh.pos[i]
 				if f > 0 {
@@ -620,6 +617,47 @@ func TestBlendMeshReadsBake(t *testing.T) {
 	for _, d := range rep.Dropped {
 		if d.Target != "Wire" && d.Target != "Hooked" && d.Target != "Repeated" {
 			t.Errorf("dropped %+v", d)
+		}
+	}
+}
+
+// TestBlendPosedReads reads posedreads_b52.blend (generator testdata/gen/make_posedreads_fixtures.py, Blender 5.2, saved at frame 4): triangles whose Geometry Nodes and hooks read a moving object, its child, a constrained object, an armature's bone, objects that follow the bone, and themselves as they move. Each is drawn where Blender's glTF exporter writes it, within 1e-4: at frame 0 by default, the bone in its pose there though its joint is at rest, and at the saved frame for -pose current.
+func TestBlendPosedReads(t *testing.T) {
+	const dir = "testdata/nodereads"
+	data, err := os.ReadFile(dir + "/posedreads_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(dir + "/posedreads_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, pose := range []string{PoseRest, PoseCurrent} {
+		_, _, rep, bi, err := readBlend(data, os.DirFS(dir), ".", BlendOptions{Pose: pose})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range rep.Dropped {
+			t.Errorf("%s: dropped %+v", pose, d)
+		}
+		if len(want[pose]) != 9 {
+			t.Fatalf("%s: %d meshes recorded", pose, len(want[pose]))
+		}
+		for name, ps := range want[pose] {
+			_, d := simDraw(t, bi, name)
+			nearVertices(t, pose+" "+name, func(i int) [3]float64 { return d.mesh.pos[i] }, d.mesh.points, ps)
+			if (d.skin != nil) != (name == "Skinned") {
+				t.Errorf("%s: %s: skin %+v", pose, name, d.skin)
+			}
+		}
+		for o, js := range bi.joints {
+			if at := js[0].m[12]; math.Abs(at-map[string]float64{PoseRest: 0, PoseCurrent: 7}[pose]) > 1e-4 {
+				t.Errorf("%s: %s's joint at x %v", pose, o.Name, at)
+			}
 		}
 	}
 }
