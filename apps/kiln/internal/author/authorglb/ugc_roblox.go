@@ -394,7 +394,7 @@ func checkRoblox(m *ugcModel, o UGCOptions, units ugcUnits) UGCReport {
 		s.Status = UGCPass
 		for i := range size {
 			if size[i] < robloxBodyMin[i] || size[i] > robloxBodyMax[i] {
-				s.Status, s.Message = UGCFail, "scale the model in a modelling tool or with kiln mesh -scale"
+				s.Status, s.Message = UGCFail, "scale the model in a modelling tool or with kiln pivot -scale"
 			}
 		}
 		add(s)

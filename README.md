@@ -78,18 +78,18 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly one JSON document to stdout, including on failure. Run `kiln help` for the core commands of each purpose, `kiln help -search "<task>"` for the commands that fit a task, and `kiln help <command>` or the [Command reference](docs/public/en/cli-reference.md) for all flags.
+Every command but `mcp`, `schema`, `skill` and `spec` accepts `-json` and prints exactly one JSON document to stdout, including on failure. Run `kiln help` for the core commands of each purpose, `kiln help -search "<task>"` for the commands that fit a task, and `kiln help <command>` or the [Command reference](docs/public/en/cli-reference.md) for all flags.
 
 | Command | Purpose |
 | --- | --- |
-| `init` | Scaffold a `character`, `prop`, `scene` or `sculpt` project. |
+| `init` | Scaffold a `character`, `prop`, `scene`, `sculpt`, `skinned`, `cad` or `assembly` project. |
 | `check` | Validate scenes, animations, game-asset budgets, clearances, wall thickness and 3D printability for FDM, SLA or SLS; exits 1 on errors. |
 | `inspect` | Emit JSON counts, bounds, islands, picks, clearances, contacts, sections, wall thickness, printability, skins, topology and recognised features (planes, bores, bosses, symmetry, genus) of scenes, sculpts, CAD models, assemblies and imported models. |
 | `render`, `frames` | Render stills of scenes or model files, or sequences, with AOVs, overlays, path tracing, GIF or MP4. |
 | `views`, `turntable`, `sprite` | Render turnaround sheets, 360° orbits or directional spritesheets with JSON atlases. |
 | `material`, `texture`, `batch`, `bake`, `bakemaps`, `multires`, `project` | Preview standalone or procedural materials, synthesize procedural PBR maps from presets or layer stacks, run YAML render queues, bake lightmaps/probes, bake high-to-low PBR maps, keep sculpted detail as subdivision displacement levels and vector displacement maps over a low-poly cage, or paint concept images onto a model's UV atlas. |
 | `assets` | Search free model, material and HDRI libraries, download assets with their licence and credit, and manage the API keys some libraries need. |
-| `gen`, `character` | Make a mesh or texture with one of about 1,200 procedural generators (`kiln gen -search <words>` finds one, `kiln gen mesh <kind>` or `kiln gen tex <kind>` runs it), generate concept images and character turnarounds through an OpenAI-compatible images API and 3D models through Tencent Hunyuan 3D, or run a `*.character.yaml` from turnaround to model, scene and turntable. |
+| `gen`, `character` | Make a mesh or texture with one of about 1,100 procedural generators (`kiln gen -search <words>` finds one, `kiln gen mesh <kind>` or `kiln gen tex <kind>` runs it), generate concept images and character turnarounds through an OpenAI-compatible images API and 3D models through Tencent Hunyuan 3D, or run a `*.character.yaml` from turnaround to model, scene and turntable. |
 | `tripo` | Generate 3D models with Tripo from a prompt, an image or multiview images, and sign in to Tripo. |
 | `import`, `convert`, `gsplat`, `mesh`, `export` | Import models, convert `.fbx`, `.usda`, `.usdz`, `.dae`, `.abc`, `.3mf`, `.blend`, `.vox`, `.ply`, VRM `.vrm` avatars and Quake/TrenchBroom `.map` levels to `.glb`, clean Gaussian splat captures or mesh them, run mesh/LOD modifiers or export `.glb`, `.fbx`, `.dae`, `.obj`, `.stl`, `.ply`, `.3mf`, `.step`, `.usda`, `.usdz`, `.abc` and brush `.map` levels. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |

@@ -78,18 +78,18 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-除 `mcp`、`schema` 和 `spec` 外每个命令都支持 `-json`，并在 stdout 输出恰好一个 JSON 文档（失败时亦然）。运行 `kiln help` 查看各用途的核心命令，`kiln help -search "<任务>"` 查找适合某个任务的命令，`kiln help <命令>` 或[命令参考](../../docs/public/en/cli-reference.md)查看完整参数。
+除 `mcp`、`schema`、`skill` 和 `spec` 外每个命令都支持 `-json`，并在 stdout 输出恰好一个 JSON 文档（失败时亦然）。运行 `kiln help` 查看各用途的核心命令，`kiln help -search "<任务>"` 查找适合某个任务的命令，`kiln help <命令>` 或[命令参考](../../docs/public/en/cli-reference.md)查看完整参数。
 
 | 命令 | 用途 |
 | --- | --- |
-| `init` | 生成 `character`、`prop`、`scene` 或 `sculpt` 起手项目。 |
+| `init` | 生成 `character`、`prop`、`scene`、`sculpt`、`skinned`、`cad` 或 `assembly` 起手项目。 |
 | `check` | 校验场景、动画、游戏资产预算、间隙、壁厚以及 FDM、SLA 或 SLS 的 3D 打印可行性；有错误时退出码为 1。 |
 | `inspect` | 以 JSON 输出场景、雕刻件、CAD 模型、组装件与导入模型的统计、包围盒、连通组、拾取、间隙、接触、截面、壁厚、打印可行性、蒙皮、拓扑审计和识别出的几何特征（平面、孔、凸台、对称面、亏格）。 |
 | `render`、`frames` | 渲染场景或模型文件的静帧，或帧序列，支持 AOV、叠加层、路径追踪、GIF 与 MP4。 |
 | `views`、`turntable`、`sprite` | 渲染多视角拼图、360° 环绕转盘或带 JSON 图集的多方向精灵表。 |
 | `material`、`texture`、`batch`、`bake`、`bakemaps`、`multires`、`project` | 预览独立或程序化材质球、由预设或图层栈合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针、烘焙高模到低模 PBR 贴图、把雕刻细节存成低模笼体上的细分置换层级和矢量置换贴图，或把概念图投射烘焙到模型的 UV 图集上。 |
 | `assets` | 搜索免费模型、材质与 HDRI 素材库，下载素材并记录其许可证与署名，管理部分素材库所需的 API 密钥。 |
-| `gen`、`character` | 用约 1200 个程序化生成器之一制作网格或纹理（`kiln gen -search <关键词>` 查找，`kiln gen mesh <种类>` 或 `kiln gen tex <种类>` 运行），通过 OpenAI 兼容的图像 API 生成概念图与角色多视图，通过腾讯混元 3D 生成 3D 模型，或把 `*.character.yaml` 从多视图一路做到模型、场景与转台动画。 |
+| `gen`、`character` | 用约 1100 个程序化生成器之一制作网格或纹理（`kiln gen -search <关键词>` 查找，`kiln gen mesh <种类>` 或 `kiln gen tex <种类>` 运行），通过 OpenAI 兼容的图像 API 生成概念图与角色多视图，通过腾讯混元 3D 生成 3D 模型，或把 `*.character.yaml` 从多视图一路做到模型、场景与转台动画。 |
 | `tripo` | 通过 Tripo 从提示词、图片或多视图生成 3D 模型，并登录 Tripo。 |
 | `import`、`convert`、`gsplat`、`mesh`、`export` | 导入模型、将 `.fbx`、`.usda`、`.usdz`、`.dae`、`.abc`、`.3mf`、`.blend`、`.vox`、`.ply`、VRM `.vrm` 虚拟形象与 Quake/TrenchBroom `.map` 关卡转为 `.glb`、清理高斯泼溅（Gaussian splat）采集结果或将其转为网格、运行网格与 LOD 修改器，或导出 `.glb`、`.fbx`、`.dae`、`.obj`、`.stl`、`.ply`、`.3mf`、`.step`、`.usda`、`.usdz`、`.abc` 与笔刷 `.map` 关卡。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |

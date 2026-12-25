@@ -328,7 +328,7 @@ func checkVRChat(m *ugcModel, o UGCOptions) UGCReport {
 	height := float64(ugcSize(m.bounds)[1])
 	ht := UGCRule{ID: "height", Value: ugcFormat(height) + " m", Limit: "0.5 to 5 m", Source: vrchatFirstAvatar, Status: UGCPass}
 	if height < 0.5 || height > 5 {
-		ht.Status, ht.Message = UGCWarn, "scale the model with kiln mesh -scale"
+		ht.Status, ht.Message = UGCWarn, "scale the model with kiln pivot -scale"
 	}
 	add(ht)
 	finishUGC(&rep)

@@ -102,7 +102,7 @@ func GLBBudgetFindings(path string, glb []byte, opts sceneprop.BudgetOptions) ([
 		limits.MaxVRAMBytes = int64(math.Round(opts.MaxVRAMMB * float64(glbbMiB)))
 	}
 	fixes := map[string]string{
-		"file_bytes":       "shrink the file: kiln budgetfit, kiln glbopt -texture-max or kiln optimize",
+		"file_bytes":       "shrink the file: kiln budgetfit, kiln glbopt -max-texture or kiln optimize",
 		"total_vram_bytes": "lower texture resolution or share textures across materials, or decimate the geometry (kiln budgetfit fits a profile)",
 		"max_influences":   "limit the bone influences of each vertex: kiln meshskinfix, or rerun with -fix -o <fixed.glb>",
 	}

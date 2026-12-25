@@ -1328,7 +1328,7 @@ type mtntMeshPartJSON struct {
 
 func mtntMarshalSceneJSON(built *scenemodel.Built, rep MeshTentReport) ([]byte, error) {
 	doc := mtntSceneJSON{
-		Generator: "kiln meshtent",
+		Generator: "kiln gen mesh tent",
 		Style:     rep.Style,
 		Bounds:    rep.Bounds,
 	}

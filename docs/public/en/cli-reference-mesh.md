@@ -436,7 +436,7 @@ kiln meshuvcheck [flags] <input.glb>
 | `-channel index` |  | UV channel index to inspect: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1 lightmap) |
 | `-check-overlaps` | `true` | detect strictly interior-overlapping UV triangle pairs |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lightmap-res N` |  | measure each mesh's UVs as a lightmap of N texels per side (8-4096): gutters, overlaps, small charts, charts outside \[0,1\] and the smallest resolution that keeps -min-gutter-px; -uv-channel defaults to 1 (0 disables) |
+| `-lightmap-res N` |  | measure each mesh's UVs as a lightmap of N texels per side (8-4096): gutters, overlaps, small charts, charts outside \[0,1\] and the smallest resolution that keeps -min-gutter-px; -channel defaults to 1 (0 disables) |
 | `-min-chart-px texels` | `1` | with -lightmap-res, fail if a chart's bounding box is narrower than texels |
 | `-min-coverage fraction` |  | fail if UV coverage ratio is below this fraction in \[0, 1\] (0 disables) |
 | `-min-gutter-px texels` | `2` | with -lightmap-res, fail if fewer than texels that no chart samples bilinearly separate two charts |
