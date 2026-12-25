@@ -543,3 +543,67 @@ func TestParseRejects(t *testing.T) {
 		}
 	}
 }
+
+// TestSourceLayers checks that Load stacks the maps' tile and IntGrid layers as their files do, joins an IntGrid layer to its auto tiles and reads tile classes and enum tags.
+func TestSourceLayers(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		layers []string
+		tagged map[uint32]string
+	}{
+		{"dungeon.tmj", []string{"height:tiles", "ground:tiles", "walls:tiles", "props:tiles", "rails:tiles"}, map[uint32]string{4: "wall", 6: "ramp", 7: "grass", 9: "grass"}},
+		{"meadow.ldtk", []string{"Height:intgrid", "Ground:tiles", "Walls:tiles+intgrid", "Hedges:intgrid", "Decor:tiles"}, map[uint32]string{7: "grass", 9: "grass"}},
+	} {
+		src, err := Load(filepath.Join("testdata", tc.name), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var layers []string
+		for _, l := range src.Layers {
+			var kinds []string
+			if l.GIDs != nil {
+				kinds = append(kinds, "tiles")
+			}
+			if l.IntGrid != nil {
+				kinds = append(kinds, "intgrid")
+			}
+			layers = append(layers, l.Name+":"+strings.Join(kinds, "+"))
+		}
+		if !slices.Equal(layers, tc.layers) {
+			t.Errorf("%s: layers %v, want %v", tc.name, layers, tc.layers)
+		}
+		tagged := map[uint32]string{}
+		for gid := range uint32(64) {
+			if c := src.Classes(gid | gametilemap.FlipHorizontal); len(c) > 0 {
+				tagged[gid] = strings.Join(c, ",")
+			}
+		}
+		if !reflect.DeepEqual(tagged, tc.tagged) {
+			t.Errorf("%s: classes %v, want %v", tc.name, tagged, tc.tagged)
+		}
+	}
+	data, err := os.ReadFile("testdata/meadow.ldtk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range doc["levels"].([]any)[0].(map[string]any)["layerInstances"].([]any) {
+		if l := l.(map[string]any); l["__identifier"] == "Height" {
+			l["__cWid"], l["__cHei"], l["__gridSize"], l["intGridCsv"] = 5, 4, 32, []int{}
+		}
+	}
+	data, err = json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "half.ldtk")
+	if err := os.WriteFile(file, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(file, ""); err == nil || !strings.Contains(err.Error(), `IntGrid layer "Height" is 5x4 cells and the level 10x8`) {
+		t.Errorf("half-resolution IntGrid layer: %v", err)
+	}
+}
