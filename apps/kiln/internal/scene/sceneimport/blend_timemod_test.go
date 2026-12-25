@@ -165,8 +165,8 @@ func TestBlendAnimatedModifiersBake(t *testing.T) {
 			continue
 		}
 		// Frame 5 is the clip's ninth key: whole frames from 1 and each a thousandth of a frame before the next.
-		if c := bi.ix.clips[i]; math.Abs(c.times[8]-5.0/24) > 1e-9 || ch.matrices[8] != polymesh.Identity() || ch.matrices[7] != hiddenNode {
-			t.Errorf("Built 5: shown %v at %g s, hidden %v", ch.matrices[8], c.times[8], ch.matrices[7])
+		if c := bi.ix.clips[i]; math.Abs(c.times[8]-5.0/24) > 1e-9 || matrixAt(c, ch, 8) != polymesh.Identity() || matrixAt(c, ch, 7) != hiddenNode {
+			t.Errorf("Built 5: shown %v at %g s, hidden %v", matrixAt(c, ch, 8), c.times[8], matrixAt(c, ch, 7))
 		}
 	}
 }
