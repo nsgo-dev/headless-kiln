@@ -330,6 +330,8 @@ type blendImport struct {
 	spheres bool
 	// cons holds the scene's constraint stacks, which pose and clips bake.
 	cons *blendconstraint.Stacks
+	// bakedCons holds the constraints a clip bakes.
+	bakedCons map[*blendconstraint.Constraint]bool
 	// current says the scene is read at the frame the file was saved on (PoseCurrent).
 	current bool
 	// gpKeys holds the nodes that draw each Grease Pencil object's keys, and gpClipNames the clips that play them, which Blender plays with the timeline.
@@ -699,9 +701,11 @@ func (bi *blendImport) clips() {
 	if len(order) == 0 {
 		return
 	}
-	// Drivers are evaluated at the posed frame only.
+	// Drivers are evaluated at the posed frame only, but those of the influence of constraints a clip bakes.
 	for _, o := range bi.sc.Objects {
-		if bi.nodes[o] != nil && o.Anim != nil && slices.ContainsFunc(o.Anim.Drivers, func(c *blend.FCurve) bool { return drivesImported(c) && !isModifierPath(c.Path) }) {
+		if bi.nodes[o] != nil && o.Anim != nil && slices.ContainsFunc(o.Anim.Drivers, func(c *blend.FCurve) bool {
+			return drivesImported(c) && !isModifierPath(c.Path) && !bi.bakesInfluenceDriver(o, c.Path)
+		}) {
 			bi.bd.drop("animation", o.Name, "its clips leave out the transforms its drivers set, which keep the posed frame's values")
 		}
 		if bi.morphs[o] != nil && o.Mesh.KeyAnim != nil && len(o.Mesh.KeyAnim.Drivers) > 0 {

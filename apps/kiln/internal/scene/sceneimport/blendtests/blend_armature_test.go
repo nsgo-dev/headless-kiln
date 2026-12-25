@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"math"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -105,6 +107,142 @@ func skinnedPositions(doc *gltf.Document, name string) []math3d.Vec3 {
 				out = append(out, q)
 			}
 		}
+	}
+	return out
+}
+
+// TestConvertBlendConstraintChainsMatchBlender converts the chain fixture (testdata/gen/make_chains_fixtures.py) in its rest and its saved pose and compares every object's and bone's world matrix with Blender's within 1e-4: at every frame, as the clips Blender plays together put them, and in the saved pose as it stands. IK and Spline IK constraints move their whole chains and the bones below, a leg follows its pole target alone, and objects follow what a constraint reads through a parent, another constraint or a custom space, or their own parent, also in a clip that holds them in one place. A rig under an animated parent whose IK reads only its own bones gets no channels, and only the driver of an influence no clip bakes is reported.
+func TestConvertBlendConstraintChainsMatchBlender(t *testing.T) {
+	const name = blendTestdata + "deform/actions/chains_b52"
+	data, err := os.ReadFile(name + ".blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type place struct {
+		World [16]float32
+		Bones map[string][16]float32
+	}
+	var golden struct {
+		Saved int
+		Plays []struct {
+			Clips  []string
+			Frames map[string]map[string]place
+		}
+	}
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+	compare := func(what, pose string, doc *gltf.Document, worlds []math3d.Mat4, want map[string]place) {
+		t.Helper()
+		byName := map[string]math3d.Mat4{}
+		for i, n := range doc.Nodes {
+			byName[n.Name] = worlds[i]
+		}
+		// Blender's matrices are rows first and Z up; a joint keeps its bone's own axes, so only its world turns.
+		up := math3d.RotateX(-math.Pi / 2)
+		down := math3d.RotateX(math.Pi / 2)
+		check := func(node string, m [16]float32, joint bool) {
+			got, ok := byName[node]
+			if !ok {
+				t.Errorf("%s: no node %s", what, node)
+				return
+			}
+			w := up.Mul(math3d.Mat4(m).Transpose())
+			if !joint {
+				w = w.Mul(down)
+			}
+			if !got.ApproxEqual(w, 1e-4) {
+				t.Errorf("%s: %s at %v, Blender %v", what, node, got, w)
+			}
+		}
+		for ob, p := range want {
+			// No clip bakes either: the target of Unbaked never moves, and Hand holds a pose, which the rest pose leaves out.
+			if ob == "Unbaked" || (ob == "Hand" && pose == sceneimport.PoseRest) {
+				continue
+			}
+			check(ob, p.World, false)
+			for bone, m := range p.Bones {
+				check(bone, m, true)
+			}
+		}
+	}
+	for _, pose := range []string{sceneimport.PoseRest, sceneimport.PoseCurrent} {
+		glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: pose})
+		if err != nil {
+			t.Fatal(err)
+		}
+		driven := map[string]bool{}
+		for _, d := range rep.Dropped {
+			if !strings.Contains(d.Detail, "its drivers set") {
+				t.Errorf("%s: dropped %+v", pose, d)
+			}
+			driven[d.Target] = true
+		}
+		if !driven["Unbaked"] || driven["Follow"] {
+			t.Errorf("%s: drivers reported of %v, want Unbaked alone", pose, driven)
+		}
+		doc, err := gltf.Load(glb, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pose == sceneimport.PoseCurrent {
+			worlds := make([]math3d.Mat4, len(doc.Nodes))
+			for i, n := range doc.Nodes {
+				worlds[i] = n.WorldMatrix
+			}
+			compare("saved pose", pose, doc, worlds, golden.Plays[0].Frames[strconv.Itoa(golden.Saved)])
+		}
+		for _, a := range doc.Animations {
+			for _, c := range a.Channels {
+				if n := doc.Nodes[c.TargetNode].Name; strings.HasPrefix(n, "Hand") {
+					t.Errorf("%s: the clip %s keys %s, which keeps its pose", pose, a.Name, n)
+				}
+			}
+		}
+		for _, p := range golden.Plays {
+			for f, want := range p.Frames {
+				frame, _ := strconv.Atoi(f)
+				compare(pose+" pose, "+strings.Join(p.Clips, "+")+" at "+f, pose, doc, playedWorlds(doc, p.Clips, float32(float64(frame)/24)), want)
+			}
+		}
+	}
+}
+
+// playedWorlds returns the world matrix of each node of doc with its animations clips all played at time t over its still transforms.
+func playedWorlds(doc *gltf.Document, clips []string, t float32) []math3d.Mat4 {
+	nodes := slices.Clone(doc.Nodes)
+	for _, a := range doc.Animations {
+		if !slices.Contains(clips, a.Name) {
+			continue
+		}
+		for i := range a.Channels {
+			c := &a.Channels[i]
+			if c.TargetNode < 0 {
+				continue
+			}
+			n, s := &nodes[c.TargetNode], c.Sample(t)
+			switch c.Path {
+			case gltf.PathTranslation:
+				n.Translation = s.Translation
+			case gltf.PathRotation:
+				n.Rotation = s.Rotation
+			case gltf.PathScale:
+				n.Scale = s.Scale
+			}
+			n.LocalMatrix = math3d.TRS(n.Translation, n.Rotation, n.Scale)
+		}
+	}
+	out := make([]math3d.Mat4, len(nodes))
+	for i := range nodes {
+		m := nodes[i].LocalMatrix
+		for p := nodes[i].Parent; p >= 0; p = nodes[p].Parent {
+			m = nodes[p].LocalMatrix.Mul(m)
+		}
+		out[i] = m
 	}
 	return out
 }
