@@ -147,12 +147,12 @@ func compareSDFVoxels(t *testing.T, p *gn.PointCloud, w map[string]attrTruth) {
 	t.Logf("%d voxels, Blender %d; %d only kiln's", len(kiln), len(blender), extra)
 }
 
-// TestVolumeSDFFilters holds SDF Grid Offset, Mean, Median, Laplacian, Mean Curvature and Fillet to the grids Blender 5.2 makes for testdata/gen/volume/make_volume_sdffilter_fixtures.py, voxel by voxel, and checks the errors kiln reports for the two cases that end in one: a grid that is not a level set, which Blender's SDF Grid nodes stop on too, and a grid wired into a field input.
+// TestVolumeSDFFilters holds SDF Grid Offset, Mean, Median, Laplacian, Mean Curvature and Fillet to the grids Blender 5.2 makes for testdata/gen/volume/make_volume_sdffilter_fixtures.py, voxel by voxel, and checks the errors kiln reports for the two cases that end in one: a grid that is not a level set, which Blender's SDF Grid nodes stop on too, and grid math wired into a geometry node's field input, which reads no grid.
 func TestVolumeSDFFilters(t *testing.T) {
 	const name = "grid/volsdffilter_b52"
 	errs := map[string]string{
 		"ErrorNotLevelSet": "not an SDF grid",
-		"ErrorGridAsField": "is a float grid, not a float field",
+		"ErrorGridAsField": "is a float grid, not a field",
 	}
 	skip := map[string]string{}
 	for on := range errs {

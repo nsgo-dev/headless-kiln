@@ -74,6 +74,16 @@ func (v Value) Convert(to Type) (Value, bool) {
 		}
 		return ListValue(ConvertArray(v.List, to)), true
 	}
+	if v.Field == nil && v.Type.Data() && to.Data() {
+		// A grid converts value by value, as a field does; a grid socket that holds no grid stays empty.
+		if _, ok := GridTypeOf(int64(to)); !ok || !CanConvert(v.Type, to) {
+			return Value{}, false
+		}
+		if v.Grid == nil {
+			return GridSocketValue(to, nil), true
+		}
+		return GridSocketValue(to, ConvertGrid(v.Grid, v.Type, to)), true
+	}
 	if v.Field != nil && to.Data() {
 		f, ok := Convert(v.Field, to)
 		if !ok {
