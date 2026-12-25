@@ -26,7 +26,7 @@ func TestBlendFileCommands(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p := filepath.Join(dir, name)
+		p := filepath.Join(dir, filepath.Base(name))
 		if err := os.WriteFile(p, data, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -110,6 +110,20 @@ func TestBlendFileCommands(t *testing.T) {
 	}
 	if code, st, stderr := clitest1.RunCapture(t, "frames", imp.Scene, "-anim", imp.Cutscene, "-fps", "2", "-size", "16x9", "-device", "cpu", "-o", filepath.Join(dir, "frames"), "-sheet=false"); code != clicore.ExitOK {
 		t.Errorf("frames -anim of the import's cutscene: exit %d\n%s\n%s", code, st, stderr)
+	}
+	// An active action that makes no clip is not in the cutscene, which could not play it.
+	empty := copyFixture("deform/actions/emptyclip_b52.blend")
+	code, st, stderr = clitest1.RunCapture(t, "import", empty, "-floor=false", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("import of an active action without a clip: exit %d\n%s\n%s", code, st, stderr)
+	}
+	imp = clibakemaps.ImportResult{}
+	clitest1.DecodeOne(t, st, &imp)
+	if cut, err = os.ReadFile(imp.Cutscene); err != nil || !strings.Contains(string(cut), "gltfClip: \"Slide\"") || strings.Contains(string(cut), "Spin") {
+		t.Errorf("import of an active action without a clip: cutscene %v\n%s", err, cut)
+	}
+	if code, st, stderr := clitest1.RunCapture(t, "frames", imp.Scene, "-anim", imp.Cutscene, "-fps", "2", "-size", "16x9", "-device", "cpu", "-o", filepath.Join(dir, "empty-frames"), "-sheet=false"); code != clicore.ExitOK {
+		t.Errorf("frames -anim of a cutscene beside an empty clip: exit %d\n%s\n%s", code, st, stderr)
 	}
 	// Staged as Blender renders it, the cutscene plays the scene's frame range, 1 to 30 at 24 fps, once.
 	code, st, stderr = clitest1.RunCapture(t, "import", posed, "-pose", "current", "-look", "blend", "-o", filepath.Join(dir, "staged.scene.yaml"), "-json")
