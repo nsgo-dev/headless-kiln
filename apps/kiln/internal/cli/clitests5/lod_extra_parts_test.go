@@ -184,7 +184,7 @@ func TestAtlasKeepsSplitLODLevels(t *testing.T) {
 
 // TestMeshLODShapesWarnsOfNoLoss checks that kiln mesh -lods writes the morph targets of every level, and that -lod-shapes, which leaves them off the coarser ones as asked, does not warn that the output drops them.
 func TestMeshLODShapesWarnsOfNoLoss(t *testing.T) {
-	src := filepath.Join("..", "..", "formats", "blend", "testdata", "deform", "deform_b52.glb")
+	src := filepath.Join("..", "formats", "blend", "testdata", "deform", "deform_b52.glb")
 	for _, shapes := range []string{"0", "1", "2"} {
 		out := filepath.Join(t.TempDir(), "out.glb")
 		code, stdout, stderr := clitest1.RunCapture(t, "mesh", src, "-lods", "1,0.4,0.15", "-lod-shapes", shapes, "-o", out, "-json")

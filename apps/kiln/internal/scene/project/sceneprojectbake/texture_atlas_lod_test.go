@@ -117,6 +117,24 @@ func TestMaterialAtlasRemapCarriesLODs(t *testing.T) {
 	}
 }
 
+// TestMaterialAtlasRemapSkipsEmptyLevel checks that a coarser level that draws nothing but still has a material of its own, which gets no tile, does not stop the remap.
+func TestMaterialAtlasRemapSkipsEmptyLevel(t *testing.T) {
+	root := scene3d.NewNode("root")
+	node := scene3d.NewNode("Board")
+	_ = root.AddChild(node)
+	board := scenemodel.Part{Mesh: gridMesh(2, 2, 1, 1), MeshID: 1, MaterialID: 1, Material: scenemodel.Material{Name: "Red", BaseColor: math3d.Vec4{X: 1, W: 1}}}
+	withLODs(&board, render3d.Mesh{})
+	board.LODs[1].Material, board.LODs[1].MaterialID = &scenemodel.Material{Name: "Blue", BaseColor: math3d.Vec4{Z: 1, W: 1}}, 2
+	b := &scenemodel.Built{Drawables: []*scenemodel.Drawable{{Node: node, Object: "Board", Parts: []scenemodel.Part{board}}}, Meshes: 1, Materials: 1}
+	res, err := sceneperf.BuildMaterialAtlas(b, scenelod.MaterialAtlasOptions{Size: 128, Margin: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lv := b.Drawables[0].Parts[0].LODs[1]; len(res.Report.Tiles) != 1 || len(lv.Mesh.Positions) != 0 || lv.Material != nil {
+		t.Fatalf("%d tiles, empty level %+v; want the red tile alone and a level without a material", len(res.Report.Tiles), lv)
+	}
+}
+
 // lodPlankScene is tiledPlankScene with the plank cut into eight columns and given a two-triangle coarser level.
 func lodPlankScene() *scenemodel.Built {
 	b := tiledPlankScene()
