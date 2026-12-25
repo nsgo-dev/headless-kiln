@@ -83,31 +83,17 @@ func ApplyBoneLOD(b *scenemodel.Built, c *LODGenChain, opts BoneLODOptions) {
 				continue
 			}
 
-			sub := &scenemodel.Skin{Name: src.Name, Object: src.Object, Node: src.Node, Drawable: src.Drawable, Doc: src.Doc.Clone(), Radius: src.Radius, WorldSpace: src.WorldSpace}
-			if sub.Doc != nil && len(src.Doc.Joints) == len(src.Joints) {
-				sub.Doc.Joints = sub.Doc.Joints[:0]
-				for j, id := range src.Doc.Joints {
-					if !removed[j] {
-						sub.Doc.Joints = append(sub.Doc.Joints, id)
-					}
-				}
-			}
-			if sub.Name != "" {
-				sub.Name = LodName(sub.Name, i)
-			}
+			var keep []int
 			local := make([]uint16, len(src.Joints))
 			for j, n := range src.Joints {
 				if removed[j] {
 					dropped[i] = append(dropped[i], n.Name)
 					continue
 				}
-				local[j] = uint16(len(sub.Joints))
-				sub.Joints = append(sub.Joints, n)
-				sub.InverseBind = append(sub.InverseBind, SkinInverseBind(src, j))
-				if len(src.JointNodes) == len(src.Joints) {
-					sub.JointNodes = append(sub.JointNodes, src.JointNodes[j])
-				}
+				local[j] = uint16(len(keep))
+				keep = append(keep, j)
 			}
+			sub := subsetSkin(src, keep, i)
 			if lv.Skins == nil {
 				lv.Skins = map[*scenemodel.Drawable]*scenemodel.Skin{}
 			}
@@ -166,6 +152,29 @@ func ApplyBoneLOD(b *scenemodel.Built, c *LODGenChain, opts BoneLODOptions) {
 		lv.Report.Joints, lv.Report.DroppedJoints = joints, dropped[i]
 		c.Reports[i].Joints, c.Reports[i].DroppedJoints = joints, dropped[i]
 	}
+}
+
+// subsetSkin returns the skin level level of a drawable skinned by src is written with when it binds only src's joints numbered keep.
+func subsetSkin(src *scenemodel.Skin, keep []int, level int) *scenemodel.Skin {
+	sub := &scenemodel.Skin{Name: src.Name, Object: src.Object, Node: src.Node, Drawable: src.Drawable, Doc: src.Doc.Clone(), Radius: src.Radius, WorldSpace: src.WorldSpace}
+	doc := sub.Doc != nil && len(src.Doc.Joints) == len(src.Joints)
+	if doc {
+		sub.Doc.Joints = sub.Doc.Joints[:0]
+	}
+	if sub.Name != "" {
+		sub.Name = LodName(sub.Name, level)
+	}
+	for _, j := range keep {
+		if doc {
+			sub.Doc.Joints = append(sub.Doc.Joints, src.Doc.Joints[j])
+		}
+		sub.Joints = append(sub.Joints, src.Joints[j])
+		sub.InverseBind = append(sub.InverseBind, SkinInverseBind(src, j))
+		if len(src.JointNodes) == len(src.Joints) {
+			sub.JointNodes = append(sub.JointNodes, src.JointNodes[j])
+		}
+	}
+	return sub
 }
 
 // boneLODSkin is a skin ApplyBoneLOD drops joints from: its joints' indices by node and in an order that visits every joint after its ancestors.

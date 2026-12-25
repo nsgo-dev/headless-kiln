@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -65,6 +66,36 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions)
 		drawCallsStart int
 	)
 
+	// slotOf returns the slot of material mat, numbered id, adding one the first time.
+	slotOf := func(mat *scenemodel.Material, id uint32) int {
+		seenMatIDs[id] = true
+		if slotIdx, ok := matIDToSlot[id]; ok {
+			return slotIdx
+		}
+		// Deduplicate identical materials with different MaterialIDs so they share one tile.
+		for i := range slots {
+			if scenelod.MaterialsApproxEqual(slots[i].Mat, *mat, 1e-6, texHashCache) {
+				matIDToSlot[id] = i
+				return i
+			}
+		}
+		slotIdx := len(slots)
+		textured, natW, natH := scenelod.MaterialNaturalTileSize(*mat)
+		name := mat.Name
+		if name == "" {
+			name = fmt.Sprintf("material_%d", id)
+		}
+		slots = append(slots, scenelod.AtlasMaterialSlot{
+			Index:    slotIdx,
+			Name:     name,
+			Mat:      *mat,
+			Textured: textured,
+			NatW:     natW,
+			NatH:     natH,
+		})
+		matIDToSlot[id] = slotIdx
+		return slotIdx
+	}
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
@@ -72,39 +103,21 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions)
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			drawCallsStart++
-			seenMatIDs[p.MaterialID] = true
-
-			slotIdx, ok := matIDToSlot[p.MaterialID]
-			if !ok {
-				// Deduplicate identical materials with different MaterialIDs so they share one tile.
-				found := -1
-				for i := range slots {
-					if scenelod.MaterialsApproxEqual(slots[i].Mat, p.Material, 1e-6, texHashCache) {
-						found = i
-						break
-					}
-				}
-				if found >= 0 {
-					slotIdx = found
-				} else {
-					slotIdx = len(slots)
-					textured, natW, natH := scenelod.MaterialNaturalTileSize(p.Material)
-					name := p.Material.Name
-					if name == "" {
-						name = fmt.Sprintf("material_%d", p.MaterialID)
-					}
-					slots = append(slots, scenelod.AtlasMaterialSlot{
-						Index:    slotIdx,
-						Name:     name,
-						Mat:      p.Material,
-						Textured: textured,
-						NatW:     natW,
-						NatH:     natH,
-					})
-				}
-				matIDToSlot[p.MaterialID] = slotIdx
+			entries = append(entries, partEntry{d: d, pi: pi, slot: slotOf(&p.Material, p.MaterialID)})
+		}
+	}
+	// A coarser detail level reads the tiles of the materials it draws, which may be other parts' or its own.
+	for _, e := range entries {
+		p := &e.d.Parts[e.pi]
+		for li := range p.LODs {
+			if li > 0 && len(p.LODs[li].Mesh.Positions) > 0 {
+				slotOf(p.LODMaterial(li))
 			}
-			entries = append(entries, partEntry{d: d, pi: pi, slot: slotIdx})
+			for _, ex := range p.LODs[li].Extra {
+				if ex.Material != nil {
+					slotOf(ex.Material, ex.MaterialID)
+				}
+			}
 		}
 	}
 
@@ -222,27 +235,40 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions)
 	}
 
 	// Remap UV0 on every part, regenerate tangents, and assign the combined material.
+	remap := func(m *render3d.Mesh, slot int) error {
+		pt := packed[slot]
+		scenelod.RemapPartUVsToTile(m, float64(pt.X)/fs, float64(pt.Y)/fs, float64(pt.X+pt.W)/fs, float64(pt.Y+pt.H)/fs)
+		return sceneuvpack.RegeneratePartTangents(m)
+	}
 	for _, e := range entries {
 		p := &e.d.Parts[e.pi]
-		pt := packed[e.slot]
-		u0 := float64(pt.X) / fs
-		v0 := float64(pt.Y) / fs
-		u1 := float64(pt.X+pt.W) / fs
-		v1 := float64(pt.Y+pt.H) / fs
-
-		scenelod.RemapPartUVsToTile(&p.Mesh, u0, v0, u1, v1)
-		if err := sceneuvpack.RegeneratePartTangents(&p.Mesh); err != nil {
+		if err := remap(&p.Mesh, e.slot); err != nil {
 			return res, fmt.Errorf("atlas: %s part %d tangents: %w", e.d.Object, e.pi, err)
 		}
-		// Every detail level reads the same tile through the same wrap, so a coarser level samples the texels its finest one does. The levels are copied first, as instances of one mesh may share them.
+		// Every detail level reads the tile of the material it draws through the same wrap, so a coarser level samples the texels its finest one does. The levels are copied first, as instances of one mesh may share them.
 		p.LODs = slices.Clone(p.LODs)
 		for li := range p.LODs {
-			lm := &p.LODs[li].Mesh
-			scenelod.RemapPartUVsToTile(lm, u0, v0, u1, v1)
-			// A level with a material of its own now reads the part's tile, so it draws the atlas material as the part does.
-			p.LODs[li].Material, p.LODs[li].MaterialID = nil, 0
-			if err := sceneuvpack.RegeneratePartTangents(lm); err != nil {
+			lv := &p.LODs[li]
+			slot := e.slot
+			if li > 0 && lv.Material != nil {
+				slot = slotOf(lv.Material, lv.MaterialID)
+			}
+			if err := remap(&lv.Mesh, slot); err != nil {
 				return res, fmt.Errorf("atlas: %s part %d LOD %d tangents: %w", e.d.Object, e.pi, li, err)
+			}
+			// A level with a material of its own now reads its tile, so it draws the atlas material as the part does.
+			lv.Material, lv.MaterialID = nil, 0
+			lv.Extra = slices.Clone(lv.Extra)
+			for xi := range lv.Extra {
+				ex := &lv.Extra[xi]
+				if ex.Material == nil {
+					continue
+				}
+				if err := remap(&ex.Mesh, slotOf(ex.Material, ex.MaterialID)); err != nil {
+					return res, fmt.Errorf("atlas: %s part %d LOD %d tangents: %w", e.d.Object, e.pi, li, err)
+				}
+				m := combinedMat
+				ex.Material, ex.MaterialID = &m, 1
 			}
 		}
 		p.Material = combinedMat

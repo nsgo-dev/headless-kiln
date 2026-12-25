@@ -220,9 +220,30 @@ func thresholdsOnly(lods []importsettings.ModelLOD, n int) bool {
 	return true
 }
 
-// lodSiblingDiagnostics reports the drawables left at one level.
-func LodSiblingDiagnostics(file string, rep scenelod.LODSiblings) []diag.Diagnostic {
+// LODShapesLeftOff reports whether sk is a coarser level written without morph targets because kiln mesh -lod-shapes keeps them on the keep finest levels alone.
+func LODShapesLeftOff(sk scenemodel.ExportSkipped, keep int) bool {
+	var level int
+	if keep <= 0 || sk.Kind != "lod_morph_targets" || !strings.Contains(sk.Detail, "has no morph targets") {
+		return false
+	}
+	_, err := fmt.Sscanf(sk.Detail, "LOD %d:", &level)
+	return err == nil && level >= keep
+}
+
+// LODLevelDiagnostics reports the drawables left at one level and those whose own levels the written ones replace.
+func LODLevelDiagnostics(file string, rep scenelod.LODAttachment) []diag.Diagnostic {
 	var ds []diag.Diagnostic
+	for _, object := range rep.Replaced {
+		ds = append(ds, diag.Diagnostic{
+			Severity: diag.Warning,
+			Code:     diag.CodeExportAttributeDropped,
+			Stage:    diag.StageExport,
+			File:     file,
+			Object:   object,
+			Message:  "the coarser LOD levels it came with are left out; the output holds the generated ones alone",
+			Fix:      "process a model that holds its finest level alone",
+		})
+	}
 	for _, sk := range rep.Skipped {
 		ds = append(ds, diag.Diagnostic{
 			Severity: diag.Warning,
@@ -280,7 +301,7 @@ func ParseLODLayout(s string) error {
 	return clicore.Usagef("-lod-layout must be auto, msft or siblings, got %q", s)
 }
 
-// layoutLODChain lays out data, the encoded .glb of a LOD chain of levels to be written to path whose coarser levels AddLODSiblings added beside the nodes bases names, as layout asks, and returns the file, the levels' thresholds and the MSFT_lod chains it wrote. auto and msft write MSFT_lod, which NSGo Game reads on every node.
+// layoutLODChain lays out data, the encoded .glb of a LOD chain of levels to be written to path whose coarser levels stand beside the nodes bases names, as layout asks, and returns the file, the levels' thresholds and the MSFT_lod chains it wrote. auto and msft write MSFT_lod, which NSGo Game reads on every node.
 func LayoutLODChain(path string, data []byte, bases []string, levels int, layout string) ([]byte, []float32, scenelod.GLBLODReport, error) {
 	thresholds, err := lodThresholds(path, levels)
 	if err != nil {

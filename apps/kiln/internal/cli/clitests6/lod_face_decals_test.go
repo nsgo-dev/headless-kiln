@@ -110,7 +110,7 @@ func posedArea(t *testing.T, d *scenemodel.Drawable, names ...string) float64 {
 	return area
 }
 
-// TestLODFaceDecalsWhole keeps a painted face's decals whole on every level of a LOD chain while the head decimates: each coarser level draws the finest decals' mesh, with every target, even with the body's shapes kept on the finest level alone, so blink unfolds its lids and aa opens its mouth as far as on the finest level, and the .glb writes the decals' mesh once for every level.
+// TestLODFaceDecalsWhole keeps a painted face's decals whole on every level of a LOD chain while the head decimates: each coarser level draws the finest decals' mesh, with every target, even with the body's shapes kept on the finest level alone, so blink unfolds its lids and aa opens its mouth as far as on the finest level, and the .glb writes the decals' geometry once for every level.
 func TestLODFaceDecalsWhole(t *testing.T) {
 	b := paintedHead(t)
 	if _, _, err := sceneface.AddFaceShapes(b, []string{"vrm"}); err != nil {
@@ -141,30 +141,32 @@ func TestLODFaceDecalsWhole(t *testing.T) {
 		}
 	}
 
-	n := len(b.Drawables)
-	rep, remove := scenelod.AddLODSiblings(b, coarse, false)
-	defer remove()
+	rep, detach, err := scenelod.AttachLODLevels(b, coarse, scenelod.LODAttachOptions{KeepShapes: sceneface.KeepLODShapes(1), DropBlank: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer detach()
 	if !slices.Contains(rep.Nodes, "FaceDecals") {
 		t.Fatalf("LOD chains %v, want the FaceDecals'", rep.Nodes)
 	}
-	if err := sceneface.DropLODMorphs(b.Drawables[n:], 1); err != nil {
-		t.Fatal(err)
-	}
 	restA, blinkA, aaA := posedArea(t, decals), posedArea(t, decals, "blink"), posedArea(t, decals, "aa")
 	posedArea(t, decals)
-	for _, d := range b.Drawables[n:] {
-		base, level, _ := gltf.ParseLODNodeName(d.Node.Name)
-		if base != "FaceDecals" {
-			if len(d.MorphTargetNames()) != 0 {
-				t.Errorf("%s keeps targets %v past the finest level", d.Node.Name, d.MorphTargetNames())
+	for level := 1; level <= len(coarse); level++ {
+		for _, d := range b.Drawables {
+			if d != decals && len(d.LODMorphTargets(0, level)) != 0 {
+				t.Errorf("%s keeps targets on level %d", d.Node.Name, level)
 			}
-			continue
 		}
-		if got := d.MorphTargetNames(); !slices.Equal(got, decals.MorphTargetNames()) {
+		// drawn is the decals as they draw at the level.
+		drawn := &scenemodel.Drawable{Node: decals.Node, Object: decals.Object, Parts: []scenemodel.Part{{Mesh: decals.Parts[0].LODs[level].Mesh}}}
+		if err := drawn.SetMorphTargets(0, decals.LODMorphTargets(0, level)); err != nil {
+			t.Fatal(err)
+		}
+		if got := drawn.MorphTargetNames(); !slices.Equal(got, decals.MorphTargetNames()) {
 			t.Errorf("level %d decals have targets %v, want %v", level, got, decals.MorphTargetNames())
 			continue
 		}
-		rest, blink, aa := posedArea(t, d), posedArea(t, d, "blink"), posedArea(t, d, "aa")
+		rest, blink, aa := posedArea(t, drawn), posedArea(t, drawn, "blink"), posedArea(t, drawn, "aa")
 		near := func(what string, got, want float64) {
 			if math.Abs(got-want) > 1e-3*want {
 				t.Errorf("level %d decals: %s draws %.4g m², the finest %.4g m²", level, what, got, want)
@@ -178,7 +180,7 @@ func TestLODFaceDecalsWhole(t *testing.T) {
 		}
 	}
 
-	glb, err := sceneexportglb.EncodeGLBFull(b, nil)
+	glb, _, err := sceneexportglb.ExportGLBWith(b, scenemodel.ExportOptions{LODs: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,14 +196,21 @@ func TestLODFaceDecalsWhole(t *testing.T) {
 	if err := json.Unmarshal(doc["nodes"], &nodes); err != nil {
 		t.Fatal(err)
 	}
-	meshes := map[int]bool{}
+	var meshes []struct {
+		Primitives json.RawMessage `json:"primitives"`
+	}
+	if err := json.Unmarshal(doc["meshes"], &meshes); err != nil {
+		t.Fatal(err)
+	}
+	levels, drawn := 0, map[string]bool{}
 	for _, nd := range nodes {
 		name := nd.Name[strings.LastIndex(nd.Name, "/")+1:]
 		if base, _, ok := gltf.ParseLODNodeName(name); (ok && base == "FaceDecals" || name == "FaceDecals") && nd.Mesh != nil {
-			meshes[*nd.Mesh] = true
+			levels++
+			drawn[string(meshes[*nd.Mesh].Primitives)] = true
 		}
 	}
-	if len(meshes) != 1 {
-		t.Errorf("the decals' levels draw meshes %v, want one shared mesh", meshes)
+	if levels != 3 || len(drawn) != 1 {
+		t.Errorf("%d levels of the decals draw %d sets of accessors, want 3 sharing one", levels, len(drawn))
 	}
 }

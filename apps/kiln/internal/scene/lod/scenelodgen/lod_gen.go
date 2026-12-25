@@ -33,12 +33,12 @@ func ExportLODLevelGLB(b *scenemodel.Built, level scenelod.LODGenLevel, anims []
 
 // ExportCombinedLODGLB exports all levels of chain into a single multi-LOD binary glTF (.glb)
 // with sibling nodes named <base>_LOD0, <base>_LOD1, ..., restoring b before returning.
-func ExportCombinedLODGLB(b *scenemodel.Built, chain *scenelod.LODGenChain, anims []scenemodel.GLBAnimation) ([]byte, scenelod.LODSiblings, error) {
+func ExportCombinedLODGLB(b *scenemodel.Built, chain *scenelod.LODGenChain, anims []scenemodel.GLBAnimation) ([]byte, scenelod.LODAttachment, error) {
 	if b == nil {
-		return nil, scenelod.LODSiblings{}, fmt.Errorf("lodgen: built scene is nil")
+		return nil, scenelod.LODAttachment{}, fmt.Errorf("lodgen: built scene is nil")
 	}
 	if chain == nil || len(chain.Levels) == 0 {
-		return nil, scenelod.LODSiblings{}, fmt.Errorf("lodgen: empty LOD chain")
+		return nil, scenelod.LODAttachment{}, fmt.Errorf("lodgen: empty LOD chain")
 	}
 
 	restore := scenemesh.SnapshotDrawableMeshes(b)
@@ -80,37 +80,33 @@ func ExportCombinedLODGLB(b *scenemodel.Built, chain *scenelod.LODGenChain, anim
 		}
 	}
 
-	var sib scenelod.LODSiblings
+	var att scenelod.LODAttachment
 	if len(chain.Levels) > 1 {
 		coarse := make([]scenelod.LODParts, len(chain.Levels)-1)
-		for i := 1; i < len(chain.Levels); i++ {
-			coarse[i-1] = chain.Levels[i].Parts
+		skins := make([]map[*scenemodel.Drawable]*scenemodel.Skin, len(coarse))
+		for i := range coarse {
+			coarse[i], skins[i] = chain.Levels[i+1].Parts, chain.Levels[i+1].Skins
 		}
-		var removeSiblings func()
-		sib, removeSiblings = scenelod.AddLODSiblings(b, coarse, false)
-		defer removeSiblings()
-		// A level of fewer joints keeps a drawable of its own with its own skin, which Part.LODs cannot hold (https://github.com/nsgo-dev/nsgo-game/issues/5098).
-		for d, levels := range sib.Drawables {
-			for k, nd := range levels {
-				if s := chain.Levels[k+1].Skins[d]; nd != nil && s != nil {
-					nd.Skin = s
-				}
-			}
+		var detach func()
+		var err error
+		if att, detach, err = scenelod.AttachLODLevels(b, coarse, scenelod.LODAttachOptions{Skins: skins}); err != nil {
+			return nil, att, err
 		}
+		defer detach()
 	}
 	if chain.Card != nil {
 		removeCard, err := addLODCard(b, chain.Card.Drawable, len(chain.Levels))
 		if err != nil {
-			return nil, sib, err
+			return nil, att, err
 		}
 		defer removeCard()
 	}
 
-	data, _, err := sceneexportglb.ExportGLB(b, anims)
+	data, _, err := sceneexportglb.ExportGLBWith(b, scenemodel.ExportOptions{Animations: anims, Cameras: true, LODs: len(chain.Levels) > 1})
 	if err != nil {
-		return nil, sib, err
+		return nil, att, err
 	}
-	return data, sib, nil
+	return data, att, nil
 }
 
 // addLODCard adds card, a drawable in world space, to b as level of the first visible drawable whose node ExportCombinedLODGLB named <base>_LOD0: a sibling node named <base>_LOD<level>, the only node at that level, so engines that group a file's <name>_LOD<n> nodes by level, as Unity and Unreal do, draw the card alone there. The card keeps its own material, under a MaterialID and MeshID of its own. The returned function removes it again.
@@ -150,6 +146,12 @@ func addLODCard(b *scenemodel.Built, card *scenemodel.Drawable, level int) (func
 		for _, p := range d.Parts {
 			nextMesh = max(nextMesh, p.MeshID+1)
 			nextMat = max(nextMat, p.MaterialID+1)
+			for _, lv := range p.LODs {
+				nextMesh = max(nextMesh, lv.MeshID+1)
+				if lv.Material != nil {
+					nextMat = max(nextMat, lv.MaterialID+1)
+				}
+			}
 		}
 	}
 	parts := make([]scenemodel.Part, len(card.Parts))

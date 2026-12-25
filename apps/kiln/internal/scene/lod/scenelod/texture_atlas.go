@@ -158,6 +158,11 @@ func RenumberAtlasParts(b *scenemodel.Built) (materials, drawCalls int) {
 				}
 				lods[li].MeshID = nextMesh
 				nextMesh++
+				lods[li].Extra = slices.Clone(lods[li].Extra)
+				for xi := range lods[li].Extra {
+					lods[li].Extra[xi].MeshID = nextMesh
+					nextMesh++
+				}
 			}
 		}
 	}

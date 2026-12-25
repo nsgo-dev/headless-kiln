@@ -1,6 +1,7 @@
 package clibakemaps
 
 import (
+	"bytes"
 	"fmt"
 	"maps"
 	"os"
@@ -17,9 +18,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/importsettings"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// usdCompositionInput is what export -usd-variants reads beside the scene: its .glb and .gltf models, by path from the scene's directory in document order, the .glb models whose MSFT_lod alternates it loads laid out beside their finest nodes, with their import sidecars, and what it reports.
+// usdCompositionInput is what export -usd-variants reads beside the scene: its .glb and .gltf models, by path from the scene's directory in document order, the .glb models it loads with the face decals under their MSFT_lod alternates laid out beside their finest nodes, with their import sidecars, and what it reports.
 type UsdCompositionInput struct {
 	path        string
 	sc          *sceneclothedit1.Scene
@@ -28,7 +30,7 @@ type UsdCompositionInput struct {
 	Diagnostics []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
 }
 
-// loadExportScene loads the scene export writes. With comp, a .glb model whose LOD chain is MSFT_lod alternates loads with its coarser levels as Part.LODs, as the lod variant set writes them.
+// loadExportScene loads the scene export writes. With comp, a .glb model with face decals under its MSFT_lod alternates loads with the decals' coarser levels as Part.LODs too, as the lod variant set writes them.
 func LoadExportScene(path string, comp *UsdCompositionInput) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
 	sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
 	if comp == nil || err != nil || diag.HasErrors(ds) || sc.Doc == nil {
@@ -57,8 +59,8 @@ func LoadExportScene(path string, comp *UsdCompositionInput) (*sceneclothedit1.S
 		if err != nil {
 			return nil, nil, err
 		}
-		unpacked, chains, err := scenelod.UnpackGLBLODs(data)
-		if err != nil || !chains.MSFT || len(chains.Bases) == 0 {
+		unpacked, chains, err := scenelod.UnpackLODDecals(data)
+		if err != nil || len(chains.Bases) == 0 || bytes.Equal(unpacked, data) {
 			continue
 		}
 		comp.unpacked[m] = unpacked
@@ -70,15 +72,14 @@ func LoadExportScene(path string, comp *UsdCompositionInput) (*sceneclothedit1.S
 			}
 		}
 	}
-	if len(comp.unpacked) == 0 {
-		return sc, ds, nil
+	if len(comp.unpacked) > 0 {
+		sc, ds, err = comp.loadWith(comp.unpacked)
+		if err != nil || diag.HasErrors(ds) {
+			return sc, ds, err
+		}
+		comp.sc = sc
 	}
-	sc, ds, err = comp.loadWith(comp.unpacked)
-	if err != nil || diag.HasErrors(ds) {
-		return sc, ds, err
-	}
-	comp.sc = sc
-	for _, obj := range scenelod.PackLODDrawables(sc.Built) {
+	for _, obj := range dropSplitLODs(sc.Built) {
 		comp.Diagnostics = append(comp.Diagnostics, diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeExportAttributeDropped,
@@ -90,6 +91,25 @@ func LoadExportScene(path string, comp *UsdCompositionInput) (*sceneclothedit1.S
 		})
 	}
 	return sc, ds, nil
+}
+
+// dropSplitLODs leaves the drawables of b whose coarser levels do not draw its parts one for one with their materials, which the lod variant set cannot write, their finest level alone, and returns their objects.
+func dropSplitLODs(b *scenemodel.Built) []string {
+	var dropped []string
+	for _, d := range b.Drawables {
+		if d == nil || !slices.ContainsFunc(d.Parts, func(p scenemodel.Part) bool {
+			return len(p.LODs) > 1 && slices.ContainsFunc(p.LODs[1:], func(lv scenemodel.PartLOD) bool {
+				return len(lv.Mesh.Positions) == 0 || lv.Material != nil || len(lv.Extra) > 0
+			})
+		}) {
+			continue
+		}
+		for pi := range d.Parts {
+			d.Parts[pi].LODs = nil
+		}
+		dropped = append(dropped, d.Object)
+	}
+	return dropped
 }
 
 // loadWith loads the scene again with files in place of the files of the same paths.
@@ -153,9 +173,7 @@ func (c *UsdCompositionInput) Variants() ([]scenecore.USDVariant, error) {
 		if err != nil {
 			return nil, fmt.Errorf("variant %q: %w", name, err)
 		}
-		if len(c.unpacked) > 0 {
-			scenelod.PackLODDrawables(vsc.Built)
-		}
+		dropSplitLODs(vsc.Built)
 		out = append(out, scenecore.USDVariant{Name: name, Built: vsc.Built})
 	}
 	return out, nil

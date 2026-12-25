@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -216,6 +217,44 @@ func TestLODGenBoneLOD(t *testing.T) {
 	}
 	if level2, _ := glbLevelSkins(t, filepath.Join(dirOut, "hand_LOD2.glb")); !slices.Equal(level2[0], []string{"lowerarm_l", "hand_l"}) {
 		t.Fatalf("hand_LOD2.glb skin %v, want lowerarm_l and hand_l", level2)
+	}
+}
+
+// TestLODGenBoneLODKeptByAtlasAndGLBOpt runs kiln atlas and glbopt on a chain whose coarsest level binds fewer joints, in both layouts, and checks that every level keeps its skin.
+func TestLODGenBoneLODKeptByAtlasAndGLBOpt(t *testing.T) {
+	dir := t.TempDir()
+	in, siblings, msft := filepath.Join(dir, "hand.glb"), filepath.Join(dir, "siblings.glb"), filepath.Join(dir, "msft.glb")
+	clitest2.WriteHandRigGLB(t, in, false)
+	if code, stdout, stderr := clitest1.RunCapture(t, "lodgen", in, "-ratios", "1,0.6,0.35", "-bone-lod", "2:fingers", "-o", siblings); code != clicore.ExitOK {
+		t.Fatalf("lodgen: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	want, g := glbLevelSkins(t, siblings)
+	if len(want) != 3 || len(want[2]) != 3 {
+		t.Fatalf("fixture skins by level %v, want 3 levels, the coarsest of 3 joints", want)
+	}
+	var finest string
+	for _, n := range g.Nodes {
+		if _, lv, ok := gltf.ParseLODNodeName(n.Name); ok && lv == 0 && n.Mesh >= 0 {
+			finest = n.Name
+		}
+	}
+	data, _, err := sceneface.WriteGLBMSFTLOD(clitest1.MustRead(t, siblings), []string{finest}, 3, []float32{0.4, 0.1, 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(msft, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, chain := range []string{siblings, msft} {
+		for _, args := range [][]string{{"atlas", chain, "-size", "64", "-mode", "remap"}, {"atlas", chain, "-size", "64", "-mode", "rebake"}, {"glbopt", chain}} {
+			out := filepath.Join(dir, "out.glb")
+			if code, stdout, stderr := clitest1.RunCapture(t, append(args, "-o", out)...); code != clicore.ExitOK {
+				t.Fatalf("%v: exit %d\n%s\n%s", args, code, stdout, stderr)
+			}
+			if got, _ := glbLevelSkins(t, out); !maps.EqualFunc(got, want, slices.Equal[[]string]) {
+				t.Errorf("%v: skins by level %v, want %v", args, got, want)
+			}
+		}
 	}
 }
 
