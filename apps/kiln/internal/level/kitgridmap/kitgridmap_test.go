@@ -49,9 +49,9 @@ func TestOrientationIsRotY(t *testing.T) {
 	}
 }
 
-// TestSplitEverySignedPermutation checks that each of the 48 axis-aligned rotations and mirrors splits into a distinct orientation and mirror that multiply back to it exactly.
+// TestSplitEverySignedPermutation checks that each of the 48 axis-aligned rotations and mirrors splits into a distinct grid map orientation whose matrix is exactly it, mirrored ones from world3d.GridOrientationMirrored up.
 func TestSplitEverySignedPermutation(t *testing.T) {
-	seen := map[[2]int]bool{}
+	seen := map[uint8]bool{}
 	for _, perm := range [][3]int{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}} {
 		for signs := range 8 {
 			m := math3d.Mat4Identity()
@@ -65,31 +65,26 @@ func TestSplitEverySignedPermutation(t *testing.T) {
 				}
 				m[c*4+perm[c]] = s
 			}
-			o, mirror, err := kitgridmap.Split(m)
+			o, err := kitgridmap.Split(m)
 			if err != nil {
 				t.Fatal(err)
 			}
-			back := world3d.GridOrientationMat4(o)
-			if mirror {
-				back = back.Mul(kitgridmap.MirrorX)
+			if back := world3d.GridOrientationMat4(o); back != m {
+				t.Errorf("%v split into %d: %v", m, o, back)
 			}
-			if back != m {
-				t.Errorf("%v split into %d, %v: %v", m, o, mirror, back)
+			if world3d.GridOrientationIsMirrored(o) != (m.Det() < 0) {
+				t.Errorf("%v split into %d, mirrored %v", m, o, world3d.GridOrientationIsMirrored(o))
 			}
-			k := [2]int{int(o), 0}
-			if mirror {
-				k[1] = 1
+			if seen[o] {
+				t.Errorf("%v: orientation %d twice", m, o)
 			}
-			if seen[k] {
-				t.Errorf("%v: orientation %d, mirror %v twice", m, o, mirror)
-			}
-			seen[k] = true
+			seen[o] = true
 		}
 	}
 	if len(seen) != 48 {
 		t.Fatalf("%d splits", len(seen))
 	}
-	if _, _, err := kitgridmap.Split(math3d.Scale(math3d.Vec3{X: 2, Y: 1, Z: 1})); err == nil {
+	if _, err := kitgridmap.Split(math3d.Scale(math3d.Vec3{X: 2, Y: 1, Z: 1})); err == nil {
 		t.Error("a scale split")
 	}
 }
@@ -264,7 +259,7 @@ func TestDocRejects(t *testing.T) {
 	for _, m := range []*kitgridmap.Map{
 		{CellSize: [3]float32{1, 1, 1}, Items: items, Cells: []kitgridmap.Cell{{Item: "b"}}},
 		{CellSize: [3]float32{1, 1, 1}, Items: items, Cells: []kitgridmap.Cell{{Item: "a"}, {Item: "a", Orientation: 1}}},
-		{CellSize: [3]float32{1, 1, 1}, Items: items, Cells: []kitgridmap.Cell{{Item: "a", Orientation: 24}}},
+		{CellSize: [3]float32{1, 1, 1}, Items: items, Cells: []kitgridmap.Cell{{Item: "a", Orientation: 48}}},
 		{CellSize: [3]float32{1, 1, 1}, Items: append(items, items...)},
 	} {
 		if _, err := m.Doc("lib.glb"); err == nil {

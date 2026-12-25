@@ -1,4 +1,4 @@
-// Package kitgridmap writes a level assembled from a modular kit as an NSGo Game grid map, as Godot's GridMap places the items of a MeshLibrary: a *.gridmap.yaml (world3d.GridMapDoc) of cells, and boxes over runs of identical cells, each naming a mesh library item at one of the 24 orientations; the mesh library, one .glb holding a node per item with the item's pieces baked into its mesh; and a scene placing the grid map through ObjectDoc.GridMap.
+// Package kitgridmap writes a level assembled from a modular kit as an NSGo Game grid map, as Godot's GridMap places the items of a MeshLibrary: a *.gridmap.yaml (world3d.GridMapDoc) of cells, and boxes over runs of identical cells, each naming a mesh library item at one of the 48 orientations, the 24 rotations and their mirror images; the mesh library, one .glb holding a top node per item whose child nodes place the item's pieces; and a scene placing the grid map through ObjectDoc.GridMap.
 package kitgridmap
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/world3d"
 )
 
-// Part is one model of a mesh library item: a model file on disk and its transform in the item's frame, which may mirror it.
+// Part is one model of a mesh library item: a model file on disk and its transform in the item's frame, which may mirror it but not shear it, since NSGo Game places it as a scene node.
 type Part struct {
 	File  string
 	Local math3d.Mat4
@@ -28,7 +28,7 @@ type Cell struct {
 	Orientation uint8
 }
 
-// Map is a grid map and the mesh library items it places. NSGo Game puts an item's origin at the centre of its cell, Origin + (At + 0.5) * CellSize, turned by world3d.GridOrientationMat4(Orientation).
+// Map is a grid map and the mesh library items it places. NSGo Game puts an item's origin at the centre of its cell, Origin + (At + 0.5) * CellSize, turned, and for an orientation from world3d.GridOrientationMirrored up mirrored, by world3d.GridOrientationMat4(Orientation).
 type Map struct {
 	Name     string
 	Origin   [3]float32
@@ -56,8 +56,8 @@ func (m *Map) Doc(meshLibrary string) (*world3d.GridMapDoc, error) {
 		if !ok {
 			return nil, fmt.Errorf("kitgridmap: cell %v places %q, which is no item of the mesh library", c.At, c.Item)
 		}
-		if c.Orientation >= world3d.GridOrientationCount {
-			return nil, fmt.Errorf("kitgridmap: cell %v: orientation %d is not below %d", c.At, c.Orientation, world3d.GridOrientationCount)
+		if c.Orientation >= world3d.GridOrientationCountWithMirrors {
+			return nil, fmt.Errorf("kitgridmap: cell %v: orientation %d is not below %d", c.At, c.Orientation, world3d.GridOrientationCountWithMirrors)
 		}
 		at := world3d.GridCoord{X: c.At[0], Y: c.At[1], Z: c.At[2]}
 		if prev, taken := g.Cell(at); taken {
@@ -108,25 +108,21 @@ func Orientation(rot int) (uint8, error) {
 	if rot%90 != 0 {
 		return 0, fmt.Errorf("kitgridmap: a grid map turns items by quarter turns, not by %d degrees", rot)
 	}
-	o, _, err := Split(RotY(rot))
-	return o, err
+	return Split(RotY(rot))
 }
 
-// Split writes the upper 3x3 of m, any of the 48 signed axis permutations, as a grid map orientation and whether the item must be mirrored along its own X first: m = GridOrientationMat4(orient) * MirrorX when mirror is set. A grid map's 24 orientations are proper rotations, so a mirror is baked into the item.
-func Split(m math3d.Mat4) (orient uint8, mirror bool, err error) {
+// Split is the grid map orientation whose matrix is the upper 3x3 of m, any of the 48 signed axis permutations: one of the 24 rotations, or from world3d.GridOrientationMirrored up the mirror image of one, which NSGo Game draws by negating the item's own X before turning it.
+func Split(m math3d.Mat4) (uint8, error) {
 	r := m
 	r[12], r[13], r[14] = 0, 0, 0
-	if r.Det() < 0 {
-		r, mirror = r.Mul(MirrorX), true
-	}
 	for _, v := range []float32{r[0], r[1], r[2], r[4], r[5], r[6], r[8], r[9], r[10]} {
 		if a := math.Abs(float64(v)); a > 1e-4 && math.Abs(a-1) > 1e-4 {
-			return 0, false, fmt.Errorf("kitgridmap: %v is no quarter-turn rotation", m)
+			return 0, fmt.Errorf("kitgridmap: %v is no quarter-turn rotation", m)
 		}
 	}
 	o, ok := world3d.FindGridOrientation(r)
 	if !ok {
-		return 0, false, fmt.Errorf("kitgridmap: %v is no grid map orientation", m)
+		return 0, fmt.Errorf("kitgridmap: %v is no grid map orientation", m)
 	}
-	return o, mirror, nil
+	return o, nil
 }

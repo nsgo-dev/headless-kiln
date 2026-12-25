@@ -3,6 +3,7 @@ package kitgridmaptest
 
 import (
 	"bytes"
+	"encoding/binary"
 	"math"
 	"os"
 	"path/filepath"
@@ -33,7 +34,7 @@ type Level struct {
 	GridMapNode string
 }
 
-// Check holds the grid map to the scene output: it round-trips through NSGo Game's ParseGridMap and EncodeGridMap; LoadGridMapFS resolves its mesh library and every item, each with geometry; its boxes and cells expand to exactly the cells of the Map; every piece the scene places stands at the same world transform within 1e-5 as one part of one item the scene model's grid map places; the scene model instances an item at each cell's transform: and both levels draw the same geometry, measured by moments of their world-space vertices, vertex normals and winding.
+// Check holds the grid map to the scene output: it round-trips through NSGo Game's ParseGridMap and EncodeGridMap; LoadGridMapFS resolves its mesh library and every item, each with geometry; the mesh library's binary chunk is no longer than the piece files' together, so each piece is written once however many items use it; its boxes and cells expand to exactly the cells of the Map; every piece the scene places stands at the same world transform within 1e-5 as one part of one item the scene model's grid map places; the scene model instances each part of an item where the item's nodes place it in each cell; and both levels draw the same geometry, measured by moments of their world-space vertices, vertex normals and winding.
 func Check(t testing.TB, l Level) {
 	t.Helper()
 	parsed, err := world3d.ParseGridMapWith(l.Data, l.GridMap)
@@ -57,6 +58,27 @@ func Check(t testing.TB, l Level) {
 			t.Fatalf("mesh library %s has no item %s with geometry", gdoc.MeshLibrary, it.Name)
 		}
 		items[it.Name] = it
+	}
+	lib, err := os.ReadFile(filepath.Join(l.Dir, filepath.FromSlash(gdoc.MeshLibrary)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]bool{}
+	pieceBytes := 0
+	for _, it := range l.Map.Items {
+		for _, p := range it.Parts {
+			if !files[p.File] {
+				files[p.File] = true
+				data, err := os.ReadFile(p.File)
+				if err != nil {
+					t.Fatal(err)
+				}
+				pieceBytes += binChunk(t, data)
+			}
+		}
+	}
+	if n := binChunk(t, lib); n > pieceBytes {
+		t.Fatalf("mesh library %s holds %d bytes of buffers, more than the %d of its %d piece files", gdoc.MeshLibrary, n, pieceBytes, len(files))
 	}
 
 	type cell struct {
@@ -95,11 +117,17 @@ func Check(t testing.TB, l Level) {
 		t.Fatalf("the scene model resolved %d items, want %d", built.Library.Len(), len(l.Map.Items))
 	}
 	var fromGrid []Placed
-	var cells []math3d.Mat4
+	var cells, instances []math3d.Mat4
 	built.EachCell(func(c world3d.GridCoord, gc world3d.GridCell) bool {
 		def, _ := built.Library.Get(gc.TileID)
 		x := node.WorldMatrix().Mul(built.CellTransform(c, gc.Orientation))
 		cells = append(cells, x)
+		if len(def.Parts) == 0 {
+			instances = append(instances, x)
+		}
+		for _, p := range def.Parts {
+			instances = append(instances, x.Mul(p.Transform))
+		}
 		for _, p := range items[def.Name].Parts {
 			abs, _ := filepath.Abs(p.File)
 			fromGrid = append(fromGrid, Placed{abs, x.Mul(p.Local)})
@@ -123,21 +151,21 @@ func Check(t testing.TB, l Level) {
 		}
 	}
 	inst := node.Children()
-	if len(inst) != len(cells) {
-		t.Fatalf("%d instances of %d cells", len(inst), len(cells))
+	if len(inst) != len(instances) {
+		t.Fatalf("%d instances of %d item parts in %d cells", len(inst), len(instances), len(cells))
 	}
-	taken := make([]bool, len(cells))
+	taken := make([]bool, len(instances))
 	for _, c := range inst {
 		w := c.WorldMatrix()
 		found := false
-		for i, x := range cells {
+		for i, x := range instances {
 			if !taken[i] && x.ApproxEqual(w, 1e-5) {
 				taken[i], found = true, true
 				break
 			}
 		}
 		if !found {
-			t.Fatalf("instance %s at %v stands at no cell's transform", c.Name, w)
+			t.Fatalf("instance %s at %v stands where no item part of any cell does", c.Name, w)
 		}
 	}
 	a, b := moments(l.SceneBuilt), moments(l.GridBuilt)
@@ -206,4 +234,17 @@ func moments(b *scenemodel.Built) []float64 {
 		}
 	}
 	return out
+}
+
+// binChunk is the length of the binary chunk of the .glb data, 0 when it has none.
+func binChunk(t testing.TB, data []byte) int {
+	t.Helper()
+	if len(data) < 20 || binary.LittleEndian.Uint32(data) != 0x46546C67 {
+		t.Fatal("not a .glb")
+	}
+	at := 20 + int(binary.LittleEndian.Uint32(data[12:]))
+	if at+8 > len(data) {
+		return 0
+	}
+	return int(binary.LittleEndian.Uint32(data[at:]))
 }

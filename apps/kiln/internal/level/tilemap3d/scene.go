@@ -29,7 +29,7 @@ type Options struct {
 	SceneDir string
 	// Name names the scene and prefixes the directory its models go in.
 	Name string
-	// GridMap places the kit pieces as one NSGo Game grid map, with its mesh library, in the models' directory instead of an object each.
+	// GridMap places the kit pieces as an NSGo Game grid map, with its mesh library, in the models' directory instead of an object each.
 	GridMap bool
 }
 
@@ -241,12 +241,12 @@ func Build(src *Source, f *mapspec.File, o Options) (*Result, error) {
 	}
 
 	if o.GridMap {
-		obj, files, gr, err := lv.kitGridMap(dir, o.Name)
+		gobjs, files, gr, err := lv.kitGridMap(dir, o.Name)
 		if err != nil {
 			return nil, err
 		}
-		if obj != nil {
-			objs = append(objs, *obj)
+		if gr != nil {
+			objs = append(objs, gobjs...)
 			res.Files = append(res.Files, files...)
 			rep.GridMap = gr
 		}

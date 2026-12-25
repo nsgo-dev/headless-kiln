@@ -40,7 +40,7 @@ func defineTilemap3d(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&mapping, "mapping", "", "the `file` (*.tilemap3d.yaml, see kiln spec tilemap3d) mapping layers, tiles and objects to 3D content (default <map>.tilemap3d.yaml beside the map)")
 	fs.StringVar(&out, "o", "", "output scene `file` (*.scene.yaml); its models and textures go in <name>_chunks/ beside it (required)")
 	fs.StringVar(&level, "level", "", "LDtk level `identifier` to build, overriding the mapping file's level (default the first)")
-	fs.StringVar(&format, "format", "scene", "the `format` kit pieces are placed in: scene (an object each) or gridmap (one NSGo Game grid map, <name>_chunks/kit.gridmap.yaml, of cells and boxes at the 24 orientations, naming the kit.meshlib.glb mesh library beside it)")
+	fs.StringVar(&format, "format", "scene", "the `format` kit pieces are placed in: scene (an object each) or gridmap (an NSGo Game grid map, <name>_chunks/kit.gridmap.yaml, of cells and boxes at the 48 orientations, mirrored ones included, naming the kit.meshlib.glb mesh library beside it)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
