@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
-// TestConvertBlendConstraintsMatchBlender imports the constraint fixture posed at its saved frame and checks every object's node and every bone's joint, but those of the IK chains kiln approximates, against the world and pose matrices Blender 5.2 gave at that frame, then checks the clips bake each parentless constrained object at every frame where Blender placed it.
+// TestConvertBlendConstraintsMatchBlender imports the constraint fixture posed at its saved frame and checks every object's node and every bone's joint against the world and pose matrices Blender 5.2 gave at that frame, those of the IK chains posed with uneven scales, which kiln approximates, within the tolerance formats/blendconstraint holds them to, then checks the clips bake each parentless constrained object at every frame where Blender placed it.
 func TestConvertBlendConstraintsMatchBlender(t *testing.T) {
 	const dir = "../../formats/blendconstraint/testdata/"
 	data, err := os.ReadFile(dir + "constraints_b52.blend")
@@ -59,9 +59,12 @@ func TestConvertBlendConstraintsMatchBlender(t *testing.T) {
 	checked := 0
 	for o, n := range bi.nodes {
 		g, ok := golden.Frames[frame][o.Name]
-		// IK is approximated, which formats/blendconstraint checks.
-		if !ok || strings.HasPrefix(o.Name, "bone_ik") {
+		if !ok {
 			continue
+		}
+		tol := 1e-4
+		if o.Armature != nil && strings.HasPrefix(o.Name, "bone_ik") {
+			tol = 0.2
 		}
 		checked++
 		if d := diff(world[n], g.World); d > 1e-4 {
@@ -72,7 +75,7 @@ func TestConvertBlendConstraintsMatchBlender(t *testing.T) {
 		}
 		inv, _ := world[n].Inverse()
 		for j, b := range o.Armature.Bones {
-			if d := diff(inv.Mul(world[bi.joints[o][j]]).Mul(axesInv), g.Pose[b.Name]); d > 1e-4 {
+			if d := diff(inv.Mul(world[bi.joints[o][j]]).Mul(axesInv), g.Pose[b.Name]); d > tol {
 				t.Errorf("%s:%s at frame %s differs from Blender by %g", o.Name, b.Name, frame, d)
 			}
 		}
