@@ -215,12 +215,12 @@ func BakeTintMasks(b *scenemodel.Built, opts TintMaskOptions) (TintMaskResult, e
 		return TintMaskResult{}, fmt.Errorf("tint tolerance must be positive, got %v", tol)
 	}
 	// The masks and the new base colour take the place of the base colour texture, so they lie over the coordinates it is read at.
-	sceneuvsets.ToFirst(b, nil)
+	left := sceneuvsets.ToFirst(b, nil)
 	parts, noUV := tintCollect(b, opts.Source)
 	if len(parts) == 0 {
 		return TintMaskResult{}, errors.New("the model has no visible parts with UVs to bake tint masks over")
 	}
-	res := TintMaskResult{Size: opts.Size}
+	res := TintMaskResult{Size: opts.Size, Diagnostics: sceneuvsets.Diagnostics("", left)}
 	if noUV > 0 {
 		res.Diagnostics = append(res.Diagnostics, diag.Diagnostic{
 			Severity: diag.Warning,
@@ -786,9 +786,9 @@ func ApplyTintPalette(base, mask *image.NRGBA, palette [4][3]float64) *image.NRG
 	return out
 }
 
-// ApplyTintTexture makes every visible part of b with UVs draw img, which already holds the alpha, as its base colour with a white factor, so a recoloured variant can be previewed.
-func ApplyTintTexture(b *scenemodel.Built, img *image.NRGBA, name string) {
-	sceneuvsets.ToFirst(b, nil)
+// ApplyTintTexture makes every visible part of b with UVs draw img, which already holds the alpha, as its base colour with a white factor, so a recoloured variant can be previewed. It returns the maps b cannot keep beside it.
+func ApplyTintTexture(b *scenemodel.Built, img *image.NRGBA, name string) []sceneuvsets.Left {
+	left := sceneuvsets.ToFirst(b, nil)
 	parts, _ := tintCollect(b, "")
 	tex := &scenemodel.Texture{Name: name, Image: img, Sampler: render3d.SamplerLinearRepeat()}
 	for _, tp := range parts {
@@ -796,4 +796,5 @@ func ApplyTintTexture(b *scenemodel.Built, img *image.NRGBA, name string) {
 		tp.p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
 		tp.p.VertexColors = nil
 	}
+	return left
 }

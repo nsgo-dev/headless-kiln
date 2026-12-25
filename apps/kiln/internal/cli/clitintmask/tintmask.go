@@ -383,7 +383,8 @@ func tintPreview(inPath string, recolored []*image.NRGBA) (*image.RGBA, error) {
 			return nil, err
 		}
 		if img != nil {
-			scenelighting.ApplyTintTexture(sc.Built, img, "tint_preview")
+			// The maps it leaves out are those BakeTintMasks named for the same model.
+			_ = scenelighting.ApplyTintTexture(sc.Built, img, "tint_preview")
 		}
 		wb, ok, _ := scenecore8.TargetBounds(sc.Built, "")
 		if !ok {

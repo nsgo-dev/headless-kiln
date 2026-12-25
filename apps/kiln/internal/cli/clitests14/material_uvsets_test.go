@@ -434,4 +434,34 @@ func TestMaterialUVSetsThatDoNotFit(t *testing.T) {
 			t.Errorf("%s: exit %d: %s", args, code, se.String())
 		}
 	}
+
+	// A turned and stretched base colour leaves the second set to one of the other two maps.
+	data, err := os.ReadFile(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	pbr := doc["materials"].([]any)[0].(map[string]any)["pbrMetallicRoughness"].(map[string]any)
+	pbr["baseColorTexture"].(map[string]any)["extensions"] = map[string]any{"KHR_texture_transform": map[string]any{"scale": []float64{2, 1}, "rotation": 0.5}}
+	pbr["metallicRoughnessTexture"].(map[string]any)["texCoord"] = 1
+	if data, err = json.Marshal(doc); err == nil {
+		err = os.WriteFile(in, data, 0o644)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range []string{
+		"tintmask IN -size 64 -r Skin -o OUT",
+		"decalstamp IN -texture OUT/in_tintbase.png -size 0.6 -tex-size 64 -pos 0,0,0.5 -dir 0,0,-1 -out-glb OUT/o.glb -o OUT/o.png",
+		"transfer -from IN -attrs uv -o OUT/o.glb IN",
+		"project IN -view front=OUT/in_tintbase.png -size 64 -fill texture -o OUT/o.glb",
+	} {
+		f := strings.Fields(strings.NewReplacer("IN", in, "OUT", dir).Replace(args))
+		if said := runUVSets(t, f...); !strings.Contains(said, `map of material "Skin", which is read at other texture coordinates`) {
+			t.Errorf("%s: does not name the map it leaves out: %s", args, said)
+		}
+	}
 }
