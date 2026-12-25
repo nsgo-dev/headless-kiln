@@ -80,7 +80,7 @@ type Options struct {
 	Grid Grid
 }
 
-// Build autotiles plan with ts. A blob, wang-edge or hex tileset paints one tile per plan cell, a wang-corner one a tile between every four plan cells, so its map is one tile narrower and shorter than the plan. A cell past the map's edge counts as the same terrain as the cell beside it, so terrain runs off the edge without a border. On a staggered or hexagonal map a plan cell is the map cell of the same column and row, and a cell's neighbours are those its sides and corners touch.
+// Build autotiles plan with ts. A blob, wang-edge or hex tileset paints one tile per plan cell, a wang-corner one a tile between every four plan cells, so its map is one tile narrower and shorter than the plan. A cell past the map's edge counts as the same terrain as the cell beside it, so terrain runs off the edge without a border; on a staggered map, where the cell beside one past the edge is not always the one looking at it, it counts as the terrain of the cell looking at it. On a staggered or hexagonal map a plan cell is the map cell of the same column and row, and a cell's neighbours are those its sides and corners touch.
 func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 	if len(o.Layers) == 0 {
 		return nil, fmt.Errorf("tilemap: no layers")
@@ -122,6 +122,10 @@ func Build(ts *Tileset, plan *Plan, o Options) (*Map, error) {
 			x, y := a, b
 			if !corner {
 				x, y = g.Cell(a, b)
+			}
+			if g.Orientation == Staggered && (x < 0 || y < 0 || x >= plan.Width || y >= plan.Height) {
+				// cellMask only looks past the edge from a cell of the terrain, as NSGo Game's edge mode extend does. The nearest plan cell may be another neighbour here, where on an orthogonal or isometric map it gives the same tiles.
+				return true
 			}
 			x, y = min(max(x, 0), plan.Width-1), min(max(y, 0), plan.Height-1)
 			return plan.Open[y*plan.Width+x] == open
