@@ -950,6 +950,158 @@ def pivot_ranges(x):
         add(turned("pivot_ranges_%d" % i, x + 0.3 * i, order), "PIVOT", target=t, rotation_range=r, offset=(0.2, 0, 0.1))
 
 
+# ---- paths of curves whose modifiers move their control points ----
+CASES = FIXTURES["deformed_paths_b52"] = []
+
+
+def still_curve(name, x, **kw):
+    """curve without its own animation, so only what its modifiers read moves its path."""
+    c = curve(name, x, **kw)
+    c.animation_data_clear()
+    c.location, c.rotation_euler = (x, 0.2, 0.1), (0.2, -0.1, 0.3)
+    return c
+
+
+def hook(c, indices, o, bone="", **props):
+    """Hooks the control points indices of c to o, or its bone, where it stands at the first frame."""
+    m = c.modifiers.new("Hook", "HOOK")
+    m.object, m.subtarget = o, bone
+    m.vertex_indices_set(indices)
+    bpy.context.scene.frame_set(FRAMES[0])
+    w = o.matrix_world @ o.pose.bones[bone].matrix if bone else o.matrix_world
+    m.matrix_inverse = (c.matrix_world.inverted() @ w).inverted()
+    for k, v in props.items():
+        setattr(m, k, v)
+    return m
+
+
+def hook_target(name, loc):
+    e = empty(name, loc=loc)
+    wobble(e, loc, (0.8, 0.9, 1.1))
+    wobble(e, (0.1, 0.2, 0.3), (0.5, 0.4, 0.6), "rotation_euler")
+    return e
+
+
+def followers(name, x, c, ik=True):
+    """Owners without animation of their own on the path of c: two Follow Path, a Clamp To and the bones of a Spline IK chain."""
+    for i, f in enumerate((0.35, 0.8)):
+        o = empty("%s_follow_%d" % (name, i), loc=(0.1, 0.2, 0.1), rot=(0.1, 0.25, -0.3), scale=(0.9, 1.1, 1.3))
+        add(o, "FOLLOW_PATH", target=c, use_fixed_location=True, offset_factor=f, use_curve_follow=True, use_curve_radius=i == 1)
+    o = empty(name + "_clamp", loc=(x + 1.4, 1, 0.1), rot=(0.1, 0.25, -0.3))
+    add(o, "CLAMP_TO", target=c)
+    if ik:
+        ao = armature(name + "_ik", x)
+        ao.animation_data_clear()
+        add(ao.pose.bones["tip"], "SPLINE_IK", target=c, chain_count=3)
+
+
+@case
+def path_hooks(x):
+    # A point's handles hooked to an empty, another point to a bone.
+    c = still_curve("path_hooks_c", x)
+    hook(c, [3, 4, 5], hook_target("path_hooks_t", (x + 1, 0.8, 0.6)), strength=0.8)
+    rig = armature("path_hooks_rig", x + 1)
+    hook(c, [10], rig, "mid", falloff_type="SMOOTH", falloff_radius=3)
+    followers("path_hooks", x, c)
+
+
+@case
+def path_own_rig(x):
+    # The usual Spline IK rig: the curve hangs from the armature and a control bone of the same armature moves it.
+    ao = armature("path_own_rig", x)
+    c = still_curve("path_own_rig_c", 0)
+    c.parent = ao
+    hook(c, [6, 7, 8], ao, "ctl")
+    add(ao.pose.bones["tip"], "SPLINE_IK", target=c, chain_count=3)
+
+
+@case
+def path_constrained_hook(x):
+    # The hook's own place comes from a constraint, and the curve is keyed as well.
+    t = hook_target("path_constrained_hook_t", (x + 1, 1.8, 0.4))
+    e = empty("path_constrained_hook_e", loc=(x, 0, 0))
+    add(e, "COPY_LOCATION", target=t, use_offset=True)
+    c = curve("path_constrained_hook_c", x, kind="NURBS")
+    hook(c, [2, 3], e)
+    followers("path_constrained_hook", x, c, ik=False)
+
+
+@case
+def path_lattice(x):
+    # A lattice on the spline, itself moved by a hook and by an armature's bone envelopes.
+    lt = bpy.data.lattices.new("path_lattice_l")
+    lt.points_u, lt.points_v, lt.points_w = 3, 3, 2
+    lo = bpy.data.objects.new("path_lattice_l", lt)
+    bpy.context.scene.collection.objects.link(lo)
+    lo.location, lo.scale = (x + 1, 1.5, 0.2), (4, 4, 3)
+    hook(lo, [2, 5], hook_target("path_lattice_t", (x + 2.5, 0.5, 0.3)))
+    rig = armature("path_lattice_rig", x)
+    m = lo.modifiers.new("Armature", "ARMATURE")
+    m.object, m.use_bone_envelopes = rig, True
+    for b in rig.data.bones:
+        b.envelope_distance = 1.5
+    c = still_curve("path_lattice_c", x, kind="POLY")
+    m = c.modifiers.new("Lattice", "LATTICE")
+    m.object, m.use_apply_on_spline = lo, True
+    followers("path_lattice", x, c, ik=False)
+
+
+@case
+def path_envelopes(x):
+    # An armature on the spline moves its points by its bones' envelopes, as a curve has no vertex groups.
+    rig = armature("path_envelopes_rig", x)
+    for i, b in enumerate(rig.data.bones):
+        b.envelope_distance, b.envelope_weight = 0.9 + 0.3 * i, 1 - 0.2 * i
+    c = still_curve("path_envelopes_c", x)
+    c.location.y = 1.2
+    m = c.modifiers.new("Armature", "ARMATURE")
+    m.object, m.use_bone_envelopes, m.use_apply_on_spline = rig, True, True
+    followers("path_envelopes", x, c, ik=False)
+
+
+@case
+def path_order(x):
+    # Which modifiers reach the path: a hook does after one that makes geometry, and then so do the deform modifiers before that one, but none after it; a hook after a Smooth modifier does not.
+    group = bpy.data.node_groups.new("path_order", "GeometryNodeTree")
+    group.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    group.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    group.links.new(group.nodes.new("NodeGroupInput").outputs[0], group.nodes.new("NodeGroupOutput").inputs[0])
+    for i, stack in enumerate(["array hook", "cast array cast+ hook", "smooth hook", "hook smooth hook", "array cast+", "cast+ cast", "nodes hook", "nodes cast+", "empty cast+", "hidden"]):
+        c = still_curve("path_order_c%d" % i, x, kind="POLY", dims="2D" if i == 0 else "3D")
+        t = hook_target("path_order_t%d" % i, (x + 2, 1.6, 0.4))
+        for kind in stack.split():
+            if kind in ("hook", "hidden"):
+                hook(c, [2, 3], t).show_viewport = kind == "hook"
+            elif kind.startswith("cast"):
+                m = c.modifiers.new("Cast", "CAST")
+                m.factor, m.use_apply_on_spline = 0.6, kind == "cast+"
+            else:
+                m = c.modifiers.new(kind, {"array": "ARRAY", "smooth": "SMOOTH", "nodes": "NODES", "empty": "NODES"}[kind])
+                if kind == "nodes":
+                    m.node_group = group
+        o = empty("path_order_%d" % i)
+        add(o, "FOLLOW_PATH", target=c, use_fixed_location=True, offset_factor=0.55)
+
+
+@case
+def path_wave(x):
+    c = still_curve("path_wave_c", x)
+    m = c.modifiers.new("Wave", "WAVE")
+    m.use_apply_on_spline, m.height, m.time_offset = True, 0.6, -20
+    followers("path_wave", x, c, ik=False)
+
+
+@case
+def path_parents(x):
+    # Children moved along the path of a hooked curve parent, some with the same track and up axes.
+    c = still_curve("path_parents_c", x)
+    c.data.use_path, c.data.use_path_follow, c.data.eval_time = True, True, 45
+    hook(c, [3, 4, 5], hook_target("path_parents_t", (x + 1, 0.8, 0.6)))
+    for i, (track, up) in enumerate([("POS_Y", "Z"), ("POS_X", "X"), ("NEG_Y", "Y"), ("POS_Z", "Z"), ("NEG_Z", "Z")]):
+        o = empty("path_parents_%d" % i, loc=(0.1, 0.2, 0.3), rot=(0.1, 0.25, -0.3))
+        o.parent, o.track_axis, o.up_axis = c, track, up
+
+
 def main():
     name = ARGS[1] if len(ARGS) > 1 else "constraints_b52"
     reset()

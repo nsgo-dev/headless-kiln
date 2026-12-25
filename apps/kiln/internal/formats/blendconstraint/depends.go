@@ -2,7 +2,7 @@ package blendconstraint
 
 import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 
-// Depends returns the objects constraint c reads, each with the bone of it when it reads one: its targets, the object of a custom space it uses, an IK constraint's pole target, and the camera and depth object of a tracking constraint.
+// Depends returns the objects constraint c reads, each with the bone of it when it reads one: its targets, the object of a custom space it uses, an IK constraint's pole target, the camera and depth object of a tracking constraint, and what the modifiers that move its target curve's control points read for one that follows the curve's path.
 func (s *Stacks) Depends(c *Constraint) []Target {
 	var out []Target
 	add := func(o *blend.Object, bone string) {
@@ -15,6 +15,9 @@ func (s *Stacks) Depends(c *Constraint) []Target {
 	}
 	if c.OwnSpace == spaceCustom || c.TarSpace == spaceCustom {
 		add(c.Custom, c.CustomBone)
+	}
+	if c.followsPath() {
+		out = append(out, s.PathReads(c.Targets[0].Object)...)
 	}
 	switch c.Kind {
 	case "ik":

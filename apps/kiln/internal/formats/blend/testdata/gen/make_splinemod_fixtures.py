@@ -1,4 +1,4 @@
-# Builds testdata/deform/splinemod_<suffix>.blend, curve and surface objects whose hooks, and deform modifiers set to Apply on Spline or placed before a hook, move their control points before Blender tessellates them: Bezier splines with free, automatic, vector and aligned handles, open and cyclic, NURBS and poly splines, a filled 2D shape and a NURBS surface, with Smooth before a hook, which moves the mesh; and splinemod_<suffix>.json, where Blender moves every vertex of each object's evaluated mesh, in the object's own space and vertex order.
+# Builds testdata/deform/splinemod_<suffix>.blend, curve and surface objects whose hooks, and deform modifiers set to Apply on Spline or placed before a hook, move their control points before Blender tessellates them: Bezier splines with free, automatic, vector and aligned handles, open and cyclic, NURBS and poly splines, a filled 2D shape and a NURBS surface, with Smooth before a hook, which moves the mesh, and Array before one, which does not keep it from the points; and splinemod_<suffix>.json, where Blender moves every vertex of each object's evaluated mesh, in the object's own space and vertex order.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_splinemod_fixtures.py -- <testdata dir>/deform <suffix>
 import bmesh
@@ -237,6 +237,14 @@ def build_on_spline():
     src = mover("WarpFrom", WAVE[1], (0, 0, 0))
     dst = mover("WarpTo", WAVE[1], (0.3, 0.2, 0.7))
     modifier(ob, "WARP", object_from=src, object_to=dst, falloff_radius=2.0)
+    # A hook after a modifier that makes geometry still moves the points, with the deform modifiers before that one; a deform modifier after it moves the mesh.
+    ob = obj("HookAfterArray", curve("HookAfterArray"))
+    bezier(ob.data, WAVE[:3])
+    modifier(ob, "CAST", on_spline=False, factor=0.4)
+    m = ob.modifiers.new("Array", "ARRAY")
+    m.count, m.relative_offset_displace = 2, (0, 1.2, 0)
+    modifier(ob, "CAST", factor=0.3)
+    hook(ob, [3, 4, 5], mover("HookArray", WAVE[1], (0.2, -0.3, 0.8), (0.3, 0.2, 0.4)))
 
 
 build_hooks()

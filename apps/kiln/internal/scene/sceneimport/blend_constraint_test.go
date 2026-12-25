@@ -14,12 +14,28 @@ import (
 
 // TestConvertBlendConstraintsMatchBlender imports the constraint fixture posed at its saved frame and checks every object's node and every bone's joint against the world and pose matrices Blender 5.2 gave at that frame, those of the IK chains posed with uneven scales, which kiln approximates, within the tolerance formats/blendconstraint holds them to, then checks the clips bake each parentless constrained object at every frame where Blender placed it.
 func TestConvertBlendConstraintsMatchBlender(t *testing.T) {
+	convertMatchesBlender(t, "constraints_b52", 50)
+}
+
+// TestConvertBlendDeformedPathsMatchBlender does the same with owners that follow the paths of curves whose modifiers move their control points, and checks that a clip that moves only what a hook reads moves them.
+func TestConvertBlendDeformedPathsMatchBlender(t *testing.T) {
+	baked := convertMatchesBlender(t, "deformed_paths_b52", 60)
+	for _, name := range []string{"path_hooks_follow_0", "path_hooks_clamp", "path_constrained_hook_follow_1", "path_lattice_clamp", "path_envelopes_follow_0", "path_order_0"} {
+		if !baked[name] {
+			t.Errorf("no clip bakes %s, whose path an animated object moves", name)
+		}
+	}
+}
+
+// convertMatchesBlender checks the import of fixture, which has at least least objects, as TestConvertBlendConstraintsMatchBlender says, and returns the names of the parentless constrained objects the clips bake.
+func convertMatchesBlender(t *testing.T, fixture string, least int) map[string]bool {
+	t.Helper()
 	const dir = "../../formats/blendconstraint/testdata/"
-	data, err := os.ReadFile(dir + "constraints_b52.blend")
+	data, err := os.ReadFile(dir + fixture + ".blend")
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(dir + "constraints_b52.json")
+	raw, err := os.ReadFile(dir + fixture + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,10 +96,10 @@ func TestConvertBlendConstraintsMatchBlender(t *testing.T) {
 			}
 		}
 	}
-	if checked < 50 {
+	if checked < least {
 		t.Fatalf("only %d objects checked", checked)
 	}
-	baked := 0
+	baked := map[string]bool{}
 	for _, c := range bi.ix.clips {
 		for _, ch := range c.channels {
 			var name string
@@ -95,7 +111,7 @@ func TestConvertBlendConstraintsMatchBlender(t *testing.T) {
 			if name == "" {
 				continue
 			}
-			baked++
+			baked[name] = true
 			for k, m := range ch.matrices {
 				f := strconv.Itoa(int(math.Round(c.times[k] * bi.sc.FPS)))
 				if d := diff(m, golden.Frames[f][name].World); d > 1e-4 {
@@ -104,9 +120,10 @@ func TestConvertBlendConstraintsMatchBlender(t *testing.T) {
 			}
 		}
 	}
-	if baked == 0 {
+	if len(baked) == 0 {
 		t.Error("no clip bakes a constrained object")
 	}
+	return baked
 }
 
 // TestBlendBoneReportsNameTheArmature checks that the import's reports name a bone with its armature, armature:bone, since the constraint fixture's armatures repeat the same bone names.

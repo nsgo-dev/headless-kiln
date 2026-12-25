@@ -24,11 +24,17 @@ type solver struct {
 	busy   map[*blend.Object]bool
 	bbusy  map[ref]bool
 	frames map[*blend.Object]bool
+	// paths holds the paths of the curve objects whose modifiers move their control points, which can differ from one state to the next; Stacks.paths holds the others'.
+	paths map[*blend.Object]*curvePath
+}
+
+func newSolver(s *Stacks, st *blend.State) *solver {
+	return &solver{s: s, st: st, frame: st.Frame, pose: &Pose{World: map[*blend.Object]blend.Mat4{}, Bones: map[*blend.Object]map[string]blend.Mat4{}}, busy: map[*blend.Object]bool{}, bbusy: map[ref]bool{}, frames: map[*blend.Object]bool{}, paths: map[*blend.Object]*curvePath{}}
 }
 
 // Solve evaluates the scene at the state st, its animation and drivers already set: every object's world matrix through its parents, and every pose bone's matrix through its parent bones, each with its constraints applied in stack order where Blender applies them, after its parent's and its targets'.
 func (s *Stacks) Solve(st *blend.State) *Pose {
-	sv := &solver{s: s, st: st, frame: st.Frame, pose: &Pose{World: map[*blend.Object]blend.Mat4{}, Bones: map[*blend.Object]map[string]blend.Mat4{}}, busy: map[*blend.Object]bool{}, bbusy: map[ref]bool{}, frames: map[*blend.Object]bool{}}
+	sv := newSolver(s, st)
 	for _, o := range s.sc.Objects {
 		sv.world(o)
 		if o.Armature != nil {

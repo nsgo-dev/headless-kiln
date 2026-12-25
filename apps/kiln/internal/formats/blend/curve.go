@@ -86,33 +86,72 @@ func curveMesh(data Value, cm *blendcurve.Mesh, mats []*Material) *Mesh {
 // modifierOnSpline is the modifier mode bit of Apply on Spline (ModifierData.mode).
 const modifierOnSpline = 64
 
-// splineKinds are the deform modifiers Blender runs on a curve or surface object's control points when they come before a hook or a modifier set to Apply on Spline, as observed by comparing its meshes with the setting on and off: Smooth, for one, moves the mesh whatever its setting.
+// splineKinds are the deform modifiers Blender runs on a curve or surface object's control points where PointModifiers says, as observed by comparing its meshes with the setting on and off: Smooth, for one, moves the mesh whatever its setting.
 var splineKinds = map[string]bool{"hook": true, "cast": true, "simpledeform": true, "wave": true, "warp": true, "lattice": true, "curve": true, "shrinkwrap": true, "meshdeform": true, "armature": true}
 
-// SplineModifiers runs the modifiers that Blender runs on a curve or surface object's control points rather than on its mesh, and returns the mesh made from the moved points with the modifiers left to run on it, in their order. Those are the deform modifiers (splineKinds) on in the viewport up to the last hook or the last that is set to Apply on Spline, before the first other modifier on in the viewport: a hook after a Smooth modifier, for one, moves the mesh's vertices of its indices instead; each is given, through eval, a copy of o whose mesh holds the points and no faces (a Bezier point as its left handle, itself and its right handle, in spline order, as a hook's indices count them) and returns them moved. The automatic and vector handles are placed again from the moved points before the curve is tessellated. An object of another type, or one with no such modifier, returns its mesh and all its modifiers.
-func (o *Object) SplineModifiers(eval func(o *Object, m *Mesh, md Modifier) *Mesh) (*Mesh, []Modifier, error) {
-	data := o.Value.Get("data")
-	if (o.Type != "curve" && o.Type != "surface") || o.Mesh == nil || !data.Valid() {
-		return o.Mesh, o.Modifiers, nil
+// PointModifiers splits a curve or surface object's modifiers into those Blender runs on its control points, before it tessellates them, and the rest, which run on the mesh, each in their order. Every hook on in the viewport moves the points, whatever comes before it but a Smooth modifier, after which nothing does: a hook there moves the mesh's vertices of its indices instead. The other deform modifiers (splineKinds) move the points when they are on in the viewport, come before the first modifier that makes geometry, such as Array, and come before a hook or one of them, itself included, that is set to Apply on Spline. An object of another type has none.
+func (o *Object) PointModifiers() (points, rest []Modifier) {
+	if o.Type != "curve" && o.Type != "surface" {
+		return nil, o.Modifiers
 	}
-	last := -1
+	// last is the last modifier that has those before it move the points; made the first that makes geometry.
+	last, made := -1, len(o.Modifiers)
 	for i, md := range o.Modifiers {
-		if !md.Viewport {
+		if !md.Viewport || (md.Kind == "nodes" && md.Value.Ptr("node_group") == 0) {
 			continue
 		}
-		if !splineKinds[md.Kind] {
+		if md.Kind == "smooth" {
 			break
 		}
-		if md.Kind == "hook" || md.OnSpline {
+		switch {
+		case !splineKinds[md.Kind]:
+			made = min(made, i)
+		case md.Kind == "hook", md.OnSpline && made > i:
 			last = i
 		}
 	}
-	if last < 0 {
+	for i, md := range o.Modifiers {
+		if i <= last && md.Viewport && splineKinds[md.Kind] && (i < made || md.Kind == "hook") {
+			points = append(points, md)
+		} else {
+			rest = append(rest, md)
+		}
+	}
+	return points, rest
+}
+
+// SplineModifiers runs the modifiers that Blender runs on a curve or surface object's control points rather than on its mesh (PointModifiers), and returns the mesh made from the moved points with the modifiers left to run on it, in their order. An object of another type, or one with no such modifier, returns its mesh and all its modifiers.
+func (o *Object) SplineModifiers(eval PointEval) (*Mesh, []Modifier, error) {
+	data := o.Value.Get("data")
+	points, rest := o.PointModifiers()
+	if o.Mesh == nil || !data.Valid() || len(points) == 0 {
 		return o.Mesh, o.Modifiers, nil
 	}
 	r := &reader{f: o.Value.f, sc: &Scene{}, seen: map[string]bool{}}
+	splines, err := o.movedSplines(r, points, eval)
+	if err != nil {
+		return nil, nil, err
+	}
+	var cm *blendcurve.Mesh
+	if o.Type == "surface" {
+		cm = blendcurve.SurfaceMesh(splines)
+	} else if cm, err = r.curve(o, data, splines).Mesh(); err != nil {
+		return nil, nil, fmt.Errorf("the 2D fill of the moved curve could not be triangulated: %w", err)
+	}
+	return curveMesh(data, cm, o.Mesh.Materials), rest, nil
+}
+
+// PointEval evaluates a modifier on a curve or surface object's control points: it is given a copy of the object whose mesh holds the points and no faces (a Bezier point as its left handle, itself and its right handle, in spline order, as a hook's indices count them), those points as the modifiers before it moved them and the modifier, and returns them moved.
+type PointEval func(o *Object, m *Mesh, md Modifier) *Mesh
+
+// movedSplines reads o's splines and runs the modifiers points on their control points through eval. The automatic and vector handles are placed again from the moved points.
+func (o *Object) movedSplines(r *reader, points []Modifier, eval PointEval) ([]blendcurve.Spline, error) {
+	data := o.Value.Get("data")
 	splines := r.splines(data)
-	pts := &Mesh{Name: o.Mesh.Name, Value: o.Mesh.Value}
+	if len(points) == 0 {
+		return splines, nil
+	}
+	pts := &Mesh{Name: data.IDName(), Value: data}
 	for _, s := range splines {
 		for _, p := range s.Points {
 			if s.Type == blendcurve.Bezier {
@@ -124,16 +163,11 @@ func (o *Object) SplineModifiers(eval func(o *Object, m *Mesh, md Modifier) *Mes
 	}
 	on := *o
 	on.Mesh = pts
-	var rest []Modifier
 	m := pts
-	for i, md := range o.Modifiers {
-		if i > last || !md.Viewport {
-			rest = append(rest, md)
-			continue
-		}
+	for _, md := range points {
 		out := eval(&on, m, md)
 		if len(out.Positions) != len(pts.Positions) {
-			return nil, nil, fmt.Errorf("the %s modifier %q changed the number of control points", md.Kind, md.Name)
+			return nil, fmt.Errorf("the %s modifier %q changed the number of control points", md.Kind, md.Name)
 		}
 		m = out
 	}
@@ -152,16 +186,7 @@ func (o *Object) SplineModifiers(eval func(o *Object, m *Mesh, md Modifier) *Mes
 		}
 		s.Recalculate()
 	}
-	var cm *blendcurve.Mesh
-	if o.Type == "surface" {
-		cm = blendcurve.SurfaceMesh(splines)
-	} else {
-		var err error
-		if cm, err = r.curve(o, data, splines).Mesh(); err != nil {
-			return nil, nil, fmt.Errorf("the 2D fill of the moved curve could not be triangulated: %w", err)
-		}
-	}
-	return curveMesh(data, cm, o.Mesh.Materials), rest, nil
+	return splines, nil
 }
 
 func vec32(v blendcurve.Vec3) [3]float32 {
@@ -179,6 +204,21 @@ func (o *Object) Curve() *blendcurve.Curve {
 	}
 	r := &reader{f: o.Value.f, sc: &Scene{}, seen: map[string]bool{}}
 	return r.curve(o, data, r.splines(data))
+}
+
+// DeformedCurve is Curve with its control points where the object's modifiers move them before Blender tessellates the curve (PointModifiers), each run through eval, as what follows the curve in Blender follows it.
+func (o *Object) DeformedCurve(eval PointEval) (*blendcurve.Curve, error) {
+	data := o.Value.Get("data")
+	if o.Type != "curve" || !data.Valid() {
+		return nil, nil
+	}
+	points, _ := o.PointModifiers()
+	r := &reader{f: o.Value.f, sc: &Scene{}, seen: map[string]bool{}}
+	splines, err := o.movedSplines(r, points, eval)
+	if err != nil {
+		return nil, err
+	}
+	return r.curve(o, data, splines), nil
 }
 
 // splines reads a curve's splines: their control points, Bezier handles, NURBS orders, knot modes and weights, resolutions, smooth shading and material slots. Read as Blender renders it (Scene.Render), a curve's render resolution in U or V, unless 0, replaces every spline's own.

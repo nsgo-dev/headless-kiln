@@ -31,7 +31,7 @@ func splineIK(x *solveCtx) (blend.Mat4, bool) {
 	o, b := x.owner.o, x.owner.b
 	d := x.c.Data
 	co := x.c.Targets[0].Object
-	p := x.sv.s.pathOf(co)
+	p := x.sv.pathOf(co)
 	n := int(d.Int("chainlen"))
 	if b == nil || p == nil || p.length == 0 || n <= 0 {
 		return x.own, false
@@ -170,7 +170,7 @@ func splineIK(x *solveCtx) (blend.Mat4, bool) {
 	return x.toOwn(aw.Mul(poses[len(chain)-1])), true
 }
 
-// splineWarnings reports the Spline IK settings kiln approximates: Even Divisions on a chain that does not fit the curve, and a chain longer than its curve, whose bones past the curve's end Blender lays otherwise.
+// splineWarnings reports the Spline IK settings kiln approximates: Even Divisions on a chain that does not fit the curve, and a chain longer than its curve, whose bones past the curve's end Blender lays otherwise, the curve taken as the file saved it.
 func (s *Stacks) splineWarnings(o *blend.Object, bone, owner string, c *Constraint) {
 	d := c.Data
 	if d.Int("yScaleMode") == yScaleFit {
