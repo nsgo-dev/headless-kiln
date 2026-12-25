@@ -59,6 +59,93 @@ func (m *Mesh) faceNormal(f int) [3]float64 {
 	return n
 }
 
+// Shading normals are computed in single precision the way Blender 5.2's are, as its Python API shows them bit for bit: a face's normal by Newell's method, summed from the edge that closes the face and scaled by the reciprocal of its length; a corner's weight the arccosine of the dot product of its two edges, each divided by its length; a vertex or fan the weighted sum of its faces' normals in face order, divided by its length. The welded vertices of an export round normals to four decimals, so a normal one rounding step away from Blender's splits or joins vertices Blender does not. Every product is converted to float32 so that Go does not fuse it into a multiply-add, which would round differently on arm64.
+
+type vec3f = [3]float32
+
+func sub32(a, b vec3f) vec3f { return vec3f{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
+
+func dot32(a, b vec3f) float32 {
+	return float32(a[0]*b[0]) + float32(a[1]*b[1]) + float32(a[2]*b[2])
+}
+
+func len32(a vec3f) float32 { return float32(math.Sqrt(float64(dot32(a, a)))) }
+
+// unit32 divides a by its length, returning zero for a vector too short to have a direction.
+func unit32(a vec3f) vec3f {
+	if dot32(a, a) <= 1e-35 {
+		return vec3f{}
+	}
+	l := len32(a)
+	return vec3f{a[0] / l, a[1] / l, a[2] / l}
+}
+
+func (m *Mesh) pos32(v int32) vec3f { return m.Positions[v] }
+
+// shadingFaceNormal is face f's normal as Blender shades with it, +Z for a face with no area.
+func (m *Mesh) shadingFaceNormal(f int) vec3f {
+	a, b := m.Face(f)
+	var n vec3f
+	for c := a; c < b; c++ {
+		d := c - 1
+		if c == a {
+			d = b - 1
+		}
+		p, q := m.pos32(m.CornerVerts[d]), m.pos32(m.CornerVerts[c])
+		n[0] += float32((p[1] - q[1]) * (p[2] + q[2]))
+		n[1] += float32((p[2] - q[2]) * (p[0] + q[0]))
+		n[2] += float32((p[0] - q[0]) * (p[1] + q[1]))
+	}
+	if dot32(n, n) <= 1e-35 {
+		return vec3f{0, 0, 1}
+	}
+	inv := 1 / len32(n)
+	return vec3f{float32(n[0] * inv), float32(n[1] * inv), float32(n[2] * inv)}
+}
+
+func (m *Mesh) shadingFaceNormals() []vec3f {
+	out := make([]vec3f, m.Faces())
+	for f := range out {
+		out[f] = m.shadingFaceNormal(f)
+	}
+	return out
+}
+
+// shadingWeight is the weight face c's corner gives its face's normal: the angle between its edges, a right angle where either edge has no length.
+func (m *Mesh) shadingWeight(t *corners, c int32) float32 {
+	p := m.pos32(m.CornerVerts[c])
+	a := unit32(sub32(m.pos32(m.CornerVerts[t.prev[c]]), p))
+	b := unit32(sub32(m.pos32(m.CornerVerts[t.next[c]]), p))
+	return fastAcos(dot32(a, b))
+}
+
+// fastAcos is OpenImageIO's fast_acos (BSD-3-Clause, Copyright Contributors to the OpenImageIO project, src/include/OpenImageIO/fmath.h), within 4.6e-5 of the arccosine, which is the weight Blender's normals show, to the last bit, rather than the exact angle.
+func fastAcos(x float32) float32 {
+	a := float32(math.Abs(float64(x)))
+	m := float32(1)
+	if a < 1 {
+		// Flushes values too small to matter, as the original does.
+		m = 1 - (1 - a)
+	}
+	p := float32(m * -0.02164095)
+	p = float32(m * (0.077980478 + p))
+	p = float32(m * (-0.213300989 + p))
+	b := float32(float32(math.Sqrt(float64(1-m))) * (1.5707963267 + p))
+	if x < 0 {
+		return float32(math.Pi) - b
+	}
+	return b
+}
+
+// addWeighted adds n weighted by w to s.
+func addWeighted(s *vec3f, n vec3f, w float32) {
+	s[0] += float32(n[0] * w)
+	s[1] += float32(n[1] * w)
+	s[2] += float32(n[2] * w)
+}
+
+func f64of32(a vec3f) [3]float64 { return [3]float64{float64(a[0]), float64(a[1]), float64(a[2])} }
+
 // FaceNormals returns every face's unit normal.
 func (m *Mesh) FaceNormals() [][3]float32 {
 	fn := m.faceNormals()
@@ -152,10 +239,26 @@ func (m *Mesh) vertexNormals() [][3]float64 {
 	return sum
 }
 
+// shadingVertexNormals is vertexNormals in single precision as Blender shades with it, which the vertices it welds depend on; the modifiers keep vertexNormals.
+func (m *Mesh) shadingVertexNormals() [][3]float64 {
+	t := m.corners()
+	fn := m.shadingFaceNormals()
+	sum := make([]vec3f, len(m.Positions))
+	for c, v := range m.CornerVerts {
+		addWeighted(&sum[v], fn[t.face[c]], m.shadingWeight(t, int32(c)))
+	}
+	out := make([][3]float64, len(sum))
+	for v, s := range sum {
+		out[v] = f64of32(unit32(s))
+	}
+	return out
+}
+
 // fans groups the corners of a mesh into the fans shading treats as one surface.
 type fans struct {
-	t  *corners
-	fn [][3]float64
+	t *corners
+	// fn is each face's shading normal.
+	fn []vec3f
 	// root is each corner's fan, the union-find parent chain ending at the fan's representative.
 	root []int32
 	// joins says whether shading continues across each edge.
@@ -174,7 +277,7 @@ func (fs *fans) find(c int32) int32 {
 // newFans splits the corners into fans: sharp says whether sharp edges and flat faces split them, and autoSmooth, when positive, is the angle (radians) between faces past which an edge splits them.
 func (m *Mesh) newFans(sharp bool, autoSmooth float64) *fans {
 	t := m.corners()
-	fs := &fans{t: t, fn: m.faceNormals(), root: make([]int32, len(m.CornerVerts)), joins: make(map[[2]int32]bool, len(t.edges)), flat: make([]bool, m.Faces())}
+	fs := &fans{t: t, fn: m.shadingFaceNormals(), root: make([]int32, len(m.CornerVerts)), joins: make(map[[2]int32]bool, len(t.edges)), flat: make([]bool, m.Faces())}
 	for c := range fs.root {
 		fs.root[c] = int32(c)
 	}
@@ -202,7 +305,7 @@ func (m *Mesh) newFans(sharp bool, autoSmooth float64) *fans {
 		if sharp && (marked[k] || fs.flat[f1] || fs.flat[f2]) {
 			continue
 		}
-		if autoSmooth > 0 && angle3(fs.fn[f1], fs.fn[f2]) > autoSmooth {
+		if autoSmooth > 0 && angle3(f64of32(fs.fn[f1]), f64of32(fs.fn[f2])) > autoSmooth {
 			continue
 		}
 		fs.joins[k] = true
@@ -263,14 +366,14 @@ func (m *Mesh) splitsShading() bool {
 
 // vertexShading shades a flat face's corners with the face's normal and every other corner with its vertex's, as Blender does for a mesh from before 4.1 without auto smooth and for a later mesh with nothing that splits its shading.
 func (m *Mesh) vertexShading() [][3]float64 {
-	vn := m.vertexNormals()
+	vn := m.shadingVertexNormals()
 	out := make([][3]float64, len(m.CornerVerts))
 	for f := range m.Faces() {
 		a, b := m.Face(f)
 		flat := m.SharpFaces != nil && m.SharpFaces[f]
 		var n [3]float64
 		if flat {
-			n = m.faceNormal(f)
+			n = f64of32(m.shadingFaceNormal(f))
 		}
 		for c := a; c < b; c++ {
 			if flat {
@@ -286,23 +389,18 @@ func (m *Mesh) vertexShading() [][3]float64 {
 // fanNormals shades each corner with its fan's normal, or its face's for a flat face, then applies the custom normals stored in fan space, a flat face's included.
 func (m *Mesh) fanNormals(fs *fans) [][3]float64 {
 	t := fs.t
-	sum := make([][3]float64, len(m.CornerVerts))
+	sum := make([]vec3f, len(m.CornerVerts))
 	for c := range m.CornerVerts {
-		r := fs.find(int32(c))
-		sum[r] = add3(sum[r], scale3(fs.fn[t.face[c]], m.cornerAngle(t, int32(c))))
+		addWeighted(&sum[fs.find(int32(c))], fs.fn[t.face[c]], m.shadingWeight(t, int32(c)))
 	}
 	out := make([][3]float64, len(m.CornerVerts))
 	for c := range m.CornerVerts {
 		f := t.face[c]
-		if fs.flat[f] {
-			out[c] = fs.fn[f]
-			continue
-		}
-		n := norm3(sum[fs.find(int32(c))])
-		if n == ([3]float64{}) {
+		n := unit32(sum[fs.find(int32(c))])
+		if fs.flat[f] || n == (vec3f{}) {
 			n = fs.fn[f]
 		}
-		out[c] = n
+		out[c] = f64of32(n)
 	}
 	if len(m.CustomNormalData) == len(m.CornerVerts) {
 		m.decodeCustomNormals(fs, out)
@@ -404,8 +502,9 @@ func (m *Mesh) fanSpace(fs *fans, fan []int32, closed bool, pole [3]float64) fan
 		edges = edges[:len(edges)-1]
 	}
 	sp := fanSpace{pole: pole, span: 2 * math.Pi}
+	// Blender measures the polar angle and the span with the same arccosine as its corner weights (fastAcos), which the normals it decodes show.
 	for _, e := range edges {
-		sp.polar += angle3(pole, e)
+		sp.polar += fastAngle(pole, e)
 	}
 	sp.polar /= float64(len(edges))
 	sp.x = norm3(sub3(first, scale3(pole, dot3(first, pole))))
@@ -414,12 +513,17 @@ func (m *Mesh) fanSpace(fs *fans, fan []int32, closed bool, pole [3]float64) fan
 	if !closed && m.CornerVerts[t.next[fan[0]]] != m.CornerVerts[t.prev[fan[len(fan)-1]]] {
 		// The span is the angle from the first edge to the last about the pole, a right angle when the last edge has no length.
 		l := norm3(sub3(last, scale3(pole, dot3(last, pole))))
-		sp.span = angle3(sp.x, l)
+		sp.span = fastAngle(sp.x, l)
 		if dot3(l, sp.y) < 0 {
 			sp.span = 2*math.Pi - sp.span
 		}
 	}
 	return sp
+}
+
+// fastAngle is the angle between unit vectors a and b by fastAcos, their dot product taken in single precision as Blender takes it, so that a normal on the pole stores as on it.
+func fastAngle(a, b [3]float64) float64 {
+	return float64(fastAcos(dot32(vec3f{float32(a[0]), float32(a[1]), float32(a[2])}, vec3f{float32(b[0]), float32(b[1]), float32(b[2])})))
 }
 
 // decode turns a stored pair into a normal. In a space whose first edge has no length, and so no azimuth, Blender's normal is the pole scaled by the cosine of the polar angle, shorter than a unit normal, which decode returns too.
@@ -446,14 +550,15 @@ func (sp fanSpace) decode(d [2]int16) [3]float64 {
 // encode turns direction n into the pair stored for it, a 16-bit fraction of the fan's polar angle and of the turn about the pole, an azimuth within about 0.014 radians (a cosine within 1e-4) of the first edge's taken as on it and one just past the last edge's, by no more than rounding, on that. The polar angle is the arccosine of n's component along the pole, so a vector shorter than unit length, such as a mean of unit normals, stores further from the pole than its direction.
 func (sp fanSpace) encode(n [3]float64) [2]int16 {
 	quantize := func(x float64) int16 { return int16(math.Round(max(-1, min(1, x)) * 32767)) }
-	theta := angle3(sp.pole, n)
-	l := sub3(n, scale3(sp.pole, dot3(n, sp.pole)))
-	phi := math.Atan2(dot3(l, sp.y), dot3(l, sp.x))
-	if math.Cos(phi) >= 1-1e-4 {
-		phi = 0
-	}
-	if phi < 0 {
-		phi += 2 * math.Pi
+	// Blender measures both angles with fastAcos, as the pairs it stores show.
+	theta := fastAngle(sp.pole, n)
+	l := norm3(sub3(n, scale3(sp.pole, dot3(n, sp.pole))))
+	phi := 0.0
+	if c := dot3(l, sp.x); l != ([3]float64{}) && c < 1-1e-4 {
+		phi = float64(fastAcos(float32(c)))
+		if dot3(l, sp.y) < 0 {
+			phi = 2*math.Pi - phi
+		}
 	}
 	// The span of an open fan is an arccosine, good only to about 3e-8 radians near a half turn, so an azimuth less than spanSlack past it is on the last edge, as Blender stores a normal along the last edge of a fan whose two sides are opposite. Without it, the sign of a rounding error decides between the two ends of the turn, and arm64's fused multiply-adds round it the other way from amd64.
 	if phi > sp.span && phi-sp.span < spanSlack {
