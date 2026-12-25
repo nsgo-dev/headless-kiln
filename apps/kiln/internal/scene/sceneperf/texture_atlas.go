@@ -250,7 +250,7 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions)
 		for li := range p.LODs {
 			lv := &p.LODs[li]
 			slot := e.slot
-			if li > 0 && lv.Material != nil {
+			if li > 0 && lv.Material != nil && len(lv.Mesh.Positions) > 0 {
 				slot = slotOf(lv.Material, lv.MaterialID)
 			}
 			if err := remap(&lv.Mesh, slot); err != nil {
