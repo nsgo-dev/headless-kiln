@@ -9,7 +9,6 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/vehicle3d"
 )
 
-
 // GhostOptions shape the vehicle3d ghost lap Ghost writes.
 type GhostOptions struct {
 	// Name labels the ghost.

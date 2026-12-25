@@ -177,6 +177,7 @@ The CLI and library live in `apps/kiln`, and the desktop viewer in `apps/preview
 
 ```sh
 cd apps/kiln
+gofmt -l .
 go vet ./...
 go test ./...
 ```

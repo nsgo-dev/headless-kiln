@@ -30,8 +30,8 @@ const (
 // audiobakeGridFlags are the flags of the beat grid audiobake fits for -beatmap, -notes and -click.
 type audiobakeGridFlags struct {
 	out, format, notes, chart, quantize, click string
-	tempoChanges                        bool
-	minBPM, maxBPM, noteStrength        float64
+	tempoChanges                               bool
+	minBPM, maxBPM, noteStrength               float64
 }
 
 func (f *audiobakeGridFlags) define(fs *flag.FlagSet) {

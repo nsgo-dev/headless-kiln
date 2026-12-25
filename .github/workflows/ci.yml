@@ -35,6 +35,9 @@ jobs:
         with:
           go-version-file: apps/kiln/go.mod
           cache: false
+      - name: Format
+        working-directory: apps
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: Workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
@@ -142,10 +145,6 @@ jobs:
           restore-keys: |
             go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-
             go-${{ runner.os }}-
-      - name: Format
-        if: matrix.os == 'ubuntu-latest'
-        working-directory: apps
-        run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: Tidy
         if: matrix.os == 'ubuntu-latest'
         working-directory: apps

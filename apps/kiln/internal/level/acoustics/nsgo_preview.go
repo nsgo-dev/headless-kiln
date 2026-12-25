@@ -21,11 +21,11 @@ var classColors = map[string]color.NRGBA{
 }
 
 var (
-	previewBack    = color.NRGBA{16, 20, 24, 255}
-	previewFloor   = color.NRGBA{44, 49, 56, 255}
-	previewWall    = color.NRGBA{200, 204, 210, 255}
-	previewNoSend  = color.NRGBA{120, 126, 134, 255}
-	previewMargin  = color.NRGBA{255, 255, 255, 255}
+	previewBack   = color.NRGBA{16, 20, 24, 255}
+	previewFloor  = color.NRGBA{44, 49, 56, 255}
+	previewWall   = color.NRGBA{200, 204, 210, 255}
+	previewNoSend = color.NRGBA{120, 126, 134, 255}
+	previewMargin = color.NRGBA{255, 255, 255, 255}
 )
 
 // ZonesPreview draws zs over lv from above, X to the right and Z down, size pixels along the longer side: the floors in dark grey and the walls in light grey, each room's zone filled in its reverb bus's class colour (teal small, amber medium, violet large, grey without a send) more opaquely the higher its send, outlined in it, and the doorway margins two zones share hatched in white, over the level grown by two cells.
