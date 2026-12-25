@@ -128,7 +128,7 @@ func xfPoint(xf Mat4, p [3]float32) [3]float32 {
 	return [3]float32{float32(q[0]), float32(q[1]), float32(q[2])}
 }
 
-// Copies returns the copies of m moved by each of xfs one after another, as the Array modifier joins its copies (join): copy k's vertex v is vertex k*len(m.Positions)+v, and so on for its edges, faces and corners, with its UVs, colours, weights and shape keys.
+// Copies returns the copies of m moved by each of xfs one after another, as the Array modifier joins its copies (join): copy k's vertex v is vertex k*len(m.Positions)+v, and so on for its edges, faces and corners, with its UVs, colours, weights, shape keys, creases, bevel weights and seams.
 func (m *Mesh) Copies(xfs []Mat4) *Mesh {
 	copies := make([]meshCopy, len(xfs))
 	for k, xf := range xfs {
@@ -149,9 +149,9 @@ func (m *Mesh) join(copies []meshCopy) *Mesh {
 		for _, e := range m.Edges {
 			out.Edges = append(out.Edges, [2]int32{e[0] + base, e[1] + base})
 		}
-		if m.SharpEdges != nil {
-			out.SharpEdges = append(out.SharpEdges, m.SharpEdges...)
-		}
+		out.SharpEdges, out.Seams = append(out.SharpEdges, m.SharpEdges...), append(out.Seams, m.Seams...)
+		out.EdgeCrease, out.EdgeBevelWeight = append(out.EdgeCrease, m.EdgeCrease...), append(out.EdgeBevelWeight, m.EdgeBevelWeight...)
+		out.VertexCrease, out.VertexBevelWeight = append(out.VertexCrease, m.VertexCrease...), append(out.VertexBevelWeight, m.VertexBevelWeight...)
 		if m.SharpFaces != nil {
 			out.SharpFaces = append(out.SharpFaces, m.SharpFaces...)
 		}
@@ -233,7 +233,7 @@ func (m *Mesh) join(copies []meshCopy) *Mesh {
 	return out
 }
 
-// weld merges vertices: each vertex v goes into vertex into[v], which goes into itself. A merged vertex keeps its own position, weights, colours and shape key positions when keep is set, else takes the mean of the vertices merged into it. Faces lose the corners that come to repeat the vertex before them, and a face left with fewer than three corners, or with the same vertices as a face before it, is removed; edges likewise.
+// weld merges vertices: each vertex v goes into vertex into[v], which goes into itself. A merged vertex keeps its own position, weights, colours, shape key positions, crease and bevel weight when keep is set, else takes the mean of the vertices merged into it. Edges that come to join the same two vertices become one, which keeps the first's sharp mark, seam, crease and bevel weight when keep is set, else is sharp or a seam where any of them is and takes the mean of their creases and bevel weights. Faces lose the corners that come to repeat the vertex before them, and a face left with fewer than three corners, or with the same vertices as a face before it, is removed.
 func (m *Mesh) weld(into []int32, keep bool) *Mesh {
 	out := m.shell()
 	newIndex := make([]int32, len(m.Positions))
@@ -394,27 +394,73 @@ func (m *Mesh) weld(into []int32, keep bool) *Mesh {
 		}
 		out.Colors = append(out.Colors, c)
 	}
+	floats := func(src []float32) []float32 {
+		if src == nil {
+			return nil
+		}
+		sum := make([]float64, n)
+		for v, x := range src {
+			if from(v) {
+				sum[newIndex[v]] += float64(x)
+			}
+		}
+		dst := make([]float32, n)
+		for t := range dst {
+			dst[t] = float32(sum[t] / float64(count[t]))
+		}
+		return dst
+	}
+	out.VertexCrease, out.VertexBevelWeight = floats(m.VertexCrease), floats(m.VertexBevelWeight)
 	if m.Edges != nil {
 		at := map[[2]int32]int{}
+		// runs lists, for each edge of the result, the edges of m whose marks it takes.
+		var runs [][]int
 		for e, ev := range m.Edges {
 			a, b := newIndex[ev[0]], newIndex[ev[1]]
 			if a == b {
 				continue
 			}
-			sharp := m.SharpEdges != nil && m.SharpEdges[e]
 			k := edgeKey(a, b)
 			if i, ok := at[k]; ok {
-				if sharp {
-					out.SharpEdges[i] = true
+				if !keep {
+					runs[i] = append(runs[i], e)
 				}
 				continue
 			}
 			at[k] = len(out.Edges)
 			out.Edges = append(out.Edges, [2]int32{a, b})
-			if m.SharpEdges != nil {
-				out.SharpEdges = append(out.SharpEdges, sharp)
-			}
+			runs = append(runs, []int{e})
 		}
+		out.SharpEdges, out.Seams = anyOf(m.SharpEdges, runs), anyOf(m.Seams, runs)
+		out.EdgeCrease, out.EdgeBevelWeight = meanOf(m.EdgeCrease, runs), meanOf(m.EdgeBevelWeight, runs)
+	}
+	return out
+}
+
+// anyOf is, for each run of indices into s, whether any of its elements is set, nil for a nil s.
+func anyOf(s []bool, runs [][]int) []bool {
+	if s == nil {
+		return nil
+	}
+	out := make([]bool, len(runs))
+	for i, run := range runs {
+		out[i] = slices.ContainsFunc(run, func(j int) bool { return s[j] })
+	}
+	return out
+}
+
+// meanOf is, for each run of indices into s, the mean of its elements, nil for a nil s.
+func meanOf(s []float32, runs [][]int) []float32 {
+	if s == nil {
+		return nil
+	}
+	out := make([]float32, len(runs))
+	for i, run := range runs {
+		sum := 0.0
+		for _, j := range run {
+			sum += float64(s[j])
+		}
+		out[i] = float32(sum / float64(len(run)))
 	}
 	return out
 }
@@ -642,7 +688,7 @@ func mirrorPlanes(world, mirror, back Mat4) [3]bisectPlane {
 	return planes
 }
 
-// bisect cuts m along plane pl, keeping what lies on the side its normal points to, or the other side when flip is set; byteColours names the colour attributes stored as bytes. As Blender's evaluated meshes show it: a vertex whose distance from the plane, by pl's distance function, is under thr moves onto it along its normal and stays, and one further away on the other side goes, with its edges and faces. Each edge from a vertex kept off the plane to one that goes is cut where it crosses the plane, the cut vertices following the kept ones in the order of their edges, their weights, point colours and shape key positions mixed along the edge and their corners' UVs and colours along the face's side. A face across the plane keeps the parts of it on the kept side, closed along the plane: the cuts and vertices on the plane that bound the runs of corners kept, taken in their order along the plane, are joined in pairs, so a face crossing more than twice can keep several parts, or one with several sides on the plane. Each part starts at its earliest corner in the face, a cut counting at its side, and the parts follow their faces' order; Blender's own order of faces and of their first corners differs. The edges are Blender's in its order, on which the next axis' cuts depend: those kept whole and the halves of cut edges whose second vertex is kept, in the order of their edges, then the other kept halves, then the sides the parts close along the plane, face by face in the reverse of the order the edges, in turn, reach the faces to cut, an edge reaching its faces from the last.
+// bisect cuts m along plane pl, keeping what lies on the side its normal points to, or the other side when flip is set; byteColours names the colour attributes stored as bytes. As Blender's evaluated meshes show it: a vertex whose distance from the plane, by pl's distance function, is under thr moves onto it along its normal and stays, and one further away on the other side goes, with its edges and faces. Each edge from a vertex kept off the plane to one that goes is cut where it crosses the plane, the cut vertices following the kept ones in the order of their edges, their weights, point colours, creases, bevel weights and shape key positions mixed along the edge and their corners' UVs and colours along the face's side. A face across the plane keeps the parts of it on the kept side, closed along the plane: the cuts and vertices on the plane that bound the runs of corners kept, taken in their order along the plane, are joined in pairs, so a face crossing more than twice can keep several parts, or one with several sides on the plane. Each part starts at its earliest corner in the face, a cut counting at its side, and the parts follow their faces' order; Blender's own order of faces and of their first corners differs. The edges are Blender's in its order, on which the next axis' cuts depend: those kept whole and the halves of cut edges whose second vertex is kept, in the order of their edges, then the other kept halves, then the sides the parts close along the plane, face by face in the reverse of the order the edges, in turn, reach the faces to cut, an edge reaching its faces from the last. An edge kept whole or in half keeps its sharp mark, seam, crease and bevel weight, and a side along the plane has none.
 func (m *Mesh) bisect(pl bisectPlane, thr float64, flip bool, byteColours map[string]bool) *Mesh {
 	n := pl.normal
 	l2 := dot3(n, n)
@@ -794,41 +840,49 @@ func (m *Mesh) bisect(pl bisectPlane, thr float64, flip bool, byteColours map[st
 		}
 		out.Colors = append(out.Colors, ColorAttribute{Name: col.Name, Corner: col.Corner, Data: data})
 	}
+	floats := func(src []float32) []float32 {
+		if src == nil {
+			return nil
+		}
+		dst := make([]float32, len(verts))
+		for i, s := range verts {
+			p, q := float64(src[s.a]), float64(src[s.b])
+			dst[i] = float32(p + (q-p)*s.t)
+		}
+		return dst
+	}
+	out.VertexCrease, out.VertexBevelWeight = floats(m.VertexCrease), floats(m.VertexBevelWeight)
 	if m.Edges == nil {
 		return out
 	}
 	seen := map[[2]int32]bool{}
-	add := func(u, w int32, sharp bool) {
+	// from is the edge of m each edge of out is or is part of, -1 for one along the plane.
+	var from []int32
+	add := func(u, w, e int32) {
 		if k := edgeKey(u, w); !seen[k] {
 			seen[k] = true
 			out.Edges = append(out.Edges, [2]int32{u, w})
-			if m.SharpEdges != nil {
-				out.SharpEdges = append(out.SharpEdges, sharp)
-			}
+			from = append(from, e)
 		}
 	}
-	type half struct {
-		u, w  int32
-		sharp bool
-	}
+	type half struct{ u, w, e int32 }
 	var halves []half
 	for e, ev := range m.Edges {
 		u, w := ev[0], ev[1]
-		sharp := m.SharpEdges != nil && m.SharpEdges[e]
 		switch {
 		case side[u] >= 0 && side[w] >= 0:
-			add(index[u], index[w], sharp)
+			add(index[u], index[w], int32(e))
 		case crosses(u, w):
 			i, _ := cutOf(u, w)
 			if side[w] > 0 {
-				add(i, index[w], sharp)
+				add(i, index[w], int32(e))
 			} else {
-				halves = append(halves, half{index[u], i, sharp})
+				halves = append(halves, half{index[u], i, int32(e)})
 			}
 		}
 	}
 	for _, h := range halves {
-		add(h.u, h.w, h.sharp)
+		add(h.u, h.w, h.e)
 	}
 	// The faces in the order their parts' sides on the plane are added: each edge that crosses the plane or has a vertex on it reaches the faces it is a side of, from the last, and the faces are taken in the reverse of the order they are first reached.
 	edgeFaces := map[[2]int32][]int32{}
@@ -866,7 +920,7 @@ func (m *Mesh) bisect(pl bisectPlane, thr float64, flip bool, byteColours map[st
 				if d == hi {
 					d = lo
 				}
-				add(out.CornerVerts[c], out.CornerVerts[d], false)
+				add(out.CornerVerts[c], out.CornerVerts[d], -1)
 			}
 		}
 	}
@@ -875,6 +929,8 @@ func (m *Mesh) bisect(pl bisectPlane, thr float64, flip bool, byteColours map[st
 	}
 	// Any other side a face has that the edges lack.
 	closeFaces(0, int32(len(faces)))
+	out.SharpEdges, out.Seams = pick(m.SharpEdges, from), pick(m.Seams, from)
+	out.EdgeCrease, out.EdgeBevelWeight = pick(m.EdgeCrease, from), pick(m.EdgeBevelWeight, from)
 	return out
 }
 
@@ -1197,7 +1253,7 @@ func arrayCap(md Modifier, field string) (*Mesh, []string) {
 	return cm, groupNames(c, cm)
 }
 
-// withCap returns m with cap's mesh c after it, moved by xf, as the Array modifier adds a cap, its faces never turned over, as Blender's evaluated meshes show it: the result keeps only m's layers, c's faces taking their own material indices, its corners their UVs from c's UV map of the same name, its vertices their weights in c's vertex groups (named by cGroups) of the same names as m's (named by groups) and its edges and faces their sharp marks, each zero where c lacks it, and its vertices and corners white for a colour attribute c lacks on that domain. c's vertices keep their place in each of m's shape keys.
+// withCap returns m with cap's mesh c after it, moved by xf, as the Array modifier adds a cap, its faces never turned over, as Blender's evaluated meshes show it: the result keeps only m's layers, c's faces taking their own material indices, its corners their UVs from c's UV map of the same name, its vertices their weights in c's vertex groups (named by cGroups) of the same names as m's (named by groups) and its edges, vertices and faces their sharp marks, seams, creases and bevel weights, each zero where c lacks it, and its vertices and corners white for a colour attribute c lacks on that domain. c's vertices keep their place in each of m's shape keys.
 func (m *Mesh) withCap(c *Mesh, xf Mat4, groups, cGroups []string) *Mesh {
 	out := m.shell()
 	nv, nf, nc := len(m.Positions), m.Faces(), len(m.CornerVerts)
@@ -1218,18 +1274,16 @@ func (m *Mesh) withCap(c *Mesh, xf Mat4, groups, cGroups []string) *Mesh {
 	for _, x := range c.CornerVerts {
 		out.CornerVerts = append(out.CornerVerts, x+int32(nv))
 	}
+	// Without the cap's edges the result has none, and they are derived from its faces.
 	if m.Edges != nil && c.Edges != nil {
 		out.Edges = slices.Clone(m.Edges)
 		for _, e := range c.Edges {
 			out.Edges = append(out.Edges, [2]int32{e[0] + int32(nv), e[1] + int32(nv)})
 		}
-		if m.SharpEdges != nil {
-			out.SharpEdges = joinSlices(m.SharpEdges, len(m.Edges), c.SharpEdges, len(c.Edges))
-		}
-	} else {
-		// Without the cap's edges the result's are derived from its faces.
-		out.Edges, out.SharpEdges = nil, nil
+		out.SharpEdges, out.Seams = capSlices(m.SharpEdges, len(m.Edges), c.SharpEdges, len(c.Edges)), capSlices(m.Seams, len(m.Edges), c.Seams, len(c.Edges))
+		out.EdgeCrease, out.EdgeBevelWeight = capSlices(m.EdgeCrease, len(m.Edges), c.EdgeCrease, len(c.Edges)), capSlices(m.EdgeBevelWeight, len(m.Edges), c.EdgeBevelWeight, len(c.Edges))
 	}
+	out.VertexCrease, out.VertexBevelWeight = capSlices(m.VertexCrease, nv, c.VertexCrease, cv), capSlices(m.VertexBevelWeight, nv, c.VertexBevelWeight, cv)
 	if m.SharpFaces != nil {
 		out.SharpFaces = joinSlices(m.SharpFaces, nf, c.SharpFaces, cf)
 	}
@@ -1290,6 +1344,14 @@ func (m *Mesh) withCap(c *Mesh, xf Mat4, groups, cGroups []string) *Mesh {
 		out.Weights = joinSlices(m.Weights, nv, capWeights, cv)
 	}
 	return out
+}
+
+// capSlices is joinSlices of a layer of a mesh with n elements and its cap's with m, nil where the mesh lacks the layer.
+func capSlices[T any](a []T, n int, b []T, m int) []T {
+	if a == nil {
+		return nil
+	}
+	return joinSlices(a, n, b, m)
 }
 
 // arrayCurveLength is the length Fit Curve spans, as Blender's evaluated meshes show it: the length of the path of the curve object's first spline (Paths), its points joined by straight lines and closed round a cyclic spline, a 2D curve's as a 3D one's, times the curve object's scale, the length its world transform gives the vector (1, 1, 1) over √3 (so 2 for a uniform scale of 2, whatever the rotation), whatever the array object's own transform; 0 for no curve. Blender does not make the modifier wait for the curve object's transform, so the first evaluation of a file it has just opened may, with several threads, take the curve as unscaled; kiln follows every later evaluation.
