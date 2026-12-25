@@ -31,13 +31,13 @@ type BooleanSolver int
 const (
 	// BooleanExact gives an operand's vertex the values of the joined vertex at its index in its own mesh and interpolates the corners of cut faces.
 	BooleanExact BooleanSolver = iota
-	// BooleanFloat keeps each vertex's own values and gives the corners of every face that is cut no values.
+	// BooleanFloat keeps each vertex's own values, and in BooleanJoined, as in the Mesh Boolean node, gives the corners of every face that is cut no values.
 	BooleanFloat
 	// BooleanManifold keeps each vertex's own values and gives a piece of an edge between two new vertices none of its edge's values.
 	BooleanManifold
 )
 
-// Boolean is Blender's Boolean modifier: the mesh cut by, joined with or intersected with its operand objects, the modifier's object or every object of its collection and its child collections, each with its own modifiers when md.Evaluate evaluates them. Every solver cuts as Exact does, the operands one after another: each face that is kept, whole or in part, stays one face of the result, a part with a hole split into faces without one, and the vertices where the operands cross are added, a face that is not flat crossing along the diagonals Blender cuts it along. A kept face keeps its source face's attributes and material, and its corners take the source face's corner values (UV maps, colour and other float attributes) interpolated at their positions by mean value coordinates; a vertex keeps its vertex's attributes and weights, as an operand's vertex does at its index in the joined mesh, as Blender's Exact solver does, where Float's and Manifold's keep their own, and a new vertex has none; Float gives the corners of every face it cuts no values. The operands' material slots follow the mesh's, those it lacks added after it: Index Based keeps an operand face's slot index within the mesh's slots, 0 past them, and Transfer gives it its material's slot. The meshes must be closed and not intersect themselves; Blender's own order of vertices and faces is not kept, and a face with a hole may be split along other edges than Blender's.
+// Boolean is Blender's Boolean modifier: the mesh cut by, joined with or intersected with its operand objects, the modifier's object or every object of its collection and its child collections, each with its own modifiers when md.Evaluate evaluates them. Every solver cuts as Exact does, the operands one after another: each face that is kept, whole or in part, stays one face of the result, a part with a hole split into faces without one, and the vertices where the operands cross are added, a face that is not flat crossing along the diagonals Blender cuts it along. A kept face keeps its source face's attributes and material, and its corners take the source face's corner values (UV maps, colour and other float attributes) interpolated at their positions by mean value coordinates; a vertex keeps its vertex's attributes and weights, as an operand's vertex does at its index in the joined mesh, as Blender's Exact solver does, where Float's and Manifold's keep their own, and a new vertex has none. The operands' material slots follow the mesh's, those it lacks added after it: Index Based gives an operand face the object's slot that holds its material and, where none does, keeps its slot index within the object's slots, 0 past them, and Transfer gives it its material's slot. The meshes must be closed and not intersect themselves; Blender's own order of vertices and faces is not kept, and a face with a hole may be split along other edges than Blender's.
 func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	val := md.Value
 	var operands []*blend.Object
@@ -72,9 +72,12 @@ func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 		return nil, errors.New("the object's transform has no inverse")
 	}
 	transfer := val.Int("material_mode") == booleanTransfer
-	// The material slots: the object's, then each operand's that it lacks.
+	// slots are the object's material slots and mats the mesh's materials, the operands' that it lacks added after them. The two differ where a slot is linked to the object.
 	slots := o.SlotMaterials(m.Materials)
-	own := len(slots)
+	mats := slices.Clone(m.Materials)
+	for len(mats) < len(slots) {
+		mats = append(mats, nil)
+	}
 	groups := m.VertexGroups
 	if len(groups) == 0 {
 		groups = o.VertexGroups
@@ -93,12 +96,17 @@ func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 			continue
 		}
 		bslots := x.SlotMaterials(b.Materials)
+		// slot is where each of the operand's slots goes: for Transfer to the mesh's place of its material, for Index Based to the object's slot that holds its material, or is empty as it is, and to its own index where none does.
 		slot := make([]int32, len(bslots))
 		for i, mt := range bslots {
-			j := slices.Index(slots, mt)
-			if mt != nil && j < 0 {
-				j = len(slots)
-				slots = append(slots, mt)
+			if mt != nil && !slices.Contains(mats, mt) {
+				mats = append(mats, mt)
+			}
+			j := slices.Index(mats, mt)
+			if !transfer {
+				if j = slices.Index(slots, mt); j < 0 && i < len(slots) {
+					j = i
+				}
 			}
 			slot[i] = int32(max(j, 0))
 		}
@@ -110,9 +118,9 @@ func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 				k = b.MaterialIndex[f]
 			}
 			switch {
-			case transfer && k >= 0 && int(k) < len(slot):
+			case k >= 0 && int(k) < len(slot):
 				bm.MaterialIndex[f] = slot[k]
-			case !transfer && k >= 0 && int(k) < own:
+			case !transfer && k >= 0 && int(k) < len(slots):
 				bm.MaterialIndex[f] = k
 			}
 		}
@@ -135,16 +143,21 @@ func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 	case booleanManifold:
 		solver = BooleanManifold
 	}
-	out, err := BooleanJoined(joined, starts, op, solver)
+	out, err := booleanJoined(joined, starts, op, solver, false)
 	if err != nil {
 		return nil, err
 	}
-	out.Materials = slots
+	out.Materials = mats
 	return out, nil
 }
 
 // BooleanJoined is the Boolean of the meshes joined holds one after another, the first vertex and face of each at starts, which ends with joined's vertex and face counts: the first cut by, joined with or intersected with each of the others in turn by op, as Boolean describes, its attributes carried as solver's are.
 func BooleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, solver BooleanSolver) (*blend.Mesh, error) {
+	return booleanJoined(joined, starts, op, solver, solver == BooleanFloat)
+}
+
+// booleanJoined is BooleanJoined, the corners of the faces it cuts left without values when clearCut is set.
+func booleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, solver BooleanSolver, clearCut bool) (*blend.Mesh, error) {
 	pos := make([]vec3, len(joined.Positions))
 	for i, p := range joined.Positions {
 		pos[i] = f64(p)
@@ -213,7 +226,7 @@ func BooleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, so
 			return nil, err
 		}
 	}
-	return booleanMesh(joined, pos, starts, res, tol, solver)
+	return booleanMesh(joined, pos, starts, res, tol, solver, clearCut)
 }
 
 // mergeResult is res, the engine's result, whose faces name their source faces by number, with each source face's parts that share edges merged into faces without holes, less the vertices the engine adds only where its triangles' diagonals cross a flat face: those on none of the segments, the edges of the source faces, whose neighbours lie on a straight line in every face around them. Where a diagonal folds a face that is not flat the line bends there, and the vertex stays. The faces come in the order of their source faces.
@@ -274,7 +287,7 @@ func mergeResult(res *cadcore.PolyMesh, segs [][2]vec3, tol float64) (*cadcore.P
 }
 
 // booleanMesh is joined made into the faces of res, mergeResult's mesh, their vertices, edges, faces and corners taking joined's attributes as Boolean describes for solver.
-func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.PolyMesh, tol float64, solver BooleanSolver) (*blend.Mesh, error) {
+func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.PolyMesh, tol float64, solver BooleanSolver, clearCut bool) (*blend.Mesh, error) {
 	byIndex := solver == BooleanExact
 	rv := func(v int) vec3 { p := res.Verts[v]; return vec3{p.X, p.Y, p.Z} }
 	// Output vertices in the order the faces first use them, each with the joined vertex at its place on its first face's source face, if any.
@@ -380,7 +393,7 @@ func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.P
 	}
 	out := joined.Derive(d)
 	interpolateCorners(out, joined, d.FaceOffsets, faceSrc, weights)
-	if solver == BooleanFloat {
+	if clearCut {
 		clearCutCorners(out, joined, d.FaceOffsets, faceSrc, d.Verts)
 	}
 	// The material_index attribute follows the slots the operands' faces moved to.
@@ -612,7 +625,7 @@ func interpolateCorners(out, joined *blend.Mesh, offsets, faceSrc []int32, weigh
 	}
 }
 
-// clearCutCorners gives the corners of each face of out that is not its source face of joined whole, the same vertices in the same order, no values in any corner attribute, as the Float solver does; verts are the joined vertices out's come from.
+// clearCutCorners gives the corners of each face of out that is not its source face of joined whole, the same vertices in the same order, no values in any corner attribute, as the Mesh Boolean node's Float solver does; verts are the joined vertices out's come from.
 func clearCutCorners(out, joined *blend.Mesh, offsets, faceSrc, verts []int32) {
 	var cut []int32
 	for f := range faceSrc {

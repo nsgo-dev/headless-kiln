@@ -23,6 +23,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
 scene = bpy.context.scene
 mats = {n: bpy.data.materials.new(n) for n in ("A0", "A1", "A2", "B0", "B1", "C0")}
+mats["-"] = None
 hidden = bpy.data.collections.new("Operands")
 scene.collection.children.link(hidden)
 
@@ -121,12 +122,36 @@ cutter("CutB", sphere, 7000, (-0.9, 0.6, 0.4), coll=group)
 cutter("CutC", cube(0.8), 8000, (0.0, 0.2, 1.0), rot=(0.6, 0.2, 0.1), coll=child)
 case("Collection", group)
 case("CollectionUnion", group, "UNION", material_mode="TRANSFER")
+# Index Based gives a face the target's slot that holds its material, or that is empty as its own is, before its own slot's index; a slot linked to the object holds the object's material, or none.
+second = cutter("CutSecond", cube(1), 9000, (0.6, 0.4, 0.3), rot=(0.3, 0.2, 0.1), slots=("A1",))
+for name, solver in (("Second", "EXACT"), ("SecondFloat", "FLOAT"), ("SecondManifold", "MANIFOLD")):
+    case(name, second, solver=solver)
+swapped = cutter("CutSwapped", cube(1), 10000, (0.6, 0.4, 0.3), rot=(0.3, 0.2, 0.1), slots=("A1", "A0"))
+case("Swapped", swapped)
+empty = cutter("CutEmpty", cube(1), 11000, (0.6, 0.4, 0.3), rot=(0.3, 0.2, 0.1), slots=("-", "C0"))
+case("EmptySlot", empty, a_slots=("A0", "-"))
+linked = case("LinkedEmptySlot", second)
+linked.material_slots[1].link = "OBJECT"
+linked.material_slots[1].material = None
+linked = case("LinkedSlot", second)
+linked.material_slots[0].link = "OBJECT"
+linked.material_slots[0].material = mats["A1"]
 hidden.hide_viewport = False
 
 bpy.context.view_layer.update()
 dg = bpy.context.evaluated_depsgraph_get()
 r = lambda x: round(x, 6)
 golden = {}
+
+
+def slots(a, ev):
+    """The names of the materials object a is drawn with, its evaluated copy being ev. A slot linked to the object draws the object's own material, or none, where Python's evaluated slot gives the mesh's instead of none."""
+    own = [s.material if s.link == "OBJECT" else None for s in a.material_slots]
+    linked = [s.link == "OBJECT" for s in a.material_slots]
+    mats = [own[i] if i < len(own) and linked[i] else s.material for i, s in enumerate(ev.material_slots)]
+    return [m.name if m else "" for m in mats]
+
+
 for a in cases:
     ev = a.evaluated_get(dg)
     me = ev.to_mesh()
@@ -144,8 +169,8 @@ for a in cases:
         "Volume": volume,
         "Lo": [min(p[k] for p in co) for k in range(3)] if co else [],
         "Hi": [max(p[k] for p in co) for k in range(3)] if co else [],
-        "Slots": [s.name if s else "" for s in me.materials],
-        "Verts": [[r(x) for x in v.co] + [r(f[v.index].value), r(sum(g.weight for g in v.groups if groups[g.group] == "G"))] for v in me.vertices],
+        "Slots": slots(a, ev),
+        "Verts": [[r(x) for x in v.co] + [r(f[v.index].value), r(sum(g.weight for g in v.groups if g.group == groups.index("G")))] for v in me.vertices],
         "Faces2": [[r(ff[p.index].value), p.material_index, 0 if p.use_smooth else 1] for p in me.polygons],
         "Corners": [[r(ff[p.index].value)] + [r(x) for x in co[me.loops[l].vertex_index]] + [r(uv[l].uv[0]), r(uv[l].uv[1]), r(fc[l].value)] + [r(x) for x in col[l].color] for p in me.polygons for l in p.loop_indices],
         "Seams": [[r(x) for x in co[e.vertices[0]] + co[e.vertices[1]]] for e in me.edges if e.use_seam],
