@@ -29,7 +29,7 @@ type simAnim struct {
 
 // simTargets gives im, the drawable of mesh object o made from the modifiers' mesh at the scene's frame (whose positions before material displacement are base), a morph target for each frame the baked caches of its Cloth and Soft Body modifiers hold, and for each frame of the scene's range when its modifier stack changes over time (timeVarying): the offsets to the mesh its modifiers make at that frame, of positions and the normals of corners, one corner per vertex, and of the UV maps and colour dc picks (drawnCorners) where they change from drawn, those of the scene's frame. It returns morph with the targets added at weight 0, a new morph when morph is nil, and records the object for simClip. An object whose mesh changes vertex count between frames, or whose targets would exceed maxMorphDeltas, is reported and keeps its one frame; a stack that turns out the same at every frame adds nothing.
 func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []int32, im *ixMesh, dc drawnCorners, drawn drawnMesh, morph *ixMorph) *ixMorph {
-	if bi.framed[o] {
+	if bi.framed[o] || bi.tooLong[o] {
 		return morph
 	}
 	var frames []int
@@ -82,6 +82,7 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 	}
 	targets := make([]ixTarget, 0, len(frames))
 	moves := false
+	defer bi.steadily(o, varying, placed)()
 	for _, f := range frames {
 		m := bi.timeMeshes[o][f]
 		if m == nil {
@@ -298,6 +299,24 @@ var timeModifiers = map[string]bool{"wave": true, "meshcache": true, "meshseqcac
 // bakedKind reports whether a time-varying stack bakes modifier md over the frames: kiln evaluates its kind, which is neither the Armature modifier, which a skin carries, nor a simulation, which its cache bakes.
 func bakedKind(md blend.Modifier) bool {
 	return md.Kind != "armature" && blendModifiers[md.Kind] != nil && blendsim.Modifiers[md.Kind] == nil
+}
+
+// steadyModifier names a modifier of an object that nothing but the frame changes: neither its settings, nor the mesh it gets, nor an object it reads.
+type steadyModifier struct {
+	object   *blend.Object
+	modifier string
+}
+
+// steadily makes the first modifier of o's stack the import's steady one when it is a Geometry Nodes modifier that nothing but the frame changes, given what timeVarying returns for o, so a simulation without a bake takes one step for each of the frames o is evaluated at in turn (blend.Modifier.Steady). What it returns ends that.
+func (bi *blendImport) steadily(o *blend.Object, varying []string, placed []*blend.Object) func() {
+	bi.steady = steadyModifier{}
+	first := slices.IndexFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Viewport })
+	if first >= 0 && len(varying) > 0 && len(placed) == 0 && !meshAnimated(o) && animatedModifiers(o) == nil && len(o.Outlines) == 0 {
+		if md := o.Modifiers[first]; md.Kind == "nodes" && md.Name == varying[0] {
+			bi.steady = steadyModifier{o, md.Name}
+		}
+	}
+	return func() { bi.steady = steadyModifier{} }
 }
 
 // evaluatesObjects are the kinds of modifier that read another mesh object as its own modifiers make it (blend.Modifier.Evaluate), of those that name it in their settings; a Geometry Nodes modifier's tree names its own.

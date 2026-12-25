@@ -500,6 +500,9 @@ func (bi *blendImport) gpClips() {
 			}
 		}
 		keys := bi.gpKeys[o]
+		if !bi.clipFits(o.Name+gpClipSuffix, 2*(end-start)+1, len(keys)) {
+			continue
+		}
 		changes := false
 		for _, k := range keys {
 			for f := start + 1; f <= end && !changes; f++ {

@@ -204,6 +204,18 @@ type Collection struct {
 	Value Value
 }
 
+// MaxFrame is the last frame a Blender scene can have, whose negative is the first: the limits of Scene.frame_current and of an action's frame range.
+const MaxFrame = 1048574
+
+// frame returns frame v of the scene, which what names, moved into the frames a Blender scene can have, and reports one it moves.
+func (r *reader) frame(what string, v int64) int64 {
+	f := min(max(v, -MaxFrame), MaxFrame)
+	if f != v {
+		r.warn("frame_range", r.sc.Name, "the scene's %s is frame %d, and a Blender scene goes from frame %d to %d; it is read as frame %d", what, v, -MaxFrame, MaxFrame, f)
+	}
+	return f
+}
+
 // Modifier is one modifier of an object.
 type Modifier struct {
 	Name string
@@ -229,6 +241,9 @@ type Modifier struct {
 	Geometry func(o *Object) *Mesh
 	// Open reads a file the modifier names, such as a mesh cache, by its path as Blender saved it, // standing for the directory of the .blend it is in; nil when Options.Open is.
 	Open func(path string) ([]byte, error)
+	// Memo, when the importer sets it, holds what modifiers keep from one evaluation of the import to the next, by keys of their own. Steady says that this modifier is evaluated at consecutive frames with nothing it reads changing but the frame, so one that steps from frame to frame may go on from what it kept.
+	Memo   map[any]any
+	Steady bool
 	// Warn, when the importer sets it, reports what the modifier reads as Blender does but without its data, such as an image file that cannot be read, which a texture samples as zero.
 	Warn func(detail string)
 }
@@ -550,8 +565,8 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 		if fps, base := rd.Float("frs_sec"), rd.Float("frs_sec_base"); fps > 0 && base > 0 {
 			r.sc.FPS = fps / base
 		}
-		r.sc.FrameStart, r.sc.FrameEnd = int(rd.Int("sfra")), int(rd.Int("efra"))
-		r.sc.Frame = float64(rd.Int("cfra")) + rd.Float("subframe")
+		r.sc.FrameStart, r.sc.FrameEnd = int(r.frame("start", rd.Int("sfra"))), int(r.frame("end", rd.Int("efra")))
+		r.sc.Frame = float64(r.frame("current frame", rd.Int("cfra"))) + rd.Float("subframe")
 		r.sc.Width, r.sc.Height = float64(rd.Int("xsch"))*rd.Float("xasp"), float64(rd.Int("ysch"))*rd.Float("yasp")
 		if r.sc.Width <= 0 || r.sc.Height <= 0 {
 			r.sc.Width, r.sc.Height = 1920, 1080

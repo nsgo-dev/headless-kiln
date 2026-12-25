@@ -15,6 +15,14 @@ type simRun struct {
 	states map[string]*simState
 	bakes  map[int32]*Bake
 	mats   []*blend.Material
+	// frame is the frame the run went up to, for one kept in blend.Modifier.Memo.
+	frame float64
+}
+
+// simKey is the key in blend.Modifier.Memo of the run of object's modifier.
+type simKey struct {
+	object   *blend.Object
+	modifier string
 }
 
 // simState is a simulation zone's items after frame.
@@ -359,6 +367,5 @@ func (b *Bake) hasFrames(lo int) bool {
 	if b.Custom {
 		lo = b.Start
 	}
-	_, ok := b.file("meta", bakeName(lo)+".json")
-	return ok
+	return b.has(lo)
 }

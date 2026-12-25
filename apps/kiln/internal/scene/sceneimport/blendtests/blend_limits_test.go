@@ -83,6 +83,20 @@ func TestConvertBlendLimits(t *testing.T) {
 		{"cached frame", "blendhair/testdata/instances_b52.blend", func(t *testing.T, f *blendtest.File) {
 			f.First(t, "PTCacheMem", nil).Set(t, "frame", math.MinInt32)
 		}, "it holds a frame -2147483648, outside its own range"},
+		{"scene end", "blend/testdata/deform/time/timemod_b52.blend", all("Scene", "r.efra", math.MaxInt32), "the scene's end is frame 2147483647"},
+		{"100,000 frames of changing meshes", "blend/testdata/deform/time/timemod_b52.blend", all("Scene", "r.efra", 100000), "over the scene's 100000 frames, more than the 65536 kiln keeps a mesh for"},
+		{"6,000 frames of a wave", "blend/testdata/deform/time/timemod_b52.blend", all("Scene", "r.efra", 6000), "over the scene's 6000 frames, which take more than the 33554432 offsets and weights"},
+		{"simulation from the first frame", "blendgeo/testdata/sim/simpass_b52.blend", all("Scene", "r.sfra", -blend.MaxFrame), "a simulation without a bake steps 1048574 frames to frame 0, and kiln steps at most 100000"},
+		{"key at a frame no scene has", "blend/testdata/fcurve_b52.blend", func(t *testing.T, f *blendtest.File) {
+			es := f.All("BezTriple")
+			es[len(es)-1].Set(t, "vec[3]", 1e30)
+		}, "to 1e+30, and a Blender scene from frame -1048574 to 1048574"},
+		{"manual frame range", "blend/testdata/fcurve_b52.blend", func(t *testing.T, f *blendtest.File) {
+			a := f.All("bAction")[0]
+			a.Set(t, "flag", 1<<12)
+			a.Set(t, "frame_start", -1e30)
+			a.Set(t, "frame_end", 1e30)
+		}, "goes from frame -1e+30 to 1e+30"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			file := formats + tc.file

@@ -155,6 +155,8 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		gpKeys:         map[*blend.Object][]gpKey{},
 		drivenSockets:  map[*blend.Material]map[blend.Channel]float32{},
 		timeMeshes:     map[*blend.Object]map[int]*blend.Mesh{},
+		tooLong:        map[*blend.Object]bool{},
+		memo:           map[any]any{},
 		framed:         map[*blend.Object]bool{},
 		modReads:       map[*blend.Object]map[string]map[string]bool{},
 	}
@@ -322,10 +324,15 @@ type blendImport struct {
 	// timeMeshes holds, by frame, the meshes frameNodes evaluated for an object whose modifier stack changes over time and keeps its vertex count, which simTargets bakes; framed the objects frameNodes drew a child for each frame of, which get no morph targets.
 	timeMeshes map[*blend.Object]map[int]*blend.Mesh
 	framed     map[*blend.Object]bool
+	// tooLong holds the objects frameNodes keeps as posed, since their stacks change over more frames than kiln keeps.
+	tooLong map[*blend.Object]bool
 	// modReads holds, by object and modifier name, the fields of a modifier with animated properties that its evaluation read while its stack was baked (animateModifiers).
 	modReads map[*blend.Object]map[string]map[string]bool
 	// solved holds the scene evaluated at each frame a time-varying modifier stack is baked at (solvedAt).
 	solved map[int]solvedFrame
+	// memo is the modifiers' blend.Modifier.Memo, and steady the modifier evaluated at consecutive frames with nothing it reads changing but the frame (steadyModifier).
+	memo   map[any]any
+	steady steadyModifier
 	// rigid is the scene's rigid body world, nil for none, and rigidAnims the bodies its baked cache moves.
 	rigid      *blendsim.RigidWorld
 	rigidAnims []rigidAnim
@@ -686,7 +693,17 @@ func (bi *blendImport) clips() {
 	}
 	for _, k := range order {
 		a := k.a
-		frames, times := clipFrames(a, fps)
+		frames, times := bi.clipFrames(a, fps)
+		channels := 0
+		for _, u := range byClip[k] {
+			channels++
+			if u.o.Armature != nil && !u.keys {
+				channels += len(u.o.Armature.Bones)
+			}
+		}
+		if !bi.clipFits(k.name, len(frames), channels) {
+			continue
+		}
 		c := ixClip{name: k.name, times: times}
 		hidden := map[*blend.Object]*blend.FCurve{}
 		for _, u := range byClip[k] {
@@ -733,16 +750,33 @@ func (bi *blendImport) clips() {
 	}
 }
 
-// clipFrames returns the frames a clip of action a samples, as Blender's glTF exporter does: the whole frames from the start to the end of its range, each truncated toward zero, and their times in seconds. The exporter keys frame f at f / fps, not sliding the clip to start at zero; a range before frame 0 is slid to it.
-func clipFrames(a *blend.Action, fps float64) (frames, times []float64) {
-	start, end := a.Range()
-	start, end = math.Trunc(start), math.Trunc(end)
+// clipFrames returns the frames a clip of action a samples, as Blender's glTF exporter does: the whole frames from the start to the end of its range, each truncated toward zero, and their times in seconds. The exporter keys frame f at f / fps, not sliding the clip to start at zero; a range before frame 0 is slid to it. A range that goes past the frames a Blender scene can have, as a key can, is cut there and reported.
+func (bi *blendImport) clipFrames(a *blend.Action, fps float64) (frames, times []float64) {
+	from, to := a.Range()
+	from, to = math.Trunc(from), math.Trunc(to)
+	in := func(f float64) float64 { return min(max(f, -blend.MaxFrame), blend.MaxFrame) }
+	start, end := in(from), in(to)
+	if start > from || start < from || end > to || end < to {
+		bi.bd.drop("animation", a.Name, fmt.Sprintf("the action goes from frame %g to %g, and a Blender scene from frame %d to %d; its clip holds frames %.0f to %.0f", float32(from), float32(to), -blend.MaxFrame, blend.MaxFrame, start, end))
+	}
 	zero := min(start, 0)
 	for f := start; f <= end; f++ {
 		frames = append(frames, f)
 		times = append(times, (f-zero)/fps)
 	}
 	return frames, times
+}
+
+// maxClipMatrices is how many matrices the channels of one clip hold over its frames at most: 100 bones for 167,772 frames, over an hour and a half at 30 frames a second. They take 2 GB.
+const maxClipMatrices = 1 << 24
+
+// clipFits reports whether channels keyed at each of frames frames fit in the clip name, which is reported and left out when they do not.
+func (bi *blendImport) clipFits(name string, frames, channels int) bool {
+	if frames*channels <= maxClipMatrices {
+		return true
+	}
+	bi.bd.drop("animation", name, fmt.Sprintf("the clip would key %d nodes at %d frames, more than the %d keys kiln gives a clip; it is left out", channels, frames, maxClipMatrices))
+	return false
 }
 
 // armatureActions adds, through add, every action of the file that the scene's one armature does not play, as Blender's glTF exporter does with Export all Armature Actions, on by default: when the scene holds one armature and it has animation data, each such action whose first object slot keys a bone is a clip of the armature through that slot, so a move library kept by fake users comes out whole, and each further slot of it that keys bones a clip of its own named after the action and the slot, as the exporter writes them. Every action of the file no clip plays is reported and left out: one with no slot for bones, or any when the scene holds no armature with animation data or more than one armature, as the exporter leaves them out too.
@@ -1372,6 +1406,7 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 			return m
 		}
 		md.Scene, md.Points = at, points
+		md.Memo, md.Steady = bi.memo, ob == o && start == nil && bi.steady == steadyModifier{o, md.Name}
 		md.Warn = func(detail string) {
 			drop("texture_file", fmt.Sprintf("the %s modifier %q: %s", md.Kind, md.Name, detail))
 		}
