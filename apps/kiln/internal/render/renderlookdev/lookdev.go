@@ -12,9 +12,11 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+	"github.com/nsgo-dev/nsgo/gpu"
 )
 
 // MatCap preset names accepted by -matcap.
@@ -104,6 +106,8 @@ type ClipVertex struct {
 	Pos  math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
 	Norm math3d.Vec3 `json:"-" yaml:"-" xml:"-"`
 	Uv   math3d.Vec2
+	// Uv2 is a second coordinate pair, read only by the passes of a part whose maps read different UV sets.
+	Uv2 math3d.Vec2
 	// tan is the world-space tangent, W its handedness, read only when the part draws a normal map.
 	tan math3d.Vec4
 	// col is a colour interpolated across the triangle, read only by RenderSkinWeights.
@@ -143,6 +147,7 @@ func lerpClipVertex(a, b ClipVertex, t float32) ClipVertex {
 		Pos:     a.Pos.Scale(u).Add(b.Pos.Scale(t)),
 		Norm:    a.Norm.Scale(u).Add(b.Norm.Scale(t)),
 		Uv:      math3d.Vec2{X: a.Uv.X*u + b.Uv.X*t, Y: a.Uv.Y*u + b.Uv.Y*t},
+		Uv2:     math3d.Vec2{X: a.Uv2.X*u + b.Uv2.X*t, Y: a.Uv2.Y*u + b.Uv2.Y*t},
 		tan:     math3d.Vec4{X: a.tan.X*u + b.tan.X*t, Y: a.tan.Y*u + b.tan.Y*t, Z: a.tan.Z*u + b.tan.Z*t, W: a.tan.W*u + b.tan.W*t},
 		col:     a.col.Scale(u).Add(b.col.Scale(t)),
 		NextPos: a.NextPos.Scale(u).Add(b.NextPos.Scale(t)),
@@ -213,7 +218,8 @@ func RenderUVChecker(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int,
 			if len(m.Positions) < 3 {
 				continue
 			}
-			hasUV := len(m.UVs) == len(m.Positions)
+			uvs := sceneuvsets.At(&m, sceneuvsets.Lead(&d.Parts[pi].Material))
+			hasUV := len(uvs) == len(m.Positions)
 			hasNorm := len(m.Normals) == len(m.Positions)
 			indexed := len(m.Indices) >= 3
 			triCount := len(m.Positions) / 3
@@ -238,7 +244,7 @@ func RenderUVChecker(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int,
 					tri[k].Clip = mvp.MulVec4(p.Vec4(1))
 					tri[k].Pos = wp[k]
 					if hasUV {
-						tri[k].Uv = m.UVs[idx[k]]
+						tri[k].Uv = uvs[idx[k]]
 					}
 				}
 				faceN, ok := TriNormal(wp[0], wp[1], wp[2])
@@ -406,6 +412,10 @@ func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 				continue
 			}
 			nmap := maps.Get(&d.Parts[pi])
+			var uvs []math3d.Vec2
+			if nmap != nil {
+				uvs, _ = sceneuvsets.Raw(&m, &d.Parts[pi].Material, sceneuvsets.Normal)
+			}
 			hasNorm := len(m.Normals) == len(m.Positions)
 			indexed := len(m.Indices) >= 3
 			triCount := len(m.Positions) / 3
@@ -433,7 +443,7 @@ func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 						tg := m.Tangents[idx[k]]
 						wt := wm.TransformPoint(math3d.Vec3{X: tg.X, Y: tg.Y, Z: tg.Z}).Sub(wm.TransformPoint(math3d.Vec3{}))
 						tri[k].tan = math3d.Vec4{X: wt.X, Y: wt.Y, Z: wt.Z, W: tg.W}
-						tri[k].Uv = m.UVs[idx[k]]
+						tri[k].Uv = uvs[idx[k]]
 					}
 				}
 				faceN, ok := TriNormal(wp[0], wp[1], wp[2])
@@ -979,6 +989,10 @@ type LookdevNormalMap struct {
 	w, h  int
 	pix   []float32
 	scale float32
+	// at takes the coordinates of the map's UV set to its own when moved is set, and wraps those the sampler repeats.
+	moved bool
+	wrap  [2]bool
+	at    sceneuvsets.Transform
 }
 
 // lookdevNormalMaps converts each normal map image once per render.
@@ -1015,6 +1029,10 @@ func (c LookdevNormalMaps) Get(p *scenemodel.Part) *LookdevNormalMap {
 	}
 	out := *m
 	out.scale = s
+	if uv := sceneuvsets.Resolve(&p.Material, sceneuvsets.Normal).Transform; !uv.IsIdentity() {
+		out.moved, out.at = true, sceneuvsets.TransformOf(uv)
+		out.wrap = [2]bool{t.Sampler.AddressU == gpu.AddressRepeat, t.Sampler.AddressV == gpu.AddressRepeat}
+	}
 	return &out
 }
 
@@ -1047,8 +1065,28 @@ func (m *LookdevNormalMap) Perturb(n math3d.Vec3, tan math3d.Vec4, uv math3d.Vec
 	if tan.W < 0 {
 		b = b.Scale(-1)
 	}
+	sx, sy := m.scale, m.scale
+	if m.moved {
+		u, v := m.at.Apply(float64(uv.X), float64(uv.Y))
+		if m.wrap[0] {
+			u -= math.Floor(u)
+		}
+		if m.wrap[1] {
+			v -= math.Floor(v)
+		}
+		uv = math3d.Vec2{X: float32(u), Y: float32(v)}
+		// A negative scale mirrors the tangents the map is read in.
+		if mu, mv := m.at.Mirrors(); mu || mv {
+			if mu {
+				sx = -sx
+			}
+			if mv {
+				sy = -sy
+			}
+		}
+	}
 	tx := m.Sample(uv)
-	p := t.Scale((tx[0]*2 - 1) * m.scale).Add(b.Scale((tx[1]*2 - 1) * m.scale)).Add(n.Scale(tx[2]*2 - 1))
+	p := t.Scale((tx[0]*2 - 1) * sx).Add(b.Scale((tx[1]*2 - 1) * sy)).Add(n.Scale(tx[2]*2 - 1))
 	if p.LenSq() <= 1e-12 {
 		return n
 	}

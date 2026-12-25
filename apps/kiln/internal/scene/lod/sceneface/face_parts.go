@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -404,7 +405,8 @@ func MouthRegion(cf *faceart.Face, fr faceart.Frame) [4]float64 {
 func RemoveStrayHair(dp scenecore3.DrawablePart, world [][3]float64, hair faceart.RGB, o faceart.V3, eyes [4]float64) int {
 	p := &dp.D.Parts[dp.Pi]
 	t := p.Material.BaseColorTexture
-	if t == nil || t.Image == nil || len(p.Mesh.UVs) != len(world) {
+	uvs := sceneuvsets.Of(&p.Mesh, &p.Material, sceneuvsets.BaseColor)
+	if t == nil || t.Image == nil || len(uvs) != len(world) {
 		return 0
 	}
 	bd := t.Image.Bounds()
@@ -414,7 +416,7 @@ func RemoveStrayHair(dp scenecore3.DrawablePart, world [][3]float64, hair facear
 		ia, ib, ic := p.Mesh.Indices[i], p.Mesh.Indices[i+1], p.Mesh.Indices[i+2]
 		cen := scenesculpt.Scale3(scenecore1.Add3(scenecore1.Add3(world[ia], world[ib]), world[ic]), 1.0/3)
 		if cen[0] > eyes[0] && cen[0] < eyes[2] && cen[1] > eyes[1] && cen[1] < eyes[3] && cen[2] > o[2] {
-			uv := p.Mesh.UVs[ia].Add(p.Mesh.UVs[ib]).Add(p.Mesh.UVs[ic]).Scale(1.0 / 3)
+			uv := uvs[ia].Add(uvs[ib]).Add(uvs[ic]).Scale(1.0 / 3)
 			u, v := float64(uv.X)-math.Floor(float64(uv.X)), float64(uv.Y)-math.Floor(float64(uv.Y))
 			cr, cg, cb, _ := t.Image.At(bd.Min.X+min(int(u*float64(bd.Dx())), bd.Dx()-1), bd.Min.Y+min(int(v*float64(bd.Dy())), bd.Dy()-1)).RGBA()
 			c := [3]float64{float64(cr) / 65535, float64(cg) / 65535, float64(cb) / 65535}

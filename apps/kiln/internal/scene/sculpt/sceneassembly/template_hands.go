@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -632,10 +633,11 @@ func (h *HandSurgery) ReplaceHands(b *scenemodel.Built, parts []MvPart, body *ba
 			continue
 		}
 		tex := p.Material.BaseColorTexture
+		uvs := sceneuvsets.Of(&p.Mesh, &p.Material, sceneuvsets.BaseColor)
 		bvh := scenecore8.NewSurfaceBVH(tris)
 		colourAt := func(q [3]float64) [3]float64 {
 			// A skin without a texture takes its colour from its material's, which the hands' copy of it keeps.
-			if tex == nil || tex.Image == nil || len(p.Mesh.UVs) != len(p.Mesh.Positions) {
+			if tex == nil || tex.Image == nil || len(uvs) != len(p.Mesh.Positions) {
 				return [3]float64{1, 1, 1}
 			}
 			ti, _ := bvh.Closest(q, nil)
@@ -644,7 +646,7 @@ func (h *HandSurgery) ReplaceHands(b *scenemodel.Built, parts []MvPart, body *ba
 			t := src[ti]
 			var uv math3d.Vec2
 			for i, f := range [3]float64{1 - bu - bv, bu, bv} {
-				uv = uv.Add(p.Mesh.UVs[idx[3*t+i]].Scale(float32(f)))
+				uv = uv.Add(uvs[idx[3*t+i]].Scale(float32(f)))
 			}
 			return sampleSRGB(tex.Image, uv)
 		}

@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -1363,6 +1364,7 @@ func (j *bakeJob) Bake(low *scenemodel.Built, set *bakeSet) (BakeMapsResult, err
 		}
 		for _, lp := range lowParts {
 			lp.part.Material.NormalTexture = tex
+			sceneuvsets.UseFirst(&lp.part.Material, sceneuvsets.Normal)
 			lp.part.Material.NormalScale = 1
 		}
 	}
@@ -1390,6 +1392,7 @@ func (j *bakeJob) Bake(low *scenemodel.Built, set *bakeSet) (BakeMapsResult, err
 			}
 			for _, lp := range lowParts {
 				lp.part.Material.OcclusionTexture = aoTex
+				sceneuvsets.UseFirst(&lp.part.Material, sceneuvsets.Occlusion)
 				lp.part.Material.OcclusionStrength = float32(opts.AOStrength)
 			}
 		}
@@ -1447,6 +1450,7 @@ func (j *bakeJob) Bake(low *scenemodel.Built, set *bakeSet) (BakeMapsResult, err
 		}
 		for _, lp := range lowParts {
 			lp.part.Material.BaseColorTexture = baseTex
+			sceneuvsets.UseFirst(&lp.part.Material, sceneuvsets.BaseColor)
 			lp.part.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
 			lp.part.VertexColors = nil
 			lp.part.Mesh.Colors = nil
@@ -1473,6 +1477,7 @@ func (j *bakeJob) Bake(low *scenemodel.Built, set *bakeSet) (BakeMapsResult, err
 		}
 		for _, lp := range lowParts {
 			lp.part.Material.MetallicRoughnessTexture = ormTex
+			sceneuvsets.UseFirst(&lp.part.Material, sceneuvsets.MetallicRoughness, sceneuvsets.Occlusion)
 			lp.part.Material.RoughnessTexture = nil
 			lp.part.Material.Roughness = 1
 			lp.part.Material.Metallic = 1
@@ -1493,6 +1498,7 @@ func (j *bakeJob) Bake(low *scenemodel.Built, set *bakeSet) (BakeMapsResult, err
 			}
 			for _, lp := range lowParts {
 				lp.part.Material.EmissiveTexture = emTex
+				sceneuvsets.UseFirst(&lp.part.Material, sceneuvsets.Emissive)
 				lp.part.Material.Emissive = math3d.Vec3{X: factor, Y: factor, Z: factor}
 			}
 		}

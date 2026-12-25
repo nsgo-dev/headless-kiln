@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -97,11 +98,12 @@ func FromBuilt(b *scenemodel.Built) (*Mesh, error) {
 				m.Colors = append(m.Colors, c)
 			}
 			m.HasColors = m.HasColors || len(p.VertexColors) == n || len(src.LinearColors) == n || len(src.Colors) == n
-			hasUVs := len(src.UVs) == n
+			uvs := sceneuvsets.Of(src, &p.Material, sceneuvsets.BaseColor)
+			hasUVs := len(uvs) == n
 			m.HasUVs = m.HasUVs || hasUVs
 			for v := range n {
 				if hasUVs {
-					m.UVs = append(m.UVs, [2]float64{float64(src.UVs[v].X), float64(src.UVs[v].Y)})
+					m.UVs = append(m.UVs, [2]float64{float64(uvs[v].X), float64(uvs[v].Y)})
 				} else {
 					m.UVs = append(m.UVs, [2]float64{})
 				}

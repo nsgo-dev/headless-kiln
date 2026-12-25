@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -105,6 +106,8 @@ type TexelDensityReport struct {
 	Repacked  bool               `json:"repacked,omitempty"`
 	Passed    bool               `json:"passed"`
 	Before    *TexelDensityStats `json:"before,omitempty"`
+	// Left is the maps the mesh could not keep; see sceneuvsets.ToFirst.
+	Left []sceneuvsets.Left `json:"-"`
 	TexelDensityStats
 }
 
@@ -170,6 +173,8 @@ func ProcessBuiltTexelDensity(b *scenemodel.Built, opts TexelDensityOptions) (Te
 		tol = DefaultTexelTolerance
 	}
 
+	// The density is that of the coordinates the base colour is read at, which are the ones to scale and pack.
+	left := sceneuvsets.ToFirst(b, nil)
 	ext := tdExtractIslands(b, texSize)
 	if ext.totalTriangles == 0 {
 		return TexelDensityReport{}, errors.New("texel: no visible mesh triangles found")
@@ -180,6 +185,7 @@ func ProcessBuiltTexelDensity(b *scenemodel.Built, opts TexelDensityOptions) (Te
 	rep := TexelDensityReport{
 		Mode:    mode,
 		TexSize: texSize,
+		Left:    left,
 	}
 	if opts.Target > 0 {
 		rep.TargetTD = tdRound4(opts.Target)

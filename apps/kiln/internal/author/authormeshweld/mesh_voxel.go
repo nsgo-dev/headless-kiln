@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -592,6 +593,7 @@ func mvxlExtractWorldTriangles(b *scenemodel.Built, keepMaterials bool) ([]mvxlT
 				if strings.TrimSpace(mat.Name) == "" {
 					mat.Name = fmt.Sprintf("voxel_mat_%d", matIdx)
 				}
+				sceneuvsets.OnFirst(&mat)
 				materials = append(materials, mat)
 			}
 

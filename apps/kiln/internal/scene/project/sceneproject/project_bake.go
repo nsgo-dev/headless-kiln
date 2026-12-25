@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -766,7 +767,7 @@ func OriginalVertexColors(p *scenemodel.Part) []math3d.Vec4 {
 	if p.Material.BaseColorTexture != nil && len(m.UVs) == n && !p.Material.Triplanar {
 		tex, _ = scenecore5.NewBakeTex(p.Material.BaseColorTexture)
 	}
-	t := p.Material.UVTransform.Normalized()
+	uvs, t := sceneuvsets.Raw(m, &p.Material, sceneuvsets.BaseColor)
 	out := make([]math3d.Vec4, n)
 	for v := range n {
 		c := [4]float64{float64(base.X), float64(base.Y), float64(base.Z), float64(base.W)}
@@ -781,8 +782,12 @@ func OriginalVertexColors(p *scenemodel.Part) []math3d.Vec4 {
 			c[2] *= float64(scenesculpt.SrgbByteToLinear(uint8(mc >> 8)))
 		}
 		if tex != nil {
-			uv := m.UVs[v]
-			s := tex.SampleBilinear(float64(uv.X*t.Scale[0]+t.Offset[0]), float64(uv.Y*t.Scale[1]+t.Offset[1]), true)
+			uv := uvs[v]
+			at := math3d.Vec2{X: uv.X*t.Scale[0] + t.Offset[0], Y: uv.Y*t.Scale[1] + t.Offset[1]}
+			if t.Rotation != 0 || t.Center != (math3d.Vec2{}) {
+				at = t.Apply(uv)
+			}
+			s := tex.SampleBilinear(float64(at.X), float64(at.Y), true)
 			for k := range 4 {
 				c[k] *= s[k]
 			}

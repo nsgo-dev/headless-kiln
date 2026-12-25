@@ -10,7 +10,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -67,7 +69,9 @@ func MeasureAsset(s *sceneclothedit1.Scene) *scenecore4.AssetStats {
 		if largest == nil || largest.Width == 0 || p.Material.Triplanar || len(m.UVs) != len(m.Positions) {
 			return
 		}
-		if tpm, ok := scenecore1.TexelsPerMetre(scenecore6.PartWorldPositions(d, pi, &jm), m.UVs, m.Indices, p.Material.UVTransform.Scale, largest.Width, largest.Height); ok {
+		at := sceneuvsets.Lead(&p.Material)
+		uvs := sceneuvsets.At(&m, render3d.TextureUV{UVSet: at.UVSet})
+		if tpm, ok := scenecore1.TexelsPerMetre(scenecore6.PartWorldPositions(d, pi, &jm), uvs, m.Indices, at.Transform.Scale, largest.Width, largest.Height); ok {
 			st.TexelDensity = append(st.TexelDensity, scenecore1.PartTexelDensity{Object: d.Object, Node: scenecore1.NodeName(d), Part: pi, TexelsPerMetre: scenecore1.Round2(tpm)})
 		}
 	})

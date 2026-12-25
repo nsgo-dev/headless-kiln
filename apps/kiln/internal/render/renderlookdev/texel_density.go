@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -95,7 +96,8 @@ func RenderTexelDensity(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 				texW, texH = float64(bnd.Dx()), float64(bnd.Dy())
 			}
 			texPixels := texW * texH
-			hasUV := len(m.UVs) == len(m.Positions)
+			uvs := sceneuvsets.At(&m, sceneuvsets.Lead(&p.Material))
+			hasUV := len(uvs) == len(m.Positions)
 			hasNorm := len(m.Normals) == len(m.Positions)
 			indexed := len(m.Indices) >= 3
 			triCount := len(m.Positions) / 3
@@ -142,7 +144,7 @@ func RenderTexelDensity(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 					missingUV = true
 				)
 				if hasUV {
-					uv0, uv1, uv2 := m.UVs[idx[0]], m.UVs[idx[1]], m.UVs[idx[2]]
+					uv0, uv1, uv2 := uvs[idx[0]], uvs[idx[1]], uvs[idx[2]]
 					du1, dv1 := float64(uv1.X-uv0.X), float64(uv1.Y-uv0.Y)
 					du2, dv2 := float64(uv2.X-uv0.X), float64(uv2.Y-uv0.Y)
 					aUV := 0.5 * math.Abs(du1*dv2-dv1*du2)

@@ -526,6 +526,7 @@ func (f *budgetFitter) atlas(pass int) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", BfStepAtlas, err)
 	}
+	f.diags = append(f.diags, res.Diagnostics...)
 	return f.Apply(pass, BfStepAtlas, why, fmt.Sprintf("%dpx atlas, materials %d -> %d, draw calls %d -> %d", size, r.MaterialsBefore, r.MaterialsAfter, r.DrawCallsBefore, r.DrawCallsAfter), out)
 }
 

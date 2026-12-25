@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -114,8 +115,10 @@ type ToonHead struct {
 
 // ToonReport is what ToonCharacter did.
 type ToonReport struct {
-	Parts []ToonPartReport `json:"parts"`
-	Head  *ToonHead        `json:"head,omitempty"`
+	// Left is the maps the parts could not keep; see sceneuvsets.ToFirst.
+	Left  []sceneuvsets.Left `json:"-"`
+	Parts []ToonPartReport   `json:"parts"`
+	Head  *ToonHead          `json:"head,omitempty"`
 	// Materials are the parts a model of several materials drew, one per material, kept whole.
 	Materials    []ToonMaterialReport `json:"materials,omitempty"`
 	FaceVertices int                  `json:"faceVertices,omitempty"`

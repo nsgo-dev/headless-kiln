@@ -18,13 +18,16 @@ func (p *FpPartInfo) TransmissionAt(t *FpTri, a, b, c float32) float32 {
 	if g.Mask == nil {
 		return rendercore.Clamp01f32(g.Factor)
 	}
-	return rendercore.Clamp01f32(g.Factor * p.SampleLinearMap(g.Mask, t, a, b, c).X)
+	return rendercore.Clamp01f32(g.Factor * p.SampleLinearMap(g.Mask, p.UvTransform, t, a, b, c).X)
 }
 
-func (p *FpPartInfo) SampleLinearMap(tex *texsample.Sampler, t *FpTri, a, b, c float32) math3d.Vec3 {
+func (p *FpPartInfo) SampleLinearMap(tex *texsample.Sampler, uv render3d.UVTransform, t *FpTri, a, b, c float32) math3d.Vec3 {
 	sample := func(u, v float32) math3d.Vec3 {
-		uv := p.UvTransform
-		s := tex.Sample(float64(u*uv.Scale[0]+uv.Offset[0]), float64(v*uv.Scale[1]+uv.Offset[1]), false)
+		at := math3d.Vec2{X: u*uv.Scale[0] + uv.Offset[0], Y: v*uv.Scale[1] + uv.Offset[1]}
+		if p.Projection == nil && uvTurned(uv) {
+			at = uv.Apply(math3d.Vec2{X: u, Y: v})
+		}
+		s := tex.Sample(float64(at.X), float64(at.Y), false)
 		return math3d.Vec3{X: float32(s[0]), Y: float32(s[1]), Z: float32(s[2])}
 	}
 	pos := t.LocalPosition(a, b, c)
@@ -70,7 +73,7 @@ func (p *FpPartInfo) WorldThickness(t *FpTri, n math3d.Vec3, a, b, c float32) fl
 	}
 	thickness := g.Volume.ThicknessFactor
 	if g.Thickness != nil {
-		thickness *= p.SampleLinearMap(g.Thickness, t, a, b, c).Y
+		thickness *= p.SampleLinearMap(g.Thickness, p.UvTransform, t, a, b, c).Y
 	}
 	return thickness * g.WorldTranspose.TransformDir(n).Len()
 }

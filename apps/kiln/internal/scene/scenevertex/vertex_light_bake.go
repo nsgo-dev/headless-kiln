@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepyramid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevetclinic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -414,13 +415,13 @@ func vbkPrepareTarget(t *vbkTarget, wantAlbedo bool) {
 			tex = bt
 		}
 	}
-	uvt := mat.UVTransform.Normalized()
+	uvs, uvt := sceneuvsets.Raw(&m, mat, sceneuvsets.BaseColor)
+	at := sceneuvsets.TransformOf(uvt)
 	t.albedo = make([][3]float64, n)
 	for i := range n {
 		a := base
 		if tex != nil {
-			u := float64(m.UVs[i].X)*float64(uvt.Scale[0]) + float64(uvt.Offset[0])
-			v := float64(m.UVs[i].Y)*float64(uvt.Scale[1]) + float64(uvt.Offset[1])
+			u, v := at.Apply(float64(uvs[i].X), float64(uvs[i].Y))
 			s := tex.SampleBilinear(u, v, true)
 			a = [3]float64{a[0] * s[0], a[1] * s[1], a[2] * s[2]}
 		}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -25,7 +26,7 @@ func InternalToonFaceShadow(b *scenemodel.Built, face map[string]bool, h scenefb
 				continue
 			}
 			t := p.Material.BaseColorTexture
-			if len(p.Mesh.UVs) != len(p.Mesh.Positions) || t == nil || t.Image == nil || p.Material.UVTransform.Normalized() != render3d.IdentityUVTransform() {
+			if len(p.Mesh.UVs) != len(p.Mesh.Positions) || t == nil || t.Image == nil || !sceneuvsets.Plain(&p.Material, sceneuvsets.BaseColor) {
 				return scenefbx.ToonFaceShadow{}, false
 			}
 			refs = append(refs, scenefbx.ToonFaceRef{D: d, Pi: pi})

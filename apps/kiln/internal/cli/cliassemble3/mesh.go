@@ -37,6 +37,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenebodyshapes"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/toon/scenetoonmaterial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -781,6 +782,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 			maps.Copy(looks, hairLooks)
 			doc.Toon, toonLooks = &trep, looks
+			doc.Diagnostics = append(doc.Diagnostics, sceneuvsets.Diagnostics(inPath, trep.Left)...)
 			for _, m := range trep.Materials {
 				if m.Unsure {
 					doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{

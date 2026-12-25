@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -392,12 +393,9 @@ func FillNRGBA(img *image.NRGBA, c color.NRGBA) {
 	}
 }
 
-func applyMaterialUVTransform(u, v float64, t render3d.UVTransform) (float64, float64) {
-	sx, sy := float64(t.Scale[0]), float64(t.Scale[1])
-	if sx == 0 && sy == 0 {
-		sx, sy = 1, 1
-	}
-	return u*sx + float64(t.Offset[0]), v*sy + float64(t.Offset[1])
+// tileUVs returns the transform that takes a point of the unit square to where m's map is read.
+func tileUVs(m *scenemodel.Material, s sceneuvsets.Map) sceneuvsets.Transform {
+	return sceneuvsets.TransformOf(sceneuvsets.Resolve(m, s).Transform)
 }
 
 func sampleTextureBilinear(tex *scenemodel.Texture, u, v float64) (r, g, b, a float64) {
@@ -493,11 +491,12 @@ func CompositeBaseColorTile(dst *image.NRGBA, pt atlasPackedTile, m scenemodel.M
 		return
 	}
 
+	at := tileUVs(&m, sceneuvsets.BaseColor)
 	for py := range pt.H {
 		v := (float64(py) + 0.5) / float64(pt.H)
 		for px := range pt.W {
 			u := (float64(px) + 0.5) / float64(pt.W)
-			tu, tv := applyMaterialUVTransform(u, v, m.UVTransform)
+			tu, tv := at.Apply(u, v)
 			tr, tg, tb, ta := sampleTextureBilinear(m.BaseColorTexture, tu, tv)
 			lr := scenecore1.SrgbToLinear(tr) * float64(factor.X)
 			lg := scenecore1.SrgbToLinear(tg) * float64(factor.Y)
@@ -527,14 +526,24 @@ func CompositeNormalTile(dst *image.NRGBA, pt atlasPackedTile, m scenemodel.Mate
 	if scale <= 0 {
 		scale = 1
 	}
+	at := tileUVs(&m, sceneuvsets.Normal)
+	// A negative scale mirrors the tangents the map is read in.
+	xScale, yScale := scale, scale
+	mu, mv := at.Mirrors()
+	if mu {
+		xScale = -scale
+	}
+	if mv {
+		yScale = -scale
+	}
 	for py := range pt.H {
 		v := (float64(py) + 0.5) / float64(pt.H)
 		for px := range pt.W {
 			u := (float64(px) + 0.5) / float64(pt.W)
-			tu, tv := applyMaterialUVTransform(u, v, m.UVTransform)
+			tu, tv := at.Apply(u, v)
 			tr, tg, tb, _ := sampleTextureBilinear(m.NormalTexture, tu, tv)
-			nx := (tr*2 - 1) * scale
-			ny := (tg*2 - 1) * scale
+			nx := (tr*2 - 1) * xScale
+			ny := (tg*2 - 1) * yScale
 			nz := tb*2 - 1
 			l := math.Sqrt(nx*nx + ny*ny + nz*nz)
 			if l < 1e-6 {
@@ -578,23 +587,26 @@ func CompositeORMTile(dst *image.NRGBA, pt atlasPackedTile, m scenemodel.Materia
 		return
 	}
 
+	occ, mr := tileUVs(&m, sceneuvsets.Occlusion), tileUVs(&m, sceneuvsets.MetallicRoughness)
 	for py := range pt.H {
 		v := (float64(py) + 0.5) / float64(pt.H)
 		for px := range pt.W {
 			u := (float64(px) + 0.5) / float64(pt.W)
-			tu, tv := applyMaterialUVTransform(u, v, m.UVTransform)
 			ao := 1.0
 			if hasOcc {
+				tu, tv := occ.Apply(u, v)
 				occR, _, _, _ := sampleTextureBilinear(m.OcclusionTexture, tu, tv)
 				ao = 1.0 + occStrength*(occR-1.0)
 			}
 			rough := float64(m.Roughness)
 			metal := float64(m.Metallic)
 			if hasMR {
+				tu, tv := mr.Apply(u, v)
 				_, mrG, mrB, _ := sampleTextureBilinear(m.MetallicRoughnessTexture, tu, tv)
 				rough *= mrG
 				metal *= mrB
 			} else if hasRough {
+				tu, tv := mr.Apply(u, v)
 				rVal, _, _, _ := sampleTextureBilinear(m.RoughnessTexture, tu, tv)
 				rough *= rVal
 			}
@@ -619,13 +631,14 @@ func CompositeEmissiveTile(dst *image.NRGBA, pt atlasPackedTile, m scenemodel.Ma
 		f = [3]float64{}
 	}
 	hasTex := HasTextureImage(m.EmissiveTexture)
+	at := tileUVs(&m, sceneuvsets.Emissive)
 	for py := range pt.H {
 		v := (float64(py) + 0.5) / float64(pt.H)
 		for px := range pt.W {
 			r, g, b := 1.0, 1.0, 1.0
 			if hasTex {
 				u := (float64(px) + 0.5) / float64(pt.W)
-				tu, tv := applyMaterialUVTransform(u, v, m.UVTransform)
+				tu, tv := at.Apply(u, v)
 				tr, tg, tb, _ := sampleTextureBilinear(m.EmissiveTexture, tu, tv)
 				r, g, b = scenecore1.SrgbToLinear(tr), scenecore1.SrgbToLinear(tg), scenecore1.SrgbToLinear(tb)
 			}
@@ -646,13 +659,14 @@ func CompositeOpacityTile(dst *image.NRGBA, pt atlasPackedTile, m scenemodel.Mat
 	if m.BaseColor == (math3d.Vec4{}) && hasTex {
 		alpha = 1
 	}
+	at := tileUVs(&m, sceneuvsets.BaseColor)
 	for py := range pt.H {
 		v := (float64(py) + 0.5) / float64(pt.H)
 		for px := range pt.W {
 			a := alpha
 			if hasTex {
 				u := (float64(px) + 0.5) / float64(pt.W)
-				tu, tv := applyMaterialUVTransform(u, v, m.UVTransform)
+				tu, tv := at.Apply(u, v)
 				_, _, _, ta := sampleTextureBilinear(m.BaseColorTexture, tu, tv)
 				a *= ta
 			}

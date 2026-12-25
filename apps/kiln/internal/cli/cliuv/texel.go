@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -125,6 +126,7 @@ func defineTexel(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return err
 		}
 		doc.TexelDensityReport = rep
+		doc.Diagnostics = append(doc.Diagnostics, sceneuvsets.Diagnostics(inPath, rep.Left)...)
 
 		if strict && !rep.Passed {
 			doc.Error = fmt.Sprintf(

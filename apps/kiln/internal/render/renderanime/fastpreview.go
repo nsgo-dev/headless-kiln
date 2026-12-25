@@ -14,6 +14,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -289,12 +290,23 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 
 			var nmap *renderlookdev.LookdevNormalMap
 			triplanar := p.Material.Triplanar && terrain == nil
-			if useNormalMap && !triplanar {
+			// A vertex carries one UV set, the one the base colour reads; the maps on the other are left out.
+			meshUVs, onSet := m.UVs, func(sceneuvsets.Map) bool { return true }
+			if terrain == nil && !triplanar {
+				set := sceneuvsets.Lead(&p.Material).UVSet
+				if set == 1 && len(m.UV2s) == nv {
+					meshUVs = m.UV2s
+				}
+				if len(m.UV2s) == nv {
+					onSet = func(s sceneuvsets.Map) bool { return sceneuvsets.Resolve(&p.Material, s).UVSet == set }
+				}
+			}
+			if useNormalMap && !triplanar && onSet(sceneuvsets.Normal) {
 				nmap = maps.Get(p)
 			}
 			hasNorm := len(m.Normals) == nv
 			var albedo *renderlookdev.PreviewAlbedo
-			validCoords := triplanar || (!p.Material.Triplanar && len(m.UVs) == nv)
+			validCoords := triplanar || (!p.Material.Triplanar && len(meshUVs) == nv)
 			if tex := p.Material.BaseColorTexture; useColor && (target == nil || p.Material.AlphaMode == render3d.AlphaMask) && tex != nil && validCoords {
 				var cached bool
 				albedo, cached = albedos[tex]
@@ -334,7 +346,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 			}
 			var mr *texsample.Sampler
 			roughOnly := p.Material.MetallicRoughnessTexture == nil
-			if terrain == nil && validCoords && (glass != nil || shading == rendercore.ShadingAnime) {
+			if terrain == nil && validCoords && onSet(sceneuvsets.MetallicRoughness) && (glass != nil || shading == rendercore.ShadingAnime) {
 				tex := p.Material.MetallicRoughnessTexture
 				if roughOnly {
 					tex = p.Material.RoughnessTexture
@@ -345,7 +357,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 					return nil, renderlookdev.Stats{}, fmt.Errorf("render: %s metallic roughness: %w", d.Object, err)
 				}
 			}
-			hasUV := !triplanar && (mr != nil || nmap != nil || albedo != nil || terrain != nil || glass != nil) && len(m.UVs) == nv
+			hasUV := !triplanar && (mr != nil || nmap != nil || albedo != nil || terrain != nil || glass != nil) && len(meshUVs) == nv
 			hasTan := nmap != nil && len(m.Tangents) == nv
 			hasVCol := useColor && len(p.VertexColors) == nv
 			skinned := !morphed && d.Skin != nil && p.Skin != nil && len(p.Skin.Joints) == nv && len(p.Skin.Weights) == nv && len(jointMats) > 0
@@ -384,6 +396,12 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 				}
 				tag = render3d.PackAnimeCustomTag(kind, 0)
 			}
+			uvTransform := p.Material.UVTransform.Normalized()
+			mrTransform := uvTransform
+			if !triplanar && terrain == nil {
+				uvTransform = sceneuvsets.Resolve(&p.Material, sceneuvsets.BaseColor).Transform
+				mrTransform = sceneuvsets.Resolve(&p.Material, sceneuvsets.MetallicRoughness).Transform
+			}
 			partIdx := int32(len(parts))
 			parts = append(parts, renderlookdev.FpPartInfo{
 				Terrain:     terrain,
@@ -398,7 +416,8 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 				Blend:       p.Material.Blend,
 				Cutoff:      cutoff,
 				Albedo:      albedo,
-				UvTransform: p.Material.UVTransform.Normalized(),
+				UvTransform: uvTransform,
+				MrTransform: mrTransform,
 				BaseColor:   bc,
 				HasVCol:     hasVCol,
 				DoubleSided: p.Material.DoubleSided,
@@ -502,7 +521,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 						v.ScrZ = clip.Z * invW
 					}
 					if hasUV {
-						uv := m.UVs[vi]
+						uv := meshUVs[vi]
 						v.U, v.V = uv.X, uv.Y
 					}
 					if hasTan {
@@ -922,7 +941,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 				if part.Terrain != nil {
 					paint.Metallic, paint.Roughness = surface.Metallic, surface.Roughness
 				} else if part.Mr != nil {
-					value := part.SampleLinearMap(part.Mr, t, a0, a1, a2)
+					value := part.SampleLinearMap(part.Mr, part.MrTransform, t, a0, a1, a2)
 					if part.RoughOnly {
 						paint.Roughness *= value.X
 					} else {

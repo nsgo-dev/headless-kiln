@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -166,6 +167,30 @@ type gbPartMaterial struct {
 	roughTex    image.Image
 	emissive    math3d.Vec3
 	emissiveTex image.Image
+	// The coordinates of each map, from ClipVertex.Uv or .Uv2.
+	baseUV, mrUV, emissiveUV gbMapUV
+}
+
+// gbMapUV is where a map is read: which of the two interpolated UV sets, and the transform of it unless it is read as it is.
+type gbMapUV struct {
+	second, moved bool
+	at            sceneuvsets.Transform
+}
+
+func gbMapUVOf(m *scenemodel.Material, s sceneuvsets.Map, hasSecond bool) gbMapUV {
+	uv := sceneuvsets.Resolve(m, s)
+	return gbMapUV{second: uv.UVSet == 1 && hasSecond, moved: !uv.Transform.IsIdentity(), at: sceneuvsets.TransformOf(uv.Transform)}
+}
+
+func (g *gbMapUV) apply(uv, uv2 math3d.Vec2) math3d.Vec2 {
+	if g.second {
+		uv = uv2
+	}
+	if !g.moved {
+		return uv
+	}
+	u, v := g.at.Apply(float64(uv.X), float64(uv.Y))
+	return math3d.Vec2{X: float32(u), Y: float32(v)}
 }
 
 // RenderGBuffer rasterizes all visible drawables in b into a deterministic float32 G-buffer.
@@ -261,6 +286,11 @@ func RenderGBufferWithVelocity(b *scenemodel.Built, cam *scene3d.Camera, fullW, 
 
 			hasNorm := len(m.Normals) == len(m.Positions)
 			hasUV := len(m.UVs) == len(m.Positions)
+			hasUV2 := len(m.UV2s) == len(m.Positions)
+			pMat.baseUV = gbMapUVOf(&part.Material, sceneuvsets.BaseColor, hasUV2)
+			pMat.mrUV = gbMapUVOf(&part.Material, sceneuvsets.MetallicRoughness, hasUV2)
+			pMat.emissiveUV = gbMapUVOf(&part.Material, sceneuvsets.Emissive, hasUV2)
+			hasUV2 = pMat.baseUV.second || pMat.mrUV.second || pMat.emissiveUV.second
 			indexed := len(m.Indices) >= 3
 			triCount := len(m.Positions) / 3
 			if indexed {
@@ -288,6 +318,9 @@ func RenderGBufferWithVelocity(b *scenemodel.Built, cam *scene3d.Camera, fullW, 
 					}
 					if hasUV {
 						tri[k].Uv = m.UVs[idx[k]]
+						if hasUV2 {
+							tri[k].Uv2 = m.UV2s[idx[k]]
+						}
 					}
 				}
 				faceN, ok := renderlookdev.TriNormal(wp[0], wp[1], wp[2])
@@ -412,6 +445,10 @@ func (gb *GBuffer) rasterizeTri(
 				X: v0.Uv.X*a0 + v1.Uv.X*a1 + v2.Uv.X*a2,
 				Y: v0.Uv.Y*a0 + v1.Uv.Y*a1 + v2.Uv.Y*a2,
 			}
+			uv2 := math3d.Vec2{
+				X: v0.Uv2.X*a0 + v1.Uv2.X*a1 + v2.Uv2.X*a2,
+				Y: v0.Uv2.Y*a0 + v1.Uv2.Y*a1 + v2.Uv2.Y*a2,
+			}
 
 			vz := -view.TransformPoint(pos).Z
 			if vz < 0 {
@@ -436,7 +473,7 @@ func (gb *GBuffer) rasterizeTri(
 			// Linear base color / albedo.
 			lr, lg, lb := pMat.baseCol.X, pMat.baseCol.Y, pMat.baseCol.Z
 			if hasUV && baseW > 0 && baseH > 0 {
-				tr, tg, tb, _ := sampleTexRGBA16(pMat.baseTex, baseBnd, baseW, baseH, uv)
+				tr, tg, tb, _ := sampleTexRGBA16(pMat.baseTex, baseBnd, baseW, baseH, pMat.baseUV.apply(uv, uv2))
 				lr *= srgbToLinearF32(float64(tr) / 65535.0)
 				lg *= srgbToLinearF32(float64(tg) / 65535.0)
 				lb *= srgbToLinearF32(float64(tb) / 65535.0)
@@ -454,11 +491,11 @@ func (gb *GBuffer) rasterizeTri(
 			metal := pMat.metallic
 			if hasUV {
 				if mrW > 0 && mrH > 0 {
-					_, tg, tb, _ := sampleTexRGBA16(pMat.mrTex, mrBnd, mrW, mrH, uv)
+					_, tg, tb, _ := sampleTexRGBA16(pMat.mrTex, mrBnd, mrW, mrH, pMat.mrUV.apply(uv, uv2))
 					rough *= float32(tg) / 65535.0
 					metal *= float32(tb) / 65535.0
 				} else if roughW > 0 && roughH > 0 {
-					tr, _, _, _ := sampleTexRGBA16(pMat.roughTex, roughBnd, roughW, roughH, uv)
+					tr, _, _, _ := sampleTexRGBA16(pMat.roughTex, roughBnd, roughW, roughH, pMat.mrUV.apply(uv, uv2))
 					rough *= float32(tr) / 65535.0
 				}
 			}
@@ -468,7 +505,7 @@ func (gb *GBuffer) rasterizeTri(
 			// Linear emissive color (Emissive * sRGB-to-linear EmissiveTexture).
 			er, eg, eb := pMat.emissive.X, pMat.emissive.Y, pMat.emissive.Z
 			if hasUV && emW > 0 && emH > 0 {
-				tr, tg, tb, _ := sampleTexRGBA16(pMat.emissiveTex, emBnd, emW, emH, uv)
+				tr, tg, tb, _ := sampleTexRGBA16(pMat.emissiveTex, emBnd, emW, emH, pMat.emissiveUV.apply(uv, uv2))
 				er *= srgbToLinearF32(float64(tr) / 65535.0)
 				eg *= srgbToLinearF32(float64(tg) / 65535.0)
 				eb *= srgbToLinearF32(float64(tb) / 65535.0)
