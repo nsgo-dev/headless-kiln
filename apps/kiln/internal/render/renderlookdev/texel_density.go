@@ -81,12 +81,11 @@ func RenderTexelDensity(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
-		wm := d.Node.WorldMatrix()
-		nMat := LookdevNormalMatrix(wm)
-		mvp := vp.Mul(wm)
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
-			m := p.Mesh
+			m, wm := d.PosedMesh(pi)
+			nMat := LookdevNormalMatrix(wm)
+			mvp := vp.Mul(wm)
 			if len(m.Positions) < 3 {
 				continue
 			}
@@ -316,10 +315,9 @@ func RenderOverdraw(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, 
 		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
-		wm := d.Node.WorldMatrix()
-		mvp := vp.Mul(wm)
 		for pi := range d.Parts {
-			m := d.Parts[pi].Mesh
+			m, wm := d.PosedMesh(pi)
+			mvp := vp.Mul(wm)
 			if len(m.Positions) < 3 {
 				continue
 			}

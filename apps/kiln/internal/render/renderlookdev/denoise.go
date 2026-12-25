@@ -60,11 +60,10 @@ func denoiseGBuffer(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, 
 				continue
 			}
 			oid := uint32(objIdx + 1)
-			wm := d.Node.WorldMatrix()
-			nMat := LookdevNormalMatrix(wm)
-			mvp := vp.Mul(wm)
 			for pi := range d.Parts {
-				m := d.Parts[pi].Mesh
+				m, wm := d.PosedMesh(pi)
+				nMat := LookdevNormalMatrix(wm)
+				mvp := vp.Mul(wm)
 				if len(m.Positions) < 3 {
 					continue
 				}

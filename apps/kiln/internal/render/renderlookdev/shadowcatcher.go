@@ -370,9 +370,8 @@ func collectShadowCatcherTris(b *scenemodel.Built) []scTri {
 		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
-		wm := d.Node.WorldMatrix()
 		for pi := range d.Parts {
-			m := d.Parts[pi].Mesh
+			m, wm := d.PosedMesh(pi)
 			if len(m.Positions) < 3 {
 				continue
 			}

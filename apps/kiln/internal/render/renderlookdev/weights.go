@@ -35,7 +35,7 @@ func WeightColorHex(joint int) string {
 	return fmt.Sprintf("#%02x%02x%02x", c[0], c[1], c[2])
 }
 
-// RenderSkinWeights renders every visible mesh in the colour of its joint weights (ShadingWeights) interpolated across each triangle, shaded by the clay MatCap's key light as RenderTinted is. A skinned vertex is placed where its joints put it, by linear blend skinning with the joints' current world matrices, so a posed frame shows the weights where the mesh bends; a part without a skin is grey at its node.
+// RenderSkinWeights renders every visible mesh in the colour of its joint weights (ShadingWeights) interpolated across each triangle, shaded by the clay MatCap's key light as RenderTinted is. Each part is drawn as the rasterizer draws it in the current pose (Drawable.PosedMesh), morphed and skinned, so a posed frame shows the weights where the mesh bends; a part without a skin is grey.
 func RenderSkinWeights(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle) (*image.RGBA, bool) {
 	if region.Empty() {
 		region = image.Rect(0, 0, fullW, fullH)
@@ -61,17 +61,14 @@ func RenderSkinWeights(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH in
 	offX, offY := float32(region.Min.X), float32(region.Min.Y)
 	const nearEps = float32(1e-4)
 	drewAny := false
-	var joints []math3d.Mat4
 
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
-		wm := d.Node.WorldMatrix()
-		nMat := LookdevNormalMatrix(wm)
-		joints = d.Skin.JointMatrices(joints, nil)
 		for pi := range d.Parts {
-			m := d.Parts[pi].Mesh
+			m, wm := d.PosedMesh(pi)
+			nMat := LookdevNormalMatrix(wm)
 			n := len(m.Positions)
 			if n < 3 {
 				continue
@@ -87,33 +84,27 @@ func RenderSkinWeights(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH in
 				if hasNorm {
 					nv = m.Normals[v]
 				}
+				pos[v] = wm.TransformPoint(p)
+				norm[v] = MulNormMat(nMat, nv)
+				tint[v] = math3d.Vec3{X: float32(unskinnedColour[0]), Y: float32(unskinnedColour[1]), Z: float32(unskinnedColour[2])}
 				if !skinned {
-					pos[v] = wm.TransformPoint(p)
-					norm[v] = MulNormMat(nMat, nv)
-					tint[v] = math3d.Vec3{X: float32(unskinnedColour[0]), Y: float32(unskinnedColour[1]), Z: float32(unskinnedColour[2])}
 					continue
 				}
 				ws := [4]float32{ps.Weights[v].X, ps.Weights[v].Y, ps.Weights[v].Z, ps.Weights[v].W}
 				var sum float32
+				var c math3d.Vec3
 				for k, wt := range ws {
 					j := int(ps.Joints[v][k])
-					if wt <= 0 || j >= len(joints) {
+					if wt <= 0 || j >= len(d.Skin.Joints) {
 						continue
 					}
 					sum += wt
-					jm := joints[j]
-					pos[v] = pos[v].Add(jm.TransformPoint(p).Scale(wt))
-					norm[v] = norm[v].Add(jm.TransformPoint(nv).Sub(jm.TransformPoint(math3d.Vec3{})).Scale(wt))
-					c := WeightColor(j)
-					tint[v] = tint[v].Add(math3d.Vec3{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2])}.Scale(wt))
+					jc := WeightColor(j)
+					c = c.Add(math3d.Vec3{X: float32(jc[0]), Y: float32(jc[1]), Z: float32(jc[2])}.Scale(wt))
 				}
-				if sum <= 0 {
-					pos[v] = wm.TransformPoint(p)
-					norm[v] = MulNormMat(nMat, nv)
-					tint[v] = math3d.Vec3{X: float32(unskinnedColour[0]), Y: float32(unskinnedColour[1]), Z: float32(unskinnedColour[2])}
-					continue
+				if sum > 0 {
+					tint[v] = c.Scale(1 / sum)
 				}
-				pos[v], tint[v] = pos[v].Scale(1/sum), tint[v].Scale(1/sum)
 			}
 			indexed := len(m.Indices) >= 3
 			triCount := n / 3

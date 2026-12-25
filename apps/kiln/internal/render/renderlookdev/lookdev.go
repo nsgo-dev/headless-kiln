@@ -206,11 +206,10 @@ func RenderUVChecker(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int,
 		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
-		wm := d.Node.WorldMatrix()
-		nMat := LookdevNormalMatrix(wm)
-		mvp := vp.Mul(wm)
 		for pi := range d.Parts {
-			m := d.Parts[pi].Mesh
+			m, wm := d.PosedMesh(pi)
+			nMat := LookdevNormalMatrix(wm)
+			mvp := vp.Mul(wm)
 			if len(m.Positions) < 3 {
 				continue
 			}
@@ -399,11 +398,10 @@ func renderMatcap(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, re
 		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
-		wm := d.Node.WorldMatrix()
-		nMat := LookdevNormalMatrix(wm)
-		mvp := vp.Mul(wm)
 		for pi := range d.Parts {
-			m := d.Parts[pi].Mesh
+			m, wm := d.PosedMesh(pi)
+			nMat := LookdevNormalMatrix(wm)
+			mvp := vp.Mul(wm)
 			if len(m.Positions) < 3 {
 				continue
 			}
@@ -624,11 +622,10 @@ func RenderAO(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region
 		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
-		wm := d.Node.WorldMatrix()
-		nMat := LookdevNormalMatrix(wm)
-		mvp := vp.Mul(wm)
 		for pi := range d.Parts {
-			m := d.Parts[pi].Mesh
+			m, wm := d.PosedMesh(pi)
+			nMat := LookdevNormalMatrix(wm)
+			mvp := vp.Mul(wm)
 			if len(m.Positions) < 3 {
 				continue
 			}
