@@ -22,7 +22,7 @@ func TestMeshValveAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "valve",
-				"-preset", preset,
+				"-style", preset,
 				"-spokes", "5",
 				"-gauge=true",
 				"-flanges=true",
@@ -118,7 +118,7 @@ func TestMeshValveFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "valve",
-			"-preset", "christmas",
+			"-style", "christmas",
 			"-scale", "1.25",
 			"-spokes", "6",
 			"-gauge=true",
@@ -165,7 +165,7 @@ func TestMeshValveFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "valve",
-			"-preset", "gate",
+			"-style", "gate",
 			"-color", color,
 			"-o", outColor,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -184,7 +184,7 @@ func TestMeshValveCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "valve"},
 		{"gen", "mesh", "valve", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "valve", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "valve", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "valve", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "valve", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "valve", "-spokes", "3", "-o", outPath},

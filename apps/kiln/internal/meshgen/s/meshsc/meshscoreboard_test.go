@@ -24,7 +24,7 @@ func TestMeshScoreboardAllPresetsAndThemes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "scoreboard",
-			"-preset", preset,
+			"-style", preset,
 			"-theme", theme,
 			"-home", "88",
 			"-away", "42",
@@ -130,11 +130,11 @@ func TestMeshScoreboardDeterminismAndFlags(t *testing.T) {
 	outNoTruss := filepath.Join(dir, "notruss.glb")
 
 	argsA := []string{
-		"gen", "mesh", "scoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
+		"gen", "mesh", "scoreboard", "-style", "stadium", "-width", "12.5", "-board-height", "5.5",
 		"-home", "35", "-away", "28", "-truss=true", "-theme", "modern", "-seed", "99", "-o", outA,
 	}
 	argsB := []string{
-		"gen", "mesh", "scoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
+		"gen", "mesh", "scoreboard", "-style", "stadium", "-width", "12.5", "-board-height", "5.5",
 		"-home", "35", "-away", "28", "-truss=true", "-theme", "modern", "-seed", "99", "-o", outB,
 	}
 
@@ -164,7 +164,7 @@ func TestMeshScoreboardDeterminismAndFlags(t *testing.T) {
 	// Verify -truss=false produces fewer triangles than -truss=true.
 	var stdoutNT, stderrNT bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "scoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
+		"gen", "mesh", "scoreboard", "-style", "stadium", "-width", "12.5", "-board-height", "5.5",
 		"-home", "35", "-away", "28", "-truss=false", "-theme", "modern", "-seed", "99", "-json", "-o", outNoTruss,
 	}, nil, &stdoutNT, &stderrNT); code != ExitOK {
 		t.Fatalf("run no-truss failed: code=%d stderr=%s", code, stderrNT.String())
@@ -194,7 +194,7 @@ func TestMeshScoreboardCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "scoreboard"},
 		{"gen", "mesh", "scoreboard", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "scoreboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "scoreboard", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "scoreboard", "-theme", "neon", "-o", outPath},
 		{"gen", "mesh", "scoreboard", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "scoreboard", "-board-height", "-1", "-o", outPath},

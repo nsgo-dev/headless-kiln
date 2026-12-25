@@ -168,7 +168,7 @@ func TestMeshSolarTowerCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "solartower",
-		"-preset", "csp",
+		"-style", "csp",
 		"-scale", "1.5",
 		"-mirrors", "14",
 		"-lit=true",
@@ -206,13 +206,13 @@ func TestMeshSolarTowerCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain text run for parabolic preset without glow.
+	// Plain text run for parabolic style without glow.
 	outParabolic := filepath.Join(dir, "parabolic.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "solartower",
-		"-preset", "parabolic",
+		"-style", "parabolic",
 		"-finish", "steel",
 		"-mirrors", "9",
 		"-lit=false",
@@ -234,7 +234,7 @@ func TestMeshSolarTowerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "solartower"},
 		{"gen", "mesh", "solartower", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "solartower", "-preset", "nuclear", "-o", outPath},
+		{"gen", "mesh", "solartower", "-style", "nuclear", "-o", outPath},
 		{"gen", "mesh", "solartower", "-finish", "wood", "-o", outPath},
 		{"gen", "mesh", "solartower", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "solartower", "-scale", "-1.5", "-o", outPath},

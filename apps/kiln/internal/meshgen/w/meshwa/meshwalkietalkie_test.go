@@ -34,7 +34,7 @@ func TestMeshWalkieTalkieAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "walkietalkie",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -129,7 +129,7 @@ func TestMeshWalkieTalkieFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "walkietalkie",
-			"-preset", "tactical",
+			"-style", "tactical",
 			"-scale", "1.5",
 			"-antenna", "1.4",
 			"-color", "olive",
@@ -227,7 +227,7 @@ func TestMeshWalkieTalkieCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "walkietalkie"},
 		{"gen", "mesh", "walkietalkie", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "walkietalkie", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "walkietalkie", "-style", "invalid", "-o", outPath},
 		{"gen", "mesh", "walkietalkie", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "walkietalkie", "-scale", "-2", "-o", outPath},
 		{"gen", "mesh", "walkietalkie", "-antenna", "0.4", "-o", outPath},

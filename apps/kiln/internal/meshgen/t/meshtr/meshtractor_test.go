@@ -19,7 +19,7 @@ func TestMeshTractorCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "tractor",
-		"-preset", "farm",
+		"-style", "farm",
 		"-length", "4.6",
 		"-width", "2.4",
 		"-height", "2.9",
@@ -64,13 +64,13 @@ func TestMeshTractorCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain text run for loader preset with custom lift.
+	// Plain text run for loader style with custom lift.
 	outLoader := filepath.Join(dir, "loader.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "tractor",
-		"-preset", "loader",
+		"-style", "loader",
 		"-loader-lift", "0.65",
 		"-cab=false",
 		"-o", outLoader,
@@ -89,7 +89,7 @@ func TestMeshTractorCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "tractor"},
 		{"gen", "mesh", "tractor", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "tractor", "-preset", "combine", "-o", outPath},
+		{"gen", "mesh", "tractor", "-style", "combine", "-o", outPath},
 		{"gen", "mesh", "tractor", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "tractor", "-width", "-0.5", "-o", outPath},
 		{"gen", "mesh", "tractor", "-height", "-2", "-o", outPath},

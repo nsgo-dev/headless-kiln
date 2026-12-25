@@ -205,7 +205,7 @@ func TestMeshViolinCLIEndToEnd(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "violin",
-		"-preset", "violin",
+		"-style", "violin",
 		"-scale", "1.0",
 		"-bow=true",
 		"-stand=true",
@@ -242,13 +242,13 @@ func TestMeshViolinCLIEndToEnd(t *testing.T) {
 		t.Fatalf("expected 6 materials in GLB, got %d", len(gdoc.Materials))
 	}
 
-	// Plain text run with electric preset and -bow=false.
+	// Plain text run with electric style and -bow=false.
 	outPlain := filepath.Join(dir, "electric.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "violin",
-		"-preset", "electric",
+		"-style", "electric",
 		"-bow=false",
 		"-strings", "5",
 		"-varnish", "ebony",
@@ -274,7 +274,7 @@ func TestMeshViolinCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing -o", []string{"gen", "mesh", "violin"}},
 		{"extra positional arg", []string{"gen", "mesh", "violin", "-o", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "violin", "-preset", "banjo", "-o", out}},
+		{"bad style", []string{"gen", "mesh", "violin", "-style", "banjo", "-o", out}},
 		{"bad varnish", []string{"gen", "mesh", "violin", "-varnish", "neon", "-o", out}},
 		{"bad strings", []string{"gen", "mesh", "violin", "-strings", "6", "-o", out}},
 		{"scale zero", []string{"gen", "mesh", "violin", "-scale", "0", "-o", out}},

@@ -23,7 +23,7 @@ func TestMeshSawmillAllPresetsJSON(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "sawmill",
 				"-o", outPath,
-				"-preset", preset,
+				"-style", preset,
 				"-logs", "4",
 				"-planks=true",
 				"-finish", "frontier",
@@ -82,7 +82,7 @@ func TestMeshSawmillFinishesAndFlags(t *testing.T) {
 		code := Run([]string{
 			"gen", "mesh", "sawmill",
 			"-o", outPath,
-			"-preset", "frontier",
+			"-style", "frontier",
 			"-finish", fin,
 			"-logs", "2",
 			"-planks=false",
@@ -150,8 +150,8 @@ func TestMeshSawmillDeterminismAndValidity(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "sawmill", "-o", outA, "-preset", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
-	argsB := []string{"gen", "mesh", "sawmill", "-o", outB, "-preset", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
+	argsA := []string{"gen", "mesh", "sawmill", "-o", outA, "-style", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "sawmill", "-o", outB, "-style", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
 
 	var outBufA, errBufA, outBufB, errBufB bytes.Buffer
 	if code := Run(argsA, nil, &outBufA, &errBufA); code != ExitOK {
@@ -222,7 +222,7 @@ func TestMeshSawmillUsageErrors(t *testing.T) {
 	}{
 		{"missing_out", []string{"gen", "mesh", "sawmill"}},
 		{"extra_arg", []string{"gen", "mesh", "sawmill", "-o", outPath, "extra"}},
-		{"bad_preset", []string{"gen", "mesh", "sawmill", "-o", outPath, "-preset", "chainsaw"}},
+		{"bad_preset", []string{"gen", "mesh", "sawmill", "-o", outPath, "-style", "chainsaw"}},
 		{"bad_finish", []string{"gen", "mesh", "sawmill", "-o", outPath, "-finish", "chrome"}},
 		{"zero_scale", []string{"gen", "mesh", "sawmill", "-o", outPath, "-scale", "0"}},
 		{"neg_scale", []string{"gen", "mesh", "sawmill", "-o", outPath, "-scale", "-1"}},

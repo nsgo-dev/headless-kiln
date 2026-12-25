@@ -44,20 +44,20 @@ func mychDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "yacht `preset`: superyacht, sport, sailing, runabout, or catamaran")
-	fs.Float64Var(&length, "length", 0, "overall yacht `length` in meters (0 uses preset default)")
-	fs.Float64Var(&beam, "beam", 0, "hull `beam` width in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", 0, "hull and cabin `height` in meters (0 uses preset default)")
-	fs.IntVar(&decks, "decks", 0, "number of superstructure `decks` (1..5; 0 uses preset default)")
-	fs.Float64Var(&mastHeight, "mast-height", 0, "mast or radar tower `height` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "yacht `style`: superyacht, sport, sailing, runabout, or catamaran")
+	fs.Float64Var(&length, "length", 0, "overall yacht `length` in meters (0 uses style default)")
+	fs.Float64Var(&beam, "beam", 0, "hull `beam` width in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", 0, "hull and cabin `height` in meters (0 uses style default)")
+	fs.IntVar(&decks, "decks", 0, "number of superstructure `decks` (1..5; 0 uses style default)")
+	fs.Float64Var(&mastHeight, "mast-height", 0, "mast or radar tower `height` in meters (0 uses style default)")
 	fs.BoolVar(&sails, "sails", false, "include billowing mainsail and jib sails (defaults true for sailing and catamaran)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "hull and curve `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
-	fs.StringVar(&hullColor, "hull-color", "", "sculpted hull `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&deckColor, "deck-color", "", "teak or mahogany deck `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", "", "cabin window and windscreen `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", "", "chrome railing, mast, and hardware `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", "", "underwater light, pool, and accent `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&hullColor, "hull-color", "", "sculpted hull `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&deckColor, "deck-color", "", "teak or mahogany deck `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", "", "cabin window and windscreen `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", "", "chrome railing, mast, and hardware `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", "", "underwater light, pool, and accent `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mychDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "superyacht", "sport", "sailing", "runabout", "catamaran":
 		default:
-			return clikit.Usagef("-preset must be superyacht, sport, sailing, runabout, or catamaran, got %q", preset)
+			return clikit.Usagef("-style must be superyacht, sport, sailing, runabout, or catamaran, got %q", preset)
 		}
 
 		visited := map[string]bool{}

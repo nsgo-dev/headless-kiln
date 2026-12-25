@@ -90,7 +90,7 @@ func TestMeshRadarDishStylesMoved(t *testing.T) {
 		if code := Run([]string{"gen", "mesh", "radar", "-style", style, "-o", out}, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("-style %s: exit %d, want usage error", style, code)
 		}
-		if want := "kiln gen mesh satellitedish: run it with -preset " + preset; !strings.Contains(stderr.String(), want) {
+		if want := "kiln gen mesh satellitedish: run it with -style " + preset; !strings.Contains(stderr.String(), want) {
 			t.Fatalf("-style %s: stderr %q does not name %q", style, stderr.String(), want)
 		}
 	}

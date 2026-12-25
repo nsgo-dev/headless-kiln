@@ -84,10 +84,10 @@ func mswbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mswbDefaultPreset, "snowboard `preset`: freestyle, powder, alpine, rack, rail, or boots")
+	fs.StringVar(&preset, "style", mswbDefaultPreset, "snowboard `style`: freestyle, powder, alpine, rack, rail, or boots")
 	fs.Float64Var(&scale, "scale", mswbDefaultScale, "uniform `scale` multiplier in [0.1, 10.0]")
 	fs.BoolVar(&bindings, "bindings", mswbDefaultBindings, "include highback strap bindings (or plate bindings for alpine)")
-	fs.IntVar(&boards, "boards", mswbDefaultBoards, "number of upright `boards` for the rack preset (2..6)")
+	fs.IntVar(&boards, "boards", mswbDefaultBoards, "number of upright `boards` for the rack style (2..6)")
 	fs.StringVar(&stance, "stance", mswbDefaultStance, "binding `stance`: regular, goofy, or duck")
 	fs.StringVar(&theme, "theme", mswbDefaultTheme, "colorway `theme`: alpine, neon, wood, stealth, or retro")
 	fs.Int64Var(&seed, "seed", mswbDefaultSeed, "deterministic PRNG `seed` for rack colorway and prop placement variation")
@@ -106,7 +106,7 @@ func mswbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "freestyle", "powder", "alpine", "rack", "rail", "boots":
 		default:
-			return clikit.Usagef("-preset must be freestyle, powder, alpine, rack, rail, or boots, got %q", preset)
+			return clikit.Usagef("-style must be freestyle, powder, alpine, rack, rail, or boots, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mswbMinScale || scale > mswbMaxScale {
@@ -1309,7 +1309,7 @@ func mswbBuildScene(opts mswbOptions) (*scenemodel.Built, mswbReport, error) {
 	case "boots":
 		mswbBuildBoots(b, opts, rng)
 	default:
-		return nil, mswbReport{}, fmt.Errorf("gen mesh snowboard: unknown preset %q", opts.Preset)
+		return nil, mswbReport{}, fmt.Errorf("gen mesh snowboard: unknown style %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.

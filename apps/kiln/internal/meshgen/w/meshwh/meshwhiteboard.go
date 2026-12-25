@@ -80,12 +80,12 @@ func mwbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwbdDefaultPreset, "board `preset`: rolling, detective, chalkboard, heist, flipchart, or smartboard")
+	fs.StringVar(&preset, "style", mwbdDefaultPreset, "board `style`: rolling, detective, chalkboard, heist, flipchart, or smartboard")
 	fs.Float64Var(&scale, "scale", mwbdDefaultScale, "overall scale `multiplier` (> 0)")
 	fs.IntVar(&notes, "notes", mwbdDefaultNotes, "number of sticky `notes` or pinned clue cards (0..16)")
-	fs.BoolVar(&strWeb, "strings", mwbdDefaultStrings, "include red conspiracy string web for detective and heist presets")
+	fs.BoolVar(&strWeb, "strings", mwbdDefaultStrings, "include red conspiracy string web for detective and heist styles")
 	fs.BoolVar(&markers, "markers", mwbdDefaultMarkers, "include tray markers, chalk, styluses, and eraser")
-	fs.StringVar(&finish, "finish", "", "frame `finish`: aluminum, oak, black, cork, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "frame `finish`: aluminum, oak, black, cork, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwbdDefaultSeed, "deterministic PRNG `seed` for note layout and prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -100,7 +100,7 @@ func mwbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mwbdValidPreset(preset) {
-			return clikit.Usagef("-preset must be rolling, detective, chalkboard, heist, flipchart, or smartboard, got %q", preset)
+			return clikit.Usagef("-style must be rolling, detective, chalkboard, heist, flipchart, or smartboard, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1268,7 +1268,7 @@ func mwbdSurfaceMaterial(preset string) scenemodel.Material {
 
 func mwbdBuildScene(opts mwbdOptions) (*scenemodel.Built, mwbdReport, error) {
 	if !mwbdValidPreset(opts.Preset) {
-		return nil, mwbdReport{}, fmt.Errorf("gen mesh whiteboard: unknown preset %q", opts.Preset)
+		return nil, mwbdReport{}, fmt.Errorf("gen mesh whiteboard: unknown style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mwbdReport{}, fmt.Errorf("gen mesh whiteboard: invalid scale %v", opts.Scale)
@@ -1395,7 +1395,7 @@ func mwbdBuildScene(opts mwbdOptions) (*scenemodel.Built, mwbdReport, error) {
 		},
 	}
 
-	// Find global minimum Y before scaling and grounding so every preset sits cleanly on y=0.
+	// Find global minimum Y before scaling and grounding so every style sits cleanly on y=0.
 	minY := math.Inf(1)
 	for _, c := range candidates {
 		for _, v := range c.sub.positions {

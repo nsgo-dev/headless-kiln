@@ -22,7 +22,7 @@ func TestMeshWelderAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "welder",
-				"-preset", preset,
+				"-style", preset,
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
@@ -137,7 +137,7 @@ func TestMeshWelderFlagsAndColors(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "welder",
-			"-preset", "mig",
+			"-style", "mig",
 			"-color", c,
 			"-scale", "1.25",
 			"-helmet=false",
@@ -161,7 +161,7 @@ func TestMeshWelderDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "welder", "-preset", "robot", "-seed", "42", "-o", out,
+			"gen", "mesh", "welder", "-style", "robot", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -187,7 +187,7 @@ func TestMeshWelderUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "welder"},
 		{"gen", "mesh", "welder", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "welder", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "welder", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "welder", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "welder", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "welder", "-color", "neonpink", "-o", outPath},

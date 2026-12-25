@@ -19,7 +19,7 @@ func TestMeshShrineCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "shrine",
-		"-preset", "shinto",
+		"-style", "shinto",
 		"-width", "3.4",
 		"-depth", "3.8",
 		"-height", "3.6",
@@ -62,13 +62,13 @@ func TestMeshShrineCLIOperations(t *testing.T) {
 		t.Fatalf("expected 4 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for waypoint preset.
+	// Plain text run for waypoint style.
 	outWaypoint := filepath.Join(dir, "waypoint.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "shrine",
-		"-preset", "waypoint",
+		"-style", "waypoint",
 		"-steps", "2",
 		"-lantern-count", "4",
 		"-glow-color", "#44e0ff",
@@ -88,7 +88,7 @@ func TestMeshShrineCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "shrine"},
 		{"gen", "mesh", "shrine", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "shrine", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "shrine", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "shrine", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "shrine", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "shrine", "-height", "0", "-o", outPath},

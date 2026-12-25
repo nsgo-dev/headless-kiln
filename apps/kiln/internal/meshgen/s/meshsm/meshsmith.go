@@ -44,7 +44,7 @@ func msmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "smithy `preset`: medieval, dwarven, japanese, frontier, or arcane")
+	fs.StringVar(&preset, "style", defaults.Preset, "smithy `style`: medieval, dwarven, japanese, frontier, or arcane")
 	fs.Float64Var(&length, "length", defaults.Length, "workshop `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "workshop `width` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "wall eave `height` in meters (> 0)")
@@ -53,11 +53,11 @@ func msmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&porch, "porch", defaults.Porch, "include front forging porch, veranda, or hitching yard")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for barrels, wheels, stumps, and rings (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for coals, crystals, and prop placement")
-	fs.StringVar(&stoneColor, "stone-color", "", "stone, basalt, brick, or clay hearth `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&woodColor, "wood-color", "", "timber framing, planks, and stump `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&roofColor, "roof-color", "", "slate, shingle, or tile roof `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&ironColor, "iron-color", "", "forged iron or bronze hardware `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&glowColor, "glow-color", "", "emissive coals, magma, or arcane rune `color` in #RRGGBB hex (preset default if empty)")
+	fs.StringVar(&stoneColor, "stone-color", "", "stone, basalt, brick, or clay hearth `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&woodColor, "wood-color", "", "timber framing, planks, and stump `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&roofColor, "roof-color", "", "slate, shingle, or tile roof `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&ironColor, "iron-color", "", "forged iron or bronze hardware `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&glowColor, "glow-color", "", "emissive coals, magma, or arcane rune `color` in #RRGGBB hex (style default if empty)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func msmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "medieval", "dwarven", "japanese", "frontier", "arcane":
 		default:
-			return clikit.Usagef("-preset must be medieval, dwarven, japanese, frontier, or arcane, got %q", preset)
+			return clikit.Usagef("-style must be medieval, dwarven, japanese, frontier, or arcane, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

@@ -20,7 +20,7 @@ func TestMeshSnowplowCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "snowplow",
-		"-preset", "highway",
+		"-style", "highway",
 		"-length", "8.4",
 		"-width", "2.7",
 		"-height", "3.4",
@@ -72,7 +72,7 @@ func TestMeshSnowplowCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "snowplow",
-		"-preset", "snowcat",
+		"-style", "snowcat",
 		"-o", outSnowcat,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh snowplow snowcat exit %d, stderr=%s", code, stderr.String())
@@ -89,7 +89,7 @@ func TestMeshSnowplowCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "snowplow"},
 		{"gen", "mesh", "snowplow", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "snowplow", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "snowplow", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "snowplow", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "snowplow", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "snowplow", "-height", "-1", "-o", outPath},

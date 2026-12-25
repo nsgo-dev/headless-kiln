@@ -77,11 +77,11 @@ func msxtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", msxtDefaultPreset, "sextant `preset`: brass, octant, cased, stand, steampunk, or modern")
+	fs.StringVar(&preset, "style", msxtDefaultPreset, "sextant `style`: brass, octant, cased, stand, steampunk, or modern")
 	fs.Float64Var(&scale, "scale", msxtDefaultScale, "uniform `scale` factor (> 0)")
 	fs.Float64Var(&angle, "angle", msxtDefaultAngle, "index arm reading `angle` in degrees (0..60)")
 	fs.BoolVar(&shades, "shades", msxtDefaultShades, "include hinged colored sun-filter shades")
-	fs.StringVar(&finish, "finish", "", "material `finish`: brass, aged, ebony, black, or gold (default: preset finish)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: brass, aged, ebony, black, or gold (default: style finish)")
 	fs.Int64Var(&seed, "seed", msxtDefaultSeed, "deterministic PRNG `seed` for micro-detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,7 +101,7 @@ func msxtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "brass", "octant", "cased", "stand", "steampunk", "modern":
 		default:
-			return clikit.Usagef("-preset must be brass, octant, cased, stand, steampunk, or modern, got %q", preset)
+			return clikit.Usagef("-style must be brass, octant, cased, stand, steampunk, or modern, got %q", preset)
 		}
 
 		if !msxtIsFinite(scale) || scale <= 0 {
@@ -163,7 +163,7 @@ func msxtNormalizeOptions(opts msxtOptions) (msxtNormalizedOpts, error) {
 	switch preset {
 	case "brass", "octant", "cased", "stand", "steampunk", "modern":
 	default:
-		return msxtNormalizedOpts{}, fmt.Errorf("gen mesh sextant: unsupported preset %q", opts.Preset)
+		return msxtNormalizedOpts{}, fmt.Errorf("gen mesh sextant: unsupported style %q", opts.Preset)
 	}
 
 	if !msxtIsFinite(opts.Scale) || opts.Scale <= 0 {
@@ -728,7 +728,7 @@ func msxtBuildInstrument(b *msxtBuckets, cfg msxtNormalizedOpts, rng *msxtRNG, x
 		drumCX+drumAxisX*0.016, armY+0.002, drumCZ+drumAxisZ*0.016,
 		drumCX+drumAxisX*0.025, armY+0.002, drumCZ+drumAxisZ*0.025,
 		0.0105, 0.0095, 16)
-	// Illuminated micrometer collar on modern preset.
+	// Illuminated micrometer collar on modern style.
 	if isModern {
 		msxtAddCylinderAlongX(b.glow, xf,
 			drumCX-drumAxisX*0.003, armY+0.002, drumCZ-drumAxisZ*0.003,

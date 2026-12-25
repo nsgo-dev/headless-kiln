@@ -43,20 +43,20 @@ func msctScooterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "scooter `preset`: vespa, electric, delivery, trike, or cyberpunk")
+	fs.StringVar(&preset, "style", defaults.Preset, "scooter `style`: vespa, electric, delivery, trike, or cyberpunk")
 	fs.Float64Var(&length, "length", defaults.Length, "overall scooter `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall handlebar/body `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall scooter `height` in meters (> 0)")
 	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "wheel outer `radius` in meters (> 0)")
 	fs.Float64Var(&steerAngle, "steer-angle", defaults.SteerAngle, "front steering turn `degrees` (-45..45)")
-	fs.BoolVar(&cargoBox, "cargo-box", defaults.CargoBox, "mount a painted rear insulated cargo box (always included on delivery preset)")
+	fs.BoolVar(&cargoBox, "cargo-box", defaults.CargoBox, "mount a painted rear insulated cargo box (always included on delivery style)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial mesh `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle hardware variation")
-	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "body fairing/stem `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "chrome bezel, mirror, rack, and fork `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "matte rubber tire and grip `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "leather saddle seat and trim `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive headlamp, LED dash, and rim glow `color` in #RRGGBB hex (default: preset palette)")
+	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "body fairing/stem `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "chrome bezel, mirror, rack, and fork `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "matte rubber tire and grip `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "leather saddle seat and trim `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive headlamp, LED dash, and rim glow `color` in #RRGGBB hex (default: style palette)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func msctScooterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		switch preset {
 		case "vespa", "electric", "delivery", "trike", "cyberpunk":
 		default:
-			return clikit.Usagef("-preset must be vespa, electric, delivery, trike, or cyberpunk, got %q", preset)
+			return clikit.Usagef("-style must be vespa, electric, delivery, trike, or cyberpunk, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

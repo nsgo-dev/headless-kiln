@@ -80,12 +80,12 @@ func mslbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mslbDefaultPreset, "sleeping bag `preset`: mummy, rectangular, rolled, cot, frontier, or shelter")
+	fs.StringVar(&preset, "style", mslbDefaultPreset, "sleeping bag `style`: mummy, rectangular, rolled, cot, frontier, or shelter")
 	fs.Float64Var(&scale, "scale", mslbDefaultScale, "uniform mesh `scale` factor (> 0)")
 	fs.BoolVar(&pad, "pad", true, "include foam sleeping pad or tarp beneath")
 	fs.BoolVar(&pillow, "pillow", true, "include camp pillow or frontier pillow log")
 	clikit.OpenSwitchVar(fs, &open, "open", true, "open `fraction`, 0 or 1: fold back top flap revealing inner lining")
-	fs.StringVar(&color, "color", "", "outer shell `color`: orange, olive, blue, red, tan, or plaid (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "outer shell `color`: orange, olive, blue, red, tan, or plaid (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mslbDefaultSeed, "deterministic PRNG `seed` for baffle and fold variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -102,7 +102,7 @@ func mslbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "mummy", "rectangular", "rolled", "cot", "frontier", "shelter":
 		default:
-			return clikit.Usagef("-preset must be mummy, rectangular, rolled, cot, frontier, or shelter, got %q", preset)
+			return clikit.Usagef("-style must be mummy, rectangular, rolled, cot, frontier, or shelter, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1291,7 +1291,7 @@ func mslbBuild(opts mslbOptions) (*scenemodel.Built, mslbReport, error) {
 	case "shelter":
 		b.buildShelter(opts, rng)
 	default:
-		return nil, mslbReport{}, fmt.Errorf("gen mesh sleepingbag: unknown preset %q", preset)
+		return nil, mslbReport{}, fmt.Errorf("gen mesh sleepingbag: unknown style %q", preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y = 0.

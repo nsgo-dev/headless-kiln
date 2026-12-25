@@ -33,7 +33,7 @@ func TestMeshTypewriterPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "typewriter",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -122,7 +122,7 @@ func TestMeshTypewriterFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "typewriter",
-			"-preset", "noir",
+			"-style", "noir",
 			"-color", "red",
 			"-scale", "1.5",
 			"-paper=true",
@@ -220,7 +220,7 @@ func TestMeshTypewriterCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "typewriter"},
 		{"gen", "mesh", "typewriter", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "typewriter", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "typewriter", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "typewriter", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "typewriter", "-scale", "-2", "-o", outPath},
 		{"gen", "mesh", "typewriter", "-carriage", "-1.5", "-o", outPath},

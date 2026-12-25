@@ -45,21 +45,21 @@ func mwgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "wagon `preset`: covered, merchant, vardo, prisoner, or peddler")
-	fs.Float64Var(&length, "length", defaults.Length, "wagon bed `length` in meters (0 uses preset default, otherwise 1.5..8.0)")
-	fs.Float64Var(&width, "width", defaults.Width, "wagon bed `width` in meters (0 uses preset default, otherwise 0.8..3.5)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall wagon `height` in meters (0 uses preset default, otherwise 1.0..4.5)")
-	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "rear spoked wheel `radius` in meters (0 uses preset default, otherwise 0.25..1.2)")
-	fs.IntVar(&hoops, "hoops", defaults.Hoops, "canopy hoop, rib, or bay `count` (0 uses preset default, otherwise 3..12)")
-	fs.IntVar(&spokes, "spokes", defaults.Spokes, "spokes per `wheel` (0 uses preset default, otherwise 6..20)")
-	fs.BoolVar(&cargo, "cargo", defaults.Cargo, "include preset cargo, lanterns, barrels, chains, and potion props")
+	fs.StringVar(&preset, "style", defaults.Preset, "wagon `style`: covered, merchant, vardo, prisoner, or peddler")
+	fs.Float64Var(&length, "length", defaults.Length, "wagon bed `length` in meters (0 uses style default, otherwise 1.5..8.0)")
+	fs.Float64Var(&width, "width", defaults.Width, "wagon bed `width` in meters (0 uses style default, otherwise 0.8..3.5)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall wagon `height` in meters (0 uses style default, otherwise 1.0..4.5)")
+	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "rear spoked wheel `radius` in meters (0 uses style default, otherwise 0.25..1.2)")
+	fs.IntVar(&hoops, "hoops", defaults.Hoops, "canopy hoop, rib, or bay `count` (0 uses style default, otherwise 3..12)")
+	fs.IntVar(&spokes, "spokes", defaults.Spokes, "spokes per `wheel` (0 uses style default, otherwise 6..20)")
+	fs.BoolVar(&cargo, "cargo", defaults.Cargo, "include style cargo, lanterns, barrels, chains, and potion props")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial cylinder and arch `segments` (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle wheel and prop variation")
-	fs.StringVar(&woodColor, "wood-color", "", "timber bed and wheel `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&canvasColor, "canvas-color", "", "canvas canopy, awning, or curtain `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&ironColor, "iron-color", "", "forged iron tire, bar, and hardware `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", "", "trim, crate, barrel, and panel accent `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive lantern, window, and potion `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&woodColor, "wood-color", "", "timber bed and wheel `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&canvasColor, "canvas-color", "", "canvas canopy, awning, or curtain `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&ironColor, "iron-color", "", "forged iron tire, bar, and hardware `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", "", "trim, crate, barrel, and panel accent `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive lantern, window, and potion `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -79,7 +79,7 @@ func mwgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			authormeshbook.MeshWagonPresetPrisoner,
 			authormeshbook.MeshWagonPresetPeddler:
 		default:
-			return clikit.Usagef("-preset must be covered, merchant, vardo, prisoner, or peddler, got %q", preset)
+			return clikit.Usagef("-style must be covered, merchant, vardo, prisoner, or peddler, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < 1.5 || length > 8.0)) {

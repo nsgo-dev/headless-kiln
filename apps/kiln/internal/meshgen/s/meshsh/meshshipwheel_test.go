@@ -228,7 +228,7 @@ func TestMeshShipWheelCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "shipwheel",
-		"-preset", "galleon",
+		"-style", "galleon",
 		"-scale", "1.1",
 		"-spokes", "10",
 		"-angle", "22.5",
@@ -257,7 +257,7 @@ func TestMeshShipWheelCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "shipwheel",
-		"-preset", "airship",
+		"-style", "airship",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh shipwheel airship exit %d, stderr=%s", code, stderr.String())
@@ -275,7 +275,7 @@ func TestMeshShipWheelCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "shipwheel"},
 		{"gen", "mesh", "shipwheel", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "shipwheel", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "shipwheel", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "shipwheel", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "shipwheel", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "shipwheel", "-spokes", "5", "-o", outPath},

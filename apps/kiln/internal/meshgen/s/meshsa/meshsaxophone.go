@@ -41,7 +41,7 @@ func msaxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "saxophone `preset`: alto, tenor, baritone, soprano, or stage")
+	fs.StringVar(&preset, "style", defaults.Preset, "saxophone `style`: alto, tenor, baritone, soprano, or stage")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "overall scale `multiplier` (> 0)")
 	fs.Float64Var(&bellRadius, "bell-radius", defaults.BellRadius, "acoustic bell flare radius `multiplier` (> 0)")
 	fs.BoolVar(&keys, "keys", defaults.Keys, "include mother-of-pearl key cups, rod linkages, and bell key guards")
@@ -68,7 +68,7 @@ func msaxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "alto", "tenor", "baritone", "soprano", "stage":
 		default:
-			return clikit.Usagef("-preset must be alto, tenor, baritone, soprano, or stage, got %q", preset)
+			return clikit.Usagef("-style must be alto, tenor, baritone, soprano, or stage, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {

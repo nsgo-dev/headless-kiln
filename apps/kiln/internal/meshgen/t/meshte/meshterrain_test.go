@@ -18,7 +18,7 @@ func TestMeshTerrainCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "terrain",
-		"-preset", "mountains",
+		"-style", "mountains",
 		"-width", "30",
 		"-depth", "25",
 		"-height", "8",
@@ -63,7 +63,7 @@ func TestMeshTerrainCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "terrain",
-		"-preset", "dunes",
+		"-style", "dunes",
 		"-segments", "16",
 		"-biome-colors=false",
 		"-o", outDunes,
@@ -93,7 +93,7 @@ func TestMeshTerrainCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "terrain"},
 		{"gen", "mesh", "terrain", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "terrain", "-preset", "bogus", "-o", outPath},
+		{"gen", "mesh", "terrain", "-style", "bogus", "-o", outPath},
 		{"gen", "mesh", "terrain", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "terrain", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "terrain", "-height", "0", "-o", outPath},

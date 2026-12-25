@@ -228,7 +228,7 @@ func TestMeshTrampolineCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "trampoline",
-		"-preset", "backyard",
+		"-style", "backyard",
 		"-radius", "2.1",
 		"-net=true",
 		"-ladder=true",
@@ -263,13 +263,13 @@ func TestMeshTrampolineCLIOperations(t *testing.T) {
 		t.Fatalf("expected 6 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for water preset without net.
+	// Plain text run for water style without net.
 	outWater := filepath.Join(dir, "water.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "trampoline",
-		"-preset", "water",
+		"-style", "water",
 		"-net=false",
 		"-pad-color", "red",
 		"-o", outWater,
@@ -288,7 +288,7 @@ func TestMeshTrampolineCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "trampoline"},
 		{"gen", "mesh", "trampoline", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "trampoline", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "trampoline", "-style", "invalid", "-o", outPath},
 		{"gen", "mesh", "trampoline", "-radius", "-1", "-o", outPath},
 		{"gen", "mesh", "trampoline", "-radius", "0.1", "-o", outPath},
 		{"gen", "mesh", "trampoline", "-radius", "20", "-o", outPath},

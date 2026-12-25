@@ -82,12 +82,12 @@ func msloDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", msloDefaultPreset, "silo `preset`: grain, concrete, hopper, chemical, missile, or weathered")
+	fs.StringVar(&preset, "style", msloDefaultPreset, "silo `style`: grain, concrete, hopper, chemical, missile, or weathered")
 	fs.Float64Var(&scale, "scale", msloDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&towers, "towers", msloDefaultTowers, "number of linked silo `towers` (1..3; concrete defaults to 2 unless set)")
 	fs.BoolVar(&ladder, "ladder", msloDefaultLadder, "include caged side access ladder, stairs, and roof rails")
 	fs.BoolVar(&auger, "auger", msloDefaultAuger, "include external grain auger, discharge chute, or pipe manifold")
-	fs.StringVar(&finish, "finish", "", "wall surface `finish`: galvanized, concrete, rusted, white, or industrial (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "wall surface `finish`: galvanized, concrete, rusted, white, or industrial (empty uses style default)")
 	fs.Int64Var(&seed, "seed", msloDefaultSeed, "deterministic PRNG `seed` for weathering and structural detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -107,7 +107,7 @@ func msloDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "grain", "concrete", "hopper", "chemical", "missile", "weathered":
 		default:
-			return clikit.Usagef("-preset must be grain, concrete, hopper, chemical, missile, or weathered, got %q", preset)
+			return clikit.Usagef("-style must be grain, concrete, hopper, chemical, missile, or weathered, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -331,7 +331,7 @@ func msloBuildModel(opts msloOptions) (*scenemodel.Built, msloReport, error) {
 	case "weathered":
 		msloBuildWeathered(opts, rng, m)
 	default:
-		return nil, msloReport{}, fmt.Errorf("gen mesh silo: unsupported preset %q", opts.preset)
+		return nil, msloReport{}, fmt.Errorf("gen mesh silo: unsupported style %q", opts.preset)
 	}
 
 	// Apply uniform scale and ensure clean grounding at y=0.

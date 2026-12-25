@@ -44,7 +44,7 @@ func mzplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "zeppelin `preset`: transatlantic, military, steampunk, cyberpunk, or dreadnought")
+	fs.StringVar(&preset, "style", defaults.Preset, "zeppelin `style`: transatlantic, military, steampunk, cyberpunk, or dreadnought")
 	fs.Float64Var(&length, "length", defaults.Length, "overall airship `length` in meters (> 0)")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "maximum hull `radius` in meters (> 0)")
 	fs.Float64Var(&finSpan, "fin-span", defaults.FinSpan, "tail stabilizer `fin span` in meters (> 0)")
@@ -73,7 +73,7 @@ func mzplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "transatlantic", "military", "steampunk", "cyberpunk", "dreadnought":
 		default:
-			return clikit.Usagef("-preset must be transatlantic, military, steampunk, cyberpunk, or dreadnought, got %q", preset)
+			return clikit.Usagef("-style must be transatlantic, military, steampunk, cyberpunk, or dreadnought, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

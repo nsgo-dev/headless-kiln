@@ -19,7 +19,7 @@ func TestMeshWatertowerCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "watertower",
-		"-preset", "rooftop",
+		"-style", "rooftop",
 		"-tank-radius", "2.0",
 		"-tank-height", "4.0",
 		"-tower-height", "3.5",
@@ -70,7 +70,7 @@ func TestMeshWatertowerCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "watertower",
-		"-preset", "spheroid",
+		"-style", "spheroid",
 		"-ladder=false",
 		"-o", outSpheroid,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -90,7 +90,7 @@ func TestMeshWatertowerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "watertower"},
 		{"gen", "mesh", "watertower", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "watertower", "-preset", "silo", "-o", outPath},
+		{"gen", "mesh", "watertower", "-style", "silo", "-o", outPath},
 		{"gen", "mesh", "watertower", "-tank-radius", "-1", "-o", outPath},
 		{"gen", "mesh", "watertower", "-tank-height", "-2", "-o", outPath},
 		{"gen", "mesh", "watertower", "-tower-height", "-3", "-o", outPath},

@@ -79,12 +79,12 @@ func mwbhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwbhDefaultPreset, "workbench `preset`: garage, carpenter, weapon, electronics, alchemist, or scifi")
+	fs.StringVar(&preset, "style", mwbhDefaultPreset, "workbench `style`: garage, carpenter, weapon, electronics, alchemist, or scifi")
 	fs.Float64Var(&scale, "scale", mwbhDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&pegboard, "pegboard", true, "include vertical tool pegboard, hutch, or gantry with overhead light")
 	fs.BoolVar(&vise, "vise", true, "include cast-iron, wooden, or pneumatic bench vise")
 	fs.BoolVar(&tools, "tools", true, "populate desktop and backpanel with hand tools and station props")
-	fs.StringVar(&finish, "finish", "", "material `finish`: garage, oak, industrial, weathered, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: garage, oak, industrial, weathered, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwbhDefaultSeed, "deterministic PRNG `seed` for subtle prop placement variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,7 +99,7 @@ func mwbhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mwbhValidPreset(preset) {
-			return clikit.Usagef("-preset must be garage, carpenter, weapon, electronics, alchemist, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be garage, carpenter, weapon, electronics, alchemist, or scifi, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1194,7 +1194,7 @@ func mwbhBuildSciFi(opts mwbhOptions, rng *mwbhRNG, p *mwbhParts) {
 
 func mwbhBuild(opts mwbhOptions) (*scenemodel.Built, mwbhReport, error) {
 	if !mwbhValidPreset(opts.Preset) {
-		return nil, mwbhReport{}, fmt.Errorf("gen mesh workbench: unsupported preset %q", opts.Preset)
+		return nil, mwbhReport{}, fmt.Errorf("gen mesh workbench: unsupported style %q", opts.Preset)
 	}
 	if opts.Finish != "" && !mwbhValidFinish(opts.Finish) {
 		return nil, mwbhReport{}, fmt.Errorf("gen mesh workbench: unsupported finish %q", opts.Finish)

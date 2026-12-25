@@ -19,7 +19,7 @@ func TestMeshSatelliteCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "satellite",
-		"-preset", "comms",
+		"-style", "comms",
 		"-body-radius", "0.90",
 		"-body-length", "1.90",
 		"-wing-span", "7.20",
@@ -61,13 +61,13 @@ func TestMeshSatelliteCLIOperations(t *testing.T) {
 		t.Fatalf("expected 6 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for telescope preset.
+	// Plain text run for telescope style.
 	outScope := filepath.Join(dir, "telescope.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "satellite",
-		"-preset", "telescope",
+		"-style", "telescope",
 		"-deploy-angle", "15",
 		"-o", outScope,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -85,7 +85,7 @@ func TestMeshSatelliteCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "satellite"},
 		{"gen", "mesh", "satellite", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "satellite", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "satellite", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "satellite", "-body-radius", "0", "-o", outPath},
 		{"gen", "mesh", "satellite", "-body-length", "-1", "-o", outPath},
 		{"gen", "mesh", "satellite", "-wing-span", "0", "-o", outPath},

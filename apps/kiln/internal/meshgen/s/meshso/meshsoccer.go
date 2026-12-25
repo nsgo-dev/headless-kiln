@@ -116,14 +116,14 @@ func mscrSoccerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mscrDefaultPreset, "soccer prop `preset`: regulation, futsal, street, training, dugout, or beach")
-	fs.Float64Var(&width, "width", 0, "goal mouth `width` in meters (0 uses preset default)")
-	fs.Float64Var(&goalHeight, "goal-height", 0, "goal crossbar `height` in meters (0 uses preset default)")
-	fs.Float64Var(&depth, "depth", 0, "rear stanchion and net `depth` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", mscrDefaultPreset, "soccer prop `style`: regulation, futsal, street, training, dugout, or beach")
+	fs.Float64Var(&width, "width", 0, "goal mouth `width` in meters (0 uses style default)")
+	fs.Float64Var(&goalHeight, "goal-height", 0, "goal crossbar `height` in meters (0 uses style default)")
+	fs.Float64Var(&depth, "depth", 0, "rear stanchion and net `depth` in meters (0 uses style default)")
 	fs.BoolVar(&includeNet, "net", true, "include braided net or cage mesh geometry")
 	fs.IntVar(&balls, "balls", mscrDefaultBalls, "number of paneled soccer `balls` placed around the goal (0..12)")
-	fs.BoolVar(&flags, "flags", false, "include corner flags (enabled by default for dugout preset)")
-	fs.BoolVar(&cones, "cones", false, "include agility training cones (enabled by default for training preset)")
+	fs.BoolVar(&flags, "flags", false, "include corner flags (enabled by default for dugout style)")
+	fs.BoolVar(&cones, "cones", false, "include agility training cones (enabled by default for training style)")
 	fs.Int64Var(&seed, "seed", mscrDefaultSeed, "deterministic PRNG `seed` for ball, cone, and net variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -139,7 +139,7 @@ func mscrSoccerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		spec, ok := mscrSpecForPreset(preset)
 		if !ok {
-			return clikit.Usagef("-preset must be regulation, futsal, street, training, dugout, or beach, got %q", preset)
+			return clikit.Usagef("-style must be regulation, futsal, street, training, dugout, or beach, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
@@ -236,7 +236,7 @@ func mscrNormalizeOptions(opts mscrOptions) (mscrConfig, error) {
 	}
 	spec, ok := mscrSpecForPreset(preset)
 	if !ok {
-		return mscrConfig{}, fmt.Errorf("gen mesh soccer: unknown preset %q", opts.Preset)
+		return mscrConfig{}, fmt.Errorf("gen mesh soccer: unknown style %q", opts.Preset)
 	}
 	w := opts.Width
 	if w == 0 {
@@ -428,7 +428,7 @@ func mscrBuild(opts mscrOptions) (*scenemodel.Built, mscrReport, error) {
 	// Build ground strip and pitch markings first (grounded on y=0).
 	baseMinX, baseMaxX, baseMinZ, baseMaxZ := mscrBuildGroundStrip(cfg, mats)
 
-	// Build goal frame, rear stanchions, and preset-specific structures.
+	// Build goal frame, rear stanchions, and style-specific structures.
 	switch cfg.preset {
 	case "regulation":
 		mscrBuildRegulationGoal(cfg, mats)

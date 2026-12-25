@@ -77,12 +77,12 @@ func mwsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwsmDefaultPreset, "washing machine `preset`: frontload, laundromat, stacked, topload, vintage, or abandoned")
+	fs.StringVar(&preset, "style", mwsmDefaultPreset, "washing machine `style`: frontload, laundromat, stacked, topload, vintage, or abandoned")
 	fs.Float64Var(&scale, "scale", mwsmDefaultScale, "uniform `scale` multiplier (> 0)")
 	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: open porthole door or top lid to reveal stainless inner drum")
 	fs.BoolVar(&basket, "basket", false, "include plastic laundry basket and detergent jug prop")
 	fs.BoolVar(&lit, "lit", true, "include glowing LED cycle timer display")
-	fs.StringVar(&color, "color", "", "cabinet finish `color`: white, silver, black, mint, or rusted (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "cabinet finish `color`: white, silver, black, mint, or rusted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwsmDefaultSeed, "deterministic PRNG `seed` for subtle prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,7 +99,7 @@ func mwsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "frontload", "laundromat", "stacked", "topload", "vintage", "abandoned":
 		default:
-			return clikit.Usagef("-preset must be frontload, laundromat, stacked, topload, vintage, or abandoned, got %q", preset)
+			return clikit.Usagef("-style must be frontload, laundromat, stacked, topload, vintage, or abandoned, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1221,7 +1221,7 @@ func mwsmBuildScene(opts mwsmOptions) (*scenemodel.Built, mwsmReport, error) {
 	case "abandoned":
 		mwsmBuildAbandoned(b, opts, rng)
 	default:
-		return nil, mwsmReport{}, fmt.Errorf("gen mesh washingmachine: unknown preset %q", opts.preset)
+		return nil, mwsmReport{}, fmt.Errorf("gen mesh washingmachine: unknown style %q", opts.preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale across all submeshes.

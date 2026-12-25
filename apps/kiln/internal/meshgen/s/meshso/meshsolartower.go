@@ -83,7 +83,7 @@ func msltwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", msltwDefaultPreset, "solar tower `preset`: csp, heliostat, colony, parabolic, beacon, or ruined")
+	fs.StringVar(&preset, "style", msltwDefaultPreset, "solar tower `style`: csp, heliostat, colony, parabolic, beacon, or ruined")
 	fs.Float64Var(&scale, "scale", msltwDefaultScale, "uniform `scale` factor (> 0)")
 	fs.IntVar(&mirrors, "mirrors", msltwDefaultMirrors, "number of heliostat mirror `panels` (4..16)")
 	fs.BoolVar(&glow, "lit", msltwDefaultGlow, "include emissive superheated thermal receiver crown")
@@ -104,7 +104,7 @@ func msltwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "csp", "heliostat", "colony", "parabolic", "beacon", "ruined":
 		default:
-			return clikit.Usagef("-preset must be csp, heliostat, colony, parabolic, beacon, or ruined, got %q", preset)
+			return clikit.Usagef("-style must be csp, heliostat, colony, parabolic, beacon, or ruined, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1381,7 +1381,7 @@ func msltwBuild(opts msltwOptions) (*scenemodel.Built, msltwReport, error) {
 	case "ruined":
 		msltwBuildRuined(b, opts, rng)
 	default:
-		return nil, msltwReport{}, fmt.Errorf("gen mesh solartower: unsupported preset %q", opts.Preset)
+		return nil, msltwReport{}, fmt.Errorf("gen mesh solartower: unsupported style %q", opts.Preset)
 	}
 
 	return b.finalize(opts)

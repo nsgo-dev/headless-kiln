@@ -83,7 +83,7 @@ func mxryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mxryDefaultPreset, "X-ray prop `preset`: radiology, lightbox, mobile, airport, dental, or vintage; kiln gen mesh xrayscanner is the full version of airport")
+	fs.StringVar(&preset, "style", mxryDefaultPreset, "X-ray prop `style`: radiology, lightbox, mobile, airport, dental, or vintage; kiln gen mesh xrayscanner is the full version of airport")
 	fs.Float64Var(&scale, "scale", mxryDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", mxryDefaultLit, "include emissive glowing lightbox, collimator lamp, and monitor screens")
 	fs.IntVar(&films, "films", mxryDefaultFilms, "number of radiograph `film` sheets on lightbox (1..4)")
@@ -104,7 +104,7 @@ func mxryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "radiology", "lightbox", "mobile", "airport", "dental", "vintage":
 		default:
-			return clikit.Usagef("-preset must be radiology, lightbox, mobile, airport, dental, or vintage, got %q", preset)
+			return clikit.Usagef("-style must be radiology, lightbox, mobile, airport, dental, or vintage, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1139,7 +1139,7 @@ func mxryBuild(opts mxryOptions) (*scenemodel.Built, mxryReport, error) {
 	case "vintage":
 		mxryBuildVintage(&b, opts, rng)
 	default:
-		return nil, mxryReport{}, fmt.Errorf("gen mesh xray: unknown preset %q", opts.Preset)
+		return nil, mxryReport{}, fmt.Errorf("gen mesh xray: unknown style %q", opts.Preset)
 	}
 
 	// Uniformly scale all vertices and ground cleanly on y=0.

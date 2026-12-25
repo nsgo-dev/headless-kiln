@@ -22,7 +22,7 @@ func TestMeshWineRackAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "winerack",
-				"-preset", preset,
+				"-style", preset,
 				"-rows", "4",
 				"-cols", "5",
 				"-fill", "0.9",
@@ -71,7 +71,7 @@ func TestMeshWineRackAllPresets(t *testing.T) {
 					}
 				}
 				if !foundLED {
-					t.Fatalf("cooler preset missing cooler_warm_led material: %v", doc.Materials)
+					t.Fatalf("cooler style missing cooler_warm_led material: %v", doc.Materials)
 				}
 			}
 		})
@@ -88,7 +88,7 @@ func TestMeshWineRackFinishesAndFlags(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "winerack",
-				"-preset", "cellar",
+				"-style", "cellar",
 				"-finish", finish,
 				"-scale", "1.25",
 				"-rows", "3",
@@ -213,7 +213,7 @@ func TestMeshWineRackCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "winerack"},
 		{"gen", "mesh", "winerack", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "winerack", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "winerack", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "winerack", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "winerack", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "winerack", "-rows", "1", "-o", outPath},

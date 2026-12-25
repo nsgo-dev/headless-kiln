@@ -133,7 +133,7 @@ func TestMeshWheelchairFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected spokes=20 (%d tris) > spokes=8 (%d tris)", rep20.Triangles, rep8.Triangles)
 	}
 
-	// Footrests toggle changes geometry and removes footrest material on hospital preset.
+	// Footrests toggle changes geometry and removes footrest material on hospital style.
 	_, repNoFoot, err := mwchBuildWheelchair(mwchOptions{Preset: "hospital", Scale: 1, Spokes: 12, Footrests: false, Seed: 1})
 	if err != nil {
 		t.Fatalf("footrests=false: %v", err)
@@ -182,7 +182,7 @@ func TestMeshWheelchairCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "wheelchair",
-		"-preset", "electric",
+		"-style", "electric",
 		"-scale", "1.1",
 		"-spokes", "16",
 		"-footrests=true",
@@ -225,7 +225,7 @@ func TestMeshWheelchairCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "wheelchair",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-footrests=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -246,7 +246,7 @@ func TestMeshWheelchairCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "wheelchair"},
 		{"gen", "mesh", "wheelchair", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "wheelchair", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "wheelchair", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "wheelchair", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "wheelchair", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "wheelchair", "-spokes", "7", "-o", outPath},

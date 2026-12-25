@@ -22,7 +22,7 @@ func TestMeshWheelbarrowAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "wheelbarrow",
-				"-preset", preset,
+				"-style", preset,
 				"-seed", "42",
 				"-o", outPath,
 				"-json",
@@ -152,7 +152,7 @@ func TestMeshWheelbarrowLoadsColorsShovelAndScale(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "wheelbarrow",
-		"-preset", "concrete",
+		"-style", "concrete",
 		"-color", "yellow",
 		"-shovel",
 		"-scale", "1.2",
@@ -172,8 +172,8 @@ func TestMeshWheelbarrowDeterminismAndMeshValidity(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "wheelbarrow", "-preset", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-o", outA}
-	argsB := []string{"gen", "mesh", "wheelbarrow", "-preset", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-o", outB}
+	argsA := []string{"gen", "mesh", "wheelbarrow", "-style", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "wheelbarrow", "-style", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -241,7 +241,7 @@ func TestMeshWheelbarrowCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "wheelbarrow"},
 		{"gen", "mesh", "wheelbarrow", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "wheelbarrow", "-preset", "hoverbarrow", "-o", outPath},
+		{"gen", "mesh", "wheelbarrow", "-style", "hoverbarrow", "-o", outPath},
 		{"gen", "mesh", "wheelbarrow", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "wheelbarrow", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "wheelbarrow", "-load", "gold", "-o", outPath},

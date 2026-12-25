@@ -81,12 +81,12 @@ func mwmlWatermillDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwmlDefaultPreset, "watermill `preset`: medieval, stone, frontier, japanese, ruined, or dual")
+	fs.StringVar(&preset, "style", mwmlDefaultPreset, "watermill `style`: medieval, stone, frontier, japanese, ruined, or dual")
 	fs.Float64Var(&scale, "scale", mwmlDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&wheelAngle, "wheel-angle", mwmlDefaultWheelAngle, "waterwheel rotation angle in `degrees` (0..360)")
 	fs.BoolVar(&flume, "flume", mwmlDefaultFlume, "include elevated wooden water flume chute")
 	fs.BoolVar(&sacks, "sacks", mwmlDefaultSacks, "include stacked grain/flour sacks and millstone by entrance")
-	fs.StringVar(&finish, "finish", "", "material `finish` palette override: medieval, stone, frontier, japanese, or mossy (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish` palette override: medieval, stone, frontier, japanese, or mossy (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwmlDefaultSeed, "deterministic PRNG `seed` for structural and prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,7 +101,7 @@ func mwmlWatermillDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) err
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mwmlValidPreset(preset) {
-			return clikit.Usagef("-preset must be medieval, stone, frontier, japanese, ruined, or dual, got %q", preset)
+			return clikit.Usagef("-style must be medieval, stone, frontier, japanese, ruined, or dual, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1443,7 +1443,7 @@ func mwmlBuildModel(opts mwmlOptions) (*scenemodel.Built, mwmlReport, error) {
 		preset = mwmlDefaultPreset
 	}
 	if !mwmlValidPreset(preset) {
-		return nil, mwmlReport{}, fmt.Errorf("gen mesh watermill: unsupported preset %q", opts.Preset)
+		return nil, mwmlReport{}, fmt.Errorf("gen mesh watermill: unsupported style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mwmlReport{}, fmt.Errorf("gen mesh watermill: scale must be finite and > 0, got %v", opts.Scale)

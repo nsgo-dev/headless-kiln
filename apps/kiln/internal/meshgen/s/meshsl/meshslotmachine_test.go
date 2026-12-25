@@ -19,7 +19,7 @@ func TestMeshSlotmachineCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "slotmachine",
-		"-preset", "vegas",
+		"-style", "vegas",
 		"-width", "0.64",
 		"-depth", "0.58",
 		"-height", "1.75",
@@ -70,7 +70,7 @@ func TestMeshSlotmachineCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "slotmachine",
-		"-preset", "pachinko",
+		"-style", "pachinko",
 		"-stool=false",
 		"-o", outPachinko,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshSlotmachineCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "slotmachine"},
 		{"gen", "mesh", "slotmachine", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "slotmachine", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "slotmachine", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "slotmachine", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "slotmachine", "-height", "0", "-o", outPath},

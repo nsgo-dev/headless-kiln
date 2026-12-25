@@ -44,7 +44,7 @@ func mstdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "stadium `preset`: football, baseball, athletics, dome, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "stadium `style`: football, baseball, athletics, dome, or scifi")
 	fs.Float64Var(&length, "length", defaults.Length, "overall stadium `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall stadium `width` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall architectural `height` in meters (> 0)")
@@ -73,7 +73,7 @@ func mstdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "football", "baseball", "athletics", "dome", "scifi":
 		default:
-			return clikit.Usagef("-preset must be football, baseball, athletics, dome, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be football, baseball, athletics, dome, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

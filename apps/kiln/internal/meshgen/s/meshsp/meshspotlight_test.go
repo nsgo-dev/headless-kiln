@@ -187,7 +187,7 @@ func TestMeshSpotlightCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "spotlight",
-		"-preset", "studio",
+		"-style", "studio",
 		"-scale", "1.2",
 		"-tilt", "25",
 		"-lit=true",
@@ -222,13 +222,13 @@ func TestMeshSpotlightCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain text run for searchlight preset.
+	// Plain text run for searchlight style.
 	outSearch := filepath.Join(dir, "searchlight.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "spotlight",
-		"-preset", "searchlight",
+		"-style", "searchlight",
 		"-tilt", "45",
 		"-lit=false",
 		"-barndoors=false",
@@ -248,7 +248,7 @@ func TestMeshSpotlightCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "spotlight"},
 		{"gen", "mesh", "spotlight", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "spotlight", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "spotlight", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "spotlight", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "spotlight", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "spotlight", "-tilt", "-46", "-o", outPath},

@@ -33,7 +33,7 @@ func TestMeshSurfboardAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "surfboard",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
@@ -235,7 +235,7 @@ func TestMeshSurfboardFlagsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
-	argsBase := []string{"gen", "mesh", "surfboard", "-preset", "rack", "-boards", "5", "-stripe", "tropical", "-seed", "42"}
+	argsBase := []string{"gen", "mesh", "surfboard", "-style", "rack", "-boards", "5", "-stripe", "tropical", "-seed", "42"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -263,7 +263,7 @@ func TestMeshSurfboardCLIPlainAndErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "surfboard",
-		"-preset", "windsurf",
+		"-style", "windsurf",
 		"-fins", "1",
 		"-stripe", "neon",
 		"-scale", "1.2",
@@ -278,7 +278,7 @@ func TestMeshSurfboardCLIPlainAndErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "surfboard"},
 		{"gen", "mesh", "surfboard", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "surfboard", "-preset", "kayak", "-o", outPath},
+		{"gen", "mesh", "surfboard", "-style", "kayak", "-o", outPath},
 		{"gen", "mesh", "surfboard", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "surfboard", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "surfboard", "-fins", "0", "-o", outPath},

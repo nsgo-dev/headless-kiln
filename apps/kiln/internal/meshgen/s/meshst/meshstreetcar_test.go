@@ -22,7 +22,7 @@ func TestMeshStreetcarAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "streetcar",
-				"-preset", preset,
+				"-style", preset,
 				"-pantograph",
 				"-tracks",
 				"-lit",
@@ -105,7 +105,7 @@ func TestMeshStreetcarFlagsAndColors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "streetcar",
-		"-preset", "euro",
+		"-style", "euro",
 		"-pantograph=false",
 		"-tracks=false",
 		"-color", "green",
@@ -135,7 +135,7 @@ func TestMeshStreetcarFlagsAndColors(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "streetcar",
-			"-preset", "vintage",
+			"-style", "vintage",
 			"-color", c,
 			"-o", outColor,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -203,7 +203,7 @@ func TestMeshStreetcarUsageErrors(t *testing.T) {
 		{"gen", "mesh", "streetcar"},
 		{"gen", "mesh", "streetcar", "extra.glb", "-o", outPath},
 		{"gen", "mesh", "streetcar", "-o", filepath.Join(dir, "out.obj")},
-		{"gen", "mesh", "streetcar", "-preset", "monorail", "-o", outPath},
+		{"gen", "mesh", "streetcar", "-style", "monorail", "-o", outPath},
 		{"gen", "mesh", "streetcar", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "streetcar", "-scale", "-2", "-o", outPath},
 		{"gen", "mesh", "streetcar", "-color", "purple", "-o", outPath},

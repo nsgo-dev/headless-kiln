@@ -65,7 +65,7 @@ func mrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch style {
 		case "military", "naval":
 		case "dish", "rooftop", "observatory":
-			return clikit.Usagef("-style %s moved to kiln gen mesh satellitedish: run it with -preset %s, where -radius R is -diameter 2R", style, mrdrDishPresets[style])
+			return clikit.Usagef("-style %s moved to kiln gen mesh satellitedish: run it with -style %s, where -radius R is -diameter 2R", style, mrdrDishPresets[style])
 		default:
 			return clikit.Usagef("-style must be military or naval, got %q", style)
 		}

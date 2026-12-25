@@ -15,11 +15,11 @@ func TestMeshUFOCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outAbductor := filepath.Join(dir, "abductor.glb")
 
-	// JSON run for abductor preset with volumetric tractor beam.
+	// JSON run for abductor style with volumetric tractor beam.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "ufo",
-		"-preset", "abductor",
+		"-style", "abductor",
 		"-radius", "3.6",
 		"-height", "1.4",
 		"-dome-radius", "1.3",
@@ -60,13 +60,13 @@ func TestMeshUFOCLIOperations(t *testing.T) {
 		t.Fatalf("expected 5 materials in abductor GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for tripod preset.
+	// Plain text run for tripod style.
 	outTripod := filepath.Join(dir, "tripod.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "ufo",
-		"-preset", "tripod",
+		"-style", "tripod",
 		"-leg-count", "3",
 		"-o", outTripod,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -84,7 +84,7 @@ func TestMeshUFOCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "ufo"},
 		{"gen", "mesh", "ufo", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "ufo", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "ufo", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "ufo", "-radius", "0", "-o", outPath},
 		{"gen", "mesh", "ufo", "-height", "-1", "-o", outPath},
 		{"gen", "mesh", "ufo", "-dome-radius", "0", "-o", outPath},

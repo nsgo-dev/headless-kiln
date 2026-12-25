@@ -43,20 +43,20 @@ func mtaxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "taxi `preset`: nyc, london, tokyo, tuktuk, or hovercab")
-	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 uses preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (0 uses preset default)")
-	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "wheel or hover-pod `radius` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "taxi `style`: nyc, london, tokyo, tuktuk, or hovercab")
+	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 uses style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (0 uses style default)")
+	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "wheel or hover-pod `radius` in meters (0 uses style default)")
 	fs.BoolVar(&roofSign, "roof-sign", defaults.RoofSign, "include illuminated rooftop TAXI / FOR HIRE / lantern / holo-beacon sign")
 	fs.BoolVar(&checkered, "checkered", defaults.Checkered, "include side checkered beltline or roofline accent trim")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for wheels, lamps, and pods (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle vehicle detail variation")
-	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "body paint `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "trim and checkered dark `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "chrome bumper, grille, and rim `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "tire rubber `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive roof sign and accent light `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "body paint `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "trim and checkered dark `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "chrome bumper, grille, and rim `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "tire rubber `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive roof sign and accent light `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mtaxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "nyc", "london", "tokyo", "tuktuk", "hovercab":
 		default:
-			return clikit.Usagef("-preset must be nyc, london, tokyo, tuktuk, or hovercab, got %q", preset)
+			return clikit.Usagef("-style must be nyc, london, tokyo, tuktuk, or hovercab, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {

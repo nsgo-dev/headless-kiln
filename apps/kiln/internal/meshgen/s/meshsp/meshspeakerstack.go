@@ -79,7 +79,7 @@ func mspsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mspsDefaultPreset, "speaker stack `preset`: guitar, festival, reggae, studio, wedge, or boombox")
+	fs.StringVar(&preset, "style", mspsDefaultPreset, "speaker stack `style`: guitar, festival, reggae, studio, wedge, or boombox")
 	fs.Float64Var(&scale, "scale", mspsDefaultScale, "uniform world `scale` multiplier (> 0)")
 	fs.IntVar(&cabs, "cabs", mspsDefaultCabs, "number of stacked speaker `cabinets` or units (1..4)")
 	fs.BoolVar(&grille, "grille", mspsDefaultGrille, "include protective mesh grilles (false exposes woofer cones)")
@@ -101,7 +101,7 @@ func mspsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "guitar", "festival", "reggae", "studio", "wedge", "boombox":
 		default:
-			return clikit.Usagef("-preset must be guitar, festival, reggae, studio, wedge, or boombox, got %q", preset)
+			return clikit.Usagef("-style must be guitar, festival, reggae, studio, wedge, or boombox, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -336,7 +336,7 @@ func mspsBuild(opts mspsOptions) (*scenemodel.Built, mspsResult, error) {
 	case "boombox":
 		mspsBuildBoombox(opts, rng, b)
 	default:
-		return nil, mspsResult{}, fmt.Errorf("gen mesh speakerstack: unsupported preset %q", opts.preset)
+		return nil, mspsResult{}, fmt.Errorf("gen mesh speakerstack: unsupported style %q", opts.preset)
 	}
 
 	// Scale uniformly and ground lowest vertex cleanly on Y = 0.

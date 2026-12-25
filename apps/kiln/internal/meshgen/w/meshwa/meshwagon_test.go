@@ -20,7 +20,7 @@ func TestMeshWagonCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "wagon",
-		"-preset", "covered",
+		"-style", "covered",
 		"-length", "3.6",
 		"-width", "1.55",
 		"-height", "2.65",
@@ -72,7 +72,7 @@ func TestMeshWagonCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "wagon",
-		"-preset", "vardo",
+		"-style", "vardo",
 		"-cargo=false",
 		"-o", outVardo,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -90,7 +90,7 @@ func TestMeshWagonCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "wagon"},
 		{"gen", "mesh", "wagon", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "wagon", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "wagon", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "wagon", "-length", "0.5", "-o", outPath},
 		{"gen", "mesh", "wagon", "-width", "5.0", "-o", outPath},
 		{"gen", "mesh", "wagon", "-height", "0.5", "-o", outPath},

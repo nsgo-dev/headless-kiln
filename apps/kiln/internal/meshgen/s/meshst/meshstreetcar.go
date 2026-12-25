@@ -166,12 +166,12 @@ func mstrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mstrcDefaultPreset, "streetcar `preset`: vintage, euro, modern, doubledecker, cyber, or wrecked")
+	fs.StringVar(&preset, "style", mstrcDefaultPreset, "streetcar `style`: vintage, euro, modern, doubledecker, cyber, or wrecked")
 	fs.Float64Var(&scale, "scale", mstrcDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&pantograph, "pantograph", true, "include roof overhead pantograph or trolley pole")
 	fs.BoolVar(&tracks, "tracks", false, "include cobblestone/asphalt embedded steel tram rails beneath")
 	fs.BoolVar(&lit, "lit", false, "include glowing headlights and warm interior window glow")
-	fs.StringVar(&color, "color", "", "body `color` scheme override: crimson, yellow, blue, green, or cyber (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "body `color` scheme override: crimson, yellow, blue, green, or cyber (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mstrcDefaultSeed, "deterministic PRNG `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -189,7 +189,7 @@ func mstrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mstrcValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be vintage, euro, modern, doubledecker, cyber, or wrecked, got %q", preset)
+			return clikit.Usagef("-style must be vintage, euro, modern, doubledecker, cyber, or wrecked, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -401,7 +401,7 @@ func mstrcBuildBuilt(opts mstrcOptions) (*scenemodel.Built, mstrcReport, error) 
 	case "wrecked":
 		mstrcBuildWrecked(b, opts, railTopY)
 	default:
-		return nil, mstrcReport{}, fmt.Errorf("gen mesh streetcar: unknown preset %q", opts.Preset)
+		return nil, mstrcReport{}, fmt.Errorf("gen mesh streetcar: unknown style %q", opts.Preset)
 	}
 
 	// Ground all vertices cleanly on Y = 0 and apply uniform scale.

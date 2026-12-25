@@ -43,21 +43,21 @@ func mwtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset,
-		fmt.Sprintf("water tower `preset`: %s", strings.Join(authormeshweld.MeshWatertowerPresets(), ", ")))
-	fs.Float64Var(&tankRadius, "tank-radius", 0, "tank `radius` in meters (0 uses preset default)")
-	fs.Float64Var(&tankHeight, "tank-height", 0, "tank body `height` in meters (0 uses preset default)")
-	fs.Float64Var(&towerHeight, "tower-height", 0, "support structure `height` under the tank in meters (0 uses preset default)")
-	fs.IntVar(&legs, "legs", 0, "support `legs`, buttresses, or pedestal flutes (0 uses preset default, 3..16)")
-	fs.IntVar(&bands, "bands", 0, "tension hoop, seam ring, or stringcourse `bands` (0 uses preset default, 0..24)")
+	fs.StringVar(&preset, "style", defaults.Preset,
+		fmt.Sprintf("water tower `style`: %s", strings.Join(authormeshweld.MeshWatertowerPresets(), ", ")))
+	fs.Float64Var(&tankRadius, "tank-radius", 0, "tank `radius` in meters (0 uses style default)")
+	fs.Float64Var(&tankHeight, "tank-height", 0, "tank body `height` in meters (0 uses style default)")
+	fs.Float64Var(&towerHeight, "tower-height", 0, "support structure `height` under the tank in meters (0 uses style default)")
+	fs.IntVar(&legs, "legs", 0, "support `legs`, buttresses, or pedestal flutes (0 uses style default, 3..16)")
+	fs.IntVar(&bands, "bands", 0, "tension hoop, seam ring, or stringcourse `bands` (0 uses style default, 0..24)")
 	fs.BoolVar(&ladder, "ladder", defaults.Ladder, "include access ladder and safety cage/brackets")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial lathe `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle structural variation")
-	fs.StringVar(&tankColor, "tank-color", "", "tank stave/steel/brick `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&steelColor, "steel-color", "", "support structure, trestle, shaft, or pedestal `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&roofColor, "roof-color", "", "conical roof, copper spire, or accent `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&pipeColor, "pipe-color", "", "riser pipe, hoops, catwalk, ladder, and spout `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&beaconColor, "beacon-color", "", "emissive aviation warning beacon or lantern `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&tankColor, "tank-color", "", "tank stave/steel/brick `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&steelColor, "steel-color", "", "support structure, trestle, shaft, or pedestal `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&roofColor, "roof-color", "", "conical roof, copper spire, or accent `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&pipeColor, "pipe-color", "", "riser pipe, hoops, catwalk, ladder, and spout `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&beaconColor, "beacon-color", "", "emissive aviation warning beacon or lantern `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mwtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "rooftop", "municipal", "brick", "railway", "spheroid":
 		default:
-			return clikit.Usagef("-preset must be rooftop, municipal, brick, railway, or spheroid, got %q", preset)
+			return clikit.Usagef("-style must be rooftop, municipal, brick, railway, or spheroid, got %q", preset)
 		}
 
 		if math.IsNaN(tankRadius) || math.IsInf(tankRadius, 0) || tankRadius < 0 {

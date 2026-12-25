@@ -98,7 +98,7 @@ func mtkoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtkoDefaultPreset, "taiko drum `preset`: odaiko, nagado, shime, war, ensemble, or festival")
+	fs.StringVar(&preset, "style", mtkoDefaultPreset, "taiko drum `style`: odaiko, nagado, shime, war, ensemble, or festival")
 	fs.Float64Var(&scale, "scale", mtkoDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&sticks, "sticks", mtkoDefaultSticks, "include paired wooden bachi drumsticks")
 	fs.IntVar(&studs, "studs", mtkoDefaultStuds, "brass rim `studs` count per row (16..40)")
@@ -117,7 +117,7 @@ func mtkoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mtkoValidPreset(preset) {
-			return clikit.Usagef("-preset must be odaiko, nagado, shime, war, ensemble, or festival, got %q", preset)
+			return clikit.Usagef("-style must be odaiko, nagado, shime, war, ensemble, or festival, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1279,7 +1279,7 @@ func mtkoBuild(opts mtkoOptions) (*scenemodel.Built, mtkoReport, error) {
 	case mtkoPresetFestival:
 		b.buildFestival(opts, rng)
 	default:
-		return nil, mtkoReport{}, fmt.Errorf("gen mesh taiko: unsupported preset %q", opts.Preset)
+		return nil, mtkoReport{}, fmt.Errorf("gen mesh taiko: unsupported style %q", opts.Preset)
 	}
 
 	pal := mtkoResolvePalette(opts.Preset, opts.Finish)

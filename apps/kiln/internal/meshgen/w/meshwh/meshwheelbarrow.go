@@ -77,11 +77,11 @@ func mwhbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwhbDefaultPreset, "wheelbarrow `preset`: steel, medieval, garden, mining, concrete, or tipped")
+	fs.StringVar(&preset, "style", mwhbDefaultPreset, "wheelbarrow `style`: steel, medieval, garden, mining, concrete, or tipped")
 	fs.Float64Var(&scale, "scale", mwhbDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.StringVar(&load, "load", "", "tray `load` fill: none, dirt, bricks, ore, logs, or concrete (empty uses preset default)")
+	fs.StringVar(&load, "load", "", "tray `load` fill: none, dirt, bricks, ore, logs, or concrete (empty uses style default)")
 	fs.BoolVar(&shovel, "shovel", false, "include leaning spade/shovel resting in tray (defaults true for concrete and garden)")
-	fs.StringVar(&color, "color", "", "tray finish `color`: blue, red, yellow, wood, or rusted (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "tray finish `color`: blue, red, yellow, wood, or rusted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwhbDefaultSeed, "deterministic PRNG `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,7 +98,7 @@ func mwhbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case "steel", "medieval", "garden", "mining", "concrete", "tipped":
 		default:
-			return clikit.Usagef("-preset must be steel, medieval, garden, mining, concrete, or tipped, got %q", preset)
+			return clikit.Usagef("-style must be steel, medieval, garden, mining, concrete, or tipped, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -174,7 +174,7 @@ func mwhbNormalizeOptions(opts mwhbOptions) (mwhbConfig, error) {
 	switch preset {
 	case "steel", "medieval", "garden", "mining", "concrete", "tipped":
 	default:
-		return mwhbConfig{}, fmt.Errorf("gen mesh wheelbarrow: unsupported preset %q", opts.Preset)
+		return mwhbConfig{}, fmt.Errorf("gen mesh wheelbarrow: unsupported style %q", opts.Preset)
 	}
 
 	scale := opts.Scale
@@ -973,7 +973,7 @@ func mwhbBuildLoad(mats *mwhbMaterials, cfg mwhbConfig, d mwhbTrayDims, rng *mwh
 			mats.load.addRock(mwhbVec3{clodX, clodY, clodZ}, cr*1.2, cr*0.8, cr, rng)
 		}
 
-		// Potted flowers nestled in the soil for the garden preset.
+		// Potted flowers nestled in the soil for the garden style.
 		if cfg.preset == "garden" {
 			potPositions := []mwhbVec3{
 				{-0.11, d.topY - 0.02, cz - 0.06},
@@ -1092,7 +1092,7 @@ func mwhbBuildLoad(mats *mwhbMaterials, cfg mwhbConfig, d mwhbTrayDims, rng *mwh
 		}
 	}
 
-	// Resting miner's pickaxe across the ore tray for the mining preset.
+	// Resting miner's pickaxe across the ore tray for the mining style.
 	if cfg.preset == "mining" {
 		p0 := mwhbVec3{-0.26, d.topY + 0.04, cz - 0.14}
 		p1 := mwhbVec3{0.34, d.topY + 0.18, cz + 0.18}
@@ -1225,7 +1225,7 @@ func mwhbBuildWheelbarrow(opts mwhbOptions) (*scenemodel.Built, mwhbReport, erro
 	}
 	rng := mwhbNewRNG(cfg.seed)
 
-	// Tray dimensions and wheel radius tuned per preset.
+	// Tray dimensions and wheel radius tuned per style.
 	wheelR := 0.20
 	dims := mwhbTrayDims{
 		botY:      0.34,
@@ -1269,7 +1269,7 @@ func mwhbBuildWheelbarrow(opts mwhbOptions) (*scenemodel.Built, mwhbReport, erro
 	// Build chassis, handles, legs, and wheel(s).
 	mwhbBuildChassisAndLegs(mats, cfg, dims, wheelR)
 
-	// Build tray load (for tipped preset, put a partial remnant in tray plus a large spilled mound on the ground).
+	// Build tray load (for tipped style, put a partial remnant in tray plus a large spilled mound on the ground).
 	if cfg.preset != "tipped" {
 		mwhbBuildLoad(mats, cfg, dims, rng)
 	}
@@ -1283,7 +1283,7 @@ func mwhbBuildWheelbarrow(opts mwhbOptions) (*scenemodel.Built, mwhbReport, erro
 		mats.tray, mats.frame, mats.tire, mats.metal, mats.load, mats.toolWood, mats.accent,
 	}
 
-	// For tipped preset, roll the wheelbarrow ~80 degrees onto its right (+X) side and pitch slightly forward,
+	// For tipped style, roll the wheelbarrow ~80 degrees onto its right (+X) side and pitch slightly forward,
 	// ground it on Y=0, then place the spilled dirt/stone mound beside the open tray.
 	if cfg.preset == "tipped" {
 		rollRad := -80.0 * math.Pi / 180.0

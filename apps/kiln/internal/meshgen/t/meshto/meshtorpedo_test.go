@@ -178,7 +178,7 @@ func TestMeshTorpedoCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "torpedo",
-		"-preset", "photon",
+		"-style", "photon",
 		"-scale", "1.5",
 		"-cradle=true",
 		"-fins", "6",
@@ -218,7 +218,7 @@ func TestMeshTorpedoCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "torpedo",
-		"-preset", "launcher",
+		"-style", "launcher",
 		"-finish", "naval",
 		"-o", outLauncher,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -243,7 +243,7 @@ func TestMeshTorpedoCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "torpedo"},
 		{"gen", "mesh", "torpedo", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "torpedo", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "torpedo", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "torpedo", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "torpedo", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "torpedo", "-fins", "3", "-o", outPath},

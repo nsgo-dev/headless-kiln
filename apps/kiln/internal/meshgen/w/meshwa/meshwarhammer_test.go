@@ -24,7 +24,7 @@ func TestMeshWarhammerAllPresets(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "warhammer",
 				"-o", outPath,
-				"-preset", preset,
+				"-style", preset,
 				"-seed", "11",
 				"-json",
 			}, nil, &stdout, &stderr)
@@ -52,7 +52,7 @@ func TestMeshWarhammerAllPresets(t *testing.T) {
 				t.Fatalf("expected warhammer_rune material when -runes=true, got %v", doc.Materials)
 			}
 			if preset == "stand" && !slices.Contains(doc.Materials, "warhammer_stand") {
-				t.Fatalf("expected warhammer_stand material for stand preset, got %v", doc.Materials)
+				t.Fatalf("expected warhammer_stand material for stand style, got %v", doc.Materials)
 			}
 
 			raw, err := os.ReadFile(outPath)
@@ -81,7 +81,7 @@ func TestMeshWarhammerFinishesAndFlags(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "warhammer",
 				"-o", outPath,
-				"-preset", "dwarven",
+				"-style", "dwarven",
 				"-finish", finish,
 				"-json",
 			}, nil, &stdout, &stderr)
@@ -245,7 +245,7 @@ func TestMeshWarhammerCLIPlainTextAndErrors(t *testing.T) {
 	code := Run([]string{
 		"gen", "mesh", "warhammer",
 		"-o", outPath,
-		"-preset", "nordic",
+		"-style", "nordic",
 		"-finish", "darkiron",
 		"-spikes=false",
 	}, nil, &stdout, &stderr)
@@ -259,7 +259,7 @@ func TestMeshWarhammerCLIPlainTextAndErrors(t *testing.T) {
 	errCases := [][]string{
 		{"gen", "mesh", "warhammer"},
 		{"gen", "mesh", "warhammer", "-o", outPath, "extra"},
-		{"gen", "mesh", "warhammer", "-o", outPath, "-preset", "katana"},
+		{"gen", "mesh", "warhammer", "-o", outPath, "-style", "katana"},
 		{"gen", "mesh", "warhammer", "-o", outPath, "-finish", "plastic"},
 		{"gen", "mesh", "warhammer", "-o", outPath, "-scale", "0.05"},
 		{"gen", "mesh", "warhammer", "-o", outPath, "-scale", "12.0"},

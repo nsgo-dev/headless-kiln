@@ -23,7 +23,7 @@ func TestMeshTreadmillAllPresetsJSON(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "treadmill",
 				"-o", outPath,
-				"-preset", preset,
+				"-style", preset,
 				"-scale", "1.0",
 				"-incline", "5.0",
 				"-console=true",
@@ -134,7 +134,7 @@ func TestMeshTreadmillFlagsAndDeterminism(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "treadmill",
 			"-o", out,
-			"-preset", "commercial",
+			"-style", "commercial",
 			"-incline", "6",
 			"-bottle=true",
 			"-finish", "red",
@@ -222,7 +222,7 @@ func TestMeshTreadmillUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "treadmill"},
 		{"gen", "mesh", "treadmill", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "treadmill", "-o", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "treadmill", "-o", outPath, "-style", "unknown"},
 		{"gen", "mesh", "treadmill", "-o", outPath, "-finish", "gold"},
 		{"gen", "mesh", "treadmill", "-o", outPath, "-scale", "0"},
 		{"gen", "mesh", "treadmill", "-o", outPath, "-scale", "-1"},

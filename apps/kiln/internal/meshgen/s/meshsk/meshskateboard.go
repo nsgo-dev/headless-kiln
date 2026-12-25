@@ -44,20 +44,20 @@ func mskbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "board `preset`: street, longboard, retro, electric, or hoverboard")
-	fs.Float64Var(&length, "length", 0, "deck `length` in meters (0.30..2.50; 0 uses preset default)")
-	fs.Float64Var(&width, "width", 0, "deck `width` in meters (0.10..0.60; 0 uses preset default)")
-	fs.Float64Var(&thickness, "thickness", 0, "deck `thickness` in meters (0.005..0.08; 0 uses preset default)")
-	fs.Float64Var(&kickAngle, "kick-angle", 0, "kicktail `angle` in degrees (0..45; 0 uses preset default)")
-	fs.Float64Var(&wheelRadius, "wheel-radius", 0, "wheel `radius` in meters (0.012..0.15; 0 uses preset default)")
-	fs.Float64Var(&truckHeight, "truck-height", 0, "truck or thruster `height` in meters (0.02..0.20; 0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "board `style`: street, longboard, retro, electric, or hoverboard")
+	fs.Float64Var(&length, "length", 0, "deck `length` in meters (0.30..2.50; 0 uses style default)")
+	fs.Float64Var(&width, "width", 0, "deck `width` in meters (0.10..0.60; 0 uses style default)")
+	fs.Float64Var(&thickness, "thickness", 0, "deck `thickness` in meters (0.005..0.08; 0 uses style default)")
+	fs.Float64Var(&kickAngle, "kick-angle", 0, "kicktail `angle` in degrees (0..45; 0 uses style default)")
+	fs.Float64Var(&wheelRadius, "wheel-radius", 0, "wheel `radius` in meters (0.012..0.15; 0 uses style default)")
+	fs.Float64Var(&truckHeight, "truck-height", 0, "truck or thruster `height` in meters (0.02..0.20; 0 uses style default)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial and curve tessellation `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for hardware detail variation")
-	fs.StringVar(&deckColor, "deck-color", "", "deck underside/body `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&gripColor, "grip-color", "", "griptape or footpad `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&truckColor, "truck-color", "", "truck, hardware, or thruster housing `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&wheelColor, "wheel-color", "", "wheel urethane, tire, or repulsor glow `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", "", "bushing, stripe, motor, or neon trim `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&deckColor, "deck-color", "", "deck underside/body `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&gripColor, "grip-color", "", "griptape or footpad `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&truckColor, "truck-color", "", "truck, hardware, or thruster housing `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&wheelColor, "wheel-color", "", "wheel urethane, tire, or repulsor glow `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", "", "bushing, stripe, motor, or neon trim `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mskbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "street", "longboard", "retro", "electric", "hoverboard":
 		default:
-			return clikit.Usagef("-preset must be street, longboard, retro, electric, or hoverboard, got %q", preset)
+			return clikit.Usagef("-style must be street, longboard, retro, electric, or hoverboard, got %q", preset)
 		}
 
 		var lengthSet, widthSet, thicknessSet, kickSet, wheelSet, truckSet bool

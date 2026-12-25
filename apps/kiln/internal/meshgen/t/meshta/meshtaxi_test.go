@@ -19,7 +19,7 @@ func TestMeshTaxiCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "taxi",
-		"-preset", "nyc",
+		"-style", "nyc",
 		"-length", "4.75",
 		"-width", "1.90",
 		"-height", "1.58",
@@ -70,7 +70,7 @@ func TestMeshTaxiCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "taxi",
-		"-preset", "tuktuk",
+		"-style", "tuktuk",
 		"-roof-sign=false",
 		"-checkered=false",
 		"-o", outTukTuk,
@@ -91,7 +91,7 @@ func TestMeshTaxiCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "taxi"},
 		{"gen", "mesh", "taxi", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "taxi", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "taxi", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "taxi", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "taxi", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "taxi", "-height", "-1", "-o", outPath},

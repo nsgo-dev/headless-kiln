@@ -16,11 +16,11 @@ func TestMeshVolcanoCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outIsland := filepath.Join(dir, "island.glb")
 
-	// JSON run for volcanic island preset.
+	// JSON run for volcanic island style.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "volcano",
-		"-preset", "island",
+		"-style", "island",
 		"-base-radius", "18",
 		"-height", "11",
 		"-crater-radius", "3.2",
@@ -71,7 +71,7 @@ func TestMeshVolcanoCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "volcano",
-		"-preset", "active",
+		"-style", "active",
 		"-lava-flows", "5",
 		"-o", outActive,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshVolcanoCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "volcano"},
 		{"gen", "mesh", "volcano", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "volcano", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "volcano", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "volcano", "-base-radius", "0", "-o", outPath},
 		{"gen", "mesh", "volcano", "-height", "-1", "-o", outPath},
 		{"gen", "mesh", "volcano", "-base-radius", "10", "-crater-radius", "10", "-o", outPath},

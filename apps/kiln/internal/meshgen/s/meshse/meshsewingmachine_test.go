@@ -135,7 +135,7 @@ func TestMeshSewingMachineDeterminismAndCLI(t *testing.T) {
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "sewingmachine",
-		"-preset", "treadle",
+		"-style", "treadle",
 		"-finish", "blackgold",
 		"-scale", "1.1",
 		"-cloth=true",
@@ -163,7 +163,7 @@ func TestMeshSewingMachineDeterminismAndCLI(t *testing.T) {
 	var stdoutB, stderrB bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "sewingmachine",
-		"-preset", "treadle",
+		"-style", "treadle",
 		"-finish", "blackgold",
 		"-scale", "1.1",
 		"-cloth=true",
@@ -205,7 +205,7 @@ func TestMeshSewingMachineCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "sewingmachine"},
 		{"gen", "mesh", "sewingmachine", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "sewingmachine", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "sewingmachine", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "sewingmachine", "-finish", "chrome", "-o", outPath},
 		{"gen", "mesh", "sewingmachine", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "sewingmachine", "-scale", "-1", "-o", outPath},

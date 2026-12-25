@@ -40,7 +40,7 @@ func mterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "terrain `preset`: hills, mountains, canyon, island, crater, or dunes")
+	fs.StringVar(&preset, "style", defaults.Preset, "terrain `style`: hills, mountains, canyon, island, crater, or dunes")
 	fs.Float64Var(&width, "width", defaults.Width, "chunk `width` along X in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "chunk `depth` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "maximum vertical `relief` in meters (> 0)")
@@ -66,7 +66,7 @@ func mterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "hills", "mountains", "canyon", "island", "crater", "dunes":
 		default:
-			return clikit.Usagef("-preset must be hills, mountains, canyon, island, crater, or dunes, got %q", preset)
+			return clikit.Usagef("-style must be hills, mountains, canyon, island, crater, or dunes, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

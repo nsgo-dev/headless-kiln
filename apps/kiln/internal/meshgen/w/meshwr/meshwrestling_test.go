@@ -33,7 +33,7 @@ func TestMeshWrestlingPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "wrestling",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
@@ -117,7 +117,7 @@ func TestMeshWrestlingFlagsAndDeterminism(t *testing.T) {
 
 	argsA := []string{
 		"gen", "mesh", "wrestling",
-		"-preset", "pro",
+		"-style", "pro",
 		"-size", "7.5",
 		"-deck-height", "1.2",
 		"-ropes", "4",
@@ -130,7 +130,7 @@ func TestMeshWrestlingFlagsAndDeterminism(t *testing.T) {
 	}
 	argsB := []string{
 		"gen", "mesh", "wrestling",
-		"-preset", "pro",
+		"-style", "pro",
 		"-size", "7.5",
 		"-deck-height", "1.2",
 		"-ropes", "4",
@@ -176,7 +176,7 @@ func TestMeshWrestlingFlagsAndDeterminism(t *testing.T) {
 	var stdoutP, stderrP bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "wrestling",
-		"-preset", "indie",
+		"-style", "indie",
 		"-steps=false",
 		"-chairs", "0",
 		"-o", outPlain,
@@ -195,7 +195,7 @@ func TestMeshWrestlingUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "wrestling"},
 		{"gen", "mesh", "wrestling", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "wrestling", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "wrestling", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "wrestling", "-size", "1.0", "-o", outPath},
 		{"gen", "mesh", "wrestling", "-size", "25.0", "-o", outPath},
 		{"gen", "mesh", "wrestling", "-deck-height", "0.1", "-o", outPath},

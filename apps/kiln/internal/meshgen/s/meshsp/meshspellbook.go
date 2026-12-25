@@ -73,9 +73,9 @@ func mspbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mspbDefaultPreset, "spellbook `preset`: lectern, closed, floating, chained, stack, or altar")
+	fs.StringVar(&preset, "style", mspbDefaultPreset, "spellbook `style`: lectern, closed, floating, chained, stack, or altar")
 	fs.Float64Var(&scale, "scale", mspbDefaultScale, "uniform prop `scale` multiplier (> 0)")
-	clikit.OpenSwitchVar(fs, &open, "open", true, "open `fraction`, 0 or 1: open fanned pages instead of clasped closed cover (defaults per preset when omitted)")
+	clikit.OpenSwitchVar(fs, &open, "open", true, "open `fraction`, 0 or 1: open fanned pages instead of clasped closed cover (defaults per style when omitted)")
 	fs.BoolVar(&glow, "lit", true, "include glowing arcane sigil and gem accents")
 	fs.StringVar(&color, "color", mspbDefaultColor, "dyed leather cover `color`: crimson, indigo, emerald, obsidian, or leather")
 	fs.Int64Var(&seed, "seed", mspbDefaultSeed, "deterministic PRNG `seed` for page flutter, stack rotation, and rune variation")
@@ -94,7 +94,7 @@ func mspbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "lectern", "closed", "floating", "chained", "stack", "altar":
 		default:
-			return clikit.Usagef("-preset must be lectern, closed, floating, chained, stack, or altar, got %q", preset)
+			return clikit.Usagef("-style must be lectern, closed, floating, chained, stack, or altar, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1108,7 +1108,7 @@ func mspbBuild(opts mspbOptions) (*scenemodel.Built, mspbReport, error) {
 	case "altar":
 		mspbBuildAltar(&b, opts, rng)
 	default:
-		return nil, mspbReport{}, fmt.Errorf("gen mesh spellbook: unknown preset %q", opts.preset)
+		return nil, mspbReport{}, fmt.Errorf("gen mesh spellbook: unknown style %q", opts.preset)
 	}
 
 	subs := []*mspbSubmesh{&b.leather, &b.parchment, &b.brass, &b.ribbon, &b.arcane, &b.wood}

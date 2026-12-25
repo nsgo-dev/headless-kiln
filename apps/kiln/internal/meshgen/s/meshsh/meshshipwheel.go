@@ -77,12 +77,12 @@ func mshwWheelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mshwDefaultPreset, "ship wheel `preset`: galleon, double, brass, telegraph, wall, or airship")
+	fs.StringVar(&preset, "style", mshwDefaultPreset, "ship wheel `style`: galleon, double, brass, telegraph, wall, or airship")
 	fs.Float64Var(&scale, "scale", mshwDefaultScale, "uniform scale `factor` (> 0)")
-	fs.IntVar(&spokes, "spokes", mshwDefaultSpokes, "number of turned wheel `spokes`: 6, 8, or 10 (0 uses preset default)")
+	fs.IntVar(&spokes, "spokes", mshwDefaultSpokes, "number of turned wheel `spokes`: 6, 8, or 10 (0 uses style default)")
 	fs.Float64Var(&angle, "angle", mshwDefaultAngle, "wheel rotation `angle` in degrees (0..360)")
 	fs.BoolVar(&binnacle, "binnacle", false, "include a brass compass binnacle pedestal ahead of the wheel")
-	fs.StringVar(&finish, "finish", "", "material `finish`: mahogany, oak, weathered, brass, or steampunk (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: mahogany, oak, weathered, brass, or steampunk (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mshwDefaultSeed, "deterministic PRNG `seed` for subtle detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,7 +99,7 @@ func mshwWheelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "galleon", "double", "brass", "telegraph", "wall", "airship":
 		default:
-			return clikit.Usagef("-preset must be galleon, double, brass, telegraph, wall, or airship, got %q", preset)
+			return clikit.Usagef("-style must be galleon, double, brass, telegraph, wall, or airship, got %q", preset)
 		}
 
 		if !mshwIsFinite(scale) || scale <= 0 {
@@ -107,7 +107,7 @@ func mshwWheelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if spokes != 0 && spokes != 6 && spokes != 8 && spokes != 10 {
-			return clikit.Usagef("-spokes must be 6, 8, or 10 (or 0 for preset default), got %d", spokes)
+			return clikit.Usagef("-spokes must be 6, 8, or 10 (or 0 for style default), got %d", spokes)
 		}
 
 		if !mshwIsFinite(angle) || angle < 0 || angle > 360 {
@@ -313,7 +313,7 @@ func mshwNormalizeOptions(opts mshwOptions) (mshwNormalizedOpts, error) {
 	switch preset {
 	case "galleon", "double", "brass", "telegraph", "wall", "airship":
 	default:
-		return mshwNormalizedOpts{}, fmt.Errorf("gen mesh shipwheel: unsupported preset %q", opts.preset)
+		return mshwNormalizedOpts{}, fmt.Errorf("gen mesh shipwheel: unsupported style %q", opts.preset)
 	}
 
 	if !mshwIsFinite(opts.scale) || opts.scale <= 0 {

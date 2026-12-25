@@ -43,7 +43,7 @@ func mtnkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "tank `preset`: mbt, ww2, heavy, hover, or ifv")
+	fs.StringVar(&preset, "style", defaults.Preset, "tank `style`: mbt, ww2, heavy, hover, or ifv")
 	fs.Float64Var(&length, "length", defaults.Length, "hull `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall hull-and-turret `height` in meters (> 0)")
@@ -52,10 +52,10 @@ func mtnkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&barrelPitch, "barrel-pitch", defaults.BarrelPitch, "cannon elevation `angle` in degrees (-15..45)")
 	fs.IntVar(&wheelCount, "wheel-count", defaults.WheelCount, "road `wheels` per side (3..10)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for wheels, barrels, and domes (8..48)")
-	fs.StringVar(&armorColor, "armor-color", defaults.ArmorColor, "hull and turret armor `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&armorColor, "armor-color", defaults.ArmorColor, "hull and turret armor `color` in #RRGGBB hex (empty uses style default)")
 	fs.StringVar(&trackColor, "track-color", defaults.TrackColor, "tread, road-wheel, and thruster-cowling `color` in #RRGGBB hex")
 	fs.StringVar(&gunColor, "gun-color", defaults.GunColor, "cannon barrel and mechanical hardware `color` in #RRGGBB hex")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "emissive optics, headlights, and hover-vent `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "emissive optics, headlights, and hover-vent `color` in #RRGGBB hex (empty uses style default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle hardware variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -72,7 +72,7 @@ func mtnkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "mbt", "ww2", "heavy", "hover", "ifv":
 		default:
-			return clikit.Usagef("-preset must be mbt, ww2, heavy, hover, or ifv, got %q", preset)
+			return clikit.Usagef("-style must be mbt, ww2, heavy, hover, or ifv, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

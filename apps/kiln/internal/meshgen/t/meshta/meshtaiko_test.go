@@ -38,7 +38,7 @@ func TestMeshTaikoAllPresetsAndFinishes(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "taiko",
-				"-preset", preset,
+				"-style", preset,
 				"-finish", finish,
 				"-scale", "1.2",
 				"-sticks",
@@ -236,7 +236,7 @@ func TestMeshTaikoPlainOutputAndUsageErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "taiko",
-		"-preset", "war",
+		"-style", "war",
 		"-finish", "black",
 		"-studs", "20",
 		"-o", outPath,
@@ -250,7 +250,7 @@ func TestMeshTaikoPlainOutputAndUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "taiko"},
 		{"gen", "mesh", "taiko", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "taiko", "-preset", "bogus", "-o", outPath},
+		{"gen", "mesh", "taiko", "-style", "bogus", "-o", outPath},
 		{"gen", "mesh", "taiko", "-finish", "marble", "-o", outPath},
 		{"gen", "mesh", "taiko", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "taiko", "-scale", "-1", "-o", outPath},

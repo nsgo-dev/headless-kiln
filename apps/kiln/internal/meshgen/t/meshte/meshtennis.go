@@ -92,11 +92,11 @@ func mtnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtnsDefaultPreset, "tennis asset `preset`: court, umpire, ballmachine, racketset, clay, or grass")
+	fs.StringVar(&preset, "style", mtnsDefaultPreset, "tennis asset `style`: court, umpire, ballmachine, racketset, clay, or grass")
 	fs.Float64Var(&width, "width", mtnsDefaultWidth, "court doubles `width` in meters (2..30)")
 	fs.Float64Var(&netHeight, "net-height", mtnsDefaultNetHeight, "net post `height` in meters (0.4..3.0)")
 	fs.BoolVar(&umpire, "umpire", false, "include an elevated umpire chair beside the net")
-	fs.BoolVar(&benches, "benches", false, "include court-side player benches (enabled by default on clay and grass presets)")
+	fs.BoolVar(&benches, "benches", false, "include court-side player benches (enabled by default on clay and grass styles)")
 	fs.IntVar(&balls, "balls", mtnsDefaultBalls, "number of optic-yellow tennis `balls` to scatter (0..200)")
 	fs.StringVar(&surface, "surface", mtnsDefaultSurface, "court `surface` palette: hard, clay, grass, or indoor")
 	fs.Int64Var(&seed, "seed", mtnsDefaultSeed, "deterministic PRNG `seed` for scattered balls and prop placement")
@@ -128,7 +128,7 @@ func mtnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "court", "umpire", "ballmachine", "racketset", "clay", "grass":
 		default:
-			return clikit.Usagef("-preset must be court, umpire, ballmachine, racketset, clay, or grass, got %q", preset)
+			return clikit.Usagef("-style must be court, umpire, ballmachine, racketset, clay, or grass, got %q", preset)
 		}
 
 		if !surfaceSet {
@@ -205,7 +205,7 @@ func mtnsBuild(opts mtnsOptions) (*scenemodel.Built, mtnsReport, error) {
 	switch preset {
 	case "court", "umpire", "ballmachine", "racketset", "clay", "grass":
 	default:
-		return nil, mtnsReport{}, fmt.Errorf("gen mesh tennis: unsupported preset %q", opts.Preset)
+		return nil, mtnsReport{}, fmt.Errorf("gen mesh tennis: unsupported style %q", opts.Preset)
 	}
 
 	surface := strings.ToLower(strings.TrimSpace(opts.Surface))

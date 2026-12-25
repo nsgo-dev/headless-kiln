@@ -20,7 +20,7 @@ func TestMeshViaductCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "viaduct",
-		"-preset", "railway",
+		"-style", "railway",
 		"-spans", "3",
 		"-span-length", "14",
 		"-height", "16",
@@ -70,7 +70,7 @@ func TestMeshViaductCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "viaduct",
-		"-preset", "maglev",
+		"-style", "maglev",
 		"-spans", "2",
 		"-curve-angle", "-25",
 		"-o", outMaglev,
@@ -89,7 +89,7 @@ func TestMeshViaductCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "viaduct"},
 		{"gen", "mesh", "viaduct", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "viaduct", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "viaduct", "-spans", "0", "-o", outPath},
 		{"gen", "mesh", "viaduct", "-spans", "13", "-o", outPath},
 		{"gen", "mesh", "viaduct", "-span-length", "0", "-o", outPath},

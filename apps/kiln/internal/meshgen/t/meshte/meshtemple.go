@@ -43,7 +43,7 @@ func mtmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "temple `preset`: greek, mayan, egyptian, asian, or ruined")
+	fs.StringVar(&preset, "style", defaults.Preset, "temple `style`: greek, mayan, egyptian, asian, or ruined")
 	fs.Float64Var(&length, "length", defaults.Length, "temple `length` along Z in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "temple `width` along X in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall temple `height` in meters (> 0)")
@@ -53,10 +53,10 @@ func mtmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&damage, "damage", defaults.Damage, "weathering and ruin `damage` factor in [0, 1]")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for columns and round details (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for ruin and overgrowth placement")
-	fs.StringVar(&stoneColor, "stone-color", "", "masonry stone `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&roofColor, "roof-color", "", "roof tile or cap `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&trimColor, "trim-color", "", "bronze, gold, lacquer, or moss trim `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&accentColor, "accent-color", "", "altar, brazier, or ornamental accent `color` in #RRGGBB hex (preset default if empty)")
+	fs.StringVar(&stoneColor, "stone-color", "", "masonry stone `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&roofColor, "roof-color", "", "roof tile or cap `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&trimColor, "trim-color", "", "bronze, gold, lacquer, or moss trim `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&accentColor, "accent-color", "", "altar, brazier, or ornamental accent `color` in #RRGGBB hex (style default if empty)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mtmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "greek", "mayan", "egyptian", "asian", "ruined":
 		default:
-			return clikit.Usagef("-preset must be greek, mayan, egyptian, asian, or ruined, got %q", preset)
+			return clikit.Usagef("-style must be greek, mayan, egyptian, asian, or ruined, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

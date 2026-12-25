@@ -34,7 +34,7 @@ func TestMeshStreetLampAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "streetlamp",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -184,7 +184,7 @@ func TestMeshStreetLampDeterminismAndFinishes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "streetlamp",
-			"-preset", "cyber",
+			"-style", "cyber",
 			"-arms", "2",
 			"-banner",
 			"-lit",
@@ -219,7 +219,7 @@ func TestMeshStreetLampDeterminismAndFinishes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "streetlamp",
-			"-preset", "highway",
+			"-style", "highway",
 			"-finish", fin,
 			"-arms", "2",
 			"-banner",
@@ -241,7 +241,7 @@ func TestMeshStreetLampUsageErrors(t *testing.T) {
 		{"missing out", []string{"gen", "mesh", "streetlamp"}},
 		{"bad ext", []string{"gen", "mesh", "streetlamp", "-o", filepath.Join(dir, "lamp.obj")}},
 		{"positional arg", []string{"gen", "mesh", "streetlamp", "extra", "-o", outPath}},
-		{"bad preset", []string{"gen", "mesh", "streetlamp", "-preset", "medieval", "-o", outPath}},
+		{"bad style", []string{"gen", "mesh", "streetlamp", "-style", "medieval", "-o", outPath}},
 		{"bad finish", []string{"gen", "mesh", "streetlamp", "-finish", "gold", "-o", outPath}},
 		{"scale too low", []string{"gen", "mesh", "streetlamp", "-scale", "0.05", "-o", outPath}},
 		{"scale too high", []string{"gen", "mesh", "streetlamp", "-scale", "12", "-o", outPath}},

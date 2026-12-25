@@ -93,12 +93,12 @@ func mthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mthrDefaultPreset, "throne `preset`: royal, darklord, stone, baroque, ice, or scifi")
+	fs.StringVar(&preset, "style", mthrDefaultPreset, "throne `style`: royal, darklord, stone, baroque, ice, or scifi")
 	fs.Float64Var(&scale, "scale", mthrDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&dais, "dais", true, "include stepped carpeted dais platform")
 	fs.BoolVar(&canopy, "canopy", false, "include tall draped throne canopy/backdrop (default true for baroque)")
 	fs.BoolVar(&braziers, "braziers", false, "include flanking fire braziers/pillars (default true for stone)")
-	fs.StringVar(&color, "color", "", "theme `color`: crimson, royal, obsidian, gold, or ice (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "theme `color`: crimson, royal, obsidian, gold, or ice (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mthrDefaultSeed, "deterministic PRNG `seed` for sculptural detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -115,7 +115,7 @@ func mthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "royal", "darklord", "stone", "baroque", "ice", "scifi":
 		default:
-			return clikit.Usagef("-preset must be royal, darklord, stone, baroque, ice, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be royal, darklord, stone, baroque, ice, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -335,7 +335,7 @@ func mthrBuildModel(opts mthrOptions) (*scenemodel.Built, mthrReport, error) {
 	switch preset {
 	case "royal", "darklord", "stone", "baroque", "ice", "scifi":
 	default:
-		return nil, mthrReport{}, fmt.Errorf("gen mesh throne: unsupported preset %q", opts.Preset)
+		return nil, mthrReport{}, fmt.Errorf("gen mesh throne: unsupported style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mthrReport{}, fmt.Errorf("gen mesh throne: scale must be finite and > 0, got %v", opts.Scale)
@@ -409,7 +409,7 @@ func mthrBuildModel(opts mthrOptions) (*scenemodel.Built, mthrReport, error) {
 		}
 	}
 	if math.IsInf(minY, 0) {
-		return nil, mthrReport{}, fmt.Errorf("gen mesh throne: preset %q produced no geometry", preset)
+		return nil, mthrReport{}, fmt.Errorf("gen mesh throne: style %q produced no geometry", preset)
 	}
 	if math.Abs(minY) > 1e-9 {
 		shift := float32(-minY)

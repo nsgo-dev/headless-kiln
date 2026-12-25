@@ -81,9 +81,9 @@ func mscbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mscbDefaultPreset, "scoreboard `preset`: stadium, jumbotron, baseball, gym, esports, or tabletop")
-	fs.Float64Var(&width, "width", 0, "scoreboard cabinet `width` in meters (0 uses preset default)")
-	fs.Float64Var(&boardHeight, "board-height", 0, "scoreboard cabinet `height` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", mscbDefaultPreset, "scoreboard `style`: stadium, jumbotron, baseball, gym, esports, or tabletop")
+	fs.Float64Var(&width, "width", 0, "scoreboard cabinet `width` in meters (0 uses style default)")
+	fs.Float64Var(&boardHeight, "board-height", 0, "scoreboard cabinet `height` in meters (0 uses style default)")
 	fs.IntVar(&homeScore, "home", mscbDefaultHome, "home team `score` displayed on LED/flip panels (0..99)")
 	fs.IntVar(&awayScore, "away", mscbDefaultAway, "away team `score` displayed on LED/flip panels (0..99)")
 	fs.BoolVar(&truss, "truss", mscbDefaultTruss, "include structural steel support truss, pylons, or rigging frame")
@@ -104,7 +104,7 @@ func mscbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "stadium", "jumbotron", "baseball", "gym", "esports", "tabletop":
 		default:
-			return clikit.Usagef("-preset must be stadium, jumbotron, baseball, gym, esports, or tabletop, got %q", preset)
+			return clikit.Usagef("-style must be stadium, jumbotron, baseball, gym, esports, or tabletop, got %q", preset)
 		}
 
 		theme = strings.ToLower(strings.TrimSpace(theme))
@@ -1350,10 +1350,10 @@ func mscbBuildScene(opts mscbOptions) (*scenemodel.Built, mscbReport, error) {
 	case "tabletop":
 		mscbBuildTabletop(opts, rng, mats)
 	default:
-		return nil, mscbReport{}, fmt.Errorf("gen mesh scoreboard: unknown preset %q", opts.Preset)
+		return nil, mscbReport{}, fmt.Errorf("gen mesh scoreboard: unknown style %q", opts.Preset)
 	}
 
-	// Ground every preset cleanly on y = 0.
+	// Ground every style cleanly on y = 0.
 	minY := math.Inf(1)
 	for _, sub := range mats.all() {
 		for _, v := range sub.positions {

@@ -44,21 +44,21 @@ func mtvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "tavern `preset`: medieval, nordic, saloon, pirate, or izakaya")
-	fs.Float64Var(&length, "length", defaults.Length, "building `length` along X in meters (0 = preset default; 4..32)")
-	fs.Float64Var(&width, "width", defaults.Width, "building `width` along Z in meters (0 = preset default; 3.5..24)")
-	fs.Float64Var(&height, "height", defaults.Height, "wall `height` to eaves in meters (0 = preset default; 2.4..16)")
-	fs.IntVar(&stories, "stories", defaults.Stories, "number of `stories` (0 = preset default; 1..3)")
-	fs.Float64Var(&roofPitch, "roof-pitch", defaults.RoofPitch, "roof slope `degrees` (0 = preset default; 15..65)")
+	fs.StringVar(&preset, "style", defaults.Preset, "tavern `style`: medieval, nordic, saloon, pirate, or izakaya")
+	fs.Float64Var(&length, "length", defaults.Length, "building `length` along X in meters (0 = style default; 4..32)")
+	fs.Float64Var(&width, "width", defaults.Width, "building `width` along Z in meters (0 = style default; 3.5..24)")
+	fs.Float64Var(&height, "height", defaults.Height, "wall `height` to eaves in meters (0 = style default; 2.4..16)")
+	fs.IntVar(&stories, "stories", defaults.Stories, "number of `stories` (0 = style default; 1..3)")
+	fs.Float64Var(&roofPitch, "roof-pitch", defaults.RoofPitch, "roof slope `degrees` (0 = style default; 15..65)")
 	fs.BoolVar(&chimney, "chimney", defaults.Chimney, "include stone chimney stack, smoke louver, or exhaust flue")
 	fs.BoolVar(&sign, "sign", defaults.Sign, "include hanging tavern sign, saloon fascia, or noren signage")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for barrels, lanterns, and pilings (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for prop and timber variation")
-	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall material `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&timberColor, "timber-color", defaults.TimberColor, "timber framing `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "roof shingle/tile `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "window/lantern glass `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive window/lantern glow `color` in #RRGGBB hex (empty = preset default)")
+	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall material `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&timberColor, "timber-color", defaults.TimberColor, "timber framing `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "roof shingle/tile `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "window/lantern glass `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive window/lantern glow `color` in #RRGGBB hex (empty = style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -74,7 +74,7 @@ func mtvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "medieval", "nordic", "saloon", "pirate", "izakaya":
 		default:
-			return clikit.Usagef("-preset must be medieval, nordic, saloon, pirate, or izakaya, got %q", preset)
+			return clikit.Usagef("-style must be medieval, nordic, saloon, pirate, or izakaya, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < 4.0 || length > 32.0)) {

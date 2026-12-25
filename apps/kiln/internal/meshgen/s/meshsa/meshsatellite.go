@@ -44,7 +44,7 @@ func msatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "satellite `preset`: comms, telescope, cubesat, relay, or weather")
+	fs.StringVar(&preset, "style", defaults.Preset, "satellite `style`: comms, telescope, cubesat, relay, or weather")
 	fs.Float64Var(&bodyRadius, "body-radius", defaults.BodyRadius, "main bus `radius` in meters (> 0)")
 	fs.Float64Var(&bodyLength, "body-length", defaults.BodyLength, "main bus `length` in meters (> 0)")
 	fs.Float64Var(&wingSpan, "wing-span", defaults.WingSpan, "overall solar wing or radiator `span` in meters (> 0)")
@@ -73,7 +73,7 @@ func msatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "comms", "telescope", "cubesat", "relay", "weather":
 		default:
-			return clikit.Usagef("-preset must be comms, telescope, cubesat, relay, or weather, got %q", preset)
+			return clikit.Usagef("-style must be comms, telescope, cubesat, relay, or weather, got %q", preset)
 		}
 
 		if math.IsNaN(bodyRadius) || math.IsInf(bodyRadius, 0) || bodyRadius <= 0 {

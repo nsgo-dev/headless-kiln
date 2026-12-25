@@ -203,7 +203,7 @@ func TestMeshTurnstileCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "turnstile",
-		"-preset", "speedgate",
+		"-style", "speedgate",
 		"-lanes", "3",
 		"-scale", "1.1",
 		"-open=1",
@@ -241,13 +241,13 @@ func TestMeshTurnstileCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain text run for subway preset.
+	// Plain text run for subway style.
 	outSubway := filepath.Join(dir, "subway.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "turnstile",
-		"-preset", "subway",
+		"-style", "subway",
 		"-lanes", "2",
 		"-o", outSubway,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -265,7 +265,7 @@ func TestMeshTurnstileCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "turnstile"},
 		{"gen", "mesh", "turnstile", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "turnstile", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "turnstile", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "turnstile", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "turnstile", "-scale", "12", "-o", outPath},
 		{"gen", "mesh", "turnstile", "-lanes", "0", "-o", outPath},

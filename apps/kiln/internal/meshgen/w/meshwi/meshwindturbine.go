@@ -86,12 +86,12 @@ func mwtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwtbDefaultPreset, "wind turbine `preset`: modern, offshore, vertical, prairie, micro, or scifi")
+	fs.StringVar(&preset, "style", mwtbDefaultPreset, "wind turbine `style`: modern, offshore, vertical, prairie, micro, or scifi")
 	fs.Float64Var(&scale, "scale", mwtbDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.IntVar(&blades, "blades", mwtbDefaultBlades, "number of rotor `blades` (2..6)")
 	fs.Float64Var(&angle, "angle", mwtbDefaultAngle, "rotor spin `angle` in degrees (0..360)")
 	fs.BoolVar(&beacon, "beacon", mwtbDefaultBeacon, "include emissive red aviation warning light on nacelle")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: white, offshore, weathered, galvanized, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: white, offshore, weathered, galvanized, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwtbDefaultSeed, "deterministic PRNG `seed` for structural and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -108,7 +108,7 @@ func mwtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "modern", "offshore", "vertical", "prairie", "micro", "scifi":
 		default:
-			return clikit.Usagef("-preset must be modern, offshore, vertical, prairie, micro, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be modern, offshore, vertical, prairie, micro, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -178,7 +178,7 @@ func mwtbNormalizeOptions(opts mwtbOptions) (mwtbOptions, error) {
 	switch preset {
 	case "modern", "offshore", "vertical", "prairie", "micro", "scifi":
 	default:
-		return mwtbOptions{}, fmt.Errorf("gen mesh windturbine: unsupported preset %q", opts.Preset)
+		return mwtbOptions{}, fmt.Errorf("gen mesh windturbine: unsupported style %q", opts.Preset)
 	}
 
 	scale := opts.Scale

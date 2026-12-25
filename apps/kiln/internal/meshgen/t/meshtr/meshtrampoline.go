@@ -93,11 +93,11 @@ func mtrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtrpDefaultPreset, "trampoline `preset`: backyard, olympic, park, rebounder, water, or octagon")
-	fs.Float64Var(&radius, "radius", 0, "mat/frame `radius` in meters (0 uses preset default, valid range 0.35..8.0)")
+	fs.StringVar(&preset, "style", mtrpDefaultPreset, "trampoline `style`: backyard, olympic, park, rebounder, water, or octagon")
+	fs.Float64Var(&radius, "radius", 0, "mat/frame `radius` in meters (0 uses style default, valid range 0.35..8.0)")
 	fs.BoolVar(&net, "net", true, "include safety enclosure net and poles")
 	fs.BoolVar(&ladder, "ladder", true, "include access ladder or boarding step")
-	fs.IntVar(&springs, "springs", 0, "visible radial `springs` count (0 uses preset default, valid range 8..120)")
+	fs.IntVar(&springs, "springs", 0, "visible radial `springs` count (0 uses style default, valid range 8..120)")
 	fs.StringVar(&padColor, "pad-color", mtrpDefaultPadColor, "vinyl spring pad `color`: blue, green, red, black, or yellow")
 	fs.Int64Var(&seed, "seed", mtrpDefaultSeed, "deterministic PRNG `seed` for spring phase and weave variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -113,7 +113,7 @@ func mtrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mtrpValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be backyard, olympic, park, rebounder, water, or octagon, got %q", preset)
+			return clikit.Usagef("-style must be backyard, olympic, park, rebounder, water, or octagon, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 || (radius > 0 && (radius < mtrpMinRadius || radius > mtrpMaxRadius)) {
@@ -255,7 +255,7 @@ func mtrpNormalizeOptions(opts mtrpOptions) (mtrpConfig, error) {
 		preset = mtrpDefaultPreset
 	}
 	if !mtrpValidPreset(preset) {
-		return mtrpConfig{}, fmt.Errorf("gen mesh trampoline: unsupported preset %q", opts.Preset)
+		return mtrpConfig{}, fmt.Errorf("gen mesh trampoline: unsupported style %q", opts.Preset)
 	}
 
 	def := mtrpDefaultsForPreset(preset)

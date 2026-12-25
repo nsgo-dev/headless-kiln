@@ -42,7 +42,7 @@ func mvdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "viaduct `preset`: railway, highway, truss, ruined, or maglev")
+	fs.StringVar(&preset, "style", defaults.Preset, "viaduct `style`: railway, highway, truss, ruined, or maglev")
 	fs.IntVar(&spans, "spans", defaults.Spans, "number of modular `spans` (1..12)")
 	fs.Float64Var(&spanLength, "span-length", defaults.SpanLength, "length of each span in `meters` (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "viaduct deck `height` above ground in meters (> 0)")
@@ -51,10 +51,10 @@ func mvdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&damage, "damage", defaults.Damage, "weathering and fracture `intensity` (0..1)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "arch and curve tessellation `segments` (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
-	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "masonry or concrete structure `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&deckColor, "deck-color", defaults.DeckColor, "asphalt, ballast, or composite deck `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "steel rails, trusses, guardrails, and poles `color` in #RRGGBB hex (preset default if empty)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "emissive lamp or maglev track `color` in #RRGGBB hex (preset default if empty)")
+	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "masonry or concrete structure `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&deckColor, "deck-color", defaults.DeckColor, "asphalt, ballast, or composite deck `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "steel rails, trusses, guardrails, and poles `color` in #RRGGBB hex (style default if empty)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "emissive lamp or maglev track `color` in #RRGGBB hex (style default if empty)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,7 +70,7 @@ func mvdcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "railway", "highway", "truss", "ruined", "maglev":
 		default:
-			return clikit.Usagef("-preset must be railway, highway, truss, ruined, or maglev, got %q", preset)
+			return clikit.Usagef("-style must be railway, highway, truss, ruined, or maglev, got %q", preset)
 		}
 
 		if spans < 1 || spans > 12 {

@@ -20,7 +20,7 @@ func TestMeshTelevisionCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "television",
-		"-preset", "vintage",
+		"-style", "vintage",
 		"-width", "0.84",
 		"-height", "0.96",
 		"-depth", "0.50",
@@ -72,7 +72,7 @@ func TestMeshTelevisionCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "television",
-		"-preset", "oled",
+		"-style", "oled",
 		"-screen-on=false",
 		"-antenna=false",
 		"-o", outOLED,
@@ -91,7 +91,7 @@ func TestMeshTelevisionCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "television"},
 		{"gen", "mesh", "television", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "television", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "television", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "television", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "television", "-width", "0.01", "-o", outPath},
 		{"gen", "mesh", "television", "-height", "25", "-o", outPath},

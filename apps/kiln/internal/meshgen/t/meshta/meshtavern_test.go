@@ -19,7 +19,7 @@ func TestMeshTavernCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "tavern",
-		"-preset", "medieval",
+		"-style", "medieval",
 		"-length", "12.0",
 		"-width", "8.0",
 		"-height", "6.4",
@@ -72,7 +72,7 @@ func TestMeshTavernCLIOperations(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "tavern",
-			"-preset", preset,
+			"-style", preset,
 			"-chimney=false",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -91,7 +91,7 @@ func TestMeshTavernCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "tavern"},
 		{"gen", "mesh", "tavern", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "tavern", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "tavern", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "tavern", "-length", "2", "-o", outPath},
 		{"gen", "mesh", "tavern", "-width", "1", "-o", outPath},
 		{"gen", "mesh", "tavern", "-height", "1", "-o", outPath},

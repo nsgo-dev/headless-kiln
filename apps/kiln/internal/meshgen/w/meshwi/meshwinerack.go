@@ -92,13 +92,13 @@ func mwnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwnrDefaultPreset, "wine rack `preset`: cellar, diamond, iron, barrel, cooler, or counter")
+	fs.StringVar(&preset, "style", mwnrDefaultPreset, "wine rack `style`: cellar, diamond, iron, barrel, cooler, or counter")
 	fs.Float64Var(&scale, "scale", mwnrDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&rows, "rows", mwnrDefaultRows, "number of bottle `tiers` (2..6)")
 	fs.IntVar(&cols, "cols", mwnrDefaultCols, "number of bottle `columns` (3..8)")
 	fs.Float64Var(&fill, "fill", mwnrDefaultFill, "fraction of slots stocked with wine `bottles` (0.2..1.0)")
 	fs.BoolVar(&glasses, "glasses", mwnrDefaultGlasses, "include stemmed wine glasses where supported")
-	fs.StringVar(&finish, "finish", "", "frame `finish`: oak, walnut, iron, steel, or weathered (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "frame `finish`: oak, walnut, iron, steel, or weathered (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwnrDefaultSeed, "deterministic PRNG `seed` for bottle placement and bottle variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -113,7 +113,7 @@ func mwnrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mwnrValidPreset(preset) {
-			return clikit.Usagef("-preset must be cellar, diamond, iron, barrel, cooler, or counter, got %q", preset)
+			return clikit.Usagef("-style must be cellar, diamond, iron, barrel, cooler, or counter, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -366,7 +366,7 @@ func (b *mwnrBuilder) allSubmeshes() []*mwnrSubmesh {
 // mwnrBuild constructs the procedural wine rack scene and summary report.
 func mwnrBuild(opts mwnrOptions) (*scenemodel.Built, mwnrReport, error) {
 	if !mwnrValidPreset(opts.Preset) {
-		return nil, mwnrReport{}, fmt.Errorf("gen mesh winerack: invalid preset %q", opts.Preset)
+		return nil, mwnrReport{}, fmt.Errorf("gen mesh winerack: invalid style %q", opts.Preset)
 	}
 	finish := opts.Finish
 	if finish == "" {

@@ -83,9 +83,9 @@ func mtspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtspDefaultPreset, "treasure pile `preset`: hoard, pirate, bullion, relics, small, or cursed")
+	fs.StringVar(&preset, "style", mtspDefaultPreset, "treasure pile `style`: hoard, pirate, bullion, relics, small, or cursed")
 	fs.Float64Var(&scale, "scale", mtspDefaultScale, "uniform output `scale` multiplier (> 0)")
-	fs.Float64Var(&radius, "radius", 0, "mound spread `radius` in meters (0 selects preset default)")
+	fs.Float64Var(&radius, "radius", 0, "mound spread `radius` in meters (0 selects style default)")
 	fs.IntVar(&gems, "gems", mtspDefaultGems, "number of faceted `gemstones` (4..24)")
 	fs.IntVar(&chalices, "chalices", mtspDefaultChalices, "number of golden `chalices` or goblets (0..6)")
 	fs.BoolVar(&chest, "chest", false, "include a half-buried open treasure chest")
@@ -105,7 +105,7 @@ func mtspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "hoard", "pirate", "bullion", "relics", "small", "cursed":
 		default:
-			return clikit.Usagef("-preset must be hoard, pirate, bullion, relics, small, or cursed, got %q", preset)
+			return clikit.Usagef("-style must be hoard, pirate, bullion, relics, small, or cursed, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -183,7 +183,7 @@ func mtspNormalize(opts mtspOptions) (mtspNormalized, error) {
 	switch preset {
 	case "hoard", "pirate", "bullion", "relics", "small", "cursed":
 	default:
-		return mtspNormalized{}, fmt.Errorf("gen mesh treasurepile: unsupported preset %q", opts.Preset)
+		return mtspNormalized{}, fmt.Errorf("gen mesh treasurepile: unsupported style %q", opts.Preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {

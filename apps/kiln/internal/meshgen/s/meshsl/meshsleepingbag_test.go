@@ -33,7 +33,7 @@ func TestMeshSleepingBagPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "sleepingbag",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -124,7 +124,7 @@ func TestMeshSleepingBagFlagsAndColors(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "sleepingbag",
-			"-preset", "mummy",
+			"-style", "mummy",
 			"-color", col,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -212,7 +212,7 @@ func TestMeshSleepingBagUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "sleepingbag"},
 		{"gen", "mesh", "sleepingbag", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "sleepingbag", "-preset", "hammock", "-o", outPath},
+		{"gen", "mesh", "sleepingbag", "-style", "hammock", "-o", outPath},
 		{"gen", "mesh", "sleepingbag", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "sleepingbag", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "sleepingbag", "-color", "neon", "-o", outPath},

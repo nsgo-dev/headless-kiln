@@ -106,13 +106,13 @@ func mwldcResolveMaterial(style, mat string) string {
 	}
 }
 
-// mwldcStyles maps the -preset values of gen mesh welder that build the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart kiln gen mesh weldingcart made, before it was merged into welder, to that builder's own style names.
+// mwldcStyles maps the -style values of gen mesh welder that build the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart kiln gen mesh weldingcart made, before it was merged into welder, to that builder's own style names.
 var mwldcStyles = map[string]string{"mig-tig": mwldcStyleMIG, "twin-tank": mwldcStyleOxy, "plasma-cutter": mwldcStylePlasma}
 
 // mwldcOnly are the flags that only those presets read.
 var mwldcOnly = []string{"length", "width", "height", "material", "lit"}
 
-// mwldcFlags are those presets' own flags.
+// mwldcFlags are those styles' own flags.
 type mwldcFlags struct {
 	length, width, height float64
 	material              string
@@ -120,11 +120,11 @@ type mwldcFlags struct {
 }
 
 func (f *mwldcFlags) define(fs *flag.FlagSet) {
-	fs.Float64Var(&f.length, "length", 0, "with -preset mig-tig, twin-tank or plasma-cutter, overall cart `length` in metres (0 uses the preset default; range [0.45, 2.4])")
-	fs.Float64Var(&f.width, "width", 0, "with -preset mig-tig, twin-tank or plasma-cutter, overall cart `width` in metres (0 uses the preset default; range [0.3, 1.4])")
-	fs.Float64Var(&f.height, "height", 0, "with -preset mig-tig, twin-tank or plasma-cutter, overall cart `height` in metres (0 uses the preset default; range [0.65, 2.0])")
-	fs.StringVar(&f.material, "material", mwldcDefaultMaterial, "with -preset mig-tig, twin-tank or plasma-cutter, finish `preset`: auto, blue, red, steel, weathered, or scifi")
-	fs.BoolVar(&f.lit, "lit", true, "with -preset mig-tig, twin-tank or plasma-cutter, light the digital amp readout, power status LEDs and plasma indicators")
+	fs.Float64Var(&f.length, "length", 0, "with -style mig-tig, twin-tank or plasma-cutter, overall cart `length` in metres (0 uses the style default; range [0.45, 2.4])")
+	fs.Float64Var(&f.width, "width", 0, "with -style mig-tig, twin-tank or plasma-cutter, overall cart `width` in metres (0 uses the style default; range [0.3, 1.4])")
+	fs.Float64Var(&f.height, "height", 0, "with -style mig-tig, twin-tank or plasma-cutter, overall cart `height` in metres (0 uses the style default; range [0.65, 2.0])")
+	fs.StringVar(&f.material, "material", mwldcDefaultMaterial, "with -style mig-tig, twin-tank or plasma-cutter, finish `preset`: auto, blue, red, steel, weathered, or scifi")
+	fs.BoolVar(&f.lit, "lit", true, "with -style mig-tig, twin-tank or plasma-cutter, light the digital amp readout, power status LEDs and plasma indicators")
 }
 
 // mwldcArgs are the welder flags those presets read besides their own.
@@ -137,11 +137,11 @@ type mwldcArgs struct {
 	flags  mwldcFlags
 }
 
-// mwldcRun builds -preset mig-tig, twin-tank or plasma-cutter; the welder's -helmet and -seed defaults (true and 1) are the cart builder's own.
+// mwldcRun builds -style mig-tig, twin-tank or plasma-cutter; the welder's -helmet and -seed defaults (true and 1) are the cart builder's own.
 func mwldcRun(a *clikit.IO, set map[string]bool, v mwldcArgs) error {
 	for _, name := range []string{"scale", "cables", "color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	opts := mwldcOptions{

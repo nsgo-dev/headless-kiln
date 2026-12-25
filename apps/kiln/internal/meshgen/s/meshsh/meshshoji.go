@@ -95,7 +95,7 @@ func mshjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mshjDefaultPreset, "shoji `preset`: sliding, folding, yukimi, moon, fusuma, or torn")
+	fs.StringVar(&preset, "style", mshjDefaultPreset, "shoji `style`: sliding, folding, yukimi, moon, fusuma, or torn")
 	fs.Float64Var(&scale, "scale", mshjDefaultScale, "uniform world `scale` multiplier (> 0)")
 	fs.IntVar(&panels, "panels", mshjDefaultPanels, "number of screen `panels` (2..6)")
 	fs.Float64Var(&open, "open", mshjDefaultOpen, "sliding door `open` fraction or folding zigzag angle factor (0..1)")
@@ -115,7 +115,7 @@ func mshjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mshjValidPreset(preset) {
-			return clikit.Usagef("-preset must be sliding, folding, yukimi, moon, fusuma, or torn, got %q", preset)
+			return clikit.Usagef("-style must be sliding, folding, yukimi, moon, fusuma, or torn, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -641,7 +641,7 @@ func mshjPaletteFor(preset, finish string) mshjPalette {
 // mshjBuild constructs the procedural shoji scene and summary report.
 func mshjBuild(opts mshjOptions) (*scenemodel.Built, mshjReport, error) {
 	if !mshjValidPreset(opts.Preset) {
-		return nil, mshjReport{}, fmt.Errorf("gen mesh shoji: invalid preset %q", opts.Preset)
+		return nil, mshjReport{}, fmt.Errorf("gen mesh shoji: invalid style %q", opts.Preset)
 	}
 	if !mshjValidFinish(opts.Finish) {
 		return nil, mshjReport{}, fmt.Errorf("gen mesh shoji: invalid finish %q", opts.Finish)

@@ -164,6 +164,9 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if _, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "lighthouse", "-preset", "stone"); !strings.Contains(stderr, "-preset is now -style\n") {
 		t.Errorf("kiln gen mesh lighthouse -preset: stderr %q lacks the hint", stderr)
 	}
+	if _, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "tractor", "-preset", "vintage"); !strings.Contains(stderr, "-preset is now -style\n") {
+		t.Errorf("kiln gen mesh tractor -preset: stderr %q lacks the hint", stderr)
+	}
 	if _, _, stderr := clitest1.RunCapture(t, "extrude", "-preset", "x"); strings.Contains(stderr, "is now") {
 		t.Errorf("extrude keeps its -preset, yet -preset points at -style: %q", stderr)
 	}

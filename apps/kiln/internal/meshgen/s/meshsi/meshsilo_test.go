@@ -33,7 +33,7 @@ func TestMeshSiloAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "silo",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -120,7 +120,7 @@ func TestMeshSiloFlagsAndDeterminism(t *testing.T) {
 	// Determinism check: identical inputs produce byte-identical GLB output.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"gen", "mesh", "silo", "-preset", "weathered", "-towers", "3", "-scale", "1.25", "-finish", "rusted", "-ladder=true", "-auger=true", "-seed", "99"}
+	argsBase := []string{"gen", "mesh", "silo", "-style", "weathered", "-towers", "3", "-scale", "1.25", "-finish", "rusted", "-ladder=true", "-auger=true", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -146,7 +146,7 @@ func TestMeshSiloFlagsAndDeterminism(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "silo",
-		"-preset", "grain",
+		"-style", "grain",
 		"-towers", "1",
 		"-scale", "0.5",
 		"-ladder=false",
@@ -169,7 +169,7 @@ func TestMeshSiloFlagsAndDeterminism(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "silo",
-		"-preset", "grain",
+		"-style", "grain",
 		"-towers", "3",
 		"-scale", "1.0",
 		"-ladder=true",
@@ -209,7 +209,7 @@ func TestMeshSiloCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "silo"},
 		{"gen", "mesh", "silo", "extra.glb", "-o", outPath},
 		{"gen", "mesh", "silo", "-o", filepath.Join(dir, "bad.obj")},
-		{"gen", "mesh", "silo", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "silo", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "silo", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "silo", "-scale", "-2", "-o", outPath},
 		{"gen", "mesh", "silo", "-towers", "0", "-o", outPath},

@@ -42,7 +42,7 @@ func msptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "spaceport `preset`: terminal, frontier, military, orbital, or lunar")
+	fs.StringVar(&preset, "style", defaults.Preset, "spaceport `style`: terminal, frontier, military, orbital, or lunar")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "landing pad or docking bay `radius` in meters (> 0)")
 	fs.Float64Var(&padHeight, "pad-height", defaults.PadHeight, "landing pad elevation `height` in meters (> 0)")
 	fs.Float64Var(&towerHeight, "tower-height", defaults.TowerHeight, "control spire, gantry, or comms tower `height` in meters (> 0)")
@@ -50,10 +50,10 @@ func msptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&beacons, "beacons", defaults.Beacons, "include emissive approach chevrons, floodlights, holo guide rings, and warning beacons")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for cylindrical and dome geometry (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for prop and hardware variation")
-	fs.StringVar(&concreteColor, "concrete-color", defaults.ConcreteColor, "landing pad concrete/regolith `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "terminal/hull plating `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "blast deflector and steel truss `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive beacon and approach light `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&concreteColor, "concrete-color", defaults.ConcreteColor, "landing pad concrete/regolith `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "terminal/hull plating `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "blast deflector and steel truss `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive beacon and approach light `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -69,7 +69,7 @@ func msptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "terminal", "frontier", "military", "orbital", "lunar":
 		default:
-			return clikit.Usagef("-preset must be terminal, frontier, military, orbital, or lunar, got %q", preset)
+			return clikit.Usagef("-style must be terminal, frontier, military, orbital, or lunar, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {

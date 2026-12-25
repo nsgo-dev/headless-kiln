@@ -77,11 +77,11 @@ func mswgSewDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mswgDefaultPreset, "sewing machine `preset`: treadle, vintage, modern, industrial, tailor, or serger")
+	fs.StringVar(&preset, "style", mswgDefaultPreset, "sewing machine `style`: treadle, vintage, modern, industrial, tailor, or serger")
 	fs.Float64Var(&scale, "scale", mswgDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&cloth, "cloth", mswgDefaultCloth, "include draped fabric swatch feeding under the presser foot")
 	fs.IntVar(&spools, "spools", mswgDefaultSpools, "number of colorful thread `spools` or cones (1..6)")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: blackgold, white, mint, industrial, or weathered (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: blackgold, white, mint, industrial, or weathered (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mswgDefaultSeed, "deterministic PRNG `seed` for cloth drape and prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,7 +98,7 @@ func mswgSewDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "treadle", "vintage", "modern", "industrial", "tailor", "serger":
 		default:
-			return clikit.Usagef("-preset must be treadle, vintage, modern, industrial, tailor, or serger, got %q", preset)
+			return clikit.Usagef("-style must be treadle, vintage, modern, industrial, tailor, or serger, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -237,7 +237,7 @@ func mswgNormalizeOptions(opts mswgOptions) (mswgOptions, error) {
 	switch preset {
 	case "treadle", "vintage", "modern", "industrial", "tailor", "serger":
 	default:
-		return mswgOptions{}, fmt.Errorf("gen mesh sewingmachine: unknown preset %q", opts.Preset)
+		return mswgOptions{}, fmt.Errorf("gen mesh sewingmachine: unknown style %q", opts.Preset)
 	}
 
 	scale := opts.Scale

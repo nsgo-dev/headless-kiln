@@ -34,7 +34,7 @@ func TestMeshWhiteboardPresetsAndGeometry(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "whiteboard",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-notes", "8",
 				"-strings=true",
 				"-markers=true",
@@ -247,7 +247,7 @@ func TestMeshWhiteboardCLIPlainAndUsageErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "whiteboard",
-		"-preset", "heist",
+		"-style", "heist",
 		"-finish", "black",
 		"-scale", "1.1",
 		"-notes", "12",
@@ -265,7 +265,7 @@ func TestMeshWhiteboardCLIPlainAndUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "whiteboard"},
 		{"gen", "mesh", "whiteboard", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "whiteboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "whiteboard", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "whiteboard", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "whiteboard", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "whiteboard", "-notes", "-1", "-o", outPath},

@@ -16,11 +16,11 @@ func TestMeshWarehouseCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outLogistics := filepath.Join(dir, "logistics.glb")
 
-	// JSON run for logistics warehouse preset.
+	// JSON run for logistics warehouse style.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "warehouse",
-		"-preset", "logistics",
+		"-style", "logistics",
 		"-length", "26",
 		"-width", "15",
 		"-height", "7.5",
@@ -64,13 +64,13 @@ func TestMeshWarehouseCLIOperations(t *testing.T) {
 		t.Fatalf("expected 5 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for scifi cargo bay preset.
+	// Plain text run for scifi cargo bay style.
 	outSciFi := filepath.Join(dir, "scifi.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "warehouse",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-dock-bays", "2",
 		"-door-open", "0.5",
 		"-o", outSciFi,
@@ -89,7 +89,7 @@ func TestMeshWarehouseCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "warehouse"},
 		{"gen", "mesh", "warehouse", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "warehouse", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "warehouse", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "warehouse", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "warehouse", "-height", "0", "-o", outPath},

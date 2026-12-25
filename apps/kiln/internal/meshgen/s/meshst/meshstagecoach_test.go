@@ -20,7 +20,7 @@ func TestMeshStagecoachCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "stagecoach",
-		"-preset", "western",
+		"-style", "western",
 		"-length", "4.4",
 		"-width", "2.1",
 		"-height", "2.6",
@@ -75,7 +75,7 @@ func TestMeshStagecoachCLIOperations(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "stagecoach",
-			"-preset", preset,
+			"-style", preset,
 			"-lanterns=false",
 			"-luggage=false",
 			"-o", outPath,
@@ -95,7 +95,7 @@ func TestMeshStagecoachCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "stagecoach"},
 		{"gen", "mesh", "stagecoach", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "stagecoach", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "stagecoach", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "stagecoach", "-length", "1.0", "-o", outPath},
 		{"gen", "mesh", "stagecoach", "-width", "0.5", "-o", outPath},
 		{"gen", "mesh", "stagecoach", "-height", "0.5", "-o", outPath},

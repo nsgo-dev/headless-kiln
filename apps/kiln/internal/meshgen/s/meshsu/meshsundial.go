@@ -86,7 +86,7 @@ func msndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", msndDefaultPreset, "sundial `preset`: garden, armillary, roman, ancient, plaza, or puzzle")
+	fs.StringVar(&preset, "style", msndDefaultPreset, "sundial `style`: garden, armillary, roman, ancient, plaza, or puzzle")
 	fs.Float64Var(&scale, "scale", msndDefaultScale, "overall uniform `scale` multiplier (0.1..20)")
 	fs.Float64Var(&latitude, "latitude", msndDefaultLatitude, "gnomon inclination `angle` in degrees (15..65)")
 	fs.IntVar(&steps, "steps", msndDefaultSteps, "number of plinth `steps` (1..3)")
@@ -108,7 +108,7 @@ func msndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "garden", "armillary", "roman", "ancient", "plaza", "puzzle":
 		default:
-			return clikit.Usagef("-preset must be garden, armillary, roman, ancient, plaza, or puzzle, got %q", preset)
+			return clikit.Usagef("-style must be garden, armillary, roman, ancient, plaza, or puzzle, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < msndMinScale || scale > msndMaxScale {
@@ -1323,7 +1323,7 @@ func msndBuildSundial(opts msndOptions) (*scenemodel.Built, msndReport, error) {
 	case "puzzle":
 		msndBuildPuzzle(opts, rng, rig)
 	default:
-		return nil, msndReport{}, fmt.Errorf("gen mesh sundial: unsupported preset %q", opts.Preset)
+		return nil, msndReport{}, fmt.Errorf("gen mesh sundial: unsupported style %q", opts.Preset)
 	}
 
 	allSubs := []*msndSubmesh{rig.pedestal, rig.dial, rig.markers, rig.moss, rig.crystal}

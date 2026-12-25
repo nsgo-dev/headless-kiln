@@ -88,12 +88,12 @@ func mwrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwrcDefaultPreset, "warp core `preset`: column, singularity, tokamak, quantum, industrial, or critical")
+	fs.StringVar(&preset, "style", mwrcDefaultPreset, "warp core `style`: column, singularity, tokamak, quantum, industrial, or critical")
 	fs.Float64Var(&scale, "scale", mwrcDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&rings, "rings", mwrcDefaultRings, "number of magnetic constrictor coil `rings` (4..10)")
 	fs.BoolVar(&lit, "lit", true, "enable bright emissive plasma column, reaction chamber, and console screens")
-	fs.StringVar(&color, "color", "", "plasma glow `color`: cyan, blue, amber, crimson, violet, or emerald (empty uses preset default)")
-	fs.StringVar(&finish, "finish", "", "armor hull `finish`: titanium, dark, white, copper, or industrial (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "plasma glow `color`: cyan, blue, amber, crimson, violet, or emerald (empty uses style default)")
+	fs.StringVar(&finish, "finish", "", "armor hull `finish`: titanium, dark, white, copper, or industrial (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwrcDefaultSeed, "deterministic PRNG `seed` for structural and conduit variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -110,7 +110,7 @@ func mwrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "column", "singularity", "tokamak", "quantum", "industrial", "critical":
 		default:
-			return clikit.Usagef("-preset must be column, singularity, tokamak, quantum, industrial, or critical, got %q", preset)
+			return clikit.Usagef("-style must be column, singularity, tokamak, quantum, industrial, or critical, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -369,7 +369,7 @@ func mwrcBuildScene(opts mwrcOptions) (*scenemodel.Built, mwrcReport, error) {
 	case "critical":
 		mwrcBuildCritical(ms, opts, rng)
 	default:
-		return nil, mwrcReport{}, fmt.Errorf("gen mesh warpcore: unsupported preset %q", opts.preset)
+		return nil, mwrcReport{}, fmt.Errorf("gen mesh warpcore: unsupported style %q", opts.preset)
 	}
 
 	mwrcScaleAndGround(ms, opts.scale)

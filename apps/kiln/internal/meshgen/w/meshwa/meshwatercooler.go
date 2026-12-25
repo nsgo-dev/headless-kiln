@@ -79,11 +79,11 @@ func mwclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwclDefaultPreset, "water cooler `preset`: office, fountain, bottlefiller, modern, vintage, or rack; kiln gen mesh waterfountain is the full version of fountain")
+	fs.StringVar(&preset, "style", mwclDefaultPreset, "water cooler `style`: office, fountain, bottlefiller, modern, vintage, or rack; kiln gen mesh waterfountain is the full version of fountain")
 	fs.Float64Var(&scale, "scale", mwclDefaultScale, "uniform model `scale` factor (> 0)")
 	fs.BoolVar(&cups, "cups", mwclDefaultCups, "include side paper-cup dispenser tube and wastebasket")
 	fs.Float64Var(&level, "level", mwclDefaultLevel, "water fill `level` inside translucent jug (0.2..0.95)")
-	fs.StringVar(&color, "color", mwclDefaultColor, "cabinet `color` scheme: white, black, steel, or beige (empty uses preset default)")
+	fs.StringVar(&color, "color", mwclDefaultColor, "cabinet `color` scheme: white, black, steel, or beige (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwclDefaultSeed, "deterministic PRNG `seed` for bubbles and prop micro-variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,7 +98,7 @@ func mwclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mwclValidPreset(preset) {
-			return clikit.Usagef("-preset must be office, fountain, bottlefiller, modern, vintage, or rack, got %q", preset)
+			return clikit.Usagef("-style must be office, fountain, bottlefiller, modern, vintage, or rack, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -306,7 +306,7 @@ func mwclCabinetMaterial(colorName string, preset string) scenemodel.Material {
 
 func mwclBuildScene(opts mwclOptions) (*scenemodel.Built, mwclReport, error) {
 	if !mwclValidPreset(opts.Preset) {
-		return nil, mwclReport{}, fmt.Errorf("gen mesh watercooler: unsupported preset %q", opts.Preset)
+		return nil, mwclReport{}, fmt.Errorf("gen mesh watercooler: unsupported style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mwclReport{}, fmt.Errorf("gen mesh watercooler: invalid scale %v", opts.Scale)

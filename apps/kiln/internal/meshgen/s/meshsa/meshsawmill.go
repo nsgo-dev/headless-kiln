@@ -79,7 +79,7 @@ func mswmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mswmDefaultPreset, "sawmill `preset`: frontier, bandsaw, tablesaw, shed, logdeck, or vintage")
+	fs.StringVar(&preset, "style", mswmDefaultPreset, "sawmill `style`: frontier, bandsaw, tablesaw, shed, logdeck, or vintage")
 	fs.Float64Var(&scale, "scale", mswmDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&logs, "logs", mswmDefaultLogs, "number of bark-covered timber `logs` (1..6)")
 	fs.BoolVar(&planks, "planks", mswmDefaultPlanks, "include neatly stacked sawn lumber planks")
@@ -101,7 +101,7 @@ func mswmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "frontier", "bandsaw", "tablesaw", "shed", "logdeck", "vintage":
 		default:
-			return clikit.Usagef("-preset must be frontier, bandsaw, tablesaw, shed, logdeck, or vintage, got %q", preset)
+			return clikit.Usagef("-style must be frontier, bandsaw, tablesaw, shed, logdeck, or vintage, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -284,7 +284,7 @@ func mswmBuild(opts mswmOptions) (*scenemodel.Built, mswmStats, error) {
 	case "vintage":
 		mswmBuildVintage(opts, rng, mats)
 	default:
-		return nil, mswmStats{}, fmt.Errorf("gen mesh sawmill: unsupported preset %q", opts.preset)
+		return nil, mswmStats{}, fmt.Errorf("gen mesh sawmill: unsupported style %q", opts.preset)
 	}
 
 	// Ground cleanly at y=0 and apply uniform scale.

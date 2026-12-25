@@ -43,7 +43,7 @@ func mwrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "warehouse `preset`: logistics, brick, quonset, sawtooth, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "warehouse `style`: logistics, brick, quonset, sawtooth, or scifi")
 	fs.Float64Var(&length, "length", defaults.Length, "building `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "building `width` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "main wall `height` in meters (> 0)")
@@ -52,11 +52,11 @@ func mwrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&doorOpen, "door-open", defaults.DoorOpen, "bay door open `fraction` (0..1)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "curved and cylindrical `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for rooftop and hardware layout variation")
-	fs.StringVar(&wallColor, "wall-color", "", "exterior wall `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&roofColor, "roof-color", "", "roof and rooftop unit `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&doorColor, "door-color", "", "bay door and shutter `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&trimColor, "trim-color", "", "dock, structural steel, and trim `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&accentColor, "accent-color", "", "bollard, skylight, and status light `color` in #RRGGBB hex (defaults to preset palette)")
+	fs.StringVar(&wallColor, "wall-color", "", "exterior wall `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&roofColor, "roof-color", "", "roof and rooftop unit `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&doorColor, "door-color", "", "bay door and shutter `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&trimColor, "trim-color", "", "dock, structural steel, and trim `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&accentColor, "accent-color", "", "bollard, skylight, and status light `color` in #RRGGBB hex (defaults to style palette)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mwrhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "logistics", "brick", "quonset", "sawtooth", "scifi":
 		default:
-			return clikit.Usagef("-preset must be logistics, brick, quonset, sawtooth, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be logistics, brick, quonset, sawtooth, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

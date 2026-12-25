@@ -91,12 +91,12 @@ func msdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", msdsDefaultPreset, "dish `preset`: telescope, military, rooftop, array, radome, or scifi; observatory, tactical or rooftop-sled for the ribbed deep-space observatory, tactical uplink and sled-mounted rooftop telecom radio dishes, which take -diameter, -height, -ribs, -lit, -finish white, olive, arctic, weathered or industrial, -yaw at any angle and -elev 0 to 90, and default to -elev 35; or pedestal, rooftop-plate or observatory-pier for the pedestal satellite dish, footplate rooftop dish and concrete-pier radio telescope, which take -diameter 0.3 to 50, the color flags, -yaw -180 to 180 and -elev 0 to 85, and default to -elev 35")
+	fs.StringVar(&preset, "style", msdsDefaultPreset, "dish `style`: telescope, military, rooftop, array, radome, or scifi; observatory, tactical or rooftop-sled for the ribbed deep-space observatory, tactical uplink and sled-mounted rooftop telecom radio dishes, which take -diameter, -height, -ribs, -lit, -finish white, olive, arctic, weathered or industrial, -yaw at any angle and -elev 0 to 90, and default to -elev 35; or pedestal, rooftop-plate or observatory-pier for the pedestal satellite dish, footplate rooftop dish and concrete-pier radio telescope, which take -diameter 0.3 to 50, the color flags, -yaw -180 to 180 and -elev 0 to 85, and default to -elev 35")
 	fs.Float64Var(&scale, "scale", msdsDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&elevation, "elev", msdsDefaultElevation, "dish elevation tilt angle in `degrees` (15..85)")
 	fs.Float64Var(&azimuth, "yaw", msdsDefaultAzimuth, "dish azimuth yaw rotation in `degrees` (0..360)")
 	fs.BoolVar(&beacon, "beacon", msdsDefaultBeacon, "include red aviation/status warning beacon")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: white, olive, galvanized, rusted, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: white, olive, galvanized, rusted, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", msdsDefaultSeed, "deterministic variation `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	radio.define(fs)
@@ -125,12 +125,12 @@ func msdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			})
 		}
 		if !msdsValidPreset(preset) {
-			return clikit.Usagef("-preset must be telescope, military, rooftop, array, radome, scifi, observatory, tactical, rooftop-sled, pedestal, rooftop-plate, or observatory-pier, got %q", preset)
+			return clikit.Usagef("-style must be telescope, military, rooftop, array, radome, scifi, observatory, tactical, rooftop-sled, pedestal, rooftop-plate, or observatory-pier, got %q", preset)
 		}
 		for _, names := range [][]string{{"diameter"}, mrddsOnly, mrdrOnly} {
 			for _, name := range names {
 				if set[name] {
-					return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+					return clikit.Usagef("-%s does not apply to -style %s", name, preset)
 				}
 			}
 		}
@@ -356,7 +356,7 @@ func msdsBuild(opts msdsOptions) (*scenemodel.Built, msdsReport, error) {
 		preset = msdsDefaultPreset
 	}
 	if !msdsValidPreset(preset) {
-		return nil, msdsReport{}, fmt.Errorf("gen mesh satellitedish: unknown preset %q", opts.Preset)
+		return nil, msdsReport{}, fmt.Errorf("gen mesh satellitedish: unknown style %q", opts.Preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {
@@ -1245,7 +1245,7 @@ func msdsAddParabolicDish(
 }
 
 // msdsAddHexPetalDish builds 6 sculpted parabolic trapezoidal petals separated by
-// crisp seams with glowing radial energy conduits for the scifi preset.
+// crisp seams with glowing radial energy conduits for the scifi style.
 func msdsAddHexPetalDish(
 	refl, truss, core *msdsSubmesh,
 	frame msdsFrame,

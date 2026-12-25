@@ -79,21 +79,21 @@ type msvblResult struct {
 	msvblReport
 }
 
-// msvblOnly are the flags that only the -preset values of gen mesh serverrack read that build the data center blade cabinet, liquid-cooled AI supercomputer cabinet and retro tape-drive mainframe kiln gen mesh serverblade made, before it was merged into serverrack, under that builder's own style names, which msvblValidStyle accepts.
+// msvblOnly are the flags that only the -style values of gen mesh serverrack read that build the data center blade cabinet, liquid-cooled AI supercomputer cabinet and retro tape-drive mainframe kiln gen mesh serverblade made, before it was merged into serverrack, under that builder's own style names, which msvblValidStyle accepts.
 var msvblOnly = []string{"material", "lit"}
 
 // msvblOpenAngle is the -door-open-angle angle in degrees at which those presets draw their front door swung open; they draw it only closed or at this angle.
 const msvblOpenAngle = 108.0
 
-// msvblFlags are those presets' own flags.
+// msvblFlags are those styles' own flags.
 type msvblFlags struct {
 	material string
 	lit      bool
 }
 
 func (f *msvblFlags) define(fs *flag.FlagSet) {
-	fs.StringVar(&f.material, "material", msvblDefaultMaterial, "with -preset enterprise, liquid or mainframe, surface `material` preset: obsidian, titanium, cleanroom, or retro")
-	fs.BoolVar(&f.lit, "lit", msvblDefaultLit, "with -preset enterprise, liquid or mainframe, include emissive status and activity LED arrays")
+	fs.StringVar(&f.material, "material", msvblDefaultMaterial, "with -style enterprise, liquid or mainframe, surface `material` preset: obsidian, titanium, cleanroom, or retro")
+	fs.BoolVar(&f.lit, "lit", msvblDefaultLit, "with -style enterprise, liquid or mainframe, include emissive status and activity LED arrays")
 }
 
 // msvblArgs are the server rack flags those presets read besides their own.
@@ -115,11 +115,11 @@ func msvblPick[T any](set map[string]bool, name string, flagValue, styleDefault 
 	return styleDefault
 }
 
-// msvblRun builds -preset enterprise, liquid or mainframe with those builds' own defaults for every flag left unset: 0.80 m wide, 1.10 m deep, 2.10 m high, 12 blade slots, door closed and seed 1.
+// msvblRun builds -style enterprise, liquid or mainframe with those builds' own defaults for every flag left unset: 0.80 m wide, 1.10 m deep, 2.10 m high, 12 blade slots, door closed and seed 1.
 func msvblRun(a *clikit.IO, set map[string]bool, v msvblArgs) error {
 	for _, name := range []string{"cables", "segments", "chassis-color", "metal-color", "glass-color", "led-a-color", "led-b-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	style := v.preset
@@ -134,16 +134,16 @@ func msvblRun(a *clikit.IO, set map[string]bool, v msvblArgs) error {
 	seed := msvblPick(set, "seed", v.seed, msvblDefaultSeed)
 
 	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-		return clikit.Usagef("-width must be finite and > 0 with -preset %s, got %v", v.preset, width)
+		return clikit.Usagef("-width must be finite and > 0 with -style %s, got %v", v.preset, width)
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-		return clikit.Usagef("-depth must be finite and > 0 with -preset %s, got %v", v.preset, depth)
+		return clikit.Usagef("-depth must be finite and > 0 with -style %s, got %v", v.preset, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-		return clikit.Usagef("-height must be finite and > 0 with -preset %s, got %v", v.preset, height)
+		return clikit.Usagef("-height must be finite and > 0 with -style %s, got %v", v.preset, height)
 	}
 	if blades < msvblMinBlades || blades > msvblMaxBlades {
-		return clikit.Usagef("-units must be in [%d, %d] with -preset %s, got %d", msvblMinBlades, msvblMaxBlades, v.preset, blades)
+		return clikit.Usagef("-units must be in [%d, %d] with -style %s, got %d", msvblMinBlades, msvblMaxBlades, v.preset, blades)
 	}
 	openDoor := msvblDefaultOpen
 	if set["door-open-angle"] {
@@ -153,7 +153,7 @@ func msvblRun(a *clikit.IO, set map[string]bool, v msvblArgs) error {
 		case msvblOpenAngle:
 			openDoor = true
 		default:
-			return clikit.Usagef("-door-open-angle must be 0 or %v with -preset %s, got %v", msvblOpenAngle, v.preset, v.doorOpen)
+			return clikit.Usagef("-door-open-angle must be 0 or %v with -style %s, got %v", msvblOpenAngle, v.preset, v.doorOpen)
 		}
 	}
 
@@ -640,7 +640,7 @@ func msvblGetPalette(style, matPreset string) msvblPalette {
 		p.accentRGB = [3]float64{0.68, 0.18, 0.16}
 	}
 
-	// Style-specific nuance so each cabinet type has a distinct visual signature even under the same preset.
+	// Style-specific nuance so each cabinet type has a distinct visual signature even under the same style.
 	switch style {
 	case msvblStyleLiquid:
 		p.accentRGB = [3]float64{0.08, 0.66, 0.88}

@@ -88,7 +88,7 @@ func mvlnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mvlnPresetViolin, "instrument `preset`: violin, viola, cello, doublebass, baroque, or electric")
+	fs.StringVar(&preset, "style", mvlnPresetViolin, "instrument `style`: violin, viola, cello, doublebass, baroque, or electric")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` factor (0.05..20.0)")
 	fs.BoolVar(&bow, "bow", true, "include horsehair bow resting beside the instrument")
 	fs.BoolVar(&stand, "stand", false, "include collapsible instrument stand")
@@ -108,7 +108,7 @@ func mvlnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mvlnValidPreset(preset) {
-			return clikit.Usagef("-preset must be violin, viola, cello, doublebass, baroque, or electric, got %q", preset)
+			return clikit.Usagef("-style must be violin, viola, cello, doublebass, baroque, or electric, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mvlnMinScale || scale > mvlnMaxScale {
