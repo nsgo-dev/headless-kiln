@@ -79,6 +79,36 @@ func TestUnpackGLBLODs(t *testing.T) {
 		t.Errorf("repacked chains %s, want %s", gotJSON, wantJSON)
 	}
 
+	// For NSGo Game to load, only the decals leave the levels, under the names it pairs, and the body keeps its alternates.
+	apart, chains, err := scenelod.UnpackLODDecals(msft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !chains.MSFT || chains.Levels != 3 || !slices.Equal(chains.Coverage, cov) || !slices.Equal(chains.Bases, []string{"body", "FaceDecals"}) {
+		t.Errorf("chains with their alternates %+v", chains)
+	}
+	doc = glbJSON(t, apart)
+	scenes, nodes, roots = nil, nil, nil
+	if err := json.Unmarshal(doc["scenes"], &scenes); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(doc["nodes"], &nodes); err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range scenes[0].Nodes {
+		roots = append(roots, nodes[i].Name)
+		if len(nodes[i].Children) > 0 || (nodes[i].Extensions != nil) != (nodes[i].Name == "body") {
+			t.Errorf("node %s keeps children %v, extensions %s", nodes[i].Name, nodes[i].Children, nodes[i].Extensions)
+		}
+	}
+	slices.Sort(roots)
+	if !slices.Equal(roots, []string{"FaceDecals", "FaceDecals_LOD1", "FaceDecals_LOD2", "body"}) {
+		t.Errorf("scene roots %v, want the decals' levels beside the body", roots)
+	}
+	if out, _, err := scenelod.UnpackLODDecals(src); err != nil || string(out) != string(src) {
+		t.Errorf("a file without alternates: changed %v, %v", string(out) != string(src), err)
+	}
+
 	// A file without chains comes back as it was.
 	if out, c, err := scenelod.UnpackGLBLODs(src[:0:0]); err == nil || out != nil || len(c.Bases) != 0 {
 		t.Errorf("empty input: %v, %+v, %v", out, c, err)

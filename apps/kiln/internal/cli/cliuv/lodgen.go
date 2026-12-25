@@ -461,11 +461,11 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 
 		if outFile != "" {
-			combinedBytes, sib, err := scenelodgen.ExportCombinedLODGLB(sc.Built, chain, modelAnims)
+			combinedBytes, levels, err := scenelodgen.ExportCombinedLODGLB(sc.Built, chain, modelAnims)
 			if err != nil {
 				return fmt.Errorf("export combined LODs: %w", err)
 			}
-			doc.Diagnostics = append(doc.Diagnostics, climesh.LodSiblingDiagnostics(outFile, sib)...)
+			doc.Diagnostics = append(doc.Diagnostics, climesh.LODLevelDiagnostics(outFile, levels)...)
 			if err := os.MkdirAll(filepath.Dir(outFile), 0o755); err != nil {
 				return err
 			}

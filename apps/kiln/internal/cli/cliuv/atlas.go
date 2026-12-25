@@ -169,8 +169,8 @@ func defineAtlas(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			doc.AtlasFiles = files
 		}
 
-		// Coarser detail levels, which carry the atlas UVs too, are written as kiln glbopt writes a chain: each level a <node>_LOD<n> sibling, or an MSFT_lod alternate with its screen coverage when the input's were, with its thresholds in the import sidecar.
-		lods := scenelod.UnpackPartLODs(sc.Built)
+		// Coarser detail levels, which carry the atlas UVs too, are written as kiln mesh -lods writes a chain: each level a <node>_LOD<n> sibling, or an MSFT_lod alternate with its screen coverage when the input's were, with its thresholds in the import sidecar.
+		lods := scenelod.PartLODChains(sc.Built)
 		if msft.MSFT && lods.Levels >= 2 {
 			lods.MSFT, lods.Levels, lods.Coverage = true, msft.Levels, msft.Coverage
 		}
@@ -180,12 +180,12 @@ func defineAtlas(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		for _, mc := range modelClips {
 			modelAnims = append(modelAnims, mc.Animation)
 		}
-		glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
+		glbBytes, _, err := sceneexportglb.ExportGLBWith(sc.Built, scenemodel.ExportOptions{Animations: modelAnims, Cameras: true, LODs: true})
 		if err != nil {
 			return fmt.Errorf("atlas export: %w", err)
 		}
-		if len(lods.Bases) > 0 {
-			if glbBytes, _, err = sceneface.RepackGLBLODs(glbBytes, lods); err != nil {
+		if lods.MSFT {
+			if glbBytes, _, err = sceneface.WriteGLBMSFTLOD(glbBytes, lods.Bases, lods.Levels, lods.Coverage); err != nil {
 				return fmt.Errorf("atlas export: %w", err)
 			}
 		}
@@ -211,7 +211,7 @@ func defineAtlas(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	}
 }
 
-// loadAtlasInput is loadMeshInput for kiln atlas. NSGo Game loads <node>_LOD<n> chains and, since https://github.com/nsgo-dev/nsgo-game/issues/3918, MSFT_lod alternates into Part.LODs, which BuildMaterialAtlas maps onto the atlas with their part, pairing a level's parts with its finest node's by position whatever their materials: a .glb with MSFT_lod alternates loads as kiln glbopt loads it instead, each level a drawable of its own, and its levels become Part.LODs again (scene.PackLODDrawables) only where their parts use the same materials and skin. It returns the chains the file held, whose MSFT_lod layout and screen coverage the written file keeps, with a warning for each chain whose levels could not follow their part.
+// LoadAtlasInput is LoadMeshInput for kiln atlas, which also returns the MSFT_lod chains of a .glb. NSGo Game loads every LOD chain, <node>_LOD<n> nodes and MSFT_lod alternates alike, into Part.LODs, which BuildMaterialAtlas maps onto the atlas with their part, but leaves out the face decals under the alternates, so a file with some loads with them back beside their finest node (scenelod.UnpackLODDecals). A chain that loads with fewer levels than the file has is reported.
 func LoadAtlasInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, scenelod.GLBLODChains, error) {
 	var none scenelod.GLBLODChains
 	if !strings.EqualFold(filepath.Ext(path), ".glb") {
@@ -223,7 +223,7 @@ func LoadAtlasInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, sce
 		sc, ds, err := climesh.LoadMeshInput(path)
 		return sc, ds, none, err
 	}
-	unpacked, chains, err := scenelod.UnpackGLBLODs(data)
+	unpacked, chains, err := scenelod.UnpackLODDecals(data)
 	if err != nil || !chains.MSFT || len(chains.Bases) == 0 {
 		sc, ds, err := climesh.LoadMeshInput(path)
 		return sc, ds, none, err
@@ -232,12 +232,12 @@ func LoadAtlasInput(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, sce
 	if sc == nil || sc.Built == nil {
 		return sc, ds, chains, err
 	}
-	if dropped := scenelod.PackLODDrawables(sc.Built); len(dropped) > 0 {
+	if short := chains.Unloaded(sc.Built); len(short) > 0 {
 		ds = append(ds, diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeLODSkipped,
 			Stage:    diag.StageMesh,
-			Message:  fmt.Sprintf("%s keep only their finest detail level, as their coarser levels do not draw the same parts with the same materials and skin", strings.Join(dropped, ", ")),
+			Message:  fmt.Sprintf("%s lose a coarser detail level, as it is not skinned while their finest one is", strings.Join(short, ", ")),
 			Fix:      "generate LODs from the atlased model with kiln lod",
 		})
 	}

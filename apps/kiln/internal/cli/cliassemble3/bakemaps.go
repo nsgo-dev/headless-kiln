@@ -29,7 +29,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
@@ -593,7 +592,7 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		// skipped records each export-attribute-dropped warning once, however many LOD files repeat it.
 		skipped := map[string]bool{}
 		encode := func(file string) ([]byte, error) {
-			outBytes, report, eerr := sceneexportglb.ExportGLB(lowSc.Built, anims)
+			outBytes, report, eerr := sceneexportglb.ExportGLBWith(lowSc.Built, scenemodel.ExportOptions{Animations: anims, Cameras: true, LODs: len(lodRatios) > 0})
 			if eerr != nil {
 				return nil, eerr
 			}
@@ -693,20 +692,22 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				return err
 			}
 			lodPath := filepath.Join(lodDir, lodStem+".glb")
-			n := len(lowSc.Built.Drawables)
-			sib, removeSiblings := scenelod.AddLODSiblings(lowSc.Built, coarse, false)
-			sceneface.DropBlankLODSiblings(lowSc.Built, n)
+			levels, detach, err := scenelod.AttachLODLevels(lowSc.Built, coarse, scenelod.LODAttachOptions{DropBlank: true})
+			if err != nil {
+				restoreBase()
+				return err
+			}
 			outBytes, err := encode(lodPath)
-			removeSiblings()
+			detach()
 			restoreBase()
 			if err != nil {
 				return err
 			}
-			outBytes, thresholds, _, err := climesh.LayoutLODChain(lodPath, outBytes, sib.Nodes, len(lodRatios), lodLayout)
+			outBytes, thresholds, _, err := climesh.LayoutLODChain(lodPath, outBytes, levels.Nodes, len(lodRatios), lodLayout)
 			if err != nil {
 				return err
 			}
-			doc.Diagnostics = append(doc.Diagnostics, climesh.LodSiblingDiagnostics(lodPath, sib)...)
+			doc.Diagnostics = append(doc.Diagnostics, climesh.LODLevelDiagnostics(lodPath, levels)...)
 			if err := mediaexr.WriteFile(lodPath, outBytes); err != nil {
 				return err
 			}

@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// WriteGLBMSFTLOD turns the <name>_LOD<n> nodes AddLODSiblings added to the binary glTF glb, for the finest-level nodes named in bases, into MSFT_lod alternates: each finest-level node lists its coarser levels in extensions.MSFT_lod.ids and their switching thresholds in extras.MSFT_screencoverage, and the coarser nodes leave the scene graph, so importers without MSFT_lod draw the finest level alone instead of every level on top of each other. levels is the chain's length and coverage the smallest share of the viewport height each level draws at, the coarsest 0. A node of bases whose level k is missing, such as one DropBlankLODSiblings removed, gets an empty <name>_LOD<k> node there and no further levels, so it draws nothing from that level on. Face decals beside the first drawable node, the body they lie on, become children of its levels instead, each level of the decals under the same level of the body (see GLBLODChain.Under), when the body's nodes place their children where the decals stood: the decals then switch with the body however small they are on screen, while NSGo Game, which draws no child of an alternate, switches the body and draws the finest decals at every distance.
+// WriteGLBMSFTLOD turns the <name>_LOD<n> nodes the exporter wrote for the levels AttachLODLevels gave the scene in the binary glTF glb, for the finest-level nodes named in bases, into MSFT_lod alternates: each finest-level node lists its coarser levels in extensions.MSFT_lod.ids and their switching thresholds in extras.MSFT_screencoverage, and the coarser nodes leave the scene graph, so importers without MSFT_lod draw the finest level alone instead of every level on top of each other. levels is the chain's length and coverage the smallest share of the viewport height each level draws at, the coarsest 0. A node of bases whose level k is missing, such as one LODAttachOptions.DropBlank left out, gets an empty <name>_LOD<k> node there and no further levels, so it draws nothing from that level on. Face decals beside the first drawable node, the body they lie on, become children of its levels instead, each level of the decals under the same level of the body (see GLBLODChain.Under), when the body's nodes place their children where the decals stood: the decals then switch with the body however small they are on screen, while NSGo Game, which draws no child of an alternate, switches the body and draws the finest decals at every distance.
 func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32) ([]byte, scenelod.GLBLODReport, error) {
 	var rep scenelod.GLBLODReport
 	if levels < 2 || len(coverage) != levels {
@@ -49,7 +49,7 @@ func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32)
 			}
 		}
 	}
-	// A level is a sibling of its finest node, as AddLODSiblings made it, so the pair is looked up under the same parent: a name may repeat under another one.
+	// A level is a sibling of its finest node, as the exporter writes it, so the pair is looked up under the same parent: a name may repeat under another one.
 	type key struct {
 		parent int
 		name   string
@@ -207,34 +207,7 @@ func WriteGLBMSFTLOD(glb []byte, bases []string, levels int, coverage []float32)
 	return scenecore1.PackGLB(jb, bin), rep, nil
 }
 
-// DropBlankLODSiblings removes the LOD siblings among b.Drawables[from:], as AddLODSiblings added them, that draw nothing: no triangle has area at rest and no morph target can open one, such as face decals folded away until an expression opens them once DropLODMorphs took their shapes. It returns the names of the nodes it removed; the function AddLODSiblings returned still removes the rest.
-func DropBlankLODSiblings(b *scenemodel.Built, from int) []string {
-	if b == nil || from >= len(b.Drawables) {
-		return nil
-	}
-	var dropped []string
-	kept := b.Drawables[:from]
-	for _, d := range b.Drawables[from:] {
-		if _, _, blank := BlankDrawable(d, false); !blank {
-			kept = append(kept, d)
-			continue
-		}
-		if p := d.Node.Parent(); p != nil {
-			p.RemoveChild(d.Node)
-		}
-		for k, n := range b.Objects {
-			if n == d.Node {
-				delete(b.Objects, k)
-			}
-		}
-		dropped = append(dropped, d.Node.Name)
-	}
-	clear(b.Drawables[len(kept):])
-	b.Drawables = kept
-	return dropped
-}
-
-// BlankDrawable reports whether d draws nothing at rest, which DropBlankLODSiblings drops from a coarser level, and its triangles and vertices. A morph target that could open a triangle keeps it unless withoutShapes says the level will lose its targets to DropLODMorphs, which leaves face decals theirs.
+// BlankDrawable reports whether d draws nothing at rest, which scenelod.AttachLODLevels leaves out of a coarser level, and its triangles and vertices. A morph target that could open a triangle keeps it unless withoutShapes says the level loses its targets, as KeepLODShapes has it, which leaves face decals theirs.
 func BlankDrawable(d *scenemodel.Drawable, withoutShapes bool) (tris, verts int, blank bool) {
 	if d == nil || d.Node == nil || len(d.Parts) == 0 {
 		return 0, 0, false

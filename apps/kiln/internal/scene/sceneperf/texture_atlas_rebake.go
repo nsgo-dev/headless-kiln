@@ -17,7 +17,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -85,7 +84,7 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions
 	// Every visible part draws with one placeholder material until the bake binds the atlas onto it; its old UVs and tangents go, as the unwrap replaces them. A part keeps its detail levels through the joins, which leave such a part whole, and its finest mesh with the UVs the source was read through is kept for carrying the new UVs onto its coarser levels.
 	placeholder := scenemodel.Material{Name: "atlas_material", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, Roughness: refRough, Metallic: refMetal}
 	matID := maxMatID + 1
-	srcFine := map[*scenemodel.PartLOD]render3d.Mesh{}
+	srcFine := map[*scenemodel.PartLOD]scenetextureatlas.RebakeLODPart{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
 			continue
@@ -93,7 +92,7 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			if len(p.LODs) > 0 {
-				srcFine[&p.LODs[0]] = p.Mesh
+				srcFine[&p.LODs[0]] = scenetextureatlas.RebakeLODPart{Src: p.Mesh, MaterialID: p.MaterialID}
 			}
 			p.Material = placeholder
 			p.MaterialID = matID
@@ -129,8 +128,9 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions
 				p.LODs = nil
 				continue
 			}
-			if src, ok := srcFine[&p.LODs[0]]; ok {
-				lodParts = append(lodParts, scenetextureatlas.RebakeLODPart{D: d, Pi: pi, Src: src, Levels: p.LODs})
+			if lp, ok := srcFine[&p.LODs[0]]; ok {
+				lp.D, lp.Pi, lp.Levels = d, pi, p.LODs
+				lodParts = append(lodParts, lp)
 			}
 		}
 	}
@@ -173,7 +173,7 @@ func rebakeMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions
 	}
 	ds = append(ds, bake.Diagnostics...)
 	for _, lp := range lodParts {
-		if err := lp.Restore(); err != nil {
+		if err := lp.Restore(lodParts); err != nil {
 			return res, fmt.Errorf("atlas: %w", err)
 		}
 	}

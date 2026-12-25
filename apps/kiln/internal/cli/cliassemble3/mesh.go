@@ -630,18 +630,18 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				if len(modelAnims) > 0 || sceneexportglb.NeedsFullGLBExport(sc.Built) {
 					// The same exporter as kiln export for skins, PBR maps and the models' clips, whose channels hold local transforms a flattened file has no nodes for; see scene.NeedsFullGLBExport.
 					var err error
-					if out, report, err = sceneexportglb.ExportGLB(sc.Built, modelAnims); err != nil {
+					if out, report, err = sceneexportglb.ExportGLBWith(sc.Built, scenemodel.ExportOptions{Animations: modelAnims, Cameras: true, LODs: len(lodTargets) > 0}); err != nil {
 						return nil, err
 					}
 				} else {
 					var buf bytes.Buffer
-					if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true, Report: &report}); err != nil {
+					if err := scenemodel.ExportGLB(sc.Built, &buf, scenemodel.ExportOptions{Flatten: true, Report: &report, LODs: len(lodTargets) > 0}); err != nil {
 						return nil, err
 					}
 					out, report.Skipped = buf.Bytes(), sceneexportglb.ExportedSkips(report.Skipped)
 				}
 				for _, sk := range report.Skipped {
-					if climesh.MeshSceneObjectKinds[sk.Kind] {
+					if climesh.MeshSceneObjectKinds[sk.Kind] || climesh.LODShapesLeftOff(sk, lodShapes) {
 						continue
 					}
 					what := strings.ReplaceAll(sk.Kind, "_", " ")

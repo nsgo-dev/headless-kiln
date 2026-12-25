@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
-// writeMeshLODChain writes kiln mesh -lods to one .glb at path, each coarser level as a <node>_LOD<n> node its finest level lists as an MSFT_lod alternate, and its import sidecar. sc holds the modified base geometry; flat says encode flattens every node to a root. encode encodes sc for the file *encodePath names, and refuse turns a modifier ApplyMeshModifiers will not run into the command's JSON error. keepSeams stops a level that misses its target from being decimated across the UV seams, and layout is -lod-layout (see layoutLODChain).
+// writeMeshLODChain writes kiln mesh -lods to one .glb at path, each coarser level as a <node>_LOD<n> node its finest level lists as an MSFT_lod alternate, and its import sidecar. sc holds the modified base geometry; flat says encode flattens every node to a root. encode encodes sc, with the levels its parts carry, for the file *encodePath names, and refuse turns a modifier ApplyMeshModifiers will not run into the command's JSON error. keepSeams stops a level that misses its target from being decimated across the UV seams, and layout is -lod-layout (see layoutLODChain).
 func writeMeshLODChain(a *cliassemble2.App, doc *climesh.MeshResult, sc *sceneclothedit1.Scene, ratios []float64, shapeLevels int, maxError float64, freeSeams, keepSeams bool, layout string, protect []scenemesh.ProtectRegion, joinParts bool, base scenemesh.MeshProcessReport, path string, flat bool, encode func() ([]byte, error), encodePath *string, refuse func(error) (bool, error), measure *climesh.LodMeasure, asJSON bool) error {
 	coarse, stats, restoreBase, err := climesh.DecimateLODLevels(sc.Built, ratios, shapeLevels, maxError, freeSeams, !keepSeams, protect, joinParts, base.AfterTriangles, base.AfterVertices, measure)
 	defer restoreBase()
@@ -25,27 +25,22 @@ func writeMeshLODChain(a *cliassemble2.App, doc *climesh.MeshResult, sc *scenecl
 		return err
 	}
 	doc.Diagnostics = append(doc.Diagnostics, measure.Diagnostics()...)
-	n := len(sc.Built.Drawables)
-	sib, removeSiblings := scenelod.AddLODSiblings(sc.Built, coarse, flat)
-	if shapeLevels > 0 {
-		if err := sceneface.DropLODMorphs(sc.Built.Drawables[n:], shapeLevels); err != nil {
-			removeSiblings()
-			return err
-		}
-	}
-	sceneface.DropBlankLODSiblings(sc.Built, n)
-	*encodePath = path
-	data, err := encode()
-	removeSiblings()
+	levels, detach, err := scenelod.AttachLODLevels(sc.Built, coarse, scenelod.LODAttachOptions{Flat: flat, KeepShapes: sceneface.KeepLODShapes(shapeLevels), DropBlank: true})
 	if err != nil {
 		return err
 	}
-	data, thresholds, chains, err := climesh.LayoutLODChain(path, data, sib.Nodes, len(ratios), layout)
+	*encodePath = path
+	data, err := encode()
+	detach()
+	if err != nil {
+		return err
+	}
+	data, thresholds, chains, err := climesh.LayoutLODChain(path, data, levels.Nodes, len(ratios), layout)
 	if err != nil {
 		return err
 	}
 	doc.LODNodes = chains.Chains
-	doc.Diagnostics = append(doc.Diagnostics, climesh.LodSiblingDiagnostics(path, sib)...)
+	doc.Diagnostics = append(doc.Diagnostics, climesh.LODLevelDiagnostics(path, levels)...)
 	if diag.HasErrors(doc.Diagnostics) {
 		diag.Sort(doc.Diagnostics)
 		return a.Finish(asJSON, doc, &doc.JSONResult)

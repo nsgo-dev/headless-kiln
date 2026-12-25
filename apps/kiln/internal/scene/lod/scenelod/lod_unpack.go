@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// lodLevelMark hides the _LOD<n> suffix of a coarser level's node from NSGo Game, which would otherwise pair the level with its finest node into one drawable on load (gltf.ParseLODNodeName): paired, a level becomes a scenemodel.PartLOD. UnpackGLBLODs keeps every level a drawable of its own, as AddLODSiblings made it, because Kiln's LOD tools write levels Part.LODs cannot hold: a level split into more primitives than its finest drawable has parts, as kiln glbopt -max-verts splits one, loses the extra primitives on load and export (https://github.com/nsgo-dev/nsgo-game/issues/5097), and a level drawn with a skin of fewer joints, as kiln lodgen's bone LOD gives one, would be written with its finest level's skin (https://github.com/nsgo-dev/nsgo-game/issues/5098).
+// lodLevelMark hides the _LOD<n> suffix of a coarser level's node from NSGo Game, which would otherwise pair the level with its finest node into one drawable on load (gltf.ParseLODNodeName): paired, a level becomes a scenemodel.PartLOD. UnpackGLBLODs keeps every level a drawable of its own, for kiln glbopt, which splits and packs each level by itself and must keep a level NSGo Game leaves out when it pairs: a rigid one under a skinned finest level, such as the card kiln lodgen -far-card adds to a character.
 const LodLevelMark = "~kiln-level"
 
 // GLBLODChains are the LOD chains of a binary glTF that UnpackGLBLODs read back, for RepackGLBLODs to write in the same layout.
@@ -29,6 +29,8 @@ type GLBLODChains struct {
 	Bases    []string
 	Levels   int
 	Coverage []float32
+	// lengths is the number of levels of each MSFT_lod chain by its finest node's name.
+	lengths map[string]int
 }
 
 // Member reports whether a node named name belongs to one of c's chains, at any level.
@@ -36,8 +38,18 @@ func (c GLBLODChains) Member(name string) bool {
 	return strings.Contains(name, LodLevelMark) || slices.Contains(c.Bases, name)
 }
 
-// UnpackGLBLODs returns glb with every LOD chain laid out as AddLODSiblings lays one out before it is written, each coarser level a node of its own beside its finest one, and the chains it found. MSFT_lod alternates, with any face decals WriteGLBMSFTLOD moved under the levels of the body they lie on, go back beside their finest node; an empty alternate, which stands for a level the node draws nothing at, is left out. Coarser levels get names NSGo Game does not pair, so it loads each as a drawable of its own; RepackGLBLODs gives them their names back. A file without chains comes back unchanged. NSGo Game reads MSFT_lod alternates into Part.LODs itself, but Kiln's LOD tools edit the levels as drawables of their own for the reasons LodLevelMark gives.
+// UnpackGLBLODs returns glb with every LOD chain laid out as the exporter writes one, each coarser level a node of its own beside its finest one, and the chains it found. MSFT_lod alternates, with any face decals WriteGLBMSFTLOD moved under the levels of the body they lie on, go back beside their finest node; an empty alternate, which stands for a level the node draws nothing at, is left out. Coarser levels get names NSGo Game does not pair, so it loads each as a drawable of its own; RepackGLBLODs gives them their names back. A file without chains comes back unchanged. LodLevelMark says what for.
 func UnpackGLBLODs(glb []byte) ([]byte, GLBLODChains, error) {
+	return unpackGLBLODs(glb, true)
+}
+
+// UnpackLODDecals returns glb with the face decals WriteGLBMSFTLOD moved under the MSFT_lod alternates of the body they lie on back beside its finest node, each level a <node>_LOD<n> sibling, since NSGo Game loads an alternate's mesh but not its children, and the MSFT_lod chains of the file. The alternates stay as they are, for NSGo Game to load into Part.LODs. A file without such decals comes back unchanged.
+func UnpackLODDecals(glb []byte) ([]byte, GLBLODChains, error) {
+	return unpackGLBLODs(glb, false)
+}
+
+// unpackGLBLODs is UnpackGLBLODs when apart is set and UnpackLODDecals otherwise.
+func unpackGLBLODs(glb []byte, apart bool) ([]byte, GLBLODChains, error) {
 	var c GLBLODChains
 	doc, bin, err := GlbParts(glb)
 	if err != nil {
@@ -117,6 +129,8 @@ func UnpackGLBLODs(glb []byte) ([]byte, GLBLODChains, error) {
 
 	// MSFT_lod alternates, with the face decals under them, go back beside their finest node.
 	parent := parents()
+	changed := false
+	c.lengths = map[string]int{}
 	for i := range nodes {
 		ids, cov, err := nodeLOD(nodes[i])
 		if err != nil {
@@ -149,7 +163,10 @@ func UnpackGLBLODs(glb []byte) ([]byte, GLBLODChains, error) {
 				full = false
 				continue
 			}
-			add = append(add, id)
+			c.lengths[names[i]] = max(c.lengths[names[i]], k+2)
+			if apart {
+				add = append(add, id)
+			}
 			moved := map[int]bool{}
 			for _, ch := range children(id) {
 				base, lv, ok := gltf.ParseLODNodeName(names[ch])
@@ -162,6 +179,7 @@ func UnpackGLBLODs(glb []byte) ([]byte, GLBLODChains, error) {
 				}
 				moved[ch] = true
 				add = append(add, ch)
+				c.lengths[names[decal]] = max(c.lengths[names[decal]], k+2)
 				if !bases[names[decal]] {
 					addBase(names[decal])
 					add = append(add, decal)
@@ -177,8 +195,12 @@ func UnpackGLBLODs(glb []byte) ([]byte, GLBLODChains, error) {
 		if full && len(cov) > len(c.Coverage) {
 			c.Coverage = cov
 		}
+		changed = changed || apart || len(add) > 0
 		if err := beside(parent, i, add); err != nil {
 			return nil, c, fmt.Errorf("lod unpack: node %q: %w", names[i], err)
+		}
+		if !apart {
+			continue
 		}
 		if err := clearNodeLOD(nodes[i]); err != nil {
 			return nil, c, fmt.Errorf("lod unpack: node %q: %w", names[i], err)
@@ -196,6 +218,9 @@ func UnpackGLBLODs(glb []byte) ([]byte, GLBLODChains, error) {
 			_ = json.Unmarshal(raw, &roots)
 		}
 		groups = append(groups, roots)
+	}
+	if !apart {
+		groups = nil
 	}
 	renamed := map[int]bool{}
 	for _, g := range groups {
@@ -247,6 +272,9 @@ func UnpackGLBLODs(glb []byte) ([]byte, GLBLODChains, error) {
 		for i := range c.Coverage {
 			c.Coverage[i] = scenemodel.DefaultLODScreenRatio(i, c.Levels)
 		}
+	}
+	if !apart && !changed {
+		return glb, c, nil
 	}
 	if doc["nodes"], err = json.Marshal(nodes); err != nil {
 		return nil, c, err
@@ -335,7 +363,7 @@ func LODPaletteName(name string, k int) string {
 	return LodName(base+suffix, lv) + LodLevelMark
 }
 
-// UnpackPartLODs lays every LOD chain NSGo Game loaded into b as Part.LODs, such as the _LOD<n> nodes of a .gltf, out as UnpackGLBLODs lays one out, each coarser level a drawable of its own on a node beside its finest one, which the exporter, writing level 0 alone, then writes as RepackGLBLODs names it: the level's geometry, influences, colors, material (Part.LODMaterial) and morph targets (Drawable.LODMorphTargets). It returns the chains it laid out; a drawable whose node has no name or parent keeps its levels as parts, as AddLODSiblings leaves it.
+// UnpackPartLODs lays every LOD chain NSGo Game loaded into b as Part.LODs, such as the _LOD<n> nodes of a .gltf, out as UnpackGLBLODs lays one out, each coarser level a drawable of its own on a node beside its finest one, which the exporter, writing level 0 alone, then writes as RepackGLBLODs names it: every part the level draws, those beyond the finest drawable's own (PartLOD.Extra) included, with its geometry, influences, colors, material and morph targets. It returns the chains it laid out; a drawable whose node has no name or parent keeps its levels as parts, as AttachLODLevels leaves it.
 func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 	var c GLBLODChains
 	if b == nil {
@@ -350,6 +378,9 @@ func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 			next = max(next, p.MeshID+1)
 			for _, lv := range p.LODs {
 				next = max(next, lv.MeshID+1)
+				for _, ex := range lv.Extra {
+					next = max(next, ex.MeshID+1)
+				}
 			}
 		}
 	}
@@ -361,6 +392,7 @@ func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 			}
 		}
 	}
+	skins := map[string]*scenemodel.Skin{}
 	n := len(b.Drawables)
 	for _, d := range b.Drawables[:n] {
 		if d == nil || d.Node == nil || d.Node.Name == "" || d.Node.Parent() == nil {
@@ -378,24 +410,19 @@ func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 			base = lb
 		}
 		for k := 1; k < count; k++ {
-			var parts []scenemodel.Part
-			// from holds the index in d.Parts of each of parts.
-			var from []int
-			for pi, p := range d.Parts {
-				if k >= len(p.LODs) {
-					continue
-				}
-				lv := p.LODs[k]
-				q := p
-				q.Mesh, q.MeshID, q.VertexColors, q.Skin, q.Lightmap, q.LODs = lv.Mesh, next, lv.VertexColors, lv.Skin, nil, nil
-				m, id := p.LODMaterial(k)
-				q.Material, q.MaterialID = *m, id
-				next++
-				parts = append(parts, q)
-				from = append(from, pi)
-			}
-			if len(parts) == 0 {
+			items := lodLevelItems(d, k)
+			if len(items) == 0 {
 				continue
+			}
+			parts := make([]scenemodel.Part, len(items))
+			for i, it := range items {
+				q := d.Parts[it.part]
+				q.Mesh, q.MeshID, q.VertexColors, q.Skin, q.Lightmap, q.LODs = it.lv.Mesh, next, it.lv.VertexColors, it.lv.Skin, nil, nil
+				if it.lv.Material != nil {
+					q.Material, q.MaterialID = *it.lv.Material, it.lv.MaterialID
+				}
+				next++
+				parts[i] = q
 			}
 			sib := scene3d.NewNode(LodName(base, k) + LodLevelMark)
 			sib.SetLocal(d.Node.Local)
@@ -405,7 +432,11 @@ func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 			}
 			nd := *d
 			nd.Node, nd.Parts = sib, parts
-			setLevelMorphTargets(d, &nd, from, k)
+			if d.MeshName != "" {
+				nd.MeshName = LodName(strings.TrimSuffix(d.MeshName, "_LOD0"), k)
+			}
+			setLevelMorphTargets(d, &nd, items, k)
+			narrowLevelSkin(&nd, items, k, skins)
 			b.Drawables = append(b.Drawables, &nd)
 			if id, ok := objectOf[d.Node]; ok {
 				b.Objects[uniqueKey(b.Objects, LodName(id, k)+LodLevelMark)] = sib
@@ -422,8 +453,75 @@ func UnpackPartLODs(b *scenemodel.Built) GLBLODChains {
 	return c
 }
 
-// setLevelMorphTargets gives the parts of nd, level k of d as UnpackPartLODs copied it, each from the part of d that from names, the morph targets that level of that part has of its own (Drawable.LODMorphTargets), in place of the part's targets the copies carry, which do not fit their geometry, and keeps d's weights. A level whose target count differs from d's, which d's weights do not drive, gets none.
-func setLevelMorphTargets(d, nd *scenemodel.Drawable, from []int, k int) {
+// lodLevelItem is one part that a drawable draws at a coarser level: the level lv of the drawable's part numbered part, or one of the parts that level draws beyond the drawable's own (PartLOD.Extra).
+type lodLevelItem struct {
+	part int
+	lv   scenemodel.PartLOD
+}
+
+// lodLevelItems returns the parts d draws at coarser level k, in the order the model's mesh for that level has them: the level of each of d's parts that is not hidden there, then the extra ones.
+func lodLevelItems(d *scenemodel.Drawable, k int) []lodLevelItem {
+	var own, extra []lodLevelItem
+	for pi := range d.Parts {
+		if k >= len(d.Parts[pi].LODs) {
+			continue
+		}
+		lv := d.Parts[pi].LODs[k]
+		if len(lv.Mesh.Positions) > 0 {
+			own = append(own, lodLevelItem{pi, lv})
+		}
+		for _, ex := range lv.Extra {
+			if len(ex.Mesh.Positions) > 0 {
+				extra = append(extra, lodLevelItem{pi, ex})
+			}
+		}
+	}
+	return append(own, extra...)
+}
+
+// narrowLevelSkin gives nd, level k of a skinned drawable as UnpackPartLODs copied it from items, a skin of the joints its parts are limited to (PartLOD.SkinJoints), when each lists some. skins holds the skins made so far, which the levels of other drawables share.
+func narrowLevelSkin(nd *scenemodel.Drawable, items []lodLevelItem, k int, skins map[string]*scenemodel.Skin) {
+	src := nd.Skin
+	if src == nil {
+		return
+	}
+	var keep []int
+	for _, it := range items {
+		if it.lv.Skin == nil || len(it.lv.SkinJoints) == 0 {
+			return
+		}
+		keep = append(keep, it.lv.SkinJoints...)
+	}
+	slices.Sort(keep)
+	keep = slices.Compact(keep)
+	if len(keep) >= len(src.Joints) {
+		return
+	}
+	key := fmt.Sprintf("%p %v", src, keep)
+	if skins[key] == nil {
+		skins[key] = subsetSkin(src, keep, k)
+	}
+	nd.Skin = skins[key]
+	local := make([]uint16, len(src.Joints))
+	for i, j := range keep {
+		local[j] = uint16(i)
+	}
+	for pi := range nd.Parts {
+		ps := nd.Parts[pi].Skin
+		out := &scenemodel.PartSkin{Joints: make([][4]uint16, len(ps.Joints)), Weights: ps.Weights}
+		for v, js := range ps.Joints {
+			for i, j := range js {
+				if int(j) < len(local) {
+					out.Joints[v][i] = local[j]
+				}
+			}
+		}
+		nd.Parts[pi].Skin = out
+	}
+}
+
+// setLevelMorphTargets gives the parts of nd, level k of d as UnpackPartLODs copied it from items, the morph targets each has of its own (Drawable.LODMorphTargets), in place of the part's targets the copies carry, which do not fit their geometry, and keeps d's weights. A level whose target count differs from d's, which d's weights do not drive, gets none.
+func setLevelMorphTargets(d, nd *scenemodel.Drawable, items []lodLevelItem, k int) {
 	for pi := range nd.Parts {
 		_ = nd.SetMorphTargets(pi, nil)
 	}
@@ -432,8 +530,14 @@ func setLevelMorphTargets(d, nd *scenemodel.Drawable, from []int, k int) {
 		return
 	}
 	set := false
-	for pi, src := range from {
-		if targets := d.LODMorphTargets(src, k); len(targets) == len(names) && nd.SetMorphTargets(pi, targets) == nil {
+	for pi, it := range items {
+		// LODMorphTargets reads the targets of a part's level only, so an extra part's are read with it in the level's place.
+		p := d.Parts[it.part]
+		p.LODs = slices.Clone(p.LODs)
+		p.LODs[k] = it.lv
+		one := *d
+		one.Parts = []scenemodel.Part{p}
+		if targets := one.LODMorphTargets(0, k); len(targets) == len(names) && nd.SetMorphTargets(pi, targets) == nil {
 			set = true
 		}
 	}
@@ -442,70 +546,53 @@ func setLevelMorphTargets(d, nd *scenemodel.Drawable, from []int, k int) {
 	}
 }
 
-// PackLODDrawables is the inverse of UnpackPartLODs for what UnpackGLBLODs loaded: each coarser level of a chain, a drawable of its own (LODChainDrawables), becomes Part.LODs of its finest drawable's parts again and leaves b, so a pass over parts, such as BuildMaterialAtlas, treats the levels as levels of their part; UnpackPartLODs lays them out once more. A level's parts pair with the finest drawable's by position and must use the same materials and skin joints; a chain with a missing level or parts that do not pair loses its coarser levels instead, and PackLODDrawables returns its finest drawables' objects. Part.LODs carry no morph targets, so a level drops its own, as UnpackPartLODs writes a level.
-func PackLODDrawables(b *scenemodel.Built) (dropped []string) {
-	chains := LODChainDrawables(b)
-	if len(chains) == 0 {
-		return nil
+// PartLODChains returns the LOD chains b's drawables hold as Part.LODs, under the names the exporter writes their finest nodes with.
+func PartLODChains(b *scenemodel.Built) GLBLODChains {
+	var c GLBLODChains
+	if b == nil {
+		return c
 	}
-	gone := map[*scenemodel.Drawable]bool{}
-	for _, chain := range chains {
-		fine := chain[0]
-		ok := true
-		for _, p := range fine.Parts {
-			ok = ok && len(p.LODs) == 0
-		}
-		for _, lv := range chain[1:] {
-			ok = ok && lv != nil && len(lv.Parts) == len(fine.Parts) && sameSkinJoints(fine.Skin, lv.Skin)
-			for pi := 0; ok && pi < len(fine.Parts); pi++ {
-				ok = fine.Parts[pi].MaterialID == lv.Parts[pi].MaterialID && (fine.Parts[pi].Skin == nil) == (lv.Parts[pi].Skin == nil)
-			}
-		}
-		for _, lv := range chain[1:] {
-			if lv != nil {
-				gone[lv] = true
-			}
-		}
-		if !ok {
-			dropped = append(dropped, fine.Object)
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil {
 			continue
 		}
-		for pi := range fine.Parts {
-			p := &fine.Parts[pi]
-			lods := []scenemodel.PartLOD{levelOf(*p)}
-			for _, lv := range chain[1:] {
-				lods = append(lods, levelOf(lv.Parts[pi]))
-			}
-			p.LODs = lods
+		n := partLevels(d)
+		if n < 2 {
+			continue
+		}
+		c.Levels = max(c.Levels, n)
+		name := d.Node.Name
+		if name == "" {
+			name = d.Object
+		}
+		if !slices.Contains(c.Bases, name) {
+			c.Bases = append(c.Bases, name)
 		}
 	}
-	b.Drawables = slices.DeleteFunc(b.Drawables, func(d *scenemodel.Drawable) bool { return gone[d] })
-	nodes := map[*scene3d.Node]bool{}
-	for d := range gone {
-		nodes[d.Node] = true
-		if parent := d.Node.Parent(); parent != nil {
-			parent.RemoveChild(d.Node)
+	return c
+}
+
+// partLevels is the length of d's longest Part.LODs, 1 when none has coarser levels.
+func partLevels(d *scenemodel.Drawable) int {
+	n := 1
+	for i := range d.Parts {
+		n = max(n, len(d.Parts[i].LODs))
+	}
+	return n
+}
+
+// Unloaded returns the objects of b, loaded from the file c describes, that draw fewer detail levels than their chain has: NSGo Game leaves out a coarser level that is rigid where its finest one is skinned.
+func (c GLBLODChains) Unloaded(b *scenemodel.Built) []string {
+	var out []string
+	if b == nil {
+		return nil
+	}
+	for _, d := range b.Drawables {
+		if d != nil && d.Node != nil && partLevels(d) < c.lengths[d.Node.Name] {
+			out = append(out, d.Object)
 		}
 	}
-	maps.DeleteFunc(b.Objects, func(_ string, n *scene3d.Node) bool { return nodes[n] })
-	return dropped
-}
-
-// levelOf returns p's geometry as a detail level.
-func levelOf(p scenemodel.Part) scenemodel.PartLOD {
-	tris := len(p.Mesh.Indices) / 3
-	if len(p.Mesh.Indices) == 0 {
-		tris = len(p.Mesh.Positions) / 3
-	}
-	return scenemodel.PartLOD{Mesh: p.Mesh, MeshID: p.MeshID, VertexColors: p.VertexColors, Skin: p.Skin, Triangles: uint32(tris), Vertices: uint32(len(p.Mesh.Positions))}
-}
-
-// sameSkinJoints reports whether a and b index the same joint nodes, so a level skinned by b can be a level of a part skinned by a.
-func sameSkinJoints(a, b *scenemodel.Skin) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return slices.Equal(a.Joints, b.Joints)
+	return out
 }
 
 // nodeLOD returns the MSFT_lod ids of node and its extras' MSFT_screencoverage, as setNodeLOD writes them.
