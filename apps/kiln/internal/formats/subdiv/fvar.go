@@ -2,14 +2,14 @@ package subdiv
 
 import "slices"
 
-// fvarLevels builds the levels face-varying data subdivides on and the data at its base vertices. The base level has a vertex per region of corners around a mesh vertex holding equal values (and, for data of two components, a UV map, in faces wound the same way round in it), its edges are infinitely sharp where the regions' values differ across them and as sharp as the mesh's elsewhere, and its vertices are sharpened by mode as OpenSubdiv's FVarLevel tags them; the levels below follow the mesh's faces exactly.
+// fvarLevels builds the levels face-varying data subdivides on and the data at its base vertices. The base level has a vertex per region of corners around a mesh vertex holding equal values (and, for data of two components, a UV map, in faces wound the same way round in it, one without area counting as wound positively), its edges are infinitely sharp where the regions' values differ across them and as sharp as the mesh's elsewhere, and its vertices are sharpened by mode as OpenSubdiv's FVarLevel tags them; the levels below follow the mesh's faces exactly.
 func (s *Surface) fvarLevels(in []float64, dim int, mode FVarMode) ([]*level, []float64) {
 	mesh := s.levels[0]
 	l := &level{fo: mesh.fo, fv: make([]int32, len(mesh.fv))}
 	owner := []int32{}
 	var data []float64
 	values := make([][]int32, mesh.nv)
-	// Blender gives the corners of a UV map's faces wound the other way round in UV space values of their own.
+	// Blender gives the corners of a UV map's faces wound negatively in UV space values of their own; a face without UV area, such as those Solidify makes along its rim, joins the positive ones.
 	wound := make([]bool, len(mesh.fv))
 	var valueWound []bool
 	if dim == 2 {
@@ -24,7 +24,7 @@ func (s *Surface) fvarLevels(in []float64, dim int, mode FVarMode) ([]*level, []
 				area += in[2*c]*in[2*d+1] - in[2*d]*in[2*c+1]
 			}
 			for c := first; c < last; c++ {
-				wound[c] = area > 0
+				wound[c] = area >= 0
 			}
 		}
 	}

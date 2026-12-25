@@ -30,6 +30,11 @@ func TestSubsurfMatchesBlender(t *testing.T) {
 	matchSubdivided(t, "testdata/subsurf_b52", 1e-4, 3e-3)
 }
 
+// TestSubsurfUVWithoutArea holds the UV maps of subdivided meshes with faces of no area there, such as Solidify's rim, to Blender's: such a face joins its neighbours wound positively in the map and none wound negatively.
+func TestSubsurfUVWithoutArea(t *testing.T) {
+	matchSubdivided(t, "testdata/subsurfuv_b52", 1e-4, 3e-3)
+}
+
 // matchSubdivided evaluates the modifiers of each object of fixture.blend that fixture.json.gz records, as make_subsurf.py records them, and compares the result: counts, faces and edges exactly, positions within tol, weights and attributes within 1e-4 (byte colours within a byte) and corner normals within normalTol.
 func matchSubdivided(t *testing.T, fixture string, tol, normalTol float64) {
 	t.Helper()
