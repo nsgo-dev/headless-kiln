@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/gltfvalidate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -52,6 +55,8 @@ type vrmGLB struct {
 	buffers   []map[string]any
 	skins     []map[string]any
 	anims     []map[string]any
+	// grown holds the morph target counts, before and after, of each mesh bakeExpressions added targets to.
+	grown map[int][2]int
 }
 
 // vrmExpression is one expression read from a VRM: its morph target binds and the settings it keeps.
@@ -160,6 +165,9 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 	if err != nil {
 		return fail(err)
 	}
+	if err := g.widenWeights(gd); err != nil {
+		return fail(err)
+	}
 	humanBones := g.nameHumanBones(human, &rep)
 	vrm["humanoid"] = map[string]any{"humanBones": humanBones}
 	if len(written) > 0 {
@@ -194,6 +202,9 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 	delete(exts, "VRM")
 	out, err := g.pack(exts)
 	if err != nil {
+		return fail(err)
+	}
+	if err := checkVRMOutput(data, out, &rep); err != nil {
 		return fail(err)
 	}
 	// The output is what NSGo Game loads, springs and all, or the import fails here rather than in a later command.
@@ -536,7 +547,11 @@ func (g *vrmGLB) bakeExpressions(gd *gltf.Document, exprs []vrmExpression, rep *
 		}
 		rep.Expressions = append(rep.Expressions, e.name)
 	}
+	g.grown = map[int][2]int{}
 	for m, ns := range names {
+		if was := len(gd.Meshes[m].MorphTargetNames()); len(ns) > was {
+			g.grown[m] = [2]int{was, len(ns)}
+		}
 		extras := jsonObject(g.meshes[m]["extras"])
 		if extras == nil {
 			extras = map[string]any{}
@@ -621,6 +636,156 @@ func (g *vrmGLB) expressionTarget(gd *gltf.Document, m int, name string, binds [
 	}
 	names[m] = append(names[m], name)
 	return n, nil
+}
+
+// widenWeights gives what sets the morph weights of a mesh bakeExpressions added targets to a value for each new target, 0: the weights of its nodes, and the output of every animation sampler that drives them, whose keys hold one value per target, or three such runs for a cubic spline. A widened output is a new accessor, and a sampler other channels use too is copied, since either may drive a mesh that did not grow.
+func (g *vrmGLB) widenWeights(gd *gltf.Document) error {
+	nodeMesh := func(ni int) int {
+		if ni >= 0 && ni < len(g.nodes) {
+			if m, ok := jsonInt(g.nodes[ni]["mesh"]); ok {
+				return m
+			}
+		}
+		return -1
+	}
+	for ni, n := range g.nodes {
+		size, ok := g.grown[nodeMesh(ni)]
+		if w := jsonList(n["weights"]); ok && len(w) == size[0] {
+			for len(w) < size[1] {
+				w = append(w, 0)
+			}
+			n["weights"] = w
+		}
+	}
+	for ai, a := range g.anims {
+		channels, samplers := jsonList(a["channels"]), jsonList(a["samplers"])
+		uses := map[int]int{}
+		for _, c := range channels {
+			if si, ok := jsonInt(jsonObject(c)["sampler"]); ok {
+				uses[si]++
+			}
+		}
+		type widened struct {
+			sampler int
+			size    [2]int
+		}
+		done := map[widened]int{}
+		for ci, c := range channels {
+			ch := jsonObject(c)
+			m := -1
+			switch target := jsonObject(ch["target"]); target["path"] {
+			case "weights":
+				if ni, ok := jsonInt(target["node"]); ok {
+					m = nodeMesh(ni)
+				}
+			case "pointer":
+				ptr, _ := jsonObject(jsonObject(target["extensions"])["KHR_animation_pointer"])["pointer"].(string)
+				if of, ok := strings.CutSuffix(ptr, "/weights"); ok {
+					if s, ok := strings.CutPrefix(of, "/nodes/"); ok {
+						if ni, err := strconv.Atoi(s); err == nil {
+							m = nodeMesh(ni)
+						}
+					} else if s, ok := strings.CutPrefix(of, "/meshes/"); ok {
+						if mi, err := strconv.Atoi(s); err == nil {
+							m = mi
+						}
+					}
+				}
+			}
+			size, ok := g.grown[m]
+			if !ok {
+				continue
+			}
+			was, is := size[0], size[1]
+			si, ok := jsonInt(ch["sampler"])
+			if !ok || si < 0 || si >= len(samplers) {
+				return fmt.Errorf("animation %d channel %d names no sampler", ai, ci)
+			}
+			key := widened{si, size}
+			ti, ok := done[key]
+			if !ok {
+				sampler := maps.Clone(jsonObject(samplers[si]))
+				oi, ok := jsonInt(sampler["output"])
+				if !ok {
+					return fmt.Errorf("animation %d sampler %d has no output", ai, si)
+				}
+				vals, err := gd.ReadScalar(oi)
+				if err != nil {
+					return fmt.Errorf("animation %d sampler %d: %w", ai, si, err)
+				}
+				if len(vals)%was != 0 {
+					return fmt.Errorf("animation %d sampler %d has %d weights, not a multiple of its mesh's %d morph targets", ai, si, len(vals), was)
+				}
+				wide := make([]float32, 0, len(vals)/was*is)
+				for run := range slices.Chunk(vals, was) {
+					wide = append(append(wide, run...), make([]float32, is-was)...)
+				}
+				sampler["output"] = g.addFloats(wide, "SCALAR", false)
+				if ti = si; uses[si] > 1 {
+					ti = len(samplers)
+					samplers = append(samplers, sampler)
+				} else {
+					samplers[si] = sampler
+				}
+				done[key] = ti
+			}
+			ch["sampler"] = ti
+		}
+		if len(done) > 0 {
+			a["samplers"] = samplers
+		}
+	}
+	return nil
+}
+
+// vrmReadableErrors are the glTF validator's errors for data that is not what the specification asks but that every loader reads, such as a normal that is not quite a unit vector or a PNG declared a JPEG.
+var vrmReadableErrors = []string{
+	"ACCESSOR_ANIMATION_SAMPLER_OUTPUT_NON_NORMALIZED_QUATERNION", "ACCESSOR_ELEMENT_OUT_OF_MAX_BOUND", "ACCESSOR_ELEMENT_OUT_OF_MIN_BOUND", "ACCESSOR_INVALID_SIGN", "ACCESSOR_JOINTS_INDEX_DUPLICATE",
+	"ACCESSOR_MAX_MISMATCH", "ACCESSOR_MIN_MISMATCH", "ACCESSOR_VECTOR3_NON_UNIT", "ACCESSOR_WEIGHTS_NON_NORMALIZED", "BUFFER_VIEW_TARGET_OVERRIDE", "IMAGE_MIME_TYPE_INVALID", "IMAGE_NON_ENABLED_MIME_TYPE",
+	"MESH_PRIMITIVE_NO_TANGENT_SPACE", "MESH_PRIMITIVE_TOO_FEW_TEXCOORDS", "NODE_SKIN_NO_SCENE", "ROTATION_NON_UNIT", "UNDECLARED_EXTENSION",
+}
+
+// vrmReadable reports whether loaders read past the error m: one of vrmReadableErrors, an empty list other than a primitive's attributes, or a material factor out of range, as an emission above 1. Avatars in use have such errors, so an import passes them on, reported, where any other refuses the file.
+func vrmReadable(m gltfvalidate.Message) bool {
+	switch m.Code {
+	case "EMPTY_ENTITY":
+		return !strings.HasSuffix(m.Pointer, "/attributes")
+	case "VALUE_NOT_IN_RANGE":
+		return strings.HasPrefix(m.Pointer, "/materials/")
+	}
+	return slices.Contains(vrmReadableErrors, m.Code)
+}
+
+// checkVRMOutput validates the glTF out written from the VRM in and returns its first error, or the first one in itself has, which names a place in the user's own file. The errors loaders read past are reported in rep instead when in has them too.
+func checkVRMOutput(in, out []byte, rep *scenelod.VRMImportReport) error {
+	errorsOf := func(data []byte) []gltfvalidate.Message {
+		return slices.DeleteFunc(gltfvalidate.Validate(data, "", gltfvalidate.Options{GLB: true}).Issues.Messages, func(m gltfvalidate.Message) bool { return m.Severity != gltfvalidate.SeverityError })
+	}
+	bad := errorsOf(out)
+	if len(bad) == 0 {
+		return nil
+	}
+	describe := func(m gltfvalidate.Message) string { return fmt.Sprintf("%s: %s (%s)", m.Pointer, m.Message, m.Code) }
+	source := map[string]int{}
+	for _, m := range errorsOf(in) {
+		if !vrmReadable(m) {
+			return fmt.Errorf("the file is not valid glTF: %s", describe(m))
+		}
+		source[m.Code]++
+	}
+	for _, m := range bad {
+		if source[m.Code] == 0 || !vrmReadable(m) {
+			return fmt.Errorf("the converted file is not valid glTF: %s", describe(m))
+		}
+	}
+	reported := map[string]bool{}
+	for _, m := range bad {
+		if !reported[m.Code] {
+			reported[m.Code] = true
+			rep.Dropped = append(rep.Dropped, scenelod.VRMDropped{Kind: "glTF error", Target: m.Pointer, Detail: fmt.Sprintf("the file breaks the glTF specification in %d place(s) like this one, and the .glb keeps them as they are: %s (%s)", source[m.Code], m.Message, m.Code)})
+		}
+	}
+	return nil
 }
 
 // addScaled adds w times each delta of src to dst, three floats a vertex.
