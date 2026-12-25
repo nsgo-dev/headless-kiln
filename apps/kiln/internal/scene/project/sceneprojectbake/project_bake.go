@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -66,6 +67,8 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []sceneproject.
 		}
 	}
 	res := sceneproject.ProjectResult{Size: opts.Size}
+	// The atlas is painted over Mesh.UVs, so the coordinates the base colour is read at go there first.
+	res.Diagnostics = append(res.Diagnostics, sceneuvsets.Diagnostics("", sceneuvsets.ToFirst(b, nil))...)
 
 	// UVs: keep the model's or unwrap and pack every part into one atlas.
 	parts := sceneproject.CollectProjectParts(b)
@@ -155,7 +158,7 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []sceneproject.
 		}
 		res.UV, res.UVCharts = "unwrapped", rep.Charts
 		for i := range parts {
-			parts[i].P.Material.UVTransform = render3d.UVTransform{}
+			sceneuvsets.Clear(&parts[i].P.Material)
 			parts[i].P.Material.Triplanar = false
 		}
 	} else {

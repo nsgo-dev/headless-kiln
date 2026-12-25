@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -169,6 +170,13 @@ func UnwrapBuiltUV(b *scenemodel.Built, opts UVUnwrapOptions) (UVUnwrapReport, e
 
 	if opts.Channel != 0 && opts.Channel != 1 {
 		return UVUnwrapReport{}, fmt.Errorf("unwrap: channel must be 0 or 1, got %d", opts.Channel)
+	}
+	if opts.Channel == 1 {
+		if err := sceneuvsets.FreeSecond(b, func(d *scenemodel.Drawable, _ *scenemodel.Part) bool {
+			return d.Node != nil && uvunwNodeChainVisible(d.Node)
+		}); err != nil {
+			return UVUnwrapReport{}, fmt.Errorf("unwrap: %w", err)
+		}
 	}
 
 	// Pass 1: gather visible parts and global world-space bounds.

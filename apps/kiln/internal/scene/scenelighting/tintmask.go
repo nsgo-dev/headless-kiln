@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texsample"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -213,6 +214,8 @@ func BakeTintMasks(b *scenemodel.Built, opts TintMaskOptions) (TintMaskResult, e
 	if math.IsNaN(tol) || tol < 0 {
 		return TintMaskResult{}, fmt.Errorf("tint tolerance must be positive, got %v", tol)
 	}
+	// The masks and the new base colour take the place of the base colour texture, so they lie over the coordinates it is read at.
+	sceneuvsets.ToFirst(b, nil)
 	parts, noUV := tintCollect(b, opts.Source)
 	if len(parts) == 0 {
 		return TintMaskResult{}, errors.New("the model has no visible parts with UVs to bake tint masks over")
@@ -785,6 +788,7 @@ func ApplyTintPalette(base, mask *image.NRGBA, palette [4][3]float64) *image.NRG
 
 // ApplyTintTexture makes every visible part of b with UVs draw img, which already holds the alpha, as its base colour with a white factor, so a recoloured variant can be previewed.
 func ApplyTintTexture(b *scenemodel.Built, img *image.NRGBA, name string) {
+	sceneuvsets.ToFirst(b, nil)
 	parts, _ := tintCollect(b, "")
 	tex := &scenemodel.Texture{Name: name, Image: img, Sampler: render3d.SamplerLinearRepeat()}
 	for _, tp := range parts {

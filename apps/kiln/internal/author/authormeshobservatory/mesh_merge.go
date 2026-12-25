@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -872,10 +873,13 @@ func mmergeMaterialHash(m scenemodel.Material, texCache map[*scenemodel.Texture]
 	writeF32(m.EffectiveIOR())
 
 	// UV transform and custom shader identity.
-	writeF32(m.UVTransform.Offset[0])
-	writeF32(m.UVTransform.Offset[1])
-	writeF32(m.UVTransform.Scale[0])
-	writeF32(m.UVTransform.Scale[1])
+	at := sceneuvsets.CoordinatesOf(&m)
+	for _, uv := range append(at.Maps[:], at.Rest) {
+		writeI32(int32(uv.UVSet))
+		for _, v := range []float32{uv.Transform.Offset[0], uv.Transform.Offset[1], uv.Transform.Scale[0], uv.Transform.Scale[1], uv.Transform.Rotation, uv.Transform.Center.X, uv.Transform.Center.Y} {
+			writeF32(v)
+		}
+	}
 	if m.Shader != nil {
 		writeBool(true)
 		writeStr(m.Shader.Path)

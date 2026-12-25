@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -12,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -19,13 +21,36 @@ import (
 
 // projectMapSource is one part's texture maps other than its base colour, with the mesh they were sampled through before an unwrap replaced its UVs: a projection repaints the base colour, but a sculpt's baked normal and ORM maps or a procedural material's are the surface detail the new atlas must keep.
 type projectMapSource struct {
-	tris                       int
-	idx                        []uint32
-	uvs                        []math3d.Vec2
-	nrm                        []math3d.Vec3
-	tan                        []math3d.Vec4
-	uvT                        render3d.UVTransform
-	normal, mr, rough, occ, em *scenecore4.BakeTex
+	tris                        int
+	idx                         []uint32
+	nrm                         []math3d.Vec3
+	tan                         []math3d.Vec4
+	normal, mr, rough, occ, em  *scenecore4.BakeTex
+	normalUV, mrUV, occUV, emUV projectMapUVs
+}
+
+// projectMapUVs is where a map was sampled: over uvs, moved by a scale and offset.
+type projectMapUVs struct {
+	uvs           []math3d.Vec2
+	scale, offset [2]float64
+}
+
+func newProjectMapUVs(mesh *render3d.Mesh, m *scenemodel.Material, s sceneuvsets.Map) projectMapUVs {
+	if uv := sceneuvsets.Resolve(m, s); uv.UVSet == 0 && uv.Transform.Rotation == 0 && uv.Transform.Center == (math3d.Vec2{}) {
+		t := uv.Transform
+		return projectMapUVs{mesh.UVs, [2]float64{float64(t.Scale[0]), float64(t.Scale[1])}, [2]float64{float64(t.Offset[0]), float64(t.Offset[1])}}
+	}
+	return projectMapUVs{uvs: sceneuvsets.Of(mesh, m, s), scale: [2]float64{1, 1}}
+}
+
+// at returns the coordinates at barycentric bw of the triangle with vertices vi.
+func (p *projectMapUVs) at(vi [3]int, bw [3]float64) (u, v float64) {
+	for k := range 3 {
+		uv := p.uvs[vi[k]]
+		u += bw[k] * float64(uv.X)
+		v += bw[k] * float64(uv.Y)
+	}
+	return u*p.scale[0] + p.offset[0], v*p.scale[1] + p.offset[1]
 }
 
 // projectMaps is what captureProjectMaps kept of the parts' texture maps, by part.
@@ -62,7 +87,8 @@ func CaptureProjectMaps(parts []ProjectPart) (*ProjectMaps, []diag.Diagnostic) {
 		if len(mesh.UVs) != n || (m.NormalTexture == nil && m.MetallicRoughnessTexture == nil && m.RoughnessTexture == nil && m.OcclusionTexture == nil && m.EmissiveTexture == nil) {
 			continue
 		}
-		s := &projectMapSource{tris: ProjectTriCount(mesh), idx: mesh.Indices, uvs: mesh.UVs, nrm: mesh.Normals, tan: mesh.Tangents, uvT: m.UVTransform.Normalized()}
+		s := &projectMapSource{tris: ProjectTriCount(mesh), idx: mesh.Indices, nrm: mesh.Normals, tan: mesh.Tangents,
+			normalUV: newProjectMapUVs(mesh, &m, sceneuvsets.Normal), mrUV: newProjectMapUVs(mesh, &m, sceneuvsets.MetallicRoughness), occUV: newProjectMapUVs(mesh, &m, sceneuvsets.Occlusion), emUV: newProjectMapUVs(mesh, &m, sceneuvsets.Emissive)}
 		var err error
 		load := func(t *scenemodel.Texture) *scenecore4.BakeTex {
 			if err != nil || t == nil {
@@ -79,10 +105,25 @@ func CaptureProjectMaps(parts []ProjectPart) (*ProjectMaps, []diag.Diagnostic) {
 		}
 		if s.normal != nil && len(s.tan) != n {
 			c := render3d.Mesh{Positions: mesh.Positions, Normals: mesh.Normals, UVs: mesh.UVs, Indices: mesh.Indices}
+			if sceneuvsets.Resolve(&m, sceneuvsets.Normal).UVSet == 1 && len(mesh.UV2s) == n {
+				c.UVs = mesh.UV2s
+			}
 			if scenemesh.GltfTangents(&c) != nil {
 				s.normal = nil
 			} else {
 				s.tan = c.Tangents
+			}
+		}
+		if sc := sceneuvsets.Resolve(&m, sceneuvsets.Normal).Transform.Scale; s.normal != nil && (sc[0] < 0 || sc[1] < 0) { // which mirror the map's directions
+			s.tan = slices.Clone(s.tan)
+			for i, t := range s.tan {
+				if sc[0] < 0 {
+					t = t.Scale(-1)
+				}
+				if sc[1] < 0 {
+					t.W = -t.W
+				}
+				s.tan[i] = t
 			}
 		}
 		pm.src[pp.P] = s
@@ -158,14 +199,8 @@ func TransferProjectMaps(ctx context.Context, pm *ProjectMaps, parts []ProjectPa
 				continue
 			}
 			oi := CornerIdx(s.idx, ot)
-			var u, v float64
-			for k := range 3 {
-				uv := s.uvs[oi[k]]
-				u += bw[k] * float64(uv.X)
-				v += bw[k] * float64(uv.Y)
-			}
-			u, v = u*float64(s.uvT.Scale[0])+float64(s.uvT.Offset[0]), v*float64(s.uvT.Scale[1])+float64(s.uvT.Offset[1])
 			if s.normal != nil {
+				u, v := s.normalUV.at(oi, bw)
 				c := s.normal.SampleBilinear(u, v, false)
 				ts := [3]float64{2*c[0] - 1, 2*c[1] - 1, 2*c[2] - 1}
 				oldT, oldB, oldN := TangentFrame(s.nrm, s.tan, oi, bw)
@@ -176,8 +211,10 @@ func TransferProjectMaps(ctx context.Context, pm *ProjectMaps, parts []ProjectPa
 				nrm[3*o], nrm[3*o+1], nrm[3*o+2] = float32(out[0]), float32(out[1]), float32(out[2])
 			}
 			if s.occ != nil {
+				u, v := s.occUV.at(oi, bw)
 				orm[3*o] = float32(s.occ.SampleBilinear(u, v, false)[0])
 			}
+			u, v := s.mrUV.at(oi, bw)
 			if s.mr != nil {
 				c := s.mr.SampleBilinear(u, v, false)
 				orm[3*o+1], orm[3*o+2] = float32(c[1]), float32(c[2])
@@ -186,6 +223,7 @@ func TransferProjectMaps(ctx context.Context, pm *ProjectMaps, parts []ProjectPa
 				orm[3*o+1] *= float32(s.rough.SampleBilinear(u, v, false)[0])
 			}
 			if s.em != nil {
+				u, v := s.emUV.at(oi, bw)
 				c := s.em.SampleBilinear(u, v, true)
 				em[3*o], em[3*o+1], em[3*o+2] = float32(c[0]), float32(c[1]), float32(c[2])
 			}

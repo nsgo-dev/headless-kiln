@@ -26,6 +26,7 @@ func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts scenee
 	if b == nil {
 		return nil, nil, 0, errors.New("scene: nil built scene")
 	}
+	b, opts = opts.OneUVSet(b, false)
 	unit := opts.Unit
 	if unit == "" {
 		unit = "m"

@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -58,6 +59,10 @@ func TransferAttributes(target, source *scenemodel.Built, opts scenemesh.Transfe
 
 	if source == nil {
 		return scenemesh.TransferReport{}, errors.New("transfer: source scene is required")
+	}
+
+	if wantUV {
+		report.Left = alignUVs(target, source)
 	}
 
 	srcData, err := scenemesh.BuildTransferSource(source, wantUV, wantColors)
@@ -205,4 +210,21 @@ func TransferAttributes(target, source *scenemodel.Built, opts scenemesh.Transfe
 
 	report.MaxDistance = maxMatchedDist
 	return report, nil
+}
+
+// alignUVs moves the coordinates the base colours are read at into the first UV set, which is the one transferred. A source without a map says nothing about a scale of the target's, so that stays.
+func alignUVs(target, source *scenemodel.Built) []sceneuvsets.Left {
+	textured := false
+	for _, d := range source.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			textured = textured || sceneuvsets.HasMaps(&d.Parts[pi].Material)
+		}
+	}
+	sceneuvsets.ToFirst(source, nil)
+	return sceneuvsets.ToFirst(target, func(_ *scenemodel.Drawable, p *scenemodel.Part) bool {
+		return textured || sceneuvsets.Resolve(&p.Material, sceneuvsets.BaseColor).UVSet == 1
+	})
 }

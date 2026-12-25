@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -31,6 +32,7 @@ func EncodePLY(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 	if b == nil {
 		return nil, 0, errors.New("scene: nil built scene")
 	}
+	b = sceneuvsets.OneSet(b, false)
 	frame, err := scenecore7.MeshFrame(".ply", opts.Unit, opts.Up)
 	if err != nil {
 		return nil, 0, err

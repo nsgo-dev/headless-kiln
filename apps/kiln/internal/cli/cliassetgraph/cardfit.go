@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 )
 
 var cardfitCommand = &cliassemble2.Command{
@@ -116,6 +117,7 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return err
 			}
 			doc.Output, doc.Cards = out, &rep
+			doc.Diagnostics = append(doc.Diagnostics, sceneuvsets.Diagnostics(in, rep.Left)...)
 			if !asJSON {
 				fmt.Fprintf(a.Stdout, "%s (%d of %d cards re-cut, area %.4g -> %.4g, x%.3f, triangles %d -> %d)\n", out, rep.Fitted, rep.Cards, rep.AreaBefore, rep.AreaAfter, rep.Ratio, rep.TrianglesBefore, rep.TrianglesAfter)
 			}

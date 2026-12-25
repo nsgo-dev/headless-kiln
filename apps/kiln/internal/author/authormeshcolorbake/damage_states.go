@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -796,6 +797,9 @@ func damageTriBounds(tris []damageTri) (lo, hi [3]float64) {
 
 // stampDecals projects stamps onto b one material at a time, each into a base color texture of its own, so materials whose UVs share the same space keep apart. A material whose UVs leave [0, 1] or overlap would show a decal again wherever its texels repeat, so it is left unstamped with a warning. It returns the percentage of the stamped materials' texels the decals paint.
 func (p *damagePlan) stampDecals(b *scenemodel.Built, stamps []DecalStampSpec) (float64, error) {
+	for _, l := range sceneuvsets.ToFirst(b, nil) {
+		p.warn("the damaged model cannot keep " + l.String())
+	}
 	type ref struct{ d, p int }
 	groups := map[uint32][]ref{}
 	for di, d := range b.Drawables {

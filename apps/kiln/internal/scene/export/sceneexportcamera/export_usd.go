@@ -84,6 +84,7 @@ func encodeUSD(b *scenemodel.Built, opts sceneexportsolid.SolidOptions, texDir s
 	if b == nil {
 		return nil, nil, 0, errors.New("scene: nil built scene")
 	}
+	b, opts = opts.OneUVSet(b, true)
 	if opts.USDMaterial != "" && !slices.Contains(sceneexportmtlx.USDMaterialModes, opts.USDMaterial) {
 		return nil, nil, 0, fmt.Errorf("scene: USD material mode %q must be one of %s", opts.USDMaterial, strings.Join(sceneexportmtlx.USDMaterialModes, ", "))
 	}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/quakemap"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -59,6 +60,7 @@ func ExportMap(b *scenemodel.Built, opts MapExportOptions) ([]byte, MapExportRep
 	if b == nil {
 		return nil, rep, errors.New("scene: nil built scene")
 	}
+	b = sceneuvsets.OneSet(b, false)
 	mo, err := MapOptions{Scale: opts.Scale}.WithDefaults()
 	if err != nil {
 		return nil, rep, err

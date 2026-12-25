@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -20,6 +21,7 @@ import (
 
 // Model reads b as it stands: a bone for every node that draws or deforms something, and its ancestors up to the scene's layers, each visible triangle on the node that moves it (for a skinned triangle, the joint its corners weigh most), and, with clips, every glTF clip of b's models sampled at its keys.
 func Model(b *scenemodel.Built, clips bool) (*bedrock.Model, error) {
+	b = sceneuvsets.OneSet(b, false)
 	layers := map[*scene3d.Node]bool{}
 	var root *scene3d.Node
 	for _, l := range b.Layers {
