@@ -101,7 +101,7 @@ func TestScatterCLIPlacement(t *testing.T) {
 	for _, n := range rep.Notes {
 		notes[n.Layer+"/"+n.Option] = n.Handling
 	}
-	if notes["trees/tiltMax"] != "dropped" || notes["/surface"] != "approximated" || notes["rocks/density"] != "approximated" {
+	if notes["trees/tiltMax"] != "" || notes["/surface"] != "approximated" || notes["rocks/density"] != "approximated" {
 		t.Fatalf("notes %+v", rep.Notes)
 	}
 
@@ -148,7 +148,7 @@ func TestScatterCLIPlacement(t *testing.T) {
 	}
 }
 
-// TestScatterCLIPlacementFlags writes the per-layer flags as a one-layer placement, with a density map for -density-attr and every option NSGo Game cannot express listed in the text summary.
+// TestScatterCLIPlacementFlags writes the per-layer flags as a one-layer placement, -tilt-max and -sink as its tilt and heightOffset, and -density-attr as a density map file that NSGo Game loads beside the placement.
 func TestScatterCLIPlacementFlags(t *testing.T) {
 	dir := t.TempDir()
 	surf := clitest3.WriteTestOBJ(t, dir, "hills.obj", hillsOBJ())
@@ -167,13 +167,20 @@ func TestScatterCLIPlacementFlags(t *testing.T) {
 	}
 	out := filepath.Join(dir, "p.placement.yaml")
 	_, text := runPlacementCLI(t, clicore.ExitOK, surf, "-instance", tree, "-count", "40", "-sink", "0.1", "-tilt-max", "8", "-engine", "nsgo", "-o", out)
-	for _, want := range []string{"dropped scatter tiltMax", "dropped scatter sink", "approximated surface", "wrote " + out} {
+	for _, want := range []string{"approximated surface", "wrote " + out} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("summary lacks %q:\n%s", want, text)
 		}
 	}
-	if _, err := procgen.ParsePlacement(readPlacementFile(t, out)); err != nil {
+	if strings.Contains(text, "dropped") {
+		t.Fatalf("summary drops an option:\n%s", text)
+	}
+	data := readPlacementFile(t, out)
+	if _, err := procgen.ParsePlacement(data); err != nil {
 		t.Fatal(err)
+	}
+	if !bytes.Contains(data, []byte("tilt: [0, 8]")) || !bytes.Contains(data, []byte("heightOffset: [-0.1, -0.1]")) {
+		t.Fatalf("placement:\n%s", data)
 	}
 
 	doc, _ := runPlacementCLI(t, clicore.ExitOK, surf, "-instance", tree, "-count", "40", "-density-attr", "texture:r", "-density-texture", mask, "-engine", "nsgo", "-o", out, "-json")
@@ -186,6 +193,23 @@ func TestScatterCLIPlacementFlags(t *testing.T) {
 	img, err := png.Decode(f)
 	if err != nil || img.Bounds().Dx() != doc.Placement.Heightmap[0] {
 		t.Fatalf("density map %v: %v", img.Bounds(), err)
+	}
+	// NSGo Game finds the map from the placement's own densityMap, with nothing passed in.
+	fsys := os.DirFS(dir)
+	hm, _, err := world3d.LoadTerrainFS(fsys, doc.Placement.Terrain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl, err := procgen.ParsePlacement(readPlacementFile(t, out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := sceneformat.ResolvePlacementDensityMaps(pl, procgen.PlacementInput{Heightmap: hm}, sceneformat.PlacementSceneOptions{FS: fsys, Source: filepath.Base(out)})
+	if err != nil || in.DensityMaps[file] == nil {
+		t.Fatalf("density map %q not loaded: %v", file, err)
+	}
+	if _, err := pl.Points(in); err != nil {
+		t.Fatal(err)
 	}
 
 	for _, c := range []struct {

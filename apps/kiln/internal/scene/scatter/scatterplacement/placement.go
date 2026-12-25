@@ -48,7 +48,7 @@ type Note struct {
 	Detail   string `json:"detail"`
 }
 
-// LayerReport is one layer's placement steps and its point count from kiln and from NSGo Game on the same surface.
+// LayerReport is one layer's placement steps and its point count from kiln and from NSGo Game on the same surface. DensityMap is the density map file its density filter names, relative to the placement.
 type LayerReport struct {
 	Name        string   `json:"name"`
 	Steps       []string `json:"steps"`
@@ -61,7 +61,7 @@ type LayerReport struct {
 	Streaming   string   `json:"streaming"`
 }
 
-// Report is what -json says about the placement.
+// Report is what -json says about the placement. DensityMaps maps each baked density map, a densityAttr layer's name or coverage, to the file written beside the placement, which NSGo Game loads by that path (sceneformat.ResolvePlacementDensityMaps).
 type Report struct {
 	File        string            `json:"file,omitempty"`
 	Seed        uint64            `json:"seed"`
@@ -80,7 +80,7 @@ type Report struct {
 // Result is a built placement with the files it needs and the input that runs it on the surface it was built for.
 type Result struct {
 	Placement *procgen.Placement
-	// Input runs Placement on the baked terrain and density maps, as a game that loads the files does.
+	// Input runs Placement on the baked terrain and density maps, the maps keyed by the file names the density filters give, as NSGo Game loads them from the files.
 	Input procgen.PlacementInput
 	// Files are the placement, terrain, heightmap and density maps, placement first.
 	Files []File
@@ -171,17 +171,18 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 		return nil, fmt.Errorf("placement: %w", err)
 	}
 	r.Report.DensityMaps = map[string]string{}
-	addMap := func(name string, factor func(int) float64) error {
+	// addMap writes a density map beside the placement and returns its file name, which the density filter names so NSGo Game's ResolvePlacementDensityMaps loads it relative to the placement.
+	addMap := func(name string, factor func(int) float64) (string, error) {
 		img := ter.densityImage(factor)
 		data, err := encodePNG(img)
 		if err != nil {
-			return err
+			return "", err
 		}
 		file := opts.Name + "." + name + ".density.png"
 		files = append(files, File{Name: file, Role: "densitymap", Data: data})
-		r.Input.DensityMaps[name] = world3d.LoadDensityMapGray(img)
+		r.Input.DensityMaps[file] = world3d.LoadDensityMapGray(img)
 		r.Report.DensityMaps[name] = file
-		return nil
+		return file, nil
 	}
 
 	plans := make([]*layerPlan, len(rules.Layers))
@@ -273,7 +274,6 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 
 		switch {
 		case l.DensityAttr != "":
-			// The map is written beside the placement for the game to pass in PlacementInput.DensityMaps. NSGo Game can load density map files itself now (sceneformat.ResolvePlacementDensityMaps, pkg/sceneformat/placement.go:719); relying on it is pending because kiln's output and -json still hand the maps over by name (https://github.com/nsgo-dev/nsgo-game/issues/4209).
 			so, err := l.ScatterOptions(load)
 			if err != nil {
 				return nil, fmt.Errorf("placement: layer %q: %w", l.Name, err)
@@ -283,8 +283,7 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 				return nil, fmt.Errorf("placement: layer %q: %w", l.Name, err)
 			}
 			hits := g.raster(dv, dt)
-			p.mapName = p.id
-			if err := addMap(p.mapName, func(i int) float64 {
+			if p.mapName, err = addMap(p.id, func(i int) float64 {
 				h := hits[i]
 				if !h.ok {
 					return 0
@@ -293,18 +292,19 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 			}); err != nil {
 				return nil, err
 			}
-			detail := fmt.Sprintf("baked from %s into density map %q (%s), which a density filter reads; NSGo Game's scene runner loads no density map files, so a game passes it in PlacementInput.DensityMaps", l.DensityAttr, p.mapName, r.Report.DensityMaps[p.mapName])
+			detail := fmt.Sprintf("baked from %s into density map %s, which a density filter names and NSGo Game loads beside the placement", l.DensityAttr, p.mapName)
 			if l.DensityThreshold > 0 {
 				detail += fmt.Sprintf(", with samples below densityThreshold %g written as 0", l.DensityThreshold)
 			}
 			note(l.Name, "densityAttr", Approximated, "%s", detail)
 		case ter.partial:
-			if _, ok := r.Input.DensityMaps["coverage"]; !ok {
-				if err := addMap("coverage", nil); err != nil {
+			file, ok := r.Report.DensityMaps["coverage"]
+			if !ok {
+				if file, err = addMap("coverage", nil); err != nil {
 					return nil, err
 				}
 			}
-			p.mapName = "coverage"
+			p.mapName = file
 		}
 
 		maxSlope := 90.0
@@ -317,12 +317,8 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 		if l.MinSlope > 90 {
 			return nil, fmt.Errorf("placement: layer %q minSlope %g is past vertical, which a heightmap has no face for", l.Name, l.MinSlope)
 		}
-		// kiln drops tilt and vertical offset. NSGo Game placement steps have tilt and heightOffset now (Step.Tilt and Step.HeightOffset, pkg/procgen/placement.go:138-140); mapping tiltMax and sink onto them is pending (https://github.com/nsgo-dev/nsgo-game/issues/4209).
-		if l.TiltMax > 0 {
-			note(l.Name, "tiltMax", Dropped, "a placement point has one rotation, around its aligned up axis (procgen.PlacementPoint.Rotation), so random tilt is not written")
-		}
-		if l.Sink != 0 {
-			note(l.Name, "sink", Dropped, "NSGo Game sets each object's Y to the terrain height (sceneformat.PlacementPointToObject) and a placement step has no vertical offset, so sink is not written")
+		if l.Sink != 0 && l.NormalAlign > 0 {
+			note(l.Name, "sink", Approximated, "written as heightOffset %g, which lowers each object straight down, where kiln sinks it along its up axis leaned by normalAlign, so on a slope kiln's objects also shift downhill", -l.Sink)
 		}
 		if p.poisson {
 			note(l.Name, "minDist", Approximated, "spaced by minDistance %g m measured top-down in XZ, where kiln measures it in 3D, so slopes space NSGo Game's points slightly wider", l.MinDist)
@@ -443,7 +439,7 @@ func Build(surface *sceneclothedit1.Scene, rules *scenewaterbody.ScatterRules, l
 		} else {
 			lr.Density = roundSig(p.density)
 		}
-		lr.Streaming = p.streaming()
+		lr.Streaming = streaming(steps, p.id)
 		r.Report.Layers = append(r.Report.Layers, lr)
 	}
 	r.Placement = &procgen.Placement{Version: procgen.PlacementVersion, Seed: uint64(opts.Seed), Steps: steps}
@@ -541,26 +537,60 @@ func (p *layerPlan) steps() []procgen.PlacementStep {
 			last.Scale = []float64{l.Scale[0], l.Scale[1]}
 		}
 	}
+	if l.TiltMax > 0 {
+		last.Tilt = []float64{0, l.TiltMax}
+	}
+	if l.Sink != 0 {
+		last.HeightOffset = []float64{-l.Sink, -l.Sink}
+	}
 	last.AlignToNormal = l.NormalAlign
 	last.Mesh = p.spawnMesh
 	last.Spawn = p.spawn
 	return out
 }
 
-// streaming says how the layer behaves when NSGo Game runs it per streamed cell (procgen.Placement.PointsForCell). NSGo Game makes seamless steps agree across cells now (pkg/procgen/placement_seamless.go:44); reporting which of kiln's layers are seamless under it is pending, so streaming still describes the per-cell rules (https://github.com/nsgo-dev/nsgo-game/issues/4209).
-func (p *layerPlan) streaming() string {
-	var why []string
-	if p.poisson {
-		why = append(why, "the Poisson sampler fills each cell on its own, so minDistance holds within a cell but not across its border")
+// streaming says how the layer whose last step is id behaves when NSGo Game runs it per streamed cell (procgen.Placement.PointsForCell), by NSGo Game's rules (pkg/procgen/placement_seamless.go): a sampler is seamless unless it is a shape sampler, a surface sampler with foliageSeed or a sampler that keeps count points, and a filter is seamless when its input and a distanceTo filter's target are.
+func streaming(steps []procgen.PlacementStep, id string) string {
+	byID := make(map[string]procgen.PlacementStep, len(steps))
+	seamless := make(map[string]bool, len(steps))
+	why := map[string]string{}
+	for _, s := range steps {
+		byID[s.ID] = s
+		switch {
+		case s.Sampler == procgen.SamplerShape:
+			why[s.ID] = fmt.Sprintf("the shape sampler %s samples each cell on its own", s.ID)
+		case s.Sampler == procgen.SamplerSurface && s.FoliageSeed != nil:
+			why[s.ID] = fmt.Sprintf("the foliage sampler %s samples each cell on its own", s.ID)
+		case s.Sampler != "" && s.Count > 0:
+			why[s.ID] = fmt.Sprintf("%s keeps %d points per cell rather than per world", s.ID, s.Count)
+		case s.Sampler != "":
+			seamless[s.ID] = true
+		default:
+			seamless[s.ID] = seamless[s.Input] && (s.Filter != procgen.FilterDistanceTo || seamless[s.To])
+		}
 	}
-	if len(p.clear) > 0 || len(p.near) > 0 {
-		why = append(why, "distanceTo measures only against the other layer's points in the same cell")
+	if seamless[id] {
+		return "seamless: every point is sampled at a world-anchored place and draws its filters, rotation and scale from a stream keyed by that place, so the cells' points together are the whole-world points"
 	}
-	if p.mapName != "" || p.keep < 1 {
-		why = append(why, "the density filter draws from the cell's own stream, so a cell keeps a different, equally dense subset than a whole-world run")
+	// Walk back from the layer's last step to the samplers that keep it from joining.
+	var out []string
+	seen := map[string]bool{}
+	var walk func(string)
+	walk = func(id string) {
+		if seen[id] || seamless[id] {
+			return
+		}
+		seen[id] = true
+		if w, ok := why[id]; ok {
+			out = append(out, w)
+			return
+		}
+		s := byID[id]
+		walk(s.Input)
+		if s.Filter == procgen.FilterDistanceTo {
+			walk(s.To)
+		}
 	}
-	if len(why) == 0 {
-		return "seamless: the cells' points together are the whole-world points, each cell drawing rotations and scales from its own stream"
-	}
-	return strings.Join(why, "; ")
+	walk(id)
+	return strings.Join(out, "; ") + ", so its cells do not join into the whole-world points"
 }
