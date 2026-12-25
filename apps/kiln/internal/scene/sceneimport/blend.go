@@ -160,6 +160,8 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		memo:           map[any]any{},
 		stepping:       map[*blend.Object]bool{},
 		failed:         map[modifierOf]bool{},
+		held:           map[heldKey]*heldMesh{},
+		diverged:       map[*blend.Object]bool{},
 		framed:         map[*blend.Object]bool{},
 		modReads:       map[*blend.Object]map[string]map[string]bool{},
 	}
@@ -341,6 +343,9 @@ type blendImport struct {
 	// stepping holds the objects stepTo is stepping, and failed the Geometry Nodes modifiers that could not be evaluated at some frame.
 	stepping map[*blend.Object]bool
 	failed   map[modifierOf]bool
+	// held holds each mesh object's mesh at the last frame it was sound at, and diverged those reported to have none at a later frame (sound).
+	held     map[heldKey]*heldMesh
+	diverged map[*blend.Object]bool
 	// rigid is the scene's rigid body world, nil for none, and rigidAnims the bodies its baked cache moves.
 	rigid      *blendsim.RigidWorld
 	rigidAnims []rigidAnim
@@ -1303,7 +1308,7 @@ func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.posedMe
 func (bi *blendImport) posedMesh(o *blend.Object, report stackReport) *blend.Mesh {
 	names, placed := bi.timeVarying(o)
 	if len(names) == 0 && animatedModifiers(o) == nil {
-		return bi.modifiedAt(o, bi.at, report)
+		return bi.sound(o, bi.modifiedAt(o, bi.at, report), bi.at.Frame, report)
 	}
 	return bi.meshThen(o, placed, bi.at.Frame, report)
 }
@@ -1382,7 +1387,9 @@ func (bi *blendImport) geometryAt(o *blend.Object, at *blend.Scene) *blend.Mesh 
 		return bi.modifiedFrom(o, at, reportNothing, true, o.Geometry(), o.Modifiers)
 	}
 	bi.stepTo(o, at, reportNothing)
-	return bi.modifiedFrom(o, at, reportNothing, true, nil, nil)
+	m := bi.modifiedFrom(o, at, reportNothing, true, nil, nil)
+	bi.hold(heldKey{o, true}, m, at.Frame)
+	return m
 }
 
 // splinesFirst reports whether the modifiers left to run on curve or text object o once its control points are moved, rest, start from its splines as curves rather than from the mesh Blender tessellates of them: Blender gives it curves (blend.Object.GivesCurves) and the first of rest that is on is a Geometry Nodes modifier, any other kind running on the mesh. With none on, they do for an object read whole and not for one drawn.

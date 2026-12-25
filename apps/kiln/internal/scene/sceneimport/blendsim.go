@@ -81,7 +81,7 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 		bi.bd.drop("simulation", o.Name, "the object is animated, and its cache's world positions are taken into its space by its transform at the scene's frame")
 	}
 	targets := make([]ixTarget, 0, len(frames))
-	moves := false
+	moves, unheld := false, false
 	for _, f := range frames {
 		m := bi.timeMeshes[o][f]
 		if m == nil {
@@ -104,6 +104,10 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 		}
 		if at := dc.of(m); len(corners) == len(im.points) && at.matches(drawn) {
 			t.uv, t.col = at.offsets(drawn, corners)
+			if !unheld && !at.finite() {
+				unheld = true
+				bi.bd.drop("attribute", o.Name, fmt.Sprintf("UV maps or colours of the mesh hold values that are infinite or not a number from frame %d; they are written as 0", f))
+			}
 		}
 		targets = append(targets, t)
 	}
@@ -248,6 +252,18 @@ func (d drawnMesh) differs(base drawnMesh) bool {
 	return d.col != nil && !slices.Equal(d.col.Data, base.col.Data)
 }
 
+// finite reports whether every value of d is one glTF holds.
+func (d drawnMesh) finite() bool {
+	for _, u := range d.uvs {
+		if slices.ContainsFunc(u, func(v [2]float32) bool { return !finite32(v[0]) || !finite32(v[1]) }) {
+			return false
+		}
+	}
+	return d.col == nil || !slices.ContainsFunc(d.col.Data, func(v [4]float32) bool {
+		return !finite32(v[0]) || !finite32(v[1]) || !finite32(v[2]) || !finite32(v[3])
+	})
+}
+
 // offsets returns, for each vertex i drawn from corner corners[i], the offsets of d's UV maps, v up, and colour from base's, which d matches: per map nil when the map does not change, and nil when the colour does not.
 func (d drawnMesh) offsets(base drawnMesh, corners []int32) (uv [][][2]float64, col [][4]float64) {
 	uv = make([][][2]float64, len(d.uvs))
@@ -258,14 +274,14 @@ func (d drawnMesh) offsets(base drawnMesh, corners []int32) (uv [][][2]float64, 
 		uv[k] = make([][2]float64, len(corners))
 		for i, c := range corners {
 			a, b := d.uvs[k][c], base.uvs[k][c]
-			uv[k][i] = [2]float64{float64(a[0] - b[0]), float64(a[1] - b[1])}
+			uv[k][i] = [2]float64{offset32(a[0], b[0]), offset32(a[1], b[1])}
 		}
 	}
 	if d.col != nil && !slices.Equal(d.col.Data, base.col.Data) {
 		col = make([][4]float64, len(corners))
 		for i, c := range corners {
 			a, b := d.color(c), base.color(c)
-			col[i] = [4]float64{float64(a[0] - b[0]), float64(a[1] - b[1]), float64(a[2] - b[2]), float64(a[3] - b[3])}
+			col[i] = [4]float64{offset32(a[0], b[0]), offset32(a[1], b[1]), offset32(a[2], b[2]), offset32(a[3], b[3])}
 		}
 	}
 	return uv, col
@@ -534,7 +550,7 @@ func (bi *blendImport) fluidNodes(o *blend.Object, n *ixNode) bool {
 		if !reuse {
 			at := *bi.at
 			at.Frame = frame
-			m := bi.modifiedAt(o, &at, reportNothing)
+			m := bi.sound(o, bi.modifiedAt(o, &at, reportNothing), frame, reportFailures)
 			if len(m.Positions) == 0 {
 				return ixDraw{}, false
 			}
