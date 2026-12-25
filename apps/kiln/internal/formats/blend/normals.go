@@ -4,7 +4,7 @@ package blend
 //
 // A mesh with no flat face, no sharp edge and no custom normals shades every corner with its vertex's normal: its faces' normals weighted by the angle each makes at the vertex, whatever the topology around it. Otherwise a corner of a flat face takes the face's normal. The corners of smooth faces around a vertex are grouped into fans: two corners at a vertex share a fan when their faces meet at an edge of that vertex that does not split shading. Each fan takes the average of its faces' normals weighted by the angle each face makes at the vertex. An edge splits shading when it is on the boundary, is used by more than two faces, is used twice in the same direction (the faces disagree about which way they face), borders a flat face, is marked sharp, or, under the auto smooth of Blender before 4.1, has faces further apart than the auto smooth angle. Before 4.1 a mesh without auto smooth ignores sharp edges and custom normals and shades every smooth corner with its vertex's normal.
 //
-// A custom normal is stored per corner as two 16-bit numbers relative to its fan, which Blender's Python API lets one observe by setting normals and reading the custom_normal attribute back. The fan's own normal is the pole; the first fan edge (the one leaving the fan's first corner, which for an open fan is its boundary edge on that side) is the zero of the azimuth, measured counterclockwise about the pole. The first number scales the polar angle: from 0 to 1 it runs from the pole to the mean angle between the pole and the fan's edges, and from -1 back towards 0 it runs on from that angle towards a full turn. The second scales the azimuth: from 0 to 1 it runs counterclockwise over the fan's span (a full turn for a closed fan), and from 0 to -1 clockwise over what the span leaves of a full turn.
+// A custom normal is stored per corner as two 16-bit numbers relative to its fan, which Blender's Python API lets one observe by setting normals and reading the custom_normal attribute back. The fan's own normal is the pole; the first fan edge (the one leaving the fan's first corner, which for an open fan is its boundary edge on that side) is the zero of the azimuth, measured counterclockwise about the pole. The first number scales the polar angle: from 0 to 1 it runs from the pole to the mean angle between the pole and the fan's edges, and from -1 back towards 0 it runs on from that angle towards a full turn. The second scales the azimuth: from 0 to 1 it runs counterclockwise over the fan's span (a full turn for a closed fan), and from 0 to -1 clockwise over what the span leaves of a full turn. A fan has one custom normal: where its corners store different pairs, as after an edit joined fans that had their own, Blender shades them all with the mean of the pairs.
 
 import (
 	"math"
@@ -408,7 +408,7 @@ func (m *Mesh) fanNormals(fs *fans) [][3]float64 {
 	return out
 }
 
-// decodeCustomNormals replaces each corner's normal by the custom normal stored for it relative to its fan, a flat face's corner being a fan of its own, as Blender 5.2 shades one.
+// decodeCustomNormals replaces each corner's normal by the custom normal stored for it relative to its fan, a flat face's corner being a fan of its own, as Blender 5.2 shades one: all of a fan's corners with the normal of the mean of their pairs, zero pairs included and each component truncated toward zero.
 func (m *Mesh) decodeCustomNormals(fs *fans, normals [][3]float64) {
 	done := make([]bool, len(m.CornerVerts))
 	for c := range m.CornerVerts {
@@ -416,12 +416,15 @@ func (m *Mesh) decodeCustomNormals(fs *fans, normals [][3]float64) {
 			continue
 		}
 		fan, closed := m.fanOrder(fs, int32(c))
+		var sum [2]int
 		for _, d := range fan {
 			done[d] = true
+			sum[0] += int(m.CustomNormalData[d][0])
+			sum[1] += int(m.CustomNormalData[d][1])
 		}
-		sp := m.fanSpace(fs, fan, closed, normals[fan[0]])
+		n := m.fanSpace(fs, fan, closed, normals[fan[0]]).decode([2]int16{int16(sum[0] / len(fan)), int16(sum[1] / len(fan))})
 		for _, d := range fan {
-			normals[d] = sp.decode(m.CustomNormalData[d])
+			normals[d] = n
 		}
 	}
 }
@@ -481,6 +484,8 @@ func (m *Mesh) fanOrder(fs *fans, c int32) ([]int32, bool) {
 }
 
 // fanSpace is the frame a fan's custom normals are stored in.
+//
+// Blender has no frame for a fan whose first edge, or an open fan's last edge, lies along the pole or against it (a cosine within 1e-4 of 1), nor for one whose face normals cancel out: it shades the first with zero normals and the second with normals shorter than a unit, whatever pair is stored. glTF requires unit normals, so kiln deliberately differs there: it decodes the pair in the frame the edges still give, about the first corner's face normal where the faces' cancel out.
 type fanSpace struct {
 	pole, x, y [3]float64
 	// polar is the mean angle between the pole and the fan's edges; span the angle the fan turns through about the pole from its first edge to its last.
@@ -497,8 +502,9 @@ func (m *Mesh) fanSpace(fs *fans, fan []int32, closed bool, pole [3]float64) fan
 		edges = append(edges, dir(t.prev[d]))
 	}
 	last := edges[len(edges)-1]
-	if closed {
-		// The last incoming edge is the first edge again.
+	// The last incoming edge is the first edge again in a closed fan and in an open one around a vertex where a single sharp edge ends. Such a fan turns a full turn and counts that edge once.
+	full := closed || m.CornerVerts[t.next[fan[0]]] == m.CornerVerts[t.prev[fan[len(fan)-1]]]
+	if full {
 		edges = edges[:len(edges)-1]
 	}
 	sp := fanSpace{pole: pole, span: 2 * math.Pi}
@@ -509,13 +515,14 @@ func (m *Mesh) fanSpace(fs *fans, fan []int32, closed bool, pole [3]float64) fan
 	sp.polar /= float64(len(edges))
 	sp.x = norm3(sub3(first, scale3(pole, dot3(first, pole))))
 	sp.y = cross3(pole, sp.x)
-	// An open fan whose two sides are the same edge, a fan around a vertex cut by a single sharp edge, turns a full turn too.
-	if !closed && m.CornerVerts[t.next[fan[0]]] != m.CornerVerts[t.prev[fan[len(fan)-1]]] {
-		// The span is the angle from the first edge to the last about the pole, a right angle when the last edge has no length.
+	if !full {
+		// The span is the angle from the first edge to the last about the pole, a right angle when the last edge has no length and a full turn when the two edges all but align, however narrow the fan between them.
 		l := norm3(sub3(last, scale3(pole, dot3(last, pole))))
-		sp.span = fastAngle(sp.x, l)
-		if dot3(l, sp.y) < 0 {
-			sp.span = 2*math.Pi - sp.span
+		if dot32(vec3f32(sp.x), vec3f32(l)) < alignedCos {
+			sp.span = fastAngle(sp.x, l)
+			if dot3(l, sp.y) < 0 {
+				sp.span = 2*math.Pi - sp.span
+			}
 		}
 	}
 	return sp
@@ -523,8 +530,13 @@ func (m *Mesh) fanSpace(fs *fans, fan []int32, closed bool, pole [3]float64) fan
 
 // fastAngle is the angle between unit vectors a and b by fastAcos, their dot product taken in single precision as Blender takes it, so that a normal on the pole stores as on it.
 func fastAngle(a, b [3]float64) float64 {
-	return float64(fastAcos(dot32(vec3f{float32(a[0]), float32(a[1]), float32(a[2])}, vec3f{float32(b[0]), float32(b[1]), float32(b[2])})))
+	return float64(fastAcos(dot32(vec3f32(a), vec3f32(b))))
 }
+
+func vec3f32(a [3]float64) vec3f { return vec3f{float32(a[0]), float32(a[1]), float32(a[2])} }
+
+// alignedCos is the cosine from which Blender takes two directions about the pole as one, about 0.81 degrees apart.
+const alignedCos = 1 - 1e-4
 
 // decode turns a stored pair into a normal. In a space whose first edge has no length, and so no azimuth, Blender's normal is the pole scaled by the cosine of the polar angle, shorter than a unit normal, which decode returns too.
 func (sp fanSpace) decode(d [2]int16) [3]float64 {
@@ -554,7 +566,7 @@ func (sp fanSpace) encode(n [3]float64) [2]int16 {
 	theta := fastAngle(sp.pole, n)
 	l := norm3(sub3(n, scale3(sp.pole, dot3(n, sp.pole))))
 	phi := 0.0
-	if c := dot3(l, sp.x); l != ([3]float64{}) && c < 1-1e-4 {
+	if c := dot3(l, sp.x); l != ([3]float64{}) && c < alignedCos {
 		phi = float64(fastAcos(float32(c)))
 		if dot3(l, sp.y) < 0 {
 			phi = 2*math.Pi - phi
