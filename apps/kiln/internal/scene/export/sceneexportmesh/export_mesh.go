@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -39,6 +40,7 @@ func EncodeOBJ(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 	if b == nil {
 		return nil, nil, 0, errors.New("scene: nil built scene")
 	}
+	b, opts = opts.OneUVSet(b, false)
 	frame, err := scenecore7.MeshFrame(".obj", opts.Unit, opts.Up)
 	if err != nil {
 		return nil, nil, 0, err
@@ -364,13 +366,14 @@ type MeshDrop struct {
 	What   string
 }
 
-// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, ply, 3mf, step, fbx, dae, usda or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor, and PLY keeps vertex colours with the base colour factor baked in. An fbx keeps skins and vertex colours and drops only the metallic-roughness, occlusion and transmission maps and maps without a decoded image; a dae drops those and the roughness map as well. USD keeps skins, vertex colours and every decoded map UsdPreviewSurface has an input for, so it drops only transmission maps and maps without a decoded image, such as KTX2 textures.
+// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, ply, 3mf, step, fbx, dae, usda or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor, and PLY keeps vertex colours with the base colour factor baked in. An fbx keeps skins and vertex colours and drops only the metallic-roughness, occlusion and transmission maps and maps without a decoded image; a dae drops those and the roughness map as well. USD keeps skins, vertex colours and every decoded map UsdPreviewSurface has an input for, so it drops only transmission maps and maps without a decoded image, such as KTX2 textures. FBX, Collada and USD files are written with one UV set, the base colour's, so they also drop a map read at another set or transform than that (sceneuvsets.Misfits).
 func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 	if b == nil {
 		return nil
 	}
+	misfits := misfitDrops(b, format)
 	if format == "usda" || format == "usdz" {
-		return usdFormatDrops(b)
+		return usdFormatDrops(b, misfits)
 	}
 	var out []MeshDrop
 	for _, d := range b.Drawables {
@@ -426,12 +429,40 @@ func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 			}
 			out = append(out, MeshDrop{Object: d.Object, What: what})
 		}
+		out = takeDrops(out, misfits, d.Object)
 	}
 	return out
 }
 
+// misfitDrops lists by object the maps format has a slot for and leaves out because they are read at another UV set or transform than the base colour.
+func misfitDrops(b *scenemodel.Built, format string) map[string][]MeshDrop {
+	keeps := map[string][]sceneuvsets.Map{
+		"fbx":  {sceneuvsets.Normal, sceneuvsets.Emissive},
+		"dae":  {sceneuvsets.Normal, sceneuvsets.Emissive},
+		"usda": {sceneuvsets.MetallicRoughness, sceneuvsets.Normal, sceneuvsets.Occlusion, sceneuvsets.Emissive},
+	}
+	keeps["usdz"] = keeps["usda"]
+	if keeps[format] == nil {
+		return nil
+	}
+	out := map[string][]MeshDrop{}
+	for _, l := range sceneuvsets.Misfits(b) {
+		if slices.Contains(keeps[format], l.Map) {
+			out[l.Object] = append(out[l.Object], MeshDrop{Object: l.Object, What: fmt.Sprintf("the %s map of material %q, whose texture coordinates are not the ones the file carries", l.Map, l.Material)})
+		}
+	}
+	return out
+}
+
+// takeDrops moves object's entries of from to the end of out, so that an object several drawables belong to gives them once.
+func takeDrops(out []MeshDrop, from map[string][]MeshDrop, object string) []MeshDrop {
+	out = append(out, from[object]...)
+	delete(from, object)
+	return out
+}
+
 // usdFormatDrops is MeshFormatDrops for a USD output.
-func usdFormatDrops(b *scenemodel.Built) []MeshDrop {
+func usdFormatDrops(b *scenemodel.Built, misfits map[string][]MeshDrop) []MeshDrop {
 	var out []MeshDrop
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
@@ -460,6 +491,7 @@ func usdFormatDrops(b *scenemodel.Built) []MeshDrop {
 			}
 			out = append(out, MeshDrop{Object: d.Object, What: what})
 		}
+		out = takeDrops(out, misfits, d.Object)
 	}
 	return out
 }

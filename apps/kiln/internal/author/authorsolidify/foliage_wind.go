@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -143,6 +144,13 @@ func BakeFoliageWind(built *scenemodel.Built, opts FoliageWindOptions) (FoliageW
 
 	if opts.BakePivot && opts.PivotPainter {
 		return FoliageWindReport{}, errors.New("foliage: bake-pivot and pivot-painter both write TEXCOORD_1")
+	}
+	if opts.BakePivot || opts.PivotPainter {
+		if err := sceneuvsets.FreeSecond(built, func(d *scenemodel.Drawable, _ *scenemodel.Part) bool {
+			return d.Node != nil && foliageNodeVisible(d.Node)
+		}); err != nil {
+			return FoliageWindReport{}, fmt.Errorf("foliage: %w", err)
+		}
 	}
 
 	normalBlend := DefaultFoliageNormalBlend

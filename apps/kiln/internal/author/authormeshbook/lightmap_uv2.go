@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -148,6 +149,14 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 	res, marginPx, angleDeg, err := lmuvNormalizeOptions(opts)
 	if err != nil {
 		return LightmapUVReport{}, err
+	}
+
+	if !opts.UV0 {
+		if err := sceneuvsets.FreeSecond(b, func(_ *scenemodel.Drawable, p *scenemodel.Part) bool {
+			return lmuvTriCount(&p.Mesh) > 0 && (opts.Overwrite || len(p.Mesh.UV2s) != len(p.Mesh.Positions))
+		}); err != nil {
+			return LightmapUVReport{}, fmt.Errorf("lightmapuv: %w", err)
+		}
 	}
 
 	var (

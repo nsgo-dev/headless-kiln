@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -48,6 +49,8 @@ type TransferReport struct {
 	UnmatchedVertices int      `json:"unmatchedVertices"`
 	PartsProcessed    int      `json:"partsProcessed"`
 	MaxDistance       float64  `json:"maxDistance,omitempty"`
+	// Left is the maps the target could not keep; see sceneuvsets.ToFirst.
+	Left []sceneuvsets.Left `json:"-"`
 }
 
 // ParseTransferAttrs parses a comma-separated list of transfer attribute names

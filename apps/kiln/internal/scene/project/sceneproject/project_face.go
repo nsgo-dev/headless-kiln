@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -424,7 +425,7 @@ func BakeProjectFace(ctx context.Context, parts []ProjectPart, faceMats map[uint
 	for k, i := range idx {
 		p := parts[i].P
 		p.Mesh.UVs = fuv[k].UVs
-		p.Material.UVTransform = render3d.UVTransform{}
+		sceneuvsets.Clear(&p.Material)
 		p.Material.Triplanar = false
 		p.Material.BaseColorTexture = tex
 		if len(p.Mesh.Tangents) == len(p.Mesh.Positions) && len(p.Mesh.Tangents) > 0 {

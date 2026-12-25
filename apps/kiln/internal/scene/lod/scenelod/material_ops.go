@@ -18,6 +18,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -711,7 +712,7 @@ func MaterialsApproxEqual(a, b scenemodel.Material, tol float64, texCache map[*s
 		a.DoubleSided != b.DoubleSided || a.Unlit != b.Unlit ||
 		a.CullFront != b.CullFront || a.DepthWrite != b.DepthWrite ||
 		a.Blend != b.Blend || a.NoDepthTest != b.NoDepthTest || a.Triplanar != b.Triplanar ||
-		a.Shading != b.Shading || a.UVTransform != b.UVTransform ||
+		a.Shading != b.Shading || !sceneuvsets.Same(&a, &b) ||
 		a.Shader != b.Shader || a.OutlineScreen != b.OutlineScreen ||
 		a.OutlineWidthSource != b.OutlineWidthSource ||
 		!toonEqual(a.Toon, b.Toon) || a.Rim != b.Rim || a.Backlight != b.Backlight ||

@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -60,6 +61,30 @@ type SolidOptions struct {
 	USDLODs bool
 	// USDLayers names the parts of the stage EncodeUSDA and EncodeUSDZ write to sublayers of their own, Sidecar+"."+part+".usda" (scene when Sidecar is empty), which the root layer lists in subLayers: USDLayerGeometry (the Xform, Mesh, skeleton and camera prims and the variant sets) and USDLayerMaterials (the Materials scope). What it does not name stays in the root layer.
 	USDLayers []string
+}
+
+// OneUVSet returns b, and o for it, with every map read at the first UV set, which is all an encoder writes; MeshFormatDrops names the maps left out for it. With scale materials keep a scale and offset their maps share.
+func (o SolidOptions) OneUVSet(b *scenemodel.Built, scale bool) (*scenemodel.Built, SolidOptions) {
+	one := sceneuvsets.OneSet(b, scale)
+	if len(o.USDVariants) > 0 {
+		o.USDVariants = slices.Clone(o.USDVariants)
+		for i := range o.USDVariants {
+			o.USDVariants[i].Built = sceneuvsets.OneSetLike(o.USDVariants[i].Built, b, scale)
+		}
+	}
+	if one == b || len(o.Quads) == 0 {
+		return one, o
+	}
+	quads := make(map[*scenemodel.Part]int, len(o.Quads))
+	for i, d := range b.Drawables {
+		for pi := 0; d != nil && pi < len(d.Parts); pi++ {
+			if n, ok := o.Quads[&d.Parts[pi]]; ok {
+				quads[&one.Drawables[i].Parts[pi]] = n
+			}
+		}
+	}
+	o.Quads = quads
+	return one, o
 }
 
 // solidMaterial is one base colour an exported solid uses: its name and sRGB colour with alpha.

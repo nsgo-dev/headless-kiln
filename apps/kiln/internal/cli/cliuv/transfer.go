@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshtransfer"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -217,6 +218,7 @@ func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				rep = scenemesh.TransferReport{TotalVertices: wrep.Vertices, MatchedVertices: wrep.Vertices - wrep.Unmatched, UnmatchedVertices: wrep.Unmatched, PartsProcessed: parts, MaxDistance: wrep.MaxDistance}
 			}
 		}
+		doc.Diagnostics = append(doc.Diagnostics, sceneuvsets.Diagnostics(targetPath, rep.Left)...)
 		rep.Attrs = make([]string, len(attrs))
 		for i, a := range attrs {
 			rep.Attrs[i] = string(a)

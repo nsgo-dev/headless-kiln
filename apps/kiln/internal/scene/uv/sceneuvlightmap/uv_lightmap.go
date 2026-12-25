@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvproject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -91,6 +92,10 @@ func GenerateBuiltUV2(b *scenemodel.Built, objectID string, opts UV2GenerateOpti
 		if root == nil {
 			return UV2GenerateReport{}, fmt.Errorf("unknown object id %q", objectID)
 		}
+	}
+
+	if err := freeSecond(b, root); err != nil {
+		return UV2GenerateReport{}, fmt.Errorf("uv2 generate: %w", err)
 	}
 
 	type partRef struct {
@@ -308,6 +313,10 @@ func DropBuiltUV2(b *scenemodel.Built, objectID string) (UVChannelOpReport, erro
 		}
 	}
 
+	if err := freeSecond(b, root); err != nil {
+		return UVChannelOpReport{}, fmt.Errorf("uv drop-uv2: %w", err)
+	}
+
 	var rep UVChannelOpReport
 	visibleParts := 0
 	for _, d := range b.Drawables {
@@ -334,6 +343,13 @@ func DropBuiltUV2(b *scenemodel.Built, objectID string) (UVChannelOpReport, erro
 		return UVChannelOpReport{}, errors.New("uv drop-uv2: no visible mesh parts")
 	}
 	return rep, nil
+}
+
+// freeSecond moves the coordinates of the maps the visible drawables of b, or of root and its descendants, read at UV1 to UV0.
+func freeSecond(b *scenemodel.Built, root *scene3d.Node) error {
+	return sceneuvsets.FreeSecond(b, func(d *scenemodel.Drawable, p *scenemodel.Part) bool {
+		return d.Node != nil && scenecore4.NodeChainVisible(d.Node) && (root == nil || scenecore4.IsDescendantOrSelf(d.Node, root)) && len(p.Mesh.Positions) >= 3
+	})
 }
 
 // applyProjectedUV2 splits vertices along UV2 chart seams while preserving all

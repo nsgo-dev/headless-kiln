@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -131,6 +132,11 @@ func OptimizeBuiltGLB(b *scenemodel.Built, opts GLBOptOptions) (GLBOptReport, er
 	rep.DrawCallsBefore, rep.MaterialsBefore, rep.VerticesBefore, rep.TrianglesBefore, rep.ACMRBefore = measureGLBOptScene(b, opts.CacheSize)
 
 	// 1. Strip requested vertex attributes before merging and deduplication so compatible parts can collapse cleanly.
+	if opts.StripUV2 {
+		if err := sceneuvsets.FreeSecond(b, nil); err != nil {
+			return GLBOptReport{}, fmt.Errorf("glbopt: strip-uv1: %w", err)
+		}
+	}
 	if opts.StripUV2 || opts.StripColors || opts.StripTangents {
 		stripGLBAttributes(b, opts.StripUV2, opts.StripColors, opts.StripTangents)
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 )
 
 var DecalstampCommand = &cliassemble2.Command{
@@ -308,6 +309,7 @@ func defineDecalStamp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 				return err
 			}
 			doc.OutGLB = outGLB
+			doc.Diagnostics = append(doc.Diagnostics, sceneuvsets.Diagnostics(inPath, res.Left)...)
 			doc.Bytes = len(glbBytes)
 		}
 

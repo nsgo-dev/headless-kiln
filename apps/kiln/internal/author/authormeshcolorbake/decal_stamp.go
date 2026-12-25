@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -133,6 +134,7 @@ type DecalStampResult struct {
 	Albedo *image.NRGBA
 	Normal *image.NRGBA
 	ORM    *image.NRGBA
+	Left   []sceneuvsets.Left // maps the model cannot keep beside the ones that were stamped
 	Report DecalStampReport
 }
 
@@ -141,6 +143,22 @@ type dsPartMat struct {
 	baseTex   *image.NRGBA
 	normalTex *image.NRGBA
 	ormTex    *image.NRGBA
+	normal    *dsElsewhere // when the normal map is read elsewhere than the first UV set as it is
+	orm       *dsElsewhere // when the metallic-roughness map is
+}
+
+// dsElsewhere holds, by triangle from first, the coordinates its corners read a map at, and how a normal map's directions turn into the first UV set's frame.
+type dsElsewhere struct {
+	first int32
+	uvs   [][3][2]float64
+	turns [][4]float64
+}
+
+// at returns the coordinates texel t reads the map at.
+func (e *dsElsewhere) at(t *dsTexel) (u, v float64) {
+	c := &e.uvs[t.triID-e.first]
+	w := [3]float64{1 - t.w1 - t.w2, t.w1, t.w2}
+	return w[0]*c[0][0] + w[1]*c[1][0] + w[2]*c[2][0], w[0]*c[0][1] + w[1]*c[1][1] + w[2]*c[2][1]
 }
 
 type dsTri struct {
@@ -159,6 +177,7 @@ type dsTexel struct {
 	partIdx int32
 	pos     [3]float64
 	normal  [3]float64
+	w1, w2  float64 // barycentric weights of the triangle's second and third corner
 }
 
 type compiledStamp struct {
@@ -205,6 +224,8 @@ func StampDecals(built *scenemodel.Built, opts DecalStampOptions) (DecalStampRes
 		return DecalStampResult{}, fmt.Errorf("decalstamp: dilate must be between 0 and %d, got %d", MaxDecalStampDilate, dilate)
 	}
 
+	// The albedo is painted over Mesh.UVs, so the coordinates the base colour is read at go there first.
+	left := sceneuvsets.ToFirst(built, nil)
 	tris, mats, sceneMin, sceneMax, err := extractDecalStampTriangles(built)
 	if err != nil {
 		return DecalStampResult{}, err
@@ -271,15 +292,28 @@ func StampDecals(built *scenemodel.Built, opts DecalStampOptions) (DecalStampRes
 
 			if opts.WantNormal {
 				if m.normalTex != nil {
-					s := sampleBilinearNRGBA(m.normalTex, u, v)
-					normalBuf[idx] = authormeshbook.LbNorm3([3]float64{s[0]*2 - 1, s[1]*2 - 1, s[2]*2 - 1})
+					su, sv := u, v
+					if m.normal != nil && tex.valid {
+						su, sv = m.normal.at(tex)
+					}
+					s := sampleBilinearNRGBA(m.normalTex, su, sv)
+					x, y := s[0]*2-1, s[1]*2-1
+					if m.normal != nil && tex.valid {
+						turn := m.normal.turns[tex.triID-m.normal.first]
+						x, y = turn[0]*x+turn[1]*y, turn[2]*x+turn[3]*y
+					}
+					normalBuf[idx] = authormeshbook.LbNorm3([3]float64{x, y, s[2]*2 - 1})
 				} else {
 					normalBuf[idx] = [3]float64{0, 0, 1}
 				}
 			}
 			if opts.WantORM {
 				if m.ormTex != nil {
-					s := sampleBilinearNRGBA(m.ormTex, u, v)
+					su, sv := u, v
+					if m.orm != nil && tex.valid {
+						su, sv = m.orm.at(tex)
+					}
+					s := sampleBilinearNRGBA(m.ormTex, su, sv)
 					ormBuf[idx] = [3]float64{s[0], s[1], s[2]}
 				} else {
 					ormBuf[idx] = [3]float64{1.0, 0.5, 0.0}
@@ -514,6 +548,7 @@ func StampDecals(built *scenemodel.Built, opts DecalStampOptions) (DecalStampRes
 		Albedo: albedoImg,
 		Normal: normalImg,
 		ORM:    ormImg,
+		Left:   left,
 		Report: DecalStampReport{
 			TexSize:         texSize,
 			StampCount:      len(stamps),
@@ -565,9 +600,11 @@ func EmbedStampedTextures(built *scenemodel.Built, res DecalStampResult) {
 			p.Material.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
 			if normalTex != nil {
 				p.Material.NormalTexture = normalTex
+				sceneuvsets.UseFirst(&p.Material, sceneuvsets.Normal)
 			}
 			if ormTex != nil {
 				p.Material.MetallicRoughnessTexture = ormTex
+				sceneuvsets.UseFirst(&p.Material, sceneuvsets.MetallicRoughness)
 			}
 		}
 	}
@@ -742,6 +779,24 @@ func extractDecalStampTriangles(built *scenemodel.Built) ([]dsTri, []dsPartMat, 
 			if p.Material.MetallicRoughnessTexture != nil && p.Material.MetallicRoughnessTexture.Image != nil {
 				pm.ormTex = imageToNRGBA(p.Material.MetallicRoughnessTexture.Image)
 			}
+			elsewhere := func(s sceneuvsets.Map) *dsElsewhere {
+				if at := sceneuvsets.Resolve(&p.Material, s); at.UVSet == 0 && at.Transform.IsIdentity() {
+					return nil
+				}
+				return &dsElsewhere{first: nextID}
+			}
+			var others []*dsElsewhere
+			var otherUVs [][]math3d.Vec2
+			if pm.normalTex != nil {
+				if pm.normal = elsewhere(sceneuvsets.Normal); pm.normal != nil {
+					others, otherUVs = append(others, pm.normal), append(otherUVs, sceneuvsets.Of(&p.Mesh, &p.Material, sceneuvsets.Normal))
+				}
+			}
+			if pm.ormTex != nil {
+				if pm.orm = elsewhere(sceneuvsets.MetallicRoughness); pm.orm != nil {
+					others, otherUVs = append(others, pm.orm), append(otherUVs, sceneuvsets.Of(&p.Mesh, &p.Material, sceneuvsets.MetallicRoughness))
+				}
+			}
 			mats = append(mats, pm)
 
 			uvs := p.Mesh.UVs
@@ -805,6 +860,16 @@ func extractDecalStampTriangles(built *scenemodel.Built) ([]dsTri, []dsPartMat, 
 					id:       nextID,
 					partIdx:  partIdx,
 				})
+				for i, e := range others {
+					var c [3][2]float64
+					for k, vi := range [3]int{i0, i1, i2} {
+						c[k] = [2]float64{float64(otherUVs[i][vi].X), float64(otherUVs[i][vi].Y)}
+					}
+					e.uvs = append(e.uvs, c)
+					if e == pm.normal {
+						e.turns = append(e.turns, sceneuvsets.NormalTurn(&p.Mesh, &p.Material, [3]int{i0, i1, i2}))
+					}
+				}
 				nextID++
 			}
 
@@ -885,6 +950,8 @@ func rasterizeDecalStampTexels(tris []dsTri, size int) []dsTexel {
 					partIdx: tri.partIdx,
 					pos:     pos,
 					normal:  nrm,
+					w1:      w1,
+					w2:      w2,
 				}
 				wroteAny = true
 			}
@@ -908,6 +975,8 @@ func rasterizeDecalStampTexels(tris []dsTri, size int) []dsTexel {
 						partIdx: tri.partIdx,
 						pos:     tri.centroid,
 						normal:  nrm,
+						w1:      1.0 / 3.0,
+						w2:      1.0 / 3.0,
 					}
 				}
 			}

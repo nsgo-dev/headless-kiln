@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -243,6 +244,10 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 		if root == nil {
 			return nil, fmt.Errorf("vat bake: unknown object id %q", opts.ObjectID)
 		}
+	}
+	// The model it writes has no second UV set of its own: that holds what the shader looks up.
+	if err := sceneuvsets.FreeSecond(b, nil); err != nil {
+		return nil, fmt.Errorf("vat bake: %w", err)
 	}
 
 	clipNames := []string{opts.Clip}

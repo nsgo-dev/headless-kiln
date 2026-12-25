@@ -19,6 +19,7 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -698,6 +699,10 @@ func buildClothBakeVAT(
 			groupedParts = append(groupedParts, nil)
 		}
 		groupedParts[idx] = append(groupedParts[idx], ref)
+	}
+
+	if err := sceneuvsets.FreeSecond(&scenemodel.Built{Drawables: groupedDrawables}, nil); err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("%s: %w", ex.label, err)
 	}
 
 	usedNames := map[string]int{}

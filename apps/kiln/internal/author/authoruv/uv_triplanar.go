@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -132,6 +133,13 @@ func ProjectBuiltTriplanarUV(b *scenemodel.Built, opts TriplanarUVOptions) (Trip
 	}
 	if opts.Channel != 0 && opts.Channel != 1 {
 		return TriplanarUVReport{}, fmt.Errorf("triplanar: channel must be 0 or 1, got %d", opts.Channel)
+	}
+	if opts.Channel == 1 {
+		if err := sceneuvsets.FreeSecond(b, func(d *scenemodel.Drawable, _ *scenemodel.Part) bool {
+			return d.Node != nil && tripuvNodeChainVisible(d.Node)
+		}); err != nil {
+			return TriplanarUVReport{}, fmt.Errorf("triplanar: %w", err)
+		}
 	}
 
 	hasRot := math.Abs(opts.RotateDeg) > 1e-12

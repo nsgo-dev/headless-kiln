@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -28,7 +29,9 @@ type CardfitGLBOptions struct {
 type CardfitGLBReport struct {
 	Input  string `json:"input"`
 	Output string `json:"output"`
-	// Parts is how many alpha-tested or blended textured parts were searched for cards; SkippedParts how many such parts were left alone because they are skinned, morphed, have LODs, custom attributes, packed 8-bit colors, a lightmap or a UV transform.
+	// Left is the maps the model could not keep; see sceneuvsets.ToFirst.
+	Left []sceneuvsets.Left `json:"-"`
+	// Parts is how many alpha-tested or blended textured parts were searched for cards; SkippedParts how many such parts were left alone because they are skinned, morphed, have LODs, custom attributes, packed 8-bit colors or a lightmap.
 	Parts        int `json:"parts"`
 	SkippedParts int `json:"skippedParts,omitempty"`
 	// Cards is how many quads were found; Fitted how many were re-cut; Empty how many show no opaque texel and were kept.
@@ -92,6 +95,12 @@ func CardfitGLB(inPath, outPath string, opts CardfitGLBOptions) (CardfitGLBRepor
 
 // CardfitBuilt re-cuts the cards of b in place, adding to rep; see CardfitGLB.
 func CardfitBuilt(b *scenemodel.Built, opts CardfitGLBOptions, rep *CardfitGLBReport) {
+	hasCards := func(_ *scenemodel.Drawable, p *scenemodel.Part) bool {
+		m := &p.Material
+		return m.BaseColorTexture != nil && m.BaseColorTexture.Image != nil && (m.AlphaMode != render3d.AlphaOpaque || m.AlphaHash) && len(p.Mesh.Positions) > 0 && len(p.Mesh.UVs) == len(p.Mesh.Positions)
+	}
+	// The cards are cut by the texels at Mesh.UVs, so the coordinates the base colour is read at go there first.
+	rep.Left = append(rep.Left, sceneuvsets.ToFirst(b, hasCards)...)
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
@@ -99,10 +108,7 @@ func CardfitBuilt(b *scenemodel.Built, opts CardfitGLBOptions, rep *CardfitGLBRe
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			m := p.Material
-			if m.BaseColorTexture == nil || m.BaseColorTexture.Image == nil || (m.AlphaMode == render3d.AlphaOpaque && !m.AlphaHash) {
-				continue
-			}
-			if len(p.Mesh.Positions) == 0 || len(p.Mesh.UVs) != len(p.Mesh.Positions) {
+			if !hasCards(d, p) {
 				continue
 			}
 			rep.Parts++
