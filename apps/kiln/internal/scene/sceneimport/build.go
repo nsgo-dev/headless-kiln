@@ -4,10 +4,13 @@ package sceneimport
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"io/fs"
 	"math"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -987,33 +990,121 @@ type textures struct {
 }
 
 func (t *textures) load(file, user string) *scenemodel.Texture {
-	if tex, ok := t.cache[file]; ok {
+	return t.loadFile(file, user, false)
+}
+
+// loadFile is load for a file a model links. above lets the path lead above the file system's root where it reads there (BlendDir), as a relative // path of a .blend file may.
+func (t *textures) loadFile(file, user string, above bool) *scenemodel.Texture {
+	key := file
+	if above && strings.HasPrefix(path.Clean(file), "../") {
+		// The same path that is not a // path is not read above the root.
+		key = "//" + file
+	}
+	if tex, ok := t.cache[key]; ok {
 		return tex
 	}
-	t.cache[file] = nil
+	t.cache[key] = nil
 	if t.fsys == nil {
 		t.drop("texture_file", user, file+" cannot be read: no directory was given to read it from")
 		return nil
 	}
-	var tried []string
-	var data []byte
-	name := ""
-	for _, p := range []string{file, path.Join(t.dir, path.Base(file))} {
-		p = path.Clean(p)
-		if !fs.ValidPath(p) || slices.Contains(tried, p) {
-			continue
-		}
-		tried = append(tried, p)
-		if d, err := fs.ReadFile(t.fsys, p); err == nil {
-			data, name = d, p
-			break
-		}
-	}
-	if data == nil {
+	data, name, tried, err := findFile(t.fsys, t.dir, file, above)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
 		t.drop("texture_file", user, fmt.Sprintf("%s was not found (tried %s)", file, strings.Join(tried, ", ")))
 		return nil
+	case err != nil:
+		t.drop("texture_file", user, fmt.Sprintf("%s could not be read: %v", file, err))
+		return nil
 	}
-	return t.decode(file, name, data, user)
+	return t.decode(key, name, data, user)
+}
+
+// findFile reads the file a model links as file, a path in fsys, or else the file of its base name in dir, the model's directory in fsys. It returns the name it was read by, and the names it tried; the error is fs.ErrNotExist when neither exists. above lets file lead above fsys's root with "../" where fsys reads there (BlendDir).
+func findFile(fsys fs.FS, dir, file string, above bool) (data []byte, name string, tried []string, err error) {
+	if fsys == nil {
+		return nil, "", nil, errors.New("no directory was given to read it from")
+	}
+	for _, p := range []string{path.Clean(file), path.Join(dir, path.Base(file))} {
+		if p == "." || slices.Contains(tried, p) {
+			continue
+		}
+		var d []byte
+		var e error
+		if fs.ValidPath(p) {
+			d, e = fs.ReadFile(fsys, p)
+		} else if bd, ok := fsys.(blendDir); ok && above && strings.HasPrefix(p, "../") {
+			d, e = bd.read(p)
+		} else {
+			continue
+		}
+		if e == nil {
+			return d, p, tried, nil
+		}
+		tried = append(tried, p)
+		// A file that is there but cannot be read says more than one that is not.
+		if err == nil || (errors.Is(err, fs.ErrNotExist) && !errors.Is(e, fs.ErrNotExist)) {
+			err = e
+		}
+	}
+	if err == nil {
+		err = fs.ErrNotExist
+	}
+	return nil, "", tried, err
+}
+
+// BlendDir returns dir, the directory of a .blend file, as the file system ConvertBlend and ModelFS read the files it links from: like os.DirFS, but only regular files, and the file's relative // paths also reach files above dir, as Blender follows them. A .blend file may come from anyone, so what it links there is used only as the kind of data it is linked as, such as an image that decodes, and no other path leads out of dir.
+func BlendDir(dir string) fs.FS {
+	// An absolute path keeps ".." meaning the parent of the directory as it is named, not of what "." is.
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	return blendDir{FS: os.DirFS(dir), dir: dir}
+}
+
+type blendDir struct {
+	fs.FS
+	dir string
+}
+
+func (d blendDir) ReadFile(name string) ([]byte, error) {
+	if !fs.ValidPath(name) {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
+	}
+	return d.read(name)
+}
+
+// read reads the regular file at name, a slash-separated path from d's directory that may start with any number of "../".
+func (d blendDir) read(name string) ([]byte, error) {
+	up, rest := d.dir, path.Clean(name)
+	for {
+		r, ok := strings.CutPrefix(rest, "../")
+		if !ok {
+			break
+		}
+		up, rest = filepath.Dir(up), r
+	}
+	// Localize refuses what is not a plain relative path here, such as a drive or a device name on Windows.
+	local, err := filepath.Localize(rest)
+	if err != nil {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
+	}
+	file := filepath.Join(up, local)
+	// The file is looked at before it is opened, since opening a named pipe waits for a writer.
+	fi, err := os.Stat(file)
+	if err == nil && !fi.Mode().IsRegular() {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: errors.New("not a regular file")}
+	}
+	var data []byte
+	if err == nil {
+		data, err = os.ReadFile(file)
+	}
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		// Reports name the file as the .blend file does, without the local directory.
+		return nil, &fs.PathError{Op: pe.Op, Path: name, Err: pe.Err}
+	}
+	return data, err
 }
 
 // decode decodes image data named name as the texture cached under key, reporting data it cannot decode.

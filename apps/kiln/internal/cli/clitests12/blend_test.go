@@ -1,6 +1,10 @@
 package clitests12
 
 import (
+	"bytes"
+	"image"
+	"image/png"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -11,10 +15,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"go.yaml.in/yaml/v3"
+	"golang.org/x/image/font/gofont/goregular"
 )
 
 // TestBlendFileCommands runs a Blender 5.2 file with a skinned, shape-keyed body through convert, import, inspect and check, the commands that take a model file reading it as they read an .fbx, a file saved mid-animation through -pose current and the cutscene import writes for its active actions, and a file with what kiln leaves out through convert's report.
@@ -386,4 +393,57 @@ func TestBlendHairImport(t *testing.T) {
 	for _, d := range imp.Diagnostics {
 		t.Errorf("import: diagnostic %+v", d)
 	}
+}
+
+// TestBlendFileTexturesAboveFolder converts a .blend file in a folder beside the one its image and font are in, through kiln convert and through ModelDirFS, which the commands that take a model read it with.
+func TestBlendFileTexturesAboveFolder(t *testing.T) {
+	root := t.TempDir()
+	fixture, err := os.ReadFile(filepath.Join("..", "scene", "sceneimport", "testdata", "linkedup_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pic bytes.Buffer
+	if err := png.Encode(&pic, image.NewGray(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"blend/scene.blend": fixture, "textures/brick.png": pic.Bytes(), "fonts/Go-Regular.ttf": goregular.TTF} {
+		p := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	model := filepath.Join(root, "blend", "scene.blend")
+	check := func(what string, glb []byte) {
+		t.Helper()
+		doc, err := gltf.Load(glb, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(glb, pic.Bytes()) {
+			t.Errorf("%s: the image is not embedded", what)
+		}
+		if !slices.ContainsFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == "label" && n.Mesh >= 0 }) {
+			t.Errorf("%s: the text has no mesh", what)
+		}
+	}
+	out := filepath.Join(root, "scene.glb")
+	if code, st, stderr := clitest1.RunCapture(t, "convert", model, "-o", out); code != clicore.ExitOK {
+		t.Fatalf("convert: exit %d\n%s\n%s", code, st, stderr)
+	}
+	glb, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("convert", glb)
+	fsys, name, err := climesh.ModelDirFS(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if glb, err = fs.ReadFile(fsys, name); err != nil {
+		t.Fatal(err)
+	}
+	check("ModelDirFS", glb)
 }

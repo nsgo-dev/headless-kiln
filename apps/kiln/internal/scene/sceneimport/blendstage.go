@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/sound"
 )
 
 // BlendRender is what a .blend file sets for its renders: the picture's size in pixels and its pixels' aspect, the frame rate and range, which the scene file's render settings carry (RenderDoc), and metres per Blender unit.
@@ -788,10 +789,19 @@ func (bi *blendImport) stageSpeaker(s *BlendStage, o *blend.Object, st blend.Sta
 	}
 	data := sp.Sound.Packed
 	if data == nil {
+		file, linked := blendPath(bi.tex.dir, sp.Sound.Path)
+		var name string
 		var err error
-		if data, err = readBeside(bi.tex.fsys, bi.tex.dir, sp.Sound.Path); err != nil {
-			s.drop("speaker", o.Name, "the sound %s is neither packed nor readable beside the file and the speaker is left out", sp.Sound.Path)
+		if data, name, _, err = findFile(bi.tex.fsys, bi.tex.dir, file, linked); err != nil {
+			s.drop("speaker", o.Name, "the sound %s is neither packed nor readable from its path or beside the file, and the speaker is left out", sp.Sound.Path)
 			return
+		}
+		if strings.HasPrefix(name, "../") {
+			// The sound's bytes are copied into the project, so a file from above the .blend's directory has to be a sound (BlendDir).
+			if _, err := sound.DecodeAudio(data); err != nil {
+				s.drop("speaker", o.Name, "the sound %s is above the file's folder and does not decode as WAV, FLAC or Ogg audio, so the speaker is left out", sp.Sound.Path)
+				return
+			}
 		}
 	}
 	ext := strings.ToLower(path.Ext(strings.TrimPrefix(sp.Sound.Path, "//")))
