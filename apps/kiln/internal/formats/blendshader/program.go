@@ -2,6 +2,7 @@ package blendshader
 
 import (
 	"fmt"
+	"slices"
 )
 
 // The flattened graph compiles into a program: one step per node reachable from the material output's Surface, in dependency order, each reading and writing registers. Steps whose inputs do not vary over the surface run once at compile time, so constant parts of a graph fold into values; the rest run once per texel.
@@ -65,6 +66,8 @@ type program struct {
 	tangentMaps map[int]bool
 	// images are the images the program samples.
 	images []*texture
+	// normals and coatNormals are what feeds the normal inputs of the BSDFs and of their coats, for perturbed.
+	normals, coatNormals []operand
 	// matIndex is the material's pass index, which the Object Info node reads.
 	matIndex float32
 }
@@ -82,6 +85,11 @@ type needs struct {
 	images  bool
 	// pointiness, islands and rays mark the mesh attributes and ray tracing the geometry nodes need.
 	pointiness, islands, rays bool
+}
+
+// perturbed reports whether any of the normals ns, of the program once folded, is other than zero, which stands for the point's own.
+func (p *program) perturbed(ns []operand) bool {
+	return slices.ContainsFunc(ns, func(o operand) bool { return p.vary[o.reg] || !isZero(p.vals[o.reg]) })
 }
 
 // ectx is one evaluation's registers and the point they are evaluated at.
@@ -384,11 +392,20 @@ func (x *nc) point(kind srcKind, names ...string) operand {
 }
 
 // bsdfNormal returns the operand of a BSDF's normal input: what feeds it, or for an unlinked one zero, which a closure takes as the point's own shading normal when its lobes are resolved, so the BSDF neither varies nor reads the mesh for it.
-func (x *nc) bsdfNormal(names ...string) operand {
-	if x.linked(names...) {
-		return x.get(names...)
+func (x *nc) bsdfNormal(names ...string) operand { return x.lobeNormal(&x.c.p.normals, names...) }
+
+// coatNormal is bsdfNormal for the normal input of a BSDF's coat.
+func (x *nc) coatNormal(names ...string) operand { return x.lobeNormal(&x.c.p.coatNormals, names...) }
+
+func (x *nc) lobeNormal(fed *[]operand, names ...string) operand {
+	if !x.linked(names...) {
+		return operand{kind: srcConst, from: sockVector, to: sockVector}
 	}
-	return operand{kind: srcConst, from: sockVector, to: sockVector}
+	o := x.get(names...)
+	if o.kind == srcReg {
+		*fed = append(*fed, o)
+	}
+	return o
 }
 
 // closure returns the closure operand of shader input in.

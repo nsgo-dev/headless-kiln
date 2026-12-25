@@ -25,6 +25,8 @@ type Options struct {
 	Warn func(kind, detail string)
 	// Frame is the scene's current frame, which picks the frame of an image sequence, and FrameStart and FrameEnd its frame range, over which a sequence that plays is reported.
 	Frame, FrameStart, FrameEnd int
+	// Animated is set when an animation moves the tree, which may turn on a coat that is off as the file is saved: the maps of such a coat are then kept.
+	Animated bool
 }
 
 // DefaultSize is the size of the maps of a material that samples no image.
@@ -271,6 +273,9 @@ func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 		for ch := range numChannels {
 			varying[ch] = surfVaries
 		}
+		// BSDFs without a normal of their own share the surface's, however they are mixed. A BSDF's normal is its coat's too, but for the Principled BSDF's.
+		varying[chNormal] = surfVaries && p.perturbed(p.normals)
+		varying[chCoatNormal] = surfVaries && (p.perturbed(p.normals) || p.perturbed(p.coatNormals))
 	}
 	if p.bump != nil {
 		// The bump of the displacement tilts the normal every BSDF without a normal of its own shades with, so the normals are baked whatever feeds them.
@@ -588,11 +593,17 @@ func (s *Shader) size() (int, int) {
 
 // baked holds the per-texel values of the channels a bake evaluated, row 0 at the top as glTF reads an image, and which texels a triangle covers.
 type baked struct {
+	// name is the object's, for reports.
+	name    string
 	w, h    int
 	ch      [numChannels][]float32
 	covered []bool
+	// opaque marks the texels where the surface has an opaque BSDF; the rest have only the defaults of what such a BSDF sets.
+	opaque []bool
 	// tangent is set when the normals could be put in tangent space.
 	tangent bool
+	// clash is overlap for a bake that reads the mesh, nil for another.
+	clash func(r *Result) float64
 }
 
 type texelRef struct {
@@ -632,7 +643,7 @@ func (s *Shader) bakeTile(surf *Surface, w, h int, varying [numChannels]bool, pa
 			refs[i].tri = 0
 		}
 	}
-	b := &baked{w: w, h: h, covered: make([]bool, w*h), tangent: sf != nil && sf.ctan[0] != nil}
+	b := &baked{w: w, h: h, covered: make([]bool, w*h), opaque: make([]bool, w*h), tangent: sf != nil && sf.ctan[0] != nil}
 	for ch := range numChannels {
 		if varying[ch] && pass[ch] == nil {
 			b.ch[ch] = make([]float32, w*h*channelWidth[ch])
@@ -649,9 +660,7 @@ func (s *Shader) bakeTile(surf *Surface, w, h int, varying [numChannels]bool, pa
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			e := &ectx{vals: make([]vec, len(p.vals)), clos: make([]closure, len(p.clos)), scratch: map[*bumpEval][]vec{}}
-			pt := &point{}
-			var tmp [3]float32
+			e, pt := p.newEval(), &point{}
 			for y := range rows {
 				for x := range w {
 					// Blender's images, and the UV square, run bottom up; texel row y is image row h-1-y.
@@ -659,49 +668,182 @@ func (s *Shader) bakeTile(surf *Surface, w, h int, varying [numChannels]bool, pa
 					if ref.tri < 0 {
 						continue
 					}
-					if sf != nil {
-						sf.fill(pt, int(ref.tri), ref.bary)
-						sf.differentials(pt, sf.uvs[0], w, h)
-					} else {
+					if sf == nil {
 						*pt = point{N: vec{Z: 1}, Ng: vec{Z: 1}, Nsmooth: vec{Z: 1}, Nobj: vec{Z: 1}, uv: []vec{{X: tu + (float32(x)+0.5)/float32(w), Y: tv + (float32(y)+0.5)/float32(h)}}}
 					}
-					copy(e.vals, p.vals)
-					copy(e.clos, p.clos)
-					e.p = pt
-					for _, st := range p.steps {
-						st.run(e)
-					}
-					var l lobes
-					if p.surface >= 0 {
-						l = e.clos[p.surface].resolve(pt.N)
-					} else {
-						l = closure{}.resolve(pt.N)
-					}
+					l, opaque := s.shade(e, pt, sf, ref, w, h)
 					i := (h-1-y)*w + x
-					b.covered[i] = true
+					b.covered[i], b.opaque[i] = true, opaque
 					for ch := range numChannels {
 						dst := b.ch[ch]
 						if dst == nil {
 							continue
 						}
 						k := channelWidth[ch]
-						switch ch {
-						case chNormal:
-							tangentNormal(pt, l.n, dst[i*k:i*k+k])
-						case chCoatNormal:
-							tangentNormal(pt, l.coatN, dst[i*k:i*k+k])
-						default:
-							l.get(ch, tmp[:k])
-							copy(dst[i*k:i*k+k], tmp[:k])
-						}
+						l.texel(ch, pt, dst[i*k:i*k+k])
 					}
 				}
 			}
 		}()
 	}
 	wg.Wait()
+	if sf != nil && p.needs.mesh {
+		b.name = surf.Name
+		b.clash = func(r *Result) float64 { return s.overlap(r, b, sf, tile) }
+	}
 	return b
 }
+
+func (p *program) newEval() *ectx {
+	return &ectx{vals: make([]vec, len(p.vals)), clos: make([]closure, len(p.clos)), scratch: map[*bumpEval][]vec{}}
+}
+
+// shade evaluates the surface at ref, a point of the triangle of sf there seen at w by h texels, which it sets pt to, or at pt as it is without sf, and reports whether an opaque BSDF is there.
+func (s *Shader) shade(e *ectx, pt *point, sf *surface, ref texelRef, w, h int) (lobes, bool) {
+	p := s.p
+	if sf != nil {
+		sf.fill(pt, int(ref.tri), ref.bary)
+		sf.differentials(pt, sf.uvs[0], w, h)
+	}
+	copy(e.vals, p.vals)
+	copy(e.clos, p.clos)
+	e.p = pt
+	for _, st := range p.steps {
+		st.run(e)
+	}
+	var c closure
+	if p.surface >= 0 {
+		c = e.clos[p.surface]
+	}
+	return c.resolve(pt.N), c.w > 0
+}
+
+// texel writes channel ch of l at p into dst as a baked map holds it, its normals in tangent space.
+func (l *lobes) texel(ch int, p *point, dst []float32) {
+	switch ch {
+	case chNormal:
+		tangentNormal(p, l.n, dst)
+	case chCoatNormal:
+		tangentNormal(p, l.coatN, dst)
+	default:
+		l.get(ch, dst)
+	}
+}
+
+// overlap returns the share of the texels the surface's faces read from its baked maps, over an even sample of them, that a face reads which the material draws visibly otherwise there: a map holds one face's values where several lie over each other in the render UV map, or over another repeat of its square, and a material that reads the mesh, such as its positions, may give each its own. b is the bake once its uncovered texels are filled and r its result. Only what lies well inside a triangle counts, so faces that share an edge do not overlap.
+func (s *Shader) overlap(r *Result, b *baked, sf *surface, tile int) float64 {
+	const (
+		samples = 1 << 13
+		inside  = 0.02
+		// faces and repeats bound the faces looked at on a texel and the repeats of the UV square a face is followed through each way.
+		faces, repeats = 8, 4
+	)
+	step := max(1, int(math.Ceil(math.Sqrt(float64(b.w*b.h)/samples))))
+	nx, ny := (b.w-1-step/2)/step+1, (b.h-1-step/2)/step+1
+	if nx <= 0 || ny <= 0 {
+		return 0
+	}
+	seen, wrong := make([]uint8, nx*ny), make([]bool, nx*ny)
+	e, pt := s.p.newEval(), &point{}
+	uv := sf.uvs[0]
+	tu, tv := tileOffset(tile)
+	fw, fh := float32(b.w), float32(b.h)
+	for ti, t := range sf.tris {
+		q0, q1, q2 := uv[t.c[0]], uv[t.c[1]], uv[t.c[2]]
+		u0, u1 := min(q0[0], q1[0], q2[0]), max(q0[0], q1[0], q2[0])
+		v0, v1 := min(q0[1], q1[1], q2[1]), max(q0[1], q1[1], q2[1])
+		if !finite32(u0) || !finite32(u1) || !finite32(v0) || !finite32(v1) || max(-u0, u1, -v0, v1) > 1e6 {
+			continue
+		}
+		c0, r0, nc, nr := tu, tv, 1, 1
+		if tile == 0 {
+			c0, r0 = float32(math.Floor(float64(u0))), float32(math.Floor(float64(v0)))
+			nc, nr = min(repeats, int(math.Ceil(float64(u1-c0)))), min(repeats, int(math.Ceil(float64(v1-r0))))
+		}
+		for rep := range nc * nr {
+			ou, ov := c0+float32(rep%nc), r0+float32(rep/nc)
+			ax, ay := (q0[0]-ou)*fw, (q0[1]-ov)*fh
+			bx, by := (q1[0]-ou)*fw, (q1[1]-ov)*fh
+			cx, cy := (q2[0]-ou)*fw, (q2[1]-ov)*fh
+			det := (bx-ax)*(cy-ay) - (cx-ax)*(by-ay)
+			if det == 0 {
+				continue
+			}
+			at := func(v float32) int { return int(math.Floor(float64(v)-0.5-float64(step/2))) / step }
+			for j := max(0, at(min(ay, by, cy))); j <= min(ny-1, at(max(ay, by, cy))+1); j++ {
+				for i := max(0, at(min(ax, bx, cx))); i <= min(nx-1, at(max(ax, bx, cx))+1); i++ {
+					k := j*nx + i
+					if wrong[k] || seen[k] >= faces {
+						continue
+					}
+					x, y := step/2+i*step, step/2+j*step
+					px, py := float32(x)+0.5, float32(y)+0.5
+					w1 := ((px-ax)*(cy-ay) - (cx-ax)*(py-ay)) / det
+					w2 := ((bx-ax)*(py-ay) - (px-ax)*(by-ay)) / det
+					w0 := 1 - w1 - w2
+					if w0 < inside || w1 < inside || w2 < inside {
+						continue
+					}
+					seen[k]++
+					l, _ := s.shade(e, pt, sf, texelRef{tri: int32(ti), bary: [3]float32{w0, w1, w2}}, b.w, b.h)
+					wrong[k] = b.differs(r, (b.h-1-y)*b.w+x, pt, &l)
+				}
+			}
+		}
+	}
+	read, lost := 0, 0
+	for k, n := range seen {
+		if n > 0 {
+			read++
+		}
+		if wrong[k] {
+			lost++
+		}
+	}
+	return float64(lost) / float64(max(read, 1))
+}
+
+// differs reports whether the baked maps at texel i show the surface l at p visibly otherwise than it is.
+func (b *baked) differs(r *Result, i int, p *point, l *lobes) bool {
+	if a := b.ch[chAlpha]; a != nil && a[i] <= 0 && l.alpha <= 0 {
+		return false
+	}
+	top := func(c [3]float32) float32 { return max(c[0], c[1], c[2], 1e-6) }
+	byteOf := map[int]func(v float32) uint8{
+		chBase: srgbByte, chAlpha: linearByte, chMetal: linearByte, chRough: linearByte, chTrans: linearByte,
+		chEmit:   func(v float32) uint8 { return srgbByte(v / top(r.Emission)) },
+		chNormal: func(v float32) uint8 { return linearByte(v*0.5 + 0.5) },
+	}
+	if r.Coat > 0 {
+		byteOf[chCoat], byteOf[chCoatRough], byteOf[chCoatNormal] = linearByte, linearByte, byteOf[chNormal]
+	}
+	if r.Sheen != [3]float32{} {
+		byteOf[chSheen], byteOf[chSheenRough] = func(v float32) uint8 { return srgbByte(v / top(r.Sheen)) }, linearByte
+	}
+	var v [3]float32
+	for ch, enc := range byteOf {
+		c, k := b.ch[ch], channelWidth[ch]
+		if c == nil {
+			continue
+		}
+		l.texel(ch, p, v[:k])
+		for j := range k {
+			if d := int(enc(v[j])) - int(enc(c[i*k+j])); d > visibleStep || d < -visibleStep {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// visibleStep is the difference in a map's 8-bit values above which two faces are drawn visibly apart, more than the bake of one face differs by.
+const visibleStep = 8
+
+// overlapShare is the share of a bake's texels above which overlap is reported.
+const overlapShare = 0.01
+
+// KindOverlap is the kind of a warning that faces share texels of the baked maps which the material draws differently on each.
+const KindOverlap = "uv_overlap"
 
 // tangentNormal writes the world-space shading normal n into dst in the tangent space of the render UV map at p: the components c for which the Normal Map node, normalize(c.x*T + c.y*B + c.z*N) in object space with B = sign * cross(N, T), gives n back. T and N are the unnormalised interpolated tangent and the object-space normal the node builds on, so the bake is the exact inverse of how the map is read, as MikkTSpace's notes (mikktspace.h, Morten S. Mikkelsen, zlib licence) ask of a baker: the inverse of the frame comes from its cofactor rows. Without a tangent dst is the unperturbed (0, 0, 1).
 func tangentNormal(p *point, n vec, dst []float32) {
@@ -905,9 +1047,6 @@ func (s *Shader) collect(r *Result, b *baked, varying [numChannels]bool, pass [n
 	if b.ch[chNormal] != nil {
 		r.NormalMap = normalMap(chNormal)
 	}
-	if b.ch[chCoatNormal] != nil {
-		r.CoatNormalMap = normalMap(chCoatNormal)
-	}
 
 	if c := b.ch[chEmit]; c != nil {
 		if constant(chEmit) {
@@ -938,6 +1077,14 @@ func (s *Shader) collect(r *Result, b *baked, varying [numChannels]bool, pass [n
 	}
 	if b.ch[chCoatRough] != nil && !coatRoughVar {
 		r.CoatRoughness = clamp01(first(chCoatRough)[0])
+	}
+	coatOff := r.Coat == 0 && !coatVar && !s.opts.Animated
+	if coatOff && coatRoughVar {
+		// Nothing shows the roughness of a coat that is nowhere.
+		r.CoatRoughness, coatRoughVar = 0, false
+	}
+	if b.ch[chCoatNormal] != nil && !coatOff {
+		r.CoatNormalMap = normalMap(chCoatNormal)
 	}
 	if coatVar || coatRoughVar {
 		m := img()
@@ -1014,27 +1161,32 @@ func (s *Shader) collect(r *Result, b *baked, varying [numChannels]bool, pass [n
 		}
 	}
 
-	// The rest have factors only in glTF: a varying one takes its average over the covered texels.
+	// The rest have factors only in glTF: a varying one takes its average over the covered texels an opaque BSDF is at, the others showing nothing of it.
 	avg := func(ch int, name string) []float32 {
 		c := b.ch[ch]
 		k := channelWidth[ch]
 		out := make([]float32, k)
-		if constant(ch) {
-			copy(out, c[:k])
-			return out
-		}
-		cnt := 0
+		first, cnt, same := -1, 0, true
 		for i := range n {
-			if !b.covered[i] {
+			if !b.covered[i] || !b.opaque[i] {
 				continue
+			}
+			if first < 0 {
+				first = i
 			}
 			cnt++
 			for j := range k {
 				out[j] += c[i*k+j]
+				same = same && math.Abs(float64(c[i*k+j]-c[first*k+j])) <= 1e-5
 			}
 		}
+		if same {
+			first = max(first, 0)
+			copy(out, c[first*k:first*k+k])
+			return out
+		}
 		for j := range k {
-			out[j] /= float32(max(cnt, 1))
+			out[j] /= float32(cnt)
 		}
 		s.warn("shader_node", "the %s varies over the surface; glTF has no map for it, so its average is used", name)
 		return out
@@ -1052,28 +1204,33 @@ func (s *Shader) collect(r *Result, b *baked, varying [numChannels]bool, pass [n
 	if b.ch[chAniso] != nil {
 		r.Anisotropy = clamp01(avg(chAniso, "anisotropy")[0])
 	}
-	if b.ch[chAnisoRot] != nil {
+	if b.ch[chAnisoRot] != nil && r.Anisotropy > 0 {
 		r.AnisotropyRotation = avg(chAnisoRot, "anisotropic rotation")[0]
 	}
 	if b.ch[chFilm] != nil {
 		r.ThinFilm = avg(chFilm, "thin film thickness")[0]
 	}
-	if b.ch[chFilmIOR] != nil {
+	if b.ch[chFilmIOR] != nil && r.ThinFilm > 0 {
 		r.ThinFilmIOR = avg(chFilmIOR, "thin film IOR")[0]
 	}
 	if b.ch[chSSS] != nil {
 		r.Subsurface = clamp01(avg(chSSS, "subsurface weight")[0])
 	}
-	if b.ch[chSSSRadius] != nil {
+	if b.ch[chSSSRadius] != nil && r.Subsurface > 0 {
 		f := avg(chSSSRadius, "subsurface radius")
 		r.SubsurfaceRadius = [3]float32{f[0], f[1], f[2]}
 	}
 	if b.ch[chDT] != nil {
 		r.Translucency = clamp01(avg(chDT, "translucency")[0])
 	}
-	if b.ch[chDTColor] != nil {
+	if b.ch[chDTColor] != nil && r.Translucency > 0 {
 		f := avg(chDTColor, "translucent colour")
 		r.TranslucencyColor = [3]float32{f[0], f[1], f[2]}
+	}
+	if b.clash != nil {
+		if share := b.clash(r); share > overlapShare {
+			s.warn(KindOverlap, "faces of %s lie over each other in its render UV map, where the material differs from face to face, so over %.0f%% of its maps some faces show another's surface; a render UV map without overlaps keeps each its own", b.name, 100*share)
+		}
 	}
 }
 

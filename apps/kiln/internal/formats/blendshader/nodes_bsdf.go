@@ -169,7 +169,7 @@ func eeveeSpecular(x *nc) {
 	base, spec, rough := x.get("Base Color"), x.get("Specular"), x.get("Roughness")
 	emit, transp := x.get("Emissive Color"), x.get("Transparency")
 	coat, coatRough := x.get("Clear Coat"), x.get("Clear Coat Roughness")
-	n, coatN := x.bsdfNormal("Normal"), x.bsdfNormal("Clear Coat Normal")
+	n, coatN := x.bsdfNormal("Normal"), x.coatNormal("Clear Coat Normal")
 	x.approx("eevee", "Cycles does not render EEVEE's Specular BSDF; it is drawn as EEVEE draws it")
 	r := x.cout()
 	x.run(func(e *ectx) {
