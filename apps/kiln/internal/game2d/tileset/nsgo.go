@@ -29,7 +29,7 @@ type NSGoSpec struct {
 	Masks                          []int
 	// Shapes[id] are tile id's collision polygons in pixels from its top left (TraceShapes).
 	Shapes [][][][2]float64
-	// TopDown gives every tile a navigation polygon, the largest of its shapes, as the walkable ground of a top-down set.
+	// TopDown gives every tile its shapes as navigation polygons, the walkable ground of a top-down set.
 	TopDown bool
 	// OneWay makes the ledge tiles one-way platforms (OneWayLedge).
 	OneWay bool
@@ -103,24 +103,36 @@ func OneWayLedge(l Layout, mask int) bool {
 	return (l == Blob || l == WangEdge) && mask >= 0 && mask&(BitN|BitS) == 0
 }
 
-// nsgoNeighbors maps kiln's blob mask bits to NSGo Game's terrain neighbour bits.
-var nsgoNeighbors = [8]uint8{gametilemap.MaskNorth, gametilemap.MaskNorthEast, gametilemap.MaskEast, gametilemap.MaskSouthEast, gametilemap.MaskSouth, gametilemap.MaskSouthWest, gametilemap.MaskWest, gametilemap.MaskNorthWest}
+// nsgoNeighbors maps kiln's blob mask bits to NSGo Game's terrain neighbour bits, and nsgoCorners kiln's wang-corner bits NE, SE, SW and NW to its corner bits.
+var (
+	nsgoNeighbors = [8]uint8{gametilemap.MaskNorth, gametilemap.MaskNorthEast, gametilemap.MaskEast, gametilemap.MaskSouthEast, gametilemap.MaskSouth, gametilemap.MaskSouthWest, gametilemap.MaskWest, gametilemap.MaskNorthWest}
+	nsgoCorners   = [4]uint8{gametilemap.MaskNorthEast, gametilemap.MaskSouthEast, gametilemap.MaskSouthWest, gametilemap.MaskNorthWest}
+)
 
-// NSGoMode is the NSGo Game terrain mode that autotiles layout l as kiln does, blob or cardinal, or "" for a layout kiln does not write as an NSGo Game terrain, such as a wang-corner set. NSGo Game has a corner mode now ("corner", version 2 tilesets, pkg/tilemap/tileset_doc.go:212) and can carry terrain past the map's edge (AutotileEdge, pkg/tilemap/autotile.go:29); writing them is pending because kiln's tileset writer still writes version 1 terrains (https://github.com/nsgo-dev/nsgo-game/issues/4177).
+// NSGoEdge is the edge mode of every terrain NSGoTileset writes: cells past a bounded layer's edge count as the terrain, as kiln's autotiler repeats a plan's edge cells past it.
+const NSGoEdge = "extend"
+
+// NSGoMode is the NSGo Game terrain mode of layout l: blob, cardinal for a wang-edge set, or corner for a wang-corner set, which matches the four corners of a cell as Tiled's corner Wang sets do.
 func NSGoMode(l Layout) string {
 	switch l {
 	case Blob:
 		return "blob"
 	case WangEdge:
 		return "cardinal"
+	case WangCorner:
+		return "corner"
 	}
 	return ""
 }
 
-// NSGoNeighbors names the neighbours of a blob or wang-edge mask as an NSGo Game terrain tile lists them.
-func NSGoNeighbors(mask int) []string {
+// NSGoNeighbors names the neighbours of a mask of layout l as an NSGo Game terrain tile lists them: the sides and corners of a blob or wang-edge mask, or the corners of a wang-corner one.
+func NSGoNeighbors(l Layout, mask int) []string {
+	bits := nsgoNeighbors[:]
+	if l == WangCorner {
+		bits = nsgoCorners[:]
+	}
 	var m uint8
-	for k, bit := range nsgoNeighbors {
+	for k, bit := range bits {
 		if mask&(1<<k) != 0 {
 			m |= bit
 		}
@@ -128,7 +140,7 @@ func NSGoNeighbors(mask int) []string {
 	return gametilemap.TerrainMaskNeighbors(m)
 }
 
-// NSGoTileset builds a version 2 NSGo Game tileset of the sheet: a physics layer with every tile's collision polygons, ledges one-way with OneWay, the same shapes as the tile's default collision shapes, which NSGo Game's occluder2d of shape tilemap reads, a terrain whose tiles ApplyAutotile places as kiln's autotiler does, navigation polygons for a top-down set, the surface custom data, and the tiles' names, weights and animations.
+// NSGoTileset builds a version 2 NSGo Game tileset of the sheet: a physics layer with every tile's collision polygons, ledges one-way with OneWay, which tileshape and an occluder2d of shape tilemap with physicsLayer collision read, a terrain in edge mode extend whose tiles ApplyAutotile places by their neighbours, as kiln's autotiler does for a blob or wang-edge set, every island of a top-down set's tiles as navigation polygons, the surface custom data, and the tiles' names, weights and animations. The tiles keep no default collision shapes, so each polygon is written once.
 func NSGoTileset(s NSGoSpec) (*gametilemap.TilesetDoc, error) {
 	doc := &gametilemap.TilesetDoc{
 		Version: gametilemap.TilesetCurrentVersion, Name: s.Name,
@@ -145,15 +157,14 @@ func NSGoTileset(s NSGoSpec) (*gametilemap.TilesetDoc, error) {
 	}
 	mode := NSGoMode(s.Layout)
 	if mode != "" && s.Name != "" {
-		doc.Terrains = []gametilemap.TerrainDoc{{Name: s.Name, Mode: mode}}
+		doc.Terrains = []gametilemap.TerrainDoc{{Name: s.Name, Mode: mode, Edge: NSGoEdge}}
 	}
 	// NSGo Game refuses two tiles of a terrain listing the same neighbours (pkg/tilemap/tileset_doc.go:1076 in NSGo Game v0.7.0), and a terrain maps each neighbour mask to one tile (AutotileSet.Tiles, pkg/tilemap/autotile.go:30), so a mask drawn twice joins the terrain once, by its first tile, and variants (mask -1) stay out of it: they carry weights for a random brush instead.
 	seen := map[int]bool{}
 	for id, mask := range s.Masks {
 		t := gametilemap.TileDoc{ID: id}
 		var shapes []gametilemap.TileShapeDoc
-		var nav [][]float32
-		best := 0.0
+		var nav [][][]float32
 		if id < len(s.Shapes) {
 			for _, p := range s.Shapes[id] {
 				pts := make([][]float32, len(p))
@@ -161,24 +172,23 @@ func NSGoTileset(s NSGoSpec) (*gametilemap.TilesetDoc, error) {
 					pts[k] = []float32{float32(v[0]), float32(v[1])}
 				}
 				shapes = append(shapes, gametilemap.TileShapeDoc{Kind: "polygon", Points: pts})
-				if a := math.Abs(area(p)); a > best {
-					best, nav = a, pts
-				}
+				nav = append(nav, pts)
 			}
 		}
-		oneWay := s.OneWay && OneWayLedge(s.Layout, mask)
 		if len(shapes) > 0 {
-			t.Shapes = shapes
-			t.OneWay = oneWay
-			t.Physics = map[string]gametilemap.TilePhysicsDoc{NSGoPhysicsLayer: {Shapes: shapes, OneWay: oneWay}}
+			t.Physics = map[string]gametilemap.TilePhysicsDoc{NSGoPhysicsLayer: {Shapes: shapes, OneWay: s.OneWay && OneWayLedge(s.Layout, mask)}}
 			if s.TopDown {
-				// A tile gets one navigation polygon in the single navigation layer kiln writes, so a tile of several islands walks on its largest. NSGo Game declares several navigation layers per version 2 tileset now (TilesetDoc.NavigationLayers, pkg/tilemap/tileset_doc.go:92); writing them is pending with the version 2 tileset migration (https://github.com/nsgo-dev/nsgo-game/issues/4177).
-				t.Navigation = map[string]gametilemap.TileNavigationDoc{NSGoNavigationLayer: {Polygon: nav}}
+				// Every island of the tile is walkable ground; one is written as the polygon shorthand.
+				n := gametilemap.TileNavigationDoc{Polygons: nav}
+				if len(nav) == 1 {
+					n = gametilemap.TileNavigationDoc{Polygon: nav[0]}
+				}
+				t.Navigation = map[string]gametilemap.TileNavigationDoc{NSGoNavigationLayer: n}
 			}
 		}
 		if len(doc.Terrains) > 0 && mask >= 0 && !seen[mask] {
 			seen[mask] = true
-			t.Terrain, t.Neighbors = s.Name, NSGoNeighbors(mask)
+			t.Terrain, t.Neighbors = s.Name, NSGoNeighbors(s.Layout, mask)
 		}
 		if id < len(s.Names) {
 			t.Name = s.Names[id]
@@ -189,7 +199,7 @@ func NSGoTileset(s NSGoSpec) (*gametilemap.TilesetDoc, error) {
 		for _, f := range s.Animations[id] {
 			t.Animation = append(t.Animation, gametilemap.TileFrameDoc{Tile: f, Duration: s.FrameDuration})
 		}
-		if len(t.Shapes) > 0 || t.Terrain != "" || t.Name != "" || t.Weight != nil || len(t.Animation) > 0 {
+		if len(t.Physics) > 0 || t.Terrain != "" || t.Name != "" || t.Weight != nil || len(t.Animation) > 0 {
 			doc.Tiles = append(doc.Tiles, t)
 		}
 	}
@@ -209,16 +219,6 @@ func (s Sheet) SheetMasks() []int {
 		}
 	}
 	return out
-}
-
-// area is the signed area of a closed polygon.
-func area(p [][2]float64) float64 {
-	a := 0.0
-	for i, v := range p {
-		w := p[(i+1)%len(p)]
-		a += v[0]*w[1] - w[0]*v[1]
-	}
-	return a / 2
 }
 
 // oneWayTiles lists the sheet's ledge tiles when s.OneWay is set.
