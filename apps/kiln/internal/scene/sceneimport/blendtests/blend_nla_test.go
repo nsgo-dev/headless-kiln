@@ -119,3 +119,36 @@ func b2f(b bool) float64 {
 	}
 	return 0
 }
+
+// TestConvertBlendMutedCurvesMatchBlender converts the muted curve fixture (testdata/gen/make_muted_fixtures.py) and holds its clips to Blender's glTF export (matchBlenderChannels), where a muted curve leaves its object's saved value, or its bone's rest, but still keys its channel and counts in the clip's length; then it converts the fixture of muted strip curves, strips, drivers and an Action constraint in its saved pose and compares where each object lies with Blender's evaluation.
+func TestConvertBlendMutedCurvesMatchBlender(t *testing.T) {
+	matchBlenderChannels(t, "deform/actions/muted_b52", 14)
+	data, err := os.ReadFile(blendTestdata + "deform/actions/mutedeval_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(blendTestdata + "deform/actions/mutedeval_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden map[string]map[string]struct{ World [16]float32 }
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+	glb, _, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, _ := loadGLBParts(t, glb)
+	for name, w := range golden["1"] {
+		n := findGLTFNode(doc, name)
+		if n == nil {
+			t.Errorf("no node %s", name)
+			continue
+		}
+		want := math3d.Vec3{X: w.World[12], Y: w.World[14], Z: -w.World[13]}
+		if got := n.WorldMatrix.TransformPoint(math3d.Vec3{}); vecDiff(got, want) > 1e-5 {
+			t.Errorf("%s at %v, Blender %v", name, got, want)
+		}
+	}
+}

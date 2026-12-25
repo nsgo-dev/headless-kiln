@@ -752,7 +752,7 @@ func (bi *blendImport) armatureActions(add func(blendClip, blendUse)) {
 		var slots []*blend.Slot
 		if rig != nil {
 			for _, s := range a.Slots {
-				if s.IDType == "OB" && slices.ContainsFunc(s.Curves, func(c *blend.FCurve) bool { return strings.HasPrefix(c.Path, "pose.bones") }) {
+				if s.IDType == "OB" && slices.ContainsFunc(slices.Concat(s.Curves, s.Muted), func(c *blend.FCurve) bool { return strings.HasPrefix(c.Path, "pose.bones") }) {
 					slots = append(slots, s)
 				}
 			}

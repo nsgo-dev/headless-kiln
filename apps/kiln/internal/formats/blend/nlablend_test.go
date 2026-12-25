@@ -96,3 +96,62 @@ func TestNLABlendMatchesBlender(t *testing.T) {
 	}
 	t.Logf("largest error %.2g (%s)", worst, worstAt)
 }
+
+// TestMutedCurvesMatchBlender evaluates the muted curve fixture (sceneimport/testdata/gen/make_muted_fixtures.py) at each frame Blender recorded and compares every object's location, rotation and scale and every bone's location: a muted curve of an active action, a strip or a strip's own influence or time leaves the value set by hand, one of a quaternion its component, and a muted driver leaves its property to the animation.
+func TestMutedCurvesMatchBlender(t *testing.T) {
+	const name = "testdata/deform/actions/mutedeval_b52"
+	var g map[string]map[string]struct {
+		Loc, Rot, Scale []float64
+		Bones           map[string][]float64
+	}
+	raw, err := os.ReadFile(name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(name + ".blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for _, fs := range sortedKeys(g) {
+		frame, _ := strconv.ParseFloat(fs, 64)
+		st := sc.Evaluate(frame)
+		for _, o := range sc.Objects {
+			want, ok := g[fs][o.Name]
+			if !ok {
+				t.Fatalf("Blender recorded no %s", o.Name)
+			}
+			tr := st.Objects[o].Transform
+			rot := tr.Euler[:]
+			if tr.RotMode == 0 {
+				rot = tr.Quat[:]
+			}
+			near := func(what string, got, want []float64) {
+				checked++
+				for i := range want {
+					if math.Abs(got[i]-want[i]) > 1e-5 {
+						t.Errorf("%s at %s: %s %v, Blender %v", o.Name, fs, what, got, want)
+						return
+					}
+				}
+			}
+			near("location", tr.Loc[:], want.Loc)
+			near("rotation", rot, want.Rot)
+			near("scale", tr.Scale[:], want.Scale)
+			for b, loc := range want.Bones {
+				p := st.Objects[o].Pose[b]
+				near(b+" location", p.Loc[:], loc)
+			}
+		}
+	}
+	if checked < 200 {
+		t.Errorf("only %d values checked", checked)
+	}
+}

@@ -24,12 +24,14 @@ const (
 	blendCombine  = 4
 )
 
-// Blend returns the value at frame of every channel d animates through its slots for an ID of type idType, as Blender blends its layers (Layers). Every channel that the active action or a strip of a track that plays animates starts from its default, def, even where no strip plays it, a quaternion's four together; each layer then blends the values its curves take at its frame over the result below by its influence: Replace moves toward them, Add and Subtract add or subtract them, Multiply scales by them, and Combine adds their change from the default, scales a scale by their ratio to it and turns the rotation of a quaternion below, normalized, by theirs. An active action with no NLA tracks under it, or over an NLA switched off, is set in full.
+// Blend returns the value at frame of every channel d animates through its slots for an ID of type idType, as Blender blends its layers (Layers). Every channel that the active action or a strip of a track that plays animates starts from its default, def, even where no strip plays it, a quaternion's four together; each layer then blends the values its curves take at its frame over the result below by its influence: Replace moves toward them, Add and Subtract add or subtract them, Multiply scales by them, and Combine adds their change from the default, scales a scale by their ratio to it and turns the rotation of a quaternion below, normalized, by theirs. An active action with no NLA tracks under it, or over an NLA switched off, is set in full, a quaternion's component it does not key keeping its own value.
 func (d *AnimData) Blend(frame float64, idType string, def func(Channel) float64) map[Channel]float64 {
 	if d == nil {
 		return nil
 	}
 	out := map[Channel]float64{}
+	// Without NLA tracks to play, or with the NLA switched off, the active action is set in full whatever its blending.
+	plain := d.NLAOff || len(d.Tracks) == 0
 	start := func(a *Action, handle int) {
 		if a == nil {
 			return
@@ -37,7 +39,7 @@ func (d *AnimData) Blend(frame float64, idType string, def func(Channel) float64
 		if s := a.SlotFor(handle, idType); s != nil {
 			for _, c := range s.Curves {
 				first, n := c.Index, 1
-				if isQuaternion(c.Path) {
+				if isQuaternion(c.Path) && !plain {
 					// A quaternion is animated whole.
 					first, n = 0, 4
 				}
@@ -68,8 +70,6 @@ func (d *AnimData) Blend(frame float64, idType string, def func(Channel) float64
 		}
 		return def(ch)
 	}
-	// Without NLA tracks to play, or with the NLA switched off, the active action is set in full whatever its blending.
-	plain := d.NLAOff || len(d.Tracks) == 0
 	for _, l := range d.Layers(frame) {
 		s := l.Action.SlotFor(l.SlotHandle, idType)
 		if s == nil {
@@ -83,7 +83,7 @@ func (d *AnimData) Blend(frame float64, idType string, def func(Channel) float64
 		var quats map[string]*[4]float64
 		for _, c := range s.Curves {
 			v := c.Eval(l.Frame)
-			if isQuaternion(c.Path) {
+			if isQuaternion(c.Path) && !plain {
 				if c.Index < 0 || c.Index > 3 {
 					continue
 				}
