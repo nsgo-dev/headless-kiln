@@ -250,7 +250,7 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	e := *env
 	e.Object = o
 	e.Evaluate, e.Geometry = md.Evaluate, md.Geometry
-	e.Open, e.Warn = md.Open, md.Warn
+	e.Open, e.Warn, e.Differs = md.Open, md.Warn, md.Differs
 	if e.cache == nil {
 		e.cache = map[any]any{}
 	}

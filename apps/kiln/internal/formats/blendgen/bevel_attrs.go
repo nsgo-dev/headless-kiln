@@ -11,7 +11,7 @@ import (
 //
 // Each face takes the face attributes of the face it comes from. Each corner takes the corner values of the face of m beveller.cornerFace names, interpolated by mean value coordinates (Floater, "Mean value coordinates", 2003) at the point beveller.cornerAt holds, projected onto that face's plane: a corner of an original face at its own vertex, a strip's corner in the face on its side of the profile's middle at its own vertex, and at the middle in the strip's face at the nearest point of the edge, a one-segment patch's corners in the faces their points lie in, and a two-segment patch's corners in the patch quad's face, its profile middles on their edges and its middle on the edge the face comes to the vertex by. A UV map is then made whole again at each new vertex: its corners in one island of the map take their mean, as Blender's do.
 //
-// A new vertex takes its point values as its corner in an original face takes its corner values, from the lowest such face; one no original face uses as its corner along the bevel of the edge of the highest index, and a patch's middle in the face that leaves the vertex by the edge of the middle index, on the edge that face comes to the vertex by. With BevelOptions.CopyPoints each takes those of the vertex it is made from instead.
+// A new vertex takes its point values as its corner in an original face takes its corner values, from the face of those whose first bevelled vertex comes last, and of several from the one that leaves it by the edge of the highest index (which Blender itself follows but in one of eight such ties); one no original face uses as its corner along the bevel of the edge of the highest index, and a patch's middle in the face that leaves the vertex by the edge of the middle index, on the edge that face comes to the vertex by. With BevelOptions.CopyPoints each takes those of the vertex it is made from instead.
 //
 // Integers round, booleans are true where any value with weight is, byte colours mix in their sRGB bytes, and 8-bit and 2D integers, quaternions and matrices are copied from the vertex the new one is made from or the corner with the greatest weight. An edge along an original face takes the attributes of the edge of m it lies along, and a profile across a face those of the edge the face leaves the vertex by, with a seam or sharp mark only where the edge the face comes to the vertex by has one too, and a profile two bevels in line share as inlineEdges describes; the other new edges have none. Custom normals are left out.
 func (b *beveller) carry() *blend.Mesh {
@@ -60,26 +60,48 @@ func (b *beveller) carry() *blend.Mesh {
 		weights[c] = weigh(src, b.cornerAt[c])
 		d.CornerSource[c] = int32(lo + argmax(weights[c]))
 	}
-	// Each new vertex takes its point values as its corner in an original face takes its corner values, the one of the lowest face if several do; one no original face uses as vertFrom says, else as its corner along the bevel of the edge of the highest index.
+	// Each new vertex takes its point values as its corner in an original face takes its corner values, the last made if several do; one no original face uses as vertFrom says, else as its corner along the bevel of the edge of the highest index.
 	vertFace := make([]int32, len(out.Positions))
 	vertWeights := make([][]float64, len(out.Positions))
 	best := make([]int32, len(out.Positions))
 	for i := range best {
 		best[i] = -1
 	}
-	rank := func(c int32) [2]int32 {
+	// Blender evidently remakes the original faces vertex by vertex, each at its first bevelled vertex and in the order of the edges they leave it by, and a vertex keeps the values of the last.
+	made := make([][2]int32, m.Faces())
+	for f := range made {
+		lo, hi := m.Face(f)
+		first := int32(-1)
+		for c := lo; c < hi; c++ {
+			if v := m.CornerVerts[c]; b.about[v] != nil && (first < 0 || v < m.CornerVerts[first]) {
+				first = int32(c)
+			}
+		}
+		if first >= 0 {
+			made[f] = [2]int32{b.vert(first), b.edgeIndex[edgeKey(b.vert(first), b.vert(b.next[first]))]}
+		}
+	}
+	rank := func(c int32) [3]int32 {
 		f := faceOf(out.FaceOffsets, c)
 		if b.kinds[f] == BevelOriginal {
-			return [2]int32{0, b.srcFace[f]}
+			k := made[b.srcFace[f]]
+			return [3]int32{0, -k[0], -k[1]}
 		}
-		return [2]int32{1, -b.stripEdge[f]}
+		return [3]int32{1, -b.stripEdge[f]}
 	}
+	before := func(x, y [3]int32) bool { return slices.Compare(x[:], y[:]) < 0 }
 	for c, v := range out.CornerVerts {
 		if int(v) < len(b.keep) {
 			continue
 		}
-		if k := best[v]; k < 0 || cmpKey(rank(int32(c)), rank(k)) < 0 {
+		if k := best[v]; k < 0 || before(rank(int32(c)), rank(k)) {
 			best[v] = int32(c)
+		}
+	}
+	for c, v := range out.CornerVerts {
+		if k := best[v]; int(v) >= len(b.keep) && int32(c) != k {
+			x, y := rank(int32(c)), rank(k)
+			b.tied = b.tied || x[0] == 0 && y[0] == 0 && x[1] == y[1] && b.cornerFace[c] != b.cornerFace[k]
 		}
 	}
 	for v, c := range best {
@@ -246,49 +268,38 @@ func onPlane(ring []vec3, p vec3) vec3 {
 	return sub3(p, scale3(n, dot3(sub3(p, ring[1]), n)))
 }
 
-// weldUVs makes the UV map uv carried onto b.out as dst whole again at each new vertex, as Blender does: its corners in faces of one island of uv, those joined across edges whose two corners at each end agree, all take the mean of their values. A corner counts in the island of the face of b.m it takes its values from.
+// weldUVs makes the UV map uv carried onto b.out as dst whole again at each new vertex, as Blender does: its corners whose source faces hang together about the vertex it is made from, across edges the map does not break at, all take the mean of their values.
 func (b *beveller) weldUVs(uv, dst [][2]float32) {
-	m := b.m
-	island := make([]int, m.Faces())
-	for f := range island {
-		island[f] = f
-	}
-	var find func(f int) int
-	find = func(f int) int {
-		for island[f] != f {
-			island[f] = island[island[f]]
-			f = island[f]
-		}
-		return f
-	}
-	// corner holds, for each edge from one vertex to the next, the corner of a face it runs from.
-	corner := map[[2]int32]int{}
-	for c := range m.CornerVerts {
-		corner[[2]int32{m.CornerVerts[c], m.CornerVerts[b.next[c]]}] = c
-	}
-	for c := range m.CornerVerts {
-		o, ok := corner[[2]int32{m.CornerVerts[b.next[c]], m.CornerVerts[c]}]
-		if ok && uv[c] == uv[b.next[o]] && uv[b.next[c]] == uv[o] {
-			island[find(int(b.face[c]))] = find(int(b.face[o]))
+	// The corners of the mesh, each joined to the one beside it at its vertex across an edge the map does not break at.
+	corners := newNumberSets(len(b.m.CornerVerts))
+	for _, cs := range b.corners {
+		if len(cs) == 2 && b.vert(cs[0]) != b.vert(cs[1]) && !b.breaks(uv, cs) {
+			corners.join(cs[0], b.next[cs[1]])
+			corners.join(b.next[cs[0]], cs[1])
 		}
 	}
-	type key struct{ v, island int32 }
+	type key struct{ v, piece int32 }
 	sums := map[key][3]float64{}
-	for c, v := range b.out.CornerVerts {
-		if int(v) < len(b.keep) {
-			continue
+	each := func(do func(c int, k key)) {
+		for c, v := range b.out.CornerVerts {
+			if int(v) < len(b.keep) {
+				continue
+			}
+			from := b.source[int(v)-len(b.keep)]
+			if b.unwelded[from] {
+				continue
+			}
+			do(c, key{v, corners.find(b.cornerIn(from, b.cornerFace[c]))})
 		}
-		k := key{v, int32(find(int(b.cornerFace[c])))}
+	}
+	each(func(c int, k key) {
 		s := sums[k]
 		sums[k] = [3]float64{s[0] + float64(dst[c][0]), s[1] + float64(dst[c][1]), s[2] + 1}
-	}
-	for c, v := range b.out.CornerVerts {
-		if int(v) < len(b.keep) {
-			continue
-		}
-		s := sums[key{v, int32(find(int(b.cornerFace[c])))}]
+	})
+	each(func(c int, k key) {
+		s := sums[k]
 		dst[c] = [2]float32{float32(s[0] / s[2]), float32(s[1] / s[2])}
-	}
+	})
 }
 
 // mixWeights interpolates the vertex groups of the vertices of face f of b.m by weights w: a vertex belongs to each group one of them with weight does.
@@ -354,7 +365,7 @@ func finishValues(x []float64, typ string) []float64 {
 	for i := range x {
 		switch typ {
 		case "byte_color":
-			x[i] = math.Round(x[i]*255) / 255
+			x[i] = max(0, min(1, math.Round(x[i]*255)/255))
 			if i%4 < 3 {
 				x[i] = srgbToLinear(x[i])
 			}

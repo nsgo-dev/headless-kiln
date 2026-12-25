@@ -13,7 +13,7 @@ type patchEnd struct {
 	prof []int32
 }
 
-// markPatches carries seams (seam) or sharp marks across the corner patches, as Blender's Mark Seam and Mark Sharp do: where two or more of a patched vertex's edges have the mark, every edge of the other edges' profiles there takes it. A seam or sharp mark is in both the field and its attribute.
+// markPatches carries seams (seam) or sharp marks across the corner patches, as Blender's Mark Seam and Mark Sharp do: where two or more of a patched vertex's edges have the mark, bevelled or not, every edge of the other edges' profiles there takes it. Where a marked edge is not bevelled Blender leaves some of the profiles between it and the next marked edge out, by a rule not reproduced. A seam or sharp mark is in both the field and its attribute.
 func (b *beveller) markPatches(res *blend.Mesh, seam bool) {
 	src, dst, names := b.m.SharpEdges, &res.SharpEdges, []string{"sharp_edge"}
 	if seam {
@@ -31,14 +31,15 @@ func (b *beveller) markPatches(res *blend.Mesh, seam bool) {
 		outIndex[edgeKey(e[0], e[1])] = i
 	}
 	marked := func(k [2]int32) bool { i, ok := edgeIndex[k]; return ok && i < len(src) && src[i] }
-	for _, ends := range b.patchEnds {
-		n := 0
-		for _, e := range ends {
-			if marked(e.edge) {
-				n++
-			}
+	count := map[int32]int{}
+	for _, e := range b.edges {
+		if marked(edgeKey(e[0], e[1])) {
+			count[e[0]]++
+			count[e[1]]++
 		}
-		if n < 2 {
+	}
+	for v, ends := range b.patchEnds {
+		if count[v] < 2 {
 			continue
 		}
 		for _, e := range ends {
@@ -64,7 +65,8 @@ func (b *beveller) markPatches(res *blend.Mesh, seam bool) {
 // hardenNormals gives res the custom normals of Blender's Harden Normals, and marks sharp the edges between the new faces and smooth original ones, as Blender does. The original faces shade as they would on their own, by their flat shading and sharp edges, as if the new faces were not there. A corner of a new face takes the normal b.harden names for it: of the face its bevel runs along, the mean of two faces either side of a point inside a profile, or at the middle of a corner patch the patch's faces' normals weighted by the angles they make there.
 func (b *beveller) hardenNormals(res *blend.Mesh) error {
 	// Where two bevels end on one profile and a face there is smooth, Blender shades the profile by a rule not reproduced here.
-	for _, vs := range b.ends {
+	for _, k := range sortedKeys(b.ends) {
+		vs := b.ends[k]
 		if len(vs) < 2 {
 			continue
 		}

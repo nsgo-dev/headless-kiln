@@ -50,10 +50,29 @@ func equalChord(n int, s float64) [][2]float64 {
 
 // profileRun is the profile of n segments from a to b whose corner is corner, the unit profile mapped onto the parallelogram about its centre a + b - corner.
 func profileRun(a, b, corner vec3, n int, s float64) []vec3 {
+	if flatProfile(a, b, corner) {
+		return evenRun(a, b, n)
+	}
 	c := sub3(add3(a, b), corner)
 	out := make([]vec3, 0, n+1)
 	for _, q := range equalChord(n, s) {
 		out = append(out, add3(c, add3(scale3(sub3(a, c), q[0]), scale3(sub3(b, c), q[1]))))
+	}
+	return out
+}
+
+// flatProfile says whether the ends a and b of a profile and its corner lie so near a straight line (profileFlat) that Blender spaces the profile's points evenly between its ends.
+func flatProfile(a, b, corner vec3) bool {
+	x, y := sub3(a, corner), sub3(b, corner)
+	lx, ly := len3(x), len3(y)
+	return lx < 1e-9 || ly < 1e-9 || math.Abs(dot3(x, y))/(lx*ly) > math.Cos(profileFlat*math.Pi/180)
+}
+
+// evenRun returns the n+1 points that divide the line from a to b evenly.
+func evenRun(a, b vec3, n int) []vec3 {
+	out := make([]vec3, n+1)
+	for t := range out {
+		out[t] = add3(a, scale3(sub3(b, a), float64(t)/float64(n)))
 	}
 	return out
 }
@@ -371,7 +390,7 @@ func dihedral(e []vec3, i int) float64 {
 	return math.Acos(max(-1, min(1, dot3(norm3(a), norm3(b))))) * 180 / math.Pi
 }
 
-// isCubeCorner says whether Blender gives the corner of edges e (unit, from the vertex, e[i] between corners i and i+1) the canonical patch: three edges of equal widths, every dihedral below 135 degrees and the three summing to at least 225, thresholds located on a regular triangular pyramid (between heights 1.142 and 1.143, dihedrals of 75 degrees) and a wedge (apex 45.0 and 45.1 degrees, and 134 and 135), and holding for 100 random tetrahedra; other corners take vmeshFallback's patch.
+// isCubeCorner says whether Blender gives the corner of edges e (unit, from the vertex, e[i] between corners i and i+1) the canonical patch: three edges of equal widths, every dihedral below 135 degrees and the three summing to between 225 and 315, thresholds located on a regular triangular pyramid (between heights 1.142 and 1.143, dihedrals of 75 degrees) and a wedge (apex 45.0 and 45.1 degrees, and 134 and 135), the upper one between 311.4 and 317.1 on boxes sheared along their diagonal, convex and concave, and holding for 100 random tetrahedra; other corners take vmeshFallback's patch.
 func isCubeCorner(e []vec3, equal bool) bool {
 	if len(e) != 3 || !equal {
 		return false
@@ -381,7 +400,7 @@ func isCubeCorner(e []vec3, equal bool) bool {
 		d := dihedral(e, i)
 		sum, most = sum+d, max(most, d)
 	}
-	return most < 135 && sum >= 225
+	return most < 135 && sum >= 225 && sum <= 315
 }
 
 // cubePatch maps canonicalPatch onto a real corner of vertex v and corners b: canonical axis i goes to b[i] and (1, 1, 1) to v, x = o + sum of u_i(b[i] - o) with o = (b[0] + b[1] + b[2] - v)/2 (checked on moved and sheared boxes, prisms and low pyramids to 2e-7). Its boundary profiles thus have their corners at b[i] + b[i+1] - o, which on a skewed corner lie off the edges.
@@ -402,35 +421,52 @@ func cubePatch(v vec3, b []vec3, n int, s float64) vgrid {
 	return g
 }
 
-// fallbackLine is the line in the profile shape s that places the centre of a fallback patch's grid of two segments (vmeshFallback), t = -0.6266129 + 2.4506011s, fitted on pyramids of several heights, an octahedron and corners of three and four edges of unequal widths, which all lie on it to 1e-6; Blender's t drifts slightly with the number of segments, by about 1e-5 of the distance at 16. The circle profile, shape 0.5 exactly, is off the line at 2, 4 and 8 segments, where t is 0.559, 0.551 and 0.619 (0.499 and 0.501 follow the line), and back on it from 16 up.
-func fallbackLine(s float64, P int) float64 {
-	if s == 0.5 {
-		switch P {
-		case 2:
-			return 0.559
-		case 4:
-			return 0.551
-		case 8:
-			return 0.619
-		}
+// fallbackLine is t of the profile shape s and n segments, which places the centre of a fallback patch's grid of two segments (vmeshFallback): a line in s for even n and another for odd n, each drifting slightly with n, fitted on pyramids of several heights, an octahedron and corners of three and four edges of unequal widths, which all lie on them to 1e-6. The circle profile, shape 0.5 exactly, is off them up to 11 segments (0.499 and 0.501 follow them).
+func fallbackLine(s float64, n int) float64 {
+	if circle := [...]float64{2: 0.559, 3: 0.642, 4: 0.551, 5: 0.646, 6: 0.624, 7: 0.646, 8: 0.619, 9: 0.647, 10: 0.639, 11: 0.647}; s == 0.5 && n < len(circle) {
+		return circle[n]
 	}
-	return -0.6266129 + 2.4506011*s
+	if n%2 == 1 {
+		return -0.606004184 + 1.52050309e-4*float64(n) + 2.36350245*s
+	}
+	return -0.626602955 - 2.92839506e-6*float64(n) + 2.45059958*s
 }
 
-// errFallbackSegments is the error for a fallback patch of a number of segments that is not a power of two, whose points Blender places by a rule not reproduced: its boundary lies inside the profile, unlike any resampling tried.
-var errFallbackSegments = errors.New("a corner patch of a number of segments other than a power of two, other than at a corner of three edges of equal widths, is not evaluated")
+// lengths returns the length along run at each of its points.
+func lengths(run []vec3) []float64 {
+	out := make([]float64, len(run))
+	for i := range run[1:] {
+		out[i+1] = out[i] + len3(sub3(run[i+1], run[i]))
+	}
+	return out
+}
 
-// vmeshFallback is the patch Blender gives every other corner of a bevel of n segments, n a power of two, at vertex v with corners b, and the patch that closes a vertex bevel: the pipeline (vmeshSubdivide) on the real corner with runs(P) as its boundary, without snapping, its grid of two segments centred at bc + t(v - bc), bc the mean of the corners and t on fallbackLine; for two segments the centre rule applied once (vmeshTwo).
+// alongRun returns where along the finer run fine, in its steps, each point of run lies at the same share of the length.
+func alongRun(run, fine []vec3) []float64 {
+	a, b := lengths(run), lengths(fine)
+	out := make([]float64, len(run))
+	for i, x := range a {
+		l := x / a[len(a)-1] * b[len(b)-1]
+		t := 0
+		for t < len(b)-2 && b[t+1] < l {
+			t++
+		}
+		out[i] = float64(t)
+		if b[t+1] > b[t] {
+			out[i] += (l - b[t]) / (b[t+1] - b[t])
+		}
+	}
+	return out
+}
+
+// vmeshFallback is the patch Blender gives every other corner of a bevel of n segments, at vertex v with corners b, and the patch that closes a vertex bevel: the pipeline (vmeshSubdivide) at P, the least power of two of at least n, on the real corner with runs(P) as its boundary, without snapping, its grid of two segments centred at bc + t(v - bc), bc the mean of the corners and t on fallbackLine; for two segments the centre rule applied once (vmeshTwo), its profiles' middles read off the profiles of four segments. Where P is not n the patch is read off the grid of P bilinearly: each boundary point lies as far along its run of P segments, as a share of its length, as the profile of n segments puts it, and an inner point (j, q) at where its row's and its column's boundary points lie, which may be across a sector's line in the next.
 func vmeshFallback(v vec3, b []vec3, runs func(int) [][]vec3, n int, s float64) (vgrid, error) {
 	k := len(b)
 	if _, ok := vmeshD[k]; !ok {
 		return nil, fmt.Errorf("a corner patch of %d edges is not evaluated", k)
 	}
-	if pow2(n) != n {
-		return nil, errFallbackSegments
-	}
-	if math.IsInf(superExponent(s), 1) {
-		return nil, errors.New("a corner patch of the square profile, other than at a corner of three edges of equal widths, is not evaluated")
+	if n%2 == 0 && math.IsInf(superExponent(s), 1) {
+		return nil, errors.New("a corner patch of the square profile in an even number of segments, other than at a corner of three edges of equal widths, is not evaluated")
 	}
 	var bc vec3
 	for _, p := range b {
@@ -438,7 +474,45 @@ func vmeshFallback(v vec3, b []vec3, runs func(int) [][]vec3, n int, s float64) 
 	}
 	c2 := add3(bc, scale3(sub3(v, bc), fallbackLine(s, n)))
 	if n == 2 {
-		return vmeshTwo(k, runs(2), c2), nil
+		two, four := runs(2), runs(4)
+		g := vmeshTwo(k, two, c2)
+		for i := range k {
+			at := alongRun(two[i], four[i])[1]
+			t := min(int(at), 3)
+			two[i][1] = add3(four[i][t], scale3(sub3(four[i][t+1], four[i][t]), at-float64(t)))
+		}
+		setRuns(g, two)
+		return g, nil
 	}
-	return vmeshSubdivide(k, runs(n), n, c2), nil
+	P := pow2(n)
+	fineRuns := runs(P)
+	fine := vmeshSubdivide(k, fineRuns, P, c2)
+	if P == n {
+		return fine, nil
+	}
+	at := make([][]float64, k)
+	for i, run := range runs(n) {
+		at[i] = alongRun(run, fineRuns[i])
+	}
+	h, half := n/2, float64(P)/2
+	g := newVgrid(k, h)
+	for i := range k {
+		for j := 0; j <= h; j++ {
+			for q := 0; q <= h; q++ {
+				if n%2 == 0 && j == h && q == h {
+					g[i][j][q] = fine[0][P/2][P/2]
+					continue
+				}
+				m, x, y := i, at[i][j], float64(P)-at[(i+k-1)%k][n-q]
+				switch {
+				case x > half:
+					m, x, y = (i+1)%k, y, float64(P)-x
+				case y > half:
+					m, x, y = (i+k-1)%k, float64(P)-y, x
+				}
+				g[i][j][q] = bilinear(fine[m], min(x, half), min(y, half))
+			}
+		}
+	}
+	return g, nil
 }

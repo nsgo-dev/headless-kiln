@@ -3,6 +3,7 @@ package blendgen
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sync/atomic"
@@ -17,6 +18,7 @@ const (
 	bevelLimitGroup    = 32
 	bevelInvertGroup   = 4
 	bevelNoClamp       = 8192
+	bevelNoLoopSlide   = 16384
 	bevelHardenNormals = -32768
 	bevelAffectEdges   = 1
 	bevelAffectVerts   = 0
@@ -38,6 +40,9 @@ func Bevel(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, erro
 	out, err := bevelModifier(o, m, md)
 	if err != nil {
 		return nil, err
+	}
+	if w := out.Warning(); w != "" && md.Differs != nil {
+		md.Differs(w)
 	}
 	return out.Mesh, nil
 }
@@ -63,7 +68,7 @@ func bevelModifier(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Bevelled
 	case v.Int("vmesh_method") != 0:
 		return nil, errors.New("bevel: the Cutoff vertex mesh is not evaluated")
 	}
-	opts := BevelOptions{Width: v.Float("value"), Segments: int(v.Int("res")), Shape: v.Float("profile"), Clamp: v.Int("flags")&bevelNoClamp == 0, Material: int32(v.Int("mat")), MarkSeam: v.Int("edge_flags")&bevelMarkSeam != 0, MarkSharp: v.Int("edge_flags")&bevelMarkSharp != 0, HardenNormals: int16(v.Int("flags"))&bevelHardenNormals != 0, MiterInner: int(v.Int("miter_inner")), MiterOuter: int(v.Int("miter_outer")), Spread: v.Float("spread")}
+	opts := BevelOptions{Width: v.Float("value"), Segments: int(v.Int("res")), Shape: v.Float("profile"), Clamp: v.Int("flags")&bevelNoClamp == 0, NoLoopSlide: v.Int("flags")&bevelNoLoopSlide != 0, Material: int32(v.Int("mat")), MarkSeam: v.Int("edge_flags")&bevelMarkSeam != 0, MarkSharp: v.Int("edge_flags")&bevelMarkSharp != 0, HardenNormals: int16(v.Int("flags"))&bevelHardenNormals != 0, MiterInner: int(v.Int("miter_inner")), MiterOuter: int(v.Int("miter_outer")), Spread: v.Float("spread")}
 	if v.Int("profile_type") == bevelCustom {
 		cp, err := readCurveProfile(v.Get("custom_profile"))
 		if err != nil {
@@ -209,6 +214,8 @@ type BevelOptions struct {
 	Shape    float64
 	// Clamp is Blender's Clamp Overlap: every width is narrowed by the one factor that keeps the new vertices of each edge's two ends from passing each other along it.
 	Clamp bool
+	// NoLoopSlide turns off Blender's Loop Slide, which lets bevels of different widths meet on an edge between them (beveller.solveWidths).
+	NoLoopSlide bool
 	// Material is the slot of the new faces, -1 to take the slot of the face each comes from.
 	Material int32
 	// MarkSeam and MarkSharp carry seams and sharp marks across a corner patch: where two or more of its vertex's edges have the mark, the profiles of the others take it too.
@@ -240,13 +247,17 @@ type Bevelled struct {
 	Faces []int
 	// Outer marks each edge of Mesh along a side of an edge's bevel, and Mid each edge along the middle of a bevel's profile, for an odd number of segments the one nearer the edge's right face, and in a corner patch each from its centre to the middle of a profile, as Blender's Mesh Bevel node marks them.
 	Outer, Mid []bool
+	// Differs names the values of the new elements that may differ from Blender's (beveller.differs).
+	Differs []string
 }
 
-// BevelMesh bevels edges of m as Blender 5.2's Bevel does with the Superellipse profile, written from the manual and Blender's observed output: each face along a bevelled edge gives up a strip as wide as the width, a run of Segments faces across a superellipse profile joins the two faces, and where three bevelled edges meet a corner patch closes the gap. It also returns each face's kind, an original face, a face of an edge's bevel or of a vertex's corner patch, and the edges along the sides and the middle of each bevel.
+// BevelMesh bevels edges of m as Blender 5.2's Bevel does with the Superellipse profile, written from the manual and Blender's observed output: each face along a bevelled edge gives up a strip as wide as the width, a run of Segments faces across a superellipse profile joins the two faces, and where three or more bevelled edges meet a corner patch closes the gap. It also returns each face's kind, an original face, a face of an edge's bevel or of a vertex's corner patch, and the edges along the sides and the middle of each bevel.
 //
-// A vertex at an end of a bevelled edge must join three faces, or more if each meets it by a bevelled edge; where only some of its edges are bevelled, the new vertices slide along the others, and two faces must slide a vertex to the same place. A corner patch of one segment is a face through its corners, one of two segments on a corner whose profiles share their centre, such as a box's, a patch of a sphere about it, and any other patch of two or more segments the sector grids bevel_vmesh.go builds: the box corner's patch mapped onto any corner of three edges of equal widths, and on other corners of up to eight edges of equal widths, at a power of two segments, the patch of Blender's fallback rule. The profile's points divide the superellipse into chords of equal length, as Blender's do, but where a profile ends on a patch of the box corner's kind it is the patch's boundary, which differs for a number of segments other than a power of two. The new vertices and faces follow the kept ones, in kiln's own order. Each face takes the face attributes, flat shading and material slot among them, of the face it comes from: a strip's faces the face along the edge each lies nearer, the middle one of an odd number the edge's right face, a two-segment patch's quads the face of their corner and a one-segment patch the last face along its vertex's first edge, as Blender's do while no UV map has a seam there. The other attributes carry over as carry describes.
+// The vertices about each vertex of a bevelled edge lie where bevel_groups.go puts them, concave corners, faces split by edges that are not bevelled, the ends of bevels and the border of an open mesh included, bevels of different widths sliding along the edges between them. A corner patch of one segment is a face through its corners and one of more the sector grids bevel_vmesh.go builds: the box corner's patch mapped onto a corner of three edges of equal widths, and on other corners of up to eight edges the patch of Blender's fallback rule. The profile's points divide the superellipse into chords of equal length, as Blender's do, but where a profile ends on a patch it is the patch's boundary, which differs for a number of segments other than a power of two. The new vertices and faces follow the kept ones, in kiln's own order. Each face takes the face attributes, flat shading and material slot among them, of the face it comes from: a strip's faces the face along the edge each lies nearer, the middle one of an odd number the edge's right face, or over a UV seam the face the seams' order puts first, and the faces that close a vertex those bevel_close.go picks. The other attributes carry over as carry describes.
 //
-// MiterOuter, MiterInner and Spread replace the points where offsets meet at a vertex of two or more bevelled edges by chains of points (bevel_miter.go), closed in one segment by a face through their ring and in more by a patch of the corner kind, for a number of segments that is a power of two and a profile other than the square one; an outer Arc of two segments whose arms differ, an inner Arc on an edge that also slides at its other end, miters with Clamp Overlap narrowing the bevel, with Mark Seam, Mark Sharp or Harden Normals, or with the custom profile are errors. Custom replaces the superellipse by a CurveProfile sampled and oriented as Blender does (bevel_profile.go), along edges and chains of edges and at corners of three or more bevelled edges in one segment; its corner patches of more segments, a vertex bevel and Harden Normals with it are errors.
+// These are errors: bevelled edges of different widths in line at a vertex, or with several faces between them that do not lie in one plane, or narrowed to different widths nearly in line; a point between two bevelled edges that two faces may hold; a bevel of two or more segments ending beside a face reflex at the vertex on an edge not square to it; a corner patch of two or more segments on three bevelled edges with faces that fold along several edges between two of them; and one of the square profile in an even number of segments, but at the corners that take the box corner's.
+//
+// MiterOuter, MiterInner and Spread replace the points where offsets meet at a vertex of two or more bevelled edges by chains of points (bevel_miter.go), closed in one segment by a face through their ring and in more by a patch of the corner kind, for a number of segments that is a power of two and a profile other than the square one; an outer Arc of two segments whose arms differ, an inner Arc on an edge that also slides at its other end, miters with Clamp Overlap narrowing the bevel, with Mark Seam, Mark Sharp or Harden Normals, among widths that slide a vertex to different places, or with the custom profile are errors. Custom replaces the superellipse by a CurveProfile sampled and oriented as Blender does (bevel_profile.go), along edges and chains of edges and at corners of three or more bevelled edges in one segment; its corner patches of more segments, a vertex bevel and Harden Normals with it are errors.
 func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 	if opts.Segments < 1 {
 		return nil, fmt.Errorf("bevel: %d segments", opts.Segments)
@@ -261,10 +272,17 @@ func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 	if err := b.checkSize(); err != nil {
 		return nil, err
 	}
+	f := 1.0
+	if opts.Clamp && opts.VertexSlides == nil {
+		f = b.clampFactor()
+	}
 	if err := b.run(); err != nil {
 		return nil, err
 	}
-	if f := b.clampFactor(); opts.Clamp && f < 1 {
+	if opts.Clamp && opts.VertexSlides != nil {
+		f = b.clampSlides()
+	}
+	if f < 1 {
 		if len(b.mitres) > 0 {
 			return nil, errors.New("bevel: Clamp Overlap narrowing a bevel with miters is not evaluated")
 		}
@@ -302,7 +320,7 @@ func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 			return nil, err
 		}
 	}
-	out := &Bevelled{Mesh: res, Faces: b.kinds, Outer: make([]bool, len(b.out.Edges)), Mid: make([]bool, len(b.out.Edges))}
+	out := &Bevelled{Mesh: res, Differs: b.differs(), Faces: b.kinds, Outer: make([]bool, len(b.out.Edges)), Mid: make([]bool, len(b.out.Edges))}
 	for i, e := range b.out.Edges {
 		k := edgeKey(e[0], e[1])
 		out.Outer[i], out.Mid[i] = b.outer[k], b.mid[k]
@@ -310,10 +328,11 @@ func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 	return out, nil
 }
 
-// bevelEdge is a bevelled edge's start vertex and its widths, as BevelOptions.Sides orders them.
+// bevelEdge is a bevelled edge's start vertex and its widths, as BevelOptions.Sides orders them, and the widths asked for, which solveWidths leaves.
 type bevelEdge struct {
 	start int32
 	w     [4]float64
+	asked [4]float64
 }
 
 type beveller struct {
@@ -352,8 +371,15 @@ type beveller struct {
 	profileEdges map[[2]int32]int32
 	stripEdge    []int32
 	vertFrom     map[int32]vertSource
-	// reach is how far along each edge, from the first vertex to the second, the new vertices made at the first reach.
-	reach map[[2]int32]float64
+	// about holds the vertices of bevelled edges, mids the corner of the profile across an edge at a vertex, by the vertex and the edge's other end, where it is not the vertex itself, and adjusted says solveWidths changed the widths.
+	about    map[int32]*bevelVertex
+	mids     map[[2]int32]vec3
+	adjusted bool
+	// uv holds the UV seams, once worked out, and unwelded the vertices whose new corners keep their own UVs.
+	uv *uvSeams
+	// tied says two faces of m have an equal claim to a new vertex's point values.
+	tied     bool
+	unwelded map[int32]bool
 	// harden names, for each corner of out, the faces of out whose normals Harden Normals gives it: one face, the mean of two, -1 for the middle of a corner patch and -2 for a corner of an original face. stripFace is the first face of out along each bevelled edge, its segments following from the edge's first face, and patchEnds each patched vertex's profiles.
 	harden    [][2]int32
 	stripFace map[[2]int32]int32
@@ -372,20 +398,15 @@ type beveller struct {
 	fn      []vec3
 }
 
-// reached records that a new vertex made at v reaches d along its edge to vertex to.
-func (b *beveller) reached(v, to int32, d float64) {
-	k := [2]int32{v, to}
-	b.reach[k] = max(b.reach[k], d)
-}
-
-// clampFactor is the largest factor, at most 1, by which the widths may be scaled so that along no edge do the new vertices of its two ends reach past each other, each measured along the edge.
-func (b *beveller) clampFactor() float64 {
-	for k, id := range b.slide {
-		b.reached(k[0], k[1], len3(sub3(b.position(id), b.pos[k[0]])))
-	}
+// clampSlides is the largest factor, at most 1, by which the widths of a vertex bevel may be scaled so that along no edge do the new vertices of its two ends pass each other.
+func (b *beveller) clampSlides() float64 {
 	f := 1.0
-	for k, d := range b.reach {
-		sum := d + b.reach[[2]int32{k[1], k[0]}]
+	for k, id := range b.slide {
+		reach := func(k [2]int32, id int32) float64 { return len3(sub3(b.position(id), b.pos[k[0]])) }
+		sum := reach(k, id)
+		if other, ok := b.slide[[2]int32{k[1], k[0]}]; ok {
+			sum += reach([2]int32{k[1], k[0]}, other)
+		}
 		if l := len3(sub3(b.pos[k[1]], b.pos[k[0]])); sum > l {
 			f = min(f, l/sum)
 		}
@@ -422,8 +443,33 @@ func (b *beveller) checkSize() error {
 	return nil
 }
 
+// clampFactor is the largest factor, at most 1, by which the widths may be scaled so that in no face does a side of the bevel shrink to nothing: along an edge, bevelled or not, the lines the bevels of the face's edges before and after it leave (each edge's own width in the face at that end, 0 for one that is not bevelled) move towards each other, and the edge's own bevel moves along with its corners' angles.
+func (b *beveller) clampFactor() float64 {
+	f := 1.0
+	width := func(c, v int32) float64 {
+		w, _ := b.offset(c, v)
+		return max(w, 0)
+	}
+	for c := range b.m.CornerVerts {
+		c := int32(c)
+		p, n := b.prev[c], b.next[c]
+		v, u, x, y := b.vert(c), b.vert(n), b.vert(p), b.vert(b.next[n])
+		sum := 0.0
+		for _, end := range [2]struct{ at, to, other, beside int32 }{{v, u, x, p}, {u, v, y, n}} {
+			d, e := b.unit(end.at, end.to), b.unit(end.at, end.other)
+			if sin := len3(cross3(d, e)); sin > 1e-6 {
+				sum += (width(end.beside, end.at) + width(c, end.at)*dot3(d, e)) / sin
+			}
+		}
+		if l := len3(sub3(b.pos[u], b.pos[v])); sum > l {
+			f = min(f, l/sum)
+		}
+	}
+	return f
+}
+
 func newBeveller(m *blend.Mesh, opts BevelOptions) *beveller {
-	b := &beveller{m: m, opts: opts, width: map[[2]int32]bevelEdge{}, outer: map[[2]int32]bool{}, mid: map[[2]int32]bool{}, reach: map[[2]int32]float64{}, corners: map[[2]int32][]int32{}, at: map[int32]int32{}, chains: map[int32][]int32{}, slide: map[[2]int32]int32{}, profiles: map[[2]int32][]int32{}, meet: map[int32]bool{}, vertFrom: map[int32]vertSource{}}
+	b := &beveller{m: m, opts: opts, width: map[[2]int32]bevelEdge{}, outer: map[[2]int32]bool{}, mid: map[[2]int32]bool{}, about: map[int32]*bevelVertex{}, mids: map[[2]int32]vec3{}, unwelded: map[int32]bool{}, corners: map[[2]int32][]int32{}, at: map[int32]int32{}, chains: map[int32][]int32{}, slide: map[[2]int32]int32{}, profiles: map[[2]int32][]int32{}, meet: map[int32]bool{}, vertFrom: map[int32]vertSource{}}
 	for _, p := range m.Positions {
 		b.pos = append(b.pos, f64(p))
 	}
@@ -463,6 +509,7 @@ func newBeveller(m *blend.Mesh, opts BevelOptions) *beveller {
 		if opts.Sides != nil {
 			be.w = opts.Sides[i]
 		}
+		be.asked = be.w
 		b.width[edgeKey(e[0], e[1])] = be
 	}
 	return b
@@ -476,6 +523,11 @@ func (b *beveller) offset(c, v int32) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
+	return e.w[b.side(e, c, v)], true
+}
+
+// side is the index in e's widths of the one in the face corner c runs along e in, at e's end v.
+func (b *beveller) side(e bevelEdge, c, v int32) int {
 	i := 0
 	if b.vert(c) != e.start {
 		i = 1
@@ -483,7 +535,15 @@ func (b *beveller) offset(c, v int32) (float64, bool) {
 	if v != e.start {
 		i += 2
 	}
-	return e.w[i], true
+	return i
+}
+
+// setOffset changes the width offset returns to w.
+func (b *beveller) setOffset(c, v int32, w float64) {
+	k := edgeKey(b.vert(c), b.vert(b.next[c]))
+	e := b.width[k]
+	e.w[b.side(e, c, v)] = w
+	b.width[k] = e
 }
 
 // add appends a new vertex at p made from vertex src.
@@ -502,9 +562,14 @@ func (b *beveller) position(i int32) vec3 {
 
 func (b *beveller) run() error {
 	m := b.m
-	for k, e := range b.width {
-		cs := b.corners[k]
-		if len(cs) != 2 || b.vert(cs[0]) != b.vert(b.next[cs[1]]) {
+	for _, k := range sortedKeys(b.width) {
+		e, cs := b.width[k], b.corners[k]
+		if len(cs) != 2 {
+			// An edge at the border of an open mesh, of no face or of more than two is not bevelled.
+			delete(b.width, k)
+			continue
+		}
+		if b.vert(cs[0]) != b.vert(b.next[cs[1]]) {
 			return fmt.Errorf("bevel: edge %v is not between two faces that agree on their direction", k)
 		}
 		switch {
@@ -535,30 +600,28 @@ func (b *beveller) run() error {
 			vcorners[v] = append(vcorners[v], int32(c))
 		}
 	}
-	// Each corner at a bevelled vertex becomes the point where the offsets of its bevelled edges meet, or slides along its edge that is not bevelled.
+	// Each corner at a bevelled vertex becomes the point of its group of faces (bevel_groups.go).
+	var bevelled []int32
 	for v, cs := range vcorners {
 		if len(cs) == 0 {
 			continue
 		}
+		place := b.groupVertex
 		if b.opts.VertexSlides != nil {
-			if err := b.vertexSlides(int32(v), cs); err != nil {
-				return err
-			}
-			continue
+			place = b.vertexSlides
+		} else {
+			bevelled = append(bevelled, int32(v))
 		}
-		if len(cs) != 3 {
-			for _, c := range cs {
-				if _, in := b.offset(b.prev[c], int32(v)); !in {
-					if _, out := b.offset(c, int32(v)); !out {
-						return fmt.Errorf("bevel: vertex %d, at an end of a bevelled edge, joins %d faces, one of them by two edges that are not bevelled", v, len(cs))
-					}
-				}
-			}
+		if err := place(int32(v), cs); err != nil {
+			return err
 		}
-		for _, c := range cs {
-			if err := b.cornerPoint(int32(v), c); err != nil {
-				return err
-			}
+	}
+	if err := b.solveWidths(bevelled); err != nil {
+		return err
+	}
+	for _, v := range bevelled {
+		if err := b.placeGroups(v); err != nil {
+			return err
 		}
 	}
 	if err := b.mitreAll(vcorners); err != nil {
@@ -646,11 +709,7 @@ func (b *beveller) run() error {
 		}
 		emit(vs, int32(f), BevelOriginal, nil, nil)
 	}
-	keys := make([][2]int32, 0, len(b.width))
-	for k := range b.width {
-		keys = append(keys, k)
-	}
-	slices.SortFunc(keys, func(x, y [2]int32) int { return cmpKey(x, y) })
+	keys := sortedKeys(b.width)
 	inline := map[int32][]inlineEnd{}
 	for _, k := range keys {
 		cs := b.corners[k]
@@ -673,19 +732,27 @@ func (b *beveller) run() error {
 		if !fromLeft {
 			left, right = right, left
 		}
-		// Each point of the profile takes its corner values from the face on its side of the profile's middle, at its own position, and a point at the middle from the face of the strip, at the nearest point of the edge.
-		at := func(id int32, i int) (vec3, int32, bool) {
-			j := i
-			if !fromLeft {
-				j = n - i
+		// Each point of the profile takes its corner values from the face on its side of the profile's middle, at its own position, and a point at the middle from the face of the strip, at the nearest point of the edge. Where the bevel has an odd number of segments and the edge is a UV seam, the face in the middle takes all its values from the one of the two faces first in the seams' order, and the point the other side of the middle moves onto the edge.
+		uv := b.uvSeams()
+		overSeam, mid, moved := n%2 == 1 && uv.seam[k], right, -1
+		if overSeam {
+			mid, moved = b.face[c1], n/2+1
+			if uv.before(b.face[c2], b.face[c1]) {
+				mid, moved = b.face[c2], n/2
 			}
-			switch {
-			case 2*j < n:
-				return b.position(id), left, true
-			case 2*j > n:
-				return b.position(id), right, true
+		}
+		at := func(id int32, i int, src int32) (vec3, int32) {
+			p, f := b.position(id), right
+			if fromLeft == (2*i < n) {
+				f = left
 			}
-			return b.onEdge(b.position(id), k), 0, false
+			if 2*i == n || i == moved {
+				p = b.onEdge(p, k)
+			}
+			if 2*i == n || overSeam {
+				f = src
+			}
+			return p, f
 		}
 		base := int32(len(b.kinds))
 		b.stripFace[k] = base
@@ -708,17 +775,16 @@ func (b *beveller) run() error {
 				j = n - 1 - i
 			}
 			src := right
-			if 2*j+1 < n {
+			switch {
+			case 2*j+1 < n:
 				src = left
+			case 2*j+1 == n:
+				src = mid
 			}
 			vs, is := []int32{pv[i], pu[i], pu[i+1], pv[i+1]}, []int{i, i, i + 1, i + 1}
 			ps, fs := make([]vec3, 4), make([]int32, 4)
 			for c := range vs {
-				var side bool
-				ps[c], fs[c], side = at(vs[c], is[c])
-				if !side {
-					fs[c] = src
-				}
+				ps[c], fs[c] = at(vs[c], is[c], src)
 			}
 			stripEdge = b.edgeIndex[k]
 			emit(vs, src, BevelEdgeFace, ps, fs)
@@ -732,8 +798,9 @@ func (b *beveller) run() error {
 			v    int32
 			prof []int32
 		}{{u, pu}, {v, pv}} {
-			// A profile that ends on two edges that are not bevelled and lies in no face is shared with the bevel of an edge in line with this one.
-			if _, inFace := b.edgeSource[edgeKey(end.prof[0], end.prof[1])]; !inFace && !b.meet[end.prof[0]] && !b.meet[end.prof[n]] {
+			// A profile that ends on the only two edges of its vertex that are not bevelled is shared with the bevel of an edge in line with this one.
+			gs := b.about[end.v].groups
+			if len(gs) == 2 && len(gs[0].faces) == 2 && len(gs[1].faces) == 2 && !b.meet[end.prof[0]] && !b.meet[end.prof[n]] {
 				inline[end.v] = append(inline[end.v], inlineEnd{k, end.prof})
 			}
 		}
@@ -752,11 +819,11 @@ func (b *beveller) run() error {
 		if len(cs) == 0 {
 			continue
 		}
-		patch := b.patch
 		if b.opts.VertexSlides != nil {
-			patch = b.vertexPatch
-		}
-		if err := patch(int32(v), cs, emit); err != nil {
+			if err := b.vertexPatch(int32(v), cs, emit); err != nil {
+				return err
+			}
+		} else if err := b.closeVertex(int32(v), b.about[int32(v)], emit); err != nil {
 			return err
 		}
 	}
@@ -837,6 +904,11 @@ func (b *beveller) onEdge(p vec3, k [2]int32) vec3 {
 	return add3(o, scale3(e, max(0, min(l, dot3(sub3(p, o), e)/l))/l))
 }
 
+// sortedKeys are m's keys in order, for a loop that may return an error or keep one of several values, which must not hang on the order a map is walked in.
+func sortedKeys[V any](m map[[2]int32]V) [][2]int32 {
+	return slices.SortedFunc(maps.Keys(m), cmpKey)
+}
+
 func cmpKey(x, y [2]int32) int {
 	if x[0] != y[0] {
 		return int(x[0] - y[0])
@@ -844,66 +916,19 @@ func cmpKey(x, y [2]int32) int {
 	return int(x[1] - y[1])
 }
 
-func (b *beveller) hasAt(c int32) bool { _, ok := b.at[c]; return ok }
-
-// cornerPoint makes the vertex corner c at bevelled vertex v becomes, when one of the corner's edges is bevelled, and the vertex v slides to along the corner's edge that is not.
-func (b *beveller) cornerPoint(v, c int32) error {
-	p, n := b.vert(b.prev[c]), b.vert(b.next[c])
-	wi, bi := b.offset(b.prev[c], v)
-	wo, bo := b.offset(c, v)
-	if !bi && !bo {
-		return nil
-	}
-	o := b.pos[v]
-	a, d := sub3(b.pos[p], o), sub3(b.pos[n], o)
-	la, ld := len3(a), len3(d)
-	a, d = scale3(a, 1/la), scale3(d, 1/ld)
-	sin := len3(cross3(a, d))
-	if sin < 1e-9 {
-		return fmt.Errorf("bevel: the edges at vertex %d run in line", v)
-	}
-	switch {
-	case bi && bo:
-		s, t := wo/sin, wi/sin
-		// At a reflex corner the offsets meet behind the vertex, as Blender's do (an L's inner corner).
-		if b.fn == nil {
-			b.fn = faceNormals(b.m)
-		}
-		if dot3(cross3(a, d), b.fn[b.face[c]]) > 0 {
-			s, t = -s, -t
-		}
-		off := add3(scale3(a, s), scale3(d, t))
-		// Each offset reaches along the other edge as far as its side crosses it, or at an obtuse corner as far as the point where they meet lies along it.
-		b.reached(v, p, math.Min(s, dot3(off, a)))
-		b.reached(v, n, math.Min(t, dot3(off, d)))
-		id := b.add(add3(o, off), v)
-		b.meet[id] = true
-		b.at[c] = id
-	case bi:
-		id, err := b.slideTo(v, n, scale3(d, wi/sin))
-		if err != nil {
-			return err
-		}
-		b.at[c] = id
-	default:
-		id, err := b.slideTo(v, p, scale3(a, wo/sin))
-		if err != nil {
-			return err
-		}
-		b.at[c] = id
-	}
-	return nil
+// hasAt says whether face corner c has a point of its own, or a chain of them.
+func (b *beveller) hasAt(c int32) bool {
+	_, ok := b.at[c]
+	return ok || b.chains[c] != nil
 }
 
-// slideTo returns the vertex v slides to by offset along its edge to vertex to, made once for both faces that slide along it.
-//
-// Where the two faces would slide it by different widths, Blender moves the offsets along the bevelled edges by a rule not reproduced here, which is an error.
+// slideTo returns the vertex a vertex bevel slides v to by offset along its edge to vertex to, made once for both faces that slide along it.
 func (b *beveller) slideTo(v, to int32, offset vec3) (int32, error) {
 	p := add3(b.pos[v], offset)
 	k := [2]int32{v, to}
 	if id, ok := b.slide[k]; ok {
 		if len3(sub3(b.position(id), p)) > 1e-6*(1+len3(p)) {
-			return 0, fmt.Errorf("bevel: vertex %d joins bevelled edges whose widths slide it to different places along one edge, which is not evaluated", v)
+			return 0, fmt.Errorf("bevel: vertex %d slides to different places along one edge", v)
 		}
 		return id, nil
 	}
@@ -912,14 +937,15 @@ func (b *beveller) slideTo(v, to int32, offset vec3) (int32, error) {
 	return id, nil
 }
 
-// edgeEnd returns the profile across bevelled edge k at its end v, from the vertex in the edge's first face to the one in its second.
+// edgeEnd returns the profile across bevelled edge k at its end v, from the vertex in the edge's first face to the one in its second. Its corner is the vertex, or where three or more bevelled edges meet the place placeGroups puts it.
 func (b *beveller) edgeEnd(v int32, k [2]int32, from, to int32) ([]int32, error) {
-	mid := b.pos[v]
-	if b.meet[from] && b.meet[to] {
-		// Between two points where offsets meet, the profile's corner lies on the edge, level with the middle of its ends.
-		o := b.pos[k[0]]
-		d := norm3(sub3(b.pos[k[1]], o))
-		mid = add3(o, scale3(d, dot3(sub3(scale3(add3(b.position(from), b.position(to)), 0.5), o), d)))
+	other := k[0]
+	if other == v {
+		other = k[1]
+	}
+	mid, ok := b.mids[[2]int32{v, other}]
+	if !ok {
+		mid = b.pos[v]
 	}
 	return b.profile(from, to, v, mid)
 }
@@ -943,8 +969,14 @@ func (b *beveller) profile(x, y, src int32, mid vec3) ([]int32, error) {
 		A, B := b.position(key[0]), b.position(key[1])
 		C := sub3(add3(A, B), mid)
 		ids = []int32{key[0]}
-		for _, q := range superellipse(n, b.opts.Shape)[1:n] {
-			ids = append(ids, b.add(add3(C, add3(scale3(sub3(B, C), q[0]), scale3(sub3(A, C), q[1]))), src))
+		if flatProfile(A, B, mid) {
+			for _, p := range evenRun(A, B, n)[1:n] {
+				ids = append(ids, b.add(p, src))
+			}
+		} else {
+			for _, q := range superellipse(n, b.opts.Shape)[1:n] {
+				ids = append(ids, b.add(add3(C, add3(scale3(sub3(B, C), q[0]), scale3(sub3(A, C), q[1]))), src))
+			}
 		}
 		ids = append(ids, key[1])
 		b.profiles[key] = ids
@@ -954,127 +986,6 @@ func (b *beveller) profile(x, y, src int32, mid vec3) ([]int32, error) {
 		slices.Reverse(ids)
 	}
 	return ids, nil
-}
-
-// patch closes the corner of vertex v, whose corners are cs, where three bevelled edges meet.
-func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int, []vec3, []int32)) error {
-	if b.vmesh[v] != nil {
-		b.emitPatch(v, emit)
-		return nil
-	}
-	if mv := b.mitres[v]; mv != nil {
-		b.mitrePatch(v, mv, emit)
-		return nil
-	}
-	for _, c := range cs {
-		if !b.meet[b.at[c]] {
-			return nil
-		}
-	}
-	order, err := b.around(v, cs)
-	if err != nil {
-		return err
-	}
-	var ring []int32
-	var ends [][]int32
-	for i, c := range order {
-		d := order[(i+1)%len(order)]
-		e := edgeKey(v, b.vert(b.prev[c]))
-		prof, err := b.edgeEnd(v, e, b.at[c], b.at[d])
-		if err != nil {
-			return err
-		}
-		ends = append(ends, prof)
-		ring = append(ring, prof[:len(prof)-1]...)
-		b.patchEnds[v] = append(b.patchEnds[v], patchEnd{e, prof})
-	}
-	// The patch's own face, as Blender's evidently is, is the last face along the vertex's first edge, which also gives a patch's middle its point values, on the edge that face leaves the vertex by.
-	first := b.firstFace(v)
-	src := first
-	// A corner at an offset point takes its corner values from the face the point lies in.
-	meetFace := map[int32]int32{}
-	for _, c := range cs {
-		meetFace[b.at[c]] = b.face[c]
-	}
-	switch b.opts.Segments {
-	case 1:
-		vs := b.outward(cs, ring)
-		from := make([]int32, len(vs))
-		for i, id := range vs {
-			from[i] = meetFace[id]
-		}
-		emit(vs, src, BevelVertexFace, nil, from)
-		for i, id := range vs {
-			b.harden[len(b.harden)-len(vs)+i] = [2]int32{meetFace[id], -1}
-		}
-	case 2:
-		// A corner whose profiles share their centre, such as a box's, is a patch of a sphere about it.
-		var centre vec3
-		for i, prof := range ends {
-			c := sub3(add3(b.position(prof[0]), b.position(prof[2])), b.profileMid(v, order, i))
-			if i > 0 && len3(sub3(c, centre)) > 1e-6 {
-				return errors.New("bevel: a corner of two segments whose profiles do not share their centre is not evaluated")
-			}
-			centre = c
-		}
-		// Where its offsets differ, Blender moves the profiles' middles by a rule not reproduced here.
-		w0, _ := b.offset(cs[0], v)
-		for _, c := range cs {
-			wi, _ := b.offset(b.prev[c], v)
-			wo, _ := b.offset(c, v)
-			if math.Abs(wi-w0) > 1e-9*(1+w0) || math.Abs(wo-w0) > 1e-9*(1+w0) {
-				return errors.New("bevel: a corner of two segments whose offsets differ is not evaluated")
-			}
-		}
-		// Its middle is where the superellipsoid through the corner's offset points meets the diagonal between them: the sum of their offsets from the centre scaled by the number of them to the power -1/r, r the profile's exponent.
-		var sum vec3
-		for _, c := range order {
-			sum = add3(sum, sub3(b.position(b.at[c]), centre))
-		}
-		k := 1.0
-		if r := superExponent(b.opts.Shape); !math.IsInf(r, 1) {
-			k = math.Pow(float64(len(order)), -1/r)
-		}
-		x := b.add(add3(centre, scale3(sum, k)), v)
-		// The middle takes its point values, as Blender's evidently does, from the face that leaves the vertex by the edge of the middle index, on the edge that face comes to the vertex by.
-		edges := make([]int32, len(cs))
-		for i, c := range cs {
-			edges[i] = b.edgeIndex[edgeKey(v, b.vert(b.next[c]))]
-		}
-		slices.Sort(edges)
-		for _, c := range cs {
-			if b.edgeIndex[edgeKey(v, b.vert(b.next[c]))] == edges[1] {
-				b.vertFrom[x] = vertSource{face: b.face[c], at: b.onEdge(b.position(x), edgeKey(b.vert(b.prev[c]), v))}
-			}
-		}
-		// The middle of each profile is on its edge, and takes its values there.
-		midEdge := map[int32][2]int32{}
-		for i, prof := range ends {
-			midEdge[prof[1]] = edgeKey(v, b.vert(b.prev[order[i]]))
-		}
-		ring = b.outward(cs, ring)
-		for i, id := range ring {
-			if b.meet[id] {
-				// Each quad takes the attributes of the face its offset point lies in, its middle taking that face's values on the edge the face comes to the vertex by.
-				var in [2]int32
-				for _, c := range cs {
-					if b.at[c] == id {
-						src, in = b.face[c], edgeKey(v, b.vert(b.prev[c]))
-					}
-				}
-				p, q := ring[(i+len(ring)-1)%len(ring)], ring[(i+1)%len(ring)]
-				emit([]int32{p, id, q, x}, src, BevelVertexFace, []vec3{b.onEdge(b.position(p), midEdge[p]), b.position(id), b.onEdge(b.position(q), midEdge[q]), b.onEdge(b.position(x), in)}, nil)
-				// The middle of a profile takes the mean of the two faces of its bevel, and the patch's middle is weighed from its faces.
-				mean := func(id int32) [2]int32 { f := b.stripFace[midEdge[id]]; return [2]int32{f, f + 1} }
-				copy(b.harden[len(b.harden)-4:], [][2]int32{mean(p), {meetFace[id], -1}, mean(q), {-1, -1}})
-			} else {
-				b.mid[edgeKey(id, x)] = true
-			}
-		}
-	default:
-		return fmt.Errorf("bevel: a corner patch of %d segments is not evaluated", b.opts.Segments)
-	}
-	return nil
 }
 
 // around returns the corners cs of vertex v in order about it, each across the incoming edge of the one before.
@@ -1095,32 +1006,6 @@ func (b *beveller) around(v int32, cs []int32) ([]int32, error) {
 		order = append(order, nxt)
 	}
 	return order, nil
-}
-
-// profileMid is the corner of the i-th profile about vertex v, as edgeEnd places it.
-func (b *beveller) profileMid(v int32, order []int32, i int) vec3 {
-	c := order[i]
-	k := edgeKey(v, b.vert(b.prev[c]))
-	o := b.pos[k[0]]
-	dir := norm3(sub3(b.pos[k[1]], o))
-	return add3(o, scale3(dir, dot3(sub3(b.position(b.at[c]), o), dir)))
-}
-
-// outward returns ring wound the way the faces about the vertex of corners cs face.
-func (b *beveller) outward(cs []int32, ring []int32) []int32 {
-	var n, vn vec3
-	for i := range ring {
-		n = add3(n, cross3(b.position(ring[i]), b.position(ring[(i+1)%len(ring)])))
-	}
-	fn := faceNormals(b.m)
-	for _, c := range cs {
-		vn = add3(vn, fn[b.face[c]])
-	}
-	if dot3(n, vn) < 0 {
-		ring = slices.Clone(ring)
-		slices.Reverse(ring)
-	}
-	return ring
 }
 
 // superExponent is the exponent r of the superellipse |x|^r + |y|^r = 1 of profile shape s, whose middle is (sqrt(s), sqrt(s)): 2 for 0.5, 1 for 0.25 and infinite for 1. Blender bevels with the square profile from shape 0.95 up, as its float holds the shape (0.9499 still curves, 0.95 puts a profile's middle on the square corner).

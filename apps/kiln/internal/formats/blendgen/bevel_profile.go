@@ -3,6 +3,7 @@ package blendgen
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -477,8 +478,8 @@ func (b *beveller) orientProfiles() error {
 		keys = append(keys, k)
 	}
 	if b.opts.Segments > 1 {
-		for v, c := range count {
-			if c >= 3 {
+		for _, v := range slices.Sorted(maps.Keys(count)) {
+			if c := count[v]; c >= 3 {
 				return fmt.Errorf("bevel: the custom profile at vertex %d, where %d bevelled edges meet, of %d segments, is not evaluated", v, c, b.opts.Segments)
 			}
 		}

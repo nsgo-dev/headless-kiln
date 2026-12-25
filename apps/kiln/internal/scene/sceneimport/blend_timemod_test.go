@@ -171,7 +171,7 @@ func TestBlendAnimatedModifiersBake(t *testing.T) {
 	}
 }
 
-// TestBlendAnimatedModifierBase reads meshes whose Bevel width or segments the object's action keys to values other than the saved ones at frame 0, at frame 7 or both (testdata/gen/make_modbase_fixtures.py): the mesh each draws at rest is Blender's at frame 0, where its glTF exporter takes the scene, and with -pose current Blender's at frame 7, where the file was saved, within 1e-4. The width keeps the vertex count, so its mesh draws on its node with morph targets; the segments change it, so the mesh hangs as the child "Stepped posed", its box corners patched in three segments at frame 7. Apex's bevel cannot be evaluated at the frames whose three segments patch its four-edged apex, which only its frame children draw at rest, and that alone is reported.
+// TestBlendAnimatedModifierBase reads meshes whose Bevel width or segments the object's action keys to values other than the saved ones at frame 0, at frame 7 or both (testdata/gen/make_modbase_fixtures.py): the mesh each draws at rest is Blender's at frame 0, where its glTF exporter takes the scene, and with -pose current Blender's at frame 7, where the file was saved, within 1e-4. The width keeps the vertex count, so its mesh draws on its node with morph targets; the segments change it, so the mesh hangs as the child "Stepped posed", its box corners patched in three segments at frame 7. Apex's bevel cannot be evaluated at the frames whose four segments of the square profile patch its four-edged apex, which only its frame children draw at rest, and that alone is reported.
 func TestBlendAnimatedModifierBase(t *testing.T) {
 	data, err := os.ReadFile("testdata/modbase_b52.blend")
 	if err != nil {

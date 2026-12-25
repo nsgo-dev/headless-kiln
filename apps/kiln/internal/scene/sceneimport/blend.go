@@ -1410,6 +1410,13 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 		md.Warn = func(detail string) {
 			drop("texture_file", fmt.Sprintf("the %s modifier %q: %s", md.Kind, md.Name, detail))
 		}
+		md.Differs = func(detail string) {
+			kind := "modifier"
+			if md.Kind == "nodes" {
+				kind = "geometry_nodes"
+			}
+			drop(kind, fmt.Sprintf("the %s modifier %q: %s", md.Kind, md.Name, detail))
+		}
 		md.Evaluate = func(c *blend.Object) *blend.Mesh {
 			if c == o || c.Mesh == nil || bi.evaluating[c] {
 				return nil

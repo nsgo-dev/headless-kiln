@@ -1,4 +1,4 @@
-# Builds testdata/modbase_b52.blend, meshes whose modifier properties the object's action keys to values other than the saved ones at frame 0, at frame 7 or both, and modbase_b52.json, each mesh's vertices in its object's space as Blender evaluates them at frame 0, where Blender's glTF exporter takes the scene, and at frame 7, where the file is saved. Beveled is a cube whose Bevel width is keyed 0.05 at frame 0, 0.01 at frame 2 and 0.3 at frame 12, keeping its vertex count; Stepped is a cube whose Bevel segments are keyed 1 at frames 0 and 12 and 3 at frames 5 and 9, changing it. Apex is a square pyramid whose Bevel segments are keyed 2 at frames 0 and 12 and 3 at frames 5 and 9, a patch of its four-edged apex kiln does not evaluate, so the frames that have it must be reported.
+# Builds testdata/modbase_b52.blend, meshes whose modifier properties the object's action keys to values other than the saved ones at frame 0, at frame 7 or both, and modbase_b52.json, each mesh's vertices in its object's space as Blender evaluates them at frame 0, where Blender's glTF exporter takes the scene, and at frame 7, where the file is saved. Beveled is a cube whose Bevel width is keyed 0.05 at frame 0, 0.01 at frame 2 and 0.3 at frame 12, keeping its vertex count; Stepped is a cube whose Bevel segments are keyed 1 at frames 0 and 12 and 3 at frames 5 and 9, changing it. Apex is a square pyramid whose Bevel of the square profile has its segments keyed 3 at frames 0 and 12 and 4 at frames 5 and 9, an even number, with which kiln does not evaluate the patch of its four-edged apex, so the frames that have it must be reported.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_modbase_fixtures.py -- <testdata dir>
 import bpy
@@ -59,8 +59,8 @@ objects = [cube("Beveled", 0), cube("Stepped", 3), pyramid("Apex", 6)]
 keyed(objects[0], "width", [(0, 0.05), (2, 0.01), (12, 0.3)])
 md = keyed(objects[1], "segments", [(0, 1), (5, 3), (9, 3), (12, 1)])
 md.width = 0.1
-md = keyed(objects[2], "segments", [(0, 2), (5, 3), (9, 3), (12, 2)])
-md.width = 0.1
+md = keyed(objects[2], "segments", [(0, 3), (5, 4), (9, 4), (12, 3)])
+md.width, md.profile = 0.1, 1
 
 out = {}
 for f in (0, 7):

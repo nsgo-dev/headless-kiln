@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -33,13 +34,13 @@ type bevelGolden struct {
 	CN        [][][3]float64
 }
 
-// bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: edges of different widths meeting, or Absolute widths that differ at an edge's two ends, where Blender moves the offsets along them, Harden Normals where two bevels meet among smooth faces, and patches of a number of segments other than a power of two other than at a corner of three edges of equal widths, or whose offsets differ.
-var bevelReported = []string{"CubeWeights", "SkewAbsolute", "CubeHardenSmooth", "PyramidSeg3", "CubeVertices3", "LongPercent2"}
+// bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: Absolute widths that differ at an edge's two ends, where Blender moves the offsets along them, and Harden Normals where two bevels meet among smooth faces.
+var bevelReported = []string{"SkewAbsolute", "CubeHardenSmooth"}
 
-// bevelPatchValues are the objects with corner patches of the kinds bevel_vmesh.go builds, two or more segments other than the sphere patch of a box corner, inside which Blender interpolates corner values and point values by a rule not reproduced: kiln takes each corner's values from the face of its patch sector at its point, within 1e-2 of Blender's, so their positions, faces, face attributes, edges and normals are held to Blender's, and the UV maps and colours of the patches' corners, the UV maps of the other faces' corners on a patch's boundary and the point values of the vertices only patches use are not. The miter patches of two or more segments (bevel_miter.go) are such patches, and so is CubeTwoEdgesMiter1's patch of one segment, whose straight group's point off the unbevelled edge Blender gives a UV map from a place other than its own, by a rule not reproduced.
-var bevelPatchValues = []string{"CubeSeg3", "CubeSeg4", "CubeSeg5", "CubeSeg6", "CubeSeg7", "CubeSeg8", "CubeSeg3Shape30", "CubeSeg4Shape80", "CubeSeg5Shape25", "CubeSeg3Shape97", "CubeSeg4Shape100", "MovedSeg2", "MovedSeg3", "MovedSeg4", "MovedSeg5", "PrismSeg3", "PyramidSeg2", "PyramidSeg4", "CubeHarden3", "CubeMarkSeam4", "CubeVertices2", "CubeVertices4", "PyramidVertices4", "CubeTwoEdgesMiter1", "LMiterPatchArc2", "LMiterArcArc2", "LMiterArcSharp4", "LMiterPatchArc4", "CubeMiterInner2", "StarMiter2", "CubeTwoEdgesMiter4"}
+// bevelPatchValues are the objects with corner patches of a vertex bevel or a miter in two or more segments, inside which Blender interpolates corner values and point values by a rule not reproduced: kiln takes each corner's values from the face of its patch sector at its point and says that they may differ, so their positions, faces, face attributes, edges and normals are held to Blender's, and the UV maps and colours of the patches' corners, the UV maps of the other faces' corners on a patch's boundary and the point values of the vertices only patches use are not.
+var bevelPatchValues = []string{"CubeVertices2", "CubeVertices3", "CubeVertices4", "PyramidVertices4", "LMiterPatchArc2", "LMiterArcArc2", "LMiterArcSharp4", "LMiterPatchArc4", "CubeMiterInner2", "StarMiter2", "CubeTwoEdgesMiter4"}
 
-// TestBevelMatchesBlender holds the Bevel modifier to the meshes Blender evaluates: the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, and each of its faces one of kiln's through the same positions, wound the same way, with its material slot, shading, attributes and Harden Normals' normals, each vertex's and edge's attributes too; and the settings kiln does not evaluate errors.
+// TestBevelMatchesBlender holds the Bevel modifier to the meshes Blender evaluates: the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, and each of its faces one of kiln's through the same positions, wound the same way, with its material slot, shading, attributes and Harden Normals' normals, each vertex's and edge's attributes too, and a closed mesh staying closed; and the settings kiln does not evaluate errors.
 func TestBevelMatchesBlender(t *testing.T) {
 	f, err := os.Open("testdata/bevel_b52.json.gz")
 	if err != nil {
@@ -86,6 +87,9 @@ func TestBevelMatchesBlender(t *testing.T) {
 				t.Fatal(err)
 			}
 			m := res.Mesh
+			if closedMesh(o.Mesh) && !closedMesh(m) {
+				t.Error("the bevel opens a closed mesh")
+			}
 			odd := o.Modifiers[0].Value.Int("res")%2 == 1
 			var w bevelGolden
 			if err := json.Unmarshal(r, &w); err != nil {
@@ -96,12 +100,19 @@ func TestBevelMatchesBlender(t *testing.T) {
 			}
 			// Each of Blender's vertices must lie within 1e-4 of one of kiln's, and each of its faces run through kiln's of one face in the same order; a clamped bevel puts vertices on top of each other, so faces are matched by their corners' positions.
 			for _, p := range w.Positions {
-				if !slices.ContainsFunc(m.Positions, func(q [3]float32) bool { return dist3(f64(q), p) <= 1e-4 }) {
-					t.Fatalf("no vertex at %v", p)
+				nearest := math.Inf(1)
+				for _, q := range m.Positions {
+					nearest = min(nearest, dist3(f64(q), p))
+				}
+				if nearest > 1e-4 {
+					t.Fatalf("no vertex at %v, the nearest %v away", p, nearest)
 				}
 			}
 			used := make([]bool, m.Faces())
 			patchValues := slices.Contains(bevelPatchValues, o.Name)
+			if patchValues && len(res.Differs) == 0 {
+				t.Error("the bevel does not say that its values may differ from Blender's")
+			}
 			// outside counts, for each of Blender's vertices, its faces other than the patches whose values kiln leaves to its own rule.
 			outside := make([]int, len(w.Positions))
 			onPatch := make([]bool, len(m.Positions))
@@ -214,7 +225,7 @@ func bevelAttr(t *testing.T, m *blend.Mesh, name string) blend.Attribute {
 	return m.Attributes[i]
 }
 
-// bevelVertexAttrs holds each of Blender's vertices to one of kiln's at its position with the same float, boolean and group weight and an integer within one, since Blender rounds a value its float32 arithmetic puts near a half either way; vertices a clamped bevel puts on top of each other are told apart by their values.
+// bevelVertexAttrs holds each of Blender's vertices to one of kiln's at its position with the same float, boolean and group weight, a weight of 0 as good as none, and an integer within one, since Blender rounds a value its float32 arithmetic puts near a half either way; vertices a clamped bevel puts on top of each other are told apart by their values.
 func bevelVertexAttrs(t *testing.T, m *blend.Mesh, w bevelGolden, held func(int) bool) {
 	t.Helper()
 	pf, pi, pb := bevelAttr(t, m, "pf"), bevelAttr(t, m, "pi"), bevelAttr(t, m, "pb")
@@ -237,7 +248,7 @@ func bevelVertexAttrs(t *testing.T, m *blend.Mesh, w bevelGolden, held func(int)
 				continue
 			}
 			got = append(got, [4]float64{float64(pf.Values[v]), float64(pi.Values[v]), float64(pb.Values[v]), group(v)})
-			if math.Abs(float64(pf.Values[v])-w.PF[j]) <= 1e-4 && math.Abs(float64(pi.Values[v])-float64(w.PI[j])) <= 1 && (pb.Values[v] != 0) == w.PB[j] && math.Abs(group(v)-w.Group[j]) <= 1e-4 {
+			if math.Abs(float64(pf.Values[v])-w.PF[j]) <= 1e-4 && math.Abs(float64(pi.Values[v])-float64(w.PI[j])) <= 1 && (pb.Values[v] != 0) == w.PB[j] && (math.Abs(group(v)-w.Group[j]) <= 1e-4 || max(group(v), w.Group[j]) <= 1e-4 && min(group(v), w.Group[j]) == -1) {
 				ok = true
 				break
 			}
@@ -270,5 +281,61 @@ func bevelEdgeAttrs(t *testing.T, m *blend.Mesh, w bevelGolden) {
 		if !ok {
 			t.Errorf("no edge from %v to %v with float %v, seam %v and sharp %v; kiln's floats there: %v", a, b, w.EF[j], w.Seam[j], w.Sharp[j], got)
 		}
+	}
+}
+
+// TestBevelErrorOrder bevels meshes with several edges or vertices that each stop the bevel, twenty times each, and wants the first of them named every time, whatever order maps are walked in.
+func TestBevelErrorOrder(t *testing.T) {
+	cube := [][3]float32{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}}
+	sides := [][]int32{{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 1, 5, 4}, {1, 2, 6, 5}, {2, 3, 7, 6}, {3, 0, 4, 7}}
+	turned := slices.Clone(sides)
+	turned[1] = []int32{7, 6, 5, 4}
+	octahedron := [][3]float32{{0, 0, 1}, {1, 0, 0}, {0, 1, 0}, {-1, 0, 0}, {0, -1, 0}, {0, 0, -1}}
+	triangles := [][]int32{{0, 1, 2}, {0, 2, 3}, {0, 3, 4}, {0, 4, 1}, {5, 2, 1}, {5, 3, 2}, {5, 4, 3}, {5, 1, 4}}
+	const copies = 8
+	for _, tc := range []struct {
+		name  string
+		verts [][3]float32
+		faces [][]int32
+		// edges are the bevelled edges of each copy.
+		edges [][2]int32
+		opts  BevelOptions
+		side  [4]float64
+		want  string
+	}{
+		{"direction", cube, turned, [][2]int32{{4, 5}, {5, 6}, {6, 7}, {4, 7}}, BevelOptions{Segments: 1}, [4]float64{}, "edge [4 5] is not between two faces that agree"},
+		{"width", cube, sides, [][2]int32{{0, 1}, {4, 5}}, BevelOptions{Segments: 1}, [4]float64{0.05, 0.05, 0, 0.05}, "edge [0 1] has a width of no more than zero on one side"},
+		{"custom profile", cube, sides, [][2]int32{{0, 1}, {0, 3}, {0, 4}, {5, 6}, {6, 7}, {2, 6}}, BevelOptions{Segments: 2, Custom: &CurveProfile{}}, [4]float64{}, "the custom profile at vertex 0,"},
+		{"inner arc", octahedron, triangles, [][2]int32{{0, 1}, {0, 3}, {2, 5}}, BevelOptions{Segments: 1, MiterInner: BevelMiterArc, Spread: 0.02}, [4]float64{}, "an inner Arc miter at vertex 0 on the edge to vertex 2,"},
+		{"harden normals", cube, sides, [][2]int32{{0, 1}, {0, 4}}, BevelOptions{Segments: 1, HardenNormals: true}, [4]float64{}, "Harden Normals where two bevels meet at vertex 0 among"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := &blend.Mesh{FaceOffsets: []int32{0}}
+			opts := tc.opts
+			opts.Width, opts.Shape, opts.Material = 0.05, 0.5, -1
+			for i := range int32(copies) {
+				n := i * int32(len(tc.verts))
+				for _, p := range tc.verts {
+					m.Positions = append(m.Positions, [3]float32{p[0] + 3*float32(i), p[1], p[2]})
+				}
+				for _, f := range tc.faces {
+					for _, v := range f {
+						m.CornerVerts = append(m.CornerVerts, v+n)
+					}
+					m.FaceOffsets = append(m.FaceOffsets, int32(len(m.CornerVerts)))
+				}
+				for _, e := range tc.edges {
+					opts.Edges = append(opts.Edges, [2]int32{e[0] + n, e[1] + n})
+					if tc.side != [4]float64{} {
+						opts.Sides = append(opts.Sides, tc.side)
+					}
+				}
+			}
+			for range 20 {
+				if _, err := BevelMesh(m, opts); err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Fatalf("got the error %v, want %q", err, tc.want)
+				}
+			}
+		})
 	}
 }

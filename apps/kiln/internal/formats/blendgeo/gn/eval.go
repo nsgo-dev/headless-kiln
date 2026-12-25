@@ -63,6 +63,8 @@ type Env struct {
 	Open func(path string) ([]byte, error)
 	// Warn reports what a node reads as Blender does but without its data, such as an image file that cannot be read, which samples as zero, as blend.Modifier.Warn does; nil reports nothing.
 	Warn func(detail string)
+	// Differs reports values a node may give other than Blender's.
+	Differs func(detail string)
 	// sim holds the simulation zones' states and the modifier's bakes across the frames a modifier is evaluated at.
 	sim *simRun
 	// cache holds what nodes load once per evaluation of a modifier, such as decoded images.

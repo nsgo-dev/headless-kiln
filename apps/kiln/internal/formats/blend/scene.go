@@ -246,6 +246,8 @@ type Modifier struct {
 	Steady bool
 	// Warn, when the importer sets it, reports what the modifier reads as Blender does but without its data, such as an image file that cannot be read, which a texture samples as zero.
 	Warn func(detail string)
+	// Differs reports values of its result that may differ from Blender's.
+	Differs func(detail string)
 }
 
 // ForRender reports whether the modifier is evaluated as Blender renders it (Scene.Render), at its render levels, steps and resolutions.
