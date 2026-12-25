@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
 )
 
 // The Curve modifier's flag and the curve data flags it reads.
@@ -15,25 +16,32 @@ const (
 	curveNoDeformBound = 64
 )
 
-// CurveDeform is the Curve modifier, as Blender's evaluated meshes show it. In the curve object's space, each vertex's coordinate along the deform axis is a distance along the curve's first spline, from its start: the points of Blender's bevel list (the path a cyclic Bezier spline starts at its last control point) joined by straight lines. Bounds Clamp measures it from the mesh's lowest coordinate along the axis instead of from the origin; Stretch makes it a fraction of the path, the whole mesh along the axis with Bounds Clamp, one unit without. The other two coordinates are offsets in the frame of the bevel points, turned by spherical interpolation between them and scaled by their radius, linearly interpolated, when the curve's Radius option is on. A vertex past an open spline's end goes on along its last segment in its end frame; a cyclic spline wraps round. The vertex group weight blends each vertex between where it was and where the curve takes it.
+// CurveDeform is the Curve modifier, as Blender's evaluated meshes show it. In the curve object's space, each vertex's coordinate along the deform axis is a distance along the curve's first spline, its control points where the curve object's own modifiers move them (targetCurve), from its start: the points of Blender's bevel list (the path a cyclic Bezier spline starts at its last control point) joined by straight lines. Bounds Clamp measures it from the mesh's lowest coordinate along the axis instead of from the origin; Stretch makes it a fraction of the path, the whole mesh along the axis with Bounds Clamp, one unit without. The other two coordinates are offsets in the frame of the bevel points, turned by spherical interpolation between them and scaled by their radius, linearly interpolated, when the curve's Radius option is on. A vertex past an open spline's end goes on along its last segment in its end frame; a cyclic spline wraps round. The vertex group weight blends each vertex between where it was and where the curve takes it.
 func CurveDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	cob := md.Objects["object"]
 	if cob == nil {
 		return m, nil
 	}
-	cu := cob.Curve()
+	cu, err := targetCurve(cob, md)
+	if err != nil {
+		return nil, err
+	}
 	if cu == nil {
 		return m, nil
 	}
-	// Blender frames the path of a 2D curve as it does a 3D one's, its ends along the spline's own tangents, but without its points' tilts.
+	// Blender frames the path of a 2D curve as it does a 3D one's whose twist is Z-Up, its ends along the spline's own tangents, but without its points' tilts, and follows a closed one the way round it turns it.
+	reversed := false
 	if !cu.ThreeD {
+		if ps := cu.Paths(); len(ps) > 0 {
+			reversed = ps[0].Reversed()
+		}
 		for i := range cu.Splines {
 			for j := range cu.Splines[i].Points {
 				cu.Splines[i].Points[j].Tilt = 0
 			}
 		}
-		cu.ThreeD = true
+		cu.ThreeD, cu.Twist = true, blendcurve.ZUp
 	}
 	paths := cu.Paths()
 	if len(paths) == 0 || len(paths[0].Points) < 2 {
@@ -41,6 +49,12 @@ func CurveDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh
 	}
 	path := newCurvePath(paths[0].Cyclic, len(paths[0].Points), func(i int) curvePathPoint {
 		pt := paths[0].Points[i]
+		if reversed {
+			pt = paths[0].Points[len(paths[0].Points)-1-i]
+			for k := range 3 {
+				pt.Dir[k], pt.Side[k] = -pt.Dir[k], -pt.Side[k]
+			}
+		}
 		return curvePathPoint{pos: pt.Pos, radius: pt.Radius, frame: quatFromAxes(unit(pt.Dir), unit(pt.Side), unit(pt.Normal))}
 	})
 	cuFlag := cob.Value.Get("data").Int("flag")

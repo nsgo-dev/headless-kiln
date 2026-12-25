@@ -10,20 +10,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendmod"
 )
 
-// evalPoints runs modifier md on the control points m of the curve object on, with the objects it reads where they stand, at scene at's frame.
+// evalPoints is blendmod.EvalPoints at scene at's frame.
 func evalPoints(on *blend.Object, m *blend.Mesh, md blend.Modifier, at *blend.Scene) (*blend.Mesh, error) {
-	f := blendmod.Modifiers[md.Kind]
-	if md.Kind == "armature" {
-		f = blendmod.ArmaturePoints
-	}
-	if f == nil {
-		return nil, fmt.Errorf("the %s modifier is not evaluated", md.Kind)
-	}
 	md.Scene = at
-	return f(on, m, md)
+	return blendmod.EvalPoints(on, m, md)
 }
 
-// pointReads calls visit with every object the modifiers mods read, a lattice's own modifiers' included, and the bones of it they read, in the order of the modifiers and of their fields' names: where objects depend on each other, what the solver makes of them depends on which it solves first.
+// pointReads calls visit with every object the modifiers mods read, a lattice's own modifiers' included and those moving the points of a curve they follow, and the bones of it they read, in the order of the modifiers and of their fields' names: where objects depend on each other, what the solver makes of them depends on which it solves first.
 func pointReads(mods []blend.Modifier, visit func(o *blend.Object, bones []string)) {
 	seen := map[*blend.Object]bool{}
 	var walk func(mods []blend.Modifier)
@@ -54,9 +47,17 @@ func pointReads(mods []blend.Modifier, visit func(o *blend.Object, bones []strin
 					bones = []string{md.Value.String("bone_to")}
 				}
 				visit(o, bones)
-				if o.Type == "lattice" && !seen[o] {
+				if seen[o] {
+					continue
+				}
+				switch {
+				case o.Type == "lattice":
 					seen[o] = true
 					walk(o.Modifiers)
+				case md.Kind == "curve":
+					seen[o] = true
+					points, _ := o.PointModifiers()
+					walk(points)
 				}
 			}
 		}
@@ -184,7 +185,7 @@ func (s *Stacks) pointWarnings(o *blend.Object) {
 				continue
 			}
 			switch md.Kind {
-			case "shrinkwrap", "meshdeform", "curve":
+			case "shrinkwrap", "meshdeform":
 				if slices.ContainsFunc(t.Modifiers, func(m blend.Modifier) bool { return m.Viewport }) {
 					warn(md, fmt.Sprintf("reads %s before its modifiers in the path that constraints and children follow", t.Name))
 				}

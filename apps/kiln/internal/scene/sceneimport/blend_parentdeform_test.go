@@ -119,3 +119,76 @@ func TestBlendParentDeform(t *testing.T) {
 		t.Error("no clip keys Rider's node")
 	}
 }
+
+// TestBlendFollowsMovedCurves holds the meshes of testdata/gen/make_curvefollow_fixtures.py, which follow, are as long as or are made with a curve or lattice whose own modifiers move its points, to Blender's within 1e-4 of a unit, at three frames and as posed at the saved one, and checks that every one but array_only's, whose curve's points stay where they are, is baked over the frames.
+func TestBlendFollowsMovedCurves(t *testing.T) {
+	data, err := os.ReadFile("testdata/curvefollow_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS("testdata"), ".", BlendOptions{Pose: PoseCurrent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		if d.Kind == "modifier" || d.Kind == "animation" || d.Kind == "driver" || d.Kind == "simulation" || d.Kind == "geometry_nodes" {
+			t.Errorf("dropped %+v", d)
+		}
+	}
+	raw, err := os.ReadFile("testdata/curvefollow_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden struct {
+		Frames map[string]map[string][][3]float64 `json:"frames"`
+	}
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, o := range bi.sc.Objects {
+		if golden.Frames["5"][o.Name] == nil {
+			continue
+		}
+		seen++
+		check := func(what string, m *blend.Mesh, want [][3]float64) {
+			t.Helper()
+			if len(m.Positions) != len(want) {
+				t.Errorf("%s %s: %d vertices, Blender %d", o.Name, what, len(m.Positions), len(want))
+				return
+			}
+			for i, p := range m.Positions {
+				from := func(w [3]float64) float64 {
+					return max(math.Abs(float64(p[0])-w[0]), math.Abs(float64(p[1])-w[1]), math.Abs(float64(p[2])-w[2]))
+				}
+				off := from(want[i])
+				if o.Type == "text" {
+					// A text's vertices come in another order than Blender's.
+					for _, w := range want {
+						off = min(off, from(w))
+					}
+				}
+				if off > 1e-4 {
+					t.Errorf("%s %s: vertex %d is %.5f from Blender's: %.5f, want %.5f", o.Name, what, i, off, p, want[i])
+					return
+				}
+			}
+		}
+		names, placed := bi.timeVarying(o)
+		for _, f := range slices.Sorted(maps.Keys(golden.Frames)) {
+			frame, err := strconv.Atoi(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check("at frame "+f, bi.meshAt(o, placed, float64(frame)), golden.Frames[f][o.Name])
+		}
+		check("posed", bi.posedMesh(o, reportNothing), golden.Frames[strconv.Itoa(int(bi.sc.Frame))][o.Name])
+		baked := bi.framed[o] || slices.ContainsFunc(bi.sims, func(s simAnim) bool { return s.o == o })
+		if still := o.Name == "array_only"; baked == still {
+			t.Errorf("%s: baked over the frames is %v (%q vary)", o.Name, baked, names)
+		}
+	}
+	if seen != len(golden.Frames["5"]) {
+		t.Errorf("%d of the fixture's %d objects checked", seen, len(golden.Frames["5"]))
+	}
+}
