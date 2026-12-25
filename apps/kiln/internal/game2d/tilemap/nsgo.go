@@ -45,7 +45,7 @@ func (m *Map) NSGoTileset(image string, sheet image.Image, oneWay bool) ([]byte,
 		return nil, fmt.Errorf("tilemap: %w", err)
 	}
 	if m.Grid.Orientation == Staggered {
-		// NSGo Game's autotiler matches the cells beside a cell in the grid's own rows and columns (ComputeMask4 and ComputeMask8, pkg/tilemap/autotile.go:59 and :82), which on a staggered map are not the diamonds across the tile's sides that kiln matches, so a staggered map's tileset carries no terrain rather than one that repaints the map wrong.
+		// NSGo Game's autotiler matches the cells beside a cell in the grid's own rows and columns (ComputeMask4 and ComputeMask8, pkg/tilemap/autotile.go:59 and :82), which on a staggered map are not the diamonds across the tile's sides that kiln matches, so a staggered map's tileset carries no terrain rather than one that repaints the map wrong (https://github.com/nsgo-dev/nsgo-game/issues/5126).
 		doc.Terrains = nil
 		tiles := doc.Tiles[:0]
 		for _, t := range doc.Tiles {
