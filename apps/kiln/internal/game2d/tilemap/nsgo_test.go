@@ -67,48 +67,50 @@ func nsgoGameMap(t *testing.T, m *Map, sheet image.Image, oneWay bool) (*gametil
 	return gm, doc
 }
 
-// TestNSGoTilesetAutotile paints the terrain mask of a kiln map with one tile of the NSGo Game tileset's terrain, runs NSGo Game's ApplyAutotile over it and gets back every tile kiln's autotiler chose, for the blob and wang-edge sets. The plan's border is wall, since kiln carries terrain on past the map's edge and ApplyAutotile does not.
+// TestNSGoTilesetAutotile paints the terrain mask of each tile layer of a kiln map with one tile of the NSGo Game tileset's terrain, runs NSGo Game's ApplyAutotile over it and gets back every tile kiln's autotiler chose, for the blob and wang-edge sets. The ground runs to the map's edge on every side, so the edge cells check that the terrain's edge mode extend carries it past the edge as kiln does.
 func TestNSGoTilesetAutotile(t *testing.T) {
 	p := gridPlan(t,
-		"############",
-		"#....##...##",
-		"#.##.#..#..#",
-		"#.#....###.#",
-		"#...##.#...#",
+		"..##########",
+		"#....##...#.",
+		"#.##.#..#...",
+		"..#....###.#",
+		"#...##.#....",
 		"##.#...#.#.#",
-		"#....#.....#",
-		"############",
+		"#....#......",
+		"##.####.####",
 	)
 	for _, l := range []tileset.Layout{tileset.Blob, tileset.WangEdge} {
 		ts := fullTileset(l)
-		m := build(t, ts, p, Options{})
+		m := build(t, ts, p, Options{Layers: []string{Ground, Walls}})
 		gm, doc := nsgoGameMap(t, m, erodedSheet(ts, 3), false)
-		if len(doc.Terrains) != 1 || doc.Terrains[0].Mode != tileset.NSGoMode(l) {
+		if len(doc.Terrains) != 1 || doc.Terrains[0].Mode != tileset.NSGoMode(l) || doc.Terrains[0].Edge != tileset.NSGoEdge {
 			t.Fatalf("%s: terrains %+v", l, doc.Terrains)
 		}
 		terrain := gm.Terrain("ground")
 		if terrain == nil {
 			t.Fatalf("%s: no terrain", l)
 		}
-		painted := 0
-		for i, c := range m.Layers[0].Cells {
-			if !c.Empty() {
-				gm.Layers[0].Data[i] = terrain.Autotile.Default
-				painted++
+		for li, layer := range m.Layers {
+			painted := 0
+			for i, c := range layer.Cells {
+				if !c.Empty() {
+					gm.Layers[li].Data[i] = terrain.Autotile.Default
+					painted++
+				}
+			}
+			if painted == 0 {
+				t.Fatalf("%s %s: nothing painted", l, layer.Name)
+			}
+			if !gm.ApplyTerrain(li, "ground") {
+				t.Fatal("ApplyTerrain found no terrain")
+			}
+			for i, c := range layer.Cells {
+				if got := gm.Layers[li].Data[i]; got != c.GID() {
+					t.Errorf("%s %s: cell (%d, %d) is %d, kiln chose %d", l, layer.Name, i%m.Width, i/m.Width, got, c.GID())
+				}
 			}
 		}
-		if painted == 0 {
-			t.Fatal("nothing painted")
-		}
-		if !gm.ApplyTerrain(0, "ground") {
-			t.Fatal("ApplyTerrain found no terrain")
-		}
-		for i, c := range m.Layers[0].Cells {
-			if got := gm.Layers[0].Data[i]; got != c.GID() {
-				t.Errorf("%s: cell (%d, %d) is %d, kiln chose %d", l, i%m.Width, i/m.Width, got, c.GID())
-			}
-		}
-		// A top-down map of ground alone walks on its tiles' shapes, made of the terrain the surface names.
+		// A top-down map walks on every island of its tiles' shapes, made of the terrain the surface names, though it has a walls layer, since a game bakes the ground layer alone.
 		nav := 0
 		for _, td := range doc.Tiles {
 			if _, ok := td.Navigation[tileset.NSGoNavigationLayer]; ok {
@@ -121,6 +123,11 @@ func TestNSGoTilesetAutotile(t *testing.T) {
 		if v, ok := gm.TileDataString(terrain.Autotile.Default, tileset.NSGoSurfaceData); !ok || v != "ground" {
 			t.Errorf("%s: surface = %v, %v", l, v, ok)
 		}
+	}
+	// A wang-corner map keeps its terrain on the tiles' corners, which NSGo Game's corner mode derives from the cells around them, so its tileset carries none.
+	m := build(t, fullTileset(tileset.WangCorner), p, Options{})
+	if _, doc := nsgoGameMap(t, m, erodedSheet(m.Tileset, 0), false); len(doc.Terrains) != 0 || slices.ContainsFunc(doc.Tiles, func(td gametilemap.TileDoc) bool { return td.Terrain != "" }) {
+		t.Errorf("wang-corner: terrains %+v", doc.Terrains)
 	}
 }
 
@@ -161,7 +168,7 @@ func TestNSGoTilesetPhysics(t *testing.T) {
 	}
 }
 
-// TestNSGoSceneLights writes a map with walls and a light marker as an NSGo Game scene, validates its components with NSGo Game's own registry and builds its 2D lighting: the occluder2d of shape tilemap casts the walls tiles' shapes, and the light marker is a light2d.
+// TestNSGoSceneLights writes a map with walls and a light marker as an NSGo Game scene, validates its components with NSGo Game's own registry and builds its 2D lighting: the occluder2d of shape tilemap casts the walls tiles' shapes on the collision layer, which the tiles hold once, with no default shapes, and the light marker is a light2d.
 func TestNSGoSceneLights(t *testing.T) {
 	dir := t.TempDir()
 	ts := fullTileset(tileset.Blob)
@@ -217,7 +224,10 @@ func TestNSGoSceneLights(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := len(tileshape.New(gm, tileshape.Options{LayerNames: []string{Walls}}).Occluders())
+	if n := len(tileshape.New(gm, tileshape.Options{LayerNames: []string{Walls}}).Occluders()); n != 0 {
+		t.Fatalf("the default collision layer casts %d occluders", n)
+	}
+	want := len(tileshape.New(gm, tileshape.Options{LayerNames: []string{Walls}, PhysicsLayer: tileset.NSGoPhysicsLayer}).Occluders())
 	if ls == nil || len(ls.Lights) != 1 || want == 0 || len(ls.Occluders) != want {
 		t.Fatalf("lights2d: %+v, want 1 light and %d occluders", ls, want)
 	}

@@ -28,29 +28,28 @@ const (
 	nsgoOrientedSceneVersion = 4
 )
 
-// NSGoTileset writes the tileset as a version 2 NSGo Game YAML tileset (*.tileset.yaml) cutting its tiles from the sheet at image, the sheet's path from the project root, with what tileset.NSGoTileset gives it: collision polygons traced from sheet's alpha on a physics layer and as the tiles' default shapes, ledges one-way with oneWay, a terrain ApplyAutotile places the tiles of as Build does (except on a staggered map, whose neighbours NSGo Game's autotiler does not match), and the surface custom data. A top-down (square) tileset's tiles also get navigation polygons unless the map has a walls layer: NSGo Game's navbake.FromTilemapLayers reads every tile layer (pkg/pathfind/navbake/tilemap.go:57 in NSGo Game v0.7.0), and the walls layer places the same tiles on the solid cells.
+// NSGoTileset writes the tileset as a version 2 NSGo Game YAML tileset (*.tileset.yaml) cutting its tiles from the sheet at image, the sheet's path from the project root, with what tileset.NSGoTileset gives it: collision polygons traced from sheet's alpha on a physics layer, ledges one-way with oneWay, a terrain ApplyAutotile places the tiles of as Build does, edge cells included (blob and wang-edge tilesets on any map but a staggered one), and the surface custom data. A top-down (square) tileset's tiles also get every island as navigation polygons; on a map with a walls layer, which places the same tiles on the solid cells, a game bakes them from the ground layer alone with navbake.TilemapLayersOptions{MapLayers: []string{"ground"}}.
 func (m *Map) NSGoTileset(image string, sheet image.Image, oneWay bool) ([]byte, error) {
 	ts := m.Tileset
 	shapes, err := tileset.TraceShapes(sheet, ts.TileWidth, ts.TileHeight, ts.Columns, ts.TileCount)
 	if err != nil {
 		return nil, fmt.Errorf("tilemap: %w", err)
 	}
-	walls := slices.ContainsFunc(m.Layers, func(l TileLayer) bool { return l.Name == Walls })
 	doc, err := tileset.NSGoTileset(tileset.NSGoSpec{
 		Name: ts.Name, Layout: ts.Layout, Image: image,
 		TileWidth: ts.TileWidth, TileHeight: ts.TileHeight, Columns: ts.Columns, Masks: ts.Masks,
-		Shapes: shapes, TopDown: ts.Shape == Square && !walls, OneWay: oneWay,
+		Shapes: shapes, TopDown: ts.Shape == Square, OneWay: oneWay,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("tilemap: %w", err)
 	}
-	if m.Grid.Orientation == Staggered {
-		// NSGo Game's autotiler matches the cells beside a cell in the grid's own rows and columns (ComputeMask4 and ComputeMask8, pkg/tilemap/autotile.go:59 and :82), which on a staggered map are not the diamonds across the tile's sides that kiln matches, so a staggered map's tileset carries no terrain rather than one that repaints the map wrong (https://github.com/nsgo-dev/nsgo-game/issues/5126).
+	// NSGo Game's autotiler matches the cells beside a cell in the grid's own rows and columns (ComputeMask4 and ComputeMask8, pkg/tilemap/autotile.go:59 and :82), which on a staggered map are not the diamonds across the tile's sides that kiln matches (https://github.com/nsgo-dev/nsgo-game/issues/5126). Its corner mode puts a corner inside the terrain when the four cells around it all hold terrain tiles (ComputeMaskCorner, pkg/tilemap/autotile.go:122), while a wang-corner map holds its terrain on the corners themselves and gives a tile every cell with any corner inside, so a solid run one plan cell thick, whose four cells around each corner all hold tiles, would be repainted as open terrain. Either map's tileset carries no terrain rather than one that repaints the map wrong.
+	if m.Grid.Orientation == Staggered || ts.Layout == tileset.WangCorner {
 		doc.Terrains = nil
 		tiles := doc.Tiles[:0]
 		for _, t := range doc.Tiles {
 			t.Terrain, t.Neighbors = "", nil
-			if len(t.Shapes) > 0 || t.Name != "" || t.Weight != nil || len(t.Animation) > 0 {
+			if len(t.Physics) > 0 || t.Name != "" || t.Weight != nil || len(t.Animation) > 0 {
 				tiles = append(tiles, t)
 			}
 		}
@@ -136,9 +135,9 @@ func (m *Map) NSGo(name, tilesetFile string, chunks *sceneformat.TilemapChunksDo
 	}
 	ml := sceneformat.LayerDoc{Name: "map", Space: sceneformat.SpaceWorld, Tilemap: grid}
 	if slices.ContainsFunc(m.Layers, func(l TileLayer) bool { return l.Name == Walls }) {
-		// The walls cast shadows through the tiles' default collision shapes, which an occluder2d of shape tilemap reads. NSGo Game can now name the occluder physics layer that casts shadows (Occluder2D.PhysicsLayer, pkg/sceneformat/lights2d.go:667); moving to it is pending with the rest of the version 2 tileset migration (https://github.com/nsgo-dev/nsgo-game/issues/4177).
+		// The walls cast shadows from the tiles' shapes on the tileset's collision layer.
 		ml.Objects = []sceneformat.ObjectDoc{{ID: "occluder", Components: map[string]any{
-			sceneformat.Occluder2DComponentName: map[string]any{"version": sceneformat.Lights2DComponentVersion, "shape": "tilemap", "layer": "map", "tileLayers": []string{Walls}},
+			sceneformat.Occluder2DComponentName: map[string]any{"version": sceneformat.Lights2DComponentVersion, "shape": "tilemap", "layer": "map", "tileLayers": []string{Walls}, "physicsLayer": tileset.NSGoPhysicsLayer},
 		}}}
 	}
 	layers := []sceneformat.LayerDoc{ml}
