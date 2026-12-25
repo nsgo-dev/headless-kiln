@@ -1,4 +1,4 @@
-This package is a Go port of the scalar encoders in meshoptimizer (https://github.com/zeux/meshoptimizer, master at 67a14bf4845963b35b67f857234ab3baf62260d9): src/vertexcodec.cpp, src/indexcodec.cpp and src/vertexfilter.cpp, and meshlet.go follows the meshlet building and bounds of src/clusterizer.cpp. The code was modified: rewritten in Go, writing into growing slices instead of caller-sized buffers, with explicit float32 rounding of every product in the filters. meshoptimizer is distributed under the following license.
+meshlet.go in this package follows the meshlet building and bounds of src/clusterizer.cpp in meshoptimizer (https://github.com/zeux/meshoptimizer, master at 67a14bf4845963b35b67f857234ab3baf62260d9), rewritten in Go. meshoptimizer is distributed under the following license.
 
 MIT License
 

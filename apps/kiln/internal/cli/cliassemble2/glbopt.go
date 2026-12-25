@@ -64,7 +64,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&maxDrawCalls, "max-draw-calls", 0, "fail if optimized draw calls exceed `n` (0 disables)")
 	fs.Float64Var(&maxKB, "max-kb", 0, "fail if optimized GLB size exceeds `f` KB (0 disables)")
 	fs.IntVar(&maxJoints, "max-joints", 0, "split skinned meshes so each skin, and so each draw's joint palette, has at most `n` joints, one node per palette on the shared skeleton (0 disables)")
-	fs.BoolVar(&meshoptEXT, "meshopt", false, "compress the output's geometry, skin and animation buffers with EXT_meshopt_compression after every other pass, exactly for float data, which the file then lists as required, so its readers must decode it")
+	fs.BoolVar(&meshoptEXT, "meshopt", false, "compress the output's geometry, skin and animation buffers with EXT_meshopt_compression after every other pass, exactly for float data, except a buffer it would not shrink; the file lists the extension as required, so its readers must decode it, unless it has no compressed buffer")
 	fs.BoolVar(&meshoptKHR, "meshopt-khr", false, "as -meshopt with KHR_meshopt_compression, its ratified successor, whose newer attribute codec compresses more but which fewer readers support")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.BoolVar(&texturesOnly, "textures-only", false, "rewrite only the textures of a .glb input as the texture flags ask, keeping the rest of the file as it is and skipping every geometry pass; -max-kb, -meshopt and -meshopt-khr still apply")
@@ -136,7 +136,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			if err != nil {
 				return fmt.Errorf("glbopt: %w", err)
 			}
-			if outBytes, err = glboptMeshopt(outBytes, meshoptEXT, meshoptKHR, &doc); err != nil {
+			if outBytes, err = glboptMeshopt(outBytes, meshoptEXT, meshoptKHR, out, &doc); err != nil {
 				return err
 			}
 			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
@@ -230,7 +230,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		if outBytes, err = climesh.ApplyTextureOptions(outBytes, texOpts, &doc.Textures); err != nil {
 			return fmt.Errorf("glbopt: %w", err)
 		}
-		if outBytes, err = glboptMeshopt(outBytes, meshoptEXT, meshoptKHR, &doc); err != nil {
+		if outBytes, err = glboptMeshopt(outBytes, meshoptEXT, meshoptKHR, out, &doc); err != nil {
 			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
@@ -266,8 +266,8 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// glboptMeshopt compresses glb with -meshopt or -meshopt-khr when either is set, recording what it did in doc.
-func glboptMeshopt(glb []byte, ext, khr bool, doc *climesh.GlboptResult) ([]byte, error) {
+// glboptMeshopt compresses glb, to be written to file, with -meshopt or -meshopt-khr when either is set, recording what it did in doc.
+func glboptMeshopt(glb []byte, ext, khr bool, file string, doc *climesh.GlboptResult) ([]byte, error) {
 	if !ext && !khr {
 		return glb, nil
 	}
@@ -276,6 +276,7 @@ func glboptMeshopt(glb []byte, ext, khr bool, doc *climesh.GlboptResult) ([]byte
 		return nil, fmt.Errorf("glbopt: %w", err)
 	}
 	doc.Meshopt = &mrep
+	doc.Diagnostics = append(doc.Diagnostics, climesh.MeshoptUnused(file, mrep)...)
 	return out, nil
 }
 

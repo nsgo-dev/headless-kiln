@@ -100,7 +100,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
 	fs.BoolVar(&quantize, "quantize", false, "store a .glb's vertex data as KHR_mesh_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16, and morph target deltas within [-1, 1] int16 positions and int8 normals and tangents")
 	fs.BoolVar(&quantAnim, "quantize-anim", false, "store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float")
-	fs.BoolVar(&meshoptEXT, "meshopt", false, "compress a .glb's geometry, skin and animation buffers with EXT_meshopt_compression after every other pass, which the file then lists as required: float data exactly, -quantize normals and tangents with its octahedral filter and -quantize-anim rotations with its quaternion filter")
+	fs.BoolVar(&meshoptEXT, "meshopt", false, "compress a .glb's geometry, skin and animation buffers with EXT_meshopt_compression after every other pass, except a buffer it would not shrink: float data exactly, -quantize normals and tangents with its octahedral filter and -quantize-anim rotations with its quaternion filter; the file lists the extension as required unless it has no compressed buffer")
 	fs.BoolVar(&meshoptKHR, "meshopt-khr", false, "as -meshopt with KHR_meshopt_compression, its ratified successor, whose newer attribute codec compresses more and whose color filter takes -quantize colours, but which fewer readers support")
 	fs.StringVar(&eventsFor, "events-sidecar", "", "also write the clips' events beside a .glb or .fbx for an engine's importer, as clip events -engine does: `unity` (<stem>.events.unity.yaml), unreal (<stem>.events.unreal.json and .py) or godot (<stem>.events.tres)")
 	fs.StringVar(&eventsRM, "events-curves", "", "-events-sidecar: comma-separated rootmotion -curve `files` whose velocity, speed and yaw-rate curves go with their clips as float curves")
@@ -633,6 +633,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 					return fmt.Errorf("export: %w", err)
 				}
 				doc.Meshopt = &mrep
+				doc.Diagnostics = append(doc.Diagnostics, climesh.MeshoptUnused(out, mrep)...)
 			}
 			for _, a := range anims {
 				doc.AnimationNames = append(doc.AnimationNames, a.Name)

@@ -2,10 +2,12 @@ package clitests5
 
 import (
 	"bytes"
+	"encoding/binary"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
@@ -13,6 +15,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -189,9 +193,10 @@ func TestGLBOptMeshopt(t *testing.T) {
 func TestExportMeshoptFilters(t *testing.T) {
 	dir := t.TempDir()
 	scenePath := clitest4.WriteSkinnedPBRScene(t, dir)
+	// The clip is long enough for compressing its rotation keys to save more than the extension's JSON takes.
 	files := map[string]string{
-		"bend.cutscene.yaml":  "version: 2\nkind: timeline\nscene: skinned.scene.yaml\nlength: 1s\ntracks:\n  - id: bend\n    kind: animation\n    target: j_tip\n    clips:\n      - {start: 0s, duration: 1s, animation: bend.animation.yaml}\n",
-		"bend.animation.yaml": "type: animation\nversion: 1\nlength: 1\ntracks:\n  - property: rotZ\n    keys: [{time: 0, value: 0}, {time: 1, value: 0.8}]\n",
+		"bend.cutscene.yaml":  "version: 2\nkind: timeline\nscene: skinned.scene.yaml\nlength: 8s\ntracks:\n  - id: bend\n    kind: animation\n    target: j_tip\n    clips:\n      - {start: 0s, duration: 8s, animation: bend.animation.yaml}\n",
+		"bend.animation.yaml": "type: animation\nversion: 1\nlength: 8\ntracks:\n  - property: rotZ\n    keys: [{time: 0, value: 0}, {time: 3, value: 0.8}, {time: 5, value: -0.4}, {time: 8, value: 0.6}]\n",
 	}
 	for name, body := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
@@ -227,5 +232,59 @@ func TestExportMeshoptFilters(t *testing.T) {
 
 	if code, _, _ := clitest1.RunCapture(t, "export", scenePath, "-meshopt", "-o", filepath.Join(dir, "out.fbx")); code != clicore.ExitUsage {
 		t.Fatalf("export -meshopt to .fbx: exit %d, want usage", code)
+	}
+}
+
+// TestMeshoptUnused checks that kiln glbopt and kiln export leave the extension out of a model too small to gain from it, and say so in both text and -json output.
+func TestMeshoptUnused(t *testing.T) {
+	dir := t.TempDir()
+	scenePath, model := filepath.Join(dir, "tri.scene.yaml"), filepath.Join(dir, "tri.glb")
+	var pos []byte
+	for _, v := range []float32{0, 0, 0, 1, 0, 0, 0, 1, 0} {
+		pos = binary.LittleEndian.AppendUint32(pos, math.Float32bits(v))
+	}
+	js := `{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"name":"tri","mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}],"bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36}]}`
+	if err := os.WriteFile(model, scenecore1.PackGLB([]byte(js), pos), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(scenePath, []byte("version: 4\nname: Tri\nlayers:\n  - name: main\n    objects:\n      - id: tri\n        model: tri.glb\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][]string{{"glbopt", model}, {"export", scenePath}} {
+		plain := filepath.Join(dir, c[0]+".glb")
+		if code, _, stderr := clitest1.RunCapture(t, append(slices.Clone(c), "-o", plain)...); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d\n%s", c, code, stderr)
+		}
+		want, err := os.ReadFile(plain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, flag := range []string{"-meshopt", "-meshopt-khr"} {
+			out := filepath.Join(dir, c[0]+flag+".glb")
+			args := append(slices.Clone(c), flag, "-o", out)
+			code, stdout, stderr := clitest1.RunCapture(t, append(slices.Clone(args), "-json")...)
+			if code != clicore.ExitOK {
+				t.Fatalf("%v: exit %d\n%s", args, code, stderr)
+			}
+			var doc struct {
+				Meshopt     map[string]any    `json:"meshopt"`
+				Diagnostics []diag.Diagnostic `json:"diagnostics"`
+			}
+			clitest1.DecodeOne(t, stdout, &doc)
+			if ext, ok := doc.Meshopt["extension"]; doc.Meshopt == nil || ok {
+				t.Errorf("%v: meshopt report %v names extension %v, want a report without one", args, doc.Meshopt, ext)
+			}
+			if !slices.ContainsFunc(doc.Diagnostics, func(d diag.Diagnostic) bool {
+				return d.Code == diag.CodeMeshoptUnused && d.Severity == diag.Warning
+			}) {
+				t.Errorf("%v: diagnostics %+v, want %s", args, doc.Diagnostics, diag.CodeMeshoptUnused)
+			}
+			if got, err := os.ReadFile(out); err != nil || !bytes.Equal(got, want) {
+				t.Errorf("%v: %d bytes (%v), want the %d written without %s", args, len(got), err, len(want), flag)
+			}
+			if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK || !strings.Contains(stderr, diag.CodeMeshoptUnused) {
+				t.Errorf("%v as text: exit %d, stderr %q, want %s", args, code, stderr, diag.CodeMeshoptUnused)
+			}
+		}
 	}
 }

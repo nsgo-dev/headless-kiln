@@ -1,3 +1,4 @@
+// Package meshopt splits triangle meshes into meshlets and computes their culling bounds, following meshoptimizer's clusterizer (MIT License; see the LICENSE file in this directory). The meshopt compression codecs come from NSGo Game's pkg/gltf/meshopt.
 package meshopt
 
 import (
