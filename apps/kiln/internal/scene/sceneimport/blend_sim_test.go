@@ -3,12 +3,14 @@ package sceneimport
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
@@ -128,6 +130,89 @@ func TestBlendSimMissingCache(t *testing.T) {
 		return d.Target == "Sheet" && strings.Contains(d.Detail, "cloth modifier") && strings.Contains(d.Detail, "file name")
 	}) {
 		t.Fatalf("dropped %+v", rep.Dropped)
+	}
+}
+
+// simFiles returns the simulation fixtures' files below the directories dirs, held in memory so that a test can damage them.
+func simFiles(t *testing.T, dirs ...string) fstest.MapFS {
+	t.Helper()
+	out := fstest.MapFS{}
+	root := os.DirFS(simFixtures)
+	for _, dir := range dirs {
+		if err := fs.WalkDir(root, dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			data, err := fs.ReadFile(root, p)
+			out[p] = &fstest.MapFile{Data: data}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
+}
+
+// TestBlendSimDamagedFrames reads disk caches of which some files are cut short, as an interrupted bake or an incomplete copy leaves them: the frames that read still play, the damaged ones are named in one report per cache, and a frame whose file is missing, which was never baked, is not reported.
+func TestBlendSimDamagedFrames(t *testing.T) {
+	cut := func(files fstest.MapFS, format string, frames ...int) {
+		for _, f := range frames {
+			p := fmt.Sprintf(format, f)
+			if files[p] == nil {
+				t.Fatalf("no file %s", p)
+			}
+			files[p].Data = files[p].Data[:len(files[p].Data)/2]
+		}
+	}
+	const cloth, tank = "blendcache_clothdisk_b52/5368656574_%06d_00.bphys", "fluid_b52_tank/mesh/fluid_mesh_%04d.bobj.gz"
+	const pool = "fluid_b52_pool/mesh/fluid_mesh_%04d.obj"
+	for _, tc := range []struct {
+		name, file, target string
+		damage             func(files fstest.MapFS)
+		report             string
+		targets, kids      int
+	}{
+		{"middle", "clothdisk_b52", "Sheet", func(files fstest.MapFS) { cut(files, cloth, 6) }, "1 frames that cannot be read, which are left out: 6 (", 15, 0},
+		{"end", "clothdisk_b52", "Sheet", func(files fstest.MapFS) { cut(files, cloth, 3, 10, 11, 12, 13, 14, 15, 16) }, "8 frames that cannot be read, which are left out: 3, 10-16 (", 8, 0},
+		{"missing", "clothdisk_b52", "Sheet", func(files fstest.MapFS) { delete(files, fmt.Sprintf(cloth, 6)) }, "", 15, 0},
+		{"tank", "fluid_b52", "Tank", func(files fstest.MapFS) { cut(files, tank, 4) }, "1 frames that cannot be read, which are left out: 4 (", 0, 4},
+		{"pool", "fluid_b52", "Pool", func(files fstest.MapFS) { files[fmt.Sprintf(pool, 3)].Data = []byte("f 1 2 3\n") }, "1 frames that cannot be read, which are left out: 3 (", 0, 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dirs := []string{"blendcache_clothdisk_b52"}
+			if tc.kids > 0 {
+				dirs = []string{"fluid_b52_tank", "fluid_b52_pool"}
+			}
+			files := simFiles(t, dirs...)
+			tc.damage(files)
+			data, err := os.ReadFile(simFixtures + "/" + tc.file + ".blend")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _, rep, bi, err := readBlend(data, files, ".", BlendOptions{FileName: tc.file + ".blend"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var reports []string
+			for _, d := range rep.Dropped {
+				if strings.Contains(d.Detail, "cannot be read, which are left out") {
+					reports = append(reports, d.Target+": "+d.Detail)
+				}
+			}
+			if tc.report == "" && len(reports) != 0 || tc.report != "" && (len(reports) != 1 || !strings.HasPrefix(reports[0], tc.target+": ") || !strings.Contains(reports[0], tc.report)) {
+				t.Errorf("reports %q, want one with %q", reports, tc.report)
+			}
+			if tc.targets > 0 {
+				if _, d := simDraw(t, bi, tc.target); len(d.mesh.targets) != tc.targets {
+					t.Errorf("%d morph targets, want %d", len(d.mesh.targets), tc.targets)
+				}
+			}
+			for o, n := range bi.nodes {
+				if o.Name == tc.target && len(n.kids) != tc.kids {
+					t.Errorf("%d nodes below the domain, want %d", len(n.kids), tc.kids)
+				}
+			}
+		})
 	}
 }
 

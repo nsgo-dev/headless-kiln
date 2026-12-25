@@ -135,6 +135,7 @@ func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s 
 	if s.ShowUnborn || s.ShowDead {
 		drop("particles", "Blender also shows the unborn or dead particles of emitter %q, whose places its cache does not keep; only the living ones are drawn")
 	}
+	bi.reportDamaged(o.Name, fmt.Sprintf("emitter %q", s.Name), c.Damaged())
 	frame := int(math.Round(bi.at.Frame))
 	sh, err := s.Show(c, frame)
 	if err != nil {

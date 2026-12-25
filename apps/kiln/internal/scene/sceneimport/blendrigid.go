@@ -53,6 +53,7 @@ func (bi *blendImport) readRigid() {
 	if len(bi.rigidAnims) == 0 {
 		return
 	}
+	bi.reportDamaged(bi.sc.Name, "the rigid body world", w.Cache.Damaged())
 	blown, err := w.BlowUps()
 	if err != nil {
 		bi.bd.drop("rigid_body", bi.sc.Name, fmt.Sprintf("the baked cache: %v", err))
