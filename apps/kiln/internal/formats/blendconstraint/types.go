@@ -142,7 +142,7 @@ func copyRotation(x *solveCtx) (blend.Mat4, bool) {
 	order := x.eulerOrder(d.Int("euler_order"))
 	loc, orot, s := translation(x.own), normalized3(x.own), size(x.own)
 	oe := matEuler(orot, order)
-	te := compatibleEuler(matEuler(normalized3(x.tars[0]), order), oe)
+	te := matEulerNear(normalized3(x.tars[0]), order, oe)
 	mix := d.Int("mix_mode")
 	for a := range 3 {
 		if !axisOn(flag, a) {
@@ -425,7 +425,22 @@ func lockedTrack(x *solveCtx) (blend.Mat4, bool) {
 	return compose(loc, axisAngle(l, ang).mul(r), s), true
 }
 
+// sameAxes reports whether c is a Track To or a Follow Path whose track (forward) axis and up axis are the same, which Blender holds invalid, a Follow Path even without Follow Curve, leaving the owner as it is.
+func sameAxes(c *Constraint) bool {
+	d := c.Data
+	switch c.Kind {
+	case "track_to":
+		return d.Int("reserved1")%3 == d.Int("reserved2")
+	case "follow_path":
+		return d.Int("trackflag")%3 == d.Int("upflag")
+	}
+	return false
+}
+
 func trackTo(x *solveCtx) (blend.Mat4, bool) {
+	if sameAxes(x.c) {
+		return x.own, false
+	}
 	d := x.c.Data
 	track := trackAxis(d.Int("reserved1"))
 	upi := int(d.Int("reserved2"))
@@ -547,25 +562,38 @@ func childOf(x *solveCtx) (blend.Mat4, bool) {
 	d := x.c.Data
 	flag := d.Int("flag")
 	// Child Of reads its target's world matrix in the owner space whatever its target space says, as Blender 5.2 does for a bone owner in Pose Space.
-	t := x.toOwn(x.tarWorld[0])
-	if flag&511 != 511 {
-		l, r, s := translation(t), normalized3(t), size(t)
-		e := matEuler(r, 1)
-		for a := range 3 {
-			if flag&(1<<a) == 0 {
-				l[a] = 0
-			}
-			if flag&(8<<a) == 0 {
-				e[a] = 0
-			}
-			if flag&(64<<a) == 0 {
-				s[a] = 1
-			}
-		}
-		t = compose(l, eulerMat(e, 1), s)
-	}
+	t := x.tarWorld[0]
 	inv := matFrom(d.Floats("invmat"))
-	return t.Mul(inv).Mul(x.own), true
+	if flag&511 == 511 {
+		return x.toOwn(t).Mul(inv).Mul(x.own), true
+	}
+	// The channels are taken out of the target's world matrix, before it is read in the owner space.
+	m := childOfChannels(t, flag).Mul(childOfChannels(inv, flag)).Mul(x.own)
+	// The owner keeps its own location on the axes switched off, whatever the other channels do to it; Blender 5.2 puts it back before it reads the result in the owner space, so for an owner in Pose or Local Space it lands on the owner space's axes only when those are the world's.
+	for a := range 3 {
+		if flag&(1<<a) == 0 {
+			m[12+a] = x.own[12+a]
+		}
+	}
+	return x.toOwn(m), true
+}
+
+// childOfChannels is m with the location, rotation (as XYZ Euler angles) and scale channels Child Of's flag switches off taken out, as Blender takes them out of both the target's matrix and the stored inverse.
+func childOfChannels(m blend.Mat4, flag int64) blend.Mat4 {
+	l, r, s := translation(m), normalized3(m), size(m)
+	e := matEuler(r, 1)
+	for a := range 3 {
+		if flag&(1<<a) == 0 {
+			l[a] = 0
+		}
+		if flag&(8<<a) == 0 {
+			e[a] = 0
+		}
+		if flag&(64<<a) == 0 {
+			s[a] = 1
+		}
+	}
+	return compose(l, eulerMat(e, 1), s)
 }
 
 func matFrom(v []float64) blend.Mat4 {
@@ -577,6 +605,7 @@ func matFrom(v []float64) blend.Mat4 {
 	return m
 }
 
+// floor keeps the owner on one side of the target along an axis: above it, or below it for the negative directions, the offset moving the limit along the positive axis either way.
 func floor(x *solveCtx) (blend.Mat4, bool) {
 	d := x.c.Data
 	ax := int(d.Int("minmaxflag"))
@@ -590,23 +619,15 @@ func floor(x *solveCtx) (blend.Mat4, bool) {
 		inv := invert(t)
 		p := transformPoint(inv, own)
 		v := p[a]
-		if (!neg && v < off) || (neg && v > -off) {
-			if neg {
-				p[a] = -off
-			} else {
-				p[a] = off
-			}
+		if (!neg && v < off) || (neg && v > off) {
+			p[a] = off
 			m := x.own
 			setTranslation(&m, transformPoint(t, p))
 			return m, true
 		}
 		return x.own, false
 	}
-	tl := translation(t)
-	lim := tl[a] + off
-	if neg {
-		lim = tl[a] - off
-	}
+	lim := translation(t)[a] + off
 	if (!neg && own[a] < lim) || (neg && own[a] > lim) {
 		own[a] = lim
 		m := x.own
@@ -630,7 +651,7 @@ func pivot(x *solveCtx) (blend.Mat4, bool) {
 		p = loc.add(transformDir(x.own, off))
 	}
 	if ra := d.Int("rotAxis"); ra >= 0 {
-		e := matEuler(r, 1)
+		e := matEuler(r, x.ownerRotMode())
 		v := e[ra%3]
 		if ra < 3 {
 			v = -v

@@ -198,6 +198,9 @@ func (s *Stacks) stack(o *blend.Object, bone string, list []blend.Value) []*Cons
 		if (c.Kind == "shrinkwrap" || c.Kind == "geometry_attribute") && !c.Off && c.Targets[0].Object != nil && len(c.Targets[0].Object.Modifiers) > 0 {
 			s.warn(owner, fmt.Sprintf("the %s constraint %q reads %s's mesh before its modifiers", c.Kind, c.Name, c.Targets[0].Object.Name))
 		}
+		if sameAxes(c) && !c.Off {
+			s.warn(owner, fmt.Sprintf("the %s constraint %q has the same axis for its direction and up, which Blender holds invalid, so it leaves its owner as it is", c.Kind, c.Name))
+		}
 		if c.Kind == "spline_ik" && !c.Off {
 			s.splineWarnings(o, bone, owner, c)
 		}
