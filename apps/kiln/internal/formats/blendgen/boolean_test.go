@@ -6,6 +6,8 @@ import (
 	"math"
 	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
@@ -298,5 +300,74 @@ func TestBooleanJoinedCutsThroughFloat32Box(t *testing.T) {
 	want := 2*1.6*1.2 - 0.75*0.8*0.85 - 0.5*0.6*1.2
 	if !rep.Watertight || math.Abs(rep.Volume-want) > 1e-5 {
 		t.Errorf("watertight %v, volume %v, want a closed mesh of volume %v", rep.Watertight, rep.Volume, want)
+	}
+}
+
+// overlappingSpheres is two unit spheres whose centres are 1 apart, turned against each other, of 2 segs (segs/2 - 1) triangles each, and the starts BooleanJoined takes with them.
+func overlappingSpheres(tb testing.TB, segs int) (*blend.Mesh, [][2]int) {
+	pm, err := cadcore.Sphere(1, segs, segs/2)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	sphere := func() *blend.Mesh {
+		m := &blend.Mesh{FaceOffsets: []int32{0}}
+		for _, v := range pm.Verts {
+			m.Positions = append(m.Positions, [3]float32{float32(v.X), float32(v.Y), float32(v.Z)})
+		}
+		for _, f := range pm.Faces {
+			for _, v := range f.Verts {
+				m.CornerVerts = append(m.CornerVerts, int32(v))
+			}
+			m.FaceOffsets = append(m.FaceOffsets, int32(len(m.CornerVerts)))
+		}
+		return m
+	}
+	a, b := sphere(), sphere()
+	sin, cos := math.Sincos(0.7)
+	for i, p := range b.Positions {
+		x, y := float64(p[0]), float64(p[1])
+		b.Positions[i] = [3]float32{float32(cos*x - sin*y + 0.8), float32(sin*x + cos*y + 0.6), p[2]}
+	}
+	joined := a.Join(b, blend.Identity(), nil, nil)
+	return joined, [][2]int{{0, 0}, {len(a.Positions), a.Faces()}, {len(joined.Positions), joined.Faces()}}
+}
+
+// TestBooleanLargeOperands joins two spheres of 39,600 triangles each, which took 15 s when each piece was classified against every triangle of the other operand: the result is closed and has the volume of the two less their lens.
+func TestBooleanLargeOperands(t *testing.T) {
+	joined, starts := overlappingSpheres(t, 200)
+	out, err := BooleanJoined(joined, starts, cadcore.BoolUnion, BooleanExact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Two unit balls 1 apart share 5π/12 of their 4π/3 each.
+	if got, want := meshVolume(out), 9*math.Pi/4; math.Abs(got-want) > 1e-3*want {
+		t.Errorf("volume %v, want %v", got, want)
+	}
+}
+
+// BenchmarkBooleanSpheres joins two overlapping spheres of about 10,000, 40,000 and 160,000 triangles each.
+func BenchmarkBooleanSpheres(b *testing.B) {
+	for _, segs := range []int{100, 200, 400} {
+		joined, starts := overlappingSpheres(b, segs)
+		b.Run(strconv.Itoa(2*segs*(segs/2-1)), func(b *testing.B) {
+			for b.Loop() {
+				if _, err := BooleanJoined(joined, starts, cadcore.BoolUnion, BooleanExact); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+// TestBooleanLimit refuses an operand of more face corners than kiln cuts through, by its name, before cutting anything.
+func TestBooleanLimit(t *testing.T) {
+	joined, starts := overlappingSpheres(t, 8)
+	m := &blend.Mesh{Positions: joined.Positions[:starts[1][0]], FaceOffsets: joined.FaceOffsets[:starts[1][1]+1]}
+	m.CornerVerts = joined.CornerVerts[:m.FaceOffsets[starts[1][1]]]
+	huge := &blend.Object{Name: "Huge", Type: "mesh", World: blend.Identity(), Mesh: &blend.Mesh{FaceOffsets: []int32{0, maxBooleanCorners + 1}, CornerVerts: make([]int32, maxBooleanCorners+1)}}
+	o := &blend.Object{Name: "Ball", Type: "mesh", World: blend.Identity(), Mesh: m}
+	_, err := Boolean(o, m, blend.Modifier{Kind: "boolean", Objects: map[string]*blend.Object{"object": huge}})
+	if err == nil || !strings.Contains(err.Error(), `the operand "Huge" brings its cuts to`) {
+		t.Errorf("error %v, want one that names the operand", err)
 	}
 }

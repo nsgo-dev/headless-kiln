@@ -37,6 +37,25 @@ const (
 	BooleanManifold
 )
 
+// maxBooleanCorners is how many face corners the cuts of one Boolean go through at most. Each operand is cut against all that came before it, so an operand counts the corners up to and including its own. A cut through half as many takes about half a minute and 4 GB.
+const maxBooleanCorners = 1 << 23
+
+// BooleanWork adds up the face corners the cuts of one Boolean go through as its operands are added.
+type BooleanWork struct{ corners, cuts int }
+
+// Add adds a mesh of corners face corners, named what in the error it returns when the cuts would go through more than maxBooleanCorners.
+func (w *BooleanWork) Add(what string, corners int) error {
+	first := w.corners == 0
+	w.corners += corners
+	if !first {
+		w.cuts += w.corners
+	}
+	if n := max(w.corners, w.cuts); n > maxBooleanCorners {
+		return fmt.Errorf("%s brings its cuts to %d face corners, and kiln cuts through at most %d", what, n, maxBooleanCorners)
+	}
+	return nil
+}
+
 // Boolean is Blender's Boolean modifier: the mesh cut by, joined with or intersected with its operand objects, the modifier's object or every object of its collection and its child collections, each with its own modifiers when md.Evaluate evaluates them. Every solver cuts as Exact does, the operands one after another: each face that is kept, whole or in part, stays one face of the result, a part with a hole split into faces without one, and the vertices where the operands cross are added, a face that is not flat crossing along the diagonals Blender cuts it along. A kept face keeps its source face's attributes and material, and its corners take the source face's corner values (UV maps, colour and other float attributes) interpolated at their positions by mean value coordinates; a vertex keeps its vertex's attributes and weights, as an operand's vertex does at its index in the joined mesh, as Blender's Exact solver does, where Float's and Manifold's keep their own, and a new vertex has none. The operands' material slots follow the mesh's, those it lacks added after it: Index Based gives an operand face the object's slot that holds its material and, where none does, keeps its slot index within the object's slots, 0 past them, and Transfer gives it its material's slot. The meshes must be closed and not intersect themselves; Blender's own order of vertices and faces is not kept, and a face with a hole may be split along other edges than Blender's.
 func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	val := md.Value
@@ -85,6 +104,10 @@ func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 	// joined holds the mesh and the operands one after another; starts the index of each one's first vertex and face in it.
 	joined := m
 	starts := [][2]int{{0, 0}}
+	var work BooleanWork
+	if err := work.Add("the mesh", len(m.CornerVerts)); err != nil {
+		return nil, err
+	}
 	for _, x := range operands {
 		b := x.Mesh
 		if md.Evaluate != nil {
@@ -94,6 +117,9 @@ func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 		}
 		if b == nil || b.Faces() == 0 {
 			continue
+		}
+		if err := work.Add(fmt.Sprintf("the operand %q", x.Name), len(b.CornerVerts)); err != nil {
+			return nil, err
 		}
 		bslots := x.SlotMaterials(b.Materials)
 		// slot is where each of the operand's slots goes: for Transfer to the mesh's place of its material, for Index Based to the object's slot that holds its material, or is empty as it is, and to its own index where none does.
@@ -170,7 +196,7 @@ func booleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, so
 	}
 	tol := 1e-6 * max(len3(sub3(hi, lo)), 1e-12)
 	// The edges of joined's faces, along which the cut keeps the vertices it adds.
-	var segs [][2]vec3
+	var segs []cadcore.BVHTri
 	for f := range joined.Faces() {
 		a, b := joined.Face(f)
 		for c := a; c < b; c++ {
@@ -178,7 +204,11 @@ func booleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, so
 			if n == b {
 				n = a
 			}
-			segs = append(segs, [2]vec3{pos[joined.CornerVerts[c]], pos[joined.CornerVerts[n]]})
+			p, q := cadVec(pos[joined.CornerVerts[c]]), cadVec(pos[joined.CornerVerts[n]])
+			bb := cadcore.EmptyBBox()
+			bb.Expand(p)
+			bb.Expand(q)
+			segs = append(segs, cadcore.BVHTri{V: [3]cadcore.Vec3{p, q, q}, Bounds: bb})
 		}
 	}
 	// Each operand goes to the engine as a mesh of its own whose faces name their face in joined, a face that is not flat cut into the triangles Blender cuts it into.
@@ -215,6 +245,7 @@ func booleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, so
 		}
 		meshes[k] = pm
 	}
+	edges := cadcore.NewTriBVH(segs)
 	// The operands cut one after another, as Blender's do, each cut's faces merged before the next so that the engine gets a mesh without cracks.
 	res := meshes[0]
 	for _, b := range meshes[1:] {
@@ -222,15 +253,15 @@ func booleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, so
 		if err != nil {
 			return nil, err
 		}
-		if res, err = mergeResult(r, segs, tol); err != nil {
+		if res, err = mergeResult(r, segs, edges, tol); err != nil {
 			return nil, err
 		}
 	}
 	return booleanMesh(joined, pos, starts, res, tol, solver, clearCut)
 }
 
-// mergeResult is res, the engine's result, whose faces name their source faces by number, with each source face's parts that share edges merged into faces without holes, less the vertices the engine adds only where its triangles' diagonals cross a flat face: those on none of the segments, the edges of the source faces, whose neighbours lie on a straight line in every face around them. Where a diagonal folds a face that is not flat the line bends there, and the vertex stays. The faces come in the order of their source faces.
-func mergeResult(res *cadcore.PolyMesh, segs [][2]vec3, tol float64) (*cadcore.PolyMesh, error) {
+// mergeResult is res, the engine's result, whose faces name their source faces by number, with each source face's parts that share edges merged into faces without holes, less the vertices the engine adds only where its triangles' diagonals cross a flat face: those on none of segs, the edges of the source faces as triangles of no width, which edges finds by position, whose neighbours lie on a straight line in every face around them. Where a diagonal folds a face that is not flat the line bends there, and the vertex stays. The faces come in the order of their source faces.
+func mergeResult(res *cadcore.PolyMesh, segs []cadcore.BVHTri, edges *cadcore.TriBVH, tol float64) (*cadcore.PolyMesh, error) {
 	parts := map[int][][]int{}
 	var sources []int
 	for _, f := range res.Faces {
@@ -259,6 +290,7 @@ func mergeResult(res *cadcore.PolyMesh, segs [][2]vec3, tol float64) (*cadcore.P
 		}
 	}
 	keep := map[int]bool{}
+	var near []int
 	kept := func(v int) bool {
 		if bent[v] {
 			return true
@@ -266,8 +298,10 @@ func mergeResult(res *cadcore.PolyMesh, segs [][2]vec3, tol float64) (*cadcore.P
 		k, ok := keep[v]
 		if !ok {
 			p := rv(v)
-			for _, s := range segs {
-				if k = onSegment(p, s[0], s[1], tol); k {
+			// onSegment allows a point tol off the segment and tol past its ends.
+			near = edges.QueryPoint(cadVec(p), 3*tol, near[:0])
+			for _, i := range near {
+				if k = onSegment(p, vec(segs[i].V[0]), vec(segs[i].V[1]), tol); k {
 					break
 				}
 			}
@@ -285,6 +319,10 @@ func mergeResult(res *cadcore.PolyMesh, segs [][2]vec3, tol float64) (*cadcore.P
 	}
 	return out, nil
 }
+
+func cadVec(p vec3) cadcore.Vec3 { return cadcore.Vec3{X: p[0], Y: p[1], Z: p[2]} }
+
+func vec(p cadcore.Vec3) vec3 { return vec3{p.X, p.Y, p.Z} }
 
 // booleanMesh is joined made into the faces of res, mergeResult's mesh, their vertices, edges, faces and corners taking joined's attributes as Boolean describes for solver.
 func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.PolyMesh, tol float64, solver BooleanSolver, clearCut bool) (*blend.Mesh, error) {
