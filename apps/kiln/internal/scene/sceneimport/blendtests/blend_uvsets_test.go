@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"image/png"
 	"math"
 	"os"
 	"slices"
@@ -172,5 +173,97 @@ func TestConvertBlendTiledTexturesMatchBlender(t *testing.T) {
 	}
 	if b := decode(got["dense color"].data).Bounds(); b.Dx() != 4096 || b.Dy() != 16 {
 		t.Errorf("dense: baked at %v, want 4096 x 16", b)
+	}
+}
+
+// TestConvertBlendTexturesOnUVSetsMatchBlender converts the UV set texture fixture (testdata/gen/make_uvtextures_fixtures.py), whose materials sample their images on other UV maps than the render one. Each map that is an image as it is stays on the UV map, and through the transform, of Blender's glTF export, whichever index the UV map has on each mesh and wherever the material's other maps are. The others are baked over the render UV map: what is no image, an image on a third UV map, which NSGo Game's materials do not read, and a normal map the renderer would turn otherwise than Blender, as its tangents come from another UV map than its texture, a Mapping mirrors it, or anisotropic highlights follow the render UV map.
+func TestConvertBlendTexturesOnUVSetsMatchBlender(t *testing.T) {
+	const dir = "../testdata/"
+	data, err := os.ReadFile(dir + "uvtextures_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := sceneimport.ConvertBlend(data, os.DirFS(dir), ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		t.Errorf("reported %s %s: %s", d.Kind, d.Target, d.Detail)
+	}
+	wantData, err := os.ReadFile(dir + "uvtextures_b52.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type slot struct {
+		set       int
+		transform gltf.TextureTransform
+		data      []byte
+	}
+	// The textures of each node's material by slot.
+	read := func(glb []byte) map[string]map[string]slot {
+		doc, err := gltf.Load(glb, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		images := glbImages(t, glb)
+		out := map[string]map[string]slot{}
+		for _, n := range doc.Nodes {
+			if n.Mesh < 0 {
+				continue
+			}
+			m := doc.Materials[doc.Meshes[n.Mesh].Primitives[0].Material]
+			refs := map[string]*gltf.TextureRef{"color": m.BaseColorTexture, "rough": m.MetallicRoughnessTexture, "emission": m.EmissiveTexture, "normal": m.NormalTexture, "occlusion": m.OcclusionTexture}
+			if m.Clearcoat != nil {
+				refs["coat"] = m.Clearcoat.Texture
+			}
+			slots := map[string]slot{}
+			for name, r := range refs {
+				if r == nil {
+					continue
+				}
+				s := slot{set: r.EffectiveTexCoord(), transform: gltf.DefaultTextureTransform(), data: images[doc.Images[doc.Textures[r.TextureIndex].Source].Name].data}
+				if r.Transform != nil {
+					s.transform = *r.Transform
+					s.transform.TexCoord = nil
+				}
+				slots[name] = s
+			}
+			out[n.Name] = slots
+		}
+		return out
+	}
+	got, want := read(glb), read(wantData)
+	// The slots of each material that are images as they are, and those baked over the render UV map.
+	for name, c := range map[string]struct{ kept, baked []string }{
+		"second": {kept: []string{"color", "rough", "occlusion", "normal"}}, "swapped": {kept: []string{"color", "rough", "occlusion", "normal"}},
+		"scaled": {kept: []string{"color", "normal"}}, "named": {kept: []string{"color"}}, "attribute": {kept: []string{"color"}},
+		"both": {kept: []string{"color", "emission", "normal"}}, "tangents": {baked: []string{"normal"}}, "third": {baked: []string{"color"}},
+		"part": {[]string{"color"}, []string{"rough"}}, "coat": {[]string{"color"}, []string{"coat"}}, "repeated": {[]string{"color", "emission"}, []string{"rough"}},
+		"mirrored": {[]string{"color"}, []string{"normal"}}, "brushed": {[]string{"color"}, []string{"normal"}},
+	} {
+		g, w := got[name], want[name]
+		if len(g) != len(c.kept)+len(c.baked) {
+			t.Errorf("%s: %d textures, want %v and %v", name, len(g), c.kept, c.baked)
+		}
+		for _, k := range c.kept {
+			gs, ok := g[k]
+			ws, ok2 := w[k]
+			if !ok || !ok2 || gs.set != ws.set || gs.transform != ws.transform {
+				t.Errorf("%s %s: on UV set %d through %+v (%v), Blender's %d through %+v (%v)", name, k, gs.set, gs.transform, ok, ws.set, ws.transform, ok2)
+			}
+			if !bytes.Equal(gs.data, ws.data) {
+				t.Errorf("%s %s: the image is not the material's own", name, k)
+			}
+		}
+		for _, k := range c.baked {
+			gs, ok := g[k]
+			if !ok || gs.set != 0 || !gs.transform.IsIdentity() || bytes.Equal(gs.data, w[k].data) {
+				t.Errorf("%s %s: on UV set %d through %+v (%v), want it baked over the render UV map", name, k, gs.set, gs.transform, ok)
+			}
+		}
+	}
+	// The maps baked beside a texture that repeats keep the size they have with it baked.
+	if c, err := png.DecodeConfig(bytes.NewReader(got["repeated"]["rough"].data)); err != nil || c.Width != 8*16 {
+		t.Errorf("repeated: baked at %d pixels, want the 128 of an image of 16 repeated 8 times (%v)", c.Width, err)
 	}
 }

@@ -43,6 +43,8 @@ type Shader struct {
 	tile     *Shader
 	mappings map[*node]bool
 	uv       UVTransform
+	// kept is the mesh on whose UV maps the material's images are kept as they are (onUVSets), nil when they are kept on the render one alone.
+	kept *blend.Mesh
 }
 
 func (s *Shader) warn(kind, format string, args ...any) {
@@ -268,6 +270,9 @@ type Map struct {
 	// Closest and Extension are how the source image is sampled: closest-pixel or linear filtering, and repeat, extend, clip or mirror.
 	Closest   bool
 	Extension string
+	// UVSet is the UV map the source image is sampled on, by its index in the mesh's, 0 for the render one, and Transform how that map's coordinates are moved, besides Result.UV.
+	UVSet     int
+	Transform UVTransform
 	Image     *image.NRGBA
 }
 
@@ -307,6 +312,9 @@ func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 		r := s.tile.BakeTile(nil, 0)
 		r.UV = &s.tile.uv
 		return r
+	}
+	if k := s.onUVSets(surf); k != nil {
+		s = k
 	}
 	p := s.p
 	r := &Result{NormalScale: 1}
@@ -351,7 +359,11 @@ func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 	if !need {
 		return r
 	}
-	w, h := s.size(varying[chOcclusion] && pass[chOcclusion] == nil)
+	var baked map[*node]bool
+	if s.kept != nil {
+		baked = s.bakes(varying, pass)
+	}
+	w, h := s.size(varying[chOcclusion] && pass[chOcclusion] == nil, baked)
 	r.W, r.H = w, h
 	b := s.bakeTile(surf, w, h, varying, pass, tile)
 	if b == nil {
@@ -472,7 +484,7 @@ func (s *Shader) imageMap(in *input, out string, data bool, tile int) (*Map, *no
 	return m, n, t
 }
 
-// flatImage returns the map of an input fed straight by an image's Color (or the output out), sampled at the render UV map with flat projection, as glTF samples a texture, with the node and its texture (of tile, for a tiled image); nil when it is fed otherwise.
+// flatImage returns the map of an input fed straight by an image's Color (or the output out), sampled at the render UV map, or at any the shader keeps images on (onUVSets), with flat projection, as glTF samples a texture, with the node and its texture (of tile, for a tiled image); nil when it is fed otherwise.
 func (s *Shader) flatImage(in *input, out string, tile int) (*Map, *node, *texture) {
 	if in == nil || in.src == nil || in.src.node.idname != "ShaderNodeTexImage" || in.src.name != out {
 		return nil, nil, nil
@@ -482,10 +494,16 @@ func (s *Shader) flatImage(in *input, out string, tile int) (*Map, *node, *textu
 	if st.Int("projection") != projFlat {
 		return nil, nil, nil
 	}
-	if v := n.socket("Vector"); v != nil && v.src != nil {
-		if !renderUV(v.src) && !s.mappings[v.src.node] {
+	set, move := 0, identityUV
+	if v := n.socket("Vector"); v != nil && v.src != nil && !s.mappings[v.src.node] {
+		name, t, ok := textureUV(v.src)
+		if ok {
+			set, ok = s.uvSet(name)
+		}
+		if !ok || s.kept == nil && !renderUV(v.src) {
 			return nil, nil, nil
 		}
+		move = t
 	}
 	t := s.c.textures[n]
 	if t != nil && t.tiles != nil {
@@ -495,7 +513,7 @@ func (s *Shader) flatImage(in *input, out string, tile int) (*Map, *node, *textu
 		return nil, nil, nil
 	}
 	ext := []string{"repeat", "extend", "clip", "mirror"}[min(max(int(st.Int("extension")), 0), 3)]
-	return &Map{Source: t.img, Closest: st.Int("interpolation") == interpClosest, Extension: ext}, n, t
+	return &Map{Source: t.img, Closest: st.Int("interpolation") == interpClosest, Extension: ext, UVSet: set, Transform: move}, n, t
 }
 
 // colorAsStored reports whether the Color output of an image node with texture t is the image's colour as its file stores it, which glTF takes as straight colour: always for an opaque image or data, for straight alpha only when the node's Alpha is used, since Cycles otherwise gives the colour times alpha, never for premultiplied alpha, which Blender divides out of the bytes before Cycles reads them, and always for channel-packed or ignored alpha.
@@ -592,8 +610,10 @@ func (s *Shader) passThrough(surf *Surface, varying *[numChannels]bool, tile int
 			nm := in.src.node
 			st := nm.v.Get("storage")
 			strength := nm.socket("Strength")
-			if st.Int("space") == nmTangent && st.String("uv_map") == "" && st.Int("convention") == 0 && strength != nil && !(strength.src != nil && s.p.vary[s.c.reg[strength.src]]) {
-				if m, _, _ := s.imageMap(nm.socket("Color"), "Color", true, tile); m != nil {
+			// glTF takes the tangents from the UV map the texture is sampled on.
+			set, ok := s.uvSet(st.String("uv_map"))
+			if ok && st.Int("space") == nmTangent && st.Int("convention") == 0 && strength != nil && !(strength.src != nil && s.p.vary[s.c.reg[strength.src]]) {
+				if m, _, _ := s.imageMap(nm.socket("Color"), "Color", true, tile); m != nil && m.UVSet == set && s.framed(m) {
 					pass[chNormal] = m
 				}
 			}
@@ -647,8 +667,8 @@ func setFactors(r *Result, l *lobes) {
 	r.Translucency, r.TranslucencyColor = clamp01(l.dt), [3]float32{l.dtColor.X, l.dtColor.Y, l.dtColor.Z}
 }
 
-// size is Options.Size, else the largest image the material samples, those its occlusion alone samples counting only when occlusion is set, grown for one that a Mapping repeats to the texels it then has across the UV square, up to maxTiledSize, else DefaultSize.
-func (s *Shader) size(occlusion bool) (int, int) {
+// size is Options.Size, else the largest image the material samples, those its occlusion alone samples counting only when occlusion is set, grown for one that a Mapping repeats to the texels it then has across the UV square, up to maxTiledSize, else DefaultSize. baked, when not nil, is the nodes the maps are baked from, and an image outside it loses nothing to that bound.
+func (s *Shader) size(occlusion bool, baked map[*node]bool) (int, int) {
 	if s.opts.Size > 0 {
 		return s.opts.Size, s.opts.Size
 	}
@@ -669,16 +689,19 @@ func (s *Shader) size(occlusion bool) (int, int) {
 		return w, h
 	}
 	fw, fh := float64(w), float64(h)
+	mw, mh := max(w, maxTiledSize), max(h, maxTiledSize)
+	lost := false
 	for n, t := range s.c.textures {
 		if t != nil && t.tiles == nil && !t.missing && slices.Contains(images, t) {
 			u, v := texels(n, t.w, t.h)
 			fw, fh = max(fw, u), max(fh, v)
+			lost = lost || (baked == nil || baked[n]) && (u-1e-2 > float64(mw) || v-1e-2 > float64(mh))
 		}
 	}
 	// A turn's sine and cosine leave a whole number of texels a little above it.
 	full := [2]int{int(min(math.Ceil(fw-1e-2), 1<<30)), int(min(math.Ceil(fh-1e-2), 1<<30))}
-	bw, bh := min(full[0], max(w, maxTiledSize)), min(full[1], max(h, maxTiledSize))
-	if bw < full[0] || bh < full[1] {
+	bw, bh := min(full[0], mw), min(full[1], mh)
+	if lost {
 		s.warn(KindResolution, "a texture its Mapping node repeats needs maps of %dx%d pixels to keep its detail; they are baked at %dx%d, and -bake-size bakes them larger", full[0], full[1], bw, bh)
 	}
 	return bw, bh

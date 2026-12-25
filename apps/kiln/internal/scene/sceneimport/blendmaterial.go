@@ -188,6 +188,7 @@ func (bi *blendImport) bakedMaterial(m *blend.Material, r *blendshader.Result, n
 		out.UVTransform = render3d.UVTransform{Scale: uv.Scale, Offset: uv.Offset}
 		out.UVRotation = uv.Rotation
 	}
+	out.SlotUVs = render3d.MaterialSlotUVs{BaseColor: slotUV(r.BaseColorMap), MetallicRoughness: slotUV(r.MetallicRoughnessMap), Normal: slotUV(r.NormalMap), Occlusion: slotUV(r.OcclusionMap), Emissive: slotUV(r.EmissionMap)}
 	out.Emissive = math3d.Vec3{X: r.Emission[0], Y: r.Emission[1], Z: r.Emission[2]}
 	out.BaseColorTexture = bi.mapTexture(r.BaseColorMap, name, "base color")
 	out.MetallicRoughnessTexture = bi.mapTexture(r.MetallicRoughnessMap, name, "metallic roughness")
@@ -236,6 +237,10 @@ func (bi *blendImport) bakedMaterial(m *blend.Material, r *blendshader.Result, n
 			out.SheenColorTexture, out.SheenRoughnessTexture = sheen, sheen
 		}
 	}
+	if out.SlotUVs != (render3d.MaterialSlotUVs{}) && (out.ClearcoatTexture != nil || out.ClearcoatNormalTexture != nil || out.TransmissionTexture != nil || out.SheenColorTexture != nil) {
+		// These are baked over the render UV map, and would follow the base colour to its own.
+		out.LobeUVs = &scenemodel.MaterialLobeUVs{}
+	}
 	if r.Subsurface > 0 {
 		// Blender's subsurface scatters the base colour as far as its radius, scaled, reaches; glTF takes one distance.
 		rad := r.SubsurfaceRadius
@@ -256,6 +261,18 @@ func (bi *blendImport) bakedMaterial(m *blend.Material, r *blendshader.Result, n
 		out.Iridescence = scenemodel.MaterialIridescence{Factor: 1, IOR: r.ThinFilmIOR, ThicknessMinimum: r.ThinFilm, ThicknessMaximum: r.ThinFilm}
 	}
 	return out
+}
+
+// slotUV returns the UV map and transform a material map is sampled through, zero for a baked map and for an image on the render UV map as it is.
+func slotUV(m *blendshader.Map) render3d.TextureUV {
+	if m == nil || m.Source == nil {
+		return render3d.TextureUV{}
+	}
+	uv := render3d.TextureUV{UVSet: uint8(m.UVSet), Transform: render3d.UVTransform{Scale: m.Transform.Scale, Offset: m.Transform.Offset, Rotation: m.Transform.Rotation}}
+	if uv.IsIdentity() {
+		return render3d.TextureUV{}
+	}
+	return uv
 }
 
 // anisotropyRotation is glTF's anisotropyRotation for the Principled BSDF's Anisotropic Rotation, a fraction of a turn.
