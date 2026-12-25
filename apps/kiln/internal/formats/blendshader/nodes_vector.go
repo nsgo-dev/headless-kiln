@@ -16,6 +16,10 @@ func mappingNode(x *nc) {
 	typ := x.n.v.Int("custom1")
 	v, loc, rot, scale := x.get("Vector"), x.get("Location"), x.get("Rotation"), x.get("Scale")
 	r := x.out("Vector")
+	if x.c.unmapped[x.n] {
+		x.run(func(e *ectx) { e.vals[r] = e.v(v) })
+		return
+	}
 	x.run(func(e *ectx) {
 		in, l, s := e.v(v), e.v(loc), e.v(scale)
 		m := eulerRows(e.v(rot))

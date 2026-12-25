@@ -1,7 +1,9 @@
 package blendtests
 
 import (
+	"bytes"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"slices"
@@ -11,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
@@ -81,4 +84,93 @@ func uvVertices(t *testing.T, doc *gltf.Document, name string, render int) []str
 	}
 	t.Fatalf("no mesh node %s", name)
 	return nil
+}
+
+// TestConvertBlendTiledTexturesMatchBlender converts the tiling fixture (testdata/gen/make_tiled_fixtures.py), whose materials sample their images through Mapping nodes. A material whose images share one Mapping keeps them as they are with the texture transform of Blender's glTF export. One that mixes a Mapping with the UV map as it is bakes the repeated image at every texel it repeats to, up to a size it is reported beyond.
+func TestConvertBlendTiledTexturesMatchBlender(t *testing.T) {
+	const dir = "../testdata/"
+	data, err := os.ReadFile(dir + "tiled_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := sceneimport.ConvertBlend(data, os.DirFS(dir), ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Dropped) != 1 || rep.Dropped[0].Kind != blendshader.KindResolution || rep.Dropped[0].Target != "dense" || !strings.Contains(rep.Dropped[0].Detail, "-bake-size") {
+		t.Errorf("reported %+v, want the resolution dense loses alone", rep.Dropped)
+	}
+	wantData, err := os.ReadFile(dir + "tiled_b52.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type slot struct {
+		transform gltf.TextureTransform
+		data      []byte
+	}
+	read := func(glb []byte) map[string]slot {
+		doc, err := gltf.Load(glb, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		images := glbImages(t, glb)
+		out := map[string]slot{}
+		for _, m := range doc.Materials {
+			for name, r := range map[string]*gltf.TextureRef{"color": m.BaseColorTexture, "rough": m.MetallicRoughnessTexture, "normal": m.NormalTexture} {
+				if r == nil {
+					continue
+				}
+				s := slot{transform: gltf.DefaultTextureTransform(), data: images[doc.Images[doc.Textures[r.TextureIndex].Source].Name].data}
+				if r.Transform != nil {
+					s.transform = *r.Transform
+				}
+				out[m.Name+" "+name] = s
+			}
+		}
+		return out
+	}
+	decode := func(data []byte) image.Image {
+		pix, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pix
+	}
+	got, want := read(glb), read(wantData)
+	for _, name := range []string{"tiled color", "tiled normal", "tiled rough", "turned color", "texture color"} {
+		g, w := got[name], want[name]
+		near := func(a, b float32) bool { return math.Abs(float64(a-b)) <= 1e-5 }
+		gt, wt := g.transform, w.transform
+		if !near(gt.Offset[0], wt.Offset[0]) || !near(gt.Offset[1], wt.Offset[1]) || !near(gt.Scale[0], wt.Scale[0]) || !near(gt.Scale[1], wt.Scale[1]) || !near(gt.Rotation, wt.Rotation) {
+			t.Errorf("%s: transform %+v, Blender's %+v", name, gt, wt)
+		}
+		if name != "tiled rough" && !bytes.Equal(g.data, w.data) {
+			t.Errorf("%s: the image is not the material's own", name)
+		}
+	}
+	// The roughness is baked into glTF's green, over the image's own texels in tiled and over its 4 x 4 repeats in mixed.
+	for name, n := range map[string]int{"tiled rough": 16, "mixed rough": 64} {
+		g, w := decode(got[name].data), decode(want[name].data)
+		if b := g.Bounds(); b.Dx() != n || b.Dy() != n {
+			t.Errorf("%s: baked at %v, want %d x %d", name, b, n, n)
+			continue
+		}
+		for y := range n {
+			for x := range n {
+				_, gg, _, _ := g.At(x, y).RGBA()
+				_, wg, _, _ := w.At(x%16, y%16).RGBA()
+				if d := int(gg>>8) - int(wg>>8); d < -1 || d > 1 {
+					t.Fatalf("%s: roughness %d at %d, %d, Blender's %d", name, gg>>8, x, y, wg>>8)
+				}
+			}
+		}
+	}
+	for _, name := range []string{"mixed color", "mixed rough", "dense color", "dense rough"} {
+		if tr := got[name].transform; !tr.IsIdentity() {
+			t.Errorf("%s: transform %+v, want none", name, tr)
+		}
+	}
+	if b := decode(got["dense color"].data).Bounds(); b.Dx() != 4096 || b.Dy() != 16 {
+		t.Errorf("dense: baked at %v, want 4096 x 16", b)
+	}
 }

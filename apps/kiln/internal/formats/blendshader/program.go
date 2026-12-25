@@ -160,6 +160,9 @@ type compiler struct {
 	moves bool
 	// nodeVaries holds, for each node compiled by its kind, whether what it gives varies over the surface.
 	nodeVaries map[*node]bool
+	// unmapped and loaded are compileFor's.
+	unmapped map[*node]bool
+	loaded   []*texture
 }
 
 // nc is the compile context of one node: its inputs as operands, its outputs as registers, and the step it adds.
@@ -175,10 +178,13 @@ type compileFor struct {
 	displace, bump bool
 	// moves is set when the material's displacement method moves the vertices, which a displacement then does.
 	moves bool
+	// unmapped are Mapping nodes that pass their vector on as it is (Shader.tiled), and loaded images an earlier compile read.
+	unmapped map[*node]bool
+	loaded   []*texture
 }
 
 func compile(g *graph, opts Options, warn func(kind, format string, args ...any), cf compileFor) *compiler {
-	c := &compiler{g: g, p: &program{surface: -1, volume: -1, displace: -1, occlusion: -1, bumpStep: -1, uvNames: []string{""}, needUV: map[int]bool{}, needColor: map[int]bool{}, tangentMaps: map[int]bool{}}, reg: map[*output]int32{}, creg: map[*output]int32{}, wrote: map[int32]int{}, done: map[*node]bool{}, busy: map[*node]bool{}, warned: map[string]bool{}, warn: warn, opts: opts, textures: map[*node]*texture{}, nodeVaries: map[*node]bool{}}
+	c := &compiler{g: g, p: &program{surface: -1, volume: -1, displace: -1, occlusion: -1, bumpStep: -1, uvNames: []string{""}, needUV: map[int]bool{}, needColor: map[int]bool{}, tangentMaps: map[int]bool{}}, reg: map[*output]int32{}, creg: map[*output]int32{}, wrote: map[int32]int{}, done: map[*node]bool{}, busy: map[*node]bool{}, warned: map[string]bool{}, warn: warn, opts: opts, textures: map[*node]*texture{}, nodeVaries: map[*node]bool{}, unmapped: cf.unmapped, loaded: cf.loaded}
 	c.findUsers(cf.displace)
 	if g.output != nil {
 		x := &nc{c: c, n: g.output}

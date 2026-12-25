@@ -41,6 +41,10 @@ type Shader struct {
 	opts     Options
 	// principled is the Principled BSDF the material's surface is when it is just one, whose inputs can then be read one by one.
 	principled *node
+	// tile is the shader BakeTile bakes in place of this one when all its images are sampled through one Mapping (tiled), nil for none; mappings are the Mapping nodes it leaves out and uv their transform, which its maps are sampled with.
+	tile     *Shader
+	mappings map[*node]bool
+	uv       UVTransform
 }
 
 func (s *Shader) warn(kind, format string, args ...any) {
@@ -67,9 +71,13 @@ func Compile(m *blend.Material, opts Options) *Shader {
 		}
 	}
 	// Cycles makes a bump of the displacement unless the material only moves its vertices.
-	s.c = compile(s.g, opts, s.warn, compileFor{displace: true, bump: m.Displacement != blend.DisplaceTrue, moves: m.Displacement != blend.DisplaceBump})
+	cf := compileFor{displace: true, bump: m.Displacement != blend.DisplaceTrue, moves: m.Displacement != blend.DisplaceBump}
+	s.c = compile(s.g, opts, s.warn, cf)
 	s.p = s.c.p
 	s.p.matIndex = float32(m.Value.Int("index"))
+	if s.g.output != nil {
+		s.tile = s.tiled(cf)
+	}
 	return s
 }
 
@@ -89,6 +97,9 @@ func (s *Shader) NeedsMesh() bool { return s.NeedsMeshTile(0) }
 
 // NeedsMeshTile is NeedsMesh for a bake of a tile of the UDIM grid (BakeTile).
 func (s *Shader) NeedsMeshTile(tile int) bool {
+	if s.tile != nil {
+		return false
+	}
 	n := s.p.needs
 	return n.mesh || n.tangent || (n.normalMap && !s.normalMapPasses(tile))
 }
@@ -206,6 +217,8 @@ func (l *lobes) get(ch int, out []float32) {
 type Result struct {
 	// W and H are the size of the baked maps.
 	W, H int
+	// UV is how every map is sampled, nil for the mesh's UVs as they are.
+	UV *UVTransform
 	// BaseColor is linear RGBA; Emission linear RGB with its strength included.
 	BaseColor           [4]float32
 	Metallic, Roughness float32
@@ -292,6 +305,11 @@ func tileOffset(tile int) (float32, float32) {
 
 // BakeTile is Bake over the faces of surf whose render UVs centre in a tile of the UDIM grid (UDIMTile), with the maps covering that tile's square and the material's own images passed through as that tile's; tile 0 is Bake.
 func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
+	if s.tile != nil {
+		r := s.tile.BakeTile(nil, 0)
+		r.UV = &s.tile.uv
+		return r
+	}
 	p := s.p
 	r := &Result{NormalScale: 1}
 	defer s.clampBase(r)
@@ -467,11 +485,7 @@ func (s *Shader) flatImage(in *input, out string, tile int) (*Map, *node, *textu
 		return nil, nil, nil
 	}
 	if v := n.socket("Vector"); v != nil && v.src != nil {
-		o := v.src
-		switch {
-		case o.node.idname == "ShaderNodeTexCoord" && o.name == "UV":
-		case o.node.idname == "ShaderNodeUVMap" && o.node.v.Get("storage").String("uv_map") == "":
-		default:
+		if !renderUV(v.src) && !s.mappings[v.src.node] {
 			return nil, nil, nil
 		}
 	}
@@ -635,7 +649,7 @@ func setFactors(r *Result, l *lobes) {
 	r.Translucency, r.TranslucencyColor = clamp01(l.dt), [3]float32{l.dtColor.X, l.dtColor.Y, l.dtColor.Z}
 }
 
-// size is Options.Size, else the largest image the material samples, those its occlusion alone samples counting only when occlusion is set, else DefaultSize.
+// size is Options.Size, else the largest image the material samples, those its occlusion alone samples counting only when occlusion is set, grown for one that a Mapping repeats to the texels it then has across the UV square, up to maxTiledSize, else DefaultSize.
 func (s *Shader) size(occlusion bool) (int, int) {
 	if s.opts.Size > 0 {
 		return s.opts.Size, s.opts.Size
@@ -653,7 +667,23 @@ func (s *Shader) size(occlusion bool) (int, int) {
 	if w == 0 {
 		return DefaultSize, DefaultSize
 	}
-	return w, h
+	if s.mappings != nil {
+		return w, h
+	}
+	fw, fh := float64(w), float64(h)
+	for n, t := range s.c.textures {
+		if t != nil && t.tiles == nil && !t.missing && slices.Contains(images, t) {
+			u, v := texels(n, t.w, t.h)
+			fw, fh = max(fw, u), max(fh, v)
+		}
+	}
+	// A turn's sine and cosine leave a whole number of texels a little above it.
+	full := [2]int{int(min(math.Ceil(fw-1e-2), 1<<30)), int(min(math.Ceil(fh-1e-2), 1<<30))}
+	bw, bh := min(full[0], max(w, maxTiledSize)), min(full[1], max(h, maxTiledSize))
+	if bw < full[0] || bh < full[1] {
+		s.warn(KindResolution, "a texture its Mapping node repeats needs maps of %dx%d pixels to keep its detail; they are baked at %dx%d, and -bake-size bakes them larger", full[0], full[1], bw, bh)
+	}
+	return bw, bh
 }
 
 // baked holds the per-texel values of the channels a bake evaluated, row 0 at the top as glTF reads an image, and which texels a triangle covers.
