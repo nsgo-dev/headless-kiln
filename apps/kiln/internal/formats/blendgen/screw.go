@@ -61,6 +61,9 @@ func Screw(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, erro
 	}
 
 	n := len(m.Positions)
+	if err := blend.CheckGrown("vertices", steps, iters, n); err != nil {
+		return nil, err
+	}
 	axial := func(p vec3) float64 { return dot3(sub3(p, center), dir) }
 	base := make([]vec3, n)
 	merged := make([]bool, n)

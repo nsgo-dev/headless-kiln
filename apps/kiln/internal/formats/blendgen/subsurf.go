@@ -2,6 +2,7 @@ package blendgen
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 
@@ -31,6 +32,9 @@ func Subsurf(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 	}
 	if levels > 10 {
 		return nil, errors.New("subdivision surface: more than 10 levels")
+	}
+	if err := checkSubdivision(m, levels); err != nil {
+		return nil, fmt.Errorf("subdivision surface: %w", err)
 	}
 	flags := v.Int("flags")
 	version := v.File().Version
@@ -152,6 +156,14 @@ func sharpness(crease []float32, n int) []float64 {
 		out[i] = 10 * c * c
 	}
 	return out
+}
+
+// checkSubdivision returns an error when subdividing m levels times makes more faces than blend.MaxGrown: each level cuts a face into one quad per corner.
+func checkSubdivision(m *blend.Mesh, levels int) error {
+	if err := blend.CheckGrown("faces", len(m.CornerVerts), 1<<(2*(levels-1))); err != nil {
+		return fmt.Errorf("%d levels: %w", levels, err)
+	}
+	return nil
 }
 
 // subsurfWeights interpolates each vertex group bilinearly; a new vertex belongs to the groups of the vertices of the faces it lies on or, on a loose edge, of the edge's ends, with a weight of 0 where those it is interpolated from are outside the group.

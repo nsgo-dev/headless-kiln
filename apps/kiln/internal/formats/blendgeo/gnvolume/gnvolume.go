@@ -124,10 +124,10 @@ func volumeCube(x *gn.Exec) error {
 			return nil
 		}
 	}
-	n := res[0] * res[1] * res[2]
-	if n > maxVoxels {
+	if float64(res[0])*float64(res[1])*float64(res[2]) > maxVoxels {
 		return fmt.Errorf("its %dx%dx%d voxels are more than kiln makes, %d", res[0], res[1], res[2], maxVoxels)
 	}
+	n := res[0] * res[1] * res[2]
 	g := gn.NewGrid(gn.TFloat, gn.GridValue{float64(bg.F[0])})
 	g.Transform = [16]float64{size[0], 0, 0, 0, 0, size[1], 0, 0, 0, 0, size[2], 0, float64(min3[0]), float64(min3[1]), float64(min3[2]), 1}
 	pc := &gn.PointCloud{}

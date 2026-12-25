@@ -1234,6 +1234,29 @@ func arrayModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	return out.weld(sets.roots(), true), nil
 }
 
+// MaxElements is the most points, faces or other elements kiln makes with one geometry node whose settings give their number: those of a grid of 1448 by 1448 points, whose GLB is some 80 MB. MaxGrown is the most a curve's resolutions or a modifier or node that subdivides, bevels or sweeps the mesh it is given makes: those of a mesh of a million faces subdivided once, or of 65536 subdivided three times.
+const (
+	MaxElements = 1 << 21
+	MaxGrown    = 1 << 22
+)
+
+// CheckSize returns an error when what, made of the product of counts elements, is more than MaxElements.
+func CheckSize(what string, counts ...int) error { return checkSize(MaxElements, what, counts) }
+
+// CheckGrown is CheckSize for a mesh or curve that grows by its settings, whose limit is MaxGrown.
+func CheckGrown(what string, counts ...int) error { return checkSize(MaxGrown, what, counts) }
+
+func checkSize(limit int, what string, counts []int) error {
+	n := 1.0
+	for _, c := range counts {
+		n *= float64(max(c, 0))
+	}
+	if n > float64(limit) {
+		return fmt.Errorf("it makes %.0f %s, and kiln makes at most %d", n, what, limit)
+	}
+	return nil
+}
+
 // arrayCap returns the mesh of the Array modifier's cap object named by field, as the object's modifiers make it, as Blender evaluates the cap object before the array, and the names of the vertex groups its weights index; nil for no cap or one that is not a mesh object. Blender places the mesh by the copies' offsets alone, whatever the cap object's own transform.
 func arrayCap(md Modifier, field string) (*Mesh, []string) {
 	c := md.Objects[field]

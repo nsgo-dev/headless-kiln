@@ -163,6 +163,9 @@ func (b *builder) xz(id int64) ([2]float64, bool) {
 	return [2]float64{x, z}, true
 }
 
+// maxExtent is how many metres across an area Build builds at most, far beyond any city's.
+const maxExtent = 500000
+
 // Build turns d into a city.
 func Build(d *osm.Data, opt Options) (*Result, error) {
 	if opt.LevelHeight == 0 {
@@ -227,6 +230,9 @@ func Build(d *osm.Data, opt Options) (*Result, error) {
 	}
 	if math.IsInf(b.minX, 1) {
 		return nil, errors.New("osm: no feature has nodes in the file")
+	}
+	if w, d := b.maxX-b.minX, b.maxZ-b.minZ; !(math.Max(w, d) <= maxExtent) {
+		return nil, fmt.Errorf("osm: the features cover %.0f by %.0f km, and kiln builds at most %d km a side: export a smaller area, or correct the node that lies far from the rest", w/1000, d/1000, maxExtent/1000)
 	}
 	rep.Min = [2]float64{round3(b.minX), round3(b.minZ)}
 	rep.Max = [2]float64{round3(b.maxX), round3(b.maxZ)}

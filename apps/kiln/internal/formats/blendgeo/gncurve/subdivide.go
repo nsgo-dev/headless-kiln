@@ -1,6 +1,7 @@
 package gncurve
 
 import (
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
@@ -16,6 +17,13 @@ func subdivideCurve(x *gn.Exec) error {
 	return curvesNode(x, "Curve", func(c *gn.Curves) (gn.Component, error) {
 		cuts, err := gn.NewContext(c, gn.Point).EvalFull(cutsField)
 		if err != nil {
+			return nil, err
+		}
+		total := 0
+		for i := range c.Size(gn.Point) {
+			total += int(max(cuts.Int(i), 0)) + 1
+		}
+		if err := blend.CheckSize("points", total); err != nil {
 			return nil, err
 		}
 		r := newRemade(c)

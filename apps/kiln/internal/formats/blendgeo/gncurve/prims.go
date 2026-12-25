@@ -3,6 +3,7 @@ package gncurve
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -102,7 +103,7 @@ func angleAbout(a, b, axis v3) float64 {
 
 // curveCircle makes a closed circle of Resolution points: of Radius about the origin in the XY plane from the X axis, or in points mode the circle through Point 1, 2 and 3, from the point opposite the middle of Point 1 and 2, run against the turn from Point 1 through 2, with its Center; points on a line make no curve.
 func curveCircle(x *gn.Exec) error {
-	res, err := intIn(x, "Resolution")
+	res, err := resolutionIn(x, "Resolution")
 	if err != nil {
 		return err
 	}
@@ -144,7 +145,7 @@ func curveCircle(x *gn.Exec) error {
 
 // curveArc makes an arc of Resolution points: of Radius about the origin in the XY plane, Sweep Angle round from Start Angle; or in points mode the arc from Start through Middle to End, the rest of their circle with Invert Arc, its ends turned by Offset Angle, with its Center, Normal and Radius. Connect Center closes it through its centre.
 func curveArc(x *gn.Exec) error {
-	res, err := intIn(x, "Resolution")
+	res, err := resolutionIn(x, "Resolution")
 	if err != nil {
 		return err
 	}
@@ -234,7 +235,7 @@ func curveArc(x *gn.Exec) error {
 
 // bezierSegment makes one Bezier segment from Start to End of Resolution, its inner handles at Start Handle and End Handle, or in offset mode that far from their points, and its outer handles mirrored, all aligned.
 func bezierSegment(x *gn.Exec) error {
-	res, err := intIn(x, "Resolution")
+	res, err := resolutionIn(x, "Resolution")
 	if err != nil {
 		return err
 	}
@@ -307,7 +308,7 @@ func quadrilateral(x *gn.Exec) error {
 
 // quadraticBezier makes the quadratic Bezier curve from Start to End pulled toward Middle, as a poly curve of Resolution segments.
 func quadraticBezier(x *gn.Exec) error {
-	res, err := intIn(x, "Resolution")
+	res, err := resolutionIn(x, "Resolution")
 	if err != nil {
 		return err
 	}
@@ -330,7 +331,7 @@ func quadraticBezier(x *gn.Exec) error {
 
 // spiral makes a spiral of Resolution points per rotation, rising Height over its Rotations from Start Radius to End Radius, clockwise from the X axis seen from above, anticlockwise with Reverse.
 func spiral(x *gn.Exec) error {
-	res, err := intIn(x, "Resolution")
+	res, err := resolutionIn(x, "Resolution")
 	if err != nil {
 		return err
 	}
@@ -345,7 +346,11 @@ func spiral(x *gn.Exec) error {
 		return err
 	}
 	rot, r0, r1, h := v[0], v[1], v[2], v[3]
-	n := int(float32(max(res, 1))*float32(rot)) + 1
+	turns := float32(max(res, 1)) * float32(rot)
+	if err := blend.CheckSize("points", int(min(turns, math.MaxInt32))); err != nil {
+		return err
+	}
+	n := int(turns) + 1
 	if n < 2 {
 		x.Set("Curve", gn.GeometryValue(&gn.Geometry{}))
 		return nil
@@ -367,7 +372,7 @@ func spiral(x *gn.Exec) error {
 
 // star makes a closed star of Points outer points at Outer Radius from the X axis, an inner point at Inner Radius between each two turned by Twist, with the outer points selected.
 func star(x *gn.Exec) error {
-	n, err := intIn(x, "Points")
+	n, err := resolutionIn(x, "Points")
 	if err != nil {
 		return err
 	}

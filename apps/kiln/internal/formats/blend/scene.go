@@ -1037,8 +1037,8 @@ func (r *reader) world(o *Object, busy map[*Object]bool) Mat4 {
 
 // slots resolves each material slot: the object's material where the slot links to the object, none where it holds none there, the mesh's otherwise and where the object's material is not in the file.
 func (r *reader) slots(ob Value, meshMats []*Material) []*Material {
-	n := int(ob.Int("totcol"))
 	obMats := r.f.Pointers(ob.Deref("mat"))
+	n := min(int(ob.Int("totcol")), len(obMats))
 	bits := ob.Deref("matbits")
 	out := make([]*Material, max(n, len(meshMats)))
 	for i := range out {

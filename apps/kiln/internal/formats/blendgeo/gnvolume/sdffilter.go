@@ -160,6 +160,9 @@ func sdfFilter(x *gn.Exec, ls *levelSet, iterations int32, pass func(l *levelSet
 		ls.set(x, false)
 		return nil
 	}
+	if err := gn.CheckIterations(iterations); err != nil {
+		return err
+	}
 	for range iterations {
 		pass(ls)
 		if err := ls.track(); err != nil {
@@ -217,6 +220,9 @@ func sdfGridOffset(x *gn.Exec) error {
 	dist := float64(d.F[0])
 	cfl := ls.dx / 2
 	moved := false
+	if n := math.Abs(dist) / cfl; !(n <= maxVoxels) {
+		return fmt.Errorf("its distance %g is %.0f half voxels, too many to move the surface by", dist, n)
+	}
 	for left := math.Abs(dist); left > 0.001*cfl; {
 		moved = true
 		delta := min(left, cfl)
@@ -241,6 +247,9 @@ func sdfGridMean(x *gn.Exec) error {
 	if w < 1 {
 		w, v[1] = 0, 0
 	}
+	if err := checkFilter(w, v[1], false); err != nil {
+		return err
+	}
 	return sdfFilter(x, ls, v[1], func(l *levelSet) {
 		for _, a := range []int{0, 2, 1} {
 			l.update(func(c [3]int32) float64 {
@@ -264,10 +273,10 @@ func sdfGridMedian(x *gn.Exec) error {
 	if w < 1 {
 		w, v[1] = 0, 0
 	}
-	n := int64(2*w+1) * int64(2*w+1) * int64(2*w+1)
-	if n > maxVoxels {
-		return fmt.Errorf("its width %d makes a cube of more than %d voxels", w, maxVoxels)
+	if err := checkFilter(w, v[1], true); err != nil {
+		return err
 	}
+	n := int64(2*w+1) * int64(2*w+1) * int64(2*w+1)
 	vs := make([]float64, 0, n)
 	return sdfFilter(x, ls, v[1], func(l *levelSet) {
 		l.update(func(c [3]int32) float64 {

@@ -64,7 +64,7 @@ func ParseBPhys(data []byte, kind int) (*Frame, error) {
 			if packed < 0 || off+packed > len(data) {
 				return nil, fmt.Errorf("the file ends inside its data of type %d", t)
 			}
-			plain, err := blend.DecompressZstd(data[off : off+packed])
+			plain, err := blend.DecompressZstd(data[off:off+packed], size)
 			if err != nil {
 				return nil, fmt.Errorf("data of type %d: %w", t, err)
 			}

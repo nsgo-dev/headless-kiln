@@ -173,6 +173,9 @@ func meshLine(x *gn.Exec) error {
 			}
 			l := math.Sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2])
 			r := max(res[0], 0.0001)
+			if err := blend.CheckSize("points", int(min(l/r, math.MaxInt32))+1); err != nil {
+				return err
+			}
 			count = int(l/r) + 1
 			for k := range d {
 				if l > 0 {
@@ -188,6 +191,9 @@ func meshLine(x *gn.Exec) error {
 				}
 			}
 		}
+	}
+	if err := blend.CheckSize("points", count); err != nil {
+		return err
 	}
 	x.Set("Mesh", gn.GeometryValue(&gn.Geometry{Mesh: line(count, s3, step).mesh(false)}))
 	return nil
@@ -240,6 +246,9 @@ func meshGrid(x *gn.Exec) error {
 		x.Set("Mesh", gn.GeometryValue(&gn.Geometry{}))
 		return nil
 	}
+	if err := blend.CheckSize("points", n[0], n[1]); err != nil {
+		return err
+	}
 	b := grid(size[0], size[1], n[0], n[1])
 	output(x, b.mesh(true), b.uvArray(), nil)
 	return nil
@@ -268,6 +277,9 @@ func meshCircle(x *gn.Exec) error {
 	if n[0] < 3 {
 		x.Set("Mesh", gn.GeometryValue(&gn.Geometry{Mesh: (&meshBuilder{}).mesh(false)}))
 		return nil
+	}
+	if err := blend.CheckSize("points", n[0]); err != nil {
+		return err
 	}
 	b := &meshBuilder{}
 	rv := ring(b, n[0], r[0], 0)
@@ -306,6 +318,15 @@ func meshCube(x *gn.Exec) error {
 	if n[0] < 1 || n[1] < 1 || n[2] < 1 {
 		x.Set("Mesh", gn.GeometryValue(&gn.Geometry{}))
 		return nil
+	}
+	// Only the points on the box's sides are made.
+	all, inside := 1.0, 1.0
+	for _, c := range n {
+		all *= float64(c)
+		inside *= float64(max(c-2, 0))
+	}
+	if err := blend.CheckSize("points", int(min(all-inside, math.MaxInt32))); err != nil {
+		return err
 	}
 	ones := 0
 	for _, c := range n {
@@ -359,8 +380,10 @@ func box(size [3]float64, nx, ny, nz int) *meshBuilder {
 	idx := map[[3]int]int32{}
 	for z := range nz {
 		for y := range ny {
-			for x := range nx {
+			for x := 0; x < nx; x++ {
 				if z > 0 && z < nz-1 && x > 0 && x < nx-1 && y > 0 && y < ny-1 {
+					// The points inside are left out.
+					x = nx - 2
 					continue
 				}
 				idx[[3]int{x, y, z}] = b.vert(vec(at(0, x, nx), at(1, y, ny), at(2, z, nz)))

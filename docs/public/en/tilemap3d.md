@@ -73,4 +73,4 @@ With `-json`, the report counts tiles, blocks, ramps, sprites and kit pieces, an
 
 ## Limits
 
-Only orthogonal, finite maps up to 4096 cells a side are read. The scene names kit pieces by path from its own directory, so the kit must sit in or below the scene's directory. NSGo Game's loaders drop LDtk IntGrid values, Tiled tile classes and LDtk enum tags, so Kiln reads them from the map file itself.
+Only orthogonal, finite maps up to 4096 cells a side are read, with no cell more than 4096 tiles high. The scene names kit pieces by path from its own directory, so the kit must sit in or below the scene's directory. NSGo Game's loaders drop LDtk IntGrid values, Tiled tile classes and LDtk enum tags, so Kiln reads them from the map file itself.

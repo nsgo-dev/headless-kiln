@@ -212,7 +212,7 @@ func ParseDynamicPaint(data []byte, kind, size int) ([]byte, error) {
 		if packed < 0 || off+packed > len(data) {
 			return nil, errors.New("the file ends inside its points")
 		}
-		plain, err := blend.DecompressZstd(data[off : off+packed])
+		plain, err := blend.DecompressZstd(data[off:off+packed], n*size)
 		if err != nil {
 			return nil, err
 		}

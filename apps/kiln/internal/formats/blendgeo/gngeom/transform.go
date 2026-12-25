@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -162,6 +163,9 @@ func points(x *gn.Exec) error {
 	if n <= 0 {
 		x.Set("Geometry", gn.GeometryValue(&gn.Geometry{}))
 		return nil
+	}
+	if err := blend.CheckSize("points", n); err != nil {
+		return err
 	}
 	pc := &gn.PointCloud{}
 	pc.Set(&gn.Attribute{Name: "position", Domain: gn.Point, DataType: gn.DFloat3, Data: gn.NewArray(gn.TVector, n)})

@@ -3,6 +3,7 @@ package gncurve
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -44,6 +45,15 @@ func filletCurve(x *gn.Exec) error {
 		}
 		r := newRemade(c)
 		var bez []bool
+		if mode.I[0] == filletPoly {
+			total := 0
+			for i := range c.Size(gn.Point) {
+				total += int(max(counts.Int(i), 0))
+			}
+			if err := blend.CheckSize("points", total); err != nil {
+				return nil, err
+			}
+		}
 		for k := range r.v.curves() {
 			if r.v.typ(k) == bezier {
 				if bez == nil {

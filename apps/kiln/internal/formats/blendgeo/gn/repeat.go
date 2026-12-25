@@ -1,11 +1,36 @@
 package gn
 
+import (
+	"fmt"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+)
+
 // Repeat zones. A Repeat Output node runs its zone as many times as its Repeat Input node's Iterations input says, each iteration in a frame of its own whose Repeat Input node gives the iteration's index and the items the previous iteration left at the Repeat Output node, the first the Repeat Input node's own; the nodes outside the zone it reads from the frame the Repeat Output node runs in. Items are matched by identifier, and no iterations, or a negative count, pass the Repeat Input node's items through.
 
 // repeatStep is one iteration of a repeat zone: its index and the items it starts from, by identifier.
 type repeatStep struct {
 	index int32
 	items map[string]Value
+}
+
+// maxIterations is how many times a Repeat zone, a blur or a filter runs at most.
+const maxIterations = 100000
+
+// CheckIterations returns an error when n iterations are more than kiln runs.
+func CheckIterations(n int32) error {
+	if n > maxIterations {
+		return fmt.Errorf("it runs %d iterations, and kiln runs at most %d", n, maxIterations)
+	}
+	return nil
+}
+
+// checkGenerated returns an error when geo, together with the total elements a For Each zone made before it, has more than blend.MaxElements, and otherwise the new total.
+func checkGenerated(total int, geo *Geometry) (int, error) {
+	for _, c := range geo.Components() {
+		total += c.Size(Point) + c.Size(Instance)
+	}
+	return total, blend.CheckSize("points over its elements", total)
 }
 
 // repeatOutput runs the zone of the node's Repeat Input node and sets each output to the item of its identifier the last iteration leaves.
@@ -18,6 +43,9 @@ func repeatOutput(x *Exec) error {
 	in := &Exec{Node: z.In, Env: x.Env, f: f, outs: map[*Socket]Value{}}
 	n, err := in.Single("Iterations", TInt)
 	if err != nil {
+		return err
+	}
+	if err := CheckIterations(n.Int(0)); err != nil {
 		return err
 	}
 	items := map[string]Value{}

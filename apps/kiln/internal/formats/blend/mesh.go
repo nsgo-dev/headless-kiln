@@ -1061,6 +1061,12 @@ func (r *reader) curves(v Value) *Curves {
 			c.Types = r.int8s(&a, nc)
 		case a.domain == curveDomain && a.name == "resolution" && a.kind == "int32":
 			c.Resolution = r.int32s(&a, nc, 1)
+			for i, n := range c.Resolution {
+				if n > MaxGrown/int32(max(np, 1)) && n > defaultCurveResolution {
+					r.warn("curves", c.Name, "curve %d's resolution is %d, too high to evaluate, and is read as %d", i, n, defaultCurveResolution)
+					c.Resolution[i] = defaultCurveResolution
+				}
+			}
 		case a.domain == curveDomain && a.name == "cyclic" && a.kind == "bool":
 			c.Cyclic = r.bools(&a, nc)
 		case a.domain == domainPoint && (a.name == "handle_left" || a.name == "handle_right") && a.kind == "float3":

@@ -273,6 +273,23 @@ func (r *reader) splines(cu Value) []blendcurve.Spline {
 		s.U.Points = min(s.U.Points, len(s.Points))
 		out = append(out, s)
 	}
+	// A swept curve has no more than four times its bevel resolution and two points around it at each of its own.
+	around := 1
+	if cu.Float("ext2") != 0 && cu.Int("bevel_mode") != bevelObject {
+		around = 4 * (max(int(cu.Int("bevresol")), 0) + 2)
+	}
+	total := 0
+	for _, s := range out {
+		n := len(s.Points) * max(s.U.Resolution, 1)
+		if s.V.Points > 1 {
+			n *= max(s.V.Resolution, 1)
+		}
+		total += min(n, math.MaxInt32)
+	}
+	if err := CheckGrown("points", total, around); err != nil {
+		r.warn("curve", cu.IDName(), "the curve is left out: with its resolution and bevel resolution, %v", err)
+		return nil
+	}
 	r.curveKeys(cu, out)
 	return out
 }

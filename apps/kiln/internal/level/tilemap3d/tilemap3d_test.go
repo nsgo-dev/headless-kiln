@@ -607,3 +607,44 @@ func TestSourceLayers(t *testing.T) {
 		t.Errorf("half-resolution IntGrid layer: %v", err)
 	}
 }
+
+// TestSizeLimits checks that a map whose size, or whose cell's height, is a number no map has is refused before anything is made of it.
+func TestSizeLimits(t *testing.T) {
+	dir := t.TempDir()
+	wide := filepath.Join(dir, "wide.tmx")
+	if err := os.WriteFile(wide, []byte(`<map version="1.10" orientation="orthogonal" renderorder="right-down" width="4294967295" height="2" tilewidth="16" tileheight="16" infinite="0"><layer id="1" name="ground" width="2" height="1"><data encoding="csv">1,1</data></layer></map>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(wide, ""); err == nil || !strings.Contains(err.Error(), "want 1 to 4096 cells") {
+		t.Errorf("a map 4294967295 cells wide: %v", err)
+	}
+
+	dir = fixture(t, "meadow.ldtk")
+	data, err := os.ReadFile(filepath.Join(dir, "meadow.ldtk"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The last layer is the bottom one, Height.
+	const grid = `"intGridCsv": [`
+	i := bytes.LastIndex(data, []byte(grid)) + len(grid)
+	j := i + bytes.IndexByte(data[i:], ',')
+	data = slices.Concat(data[:i], []byte("2147483647"), data[j:])
+	if err := os.WriteFile(filepath.Join(dir, "meadow.ldtk"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	spec, err := os.ReadFile(filepath.Join(dir, "meadow.tilemap3d.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := mapspec.Parse(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := Load(filepath.Join(dir, "meadow.ldtk"), f.Level)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Build(src, f, Options{MappingDir: dir, SceneDir: dir, Name: "meadow"}); err == nil || !strings.Contains(err.Error(), "tiles high: want at most 4096") {
+		t.Errorf("a cell 2147483647 tiles high: %v", err)
+	}
+}

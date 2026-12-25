@@ -231,6 +231,10 @@ func ParseBVH(data []byte) (*BVH, error) {
 		i--
 		return nil, errAt("want a positive frame time, got %v", b.FrameTime)
 	}
+	if d := nf * b.FrameTime; d > maxDuration.Seconds() {
+		i--
+		return nil, errAt("%v frames of %v seconds last %.0f hours: want at most %.0f", nf, b.FrameTime, d/3600, maxDuration.Hours())
+	}
 	for f := range int(nf) {
 		row := make([]float64, nch)
 		for k := range row {
@@ -248,6 +252,9 @@ func ParseBVH(data []byte) (*BVH, error) {
 	}
 	return b, nil
 }
+
+// maxDuration is the longest motion Parse reads, a whole day's recording.
+const maxDuration = 24 * time.Hour
 
 // Duration is the motion's length: the time from its first frame to its last.
 func (b *BVH) Duration() time.Duration {

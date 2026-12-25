@@ -363,6 +363,10 @@ func TestBuildErrors(t *testing.T) {
 	if _, err := Build(loadBlock(t, "block.osm"), Options{Origin: &bad}); err == nil {
 		t.Fatal("origin off the globe")
 	}
+	far := synthetic(t, map[int64][2]float64{1: {0, 0}, 2: {600000, 0}}, [][]any{{[]int64{1, 2}, map[string]string{"highway": "residential"}}})
+	if _, err := Build(far, Options{}); err == nil || !strings.Contains(err.Error(), "builds at most 500 km a side") {
+		t.Fatalf("a road of 600 km: %v", err)
+	}
 }
 
 // synthetic writes an OSM XML file of ways through points given in metres from 45N 7E; each way is its node IDs and tags.

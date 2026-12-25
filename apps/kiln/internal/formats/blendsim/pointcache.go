@@ -98,6 +98,17 @@ type BadFrame struct {
 	Err   error
 }
 
+// maxFrame is the last frame Blender's scenes and caches can have, whose negative is the first a cache can.
+const maxFrame = 1048574
+
+// maxGap is how many frames in a row a cache on disk may lack a file for before kiln stops looking for more: over an hour at 24 frames a second. Every frame looked for opens a file, so a damaged range would take minutes.
+const maxGap = 100000
+
+// errGap reports that the search for a cache's frames, whose range ends at end, stopped after maxGap missing files.
+func errGap(end int) error {
+	return fmt.Errorf("no file for this and the %d frames before it, so those up to the range's end, %d, are not looked for", maxGap-1, end)
+}
+
 // ErrNotBaked is what Open returns for a cache that holds no frames.
 var ErrNotBaked = errors.New("its simulation is not baked, and kiln reads baked caches only")
 
@@ -111,6 +122,7 @@ func Open(pc blend.Value, owner string, kind int, fileName string, open func(str
 		Name: pc.String("name"), Start: int(pc.Int("startframe")), End: int(pc.Int("endframe")), Step: max(1, int(pc.Int("step"))),
 		Baked: flag&flagBaked != 0, Disk: flag&flagDisk != 0, index: max(0, int(pc.Int("index"))), kind: kind, open: open,
 	}
+	c.Start, c.End = max(c.Start, -maxFrame), min(c.End, maxFrame)
 	if flag&flagExternal != 0 {
 		c.Disk, c.Dir = true, pc.String("path")
 	}
@@ -118,6 +130,9 @@ func Open(pc blend.Value, owner string, kind int, fileName string, open func(str
 		c.mem = map[int]*Frame{}
 		for _, m := range pc.List("mem_cache") {
 			fr, err := memFrame(m)
+			if at := int(m.Int("frame")); err == nil && (at < c.Start || at > c.End) {
+				err = fmt.Errorf("it holds a frame %d, outside its own range of %d to %d", at, c.Start, c.End)
+			}
 			if err != nil {
 				c.damaged = append(c.damaged, BadFrame{int(m.Int("frame")), err})
 				continue
@@ -184,11 +199,21 @@ func (c *Cache) Frame(n int) (*Frame, error) {
 func (c *Cache) Frames() []int {
 	if !c.probed {
 		c.probed = true
+		missing := 0
 		for f := c.Start; f <= c.End; f++ {
-			if _, err := c.Frame(f); err == nil {
-				c.frames = append(c.frames, f)
-			} else if !errors.Is(err, fs.ErrNotExist) {
+			_, err := c.Frame(f)
+			if errors.Is(err, fs.ErrNotExist) {
+				if missing++; missing == maxGap && f < c.End {
+					c.damaged = append(c.damaged, BadFrame{f, errGap(c.End)})
+					break
+				}
+				continue
+			}
+			missing = 0
+			if err != nil {
 				c.damaged = append(c.damaged, BadFrame{f, err})
+			} else {
+				c.frames = append(c.frames, f)
 			}
 		}
 	}
@@ -288,6 +313,9 @@ func memFrame(m blend.Value) (*Frame, error) {
 		return nil, fmt.Errorf("frame %d counts %d points", m.Int("frame"), n)
 	}
 	types := m.Int("data_types")
+	if types == 0 && n > 0 {
+		return nil, fmt.Errorf("frame %d holds no data for its %d points", m.Int("frame"), n)
+	}
 	words := make([][]uint32, numData)
 	for t := range numData {
 		if types&(1<<t) == 0 {
