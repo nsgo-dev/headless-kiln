@@ -1299,30 +1299,13 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 // modified returns mesh object o's mesh after the modifiers kiln evaluates at the frame the scene is posed at (posedMesh), reporting those it does not; for a Curves object, the mesh without elements that carries its curves (blend.Mesh.Curves) after them, with what else its Geometry Nodes modifiers make.
 func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.posedMesh(o, reportAll) }
 
-// posedMesh is modifiedAt at the frame the scene is posed at, bi.at's, with the properties of the modifiers and mesh data of o, and of the objects its modifiers read (sources), that their actions animate or their drivers set at their values there (animateModifiers, animateMesh) rather than the ones the file saves, as Blender's glTF exporter evaluates the mesh at that frame.
+// posedMesh is mesh object o's mesh as its modifiers make it at the frame the scene is posed at, bi.at's, reporting what report says: with everything they read, bones posed too, and the properties of the modifiers and mesh data as the scene's animation has them there (meshThen) rather than as the file saves them, as Blender's glTF exporter evaluates the mesh at that frame.
 func (bi *blendImport) posedMesh(o *blend.Object, report stackReport) *blend.Mesh {
-	mods, data := animatedModifiers(o) != nil, meshAnimated(o)
-	var read []*blend.Object
-	for _, c := range bi.sources(o) {
-		if c != o && (animatedModifiers(c) != nil || meshAnimated(c)) {
-			read = append(read, c)
-		}
-	}
-	if !mods && !data && len(read) == 0 {
+	names, placed := bi.timeVarying(o)
+	if len(names) == 0 && animatedModifiers(o) == nil {
 		return bi.modifiedAt(o, bi.at, report)
 	}
-	st := bi.solvedAt(bi.at.Frame).st
-	if mods {
-		defer bi.animateModifiers(o, st)()
-	}
-	if data {
-		defer bi.animateMesh(o, st)()
-	}
-	for _, c := range read {
-		defer bi.animateModifiers(c, st)()
-		defer bi.animateMesh(c, st)()
-	}
-	return bi.modifiedAt(o, bi.at, report)
+	return bi.meshThen(o, placed, bi.at.Frame, report)
 }
 
 // restPositionFlag is the object's modifier flag that adds the rest_position attribute to its evaluated mesh (Object.add_rest_position_attribute), which Deform Curves on Surface moves hair from.
