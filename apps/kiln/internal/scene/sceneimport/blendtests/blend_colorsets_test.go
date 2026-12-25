@@ -55,6 +55,8 @@ func TestConvertBlendColourSets(t *testing.T) {
 		"Unread": {"", "Mask", "Grime"},
 		"Read":   {"Paint", "Wear"},
 		"Bare":   {"Dust", "Tint"},
+		// Its cube uses vertices numbered past the corner count, so a corner colour looked up by vertex reads past its end.
+		"Loose": {"", "Chalk", "Moss"},
 	}
 	white := colourSet{Face: make([]struct {
 		Normal [3]float32
@@ -76,6 +78,33 @@ func TestConvertBlendColourSets(t *testing.T) {
 			}
 			if bad := colourMismatch(p, world, p.Colors[i], ws); bad != "" {
 				t.Errorf("%s: COLOR_%d (%q) %s", name, i, attr, bad)
+			}
+		}
+	}
+}
+
+// TestConvertBlendColoursMirrorBisect converts blendmod's mirrorbisect_b52.blend, whose meshes have two corner colour attributes and vertices numbered past their corner count, and wants both sets on each.
+func TestConvertBlendColoursMirrorBisect(t *testing.T) {
+	const dir = "../../../formats/blendmod/testdata/"
+	data, err := os.ReadFile(dir + "mirrorbisect_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, _, err := sceneimport.ConvertBlend(data, os.DirFS(dir), ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Meshes) == 0 {
+		t.Fatal("no mesh")
+	}
+	for _, m := range doc.Meshes {
+		for _, p := range m.Primitives {
+			if len(p.Colors) < 2 {
+				t.Errorf("%s: %d colour sets, want 2 at least", m.Name, len(p.Colors))
 			}
 		}
 	}
