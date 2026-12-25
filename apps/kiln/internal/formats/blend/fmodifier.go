@@ -118,9 +118,7 @@ func (r *reader) fmodifier(v Value) FModifier {
 		for _, c := range r.f.Float32s(d.Deref("coefficients")) {
 			m.Coefficients = append(m.Coefficients, float64(c))
 		}
-		if n := int(d.Int("arraysize")); n < len(m.Coefficients) {
-			m.Coefficients = m.Coefficients[:n]
-		}
+		m.Coefficients = upTo(m.Coefficients, int(d.Int("arraysize")))
 	case fmodFunction:
 		m.Additive = df&1 != 0
 		m.Function, m.Amplitude, m.PhaseMul, m.PhaseOffset, m.ValueOffset = int(d.Int("type")), d.Float("amplitude"), d.Float("phase_multiplier"), d.Float("phase_offset"), d.Float("value_offset")

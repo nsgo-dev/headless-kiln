@@ -73,9 +73,18 @@ const (
 )
 
 // ReadBlend reads a Blender .blend file into a built scene in glTF's frame, as Blender's glTF exporter turns it (Z up to Y up, metres): the active scene's objects with their hierarchy and transforms, each mesh triangulated with one part per material slot, its vertices split where Blender's corner normals, the render UV map or a colour attribute a material reads differ; materials converted from their shader node trees by package blendshader, constant parts as factors and the rest baked to maps over the render UV map; armature modifiers as skins on the armature's bones in rest pose, with each vertex's four strongest deforming vertex groups; shape keys as morph targets at their values. Images are read from the file when packed, else from fsys relative to dir (the file's directory in fsys) as Blender's // paths are. Point clouds drawn as points are left out of the built scene, which has no place for them; ConvertBlend writes them.
-func ReadBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemodel.Built, []scenemodel.GLBAnimation, Report, error) {
-	b, anims, rep, _, err := readBlend(data, fsys, dir, opts)
+func ReadBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (b *scenemodel.Built, anims []scenemodel.GLBAnimation, rep Report, err error) {
+	rep.Format = "blend"
+	defer damagedBlend(&err)
+	b, anims, rep, _, err = readBlend(data, fsys, dir, opts)
 	return b, anims, rep, err
+}
+
+// damagedBlend turns a panic into an error, for the functions that take a whole .blend file, which may come from anywhere: every value a reader finds wrong it reports or refuses itself, and this is for those it does not know of.
+func damagedBlend(err *error) {
+	if p := recover(); p != nil {
+		*err = fmt.Errorf("scene: the .blend file is damaged or holds something kiln does not support: %v", p)
+	}
 }
 
 // MaxBakeSize is the largest BlendOptions.BakeSize.
@@ -190,7 +199,14 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 }
 
 // ConvertBlend converts a .blend file to a GLB, as ReadBlend reads it, even one that draws nothing, whose objects are written as nodes, cameras and lights as Blender's glTF exporter writes them (Report.Draws tells), with its PNG and JPEG images as they were in the file or beside it, as Blender's glTF exporter keeps them; images of other formats are written as PNG. Every scene of the file, a background set among them, is read the same way into a glTF scene of its own, named after it, in the file's order, the active scene the GLB's default, as Blender's glTF exporter writes them by default (exportBlendScenes); the report describes the active scene, with what the other scenes leave out and the clips they add.
-func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byte, Report, error) {
+func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (glb []byte, rep Report, err error) {
+	rep.Format = "blend"
+	defer damagedBlend(&err)
+	return convertBlend(data, fsys, dir, opts)
+}
+
+// convertBlend is ConvertBlend, which may panic on a damaged file.
+func convertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byte, Report, error) {
 	opts.anyScene = true
 	active, err := readBlendScene(data, fsys, dir, opts)
 	if err != nil {

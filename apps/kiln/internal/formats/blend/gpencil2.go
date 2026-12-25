@@ -99,9 +99,7 @@ func (r *reader) greasePencil2(o *Object, v Value) *GreasePencil {
 		}
 		gp.Materials = append(gp.Materials, mat)
 	}
-	if k := int(v.Int("totcol")); len(gp.Materials) > k {
-		gp.Materials = gp.Materials[:k]
-	}
+	gp.Materials = upTo(gp.Materials, int(v.Int("totcol")))
 	return gp
 }
 

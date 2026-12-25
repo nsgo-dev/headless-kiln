@@ -55,9 +55,7 @@ func readCurveProfile(v blend.Value) (*CurveProfile, error) {
 		return nil, errors.New("bevel: the custom profile is missing")
 	}
 	pts := v.Elems("path")
-	if n := int(v.Int("path_len")); n < len(pts) {
-		pts = pts[:n]
-	}
+	pts = pts[:max(0, min(int(v.Int("path_len")), len(pts)))]
 	if len(pts) < 2 {
 		return nil, fmt.Errorf("bevel: a custom profile of %d points", len(pts))
 	}

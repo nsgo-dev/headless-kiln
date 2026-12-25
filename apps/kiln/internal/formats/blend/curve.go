@@ -541,8 +541,5 @@ func (r *reader) dataMaterials(data Value) []*Material {
 		}
 		mats = append(mats, mat)
 	}
-	if n := int(data.Int("totcol")); len(mats) > n {
-		mats = mats[:n]
-	}
-	return mats
+	return upTo(mats, int(data.Int("totcol")))
 }

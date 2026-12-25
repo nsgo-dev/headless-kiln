@@ -386,6 +386,9 @@ func (st *State) variable(v DriverVar) (float64, error) {
 		if err != nil {
 			return 0, err
 		}
+		if t.Channel < 0 || t.Channel > chanRotW || t.RotMode < rotModeAuto || t.RotMode > rotModeSwingX+2 {
+			return 0, fmt.Errorf("it reads the transform channel %d in the rotation mode %d, which Blender does not have", t.Channel, t.RotMode)
+		}
 		return channel(m, t, rotMode), nil
 	case varRotDiff, varLocDiff:
 		if len(v.Targets) < 2 {

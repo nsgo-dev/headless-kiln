@@ -50,7 +50,10 @@ func (bi *blendImport) stageVisibility(s *BlendStage, st blend.Staging, animated
 	if st.Strips > 0 {
 		s.drop("render", name, "the video sequencer's %d strips, which make Blender's renders in place of the 3D scene, are left out: the scene renders the 3D scene", st.Strips)
 	}
-	holdouts, indirect := bi.sc.LayerCollections()
+	holdouts, indirect, repeated := bi.sc.LayerCollections()
+	for _, c := range repeated {
+		s.drop("collection", c, "the view layer lists the collection twice, as only a damaged file does, and it is read once")
+	}
 	for _, c := range indirect {
 		s.drop("object_visibility", c, "the collection is Indirect Only in the view layer, which NSGo Game has no counterpart for: its objects show to the camera")
 	}

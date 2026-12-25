@@ -48,6 +48,10 @@ func (r *reader) mesh(v Value) *Mesh {
 		return m
 	}
 	counts := [4]int{int(v.Int("totvert", "verts_num")), int(v.Int("totedge", "edges_num")), int(v.Int("totpoly", "faces_num")), int(v.Int("totloop", "corners_num"))}
+	if n := min(counts[0], counts[1], counts[2], counts[3]); n < 0 {
+		r.warn("mesh", m.Name, "the mesh counts %d elements of a kind, as only a damaged file does, and is left out", n)
+		return m
+	}
 	attrs := r.attrs(v, [][]string{{"vdata", "vert_data"}, {"edata", "edge_data"}, {"pdata", "face_data"}, {"ldata", "corner_data"}}, func(a attr) bool { return emptyUVMap(a, counts) })
 	find := func(domain int, name string, kinds ...string) *attr {
 		for i := range attrs {
@@ -65,10 +69,11 @@ func (r *reader) mesh(v Value) *Mesh {
 	}
 	// Positions, faces and corners: the generic attributes of 3.5 and later, else the MVert, MPoly and MLoop structs before them.
 	if a := find(domainPoint, "position", "float3"); a != nil {
-		fs := r.floats(a, counts[domainPoint], 3)
-		m.Positions = make([][3]float32, counts[domainPoint])
-		for i := range m.Positions {
-			m.Positions[i] = [3]float32{fs[i*3], fs[i*3+1], fs[i*3+2]}
+		if fs := r.floats(a, counts[domainPoint], 3); fs != nil {
+			m.Positions = make([][3]float32, counts[domainPoint])
+			for i := range m.Positions {
+				m.Positions[i] = [3]float32{fs[i*3], fs[i*3+1], fs[i*3+2]}
+			}
 		}
 	} else if a := find(domainPoint, "", "MVert"); a != nil {
 		for _, mv := range f.ElemsAs(a.block, "MVert") {
@@ -119,7 +124,7 @@ func (r *reader) mesh(v Value) *Mesh {
 			m.Edges = append(m.Edges, [2]int32{es[i], es[i+1]})
 		}
 	} else if a := find(domainEdge, "", "MEdge"); a != nil {
-		for _, e := range f.ElemsAs(a.block, "MEdge") {
+		for _, e := range upTo(f.ElemsAs(a.block, "MEdge"), counts[domainEdge]) {
 			m.Edges = append(m.Edges, [2]int32{int32(e.Int("v1")), int32(e.Int("v2"))})
 			if e.Int("flag")&(1<<9) != 0 {
 				if m.SharpEdges == nil {
@@ -127,6 +132,12 @@ func (r *reader) mesh(v Value) *Mesh {
 				}
 				m.SharpEdges[len(m.Edges)-1] = true
 			}
+		}
+	}
+	for i, e := range m.Edges {
+		if e[0] < 0 || e[1] < 0 || int(max(e[0], e[1])) >= len(m.Positions) {
+			r.warn("mesh", m.Name, "edge %d joins vertices %d and %d of %d; the mesh is left out", i, e[0], e[1], len(m.Positions))
+			return &Mesh{Name: m.Name, Value: v, Positions: m.Positions}
 		}
 	}
 	if a := find(domainEdge, "sharp_edge", "bool"); a != nil {
@@ -158,10 +169,11 @@ func (r *reader) mesh(v Value) *Mesh {
 	r.uvs(m, v, attrs, counts[domainCorner])
 	r.colors(m, v, attrs, counts)
 	if a := find(domainCorner, "custom_normal", "float3"); a != nil {
-		fs := r.floats(a, counts[domainCorner], 3)
-		m.CustomNormals = make([][3]float32, counts[domainCorner])
-		for i := range m.CustomNormals {
-			m.CustomNormals[i] = [3]float32{fs[i*3], fs[i*3+1], fs[i*3+2]}
+		if fs := r.floats(a, counts[domainCorner], 3); fs != nil {
+			m.CustomNormals = make([][3]float32, counts[domainCorner])
+			for i := range m.CustomNormals {
+				m.CustomNormals[i] = [3]float32{fs[i*3], fs[i*3+1], fs[i*3+2]}
+			}
 		}
 	} else if a := find(domainCorner, "", "custom_normal", "int16_2d"); a != nil && (a.kind == "custom_normal" || a.name == "custom_normal") {
 		if b := r.raw(a, counts[domainCorner], 4); b != nil {
@@ -198,11 +210,12 @@ func (r *reader) mesh(v Value) *Mesh {
 		}
 		m.Materials = append(m.Materials, mat)
 	}
-	if n := int(v.Int("totcol")); len(m.Materials) > n {
-		m.Materials = m.Materials[:n]
-	}
+	m.Materials = upTo(m.Materials, int(v.Int("totcol")))
 	return m
 }
+
+// upTo returns the first n elements of s, n being a count the file stores beside them: all of them when it counts more, none when it is negative, as in a damaged file.
+func upTo[T any](s []T, n int) []T { return s[:max(0, min(n, len(s)))] }
 
 // attrs lists the generic attributes of the geometry v views, a mesh's or a point cloud's: those Blender 5 keeps in its attribute storage, then the CustomData layers of each domain, customData naming each domain's CustomData field by its old and new names in domain order; an attribute without data is left out unless keepEmpty, when set, keeps it.
 func (r *reader) attrs(v Value, customData [][]string, keepEmpty func(attr) bool) []attr {
@@ -496,7 +509,7 @@ func srgbToLinear(b byte) float32 {
 
 // raw returns n elements of size bytes of an attribute's data, repeating a single value, or nil when the data does not hold them.
 func (r *reader) raw(a *attr, n, size int) []byte {
-	if a.block == nil {
+	if a.block == nil || n < 0 {
 		return nil
 	}
 	if a.single {
@@ -936,9 +949,7 @@ func (r *reader) pointCloud(v Value) *PointCloud {
 		}
 		pc.Materials = append(pc.Materials, mat)
 	}
-	if k := int(v.Int("totcol")); len(pc.Materials) > k {
-		pc.Materials = pc.Materials[:k]
-	}
+	pc.Materials = upTo(pc.Materials, int(v.Int("totcol")))
 	return pc
 }
 
@@ -1022,7 +1033,7 @@ func (r *reader) curves(v Value) *Curves {
 	if nc == 0 {
 		return r.curveMaterials(v, c)
 	}
-	if len(offsets) < nc+1 || offsets[0] != 0 || int(offsets[nc]) != np || !slices.IsSorted(offsets[:nc+1]) {
+	if nc < 0 || len(offsets) < nc+1 || offsets[0] != 0 || int(offsets[nc]) != np || !slices.IsSorted(offsets[:nc+1]) {
 		r.warn("curves", c.Name, "the curves' offsets do not bound their %d points, and they are left out", np)
 		return c
 	}
@@ -1148,8 +1159,6 @@ func (r *reader) curveMaterials(v Value, c *Curves) *Curves {
 		}
 		c.Materials = append(c.Materials, mat)
 	}
-	if n := int(v.Int("totcol")); len(c.Materials) > n {
-		c.Materials = c.Materials[:n]
-	}
+	c.Materials = upTo(c.Materials, int(v.Int("totcol")))
 	return c
 }

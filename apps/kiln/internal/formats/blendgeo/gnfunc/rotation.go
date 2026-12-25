@@ -1,6 +1,7 @@
 package gnfunc
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
@@ -172,8 +173,20 @@ func sub64(a, b [3]float64) [3]float64 { return [3]float64{a[0] - b[0], a[1] - b
 
 func scale64(a [3]float64, s float64) [3]float64 { return [3]float64{a[0] * s, a[1] * s, a[2] * s} }
 
+// alignAxes returns the axis and the pivot of an Align Rotation to Vector node, 0 to 2 and 0 to 3.
+func alignAxes(x *gn.Exec) (axis, pivot int64, err error) {
+	axis, pivot = x.Prop("custom1"), x.Prop("custom2")
+	if axis < 0 || axis > 2 || pivot < 0 || pivot > 3 {
+		return 0, 0, fmt.Errorf("it has the axis %d and the pivot %d, which Blender does not have", axis, pivot)
+	}
+	return axis, pivot, nil
+}
+
 func alignEulerToVector(x *gn.Exec) error {
-	axis, pivot := x.Prop("custom1"), x.Prop("custom2")
+	axis, pivot, err := alignAxes(x)
+	if err != nil {
+		return err
+	}
 	rot, err := x.Field("Rotation", gn.TVector)
 	if err != nil {
 		return err
@@ -193,7 +206,10 @@ func alignEulerToVector(x *gn.Exec) error {
 }
 
 func alignRotationToVector(x *gn.Exec) error {
-	axis, pivot := x.Prop("custom1"), x.Prop("custom2")
+	axis, pivot, err := alignAxes(x)
+	if err != nil {
+		return err
+	}
 	rot, err := x.Field("Rotation", gn.TRotation)
 	if err != nil {
 		return err
@@ -215,6 +231,9 @@ func alignRotationToVector(x *gn.Exec) error {
 // axesToRotation builds the rotation whose primary axis points along Primary Axis and whose secondary axis points as near Secondary Axis as it can.
 func axesToRotation(x *gn.Exec) error {
 	pa, sa := x.Prop("custom1"), x.Prop("custom2")
+	if pa < 0 || pa > 2 || sa < 0 || sa > 2 {
+		return fmt.Errorf("it has the primary axis %d and the secondary axis %d, which Blender does not have", pa, sa)
+	}
 	vs, err := ins(x, gn.TVector, "Primary Axis", "Secondary Axis")
 	if err != nil {
 		return err

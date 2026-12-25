@@ -100,29 +100,46 @@ func (w *World) Equirect(width, height int) []float32 {
 		rows <- y
 	}
 	close(rows)
+	onWorkers(height, func() {
+		eval := w.background()
+		for y := range rows {
+			v := 1 - (float64(y)+0.5)/float64(height)
+			theta := math.Pi - math.Pi*v
+			st, ct := math.Sincos(theta)
+			for x := range width {
+				u := (float64(x) + 0.5) / float64(width)
+				phi := math.Pi - 2*math.Pi*u
+				sp, cp := math.Sincos(phi)
+				c := eval(vec{X: float32(st * cp), Y: float32(st * sp), Z: float32(ct)})
+				o := (y*width + x) * 4
+				out[o], out[o+1], out[o+2], out[o+3] = c.X, c.Y, c.Z, 1
+			}
+		}
+	})
+	return out
+}
+
+// onWorkers runs f, which takes its work from a channel, on as many goroutines as the machine runs at once, n at most, and waits for them all. A panic in one goes on in the caller, so that the import of a damaged file can turn it into an error.
+func onWorkers(n int, f func()) {
 	var wg sync.WaitGroup
-	for range min(runtime.GOMAXPROCS(0), height) {
+	var once sync.Once
+	var failed any
+	for range min(runtime.GOMAXPROCS(0), n) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			eval := w.background()
-			for y := range rows {
-				v := 1 - (float64(y)+0.5)/float64(height)
-				theta := math.Pi - math.Pi*v
-				st, ct := math.Sincos(theta)
-				for x := range width {
-					u := (float64(x) + 0.5) / float64(width)
-					phi := math.Pi - 2*math.Pi*u
-					sp, cp := math.Sincos(phi)
-					c := eval(vec{X: float32(st * cp), Y: float32(st * sp), Z: float32(ct)})
-					o := (y*width + x) * 4
-					out[o], out[o+1], out[o+2], out[o+3] = c.X, c.Y, c.Z, 1
+			defer func() {
+				if p := recover(); p != nil {
+					once.Do(func() { failed = p })
 				}
-			}
+			}()
+			f()
 		}()
 	}
 	wg.Wait()
-	return out
+	if failed != nil {
+		panic(failed)
+	}
 }
 
 func arr(v vec) [3]float32 { return [3]float32{v.X, v.Y, v.Z} }

@@ -1,6 +1,8 @@
 package gnmesh
 
 import (
+	"fmt"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -109,6 +111,9 @@ func permuted(a *gn.Array, order []int) *gn.Array {
 // scaleElements scales the selected faces or edges about their centers. Selected elements sharing a vertex scale together, by the mean of their factors about the mean of their centers, and in Single Axis mode only along the mean of their axes, normalized.
 func scaleElements(x *gn.Exec) error {
 	d := gn.Domain(x.Prop("custom1"))
+	if d != gn.Edge && d != gn.Face {
+		return fmt.Errorf("it scales the elements of domain %d, which are neither faces nor edges", d)
+	}
 	mode, err := x.Single("Scale Mode", gn.TMenu)
 	if err != nil {
 		return err
