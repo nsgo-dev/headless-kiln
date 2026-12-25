@@ -12,6 +12,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/particles"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -406,6 +408,35 @@ func TestPCacheRoundTrip(t *testing.T) {
 	}
 	if f := readPCache(t, b.Bytes()); strings.Join(f.properties, " ") != "position.x position.y position.z uv.x uv.y" {
 		t.Errorf("subset properties %v", f.properties)
+	}
+}
+
+// TestNSGoReadsPCache reads both encodings of a cache with NSGo Game's particles.ParsePointCache, as a particles3d emitter's pointCache does, and gets the points of the cache back, the same from the binary one, whose header is format binary 1.0, as from the ascii one.
+func TestNSGoReadsPCache(t *testing.T) {
+	c := sample(t, box([3]float64{1, 2, 3}), Options{Mode: Surface, Points: 64, Seed: 2})
+	data := encode(t, c, true)
+	if !bytes.Contains(data, []byte("\nformat binary 1.0\n")) {
+		t.Fatalf("header %q", data[:min(len(data), 80)])
+	}
+	bin, err := particles.ParsePointCache(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ascii, err := particles.ParsePointCache(encode(t, c, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(bin, ascii) {
+		t.Error("the binary cache reads differently from the ascii one")
+	}
+	if len(bin.Positions) != c.Len() || len(bin.Normals) != c.Len() || len(bin.Colors) != c.Len() || len(bin.UVs) != c.Len() {
+		t.Fatalf("%d positions, %d normals, %d colours, %d UVs, want %d of each", len(bin.Positions), len(bin.Normals), len(bin.Colors), len(bin.UVs), c.Len())
+	}
+	for i, p := range bin.Positions {
+		n := bin.Normals[i]
+		if [3]float32{p.X, p.Y, p.Z} != c.Positions[i] || [3]float32{n.X, n.Y, n.Z} != c.Normals[i] || bin.UVs[i] != c.UVs[i] {
+			t.Fatalf("point %d is %v %v %v, want %v %v %v", i, p, n, bin.UVs[i], c.Positions[i], c.Normals[i], c.UVs[i])
+		}
 	}
 }
 
