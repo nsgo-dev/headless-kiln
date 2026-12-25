@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"sync"
 )
 
 // BVHTri is a double-precision triangle stored in a TriBVH.
@@ -30,6 +31,10 @@ type TriBVH struct {
 	nodes []bvhNode
 	// closed is set by buildMeshBVH when every edge of the mesh joins exactly two faces, so the mesh has an inside.
 	closed bool
+	// caps are the nodes' caps, whose points capPts holds, made on the first call of Inside.
+	capOnce sync.Once
+	caps    []windingCap
+	capPts  []Vec3
 }
 
 // NewTriBVH builds a deterministic BVH over tris.
@@ -300,17 +305,8 @@ func (b *TriBVH) WindingNumber(p Vec3) float64 {
 	}
 	var sum float64
 	for i := range b.tris {
-		tr := &b.tris[i]
-		a := tr.V[0].Sub(p)
-		bv := tr.V[1].Sub(p)
-		c := tr.V[2].Sub(p)
-		la, lb, lc := a.Len(), bv.Len(), c.Len()
-		if la < 1e-15 || lb < 1e-15 || lc < 1e-15 {
-			continue
-		}
-		num := a.Dot(bv.Cross(c))
-		den := la*lb*lc + a.Dot(bv)*lc + bv.Dot(c)*la + c.Dot(a)*lb
-		sum += 2.0 * math.Atan2(num, den)
+		v := &b.tris[i].V
+		sum += solidAngle(v[0], v[1], v[2], p)
 	}
 	return sum / (4.0 * math.Pi)
 }

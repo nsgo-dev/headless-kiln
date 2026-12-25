@@ -588,8 +588,8 @@ func reversedRing(p, q []int) bool {
 
 func booleanDisjoint(a, b *PolyMesh, bvhA, bvhB *TriBVH, op BooleanOp) (*PolyMesh, error) {
 	// Test containment using one vertex of A in B and one vertex of B in A.
-	aInB := bvhB.WindingNumber(a.Verts[0]) > 0.5
-	bInA := bvhA.WindingNumber(b.Verts[0]) > 0.5
+	aInB := bvhB.Inside(a.Verts[0])
+	bInA := bvhA.Inside(b.Verts[0])
 
 	switch op {
 	case BoolUnion:
@@ -639,9 +639,10 @@ func classifyPatches(tris []csgTri, src int, other *TriBVH, w *pointWelder, op B
 	keep := make([]bool, len(tris))
 	clear := make([]bool, len(tris))
 	var cands []int
+	in := insideOf(tris, other, w)
 	for i, t := range tris {
 		var coplanar bool
-		keep[i], coplanar = classifyKeep(t, src, other, w, op)
+		keep[i], coplanar = classifyKeep(t, src, other, w, op, func() bool { return in(i) })
 		clear[i] = coplanar
 		if !coplanar {
 			cent := w.pts[t.V[0]].Add(w.pts[t.V[1]]).Add(w.pts[t.V[2]]).Scale(1.0 / 3.0)
@@ -708,8 +709,62 @@ func classifyPatches(tris []csgTri, src int, other *TriBVH, w *pointWelder, op B
 	return keep
 }
 
-// classifyKeep reports whether sub-triangle t of operand src is kept by op, and whether that was decided by t lying coplanar on the other operand's surface.
-func classifyKeep(t csgTri, src int, otherBVH *TriBVH, w *pointWelder, op BooleanOp) (bool, bool) {
+// insideOf returns whether the centroid of the ith of tris lies inside other, as TriBVH.Inside has it. The winding number of a closed surface is the same all over a region the surface does not reach, so for a closed other the answer for one triangle holds for its neighbour across an edge when a box around both centroids, csgSliverDist wider on each side, meets none of other's triangles. It spreads from each triangle that is asked for to all it reaches so, and few triangles but those along the seam take a test of their own.
+func insideOf(tris []csgTri, other *TriBVH, w *pointWelder) func(i int) bool {
+	cent := func(i int) Vec3 {
+		v := &tris[i].V
+		return w.pts[v[0]].Add(w.pts[v[1]]).Add(w.pts[v[2]]).Scale(1.0 / 3.0)
+	}
+	if !other.closedSurface() {
+		return func(i int) bool { return other.Inside(cent(i)) }
+	}
+	// next holds the triangle across each edge, -1 for none.
+	next := make([][3]int32, len(tris))
+	sides := make(map[EdgeKey][2]int32, len(tris)*3/2)
+	for i, t := range tris {
+		for e := range 3 {
+			next[i][e] = -1
+			k := MakeEdgeKey(t.V[e], t.V[(e+1)%3])
+			if s, ok := sides[k]; ok {
+				next[i][e], next[s[0]][s[1]] = s[0], int32(i)
+			}
+			sides[k] = [2]int32{int32(i), int32(e)}
+		}
+	}
+	const outside, inside = 1, 2
+	known := make([]uint8, len(tris))
+	var reach []int32
+	return func(i int) bool {
+		if known[i] == 0 {
+			known[i] = outside
+			if other.Inside(cent(i)) {
+				known[i] = inside
+			}
+			reach = append(reach[:0], int32(i))
+			for len(reach) > 0 {
+				a := reach[len(reach)-1]
+				reach = reach[:len(reach)-1]
+				ca := cent(int(a))
+				for _, b := range next[a] {
+					if b < 0 || known[b] != 0 {
+						continue
+					}
+					box := EmptyBBox()
+					box.Expand(ca)
+					box.Expand(cent(int(b)))
+					if !other.meetsBox(box, csgSliverDist) {
+						known[b] = known[a]
+						reach = append(reach, b)
+					}
+				}
+			}
+		}
+		return known[i] == inside
+	}
+}
+
+// classifyKeep reports whether sub-triangle t of operand src, whose centroid inside tells to lie within the other operand, is kept by op, and whether that was decided by t lying coplanar on the other operand's surface.
+func classifyKeep(t csgTri, src int, otherBVH *TriBVH, w *pointWelder, op BooleanOp, inside func() bool) (bool, bool) {
 	p0, p1, p2 := w.pts[t.V[0]], w.pts[t.V[1]], w.pts[t.V[2]]
 	cent := p0.Add(p1).Add(p2).Scale(1.0 / 3.0)
 
@@ -743,17 +798,17 @@ func classifyKeep(t csgTri, src int, otherBVH *TriBVH, w *pointWelder, op Boolea
 		}
 	}
 
-	inside := otherBVH.WindingNumber(cent) > 0.5
+	in := inside()
 	switch op {
 	case BoolUnion:
-		return !inside, false
+		return !in, false
 	case BoolIntersect:
-		return inside, false
+		return in, false
 	case BoolSubtract:
 		if src == 0 {
-			return !inside, false
+			return !in, false
 		}
-		return inside, false
+		return in, false
 	default:
 		return false, false
 	}
@@ -1038,8 +1093,25 @@ func splitOneTriPSLG(t csgTri, segs []csgSeg, edgePts []int, w *pointWelder, sea
 			}
 		}
 	}
-	for i := range rawSegs {
-		for j := i + 1; j < len(rawSegs); j++ {
+	// Only segments whose bounds come within pad of each other can meet: it is far above the tolerances of segSegIsectParams2D and what rounding moves the crossing of two nearly parallel segments by.
+	pad := 1e-5*max(tri2[1].Sub(tri2[0]).Len(), tri2[2].Sub(tri2[1]).Len(), tri2[0].Sub(tri2[2]).Len()) + csgWeldEps*4
+	byX := make([]int, len(rawSegs))
+	for i := range byX {
+		byX[i] = i
+	}
+	left := func(i int) float64 { return min(rawSegs[i].a.X, rawSegs[i].b.X) }
+	slices.SortFunc(byX, func(i, j int) int { return cmp.Or(cmp.Compare(left(i), left(j)), cmp.Compare(i, j)) })
+	for n, i := range byX {
+		si := rawSegs[i]
+		right, lo, hi := max(si.a.X, si.b.X)+pad, min(si.a.Y, si.b.Y)-pad, max(si.a.Y, si.b.Y)+pad
+		for _, j := range byX[n+1:] {
+			if left(j) > right {
+				break
+			}
+			if sj := rawSegs[j]; max(sj.a.Y, sj.b.Y) < lo || min(sj.a.Y, sj.b.Y) > hi {
+				continue
+			}
+			i, j := min(i, j), max(i, j)
 			tiList, tjList := segSegIsectParams2D(rawSegs[i].a, rawSegs[i].b, rawSegs[j].a, rawSegs[j].b, csgWeldEps*2)
 			splits[i] = append(splits[i], tiList...)
 			splits[j] = append(splits[j], tjList...)

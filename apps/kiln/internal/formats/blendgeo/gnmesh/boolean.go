@@ -58,6 +58,12 @@ func meshBoolean(x *gn.Exec) error {
 	}
 	out := &gn.Geometry{}
 	if len(meshes) > 0 {
+		var work blendgen.BooleanWork
+		for k, m := range meshes {
+			if err := work.Add(fmt.Sprintf("mesh %d", k+1), len(m.CornerVerts)); err != nil {
+				return err
+			}
+		}
 		meshes, mats := booleanMaterials(meshes, op == boolDifference)
 		if len(meshes) == 1 {
 			m := meshes[0].Copy()
