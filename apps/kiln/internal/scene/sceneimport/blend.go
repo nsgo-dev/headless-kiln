@@ -158,7 +158,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		timeMeshes:     map[*blend.Object]map[int]*blend.Mesh{},
 		tooLong:        map[*blend.Object]bool{},
 		memo:           map[any]any{},
-		readMemo:       map[any]any{},
+		readMemo:       map[*blend.Object]map[any]any{},
 		readMeshes:     map[readAs]*blend.Mesh{},
 		stepping:       map[*blend.Object]bool{},
 		failed:         map[modifierOf]bool{},
@@ -342,8 +342,10 @@ type blendImport struct {
 	// memo is the modifiers' blend.Modifier.Memo, and keep their Keep, set while meshAt has the scene at a frame as it plays.
 	memo map[any]any
 	keep bool
-	// readMemo is memo for the objects other objects read in another shape than their own drawable has (readsShaped), whose simulation zones step from it.
-	readMemo map[any]any
+	// readMemo is memo for the objects other objects read in another shape than their own drawable has (readsApart), whose simulation zones step from it, by the armature that rests.
+	readMemo map[*blend.Object]map[any]any
+	// resting is the armature object that the modifiers being evaluated read other objects with in rest pose, as those after the Armature modifier that skins a mesh do: what they add to the mesh, the skin moves with it. Nil when they read every armature posed.
+	resting *blend.Object
 	// readMeshes holds the meshes objects read of others at each frame (readMesh), which hold readVertices vertices, and cutShort says that one being evaluated reads itself in turn.
 	readMeshes   map[readAs]*blend.Mesh
 	readVertices int
@@ -1398,7 +1400,7 @@ func (bi *blendImport) geometryAt(o *blend.Object, at *blend.Scene) *blend.Mesh 
 	}
 	bi.stepTo(o, at, asRead)
 	m := bi.modifiedFrom(o, at, asRead, true, nil, nil)
-	if !readsShaped(o) {
+	if !bi.readsApart(o) {
 		bi.hold(heldKey{o, true}, m, at.Frame)
 	}
 	return m
@@ -1554,12 +1556,16 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 		m = bi.keyShaped(o, m, at)
 	}
 	arm := -1
-	if start == nil && report == reportAll && o.Type == "mesh" {
+	if start == nil && report != asRead && o.Type == "mesh" {
 		arm = bi.skinningArmature(mods)
 	}
+	defer func(was *blend.Object) { bi.resting = was }(bi.resting)
 	for i, md := range mods {
 		if i == arm {
-			bi.afterArmature(o, m, mods[i:])
+			if report == reportAll {
+				bi.afterArmature(o, m, mods[i:])
+			}
+			bi.resting = md.Objects["object"]
 		}
 		if !md.Viewport || md.Kind == "armature" && report != asRead {
 			continue

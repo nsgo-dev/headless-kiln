@@ -246,3 +246,115 @@ func playedWorlds(doc *gltf.Document, clips []string, t float32) []math3d.Mat4 {
 	}
 	return out
 }
+
+// TestConvertBlendReadsAtRest plays the clips of meshes an armature skins whose modifiers read objects it deforms too (testdata/gen/make_readrest_fixtures.py), and holds each mesh's vertices in the world, morphed and skinned, to Blender's within 1e-4 at every frame: what a modifier after the Armature modifier reads moves with the armature once, what one before it reads twice, and what another armature deforms, or no armature reads, as that has it. In the saved pose, a mesh baked posed reads the others posed.
+func TestConvertBlendReadsAtRest(t *testing.T) {
+	const name = "../testdata/nodereads/readrest_b52"
+	data, err := os.ReadFile(name + ".blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float32
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, pose := range []string{sceneimport.PoseRest, sceneimport.PoseCurrent} {
+		glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: pose})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range rep.Dropped {
+			// The vertices no group weighs are those of the objects without groups and those at the Boolean's cut.
+			if d.Kind != "skin_unweighted" && d.Target != "Baked Join Loose" {
+				t.Errorf("%s: dropped %+v", pose, d)
+			}
+		}
+		doc, err := gltf.Load(glb, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for reader := range want["1"] {
+			baked := strings.HasPrefix(reader, "Baked")
+			if baked && pose == sceneimport.PoseRest {
+				continue
+			}
+			t.Run(pose+"/"+reader, func(t *testing.T) {
+				for f := 1; f <= 6; f++ {
+					if baked && f != 4 {
+						continue
+					}
+					var blender []math3d.Vec3
+					for _, p := range want[strconv.Itoa(f)][reader] {
+						blender = append(blender, yUp(p))
+					}
+					got := playedPositions(doc, reader, float32(f)/24)
+					if len(got) == 0 {
+						t.Fatal("no vertices")
+					}
+					d := farthest(blender, got)
+					if !strings.Contains(reader, "Boolean") {
+						d = max(d, farthest(got, blender))
+					}
+					if d > 1e-4 {
+						t.Errorf("frame %d: a vertex is %.3g from Blender's", f, d)
+					}
+				}
+			})
+		}
+	}
+}
+
+// farthest returns the greatest distance of a point of a from the nearest point of b.
+func farthest(a, b []math3d.Vec3) float64 {
+	worst := 0.0
+	for _, p := range a {
+		best := math.Inf(1)
+		for _, q := range b {
+			best = min(best, float64(p.Sub(q).Len()))
+		}
+		worst = max(worst, best)
+	}
+	return worst
+}
+
+// playedPositions returns the world positions of the vertices of the mesh nodes named name, or name_skin, with every animation of doc played at time t: morphed, then skinned.
+func playedPositions(doc *gltf.Document, name string, t float32) []math3d.Vec3 {
+	var clips []string
+	weights := map[int][]float32{}
+	for _, a := range doc.Animations {
+		clips = append(clips, a.Name)
+		for i := range a.Channels {
+			if c := &a.Channels[i]; c.Path == gltf.PathWeights {
+				weights[c.TargetNode] = c.Sample(t).Weights
+			}
+		}
+	}
+	played := *doc
+	played.Nodes = slices.Clone(doc.Nodes)
+	played.Meshes = slices.Clone(doc.Meshes)
+	for i, w := range playedWorlds(doc, clips, t) {
+		n := &played.Nodes[i]
+		n.WorldMatrix = w
+		if n.Mesh < 0 || weights[i] == nil {
+			continue
+		}
+		m := played.Meshes[n.Mesh]
+		m.Primitives = slices.Clone(m.Primitives)
+		for k := range m.Primitives {
+			p := &m.Primitives[k]
+			p.Positions = slices.Clone(p.Positions)
+			for j, tg := range p.Targets {
+				for v := range tg.Positions {
+					p.Positions[v] = p.Positions[v].Add(tg.Positions[v].Scale(weights[i][j]))
+				}
+			}
+		}
+		n.Mesh = len(played.Meshes)
+		played.Meshes = append(played.Meshes, m)
+	}
+	return skinnedPositions(&played, name)
+}

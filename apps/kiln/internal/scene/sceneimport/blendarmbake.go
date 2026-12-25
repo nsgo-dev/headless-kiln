@@ -140,11 +140,12 @@ func ixWorlds(roots []*ixNode) map[*ixNode]polymesh.Mat4 {
 	return out
 }
 
-// readAs is an object another one reads at a frame: whole as Object Info reads it (geometryAt), else the mesh alone; playing while meshThen has the scene at the frame, rather than the objects where the file has them.
+// readAs is an object another one reads at a frame: whole as Object Info reads it (geometryAt), else the mesh alone; playing while meshThen has the scene at the frame, rather than the objects where the file has them; with the armature resting in rest pose (blendImport.resting).
 type readAs struct {
 	object         *blend.Object
 	frame          float64
 	whole, playing bool
+	resting        *blend.Object
 }
 
 // maxReadVertices bounds the vertices of the meshes readMesh keeps, which take from some tens to some hundreds of bytes each.
@@ -156,7 +157,7 @@ func (bi *blendImport) readMesh(c *blend.Object, at *blend.Scene, whole bool) *b
 		bi.cutShort = true
 		return nil
 	}
-	key := readAs{c, at.Frame, whole, bi.keep}
+	key := readAs{c, at.Frame, whole, bi.keep, bi.resting}
 	if m, ok := bi.readMeshes[key]; ok {
 		return m
 	}
@@ -184,10 +185,16 @@ func readsShaped(o *blend.Object) bool {
 	return o.Mesh != nil && len(o.Mesh.ShapeKeys) > 1 || slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Kind == "armature" })
 }
 
+// readsApart reports whether what is being evaluated of o for another object cannot stand for o's own drawable, nor be stepped with it: o reads in another shape (readsShaped), or an armature rests that may deform what o reads.
+func (bi *blendImport) readsApart(o *blend.Object) bool { return readsShaped(o) || bi.resting != nil }
+
 // memoOf returns the blend.Modifier.Memo of o's modifiers in the evaluation report names.
 func (bi *blendImport) memoOf(o *blend.Object, report stackReport) map[any]any {
-	if report == asRead && readsShaped(o) {
-		return bi.readMemo
+	if report == asRead && bi.readsApart(o) {
+		if bi.readMemo[bi.resting] == nil {
+			bi.readMemo[bi.resting] = map[any]any{}
+		}
+		return bi.readMemo[bi.resting]
 	}
 	return bi.memo
 }
@@ -277,10 +284,10 @@ func (bi *blendImport) keyShaped(o *blend.Object, m *blend.Mesh, at *blend.Scene
 	return &out
 }
 
-// readArmature is Armature modifier md on mesh m of object o as other objects read it, where no skin stands for it: blendmod.ArmatureDeform with the bones as they are posed with the scene at, B-Bones bent, the settings it does not follow reported.
+// readArmature is Armature modifier md on mesh m of object o as other objects read it, where no skin stands for it: blendmod.ArmatureDeform with the bones as they are posed with the scene at, B-Bones bent, the settings it does not follow reported; m itself when the armature rests (blendImport.resting).
 func (bi *blendImport) readArmature(o *blend.Object, m *blend.Mesh, md blend.Modifier, at *blend.Scene) *blend.Mesh {
 	arm := md.Objects["object"]
-	if arm == nil || arm.Armature == nil {
+	if arm == nil || arm.Armature == nil || arm == bi.resting {
 		return m
 	}
 	differs := func(why string) {

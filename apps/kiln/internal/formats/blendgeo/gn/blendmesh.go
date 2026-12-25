@@ -181,6 +181,7 @@ func (m *Mesh) ToBlend() *blend.Mesh {
 		for _, a := range m.List {
 			changed[a.Name] = true
 		}
+		out.Weights = m.groupWeights(src.VertexGroups)
 	}
 	if changed["position"] {
 		pos := m.Positions()
@@ -192,7 +193,7 @@ func (m *Mesh) ToBlend() *blend.Mesh {
 	}
 	out.Attributes = nil
 	for _, a := range m.List {
-		if a.Name == "position" || slices.Contains(m.groups, a.Name) || a.DataType == DString {
+		if a.Name == "position" || slices.Contains(m.groups, a.Name) || a.DataType == DString || out.Weights != nil && isGroup(a, src.VertexGroups) {
 			continue
 		}
 		out.Attributes = append(out.Attributes, blend.Attribute{Name: a.Name, Domain: a.Domain.String(), Type: a.DataType.Name(), Components: a.DataType.Components(), Values: toValues(a.DataType, a.Data)})
@@ -251,6 +252,31 @@ func (m *Mesh) ToBlend() *blend.Mesh {
 		out.Colors = setColor(out.Colors, name, a)
 	}
 	return &out
+}
+
+// isGroup reports whether attribute a holds the weights of one of the vertex groups names: Blender keeps a number per vertex of such a name as the group's weights whatever nodes make of the mesh.
+func isGroup(a *Attribute, names []string) bool {
+	return a.Domain == Point && a.DataType == DFloat && slices.Contains(names, a.Name)
+}
+
+// groupWeights returns each vertex's weights in the vertex groups names, by their index, from the attributes that hold them (isGroup), a weight of zero left out, or nil when no attribute does.
+func (m *Mesh) groupWeights(names []string) [][]blend.Weight {
+	var out [][]blend.Weight
+	for g, name := range names {
+		a := m.Get(name)
+		if a == nil || !isGroup(a, names) || a.Data.Type != TFloat {
+			continue
+		}
+		if out == nil {
+			out = make([][]blend.Weight, m.Size(Point))
+		}
+		for v, w := range a.Data.Expand(len(out)).F {
+			if w != 0 {
+				out[v] = append(out[v], blend.Weight{Group: g, Weight: w})
+			}
+		}
+	}
+	return out
 }
 
 // changedOrder lists the names of the changed attributes in the order ToBlend sets them again: the source mesh's UV maps and colour attributes in their order, the render ones first, then the rest of list in its order, then any left, which nodes removed, by name. UV maps and colours a topology change rebuilds are appended in this order, so they keep the order Blender keeps for them, which never depends on Go's map iteration.
