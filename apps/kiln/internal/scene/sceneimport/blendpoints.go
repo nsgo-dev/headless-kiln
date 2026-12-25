@@ -38,8 +38,8 @@ type builtPoints struct {
 	pts  *ixPoints
 }
 
-// pointCloud makes the drawable of point cloud pc of object o, the object's own or one its Geometry Nodes modifier makes. Blender's glTF exporter writes a point cloud as an empty node; kiln writes its points as a POINTS primitive, or, with BlendOptions.PointCloud spheres, each point as a sphere of its radius, a mesh drawn with the object's materials. Either way every point attribute is written as a custom attribute named in upper case with an underscore before it, the radius as _RADIUS, as Blender's exporter writes a mesh's underscore attributes; the points carry as COLOR_0 the colour attribute the object's material reads, else the first, and spheres the colour attribute the material reads.
-func (bi *blendImport) pointCloud(o *blend.Object, pc *blend.PointCloud) ixDraw {
+// pointCloud makes the drawable of point cloud pc of object o, the object's own or one its Geometry Nodes modifier makes. Blender's glTF exporter writes a point cloud as an empty node; kiln writes its points as a POINTS primitive, or, with BlendOptions.PointCloud spheres, each point as a sphere of its radius, a mesh drawn with the object's materials. Either way every point attribute is written as a custom attribute named in upper case with an underscore before it, the radius as _RADIUS, as Blender's exporter writes a mesh's underscore attributes; the points carry as COLOR_0 the colour attribute the object's material reads, else the first, and spheres the colour attribute the material reads. It returns false when no point has a finite position (finitePoints).
+func (bi *blendImport) pointCloud(o *blend.Object, pc *blend.PointCloud) (ixDraw, bool) {
 	for _, md := range o.Modifiers {
 		if md.Viewport && pc == o.PointCloud {
 			bi.bd.drop("modifier", o.Name, fmt.Sprintf("the %s modifier %q is not evaluated on a point cloud; the points are read without it", md.Kind, md.Name))
@@ -50,15 +50,19 @@ func (bi *blendImport) pointCloud(o *blend.Object, pc *blend.PointCloud) ixDraw 
 			bi.bd.drop("attribute", o.Name, fmt.Sprintf("the string attribute %s is left out: glTF has no type for it", a.Name))
 		}
 	}
+	pc = bi.finitePoints(o, pc)
+	if len(pc.Positions) == 0 {
+		return ixDraw{}, false
+	}
 	m := pointMesh(pc)
 	if bi.spheres {
-		return bi.meshDraw(o, sphereMesh(m, pc.Radius))
+		return bi.meshDraw(o, sphereMesh(m, pc.Radius)), true
 	}
 	if slices.ContainsFunc(o.Materials, func(mt *blend.Material) bool { return mt != nil }) {
 		// NSGo Game draws glTF points with their material, but kiln writes the points itself (addPointPrimitives) and leaves materials out.
 		bi.bd.drop("material", o.Name, "the point cloud's material is left out of its glTF points; -point-cloud spheres draws the points as spheres with it")
 	}
-	return ixDraw{points: bi.glPoints(o, m)}
+	return ixDraw{points: bi.glPoints(o, m)}, true
 }
 
 // glPoints returns the vertices of m, the points of object o, as glTF points or lines write them: their positions, the colour attribute o's material reads, else the first, as their colour, and their custom attributes.
@@ -224,13 +228,21 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 		byName[p.name] = append(byName[p.name], p)
 	}
 	bin := g.bin
+	// failed is the first error of marshalling a part of the document, such as a bound that is not finite.
+	var failed error
+	marshal := func(v any) json.RawMessage {
+		raw, err := json.Marshal(v)
+		if err != nil && failed == nil {
+			failed = err
+		}
+		return raw
+	}
 	addView := func(data []byte, target int) int {
 		for len(bin)%4 != 0 {
 			bin = append(bin, 0)
 		}
-		v, _ := json.Marshal(map[string]any{"buffer": 0, "byteOffset": len(bin), "byteLength": len(data), "target": target})
+		views = append(views, marshal(map[string]any{"buffer": 0, "byteOffset": len(bin), "byteLength": len(data), "target": target}))
 		bin = append(bin, data...)
-		views = append(views, v)
 		return len(views) - 1
 	}
 	// accessorTypes holds the glTF type of each width customAttributes gives an attribute: one to four components, or 16 for a 4x4 matrix, which ExportGLB writes on a mesh as a MAT4 too.
@@ -248,8 +260,7 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 			}
 			a["min"], a["max"] = lo, hi
 		}
-		raw, _ := json.Marshal(a)
-		accessors = append(accessors, raw)
+		accessors = append(accessors, marshal(a))
 		return len(accessors) - 1
 	}
 	addUnorm16 := func(vals []float32, comps int) int {
@@ -257,8 +268,7 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 		for _, v := range vals {
 			data = binary.LittleEndian.AppendUint16(data, uint16(math.Round(float64(max(0, min(1, v)))*65535)))
 		}
-		raw, _ := json.Marshal(map[string]any{"bufferView": addView(data, 34962), "componentType": 5123, "normalized": true, "count": len(vals) / comps, "type": accessorTypes[comps]})
-		accessors = append(accessors, raw)
+		accessors = append(accessors, marshal(map[string]any{"bufferView": addView(data, 34962), "componentType": 5123, "normalized": true, "count": len(vals) / comps, "type": accessorTypes[comps]}))
 		return len(accessors) - 1
 	}
 	meshOf := map[*ixPoints]int{}
@@ -292,12 +302,10 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 			for _, i := range p.lines {
 				data = binary.LittleEndian.AppendUint32(data, i)
 			}
-			raw, _ := json.Marshal(map[string]any{"bufferView": addView(data, 34963), "componentType": 5125, "count": len(p.lines), "type": "SCALAR"})
-			accessors = append(accessors, raw)
+			accessors = append(accessors, marshal(map[string]any{"bufferView": addView(data, 34963), "componentType": 5125, "count": len(p.lines), "type": "SCALAR"}))
 			prim["indices"], prim["mode"] = len(accessors)-1, 1
 		}
-		raw, _ := json.Marshal(map[string]any{"name": p.name, "primitives": []any{prim}})
-		meshes = append(meshes, raw)
+		meshes = append(meshes, marshal(map[string]any{"name": p.name, "primitives": []any{prim}}))
 		meshOf[p] = len(meshes) - 1
 		return meshOf[p]
 	}
@@ -313,7 +321,11 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 			continue
 		}
 		for k, p := range want {
-			nodes[got[k]]["mesh"], _ = json.Marshal(mesh(p.pts))
+			i := mesh(p.pts)
+			if failed != nil {
+				return nil, nil, fmt.Errorf("the points or curves of %s: %w", name, failed)
+			}
+			nodes[got[k]]["mesh"] = marshal(i)
 		}
 	}
 	if len(meshOf) == 0 {
@@ -325,7 +337,7 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 	if len(buffers) == 0 {
 		buffers = []map[string]json.RawMessage{{}}
 	}
-	buffers[0]["byteLength"], _ = json.Marshal(len(bin))
+	buffers[0]["byteLength"] = marshal(len(bin))
 	for key, v := range map[string]any{"nodes": nodes, "buffers": buffers, "meshes": meshes, "accessors": accessors, "bufferViews": views} {
 		raw, err := json.Marshal(v)
 		if err != nil {

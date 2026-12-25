@@ -60,21 +60,26 @@ func (bi *blendImport) hair(o *blend.Object, n *ixNode) {
 		if st.Skipped > 0 {
 			bi.bd.drop("particles", o.Name, fmt.Sprintf("%d hairs of particle system %q are left out: they have fewer than two keys or no face of the mesh to grow from", st.Skipped, s.Name))
 		}
-		if len(st.Offsets) < 2 {
+		keep, points, _ := bi.finiteCurves(o, st.Offsets, st.Positions)
+		if len(keep) == 0 {
 			continue
 		}
 		if s.Material >= 1 && s.Material <= len(o.Materials) && o.Materials[s.Material-1] != nil {
 			// NSGo Game draws glTF lines with their material, but kiln writes the lines itself (addPointPrimitives) and leaves materials out.
 			drop("material", "the material of hair particle system %q is left out of its glTF lines")
 		}
-		ip := &ixPoints{name: s.Name, pos: make([][3]float64, len(st.Positions)), lines: []uint32{}, curves: len(st.Offsets) - 1}
-		for i, p := range st.Positions {
+		ip := &ixPoints{name: s.Name, pos: make([][3]float64, len(points)), lines: []uint32{}, curves: len(keep)}
+		for i, v := range points {
+			p := st.Positions[v]
 			ip.pos[i] = [3]float64{float64(p[0]), float64(p[1]), float64(p[2])}
 		}
-		for c := range ip.curves {
-			for i := uint32(st.Offsets[c]); i+1 < uint32(st.Offsets[c+1]); i++ {
+		next := uint32(0)
+		for _, c := range keep {
+			end := next + uint32(st.Offsets[c+1]-st.Offsets[c])
+			for i := next; i+1 < end; i++ {
 				ip.lines = append(ip.lines, i, i+1)
 			}
+			next = end
 		}
 		n.kids = append(n.kids, &ixNode{name: o.Name + "." + s.Name, m: polymesh.Identity(), draws: []ixDraw{{points: ip}}})
 	}
@@ -222,21 +227,25 @@ func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s 
 		drop("material", "the material of emitter %q is left out of its glTF points; -point-cloud spheres draws the particles as spheres with it")
 	}
 	// draw draws the particles sh shows in o's space.
-	draw := func(sh *blendhair.Shown) ixDraw {
+	draw := func(sh *blendhair.Shown) []ixDraw {
 		pc := &blend.PointCloud{Name: s.Name, Positions: make([][3]float32, len(sh.Positions)), Radius: sh.Size}
 		for i, p := range sh.Positions {
 			q := inv.Point([3]float64{float64(p[0]), float64(p[1]), float64(p[2])})
 			pc.Positions[i] = [3]float32{float32(q[0]), float32(q[1]), float32(q[2])}
 		}
 		pc.Materials = []*blend.Material{mat}
+		pc = bi.finitePoints(o, pc)
+		if len(pc.Positions) == 0 {
+			return nil
+		}
 		m := pointMesh(pc)
 		if bi.spheres {
-			return bi.meshDraw(o, sphereMesh(m, pc.Radius))
+			return []ixDraw{bi.meshDraw(o, sphereMesh(m, pc.Radius))}
 		}
-		return ixDraw{points: bi.glPoints(o, m)}
+		return []ixDraw{{points: bi.glPoints(o, m)}}
 	}
 	if !animated {
-		n.kids = append(n.kids, &ixNode{name: name, m: polymesh.Identity(), draws: []ixDraw{draw(sh)}})
+		n.kids = append(n.kids, &ixNode{name: name, m: polymesh.Identity(), draws: draw(sh)})
 		return
 	}
 	pn := &ixNode{name: name, m: polymesh.Identity()}
@@ -247,7 +256,7 @@ func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s 
 			k.m = polymesh.Identity()
 		}
 		if len(shows[i].Positions) > 0 {
-			k.draws = []ixDraw{draw(shows[i])}
+			k.draws = draw(shows[i])
 		}
 		fa.kids = append(fa.kids, k)
 	}

@@ -28,6 +28,18 @@ func (bi *blendImport) curves(o *blend.Object) (ixDraw, bool) {
 	if n := e.Skipped[blend.CurveNURBS]; n > 0 {
 		bi.bd.drop("curves", o.Name, fmt.Sprintf("%d NURBS curves of custom knots are left out: kiln evaluates NURBS curves of the other knot modes", n))
 	}
+	if keep, points, whole := bi.finiteCurves(o, e.Offsets, e.Positions); !whole {
+		n := len(e.Positions)
+		offsets := []int32{0}
+		for _, c := range keep {
+			offsets = append(offsets, offsets[len(offsets)-1]+e.Offsets[c+1]-e.Offsets[c])
+		}
+		e.Offsets, e.Source, e.Cyclic = offsets, pick(e.Source, keep, len(e.Source)), pick(e.Cyclic, keep, len(e.Cyclic))
+		e.Positions, e.Radius = pick(e.Positions, points, n), pick(e.Radius, points, n)
+		for i, a := range e.Attributes {
+			e.Attributes[i].Values = pick(a.Values, points, n)
+		}
+	}
 	if len(e.Positions) == 0 {
 		return ixDraw{}, false
 	}
@@ -35,7 +47,7 @@ func (bi *blendImport) curves(o *blend.Object) (ixDraw, bool) {
 		// NSGo Game draws glTF lines with their material, but kiln writes the lines itself (addPointPrimitives) and leaves materials out.
 		bi.bd.drop("material", o.Name, "the curves' material is left out of their glTF lines")
 	}
-	ip := bi.glPoints(o, pointMesh(&blend.PointCloud{Name: c.Name, Positions: e.Positions, Radius: e.Radius, Attributes: e.Attributes, Materials: c.Materials}))
+	ip := bi.glPoints(o, pointMesh(bi.finitePoints(o, &blend.PointCloud{Name: c.Name, Positions: e.Positions, Radius: e.Radius, Attributes: e.Attributes, Materials: c.Materials})))
 	ip.lines, ip.curves = []uint32{}, len(e.Source)
 	for k := range e.Source {
 		lo, hi := uint32(e.Offsets[k]), uint32(e.Offsets[k+1])

@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/gltfvalidate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -191,5 +193,122 @@ func TestConvertBlendAttributesMatchBlenderGLTF(t *testing.T) {
 	slices.Sort(wantSeams)
 	if !slices.Equal(gotSeams, wantSeams) || len(wantSeams) != 2 {
 		t.Errorf("seams %v, want %v", gotSeams, wantSeams)
+	}
+}
+
+// TestConvertBlendNonFinite converts nonfinite_b52.blend (generator testdata/gen/make_nonfinite_fixtures.py), whose Geometry Nodes modifiers make infinite and not-a-number values, and holds what it writes to what Blender evaluates: a valid GLB without the point and the curve that have no finite position, 0 for every other such value, as Blender's exporter writes one in an attribute a mesh stores, and each reported with its object and attribute.
+func TestConvertBlendNonFinite(t *testing.T) {
+	const dir = "../testdata/"
+	data, err := os.ReadFile(dir + "nonfinite_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(dir + "nonfinite_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A value that is not finite is null.
+	var rec map[string]map[string][][]*float32
+	if err := json.Unmarshal(raw, &rec); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := os.ReadFile(dir + "nonfinite_b52.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := sceneimport.ConvertBlend(data, os.DirFS(dir), ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range gltfvalidate.Validate(glb, "nonfinite.glb", gltfvalidate.Options{}).Issues.Messages {
+		if m.Severity == gltfvalidate.SeverityError {
+			t.Errorf("%s %s: %s", m.Code, m.Pointer, m.Message)
+		}
+	}
+	var drops []string
+	for _, d := range rep.Dropped {
+		drops = append(drops, d.Target+": "+d.Detail)
+	}
+	for _, want := range []string{
+		"Points: 1 of 5 points are left out", "Points: 1 values of the attribute radius", "Points: 2 values of the attribute heat", "Points: 1 values of the attribute tint",
+		"Curves: 1 of 3 curves are left out", "Curves: 1 values of the attribute heat",
+		"Mesh: 2 values of the attribute _heat", "Mesh: 1 values of the attribute UVMap", "Mesh: 1 values of the attribute Paint", "Stored: 2 values of the attribute _heat",
+	} {
+		if !slices.ContainsFunc(drops, func(d string) bool { return strings.HasPrefix(d, want) }) {
+			t.Errorf("no report %q in\n%s", want, strings.Join(drops, "\n"))
+		}
+	}
+	if len(drops) != 10 {
+		t.Errorf("%d reports, want 10:\n%s", len(drops), strings.Join(drops, "\n"))
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prims := map[string]gltf.Primitive{}
+	for _, n := range doc.Nodes {
+		if n.Mesh >= 0 {
+			prims[n.Name] = doc.Meshes[n.Mesh].Primitives[0]
+		}
+	}
+	// value returns component k of element i of an attribute as the GLB holds it.
+	value := func(object, attr string, i, k int) float32 {
+		if v := rec[object][attr][i][k]; v != nil {
+			return *v
+		}
+		return 0
+	}
+	near := func(what string, got, want float32) {
+		t.Helper()
+		if math.Abs(float64(got-want)) > 1e-5 {
+			t.Errorf("%s is %v, want %v", what, got, want)
+		}
+	}
+	for object, keep := range map[string][]int{"Points": {0, 2, 3, 4}, "Curves": {0, 1, 2, 6, 7, 8}, "Mesh": {0, 1, 2, 3}} {
+		p := prims[object]
+		if len(p.Positions) != len(keep) {
+			t.Errorf("%s has %d vertices, want %d", object, len(p.Positions), len(keep))
+			continue
+		}
+		for v, pos := range p.Positions {
+			// The mesh's vertices are matched by place, since the importer may order them anew.
+			i := keep[v]
+			at := func(i int) [3]float32 {
+				return [3]float32{value(object, "position", i, 0), value(object, "position", i, 1), value(object, "position", i, 2)}
+			}
+			if object == "Mesh" {
+				i = slices.IndexFunc(keep, func(i int) bool { return pos.Sub(yUp(at(i))).Len() < 1e-5 })
+			}
+			if i < 0 || pos.Sub(yUp(at(i))).Len() > 1e-5 {
+				t.Errorf("%s vertex %d is at %v", object, v, pos)
+				continue
+			}
+			what := fmt.Sprintf("%s vertex %d ", object, i)
+			for attr, name := range map[string]string{"radius": "_RADIUS", "heat": "_HEAT", "_heat": "_HEAT"} {
+				if rec[object][attr] != nil {
+					near(what+name, p.Custom[name].Data[v], value(object, attr, i, 0))
+				}
+			}
+			if name := map[string]string{"Points": "tint", "Mesh": "Paint"}[object]; name != "" {
+				c := p.Colors[0][v]
+				for k, got := range []float32{c.X, c.Y, c.Z, c.W} {
+					near(what+name, got, value(object, name, i, k))
+				}
+			}
+			if object == "Mesh" {
+				near(what+"u", p.TexCoords[0][v].X, value(object, "UVMap", i, 0))
+				near(what+"v", p.TexCoords[0][v].Y, 1-value(object, "UVMap", i, 1))
+			}
+		}
+	}
+	if got, want := prims["Curves"].Indices, []uint32{0, 1, 1, 2, 3, 4, 4, 5}; !slices.Equal(got, want) {
+		t.Errorf("the curves join points %v, want %v", got, want)
+	}
+	refDoc, err := gltf.Load(ref, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := prims["Stored"].Custom["_HEAT"].Data, refDoc.Meshes[0].Primitives[0].Custom["_HEAT"].Data; !slices.Equal(got, want) {
+		t.Errorf("Stored _HEAT %v, Blender's exporter writes %v", got, want)
 	}
 }
