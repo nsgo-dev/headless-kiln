@@ -3,7 +3,9 @@ package blendsim
 import (
 	"encoding/json"
 	"math"
+	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -215,5 +217,35 @@ func TestReadLiquid(t *testing.T) {
 	}
 	if ls, _ := ReadLiquid(cloth); ls != nil {
 		t.Errorf("cloth scene has a liquid domain: %+v", ls)
+	}
+}
+
+// TestReadFileOnlyRegularFiles reads files beside a .blend file through the scene ReadFile returns: a file there is read, and a link to a device, whose reads may never end, is refused, as a pipe is.
+func TestReadFileOnlyRegularFiles(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "fields_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for name, b := range map[string][]byte{"scene.blend": data, "cache.bphys": []byte("BPHYSICS")} {
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sc, err := ReadFile(filepath.Join(dir, "scene.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := sc.ReadFile(sc.Value, "//cache.bphys"); err != nil || string(b) != "BPHYSICS" {
+		t.Errorf("cache.bphys: read %q, %v", b, err)
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	if err := os.Symlink(os.DevNull, filepath.Join(dir, "device.bphys")); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := sc.ReadFile(sc.Value, "//device.bphys"); err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Errorf("a device: read %q, %v, want it refused", b, err)
 	}
 }
