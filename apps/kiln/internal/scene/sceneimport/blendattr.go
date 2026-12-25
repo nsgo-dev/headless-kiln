@@ -321,8 +321,8 @@ func (bi *blendImport) hold(k heldKey, m *blend.Mesh, frame float64) bool {
 
 // sound returns m, the mesh of o at frame, when glTF can hold it (soundMesh), and otherwise the mesh of the last frame before that it can, as a simulation that diverges until its values overflow leaves one, reported with the first such frame. Where no earlier frame was evaluated, as for a mesh that does not change, m keeps normals that are only zero, for the builder to generate, and otherwise gets 0 for each coordinate past safePlace and loses its custom normals, which is reported too.
 func (bi *blendImport) sound(o *blend.Object, m *blend.Mesh, frame float64, report stackReport) *blend.Mesh {
-	if report == asRead && readsShaped(o) {
-		// The object's own drawable cannot take this shape, which its morph targets and skin would give it again.
+	if report == asRead && bi.readsApart(o) {
+		// The object's own drawable cannot take this shape, which its morph targets and skin would give it again, or which what it reads has only at rest.
 		return m
 	}
 	if bi.hold(heldKey{o: o}, m, frame) {

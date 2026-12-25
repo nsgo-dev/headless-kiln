@@ -438,32 +438,45 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 		names = append(names, o.Mesh.Name)
 	}
 	props := animatedModifiers(o)
-	// follows reports whether what modifier md makes of on changes as the objects it reads do, or on itself where that matters; changes whether what c's own shape keys and modifiers make of it does, by themselves, by their settings or by what they read.
-	var follows func(on *blend.Object, md blend.Modifier) bool
-	changing := map[*blend.Object]bool{}
-	changes := func(c *blend.Object) bool {
-		if v, ok := changing[c]; ok {
+	// follows reports whether what modifier md makes of on changes as the objects it reads do, or on itself where that matters; changes whether what c's own shape keys and modifiers make of it does, by themselves, by their settings or by what they read, both with the armature resting in rest pose (blendImport.resting), nil for none.
+	var follows func(on *blend.Object, md blend.Modifier, resting *blend.Object) bool
+	type restingRead struct{ object, resting *blend.Object }
+	changing := map[restingRead]bool{}
+	changes := func(c, resting *blend.Object) bool {
+		k := restingRead{c, resting}
+		if v, ok := changing[k]; ok {
 			return v
 		}
-		changing[c] = false
+		changing[k] = false
 		props := animatedModifiers(c)
 		v := len(props) > 0 || keysAnimated(c) || slices.ContainsFunc(ownModifiers(c), func(md blend.Modifier) bool {
-			return timeModifiers[md.Kind] || (md.Kind == "nodes" && blendgeo.UsesTime(md)) || follows(c, md)
+			return timeModifiers[md.Kind] || (md.Kind == "nodes" && blendgeo.UsesTime(md)) || follows(c, md, resting)
 		})
-		changing[c] = v
+		changing[k] = v
 		return v
 	}
-	follows = func(on *blend.Object, md blend.Modifier) bool {
+	follows = func(on *blend.Object, md blend.Modifier, resting *blend.Object) bool {
+		if md.Kind == "armature" && resting != nil && md.Objects["object"] == resting {
+			return false
+		}
 		return slices.ContainsFunc(bi.reads(on, md), func(r blendgeo.Read) bool {
-			return r.Place && animated(r.Object) || r.Reader && animated(on) || r.Geometry && changes(r.Object) || (r.Geometry || readsMesh[md.Kind]) && meshAnimated(r.Object)
+			return r.Place && animated(r.Object) || r.Reader && animated(on) || r.Geometry && changes(r.Object, resting) || (r.Geometry || readsMesh[md.Kind]) && meshAnimated(r.Object)
 		})
 	}
-	for _, md := range slices.Concat(o.Modifiers, outlineReads(o)) {
+	arm := -1
+	if o.Type == "mesh" {
+		arm = bi.skinningArmature(o.Modifiers)
+	}
+	var resting *blend.Object
+	for i, md := range slices.Concat(o.Modifiers, outlineReads(o)) {
+		if i == arm {
+			resting = md.Objects["object"]
+		}
 		if !bakedKind(md) || (!md.Viewport && !slices.ContainsFunc(props[md.Name], func(p string) bool { return toggles(md, p) })) {
 			continue
 		}
 		varies := timeModifiers[md.Kind] || len(props[md.Name]) > 0 || (md.Kind == "nodes" && blendgeo.UsesTime(md))
-		if follows(o, md) {
+		if follows(o, md, resting) {
 			varies = true
 			for _, c := range bi.readBy(o, md) {
 				if !slices.Contains(placed, c) {

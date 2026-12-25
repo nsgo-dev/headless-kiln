@@ -212,7 +212,7 @@ func joinAttributes(out gn.Component, parts []gn.Component, offsets []map[gn.Dom
 	}
 }
 
-// joinMeshes concatenates meshes' points, edges, faces and corners. Their material lists are joined into one, each material once in the order met, a mesh without materials counting as one empty slot, and the material indices point into it: an index past a mesh's materials points to the first.
+// joinMeshes concatenates meshes' points, edges, faces and corners. Their material lists are joined into one, each material once in the order met, a mesh without materials counting as one empty slot, and the material indices point into it: an index past a mesh's materials points to the first. It has the vertex groups of all of them, by name.
 func joinMeshes(meshes []*gn.Mesh) *gn.Mesh {
 	switch len(meshes) {
 	case 0:
@@ -287,6 +287,17 @@ func joinMeshes(meshes []*gn.Mesh) *gn.Mesh {
 		src = &c
 	}
 	src.Materials = mats
+	src.VertexGroups = slices.Clone(src.VertexGroups)
+	for _, m := range meshes[1:] {
+		if m.Src == nil {
+			continue
+		}
+		for _, g := range m.Src.VertexGroups {
+			if !slices.Contains(src.VertexGroups, g) {
+				src.VertexGroups = append(src.VertexGroups, g)
+			}
+		}
+	}
 	out.Src = src
 	return out
 }
