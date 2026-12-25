@@ -124,11 +124,6 @@ func TestNSGoTilesetAutotile(t *testing.T) {
 			t.Errorf("%s: surface = %v, %v", l, v, ok)
 		}
 	}
-	// A wang-corner map keeps its terrain on the tiles' corners, which NSGo Game's corner mode derives from the cells around them, so its tileset carries none.
-	m := build(t, fullTileset(tileset.WangCorner), p, Options{})
-	if _, doc := nsgoGameMap(t, m, erodedSheet(m.Tileset, 0), false); len(doc.Terrains) != 0 || slices.ContainsFunc(doc.Tiles, func(td gametilemap.TileDoc) bool { return td.Terrain != "" }) {
-		t.Errorf("wang-corner: terrains %+v", doc.Terrains)
-	}
 }
 
 // TestNSGoTilesetPhysics drops a body onto the floor of a side-view map built from the tileset's collision layer with NSGo Game's tileshape, and jumps it from the floor at a ledge one tile thick: a one-way ledge lets it pass up and land on top, a solid one stops its head.

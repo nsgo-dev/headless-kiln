@@ -301,3 +301,51 @@ func TestNSGoStaggeredAutotile(t *testing.T) {
 		}
 	}
 }
+
+// TestNSGoCornerTerrain writes wang-corner maps, square and isometric, as NSGo Game scenes, reads the terrain at every corner of each tile layer of the built map with TerrainCorner, and finds the plan the map was laid out from, walls one plan cell thick and lone cells included. Painted from those corners alone on cleared layers, ApplyTerrainCorners gives back every tile kiln chose.
+func TestNSGoCornerTerrain(t *testing.T) {
+	p := gridPlan(t,
+		"..########",
+		"#....#...#",
+		"#.##...#..",
+		"..#..#....",
+		"#....###.#",
+		"##.#...#..",
+	)
+	for _, tc := range []struct {
+		o  Orientation
+		ts *Tileset
+	}{{Orthogonal, fullTileset(tileset.WangCorner)}, {Isometric, isoTileset(tileset.WangCorner)}} {
+		t.Run(string(tc.o), func(t *testing.T) {
+			m := build(t, tc.ts, p, Options{Grid: Grid{Orientation: tc.o}, Layers: []string{Ground, Walls}})
+			_, gm := loadSceneMap(t, writeNSGoScene(t, t.TempDir(), "level", m, nil))
+			terrain := gm.Terrain(tc.ts.Name)
+			if terrain == nil || terrain.Autotile.Mode != gametilemap.AutotileCorner {
+				t.Fatalf("terrain %+v", terrain)
+			}
+			for li, layer := range m.Layers {
+				corners := make([]bool, p.Width*p.Height)
+				for i, open := range p.Open {
+					x, y := i%p.Width, i/p.Width
+					corners[i] = gm.TerrainCorner(li, x, y, tc.ts.Name)
+					if want := open == (layer.Name == Ground); corners[i] != want {
+						t.Errorf("%s: corner (%d, %d) holds the terrain: %v, want %v", layer.Name, x, y, corners[i], want)
+					}
+				}
+				for y := range m.Height {
+					for x := range m.Width {
+						gm.SetTile(li, x, y, 0)
+					}
+				}
+				if !gm.ApplyTerrainCorners(li, 0, 0, m.Width, m.Height, tc.ts.Name, func(col, row int) bool { return corners[row*p.Width+col] }) {
+					t.Fatal("ApplyTerrainCorners found no corner terrain")
+				}
+				for i, c := range layer.Cells {
+					if got := gm.TileAt(li, i%m.Width, i/m.Width); got != c.GID() {
+						t.Errorf("%s: cell (%d, %d) is %d, kiln chose %d", layer.Name, i%m.Width, i/m.Width, got, c.GID())
+					}
+				}
+			}
+		})
+	}
+}
