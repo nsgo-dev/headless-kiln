@@ -94,15 +94,12 @@ func (bi *blendImport) pointerClips() []pointerClip {
 	return out
 }
 
-// actionFrames returns the frames of a's range, one apart, and their times in seconds, as the object clips sample them.
+// actionFrames is clipFrames with the times as pointer tracks hold them.
 func actionFrames(a *blend.Action, fps float64) ([]float64, []float32) {
-	start, end := a.Range()
-	zero := min(start, 0)
-	var frames []float64
-	var times []float32
-	for f := start; f <= end+1e-6; f++ {
-		frames = append(frames, f)
-		times = append(times, float32((f-zero)/fps))
+	frames, at := clipFrames(a, fps)
+	times := make([]float32, len(at))
+	for i, t := range at {
+		times[i] = float32(t)
 	}
 	return frames, times
 }

@@ -665,15 +665,8 @@ func (bi *blendImport) clips() {
 	}
 	for _, k := range order {
 		a := k.a
-		start, end := a.Range()
-		c := ixClip{name: k.name}
-		// The exporter keys frame f at f / fps, not sliding the clip to start at zero; a range before frame 0 is slid to it.
-		zero := min(start, 0)
-		var frames []float64
-		for f := start; f <= end+1e-6; f++ {
-			frames = append(frames, f)
-			c.times = append(c.times, (f-zero)/fps)
-		}
+		frames, times := clipFrames(a, fps)
+		c := ixClip{name: k.name, times: times}
 		hidden := map[*blend.Object]*blend.FCurve{}
 		for _, u := range byClip[k] {
 			ch := u.slot.Channels()
@@ -715,6 +708,18 @@ func (bi *blendImport) clips() {
 			bi.bd.drop("animation", o.Name, "its clips leave out the shape key values its drivers set, which keep the posed frame's values")
 		}
 	}
+}
+
+// clipFrames returns the frames a clip of action a samples, as Blender's glTF exporter does: the whole frames from the start to the end of its range, each truncated toward zero, and their times in seconds. The exporter keys frame f at f / fps, not sliding the clip to start at zero; a range before frame 0 is slid to it.
+func clipFrames(a *blend.Action, fps float64) (frames, times []float64) {
+	start, end := a.Range()
+	start, end = math.Trunc(start), math.Trunc(end)
+	zero := min(start, 0)
+	for f := start; f <= end; f++ {
+		frames = append(frames, f)
+		times = append(times, (f-zero)/fps)
+	}
+	return frames, times
 }
 
 // armatureActions adds, through add, every action of the file that the scene's one armature does not play, as Blender's glTF exporter does with Export all Armature Actions, on by default: when the scene holds one armature and it has animation data, each such action whose first object slot keys a bone is a clip of the armature through that slot, so a move library kept by fake users comes out whole, and each further slot of it that keys bones a clip of its own named after the action and the slot, as the exporter writes them. Every action of the file no clip plays is reported and left out: one with no slot for bones, or any when the scene holds no armature with animation data or more than one armature, as the exporter leaves them out too.

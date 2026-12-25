@@ -24,7 +24,44 @@ func TestConvertBlendOptimizedChannelsMatchBlender(t *testing.T) {
 	matchBlenderChannels(t, "deform/optimize_b52", 21)
 }
 
-// matchBlenderChannels converts the fixture <name>.blend and holds kiln's GLB to Blender's glTF export of it, <name>.glb, which has want channels: a GLB that validates, the same channels by animation, node and path, each with the same interpolation and key times and the same values, within 1e-4, at every frame and half-frame from 1 to 9.
+// TestConvertBlendFractionalRangesMatchBlender converts the fraction fixture (testdata/gen/make_fraction_fixtures.py), whose actions start or end between frames, by their keys or a manual frame range, one before frame 0, one with a single key and one with CONSTANT keys on and off whole frames, and holds kiln's channels to those of Blender's glTF export (matchBlenderChannels), which samples whole frames only. Blender's exporter writes no light animation in this mode, so the lamp's intensity is held to its power's two keys, 100 W at frame 1.5 and 400 W at 4.4, at frames 1 to 4.
+func TestConvertBlendFractionalRangesMatchBlender(t *testing.T) {
+	const name = "deform/actions/fraction_b52"
+	matchBlenderChannels(t, name, 6)
+	data, err := os.ReadFile(blendTestdata + name + ".blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, _, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, a := range doc.Animations {
+		for _, p := range a.Pointers {
+			found = true
+			if a.Name != "LampPower" || len(p.Times) != 4 || len(p.Values) != 4 {
+				t.Fatalf("clip %s has times %v and values %v, want the lamp's 4", a.Name, p.Times, p.Values)
+			}
+			for i := range p.Times {
+				f := float64(i + 1)
+				want := 1 + 3*max(0, f-1.5)/2.9
+				if got := float64(p.Values[i] / p.Values[0]); math.Abs(float64(p.Times[i])-f/24) > 1e-6 || math.Abs(got-want) > 1e-4 {
+					t.Errorf("key %d at %g s is %g of the first, want %g at %g s", i, p.Times[i], got, want, f/24)
+				}
+			}
+		}
+	}
+	if !found {
+		t.Error("the lamp's power is not animated")
+	}
+}
+
+// matchBlenderChannels converts the fixture <name>.blend and holds kiln's GLB to Blender's glTF export of it, <name>.glb, which has want channels: a GLB that validates, the same channels by animation, node and path, each with the same interpolation and key times and the same values, within 1e-4, at every frame and half-frame from 1 to 9 and to Blender's last key.
 func matchBlenderChannels(t *testing.T, name string, want int) {
 	t.Helper()
 	data, err := os.ReadFile(blendTestdata + name + ".blend")
@@ -97,7 +134,11 @@ func matchBlenderChannels(t *testing.T, name string, want int) {
 				}
 			}
 		}
-		for f := 1.0; f <= 9; f += 0.5 {
+		last := 9.0
+		if n := len(w.Times); n > 0 {
+			last = max(last, math.Round(float64(w.Times[n-1])*24))
+		}
+		for f := 1.0; f <= last; f += 0.5 {
 			at := float32(f / 24)
 			gs, ws := g.Sample(at), w.Sample(at)
 			var d float64
