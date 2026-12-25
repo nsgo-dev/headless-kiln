@@ -89,6 +89,8 @@ type lobes struct {
 	// dt is the diffuse transmission and dtColor its colour.
 	dt      float32
 	dtColor vec
+	// occlusion is the material's occlusion there, which no closure carries.
+	occlusion float32
 }
 
 // resolve divides out the closure's weights: alpha is what transparency leaves, and a closure with no opaque BSDF is black, as an emission alone is. n is the shading normal the BSDFs' normals average to, the point's own when they have none.

@@ -187,6 +187,14 @@ func (bi *blendImport) bakedMaterial(m *blend.Material, r *blendshader.Result, n
 	out.Emissive = math3d.Vec3{X: r.Emission[0], Y: r.Emission[1], Z: r.Emission[2]}
 	out.BaseColorTexture = bi.mapTexture(r.BaseColorMap, name, "base color")
 	out.MetallicRoughnessTexture = bi.mapTexture(r.MetallicRoughnessMap, name, "metallic roughness")
+	if occ := r.OcclusionMap; occ != nil {
+		out.OcclusionStrength = r.OcclusionStrength
+		if mr := r.MetallicRoughnessMap; mr != nil && *mr == *occ {
+			out.OcclusionTexture = out.MetallicRoughnessTexture
+		} else {
+			out.OcclusionTexture = bi.mapTexture(occ, name, "occlusion")
+		}
+	}
 	out.EmissiveTexture = bi.mapTexture(r.EmissionMap, name, "emission")
 	if out.NormalTexture = bi.mapTexture(r.NormalMap, name, "normal"); out.NormalTexture != nil {
 		out.NormalScale = r.NormalScale

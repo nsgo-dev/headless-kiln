@@ -61,6 +61,9 @@ type graph struct {
 	socket func(path string, v *[3]float32)
 	// clip is the alpha clip before the material's Principled BSDF, nil for none.
 	clip *alphaClip
+	// occlusion is the input the material's occlusion comes from (findOcclusion), nil for none, and occlusionStrength its strength.
+	occlusion         *input
+	occlusionStrength float32
 }
 
 // maxGroupDepth bounds group nesting, so a group that contains itself through a broken file is not followed forever.
