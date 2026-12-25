@@ -207,7 +207,7 @@ func TestTilemapFromTileset(t *testing.T) {
 	}
 }
 
-// TestTilemapChunks paints a dungeon 16-tile chunks do not divide as a chunked NSGo Game scene and a chunked Tiled map: NSGo Game's ChunkStream streams the chunk files back to the tiles of the same map's unchunked scene cell for cell, the scene keeps the collision and decor layers whole, NSGo Game's LoadTiledWorld loads the .world's maps, a second run writes the same bytes and removes a stale chunk file, and a plan whose open cells reach only some chunks reports the others as tilemap-chunk-empty.
+// TestTilemapChunks paints a dungeon 16-tile chunks do not divide as a chunked NSGo Game scene and a chunked Tiled map: the scene's grid names the chunk files, so NSGo Game builds it streaming every tile layer, NSGo Game's ChunkStream streams the chunk files back to the tiles of the same map's unchunked scene cell for cell, the scene keeps the collision and decor layers whole, NSGo Game's LoadTiledWorld loads the .world's maps, a second run writes the same bytes and removes a stale chunk file, and a plan whose open cells reach only some chunks reports the others as tilemap-chunk-empty.
 func TestTilemapChunks(t *testing.T) {
 	const size = 16
 	dir := t.TempDir()
@@ -258,10 +258,8 @@ func TestTilemapChunks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the chunked scene does not load: %v %v", err, ds)
 	}
-	for _, l := range cs.Built2D.Layers {
-		if l.Map != nil {
-			t.Fatal("the chunked scene still holds the tile grid")
-		}
+	if l := cs.Built2D.Layers[0]; l.Map == nil || len(l.ChunkStreams) != len(ref.Layers) || l.Map.Width != 0 {
+		t.Fatalf("the chunked scene's map layer does not stream its %d tile layers: %+v", len(ref.Layers), l)
 	}
 	sd, err := os.ReadFile(sceneOut)
 	if err != nil {
@@ -271,8 +269,11 @@ func TestTilemapChunks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sdoc.Layers) != 2 || sdoc.Layers[0].Name != "collision" || len(sdoc.Layers[0].Objects) != doc.Collision || len(sdoc.Layers[1].Objects) != doc.Markers {
+	if len(sdoc.Layers) != 3 || sdoc.Layers[0].Name != "map" || sdoc.Layers[1].Name != "collision" || len(sdoc.Layers[1].Objects) != doc.Collision || len(sdoc.Layers[2].Objects) != doc.Markers {
 		t.Fatalf("the chunked scene's layers: %+v", sdoc.Layers)
+	}
+	if c := sdoc.Layers[0].Tilemap.Chunks; c == nil || c.Dir != "level.chunks" || c.Size != size {
+		t.Fatalf("the chunked scene's grid names chunks %+v", c)
 	}
 
 	gm := gametilemap.NewInfinite(16, 16)
@@ -483,7 +484,7 @@ func TestTilemapLDtk(t *testing.T) {
 	}
 }
 
-// TestTilemapIsometric renders the slab kit as iso tiles and lays a wave function collapse plan out on a staggered map with occluders: every ground cell has a tile, the Tiled map is staggered, the Godot scene paints with a TileSet of its own laid out as Tiled lays the map out with an occluder per walls tile, NSGo Game renders the Tiled map, and an NSGo Game scene, whose inline grid is orthogonal, is refused.
+// TestTilemapIsometric renders the slab kit as iso tiles and lays a wave function collapse plan out on a staggered map with occluders: every ground cell has a tile, the Tiled map is staggered, the Godot scene paints with a TileSet of its own laid out as Tiled lays the map out with an occluder per walls tile, NSGo Game renders the Tiled map, and NSGo Game builds the map's own scene as a staggered grid streaming its chunks, while a Tiled world of chunks is refused.
 func TestTilemapIsometric(t *testing.T) {
 	dir := t.TempDir()
 	kit := filepath.Join(dir, "kit")
@@ -568,8 +569,16 @@ func TestTilemapIsometric(t *testing.T) {
 		t.Errorf("render of the .tmj failed (%d): %s\n%s", code, stderr, stdout)
 	}
 
-	if code, _, _ := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-o", filepath.Join(dir, "iso.scene.yaml")); code != clicore.ExitUsage {
-		t.Errorf("an isometric NSGo Game scene: exit %d, want %d", code, clicore.ExitUsage)
+	// An NSGo Game scene's inline grid takes the map's orientation, so it loads without the Tiled map, also streaming its chunks; a Tiled world of chunks stays orthogonal.
+	isoScene := filepath.Join(dir, "iso.scene.yaml")
+	if code, stdout, stderr := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-orientation", "staggered", "-gen", "wfc", "-size", "12x20", "-seed", "2", "-layers", "ground,walls", "-chunks", "8", "-o", isoScene, "-json"); code != clicore.ExitOK {
+		t.Fatalf("tilemap -o of a staggered map failed (%d): %s\n%s", code, stderr, stdout)
+	}
+	if s, ds, err := scene2d.Load2D(isoScene); err != nil || s.Built2D == nil || s.Built2D.Layers[0].Map == nil || s.Built2D.Layers[0].Map.Orientation != gametilemap.OrientationStaggered || len(s.Built2D.Layers[0].ChunkStreams) != 2 {
+		t.Errorf("the staggered scene does not load as a streamed staggered grid: %v %v", err, ds)
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-chunks", "8", "-tmx", tmx); code != clicore.ExitUsage || !strings.Contains(stderr, "orthogonal map only") {
+		t.Errorf("a Tiled world of an isometric map: exit %d, want %d: %s", code, clicore.ExitUsage, stderr)
 	}
 	if code, _, stderr := clitest1.RunCapture(t, "tilemap", "-tileset", meta, "-ldtk", filepath.Join(dir, "iso.ldtk")); code != clicore.ExitUsage || !strings.Contains(stderr, "square grids only") {
 		t.Errorf("an isometric LDtk project: exit %d, want %d: %s", code, clicore.ExitUsage, stderr)

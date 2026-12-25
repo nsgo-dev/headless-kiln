@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-game/pkg/procgen"
 	"github.com/nsgo-dev/nsgo-game/pkg/project"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	gametilemap "github.com/nsgo-dev/nsgo-game/pkg/tilemap"
 	"github.com/nsgo-dev/nsgo/core"
 
@@ -133,8 +134,8 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&navmeshOut, "navmesh", "", "bake a 2D navigation mesh of the open cells into an NSGo Game navmesh `file` (.yaml, as navbake.Parse reads), as Godot's NavigationPolygon bake does: shrunk by -nav-radius and cut into convex polygons, the door markers' cells tagged with area door and flags walk and door; on every grid")
 	fs.Float64Var(&navRadius, "nav-radius", 0, fmt.Sprintf("agent radius in `pixels` (0-%d) -navmesh keeps paths from the walls and the map's edge", navmesh2d.MaxRadius))
 	fs.StringVar(&navmeshPreview, "navmesh-preview", "", "write a PNG `file` of the map's cells with the -navmesh polygons and the longest path from the player start (or the first polygon) drawn over them")
-	fs.IntVar(&chunks, "chunks", 0, fmt.Sprintf("split an orthogonal map into chunks of `N` tiles a side, a power of two from %d to %d, for NSGo Game's tilemap chunk streaming, as Tiled's infinite maps and .world files and LDtk's multi-level worlds split a large map: the scene (-o) keeps its collision and decor layers and leaves its tiles to <scene>.chunks/<layer>/chunk_<x>_<y>.yaml, one DirChunkStore of NSGo Game's chunk YAML per tile layer, and the Tiled map (-tmx) becomes a .world of the same name placing <map>.chunks/<map>_<x>_<y> per chunk and <map>_objects with the object groups whole; the last chunks of a map they do not divide overhang it with empty cells (the scene's) or are cut at its edge (Tiled's), and chunks without a tile are left out, since the stream loads a missing chunk empty; the LDtk project, Godot scene and navmesh stay whole", gametilemap.MinChunkSize, gametilemap.MaxChunkSize))
-	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml) and its version 2 YAML tileset beside it (.tileset.yaml), orthogonal maps only: the tileset carries each tile's collision polygons traced from the sheet's alpha on physics layer collision, a terrain NSGo Game's ApplyAutotile places as kiln does (blob and wang-edge tilesets), navigation polygons on layer walk when the map has no walls layer, and the surface custom data; the scene adds an occluder2d of shape tilemap over the walls layer and a light2d per light marker; default out/tilemap.scene.yaml when no other output is named, or out/tilemap.tmx for another grid")
+	fs.IntVar(&chunks, "chunks", 0, fmt.Sprintf("split a map into chunks of `N` tiles a side, a power of two from %d to %d, for NSGo Game's tilemap chunk streaming, as Tiled's infinite maps and .world files and LDtk's multi-level worlds split a large map: the scene's (-o) grid streams its tiles from <scene>.chunks/<layer>/chunk_<x>_<y>.yaml, one folder of NSGo Game's chunk YAML per tile layer, as the scene loads and unloads them around its view, and keeps its collision and decor layers whole, and the Tiled map (-tmx) of an orthogonal map becomes a .world of the same name placing <map>.chunks/<map>_<x>_<y> per chunk and <map>_objects with the object groups whole; the last chunks of a map they do not divide overhang it with empty cells (the scene's) or are cut at its edge (Tiled's), and chunks without a tile are left out, since the stream loads a missing chunk empty; the LDtk project, Godot scene and navmesh stay whole", gametilemap.MinChunkSize, gametilemap.MaxChunkSize))
+	fs.StringVar(&out, "o", "", "write an NSGo Game scene `file` (.scene.yaml), its grid in the map's orientation (a version 4 scene for an isometric, staggered or hexagonal map), and its version 2 YAML tileset beside it (.tileset.yaml): the tileset carries each tile's collision polygons traced from the sheet's alpha on physics layer collision, a terrain NSGo Game's ApplyAutotile places as kiln does (blob and wang-edge tilesets, except on a staggered map), navigation polygons on layer walk when the map has no walls layer, and the surface custom data; the scene adds an occluder2d of shape tilemap over the walls layer and a light2d per light marker; default out/tilemap.scene.yaml when no other output is named")
 	fs.BoolVar(&oneWay, "one-way", false, "make the -o tileset's ledge tiles, one tile thick with the terrain on neither their north nor south side, one-way platforms for a side-view game; blob and wang-edge tilesets")
 	fs.StringVar(&rulesOut, "rules", "", "write the adjacency -gen wfc lays out by as an NSGo Game WFC rule set `file` (.yaml, as procgen.ParseRules reads), so a game lays out new ground layers of the tileset with procgen.WFC, each cell of its grid one cell of the layer: a tile per tile that fits a neighbourhood (flipped and turned ones too with -flip), named as the -o scene's tile layer rows place it (local ID and flips h, v, d), and . for an empty cell, every other tile walkable, tiles of one neighbourhood sharing its weight; with any -gen, orthogonal maps only, since NSGo Game's rules pair cells left and right or up and down, and without -gen wfc's solid border, which procgen.WFC does not pin")
 	fs.BoolVar(&events, "events", false, "make the -o scene's chests, stairs and doors NSGo Game map events (map_event components) in place of plain decor points: a chest an action page giving -chest-item and setting its self switch opened, then an action page once it is on; stairs a touch page transferring the player to -stairs-to; a door a touch page setting its self switch open, then a touch page once it is on; needs the decor layer")
@@ -292,23 +293,15 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		if tmxOut == "" && ldtkOut == "" && godotOut == "" && out == "" && navmeshOut == "" && rulesOut == "" {
 			out = filepath.Join("out", "tilemap.scene.yaml")
-			if !ortho {
-				tmxOut = filepath.Join("out", "tilemap.tmx")
-				out = ""
-			}
 		}
-		if chunkSet && !ortho {
-			return clicore.Usagef("-chunks splits orthogonal maps only: NSGo Game's chunk stream and a Tiled world lay chunks out as rectangles, which a %s map's are not", grid.Orientation)
+		if chunkSet && !ortho && tmxOut != "" {
+			return clicore.Usagef("-chunks splits the Tiled map (-tmx) of an orthogonal map only: a Tiled world places its maps as rectangles, which a %s map's chunks are not; leave out -tmx to stream the NSGo Game scene's chunks", grid.Orientation)
 		}
 		if events && out == "" {
 			return clicore.Usagef("-events writes map events into the NSGo Game scene; name it with -o")
 		}
 		if chunkSet && out == "" && tmxOut == "" {
 			return clicore.Usagef("-chunks splits the NSGo Game scene (-o) and the Tiled map (-tmx); name one of them")
-		}
-		if out != "" && !ortho {
-			// NSGo Game's inline TilemapDoc takes orientation, staggerAxis, staggerIndex and hexSideLength since scene version 4 (pkg/sceneformat/format.go:873), but kiln still writes non-orthogonal maps to a .tmx the scene loads through tilemap.source: writing them inline needs a version 4 scene and kiln's collision shapes and pixel frame recomputed for each orientation (https://github.com/nsgo-dev/nsgo-game/issues/4113).
-			return clicore.Usagef("-o writes an NSGo Game scene, whose inline tile grid is orthogonal; write the %s map with -tmx, which NSGo Game's tilemap loader reads", grid.Orientation)
 		}
 		ownTileset := godotOut != "" && (!ortho || occluders)
 		if ownTileset && godotTileset != "" {
@@ -479,10 +472,16 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if err != nil {
 				return fail(err)
 			}
-			data, err := m.NSGo(clicore.SceneBase(out), tsFile, ev)
+			chunkDir := strings.TrimSuffix(out, out[len(out)-len(".scene.yaml"):]) + ".chunks"
+			var streamed *sceneformat.TilemapChunksDoc
 			if chunkSet {
-				data, err = m.NSGoChunked(clicore.SceneBase(out), ev)
+				dir, err := projectPath(root, chunkDir)
+				if err != nil {
+					return fail(err)
+				}
+				streamed = &sceneformat.TilemapChunksDoc{Dir: dir, Size: chunks}
 			}
+			data, err := m.NSGo(clicore.SceneBase(out), tsFile, streamed, ev)
 			if err != nil {
 				return fail(err)
 			}
@@ -494,7 +493,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			doc.Scene, doc.SceneTileset = out, tsOut
 			if chunkSet {
-				if err := writeStreamChunks(m, strings.TrimSuffix(out, out[len(out)-len(".scene.yaml"):])+".chunks", chunks, &doc); err != nil {
+				if err := writeStreamChunks(m, chunkDir, chunks, &doc); err != nil {
 					return fail(err)
 				}
 			}

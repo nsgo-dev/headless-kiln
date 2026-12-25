@@ -46,7 +46,7 @@ func TestNSGoSceneMapEvents(t *testing.T) {
 		t.Fatalf("no stairs destination: %+v %v", mk, ok)
 	}
 
-	plain, err := m.NSGoChunked("level", nil)
+	plain, err := m.NSGo("level", "level.tileset.yaml", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestNSGoSceneMapEvents(t *testing.T) {
 		t.Fatal("a scene without events has a map_event")
 	}
 
-	data, err := m.NSGoChunked("level", ev)
+	data, err := m.NSGo("level", "level.tileset.yaml", nil, ev)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,6 +97,11 @@ func TestNSGoSceneMapEvents(t *testing.T) {
 		t.Fatalf("map events on other markers: %v", events)
 	}
 
+	// The map layer's grid reads a tileset file this test does not write, and the events are in the decor layer.
+	if doc.Layers[0].Tilemap == nil {
+		t.Fatalf("the first layer is %q, not the map", doc.Layers[0].Name)
+	}
+	doc.Layers = doc.Layers[1:]
 	built, err := sceneformat.Build(doc, sceneformat.AtlasMap{})
 	if err != nil {
 		t.Fatal(err)
