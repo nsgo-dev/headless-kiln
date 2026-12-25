@@ -22,7 +22,7 @@ func TestMeshTreasurePileAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "treasurepile",
-				"-preset", preset,
+				"-style", preset,
 				"-gems", "12",
 				"-chalices", "3",
 				"-seed", "42",
@@ -50,7 +50,7 @@ func TestMeshTreasurePileAllPresets(t *testing.T) {
 				t.Fatalf("preset %s invalid height bounds: min=%v max=%v", preset, doc.BoundsMin, doc.BoundsMax)
 			}
 			if preset == "cursed" && !doc.HasEmissive {
-				t.Fatalf("cursed preset should have emissive emerald material")
+				t.Fatalf("cursed style should have emissive emerald material")
 			}
 			if preset != "cursed" && doc.HasEmissive {
 				t.Fatalf("preset %s should not have emissive material", preset)
@@ -96,7 +96,7 @@ func TestMeshTreasurePileDeterminismAndFlags(t *testing.T) {
 	args := func(out string) []string {
 		return []string{
 			"gen", "mesh", "treasurepile",
-			"-preset", "hoard",
+			"-style", "hoard",
 			"-scale", "1.25",
 			"-radius", "2.4",
 			"-gems", "16",
@@ -130,7 +130,7 @@ func TestMeshTreasurePileDeterminismAndFlags(t *testing.T) {
 		t.Fatalf("expected byte-identical deterministic GLB output for identical seed and flags")
 	}
 
-	// Verify -chest adds geometry on hoard preset.
+	// Verify -chest adds geometry on hoard style.
 	_, repNoChest, err := mtspBuild(mtspOptions{Preset: "hoard", Scale: 1, Gems: 12, Chalices: 3, Chest: false, Seed: 7})
 	if err != nil {
 		t.Fatalf("mtspBuild without chest: %v", err)
@@ -164,7 +164,7 @@ func TestMeshTreasurePileCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "treasurepile"},
 		{"gen", "mesh", "treasurepile", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "treasurepile", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "treasurepile", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "treasurepile", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "treasurepile", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "treasurepile", "-radius", "-0.5", "-o", outPath},

@@ -44,7 +44,7 @@ func mswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "sewer `preset`: victorian, culvert, junction, industrial, or catacomb")
+	fs.StringVar(&preset, "style", defaults.Preset, "sewer `style`: victorian, culvert, junction, industrial, or catacomb")
 	fs.Float64Var(&length, "length", defaults.Length, "tunnel or chamber `length` along Z in meters (>= 1.5)")
 	fs.Float64Var(&width, "width", defaults.Width, "interior `width` along X in meters (>= 1.8)")
 	fs.Float64Var(&height, "height", defaults.Height, "interior crown `height` along Y in meters (>= 1.8)")
@@ -54,11 +54,11 @@ func mswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&lamps, "lamps", defaults.Lamps, "include emissive cage lamps, fluorescent fixtures, or wall torches")
 	fs.IntVar(&segments, "segments", defaults.Segments, "arch and pipe curve tessellation `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for masonry and prop variation")
-	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "brick, concrete, or stone vault `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&walkwayColor, "walkway-color", defaults.WalkwayColor, "damp stone or grated walkway `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&waterColor, "water-color", defaults.WaterColor, "murky sewer water `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "rusted iron pipe, ladder, and grate `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive lamp or torch `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "brick, concrete, or stone vault `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&walkwayColor, "walkway-color", defaults.WalkwayColor, "damp stone or grated walkway `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&waterColor, "water-color", defaults.WaterColor, "murky sewer water `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "rusted iron pipe, ladder, and grate `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive lamp or torch `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -74,7 +74,7 @@ func mswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "victorian", "culvert", "junction", "industrial", "catacomb":
 		default:
-			return clikit.Usagef("-preset must be victorian, culvert, junction, industrial, or catacomb, got %q", preset)
+			return clikit.Usagef("-style must be victorian, culvert, junction, industrial, or catacomb, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 1.5 {

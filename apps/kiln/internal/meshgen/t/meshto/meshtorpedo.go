@@ -74,11 +74,11 @@ func mtpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtpdDefaultPreset, "torpedo `preset`: ww2, modern, rack, launcher, mini, or photon; kiln gen mesh torpedorack is the full version of rack")
+	fs.StringVar(&preset, "style", mtpdDefaultPreset, "torpedo `style`: ww2, modern, rack, launcher, mini, or photon; kiln gen mesh torpedorack is the full version of rack")
 	fs.Float64Var(&scale, "scale", mtpdDefaultScale, "uniform world `scale` factor (> 0)")
 	fs.BoolVar(&cradle, "cradle", mtpdDefaultCradle, "include wheeled loading dolly or magnetic cradle")
 	fs.IntVar(&fins, "fins", mtpdDefaultFins, "number of stabilizer `fins` (4 or 6)")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: naval, olive, black, brass, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: naval, olive, black, brass, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mtpdDefaultSeed, "deterministic PRNG `seed` for hardware and banding variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -95,7 +95,7 @@ func mtpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "ww2", "modern", "rack", "launcher", "mini", "photon":
 		default:
-			return clikit.Usagef("-preset must be ww2, modern, rack, launcher, mini, or photon, got %q", preset)
+			return clikit.Usagef("-style must be ww2, modern, rack, launcher, mini, or photon, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1191,7 +1191,7 @@ func mtpdBuildScene(opts mtpdOptions) (*scenemodel.Built, mtpdReport, error) {
 		mtpdAddPhotonTorpedoBody(mats, 0, centerY, 0, torpLen, torpR, opts.fins, rng)
 
 	default:
-		return nil, mtpdReport{}, fmt.Errorf("gen mesh torpedo: unsupported preset %q", opts.preset)
+		return nil, mtpdReport{}, fmt.Errorf("gen mesh torpedo: unsupported style %q", opts.preset)
 	}
 
 	// Apply uniform scale and ground cleanly on y = 0.

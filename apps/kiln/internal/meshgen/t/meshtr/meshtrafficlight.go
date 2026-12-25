@@ -84,12 +84,12 @@ func mtrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtrlDefaultPreset, "signal `preset`: mastarm, pedestrian, european, railroad, racing, or cyber")
+	fs.StringVar(&preset, "style", mtrlDefaultPreset, "signal `style`: mastarm, pedestrian, european, railroad, racing, or cyber")
 	fs.Float64Var(&scale, "scale", mtrlDefaultScale, "uniform output `scale` multiplier (0.05..20.0)")
 	fs.StringVar(&state, "state", mtrlDefaultState, "active lamp `state`: red, yellow, green, or off")
 	fs.Float64Var(&armLen, "arm-len", mtrlDefaultArmLen, "cantilever mast-arm, gate, or gantry span `length` in meters (1.0..15.0)")
 	fs.BoolVar(&ped, "ped", mtrlDefaultPed, "include lower pedestrian crosswalk signal box and push-button where applicable")
-	fs.StringVar(&color, "color", "", "housing/finish `color` scheme: yellow, black, galvanized, green, or cyber (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "housing/finish `color` scheme: yellow, black, galvanized, green, or cyber (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mtrlDefaultSeed, "deterministic PRNG `seed` for hardware and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -106,7 +106,7 @@ func mtrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "mastarm", "pedestrian", "european", "railroad", "racing", "cyber":
 		default:
-			return clikit.Usagef("-preset must be mastarm, pedestrian, european, railroad, racing, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be mastarm, pedestrian, european, railroad, racing, or cyber, got %q", preset)
 		}
 
 		if !mtrlIsFinite(scale) || scale < mtrlMinScale || scale > mtrlMaxScale {
@@ -189,7 +189,7 @@ func mtrlNormalizeOptions(opts mtrlOptions) (mtrlNormalizedOpts, error) {
 	switch preset {
 	case "mastarm", "pedestrian", "european", "railroad", "racing", "cyber":
 	default:
-		return mtrlNormalizedOpts{}, fmt.Errorf("gen mesh trafficlight: unsupported preset %q", opts.Preset)
+		return mtrlNormalizedOpts{}, fmt.Errorf("gen mesh trafficlight: unsupported style %q", opts.Preset)
 	}
 
 	if !mtrlIsFinite(opts.Scale) || opts.Scale < mtrlMinScale || opts.Scale > mtrlMaxScale {
@@ -284,7 +284,7 @@ func mtrlBuild(opts mtrlOptions) (*scenemodel.Built, mtrlReport, error) {
 	allSubmeshes := mats.slots[:]
 	bMin, bMax := mtrlCombinedBounds(allSubmeshes)
 	if bMax[1]-bMin[1] <= 1e-9 {
-		return nil, mtrlReport{}, fmt.Errorf("gen mesh trafficlight: preset %q produced degenerate geometry", cfg.preset)
+		return nil, mtrlReport{}, fmt.Errorf("gen mesh trafficlight: style %q produced degenerate geometry", cfg.preset)
 	}
 	shiftY := -bMin[1]
 	for _, sm := range allSubmeshes {
@@ -313,7 +313,7 @@ func mtrlBuild(opts mtrlOptions) (*scenemodel.Built, mtrlReport, error) {
 		matNames = append(matNames, pbrMats[i].Name)
 	}
 	if len(parts) == 0 {
-		return nil, mtrlReport{}, fmt.Errorf("gen mesh trafficlight: preset %q produced no geometry", cfg.preset)
+		return nil, mtrlReport{}, fmt.Errorf("gen mesh trafficlight: style %q produced no geometry", cfg.preset)
 	}
 
 	root := scene3d.NewNode("main")

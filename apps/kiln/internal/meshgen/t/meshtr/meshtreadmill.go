@@ -79,7 +79,7 @@ func mtrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtrdDefaultPreset, "cardio machine `preset`: commercial, curved, folding, vr, rower, or elliptical; kiln gen mesh vrmachine is the full version of vr")
+	fs.StringVar(&preset, "style", mtrdDefaultPreset, "cardio machine `style`: commercial, curved, folding, vr, rower, or elliptical; kiln gen mesh vrmachine is the full version of vr")
 	fs.Float64Var(&scale, "scale", mtrdDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&incline, "incline", mtrdDefaultIncline, "deck incline angle in `degrees` (0..15)")
 	fs.BoolVar(&console, "console", mtrdDefaultConsole, "include display console and telemetry screen")
@@ -101,7 +101,7 @@ func mtrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "commercial", "curved", "folding", "vr", "rower", "elliptical":
 		default:
-			return clikit.Usagef("-preset must be commercial, curved, folding, vr, rower, or elliptical, got %q", preset)
+			return clikit.Usagef("-style must be commercial, curved, folding, vr, rower, or elliptical, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -319,7 +319,7 @@ func mtrdBuildScene(opts mtrdOptions) (*scenemodel.Built, mtrdResult, error) {
 	case "elliptical":
 		mtrdBuildElliptical(ms, opts, rng)
 	default:
-		return nil, mtrdResult{}, fmt.Errorf("gen mesh treadmill: unsupported preset %q", opts.preset)
+		return nil, mtrdResult{}, fmt.Errorf("gen mesh treadmill: unsupported style %q", opts.preset)
 	}
 
 	// Apply uniform scale and ground the entire model cleanly on y=0.

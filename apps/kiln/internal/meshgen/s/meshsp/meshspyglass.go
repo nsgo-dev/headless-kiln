@@ -75,7 +75,7 @@ func mspgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mspgDefaultPreset, "spyglass `preset`: pirate, stand, binoculars, lookout, steampunk, or cased")
+	fs.StringVar(&preset, "style", mspgDefaultPreset, "spyglass `style`: pirate, stand, binoculars, lookout, steampunk, or cased")
 	fs.Float64Var(&scale, "scale", mspgDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&extend, "extend", mspgDefaultExtend, "telescoping draw extension `factor` (0..1)")
 	fs.IntVar(&draws, "draws", mspgDefaultDraws, "number of telescoping brass draw `tubes` (2..4)")
@@ -96,7 +96,7 @@ func mspgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "pirate", "stand", "binoculars", "lookout", "steampunk", "cased":
 		default:
-			return clikit.Usagef("-preset must be pirate, stand, binoculars, lookout, steampunk, or cased, got %q", preset)
+			return clikit.Usagef("-style must be pirate, stand, binoculars, lookout, steampunk, or cased, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -347,7 +347,7 @@ func mspgBuildScene(opts mspgOptions) (*scenemodel.Built, mspgReport, error) {
 	case "cased":
 		mspgBuildCased(bk, opts.Draws, opts.Extend, rng)
 	default:
-		return nil, mspgReport{}, fmt.Errorf("gen mesh spyglass: unsupported preset %q", opts.Preset)
+		return nil, mspgReport{}, fmt.Errorf("gen mesh spyglass: unsupported style %q", opts.Preset)
 	}
 
 	allBuilders := bk.all()

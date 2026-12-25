@@ -43,7 +43,7 @@ func msledDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "sled `preset`: flyer, toboggan, skeleton, snowracer, or pulk")
+	fs.StringVar(&preset, "style", defaults.Preset, "sled `style`: flyer, toboggan, skeleton, snowracer, or pulk")
 	fs.Float64Var(&length, "length", defaults.Length, "overall sled `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall sled `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall sled `height` in meters (> 0)")
@@ -71,7 +71,7 @@ func msledDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "flyer", "toboggan", "skeleton", "snowracer", "pulk":
 		default:
-			return clikit.Usagef("-preset must be flyer, toboggan, skeleton, snowracer, or pulk, got %q", preset)
+			return clikit.Usagef("-style must be flyer, toboggan, skeleton, snowracer, or pulk, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

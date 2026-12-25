@@ -79,12 +79,12 @@ func mtorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtorDefaultPreset, "torii `preset`: myojin, shinmei, ryobu, stone, corridor, or ruined")
+	fs.StringVar(&preset, "style", mtorDefaultPreset, "torii `style`: myojin, shinmei, ryobu, stone, corridor, or ruined")
 	fs.Float64Var(&scale, "scale", mtorDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&count, "count", mtorDefaultCount, "number of sequential `gates` (1..6; corridor defaults to 5)")
 	fs.BoolVar(&rope, "rope", true, "include braided shimenawa rope and white paper shide (shinmei defaults to false unless set)")
 	fs.BoolVar(&lanterns, "lanterns", false, "include flanking stone toro lanterns (stone defaults to true unless set)")
-	fs.StringVar(&finish, "finish", "", "material `finish`: vermilion, cedar, stone, mossy, or dark (default: preset finish)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: vermilion, cedar, stone, mossy, or dark (default: style finish)")
 	fs.Int64Var(&seed, "seed", mtorDefaultSeed, "deterministic PRNG `seed` for weathering and organic variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,7 +101,7 @@ func mtorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "myojin", "shinmei", "ryobu", "stone", "corridor", "ruined":
 		default:
-			return clikit.Usagef("-preset must be myojin, shinmei, ryobu, stone, corridor, or ruined, got %q", preset)
+			return clikit.Usagef("-style must be myojin, shinmei, ryobu, stone, corridor, or ruined, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {

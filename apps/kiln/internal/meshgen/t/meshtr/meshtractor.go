@@ -45,21 +45,21 @@ func mtrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "tractor `preset`: farm, vintage, articulated, tracked, or loader, or modern, open-station, or prairie for the modern glazed-cab row-crop tractor, 1950s open-station tractor and articulated dual-wheel prairie tractor, which take -steer and -lit and default to 2.55 x 4.60 x 3.10 m")
-	fs.Float64Var(&length, "length", defaults.Length, "overall tractor `length` in meters (0 uses preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall tractor `width` in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall tractor `height` in meters (0 uses preset default)")
-	fs.Float64Var(&rearWheelRadius, "rear-wheel-radius", defaults.RearWheelRadius, "rear tire or track pod `radius` in meters (0 uses preset default)")
-	fs.Float64Var(&frontWheelRadius, "front-wheel-radius", defaults.FrontWheelRadius, "front tire or track pod `radius` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "tractor `style`: farm, vintage, articulated, tracked, or loader, or modern, open-station, or prairie for the modern glazed-cab row-crop tractor, 1950s open-station tractor and articulated dual-wheel prairie tractor, which take -steer and -lit and default to 2.55 x 4.60 x 3.10 m")
+	fs.Float64Var(&length, "length", defaults.Length, "overall tractor `length` in meters (0 uses style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall tractor `width` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall tractor `height` in meters (0 uses style default)")
+	fs.Float64Var(&rearWheelRadius, "rear-wheel-radius", defaults.RearWheelRadius, "rear tire or track pod `radius` in meters (0 uses style default)")
+	fs.Float64Var(&frontWheelRadius, "front-wheel-radius", defaults.FrontWheelRadius, "front tire or track pod `radius` in meters (0 uses style default)")
 	fs.BoolVar(&cab, "cab", defaults.Cab, "include enclosed glazed operator cab (false uses open ROPS station)")
-	fs.Float64Var(&loaderLift, "loader-lift", defaults.LoaderLift, "front loader arm `lift` fraction in [0, 1] for loader preset")
+	fs.Float64Var(&loaderLift, "loader-lift", defaults.LoaderLift, "front loader arm `lift` fraction in [0, 1] for loader style")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial wheel and cylinder `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for tread and detail variation")
-	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "body paint `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&rimColor, "rim-color", defaults.RimColor, "wheel rim and grille `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "rubber tire and chassis `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "cab glass tint `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive work light `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "body paint `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&rimColor, "rim-color", defaults.RimColor, "wheel rim and grille `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "rubber tire and chassis `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "cab glass tint `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive work light `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	farm.define(fs)
 
@@ -83,11 +83,11 @@ func mtrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "farm", "vintage", "articulated", "tracked", "loader":
 		default:
-			return clikit.Usagef("-preset must be farm, vintage, articulated, tracked, loader, modern, open-station, or prairie, got %q", preset)
+			return clikit.Usagef("-style must be farm, vintage, articulated, tracked, loader, modern, open-station, or prairie, got %q", preset)
 		}
 		for _, name := range mtrcfOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset modern, open-station, or prairie only", name)
+				return clikit.Usagef("-%s applies to -style modern, open-station, or prairie only", name)
 			}
 		}
 

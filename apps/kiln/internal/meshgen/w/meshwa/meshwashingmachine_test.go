@@ -33,7 +33,7 @@ func TestMeshWashingMachineAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "washingmachine",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -118,7 +118,7 @@ func TestMeshWashingMachineFlagsAndDeterminism(t *testing.T) {
 	// Determinism check: identical inputs produce byte-identical GLB files.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"gen", "mesh", "washingmachine", "-preset", "frontload", "-open", "1", "-basket", "-color", "black", "-seed", "42", "-scale", "1.25"}
+	argsBase := []string{"gen", "mesh", "washingmachine", "-style", "frontload", "-open", "1", "-basket", "-color", "black", "-seed", "42", "-scale", "1.25"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -177,7 +177,7 @@ func TestMeshWashingMachineFlagsAndDeterminism(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "washingmachine",
-		"-preset", "topload",
+		"-style", "topload",
 		"-open", "1",
 		"-basket",
 		"-lit=false",
@@ -204,7 +204,7 @@ func TestMeshWashingMachineCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "washingmachine"},
 		{"gen", "mesh", "washingmachine", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "washingmachine", "-preset", "dishwasher", "-o", outPath},
+		{"gen", "mesh", "washingmachine", "-style", "dishwasher", "-o", outPath},
 		{"gen", "mesh", "washingmachine", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "washingmachine", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "washingmachine", "-color", "purple", "-o", outPath},

@@ -35,7 +35,7 @@ func TestMeshSpinningWheelAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "spinningwheel",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -154,7 +154,7 @@ func TestMeshSpinningWheelFlagsAndGeometryValidity(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "spinningwheel",
-		"-preset", "cottage",
+		"-style", "cottage",
 		"-basket=false",
 		"-distaff=false",
 		"-spokes", "10",
@@ -213,7 +213,7 @@ func TestMeshSpinningWheelCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "spinningwheel"},
 		{"gen", "mesh", "spinningwheel", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "spinningwheel", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "spinningwheel", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "spinningwheel", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "spinningwheel", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "spinningwheel", "-spokes", "7", "-o", outPath},

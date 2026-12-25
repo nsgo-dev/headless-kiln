@@ -82,12 +82,12 @@ func mvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mvlvDefaultPreset, "valve `preset`: gate, manifold, brass, ball, christmas, or puzzle; kiln gen mesh wellhead is the full version of christmas")
+	fs.StringVar(&preset, "style", mvlvDefaultPreset, "valve `style`: gate, manifold, brass, ball, christmas, or puzzle; kiln gen mesh wellhead is the full version of christmas")
 	fs.Float64Var(&scale, "scale", mvlvDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&spokes, "spokes", mvlvDefaultSpokes, "number of handwheel `spokes` (4..6)")
 	fs.BoolVar(&gauge, "gauge", mvlvDefaultGauge, "include brass dial pressure gauge")
 	fs.BoolVar(&flanges, "flanges", mvlvDefaultFlanges, "include bolted pipe mating flanges")
-	fs.StringVar(&color, "color", "", "handwheel and finish `color`: red, yellow, blue, brass, or rusted (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "handwheel and finish `color`: red, yellow, blue, brass, or rusted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mvlvDefaultSeed, "deterministic PRNG `seed` for bolt rotation, gauge needles, and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -104,7 +104,7 @@ func mvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case "gate", "manifold", "brass", "ball", "christmas", "puzzle":
 		default:
-			return clikit.Usagef("-preset must be gate, manifold, brass, ball, christmas, or puzzle, got %q", preset)
+			return clikit.Usagef("-style must be gate, manifold, brass, ball, christmas, or puzzle, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -795,7 +795,7 @@ func mvlvAddGateValveCore(ms *mvlvMeshSet, center, pipeAxis, stemAxis mvlvVec3, 
 	}
 }
 
-// mvlvBuildGate builds the classic flanged cast-iron industrial gate valve preset.
+// mvlvBuildGate builds the classic flanged cast-iron industrial gate valve style.
 func mvlvBuildGate(ms *mvlvMeshSet, opts mvlvOptions, rng *mvlvRNG) {
 	center := mvlvVec3{0, 0.32, 0}
 	mvlvAddGateValveCore(ms, center, mvlvVec3{1, 0, 0}, mvlvVec3{0, 1, 0}, 1.0, opts.Spokes, opts.Flanges, opts.Gauge, false, rng)
@@ -812,7 +812,7 @@ func mvlvBuildGate(ms *mvlvMeshSet, opts mvlvOptions, rng *mvlvRNG) {
 	}
 }
 
-// mvlvBuildManifold builds the 3-pipe vertical steel refinery/boiler-room manifold rack preset.
+// mvlvBuildManifold builds the 3-pipe vertical steel refinery/boiler-room manifold rack style.
 func mvlvBuildManifold(ms *mvlvMeshSet, opts mvlvOptions, rng *mvlvRNG) {
 	// Concrete curb base pad grounded at Y=0.
 	mvlvAddBox(&ms.pipes, 0, 0.06, 0, 1.86, 0.12, 0.62)
@@ -863,7 +863,7 @@ func mvlvBuildManifold(ms *mvlvMeshSet, opts mvlvOptions, rng *mvlvRNG) {
 	}
 }
 
-// mvlvBuildBrass builds the ornate brass/bronze steampunk or submarine bulkhead globe valve preset.
+// mvlvBuildBrass builds the ornate brass/bronze steampunk or submarine bulkhead globe valve style.
 func mvlvBuildBrass(ms *mvlvMeshSet, opts mvlvOptions, rng *mvlvRNG) {
 	// Heavy riveted submarine bulkhead mounting plate on a low floor plinth.
 	mvlvAddBox(&ms.pipes, 0, 0.03, -0.18, 0.68, 0.06, 0.34)
@@ -1043,7 +1043,7 @@ func mvlvBuildChristmas(ms *mvlvMeshSet, opts mvlvOptions, rng *mvlvRNG) {
 	}
 }
 
-// mvlvBuildPuzzle builds the interactive game-puzzle triple-wheel steam valve console preset.
+// mvlvBuildPuzzle builds the interactive game-puzzle triple-wheel steam valve console style.
 func mvlvBuildPuzzle(ms *mvlvMeshSet, opts mvlvOptions, rng *mvlvRNG) {
 	// Heavy floor base plate grounded at Y=0.
 	mvlvAddBox(&ms.pipes, 0, 0.035, 0, 1.66, 0.07, 0.78)
@@ -1263,7 +1263,7 @@ func mvlvBuildScene(opts mvlvOptions) (*scenemodel.Built, mvlvResult, error) {
 	case "puzzle":
 		mvlvBuildPuzzle(&ms, opts, rng)
 	default:
-		return nil, mvlvResult{}, fmt.Errorf("gen mesh valve: unsupported preset %q", opts.Preset)
+		return nil, mvlvResult{}, fmt.Errorf("gen mesh valve: unsupported style %q", opts.Preset)
 	}
 
 	bMin, bMax := mvlvGroundAndScale(&ms, opts.Scale)

@@ -19,7 +19,7 @@ func TestMeshServerrackCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "serverrack",
-		"-preset", "datacenter",
+		"-style", "datacenter",
 		"-units", "42",
 		"-door-open-angle", "45",
 		"-cables=true",
@@ -62,13 +62,13 @@ func TestMeshServerrackCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain text run for quantum preset without cables.
+	// Plain text run for quantum style without cables.
 	outQuantum := filepath.Join(dir, "quantum.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "serverrack",
-		"-preset", "quantum",
+		"-style", "quantum",
 		"-height", "2.30",
 		"-cables=false",
 		"-o", outQuantum,
@@ -87,7 +87,7 @@ func TestMeshServerrackCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "serverrack"},
 		{"gen", "mesh", "serverrack", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "serverrack", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "serverrack", "-depth", "-0.5", "-o", outPath},
 		{"gen", "mesh", "serverrack", "-height", "-2", "-o", outPath},

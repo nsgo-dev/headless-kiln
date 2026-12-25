@@ -83,12 +83,12 @@ func mwktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwktDefaultPreset, "walkie-talkie `preset`: tactical, retro, manpack, firefighter, scifi, or charger")
+	fs.StringVar(&preset, "style", mwktDefaultPreset, "walkie-talkie `style`: tactical, retro, manpack, firefighter, scifi, or charger")
 	fs.Float64Var(&scale, "scale", mwktDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&antenna, "antenna", mwktDefaultAntenna, "antenna length `multiplier` (0.5..2.0)")
 	fs.BoolVar(&clip, "clip", mwktDefaultClip, "include belt clip, backpack bracket, or shoulder speaker-mic")
 	fs.BoolVar(&screen, "screen", mwktDefaultScreen, "enable backlit LCD display and glowing status LEDs")
-	fs.StringVar(&color, "color", mwktDefaultColor, "housing `color` scheme: black, olive, yellow, retro, or scifi (empty uses preset default)")
+	fs.StringVar(&color, "color", mwktDefaultColor, "housing `color` scheme: black, olive, yellow, retro, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwktDefaultSeed, "deterministic PRNG `seed` for antenna flex and control variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -105,7 +105,7 @@ func mwktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "tactical", "retro", "manpack", "firefighter", "scifi", "charger":
 		default:
-			return clikit.Usagef("-preset must be tactical, retro, manpack, firefighter, scifi, or charger, got %q", preset)
+			return clikit.Usagef("-style must be tactical, retro, manpack, firefighter, scifi, or charger, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1401,7 +1401,7 @@ func mwktBuildScene(opts mwktOptions) (*scenemodel.Built, mwktReport, error) {
 	case "charger":
 		mwktBuildCharger(&ms, opts, rng)
 	default:
-		return nil, mwktReport{}, fmt.Errorf("gen mesh walkietalkie: unknown preset %q", opts.Preset)
+		return nil, mwktReport{}, fmt.Errorf("gen mesh walkietalkie: unknown style %q", opts.Preset)
 	}
 
 	ms.finalize(opts.Scale)

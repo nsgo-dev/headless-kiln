@@ -82,7 +82,7 @@ func TestMeshSkiDeterminismAndFlags(t *testing.T) {
 	// Determinism check: identical runs produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"gen", "mesh", "ski", "-preset", "rack", "-pairs", "4", "-theme", "racing", "-seed", "99", "-scale", "1.25"}
+	argsBase := []string{"gen", "mesh", "ski", "-style", "rack", "-pairs", "4", "-theme", "racing", "-seed", "99", "-scale", "1.25"}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(append(append([]string{}, argsBase...), "-o", outA), nil, &stdout, &stderr); code != ExitOK {
@@ -168,7 +168,7 @@ func TestMeshSkiCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "ski",
-		"-preset", "alpine",
+		"-style", "alpine",
 		"-theme", "racing",
 		"-scale", "1.1",
 		"-poles=true",
@@ -204,13 +204,13 @@ func TestMeshSkiCLIOperations(t *testing.T) {
 		t.Fatalf("expected multi-material GLB, got %d materials", len(g.Materials))
 	}
 
-	// Plain text run across themes (vintage, neon) and chairlift preset.
+	// Plain text run across themes (vintage, neon) and chairlift style.
 	outLift := filepath.Join(dir, "chairlift.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "ski",
-		"-preset", "chairlift",
+		"-style", "chairlift",
 		"-seats", "3",
 		"-theme", "vintage",
 		"-o", outLift,
@@ -235,7 +235,7 @@ func TestMeshSkiCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing -o", []string{"gen", "mesh", "ski"}},
 		{"extra positional arg", []string{"gen", "mesh", "ski", "-o", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "ski", "-preset", "snowboard", "-o", out}},
+		{"bad style", []string{"gen", "mesh", "ski", "-style", "snowboard", "-o", out}},
 		{"bad theme", []string{"gen", "mesh", "ski", "-theme", "pastel", "-o", out}},
 		{"scale zero", []string{"gen", "mesh", "ski", "-scale", "0", "-o", out}},
 		{"scale too high", []string{"gen", "mesh", "ski", "-scale", "12", "-o", out}},

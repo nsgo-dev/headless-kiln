@@ -37,7 +37,7 @@ func TestMeshToriiPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "torii",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
@@ -130,7 +130,7 @@ func TestMeshToriiFlagsAndFinishes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "torii",
-			"-preset", "myojin",
+			"-style", "myojin",
 			"-finish", finish,
 			"-scale", "1.5",
 			"-count", "2",
@@ -183,8 +183,8 @@ func TestMeshToriiDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "torii", "-preset", "ruined", "-lanterns", "-seed", "99", "-o", outA}
-	argsB := []string{"gen", "mesh", "torii", "-preset", "ruined", "-lanterns", "-seed", "99", "-o", outB}
+	argsA := []string{"gen", "mesh", "torii", "-style", "ruined", "-lanterns", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "torii", "-style", "ruined", "-lanterns", "-seed", "99", "-o", outB}
 
 	var out1, err1, out2, err2 bytes.Buffer
 	if code := Run(argsA, nil, &out1, &err1); code != ExitOK {
@@ -214,7 +214,7 @@ func TestMeshToriiCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "torii"},
 		{"gen", "mesh", "torii", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "torii", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "torii", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "torii", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "torii", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "torii", "-scale", "-2", "-o", outPath},
@@ -231,7 +231,7 @@ func TestMeshToriiCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "torii", "-preset", "bad", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "torii", "-style", "bad", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json usage error exit=%d, want %d", code, ExitUsage)
 	}
 	var errDoc clikit.Result

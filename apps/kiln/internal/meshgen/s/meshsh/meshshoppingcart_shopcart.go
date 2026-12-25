@@ -55,13 +55,13 @@ type mshpcResult struct {
 	BoundsMax [3]float64 `json:"boundsMax"`
 }
 
-// mshpcPresets maps the -preset values of gen mesh shoppingcart that build the chrome wire-mesh grocery cart, heavy-duty warehouse platform push cart and double-basket rolling trolley kiln gen mesh shopcart made, before it was merged into shoppingcart, to that builder's own style names.
+// mshpcPresets maps the -style values of gen mesh shoppingcart that build the chrome wire-mesh grocery cart, heavy-duty warehouse platform push cart and double-basket rolling trolley kiln gen mesh shopcart made, before it was merged into shoppingcart, to that builder's own style names.
 var mshpcPresets = map[string]string{"grocery": "grocery", "platform": "flatbed", "double": "double"}
 
 // mshpcOnly are the flags that only those presets read.
 var mshpcOnly = []string{"material", "length", "width", "height", "seat"}
 
-// mshpcFlags are those presets' own flags.
+// mshpcFlags are those styles' own flags.
 type mshpcFlags struct {
 	material string
 	length   float64
@@ -71,18 +71,18 @@ type mshpcFlags struct {
 }
 
 func (f *mshpcFlags) define(fs *flag.FlagSet) {
-	fs.StringVar(&f.material, "material", mshpcDefaultMaterial, "with -preset grocery, platform or double, material `preset`: chrome, galvanized, painted, or weathered")
-	fs.Float64Var(&f.length, "length", mshpcDefaultLength, "with -preset grocery, platform or double, overall cart length in `metres` (> 0)")
-	fs.Float64Var(&f.width, "width", mshpcDefaultWidth, "with -preset grocery, platform or double, overall cart width in `metres` (> 0)")
-	fs.Float64Var(&f.height, "height", mshpcDefaultHeight, "with -preset grocery, platform or double, overall cart height in `metres` (> 0)")
-	fs.BoolVar(&f.seat, "seat", mshpcDefaultSeat, "with -preset grocery, platform or double, include fold-down child seat flap (grocery) or rear utility/purse tray (platform, double)")
+	fs.StringVar(&f.material, "material", mshpcDefaultMaterial, "with -style grocery, platform or double, material `preset`: chrome, galvanized, painted, or weathered")
+	fs.Float64Var(&f.length, "length", mshpcDefaultLength, "with -style grocery, platform or double, overall cart length in `metres` (> 0)")
+	fs.Float64Var(&f.width, "width", mshpcDefaultWidth, "with -style grocery, platform or double, overall cart width in `metres` (> 0)")
+	fs.Float64Var(&f.height, "height", mshpcDefaultHeight, "with -style grocery, platform or double, overall cart height in `metres` (> 0)")
+	fs.BoolVar(&f.seat, "seat", mshpcDefaultSeat, "with -style grocery, platform or double, include fold-down child seat flap (grocery) or rear utility/purse tray (platform, double)")
 }
 
-// mshpcRun builds -preset grocery, platform or double with that builder's own defaults for the flags left unset, including -seed 1; the output must end in .glb with them.
+// mshpcRun builds -style grocery, platform or double with that builder's own defaults for the flags left unset, including -seed 1; the output must end in .glb with them.
 func mshpcRun(a *clikit.IO, set map[string]bool, preset string, seed int64, outPath string, asJSON bool, f mshpcFlags) error {
 	for _, name := range []string{"scale", "items", "count", "color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, preset)
 		}
 	}
 	if !set["seed"] {

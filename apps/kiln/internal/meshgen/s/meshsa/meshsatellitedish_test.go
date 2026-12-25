@@ -35,7 +35,7 @@ func TestMeshSatelliteDishAllPresets(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "satellitedish",
 				"-o", outPath,
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-elev", "52",
 				"-yaw", "135",
 				"-seed", "7",
@@ -94,7 +94,7 @@ func TestMeshSatelliteDishFlagsAndFinishes(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "satellitedish",
 				"-o", outPath,
-				"-preset", "telescope",
+				"-style", "telescope",
 				"-finish", fin,
 				"-scale", "0.5",
 				"-elev", "70",
@@ -124,7 +124,7 @@ func TestMeshSatelliteDishFlagsAndFinishes(t *testing.T) {
 	code := Run([]string{
 		"gen", "mesh", "satellitedish",
 		"-o", outPlain,
-		"-preset", "military",
+		"-style", "military",
 		"-elev", "30",
 		"-yaw", "90",
 	}, nil, &stdout, &stderr)
@@ -271,7 +271,7 @@ func TestMeshSatelliteDishUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "satellitedish"},
 		{"gen", "mesh", "satellitedish", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "satellitedish", "-o", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-style", "unknown"},
 		{"gen", "mesh", "satellitedish", "-o", outPath, "-scale", "0"},
 		{"gen", "mesh", "satellitedish", "-o", outPath, "-scale", "-1.5"},
 		{"gen", "mesh", "satellitedish", "-o", outPath, "-elev", "10"},

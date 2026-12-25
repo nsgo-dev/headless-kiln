@@ -20,7 +20,7 @@ func TestMeshTempleCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "temple",
-		"-preset", "greek",
+		"-style", "greek",
 		"-length", "18",
 		"-width", "12",
 		"-height", "9",
@@ -71,7 +71,7 @@ func TestMeshTempleCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "temple",
-		"-preset", "asian",
+		"-style", "asian",
 		"-steps", "4",
 		"-o", outAsian,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshTempleCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "temple"},
 		{"gen", "mesh", "temple", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "temple", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "temple", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "temple", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "temple", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "temple", "-height", "0", "-o", outPath},

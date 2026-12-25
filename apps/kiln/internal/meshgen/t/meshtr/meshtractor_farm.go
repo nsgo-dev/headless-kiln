@@ -66,21 +66,21 @@ type mtrcfResult struct {
 	mtrcfReport
 }
 
-// mtrcfStyles maps the -preset values of gen mesh tractor that build the modern glazed-cab row-crop tractor, 1950s open-station tractor and articulated dual-wheel prairie tractor kiln gen mesh tractorfarm made, before it was merged into tractor, to that builder's own style names.
+// mtrcfStyles maps the -style values of gen mesh tractor that build the modern glazed-cab row-crop tractor, 1950s open-station tractor and articulated dual-wheel prairie tractor kiln gen mesh tractorfarm made, before it was merged into tractor, to that builder's own style names.
 var mtrcfStyles = map[string]string{"modern": "modern", "open-station": "vintage", "prairie": "articulated"}
 
 // mtrcfOnly are the flags that only those presets read.
 var mtrcfOnly = []string{"steer", "lit"}
 
-// mtrcfFlags are those presets' own flags.
+// mtrcfFlags are those styles' own flags.
 type mtrcfFlags struct {
 	steer float64
 	lit   bool
 }
 
 func (f *mtrcfFlags) define(fs *flag.FlagSet) {
-	fs.Float64Var(&f.steer, "steer", mtrcfDefaultSteer, "with -preset modern, open-station or prairie, front wheel or articulated pivot steering `angle` in degrees (-30 to 30)")
-	fs.BoolVar(&f.lit, "lit", mtrcfDefaultLit, "with -preset modern, open-station or prairie, light the headlights, cab roof floodlights and amber warning beacon")
+	fs.Float64Var(&f.steer, "steer", mtrcfDefaultSteer, "with -style modern, open-station or prairie, front wheel or articulated pivot steering `angle` in degrees (-30 to 30)")
+	fs.BoolVar(&f.lit, "lit", mtrcfDefaultLit, "with -style modern, open-station or prairie, light the headlights, cab roof floodlights and amber warning beacon")
 }
 
 // mtrcfArgs are the tractor flags those presets read besides their own.
@@ -100,11 +100,11 @@ func mtrcfPick[T any](set map[string]bool, name string, flagValue, styleDefault 
 	return styleDefault
 }
 
-// mtrcfRun builds -preset modern, open-station or prairie with those builds' own defaults for every flag left unset: 2.55 m wide, 4.60 m long, 3.10 m high and seed 1.
+// mtrcfRun builds -style modern, open-station or prairie with those builds' own defaults for every flag left unset: 2.55 m wide, 4.60 m long, 3.10 m high and seed 1.
 func mtrcfRun(a *clikit.IO, set map[string]bool, v mtrcfArgs) error {
 	for _, name := range []string{"rear-wheel-radius", "front-wheel-radius", "cab", "loader-lift", "segments", "paint-color", "rim-color", "tire-color", "glass-color", "light-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	width := mtrcfPick(set, "width", v.width, mtrcfDefaultWidth)
@@ -114,13 +114,13 @@ func mtrcfRun(a *clikit.IO, set map[string]bool, v mtrcfArgs) error {
 	seed := mtrcfPick(set, "seed", v.seed, mtrcfDefaultSeed)
 
 	if !mtrcfIsFinite(width) || width <= 0 {
-		return clikit.Usagef("-width must be finite and > 0 with -preset %s, got %v", v.preset, width)
+		return clikit.Usagef("-width must be finite and > 0 with -style %s, got %v", v.preset, width)
 	}
 	if !mtrcfIsFinite(depth) || depth <= 0 {
-		return clikit.Usagef("-length must be finite and > 0 with -preset %s, got %v", v.preset, depth)
+		return clikit.Usagef("-length must be finite and > 0 with -style %s, got %v", v.preset, depth)
 	}
 	if !mtrcfIsFinite(height) || height <= 0 {
-		return clikit.Usagef("-height must be finite and > 0 with -preset %s, got %v", v.preset, height)
+		return clikit.Usagef("-height must be finite and > 0 with -style %s, got %v", v.preset, height)
 	}
 	if !mtrcfIsFinite(steer) || steer < mtrcfMinSteer || steer > mtrcfMaxSteer {
 		return clikit.Usagef("-steer must be finite and in [%v, %v], got %v", mtrcfMinSteer, mtrcfMaxSteer, steer)

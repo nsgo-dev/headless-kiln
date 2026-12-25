@@ -20,7 +20,7 @@ func TestMeshZeppelinCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "zeppelin",
-		"-preset", "transatlantic",
+		"-style", "transatlantic",
 		"-length", "52",
 		"-radius", "7.2",
 		"-fin-span", "6.8",
@@ -71,7 +71,7 @@ func TestMeshZeppelinCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "zeppelin",
-		"-preset", "cyberpunk",
+		"-style", "cyberpunk",
 		"-engines", "2",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshZeppelinCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "zeppelin"},
 		{"gen", "mesh", "zeppelin", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "zeppelin", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "zeppelin", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "zeppelin", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "zeppelin", "-radius", "-1", "-o", outPath},
 		{"gen", "mesh", "zeppelin", "-fin-span", "0", "-o", outPath},

@@ -98,12 +98,12 @@ func mtrnstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtrnstDefaultPreset, "turnstile `preset`: subway, speedgate, fullheight, vintage, stadium, or cyber")
+	fs.StringVar(&preset, "style", mtrnstDefaultPreset, "turnstile `style`: subway, speedgate, fullheight, vintage, stadium, or cyber")
 	fs.Float64Var(&scale, "scale", mtrnstDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.IntVar(&lanes, "lanes", mtrnstDefaultLanes, "number of side-by-side passage `lanes` (1..4)")
 	clikit.OpenSwitchVar(fs, &open, "open", mtrnstDefaultOpen, "open `fraction`, 0 or 1: retract speedgate wings / cyber barriers and show green go status")
 	fs.BoolVar(&lit, "lit", mtrnstDefaultLit, "include emissive green/red lane status arrows and contactless card pad glow")
-	fs.StringVar(&finish, "finish", "", "cabinet housing `finish`: steel, dark, brass, yellow, or cyber (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "cabinet housing `finish`: steel, dark, brass, yellow, or cyber (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mtrnstDefaultSeed, "deterministic PRNG `seed` for subtle rotor angle and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -118,7 +118,7 @@ func mtrnstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mtrnstValidPreset(preset) {
-			return clikit.Usagef("-preset must be subway, speedgate, fullheight, vintage, stadium, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be subway, speedgate, fullheight, vintage, stadium, or cyber, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mtrnstMinScale || scale > mtrnstMaxScale {
@@ -1125,7 +1125,7 @@ func mtrnstBuildScene(opts mtrnstOptions) (*scenemodel.Built, mtrnstReport, erro
 		preset = mtrnstDefaultPreset
 	}
 	if !mtrnstValidPreset(preset) {
-		return nil, mtrnstReport{}, fmt.Errorf("gen mesh turnstile: unsupported preset %q", opts.Preset)
+		return nil, mtrnstReport{}, fmt.Errorf("gen mesh turnstile: unsupported style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale < mtrnstMinScale || opts.Scale > mtrnstMaxScale {
 		return nil, mtrnstReport{}, fmt.Errorf("gen mesh turnstile: scale must be in [0.1, 10.0], got %v", opts.Scale)

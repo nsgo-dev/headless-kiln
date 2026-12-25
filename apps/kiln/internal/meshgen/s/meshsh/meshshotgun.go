@@ -79,12 +79,12 @@ func mshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mshgDefaultPreset, "shotgun `preset`: pump, double, sawedoff, tactical, drum, or scifi")
+	fs.StringVar(&preset, "style", mshgDefaultPreset, "shotgun `style`: pump, double, sawedoff, tactical, drum, or scifi")
 	fs.Float64Var(&scale, "scale", mshgDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&shells, "shells", mshgDefaultShells, "number of loose 12-gauge `shells` beside the shotgun (0..12)")
 	fs.BoolVar(&saddle, "saddle", false, "include side receiver shell holder (auto-enabled on tactical unless explicitly false)")
 	fs.BoolVar(&heatshield, "heatshield", false, "include perforated barrel heat-shield (auto-enabled on tactical unless explicitly false)")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: wood, tactical, weathered, chrome, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: wood, tactical, weathered, chrome, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mshgDefaultSeed, "deterministic PRNG `seed` for loose shell placement and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,7 +101,7 @@ func mshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "pump", "double", "sawedoff", "tactical", "drum", "scifi":
 		default:
-			return clikit.Usagef("-preset must be pump, double, sawedoff, tactical, drum, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be pump, double, sawedoff, tactical, drum, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -122,7 +122,7 @@ func mshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		// Auto-enable saddle and heatshield on the tactical preset unless the caller explicitly passed the flag.
+		// Auto-enable saddle and heatshield on the tactical style unless the caller explicitly passed the flag.
 		saddleSet := false
 		heatshieldSet := false
 		fs.Visit(func(f *flag.Flag) {
@@ -1176,7 +1176,7 @@ func mshgBuild(opts mshgOptions) (*scenemodel.Built, mshgReport, error) {
 	case "scifi":
 		mshgBuildSciFi(mats, opts)
 	default:
-		return nil, mshgReport{}, fmt.Errorf("gen mesh shotgun: unknown preset %q", opts.preset)
+		return nil, mshgReport{}, fmt.Errorf("gen mesh shotgun: unknown style %q", opts.preset)
 	}
 
 	// Ground the shotgun itself cleanly on Y=0 before placing loose shells on Y=0.

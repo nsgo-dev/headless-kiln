@@ -20,7 +20,7 @@ func TestMeshTrebuchetCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "trebuchet",
-		"-preset", "counterweight",
+		"-style", "counterweight",
 		"-length", "6.0",
 		"-width", "3.0",
 		"-height", "5.2",
@@ -68,7 +68,7 @@ func TestMeshTrebuchetCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "trebuchet",
-		"-preset", "arcane",
+		"-style", "arcane",
 		"-arm-angle", "40",
 		"-o", outArcane,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -86,7 +86,7 @@ func TestMeshTrebuchetCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "trebuchet"},
 		{"gen", "mesh", "trebuchet", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "trebuchet", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "trebuchet", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "trebuchet", "-length", "0.5", "-o", outPath},
 		{"gen", "mesh", "trebuchet", "-width", "0.2", "-o", outPath},
 		{"gen", "mesh", "trebuchet", "-height", "0.5", "-o", outPath},

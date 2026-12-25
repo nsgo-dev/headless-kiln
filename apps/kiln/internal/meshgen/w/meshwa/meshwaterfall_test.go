@@ -16,11 +16,11 @@ func TestMeshWaterfallCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outCliff := filepath.Join(dir, "cliff.glb")
 
-	// JSON run for cliff preset.
+	// JSON run for cliff style.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "waterfall",
-		"-preset", "cliff",
+		"-style", "cliff",
 		"-width", "5.0",
 		"-height", "6.5",
 		"-depth", "4.8",
@@ -63,13 +63,13 @@ func TestMeshWaterfallCLIOperations(t *testing.T) {
 		t.Fatalf("expected 4 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for arcane preset.
+	// Plain text run for arcane style.
 	outArcane := filepath.Join(dir, "arcane.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "waterfall",
-		"-preset", "arcane",
+		"-style", "arcane",
 		"-height", "7.0",
 		"-tiers", "4",
 		"-foam-amount", "0.6",
@@ -89,7 +89,7 @@ func TestMeshWaterfallCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "waterfall"},
 		{"gen", "mesh", "waterfall", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "waterfall", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "waterfall", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "waterfall", "-height", "-1", "-o", outPath},
 		{"gen", "mesh", "waterfall", "-depth", "0", "-o", outPath},

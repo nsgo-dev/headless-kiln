@@ -83,11 +83,11 @@ func mwhmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwhmDefaultPreset, "warhammer `preset`: medieval, dwarven, nordic, colossal, paladin, or stand")
+	fs.StringVar(&preset, "style", mwhmDefaultPreset, "warhammer `style`: medieval, dwarven, nordic, colossal, paladin, or stand")
 	fs.Float64Var(&scale, "scale", mwhmDefaultScale, "uniform scale `multiplier` in [0.1, 10.0]")
 	fs.BoolVar(&spikes, "spikes", true, "include crown, beak, and striking-face spikes")
 	fs.BoolVar(&runes, "runes", true, "include metallic and emissive rune inlays")
-	fs.Float64Var(&length, "length", 0, "haft `length` in meters (0 = preset default; otherwise in [0.3, 3.0])")
+	fs.Float64Var(&length, "length", 0, "haft `length` in meters (0 = style default; otherwise in [0.3, 3.0])")
 	fs.StringVar(&finish, "finish", mwhmDefaultFinish, "metal `finish`: steel, darkiron, dwarven, gilded, or obsidian")
 	fs.Int64Var(&seed, "seed", mwhmDefaultSeed, "deterministic PRNG `seed` for forging and rune variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -103,7 +103,7 @@ func mwhmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mwhmValidPreset(preset) {
-			return clikit.Usagef("-preset must be medieval, dwarven, nordic, colossal, paladin, or stand, got %q", preset)
+			return clikit.Usagef("-style must be medieval, dwarven, nordic, colossal, paladin, or stand, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -278,7 +278,7 @@ func mwhmBuildPalette(preset, finish string) mwhmPalette {
 		gripMat.BaseColor = math3d.Vec4{X: 0.28, Y: 0.18, Z: 0.11, W: 1}
 	}
 
-	// Emissive rune material tuned by preset and finish.
+	// Emissive rune material tuned by style and finish.
 	runeBase := math3d.Vec4{X: 0.92, Y: 0.66, Z: 0.20, W: 1}
 	runeEmit := math3d.Vec3{X: 1.50, Y: 0.92, Z: 0.20}
 	switch {
@@ -371,7 +371,7 @@ func mwhmBuild(opts mwhmOptions) (*scenemodel.Built, mwhmReport, error) {
 		preset = mwhmDefaultPreset
 	}
 	if !mwhmValidPreset(preset) {
-		return nil, mwhmReport{}, fmt.Errorf("gen mesh warhammer: unsupported preset %q", opts.Preset)
+		return nil, mwhmReport{}, fmt.Errorf("gen mesh warhammer: unsupported style %q", opts.Preset)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {
@@ -694,7 +694,7 @@ func mwhmBuildMedieval(b *mwhmBuilder, length float64, spikes, runes bool) {
 
 // mwhmBuildDwarven constructs a massive angular beveled double-headed dwarven
 // warhammer with geometric gold/bronze rune trim, flanged collar, and banded grip.
-// yOffset allows mounting inside the weapon stand preset.
+// yOffset allows mounting inside the weapon stand style.
 func mwhmBuildDwarven(b *mwhmBuilder, length float64, spikes, runes bool, yOffset float64) {
 	jitter := 1.0 + (b.rng.Float64()-0.5)*0.05
 	haftR := 0.022 * math.Sqrt(length/1.25)

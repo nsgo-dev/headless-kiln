@@ -43,7 +43,7 @@ func msltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "slot machine `preset`: vegas, modern, antique, pachinko, or cyberpunk")
+	fs.StringVar(&preset, "style", defaults.Preset, "slot machine `style`: vegas, modern, antique, pachinko, or cyberpunk")
 	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall `height` in meters (> 0)")
@@ -52,11 +52,11 @@ func msltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&stool, "stool", defaults.Stool, "include a padded swivel casino stool in front of the cabinet")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for curved parts (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for reel phase and detail variation")
-	fs.StringVar(&cabinetColor, "cabinet-color", defaults.CabinetColor, "cabinet body `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "chrome, brass, or metal trim `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&reelColor, "reel-color", defaults.ReelColor, "reel drum or playfield `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&neonAColor, "neon-a", defaults.NeonAColor, "primary emissive marquee/trim `color` in #RRGGBB hex (default per preset)")
-	fs.StringVar(&neonBColor, "neon-b", defaults.NeonBColor, "secondary emissive button/accent `color` in #RRGGBB hex (default per preset)")
+	fs.StringVar(&cabinetColor, "cabinet-color", defaults.CabinetColor, "cabinet body `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "chrome, brass, or metal trim `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&reelColor, "reel-color", defaults.ReelColor, "reel drum or playfield `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&neonAColor, "neon-a", defaults.NeonAColor, "primary emissive marquee/trim `color` in #RRGGBB hex (default per style)")
+	fs.StringVar(&neonBColor, "neon-b", defaults.NeonBColor, "secondary emissive button/accent `color` in #RRGGBB hex (default per style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func msltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "vegas", "modern", "antique", "pachinko", "cyberpunk":
 		default:
-			return clikit.Usagef("-preset must be vegas, modern, antique, pachinko, or cyberpunk, got %q", preset)
+			return clikit.Usagef("-style must be vegas, modern, antique, pachinko, or cyberpunk, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

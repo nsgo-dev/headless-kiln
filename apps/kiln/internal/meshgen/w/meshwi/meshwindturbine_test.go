@@ -176,7 +176,7 @@ func TestMeshWindTurbineCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "windturbine",
-		"-preset", "offshore",
+		"-style", "offshore",
 		"-scale", "1.1",
 		"-blades", "3",
 		"-angle", "45",
@@ -214,13 +214,13 @@ func TestMeshWindTurbineCLIOperations(t *testing.T) {
 		t.Fatalf("expected 6 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for scifi preset.
+	// Plain text run for scifi style.
 	outScifi := filepath.Join(dir, "scifi.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "windturbine",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-blades", "5",
 		"-beacon=false",
 		"-o", outScifi,
@@ -242,7 +242,7 @@ func TestMeshWindTurbineCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "windturbine"},
 		{"gen", "mesh", "windturbine", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "windturbine", "-preset", "tidal", "-o", outPath},
+		{"gen", "mesh", "windturbine", "-style", "tidal", "-o", outPath},
 		{"gen", "mesh", "windturbine", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "windturbine", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "windturbine", "-blades", "1", "-o", outPath},

@@ -33,7 +33,7 @@ func TestMeshSpyglassAllPresetsAndFinishes(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "spyglass",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-extend", "0.8",
 				"-draws", "4",
 				"-scale", "1.0",
@@ -84,7 +84,7 @@ func TestMeshSpyglassAllPresetsAndFinishes(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "spyglass",
-				"-preset", "pirate",
+				"-style", "pirate",
 				"-finish", fin,
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -108,7 +108,7 @@ func TestMeshSpyglassDeterminismAndFlags(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "spyglass",
-			"-preset", "steampunk",
+			"-style", "steampunk",
 			"-extend", "0.65",
 			"-draws", "3",
 			"-finish", "steampunk",
@@ -206,7 +206,7 @@ func TestMeshSpyglassCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "spyglass"},
 		{"gen", "mesh", "spyglass", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "spyglass", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "spyglass", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "spyglass", "-finish", "gold", "-o", outPath},
 		{"gen", "mesh", "spyglass", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "spyglass", "-scale", "-1", "-o", outPath},

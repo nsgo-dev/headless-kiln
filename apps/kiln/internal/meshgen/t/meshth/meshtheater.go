@@ -44,7 +44,7 @@ func mthtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "theater `preset`: opera, globe, proscenium, broadway, or concert")
+	fs.StringVar(&preset, "style", defaults.Preset, "theater `style`: opera, globe, proscenium, broadway, or concert")
 	fs.Float64Var(&length, "length", defaults.Length, "overall theater `length` along Z in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall theater `width` along X in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall theater `height` in meters (> 0)")
@@ -73,7 +73,7 @@ func mthtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "opera", "globe", "proscenium", "broadway", "concert":
 		default:
-			return clikit.Usagef("-preset must be opera, globe, proscenium, broadway, or concert, got %q", preset)
+			return clikit.Usagef("-style must be opera, globe, proscenium, broadway, or concert, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

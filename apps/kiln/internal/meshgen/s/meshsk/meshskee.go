@@ -94,13 +94,13 @@ func mskeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mskeDefaultPreset, "skee-ball `preset`: classic, neon, vintage, double, compact, or carnival")
+	fs.StringVar(&preset, "style", mskeDefaultPreset, "skee-ball `style`: classic, neon, vintage, double, compact, or carnival")
 	fs.Float64Var(&scale, "scale", mskeDefaultScale, "uniform mesh `scale` factor in [0.05, 20]")
-	fs.Float64Var(&length, "length", mskeDefaultLength, "lane `length` in meters (0 uses preset default, or in [1.5, 6.0])")
+	fs.Float64Var(&length, "length", mskeDefaultLength, "lane `length` in meters (0 uses style default, or in [1.5, 6.0])")
 	fs.IntVar(&balls, "balls", mskeDefaultBalls, "number of skee-`balls` in return chute and ramp (0..9)")
 	fs.BoolVar(&cage, "cage", mskeDefaultCage, "include protective target wire or acrylic cage")
 	fs.BoolVar(&tickets, "tickets", mskeDefaultTickets, "include front ticket dispenser and coin box")
-	fs.StringVar(&theme, "theme", mskeDefaultTheme, "material palette `theme`: boardwalk, neon, vintage, or carnival (empty uses preset default)")
+	fs.StringVar(&theme, "theme", mskeDefaultTheme, "material palette `theme`: boardwalk, neon, vintage, or carnival (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mskeDefaultSeed, "deterministic PRNG `seed` for ball placement and score display")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -117,7 +117,7 @@ func mskeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case "classic", "neon", "vintage", "double", "compact", "carnival":
 		default:
-			return clikit.Usagef("-preset must be classic, neon, vintage, double, compact, or carnival, got %q", preset)
+			return clikit.Usagef("-style must be classic, neon, vintage, double, compact, or carnival, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mskeMinScale || scale > mskeMaxScale {

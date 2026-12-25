@@ -116,7 +116,7 @@ func TestMeshShoppingCartFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected deterministic GLB output, bytes differed (%d vs %d)", len(bytesA), len(bytesB))
 	}
 
-	// Items flag adds cargo geometry on classic preset.
+	// Items flag adds cargo geometry on classic style.
 	_, repEmpty, err := mshcBuild(mshcOptions{Preset: mshcPresetClassic, Scale: 1.0, Items: false, Count: 4, Color: mshcColorRed, Seed: 1})
 	if err != nil {
 		t.Fatalf("classic empty: %v", err)
@@ -168,7 +168,7 @@ func TestMeshShoppingCartCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "shoppingcart",
-		"-preset", "full",
+		"-style", "full",
 		"-scale", "1.25",
 		"-items=true",
 		"-count", "3",
@@ -205,13 +205,13 @@ func TestMeshShoppingCartCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain text run for flatbed preset.
+	// Plain text run for flatbed style.
 	outFlatbed := filepath.Join(dir, "flatbed.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "shoppingcart",
-		"-preset", "flatbed",
+		"-style", "flatbed",
 		"-color", "yellow",
 		"-items=true",
 		"-o", outFlatbed,
@@ -232,7 +232,7 @@ func TestMeshShoppingCartCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "shoppingcart"},
 		{"gen", "mesh", "shoppingcart", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "shoppingcart", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "shoppingcart", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "shoppingcart", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "shoppingcart", "-scale", "20", "-o", outPath},
 		{"gen", "mesh", "shoppingcart", "-count", "1", "-o", outPath},

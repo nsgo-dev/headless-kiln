@@ -31,7 +31,7 @@ func TestMeshRadioDishAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "satellitedish",
-				"-preset", mrddsTestPresets[tc.name],
+				"-style", mrddsTestPresets[tc.name],
 				"-yaw", "25",
 				"-elev", "40",
 				"-ribs", "12",
@@ -147,7 +147,7 @@ func TestMeshRadioDishOrientationRibsLitAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "satellitedish",
-			"-preset", "observatory",
+			"-style", "observatory",
 			"-diameter", "10",
 			"-height", "7.5",
 			"-yaw", "30",
@@ -293,14 +293,14 @@ func TestMeshRadioDishUsageErrors(t *testing.T) {
 	}{
 		{"missing_out", []string{"gen", "mesh", "satellitedish"}},
 		{"positional_arg", []string{"gen", "mesh", "satellitedish", "-o", out, "extra"}},
-		{"bad_style", []string{"gen", "mesh", "satellitedish", "-o", out, "-preset", "orbital"}},
-		{"bad_material", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-finish", "neon"}},
-		{"neg_diameter", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-diameter", "-1"}},
-		{"neg_height", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-height", "-2"}},
-		{"elev_too_low", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-elev", "-5"}},
-		{"elev_too_high", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-elev", "95"}},
-		{"ribs_too_low", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-ribs", "3"}},
-		{"ribs_too_high", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-ribs", "40"}},
+		{"bad_style", []string{"gen", "mesh", "satellitedish", "-o", out, "-style", "orbital"}},
+		{"bad_material", []string{"gen", "mesh", "satellitedish", "-style", "observatory", "-o", out, "-finish", "neon"}},
+		{"neg_diameter", []string{"gen", "mesh", "satellitedish", "-style", "observatory", "-o", out, "-diameter", "-1"}},
+		{"neg_height", []string{"gen", "mesh", "satellitedish", "-style", "observatory", "-o", out, "-height", "-2"}},
+		{"elev_too_low", []string{"gen", "mesh", "satellitedish", "-style", "observatory", "-o", out, "-elev", "-5"}},
+		{"elev_too_high", []string{"gen", "mesh", "satellitedish", "-style", "observatory", "-o", out, "-elev", "95"}},
+		{"ribs_too_low", []string{"gen", "mesh", "satellitedish", "-style", "observatory", "-o", out, "-ribs", "3"}},
+		{"ribs_too_high", []string{"gen", "mesh", "satellitedish", "-style", "observatory", "-o", out, "-ribs", "40"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

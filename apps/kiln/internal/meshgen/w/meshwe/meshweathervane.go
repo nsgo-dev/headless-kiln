@@ -90,11 +90,11 @@ func mwvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwvnDefaultPreset, "weathervane `preset`: rooster, dragon, ship, anemometer, cupola, or witch")
+	fs.StringVar(&preset, "style", mwvnDefaultPreset, "weathervane `style`: rooster, dragon, ship, anemometer, cupola, or witch")
 	fs.Float64Var(&scale, "scale", mwvnDefaultScale, "uniform scale `factor` (0.05..50)")
 	fs.Float64Var(&heading, "heading", mwvnDefaultHeading, "wind pointer azimuth in `degrees` (0..360)")
 	fs.BoolVar(&cardinals, "cardinals", mwvnDefaultCardinals, "include N/E/S/W compass crossbars")
-	fs.StringVar(&finish, "finish", "", "metal `finish`: copper, verdigris, iron, brass, or steel (preset default if omitted)")
+	fs.StringVar(&finish, "finish", "", "metal `finish`: copper, verdigris, iron, brass, or steel (style default if omitted)")
 	fs.Int64Var(&seed, "seed", mwvnDefaultSeed, "deterministic variation `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -109,7 +109,7 @@ func mwvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mwvnValidPreset(preset) {
-			return clikit.Usagef("-preset must be rooster, dragon, ship, anemometer, cupola, or witch, got %q", preset)
+			return clikit.Usagef("-style must be rooster, dragon, ship, anemometer, cupola, or witch, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mwvnMinScale || scale > mwvnMaxScale {
@@ -303,7 +303,7 @@ func mwvnBuild(opts mwvnOptions) (*scenemodel.Built, mwvnReport, error) {
 		preset = mwvnDefaultPreset
 	}
 	if !mwvnValidPreset(preset) {
-		return nil, mwvnReport{}, fmt.Errorf("gen mesh weathervane: unsupported preset %q", opts.Preset)
+		return nil, mwvnReport{}, fmt.Errorf("gen mesh weathervane: unsupported style %q", opts.Preset)
 	}
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))
 	if finish == "" {

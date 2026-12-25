@@ -94,10 +94,10 @@ func mshcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mshcDefaultPreset, "shopping cart `preset`: classic, nested, flatbed, survivor, basket, or full, or grocery, platform or double for the chrome wire-mesh grocery cart, heavy-duty warehouse platform push cart and compact double-basket trolley, which take -material, -length, -width, -height and -seat and default to their own size, -material chrome, -seat and -seed 1")
+	fs.StringVar(&preset, "style", mshcDefaultPreset, "shopping cart `style`: classic, nested, flatbed, survivor, basket, or full, or grocery, platform or double for the chrome wire-mesh grocery cart, heavy-duty warehouse platform push cart and compact double-basket trolley, which take -material, -length, -width, -height and -seat and default to their own size, -material chrome, -seat and -seed 1")
 	fs.Float64Var(&scale, "scale", mshcDefaultScale, "uniform world `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&items, "items", false, "populate cart or basket with grocery or scavenged items")
-	fs.IntVar(&count, "count", mshcDefaultCount, "number of interlocked carts for nested preset or stacked baskets (2..5)")
+	fs.IntVar(&count, "count", mshcDefaultCount, "number of interlocked carts for nested style or stacked baskets (2..5)")
 	fs.StringVar(&color, "color", mshcDefaultColor, "plastic accent and finish `color`: red, blue, green, yellow, or rusted")
 	fs.Int64Var(&seed, "seed", mshcDefaultSeed, "deterministic PRNG `seed` for caster angles and item placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -121,11 +121,11 @@ func mshcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case mshcPresetClassic, mshcPresetNested, mshcPresetFlatbed, mshcPresetSurvivor, mshcPresetBasket, mshcPresetFull:
 		default:
-			return clikit.Usagef("-preset must be classic, nested, flatbed, survivor, basket, full, grocery, platform, or double, got %q", preset)
+			return clikit.Usagef("-style must be classic, nested, flatbed, survivor, basket, full, grocery, platform, or double, got %q", preset)
 		}
 		for _, name := range mshpcOnly {
 			if set[name] {
-				return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+				return clikit.Usagef("-%s does not apply to -style %s", name, preset)
 			}
 		}
 
@@ -301,7 +301,7 @@ func mshcBuild(opts mshcOptions) (*scenemodel.Built, mshcReport, error) {
 	case mshcPresetBasket:
 		mshcBuildBasketStack(b, rng, opts.Count, opts.Items)
 	default:
-		return nil, mshcReport{}, fmt.Errorf("gen mesh shoppingcart: unknown preset %q", opts.Preset)
+		return nil, mshcReport{}, fmt.Errorf("gen mesh shoppingcart: unknown style %q", opts.Preset)
 	}
 
 	// Apply uniform scale.

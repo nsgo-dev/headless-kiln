@@ -43,20 +43,20 @@ func mslgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "sleigh `preset`: holiday, troika, dogsled, bobsled, or icequeen")
-	fs.Float64Var(&length, "length", defaults.Length, "overall sleigh `length` in meters (0 uses preset default, otherwise 1.2..6.0)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall sleigh `width` in meters (0 uses preset default, otherwise 0.5..2.6)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall sleigh `height` in meters (0 uses preset default, otherwise 0.45..2.4)")
+	fs.StringVar(&preset, "style", defaults.Preset, "sleigh `style`: holiday, troika, dogsled, bobsled, or icequeen")
+	fs.Float64Var(&length, "length", defaults.Length, "overall sleigh `length` in meters (0 uses style default, otherwise 1.2..6.0)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall sleigh `width` in meters (0 uses style default, otherwise 0.5..2.6)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall sleigh `height` in meters (0 uses style default, otherwise 0.45..2.4)")
 	fs.Float64Var(&runnerCurl, "runner-curl", defaults.RunnerCurl, "front runner upturn and scroll `curl` factor (0.0..1.5)")
 	fs.BoolVar(&cargo, "cargo", defaults.Cargo, "include rear cargo bay items (gift sack & boxes, trunk, supply bag, gear, or crystal chest)")
 	fs.BoolVar(&lanterns, "lanterns", defaults.Lanterns, "include twin carriage lanterns, trail lamps, marker lights, or frost lanterns")
 	fs.IntVar(&segments, "segments", defaults.Segments, "curve and radial tessellation `segments` (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle variation")
-	fs.StringVar(&bodyColor, "body-color", "", "body lacquer/wood/fiberglass/crystal `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", "", "gold/brass/lashing/silver trim `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&runnerColor, "runner-color", "", "runner blade and stanchion `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&seatColor, "seat-color", "", "velvet/fur/canvas/foam seat `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", "", "lantern glow and rune emissive `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&bodyColor, "body-color", "", "body lacquer/wood/fiberglass/crystal `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", "", "gold/brass/lashing/silver trim `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&runnerColor, "runner-color", "", "runner blade and stanchion `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&seatColor, "seat-color", "", "velvet/fur/canvas/foam seat `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", "", "lantern glow and rune emissive `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -76,7 +76,7 @@ func mslgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			authormeshsplit.MeshSleighPresetBobsled,
 			authormeshsplit.MeshSleighPresetIceQueen:
 		default:
-			return clikit.Usagef("-preset must be holiday, troika, dogsled, bobsled, or icequeen, got %q", preset)
+			return clikit.Usagef("-style must be holiday, troika, dogsled, bobsled, or icequeen, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < 1.2 || length > 6.0)) {

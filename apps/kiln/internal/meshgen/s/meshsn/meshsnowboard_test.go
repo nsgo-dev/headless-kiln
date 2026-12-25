@@ -32,7 +32,7 @@ func TestMeshSnowboardPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "snowboard",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-theme", "alpine",
 				"-stance", "duck",
 				"-seed", "7",
@@ -129,7 +129,7 @@ func TestMeshSnowboardFlagsThemesAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "snowboard", "-preset", "rack", "-boards", "5", "-theme", "retro", "-stance", "regular", "-seed", "42", "-o", out,
+			"gen", "mesh", "snowboard", "-style", "rack", "-boards", "5", "-theme", "retro", "-stance", "regular", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("rack run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -211,7 +211,7 @@ func TestMeshSnowboardCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "snowboard"},
 		{"gen", "mesh", "snowboard", "extra.glb", "-o", out},
-		{"gen", "mesh", "snowboard", "-preset", "unknown", "-o", out},
+		{"gen", "mesh", "snowboard", "-style", "unknown", "-o", out},
 		{"gen", "mesh", "snowboard", "-scale", "0", "-o", out},
 		{"gen", "mesh", "snowboard", "-scale", "11", "-o", out},
 		{"gen", "mesh", "snowboard", "-boards", "1", "-o", out},

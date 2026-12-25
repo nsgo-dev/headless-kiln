@@ -20,7 +20,7 @@ func TestMeshSupercomputerCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "supercomputer",
-		"-preset", "cray",
+		"-style", "cray",
 		"-radius", "1.45",
 		"-height", "2.10",
 		"-columns", "12",
@@ -64,13 +64,13 @@ func TestMeshSupercomputerCLIOperations(t *testing.T) {
 		t.Fatalf("expected 5 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for quantum chandelier preset.
+	// Plain text run for quantum chandelier style.
 	outQuantum := filepath.Join(dir, "quantum.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "supercomputer",
-		"-preset", "quantum",
+		"-style", "quantum",
 		"-height", "2.40",
 		"-stages", "6",
 		"-cables", "20",
@@ -92,7 +92,7 @@ func TestMeshSupercomputerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "supercomputer"},
 		{"gen", "mesh", "supercomputer", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "supercomputer", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "supercomputer", "-radius", "0", "-o", outPath},
 		{"gen", "mesh", "supercomputer", "-height", "-1", "-o", outPath},
 		{"gen", "mesh", "supercomputer", "-columns", "3", "-o", outPath},

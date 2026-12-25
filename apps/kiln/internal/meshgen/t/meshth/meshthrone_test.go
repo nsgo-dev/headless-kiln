@@ -212,7 +212,7 @@ func TestMeshThroneCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "throne",
-		"-preset", "royal",
+		"-style", "royal",
 		"-scale", "1.2",
 		"-dais=true",
 		"-canopy=true",
@@ -235,13 +235,13 @@ func TestMeshThroneCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 
-	// Plain text run for baroque preset (defaults to canopy=true).
+	// Plain text run for baroque style (defaults to canopy=true).
 	outBaroque := filepath.Join(dir, "baroque.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "throne",
-		"-preset", "baroque",
+		"-style", "baroque",
 		"-o", outBaroque,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh throne baroque exit %d, stderr=%s", code, stderr.String())
@@ -258,7 +258,7 @@ func TestMeshThroneCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "throne"},
 		{"gen", "mesh", "throne", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "throne", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "throne", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "throne", "-color", "magenta", "-o", outPath},
 		{"gen", "mesh", "throne", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "throne", "-scale", "-1.5", "-o", outPath},

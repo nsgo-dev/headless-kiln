@@ -103,7 +103,7 @@ func mwrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwrsDefaultPreset, "wrestling arena `preset`: pro, cage, hex, indie, ramp, or mat")
+	fs.StringVar(&preset, "style", mwrsDefaultPreset, "wrestling arena `style`: pro, cage, hex, indie, ramp, or mat")
 	fs.Float64Var(&size, "size", mwrsDefaultSize, "ring width or mat diameter in meters (2.0..20.0)")
 	fs.Float64Var(&deckHeight, "deck-height", mwrsDefaultDeckHeight, "elevated ring deck `height` above Y=0 in meters (0.2..3.0)")
 	fs.IntVar(&ropes, "ropes", mwrsDefaultRopes, "number of tensioned rope `tiers` (3 or 4)")
@@ -126,7 +126,7 @@ func mwrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "pro", "cage", "hex", "indie", "ramp", "mat":
 		default:
-			return clikit.Usagef("-preset must be pro, cage, hex, indie, ramp, or mat, got %q", preset)
+			return clikit.Usagef("-style must be pro, cage, hex, indie, ramp, or mat, got %q", preset)
 		}
 
 		if math.IsNaN(size) || math.IsInf(size, 0) || size < 2.0 || size > 20.0 {

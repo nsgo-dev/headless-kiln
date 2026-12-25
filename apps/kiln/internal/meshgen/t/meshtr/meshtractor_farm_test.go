@@ -217,7 +217,7 @@ func TestMeshTractorFarmCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "tractor", "-preset", "modern",
+		"gen", "mesh", "tractor", "-style", "modern",
 		"-width", "2.6",
 		"-length", "4.7",
 		"-height", "3.15",
@@ -262,7 +262,7 @@ func TestMeshTractorFarmCLIOperations(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "tractor",
-			"-preset", mtrcfTestPresets[st],
+			"-style", mtrcfTestPresets[st],
 			"-steer", "-20",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -279,16 +279,16 @@ func TestMeshTractorFarmCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "tractor", "-preset", "modern"},
-		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "extra"},
-		{"gen", "mesh", "tractor", "-o", outPath, "-preset", "unknown"},
-		{"gen", "mesh", "tractor", "-preset", "prairie", "-o", outPath, "-cab=false"},
-		{"gen", "mesh", "tractor", "-preset", "farm", "-o", outPath, "-steer", "10"},
-		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "-width", "0"},
-		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "-length", "-2"},
-		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "-height", "0"},
-		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "-steer", "45"},
-		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "-steer", "-35"},
+		{"gen", "mesh", "tractor", "-style", "modern"},
+		{"gen", "mesh", "tractor", "-style", "modern", "-o", outPath, "extra"},
+		{"gen", "mesh", "tractor", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "tractor", "-style", "prairie", "-o", outPath, "-cab=false"},
+		{"gen", "mesh", "tractor", "-style", "farm", "-o", outPath, "-steer", "10"},
+		{"gen", "mesh", "tractor", "-style", "modern", "-o", outPath, "-width", "0"},
+		{"gen", "mesh", "tractor", "-style", "modern", "-o", outPath, "-length", "-2"},
+		{"gen", "mesh", "tractor", "-style", "modern", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "tractor", "-style", "modern", "-o", outPath, "-steer", "45"},
+		{"gen", "mesh", "tractor", "-style", "modern", "-o", outPath, "-steer", "-35"},
 	}
 
 	for _, args := range cases {

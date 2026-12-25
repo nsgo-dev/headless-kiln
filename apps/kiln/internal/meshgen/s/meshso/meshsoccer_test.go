@@ -22,7 +22,7 @@ func TestMeshSoccerAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "soccer",
-				"-preset", preset,
+				"-style", preset,
 				"-balls", "2",
 				"-seed", "42",
 				"-json",
@@ -129,7 +129,7 @@ func TestMeshSoccerFlagsAndMeshValidity(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "soccer",
-		"-preset", "futsal",
+		"-style", "futsal",
 		"-width", "4.0",
 		"-goal-height", "2.2",
 		"-depth", "1.4",
@@ -155,7 +155,7 @@ func TestMeshSoccerDeterminism(t *testing.T) {
 	argsFor := func(out string) []string {
 		return []string{
 			"gen", "mesh", "soccer",
-			"-preset", "dugout",
+			"-style", "dugout",
 			"-balls", "3",
 			"-cones",
 			"-seed", "12345",
@@ -189,7 +189,7 @@ func TestMeshSoccerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "soccer"},
 		{"gen", "mesh", "soccer", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "soccer", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "soccer", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "soccer", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "soccer", "-goal-height", "-0.5", "-o", outPath},
 		{"gen", "mesh", "soccer", "-depth", "-2", "-o", outPath},

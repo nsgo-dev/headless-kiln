@@ -74,7 +74,7 @@ func mtprTapeReelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) erro
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtprDefaultPreset, "tape reel `preset`: studio, computer, wiretap, mastering, desktop, or scifi")
+	fs.StringVar(&preset, "style", mtprDefaultPreset, "tape reel `style`: studio, computer, wiretap, mastering, desktop, or scifi")
 	fs.Float64Var(&scale, "scale", mtprDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include glowing amber VU meters and transport status lamps")
 	fs.BoolVar(&stand, "stand", true, "include rolling studio trolley, cabinet pedestal, or field cradle")
@@ -95,7 +95,7 @@ func mtprTapeReelDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) erro
 		switch preset {
 		case "studio", "computer", "wiretap", "mastering", "desktop", "scifi":
 		default:
-			return clikit.Usagef("-preset must be studio, computer, wiretap, mastering, desktop, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be studio, computer, wiretap, mastering, desktop, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1311,7 +1311,7 @@ func mtprBuildScene(opts mtprOptions) (*scenemodel.Built, mtprReport, error) {
 	case "scifi":
 		mtprBuildSciFi(b, rng, opts.Stand)
 	default:
-		return nil, mtprReport{}, fmt.Errorf("gen mesh tapereel: unsupported preset %q", opts.Preset)
+		return nil, mtprReport{}, fmt.Errorf("gen mesh tapereel: unsupported style %q", opts.Preset)
 	}
 
 	// Scale uniformly and ground cleanly on y = 0.

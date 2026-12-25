@@ -20,7 +20,7 @@ func TestMeshSewerCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "sewer",
-		"-preset", "victorian",
+		"-style", "victorian",
 		"-length", "9.0",
 		"-width", "5.0",
 		"-height", "4.0",
@@ -72,7 +72,7 @@ func TestMeshSewerCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "sewer",
-		"-preset", "industrial",
+		"-style", "industrial",
 		"-water-level", "0",
 		"-lamps=false",
 		"-o", outIndustrial,
@@ -91,7 +91,7 @@ func TestMeshSewerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "sewer"},
 		{"gen", "mesh", "sewer", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "sewer", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "sewer", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "sewer", "-length", "0.5", "-o", outPath},
 		{"gen", "mesh", "sewer", "-width", "1.0", "-o", outPath},
 		{"gen", "mesh", "sewer", "-height", "1.0", "-o", outPath},

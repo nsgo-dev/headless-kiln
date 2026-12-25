@@ -42,7 +42,7 @@ func mspcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "supercomputer `preset`: cray, quantum, exascale, aicore, or nasa")
+	fs.StringVar(&preset, "style", defaults.Preset, "supercomputer `style`: cray, quantum, exascale, aicore, or nasa")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "footprint `radius` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall `height` in meters (> 0)")
 	fs.IntVar(&columns, "columns", defaults.Columns, "number of cabinet `columns` or rack bays (4..24)")
@@ -70,7 +70,7 @@ func mspcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "cray", "quantum", "exascale", "aicore", "nasa":
 		default:
-			return clikit.Usagef("-preset must be cray, quantum, exascale, aicore, or nasa, got %q", preset)
+			return clikit.Usagef("-style must be cray, quantum, exascale, aicore, or nasa, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {

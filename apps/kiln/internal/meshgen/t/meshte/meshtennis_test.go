@@ -104,7 +104,7 @@ func TestMeshTennisDeterminism(t *testing.T) {
 	argsFor := func(out string) []string {
 		return []string{
 			"gen", "mesh", "tennis",
-			"-preset", "court",
+			"-style", "court",
 			"-surface", "indoor",
 			"-width", "11.0",
 			"-net-height", "1.07",
@@ -146,7 +146,7 @@ func TestMeshTennisCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "tennis",
-		"-preset", "court",
+		"-style", "court",
 		"-width", "10.97",
 		"-net-height", "1.07",
 		"-umpire",
@@ -182,13 +182,13 @@ func TestMeshTennisCLIOperations(t *testing.T) {
 		t.Fatalf("expected 6 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for grass preset (default surface=grass, benches=true).
+	// Plain text run for grass style (default surface=grass, benches=true).
 	outGrass := filepath.Join(dir, "grass.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "tennis",
-		"-preset", "grass",
+		"-style", "grass",
 		"-balls", "0",
 		"-o", outGrass,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -200,13 +200,13 @@ func TestMeshTennisCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected plain stdout: %q", plain)
 	}
 
-	// Explicit -benches=false on clay preset must be honored.
+	// Explicit -benches=false on clay style must be honored.
 	outClay := filepath.Join(dir, "clay.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "tennis",
-		"-preset", "clay",
+		"-style", "clay",
 		"-benches=false",
 		"-json",
 		"-o", outClay,
@@ -229,7 +229,7 @@ func TestMeshTennisCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "tennis"},
 		{"gen", "mesh", "tennis", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "tennis", "-preset", "badpreset", "-o", outPath},
+		{"gen", "mesh", "tennis", "-style", "badpreset", "-o", outPath},
 		{"gen", "mesh", "tennis", "-surface", "mud", "-o", outPath},
 		{"gen", "mesh", "tennis", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "tennis", "-width", "50", "-o", outPath},

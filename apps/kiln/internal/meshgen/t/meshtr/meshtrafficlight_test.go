@@ -34,7 +34,7 @@ func TestMeshTrafficLightPresetsAndValidity(t *testing.T) {
 				t.Fatalf("mtrlBuild(%s): %v", preset, err)
 			}
 			if rep.Preset != preset {
-				t.Fatalf("got preset %q, want %q", rep.Preset, preset)
+				t.Fatalf("got style %q, want %q", rep.Preset, preset)
 			}
 			if rep.Vertices <= 0 || rep.Triangles <= 0 {
 				t.Fatalf("preset %s produced empty geometry: verts=%d tris=%d", preset, rep.Vertices, rep.Triangles)
@@ -229,7 +229,7 @@ func TestMeshTrafficLightCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "trafficlight",
-		"-preset", "mastarm",
+		"-style", "mastarm",
 		"-scale", "1.2",
 		"-state", "red",
 		"-arm-len", "6.2",
@@ -264,13 +264,13 @@ func TestMeshTrafficLightCLIOperations(t *testing.T) {
 		t.Fatalf("expected multi-material GLB, got %d materials", len(g.Materials))
 	}
 
-	// Plain text run for cyber preset with default color.
+	// Plain text run for cyber style with default color.
 	outCyber := filepath.Join(dir, "cyber.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "trafficlight",
-		"-preset", "cyber",
+		"-style", "cyber",
 		"-state", "green",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -290,7 +290,7 @@ func TestMeshTrafficLightCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "trafficlight"},
 		{"gen", "mesh", "trafficlight", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "trafficlight", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "trafficlight", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "trafficlight", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "trafficlight", "-scale", "25", "-o", outPath},
 		{"gen", "mesh", "trafficlight", "-state", "blinking", "-o", outPath},

@@ -43,10 +43,10 @@ func mtlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "television `preset`: vintage, crt80s, oled, spaceage, or stack")
-	fs.Float64Var(&width, "width", defaults.Width, "override overall `width` in meters (0 uses preset default, else 0.05..20)")
-	fs.Float64Var(&height, "height", defaults.Height, "override overall `height` in meters (0 uses preset default, else 0.05..20)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "override overall `depth` in meters (0 uses preset default, else 0.05..20)")
+	fs.StringVar(&preset, "style", defaults.Preset, "television `style`: vintage, crt80s, oled, spaceage, or stack")
+	fs.Float64Var(&width, "width", defaults.Width, "override overall `width` in meters (0 uses style default, else 0.05..20)")
+	fs.Float64Var(&height, "height", defaults.Height, "override overall `height` in meters (0 uses style default, else 0.05..20)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "override overall `depth` in meters (0 uses style default, else 0.05..20)")
 	fs.BoolVar(&screenOn, "screen-on", defaults.ScreenOn, "enable glowing emissive screen phosphor and power indicator")
 	fs.BoolVar(&antenna, "antenna", defaults.Antenna, "add rabbit-ear / dipole television antenna")
 	fs.BoolVar(&legs, "legs", defaults.Legs, "add splayed legs, pedestal stand, rubber feet, or rack base")
@@ -72,7 +72,7 @@ func mtlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "vintage", "crt80s", "oled", "spaceage", "stack":
 		default:
-			return clikit.Usagef("-preset must be vintage, crt80s, oled, spaceage, or stack, got %q", preset)
+			return clikit.Usagef("-style must be vintage, crt80s, oled, spaceage, or stack, got %q", preset)
 		}
 
 		if width != 0 && (math.IsNaN(width) || math.IsInf(width, 0) || width < 0.05 || width > 20) {

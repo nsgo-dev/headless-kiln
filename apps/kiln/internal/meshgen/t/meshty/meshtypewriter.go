@@ -79,12 +79,12 @@ func mtypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtypDefaultPreset, "typewriter `preset`: classic, portable, noir, electric, brass, or weathered")
+	fs.StringVar(&preset, "style", mtypDefaultPreset, "typewriter `style`: classic, portable, noir, electric, brass, or weathered")
 	fs.Float64Var(&scale, "scale", mtypDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&paper, "paper", mtypDefaultPaper, "include fed paper sheet curling out of the platen roller")
 	fs.Float64Var(&carriage, "carriage", mtypDefaultCarriage, "horizontal carriage slide `offset` (-1.0..1.0)")
 	fs.BoolVar(&ribbon, "ribbon", mtypDefaultRibbon, "include adjacent spare ink-ribbon tin")
-	fs.StringVar(&color, "color", "", "body finish `color`: black, mint, red, cream, brass, or weathered (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "body finish `color`: black, mint, red, cream, brass, or weathered (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mtypDefaultSeed, "deterministic PRNG `seed` for subtle prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,7 +101,7 @@ func mtypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "classic", "portable", "noir", "electric", "brass", "weathered":
 		default:
-			return clikit.Usagef("-preset must be classic, portable, noir, electric, brass, or weathered, got %q", preset)
+			return clikit.Usagef("-style must be classic, portable, noir, electric, brass, or weathered, got %q", preset)
 		}
 
 		if !mtypIsFinite(scale) || scale <= 0 {
@@ -308,7 +308,7 @@ func mtypBuildModel(opts mtypOptions) (*scenemodel.Built, mtypResult, error) {
 	switch preset {
 	case "classic", "portable", "noir", "electric", "brass", "weathered":
 	default:
-		return nil, mtypResult{}, fmt.Errorf("gen mesh typewriter: unsupported preset %q", opts.Preset)
+		return nil, mtypResult{}, fmt.Errorf("gen mesh typewriter: unsupported style %q", opts.Preset)
 	}
 	if !mtypIsFinite(opts.Scale) || opts.Scale <= 0 {
 		return nil, mtypResult{}, fmt.Errorf("gen mesh typewriter: scale must be finite and > 0, got %v", opts.Scale)
@@ -667,7 +667,7 @@ func mtypAddTypebarBasket(ms *mtypMeshSet, rng *mtypRNG, yBase, zCenter float64,
 		pz := zCenter + math.Sin(ang)*rEnd*0.58
 		py := yBase + 0.008
 
-		// In weathered preset, jam 2 typebars partially raised toward the platen.
+		// In weathered style, jam 2 typebars partially raised toward the platen.
 		if weathered && (i == 8 || i == 13) {
 			lift := 0.032 + rng.float64()*0.018
 			pts := []math3d.Vec3{

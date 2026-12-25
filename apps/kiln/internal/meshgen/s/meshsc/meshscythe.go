@@ -77,12 +77,12 @@ func mscyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mscyDefaultPreset, "scythe `preset`: reaper, farm, warscythe, bone, kama, or display")
+	fs.StringVar(&preset, "style", mscyDefaultPreset, "scythe `style`: reaper, farm, warscythe, bone, kama, or display")
 	fs.Float64Var(&scale, "scale", mscyDefaultScale, "overall uniform `scale` multiplier (> 0)")
-	fs.Float64Var(&bladeLen, "blade-len", 0, "blade sweep `length` in meters (0 uses preset default)")
+	fs.Float64Var(&bladeLen, "blade-len", 0, "blade sweep `length` in meters (0 uses style default)")
 	fs.BoolVar(&wraps, "wraps", mscyDefaultWraps, "include cloth or leather shaft wrappings")
 	fs.BoolVar(&glow, "lit", mscyDefaultGlow, "include emissive blade edge and rune highlight")
-	fs.StringVar(&finish, "finish", "", "blade and trim `finish`: steel, rusted, obsidian, bone, or arcane (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "blade and trim `finish`: steel, rusted, obsidian, bone, or arcane (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mscyDefaultSeed, "deterministic PRNG `seed` for subtle organic and cloth variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,7 +99,7 @@ func mscyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "reaper", "farm", "warscythe", "bone", "kama", "display":
 		default:
-			return clikit.Usagef("-preset must be reaper, farm, warscythe, bone, kama, or display, got %q", preset)
+			return clikit.Usagef("-style must be reaper, farm, warscythe, bone, kama, or display, got %q", preset)
 		}
 
 		if !mscyIsFinite(scale) || scale <= 0 || scale > 100 {
@@ -171,7 +171,7 @@ func mscyResolveConfig(opts mscyOptions) (mscyConfig, error) {
 	switch preset {
 	case "reaper", "farm", "warscythe", "bone", "kama", "display":
 	default:
-		return mscyConfig{}, fmt.Errorf("gen mesh scythe: unsupported preset %q", opts.Preset)
+		return mscyConfig{}, fmt.Errorf("gen mesh scythe: unsupported style %q", opts.Preset)
 	}
 
 	if !mscyIsFinite(opts.Scale) || opts.Scale <= 0 {

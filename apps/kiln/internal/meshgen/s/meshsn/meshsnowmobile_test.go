@@ -20,7 +20,7 @@ func TestMeshSnowmobileCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "snowmobile",
-		"-preset", "sport",
+		"-style", "sport",
 		"-length", "2.90",
 		"-width", "1.20",
 		"-height", "1.24",
@@ -62,13 +62,13 @@ func TestMeshSnowmobileCLIOperations(t *testing.T) {
 		t.Fatalf("expected 6 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for rescue preset.
+	// Plain text run for rescue style.
 	outRescue := filepath.Join(dir, "rescue.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "snowmobile",
-		"-preset", "rescue",
+		"-style", "rescue",
 		"-o", outRescue,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh snowmobile rescue exit %d, stderr=%s", code, stderr.String())
@@ -85,7 +85,7 @@ func TestMeshSnowmobileCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "snowmobile"},
 		{"gen", "mesh", "snowmobile", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "snowmobile", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "snowmobile", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "snowmobile", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "snowmobile", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "snowmobile", "-height", "0", "-o", outPath},

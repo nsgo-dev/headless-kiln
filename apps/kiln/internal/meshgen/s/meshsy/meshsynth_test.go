@@ -22,7 +22,7 @@ func TestMeshSynthAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "synth",
-				"-preset", preset,
+				"-style", preset,
 				"-octaves", "3",
 				"-stand=true",
 				"-lit=true",
@@ -189,7 +189,7 @@ func TestMeshSynthCLIPlainAndUsageErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "synth",
-		"-preset", "cyber",
+		"-style", "cyber",
 		"-finish", "cyber",
 		"-octaves", "4",
 		"-stand=false",
@@ -206,7 +206,7 @@ func TestMeshSynthCLIPlainAndUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "synth"},
 		{"gen", "mesh", "synth", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "synth", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "synth", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "synth", "-finish", "marble", "-o", outPath},
 		{"gen", "mesh", "synth", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "synth", "-scale", "-1", "-o", outPath},

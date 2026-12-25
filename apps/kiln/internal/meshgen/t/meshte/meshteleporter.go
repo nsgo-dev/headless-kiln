@@ -96,7 +96,7 @@ func mtlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mtlpDefaultPreset, "teleporter `preset`: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default")
+	fs.StringVar(&preset, "style", mtlpDefaultPreset, "teleporter `style`: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default")
 	fs.Float64Var(&scale, "scale", mtlpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&active, "active", true, "include bright glowing energy rings and beam or portal field")
 	fs.IntVar(&pylons, "pylons", mtlpDefaultPylons, "number of outer emitter `pylons` (3..6)")
@@ -124,7 +124,7 @@ func mtlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "pad", "chamber", "arch", "tesla", "alien", "pod":
 		default:
-			return clikit.Usagef("-preset must be pad, chamber, arch, tesla, alien, pod, starship, quantum, or arcane, got %q", preset)
+			return clikit.Usagef("-style must be pad, chamber, arch, tesla, alien, pod, starship, quantum, or arcane, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -147,7 +147,7 @@ func mtlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		})
 		for _, name := range mtlpzOnly {
 			if setFlags[name] {
-				return clikit.Usagef("-%s applies to -preset starship, quantum, or arcane only", name)
+				return clikit.Usagef("-%s applies to -style starship, quantum, or arcane only", name)
 			}
 		}
 
@@ -432,7 +432,7 @@ func mtlpBuildScene(opts mtlpOptions) (*scenemodel.Built, mtlpReport, error) {
 	case "pod":
 		mtlpBuildPod(ms, opts, rng)
 	default:
-		return nil, mtlpReport{}, fmt.Errorf("gen mesh teleporter: unsupported preset %q", opts.preset)
+		return nil, mtlpReport{}, fmt.Errorf("gen mesh teleporter: unsupported style %q", opts.preset)
 	}
 
 	mtlpScaleAndGroundAll(ms, opts.scale)

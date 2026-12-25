@@ -22,7 +22,7 @@ func TestMeshWatchtowerAllPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "watchtower",
-				"-preset", preset,
+				"-style", preset,
 				"-stairs=true",
 				"-spotlight=true",
 				"-seed", "42",
@@ -117,7 +117,7 @@ func TestMeshWatchtowerFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "watchtower",
-			"-preset", "military",
+			"-style", "military",
 			"-finish", "concrete",
 			"-scale", "1.5",
 			"-tower-height", "7.0",
@@ -212,7 +212,7 @@ func TestMeshWatchtowerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "watchtower"},
 		{"gen", "mesh", "watchtower", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "watchtower", "-preset", "lighthouse", "-o", outPath},
+		{"gen", "mesh", "watchtower", "-style", "lighthouse", "-o", outPath},
 		{"gen", "mesh", "watchtower", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "watchtower", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "watchtower", "-tower-height", "-2", "-o", outPath},

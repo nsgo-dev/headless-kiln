@@ -281,7 +281,7 @@ func TestMeshServerBladeCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "serverrack",
-		"-preset", "liquid",
+		"-style", "liquid",
 		"-material", "titanium",
 		"-width", "0.85",
 		"-depth", "1.15",
@@ -316,7 +316,7 @@ func TestMeshServerBladeCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "serverrack",
-		"-preset", "mainframe",
+		"-style", "mainframe",
 		"-material", "retro",
 		"-units", "8",
 		"-door-open-angle", "0",
@@ -341,14 +341,14 @@ func TestMeshServerBladeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "serverrack"},
 		{"gen", "mesh", "serverrack", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "unknown", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-material", "wood", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-width", "-0.5", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-depth", "0", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-height", "-2", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-units", "2", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-units", "30", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "enterprise", "-material", "wood", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "enterprise", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "enterprise", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "enterprise", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "enterprise", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "enterprise", "-units", "2", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "enterprise", "-units", "30", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -362,10 +362,10 @@ func TestMeshServerBladeCLIUsageErrors(t *testing.T) {
 func TestMeshServerBladeFlagsRejectedElsewhere(t *testing.T) {
 	outPath := filepath.Join(t.TempDir(), "x.glb")
 	for _, args := range [][]string{
-		{"gen", "mesh", "serverrack", "-preset", "enterprise", "-door-open-angle", "45", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "liquid", "-cables=false", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "mainframe", "-led-a-color", "#ff0000", "-o", outPath},
-		{"gen", "mesh", "serverrack", "-preset", "datacenter", "-material", "titanium", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "enterprise", "-door-open-angle", "45", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "liquid", "-cables=false", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "mainframe", "-led-a-color", "#ff0000", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-style", "datacenter", "-material", "titanium", "-o", outPath},
 		{"gen", "mesh", "serverrack", "-lit=false", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer

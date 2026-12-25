@@ -34,7 +34,7 @@ func TestMeshWarpCoreAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "warpcore",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -150,7 +150,7 @@ func TestMeshWarpCoreFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "warpcore",
-			"-preset", "column",
+			"-style", "column",
 			"-scale", "1.5",
 			"-rings", "9",
 			"-lit=true",
@@ -202,7 +202,7 @@ func TestMeshWarpCoreFlagsAndDeterminism(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "warpcore",
-		"-preset", "critical",
+		"-style", "critical",
 		"-lit=false",
 		"-color", "amber",
 		"-finish", "copper",
@@ -227,7 +227,7 @@ func TestMeshWarpCoreCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "warpcore"},
 		{"gen", "mesh", "warpcore", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "warpcore", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "warpcore", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "warpcore", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "warpcore", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "warpcore", "-rings", "3", "-o", outPath},

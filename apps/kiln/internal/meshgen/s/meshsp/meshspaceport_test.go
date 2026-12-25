@@ -19,7 +19,7 @@ func TestMeshSpaceportCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "spaceport",
-		"-preset", "terminal",
+		"-style", "terminal",
 		"-radius", "14",
 		"-pad-height", "1.4",
 		"-tower-height", "16",
@@ -62,13 +62,13 @@ func TestMeshSpaceportCLIOperations(t *testing.T) {
 		t.Fatalf("expected 5 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for lunar preset without beacons.
+	// Plain text run for lunar style without beacons.
 	outLunar := filepath.Join(dir, "lunar.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "spaceport",
-		"-preset", "lunar",
+		"-style", "lunar",
 		"-beacons=false",
 		"-o", outLunar,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -86,7 +86,7 @@ func TestMeshSpaceportCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "spaceport"},
 		{"gen", "mesh", "spaceport", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "spaceport", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "spaceport", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "spaceport", "-radius", "0", "-o", outPath},
 		{"gen", "mesh", "spaceport", "-pad-height", "-1", "-o", outPath},
 		{"gen", "mesh", "spaceport", "-tower-height", "0", "-o", outPath},

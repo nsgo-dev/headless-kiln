@@ -34,7 +34,7 @@ func TestMeshWatermillAllPresetsJSON(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "watermill",
 				"-o", outPath,
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-wheel-angle", "30",
 				"-seed", "42",
 				"-json",
@@ -256,7 +256,7 @@ func TestMeshWatermillTextOutputAndErrors(t *testing.T) {
 	code := Run([]string{
 		"gen", "mesh", "watermill",
 		"-o", outPath,
-		"-preset", "japanese",
+		"-style", "japanese",
 		"-finish", "mossy",
 		"-scale", "1.5",
 		"-wheel-angle", "90",
@@ -278,7 +278,7 @@ func TestMeshWatermillTextOutputAndErrors(t *testing.T) {
 	}{
 		{"missing_out", []string{"gen", "mesh", "watermill"}, ExitUsage},
 		{"extra_arg", []string{"gen", "mesh", "watermill", "-o", outPath, "extra"}, ExitUsage},
-		{"bad_preset", []string{"gen", "mesh", "watermill", "-o", outPath, "-preset", "windmill"}, ExitUsage},
+		{"bad_preset", []string{"gen", "mesh", "watermill", "-o", outPath, "-style", "windmill"}, ExitUsage},
 		{"bad_finish", []string{"gen", "mesh", "watermill", "-o", outPath, "-finish", "chrome"}, ExitUsage},
 		{"zero_scale", []string{"gen", "mesh", "watermill", "-o", outPath, "-scale", "0"}, ExitUsage},
 		{"neg_scale", []string{"gen", "mesh", "watermill", "-o", outPath, "-scale", "-1"}, ExitUsage},

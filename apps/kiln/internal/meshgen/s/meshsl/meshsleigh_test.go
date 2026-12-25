@@ -19,7 +19,7 @@ func TestMeshSleighCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "sleigh",
-		"-preset", "holiday",
+		"-style", "holiday",
 		"-length", "3.0",
 		"-width", "1.4",
 		"-height", "1.4",
@@ -70,7 +70,7 @@ func TestMeshSleighCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "sleigh",
-		"-preset", "dogsled",
+		"-style", "dogsled",
 		"-lanterns=false",
 		"-o", outDogsled,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -90,7 +90,7 @@ func TestMeshSleighCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "sleigh"},
 		{"gen", "mesh", "sleigh", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "sleigh", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "sleigh", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "sleigh", "-length", "0.5", "-o", outPath},
 		{"gen", "mesh", "sleigh", "-width", "0.2", "-o", outPath},
 		{"gen", "mesh", "sleigh", "-height", "0.2", "-o", outPath},

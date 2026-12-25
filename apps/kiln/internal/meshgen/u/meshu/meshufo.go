@@ -43,7 +43,7 @@ func mufoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "UFO `preset`: saucer, scout, abductor, tripod, or mothership")
+	fs.StringVar(&preset, "style", defaults.Preset, "UFO `style`: saucer, scout, abductor, tripod, or mothership")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "outer hull `radius` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall craft body `height` in meters (> 0)")
 	fs.Float64Var(&domeRadius, "dome-radius", defaults.DomeRadius, "upper cupola dome `radius` in meters (> 0)")
@@ -71,7 +71,7 @@ func mufoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "saucer", "scout", "abductor", "tripod", "mothership":
 		default:
-			return clikit.Usagef("-preset must be saucer, scout, abductor, tripod, or mothership, got %q", preset)
+			return clikit.Usagef("-style must be saucer, scout, abductor, tripod, or mothership, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {

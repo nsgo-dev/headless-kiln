@@ -19,7 +19,7 @@ func TestMeshSatelliteDishRadarPresets(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "satellitedish",
-		"-preset", "pedestal",
+		"-style", "pedestal",
 		"-diameter", "3.6",
 		"-yaw", "45",
 		"-elev", "50",
@@ -68,7 +68,7 @@ func TestMeshSatelliteDishRadarPresets(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "satellitedish",
-			"-preset", tc.preset,
+			"-style", tc.preset,
 			"-json",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -91,20 +91,20 @@ func TestMeshSatelliteDishRadarUsageErrors(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"diameter too small", []string{"gen", "mesh", "satellitedish", "-preset", "pedestal", "-diameter", "0.1", "-o", out}, ExitUsage},
-		{"diameter too large", []string{"gen", "mesh", "satellitedish", "-preset", "pedestal", "-diameter", "198", "-o", out}, ExitUsage},
-		{"yaw out of range", []string{"gen", "mesh", "satellitedish", "-preset", "pedestal", "-yaw", "220", "-o", out}, ExitUsage},
-		{"elevation out of range", []string{"gen", "mesh", "satellitedish", "-preset", "pedestal", "-elev", "90", "-o", out}, ExitUsage},
-		{"seed", []string{"gen", "mesh", "satellitedish", "-preset", "rooftop-plate", "-seed", "2", "-o", out}, ExitUsage},
-		{"finish", []string{"gen", "mesh", "satellitedish", "-preset", "observatory-pier", "-finish", "white", "-o", out}, ExitUsage},
-		{"ribs", []string{"gen", "mesh", "satellitedish", "-preset", "pedestal", "-ribs", "8", "-o", out}, ExitUsage},
-		{"color on own preset", []string{"gen", "mesh", "satellitedish", "-preset", "telescope", "-dish-color", "#ffffff", "-o", out}, ExitUsage},
-		{"diameter on own preset", []string{"gen", "mesh", "satellitedish", "-diameter", "3", "-o", out}, ExitUsage},
-		{"radio flag on own preset", []string{"gen", "mesh", "satellitedish", "-preset", "radome", "-lit", "-o", out}, ExitUsage},
-		{"radio flag on radar preset", []string{"gen", "mesh", "satellitedish", "-preset", "pedestal", "-height", "2", "-o", out}, ExitUsage},
-		{"radar flag on radio preset", []string{"gen", "mesh", "satellitedish", "-preset", "tactical", "-base-color", "#000000", "-o", out}, ExitUsage},
-		{"beacon on radio preset", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-beacon=false", "-o", out}, ExitUsage},
-		{"bad dish color", []string{"gen", "mesh", "satellitedish", "-preset", "pedestal", "-dish-color", "nothex", "-o", out}, ExitFailed},
+		{"diameter too small", []string{"gen", "mesh", "satellitedish", "-style", "pedestal", "-diameter", "0.1", "-o", out}, ExitUsage},
+		{"diameter too large", []string{"gen", "mesh", "satellitedish", "-style", "pedestal", "-diameter", "198", "-o", out}, ExitUsage},
+		{"yaw out of range", []string{"gen", "mesh", "satellitedish", "-style", "pedestal", "-yaw", "220", "-o", out}, ExitUsage},
+		{"elevation out of range", []string{"gen", "mesh", "satellitedish", "-style", "pedestal", "-elev", "90", "-o", out}, ExitUsage},
+		{"seed", []string{"gen", "mesh", "satellitedish", "-style", "rooftop-plate", "-seed", "2", "-o", out}, ExitUsage},
+		{"finish", []string{"gen", "mesh", "satellitedish", "-style", "observatory-pier", "-finish", "white", "-o", out}, ExitUsage},
+		{"ribs", []string{"gen", "mesh", "satellitedish", "-style", "pedestal", "-ribs", "8", "-o", out}, ExitUsage},
+		{"color on own style", []string{"gen", "mesh", "satellitedish", "-style", "telescope", "-dish-color", "#ffffff", "-o", out}, ExitUsage},
+		{"diameter on own style", []string{"gen", "mesh", "satellitedish", "-diameter", "3", "-o", out}, ExitUsage},
+		{"radio flag on own style", []string{"gen", "mesh", "satellitedish", "-style", "radome", "-lit", "-o", out}, ExitUsage},
+		{"radio flag on radar style", []string{"gen", "mesh", "satellitedish", "-style", "pedestal", "-height", "2", "-o", out}, ExitUsage},
+		{"radar flag on radio style", []string{"gen", "mesh", "satellitedish", "-style", "tactical", "-base-color", "#000000", "-o", out}, ExitUsage},
+		{"beacon on radio style", []string{"gen", "mesh", "satellitedish", "-style", "observatory", "-beacon=false", "-o", out}, ExitUsage},
+		{"bad dish color", []string{"gen", "mesh", "satellitedish", "-style", "pedestal", "-dish-color", "nothex", "-o", out}, ExitFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer

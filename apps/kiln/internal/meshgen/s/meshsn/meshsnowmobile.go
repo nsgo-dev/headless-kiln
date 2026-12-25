@@ -45,7 +45,7 @@ func msnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "snowmobile `preset`: sport, rescue, military, vintage, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "snowmobile `style`: sport, rescue, military, vintage, or scifi")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall ski-stance `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (> 0)")
@@ -54,12 +54,12 @@ func msnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&steerAngle, "steer-angle", defaults.SteerAngle, "front ski and handlebar steering `angle` in degrees (-35..35)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "curve and cylinder tessellation `segments` (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for micro-detail variation")
-	fs.StringVar(&paintColor, "paint-color", "", "nose cowl and body panel `color` in #RRGGBB hex (default from preset)")
-	fs.StringVar(&tunnelColor, "tunnel-color", "", "aluminum tunnel, suspension strut, and hardware `color` in #RRGGBB hex (default from preset)")
-	fs.StringVar(&trackColor, "track-color", "", "rubber drive track, ski, and grip `color` in #RRGGBB hex (default from preset)")
-	fs.StringVar(&seatColor, "seat-color", "", "contoured saddle seat `color` in #RRGGBB hex (default from preset)")
-	fs.StringVar(&glassColor, "glass-color", "", "tinted windscreen `color` in #RRGGBB hex (default from preset)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive headlight, taillight, beacon, and vent `color` in #RRGGBB hex (default from preset)")
+	fs.StringVar(&paintColor, "paint-color", "", "nose cowl and body panel `color` in #RRGGBB hex (default from style)")
+	fs.StringVar(&tunnelColor, "tunnel-color", "", "aluminum tunnel, suspension strut, and hardware `color` in #RRGGBB hex (default from style)")
+	fs.StringVar(&trackColor, "track-color", "", "rubber drive track, ski, and grip `color` in #RRGGBB hex (default from style)")
+	fs.StringVar(&seatColor, "seat-color", "", "contoured saddle seat `color` in #RRGGBB hex (default from style)")
+	fs.StringVar(&glassColor, "glass-color", "", "tinted windscreen `color` in #RRGGBB hex (default from style)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive headlight, taillight, beacon, and vent `color` in #RRGGBB hex (default from style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -75,7 +75,7 @@ func msnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "sport", "rescue", "military", "vintage", "scifi":
 		default:
-			return clikit.Usagef("-preset must be sport, rescue, military, vintage, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be sport, rescue, military, vintage, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

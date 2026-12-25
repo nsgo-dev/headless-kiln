@@ -20,7 +20,7 @@ func TestMeshSkateboardCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "skateboard",
-		"-preset", "street",
+		"-style", "street",
 		"-length", "0.82",
 		"-width", "0.21",
 		"-kick-angle", "19",
@@ -64,13 +64,13 @@ func TestMeshSkateboardCLIOperations(t *testing.T) {
 		t.Fatalf("expected 5 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for hoverboard preset.
+	// Plain text run for hoverboard style.
 	outHover := filepath.Join(dir, "hoverboard.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "skateboard",
-		"-preset", "hoverboard",
+		"-style", "hoverboard",
 		"-o", outHover,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh skateboard hoverboard exit %d, stderr=%s", code, stderr.String())
@@ -87,7 +87,7 @@ func TestMeshSkateboardCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "skateboard"},
 		{"gen", "mesh", "skateboard", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "skateboard", "-preset", "snowboard", "-o", outPath},
+		{"gen", "mesh", "skateboard", "-style", "snowboard", "-o", outPath},
 		{"gen", "mesh", "skateboard", "-length", "0.10", "-o", outPath},
 		{"gen", "mesh", "skateboard", "-width", "0.05", "-o", outPath},
 		{"gen", "mesh", "skateboard", "-thickness", "0.50", "-o", outPath},

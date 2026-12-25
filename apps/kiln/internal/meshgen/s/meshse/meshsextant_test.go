@@ -188,7 +188,7 @@ func TestMeshSextantCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "sextant",
-		"-preset", "cased",
+		"-style", "cased",
 		"-scale", "1.5",
 		"-angle", "37.5",
 		"-shades=true",
@@ -225,13 +225,13 @@ func TestMeshSextantCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain text run for stand preset.
+	// Plain text run for stand style.
 	outStand := filepath.Join(dir, "stand.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "sextant",
-		"-preset", "stand",
+		"-style", "stand",
 		"-angle", "12",
 		"-shades=false",
 		"-o", outStand,
@@ -252,7 +252,7 @@ func TestMeshSextantCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "sextant"},
 		{"gen", "mesh", "sextant", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "sextant", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "sextant", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "sextant", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "sextant", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "sextant", "-angle", "-1", "-o", outPath},

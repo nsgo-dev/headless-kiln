@@ -43,7 +43,7 @@ func mvlcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "volcano `preset`: stratovolcano, active, shield, island, or obsidian")
+	fs.StringVar(&preset, "style", defaults.Preset, "volcano `style`: stratovolcano, active, shield, island, or obsidian")
 	fs.Float64Var(&baseRadius, "base-radius", defaults.BaseRadius, "outer base `radius` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "summit peak `height` in meters (> 0)")
 	fs.Float64Var(&craterRadius, "crater-radius", defaults.CraterRadius, "summit crater `radius` in meters (> 0 and < base-radius)")
@@ -56,7 +56,7 @@ func mvlcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&rockColor, "rock-color", defaults.RockColor, "dark basalt rock `color` in #RRGGBB hex")
 	fs.StringVar(&ashColor, "ash-color", defaults.AshColor, "volcanic ash and scree `color` in #RRGGBB hex")
 	fs.StringVar(&lavaColor, "lava-color", defaults.LavaColor, "emissive molten lava `color` in #RRGGBB hex")
-	fs.StringVar(&waterColor, "water-color", defaults.WaterColor, "ocean water ring `color` in #RRGGBB hex (island preset)")
+	fs.StringVar(&waterColor, "water-color", defaults.WaterColor, "ocean water ring `color` in #RRGGBB hex (island style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mvlcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "stratovolcano", "active", "shield", "island", "obsidian":
 		default:
-			return clikit.Usagef("-preset must be stratovolcano, active, shield, island, or obsidian, got %q", preset)
+			return clikit.Usagef("-style must be stratovolcano, active, shield, island, or obsidian, got %q", preset)
 		}
 
 		if math.IsNaN(baseRadius) || math.IsInf(baseRadius, 0) || baseRadius <= 0 {

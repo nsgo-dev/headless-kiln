@@ -19,7 +19,7 @@ func TestMeshTheaterCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "theater",
-		"-preset", "opera",
+		"-style", "opera",
 		"-length", "24",
 		"-width", "18",
 		"-height", "16",
@@ -64,13 +64,13 @@ func TestMeshTheaterCLIOperations(t *testing.T) {
 		t.Fatalf("expected 5 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for concert hall preset.
+	// Plain text run for concert hall style.
 	outConcert := filepath.Join(dir, "concert.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "theater",
-		"-preset", "concert",
+		"-style", "concert",
 		"-tiers", "4",
 		"-o", outConcert,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshTheaterCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "theater"},
 		{"gen", "mesh", "theater", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "theater", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "theater", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "theater", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "theater", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "theater", "-height", "0", "-o", outPath},

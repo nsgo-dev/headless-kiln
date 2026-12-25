@@ -22,7 +22,7 @@ func TestMeshSpeakerStackAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "speakerstack",
-				"-preset", preset,
+				"-style", preset,
 				"-cabs", "2",
 				"-grille",
 				"-lit",
@@ -180,8 +180,8 @@ func TestMeshSpeakerStackDeterminismAndPlainCLI(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "speakerstack", "-preset", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-o", outA}
-	argsB := []string{"gen", "mesh", "speakerstack", "-preset", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-o", outB}
+	argsA := []string{"gen", "mesh", "speakerstack", "-style", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-o", outA}
+	argsB := []string{"gen", "mesh", "speakerstack", "-style", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-o", outB}
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
 	if code := Run(argsA, nil, &stdoutA, &stderrA); code != ExitOK {
@@ -215,7 +215,7 @@ func TestMeshSpeakerStackUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "speakerstack"},
 		{"gen", "mesh", "speakerstack", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "speakerstack", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "speakerstack", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "speakerstack", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "speakerstack", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "speakerstack", "-cabs", "0", "-o", outPath},

@@ -20,7 +20,7 @@ func TestMeshScooterCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "scooter",
-		"-preset", "vespa",
+		"-style", "vespa",
 		"-length", "1.80",
 		"-width", "0.70",
 		"-height", "1.14",
@@ -71,7 +71,7 @@ func TestMeshScooterCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "scooter",
-		"-preset", "cyberpunk",
+		"-style", "cyberpunk",
 		"-steer-angle", "-20",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshScooterCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "scooter"},
 		{"gen", "mesh", "scooter", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "scooter", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "scooter", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "scooter", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "scooter", "-width", "-0.5", "-o", outPath},
 		{"gen", "mesh", "scooter", "-height", "0", "-o", outPath},

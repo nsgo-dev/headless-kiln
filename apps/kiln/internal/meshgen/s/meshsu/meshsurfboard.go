@@ -83,10 +83,10 @@ func msrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", msrfDefaultPreset, "surfboard `preset`: shortboard, longboard, fish, sup, windsurf, or rack")
+	fs.StringVar(&preset, "style", msrfDefaultPreset, "surfboard `style`: shortboard, longboard, fish, sup, windsurf, or rack")
 	fs.Float64Var(&scale, "scale", msrfDefaultScale, "uniform scale `multiplier` (> 0)")
-	fs.IntVar(&fins, "fins", msrfDefaultFins, "number of skeg `fins` (1, 2, 3, or 4; preset default used when omitted)")
-	fs.IntVar(&boards, "boards", msrfDefaultBoards, "number of upright `boards` for the rack preset (2..6)")
+	fs.IntVar(&fins, "fins", msrfDefaultFins, "number of skeg `fins` (1, 2, 3, or 4; style default used when omitted)")
+	fs.IntVar(&boards, "boards", msrfDefaultBoards, "number of upright `boards` for the rack style (2..6)")
 	fs.BoolVar(&stand, "stand", false, "include an upright wooden display stand")
 	fs.StringVar(&stripe, "stripe", msrfDefaultStripe, "board color and `stripe` theme: classic, tropical, wood, neon, or vintage")
 	fs.Int64Var(&seed, "seed", msrfDefaultSeed, "deterministic PRNG `seed` for board and prop variation")
@@ -105,7 +105,7 @@ func msrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "shortboard", "longboard", "fish", "sup", "windsurf", "rack":
 		default:
-			return clikit.Usagef("-preset must be shortboard, longboard, fish, sup, windsurf, or rack, got %q", preset)
+			return clikit.Usagef("-style must be shortboard, longboard, fish, sup, windsurf, or rack, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {

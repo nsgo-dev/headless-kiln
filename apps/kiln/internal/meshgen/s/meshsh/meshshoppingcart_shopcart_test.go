@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// mshpcTestPresets maps the builder's style names to the shoppingcart -preset values that run them.
+// mshpcTestPresets maps the builder's style names to the shoppingcart -style values that run them.
 var mshpcTestPresets = map[string]string{"grocery": "grocery", "flatbed": "platform", "double": "double"}
 
 func TestMeshShopCartAllStylesJSON(t *testing.T) {
@@ -26,7 +26,7 @@ func TestMeshShopCartAllStylesJSON(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "shoppingcart",
 				"-o", outPath,
-				"-preset", mshpcTestPresets[style],
+				"-style", mshpcTestPresets[style],
 				"-material", "chrome",
 				"-length", "1.12",
 				"-width", "0.64",
@@ -89,7 +89,7 @@ func TestMeshShopCartSeatAndMaterialPresets(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "shoppingcart",
 		"-o", outWithSeat,
-		"-preset", "grocery",
+		"-style", "grocery",
 		"-material", "galvanized",
 		"-seat=true",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -106,7 +106,7 @@ func TestMeshShopCartSeatAndMaterialPresets(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "shoppingcart",
 		"-o", outNoSeat,
-		"-preset", "grocery",
+		"-style", "grocery",
 		"-material", "galvanized",
 		"-seat=false",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -156,9 +156,9 @@ func TestMeshShopCartDeterminismAndValidity(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	outC := filepath.Join(dir, "c.glb")
 
-	argsA := []string{"gen", "mesh", "shoppingcart", "-o", outA, "-preset", "grocery", "-seed", "42", "-json"}
-	argsB := []string{"gen", "mesh", "shoppingcart", "-o", outB, "-preset", "grocery", "-seed", "42", "-json"}
-	argsC := []string{"gen", "mesh", "shoppingcart", "-o", outC, "-preset", "grocery", "-seed", "99", "-json"}
+	argsA := []string{"gen", "mesh", "shoppingcart", "-o", outA, "-style", "grocery", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "shoppingcart", "-o", outB, "-style", "grocery", "-seed", "42", "-json"}
+	argsC := []string{"gen", "mesh", "shoppingcart", "-o", outC, "-style", "grocery", "-seed", "99", "-json"}
 
 	for _, args := range [][]string{argsA, argsB, argsC} {
 		var outBuf, errBuf bytes.Buffer
@@ -245,18 +245,18 @@ func TestMeshShopCartValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "mesh", "shoppingcart", "-preset", "grocery"}},
-		{"bad_ext", []string{"gen", "mesh", "shoppingcart", "-preset", "grocery", "-o", filepath.Join(dir, "out.obj")}},
-		{"bad_style", []string{"gen", "mesh", "shoppingcart", "-o", validOut, "-preset", "trolley"}},
-		{"bad_material", []string{"gen", "mesh", "shoppingcart", "-preset", "grocery", "-o", validOut, "-material", "wood"}},
-		{"bad_length", []string{"gen", "mesh", "shoppingcart", "-preset", "platform", "-o", validOut, "-length", "0"}},
-		{"bad_width", []string{"gen", "mesh", "shoppingcart", "-preset", "double", "-o", validOut, "-width", "-0.5"}},
-		{"bad_height", []string{"gen", "mesh", "shoppingcart", "-preset", "grocery", "-o", validOut, "-height", "0"}},
-		{"extra_arg", []string{"gen", "mesh", "shoppingcart", "-preset", "grocery", "-o", validOut, "extra"}},
-		{"cart_scale", []string{"gen", "mesh", "shoppingcart", "-o", validOut, "-preset", "platform", "-scale", "2"}},
-		{"cart_items", []string{"gen", "mesh", "shoppingcart", "-o", validOut, "-preset", "double", "-items"}},
-		{"length_on_cart_preset", []string{"gen", "mesh", "shoppingcart", "-o", validOut, "-preset", "classic", "-length", "1.2"}},
-		{"seat_on_cart_preset", []string{"gen", "mesh", "shoppingcart", "-o", validOut, "-preset", "flatbed", "-seat=false"}},
+		{"missing_out", []string{"gen", "mesh", "shoppingcart", "-style", "grocery"}},
+		{"bad_ext", []string{"gen", "mesh", "shoppingcart", "-style", "grocery", "-o", filepath.Join(dir, "out.obj")}},
+		{"bad_style", []string{"gen", "mesh", "shoppingcart", "-o", validOut, "-style", "trolley"}},
+		{"bad_material", []string{"gen", "mesh", "shoppingcart", "-style", "grocery", "-o", validOut, "-material", "wood"}},
+		{"bad_length", []string{"gen", "mesh", "shoppingcart", "-style", "platform", "-o", validOut, "-length", "0"}},
+		{"bad_width", []string{"gen", "mesh", "shoppingcart", "-style", "double", "-o", validOut, "-width", "-0.5"}},
+		{"bad_height", []string{"gen", "mesh", "shoppingcart", "-style", "grocery", "-o", validOut, "-height", "0"}},
+		{"extra_arg", []string{"gen", "mesh", "shoppingcart", "-style", "grocery", "-o", validOut, "extra"}},
+		{"cart_scale", []string{"gen", "mesh", "shoppingcart", "-o", validOut, "-style", "platform", "-scale", "2"}},
+		{"cart_items", []string{"gen", "mesh", "shoppingcart", "-o", validOut, "-style", "double", "-items"}},
+		{"length_on_cart_preset", []string{"gen", "mesh", "shoppingcart", "-o", validOut, "-style", "classic", "-length", "1.2"}},
+		{"seat_on_cart_preset", []string{"gen", "mesh", "shoppingcart", "-o", validOut, "-style", "flatbed", "-seat=false"}},
 	}
 
 	for _, tc := range cases {

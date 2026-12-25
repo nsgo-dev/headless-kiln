@@ -34,7 +34,7 @@ func TestMeshSubstationAllPresetsAndValidity(t *testing.T) {
 				t.Fatalf("expected emissive material for %s with glow=true", preset)
 			}
 			if preset == "fenced" && !rep.Fence {
-				t.Fatalf("expected fenced preset to report Fence=true")
+				t.Fatalf("expected fenced style to report Fence=true")
 			}
 			if math.Abs(rep.BoundsMin[1]) > 1e-4 {
 				t.Fatalf("expected %s grounded at y=0, got minY=%v", preset, rep.BoundsMin[1])
@@ -188,7 +188,7 @@ func TestMeshSubstationCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "substation",
-		"-preset", "yard",
+		"-style", "yard",
 		"-scale", "1.5",
 		"-fence=true",
 		"-wires=true",
@@ -227,13 +227,13 @@ func TestMeshSubstationCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain-text run for padmount preset.
+	// Plain-text run for padmount style.
 	outPad := filepath.Join(dir, "padmount.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "substation",
-		"-preset", "padmount",
+		"-style", "padmount",
 		"-finish", "green",
 		"-lit=false",
 		"-o", outPad,
@@ -255,7 +255,7 @@ func TestMeshSubstationCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "substation"},
 		{"gen", "mesh", "substation", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "substation", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "substation", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "substation", "-finish", "neon", "-o", outPath},
 		{"gen", "mesh", "substation", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "substation", "-scale", "-2", "-o", outPath},

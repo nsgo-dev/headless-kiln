@@ -36,7 +36,7 @@ func TestMeshSkeeAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "skee",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -142,7 +142,7 @@ func TestMeshSkeeFlagsAndThemes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "skee",
-		"-preset", "classic",
+		"-style", "classic",
 		"-theme", "neon",
 		"-scale", "1.5",
 		"-length", "3.6",
@@ -270,7 +270,7 @@ func TestMeshSkeeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "skee"},
 		{"gen", "mesh", "skee", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "skee", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "skee", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "skee", "-theme", "unknown", "-o", outPath},
 		{"gen", "mesh", "skee", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "skee", "-scale", "-1", "-o", outPath},

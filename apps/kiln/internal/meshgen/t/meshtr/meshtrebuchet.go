@@ -41,7 +41,7 @@ func mtrebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "trebuchet `preset`: counterweight, warwolf, traction, rampart, or arcane")
+	fs.StringVar(&preset, "style", defaults.Preset, "trebuchet `style`: counterweight, warwolf, traction, rampart, or arcane")
 	fs.Float64Var(&length, "length", defaults.Length, "overall chassis `length` in meters [1.5, 40]")
 	fs.Float64Var(&width, "width", defaults.Width, "overall frame `width` in meters [0.8, 25]")
 	fs.Float64Var(&height, "height", defaults.Height, "overall frame `height` in meters [1.5, 40]")
@@ -49,10 +49,10 @@ func mtrebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "transport wheel `radius` in meters [0.15, 2.5]")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for wheels, axles, ropes, and projectiles [6, 48]")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for stone faceting and detail variation")
-	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "timber frame and beam `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&ironColor, "iron-color", defaults.IronColor, "forged iron or gilded bronze hardware `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "stone boulder or arcane crystal `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&ropeColor, "rope-color", defaults.RopeColor, "hemp rope sling and cordage `color` in #RRGGBB hex (default depends on preset)")
+	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "timber frame and beam `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&ironColor, "iron-color", defaults.IronColor, "forged iron or gilded bronze hardware `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "stone boulder or arcane crystal `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&ropeColor, "rope-color", defaults.RopeColor, "hemp rope sling and cordage `color` in #RRGGBB hex (default depends on style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -68,7 +68,7 @@ func mtrebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "counterweight", "warwolf", "traction", "rampart", "arcane":
 		default:
-			return clikit.Usagef("-preset must be counterweight, warwolf, traction, rampart, or arcane, got %q", preset)
+			return clikit.Usagef("-style must be counterweight, warwolf, traction, rampart, or arcane, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 1.5 || length > 40 {

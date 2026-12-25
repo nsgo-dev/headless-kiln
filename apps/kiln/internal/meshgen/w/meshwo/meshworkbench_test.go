@@ -33,7 +33,7 @@ func TestMeshWorkbenchAllPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "workbench",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -187,7 +187,7 @@ func TestMeshWorkbenchFlagsAndFinishes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "workbench",
-			"-preset", "garage",
+			"-style", "garage",
 			"-finish", fin,
 			"-pegboard=false",
 			"-vise=false",
@@ -214,7 +214,7 @@ func TestMeshWorkbenchDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "workbench",
-			"-preset", "scifi",
+			"-style", "scifi",
 			"-scale", "1.25",
 			"-seed", "99",
 			"-o", out,
@@ -243,7 +243,7 @@ func TestMeshWorkbenchCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "workbench"},
 		{"gen", "mesh", "workbench", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "workbench", "-preset", "blacksmith", "-o", outPath},
+		{"gen", "mesh", "workbench", "-style", "blacksmith", "-o", outPath},
 		{"gen", "mesh", "workbench", "-finish", "marble", "-o", outPath},
 		{"gen", "mesh", "workbench", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "workbench", "-scale", "25", "-o", outPath},

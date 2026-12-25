@@ -20,7 +20,7 @@ func TestMeshTankCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "tank",
-		"-preset", "mbt",
+		"-style", "mbt",
 		"-length", "7.0",
 		"-width", "3.7",
 		"-height", "2.45",
@@ -71,7 +71,7 @@ func TestMeshTankCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "tank",
-		"-preset", "hover",
+		"-style", "hover",
 		"-turret-yaw", "-15",
 		"-o", outHover,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshTankCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "tank"},
 		{"gen", "mesh", "tank", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "tank", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "tank", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "tank", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "tank", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "tank", "-height", "0", "-o", outPath},

@@ -33,7 +33,7 @@ func TestMeshWeldingCartStylesAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "welder",
-				"-preset", mwldcTestPresets[tc.name],
+				"-style", mwldcTestPresets[tc.name],
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -184,7 +184,7 @@ func TestMeshWeldingCartFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "welder",
-			"-preset", "twin-tank",
+			"-style", "twin-tank",
 			"-length", "0.75",
 			"-width", "0.68",
 			"-height", "1.30",
@@ -222,17 +222,17 @@ func TestMeshWeldingCartValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"gen", "mesh", "welder", "-preset", "mig-tig"}},
-		{"positional arg", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-o", out, "extra"}},
-		{"invalid preset", []string{"gen", "mesh", "welder", "-preset", "arc", "-o", out}},
-		{"cart flag on welder preset", []string{"gen", "mesh", "welder", "-preset", "mig", "-material", "red", "-o", out}},
-		{"welder flag on cart preset", []string{"gen", "mesh", "welder", "-preset", "twin-tank", "-scale", "2", "-o", out}},
-		{"invalid material", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-material", "neon", "-o", out}},
-		{"length too small", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-length", "0.1", "-o", out}},
-		{"length too large", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-length", "5.0", "-o", out}},
-		{"width too small", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-width", "0.1", "-o", out}},
-		{"height too small", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-height", "0.2", "-o", out}},
-		{"negative height", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-height", "-1", "-o", out}},
+		{"missing output", []string{"gen", "mesh", "welder", "-style", "mig-tig"}},
+		{"positional arg", []string{"gen", "mesh", "welder", "-style", "mig-tig", "-o", out, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "welder", "-style", "arc", "-o", out}},
+		{"cart flag on welder style", []string{"gen", "mesh", "welder", "-style", "mig", "-material", "red", "-o", out}},
+		{"welder flag on cart style", []string{"gen", "mesh", "welder", "-style", "twin-tank", "-scale", "2", "-o", out}},
+		{"invalid material", []string{"gen", "mesh", "welder", "-style", "mig-tig", "-material", "neon", "-o", out}},
+		{"length too small", []string{"gen", "mesh", "welder", "-style", "mig-tig", "-length", "0.1", "-o", out}},
+		{"length too large", []string{"gen", "mesh", "welder", "-style", "mig-tig", "-length", "5.0", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "welder", "-style", "mig-tig", "-width", "0.1", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "welder", "-style", "mig-tig", "-height", "0.2", "-o", out}},
+		{"negative height", []string{"gen", "mesh", "welder", "-style", "mig-tig", "-height", "-1", "-o", out}},
 	}
 
 	for _, tc := range cases {

@@ -179,7 +179,7 @@ func TestMeshXRayCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "xray",
-		"-preset", "radiology",
+		"-style", "radiology",
 		"-finish", "clinical",
 		"-scale", "1.0",
 		"-lit=true",
@@ -222,7 +222,7 @@ func TestMeshXRayCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "xray",
-		"-preset", "airport",
+		"-style", "airport",
 		"-finish", "airport",
 		"-lit=false",
 		"-o", outAirport,
@@ -241,7 +241,7 @@ func TestMeshXRayCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "xray"},
 		{"gen", "mesh", "xray", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "xray", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "xray", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "xray", "-finish", "wood", "-o", outPath},
 		{"gen", "mesh", "xray", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "xray", "-scale", "-1.5", "-o", outPath},

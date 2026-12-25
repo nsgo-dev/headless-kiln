@@ -240,11 +240,11 @@ func TestMeshSundialCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outGarden := filepath.Join(dir, "garden.glb")
 
-	// JSON run for garden preset with moss and verdigris finish.
+	// JSON run for garden style with moss and verdigris finish.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "sundial",
-		"-preset", "garden",
+		"-style", "garden",
 		"-scale", "1.25",
 		"-latitude", "51.5",
 		"-steps", "3",
@@ -282,13 +282,13 @@ func TestMeshSundialCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain text run for puzzle preset.
+	// Plain text run for puzzle style.
 	outPuzzle := filepath.Join(dir, "puzzle.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "sundial",
-		"-preset", "puzzle",
+		"-style", "puzzle",
 		"-latitude", "35",
 		"-steps", "2",
 		"-finish", "bronze",
@@ -322,7 +322,7 @@ func TestMeshSundialCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "sundial"},
 		{"gen", "mesh", "sundial", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "sundial", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "sundial", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "sundial", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "sundial", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "sundial", "-scale", "25", "-o", outPath},

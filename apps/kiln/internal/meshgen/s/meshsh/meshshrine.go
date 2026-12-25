@@ -41,7 +41,7 @@ func mshrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "shrine `preset`: shinto, wayside, waypoint, forest, or oasis")
+	fs.StringVar(&preset, "style", defaults.Preset, "shrine `style`: shinto, wayside, waypoint, forest, or oasis")
 	fs.Float64Var(&width, "width", defaults.Width, "overall shrine `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall shrine `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall shrine `height` in meters (> 0)")
@@ -68,7 +68,7 @@ func mshrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "shinto", "wayside", "waypoint", "forest", "oasis":
 		default:
-			return clikit.Usagef("-preset must be shinto, wayside, waypoint, forest, or oasis, got %q", preset)
+			return clikit.Usagef("-style must be shinto, wayside, waypoint, forest, or oasis, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

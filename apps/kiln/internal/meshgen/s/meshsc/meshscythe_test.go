@@ -33,7 +33,7 @@ func TestMeshScytheAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "scythe",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -120,7 +120,7 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "scythe",
-			"-preset", "reaper",
+			"-style", "reaper",
 			"-finish", finish,
 			"-json",
 			"-o", outPath,
@@ -144,7 +144,7 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "scythe",
-		"-preset", "reaper",
+		"-style", "reaper",
 		"-scale", "2.0",
 		"-blade-len", "1.25",
 		"-wraps=false",
@@ -171,13 +171,13 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 		t.Fatalf("expected scaled height >= 3.8, got %.3f", doc.BoundsMax[1])
 	}
 
-	// Plain text output check + explicit glow=false on bone preset.
+	// Plain text output check + explicit glow=false on bone style.
 	outPlain := filepath.Join(dir, "bone_noglow.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "scythe",
-		"-preset", "bone",
+		"-style", "bone",
 		"-lit=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -199,7 +199,7 @@ func TestMeshScytheDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "scythe",
-			"-preset", "bone",
+			"-style", "bone",
 			"-seed", seed,
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -231,7 +231,7 @@ func TestMeshScytheCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "scythe"},
 		{"gen", "mesh", "scythe", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "scythe", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "scythe", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "scythe", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "scythe", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "scythe", "-blade-len", "-0.5", "-o", outPath},

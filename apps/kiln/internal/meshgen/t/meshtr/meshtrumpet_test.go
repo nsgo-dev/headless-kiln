@@ -20,7 +20,7 @@ func TestMeshTrumpetCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "trumpet",
-		"-preset", "jazz",
+		"-style", "jazz",
 		"-scale", "1.1",
 		"-length", "0.50",
 		"-bell-radius", "0.065",
@@ -67,7 +67,7 @@ func TestMeshTrumpetCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "trumpet",
-		"-preset", "herald",
+		"-style", "herald",
 		"-banner=true",
 		"-banner-color", "#9e1b24",
 		"-o", outHerald,
@@ -86,7 +86,7 @@ func TestMeshTrumpetCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "trumpet"},
 		{"gen", "mesh", "trumpet", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "trumpet", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "trumpet", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "trumpet", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "trumpet", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "trumpet", "-bell-radius", "0", "-o", outPath},

@@ -33,7 +33,7 @@ func TestMeshSpellbookAllPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "spellbook",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
@@ -126,7 +126,7 @@ func TestMeshSpellbookFlagsAndColors(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "spellbook",
-			"-preset", "closed",
+			"-style", "closed",
 			"-color", col,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -188,7 +188,7 @@ func TestMeshSpellbookDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "spellbook",
-			"-preset", "stack",
+			"-style", "stack",
 			"-color", "obsidian",
 			"-seed", seed,
 			"-o", out,
@@ -221,7 +221,7 @@ func TestMeshSpellbookCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "spellbook"},
 		{"gen", "mesh", "spellbook", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "spellbook", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "spellbook", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "spellbook", "-color", "neonpink", "-o", outPath},
 		{"gen", "mesh", "spellbook", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "spellbook", "-scale", "-1.5", "-o", outPath},

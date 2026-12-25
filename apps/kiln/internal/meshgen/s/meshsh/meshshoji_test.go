@@ -209,7 +209,7 @@ func TestMeshShojiCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "shoji",
-		"-preset", "yukimi",
+		"-style", "yukimi",
 		"-finish", "darkwood",
 		"-panels", "4",
 		"-open", "0.6",
@@ -244,13 +244,13 @@ func TestMeshShojiCLIOperations(t *testing.T) {
 		t.Fatalf("expected 5 materials in yukimi GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for moon window preset.
+	// Plain text run for moon window style.
 	outMoon := filepath.Join(dir, "moon.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "shoji",
-		"-preset", "moon",
+		"-style", "moon",
 		"-finish", "bamboo",
 		"-panels", "4",
 		"-open", "0.5",
@@ -270,7 +270,7 @@ func TestMeshShojiCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "shoji"},
 		{"gen", "mesh", "shoji", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "shoji", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "shoji", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "shoji", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "shoji", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "shoji", "-scale", "-1", "-o", outPath},

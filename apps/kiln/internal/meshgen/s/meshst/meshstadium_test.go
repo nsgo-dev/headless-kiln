@@ -19,7 +19,7 @@ func TestMeshStadiumCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "stadium",
-		"-preset", "football",
+		"-style", "football",
 		"-length", "180",
 		"-width", "140",
 		"-height", "36",
@@ -70,7 +70,7 @@ func TestMeshStadiumCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "stadium",
-		"-preset", "baseball",
+		"-style", "baseball",
 		"-tiers", "2",
 		"-light-towers", "4",
 		"-o", outBaseball,
@@ -89,7 +89,7 @@ func TestMeshStadiumCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "stadium"},
 		{"gen", "mesh", "stadium", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "stadium", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "stadium", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "stadium", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "stadium", "-width", "-5", "-o", outPath},
 		{"gen", "mesh", "stadium", "-height", "0", "-o", outPath},

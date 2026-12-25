@@ -179,7 +179,7 @@ func TestMeshTapeReelCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "tapereel",
-		"-preset", "studio",
+		"-style", "studio",
 		"-scale", "1.25",
 		"-lit=true",
 		"-stand=true",
@@ -216,13 +216,13 @@ func TestMeshTapeReelCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain text execution for wiretap preset.
+	// Plain text execution for wiretap style.
 	outWiretap := filepath.Join(dir, "wiretap.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "tapereel",
-		"-preset", "wiretap",
+		"-style", "wiretap",
 		"-stand=false",
 		"-lit=false",
 		"-reels", "red",
@@ -242,7 +242,7 @@ func TestMeshTapeReelCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "tapereel"},
 		{"gen", "mesh", "tapereel", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "tapereel", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "tapereel", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "tapereel", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "tapereel", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "tapereel", "-reels", "chrome", "-o", outPath},

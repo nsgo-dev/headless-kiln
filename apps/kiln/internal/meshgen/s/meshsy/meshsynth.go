@@ -90,7 +90,7 @@ func msynDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", msynDefaultPreset, "synthesizer `preset`: analog, modular, stage, keytar, groovebox, or cyber")
+	fs.StringVar(&preset, "style", msynDefaultPreset, "synthesizer `style`: analog, modular, stage, keytar, groovebox, or cyber")
 	fs.Float64Var(&scale, "scale", msynDefaultScale, "overall uniform `scale` multiplier (> 0)")
 	fs.IntVar(&octaves, "octaves", msynDefaultOctaves, "keyboard `octaves` (2..5)")
 	fs.BoolVar(&stand, "stand", msynDefaultStand, "include X-frame/Z-frame keyboard stand and sustain pedal")
@@ -113,7 +113,7 @@ func msynDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "analog", "modular", "stage", "keytar", "groovebox", "cyber":
 		default:
-			return clikit.Usagef("-preset must be analog, modular, stage, keytar, groovebox, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be analog, modular, stage, keytar, groovebox, or cyber, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1450,7 +1450,7 @@ func msynBuild(opts msynOptions) (*scenemodel.Built, msynReport, error) {
 	case "cyber":
 		msynBuildCyber(opts, rng, b)
 	default:
-		return nil, msynReport{}, fmt.Errorf("gen mesh synth: unknown preset %q", opts.Preset)
+		return nil, msynReport{}, fmt.Errorf("gen mesh synth: unknown style %q", opts.Preset)
 	}
 
 	msynScaleAndGround(b, opts.Scale)

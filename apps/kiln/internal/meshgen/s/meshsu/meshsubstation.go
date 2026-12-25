@@ -91,8 +91,8 @@ func msbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", msbsDefaultPreset,
-		fmt.Sprintf("substation `preset`: %s", strings.Join(msbsPresets(), ", ")))
+	fs.StringVar(&preset, "style", msbsDefaultPreset,
+		fmt.Sprintf("substation `style`: %s", strings.Join(msbsPresets(), ", ")))
 	fs.Float64Var(&scale, "scale", msbsDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&fence, "fence", msbsDefaultFence, "include perimeter chain-link security fence")
 	fs.BoolVar(&wires, "wires", msbsDefaultWires, "include overhead catenary busbar cables")
@@ -113,7 +113,7 @@ func msbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !msbsValidPreset(preset) {
-			return clikit.Usagef("-preset must be %s, got %q", strings.Join(msbsPresets(), ", "), preset)
+			return clikit.Usagef("-style must be %s, got %q", strings.Join(msbsPresets(), ", "), preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1332,7 +1332,7 @@ func msbsBuild(opts msbsOptions) (*scenemodel.Built, msbsReport, error) {
 		preset = msbsDefaultPreset
 	}
 	if !msbsValidPreset(preset) {
-		return nil, msbsReport{}, fmt.Errorf("gen mesh substation: unsupported preset %q", opts.Preset)
+		return nil, msbsReport{}, fmt.Errorf("gen mesh substation: unsupported style %q", opts.Preset)
 	}
 
 	finish := strings.ToLower(strings.TrimSpace(opts.Finish))

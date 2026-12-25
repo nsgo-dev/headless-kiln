@@ -33,7 +33,7 @@ func TestMeshTeleporterAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "teleporter",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -144,7 +144,7 @@ func TestMeshTeleporterFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "teleporter",
-			"-preset", "arch",
+			"-style", "arch",
 			"-scale", "1.5",
 			"-pylons", "5",
 			"-color", "violet",
@@ -172,10 +172,10 @@ func TestMeshTeleporterFlagsAndDeterminism(t *testing.T) {
 
 	// Verify -active=false removes field submesh and emissive glow.
 	var activeOut, idleOut, errBuf bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "pad", "-active=true", "-json", "-o", filepath.Join(dir, "pad_active.glb")}, nil, &activeOut, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-style", "pad", "-active=true", "-json", "-o", filepath.Join(dir, "pad_active.glb")}, nil, &activeOut, &errBuf); code != ExitOK {
 		t.Fatalf("pad active exit %d: %s", code, errBuf.String())
 	}
-	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "pad", "-active=false", "-json", "-o", filepath.Join(dir, "pad_idle.glb")}, nil, &idleOut, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-style", "pad", "-active=false", "-json", "-o", filepath.Join(dir, "pad_idle.glb")}, nil, &idleOut, &errBuf); code != ExitOK {
 		t.Fatalf("pad idle exit %d: %s", code, errBuf.String())
 	}
 	var docActive, docIdle mtlpResult
@@ -194,10 +194,10 @@ func TestMeshTeleporterFlagsAndDeterminism(t *testing.T) {
 
 	// Verify -pylons and -scale affect geometry size and vertex count.
 	var p3Out, p6Out bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "chamber", "-pylons", "3", "-scale", "1.0", "-json", "-o", filepath.Join(dir, "c3.glb")}, nil, &p3Out, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-style", "chamber", "-pylons", "3", "-scale", "1.0", "-json", "-o", filepath.Join(dir, "c3.glb")}, nil, &p3Out, &errBuf); code != ExitOK {
 		t.Fatalf("chamber 3 exit %d: %s", code, errBuf.String())
 	}
-	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "chamber", "-pylons", "6", "-scale", "2.0", "-json", "-o", filepath.Join(dir, "c6.glb")}, nil, &p6Out, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-style", "chamber", "-pylons", "6", "-scale", "2.0", "-json", "-o", filepath.Join(dir, "c6.glb")}, nil, &p6Out, &errBuf); code != ExitOK {
 		t.Fatalf("chamber 6 exit %d: %s", code, errBuf.String())
 	}
 	var doc3, doc6 mtlpResult
@@ -222,7 +222,7 @@ func TestMeshTeleporterUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "teleporter"},
 		{"gen", "mesh", "teleporter", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "teleporter", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "teleporter", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "teleporter", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "teleporter", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "teleporter", "-pylons", "2", "-o", outPath},

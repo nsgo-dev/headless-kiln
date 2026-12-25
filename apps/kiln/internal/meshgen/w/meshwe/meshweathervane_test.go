@@ -33,7 +33,7 @@ func TestMeshWeathervaneAllPresetsJSON(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "weathervane",
 				"-o", outPath,
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-heading", "45",
 				"-seed", "7",
 				"-json",
@@ -139,7 +139,7 @@ func TestMeshWeathervaneFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "weathervane", "-o", out, "-preset", "cupola",
+			"gen", "mesh", "weathervane", "-o", out, "-style", "cupola",
 			"-finish", "verdigris", "-heading", "210", "-seed", "42",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run failed: code=%d stderr=%s", code, stderr.String())
@@ -214,7 +214,7 @@ func TestMeshWeathervaneCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing_out", []string{"gen", "mesh", "weathervane"}},
 		{"extra_arg", []string{"gen", "mesh", "weathervane", "-o", outPath, "extra"}},
-		{"bad_preset", []string{"gen", "mesh", "weathervane", "-o", outPath, "-preset", "gargoyle"}},
+		{"bad_preset", []string{"gen", "mesh", "weathervane", "-o", outPath, "-style", "gargoyle"}},
 		{"bad_finish", []string{"gen", "mesh", "weathervane", "-o", outPath, "-finish", "plastic"}},
 		{"bad_scale_zero", []string{"gen", "mesh", "weathervane", "-o", outPath, "-scale", "0"}},
 		{"bad_scale_huge", []string{"gen", "mesh", "weathervane", "-o", outPath, "-scale", "100"}},

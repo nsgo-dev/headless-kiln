@@ -87,11 +87,11 @@ func mskiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mskiDefaultPreset, "ski prop `preset`: alpine, vintage, chairlift, rack, slalom, or jumpramp")
+	fs.StringVar(&preset, "style", mskiDefaultPreset, "ski prop `style`: alpine, vintage, chairlift, rack, slalom, or jumpramp")
 	fs.Float64Var(&scale, "scale", mskiDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&poles, "poles", mskiDefaultPoles, "include ski poles, twin slalom gate poles, or jump guide flags")
-	fs.IntVar(&pairs, "pairs", mskiDefaultPairs, "number of ski `pairs` in rack preset (1..5)")
-	fs.IntVar(&seats, "seats", mskiDefaultSeats, "number of `seats` in chairlift preset (2..4)")
+	fs.IntVar(&pairs, "pairs", mskiDefaultPairs, "number of ski `pairs` in rack style (1..5)")
+	fs.IntVar(&seats, "seats", mskiDefaultSeats, "number of `seats` in chairlift style (2..4)")
 	fs.StringVar(&theme, "theme", mskiDefaultTheme, "color `theme`: racing, alpine, vintage, or neon")
 	fs.Int64Var(&seed, "seed", mskiDefaultSeed, "deterministic PRNG `seed` for subtle prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -109,7 +109,7 @@ func mskiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "alpine", "vintage", "chairlift", "rack", "slalom", "jumpramp":
 		default:
-			return clikit.Usagef("-preset must be alpine, vintage, chairlift, rack, slalom, or jumpramp, got %q", preset)
+			return clikit.Usagef("-style must be alpine, vintage, chairlift, rack, slalom, or jumpramp, got %q", preset)
 		}
 
 		theme = strings.ToLower(strings.TrimSpace(theme))
@@ -233,7 +233,7 @@ func mskiThemePalette(theme, preset string) mskiPalette {
 		}
 	}
 
-	// Ensure the vintage preset always reads as warm hickory wood and bamboo poles.
+	// Ensure the vintage style always reads as warm hickory wood and bamboo poles.
 	if preset == "vintage" {
 		p.topsheet = [3]float32{0.60, 0.38, 0.20}
 		p.base = [3]float32{0.26, 0.16, 0.09}
@@ -333,7 +333,7 @@ func mskiBuild(opts mskiOptions) (*scenemodel.Built, mskiReport, error) {
 	case "jumpramp":
 		mskiBuildJumpRamp(&subs, opts, rng)
 	default:
-		return nil, mskiReport{}, fmt.Errorf("gen mesh ski: unsupported preset %q", opts.Preset)
+		return nil, mskiReport{}, fmt.Errorf("gen mesh ski: unsupported style %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.

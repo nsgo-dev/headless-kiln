@@ -20,7 +20,7 @@ func TestMeshSmithCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "smith",
-		"-preset", "medieval",
+		"-style", "medieval",
 		"-length", "6.8",
 		"-width", "4.8",
 		"-height", "3.1",
@@ -71,7 +71,7 @@ func TestMeshSmithCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "smith",
-		"-preset", "arcane",
+		"-style", "arcane",
 		"-porch=false",
 		"-o", outArcane,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshSmithCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "smith"},
 		{"gen", "mesh", "smith", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "smith", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "smith", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "smith", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "smith", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "smith", "-height", "0", "-o", outPath},

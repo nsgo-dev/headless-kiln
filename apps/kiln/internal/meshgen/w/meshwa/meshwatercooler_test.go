@@ -189,7 +189,7 @@ func TestMeshWaterCoolerCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "watercooler",
-		"-preset", "office",
+		"-style", "office",
 		"-scale", "1.1",
 		"-cups=true",
 		"-level", "0.80",
@@ -226,13 +226,13 @@ func TestMeshWaterCoolerCLIOperations(t *testing.T) {
 		t.Fatalf("expected %d materials in GLB, got %d", doc.Submeshes, len(g.Materials))
 	}
 
-	// Plain text run for rack preset.
+	// Plain text run for rack style.
 	outRack := filepath.Join(dir, "rack.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "watercooler",
-		"-preset", "rack",
+		"-style", "rack",
 		"-cups=false",
 		"-level", "0.65",
 		"-o", outRack,
@@ -251,7 +251,7 @@ func TestMeshWaterCoolerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "watercooler"},
 		{"gen", "mesh", "watercooler", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "watercooler", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "watercooler", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "watercooler", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "watercooler", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "watercooler", "-level", "0.1", "-o", outPath},

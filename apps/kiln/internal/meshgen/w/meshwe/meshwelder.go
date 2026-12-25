@@ -74,11 +74,11 @@ func mwldWelderDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwldDefaultPreset, "welder `preset`: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit")
+	fs.StringVar(&preset, "style", mwldDefaultPreset, "welder `style`: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit")
 	fs.Float64Var(&scale, "scale", mwldDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&helmet, "helmet", mwldDefaultHelmet, "include a welding hood/helmet resting on the unit")
 	fs.BoolVar(&cables, "cables", mwldDefaultCables, "include coiled torch, hose, and ground clamp cables")
-	fs.StringVar(&color, "color", "", "body paint `color` theme: blue, red, yellow, industrial, or scifi (default per preset)")
+	fs.StringVar(&color, "color", "", "body paint `color` theme: blue, red, yellow, industrial, or scifi (default per style)")
 	fs.Int64Var(&seed, "seed", mwldDefaultSeed, "deterministic PRNG `seed` for pose and cable variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	cart.define(fs)
@@ -101,11 +101,11 @@ func mwldWelderDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		switch preset {
 		case "mig", "oxy", "robot", "spot", "portable", "plasma":
 		default:
-			return clikit.Usagef("-preset must be mig, oxy, robot, spot, portable, plasma, mig-tig, twin-tank, or plasma-cutter, got %q", preset)
+			return clikit.Usagef("-style must be mig, oxy, robot, spot, portable, plasma, mig-tig, twin-tank, or plasma-cutter, got %q", preset)
 		}
 		for _, name := range mwldcOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset mig-tig, twin-tank, or plasma-cutter only", name)
+				return clikit.Usagef("-%s applies to -style mig-tig, twin-tank, or plasma-cutter only", name)
 			}
 		}
 
@@ -1229,7 +1229,7 @@ func mwldBuildScene(opts mwldOptions) (*scenemodel.Built, mwldReport, error) {
 	case "plasma":
 		mwldBuildPlasma(mats, opts, rng)
 	default:
-		return nil, mwldReport{}, fmt.Errorf("gen mesh welder: unsupported preset %q", opts.Preset)
+		return nil, mwldReport{}, fmt.Errorf("gen mesh welder: unsupported style %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y = 0.

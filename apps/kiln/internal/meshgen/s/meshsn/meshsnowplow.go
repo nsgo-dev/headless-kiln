@@ -44,21 +44,21 @@ func msnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "vehicle `preset`: highway, snowcat, blower, pickup, or arctic")
-	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 = preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (0 = preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (0 = preset default)")
-	fs.Float64Var(&bladeWidth, "blade-width", defaults.BladeWidth, "front plow blade or auger `width` in meters (0 = preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "vehicle `style`: highway, snowcat, blower, pickup, or arctic")
+	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 = style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (0 = style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (0 = style default)")
+	fs.Float64Var(&bladeWidth, "blade-width", defaults.BladeWidth, "front plow blade or auger `width` in meters (0 = style default)")
 	fs.Float64Var(&bladeAngle, "blade-angle", defaults.BladeAngle, "blade yaw or chute `angle` in degrees (-45..45)")
 	fs.Float64Var(&bladeLift, "blade-lift", defaults.BladeLift, "front blade `lift` height in meters (0..1.2)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for wheels, rollers, and beacons (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for hardware detail variation")
-	fs.StringVar(&paintColor, "paint-color", "", "painted cab and hopper `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&bladeColor, "blade-color", "", "snowplow blade or auger `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&steelColor, "steel-color", "", "chassis and hydraulic steel `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&tireColor, "tire-color", "", "tires and grouser tracks `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&glassColor, "glass-color", "", "tinted cab glass `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive strobe and headlight `color` in #RRGGBB hex (empty = preset default)")
+	fs.StringVar(&paintColor, "paint-color", "", "painted cab and hopper `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&bladeColor, "blade-color", "", "snowplow blade or auger `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&steelColor, "steel-color", "", "chassis and hydraulic steel `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&tireColor, "tire-color", "", "tires and grouser tracks `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&glassColor, "glass-color", "", "tinted cab glass `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive strobe and headlight `color` in #RRGGBB hex (empty = style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -74,7 +74,7 @@ func msnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "highway", "snowcat", "blower", "pickup", "arctic":
 		default:
-			return clikit.Usagef("-preset must be highway, snowcat, blower, pickup, or arctic, got %q", preset)
+			return clikit.Usagef("-style must be highway, snowcat, blower, pickup, or arctic, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {

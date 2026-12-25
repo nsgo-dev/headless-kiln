@@ -97,13 +97,13 @@ func mrddsValidMaterial(m string) bool {
 	}
 }
 
-// mrddsPresets maps the -preset values of gen mesh satellitedish that build the deep-space observatory, tactical uplink and sled-mounted rooftop telecom radio dishes kiln gen mesh radiodish made, before it was merged into satellitedish, to that builder's own style names.
+// mrddsPresets maps the -style values of gen mesh satellitedish that build the deep-space observatory, tactical uplink and sled-mounted rooftop telecom radio dishes kiln gen mesh radiodish made, before it was merged into satellitedish, to that builder's own style names.
 var mrddsPresets = map[string]string{"observatory": "observatory", "tactical": "tactical", "rooftop-sled": "rooftop"}
 
 // mrddsOnly are the flags that only those presets read; -diameter is also read by the presets of the former gen mesh radar dishes.
 var mrddsOnly = []string{"height", "ribs", "lit"}
 
-// mrddsFlags are those presets' own flags.
+// mrddsFlags are those styles' own flags.
 type mrddsFlags struct {
 	diameter float64
 	height   float64
@@ -112,10 +112,10 @@ type mrddsFlags struct {
 }
 
 func (f *mrddsFlags) define(fs *flag.FlagSet) {
-	fs.Float64Var(&f.diameter, "diameter", 0, "with -preset observatory, tactical or rooftop-sled, parabolic reflector `diameter` in meters (> 0; 0 uses style default); with -preset pedestal, rooftop-plate or observatory-pier, dish diameter, twice its radius (0.3..50; style default when omitted)")
-	fs.Float64Var(&f.height, "height", 0, "with -preset observatory, tactical or rooftop-sled, pedestal elevation-pivot `height` in meters (> 0; 0 uses style default)")
-	fs.IntVar(&f.ribs, "ribs", mrddsDefaultRibs, "with -preset observatory, tactical or rooftop-sled, number of rear radial truss `ribs` (6..24)")
-	fs.BoolVar(&f.lit, "lit", mrddsDefaultLit, "with -preset observatory, tactical or rooftop-sled, enable glowing aviation warning strobe and transceiver status LEDs")
+	fs.Float64Var(&f.diameter, "diameter", 0, "with -style observatory, tactical or rooftop-sled, parabolic reflector `diameter` in meters (> 0; 0 uses style default); with -style pedestal, rooftop-plate or observatory-pier, dish diameter, twice its radius (0.3..50; style default when omitted)")
+	fs.Float64Var(&f.height, "height", 0, "with -style observatory, tactical or rooftop-sled, pedestal elevation-pivot `height` in meters (> 0; 0 uses style default)")
+	fs.IntVar(&f.ribs, "ribs", mrddsDefaultRibs, "with -style observatory, tactical or rooftop-sled, number of rear radial truss `ribs` (6..24)")
+	fs.BoolVar(&f.lit, "lit", mrddsDefaultLit, "with -style observatory, tactical or rooftop-sled, enable glowing aviation warning strobe and transceiver status LEDs")
 }
 
 // mrddsArgs are the satellite dish flags those presets read besides their own.
@@ -137,11 +137,11 @@ func mrddsPick[T any](set map[string]bool, name string, flagValue, styleDefault 
 	return styleDefault
 }
 
-// mrddsRun builds -preset observatory, tactical or rooftop-sled with those builds' own defaults for every flag left unset: -elev 35, -yaw 0, the style's own size and -finish, and seed 1; -yaw takes any finite angle and -elev 0 to 90 with them.
+// mrddsRun builds -style observatory, tactical or rooftop-sled with those builds' own defaults for every flag left unset: -elev 35, -yaw 0, the style's own size and -finish, and seed 1; -yaw takes any finite angle and -elev 0 to 90 with them.
 func mrddsRun(a *clikit.IO, set map[string]bool, v mrddsArgs) error {
 	for _, name := range []string{"scale", "beacon", "dish-color", "base-color", "accent-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	styleNorm := mrddsPresets[v.preset]
@@ -165,10 +165,10 @@ func mrddsRun(a *clikit.IO, set map[string]bool, v mrddsArgs) error {
 		height = defHeight
 	}
 	if math.IsNaN(yaw) || math.IsInf(yaw, 0) {
-		return clikit.Usagef("-yaw must be finite with -preset %s, got %v", v.preset, yaw)
+		return clikit.Usagef("-yaw must be finite with -style %s, got %v", v.preset, yaw)
 	}
 	if math.IsNaN(elev) || math.IsInf(elev, 0) || elev < mrddsMinElev || elev > mrddsMaxElev {
-		return clikit.Usagef("-elev must be in [%.0f, %.0f] with -preset %s, got %v", mrddsMinElev, mrddsMaxElev, v.preset, elev)
+		return clikit.Usagef("-elev must be in [%.0f, %.0f] with -style %s, got %v", mrddsMinElev, mrddsMaxElev, v.preset, elev)
 	}
 	if ribs < mrddsMinRibs || ribs > mrddsMaxRibs {
 		return clikit.Usagef("-ribs must be in [%d, %d], got %d", mrddsMinRibs, mrddsMaxRibs, ribs)
@@ -178,7 +178,7 @@ func mrddsRun(a *clikit.IO, set map[string]bool, v mrddsArgs) error {
 	if matNorm == "" {
 		matNorm = defMat
 	} else if !mrddsValidMaterial(matNorm) {
-		return clikit.Usagef("-finish must be white, olive, arctic, weathered, or industrial with -preset %s, got %q", v.preset, material)
+		return clikit.Usagef("-finish must be white, olive, arctic, weathered, or industrial with -style %s, got %q", v.preset, material)
 	}
 
 	opts := mrddsOptions{

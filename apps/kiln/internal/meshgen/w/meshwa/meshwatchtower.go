@@ -78,12 +78,12 @@ func mwtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwtwDefaultPreset, "watchtower `preset`: wooden, firelookout, military, medieval, prison, or scifi")
+	fs.StringVar(&preset, "style", mwtwDefaultPreset, "watchtower `style`: wooden, firelookout, military, medieval, prison, or scifi")
 	fs.Float64Var(&scale, "scale", mwtwDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.Float64Var(&towerHeight, "tower-height", 0, "support structure `height` in meters (0 uses preset default)")
+	fs.Float64Var(&towerHeight, "tower-height", 0, "support structure `height` in meters (0 uses style default)")
 	fs.BoolVar(&stairs, "stairs", mwtwDefaultStairs, "include access ladder or switchback stairs")
 	fs.BoolVar(&spotlight, "spotlight", mwtwDefaultSpotlight, "include roof/rail searchlight, hanging lantern, or signal brazier")
-	fs.StringVar(&finish, "finish", "", "material `finish`: wood, stone, olive, concrete, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: wood, stone, olive, concrete, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mwtwDefaultSeed, "deterministic PRNG `seed` for structural variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,7 +98,7 @@ func mwtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mwtwValidPreset(preset) {
-			return clikit.Usagef("-preset must be wooden, firelookout, military, medieval, prison, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be wooden, firelookout, military, medieval, prison, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -724,7 +724,7 @@ func mwtwBuildWatchtower(opts mwtwOptions) (*scenemodel.Built, mwtwReport, error
 		preset = mwtwDefaultPreset
 	}
 	if !mwtwValidPreset(preset) {
-		return nil, mwtwReport{}, fmt.Errorf("gen mesh watchtower: invalid preset %q", preset)
+		return nil, mwtwReport{}, fmt.Errorf("gen mesh watchtower: invalid style %q", preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {

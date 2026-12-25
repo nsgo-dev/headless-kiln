@@ -20,7 +20,7 @@ func TestMeshYachtCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "yacht",
-		"-preset", "superyacht",
+		"-style", "superyacht",
 		"-length", "52",
 		"-beam", "10",
 		"-height", "12.5",
@@ -70,7 +70,7 @@ func TestMeshYachtCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "yacht",
-		"-preset", "sailing",
+		"-style", "sailing",
 		"-o", outSailing,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh yacht sailing exit %d, stderr=%s", code, stderr.String())
@@ -89,7 +89,7 @@ func TestMeshYachtCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "yacht"},
 		{"gen", "mesh", "yacht", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "yacht", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "yacht", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "yacht", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "yacht", "-length", "-5", "-o", outPath},
 		{"gen", "mesh", "yacht", "-beam", "-2", "-o", outPath},

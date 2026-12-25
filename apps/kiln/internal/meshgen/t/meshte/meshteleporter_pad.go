@@ -92,18 +92,18 @@ func mtlpzValidMaterial(m string) bool {
 	}
 }
 
-// mtlpzOnly are the flags that only the -preset values of gen mesh teleporter read that build the starship, quantum and arcane teleporter pads kiln gen mesh teleporterpad made, before it was merged into teleporter, under that builder's own style names, which mtlpzValidStyle accepts.
+// mtlpzOnly are the flags that only the -style values of gen mesh teleporter read that build the starship, quantum and arcane teleporter pads kiln gen mesh teleporterpad made, before it was merged into teleporter, under that builder's own style names, which mtlpzValidStyle accepts.
 var mtlpzOnly = []string{"diameter", "height"}
 
-// mtlpzFlags are those presets' own flags.
+// mtlpzFlags are those styles' own flags.
 type mtlpzFlags struct {
 	diameter float64
 	height   float64
 }
 
 func (f *mtlpzFlags) define(fs *flag.FlagSet) {
-	fs.Float64Var(&f.diameter, "diameter", mtlpzDefaultDiameter, "with -preset starship, quantum or arcane, overall platform `diameter` in meters (2.0..14.0)")
-	fs.Float64Var(&f.height, "height", mtlpzDefaultHeight, "with -preset starship, quantum or arcane, overall pylon or arch `height` in meters (1.6..12.0)")
+	fs.Float64Var(&f.diameter, "diameter", mtlpzDefaultDiameter, "with -style starship, quantum or arcane, overall platform `diameter` in meters (2.0..14.0)")
+	fs.Float64Var(&f.height, "height", mtlpzDefaultHeight, "with -style starship, quantum or arcane, overall pylon or arch `height` in meters (1.6..12.0)")
 }
 
 // mtlpzArgs are the teleporter flags those presets read besides their own.
@@ -124,17 +124,17 @@ func mtlpzPick[T any](set map[string]bool, name string, flagValue, styleDefault 
 	return styleDefault
 }
 
-// mtlpzRun builds -preset starship, quantum or arcane with those builds' own defaults for every flag left unset: a 4.4 m platform, 3.6 m high, -finish default, -active and seed 1.
+// mtlpzRun builds -style starship, quantum or arcane with those builds' own defaults for every flag left unset: a 4.4 m platform, 3.6 m high, -finish default, -active and seed 1.
 func mtlpzRun(a *clikit.IO, set map[string]bool, v mtlpzArgs) error {
 	for _, name := range []string{"scale", "pylons", "color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	material := mtlpzPick(set, "finish", v.finish, mtlpzDefaultMaterial)
 	matNorm := strings.ToLower(strings.TrimSpace(material))
 	if !mtlpzValidMaterial(matNorm) {
-		return clikit.Usagef("-finish must be default, titanium, obsidian, brass, marble, or rust with -preset %s, got %q", v.preset, material)
+		return clikit.Usagef("-finish must be default, titanium, obsidian, brass, marble, or rust with -style %s, got %q", v.preset, material)
 	}
 	diameter, height := v.flags.diameter, v.flags.height
 	if math.IsNaN(diameter) || math.IsInf(diameter, 0) || diameter < mtlpzMinDiameter || diameter > mtlpzMaxDiameter {

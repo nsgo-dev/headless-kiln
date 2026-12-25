@@ -42,7 +42,7 @@ func mwflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "waterfall `preset`: cliff, tiered, cave, frozen, or arcane")
+	fs.StringVar(&preset, "style", defaults.Preset, "waterfall `style`: cliff, tiered, cave, frozen, or arcane")
 	fs.Float64Var(&width, "width", defaults.Width, "overall cliff and cascade `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall waterfall `height` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall front-to-back `depth` in meters (> 0)")
@@ -70,7 +70,7 @@ func mwflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "cliff", "tiered", "cave", "frozen", "arcane":
 		default:
-			return clikit.Usagef("-preset must be cliff, tiered, cave, frozen, or arcane, got %q", preset)
+			return clikit.Usagef("-style must be cliff, tiered, cave, frozen, or arcane, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

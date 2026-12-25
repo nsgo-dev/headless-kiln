@@ -81,12 +81,12 @@ func mspwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mspwDefaultPreset, "spinning wheel `preset`: saxony, castle, greatwheel, fairytale, cottage, or weathered")
+	fs.StringVar(&preset, "style", mspwDefaultPreset, "spinning wheel `style`: saxony, castle, greatwheel, fairytale, cottage, or weathered")
 	fs.Float64Var(&scale, "scale", mspwDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&spokes, "spokes", mspwDefaultSpokes, "turned wooden drive wheel `spokes` (8..16)")
 	fs.BoolVar(&distaff, "distaff", mspwDefaultDistaff, "include tall flax and raw wool distaff pole")
-	fs.BoolVar(&basket, "basket", mspwDefaultBasket, "include woven yarn basket and 3-legged wooden milking stool (enabled by default for cottage preset)")
-	fs.StringVar(&finish, "finish", "", "wood and hardware `finish`: oak, walnut, cherry, weathered, or gilded (empty uses preset default)")
+	fs.BoolVar(&basket, "basket", mspwDefaultBasket, "include woven yarn basket and 3-legged wooden milking stool (enabled by default for cottage style)")
+	fs.StringVar(&finish, "finish", "", "wood and hardware `finish`: oak, walnut, cherry, weathered, or gilded (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mspwDefaultSeed, "deterministic PRNG `seed` for subtle handmade variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,7 +101,7 @@ func mspwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mspwValidPreset(preset) {
-			return clikit.Usagef("-preset must be saxony, castle, greatwheel, fairytale, cottage, or weathered, got %q", preset)
+			return clikit.Usagef("-style must be saxony, castle, greatwheel, fairytale, cottage, or weathered, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -202,7 +202,7 @@ func mspwNormalizeOptions(opts mspwOptions) (mspwNormalizedOpts, error) {
 		preset = mspwDefaultPreset
 	}
 	if !mspwValidPreset(preset) {
-		return mspwNormalizedOpts{}, fmt.Errorf("gen mesh spinningwheel: unknown preset %q", opts.Preset)
+		return mspwNormalizedOpts{}, fmt.Errorf("gen mesh spinningwheel: unknown style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return mspwNormalizedOpts{}, fmt.Errorf("gen mesh spinningwheel: scale must be finite and > 0, got %v", opts.Scale)
@@ -708,7 +708,7 @@ func mspwBuildSaxony(cfg mspwNormalizedOpts, rng *mspwRNG, b *mspwBuckets, ornat
 		mspwBuildDistaff(b, distaffBase, distaffTop, ornate)
 	}
 
-	// For weathered preset, place a fallen spare bobbin on the floor beside the base.
+	// For weathered style, place a fallen spare bobbin on the floor beside the base.
 	if weathered {
 		mspwBuildFloorBobbin(b, mspwV3(-0.18, 0.028, 0.24), 0.35)
 	}
@@ -1002,7 +1002,7 @@ func mspwBuildDriveCord(m *mspwSubmesh, wheelC mspwVec3, wheelR float64, whorlC 
 			mspwV3Add(mspwV3Scale(dir, -math.Cos(ang)*wheelR), mspwV3Scale(perp, math.Sin(ang)*wheelR)))
 		pts = append(pts, p)
 	}
-	// Upper span midpoint (optional slack droop for weathered preset).
+	// Upper span midpoint (optional slack droop for weathered style).
 	upperStart := pts[len(pts)-1]
 	upperEnd := mspwV3Add(whorlC, mspwV3Scale(perp, whorlR))
 	if slack > 0 {

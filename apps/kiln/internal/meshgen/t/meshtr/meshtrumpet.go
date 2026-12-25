@@ -42,12 +42,12 @@ func mtrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "trumpet `preset`: jazz, herald, bugle, frenchhorn, or flugelhorn")
+	fs.StringVar(&preset, "style", defaults.Preset, "trumpet `style`: jazz, herald, bugle, frenchhorn, or flugelhorn")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "overall uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&length, "length", defaults.Length, "nominal instrument `length` in meters (> 0)")
 	fs.Float64Var(&bellRadius, "bell-radius", defaults.BellRadius, "flared acoustic bell rim `radius` in meters (> 0)")
 	fs.IntVar(&valves, "valves", defaults.Valves, "number of piston or rotary `valves` (0..4)")
-	fs.BoolVar(&banner, "banner", defaults.Banner, "attach hanging embroidered heraldic banner on herald preset")
+	fs.BoolVar(&banner, "banner", defaults.Banner, "attach hanging embroidered heraldic banner on herald style")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial tube and lathe `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle hardware and cloth variation")
 	fs.StringVar(&brassColor, "brass-color", defaults.BrassColor, "polished golden brass tubing and bell `color` in #RRGGBB hex")
@@ -70,7 +70,7 @@ func mtrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "jazz", "herald", "bugle", "frenchhorn", "flugelhorn":
 		default:
-			return clikit.Usagef("-preset must be jazz, herald, bugle, frenchhorn, or flugelhorn, got %q", preset)
+			return clikit.Usagef("-style must be jazz, herald, bugle, frenchhorn, or flugelhorn, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {

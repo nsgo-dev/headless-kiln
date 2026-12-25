@@ -75,12 +75,12 @@ func mstlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mstlDefaultPreset, "streetlamp `preset`: victorian, highway, boulevard, modern, stadium, or cyber")
+	fs.StringVar(&preset, "style", mstlDefaultPreset, "streetlamp `style`: victorian, highway, boulevard, modern, stadium, or cyber")
 	fs.Float64Var(&scale, "scale", mstlDefaultScale, "uniform scale `factor` (0.1..10.0)")
 	fs.IntVar(&arms, "arms", 1, "number of luminaire `arms` (1 or 2; boulevard defaults to 2 when omitted)")
 	fs.BoolVar(&lit, "lit", true, "enable emissive glowing bulb or diffuser lens")
 	fs.BoolVar(&banner, "banner", false, "include vertical street banner flag bracket")
-	fs.StringVar(&finish, "finish", "", "metal `finish`: black, galvanized, bronze, rusted, or cyber (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "metal `finish`: black, galvanized, bronze, rusted, or cyber (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mstlDefaultSeed, "deterministic PRNG `seed` for subtle prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -100,7 +100,7 @@ func mstlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case "victorian", "highway", "boulevard", "modern", "stadium", "cyber":
 		default:
-			return clikit.Usagef("-preset must be victorian, highway, boulevard, modern, stadium, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be victorian, highway, boulevard, modern, stadium, or cyber, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mstlMinScale || scale > mstlMaxScale {
@@ -1279,7 +1279,7 @@ func mstlBuildScene(opts mstlOptions) (*scenemodel.Built, mstlResult, error) {
 	case "cyber":
 		mstlBuildCyber(opts, rng, ms)
 	default:
-		return nil, mstlResult{}, fmt.Errorf("gen mesh streetlamp: unsupported preset %q", opts.preset)
+		return nil, mstlResult{}, fmt.Errorf("gen mesh streetlamp: unsupported style %q", opts.preset)
 	}
 
 	// Ground all geometry cleanly on y = 0 and apply uniform scale.
@@ -1301,7 +1301,7 @@ func mstlBuildScene(opts mstlOptions) (*scenemodel.Built, mstlResult, error) {
 
 	pal := mstlFinishForName(opts.finish)
 
-	// Emitter & glass styling varies by preset and -lit flag.
+	// Emitter & glass styling varies by style and -lit flag.
 	var emitBase [3]float32
 	var emitGlow math3d.Vec3
 	glassAlpha := float32(0.36)

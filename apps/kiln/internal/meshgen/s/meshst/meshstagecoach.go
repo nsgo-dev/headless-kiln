@@ -46,23 +46,23 @@ func mstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "coach `preset`: western, royal, gothic, armored, or mail")
-	fs.Float64Var(&length, "length", defaults.Length, "overall coach `length` in meters (0 uses preset default, otherwise 2.0..12.0)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall coach `width` in meters (0 uses preset default, otherwise 1.2..4.5)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall coach `height` in meters (0 uses preset default, otherwise 1.6..5.0)")
-	fs.Float64Var(&rearWheelRadius, "rear-wheel-radius", defaults.RearWheelRadius, "rear wheel `radius` in meters (0 uses preset default, otherwise 0.25..1.50)")
-	fs.Float64Var(&frontWheelRadius, "front-wheel-radius", defaults.FrontWheelRadius, "front wheel `radius` in meters (0 uses preset default, otherwise 0.25..1.50)")
-	fs.IntVar(&spokes, "spokes", defaults.Spokes, "wheel spoke `count` (0 uses preset default, otherwise 6..24)")
+	fs.StringVar(&preset, "style", defaults.Preset, "coach `style`: western, royal, gothic, armored, or mail")
+	fs.Float64Var(&length, "length", defaults.Length, "overall coach `length` in meters (0 uses style default, otherwise 2.0..12.0)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall coach `width` in meters (0 uses style default, otherwise 1.2..4.5)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall coach `height` in meters (0 uses style default, otherwise 1.6..5.0)")
+	fs.Float64Var(&rearWheelRadius, "rear-wheel-radius", defaults.RearWheelRadius, "rear wheel `radius` in meters (0 uses style default, otherwise 0.25..1.50)")
+	fs.Float64Var(&frontWheelRadius, "front-wheel-radius", defaults.FrontWheelRadius, "front wheel `radius` in meters (0 uses style default, otherwise 0.25..1.50)")
+	fs.IntVar(&spokes, "spokes", defaults.Spokes, "wheel spoke `count` (0 uses style default, otherwise 6..24)")
 	fs.BoolVar(&lanterns, "lanterns", defaults.Lanterns, "mount brass/iron carriage lanterns with emissive glow")
 	fs.BoolVar(&luggage, "luggage", defaults.Luggage, "include strapped rooftop trunks or rear cargo coffers")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for wheels, hubs, and arches (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle wheel and luggage variation")
-	fs.StringVar(&bodyColor, "body-color", "", "coach cabin `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", "", "gold/brass trim and molding `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&woodColor, "wood-color", "", "spoked wheel and chassis wood `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&ironColor, "iron-color", "", "forged iron tire, spring, and rack `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", "", "tinted carriage window glass `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive carriage lantern glow `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&bodyColor, "body-color", "", "coach cabin `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", "", "gold/brass trim and molding `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&woodColor, "wood-color", "", "spoked wheel and chassis wood `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&ironColor, "iron-color", "", "forged iron tire, spring, and rack `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", "", "tinted carriage window glass `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive carriage lantern glow `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -82,7 +82,7 @@ func mstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			authormeshbook.MeshStagecoachPresetArmored,
 			authormeshbook.MeshStagecoachPresetMail:
 		default:
-			return clikit.Usagef("-preset must be western, royal, gothic, armored, or mail, got %q", preset)
+			return clikit.Usagef("-style must be western, royal, gothic, armored, or mail, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < 2.0 || length > 12.0)) {

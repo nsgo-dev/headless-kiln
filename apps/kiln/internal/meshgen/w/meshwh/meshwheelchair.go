@@ -89,11 +89,11 @@ func mwchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "wheelchair `preset`: hospital, vintage, electric, sports, abandoned, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "wheelchair `style`: hospital, vintage, electric, sports, abandoned, or scifi")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "overall uniform `scale` multiplier (> 0)")
 	fs.IntVar(&spokes, "spokes", defaults.Spokes, "number of radial wheel `spokes` (8..20)")
 	fs.BoolVar(&footrests, "footrests", defaults.Footrests, "include hinged front footrest plates")
-	fs.StringVar(&finish, "finish", "", "frame material `finish`: chrome, black, wood, rusted, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "frame material `finish`: chrome, black, wood, rusted, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -110,7 +110,7 @@ func mwchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "hospital", "vintage", "electric", "sports", "abandoned", "scifi":
 		default:
-			return clikit.Usagef("-preset must be hospital, vintage, electric, sports, abandoned, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be hospital, vintage, electric, sports, abandoned, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -237,7 +237,7 @@ func mwchBuildWheelchair(opts mwchOptions) (*scenemodel.Built, mwchReport, error
 	switch preset {
 	case "hospital", "vintage", "electric", "sports", "abandoned", "scifi":
 	default:
-		return nil, mwchReport{}, fmt.Errorf("gen mesh wheelchair: unknown preset %q", preset)
+		return nil, mwchReport{}, fmt.Errorf("gen mesh wheelchair: unknown style %q", preset)
 	}
 
 	scale := opts.Scale
@@ -440,7 +440,7 @@ func mwchBuildMaterialSpecs(opts mwchOptions, meshes *mwchMaterials) []mwchMatSp
 		frameRough, frameMetal = 0.22, 0.20
 	}
 
-	// Upholstery, metal wheel, rubber tire, footrest, accent defaults per preset
+	// Upholstery, metal wheel, rubber tire, footrest, accent defaults per style
 	upholRGB := mwchSRGB(0.14, 0.24, 0.36)
 	upholRough, upholMetal := float32(0.58), float32(0.02)
 
@@ -1124,7 +1124,7 @@ func mwchAddWheel(m *mwchMaterials, p mwchWheelParams) {
 		hubPt := mwchAddV3(p.center, mwchScaleV3(normal, dish))
 		rimPt := mwchAddV3(p.center, mwchScaleV3(dir, rimMajor))
 		if p.wobbleRad > 0 && p.rng != nil && i%5 == 0 {
-			// Slight bent spoke on abandoned preset
+			// Slight bent spoke on abandoned style
 			rimPt = mwchAddV3(rimPt, mwchScaleV3(normal, p.rng.signed(0.012)))
 		}
 		mwchAddTube(m.metal, hubPt, rimPt, spokeR, spokeR, 6, false)

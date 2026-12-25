@@ -81,12 +81,12 @@ func msplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", msplDefaultPreset, "spotlight `preset`: studio, movinghead, searchlight, worklight, followspot, or parcan")
+	fs.StringVar(&preset, "style", msplDefaultPreset, "spotlight `style`: studio, movinghead, searchlight, worklight, followspot, or parcan")
 	fs.Float64Var(&scale, "scale", msplDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&tilt, "tilt", msplDefaultTilt, "lamp pitch `angle` in degrees (-45..75)")
 	fs.BoolVar(&lit, "lit", msplDefaultLit, "include bright emissive lens and subtle volumetric light cone stub")
 	fs.BoolVar(&barndoors, "barndoors", msplDefaultBarndoors, "include 4 hinged barn-door light flaps")
-	fs.StringVar(&colorName, "color", "", "housing finish `color`: black, silver, yellow, olive, or chrome (empty uses preset default)")
+	fs.StringVar(&colorName, "color", "", "housing finish `color`: black, silver, yellow, olive, or chrome (empty uses style default)")
 	fs.Int64Var(&seed, "seed", msplDefaultSeed, "deterministic PRNG `seed` for cable, shutter, and accent variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,7 +101,7 @@ func msplDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !msplValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be studio, movinghead, searchlight, worklight, followspot, or parcan, got %q", preset)
+			return clikit.Usagef("-style must be studio, movinghead, searchlight, worklight, followspot, or parcan, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1237,7 +1237,7 @@ func msplHousingFinish(colorName string) (math3d.Vec4, float32, float32) {
 func msplMakeMaterials(preset, colorName string, lit bool) msplMaterialSet {
 	hCol, hRough, hMetal := msplHousingFinish(colorName)
 
-	// Lens and beam color palette per preset.
+	// Lens and beam color palette per style.
 	var lensBase math3d.Vec4
 	var lensEmissive math3d.Vec3
 	var altBase math3d.Vec4
@@ -1344,7 +1344,7 @@ func msplMakeMaterials(preset, colorName string, lit bool) msplMaterialSet {
 // msplBuildScene constructs the multi-material procedural spotlight scene grounded at Y=0.
 func msplBuildScene(opts msplOptions) (*scenemodel.Built, msplReport, error) {
 	if !msplValidPreset(opts.Preset) {
-		return nil, msplReport{}, fmt.Errorf("gen mesh spotlight: invalid preset %q", opts.Preset)
+		return nil, msplReport{}, fmt.Errorf("gen mesh spotlight: invalid style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, msplReport{}, fmt.Errorf("gen mesh spotlight: invalid scale %v", opts.Scale)
