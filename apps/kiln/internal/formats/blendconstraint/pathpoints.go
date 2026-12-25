@@ -187,7 +187,7 @@ func (s *Stacks) pointWarnings(o *blend.Object) {
 					warn(md, fmt.Sprintf("reads %s before its modifiers in the path that constraints and children follow", t.Name))
 				}
 			case "armature":
-				if t.Armature != nil && slices.ContainsFunc(t.Armature.Bones, func(b *blend.Bone) bool { return b.Deform && b.Segments > 1 }) {
+				if t.Armature != nil && slices.ContainsFunc(t.Armature.Bones, func(b *blend.Bone) bool { return b.Deform && b.BBone.Segments > 1 }) {
 					warn(md, fmt.Sprintf("takes the B-Bones of %s as straight in the path that constraints and children follow", t.Name))
 				}
 			}

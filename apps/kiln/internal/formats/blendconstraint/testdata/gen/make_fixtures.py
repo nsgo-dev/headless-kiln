@@ -997,8 +997,9 @@ def followers(name, x, c, ik=True):
 
 @case
 def path_hooks(x):
-    # A point's handles hooked to an empty, another point to a bone.
+    # A point's handles hooked to an empty, another point to a bone; the curve's bevel gives the importer a mesh to draw.
     c = still_curve("path_hooks_c", x)
+    c.data.bevel_depth, c.data.bevel_resolution = 0.05, 0
     hook(c, [3, 4, 5], hook_target("path_hooks_t", (x + 1, 0.8, 0.6)), strength=0.8)
     rig = armature("path_hooks_rig", x + 1)
     hook(c, [10], rig, "mid", falloff_type="SMOOTH", falloff_radius=3)
