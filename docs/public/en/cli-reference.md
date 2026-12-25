@@ -9110,7 +9110,7 @@ kiln snow [flags] <model.glb|scene.yaml>
 | `-material preset` | `snow` | material preset: snow, moss, sand, ash |
 | `-noise amount` | `0.35` | amount the depth varies, 0-1 |
 | `-noise-scale metres` | `0.5` | size in metres of the depth noise's features; bare patches are twice as large |
-| `-o file` |  | output file: for a model, the .glb with the shell added (default out/\<name>-\<material>.glb); for a scene, a new .scene.yaml beside it (default \<name>-\<material>.scene.yaml), with each object's shell in \<scene name>.\<object>.glb beside it, drawn as its child \<object>\_\<material>, or its sibling where it is scaled unevenly |
+| `-o file` |  | output file: for a model, the .glb with the shell added (default out/\<name>-\<material>.glb); for a scene, a new .scene.yaml beside it (default \<name>-\<material>.scene.yaml), with each object's shell in \<scene name>.\<object>.glb beside it, drawn as its child \<object>\_\<material>, or its sibling where it is a CSG primitive or scaled unevenly |
 | `-only` |  | for a model, write the shell alone instead of the model with it |
 | `-rays rays` | `8` | sky rays each sample casts in a cone around the cover direction, 1-64 |
 | `-seed seed` | `1` | seed of the sky rays and the noise |
