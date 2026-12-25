@@ -86,7 +86,7 @@ func mlomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mlomDefaultPreset, "loom `preset`: floor, tapestry, viking, industrial, tabletop, or workshop")
+	fs.StringVar(&preset, "style", mlomDefaultPreset, "loom `style`: floor, tapestry, viking, industrial, tabletop, or workshop")
 	fs.Float64Var(&scale, "scale", mlomDefaultScale, "uniform output `scale` multiplier (> 0)")
 	fs.BoolVar(&bench, "bench", mlomDefaultBench, "include weaver's wooden bench and yarn basket")
 	fs.StringVar(&clothColor, "cloth-color", mlomDefaultClothColor, "woven cloth `color`: crimson, indigo, emerald, ochre, or linen")
@@ -107,7 +107,7 @@ func mlomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "floor", "tapestry", "viking", "industrial", "tabletop", "workshop":
 		default:
-			return clikit.Usagef("-preset must be floor, tapestry, viking, industrial, tabletop, or workshop, got %q", preset)
+			return clikit.Usagef("-style must be floor, tapestry, viking, industrial, tabletop, or workshop, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1490,7 +1490,7 @@ func mlomBuild(opts mlomOptions) (*scenemodel.Built, mlomReport, error) {
 	case "workshop":
 		mlomBuildWorkshop(&parts, opts.Bench, rng)
 	default:
-		return nil, mlomReport{}, fmt.Errorf("gen mesh loom: unknown preset %q", opts.Preset)
+		return nil, mlomReport{}, fmt.Errorf("gen mesh loom: unknown style %q", opts.Preset)
 	}
 
 	meshes := []*mlomMesh{

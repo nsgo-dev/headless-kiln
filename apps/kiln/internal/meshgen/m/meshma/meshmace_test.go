@@ -193,7 +193,7 @@ func TestMeshMaceCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "mace",
-		"-preset", "flanged",
+		"-style", "flanged",
 		"-finish", "gold",
 		"-flanges", "8",
 		"-spikes=true",
@@ -234,7 +234,7 @@ func TestMeshMaceCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "mace",
-		"-preset", "scepter",
+		"-style", "scepter",
 		"-finish", "bronze",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -252,7 +252,7 @@ func TestMeshMaceCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "mace"},
 		{"gen", "mesh", "mace", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "mace", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mace", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "mace", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "mace", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "mace", "-scale", "-1", "-o", outPath},

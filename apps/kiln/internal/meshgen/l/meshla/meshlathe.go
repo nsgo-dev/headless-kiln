@@ -76,7 +76,7 @@ func mlthLatheDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mlthDefaultPreset, "lathe `preset`: engine, cnc, vintage, wood, bench, or scifi")
+	fs.StringVar(&preset, "style", mlthDefaultPreset, "lathe `style`: engine, cnc, vintage, wood, bench, or scifi")
 	fs.Float64Var(&scale, "scale", mlthDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&workpiece, "workpiece", mlthDefaultWorkpiece, "include mounted metal or wood workpiece in chuck")
 	fs.BoolVar(&guard, "guard", mlthDefaultGuard, "include chuck or splash safety guard")
@@ -95,7 +95,7 @@ func mlthLatheDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mlthValidPreset(preset) {
-			return clikit.Usagef("-preset must be engine, cnc, vintage, wood, bench, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be engine, cnc, vintage, wood, bench, or scifi, got %q", preset)
 		}
 
 		color = strings.ToLower(strings.TrimSpace(color))
@@ -360,7 +360,7 @@ func mlthSelectPalette(preset, color string) mlthPalette {
 
 func mlthBuild(opts mlthOptions) (*scenemodel.Built, mlthReport, error) {
 	if !mlthValidPreset(opts.Preset) {
-		return nil, mlthReport{}, fmt.Errorf("gen mesh lathe: invalid preset %q", opts.Preset)
+		return nil, mlthReport{}, fmt.Errorf("gen mesh lathe: invalid style %q", opts.Preset)
 	}
 	if !mlthValidColor(opts.Color) {
 		return nil, mlthReport{}, fmt.Errorf("gen mesh lathe: invalid color %q", opts.Color)

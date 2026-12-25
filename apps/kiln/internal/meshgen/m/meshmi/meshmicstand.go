@@ -89,7 +89,7 @@ func mmcsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mmcsPresetVintage, "microphone stand `preset`: vintage, boom, studio, broadcast, overhead, or boxing")
+	fs.StringVar(&preset, "style", mmcsPresetVintage, "microphone stand `style`: vintage, boom, studio, broadcast, overhead, or boxing")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` factor (0.05..20.0)")
 	fs.BoolVar(&popFilter, "popfilter", false, "include gooseneck circular mesh pop filter")
 	fs.BoolVar(&cable, "cable", true, "include coiled XLR microphone cable at base")
@@ -108,7 +108,7 @@ func mmcsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mmcsValidPreset(preset) {
-			return clikit.Usagef("-preset must be vintage, boom, studio, broadcast, overhead, or boxing, got %q", preset)
+			return clikit.Usagef("-style must be vintage, boom, studio, broadcast, overhead, or boxing, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mmcsMinScale || scale > mmcsMaxScale {

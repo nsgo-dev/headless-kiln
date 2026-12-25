@@ -80,12 +80,12 @@ func mmtdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mmtdDefaultPreset, "detector `preset`: arch, bodyscanner, handheld, minesweeper, checkpoint, or scifi")
+	fs.StringVar(&preset, "style", mmtdDefaultPreset, "detector `style`: arch, bodyscanner, handheld, minesweeper, checkpoint, or scifi")
 	fs.Float64Var(&scale, "scale", mmtdDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&alarm, "alarm", mmtdDefaultAlarm, "show red alert LEDs instead of green clear status")
 	fs.BoolVar(&tray, "tray", mmtdDefaultTray, "include adjacent security bin tray table or field gear tray")
 	fs.BoolVar(&lit, "lit", mmtdDefaultLit, "include emissive status bars, scan curtains, and LCD screen")
-	fs.StringVar(&finish, "finish", "", "housing `finish` palette: gray, black, white, olive, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "housing `finish` palette: gray, black, white, olive, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mmtdDefaultSeed, "deterministic PRNG `seed` for prop placement and sensor angle variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -100,7 +100,7 @@ func mmtdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mmtdValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be arch, bodyscanner, handheld, minesweeper, checkpoint, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be arch, bodyscanner, handheld, minesweeper, checkpoint, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -313,7 +313,7 @@ func mmtdBuild(opts mmtdOptions) (*scenemodel.Built, mmtdReport, error) {
 		preset = mmtdDefaultPreset
 	}
 	if !mmtdValidPreset(preset) {
-		return nil, mmtdReport{}, fmt.Errorf("gen mesh metaldetector: unsupported preset %q", preset)
+		return nil, mmtdReport{}, fmt.Errorf("gen mesh metaldetector: unsupported style %q", preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mmtdReport{}, fmt.Errorf("gen mesh metaldetector: scale must be finite and > 0, got %v", opts.Scale)

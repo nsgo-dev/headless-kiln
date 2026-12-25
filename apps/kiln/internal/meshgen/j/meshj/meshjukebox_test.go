@@ -20,7 +20,7 @@ func TestMeshJukeboxCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "jukebox",
-		"-preset", "wurlitzer",
+		"-style", "wurlitzer",
 		"-width", "0.86",
 		"-depth", "0.70",
 		"-height", "1.60",
@@ -70,7 +70,7 @@ func TestMeshJukeboxCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "jukebox",
-		"-preset", "steampunk",
+		"-style", "steampunk",
 		"-o", outSteampunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh jukebox steampunk exit %d, stderr=%s", code, stderr.String())
@@ -87,7 +87,7 @@ func TestMeshJukeboxCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "jukebox"},
 		{"gen", "mesh", "jukebox", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "jukebox", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "jukebox", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "jukebox", "-depth", "-0.5", "-o", outPath},
 		{"gen", "mesh", "jukebox", "-height", "-2", "-o", outPath},

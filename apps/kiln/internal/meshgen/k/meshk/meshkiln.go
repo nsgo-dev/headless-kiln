@@ -91,7 +91,7 @@ func mklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mklnDefaultPreset, "kiln `preset`: beehive, bottle, studio, anagama, brickoven, or rotary, or brick-beehive, tunnel-anagama or electric for the brick bottle kiln, wood-fired tunnel kiln and electric studio kiln with interior shelves, which take -width, -depth, -height and -open 1 to open the door or lid, and default to their own size, a closed door and -lit false")
+	fs.StringVar(&preset, "style", mklnDefaultPreset, "kiln `style`: beehive, bottle, studio, anagama, brickoven, or rotary, or brick-beehive, tunnel-anagama or electric for the brick bottle kiln, wood-fired tunnel kiln and electric studio kiln with interior shelves, which take -width, -depth, -height and -open 1 to open the door or lid, and default to their own size, a closed door and -lit false")
 	fs.Float64Var(&scale, "scale", mklnDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&glow, "lit", mklnDefaultGlow, "include glowing firemouth coals, embers, or burner glow")
 	fs.IntVar(&pots, "pots", mklnDefaultPots, "number of terracotta ceramic vessels or amphorae beside kiln (0..8)")
@@ -119,11 +119,11 @@ func mklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "beehive", "bottle", "studio", "anagama", "brickoven", "rotary":
 		default:
-			return clikit.Usagef("-preset must be beehive, bottle, studio, anagama, brickoven, rotary, brick-beehive, tunnel-anagama, or electric, got %q", preset)
+			return clikit.Usagef("-style must be beehive, bottle, studio, anagama, brickoven, rotary, brick-beehive, tunnel-anagama, or electric, got %q", preset)
 		}
 		for _, name := range mpklnOnly {
 			if set[name] {
-				return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+				return clikit.Usagef("-%s does not apply to -style %s", name, preset)
 			}
 		}
 
@@ -247,7 +247,7 @@ func mklnBuild(opts mklnOptions) (*scenemodel.Built, mklnReport, error) {
 	case "rotary":
 		mklnBuildRotary(subs, opts, rng)
 	default:
-		return nil, mklnReport{}, fmt.Errorf("gen mesh kiln: unsupported preset %q", opts.Preset)
+		return nil, mklnReport{}, fmt.Errorf("gen mesh kiln: unsupported style %q", opts.Preset)
 	}
 
 	// Ground cleanly on Y=0 and apply uniform scale.

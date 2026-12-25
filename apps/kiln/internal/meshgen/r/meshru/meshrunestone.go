@@ -83,7 +83,7 @@ func mrnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "runestone `preset`: nordic, waystone, shattered, celtic, obsidian, or shrine")
+	fs.StringVar(&preset, "style", defaults.Preset, "runestone `style`: nordic, waystone, shattered, celtic, obsidian, or shrine")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "include emissive carved rune channels, arcane core, and shrine flames")
 	fs.StringVar(&runeColor, "rune-color", defaults.RuneColor, "emissive rune `color`: cyan, gold, crimson, emerald, or violet")
@@ -103,7 +103,7 @@ func mrnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mrnsValidPreset(preset) {
-			return clikit.Usagef("-preset must be nordic, waystone, shattered, celtic, obsidian, or shrine, got %q", preset)
+			return clikit.Usagef("-style must be nordic, waystone, shattered, celtic, obsidian, or shrine, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -270,7 +270,7 @@ type mrnsBuilders struct {
 
 func mrnsBuild(opts mrnsOptions) (*scenemodel.Built, mrnsReport, error) {
 	if !mrnsValidPreset(opts.Preset) {
-		return nil, mrnsReport{}, fmt.Errorf("gen mesh runestone: invalid preset %q", opts.Preset)
+		return nil, mrnsReport{}, fmt.Errorf("gen mesh runestone: invalid style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mrnsReport{}, fmt.Errorf("gen mesh runestone: invalid scale %v", opts.Scale)

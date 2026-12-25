@@ -44,7 +44,7 @@ func mmsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "museum `preset`: pyramid, classical, spiral, victorian, or gallery")
+	fs.StringVar(&preset, "style", defaults.Preset, "museum `style`: pyramid, classical, spiral, victorian, or gallery")
 	fs.Float64Var(&length, "length", defaults.Length, "overall footprint `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall footprint `width` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall `height` along Y in meters (> 0)")
@@ -73,7 +73,7 @@ func mmsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "pyramid", "classical", "spiral", "victorian", "gallery":
 		default:
-			return clikit.Usagef("-preset must be pyramid, classical, spiral, victorian, or gallery, got %q", preset)
+			return clikit.Usagef("-style must be pyramid, classical, spiral, victorian, or gallery, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

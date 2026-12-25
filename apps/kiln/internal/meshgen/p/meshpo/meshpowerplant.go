@@ -42,7 +42,7 @@ func mpwpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "power plant `preset`: nuclear, thermal, geothermal, solar, or fusion")
+	fs.StringVar(&preset, "style", defaults.Preset, "power plant `style`: nuclear, thermal, geothermal, solar, or fusion")
 	fs.Float64Var(&length, "length", defaults.Length, "station footprint `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "station footprint `width` along Z in meters (> 0)")
 	fs.Float64Var(&towerHeight, "tower-height", defaults.TowerHeight, "primary tower or stack `height` in meters (> 0)")
@@ -50,11 +50,11 @@ func mpwpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&stacks, "stacks", defaults.Stacks, "number of exhaust `stacks`, fan cells offset, or switchyard pylons (1..4)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial lathe `segments` for towers, domes, and stacks (12..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for structural variation")
-	fs.StringVar(&concreteColor, "concrete-color", "", "concrete or brick base `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&steelColor, "steel-color", "", "industrial steel cladding and pipe `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&trimColor, "trim-color", "", "structural trim, louver, and mirror `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&warningColor, "warning-color", "", "aviation warning stripe and insulator `color` in #RRGGBB hex (default depends on preset)")
-	fs.StringVar(&glowColor, "glow-color", "", "emissive beacon, solar receiver, or plasma `color` in #RRGGBB hex (default depends on preset)")
+	fs.StringVar(&concreteColor, "concrete-color", "", "concrete or brick base `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&steelColor, "steel-color", "", "industrial steel cladding and pipe `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&trimColor, "trim-color", "", "structural trim, louver, and mirror `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&warningColor, "warning-color", "", "aviation warning stripe and insulator `color` in #RRGGBB hex (default depends on style)")
+	fs.StringVar(&glowColor, "glow-color", "", "emissive beacon, solar receiver, or plasma `color` in #RRGGBB hex (default depends on style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,7 +70,7 @@ func mpwpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "nuclear", "thermal", "geothermal", "solar", "fusion":
 		default:
-			return clikit.Usagef("-preset must be nuclear, thermal, geothermal, solar, or fusion, got %q", preset)
+			return clikit.Usagef("-style must be nuclear, thermal, geothermal, solar, or fusion, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

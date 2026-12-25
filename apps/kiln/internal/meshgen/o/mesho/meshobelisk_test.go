@@ -20,7 +20,7 @@ func TestMeshObeliskCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "obelisk",
-		"-preset", "egyptian",
+		"-style", "egyptian",
 		"-height", "7.5",
 		"-base-width", "1.3",
 		"-top-width", "0.75",
@@ -70,7 +70,7 @@ func TestMeshObeliskCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "obelisk",
-		"-preset", "pylon",
+		"-style", "pylon",
 		"-height", "8.0",
 		"-rune-bands", "3",
 		"-o", outPylon,
@@ -89,7 +89,7 @@ func TestMeshObeliskCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "obelisk"},
 		{"gen", "mesh", "obelisk", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "obelisk", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "obelisk", "-height", "0", "-o", outPath},
 		{"gen", "mesh", "obelisk", "-height", "-2", "-o", outPath},
 		{"gen", "mesh", "obelisk", "-base-width", "0", "-o", outPath},

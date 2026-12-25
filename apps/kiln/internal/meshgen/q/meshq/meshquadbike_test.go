@@ -19,7 +19,7 @@ func TestMeshQuadbikeCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "quadbike",
-		"-preset", "utility",
+		"-style", "utility",
 		"-length", "2.20",
 		"-width", "1.20",
 		"-height", "1.20",
@@ -70,7 +70,7 @@ func TestMeshQuadbikeCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "quadbike",
-		"-preset", "amphibious",
+		"-style", "amphibious",
 		"-racks=false",
 		"-o", outAmphib,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -91,7 +91,7 @@ func TestMeshQuadbikeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "quadbike"},
 		{"gen", "mesh", "quadbike", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "quadbike", "-preset", "snowmobile", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-style", "snowmobile", "-o", outPath},
 		{"gen", "mesh", "quadbike", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "quadbike", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "quadbike", "-height", "0", "-o", outPath},

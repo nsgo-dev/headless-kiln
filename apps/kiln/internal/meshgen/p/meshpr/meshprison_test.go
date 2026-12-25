@@ -20,7 +20,7 @@ func TestMeshPrisonCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "prison",
-		"-preset", "compound",
+		"-style", "compound",
 		"-length", "26",
 		"-width", "20",
 		"-height", "9.0",
@@ -71,7 +71,7 @@ func TestMeshPrisonCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "prison",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-cells", "5",
 		"-tiers", "2",
 		"-light-color", "#ff3b24",
@@ -91,7 +91,7 @@ func TestMeshPrisonCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "prison"},
 		{"gen", "mesh", "prison", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "prison", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "prison", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "prison", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "prison", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "prison", "-height", "0", "-o", outPath},

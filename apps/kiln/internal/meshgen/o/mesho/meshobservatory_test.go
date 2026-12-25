@@ -19,7 +19,7 @@ func TestMeshObservatoryCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "observatory",
-		"-preset", "modern",
+		"-style", "modern",
 		"-radius", "5.0",
 		"-base-height", "6.0",
 		"-dome-radius", "4.6",
@@ -70,7 +70,7 @@ func TestMeshObservatoryCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "observatory",
-		"-preset", "radio",
+		"-style", "radio",
 		"-dome-yaw", "-45",
 		"-telescope-pitch", "55",
 		"-o", outRadio,
@@ -89,7 +89,7 @@ func TestMeshObservatoryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "observatory"},
 		{"gen", "mesh", "observatory", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "observatory", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "observatory", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "observatory", "-radius", "0", "-o", outPath},
 		{"gen", "mesh", "observatory", "-base-height", "-1", "-o", outPath},
 		{"gen", "mesh", "observatory", "-dome-radius", "0", "-o", outPath},

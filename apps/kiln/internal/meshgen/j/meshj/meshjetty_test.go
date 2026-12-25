@@ -20,7 +20,7 @@ func TestMeshJettyCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "jetty",
-		"-preset", "breakwater",
+		"-style", "breakwater",
 		"-length", "20",
 		"-width", "4.0",
 		"-height", "2.4",
@@ -69,7 +69,7 @@ func TestMeshJettyCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "jetty",
-		"-preset", "tropical",
+		"-style", "tropical",
 		"-length", "16",
 		"-width", "3.2",
 		"-height", "1.8",
@@ -90,7 +90,7 @@ func TestMeshJettyCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "jetty"},
 		{"gen", "mesh", "jetty", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "jetty", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "jetty", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "jetty", "-length", "2", "-o", outPath},
 		{"gen", "mesh", "jetty", "-width", "0.5", "-o", outPath},
 		{"gen", "mesh", "jetty", "-height", "0.1", "-o", outPath},

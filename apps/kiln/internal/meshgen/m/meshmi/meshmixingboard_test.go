@@ -78,8 +78,8 @@ func TestMeshMixingBoardFlagsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsA := []string{"gen", "mesh", "mixingboard", "-preset", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-o", outA}
-	argsB := []string{"gen", "mesh", "mixingboard", "-preset", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-o", outB}
+	argsA := []string{"gen", "mesh", "mixingboard", "-style", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "mixingboard", "-style", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -172,7 +172,7 @@ func TestMeshMixingBoardCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "mixingboard",
-		"-preset", "broadcast",
+		"-style", "broadcast",
 		"-channels", "12",
 		"-finish", "broadcast",
 		"-scale", "1.1",
@@ -213,7 +213,7 @@ func TestMeshMixingBoardCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "mixingboard",
-		"-preset", "lighting",
+		"-style", "lighting",
 		"-lit=false",
 		"-stand=false",
 		"-o", outPlain,
@@ -233,7 +233,7 @@ func TestMeshMixingBoardCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "mixingboard"},
 		{"gen", "mesh", "mixingboard", "extra.glb", "-o", outPath},
 		{"gen", "mesh", "mixingboard", "-o", filepath.Join(dir, "out.obj")},
-		{"gen", "mesh", "mixingboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mixingboard", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "mixingboard", "-finish", "chrome", "-o", outPath},
 		{"gen", "mesh", "mixingboard", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "mixingboard", "-scale", "-1.5", "-o", outPath},

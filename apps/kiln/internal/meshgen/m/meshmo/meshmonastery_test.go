@@ -19,7 +19,7 @@ func TestMeshMonasteryCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "monastery",
-		"-preset", "abbey",
+		"-style", "abbey",
 		"-width", "20",
 		"-depth", "18",
 		"-wall-height", "5.0",
@@ -69,7 +69,7 @@ func TestMeshMonasteryCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "monastery",
-		"-preset", "zen",
+		"-style", "zen",
 		"-width", "16",
 		"-depth", "16",
 		"-o", outZen,
@@ -88,7 +88,7 @@ func TestMeshMonasteryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "monastery"},
 		{"gen", "mesh", "monastery", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "monastery", "-preset", "castle", "-o", outPath},
+		{"gen", "mesh", "monastery", "-style", "castle", "-o", outPath},
 		{"gen", "mesh", "monastery", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "monastery", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "monastery", "-wall-height", "0", "-o", outPath},

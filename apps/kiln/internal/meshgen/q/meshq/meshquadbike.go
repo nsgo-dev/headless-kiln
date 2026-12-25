@@ -45,7 +45,7 @@ func mqdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "quadbike `preset`: utility, sport, military, amphibious, or scifi, or ranch, motocross, or tactical for the 4x4 utility quad, motocross sport quad and tactical recon 4-wheeler, which take -lit, steer up to 30 degrees and keep their own proportions unless -width, -length or -height is set")
+	fs.StringVar(&preset, "style", defaults.Preset, "quadbike `style`: utility, sport, military, amphibious, or scifi, or ranch, motocross, or tactical for the 4x4 utility quad, motocross sport quad and tactical recon 4-wheeler, which take -lit, steer up to 30 degrees and keep their own proportions unless -width, -length or -height is set")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (> 0)")
@@ -54,11 +54,11 @@ func mqdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&steerAngle, "steer-angle", defaults.SteerAngle, "front wheel and handlebar steering `angle` in degrees (-35..35)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for wheels and tubes (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle tread variation")
-	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "bodywork paint `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "chassis and rack frame `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "rubber tire `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "saddle seat `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive light `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "bodywork paint `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "chassis and rack frame `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "rubber tire `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "saddle seat `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive light `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	atv.define(fs)
 
@@ -82,11 +82,11 @@ func mqdbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "utility", "sport", "military", "amphibious", "scifi":
 		default:
-			return clikit.Usagef("-preset must be utility, sport, military, amphibious, scifi, ranch, motocross, or tactical, got %q", preset)
+			return clikit.Usagef("-style must be utility, sport, military, amphibious, scifi, ranch, motocross, or tactical, got %q", preset)
 		}
 		for _, name := range matvqOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset ranch, motocross, or tactical only", name)
+				return clikit.Usagef("-%s applies to -style ranch, motocross, or tactical only", name)
 			}
 		}
 

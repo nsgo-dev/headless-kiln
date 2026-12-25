@@ -188,7 +188,7 @@ func TestMeshPagodaLanternCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "pagodalantern",
-		"-preset", "kasuga",
+		"-style", "kasuga",
 		"-scale", "1.5",
 		"-lit=true",
 		"-moss=true",
@@ -231,7 +231,7 @@ func TestMeshPagodaLanternCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "pagodalantern",
-		"-preset", "pagoda",
+		"-style", "pagoda",
 		"-tiers", "3",
 		"-o", outPagoda,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -251,7 +251,7 @@ func TestMeshPagodaLanternCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "pagodalantern"},
 		{"gen", "mesh", "pagodalantern", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "pagodalantern", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pagodalantern", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "pagodalantern", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "pagodalantern", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "pagodalantern", "-tiers", "0", "-o", outPath},

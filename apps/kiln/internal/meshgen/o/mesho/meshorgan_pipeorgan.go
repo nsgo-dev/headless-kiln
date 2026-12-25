@@ -75,7 +75,7 @@ type mporgResult struct {
 	mporgReport
 }
 
-// mporgPresets maps the -preset values of gen mesh organ that build the Gothic-Revival cathedral, gilded Baroque Werkprinzip and haunted-manor parlor pipe organs kiln gen mesh pipeorgan made, before it was merged into organ, to that builder's own style names.
+// mporgPresets maps the -style values of gen mesh organ that build the Gothic-Revival cathedral, gilded Baroque Werkprinzip and haunted-manor parlor pipe organs kiln gen mesh pipeorgan made, before it was merged into organ, to that builder's own style names.
 var mporgPresets = map[string]string{"gothic-revival": "cathedral", "gilded-baroque": "baroque", "manor": "manor"}
 
 // mporgArgs are the organ flags those presets read.
@@ -99,11 +99,11 @@ func mporgPick[T any](set map[string]bool, name string, flagValue, styleDefault 
 	return styleDefault
 }
 
-// mporgRun builds -preset gothic-revival, manor or gilded-baroque with that builder's own defaults for the flags left unset: the style's own size, pipes and manuals, -lit and -seed 1; -width, -depth and -height take 0.5 to 30 meters, -pipe-count 9 to 81 and -manuals 1 to 4 with them.
+// mporgRun builds -style gothic-revival, manor or gilded-baroque with that builder's own defaults for the flags left unset: the style's own size, pipes and manuals, -lit and -seed 1; -width, -depth and -height take 0.5 to 30 meters, -pipe-count 9 to 81 and -manuals 1 to 4 with them.
 func mporgRun(a *clikit.IO, set map[string]bool, v mporgArgs) error {
 	for _, name := range []string{"bench", "segments", "wood-color", "pipe-color", "gold-color", "key-color", "glow-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	style := mporgPresets[v.preset]
@@ -116,19 +116,19 @@ func mporgRun(a *clikit.IO, set map[string]bool, v mporgArgs) error {
 	seed := mporgPick(set, "seed", v.seed, mporgDefaultSeed)
 
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < mporgMinDim || width > mporgMaxDim {
-		return clikit.Usagef("-width must be finite and in [%v, %v] with -preset %s, got %v", mporgMinDim, mporgMaxDim, v.preset, width)
+		return clikit.Usagef("-width must be finite and in [%v, %v] with -style %s, got %v", mporgMinDim, mporgMaxDim, v.preset, width)
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mporgMinDim || depth > mporgMaxDim {
-		return clikit.Usagef("-depth must be finite and in [%v, %v] with -preset %s, got %v", mporgMinDim, mporgMaxDim, v.preset, depth)
+		return clikit.Usagef("-depth must be finite and in [%v, %v] with -style %s, got %v", mporgMinDim, mporgMaxDim, v.preset, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < mporgMinDim || height > mporgMaxDim {
-		return clikit.Usagef("-height must be finite and in [%v, %v] with -preset %s, got %v", mporgMinDim, mporgMaxDim, v.preset, height)
+		return clikit.Usagef("-height must be finite and in [%v, %v] with -style %s, got %v", mporgMinDim, mporgMaxDim, v.preset, height)
 	}
 	if pipes < mporgMinPipes || pipes > mporgMaxPipes {
-		return clikit.Usagef("-pipe-count must be in [%d, %d] with -preset %s, got %d", mporgMinPipes, mporgMaxPipes, v.preset, pipes)
+		return clikit.Usagef("-pipe-count must be in [%d, %d] with -style %s, got %d", mporgMinPipes, mporgMaxPipes, v.preset, pipes)
 	}
 	if manuals < mporgMinManuals || manuals > mporgMaxManuals {
-		return clikit.Usagef("-manuals must be in [%d, %d] with -preset %s, got %d", mporgMinManuals, mporgMaxManuals, v.preset, manuals)
+		return clikit.Usagef("-manuals must be in [%d, %d] with -style %s, got %d", mporgMinManuals, mporgMaxManuals, v.preset, manuals)
 	}
 
 	opts := mporgOptions{

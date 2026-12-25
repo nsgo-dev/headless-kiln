@@ -216,7 +216,7 @@ func TestMeshMetalDetectorCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "metaldetector",
-		"-preset", "arch",
+		"-style", "arch",
 		"-scale", "1.1",
 		"-alarm",
 		"-tray=true",
@@ -260,7 +260,7 @@ func TestMeshMetalDetectorCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "metaldetector",
-		"-preset", "bodyscanner",
+		"-style", "bodyscanner",
 		"-finish", "white",
 		"-tray=false",
 		"-o", outScan,
@@ -279,7 +279,7 @@ func TestMeshMetalDetectorCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "metaldetector"},
 		{"gen", "mesh", "metaldetector", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "metaldetector", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "metaldetector", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "metaldetector", "-finish", "gold", "-o", outPath},
 		{"gen", "mesh", "metaldetector", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "metaldetector", "-scale", "-1.5", "-o", outPath},

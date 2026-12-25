@@ -42,7 +42,7 @@ func mlchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "launchsite `preset`: orbital, silo, seaplatform, massdriver, or retro")
+	fs.StringVar(&preset, "style", defaults.Preset, "launchsite `style`: orbital, silo, seaplatform, massdriver, or retro")
 	fs.Float64Var(&padRadius, "pad-radius", defaults.PadRadius, "overall launchpad base `radius` in meters (> 0)")
 	fs.Float64Var(&towerHeight, "tower-height", defaults.TowerHeight, "umbilical tower, crane, or railgun ramp `height` in meters (> 0)")
 	fs.IntVar(&swingArms, "swing-arms", defaults.SwingArms, "number of umbilical swing arms, service platforms, or accelerator `coils` (0..12)")
@@ -70,7 +70,7 @@ func mlchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "orbital", "silo", "seaplatform", "massdriver", "retro":
 		default:
-			return clikit.Usagef("-preset must be orbital, silo, seaplatform, massdriver, or retro, got %q", preset)
+			return clikit.Usagef("-style must be orbital, silo, seaplatform, massdriver, or retro, got %q", preset)
 		}
 
 		if math.IsNaN(padRadius) || math.IsInf(padRadius, 0) || padRadius <= 0 {

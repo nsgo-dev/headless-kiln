@@ -19,7 +19,7 @@ func TestMeshMiningrigCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "miningrig",
-		"-preset", "bucketwheel",
+		"-style", "bucketwheel",
 		"-length", "30",
 		"-width", "10",
 		"-height", "15",
@@ -70,7 +70,7 @@ func TestMeshMiningrigCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "miningrig",
-		"-preset", "headframe",
+		"-style", "headframe",
 		"-o", outHeadframe,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh miningrig headframe exit %d, stderr=%s", code, stderr.String())
@@ -85,7 +85,7 @@ func TestMeshMiningrigCLIAllPresets(t *testing.T) {
 	for _, preset := range []string{"bucketwheel", "headframe", "drillrig", "scifi", "stampmill"} {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "miningrig", "-preset", preset, "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "miningrig", "-style", preset, "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("preset %s failed with exit %d: %s", preset, code, stderr.String())
 		}
 		var doc mmngResult
@@ -105,7 +105,7 @@ func TestMeshMiningrigCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "miningrig"},
 		{"gen", "mesh", "miningrig", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "miningrig", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "miningrig", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "miningrig", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "miningrig", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "miningrig", "-height", "0", "-o", outPath},

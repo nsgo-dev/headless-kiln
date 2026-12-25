@@ -76,7 +76,7 @@ func mptwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mptwDefaultPreset, "pottery wheel `preset`: studio, kickwheel, japanese, workshop, tabletop, or ancient")
+	fs.StringVar(&preset, "style", mptwDefaultPreset, "pottery wheel `style`: studio, kickwheel, japanese, workshop, tabletop, or ancient")
 	fs.Float64Var(&scale, "scale", mptwDefaultScale, "uniform model `scale` multiplier (> 0)")
 	fs.StringVar(&vessel, "vessel", mptwDefaultVessel, "wet clay `vessel` on the wheelhead: vase, bowl, amphora, teapot, or none")
 	fs.BoolVar(&stool, "stool", mptwDefaultStool, "include potter's stool and water bucket accessories")
@@ -97,7 +97,7 @@ func mptwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "studio", "kickwheel", "japanese", "workshop", "tabletop", "ancient":
 		default:
-			return clikit.Usagef("-preset must be studio, kickwheel, japanese, workshop, tabletop, or ancient, got %q", preset)
+			return clikit.Usagef("-style must be studio, kickwheel, japanese, workshop, tabletop, or ancient, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -233,7 +233,7 @@ func mptwBuild(opts mptwOptions) (*scenemodel.Built, mptwReport, error) {
 	case "ancient":
 		mptwBuildAncient(opts, rng, b)
 	default:
-		return nil, mptwReport{}, fmt.Errorf("gen mesh potterywheel: unsupported preset %q", opts.Preset)
+		return nil, mptwReport{}, fmt.Errorf("gen mesh potterywheel: unsupported style %q", opts.Preset)
 	}
 
 	// Ground cleanly on y=0 and apply uniform scale.

@@ -43,18 +43,18 @@ func mmchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "mech `preset`: assault, scout, loader, spider, or siege")
-	fs.Float64Var(&height, "height", defaults.Height, "overall mech `height` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "mech `style`: assault, scout, loader, spider, or siege")
+	fs.Float64Var(&height, "height", defaults.Height, "overall mech `height` in meters (0 uses style default)")
 	fs.Float64Var(&torsoWidth, "torso-width", defaults.TorsoWidth, "torso width scale `factor` (0.4..2.5)")
 	fs.Float64Var(&legLength, "leg-length", defaults.LegLength, "leg length scale `factor` (0.4..2.5)")
 	fs.Float64Var(&armLength, "arm-length", defaults.ArmLength, "arm and weapon-mount length scale `factor` (0.4..2.5)")
 	fs.Float64Var(&torsoYaw, "torso-yaw", defaults.TorsoYaw, "upper torso or turret yaw `degrees` around +Y")
 	fs.Float64Var(&weaponScale, "weapon-scale", defaults.WeaponScale, "weapon size scale `factor` (0.3..2.5)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for cylindrical joints, barrels, and domes (8..48)")
-	fs.StringVar(&armorColor, "armor-color", defaults.ArmorColor, "painted armored hull `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "dark gunmetal frame and barrel `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&visorColor, "visor-color", defaults.VisorColor, "cockpit canopy and sensor optic `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "hazard and insignia trim `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&armorColor, "armor-color", defaults.ArmorColor, "painted armored hull `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "dark gunmetal frame and barrel `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&visorColor, "visor-color", defaults.VisorColor, "cockpit canopy and sensor optic `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "hazard and insignia trim `color` in #RRGGBB hex (empty uses style default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle mechanical variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -71,7 +71,7 @@ func mmchDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "assault", "scout", "loader", "spider", "siege":
 		default:
-			return clikit.Usagef("-preset must be assault, scout, loader, spider, or siege, got %q", preset)
+			return clikit.Usagef("-style must be assault, scout, loader, spider, or siege, got %q", preset)
 		}
 
 		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {

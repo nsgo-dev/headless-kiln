@@ -81,12 +81,12 @@ func moptTblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", moptDefaultPreset, "table `preset`: modern, vintage, dental, cyber, field, or abandoned")
+	fs.StringVar(&preset, "style", moptDefaultPreset, "table `style`: modern, vintage, dental, cyber, field, or abandoned")
 	fs.Float64Var(&scale, "scale", moptDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lamp, "lamp", moptDefaultLamp, "include articulated overhead surgical shadowless lamp")
 	fs.BoolVar(&tray, "tray", moptDefaultTray, "include wheeled stainless-steel Mayo surgical instrument stand")
 	fs.BoolVar(&lit, "lit", moptDefaultLit, "enable emissive overhead surgical lamp pods and displays")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: steel, clinical, vintage, rusted, or cyber (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: steel, clinical, vintage, rusted, or cyber (empty uses style default)")
 	fs.Int64Var(&seed, "seed", moptDefaultSeed, "deterministic PRNG `seed` for instrument and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -103,7 +103,7 @@ func moptTblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "modern", "vintage", "dental", "cyber", "field", "abandoned":
 		default:
-			return clikit.Usagef("-preset must be modern, vintage, dental, cyber, field, or abandoned, got %q", preset)
+			return clikit.Usagef("-style must be modern, vintage, dental, cyber, field, or abandoned, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1189,7 +1189,7 @@ func moptBuild(opts moptOptions) (*scenemodel.Built, moptTblResult, error) {
 	case "abandoned":
 		b.buildAbandoned(opts)
 	default:
-		return nil, moptTblResult{}, fmt.Errorf("gen mesh operatingtable: unsupported preset %q", opts.preset)
+		return nil, moptTblResult{}, fmt.Errorf("gen mesh operatingtable: unsupported style %q", opts.preset)
 	}
 
 	// Apply uniform scale and ground strictly on y = 0.

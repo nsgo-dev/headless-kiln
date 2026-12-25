@@ -43,7 +43,7 @@ func moblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "obelisk `preset`: egyptian, runic, scifi, ruined, or pylon")
+	fs.StringVar(&preset, "style", defaults.Preset, "obelisk `style`: egyptian, runic, scifi, ruined, or pylon")
 	fs.Float64Var(&height, "height", defaults.Height, "overall monument `height` in meters (> 0)")
 	fs.Float64Var(&baseWidth, "base-width", defaults.BaseWidth, "shaft base `width` in meters (> 0)")
 	fs.Float64Var(&topWidth, "top-width", defaults.TopWidth, "shaft top `width` in meters (> 0 and <= base-width)")
@@ -52,10 +52,10 @@ func moblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&runeBands, "rune-bands", defaults.RuneBands, "number of carved rune or relief `bands` along the shaft (0..16)")
 	fs.Float64Var(&damage, "damage", defaults.Damage, "weathering and fracture `damage` factor (0..1)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for weathering, rubble, and glyph variation")
-	fs.StringVar(&stoneColor, "stone-color", "", "main shaft stone/obsidian `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&capColor, "cap-color", "", "pyramidion/metal trim `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&glowColor, "glow-color", "", "emissive rune/energy conduit `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&pedestalColor, "pedestal-color", "", "stepped pedestal/altar base `color` in #RRGGBB hex (default: preset palette)")
+	fs.StringVar(&stoneColor, "stone-color", "", "main shaft stone/obsidian `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&capColor, "cap-color", "", "pyramidion/metal trim `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&glowColor, "glow-color", "", "emissive rune/energy conduit `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&pedestalColor, "pedestal-color", "", "stepped pedestal/altar base `color` in #RRGGBB hex (default: style palette)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -71,7 +71,7 @@ func moblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "egyptian", "runic", "scifi", "ruined", "pylon":
 		default:
-			return clikit.Usagef("-preset must be egyptian, runic, scifi, ruined, or pylon, got %q", preset)
+			return clikit.Usagef("-style must be egyptian, runic, scifi, ruined, or pylon, got %q", preset)
 		}
 
 		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {

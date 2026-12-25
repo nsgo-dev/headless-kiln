@@ -85,7 +85,7 @@ func mrvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mrvlDefaultPreset, "revolver `preset`: western, snubnose, magnum, topbreak, tactical, or holster")
+	fs.StringVar(&preset, "style", mrvlDefaultPreset, "revolver `style`: western, snubnose, magnum, topbreak, tactical, or holster")
 	fs.Float64Var(&scale, "scale", mrvlDefaultScale, "uniform mesh `scale` multiplier (> 0)")
 	fs.Float64Var(&barrelLen, "barrel-len", mrvlDefaultBarrelLen, "barrel length `multiplier` (0.5..2.0)")
 	fs.IntVar(&chambers, "chambers", mrvlDefaultChambers, "cylinder `chambers` count: 5, 6, or 8")
@@ -107,7 +107,7 @@ func mrvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "western", "snubnose", "magnum", "topbreak", "tactical", "holster":
 		default:
-			return clikit.Usagef("-preset must be western, snubnose, magnum, topbreak, tactical, or holster, got %q", preset)
+			return clikit.Usagef("-style must be western, snubnose, magnum, topbreak, tactical, or holster, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))

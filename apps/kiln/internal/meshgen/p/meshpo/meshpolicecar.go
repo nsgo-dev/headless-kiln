@@ -45,21 +45,21 @@ func mpcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "vehicle `preset`: cruiser, suv, swat, pursuit, or spinner")
-	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 uses preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (0 uses preset default)")
-	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "wheel or hover-pod `radius` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "vehicle `style`: cruiser, suv, swat, pursuit, or spinner")
+	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 uses style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (0 uses style default)")
+	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "wheel or hover-pod `radius` in meters (0 uses style default)")
 	fs.BoolVar(&pushBar, "push-bar", defaults.PushBar, "add front steel push-bumper ram bar")
 	fs.IntVar(&antennas, "antennas", defaults.Antennas, "number of trunk/roof whip `antennas` (0..6)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for wheels, pods, and lights (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle hardware variation")
-	fs.StringVar(&primaryColor, "primary-color", defaults.PrimaryColor, "primary body paint `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&secondaryColor, "secondary-color", defaults.SecondaryColor, "contrasting door/roof panel `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "steel push-bar, rim, and hardware `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "rubber tire and pad `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&redLightColor, "red-light-color", defaults.RedLightColor, "emissive red emergency light `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&blueLightColor, "blue-light-color", defaults.BlueLightColor, "emissive blue emergency light `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&primaryColor, "primary-color", defaults.PrimaryColor, "primary body paint `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&secondaryColor, "secondary-color", defaults.SecondaryColor, "contrasting door/roof panel `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "steel push-bar, rim, and hardware `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "rubber tire and pad `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&redLightColor, "red-light-color", defaults.RedLightColor, "emissive red emergency light `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&blueLightColor, "blue-light-color", defaults.BlueLightColor, "emissive blue emergency light `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -75,7 +75,7 @@ func mpcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "cruiser", "suv", "swat", "pursuit", "spinner":
 		default:
-			return clikit.Usagef("-preset must be cruiser, suv, swat, pursuit, or spinner, got %q", preset)
+			return clikit.Usagef("-style must be cruiser, suv, swat, pursuit, or spinner, got %q", preset)
 		}
 
 		for _, dim := range []struct {

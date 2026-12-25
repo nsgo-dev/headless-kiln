@@ -58,7 +58,7 @@ type morgpResult struct {
 	morgpReport
 }
 
-// morgpPresets maps the -preset values of gen mesh organ that build the grand cathedral, haunted Gothic mansion and steampunk steam-calliope organs kiln gen mesh organpipe made, before it was merged into organ, to that builder's own style names.
+// morgpPresets maps the -style values of gen mesh organ that build the grand cathedral, haunted Gothic mansion and steampunk steam-calliope organs kiln gen mesh organpipe made, before it was merged into organ, to that builder's own style names.
 var morgpPresets = map[string]string{"grand-cathedral": "cathedral", "gothic": "gothic", "calliope": "calliope"}
 
 // morgpArgs are the organ flags those presets read.
@@ -74,11 +74,11 @@ type morgpArgs struct {
 	asJSON bool
 }
 
-// morgpRun builds -preset grand-cathedral, gothic or calliope with that builder's own defaults for the flags left unset: the style's own size, -bench, -lit and -seed 1; -width takes 0 or 1.5 to 12 meters, -depth 0 or 0.8 to 6 and -height 0 or 2.2 to 14 with them.
+// morgpRun builds -style grand-cathedral, gothic or calliope with that builder's own defaults for the flags left unset: the style's own size, -bench, -lit and -seed 1; -width takes 0 or 1.5 to 12 meters, -depth 0 or 0.8 to 6 and -height 0 or 2.2 to 14 with them.
 func morgpRun(a *clikit.IO, set map[string]bool, v morgpArgs) error {
 	for _, name := range []string{"pipe-count", "manuals", "segments", "wood-color", "pipe-color", "gold-color", "key-color", "glow-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	styleNorm := morgpPresets[v.preset]
@@ -90,13 +90,13 @@ func morgpRun(a *clikit.IO, set map[string]bool, v morgpArgs) error {
 	seed := mporgPick(set, "seed", v.seed, morgpDefaultSeed)
 
 	if math.IsNaN(width) || math.IsInf(width, 0) || (width != 0 && (width < morgpMinWidth || width > morgpMaxWidth)) {
-		return clikit.Usagef("-width must be 0 or in [%v, %v] with -preset %s, got %v", morgpMinWidth, morgpMaxWidth, v.preset, width)
+		return clikit.Usagef("-width must be 0 or in [%v, %v] with -style %s, got %v", morgpMinWidth, morgpMaxWidth, v.preset, width)
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || (depth != 0 && (depth < morgpMinDepth || depth > morgpMaxDepth)) {
-		return clikit.Usagef("-depth must be 0 or in [%v, %v] with -preset %s, got %v", morgpMinDepth, morgpMaxDepth, v.preset, depth)
+		return clikit.Usagef("-depth must be 0 or in [%v, %v] with -style %s, got %v", morgpMinDepth, morgpMaxDepth, v.preset, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || (height != 0 && (height < morgpMinHeight || height > morgpMaxHeight)) {
-		return clikit.Usagef("-height must be 0 or in [%v, %v] with -preset %s, got %v", morgpMinHeight, morgpMaxHeight, v.preset, height)
+		return clikit.Usagef("-height must be 0 or in [%v, %v] with -style %s, got %v", morgpMinHeight, morgpMaxHeight, v.preset, height)
 	}
 
 	opts := morgpOptions{

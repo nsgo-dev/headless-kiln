@@ -169,7 +169,7 @@ func TestMeshJetpackCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "jetpack",
-		"-preset", "bounty",
+		"-style", "bounty",
 		"-finish", "bounty",
 		"-scale", "1.1",
 		"-wings=true",
@@ -212,7 +212,7 @@ func TestMeshJetpackCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "jetpack",
-		"-preset", "steampunk",
+		"-style", "steampunk",
 		"-o", outSteam,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh jetpack steampunk exit %d, stderr=%s", code, stderr.String())
@@ -229,7 +229,7 @@ func TestMeshJetpackCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "jetpack"},
 		{"gen", "mesh", "jetpack", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "jetpack", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "jetpack", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "jetpack", "-finish", "wood", "-o", outPath},
 		{"gen", "mesh", "jetpack", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "jetpack", "-scale", "-1.5", "-o", outPath},

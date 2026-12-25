@@ -189,7 +189,7 @@ func TestMeshLootBoxCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "lootbox",
-		"-preset", "cyber",
+		"-style", "cyber",
 		"-rarity", "mythic",
 		"-scale", "1.2",
 		"-open", "1",
@@ -229,7 +229,7 @@ func TestMeshLootBoxCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "lootbox",
-		"-preset", "open",
+		"-style", "open",
 		"-rarity", "epic",
 		"-o", outOpen,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -247,7 +247,7 @@ func TestMeshLootBoxCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "lootbox"},
 		{"gen", "mesh", "lootbox", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "lootbox", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "lootbox", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "lootbox", "-rarity", "ultra", "-o", outPath},
 		{"gen", "mesh", "lootbox", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "lootbox", "-scale", "-1.5", "-o", outPath},

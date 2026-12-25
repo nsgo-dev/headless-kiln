@@ -22,7 +22,7 @@ func TestMeshLiftAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "lift",
-				"-preset", preset,
+				"-style", preset,
 				"-lift", "0.5",
 				"-rails=true",
 				"-scale", "1.0",
@@ -157,7 +157,7 @@ func TestMeshLiftElevationRailsScaleAndColors(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "lift",
-			"-preset", "palletjack",
+			"-style", "palletjack",
 			"-color", col,
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -178,7 +178,7 @@ func TestMeshLiftDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "lift",
-			"-preset", "enginehoist",
+			"-style", "enginehoist",
 			"-lift", "0.65",
 			"-rails=true",
 			"-color", "red",
@@ -210,7 +210,7 @@ func TestMeshLiftCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "lift"},
 		{"gen", "mesh", "lift", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "lift", "-preset", "forklift", "-o", outPath},
+		{"gen", "mesh", "lift", "-style", "forklift", "-o", outPath},
 		{"gen", "mesh", "lift", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "lift", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "lift", "-lift", "-0.1", "-o", outPath},

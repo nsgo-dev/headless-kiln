@@ -20,7 +20,7 @@ func TestMeshPostofficeCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "postoffice",
-		"-preset", "classical",
+		"-style", "classical",
 		"-width", "15.5",
 		"-depth", "10.5",
 		"-height", "8.5",
@@ -73,7 +73,7 @@ func TestMeshPostofficeCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "postoffice",
-		"-preset", "british",
+		"-style", "british",
 		"-mailboxes", "1",
 		"-flagpole=false",
 		"-o", outBritish,
@@ -92,7 +92,7 @@ func TestMeshPostofficeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "postoffice"},
 		{"gen", "mesh", "postoffice", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "postoffice", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "postoffice", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "postoffice", "-depth", "-2", "-o", outPath},
 		{"gen", "mesh", "postoffice", "-height", "-3", "-o", outPath},

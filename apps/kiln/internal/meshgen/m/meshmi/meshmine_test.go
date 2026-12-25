@@ -181,7 +181,7 @@ func TestMeshMineCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "mine",
-		"-preset", "naval",
+		"-style", "naval",
 		"-finish", "rusted",
 		"-scale", "1.5",
 		"-horns", "14",
@@ -222,7 +222,7 @@ func TestMeshMineCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "mine",
-		"-preset", "space",
+		"-style", "space",
 		"-horns", "8",
 		"-armed=false",
 		"-o", outSpace,
@@ -241,7 +241,7 @@ func TestMeshMineCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "mine"},
 		{"gen", "mesh", "mine", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "mine", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mine", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "mine", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "mine", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "mine", "-horns", "5", "-o", outPath},

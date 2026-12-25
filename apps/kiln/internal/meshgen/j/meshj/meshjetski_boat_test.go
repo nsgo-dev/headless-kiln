@@ -34,7 +34,7 @@ func TestMeshJetskiPresetAllStylesAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "jetski",
-				"-preset", tc.preset,
+				"-style", tc.preset,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -210,7 +210,7 @@ func TestMeshJetskiPresetSteerLitCustomDimsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "jetski",
-			"-preset", "wave-runner",
+			"-style", "wave-runner",
 			"-seed", item.seed,
 			"-steer-angle", item.steer,
 			"-o", item.path,
@@ -253,19 +253,19 @@ func TestMeshJetskiPresetUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "jetski", "-preset", "sport"},
-		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "extra"},
-		{"gen", "mesh", "jetski", "-o", out, "-preset", "unknown"},
-		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-width", "0.2"},
-		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-width", "5.0"},
-		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-length", "1.0"},
-		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-length", "9.0"},
-		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-height", "0.2"},
-		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-height", "4.0"},
-		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-steer-angle", "-26"},
-		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-steer-angle", "26"},
-		{"gen", "mesh", "jetski", "-preset", "sport", "-o", out, "-sponsons"},
-		{"gen", "mesh", "jetski", "-preset", "racing", "-o", out, "-lit=false"},
+		{"gen", "mesh", "jetski", "-style", "sport"},
+		{"gen", "mesh", "jetski", "-style", "sport", "-o", out, "extra"},
+		{"gen", "mesh", "jetski", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "jetski", "-style", "sport", "-o", out, "-width", "0.2"},
+		{"gen", "mesh", "jetski", "-style", "sport", "-o", out, "-width", "5.0"},
+		{"gen", "mesh", "jetski", "-style", "sport", "-o", out, "-length", "1.0"},
+		{"gen", "mesh", "jetski", "-style", "sport", "-o", out, "-length", "9.0"},
+		{"gen", "mesh", "jetski", "-style", "sport", "-o", out, "-height", "0.2"},
+		{"gen", "mesh", "jetski", "-style", "sport", "-o", out, "-height", "4.0"},
+		{"gen", "mesh", "jetski", "-style", "sport", "-o", out, "-steer-angle", "-26"},
+		{"gen", "mesh", "jetski", "-style", "sport", "-o", out, "-steer-angle", "26"},
+		{"gen", "mesh", "jetski", "-style", "sport", "-o", out, "-sponsons"},
+		{"gen", "mesh", "jetski", "-style", "racing", "-o", out, "-lit=false"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

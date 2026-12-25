@@ -43,7 +43,7 @@ func mobsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "observatory `preset`: modern, victorian, radio, arcane, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "observatory `style`: modern, victorian, radio, arcane, or scifi")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "base building `radius` in meters (> 0)")
 	fs.Float64Var(&baseHeight, "base-height", defaults.BaseHeight, "base drum or tower `height` in meters (> 0)")
 	fs.Float64Var(&domeRadius, "dome-radius", defaults.DomeRadius, "dome, radio dish, or armillary `radius` in meters (> 0)")
@@ -72,7 +72,7 @@ func mobsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "modern", "victorian", "radio", "arcane", "scifi":
 		default:
-			return clikit.Usagef("-preset must be modern, victorian, radio, arcane, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be modern, victorian, radio, arcane, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius <= 0 {

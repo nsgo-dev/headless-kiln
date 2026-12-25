@@ -43,7 +43,7 @@ func mpirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "pier `preset`: fishing, boardwalk, wharf, boathouse, or stone")
+	fs.StringVar(&preset, "style", defaults.Preset, "pier `style`: fishing, boardwalk, wharf, boathouse, or stone")
 	fs.Float64Var(&length, "length", defaults.Length, "overall pier `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "pier deck `width` in meters (> 0)")
 	fs.Float64Var(&deckHeight, "deck-height", defaults.DeckHeight, "deck surface `height` above waterline Y=0 in meters (> 0)")
@@ -52,11 +52,11 @@ func mpirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&lanternCount, "lantern-count", defaults.LanternCount, "number of lanterns, streetlamps, or marker lamps (0..16)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for pilings, bollards, lamps, and beacons (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for plank, piling, and masonry variation")
-	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "primary deck, timber, concrete, or stone `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&pilingColor, "piling-color", defaults.PilingColor, "wet lower pilings, braces, or base foundation `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "iron bollards, cleats, railings, and steel hardware `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&ropeColor, "rope-color", defaults.RopeColor, "mooring rope, trim, hazard striping, or roof accent `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive lantern, globe, or beacon `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "primary deck, timber, concrete, or stone `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&pilingColor, "piling-color", defaults.PilingColor, "wet lower pilings, braces, or base foundation `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "iron bollards, cleats, railings, and steel hardware `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&ropeColor, "rope-color", defaults.RopeColor, "mooring rope, trim, hazard striping, or roof accent `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emissive lantern, globe, or beacon `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mpirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "fishing", "boardwalk", "wharf", "boathouse", "stone":
 		default:
-			return clikit.Usagef("-preset must be fishing, boardwalk, wharf, boathouse, or stone, got %q", preset)
+			return clikit.Usagef("-style must be fishing, boardwalk, wharf, boathouse, or stone, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

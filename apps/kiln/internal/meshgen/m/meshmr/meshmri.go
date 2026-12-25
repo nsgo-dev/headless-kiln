@@ -84,12 +84,12 @@ func mmriDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mmriDefaultPreset, "scanner `preset`: mri, ct, open, carm, scifi, or abandoned")
+	fs.StringVar(&preset, "style", mmriDefaultPreset, "scanner `style`: mri, ct, open, carm, scifi, or abandoned")
 	fs.Float64Var(&scale, "scale", mmriDefaultScale, "uniform model `scale` multiplier (> 0)")
 	fs.Float64Var(&tablePos, "table-pos", mmriDefaultTablePos, "patient table slide extension into bore (0.0..1.0)")
 	fs.BoolVar(&lit, "lit", mmriDefaultLit, "include emissive bore LED ring and console screens")
 	fs.BoolVar(&console, "console", mmriDefaultConsole, "include adjacent technician diagnostic monitor cart")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: clinical, blue, gray, weathered, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: clinical, blue, gray, weathered, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mmriDefaultSeed, "deterministic PRNG `seed` for subtle detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -106,7 +106,7 @@ func mmriDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "mri", "ct", "open", "carm", "scifi", "abandoned":
 		default:
-			return clikit.Usagef("-preset must be mri, ct, open, carm, scifi, or abandoned, got %q", preset)
+			return clikit.Usagef("-style must be mri, ct, open, carm, scifi, or abandoned, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -267,7 +267,7 @@ func mmriBuild(opts mmriOptions) (*scenemodel.Built, mmriReport, error) {
 	switch preset {
 	case "mri", "ct", "open", "carm", "scifi", "abandoned":
 	default:
-		return nil, mmriReport{}, fmt.Errorf("gen mesh mri: invalid preset %q", opts.Preset)
+		return nil, mmriReport{}, fmt.Errorf("gen mesh mri: invalid style %q", opts.Preset)
 	}
 
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {

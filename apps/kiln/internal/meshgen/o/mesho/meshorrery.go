@@ -84,12 +84,12 @@ func morrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", morrDefaultPreset, "orrery `preset`: clockwork, armillary, holo, arcane, desk, or grand")
+	fs.StringVar(&preset, "style", morrDefaultPreset, "orrery `style`: clockwork, armillary, holo, arcane, desk, or grand")
 	fs.Float64Var(&scale, "scale", morrDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&planets, "planets", morrDefaultPlanets, "number of orbiting `planets` (3..8)")
 	fs.IntVar(&rings, "rings", morrDefaultRings, "number of concentric celestial `rings` (2..5)")
 	fs.BoolVar(&glow, "lit", morrDefaultGlow, "enable emissive sun, astral crystal, or hologram core glow")
-	fs.StringVar(&finish, "finish", "", "surface material `finish`: brass, bronze, gold, holo, or arcane (default: preset-matched)")
+	fs.StringVar(&finish, "finish", "", "surface material `finish`: brass, bronze, gold, holo, or arcane (default: style-matched)")
 	fs.Int64Var(&seed, "seed", morrDefaultSeed, "deterministic PRNG `seed` for orbital phases and inclinations")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -106,7 +106,7 @@ func morrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "clockwork", "armillary", "holo", "arcane", "desk", "grand":
 		default:
-			return clikit.Usagef("-preset must be clockwork, armillary, holo, arcane, desk, or grand, got %q", preset)
+			return clikit.Usagef("-style must be clockwork, armillary, holo, arcane, desk, or grand, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -208,7 +208,7 @@ func morrBuild(opts morrOptions) (*scenemodel.Built, morrReport, error) {
 	case "grand":
 		morrBuildGrand(&s, opts, rng)
 	default:
-		return nil, morrReport{}, fmt.Errorf("gen mesh orrery: unknown preset %q", opts.Preset)
+		return nil, morrReport{}, fmt.Errorf("gen mesh orrery: unknown style %q", opts.Preset)
 	}
 
 	builders := []*morrBuilder{&s.metal, &s.base, &s.core, &s.planets, &s.zodiac, &s.steel}

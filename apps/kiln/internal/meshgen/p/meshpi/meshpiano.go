@@ -44,16 +44,16 @@ func mpnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "piano `preset`: grand, upright, harpsichord, electric, or synth")
-	fs.Float64Var(&length, "length", defaults.Length, "front-to-back case `length` in meters (0 uses preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "left-to-right case `width` in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "closed case `height` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "piano `style`: grand, upright, harpsichord, electric, or synth")
+	fs.Float64Var(&length, "length", defaults.Length, "front-to-back case `length` in meters (0 uses style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "left-to-right case `width` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "closed case `height` in meters (0 uses style default)")
 	fs.Float64Var(&lidAngle, "lid-angle", defaults.LidAngle, "propped lid opening `angle` in degrees (0..75)")
 	fs.BoolVar(&bench, "bench", defaults.Bench, "include matching tufted bench or wooden swivel stool")
-	fs.IntVar(&octaves, "octaves", defaults.Octaves, "keyboard `octaves` (2..8, 0 uses preset default)")
+	fs.IntVar(&octaves, "octaves", defaults.Octaves, "keyboard `octaves` (2..8, 0 uses style default)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "curve and lathe `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle hardware variation")
-	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "piano case `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "piano case `color` in #RRGGBB hex (empty uses style default)")
 	fs.StringVar(&whiteKeyColor, "white-key-color", defaults.WhiteKeyColor, "ivory white key `color` in #RRGGBB hex")
 	fs.StringVar(&blackKeyColor, "black-key-color", defaults.BlackKeyColor, "ebony black key `color` in #RRGGBB hex")
 	fs.StringVar(&brassColor, "brass-color", defaults.BrassColor, "brass harp, pedal, hinge, or chrome hardware `color` in #RRGGBB hex")
@@ -73,7 +73,7 @@ func mpnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "grand", "upright", "harpsichord", "electric", "synth":
 		default:
-			return clikit.Usagef("-preset must be grand, upright, harpsichord, electric, or synth, got %q", preset)
+			return clikit.Usagef("-style must be grand, upright, harpsichord, electric, or synth, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {

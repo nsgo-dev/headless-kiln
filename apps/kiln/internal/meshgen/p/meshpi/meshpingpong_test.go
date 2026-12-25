@@ -76,7 +76,7 @@ func TestMeshPingPongAllPresets(t *testing.T) {
 		})
 	}
 
-	// Cross-preset geometric sanity checks.
+	// Cross-style geometric sanity checks.
 	if reports["mini"].BoundsMax[0] >= reports["tournament"].BoundsMax[0] {
 		t.Fatalf("expected mini table to be smaller than tournament: mini=%v tournament=%v", reports["mini"].BoundsMax, reports["tournament"].BoundsMax)
 	}
@@ -169,7 +169,7 @@ func TestMeshPingPongCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "pingpong",
-		"-preset", "arena",
+		"-style", "arena",
 		"-scale", "1.0",
 		"-paddles", "4",
 		"-balls", "8",
@@ -210,7 +210,7 @@ func TestMeshPingPongCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "pingpong",
-		"-preset", "outdoor",
+		"-style", "outdoor",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh pingpong outdoor exit %d, stderr=%s", code, stderr.String())
@@ -227,7 +227,7 @@ func TestMeshPingPongCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "pingpong"},
 		{"gen", "mesh", "pingpong", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "pingpong", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pingpong", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "pingpong", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "pingpong", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "pingpong", "-paddles", "-1", "-o", outPath},

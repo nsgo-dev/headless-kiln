@@ -20,7 +20,7 @@ func TestMeshRollercoasterCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "rollercoaster",
-		"-preset", "loop",
+		"-style", "loop",
 		"-length", "40",
 		"-height", "16",
 		"-loop-radius", "7",
@@ -71,7 +71,7 @@ func TestMeshRollercoasterCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "rollercoaster",
-		"-preset", "wooden",
+		"-style", "wooden",
 		"-cars", "3",
 		"-o", outWooden,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshRollercoasterCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "rollercoaster"},
 		{"gen", "mesh", "rollercoaster", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "rollercoaster", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "rollercoaster", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "rollercoaster", "-height", "-1", "-o", outPath},
 		{"gen", "mesh", "rollercoaster", "-loop-radius", "0", "-o", outPath},

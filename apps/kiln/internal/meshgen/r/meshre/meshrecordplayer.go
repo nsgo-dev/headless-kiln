@@ -82,12 +82,12 @@ func mrcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mrcpDefaultPreset, "record player `preset`: hifi, console, suitcase, dj, audiophile, or crate")
+	fs.StringVar(&preset, "style", mrcpDefaultPreset, "record player `style`: hifi, console, suitcase, dj, audiophile, or crate")
 	fs.Float64Var(&scale, "scale", mrcpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&cover, "cover", mrcpDefaultCover, "include hinged clear tinted acrylic dust cover (or suitcase speaker lid)")
 	fs.Float64Var(&coverOpen, "cover-open", 0, "dust cover opening `fraction` in [0, 1]: 1 props the hinged cover open at 45 degrees")
 	fs.IntVar(&records, "records", mrcpDefaultRecords, "number of upright vinyl LP sleeves in console or crate (0..12)")
-	fs.StringVar(&finish, "finish", "", "body and cabinet `finish`: walnut, black, silver, teal, or red (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "body and cabinet `finish`: walnut, black, silver, teal, or red (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mrcpDefaultSeed, "deterministic PRNG `seed` for vinyl sleeve order, colors, and subtle variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -104,7 +104,7 @@ func mrcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "hifi", "console", "suitcase", "dj", "audiophile", "crate":
 		default:
-			return clikit.Usagef("-preset must be hifi, console, suitcase, dj, audiophile, or crate, got %q", preset)
+			return clikit.Usagef("-style must be hifi, console, suitcase, dj, audiophile, or crate, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -262,7 +262,7 @@ func mrcpBuild(opts mrcpOptions) (*scenemodel.Built, mrcpReport, error) {
 	switch preset {
 	case "hifi", "console", "suitcase", "dj", "audiophile", "crate":
 	default:
-		return nil, mrcpReport{}, fmt.Errorf("gen mesh recordplayer: unknown preset %q", preset)
+		return nil, mrcpReport{}, fmt.Errorf("gen mesh recordplayer: unknown style %q", preset)
 	}
 	scale := opts.scale
 	if scale == 0 {

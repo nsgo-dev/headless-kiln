@@ -77,11 +77,11 @@ func mjtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mjtpDefaultPreset, "jetpack `preset`: scifi, retro, bounty, winged, steampunk, or rack")
+	fs.StringVar(&preset, "style", mjtpDefaultPreset, "jetpack `style`: scifi, retro, bounty, winged, steampunk, or rack")
 	fs.Float64Var(&scale, "scale", mjtpDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&wings, "wings", mjtpDefaultWings, "include deployable stabilizer wings")
 	fs.BoolVar(&glow, "lit", mjtpDefaultGlow, "include emissive thruster core and status strips")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: chrome, tactical, bounty, brass, or arctic (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: chrome, tactical, bounty, brass, or arctic (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mjtpDefaultSeed, "deterministic PRNG `seed` for surface detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,7 +98,7 @@ func mjtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "scifi", "retro", "bounty", "winged", "steampunk", "rack":
 		default:
-			return clikit.Usagef("-preset must be scifi, retro, bounty, winged, steampunk, or rack, got %q", preset)
+			return clikit.Usagef("-style must be scifi, retro, bounty, winged, steampunk, or rack, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -304,7 +304,7 @@ func mjtpBuild(opts mjtpOptions) (*scenemodel.Built, mjtpReport, error) {
 	case "rack":
 		mjtpBuildRack(ms, rng, opts.glow, opts.wings)
 	default:
-		return nil, mjtpReport{}, fmt.Errorf("gen mesh jetpack: unsupported preset %q", opts.preset)
+		return nil, mjtpReport{}, fmt.Errorf("gen mesh jetpack: unsupported style %q", opts.preset)
 	}
 
 	// Ground cleanly on Y = 0 and apply uniform scale.

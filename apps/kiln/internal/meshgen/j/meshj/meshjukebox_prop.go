@@ -98,7 +98,7 @@ func mjkxpValidMaterial(m string) bool {
 	}
 }
 
-// mjkxpPresets maps the -preset values of gen mesh jukebox that build the 1950s arched bubble-tube, 1970s diner vinyl and cyberpunk holographic wall-mount jukeboxes kiln gen mesh jukeboxprop made, before it was merged into jukebox, to that builder's own style names.
+// mjkxpPresets maps the -style values of gen mesh jukebox that build the 1950s arched bubble-tube, 1970s diner vinyl and cyberpunk holographic wall-mount jukeboxes kiln gen mesh jukeboxprop made, before it was merged into jukebox, to that builder's own style names.
 var mjkxpPresets = map[string]string{"classic": mjkxpStyleClassic, "diner": mjkxpStyleDiner, "holographic": mjkxpStyleCyber}
 
 // mjkxpOnly are the flags that only those presets read.
@@ -111,8 +111,8 @@ type mjkxpFlags struct {
 }
 
 func (f *mjkxpFlags) define(fs *flag.FlagSet) {
-	fs.StringVar(&f.material, "material", "", "with -preset classic, diner or holographic, cabinet `material` preset: walnut, cherry, turquoise, chrome, or obsidian (empty uses style default)")
-	fs.BoolVar(&f.lit, "lit", mjkxpDefaultLit, "with -preset classic, diner or holographic, illuminate rainbow/neon pilasters, bubble-tube trim, and backlit song-title strip")
+	fs.StringVar(&f.material, "material", "", "with -style classic, diner or holographic, cabinet `material` preset: walnut, cherry, turquoise, chrome, or obsidian (empty uses style default)")
+	fs.BoolVar(&f.lit, "lit", mjkxpDefaultLit, "with -style classic, diner or holographic, illuminate rainbow/neon pilasters, bubble-tube trim, and backlit song-title strip")
 }
 
 // mjkxpArgs are the jukebox flags those presets read besides their own.
@@ -127,11 +127,11 @@ type mjkxpArgs struct {
 	flags  mjkxpFlags
 }
 
-// mjkxpRun builds -preset classic, diner or holographic with that builder's own defaults for the flags left unset: the style's own size and material, -lit and -seed 1.
+// mjkxpRun builds -style classic, diner or holographic with that builder's own defaults for the flags left unset: the style's own size and material, -lit and -seed 1.
 func mjkxpRun(a *clikit.IO, set map[string]bool, v mjkxpArgs) error {
 	for _, name := range []string{"buttons", "records", "segments", "wood-color", "chrome-color", "grille-color", "neon-a-color", "neon-b-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	style := mjkxpPresets[v.preset]

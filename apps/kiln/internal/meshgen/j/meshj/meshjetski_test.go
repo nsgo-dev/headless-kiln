@@ -20,7 +20,7 @@ func TestMeshJetskiCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "jetski",
-		"-preset", "racing",
+		"-style", "racing",
 		"-length", "3.20",
 		"-width", "1.20",
 		"-height", "1.15",
@@ -70,7 +70,7 @@ func TestMeshJetskiCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "jetski",
-		"-preset", "hydrofoil",
+		"-style", "hydrofoil",
 		"-sponsons=false",
 		"-o", outFoil,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshJetskiCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "jetski"},
 		{"gen", "mesh", "jetski", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "jetski", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "jetski", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "jetski", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "jetski", "-width", "-0.5", "-o", outPath},
 		{"gen", "mesh", "jetski", "-height", "-1", "-o", outPath},

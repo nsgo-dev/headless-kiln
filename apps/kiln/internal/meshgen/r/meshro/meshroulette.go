@@ -45,7 +45,7 @@ func mrltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "roulette `preset`: casino, wheel, saloon, modern, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "roulette `style`: casino, wheel, saloon, modern, or scifi")
 	fs.Float64Var(&length, "length", defaults.Length, "overall table `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall table `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall table or wheel `height` in meters (> 0)")
@@ -76,7 +76,7 @@ func mrltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "casino", "wheel", "saloon", "modern", "scifi":
 		default:
-			return clikit.Usagef("-preset must be casino, wheel, saloon, modern, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be casino, wheel, saloon, modern, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

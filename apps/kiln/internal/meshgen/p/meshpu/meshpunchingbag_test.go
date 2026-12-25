@@ -22,7 +22,7 @@ func TestMeshPunchingBagPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "punchingbag",
-				"-preset", preset,
+				"-style", preset,
 				"-o", outPath,
 				"-json",
 			}, nil, &stdout, &stderr)
@@ -172,7 +172,7 @@ func TestMeshPunchingBagFlagsAndOptions(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "punchingbag",
-			"-preset", "heavy",
+			"-style", "heavy",
 			"-color", col,
 			"-gloves=false",
 			"-chains=false",
@@ -198,7 +198,7 @@ func TestMeshPunchingBagDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "punchingbag",
-			"-preset", "rack",
+			"-style", "rack",
 			"-bags", "2",
 			"-color", "vintage",
 			"-seed", "99",
@@ -228,7 +228,7 @@ func TestMeshPunchingBagCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "punchingbag"},
 		{"gen", "mesh", "punchingbag", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "punchingbag", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "punchingbag", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "punchingbag", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "punchingbag", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "punchingbag", "-scale", "25", "-o", outPath},

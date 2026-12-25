@@ -78,12 +78,12 @@ func mlckrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mlckrDefaultPreset, "locker `preset`: school, gym, station, military, parcel, or horror")
+	fs.StringVar(&preset, "style", mlckrDefaultPreset, "locker `style`: school, gym, station, military, parcel, or horror")
 	fs.Float64Var(&scale, "scale", mlckrDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&bays, "bays", mlckrDefaultBays, "number of side-by-side locker `bays` (2..6)")
 	fs.IntVar(&openBay, "open-bay", 0, "1-based index of locker door swung open (`0..6`, 0 = all closed)")
 	fs.BoolVar(&bench, "bench", false, "include wooden locker-room bench in front")
-	fs.StringVar(&color, "color", "", "locker finish `color`: blue, gray, red, green, olive, or rusted (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "locker finish `color`: blue, gray, red, green, olive, or rusted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mlckrDefaultSeed, "deterministic PRNG `seed` for hardware, prop, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,7 +98,7 @@ func mlckrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mlckrValidPreset(preset) {
-			return clikit.Usagef("-preset must be school, gym, station, military, parcel, or horror, got %q", preset)
+			return clikit.Usagef("-style must be school, gym, station, military, parcel, or horror, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -236,7 +236,7 @@ func mlckrBuild(opts mlckrOptions) (*scenemodel.Built, mlckrReport, error) {
 	case "horror":
 		totalW, totalD = mlckrBuildHorror(opts, rng, &parts)
 	default:
-		return nil, mlckrReport{}, fmt.Errorf("gen mesh locker: unknown preset %q", opts.preset)
+		return nil, mlckrReport{}, fmt.Errorf("gen mesh locker: unknown style %q", opts.preset)
 	}
 
 	if opts.bench {

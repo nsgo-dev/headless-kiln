@@ -19,7 +19,7 @@ func TestMeshRefineryCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "refinery",
-		"-preset", "petrochem",
+		"-style", "petrochem",
 		"-length", "30",
 		"-width", "20",
 		"-tower-height", "26",
@@ -70,7 +70,7 @@ func TestMeshRefineryCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "refinery",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-towers", "2",
 		"-tanks", "2",
 		"-o", outSciFi,
@@ -89,7 +89,7 @@ func TestMeshRefineryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "refinery"},
 		{"gen", "mesh", "refinery", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "refinery", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "refinery", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "refinery", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "refinery", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "refinery", "-tower-height", "0", "-o", outPath},

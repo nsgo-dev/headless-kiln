@@ -87,13 +87,13 @@ func mrtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mrtwDefaultPreset, "tower `preset`: lattice, cell, guyed, military, rooftop, or scifi")
+	fs.StringVar(&preset, "style", mrtwDefaultPreset, "tower `style`: lattice, cell, guyed, military, rooftop, or scifi")
 	fs.Float64Var(&scale, "scale", mrtwDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
-	fs.Float64Var(&towerHeight, "tower-height", 0, "tower `height` in meters (0 uses preset default; 3.0..120.0)")
+	fs.Float64Var(&towerHeight, "tower-height", 0, "tower `height` in meters (0 uses style default; 3.0..120.0)")
 	fs.IntVar(&dishes, "dishes", mrtwDefaultDishes, "number of microwave dish drums or transceivers (0..6)")
 	fs.BoolVar(&beacon, "beacon", true, "include emissive aviation obstruction or holographic warning beacon")
 	fs.BoolVar(&shelter, "shelter", true, "include base equipment shelter, generator housing, or comms cabinet")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: aviation, galvanized, rusted, olive, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: aviation, galvanized, rusted, olive, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mrtwDefaultSeed, "deterministic PRNG `seed` for antenna azimuths and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -110,7 +110,7 @@ func mrtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case "lattice", "cell", "guyed", "military", "rooftop", "scifi":
 		default:
-			return clikit.Usagef("-preset must be lattice, cell, guyed, military, rooftop, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be lattice, cell, guyed, military, rooftop, or scifi, got %q", preset)
 		}
 
 		if !mrtwIsFinite(scale) || scale < mrtwMinScale || scale > mrtwMaxScale {
@@ -353,7 +353,7 @@ func mrtwBuild(opts mrtwOptions) (*scenemodel.Built, mrtwReport, error) {
 	switch preset {
 	case "lattice", "cell", "guyed", "military", "rooftop", "scifi":
 	default:
-		return nil, mrtwReport{}, fmt.Errorf("gen mesh radiotower: unsupported preset %q", opts.Preset)
+		return nil, mrtwReport{}, fmt.Errorf("gen mesh radiotower: unsupported style %q", opts.Preset)
 	}
 
 	defHeight, defFinish := mrtwPresetDefaults(preset)

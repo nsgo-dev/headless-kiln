@@ -43,20 +43,20 @@ func mpltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "table `preset`: classic, snooker, barbox, modern, or carom")
-	fs.Float64Var(&length, "length", defaults.Length, "overall table `length` in meters (0 = preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall table `width` in meters (0 = preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall table `height` in meters (0 = preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "table `style`: classic, snooker, barbox, modern, or carom")
+	fs.Float64Var(&length, "length", defaults.Length, "overall table `length` in meters (0 = style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall table `width` in meters (0 = style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall table `height` in meters (0 = style default)")
 	fs.BoolVar(&balls, "balls", defaults.Balls, "include billiard, snooker, or carom balls on the baize")
 	fs.BoolVar(&cues, "cues", defaults.Cues, "include resting wooden pool cues and chalk cube")
 	fs.BoolVar(&rack, "rack", defaults.Rack, "include wooden triangle ball rack")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial lathe and sphere `segments` (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for ball and cue placement variation")
-	fs.StringVar(&woodColor, "wood-color", "", "table frame, rail, and leg `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&feltColor, "felt-color", "", "baize playing cloth `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&brassColor, "brass-color", "", "brass/chrome casting and hardware `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&cueColor, "cue-color", "", "wooden cue shaft and rack `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&pocketColor, "pocket-color", "", "leather drop pocket and bumper `color` in #RRGGBB hex (empty = preset default)")
+	fs.StringVar(&woodColor, "wood-color", "", "table frame, rail, and leg `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&feltColor, "felt-color", "", "baize playing cloth `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&brassColor, "brass-color", "", "brass/chrome casting and hardware `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&cueColor, "cue-color", "", "wooden cue shaft and rack `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&pocketColor, "pocket-color", "", "leather drop pocket and bumper `color` in #RRGGBB hex (empty = style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mpltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "classic", "snooker", "barbox", "modern", "carom":
 		default:
-			return clikit.Usagef("-preset must be classic, snooker, barbox, modern, or carom, got %q", preset)
+			return clikit.Usagef("-style must be classic, snooker, barbox, modern, or carom, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {

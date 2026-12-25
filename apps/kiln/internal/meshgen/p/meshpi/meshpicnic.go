@@ -79,12 +79,12 @@ func mpcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpcnDefaultPreset, "picnic `preset`: wood, umbrella, concrete, octagon, blanket, or steel")
+	fs.StringVar(&preset, "style", mpcnDefaultPreset, "picnic `style`: wood, umbrella, concrete, octagon, blanket, or steel")
 	fs.Float64Var(&scale, "scale", mpcnDefaultScale, "uniform scale `factor` (> 0)")
-	fs.BoolVar(&umbrella, "umbrella", false, "include tall octagonal patio sun umbrella (enabled by default for umbrella preset)")
-	fs.BoolVar(&basket, "basket", false, "include woven wicker picnic basket and tableware props (enabled by default for blanket preset)")
+	fs.BoolVar(&umbrella, "umbrella", false, "include tall octagonal patio sun umbrella (enabled by default for umbrella style)")
+	fs.BoolVar(&basket, "basket", false, "include woven wicker picnic basket and tableware props (enabled by default for blanket style)")
 	fs.BoolVar(&cloth, "cloth", false, "include draped red-and-white checkered picnic cloth")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: cedar, weathered, concrete, green, or painted (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: cedar, weathered, concrete, green, or painted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mpcnDefaultSeed, "deterministic PRNG `seed` for plank, umbrella, and prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,7 +101,7 @@ func mpcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "wood", "umbrella", "concrete", "octagon", "blanket", "steel":
 		default:
-			return clikit.Usagef("-preset must be wood, umbrella, concrete, octagon, blanket, or steel, got %q", preset)
+			return clikit.Usagef("-style must be wood, umbrella, concrete, octagon, blanket, or steel, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -645,7 +645,7 @@ func mpcnBuild(opts mpcnOptions) (*scenemodel.Built, mpcnReport, error) {
 			mpcnBuildUmbrella(&parts, rng, -1.16, -0.72, 0.0, false)
 		}
 	default:
-		return nil, mpcnReport{}, fmt.Errorf("gen mesh picnic: unknown preset %q", opts.preset)
+		return nil, mpcnReport{}, fmt.Errorf("gen mesh picnic: unknown style %q", opts.preset)
 	}
 
 	if opts.preset != "blanket" {

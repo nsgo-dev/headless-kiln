@@ -87,7 +87,7 @@ func TestMeshPowerlineAllPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "powerline",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
@@ -126,7 +126,7 @@ func TestMeshPowerlineFlagsAndDeterminism(t *testing.T) {
 
 	args := []string{
 		"gen", "mesh", "powerline",
-		"-preset", "woodpole",
+		"-style", "woodpole",
 		"-tower-height", "12.5",
 		"-scale", "1.2",
 		"-finish", "rusted",
@@ -218,7 +218,7 @@ func TestMeshPowerlineCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "powerline"},
 		{"gen", "mesh", "powerline", "extra.glb", "-o", outPath},
 		{"gen", "mesh", "powerline", "-o", filepath.Join(dir, "out.obj")},
-		{"gen", "mesh", "powerline", "-preset", "nuclear", "-o", outPath},
+		{"gen", "mesh", "powerline", "-style", "nuclear", "-o", outPath},
 		{"gen", "mesh", "powerline", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "powerline", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "powerline", "-tower-height", "-5", "-o", outPath},

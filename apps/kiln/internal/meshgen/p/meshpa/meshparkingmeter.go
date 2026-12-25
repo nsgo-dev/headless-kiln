@@ -87,7 +87,7 @@ func mpkmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpkmDefaultPreset, "parking meter `preset`: classic, double, kiosk, ev, barrier, or retro")
+	fs.StringVar(&preset, "style", mpkmDefaultPreset, "parking meter `style`: classic, double, kiosk, ev, barrier, or retro")
 	fs.Float64Var(&scale, "scale", mpkmDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.BoolVar(&expired, "expired", mpkmDefaultExpired, "show red expired flag/warning instead of green active indicator")
 	fs.BoolVar(&solar, "solar", mpkmDefaultSolar, "include top angled solar cell panel")
@@ -106,7 +106,7 @@ func mpkmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mpkmValidPreset(preset) {
-			return clikit.Usagef("-preset must be classic, double, kiosk, ev, barrier, or retro, got %q", preset)
+			return clikit.Usagef("-style must be classic, double, kiosk, ev, barrier, or retro, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1173,7 +1173,7 @@ func mpkmBuildMaterials(opts mpkmOptions, rng *mpkmRNG) [mpkmMatCount]scenemodel
 
 func mpkmBuild(opts mpkmOptions) (*scenemodel.Built, mpkmReport, error) {
 	if !mpkmValidPreset(opts.Preset) {
-		return nil, mpkmReport{}, fmt.Errorf("gen mesh parkingmeter: invalid preset %q", opts.Preset)
+		return nil, mpkmReport{}, fmt.Errorf("gen mesh parkingmeter: invalid style %q", opts.Preset)
 	}
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
 		return nil, mpkmReport{}, fmt.Errorf("gen mesh parkingmeter: invalid scale %v", opts.Scale)

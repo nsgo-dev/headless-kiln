@@ -19,7 +19,7 @@ func TestMeshMosqueCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "mosque",
-		"-preset", "ottoman",
+		"-style", "ottoman",
 		"-width", "16",
 		"-depth", "16",
 		"-hall-height", "8.5",
@@ -70,7 +70,7 @@ func TestMeshMosqueCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "mosque",
-		"-preset", "sahel",
+		"-style", "sahel",
 		"-minarets", "3",
 		"-o", outSahel,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshMosqueCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "mosque"},
 		{"gen", "mesh", "mosque", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "mosque", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mosque", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "mosque", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "mosque", "-depth", "-2", "-o", outPath},
 		{"gen", "mesh", "mosque", "-hall-height", "0", "-o", outPath},

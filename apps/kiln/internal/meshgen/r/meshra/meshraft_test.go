@@ -19,7 +19,7 @@ func TestMeshRaftCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "raft",
-		"-preset", "castaway",
+		"-style", "castaway",
 		"-length", "3.8",
 		"-width", "2.4",
 		"-log-count", "8",
@@ -70,7 +70,7 @@ func TestMeshRaftCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "raft",
-		"-preset", "zodiac",
+		"-style", "zodiac",
 		"-sail=false",
 		"-o", outZodiac,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshRaftCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "raft"},
 		{"gen", "mesh", "raft", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "raft", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "raft", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "raft", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "raft", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "raft", "-log-count", "2", "-o", outPath},

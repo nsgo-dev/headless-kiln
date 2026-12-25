@@ -20,7 +20,7 @@ func TestMeshMainframeCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "mainframe",
-		"-preset", "ibm360",
+		"-style", "ibm360",
 		"-width", "3.0",
 		"-depth", "1.1",
 		"-height", "2.1",
@@ -72,7 +72,7 @@ func TestMeshMainframeCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "mainframe",
-		"-preset", "pdp",
+		"-style", "pdp",
 		"-bays", "2",
 		"-o", outPDP,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -90,7 +90,7 @@ func TestMeshMainframeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "mainframe"},
 		{"gen", "mesh", "mainframe", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "mainframe", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "mainframe", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "mainframe", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "mainframe", "-height", "0", "-o", outPath},

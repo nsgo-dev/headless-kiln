@@ -82,12 +82,12 @@ func mmnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mmnlDefaultPreset, "monolith `preset`: alien, precursor, stonehenge, brutalist, eldritch, or portal")
+	fs.StringVar(&preset, "style", mmnlDefaultPreset, "monolith `style`: alien, precursor, stonehenge, brutalist, eldritch, or portal")
 	fs.Float64Var(&scale, "scale", mmnlDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.Float64Var(&height, "height", mmnlDefaultHeight, "monolith `height` in meters (> 0)")
 	fs.BoolVar(&floating, "floating", false, "levitate upper segments and orbiting rock shards")
 	fs.BoolVar(&glow, "lit", true, "include glowing alien or arcane energy fissures and conduits")
-	fs.StringVar(&color, "color", "", "primary material `color`: obsidian, granite, sandstone, basalt, or titanium (default: preset)")
+	fs.StringVar(&color, "color", "", "primary material `color`: obsidian, granite, sandstone, basalt, or titanium (default: style)")
 	fs.Int64Var(&seed, "seed", mmnlDefaultSeed, "deterministic PRNG `seed` for crater, shard, and fracture variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -102,7 +102,7 @@ func mmnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mmnlValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be alien, precursor, stonehenge, brutalist, eldritch, or portal, got %q", preset)
+			return clikit.Usagef("-style must be alien, precursor, stonehenge, brutalist, eldritch, or portal, got %q", preset)
 		}
 		if !mmnlIsFinite(scale) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
@@ -265,7 +265,7 @@ func mmnlNormalizeOptions(opts mmnlOptions) (mmnlNormalizedOpts, error) {
 		preset = mmnlDefaultPreset
 	}
 	if !mmnlValidPreset(preset) {
-		return mmnlNormalizedOpts{}, fmt.Errorf("gen mesh monolith: unsupported preset %q", opts.Preset)
+		return mmnlNormalizedOpts{}, fmt.Errorf("gen mesh monolith: unsupported style %q", opts.Preset)
 	}
 	if !mmnlIsFinite(opts.Scale) || opts.Scale <= 0 {
 		return mmnlNormalizedOpts{}, fmt.Errorf("gen mesh monolith: scale must be finite and > 0, got %v", opts.Scale)

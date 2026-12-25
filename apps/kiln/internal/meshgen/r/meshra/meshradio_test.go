@@ -20,7 +20,7 @@ func TestMeshRadioCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "radio",
-		"-preset", "cathedral",
+		"-style", "cathedral",
 		"-width", "0.36",
 		"-depth", "0.24",
 		"-height", "0.44",
@@ -70,7 +70,7 @@ func TestMeshRadioCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "radio",
-		"-preset", "boombox",
+		"-style", "boombox",
 		"-antenna-length", "0.55",
 		"-dial-glow", "0",
 		"-o", outBoombox,
@@ -89,7 +89,7 @@ func TestMeshRadioCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "radio"},
 		{"gen", "mesh", "radio", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "radio", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "radio", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "radio", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "radio", "-depth", "-0.5", "-o", outPath},
 		{"gen", "mesh", "radio", "-height", "-1", "-o", outPath},

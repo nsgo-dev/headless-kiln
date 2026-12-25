@@ -42,7 +42,7 @@ func mjtyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "jetty `preset`: breakwater, marsh, tetrapod, tropical, or pontoon")
+	fs.StringVar(&preset, "style", defaults.Preset, "jetty `style`: breakwater, marsh, tetrapod, tropical, or pontoon")
 	fs.Float64Var(&length, "length", defaults.Length, "overall jetty `length` in meters (4..120)")
 	fs.Float64Var(&width, "width", defaults.Width, "walkway deck `width` in meters (1..24)")
 	fs.Float64Var(&height, "height", defaults.Height, "deck `height` above waterline/seabed in meters (0.5..12)")
@@ -70,7 +70,7 @@ func mjtyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "breakwater", "marsh", "tetrapod", "tropical", "pontoon":
 		default:
-			return clikit.Usagef("-preset must be breakwater, marsh, tetrapod, tropical, or pontoon, got %q", preset)
+			return clikit.Usagef("-style must be breakwater, marsh, tetrapod, tropical, or pontoon, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 4.0 || length > 120.0 {

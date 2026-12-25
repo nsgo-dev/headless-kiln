@@ -19,7 +19,7 @@ func TestMeshRouletteCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "roulette",
-		"-preset", "casino",
+		"-style", "casino",
 		"-length", "2.45",
 		"-width", "1.25",
 		"-height", "0.90",
@@ -72,7 +72,7 @@ func TestMeshRouletteCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "roulette",
-		"-preset", "wheel",
+		"-style", "wheel",
 		"-wheel-radius", "0.40",
 		"-pockets", "38",
 		"-chips", "0",
@@ -92,7 +92,7 @@ func TestMeshRouletteCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "roulette"},
 		{"gen", "mesh", "roulette", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "roulette", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "roulette", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "roulette", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "roulette", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "roulette", "-height", "0", "-o", outPath},

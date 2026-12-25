@@ -78,11 +78,11 @@ func mpmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpmpDefaultPreset, "pump `preset`: gas, pumpjack, centrifugal, handpump, dewatering, or scifi (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -seed here)")
+	fs.StringVar(&preset, "style", mpmpDefaultPreset, "pump `style`: gas, pumpjack, centrifugal, handpump, dewatering, or scifi (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -seed here)")
 	fs.Float64Var(&scale, "scale", mpmpDefaultScale, "uniform mesh `scale` factor (0.05..50)")
 	fs.BoolVar(&hose, "hose", mpmpDefaultHose, "include fuel, suction, or transfer hose and nozzle")
 	fs.BoolVar(&gauges, "gauges", mpmpDefaultGauges, "include pressure or flow dials and readouts")
-	fs.StringVar(&color, "color", "", "housing `color` scheme: red, yellow, blue, rusted, green, or scifi (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "housing `color` scheme: red, yellow, blue, rusted, green, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mpmpDefaultSeed, "deterministic PRNG `seed` for mechanical and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,7 +99,7 @@ func mpmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "gas", "pumpjack", "centrifugal", "handpump", "dewatering", "scifi":
 		default:
-			return clikit.Usagef("-preset must be gas, pumpjack, centrifugal, handpump, dewatering, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be gas, pumpjack, centrifugal, handpump, dewatering, or scifi, got %q", preset)
 		}
 		if preset == "pumpjack" {
 			return mpmpRunPumpjack(a, fs, outPath, seed, asJSON)
@@ -180,7 +180,7 @@ func mpmpNormalizeOptions(opts mpmpOptions) (mpmpNormalizedOpts, error) {
 	switch preset {
 	case "gas", "pumpjack", "centrifugal", "handpump", "dewatering", "scifi":
 	default:
-		return mpmpNormalizedOpts{}, fmt.Errorf("gen mesh pump: unsupported preset %q", preset)
+		return mpmpNormalizedOpts{}, fmt.Errorf("gen mesh pump: unsupported style %q", preset)
 	}
 
 	scale := opts.Scale
@@ -1526,13 +1526,13 @@ func mpmpWriteFileAtomic(path string, data []byte) error {
 	return nil
 }
 
-// mpmpRunPumpjack forwards -preset pumpjack to the classic pumpjack of kiln gen mesh oilpumpjack, which has the fuller nodding-donkey model, passing -seed and that command's own defaults for every other flag.
+// mpmpRunPumpjack forwards -style pumpjack to the classic pumpjack of kiln gen mesh oilpumpjack, which has the fuller nodding-donkey model, passing -seed and that command's own defaults for every other flag.
 func mpmpRunPumpjack(a *clikit.IO, fs *flag.FlagSet, outPath string, seed int64, asJSON bool) error {
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	for _, name := range []string{"scale", "hose", "gauges", "color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset pumpjack, which builds kiln gen mesh oilpumpjack -style classic; run that command for its size and other flags", name)
+			return clikit.Usagef("-%s does not apply to -style pumpjack, which builds kiln gen mesh oilpumpjack -style classic; run that command for its size and other flags", name)
 		}
 	}
 	return mesho.RunClassicPumpjack(a, "meshpump", outPath, 0, 0, seed, asJSON)

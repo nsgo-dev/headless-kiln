@@ -33,7 +33,7 @@ func TestMeshMissileAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "missile",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -217,7 +217,7 @@ func TestMeshMissileDeterminismAndPlainOutput(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "missile",
-			"-preset", "scifi",
+			"-style", "scifi",
 			"-fins", "6",
 			"-scale", "1.25",
 			"-dolly=true",
@@ -254,7 +254,7 @@ func TestMeshMissileCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "missile"},
 		{"gen", "mesh", "missile", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "missile", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "missile", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "missile", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "missile", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "missile", "-fins", "3", "-o", outPath},

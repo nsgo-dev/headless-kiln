@@ -22,7 +22,7 @@ func TestMeshOrreryAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "orrery",
-				"-preset", preset,
+				"-style", preset,
 				"-planets", "6",
 				"-rings", "3",
 				"-seed", "42",
@@ -116,7 +116,7 @@ func TestMeshOrreryFlagsFinishesAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "orrery",
-			"-preset", "clockwork",
+			"-style", "clockwork",
 			"-planets", "8",
 			"-rings", "5",
 			"-finish", "gold",
@@ -184,7 +184,7 @@ func TestMeshOrreryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "orrery"},
 		{"gen", "mesh", "orrery", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "orrery", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "orrery", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "orrery", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "orrery", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "orrery", "-planets", "2", "-o", outPath},

@@ -22,7 +22,7 @@ func TestMeshLockerAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "locker",
-				"-preset", preset,
+				"-style", preset,
 				"-bays", "4",
 				"-open-bay", "2",
 				"-seed", "7",
@@ -72,7 +72,7 @@ func TestMeshLockerFlagsAndDeterminism(t *testing.T) {
 	args := func(out string) []string {
 		return []string{
 			"gen", "mesh", "locker",
-			"-preset", "school",
+			"-style", "school",
 			"-scale", "1.25",
 			"-bays", "5",
 			"-open-bay", "3",
@@ -156,7 +156,7 @@ func TestMeshLockerUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "locker"},
 		{"gen", "mesh", "locker", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "locker", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "locker", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "locker", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "locker", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "locker", "-bays", "1", "-o", outPath},

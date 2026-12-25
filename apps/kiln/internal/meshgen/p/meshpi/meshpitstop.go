@@ -79,7 +79,7 @@ func mpstPitDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpstDefaultPreset, "pit-stop `preset`: gantry, pitwall, garage, fuelrig, startarch, or tires")
+	fs.StringVar(&preset, "style", mpstDefaultPreset, "pit-stop `style`: gantry, pitwall, garage, fuelrig, startarch, or tires")
 	fs.Float64Var(&scale, "scale", mpstDefaultScale, "uniform world `scale` factor (> 0)")
 	fs.IntVar(&tires, "tires", mpstDefaultTires, "number of stacked slick racing `tires` (2..8)")
 	fs.BoolVar(&lit, "lit", mpstDefaultLit, "include emissive pit-release LED lights and telemetry screens")
@@ -98,7 +98,7 @@ func mpstPitDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mpstValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be gantry, pitwall, garage, fuelrig, startarch, or tires, got %q", preset)
+			return clikit.Usagef("-style must be gantry, pitwall, garage, fuelrig, startarch, or tires, got %q", preset)
 		}
 		if !mpstIsFinite(scale) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
@@ -215,7 +215,7 @@ func (m *mpstMatSet) all() []*mpstSubmesh {
 
 func mpstBuild(opts mpstOptions) (*scenemodel.Built, mpstReport, error) {
 	if !mpstValidPreset(opts.Preset) {
-		return nil, mpstReport{}, fmt.Errorf("gen mesh pitstop: invalid preset %q", opts.Preset)
+		return nil, mpstReport{}, fmt.Errorf("gen mesh pitstop: invalid style %q", opts.Preset)
 	}
 	if !mpstIsFinite(opts.Scale) || opts.Scale <= 0 {
 		return nil, mpstReport{}, fmt.Errorf("gen mesh pitstop: invalid scale %v", opts.Scale)

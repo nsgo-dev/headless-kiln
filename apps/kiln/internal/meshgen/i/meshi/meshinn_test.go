@@ -20,7 +20,7 @@ func TestMeshInnCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "inn",
-		"-preset", "coaching",
+		"-style", "coaching",
 		"-length", "15.0",
 		"-width", "11.0",
 		"-height", "9.2",
@@ -73,7 +73,7 @@ func TestMeshInnCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "inn",
-		"-preset", "motel",
+		"-style", "motel",
 		"-stories", "2",
 		"-rooms", "4",
 		"-chimney=false",
@@ -95,7 +95,7 @@ func TestMeshInnCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "inn"},
 		{"gen", "mesh", "inn", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "inn", "-preset", "tavern", "-o", outPath},
+		{"gen", "mesh", "inn", "-style", "tavern", "-o", outPath},
 		{"gen", "mesh", "inn", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "inn", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "inn", "-height", "0", "-o", outPath},

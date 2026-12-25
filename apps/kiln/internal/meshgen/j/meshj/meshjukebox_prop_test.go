@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// mjkxpTestPresets maps the builder's style names to the jukebox -preset values that run them.
+// mjkxpTestPresets maps the builder's style names to the jukebox -style values that run them.
 var mjkxpTestPresets = map[string]string{mjkxpStyleClassic: "classic", mjkxpStyleDiner: "diner", mjkxpStyleCyber: "holographic"}
 
 func TestMeshJukeboxPropAllStyles(t *testing.T) {
@@ -34,7 +34,7 @@ func TestMeshJukeboxPropAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "jukebox",
-				"-preset", mjkxpTestPresets[tc.style],
+				"-style", mjkxpTestPresets[tc.style],
 				"-lit=true",
 				"-seed", "7",
 				"-json",
@@ -208,7 +208,7 @@ func TestMeshJukeboxPropMaterialsLitAndDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "jukebox",
-		"-preset", "classic",
+		"-style", "classic",
 		"-material", "chrome",
 		"-lit=false",
 		"-o", out,
@@ -257,17 +257,17 @@ func TestMeshJukeboxPropCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "jukebox", "-preset", "classic"},
-		{"gen", "mesh", "jukebox", "-preset", "diner", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "jukebox", "-preset", "unknown", "-o", outPath},
-		{"gen", "mesh", "jukebox", "-preset", "diner", "-material", "marble", "-o", outPath},
-		{"gen", "mesh", "jukebox", "-preset", "diner", "-width", "-1", "-o", outPath},
-		{"gen", "mesh", "jukebox", "-preset", "diner", "-depth", "-0.5", "-o", outPath},
-		{"gen", "mesh", "jukebox", "-preset", "diner", "-height", "-2", "-o", outPath},
-		{"gen", "mesh", "jukebox", "-preset", "holographic", "-buttons", "12", "-o", outPath},
-		{"gen", "mesh", "jukebox", "-preset", "diner", "-wood-color", "#553322", "-o", outPath},
-		{"gen", "mesh", "jukebox", "-preset", "wurlitzer", "-material", "walnut", "-o", outPath},
-		{"gen", "mesh", "jukebox", "-preset", "steampunk", "-lit=false", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "classic"},
+		{"gen", "mesh", "jukebox", "-style", "diner", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "diner", "-material", "marble", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "diner", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "diner", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "diner", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "holographic", "-buttons", "12", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "diner", "-wood-color", "#553322", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "wurlitzer", "-material", "walnut", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-style", "steampunk", "-lit=false", "-o", outPath},
 	}
 
 	for _, args := range cases {

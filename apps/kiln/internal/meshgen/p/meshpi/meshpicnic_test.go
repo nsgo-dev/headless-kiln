@@ -22,7 +22,7 @@ func TestMeshPicnicAllPresetsAndValidity(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "picnic",
-			"-preset", preset,
+			"-style", preset,
 			"-seed", "42",
 			"-json",
 			"-o", outPath,
@@ -116,7 +116,7 @@ func TestMeshPicnicFlagsAndFinishes(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "picnic",
-		"-preset", "wood",
+		"-style", "wood",
 		"-finish", "painted",
 		"-scale", "1.5",
 		"-umbrella",
@@ -149,7 +149,7 @@ func TestMeshPicnicFlagsAndFinishes(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "picnic",
-			"-preset", "octagon",
+			"-style", "octagon",
 			"-finish", fin,
 			"-cloth",
 			"-o", outFin,
@@ -167,7 +167,7 @@ func TestMeshPicnicFlagsAndFinishes(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "picnic",
-		"-preset", "umbrella",
+		"-style", "umbrella",
 		"-umbrella=false",
 		"-json",
 		"-o", outNoUmb,
@@ -192,7 +192,7 @@ func TestMeshPicnicDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "picnic",
-			"-preset", "blanket",
+			"-style", "blanket",
 			"-umbrella",
 			"-seed", "12345",
 			"-o", out,
@@ -221,7 +221,7 @@ func TestMeshPicnicUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "picnic"},
 		{"gen", "mesh", "picnic", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "picnic", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "picnic", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "picnic", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "picnic", "-scale", "-2", "-o", outPath},
 		{"gen", "mesh", "picnic", "-finish", "marble", "-o", outPath},

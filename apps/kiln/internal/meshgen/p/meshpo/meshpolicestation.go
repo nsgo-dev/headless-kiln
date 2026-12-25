@@ -43,20 +43,20 @@ func mpolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "police station `preset`: precinct, modern, koban, sheriff, or cyberpunk")
-	fs.Float64Var(&width, "width", defaults.Width, "building footprint `width` in meters (0 uses preset default)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "building footprint `depth` in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "main building roof `height` in meters (0 uses preset default)")
-	fs.IntVar(&stories, "stories", defaults.Stories, "number of building `stories` (0 uses preset default, 1..12)")
-	fs.Float64Var(&antennaHeight, "antenna-height", defaults.AntennaHeight, "rooftop radio tower or mast `height` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "police station `style`: precinct, modern, koban, sheriff, or cyberpunk")
+	fs.Float64Var(&width, "width", defaults.Width, "building footprint `width` in meters (0 uses style default)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "building footprint `depth` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "main building roof `height` in meters (0 uses style default)")
+	fs.IntVar(&stories, "stories", defaults.Stories, "number of building `stories` (0 uses style default, 1..12)")
+	fs.Float64Var(&antennaHeight, "antenna-height", defaults.AntennaHeight, "rooftop radio tower or mast `height` in meters (0 uses style default)")
 	fs.IntVar(&bollards, "bollards", defaults.Bollards, "number of front security `bollards` (0..24)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for globes, arches, bollards, and masts (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic variation `seed` for lit windows, rooftop units, and hardware")
-	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "primary masonry, concrete, or armor wall `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "limestone, timber, or architectural trim `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted office and booth window glass `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&blueColor, "blue-color", defaults.BlueColor, "iconic glowing blue police globe and signage `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "secondary beacon, red koban globe, or warm window glow `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "primary masonry, concrete, or armor wall `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "limestone, timber, or architectural trim `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted office and booth window glass `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&blueColor, "blue-color", defaults.BlueColor, "iconic glowing blue police globe and signage `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "secondary beacon, red koban globe, or warm window glow `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mpolDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "precinct", "modern", "koban", "sheriff", "cyberpunk":
 		default:
-			return clikit.Usagef("-preset must be precinct, modern, koban, sheriff, or cyberpunk, got %q", preset)
+			return clikit.Usagef("-style must be precinct, modern, koban, sheriff, or cyberpunk, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {

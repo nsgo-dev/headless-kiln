@@ -34,7 +34,7 @@ func TestMeshRoyalBedAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "royalbed",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -131,7 +131,7 @@ func TestMeshRoyalBedFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "royalbed",
-			"-preset", "baroque",
+			"-style", "baroque",
 			"-scale", "1.25",
 			"-curtains=true",
 			"-pillows", "6",
@@ -239,7 +239,7 @@ func TestMeshRoyalBedCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "royalbed"},
 		{"gen", "mesh", "royalbed", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "royalbed", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "royalbed", "-style", "invalid", "-o", outPath},
 		{"gen", "mesh", "royalbed", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "royalbed", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "royalbed", "-scale", "11", "-o", outPath},

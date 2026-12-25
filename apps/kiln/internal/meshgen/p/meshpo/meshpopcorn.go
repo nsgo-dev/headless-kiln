@@ -78,7 +78,7 @@ func mpcrPopDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpcrDefaultPreset, "popcorn prop `preset`: cart, cinema, tabletop, cottoncandy, fairground, or buckets")
+	fs.StringVar(&preset, "style", mpcrDefaultPreset, "popcorn prop `style`: cart, cinema, tabletop, cottoncandy, fairground, or buckets")
 	fs.Float64Var(&scale, "scale", mpcrDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", mpcrDefaultLit, "include warm interior heating lamp and backlit marquee glow")
 	fs.IntVar(&buckets, "buckets", mpcrDefaultBuckets, "number of striped popcorn boxes or cones on side tray (0..5)")
@@ -99,7 +99,7 @@ func mpcrPopDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "cart", "cinema", "tabletop", "cottoncandy", "fairground", "buckets":
 		default:
-			return clikit.Usagef("-preset must be cart, cinema, tabletop, cottoncandy, fairground, or buckets, got %q", preset)
+			return clikit.Usagef("-style must be cart, cinema, tabletop, cottoncandy, fairground, or buckets, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1040,7 +1040,7 @@ func mpcrBuildScene(opts mpcrOptions) (*scenemodel.Built, mpcrReport, error) {
 	case "buckets":
 		mpcrBuildBuckets(ms, opts, rng)
 	default:
-		return nil, mpcrReport{}, fmt.Errorf("gen mesh popcorn: unknown preset %q", opts.Preset)
+		return nil, mpcrReport{}, fmt.Errorf("gen mesh popcorn: unknown style %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y = 0.

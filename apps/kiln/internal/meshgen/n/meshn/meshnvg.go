@@ -76,7 +76,7 @@ func mnvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mnvgDefaultPreset, "NVG `preset`: quad, dual, mono, stealth, helmet, or cased")
+	fs.StringVar(&preset, "style", mnvgDefaultPreset, "NVG `style`: quad, dual, mono, stealth, helmet, or cased")
 	fs.Float64Var(&scale, "scale", mnvgDefaultScale, "uniform `scale` multiplier in [0.1, 20]")
 	fs.BoolVar(&glow, "lit", true, "enable emissive phosphor-green or white-phosphor objective lens glow")
 	fs.BoolVar(&flipped, "flipped", false, "stow NVGs in flipped-up position instead of deployed")
@@ -97,7 +97,7 @@ func mnvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "quad", "dual", "mono", "stealth", "helmet", "cased":
 		default:
-			return clikit.Usagef("-preset must be quad, dual, mono, stealth, helmet, or cased, got %q", preset)
+			return clikit.Usagef("-style must be quad, dual, mono, stealth, helmet, or cased, got %q", preset)
 		}
 
 		color = strings.ToLower(strings.TrimSpace(color))
@@ -1166,7 +1166,7 @@ func mnvgBuildScene(opts mnvgOptions) (*scenemodel.Built, mnvgReport, error) {
 	case "cased":
 		mnvgBuildCasedPreset(ms, rng, opts.Flipped)
 	default:
-		return nil, mnvgReport{}, fmt.Errorf("gen mesh nvg: unknown preset %q", opts.Preset)
+		return nil, mnvgReport{}, fmt.Errorf("gen mesh nvg: unknown style %q", opts.Preset)
 	}
 
 	// Compute raw minY so we can ground cleanly on y=0 after applying scale.

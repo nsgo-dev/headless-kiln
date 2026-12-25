@@ -74,7 +74,7 @@ func mltbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mltbDefaultPreset, "lootbox `preset`: scifi, airdrop, weaponcase, legendary, cyber, or open")
+	fs.StringVar(&preset, "style", mltbDefaultPreset, "lootbox `style`: scifi, airdrop, weaponcase, legendary, cyber, or open")
 	fs.Float64Var(&scale, "scale", mltbDefaultScale, "uniform scale `factor` (> 0)")
 	clikit.OpenSwitchVar(fs, &openLid, "open", false, "open `fraction`, 0 or 1: hinge lid open at an angle revealing interior tray and loot")
 	fs.StringVar(&rarity, "rarity", mltbDefaultRarity, "rarity emissive `tier`: common, rare, epic, legendary, or mythic")
@@ -93,7 +93,7 @@ func mltbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mltbValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be scifi, airdrop, weaponcase, legendary, cyber, or open, got %q", preset)
+			return clikit.Usagef("-style must be scifi, airdrop, weaponcase, legendary, cyber, or open, got %q", preset)
 		}
 
 		rarityNorm := strings.ToLower(strings.TrimSpace(rarity))
@@ -383,7 +383,7 @@ func mltbBuild(opts mltbOptions) (*scenemodel.Built, mltbReport, error) {
 		preset = mltbDefaultPreset
 	}
 	if !mltbValidPreset(preset) {
-		return nil, mltbReport{}, fmt.Errorf("gen mesh lootbox: unsupported preset %q", opts.Preset)
+		return nil, mltbReport{}, fmt.Errorf("gen mesh lootbox: unsupported style %q", opts.Preset)
 	}
 	rarity := strings.ToLower(strings.TrimSpace(opts.Rarity))
 	if rarity == "" {

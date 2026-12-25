@@ -63,7 +63,7 @@ type mjskxResult struct {
 	mjskxReport
 }
 
-// mjskxPresets are the -preset values of gen mesh jetski that build the watercraft kiln gen mesh jetskiboat built before it was merged into jetski, each naming the jetskiboat style it builds.
+// mjskxPresets are the -style values of gen mesh jetski that build the watercraft kiln gen mesh jetskiboat built before it was merged into jetski, each naming the jetskiboat style it builds.
 var mjskxPresets = map[string]string{
 	"sport":       "sport",
 	"coast-guard": "rescue",
@@ -99,7 +99,7 @@ type mjskxArgs struct {
 func mjskxRun(a *clikit.IO, set map[string]bool, v mjskxArgs) error {
 	for _, name := range []string{"sponsons", "segments", "hull-color", "deck-color", "accent-color", "seat-color", "trim-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	pickFloat := func(name string, flagValue float64) float64 {
@@ -117,16 +117,16 @@ func mjskxRun(a *clikit.IO, set map[string]bool, v mjskxArgs) error {
 		seed = v.seed
 	}
 	if !mjskxIsFinite(width) || (width != 0 && (width < mjskxMinWidth || width > mjskxMaxWidth)) {
-		return clikit.Usagef("-width must be 0 or in [%v, %v] with -preset %s, got %v", mjskxMinWidth, mjskxMaxWidth, v.preset, width)
+		return clikit.Usagef("-width must be 0 or in [%v, %v] with -style %s, got %v", mjskxMinWidth, mjskxMaxWidth, v.preset, width)
 	}
 	if !mjskxIsFinite(depth) || (depth != 0 && (depth < mjskxMinDepth || depth > mjskxMaxDepth)) {
-		return clikit.Usagef("-length must be 0 or in [%v, %v] with -preset %s, got %v", mjskxMinDepth, mjskxMaxDepth, v.preset, depth)
+		return clikit.Usagef("-length must be 0 or in [%v, %v] with -style %s, got %v", mjskxMinDepth, mjskxMaxDepth, v.preset, depth)
 	}
 	if !mjskxIsFinite(height) || (height != 0 && (height < mjskxMinHeight || height > mjskxMaxHeight)) {
-		return clikit.Usagef("-height must be 0 or in [%v, %v] with -preset %s, got %v", mjskxMinHeight, mjskxMaxHeight, v.preset, height)
+		return clikit.Usagef("-height must be 0 or in [%v, %v] with -style %s, got %v", mjskxMinHeight, mjskxMaxHeight, v.preset, height)
 	}
 	if !mjskxIsFinite(steer) || steer < mjskxMinSteer || steer > mjskxMaxSteer {
-		return clikit.Usagef("-steer-angle must be in [%v, %v] with -preset %s, got %v", mjskxMinSteer, mjskxMaxSteer, v.preset, steer)
+		return clikit.Usagef("-steer-angle must be in [%v, %v] with -style %s, got %v", mjskxMinSteer, mjskxMaxSteer, v.preset, steer)
 	}
 
 	opts := mjskxOptions{

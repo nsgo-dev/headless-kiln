@@ -43,7 +43,7 @@ func mmsqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "architectural `preset`: ottoman, persian, moorish, mughal, or sahel")
+	fs.StringVar(&preset, "style", defaults.Preset, "architectural `style`: ottoman, persian, moorish, mughal, or sahel")
 	fs.Float64Var(&width, "width", defaults.Width, "prayer hall `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "prayer hall `depth` in meters (> 0)")
 	fs.Float64Var(&hallHeight, "hall-height", defaults.HallHeight, "prayer hall wall `height` in meters (> 0)")
@@ -52,11 +52,11 @@ func mmsqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&minaretHeight, "minaret-height", defaults.MinaretHeight, "minaret tower `height` in meters (> 0)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial mesh `segments` (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle architectural variation")
-	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall masonry/marble/adobe `color` in #RRGGBB hex (preset default when empty)")
-	fs.StringVar(&domeColor, "dome-color", defaults.DomeColor, "dome or roof `color` in #RRGGBB hex (preset default when empty)")
-	fs.StringVar(&tileColor, "tile-color", defaults.TileColor, "glazed tile or inlay accent `color` in #RRGGBB hex (preset default when empty)")
-	fs.StringVar(&goldColor, "gold-color", defaults.GoldColor, "gilded brass finial and lantern `color` in #RRGGBB hex (preset default when empty)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "carved timber and arch trim `color` in #RRGGBB hex (preset default when empty)")
+	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall masonry/marble/adobe `color` in #RRGGBB hex (style default when empty)")
+	fs.StringVar(&domeColor, "dome-color", defaults.DomeColor, "dome or roof `color` in #RRGGBB hex (style default when empty)")
+	fs.StringVar(&tileColor, "tile-color", defaults.TileColor, "glazed tile or inlay accent `color` in #RRGGBB hex (style default when empty)")
+	fs.StringVar(&goldColor, "gold-color", defaults.GoldColor, "gilded brass finial and lantern `color` in #RRGGBB hex (style default when empty)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "carved timber and arch trim `color` in #RRGGBB hex (style default when empty)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mmsqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "ottoman", "persian", "moorish", "mughal", "sahel":
 		default:
-			return clikit.Usagef("-preset must be ottoman, persian, moorish, mughal, or sahel, got %q", preset)
+			return clikit.Usagef("-style must be ottoman, persian, moorish, mughal, or sahel, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

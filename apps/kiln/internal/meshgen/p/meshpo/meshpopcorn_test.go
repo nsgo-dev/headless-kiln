@@ -22,7 +22,7 @@ func TestMeshPopcornAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "popcorn",
-				"-preset", preset,
+				"-style", preset,
 				"-scale", "1.0",
 				"-lit=true",
 				"-buckets", "2",
@@ -187,7 +187,7 @@ func TestMeshPopcornCLIPlainAndUsageErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "popcorn",
-		"-preset", "cinema",
+		"-style", "cinema",
 		"-color", "black",
 		"-buckets", "3",
 		"-lit=false",
@@ -203,7 +203,7 @@ func TestMeshPopcornCLIPlainAndUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "popcorn"},
 		{"gen", "mesh", "popcorn", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "popcorn", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "popcorn", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "popcorn", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "popcorn", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "popcorn", "-buckets", "-1", "-o", outPath},

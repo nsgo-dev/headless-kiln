@@ -43,20 +43,20 @@ func mpnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "pinball `preset`: arcade, retro, scifi, horror, or tabletop")
-	fs.Float64Var(&length, "length", defaults.Length, "cabinet `length` along Z in meters (0 uses preset default, else 0.30..3.00)")
-	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` along X in meters (0 uses preset default, else 0.20..2.00)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall machine `height` in meters (0 uses preset default, else 0.10..3.00)")
-	fs.Float64Var(&playfieldSlope, "playfield-slope", defaults.PlayfieldSlope, "playfield incline `degrees` (0 uses preset default, else 2.0..20.0)")
+	fs.StringVar(&preset, "style", defaults.Preset, "pinball `style`: arcade, retro, scifi, horror, or tabletop")
+	fs.Float64Var(&length, "length", defaults.Length, "cabinet `length` along Z in meters (0 uses style default, else 0.30..3.00)")
+	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` along X in meters (0 uses style default, else 0.20..2.00)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall machine `height` in meters (0 uses style default, else 0.10..3.00)")
+	fs.Float64Var(&playfieldSlope, "playfield-slope", defaults.PlayfieldSlope, "playfield incline `degrees` (0 uses style default, else 2.0..20.0)")
 	fs.IntVar(&bumpers, "bumpers", defaults.Bumpers, "number of playfield pop `bumpers` or tabletop pockets (1..8)")
 	fs.IntVar(&ramps, "ramps", defaults.Ramps, "number of elevated playfield `ramps` (0..3)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for curved parts (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for playfield layout variation")
-	fs.StringVar(&cabinetColor, "cabinet-color", defaults.CabinetColor, "cabinet and backbox `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "chrome legs, rails, plunger, and pinball `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&playfieldColor, "playfield-color", defaults.PlayfieldColor, "playfield deck `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&neonAColor, "neon-a", defaults.NeonAColor, "primary emissive translight and bumper `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&neonBColor, "neon-b", defaults.NeonBColor, "secondary emissive score display and accent `color` in #RRGGBB hex (empty = preset default)")
+	fs.StringVar(&cabinetColor, "cabinet-color", defaults.CabinetColor, "cabinet and backbox `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "chrome legs, rails, plunger, and pinball `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&playfieldColor, "playfield-color", defaults.PlayfieldColor, "playfield deck `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&neonAColor, "neon-a", defaults.NeonAColor, "primary emissive translight and bumper `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&neonBColor, "neon-b", defaults.NeonBColor, "secondary emissive score display and accent `color` in #RRGGBB hex (empty = style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mpnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "arcade", "retro", "scifi", "horror", "tabletop":
 		default:
-			return clikit.Usagef("-preset must be arcade, retro, scifi, horror, or tabletop, got %q", preset)
+			return clikit.Usagef("-style must be arcade, retro, scifi, horror, or tabletop, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 || (length > 0 && (length < 0.30 || length > 3.00)) {

@@ -44,7 +44,7 @@ func mprsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "prison `preset`: compound, cellblock, alcatraz, sheriff, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "prison `style`: compound, cellblock, alcatraz, sheriff, or scifi")
 	fs.Float64Var(&length, "length", defaults.Length, "overall compound or building `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall compound or building `width` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall structure `height` along Y in meters (> 0)")
@@ -73,7 +73,7 @@ func mprsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "compound", "cellblock", "alcatraz", "sheriff", "scifi":
 		default:
-			return clikit.Usagef("-preset must be compound, cellblock, alcatraz, sheriff, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be compound, cellblock, alcatraz, sheriff, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

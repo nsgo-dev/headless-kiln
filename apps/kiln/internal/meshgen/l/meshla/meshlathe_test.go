@@ -130,7 +130,7 @@ func TestMeshLatheDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "lathe",
-			"-preset", "engine",
+			"-style", "engine",
 			"-color", "green",
 			"-scale", "1.25",
 			"-seed", seed,
@@ -164,7 +164,7 @@ func TestMeshLatheCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "lathe",
-		"-preset", "cnc",
+		"-style", "cnc",
 		"-color", "industrial",
 		"-scale", "1.0",
 		"-workpiece=true",
@@ -204,7 +204,7 @@ func TestMeshLatheCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "lathe",
-		"-preset", "wood",
+		"-style", "wood",
 		"-color", "green",
 		"-o", outWood,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -222,7 +222,7 @@ func TestMeshLatheCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "lathe"},
 		{"gen", "mesh", "lathe", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "lathe", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "lathe", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "lathe", "-color", "neon", "-o", outPath},
 		{"gen", "mesh", "lathe", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "lathe", "-scale", "-1.5", "-o", outPath},

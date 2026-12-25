@@ -86,7 +86,7 @@ func mmceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mmceDefaultPreset, "mace `preset`: flanged, morningstar, paladin, maul, scepter, or club")
+	fs.StringVar(&preset, "style", mmceDefaultPreset, "mace `style`: flanged, morningstar, paladin, maul, scepter, or club")
 	fs.Float64Var(&scale, "scale", mmceDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&flanges, "flanges", mmceDefaultFlanges, "number of flanges, spike columns, or stud rows `N` (4..10)")
 	fs.BoolVar(&spikes, "spikes", mmceDefaultSpikes, "include crown or head thrusting spikes")
@@ -106,7 +106,7 @@ func mmceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mmceValidPreset(preset) {
-			return clikit.Usagef("-preset must be flanged, morningstar, paladin, maul, scepter, or club, got %q", preset)
+			return clikit.Usagef("-style must be flanged, morningstar, paladin, maul, scepter, or club, got %q", preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -1376,7 +1376,7 @@ func mmceMaterials(opts mmceOptions) (head, collar, shaft, grip, pommel, stand s
 
 func mmceBuildScene(opts mmceOptions) (*scenemodel.Built, mmceReport, error) {
 	if !mmceValidPreset(opts.Preset) {
-		return nil, mmceReport{}, fmt.Errorf("gen mesh mace: unsupported preset %q", opts.Preset)
+		return nil, mmceReport{}, fmt.Errorf("gen mesh mace: unsupported style %q", opts.Preset)
 	}
 	if !mmceValidFinish(opts.Finish) {
 		return nil, mmceReport{}, fmt.Errorf("gen mesh mace: unsupported finish %q", opts.Finish)

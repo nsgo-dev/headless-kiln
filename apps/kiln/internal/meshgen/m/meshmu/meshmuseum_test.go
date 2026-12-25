@@ -20,7 +20,7 @@ func TestMeshMuseumCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "museum",
-		"-preset", "pyramid",
+		"-style", "pyramid",
 		"-length", "38",
 		"-width", "30",
 		"-height", "18",
@@ -71,7 +71,7 @@ func TestMeshMuseumCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "museum",
-		"-preset", "gallery",
+		"-style", "gallery",
 		"-length", "24",
 		"-width", "18",
 		"-height", "9",
@@ -92,7 +92,7 @@ func TestMeshMuseumCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "museum"},
 		{"gen", "mesh", "museum", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "museum", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "museum", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "museum", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "museum", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "museum", "-height", "0", "-o", outPath},

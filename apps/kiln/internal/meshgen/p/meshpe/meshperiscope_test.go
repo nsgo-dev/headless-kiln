@@ -22,7 +22,7 @@ func TestMeshPeriscopePresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "periscope",
-				"-preset", preset,
+				"-style", preset,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -112,7 +112,7 @@ func TestMeshPeriscopeFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "periscope",
-			"-preset", "steampunk",
+			"-style", "steampunk",
 			"-finish", "brass",
 			"-height", "3.1",
 			"-scale", "1.25",
@@ -169,7 +169,7 @@ func TestMeshPeriscopeFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "periscope",
-			"-preset", "submarine",
+			"-style", "submarine",
 			"-finish", fin,
 			"-json",
 			"-o", outFin,
@@ -193,7 +193,7 @@ func TestMeshPeriscopeUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "periscope"},
 		{"gen", "mesh", "periscope", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "periscope", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "periscope", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "periscope", "-finish", "chrome", "-o", outPath},
 		{"gen", "mesh", "periscope", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "periscope", "-scale", "-1.5", "-o", outPath},

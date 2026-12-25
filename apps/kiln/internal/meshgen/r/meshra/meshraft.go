@@ -43,7 +43,7 @@ func mrftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "raft `preset`: castaway, whitewater, zodiac, liferaft, or bamboo")
+	fs.StringVar(&preset, "style", defaults.Preset, "raft `style`: castaway, whitewater, zodiac, liferaft, or bamboo")
 	fs.Float64Var(&length, "length", defaults.Length, "overall raft `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall raft beam `width` in meters (> 0)")
 	fs.IntVar(&logCount, "log-count", defaults.LogCount, "number of hull logs, bamboo culms, or deck slats `count` (3..16)")
@@ -72,7 +72,7 @@ func mrftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "castaway", "whitewater", "zodiac", "liferaft", "bamboo":
 		default:
-			return clikit.Usagef("-preset must be castaway, whitewater, zodiac, liferaft, or bamboo, got %q", preset)
+			return clikit.Usagef("-style must be castaway, whitewater, zodiac, liferaft, or bamboo, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

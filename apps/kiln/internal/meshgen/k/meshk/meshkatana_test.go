@@ -22,7 +22,7 @@ func TestMeshKatanaPresetsAndValidity(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "katana",
-			"-preset", preset,
+			"-style", preset,
 			"-seed", "42",
 			"-json",
 			"-o", outPath,
@@ -131,7 +131,7 @@ func TestMeshKatanaFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "katana", "-preset", "katana", "-tsuba", "floral", "-wrap", "crimson",
+			"gen", "mesh", "katana", "-style", "katana", "-tsuba", "floral", "-wrap", "crimson",
 			"-curve", "1.4", "-scale", "1.2", "-stand", "-seed", "99", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %d stderr=%s", code, stderr.String())
@@ -210,7 +210,7 @@ func TestMeshKatanaFlagsAndDeterminism(t *testing.T) {
 	// Plain text CLI output check.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "katana", "-preset", "tanto", "-saya=true", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "katana", "-style", "tanto", "-saya=true", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "preset=tanto") {
@@ -225,7 +225,7 @@ func TestMeshKatanaCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "katana"},
 		{"gen", "mesh", "katana", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "katana", "-preset", "lightsaber", "-o", outPath},
+		{"gen", "mesh", "katana", "-style", "lightsaber", "-o", outPath},
 		{"gen", "mesh", "katana", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "katana", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "katana", "-curve", "-0.1", "-o", outPath},
