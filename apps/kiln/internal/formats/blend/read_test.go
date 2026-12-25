@@ -331,6 +331,66 @@ func TestCornerNormalsAroundZeroAreaFaces(t *testing.T) {
 	}
 }
 
+// TestCustomNormalFans reads the fans of testdata/gen/make_degennormals_fixtures.py, with a single sharp edge ending at the vertex, different pairs in one fan, first and last edges that all but align, and random pairs, sharp edges and flat faces, and holds every corner's normal to Blender 5.2's corner_normals. Where Blender has no frame for a fan and shades it with zero or short normals, kiln's are unit ones, which glTF requires.
+func TestCustomNormalFans(t *testing.T) {
+	data, err := os.ReadFile("testdata/attrs/fannormals_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("testdata/attrs/fannormals_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden map[string]struct {
+		Pairs         [][2]int16   `json:"pairs"`
+		CornerNormals [][3]float64 `json:"cornerNormals"`
+	}
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+	// The corners Blender gives no unit normal.
+	frameless := map[string]int{"Pole": 4, "Cancel": 6}
+	seen := 0
+	for _, o := range sc.Objects {
+		want, ok := golden[o.Name]
+		if !ok || o.Mesh == nil {
+			continue
+		}
+		seen++
+		t.Run(o.Name, func(t *testing.T) {
+			if !slices.Equal(o.Mesh.CustomNormalData, want.Pairs) {
+				t.Fatal("the stored pairs differ from Blender's")
+			}
+			got := o.Mesh.CornerNormals(sc.Version)
+			if len(got) != len(want.CornerNormals) {
+				t.Fatalf("%d corner normals, Blender %d", len(got), len(want.CornerNormals))
+			}
+			short := 0
+			for c, w := range want.CornerNormals {
+				g := [3]float64{float64(got[c][0]), float64(got[c][1]), float64(got[c][2])}
+				if dot3(w, w) < 0.99 {
+					short++
+					if l := math.Sqrt(dot3(g, g)); !near(l, 1, 1e-5) {
+						t.Errorf("corner %d normal %.5f has length %g, want a unit normal", c, g, l)
+					}
+				} else if !nearAll(g[:], w[:], 1e-5) {
+					t.Errorf("corner %d normal %.5f, Blender %v", c, g, w)
+				}
+			}
+			if short != frameless[o.Name] {
+				t.Errorf("Blender leaves %d corners without a unit normal, want %d", short, frameless[o.Name])
+			}
+		})
+	}
+	if seen != len(golden) || seen != 8 {
+		t.Errorf("checked %d of %d objects, want 8", seen, len(golden))
+	}
+}
+
 func checkShapeKeys(t *testing.T, m *Mesh, w goldenObject) {
 	t.Helper()
 	if len(m.ShapeKeys) != len(w.ShapeKeys) {
