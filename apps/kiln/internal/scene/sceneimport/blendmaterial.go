@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"reflect"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
@@ -14,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// A material with nodes is converted by package blendshader: its node tree evaluated over the surface, each glTF parameter a factor, the material's own image where a parameter is just that image, or a map baked at the size of its largest image. A material whose maps read only the render UV map is baked once; one that reads the mesh, such as its normals, positions or colour attributes, once for each object that uses it.
+// A material with nodes is converted by package blendshader: its node tree evaluated over the surface, each glTF parameter a factor, the material's own image where a parameter is just that image, or a map baked at the size of its largest image. A material whose maps read only the render UV map is baked once; one that reads the mesh, such as its normals, positions or colour attributes, once for each object that uses it, and objects it comes out the same for share one material.
 
 // blendMatKey is a material as converted for one object, or for every object (o nil), and for one UDIM tile of a material that samples a tiled image, 0 for any other.
 type blendMatKey struct {
@@ -23,6 +24,12 @@ type blendMatKey struct {
 	tile int
 	// gp is the part of a Grease Pencil material, gpStroke or gpFill, 0 for a material drawn on a mesh.
 	gp int
+}
+
+// bakedMat is a material baked for one object, as built under the name of the material it comes from, and its index among the scene materials.
+type bakedMat struct {
+	index int
+	mat   scenemodel.Material
 }
 
 // shader returns m's compiled node tree, compiling it the first time.
@@ -104,7 +111,7 @@ func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *b
 	sh := bi.shader(mt)
 	key := blendMatKey{m: mt, tile: tile}
 	var surf *blendshader.Surface
-	if sh.NeedsMesh() {
+	if sh.NeedsMeshTile(tile) {
 		key.o = o
 		surf = &blendshader.Surface{Name: o.Name, Mesh: mesh, Normals: normals, World: o.World, Slot: slot, Slots: slots, Tangents: mikkTangents, Object: o, Rays: blendRays, Undisplaced: undisplaced}
 	}
@@ -117,15 +124,31 @@ func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *b
 		// Blender's glTF exporter names a tile's material after the material and the tile.
 		name = fmt.Sprintf("%s.%d", mt.Name, tile)
 	}
+	build := func(name string) scenemodel.Material {
+		out := bi.bakedMaterial(mt, r, name)
+		if v := r.Volume; v != nil {
+			// KHR_materials_volume's thickness is in the mesh's units; the mesh's thinnest extent stands for how far light crosses it, read from the first object that uses a material shared by several.
+			out.Volume = scenemodel.MaterialVolume{ThicknessFactor: meshThickness(mesh), AttenuationDistance: v.AttenuationDistance, AttenuationColor: math3d.Vec3{X: v.AttenuationColor[0], Y: v.AttenuationColor[1], Z: v.AttenuationColor[2]}}
+		}
+		return out
+	}
+	out := build(name)
+	if key.o != nil {
+		// Every object's material is compared under the material's own name, which its textures take too.
+		shared := blendMatKey{m: mt, tile: tile}
+		for _, b := range bi.baked[shared] {
+			if bi.colorMats[b.index] == r.VertexColor && reflect.DeepEqual(b.mat, out) {
+				bi.mats[key] = b.index
+				return b.index, r.VertexColor
+			}
+		}
+		bi.baked[shared] = append(bi.baked[shared], bakedMat{index: len(bi.ix.mats), mat: out})
+	}
 	if bi.named[name] {
 		name = fmt.Sprintf("%s (%s)", name, o.Name)
+		out = build(name)
 	}
 	bi.named[name] = true
-	out := bi.bakedMaterial(mt, r, name)
-	if v := r.Volume; v != nil {
-		// KHR_materials_volume's thickness is in the mesh's units; the mesh's thinnest extent stands for how far light crosses it, read from the first object that uses a material shared by several.
-		out.Volume = scenemodel.MaterialVolume{ThicknessFactor: meshThickness(mesh), AttenuationDistance: v.AttenuationDistance, AttenuationColor: math3d.Vec3{X: v.AttenuationColor[0], Y: v.AttenuationColor[1], Z: v.AttenuationColor[2]}}
-	}
 	i := bi.addMaterial(key, out)
 	bi.colorMats[i] = r.VertexColor
 	return i, r.VertexColor

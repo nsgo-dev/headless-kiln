@@ -124,6 +124,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		mats:           map[blendMatKey]int{},
 		shaders:        map[*blend.Material]*blendshader.Shader{},
 		named:          map[string]bool{},
+		baked:          map[blendMatKey][]bakedMat{},
 		colorMats:      map[int]bool{},
 		bakeSize:       opts.BakeSize,
 		spheres:        opts.PointCloud == PointCloudSpheres,
@@ -288,9 +289,11 @@ type blendImport struct {
 	shaders   map[*blend.Material]*blendshader.Shader
 	named     map[string]bool
 	colorMats map[int]bool
-	bakeSize  int
-	nodes     map[*blend.Object]*ixNode
-	joints    map[*blend.Object][]*ixNode
+	// baked holds the materials baked for one object each, by their source material and tile.
+	baked    map[blendMatKey][]bakedMat
+	bakeSize int
+	nodes    map[*blend.Object]*ixNode
+	joints   map[*blend.Object][]*ixNode
 	// bbones holds where the joints of each armature object's B-Bone segments start among its joints, and posedBasis each armature object's bones' pose bases at the frame the scene is read at (blendImport.pose), which its B-Bones' curves read under constraints.
 	bbones     map[*blend.Object]bboneJoints
 	posedBasis map[*blend.Object]func(b *blend.Bone) blend.Transform

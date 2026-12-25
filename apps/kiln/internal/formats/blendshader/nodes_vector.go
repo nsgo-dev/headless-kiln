@@ -136,10 +136,9 @@ func normalMap(x *nc) {
 	strength, col := x.get("Strength"), x.get("Color")
 	r := x.out("Normal")
 	x.varies()
-	x.c.p.needs.mesh = true
+	x.c.p.needs.normalMap = true
 	ti := -1
 	if space == nmTangent {
-		x.c.p.needs.tangent = true
 		ti = x.c.uvIndex(uvName)
 		x.c.p.needUV[ti] = true
 		x.c.p.tangentMaps[ti] = true

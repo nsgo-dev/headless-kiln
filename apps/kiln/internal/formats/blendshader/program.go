@@ -82,7 +82,9 @@ type attrSlots struct {
 type needs struct {
 	mesh    bool
 	tangent bool
-	images  bool
+	// normalMap is set for a Normal Map node, which reads the mesh's normals and tangents for the normal it gives but not for a map passed through as it is (Shader.NeedsMesh).
+	normalMap bool
+	images    bool
 	// pointiness, islands and rays mark the mesh attributes and ray tracing the geometry nodes need.
 	pointiness, islands, rays bool
 }
