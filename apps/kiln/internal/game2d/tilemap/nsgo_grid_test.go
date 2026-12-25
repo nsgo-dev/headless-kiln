@@ -252,23 +252,52 @@ func TestNSGoSceneChunks(t *testing.T) {
 	}
 }
 
-// TestNSGoTilesetStaggeredTerrain writes the tileset of a staggered map without a terrain, since NSGo Game's autotiler matches a staggered cell's row and column neighbours rather than the diamonds kiln matches, and keeps it on an isometric map, whose rows and columns are its diamonds' sides.
-func TestNSGoTilesetStaggeredTerrain(t *testing.T) {
-	p := randomPlan(rand.New(rand.NewPCG(1, 2)), 6, 6)
-	for _, g := range []Grid{{Orientation: Isometric}, {Staggered, AxisY, Odd}} {
-		m := build(t, isoTileset(tileset.Blob), p, Options{Grid: g})
-		_, doc := nsgoGameMap(t, m, erodedSheet(m.Tileset, 0), false)
-		terrain := 0
-		for _, td := range doc.Tiles {
-			if td.Terrain != "" {
-				terrain++
+// TestNSGoStaggeredAutotile paints the terrain of each tile layer of staggered maps with one tile, repaints it with the terrain of the tileset kiln writes for the map through NSGo Game's ApplyAutotile, and gets back every tile kiln chose, along the border too, where both count a cell past the edge as terrain.
+func TestNSGoStaggeredAutotile(t *testing.T) {
+	rng := rand.New(rand.NewPCG(15, 16))
+	for _, l := range []tileset.Layout{tileset.Blob, tileset.WangEdge} {
+		for _, axis := range []string{AxisY, AxisX} {
+			for _, index := range []string{Odd, Even} {
+				g := Grid{Staggered, axis, index}
+				ts := isoTileset(l)
+				// The second size has an even number of columns and rows, whose last ones shift the other way.
+				for _, size := range [][2]int{{9, 9}, {8, 10}, {9, 9}, {8, 10}, {1, 6}, {6, 1}} {
+					m := build(t, ts, randomPlan(rng, size[0], size[1]), Options{Grid: g})
+					painted, doc := nsgoGameMap(t, m, erodedSheet(ts, 0), false)
+					if len(doc.Terrains) != 1 || doc.Terrains[0].Mode != tileset.NSGoMode(l) || doc.Terrains[0].Edge != tileset.NSGoEdge {
+						t.Fatalf("%s %v: terrains %+v", l, g, doc.Terrains)
+					}
+					if len(doc.Tiles) != len(ts.Masks) {
+						t.Errorf("%s %v: %d tiles, want every tile with its collision shapes", l, g, len(doc.Tiles))
+					}
+					painted.Orientation, painted.TileHeight = gametilemap.OrientationStaggered, float32(ts.FloorHeight)
+					if axis == AxisX {
+						painted.StaggerAxis = gametilemap.StaggerX
+					}
+					if index == Even {
+						painted.StaggerIndex = gametilemap.StaggerEven
+					}
+					terrain := painted.Terrain(ts.Name)
+					if terrain == nil {
+						t.Fatalf("%s %v: no terrain", l, g)
+					}
+					for li, layer := range m.Layers {
+						for i, c := range layer.Cells {
+							if !c.Empty() {
+								painted.Layers[li].Data[i] = terrain.Autotile.Default
+							}
+						}
+						if !painted.ApplyTerrain(li, ts.Name) {
+							t.Fatal("ApplyTerrain found no terrain")
+						}
+						for i, c := range layer.Cells {
+							if got := painted.Layers[li].Data[i]; got != c.GID() {
+								t.Errorf("%s %v %v %s: cell (%d, %d) is %d, kiln chose %d", l, g, size, layer.Name, i%m.Width, i/m.Width, got, c.GID())
+							}
+						}
+					}
+				}
 			}
-		}
-		if iso := g.Orientation == Isometric; iso && (len(doc.Terrains) != 1 || terrain == 0) || !iso && (len(doc.Terrains) != 0 || terrain != 0) {
-			t.Errorf("%s: %d terrains, %d terrain tiles", g.Orientation, len(doc.Terrains), terrain)
-		}
-		if len(doc.Tiles) != len(m.Tileset.Masks) {
-			t.Errorf("%s: %d tiles, want every tile with its collision shapes", g.Orientation, len(doc.Tiles))
 		}
 	}
 }

@@ -28,7 +28,7 @@ const (
 	nsgoOrientedSceneVersion = 4
 )
 
-// NSGoTileset writes the tileset as a version 2 NSGo Game YAML tileset (*.tileset.yaml) cutting its tiles from the sheet at image, the sheet's path from the project root, with what tileset.NSGoTileset gives it: collision polygons traced from sheet's alpha on a physics layer, ledges one-way with oneWay, a terrain ApplyAutotile places the tiles of as Build does, edge cells included (blob and wang-edge tilesets on any map but a staggered one), and the surface custom data. A top-down (square) tileset's tiles also get every island as navigation polygons; on a map with a walls layer, which places the same tiles on the solid cells, a game bakes them from the ground layer alone with navbake.TilemapLayersOptions{MapLayers: []string{"ground"}}.
+// NSGoTileset writes the tileset as a version 2 NSGo Game YAML tileset (*.tileset.yaml) cutting its tiles from the sheet at image, the sheet's path from the project root, with what tileset.NSGoTileset gives it: collision polygons traced from sheet's alpha on a physics layer, ledges one-way with oneWay, a terrain ApplyAutotile places the tiles of as Build does, edge cells included (blob and wang-edge tilesets), and the surface custom data. A top-down (square) tileset's tiles also get every island as navigation polygons; on a map with a walls layer, which places the same tiles on the solid cells, a game bakes them from the ground layer alone with navbake.TilemapLayersOptions{MapLayers: []string{"ground"}}.
 func (m *Map) NSGoTileset(image string, sheet image.Image, oneWay bool) ([]byte, error) {
 	ts := m.Tileset
 	shapes, err := tileset.TraceShapes(sheet, ts.TileWidth, ts.TileHeight, ts.Columns, ts.TileCount)
@@ -43,8 +43,8 @@ func (m *Map) NSGoTileset(image string, sheet image.Image, oneWay bool) ([]byte,
 	if err != nil {
 		return nil, fmt.Errorf("tilemap: %w", err)
 	}
-	// NSGo Game's autotiler matches the cells beside a cell in the grid's own rows and columns (ComputeMask4 and ComputeMask8, pkg/tilemap/autotile.go:59 and :82), which on a staggered map are not the diamonds across the tile's sides that kiln matches (https://github.com/nsgo-dev/nsgo-game/issues/5126). Its corner mode puts a corner inside the terrain when the four cells around it all hold terrain tiles (ComputeMaskCorner, pkg/tilemap/autotile.go:122), while a wang-corner map holds its terrain on the corners themselves and gives a tile every cell with any corner inside, so a solid run one plan cell thick, whose four cells around each corner all hold tiles, would be repainted as open terrain (https://github.com/nsgo-dev/nsgo-game/issues/5142). Either map's tileset carries no terrain rather than one that repaints the map wrong.
-	if m.Grid.Orientation == Staggered || ts.Layout == tileset.WangCorner {
+	// NSGo Game's corner mode puts a corner inside the terrain when the four cells around it all hold terrain tiles (ComputeMaskCorner, pkg/tilemap/autotile.go:122), while a wang-corner map holds its terrain on the corners themselves and gives a tile every cell with any corner inside, so a solid run one plan cell thick, whose four cells around each corner all hold tiles, would be repainted as open terrain (https://github.com/nsgo-dev/nsgo-game/issues/5142). The map's tileset carries no terrain rather than one that repaints the map wrong.
+	if ts.Layout == tileset.WangCorner {
 		doc.Terrains = nil
 		tiles := doc.Tiles[:0]
 		for _, t := range doc.Tiles {

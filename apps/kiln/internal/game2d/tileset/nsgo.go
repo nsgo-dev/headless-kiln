@@ -109,7 +109,7 @@ var (
 	nsgoCorners   = [4]uint8{gametilemap.MaskNorthEast, gametilemap.MaskSouthEast, gametilemap.MaskSouthWest, gametilemap.MaskNorthWest}
 )
 
-// NSGoEdge is the edge mode of every terrain NSGoTileset writes: cells past a bounded layer's edge count as the terrain, as kiln's autotiler repeats a plan's edge cells past it.
+// NSGoEdge is the edge mode of every terrain NSGoTileset writes: cells past a bounded layer's edge count as the terrain, as they do for a terrain cell beside them in kiln's autotiler.
 const NSGoEdge = "extend"
 
 // NSGoMode is the NSGo Game terrain mode of layout l: blob, cardinal for a wang-edge set, or corner for a wang-corner set, which matches the four corners of a cell as Tiled's corner Wang sets do.
