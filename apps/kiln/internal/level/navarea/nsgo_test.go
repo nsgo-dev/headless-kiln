@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/pathfind3d"
@@ -195,6 +196,53 @@ func TestNSGoFilesPaths(t *testing.T) {
 			}
 			t.Logf("kiln %.3f m, NSGo Game %.3f m", kl, nl)
 		})
+	}
+}
+
+// TestNSGoSceneAgent walks a path_agent without costs of its own over the yard in the scene NSGoFiles writes, with BuiltScene.NavMesh3D and NavFilter3D set from the scene's navMesh file: the file's area costs send it round the cheap road, where the mesh alone takes the walk strip.
+func TestNSGoSceneAgent(t *testing.T) {
+	nm := yardMesh(t, scenescatter.NavArea{Name: Walk, Cost: 1}, 0.25, 0)
+	files, _, err := NSGoFiles(nm, Agent{Height: 1.8, MaxClimb: 0.4, MaxSlope: 45}, "yard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rt, f := nsgoRuntime(t, files, "yard")
+	goal, costs := math3d.Vec3{X: 11, Z: 1}, f.NavFilter()
+	for _, tc := range []struct {
+		name   string
+		filter *pathfind3d.NavFilter
+		road   bool
+	}{{"with the file's filter", &costs, true}, {"with the mesh alone", nil, false}} {
+		doc, err := sceneformat.Parse(nsgoFile(t, files, "yard.navmesh.scene.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc.Layers = append(doc.Layers, sceneformat.LayerDoc{Name: "agents", Objects: []sceneformat.ObjectDoc{{ID: "walker", X: 1, PosZ: 1, Components: map[string]any{
+			sceneformat.PathAgentComponentName: map[string]any{"version": sceneformat.ControllerComponentVersion, "maxSpeed": 2.0},
+		}}}})
+		built, err := sceneformat.Build(doc, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		built.NavMesh3D, built.NavFilter3D = rt, tc.filter
+		if !built.PathAgentMoveTo3D("walker", goal) {
+			t.Fatalf("%s: the scene has no 3D path_agent", tc.name)
+		}
+		far := float32(0)
+		o := built.Object("walker").Doc
+		for range 60 * 60 {
+			built.Step(time.Second / 60)
+			far = max(far, o.PosZ)
+			if math.Hypot(float64(o.X-goal.X), float64(o.PosZ-goal.Z)) < 0.5 {
+				break
+			}
+		}
+		if math.Hypot(float64(o.X-goal.X), float64(o.PosZ-goal.Z)) >= 0.5 {
+			t.Fatalf("%s: the agent stopped at %v, %v", tc.name, o.X, o.PosZ)
+		}
+		if road := far > 5; road != tc.road {
+			t.Errorf("%s: the agent strayed to z %v, want the road loop %v", tc.name, far, tc.road)
+		}
 	}
 }
 
