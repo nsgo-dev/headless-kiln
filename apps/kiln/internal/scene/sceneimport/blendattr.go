@@ -321,6 +321,10 @@ func (bi *blendImport) hold(k heldKey, m *blend.Mesh, frame float64) bool {
 
 // sound returns m, the mesh of o at frame, when glTF can hold it (soundMesh), and otherwise the mesh of the last frame before that it can, as a simulation that diverges until its values overflow leaves one, reported with the first such frame. Where no earlier frame was evaluated, as for a mesh that does not change, m keeps normals that are only zero, for the builder to generate, and otherwise gets 0 for each coordinate past safePlace and loses its custom normals, which is reported too.
 func (bi *blendImport) sound(o *blend.Object, m *blend.Mesh, frame float64, report stackReport) *blend.Mesh {
+	if report == asRead && readsShaped(o) {
+		// The object's own drawable cannot take this shape, which its morph targets and skin would give it again.
+		return m
+	}
 	if bi.hold(heldKey{o: o}, m, frame) {
 		return m
 	}
@@ -329,7 +333,7 @@ func (bi *blendImport) sound(o *blend.Object, m *blend.Mesh, frame float64, repo
 		if h == nil || h.frame >= frame {
 			continue
 		}
-		if report != reportNothing && !bi.diverged[o] {
+		if report > reportNothing && !bi.diverged[o] {
 			bi.diverged[o] = true
 			bad := frame
 			if h.bad != nil {
@@ -354,9 +358,9 @@ func (bi *blendImport) sound(o *blend.Object, m *blend.Mesh, frame float64, repo
 			}
 		}
 	}
-	if report != reportNothing && n == 0 {
+	if report > reportNothing && n == 0 {
 		bi.bd.drop("attribute", o.Name, "the mesh's custom normals hold values that are infinite or not a number; they are left out")
-	} else if report != reportNothing {
+	} else if report > reportNothing {
 		bi.bd.drop("attribute", o.Name, fmt.Sprintf("%d coordinates of the mesh's vertices are infinite, not a number or too large for their normals; they are written as 0", n))
 	}
 	return &out
