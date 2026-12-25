@@ -263,7 +263,7 @@ func (bi *blendImport) reportModifierDrivers() {
 	}
 }
 
-// meshAt returns mesh object o's mesh as its modifiers make it at frame: the objects of placed where the scene's animation, drivers, parents and constraints put them there, armatures posed (placeAt), and the modifier properties the actions of o and those objects animate and their drivers set at their values there (animateModifiers). A modifier it cannot evaluate there is reported, as one at the posed frame is (reportFailures).
+// meshAt returns mesh object o's mesh as its modifiers make it at frame: the objects of placed where the scene's animation, drivers, parents and constraints put them there, armatures posed (placeAt), and the modifier properties and mesh data the actions of o and those objects animate and their drivers set at their values there (animateModifiers, animateMesh). A modifier it cannot evaluate there is reported, as one at the posed frame is (reportFailures).
 func (bi *blendImport) meshAt(o *blend.Object, placed []*blend.Object, frame float64) *blend.Mesh {
 	return bi.meshThen(o, placed, frame, reportFailures)
 }
@@ -278,17 +278,23 @@ func (bi *blendImport) meshThen(o *blend.Object, placed []*blend.Object, frame f
 	unplace := placeAt(placed, s.pose)
 	defer unplace()
 	defer bi.animateModifiers(o, s.st)()
+	defer bi.animateMesh(o, s.st)()
 	for _, c := range placed {
 		if c != o {
 			defer bi.animateModifiers(c, s.st)()
+			defer bi.animateMesh(c, s.st)()
 		}
 	}
-	if vals := bi.meshValues(o, s.st); len(vals) > 0 {
-		saved := o.Mesh
-		o.Mesh, _ = o.Mesh.Animated(vals)
-		defer func() { o.Mesh = saved }()
-	}
 	return bi.modifiedAt(o, &at, report)
+}
+
+// animateMesh gives object o its mesh as its data's actions and drivers make it at st's frame (meshValues) and returns the function that gives back the one it had. That one may be of another frame (stepTo), whose values st's replace, as they are of the same channels at every frame.
+func (bi *blendImport) animateMesh(o *blend.Object, st *blend.State) func() {
+	had := o.Mesh
+	if vals := bi.meshValues(o, st); len(vals) > 0 {
+		o.Mesh, _ = had.Animated(vals)
+	}
+	return func() { o.Mesh = had }
 }
 
 // meshValues returns the values the actions and drivers of mesh object o's data give its mesh's own properties at st's frame, by channel, the drivers' last as Blender evaluates them; a driver kiln cannot evaluate is reported and leaves its property to the actions or its saved value.
@@ -388,7 +394,7 @@ func usedVertices(m *blend.Mesh) int {
 	return n
 }
 
-// frameNodes hangs below n, the node of mesh object o whose modifier stack changes over time (timeVarying) and makes meshes of different vertex counts over the scene's frame range, as a Build modifier does, a child named after the object and frame for each frame of the range and one, "<object> posed", for the mesh at the frame the scene is posed at, each scaled to nothing but the one the posed frame shows, and records them for simClip, which shows each frame's child in turn as it does a liquid's (fluidAnim). It returns false, leaving o to be drawn as any mesh, when its stack does not change or keeps its vertex count, and when the meshes would hold more than maxMorphDeltas vertices, which is reported.
+// frameNodes hangs below n, the node of mesh object o whose modifier stack changes over time (timeVarying) and makes meshes of different vertex counts over the scene's frame range, as a Build modifier does, a child named after the object and frame for each frame of the range and one, "<object> posed", for the mesh at the frame the scene is posed at, each scaled to nothing but the one the posed frame shows, and records them for simClip, which shows each frame's child in turn as it does a liquid's (fluidAnim). It returns false, leaving o to be drawn as any mesh, when its stack does not change or keeps its vertex count, and when the meshes would hold more than maxMorphDeltas vertices or change without having a face at any frame, which are reported.
 func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 	if o.Mesh == nil || o.Curves != nil || bi.framed[o] {
 		return false
@@ -398,11 +404,12 @@ func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 		return false
 	}
 	count := max(bi.sc.FrameEnd-bi.sc.FrameStart+1, 0)
-	tooLong := func(why string) bool {
-		bi.bd.drop("simulation", o.Name, fmt.Sprintf("the mesh changes with %q over the scene's %d frames, %s; the mesh keeps the posed frame", varying[0], count, why))
+	left := func(why string) bool {
+		bi.bd.drop("simulation", o.Name, fmt.Sprintf("the mesh changes with %q over the scene's %d frames, %s", varying[0], count, why))
 		bi.tooLong[o] = true
 		return false
 	}
+	tooLong := func(why string) bool { return left(why + "; the mesh keeps the posed frame") }
 	posed := bi.posedMesh(o, reportFailures)
 	// Morph targets take a weight per frame at each frame and the offsets of each drawn vertex, and a stack that only moves vertices gets nothing else.
 	morphs := count*(2*usedVertices(posed)+count) <= maxMorphDeltas
@@ -415,6 +422,7 @@ func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 	var frames []int
 	var meshes []*blend.Mesh
 	reshaped, held := false, 0
+	faces, moves := posed.Faces() > 0, false
 	for f := bi.sc.FrameStart; f <= bi.sc.FrameEnd; f++ {
 		m := bi.meshAt(o, placed, float64(f))
 		if held += len(m.Positions); held > maxMorphDeltas && !morphs {
@@ -422,6 +430,11 @@ func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 		}
 		frames, meshes = append(frames, f), append(meshes, m)
 		reshaped = reshaped || len(m.Positions) != len(posed.Positions) || len(m.FaceOffsets) != len(posed.FaceOffsets)
+		faces, moves = faces || m.Faces() > 0, moves || !slices.Equal(m.Positions, posed.Positions)
+	}
+	if o.Type == "mesh" && !faces && moves {
+		// Blender's exporter writes no loose edges or vertices either, unless it is told to, so there is nothing to give targets or a node per frame.
+		return left("but it has no faces, and kiln leaves out loose edges and vertices")
 	}
 	if !reshaped {
 		// simTargets bakes the same meshes into morph targets.
