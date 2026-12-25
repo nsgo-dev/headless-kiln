@@ -16,7 +16,7 @@ func TestPBRTexCLI(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"pbrtex",
-			"-preset", "cobblestone",
+			"-style", "cobblestone",
 			"-size", "64",
 			"-scale", "3",
 			"-wear", "0.45",
@@ -84,8 +84,8 @@ func TestPBRTexCLIUsageErrors(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "err")
 	cases := [][]string{
 		{"pbrtex"},
-		{"pbrtex", "-preset", "brick"},
-		{"pbrtex", "-preset", "unknown-mat", "-out-dir", outDir},
+		{"pbrtex", "-style", "brick"},
+		{"pbrtex", "-style", "unknown-mat", "-out-dir", outDir},
 		{"pbrtex", "-size", "32", "-out-dir", outDir},
 		{"pbrtex", "-size", "4096", "-out-dir", outDir},
 		{"pbrtex", "-scale", "0", "-out-dir", outDir},

@@ -60,20 +60,20 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&preset, "preset", string(def.Preset),
-		fmt.Sprintf("skybox `preset`: %s", strings.Join(mediatrimsheet.SkyboxPresets(), ", ")))
+	fs.StringVar(&preset, "style", string(def.Preset),
+		fmt.Sprintf("skybox `style`: %s", strings.Join(mediatrimsheet.SkyboxPresets(), ", ")))
 	fs.StringVar(&format, "format", string(def.Format),
 		fmt.Sprintf("output `format`: %s", strings.Join(mediatrimsheet.SkyboxFormats(), ", ")))
 	fs.IntVar(&faceSize, "face-size", def.FaceSize,
 		fmt.Sprintf("cubemap face resolution in `pixels` (%d-%d); equirectangular output is 2*N x N", mediatrimsheet.MinSkyboxFaceSize, mediatrimsheet.MaxSkyboxFaceSize))
 	fs.Float64Var(&sunAzimuth, "sun-azimuth", def.SunAzimuth,
-		"sun/moon azimuth angle in `degrees` (0=+X, 90=+Z; overrides preset default)")
+		"sun/moon azimuth angle in `degrees` (0=+X, 90=+Z; overrides style default)")
 	fs.Float64Var(&sunElevation, "sun-elevation", def.SunElevation,
-		"sun/moon elevation angle in `degrees` (-90..90; overrides preset default)")
+		"sun/moon elevation angle in `degrees` (-90..90; overrides style default)")
 	fs.Float64Var(&clouds, "clouds", def.Clouds,
-		"cloud or mist coverage `amount` in [0, 1] (overrides preset default)")
+		"cloud or mist coverage `amount` in [0, 1] (overrides style default)")
 	fs.Float64Var(&stars, "stars", def.Stars,
-		"starfield or ember intensity `amount` in [0, 1] (overrides preset default)")
+		"starfield or ember intensity `amount` in [0, 1] (overrides style default)")
 	fs.Int64Var(&seed, "seed", def.Seed, "deterministic integer `seed`")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for cubemap faces, equirectangular PNG and metadata (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -89,7 +89,7 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		p, err := mediatrimsheet.ParseSkyboxPreset(preset)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		f, err := mediatrimsheet.ParseSkyboxFormat(format)
 		if err != nil {

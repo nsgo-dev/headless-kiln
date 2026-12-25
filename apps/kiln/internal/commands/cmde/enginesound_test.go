@@ -48,7 +48,7 @@ func readDir(t *testing.T, dir string) map[string][]byte {
 
 func TestEnginesoundEndToEnd(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "v8")
-	doc := runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "4", "-o", dir)
+	doc := runEnginesound(t, "-style", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "4", "-o", dir)
 	if doc.Command != "enginesound" || doc.Engine.Preset != "v8" || doc.Engine.Cylinders != 8 || doc.SampleRate != 44100 {
 		t.Fatalf("report %+v", doc)
 	}
@@ -89,7 +89,7 @@ func TestEnginesoundEndToEnd(t *testing.T) {
 
 	// The same flags and seed write the same bytes; another seed changes the loops but not their lengths.
 	again := filepath.Join(t.TempDir(), "again")
-	runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "4", "-o", again)
+	runEnginesound(t, "-style", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "4", "-o", again)
 	first, second := readDir(t, dir), readDir(t, again)
 	if len(first) != 8 || len(second) != 8 {
 		t.Fatalf("%d and %d files, want 8", len(first), len(second))
@@ -100,7 +100,7 @@ func TestEnginesoundEndToEnd(t *testing.T) {
 		}
 	}
 	other := filepath.Join(t.TempDir(), "other")
-	runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "5", "-o", other)
+	runEnginesound(t, "-style", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-seed", "5", "-o", other)
 	if bytes.Equal(first["v8-on-00650.wav"], readDir(t, other)["v8-on-00650.wav"]) {
 		t.Error("seed 5 wrote the same idle loop as seed 4")
 	}
@@ -113,7 +113,7 @@ func TestEnginesoundSoundBlend(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(proj, "audio", "car")
-	doc := runEnginesound(t, "-preset", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-o", dir)
+	doc := runEnginesound(t, "-style", "v8", "-steps", "3", "-load", "both", "-loop-ms", "1000", "-o", dir)
 	if doc.SoundBlend != filepath.Join(dir, "v8.soundblend.yaml") || strings.Contains(strings.Join(doc.Notes, "\n"), "soundblend") {
 		t.Fatalf("sound blend %q, notes %v", doc.SoundBlend, doc.Notes)
 	}
@@ -149,7 +149,7 @@ func TestEnginesoundSoundBlend(t *testing.T) {
 func TestEnginesoundOverridesAndText(t *testing.T) {
 	dir := t.TempDir()
 	var out, errBuf bytes.Buffer
-	code := Run([]string{"enginesound", "-preset", "motorbike", "-cylinders", "1", "-idle-rpm", "1500", "-max-rpm", "9000", "-steps", "2", "-load", "off", "-name", "single", "-rate", "22050", "-o", dir}, bytes.NewReader(nil), &out, &errBuf)
+	code := Run([]string{"enginesound", "-style", "motorbike", "-cylinders", "1", "-idle-rpm", "1500", "-max-rpm", "9000", "-steps", "2", "-load", "off", "-name", "single", "-rate", "22050", "-o", dir}, bytes.NewReader(nil), &out, &errBuf)
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s", code, errBuf.String())
 	}
@@ -181,7 +181,7 @@ func TestEnginesoundErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"-preset", "jet"}, "-preset must be one of inline4, v8, motorbike, electric, prop-plane"},
+		{[]string{"-style", "jet"}, "-style must be one of inline4, v8, motorbike, electric, prop-plane"},
 		{[]string{"engine.yaml"}, "takes no arguments"},
 		{[]string{"-load", "half"}, "-load must be on, off or both"},
 		{[]string{"-steps", "0"}, "-steps must lie in 1..64"},

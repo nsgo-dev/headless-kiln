@@ -29,7 +29,7 @@ func TestEmitterCLIAllPresetsJSONAndPreviewDeterminism(t *testing.T) {
 				var out, errBuf bytes.Buffer
 				args := []string{
 					"emitter",
-					"-preset", preset,
+					"-style", preset,
 					"-seed", "42",
 					"-scale", "1.2",
 					"-o", outJSON,
@@ -113,7 +113,7 @@ func TestEmitterCLIJSONOnlyAndOverrides(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	args := []string{
 		"emitter",
-		"-preset", "fire",
+		"-style", "fire",
 		"-shape", "ring",
 		"-time", "0.9",
 		"-count", "50",
@@ -151,7 +151,7 @@ func TestEmitterCLIUsageAndFailureErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"emitter"},
-		{"emitter", "-preset", "sparks"},
+		{"emitter", "-style", "sparks"},
 		{"emitter", "-o", filepath.Join(dir, "em.yaml")},
 		{"emitter", "-o", out, "-mesh", filepath.Join(dir, "em.obj")},
 		{"emitter", "-o", out, "-count", "0"},
@@ -167,7 +167,7 @@ func TestEmitterCLIUsageAndFailureErrors(t *testing.T) {
 
 	// Unknown preset returns clean -json failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"emitter", "-preset", "laser-disco", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"emitter", "-style", "laser-disco", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("expected ExitFailed, got %d", code)
 	}
 	var env clikit.Result

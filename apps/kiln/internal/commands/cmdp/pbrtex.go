@@ -36,7 +36,7 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&presetStr, "preset", string(mediasprite.DefaultPBRTilePreset), "material `preset`: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi")
+	fs.StringVar(&presetStr, "style", string(mediasprite.DefaultPBRTilePreset), "material `style`: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi")
 	fs.IntVar(&size, "size", mediasprite.DefaultPBRTileSize, fmt.Sprintf("square texture `pixels` (%d-%d)", mediasprite.MinPBRTileSize, mediasprite.MaxPBRTileSize))
 	fs.IntVar(&scale, "scale", mediasprite.DefaultPBRTileScale, fmt.Sprintf("integer pattern repeat `count` (%d-%d) preserving exact 2D periodicity", mediasprite.MinPBRTileScale, mediasprite.MaxPBRTileScale))
 	fs.Float64Var(&wear, "wear", mediasprite.DefaultPBRTileWear, "weathering, grime and edge-wear `amount` (0..1)")
@@ -55,7 +55,7 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediasprite.ParsePBRTilePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if size < mediasprite.MinPBRTileSize || size > mediasprite.MaxPBRTileSize {
 			return clikit.Usagef("-size must be between %d and %d, got %d", mediasprite.MinPBRTileSize, mediasprite.MaxPBRTileSize, size)

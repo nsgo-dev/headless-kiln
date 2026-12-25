@@ -47,8 +47,8 @@ func cuesDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		maxShakeTime               time.Duration
 		asJSON                     bool
 	)
-	fs.StringVar(&out, "o", "", "the cue `file` to write, with particles/ and sounds/ beside it (default the manifest's path with .cues.yaml, or <preset>.cues.yaml)")
-	fs.StringVar(&preset, "preset", "", "preset `pack` to write without a manifest: "+strings.Join(cuekit.Packs, ", ")+" (hit, crit, heal, pickup, death and levelup)")
+	fs.StringVar(&out, "o", "", "the cue `file` to write, with particles/ and sounds/ beside it (default the manifest's path with .cues.yaml, or <style>.cues.yaml)")
+	fs.StringVar(&preset, "style", "", "preset `pack` to write without a manifest: "+strings.Join(cuekit.Packs, ", ")+" (hit, crit, heal, pickup, death and levelup)")
 	fs.StringVar(&root, "root", "", "the game's asset root `dir`, which the cue file's paths are relative to and which must hold -o (default -o's directory)")
 	fs.Float64Var(&maxShake, "max-shake", cuekit.DefaultMaxShake, "comfort limit: the largest camera offset in world `units` a shake may reach on NSGo Game's cue runner")
 	fs.DurationVar(&maxShakeTime, "max-shake-time", cuekit.DefaultMaxShakeTime, "comfort limit: the longest `duration` a shake may last")
@@ -68,7 +68,7 @@ func cuesDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		case len(args) > 1:
 			return clikit.Usagef("cues takes one manifest, got %d arguments", len(args))
 		case len(args) == 1 && preset != "":
-			return clikit.Usagef("-preset writes a pack without a manifest; name the pack in the manifest's preset key instead")
+			return clikit.Usagef("-style writes a pack without a manifest; name the pack in the manifest's preset key instead")
 		case len(args) == 1:
 			input = args[0]
 			data, err := os.ReadFile(input)
@@ -79,9 +79,9 @@ func cuesDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				return clikit.Usagef("%v", err)
 			}
 		case preset == "":
-			return clikit.Usagef("cues takes a *.cuekit.yaml manifest, or -preset %s", strings.Join(cuekit.Packs, "|"))
+			return clikit.Usagef("cues takes a *.cuekit.yaml manifest, or -style %s", strings.Join(cuekit.Packs, "|"))
 		case !slices.Contains(cuekit.Packs, preset):
-			return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(cuekit.Packs, ", "), preset)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(cuekit.Packs, ", "), preset)
 		default:
 			input = "preset " + preset
 			f = &cuekit.File{Version: cuekit.FormatVersion, Preset: preset}

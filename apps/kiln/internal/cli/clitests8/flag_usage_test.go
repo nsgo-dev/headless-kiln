@@ -178,6 +178,15 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if _, _, stderr := clitest1.RunCapture(t, "extrude", "-preset", "x"); strings.Contains(stderr, "is now") {
 		t.Errorf("extrude keeps its -preset, yet -preset points at -style: %q", stderr)
 	}
+	if _, _, stderr := clitest1.RunCapture(t, "rock", "-preset", "boulder"); !strings.Contains(stderr, "-preset is now -style\n") {
+		t.Errorf("kiln rock -preset: stderr %q lacks the hint", stderr)
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "touchkit", "-preset", "action"); !strings.Contains(stderr, "-preset is now -layout\n") {
+		t.Errorf("kiln touchkit -preset: stderr %q lacks the hint", stderr)
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "shader", "-preset", "clay"); !strings.Contains(stderr, "-preset is now -finish\n") {
+		t.Errorf("kiln shader -preset: stderr %q lacks the hint", stderr)
+	}
 	if _, _, stderr := clitest1.RunCapture(t, "animshift", "-mask", "arm"); !strings.Contains(stderr, "-mask is now -joints; it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm\n") {
 		t.Errorf("kiln animshift -mask: stderr %q lacks the glob note", stderr)
 	}
@@ -306,7 +315,7 @@ func TestTextureGeneratorWxH(t *testing.T) {
 
 // keepsOldName lists, per RenamedFlags entry, the commands that define both names because their old flag means something else there: a tool's -preset is a parameter bundle applied to its input next to a -style.
 var keepsOldName = map[string]map[string]bool{
-	"preset": {"extrude": true, "touchkit": true},
+	"preset": {"extrude": true},
 }
 
 // TestRenamedFlagsAreUsed holds clikit.RenamedFlags and CommandRenamedFlags to the commands: every new name is a flag of some command, or of the command named, and no command defines both a flag's old and new names unless keepsOldName lists it.

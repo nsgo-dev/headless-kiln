@@ -77,18 +77,18 @@ func defineEmitter(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "preset", scenevfx.DefaultEmitterPreset,
-		fmt.Sprintf("VFX emitter `preset`: %s", strings.Join(scenevfx.EmitterPresets(), ", ")))
-	fs.StringVar(&name, "name", "", "emitter definition and preview node `name` (defaults to emitter_<preset>)")
+	fs.StringVar(&preset, "style", scenevfx.DefaultEmitterPreset,
+		fmt.Sprintf("VFX emitter `style`: %s", strings.Join(scenevfx.EmitterPresets(), ", ")))
+	fs.StringVar(&name, "name", "", "emitter definition and preview node `name` (defaults to emitter_<style>)")
 	fs.StringVar(&shape, "shape", "",
 		fmt.Sprintf("optional emitter `shape` override: %s", strings.Join(scenevfx.EmitterShapes(), ", ")))
-	fs.Float64Var(&simTime, "time", 0, "snapshot simulation time in `seconds` (>= 0; defaults to preset-calibrated peak time)")
-	fs.IntVar(&count, "count", 0, "maximum live particle `count` (> 0; 0 uses preset default)")
-	fs.Float64Var(&rate, "rate", 0, "continuous emission `rate` in particles/sec (>= 0; defaults to preset rate)")
-	fs.Float64Var(&lifetime, "lifetime", 0, "mean particle `lifetime` in seconds (> 0; 0 uses preset default)")
-	fs.Float64Var(&speed, "speed", 0, "mean initial launch `speed` in metres/sec (>= 0; defaults to preset speed)")
-	fs.Float64Var(&gravity, "gravity", 0, "vertical `gravity` acceleration in m/s^2 (negative falls, positive rises; defaults to preset gravity)")
-	fs.Float64Var(&spread, "spread", 0, "emission cone `spread` angle in degrees in [0, 360] (defaults to preset spread)")
+	fs.Float64Var(&simTime, "time", 0, "snapshot simulation time in `seconds` (>= 0; defaults to style-calibrated peak time)")
+	fs.IntVar(&count, "count", 0, "maximum live particle `count` (> 0; 0 uses style default)")
+	fs.Float64Var(&rate, "rate", 0, "continuous emission `rate` in particles/sec (>= 0; defaults to style rate)")
+	fs.Float64Var(&lifetime, "lifetime", 0, "mean particle `lifetime` in seconds (> 0; 0 uses style default)")
+	fs.Float64Var(&speed, "speed", 0, "mean initial launch `speed` in metres/sec (>= 0; defaults to style speed)")
+	fs.Float64Var(&gravity, "gravity", 0, "vertical `gravity` acceleration in m/s^2 (negative falls, positive rises; defaults to style gravity)")
+	fs.Float64Var(&spread, "spread", 0, "emission cone `spread` angle in degrees in [0, 360] (defaults to style spread)")
 	fs.Float64Var(&scale, "scale", scenevfx.DefaultEmitterScale, "spatial and particle size `scale` multiplier (> 0)")
 	fs.Int64Var(&seed, "seed", scenevfx.DefaultEmitterSeed, "deterministic integer PRNG `seed`")
 	fs.StringVar(&out, "o", "", "output engine-neutral particle emitter `.json` file (required)")

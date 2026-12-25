@@ -23,7 +23,7 @@ import (
 var CardtableCommand = &cliassemble2.Command{
 	Name:    "cardtable",
 	Args:    "[zones.cardtable.yaml]",
-	Summary: "Lay out a card game's table as an NSGo Game board file (pkg/cards BoardDoc) from a preset (solitaire, duel, tabletop, poker) or a zone list, and draw its playmat at the slot rectangles the board's layouts use: felt, per-player areas, card-sized slots and labels, with an optional preview dealing kiln cardface images into the slots",
+	Summary: "Lay out a card game's table as an NSGo Game board file (pkg/cards BoardDoc) from a style (solitaire, duel, tabletop, poker) or a zone list, and draw its playmat at the slot rectangles the board's layouts use: felt, per-player areas, card-sized slots and labels, with an optional preview dealing kiln cardface images into the slots",
 	Define:  defineCardtable,
 }
 
@@ -39,7 +39,7 @@ const (
 type CardtableResult struct {
 	clicore.JSONResult
 	Preset      string             `json:"preset,omitempty"`
-	Zones       string             `json:"zones,omitempty"` // the zone list read, without -preset
+	Zones       string             `json:"zones,omitempty"` // the zone list read, without -style
 	OutDir      string             `json:"outDir,omitempty"`
 	Board       string             `json:"board,omitempty"`
 	ZonesOut    string             `json:"zonesOut,omitempty"`
@@ -79,14 +79,14 @@ func defineCardtable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		cardSize                        = clicore.Size{W: cardface.DefaultWidth, H: cardface.DefaultHeight}
 		tableSize                       clicore.Size
 	)
-	fs.StringVar(&preset, "preset", "", "table `name` to lay out without a zone list: "+strings.Join(cardtable.PresetNames, ", "))
-	fs.IntVar(&players, "players", 0, "`count` of players for -preset: duel 2, tabletop 1 to 4 (default 2), poker 2 to 9 (default 6)")
-	fs.IntVar(&field, "field", 0, "`cards` in each player's field row for -preset duel (default 5) or tabletop (default 4)")
+	fs.StringVar(&preset, "style", "", "table `name` to lay out without a zone list: "+strings.Join(cardtable.PresetNames, ", "))
+	fs.IntVar(&players, "players", 0, "`count` of players for -style: duel 2, tabletop 1 to 4 (default 2), poker 2 to 9 (default 6)")
+	fs.IntVar(&field, "field", 0, "`cards` in each player's field row for -style duel (default 5) or tabletop (default 4)")
 	fs.Var(&cardSize, "card-size", "card `N|WxH` in board units, which are playmat pixels; the default is kiln cardface's face, so its images fill the slots (a zone list's card_size unless set)")
-	fs.Var(&tableSize, "table-size", "table and playmat `N|WxH` in pixels (default the smallest table that holds the preset, or the zone list's table_size, else its zones' extent)")
+	fs.Var(&tableSize, "table-size", "table and playmat `N|WxH` in pixels (default the smallest table that holds the style, or the zone list's table_size, else its zones' extent)")
 	fs.StringVar(&withCards, "with-cards", "", "kiln cardface output `directory` to deal into the slots as preview.png: its <id>.png faces in name order and back.png for face-down cards")
 	fs.StringVar(&felt, "felt", "#1f5e3d", "playmat felt `colour`, '#rrggbb'")
-	fs.StringVar(&outDir, "o", "", "output `directory` for board.yaml, table.cardtable.yaml, playmat.png and preview.png (default out/<preset or zone list>-table)")
+	fs.StringVar(&outDir, "o", "", "output `directory` for board.yaml, table.cardtable.yaml, playmat.png and preview.png (default out/<style or zone list>-table)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -96,13 +96,13 @@ func defineCardtable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return clicore.Usagef("cardtable takes at most one zone list, got %d arguments", len(args))
 		}
 		if (preset == "") == (len(args) == 0) {
-			return clicore.Usagef("cardtable needs either -preset (%s) or a zone list, not both", strings.Join(cardtable.PresetNames, ", "))
+			return clicore.Usagef("cardtable needs either -style (%s) or a zone list, not both", strings.Join(cardtable.PresetNames, ", "))
 		}
 		if preset != "" && !slices.Contains(cardtable.PresetNames, preset) {
-			return clicore.Usagef("-preset %q: want %s", preset, strings.Join(cardtable.PresetNames, ", "))
+			return clicore.Usagef("-style %q: want %s", preset, strings.Join(cardtable.PresetNames, ", "))
 		}
 		if len(args) == 1 && (set["players"] || set["field"]) {
-			return clicore.Usagef("-players and -field shape a -preset; a zone list places its own zones")
+			return clicore.Usagef("-players and -field shape a -style; a zone list places its own zones")
 		}
 		if players < 0 || field < 0 {
 			return clicore.Usagef("-players and -field must not be negative")

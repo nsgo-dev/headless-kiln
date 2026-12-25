@@ -90,7 +90,7 @@ func TestRoadnetCLIFileWithLaneGraph(t *testing.T) {
 func TestRoadnetCLIPointsOnTerrain(t *testing.T) {
 	dir := t.TempDir()
 	terrain := filepath.Join(dir, "hills.glb")
-	if code, stdout, stderr := clitest1.RunApp(t, nil, "terrain", "-preset", "hills", "-resolution", "64", "-size", "100", "-height", "4", "-seed", "2", "-o", terrain); code != clicore.ExitOK {
+	if code, stdout, stderr := clitest1.RunApp(t, nil, "terrain", "-style", "hills", "-resolution", "64", "-size", "100", "-height", "4", "-seed", "2", "-o", terrain); code != clicore.ExitOK {
 		t.Fatalf("terrain: exit %d: %s %s", code, stdout, stderr)
 	}
 	out := filepath.Join(dir, "cross.glb")

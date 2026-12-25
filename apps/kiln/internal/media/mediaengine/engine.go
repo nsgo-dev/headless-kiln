@@ -46,7 +46,7 @@ type Engine struct {
 	GearGain  float64
 }
 
-// Presets are the engines -preset names.
+// Presets are the engines -style names.
 var Presets = []Engine{
 	{
 		Name: "inline4", Cylinders: 4, Strokes: 4, IdleRPM: 800, MaxRPM: 7000,

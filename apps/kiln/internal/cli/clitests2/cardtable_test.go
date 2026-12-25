@@ -58,7 +58,7 @@ func TestCardtableEndToEnd(t *testing.T) {
 	}
 	var docs [2]clidraw.CardtableResult
 	for i := range docs {
-		docs[i] = runCardtable(t, clicore.ExitOK, "-preset", "duel", "-with-cards", faces, "-o", filepath.Join(root, "run"+string(rune('a'+i))), "-json")
+		docs[i] = runCardtable(t, clicore.ExitOK, "-style", "duel", "-with-cards", faces, "-o", filepath.Join(root, "run"+string(rune('a'+i))), "-json")
 	}
 	doc := docs[0]
 	if doc.CardSize != [2]int{250, 350} || doc.TableSize != [2]int{2042, 1784} || !slices.Equal(doc.Players, []int{1, 2}) || len(doc.Slots) != 8 || doc.PixelHash == "" || doc.PreviewHash == "" {
@@ -125,14 +125,14 @@ func TestCardtableZoneList(t *testing.T) {
 	if doc.CardSize != [2]int{100, 140} || doc.TableSize != [2]int{1100, 700} {
 		t.Errorf("sizes %v %v", doc.CardSize, doc.TableSize)
 	}
-	doc = runCardtable(t, clicore.ExitOK, "-preset", "poker", "-players", "8", "-card-size", "63x88", "-felt", "#203a6b", "-o", filepath.Join(root, "poker"), "-json")
+	doc = runCardtable(t, clicore.ExitOK, "-style", "poker", "-players", "8", "-card-size", "63x88", "-felt", "#203a6b", "-o", filepath.Join(root, "poker"), "-json")
 	if len(doc.Players) != 8 || len(doc.Slots) != 11 {
 		t.Errorf("poker %+v", doc)
 	}
 	if w, h := pngDims(t, doc.Playmat); w != doc.TableSize[0] || h != doc.TableSize[1] {
 		t.Errorf("playmat %dx%d for %v", w, h, doc.TableSize)
 	}
-	doc = runCardtable(t, clicore.ExitOK, "-preset", "tabletop", "-players", "3", "-field", "3", "-card-size", "63x88", "-o", filepath.Join(root, "tabletop"), "-json")
+	doc = runCardtable(t, clicore.ExitOK, "-style", "tabletop", "-players", "3", "-field", "3", "-card-size", "63x88", "-o", filepath.Join(root, "tabletop"), "-json")
 	if !slices.Equal(doc.Players, []int{1, 2, 3}) || len(doc.Slots) != 9 {
 		t.Errorf("tabletop %+v", doc)
 	}
@@ -155,15 +155,15 @@ func TestCardtableErrors(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{},
-		{"-preset", "duel", bad},
-		{"-preset", "bridge"},
+		{"-style", "duel", bad},
+		{"-style", "bridge"},
 		{bad, "-players", "2"},
 		{bad, "b.yaml"},
-		{"-preset", "duel", "-players", "3"},
-		{"-preset", "solitaire", "-field", "3"},
-		{"-preset", "duel", "-felt", "green"},
-		{"-preset", "duel", "-card-size", "60x84", "-table-size", "200x200"},
-		{"-preset", "duel", "-card-size", "60x84", "-with-cards", empty, "-o", filepath.Join(root, "x")},
+		{"-style", "duel", "-players", "3"},
+		{"-style", "solitaire", "-field", "3"},
+		{"-style", "duel", "-felt", "green"},
+		{"-style", "duel", "-card-size", "60x84", "-table-size", "200x200"},
+		{"-style", "duel", "-card-size", "60x84", "-with-cards", empty, "-o", filepath.Join(root, "x")},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"cardtable"}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("kiln cardtable %v: exit %d, want usage", args, code)

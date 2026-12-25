@@ -73,17 +73,17 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir      string
 		asJSON      bool
 	)
-	fs.StringVar(&preset, "preset", scenevfx.GrassPresetTuft, "groundcover `preset`: tuft, wheat, fern, flower, moss, or kit (all 5 presets)")
-	fs.IntVar(&blades, "blades", 0, fmt.Sprintf("blade, stalk, frond or leaf count `N` (%d-%d; 0 uses preset default, 18 for tuft)", scenevfx.MinGrassBlades, scenevfx.MaxGrassBlades))
-	fs.Float64Var(&height, "height", 0, "clump height in `metres` (0 uses preset default, 0.45 for tuft)")
-	fs.Float64Var(&width, "width", 0, "blade or frond width in `metres` (0 scales with preset and height)")
-	fs.Float64Var(&radius, "radius", 0, "clump footprint radius in `metres` (0 uses preset default, 0.25 for tuft)")
-	fs.Float64Var(&droop, "droop", 0, "blade arch and gravity droop `factor` (>= 0; omit for preset default)")
+	fs.StringVar(&preset, "style", scenevfx.GrassPresetTuft, "groundcover `style`: tuft, wheat, fern, flower, moss, or kit (all 5 styles)")
+	fs.IntVar(&blades, "blades", 0, fmt.Sprintf("blade, stalk, frond or leaf count `N` (%d-%d; 0 uses style default, 18 for tuft)", scenevfx.MinGrassBlades, scenevfx.MaxGrassBlades))
+	fs.Float64Var(&height, "height", 0, "clump height in `metres` (0 uses style default, 0.45 for tuft)")
+	fs.Float64Var(&width, "width", 0, "blade or frond width in `metres` (0 scales with style and height)")
+	fs.Float64Var(&radius, "radius", 0, "clump footprint radius in `metres` (0 uses style default, 0.25 for tuft)")
+	fs.Float64Var(&droop, "droop", 0, "blade arch and gravity droop `factor` (>= 0; omit for style default)")
 	fs.Int64Var(&seed, "seed", scenevfx.DefaultGrassSeed, "deterministic RNG `seed`")
-	fs.StringVar(&color, "color", "", "foliage material base sRGB `#rrggbb` color (empty uses preset default)")
-	fs.StringVar(&flowerColor, "flower-color", "", "blossom material base sRGB `#rrggbb` color for the flower preset (empty uses preset default)")
-	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-preset export)")
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -preset kit batch export")
+	fs.StringVar(&color, "color", "", "foliage material base sRGB `#rrggbb` color (empty uses style default)")
+	fs.StringVar(&flowerColor, "flower-color", "", "blossom material base sRGB `#rrggbb` color for the flower style (empty uses style default)")
+	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-style export)")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -style kit batch export")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -114,10 +114,10 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		if presetNorm == "kit" {
 			if outDir == "" {
-				return clikit.Usagef("grass -preset kit needs -out-dir <dir>")
+				return clikit.Usagef("grass -style kit needs -out-dir <dir>")
 			}
 			if out != "" {
-				return clikit.Usagef("grass -preset kit uses -out-dir, not -o")
+				return clikit.Usagef("grass -style kit uses -out-dir, not -o")
 			}
 			if err := os.MkdirAll(outDir, 0o755); err != nil {
 				return err
@@ -183,9 +183,9 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			})
 		}
 
-		// Single-preset export.
+		// Single-style export.
 		if outDir != "" {
-			return clikit.Usagef("-out-dir is only valid with -preset kit; use -o <out.glb> for a single clump")
+			return clikit.Usagef("-out-dir is only valid with -style kit; use -o <out.glb> for a single clump")
 		}
 		if out == "" {
 			return clikit.Usagef("grass needs -o <out.glb>")
