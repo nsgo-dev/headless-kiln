@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -50,6 +51,7 @@ func (bi *blendImport) customAttributes(o *blend.Object, m *blend.Mesh) []blendC
 			return
 		}
 		taken[name] = a.Name
+		values = bi.finiteFloats(o, a.Name, values)
 		out = append(out, blendCustom{name: name, format: format, comps: a.Components, domain: a.Domain, values: values})
 	}
 	for _, a := range m.Attributes {
@@ -215,4 +217,113 @@ func (bi *blendImport) lostMarks(o *blend.Object, md blend.Modifier, in, out *bl
 	if lost != nil {
 		bi.bd.drop("modifier", o.Name, fmt.Sprintf("the %s modifier %q does not carry the mesh's %s yet; the mesh after it is written without them", md.Kind, md.Name, strings.Join(lost, " and ")))
 	}
+}
+
+// Geometry Nodes make infinite and not-a-number values easily, as by a division, and glTF holds neither. Blender's glTF exporter writes 0 for one in an attribute a mesh stores; kiln does so everywhere but in the positions of points and curves, whose points and curves it leaves out, and reports the attribute and how many values it changed.
+//
+// finite32 reports whether v is a value glTF holds.
+func finite32(v float32) bool { return !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) }
+
+// finiteFloats returns v with 0 for each value that is not finite, reported as the attribute name of o; v itself when all are.
+func (bi *blendImport) finiteFloats(o *blend.Object, name string, v []float32) []float32 {
+	out, n := v, 0
+	for i, x := range v {
+		if finite32(x) {
+			continue
+		}
+		if n == 0 {
+			out = slices.Clone(v)
+		}
+		out[i] = 0
+		n++
+	}
+	bi.reportNonFinite(o, name, n)
+	return out
+}
+
+// finiteVectors is finiteFloats for a UV map's or a colour attribute's values.
+func finiteVectors[T [2]float32 | [4]float32](bi *blendImport, o *blend.Object, name string, v []T) []T {
+	out, n := v, 0
+	for i := range v {
+		for k := range len(v[i]) {
+			if finite32(v[i][k]) {
+				continue
+			}
+			if n == 0 {
+				out = slices.Clone(v)
+			}
+			out[i][k] = 0
+			n++
+		}
+	}
+	bi.reportNonFinite(o, name, n)
+	return out
+}
+
+func (bi *blendImport) reportNonFinite(o *blend.Object, name string, n int) {
+	if n > 0 {
+		bi.bd.drop("attribute", o.Name, fmt.Sprintf("%d values of the attribute %s are infinite or not a number, which glTF does not hold; they are written as 0", n, name))
+	}
+}
+
+// finitePoints returns the points pc of o without those whose position is not finite, which it reports, and with 0 for every other value that is not; pc itself when all are finite.
+func (bi *blendImport) finitePoints(o *blend.Object, pc *blend.PointCloud) *blend.PointCloud {
+	out := *pc
+	out.Radius = bi.finiteFloats(o, "radius", pc.Radius)
+	out.Attributes = slices.Clone(pc.Attributes)
+	for i, a := range out.Attributes {
+		out.Attributes[i].Values = bi.finiteFloats(o, a.Name, a.Values)
+	}
+	var keep []int
+	for i, p := range pc.Positions {
+		if finite32(p[0]) && finite32(p[1]) && finite32(p[2]) {
+			keep = append(keep, i)
+		}
+	}
+	n := len(pc.Positions)
+	if len(keep) == n {
+		return &out
+	}
+	bi.bd.drop("point_cloud", o.Name, fmt.Sprintf("%d of %d points are left out: their position is infinite or not a number", n-len(keep), n))
+	out.Positions, out.Radius = pick(pc.Positions, keep, n), pick(out.Radius, keep, n)
+	for i, a := range out.Attributes {
+		out.Attributes[i].Values = pick(a.Values, keep, n)
+	}
+	return &out
+}
+
+// pick returns the values of the elements keep of the n elements whose values v holds, as many for each; v itself when it does not hold them.
+func pick[T any](v []T, keep []int, n int) []T {
+	if n == 0 || len(v)%n != 0 {
+		return v
+	}
+	per := len(v) / n
+	out := make([]T, 0, len(keep)*per)
+	for _, i := range keep {
+		out = append(out, v[i*per:(i+1)*per]...)
+	}
+	return out
+}
+
+// finiteCurves returns the curves, of those whose points offsets bounds, that hold a finite position at every point, and their points, reporting the others as o's; whole is set when that is all of them.
+func (bi *blendImport) finiteCurves(o *blend.Object, offsets []int32, positions [][3]float32) (curves, points []int, whole bool) {
+	n := max(0, len(offsets)-1)
+	for c := range n {
+		first := len(points)
+		for i := int(offsets[c]); i < int(offsets[c+1]); i++ {
+			if p := positions[i]; !finite32(p[0]) || !finite32(p[1]) || !finite32(p[2]) {
+				points = points[:first]
+				first = -1
+				break
+			}
+			points = append(points, i)
+		}
+		if first >= 0 {
+			curves = append(curves, c)
+		}
+	}
+	if len(curves) < n {
+		bi.bd.drop("curves", o.Name, fmt.Sprintf("%d of %d curves are left out: the position of a point of theirs is infinite or not a number", n-len(curves), n))
+	}
+	return curves, points, len(curves) == n
 }

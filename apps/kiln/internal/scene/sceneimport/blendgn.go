@@ -21,8 +21,10 @@ func (bi *blendImport) geometryNodesDraws(o *blend.Object, n *ixNode) {
 		n.kids = append(n.kids, &ixNode{name: o.Name + ".mesh", m: polymesh.Identity(), draws: []ixDraw{d}})
 	}
 	if m.Points != nil && len(m.Points.Positions) > 0 {
-		d := bi.pointCloud(o, m.Points)
-		if o.Curves != nil {
+		d, ok := bi.pointCloud(o, m.Points)
+		if !ok {
+			// No point has a finite position.
+		} else if o.Curves != nil {
 			n.kids = append(n.kids, &ixNode{name: o.Name + ".points", m: polymesh.Identity(), draws: []ixDraw{d}})
 		} else {
 			n.draws = append(n.draws, d)

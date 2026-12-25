@@ -10,6 +10,7 @@ import (
 	"testing/fstest"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
@@ -150,4 +151,20 @@ func renderHair(t *testing.T, bi *blendImport, scalp *blend.Object, want [][][3]
 // near3 reports whether a and b are within 1e-4 of each other in every coordinate.
 func near3(a, b [3]float64) bool {
 	return math.Abs(a[0]-b[0]) <= 1e-4 && math.Abs(a[1]-b[1]) <= 1e-4 && math.Abs(a[2]-b[2]) <= 1e-4
+}
+
+// TestAddPointPrimitivesRefusesNonFinite gives addPointPrimitives a point at an infinite place, whose bounds JSON cannot hold: an error, not a GLB with a null accessor.
+func TestAddPointPrimitivesRefusesNonFinite(t *testing.T) {
+	g := &glbChunks{doc: map[string]json.RawMessage{"asset": json.RawMessage(`{"version":"2.0"}`), "nodes": json.RawMessage(`[{"name":"P"}]`)}}
+	glb, err := g.join()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pts := []builtPoints{{name: "P", pts: &ixPoints{name: "P", pos: [][3]float64{{0, math.Inf(1), 0}}}}}
+	point := func(p [3]float64) math3d.Vec3 {
+		return math3d.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])}
+	}
+	if _, _, err := addPointPrimitives(glb, pts, point, nil); err == nil || !strings.Contains(err.Error(), "points or curves of P") {
+		t.Errorf("error %v", err)
+	}
 }

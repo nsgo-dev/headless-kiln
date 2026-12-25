@@ -1208,7 +1208,10 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	var d ixDraw
 	switch {
 	case o.PointCloud != nil && len(o.PointCloud.Positions) > 0:
-		d = bi.pointCloud(o, o.PointCloud)
+		var ok bool
+		if d, ok = bi.pointCloud(o, o.PointCloud); !ok {
+			return ixDraw{}, false
+		}
 	case o.Curves != nil && (len(o.Curves.Positions) > 0 || len(o.Modifiers) > 0):
 		var ok bool
 		if d, ok = bi.curves(o); !ok {
@@ -1411,13 +1414,32 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 	if len(drawn.uvs) > 1 {
 		uvSets = drawn.uvs[1:]
 	}
+	if uv != nil {
+		uv = finiteVectors(bi, o, m.UVs[0].Name, uv)
+		uvSets = slices.Clone(uvSets)
+		next := 0
+		for _, u := range m.UVs[1:] {
+			if next < len(uvSets) && len(u.Data) == len(m.CornerVerts) {
+				uvSets[next] = finiteVectors(bi, o, u.Name, u.Data)
+				next++
+			}
+		}
+	}
+	finiteColor := func(c *blend.ColorAttribute) *blend.ColorAttribute {
+		out := *c
+		out.Data = finiteVectors(bi, o, c.Name, c.Data)
+		return &out
+	}
 	col := drawn.col
 	// Blender's exporter writes the other colour attributes too, as COLOR_1 on, which a game's shaders read as masks; kiln writes them in the mesh's order, the render one first, each channel held to [0, 1] as Blender's normalised integers hold it. Where no material reads a colour, the builder gives them a white COLOR_0, as Blender's exporter does, so the materials draw as they do without it.
 	var extraCols []*blend.ColorAttribute
 	for i := range m.Colors {
 		if c := &m.Colors[i]; c != col {
-			extraCols = append(extraCols, c)
+			extraCols = append(extraCols, finiteColor(c))
 		}
+	}
+	if col != nil {
+		col = finiteColor(col)
 	}
 	var colTable customTable
 	colRow := make([]float32, 0, 4*len(extraCols))
