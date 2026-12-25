@@ -499,6 +499,54 @@ func TestBlendMeshDataBake(t *testing.T) {
 	}
 }
 
+// TestBlendNodeReadsBake reads meshes whose Geometry Nodes modifiers read objects that change over the scene's frames 1 to 12: each whose result follows them, by the space and outputs it reads and through inputs, groups, switches, collections, curves and other objects' own nodes, plays Blender's vertices at every frame, and each whose result cannot is evaluated once and keeps no targets.
+func TestBlendNodeReadsBake(t *testing.T) {
+	const dir = "testdata/nodereads"
+	data, err := os.ReadFile(dir + "/nodereads_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(dir), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		t.Errorf("dropped %+v", d)
+	}
+	js, err := os.ReadFile(dir + "/nodereads_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Relative", "Input", "Nested", "Picked", "Gathered", "Followed", "Chained", "Walker", "Itself"} {
+		_, d := simDraw(t, bi, name)
+		if d.morph == nil || len(d.morph.names) != 12 || len(d.mesh.targets) != 12 || d.morph.names[4] != "Nodes 5" {
+			t.Errorf("%s: morph %+v, %d targets", name, d.morph, len(d.mesh.targets))
+			continue
+		}
+		for f := 1; f <= 12; f++ {
+			tg := d.mesh.targets[f-1]
+			nearVertices(t, fmt.Sprintf("%s frame %d", name, f), func(i int) [3]float64 {
+				p := d.mesh.pos[i]
+				return [3]float64{p[0] + tg.pos[i][0], p[1] + tg.pos[i][1], p[2] + tg.pos[i][2]}
+			}, d.mesh.points, want[fmt.Sprint(f)][name])
+		}
+	}
+	for _, name := range []string{"Place", "Pacer", "Unused", "Muted"} {
+		o, d := simDraw(t, bi, name)
+		if d.morph != nil {
+			t.Errorf("%s: morph %+v", name, d.morph)
+		}
+		if names, _ := bi.timeVarying(o); len(names) > 0 {
+			t.Errorf("%s: %q evaluated at every frame", name, names)
+		}
+		nearVertices(t, name, func(i int) [3]float64 { return d.mesh.pos[i] }, d.mesh.points, want["0"][name])
+	}
+}
+
 // datamorphCorner is a corner of datamorph_b52.json: its vertex, position, UV in each map and colour as Blender evaluates them at a frame.
 type datamorphCorner struct {
 	V  int          `json:"v"`

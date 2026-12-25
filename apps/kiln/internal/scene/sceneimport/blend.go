@@ -328,6 +328,8 @@ type blendImport struct {
 	tooLong map[*blend.Object]bool
 	// modReads holds, by object and modifier name, the fields of a modifier with animated properties that its evaluation read while its stack was baked (animateModifiers).
 	modReads map[*blend.Object]map[string]map[string]bool
+	// nodeReads holds what each Geometry Nodes modifier reads, by object and modifier name (reads).
+	nodeReads map[*blend.Object]map[string][]blendgeo.Read
 	// solved holds the scene evaluated at each frame a time-varying modifier stack is baked at (solvedAt).
 	solved map[int]solvedFrame
 	// memo is the modifiers' blend.Modifier.Memo, and steady the modifier evaluated at consecutive frames with nothing it reads changing but the frame (steadyModifier).

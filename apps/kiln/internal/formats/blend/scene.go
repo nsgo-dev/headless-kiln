@@ -492,6 +492,9 @@ type reader struct {
 	libs    map[string]*File
 	libIDs  map[*File]map[string]*Block
 	linking map[*Block]bool
+	// worlds holds the objects world has placed, and done says that the scene is read (placeNew).
+	worlds map[*Object]bool
+	done   bool
 }
 
 func (r *reader) warn(kind, target, format string, args ...any) {
@@ -516,7 +519,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	r.sc.material = r.material
 	r.sc.object = func(v Value) *Object {
 		o := r.object(v.Block())
-		r.world(o, map[*Object]bool{})
+		r.placeNew(o)
 		return o
 	}
 	r.sc.collection = r.collection
@@ -636,6 +639,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 		}
 	}
 	r.unreadAnimation(scene)
+	r.done = true
 	return r.sc, nil
 }
 
@@ -872,7 +876,7 @@ func (r *reader) collection(col Value) *Collection {
 	for _, b := range obs {
 		io := r.objects[b]
 		place(io)
-		r.world(io, map[*Object]bool{})
+		r.placeNew(io)
 	}
 	return c
 }
@@ -1018,8 +1022,34 @@ func (r *reader) local(o *Object, v Value) {
 	}
 }
 
+// placeNew sets o.World as world does. Once the scene is read it leaves the world transform of an object that has one, and those of o's parents, as they are, since the importer may have moved them to where they are at another frame.
+func (r *reader) placeNew(o *Object) {
+	if !r.done {
+		r.world(o, map[*Object]bool{})
+		return
+	}
+	if r.worlds[o] {
+		return
+	}
+	parents := map[*Object]Mat4{}
+	for p := o.Parent; p != nil && r.worlds[p]; p = p.Parent {
+		if _, ok := parents[p]; ok {
+			break
+		}
+		parents[p] = p.World
+	}
+	r.world(o, map[*Object]bool{})
+	for p, w := range parents {
+		p.World = w
+	}
+}
+
 // world sets o.World: the parent's world transform (for a bone parent, the bone's at its tail) times o.Local.
 func (r *reader) world(o *Object, busy map[*Object]bool) Mat4 {
+	if r.worlds == nil {
+		r.worlds = map[*Object]bool{}
+	}
+	r.worlds[o] = true
 	if o.Parent == nil || busy[o] {
 		o.World = o.Local
 		return o.World
