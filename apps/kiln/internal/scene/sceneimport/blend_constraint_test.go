@@ -86,8 +86,7 @@ func convertMatchesBlender(t *testing.T, fixture string, least int) map[string]b
 		if d := diff(world[n], g.World); d > 1e-4 {
 			t.Errorf("%s at frame %s differs from Blender by %g", o.Name, frame, d)
 		}
-		// The import places only a Spline IK chain's last bone (#3314); formats/blendconstraint checks the others.
-		if o.Armature == nil || o.Name == "path_hooks_ik" || o.Name == "path_own_rig" {
+		if o.Armature == nil {
 			continue
 		}
 		inv, _ := world[n].Inverse()
