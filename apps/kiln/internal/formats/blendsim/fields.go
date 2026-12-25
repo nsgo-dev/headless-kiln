@@ -1,7 +1,9 @@
 package blendsim
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -202,7 +204,7 @@ func collectionHas(c blend.Value, ob *blend.Block, depth int) bool {
 	return false
 }
 
-// ReadFile reads the .blend file at path, with the files it names beside it, such as disk caches.
+// ReadFile reads the .blend file at path, with the files it names beside it, such as disk caches, where they are regular files.
 func ReadFile(path string) (*blend.Scene, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -210,7 +212,16 @@ func ReadFile(path string) (*blend.Scene, error) {
 	}
 	dir := filepath.Dir(path)
 	open := func(p string) ([]byte, error) {
-		return os.ReadFile(filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(p, "//"))))
+		name := filepath.Join(dir, filepath.FromSlash(strings.TrimPrefix(p, "//")))
+		// The path comes from the .blend file, and reading a device or a pipe may never end.
+		fi, err := os.Stat(name)
+		if err != nil {
+			return nil, err
+		}
+		if !fi.Mode().IsRegular() {
+			return nil, &fs.PathError{Op: "open", Path: name, Err: errors.New("not a regular file")}
+		}
+		return os.ReadFile(name)
 	}
 	return blend.ReadOptions(data, blend.Options{Open: open, FileName: filepath.Base(path)})
 }
