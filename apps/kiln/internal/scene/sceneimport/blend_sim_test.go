@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math"
 	"os"
 	"slices"
@@ -551,23 +552,24 @@ func TestBlendSimulationInputs(t *testing.T) {
 	}
 }
 
+// readInstead makes the zone of simanim_b52.blend that reads the object from read the object to.
+func readInstead(t *testing.T, f *blendtest.File, from, to string) {
+	t.Helper()
+	blocks := map[string]*blend.Block{}
+	for _, e := range f.All("Object") {
+		blocks[e.IDName()] = e.Block()
+	}
+	for _, e := range f.Inputs(t, "GeometryNodeObjectInfo", "Object") {
+		if b := e.Ptr("value"); b == blocks[from].OldPtr {
+			e.Point(t, "value", blocks[to])
+			return
+		}
+	}
+	t.Fatalf("no zone reads %s", from)
+}
+
 // TestBlendSimulationStepsOnce reads files whose simulations cannot go on from the frame before, over 40 frames: a tree with a node kiln does not know, and objects whose zones read themselves or each other. Each frame is stepped once, where stepping up to a frame inside each step up to it would double the time with every frame, and a failure is reported once.
 func TestBlendSimulationStepsOnce(t *testing.T) {
-	// reads makes the zone that reads the object from read the object to.
-	reads := func(t *testing.T, f *blendtest.File, from, to string) {
-		t.Helper()
-		blocks := map[string]*blend.Block{}
-		for _, e := range f.All("Object") {
-			blocks[e.IDName()] = e.Block()
-		}
-		for _, e := range f.Inputs(t, "GeometryNodeObjectInfo", "Object") {
-			if b := e.Ptr("value"); b == blocks[from].OldPtr {
-				e.Point(t, "value", blocks[to])
-				return
-			}
-		}
-		t.Fatalf("no zone reads %s", from)
-	}
 	for _, c := range []struct {
 		name   string
 		change func(t *testing.T, f *blendtest.File)
@@ -581,8 +583,8 @@ func TestBlendSimulationStepsOnce(t *testing.T) {
 			}
 		}, true},
 		// Reader reads Keyed and Second reads Reader.
-		{"reads itself", func(t *testing.T, f *blendtest.File) { reads(t, f, "Keyed", "Reader") }, false},
-		{"read each other", func(t *testing.T, f *blendtest.File) { reads(t, f, "Keyed", "Second") }, false},
+		{"reads itself", func(t *testing.T, f *blendtest.File) { readInstead(t, f, "Keyed", "Reader") }, false},
+		{"read each other", func(t *testing.T, f *blendtest.File) { readInstead(t, f, "Keyed", "Second") }, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := blendtest.Open(t, "testdata/nodereads/simanim_b52.blend")
@@ -616,5 +618,201 @@ func TestBlendSimulationStepsOnce(t *testing.T) {
 				t.Fatal("still stepping after two minutes")
 			}
 		})
+	}
+}
+
+// diverging returns the first frame each object of rep's diverging meshes is reported to diverge from, failing when one is reported twice or not to hold the frame before.
+func diverging(t *testing.T, rep Report) map[string]int {
+	t.Helper()
+	bad := map[string]int{}
+	for _, d := range rep.Dropped {
+		var from, at int
+		if _, err := fmt.Sscanf(d.Detail, "the mesh diverges: from frame %d its positions or normals are infinite, not a number or too large for glTF; it holds the mesh of frame %d", &from, &at); err != nil || d.Kind != "simulation" || at != from-1 || bad[d.Target] != 0 {
+			t.Errorf("reported %+v", d)
+		}
+		bad[d.Target] = from
+	}
+	return bad
+}
+
+// TestBlendSimulationDiverges raises the keyed input of simanim_b52.blend's zone, which two others read one after the other, until the three outgrow what glTF can hold: each plays Blender's places up to the last frame that fits and stays there, reported once with the first frame that does not, posed at the last frame too, while the other objects move as they did.
+func TestBlendSimulationDiverges(t *testing.T) {
+	const scale = 1.2e28
+	js, err := os.ReadFile("testdata/nodereads/simanim_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	// Reader adds the mean X of Keyed each frame and Second that of Reader; beside values this large the third the triangle's own second vertex adds to a mean is nothing.
+	for f, before := 1, (map[string]float64{}); f <= 6; f++ {
+		row := want[fmt.Sprint(f)]
+		row["Keyed"] *= scale
+		row["Reader"] = before["Reader"] + row["Keyed"]
+		row["Second"] = before["Second"] + row["Reader"]
+		before = row
+	}
+	f := blendtest.Open(t, "testdata/nodereads/simanim_b52.blend")
+	f.First(t, "Scene", nil).Set(t, "r.cfra", 6)
+	// Keyed's keys are the squares of the frames 1 to 6, as no other action's are.
+	keys := map[*blend.Block][]blendtest.Elem{}
+	for _, e := range f.All("BezTriple") {
+		if vec := e.Floats("vec"); vec[4] == vec[3]*vec[3] {
+			keys[e.Block()] = append(keys[e.Block()], e)
+		}
+	}
+	keyed := 0
+	for _, es := range keys {
+		if len(es) != 6 {
+			continue
+		}
+		keyed++
+		for _, e := range es {
+			for _, y := range []int{1, 4, 7} {
+				e.Set(t, fmt.Sprintf("vec[%d]", y), e.Floats("vec")[y]*scale)
+			}
+		}
+	}
+	if keyed != 1 {
+		t.Fatalf("%d curves keyed to the squares of six frames, want 1", keyed)
+	}
+	for _, pose := range []string{"", PoseCurrent} {
+		if _, _, err := ConvertBlend(f.Raw, os.DirFS("testdata/nodereads"), ".", BlendOptions{Pose: pose}); err != nil {
+			t.Fatalf("pose %q: %v", pose, err)
+		}
+		_, _, rep, bi, err := readBlend(f.Raw, os.DirFS("testdata/nodereads"), ".", BlendOptions{Pose: pose})
+		if err != nil {
+			t.Fatal(err)
+		}
+		first := map[string]int{}
+		for object := range want["1"] {
+			held := 0
+			place := func(f int) float64 {
+				if x := want[fmt.Sprint(f)][object]; x <= maxPlace {
+					held = f
+				} else if first[object] == 0 {
+					first[object] = f
+				}
+				return want[fmt.Sprint(held)][object]
+			}
+			_, d := simDraw(t, bi, object)
+			for f := 1; f <= 6; f++ {
+				w := place(f)
+				for i, p := range d.mesh.pos {
+					// The triangle's second vertex starts at X 1, the others at 0.
+					if got := p[0] + d.mesh.targets[f-1].pos[i][0]; d.mesh.points[i] == 0 && math.Abs(got-w) > 1e-5*max(1, w) {
+						t.Errorf("%s at frame %d, pose %q: X %g, want %g", object, f, pose, got, w)
+					}
+				}
+			}
+			for i, p := range d.mesh.pos {
+				if w := place(6); pose == PoseCurrent && d.mesh.points[i] == 0 && math.Abs(p[0]-w) > 1e-5*max(1, w) {
+					t.Errorf("%s posed at frame 6: X %g, want %g", object, p[0], w)
+				}
+			}
+		}
+		if got := diverging(t, rep); len(got) != 3 || !maps.Equal(got, first) {
+			t.Errorf("pose %q: diverging from %v, want %v", pose, got, first)
+		}
+	}
+}
+
+// TestBlendSimulationOverflows lets two objects of simanim_b52.blend read each other for 200 frames, until their positions are infinite: the file converts, each of them is reported once and holds a finite mesh from the first frame that is not, and an object beside them moves as it did.
+func TestBlendSimulationOverflows(t *testing.T) {
+	const last = 200
+	f := blendtest.Open(t, "testdata/nodereads/simanim_b52.blend")
+	f.First(t, "Scene", nil).Set(t, "r.efra", last)
+	f.First(t, "Scene", nil).Set(t, "r.cfra", last)
+	readInstead(t, f, "Keyed", "Second")
+	for _, pose := range []string{"", PoseCurrent} {
+		if _, _, err := ConvertBlend(f.Raw, os.DirFS("testdata/nodereads"), ".", BlendOptions{Pose: pose}); err != nil {
+			t.Fatalf("pose %q: %v", pose, err)
+		}
+		_, _, rep, bi, err := readBlend(f.Raw, os.DirFS("testdata/nodereads"), ".", BlendOptions{Pose: pose})
+		if err != nil {
+			t.Fatal(err)
+		}
+		bad := diverging(t, rep)
+		if len(bad) != 2 || bad["Reader"] == 0 || bad["Second"] == 0 {
+			t.Fatalf("pose %q: diverging from %v, want Reader and Second", pose, bad)
+		}
+		for name, from := range bad {
+			_, d := simDraw(t, bi, name)
+			ts := d.mesh.targets
+			if len(ts) != last || from < 20 {
+				t.Fatalf("%s: %d targets, diverging from frame %d", name, len(ts), from)
+			}
+			for f := from + 1; f <= last; f++ {
+				if x := ts[f-1].pos[0][0]; !slices.Equal(ts[f-1].pos, ts[last-1].pos) || !(math.Abs(d.mesh.pos[0][0]+x) > 1) {
+					t.Fatalf("%s at frame %d: %v off %v, not held", name, f, ts[f-1].pos, d.mesh.pos)
+				}
+			}
+		}
+		_, d := simDraw(t, bi, "Constant")
+		for i, p := range d.mesh.pos {
+			if x := p[0] + d.mesh.targets[last-1].pos[i][0]; d.mesh.points[i] == 0 && math.Abs(x-0.5*last) > 1e-3 {
+				t.Errorf("Constant at frame %d: X %v, want %v", last, x, 0.5*last)
+			}
+		}
+	}
+}
+
+// TestBlendSoundMesh grows a quad tenfold each frame until its positions overflow: it holds the last frame whose normals do not, long before the positions stop being finite, and goes on from a frame that is finite again. A mesh with no earlier frame loses the coordinates it cannot draw, and one whose normals only have no length is left as it is.
+func TestBlendSoundMesh(t *testing.T) {
+	quad := func(size float32) *blend.Mesh {
+		return &blend.Mesh{Positions: [][3]float32{{0, 0, 0}, {size, 0, 0}, {size, size, 0}, {0, size, 0}, {float32(math.NaN()), 0, 0}}, CornerVerts: []int32{0, 1, 2, 3}, FaceOffsets: []int32{0, 4}}
+	}
+	type importer struct {
+		*blendImport
+		rep *Report
+	}
+	start := func() importer {
+		rep := &Report{}
+		return importer{&blendImport{bd: newBuilder(rep), sc: &blend.Scene{Version: 502}, held: map[heldKey]*heldMesh{}, diverged: map[*blend.Object]bool{}}, rep}
+	}
+	bi, o := start(), &blend.Object{Name: "Quad"}
+	size, first := float32(1), 0
+	var held *blend.Mesh
+	for f := 1; f <= 60; f++ {
+		m := quad(size)
+		size *= 10
+		got := bi.sound(o, m, float64(f), reportFailures)
+		switch {
+		case first == 0 && got == m:
+			held = m
+		case first == 0:
+			first = f
+			fallthrough
+		default:
+			if got != held {
+				t.Fatalf("frame %d: size %v, want the mesh of frame %d", f, got.Positions[1][0], first-1)
+			}
+		}
+	}
+	// Frame f is 10^(f-1) wide.
+	if first < 10 || first > 30 {
+		t.Errorf("held from frame %d, want one whose positions are finite and normals not", first)
+	}
+	if want := fmt.Sprintf("the mesh diverges: from frame %d ", first); len(bi.rep.Dropped) != 1 || !strings.HasPrefix(bi.rep.Dropped[0].Detail, want) {
+		t.Errorf("reported %+v, want one with %q", bi.rep.Dropped, want)
+	}
+	if m := quad(2); bi.sound(o, m, 61, reportFailures) != m || bi.sound(o, quad(float32(math.Inf(1))), 62, reportFailures) != m {
+		t.Error("a frame that is finite again is not the one held")
+	}
+
+	bi = start()
+	m := quad(float32(math.Inf(1)))
+	got := bi.sound(o, m, 1, reportFailures)
+	if !slices.Equal(got.Positions, make([][3]float32, 5)) || len(bi.rep.Dropped) != 1 || !strings.HasPrefix(bi.rep.Dropped[0].Detail, "5 coordinates") {
+		t.Errorf("%v, reported %+v", got.Positions, bi.rep.Dropped)
+	}
+	if !math.IsInf(float64(m.Positions[1][0]), 1) {
+		t.Error("the mesh itself changed")
+	}
+	bi = start()
+	if m := quad(1e10); bi.sound(o, m, 1, reportFailures) != m || len(bi.rep.Dropped) != 0 {
+		t.Errorf("a quad 1e10 wide changed: %+v", bi.rep.Dropped)
 	}
 }

@@ -266,6 +266,116 @@ func (bi *blendImport) reportNonFinite(o *blend.Object, name string, n int) {
 	}
 }
 
+// The largest coordinates a mesh is drawn with. Up to safePlace no normal can overflow, which Blender computes from products of four coordinates in single precision; up to maxPlace the offset between two frames and what a node's transform makes of it cannot.
+const (
+	safePlace = 1e8
+	maxPlace  = 1e30
+)
+
+// heldKey names the evaluations of o's mesh that hold one: those for an object that reads it (geometryAt), which may be the only ones that step its simulation to a frame, or its own. Where objects read each other in a circle the two can differ.
+type heldKey struct {
+	o    *blend.Object
+	read bool
+}
+
+// heldMesh is a mesh object's mesh at the last frame it was sound at, and the first frame evaluated after it that was not, nil for none.
+type heldMesh struct {
+	mesh  *blend.Mesh
+	frame float64
+	bad   *float64
+}
+
+func finite3(v [3]float32) bool { return finite32(v[0]) && finite32(v[1]) && finite32(v[2]) }
+
+// finiteMesh reports whether the position of every corner of m is finite and within maxPlace and its custom normals are finite, and how far from the origin the corners reach along an axis.
+func finiteMesh(m *blend.Mesh) (far float64, ok bool) {
+	for _, v := range m.CornerVerts {
+		p := m.Positions[v]
+		if !finite3(p) {
+			return 0, false
+		}
+		for _, x := range p {
+			far = max(far, math.Abs(float64(x)))
+		}
+	}
+	return far, far <= maxPlace && !slices.ContainsFunc(m.CustomNormals, func(n [3]float32) bool { return !finite3(n) })
+}
+
+// soundMesh reports whether glTF can hold what m draws, positions and normals: a normal that overflows is not finite, or zero when only its length does.
+func (bi *blendImport) soundMesh(m *blend.Mesh) bool {
+	far, ok := finiteMesh(m)
+	return ok && (far <= safePlace || !slices.ContainsFunc(bi.cornerNormals(m), func(n [3]float32) bool { return !finite3(n) || n == [3]float32{} }))
+}
+
+// hold keeps m, a mesh of k's object at frame, for sound when glTF can hold it, and reports whether it can.
+func (bi *blendImport) hold(k heldKey, m *blend.Mesh, frame float64) bool {
+	if bi.soundMesh(m) {
+		bi.held[k] = &heldMesh{mesh: m, frame: frame}
+		return true
+	}
+	if h := bi.held[k]; h != nil && h.frame < frame && (h.bad == nil || frame < *h.bad) {
+		h.bad = &frame
+	}
+	return false
+}
+
+// sound returns m, the mesh of o at frame, when glTF can hold it (soundMesh), and otherwise the mesh of the last frame before that it can, as a simulation that diverges until its values overflow leaves one, reported with the first such frame. Where no earlier frame was evaluated, as for a mesh that does not change, m keeps normals that are only zero, for the builder to generate, and otherwise gets 0 for each coordinate past safePlace and loses its custom normals, which is reported too.
+func (bi *blendImport) sound(o *blend.Object, m *blend.Mesh, frame float64, report stackReport) *blend.Mesh {
+	if bi.hold(heldKey{o: o}, m, frame) {
+		return m
+	}
+	for _, read := range []bool{false, true} {
+		h := bi.held[heldKey{o, read}]
+		if h == nil || h.frame >= frame {
+			continue
+		}
+		if report != reportNothing && !bi.diverged[o] {
+			bi.diverged[o] = true
+			bad := frame
+			if h.bad != nil {
+				bad = min(bad, *h.bad)
+			}
+			bi.bd.drop("simulation", o.Name, fmt.Sprintf("the mesh diverges: from frame %g its positions or normals are infinite, not a number or too large for glTF; it holds the mesh of frame %g there", bad, h.frame))
+		}
+		return h.mesh
+	}
+	if _, ok := finiteMesh(m); ok && !slices.ContainsFunc(bi.cornerNormals(m), func(n [3]float32) bool { return !finite3(n) }) {
+		return m
+	}
+	out := *m
+	out.CustomNormals = nil
+	out.Positions = slices.Clone(m.Positions)
+	n := 0
+	for i := range out.Positions {
+		for k, x := range out.Positions[i] {
+			if !(math.Abs(float64(x)) <= safePlace) {
+				out.Positions[i][k] = 0
+				n++
+			}
+		}
+	}
+	if report != reportNothing && n == 0 {
+		bi.bd.drop("attribute", o.Name, "the mesh's custom normals hold values that are infinite or not a number; they are left out")
+	} else if report != reportNothing {
+		bi.bd.drop("attribute", o.Name, fmt.Sprintf("%d coordinates of the mesh's vertices are infinite, not a number or too large for their normals; they are written as 0", n))
+	}
+	return &out
+}
+
+// offset32 is a less b, reading each that is not finite as 0, as finiteVectors writes it, and 0 when the difference is not finite.
+func offset32(a, b float32) float64 {
+	if !finite32(a) {
+		a = 0
+	}
+	if !finite32(b) {
+		b = 0
+	}
+	if d := a - b; finite32(d) {
+		return float64(d)
+	}
+	return 0
+}
+
 // finitePoints returns the points pc of o without those whose position is not finite, which it reports, and with 0 for every other value that is not; pc itself when all are finite.
 func (bi *blendImport) finitePoints(o *blend.Object, pc *blend.PointCloud) *blend.PointCloud {
 	out := *pc

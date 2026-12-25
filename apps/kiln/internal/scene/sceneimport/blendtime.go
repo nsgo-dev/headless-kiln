@@ -285,7 +285,7 @@ func (bi *blendImport) meshThen(o *blend.Object, placed []*blend.Object, frame f
 			defer bi.animateMesh(c, s.st)()
 		}
 	}
-	return bi.modifiedAt(o, &at, report)
+	return bi.sound(o, bi.modifiedAt(o, &at, report), frame, report)
 }
 
 // animateMesh gives object o its mesh as its data's actions and drivers make it at st's frame (meshValues) and returns the function that gives back the one it had. That one may be of another frame (stepTo), whose values st's replace, as they are of the same channels at every frame.
