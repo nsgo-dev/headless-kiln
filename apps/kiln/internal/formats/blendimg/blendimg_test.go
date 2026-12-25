@@ -1,9 +1,13 @@
 package blendimg
 
 import (
+	"bytes"
 	"encoding/binary"
+	"fmt"
 	"image"
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -128,6 +132,34 @@ func TestIsAVIFReadsTheBrands(t *testing.T) {
 	} {
 		if got := isAVIF(c.data); got != c.want {
 			t.Errorf("isAVIF(%q) = %v, want %v", c.data, got, c.want)
+		}
+	}
+}
+
+// TestDecodeAVIFSurvivesDamagedFiles feeds gav1d Blender-written AVIF files cut short and with bytes flipped, as a damaged or hostile .blend could hold, and checks each decode ends in an error or a picture of the file's size rather than a panic or an empty image.
+func TestDecodeAVIFSurvivesDamagedFiles(t *testing.T) {
+	for _, name := range []string{"ramp.avif", "ramp_bw.avif", "ramp10.avif", "ramp12.avif"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", "scene", "sceneimport", "testdata", "formats", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		whole, err := decodeAVIF(data)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		check := func(what string, b []byte) {
+			pic, err := decodeAVIF(b)
+			if err == nil && (pic.Image == nil || pic.W != whole.W || pic.H != whole.H) {
+				t.Errorf("%s %s: decoded %dx%d without an error", name, what, pic.W, pic.H)
+			}
+		}
+		for n := 0; n < len(data); n += max(1, len(data)/97) {
+			check(fmt.Sprintf("cut to %d bytes", n), data[:n])
+		}
+		for i := 0; i < len(data); i += max(1, len(data)/251) {
+			b := bytes.Clone(data)
+			b[i] ^= 0xa5
+			check(fmt.Sprintf("byte %d flipped", i), b)
 		}
 	}
 }

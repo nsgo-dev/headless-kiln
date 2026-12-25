@@ -3,6 +3,7 @@ package blendimg
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"image"
 
 	gavif "github.com/gen2brain/gav1d/avif"
@@ -24,7 +25,14 @@ func isAVIF(data []byte) bool {
 }
 
 // decodeAVIF decodes an AVIF file's primary image, or a sequence's first frame, through gav1d (github.com/gen2brain/gav1d), a pure-Go port of dav1d, as straight colour: NRGBA for 8 bits, NRGBA64 for 10 and 12. Blender upsamples 4:2:0 and 4:2:2 chroma by nearest neighbour where gav1d interpolates it, so an 8-bit image's colour is converted again here from gav1d's planes; a deeper one keeps gav1d's until gav1d can upsample by nearest neighbour itself (https://github.com/gen2brain/gav1d/pull/6).
-func decodeAVIF(data []byte) (Picture, error) {
+//
+// A .blend file can come from anywhere and gav1d is young, so a panic inside it is returned as an error: the texture is reported and drawn magenta like any other undecodable image instead of ending the whole conversion.
+func decodeAVIF(data []byte) (pic Picture, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			pic, err = Picture{}, fmt.Errorf("AVIF decoder panicked: %v", r)
+		}
+	}()
 	img, err := gavif.Decode(bytes.NewReader(data))
 	if err != nil {
 		return Picture{}, err
