@@ -105,3 +105,29 @@ func TestDecodeRejectsTruncatedFiles(t *testing.T) {
 		}
 	}
 }
+
+// TestIsAVIFReadsTheBrands finds an AVIF by its ftyp box's major or compatible brands, skipping the minor version between them.
+func TestIsAVIFReadsTheBrands(t *testing.T) {
+	ftyp := func(brands ...string) []byte {
+		b := binary.BigEndian.AppendUint32(nil, uint32(8+4*len(brands)))
+		b = append(b, "ftyp"...)
+		for _, br := range brands {
+			b = append(b, br...)
+		}
+		return append(b, "meta"...)
+	}
+	for _, c := range []struct {
+		data []byte
+		want bool
+	}{
+		{ftyp("avif", "\x00\x00\x00\x00", "mif1"), true},
+		{ftyp("mif1", "\x00\x00\x00\x00", "miaf", "avis"), true},
+		{ftyp("heic", "\x00\x00\x00\x00", "mif1", "heic"), false},
+		{ftyp("mif1", "avif", "mif1"), false},
+		{[]byte("\x00\x00\x00\x10ftypavif"), false},
+	} {
+		if got := isAVIF(c.data); got != c.want {
+			t.Errorf("isAVIF(%q) = %v, want %v", c.data, got, c.want)
+		}
+	}
+}

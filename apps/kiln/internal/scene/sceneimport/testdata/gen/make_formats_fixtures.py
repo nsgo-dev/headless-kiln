@@ -1,4 +1,4 @@
-# Builds testdata/formats/: ramp images in the formats kiln reads beyond PNG and JPEG (TGA raw and run-length encoded, DPX, Cineon and IRIS written by Blender, and an uncompressed DDS, a PSD with its merged composite and DPX, Cineon and IRIS in layouts Blender does not write, written here byte by byte from their specifications) and an AVIF, which kiln reports, formats_b52.blend, a quad for each whose material draws the image as its base colour and alpha, formats_b52.glb, Blender's glTF export of it, and formats_b52_pixels.json, the pixels Blender reads from the DPX, Cineon and IRIS files:
+# Builds testdata/formats/: ramp images in the formats kiln reads beyond PNG and JPEG (TGA raw and run-length encoded, DPX, Cineon, IRIS and AVIF written by Blender, and an uncompressed DDS, a PSD with its merged composite and DPX, Cineon and IRIS in layouts Blender does not write, written here byte by byte from their specifications), formats_b52.blend, a quad for each whose material draws the image as its base colour and alpha, formats_b52.glb, Blender's glTF export of it, and formats_b52_pixels.json, the pixels Blender reads from the DPX, Cineon, IRIS and AVIF files:
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_formats_fixtures.py -- <testdata dir>
 import bpy
@@ -67,7 +67,10 @@ for name, fmt, mode, depth in (
     ("ramp_bw10.dpx", "DPX", "BW", "10"),
     ("ramp.cin", "CINEON", "RGB", None),
     ("ramp.rgb", "IRIS", "RGBA", None),
-    ("ramp.avif", "AVIF", "RGBA", None),
+    ("ramp.avif", "AVIF", "RGBA", "8"),
+    ("ramp10.avif", "AVIF", "RGBA", "10"),
+    ("ramp12.avif", "AVIF", "RGB", "12"),
+    ("ramp_bw.avif", "AVIF", "BW", "8"),
 ):
     s = sc.render.image_settings
     s.file_format, s.color_mode = fmt, mode
@@ -122,13 +125,13 @@ struct.pack_into(">II", sgi, 12, 0, 65535)
 sgi += b"".join(struct.pack(">H", (rows[y][x][1] if ch == 0 else rows[y][x][3]) * 257 ^ x) for ch in range(2) for y in reversed(range(H)) for x in range(W))
 write("iris16.sgi", bytes(sgi))
 
-# The pixels Blender reads from the DPX, Cineon and IRIS files, rows top down, against which the test holds kiln's textures, since Blender's glTF exporter writes a linear image's values without encoding them as sRGB and divides the alpha Blender multiplies into a float image out after the encoding.
+# The pixels Blender reads from the DPX, Cineon, IRIS and AVIF files, rows top down, against which the test holds kiln's textures, since Blender's glTF exporter writes a linear image's values without encoding them as sRGB and divides the alpha Blender multiplies into a float image out after the encoding.
 decoded = {}
-names = ("ramp_raw.tga", "ramp_rle.tga", "dds_ramp.dds", "psd_ramp.psd", "ramp8.dpx", "ramp10.dpx", "ramp12.dpx", "ramp_bw10.dpx", "dpx_be10b.dpx", "dpx_luma16.dpx", "ramp.cin", "cin_q1.cin", "ramp.rgb", "iris16.sgi", "ramp.avif")
+names = ("ramp_raw.tga", "ramp_rle.tga", "dds_ramp.dds", "psd_ramp.psd", "ramp8.dpx", "ramp10.dpx", "ramp12.dpx", "ramp_bw10.dpx", "dpx_be10b.dpx", "dpx_luma16.dpx", "ramp.cin", "cin_q1.cin", "ramp.rgb", "iris16.sgi", "ramp.avif", "ramp10.avif", "ramp12.avif", "ramp_bw.avif")
 for i, name in enumerate(names):
     img = bpy.data.images.load(os.path.join(OUT, name))
     print("loaded", name, tuple(img.size), img.channels, img.depth)
-    if name.endswith((".dpx", ".cin", ".rgb", ".sgi")):
+    if name.endswith((".dpx", ".cin", ".rgb", ".sgi", ".avif")):
         px = list(img.pixels)
         decoded[name] = {"float": img.is_float, "linear": img.colorspace_settings.name != "sRGB", "premul": img.alpha_mode == "PREMUL", "pixels": [round(v, 6) for y in reversed(range(H)) for v in px[4 * W * y : 4 * W * (y + 1)]]}
     mat = bpy.data.materials.new(name.replace(".", "_"))

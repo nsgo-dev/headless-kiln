@@ -3,6 +3,7 @@ module github.com/nsgo-dev/headless-kiln/apps/kiln
 go 1.27.5
 
 require (
+	github.com/gen2brain/gav1d v0.4.1
 	github.com/hpinc/go3mf v0.24.2
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/mrjoshuak/go-openexr v1.4.38
