@@ -169,3 +169,46 @@ func matchBlenderChannels(t *testing.T, name string, want int) {
 func vecDiff(a, b math3d.Vec3) float64 {
 	return math.Max(math.Abs(float64(a.X-b.X)), math.Max(math.Abs(float64(a.Y-b.Y)), math.Abs(float64(a.Z-b.Z))))
 }
+
+// TestConvertBlendBoneParentedActionsMatchBlender converts objects that hang from bones and have actions of their own (testdata/gen/make_boneaction_fixtures.py), a mesh under a parent inverse with a child, a light and a mesh hanging by relative parenting, and holds their channels, keyed below the bones' joints, to Blender's glTF export.
+func TestConvertBlendBoneParentedActionsMatchBlender(t *testing.T) {
+	matchBlenderChannels(t, "deform/actions/boneaction_b52", 10)
+	data, err := os.ReadFile(blendTestdata + "deform/actions/boneaction_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		if d.Kind == "animation" {
+			t.Errorf("reported %+v", d)
+		}
+	}
+	if len(rep.ActiveClips) != 4 {
+		t.Errorf("active clips %+v, want Wave, Recoil, Flicker and Swing", rep.ActiveClips)
+	}
+}
+
+// TestConvertBlendActiveClipsAreClips converts a file one of whose active actions makes no clip, as its object hangs from one that is not imported: the action is reported and is no active clip, which a cutscene could not play.
+func TestConvertBlendActiveClipsAreClips(t *testing.T) {
+	data, err := os.ReadFile(blendTestdata + "deform/actions/emptyclip_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Clips) != 1 || rep.Clips[0] != "Slide" || len(rep.ActiveClips) != 1 || rep.ActiveClips[0].Name != "Slide" {
+		t.Errorf("clips %v, active clips %+v, want Slide alone", rep.Clips, rep.ActiveClips)
+	}
+	reported := false
+	for _, d := range rep.Dropped {
+		reported = reported || d.Kind == "animation" && d.Target == "Pin"
+	}
+	if !reported {
+		t.Errorf("Pin's animation is not reported: %+v", rep.Dropped)
+	}
+}

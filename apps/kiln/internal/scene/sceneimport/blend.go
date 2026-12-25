@@ -173,13 +173,13 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.unshearJoints()
 	bi.simClip()
 	bi.ptrClips = bi.pointerClips()
-	rep.ActiveClips = bi.activeClips()
 	// Evaluating modifiers reads data-blocks Read did not, such as a String to Curves node's font, and reports on the scene what they replace.
 	for _, w := range sc.Warnings[read:] {
 		rep.Dropped = append(rep.Dropped, Drop{Kind: w.Kind, Target: w.Target, Detail: w.Detail})
 	}
 	b, anims, err := bd.build(bi.ix)
 	if err == nil {
+		rep.ActiveClips = bi.activeClips(rep.Clips)
 		rep.EdgeMarks, rep.Seams = bi.edgeMarks()
 		rep.World = bi.world()
 		rep.Stage = bi.stage(rep.World, len(rep.ActiveClips) > 0)
@@ -833,8 +833,8 @@ func (bi *blendImport) objectChannel(c *ixClip, o *blend.Object, ch blend.Channe
 	if n == nil {
 		return
 	}
-	if o.ParentBone != "" || (o.Parent != nil && bi.nodes[o.Parent] == nil) {
-		bi.bd.drop("animation", o.Name, "the object's own animation is left out: it hangs from a bone or a parent that is not imported")
+	if o.Parent != nil && bi.nodes[o.Parent] == nil {
+		bi.bd.drop("animation", o.Name, "the object's own animation is left out: it hangs from a parent that is not imported")
 		return
 	}
 	out := ixChannel{node: n}
@@ -880,12 +880,14 @@ func (bi *blendImport) hideInClip(c *ixClip, a *blend.Action, hidden map[*blend.
 	}
 }
 
-// objectLocal is o's node's matrix for o's own transform t: under its parent inverse, and turned as its node and its parent's are when they are a camera or light.
+// objectLocal is o's node's matrix for o's own transform t: under its parent inverse, below its bone's joint when it hangs from one, and turned as its node and its parent's are when they are a camera or light.
 func (bi *blendImport) objectLocal(o *blend.Object, t blend.Transform) polymesh.Mat4 {
 	m := t.Matrix()
 	if o.Parent != nil {
 		m = o.ParentInverse.Mul(m)
-		if bi.oriented[o.Parent] {
+		if below, ok := bi.belowJoint(o); ok {
+			m = below.Mul(m)
+		} else if bi.oriented[o.Parent] {
 			m = blendYUp.Mul(m)
 		}
 	}
@@ -893,6 +895,26 @@ func (bi *blendImport) objectLocal(o *blend.Object, t blend.Transform) polymesh.
 		m = m.Mul(blendZUp)
 	}
 	return m
+}
+
+// belowJoint is the place, below the joint of the bone o hangs from, of the frame o's parent inverse is in: the bone's tail, or with relative parenting the armature as the bone carries it from its rest. It is false when o hangs from no bone that has a joint.
+func (bi *blendImport) belowJoint(o *blend.Object) (polymesh.Mat4, bool) {
+	if o.ParentBone == "" || o.Parent == nil || o.Parent.Armature == nil {
+		return polymesh.Mat4{}, false
+	}
+	bones := o.Parent.Armature.Bones
+	j := slices.IndexFunc(bones, func(b *blend.Bone) bool { return b.Name == o.ParentBone })
+	if j < 0 || j >= len(bi.joints[o.Parent]) {
+		return polymesh.Mat4{}, false
+	}
+	joint, frame := boneAxes, polymesh.Identity()
+	if b := bones[j]; b.Relative {
+		joint = b.Rest.Mul(boneAxes)
+	} else {
+		frame[13] = b.Length
+	}
+	inv, ok := joint.Inverse()
+	return inv.Mul(frame), ok
 }
 
 // boneChannels keys every bone of armature object o: its pose relative to its parent bone's, each posed by its pose basis, the action's curves set over the rest pose, as Blender's exporter resets every bone's basis before it plays an action, so a bone the action does not key stays in rest pose. At a frame its armature is in Rest Position (blend.Object.RestPositionAt) every bone is at rest.
@@ -988,11 +1010,11 @@ func jointMatrix(b *blend.Bone, poses map[*blend.Bone]polymesh.Mat4) polymesh.Ma
 	return m
 }
 
-// activeClips lists the clips of the actions the scene's objects and shape keys play as their active action, each once, in object order, then the clip of the baked simulations.
-func (bi *blendImport) activeClips() []ActiveClip {
+// activeClips lists the clips of the actions the scene's objects and shape keys play as their active action, each once, in object order, then the clip of the baked simulations. An action whose clip came out without a channel is left out, as the model has no clip of its name: built names the clips it has, beside the light, camera and material ones.
+func (bi *blendImport) activeClips(built []string) []ActiveClip {
 	made := map[string]float64{}
 	for _, c := range bi.ix.clips {
-		if n := len(c.times); n > 0 {
+		if n := len(c.times); n > 0 && (slices.Contains(built, c.name) || slices.ContainsFunc(bi.ptrClips, func(p pointerClip) bool { return p.name == c.name })) {
 			made[c.name] = c.times[n-1]
 		}
 	}
@@ -1018,7 +1040,9 @@ func (bi *blendImport) activeClips() []ActiveClip {
 	}
 	// Blender plays a Grease Pencil object's keys with the timeline too.
 	for _, name := range bi.gpClipNames {
-		out = append(out, ActiveClip{Name: name, Duration: made[name]})
+		if dur, ok := made[name]; ok {
+			out = append(out, ActiveClip{Name: name, Duration: dur})
+		}
 	}
 	return out
 }
@@ -1068,8 +1092,8 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 				}
 				driven = state().Driven(o, &t, bp, nil)
 			}
-			// An object hanging from a bone or from a parent left out keeps its place, as its clips do.
-			if (moved || driven) && o.ParentBone == "" && (o.Parent == nil || bi.nodes[o.Parent] != nil) {
+			// An object hanging from a parent left out keeps its place, as its clips do.
+			if (moved || driven) && (o.Parent == nil || bi.nodes[o.Parent] != nil) {
 				n.m = bi.objectLocal(o, t)
 				bi.shown[o] = t
 			}
