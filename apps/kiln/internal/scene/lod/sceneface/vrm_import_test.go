@@ -2,6 +2,7 @@ package sceneface_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"maps"
 	"math"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/gltfvalidate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -325,6 +327,179 @@ func editGLB(t *testing.T, data []byte, edit func(doc map[string]any)) []byte {
 		t.Fatal(err)
 	}
 	return scenecore1.PackGLB(jb, bin)
+}
+
+// weightsVRM is the VRM 1.0 fixture with a second node on its mesh, which has weights of its own, and three clips: linear drives both nodes' morph weights through one sampler, cubic the first node's with a cubic spline, and pointer the first node's through an animation pointer.
+func weightsVRM(t *testing.T) []byte {
+	t.Helper()
+	n := len(vrmtest.Targets)
+	parts, bin, err := scenelod.GlbParts(editVRM(t, func(doc map[string]any) {}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := map[string]any{}
+	for k, raw := range parts {
+		var v any
+		if err := json.Unmarshal(raw, &v); err != nil {
+			t.Fatal(err)
+		}
+		doc[k] = v
+	}
+	floats := func(vals []float32, bounds bool) int {
+		for len(bin)%4 != 0 {
+			bin = append(bin, 0)
+		}
+		views, accessors := doc["bufferViews"].([]any), doc["accessors"].([]any)
+		doc["bufferViews"] = append(views, map[string]any{"buffer": 0, "byteOffset": len(bin), "byteLength": 4 * len(vals)})
+		acc := map[string]any{"bufferView": len(views), "componentType": 5126, "count": len(vals), "type": "SCALAR"}
+		if bounds {
+			acc["min"], acc["max"] = []float32{slices.Min(vals)}, []float32{slices.Max(vals)}
+		}
+		for _, v := range vals {
+			bin = binary.LittleEndian.AppendUint32(bin, math.Float32bits(v))
+		}
+		doc["accessors"] = append(accessors, acc)
+		return len(accessors)
+	}
+	ramp := func(count int) []float32 {
+		out := make([]float32, count)
+		for i := range out {
+			out[i] = float32(i%7) / 8
+		}
+		return out
+	}
+	times := floats([]float32{0, 0.5, 1}, true)
+	linear, cubic := floats(ramp(3*n), false), floats(ramp(9*n), false)
+	nodes := doc["nodes"].([]any)
+	second := len(nodes)
+	weights := make([]float32, n)
+	weights[0] = 0.25
+	doc["nodes"] = append(nodes, map[string]any{"name": "Copy", "mesh": 0, "weights": weights})
+	scene := obj(doc["scenes"].([]any)[0])
+	scene["nodes"] = append(scene["nodes"].([]any), second)
+	channel := func(node int) map[string]any {
+		return map[string]any{"sampler": 0, "target": map[string]any{"node": node, "path": "weights"}}
+	}
+	doc["animations"] = []any{
+		map[string]any{"name": "linear", "samplers": []any{map[string]any{"input": times, "output": linear}}, "channels": []any{channel(0), channel(second)}},
+		map[string]any{"name": "cubic", "samplers": []any{map[string]any{"input": times, "output": cubic, "interpolation": "CUBICSPLINE"}}, "channels": []any{channel(0)}},
+		map[string]any{"name": "pointer", "samplers": []any{map[string]any{"input": times, "output": linear}}, "channels": []any{
+			map[string]any{"sampler": 0, "target": map[string]any{"path": "pointer", "extensions": map[string]any{"KHR_animation_pointer": map[string]any{"pointer": "/nodes/0/weights"}}}}}},
+	}
+	doc["extensionsUsed"] = append(doc["extensionsUsed"].([]any), "KHR_animation_pointer")
+	obj(doc["buffers"].([]any)[0])["byteLength"] = len(bin)
+	jb, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return scenecore1.PackGLB(jb, bin)
+}
+
+// TestImportVRMWeightsAnimation imports an avatar whose clips drive the morph weights of a mesh the import adds targets to: the output passes the glTF validator, the clips give the source's targets the values they had, between keys too, and the added ones 0, and a node's own weights cover them all.
+func TestImportVRMWeightsAnimation(t *testing.T) {
+	data := weightsVRM(t)
+	valid := func(what string, glb []byte) {
+		t.Helper()
+		for _, m := range gltfvalidate.Validate(glb, what, gltfvalidate.Options{}).Issues.Messages {
+			if m.Severity == gltfvalidate.SeverityError {
+				t.Fatalf("%s: %s %s: %s", what, m.Code, m.Pointer, m.Message)
+			}
+		}
+	}
+	valid("source", data)
+	out, _, err := sceneface.ImportVRM(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	valid("import", out)
+	src, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(out, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was, is := len(vrmtest.Targets), len(doc.Meshes[0].MorphTargetNames())
+	if is <= was {
+		t.Fatalf("the import added no targets: %d", is)
+	}
+	same := func(what string, got, want []float32) {
+		t.Helper()
+		if len(want) != was || len(got) != is {
+			t.Errorf("%s: %d weights, the source has %d, want %d and %d", what, len(got), len(want), is, was)
+			return
+		}
+		for i, w := range got {
+			var x float32
+			if i < was {
+				x = want[i]
+			}
+			if !near(float64(w), float64(x), 1e-6) {
+				t.Errorf("%s: weight %d is %v, want %v", what, i, w, x)
+			}
+		}
+	}
+	for ai := range src.Animations {
+		a, b := &src.Animations[ai], &doc.Animations[ai]
+		if len(a.Channels) != len(b.Channels) || len(a.Pointers) != len(b.Pointers) || len(a.Channels)+len(a.Pointers) == 0 {
+			t.Fatalf("clip %s: %d and %d channels, the source %d and %d", a.Name, len(b.Channels), len(b.Pointers), len(a.Channels), len(a.Pointers))
+		}
+		for _, at := range []float32{0, 0.2, 0.5, 0.8, 1} {
+			want, got := a.Sample(at), b.Sample(at)
+			for i := range want {
+				same(a.Name, got[i].Weights, want[i].Weights)
+			}
+			for i := range a.Pointers {
+				same(a.Name, b.Pointers[i].Sample(at), a.Pointers[i].Sample(at))
+			}
+		}
+	}
+	last := len(src.Nodes) - 1
+	same("node weights", doc.Nodes[last].Weights, src.Nodes[last].Weights)
+}
+
+// TestImportVRMRefusesDamaged refuses avatars whose glTF JSON is damaged in ways the loader reads past, naming the place, rather than writing them into the .glb.
+func TestImportVRMRefusesDamaged(t *testing.T) {
+	at := func(doc map[string]any, list string, i int) map[string]any { return obj(doc[list].([]any)[i]) }
+	for name, c := range map[string]struct {
+		edit func(doc map[string]any)
+		want string
+	}{
+		"null translation": {func(doc map[string]any) { at(doc, "nodes", 1)["translation"] = nil }, "/nodes/1/translation"},
+		"view without a length": {func(doc map[string]any) {
+			doc["bufferViews"] = append(doc["bufferViews"].([]any), map[string]any{"buffer": 0})
+		}, "Property 'byteLength' must be defined"},
+		"accessor without a count": {func(doc map[string]any) {
+			doc["accessors"] = append(doc["accessors"].([]any), map[string]any{"componentType": 5126, "type": "SCALAR"})
+		}, "Property 'count' must be defined"},
+		"primitive without attributes": {func(doc map[string]any) {
+			for _, p := range at(doc, "meshes", 0)["primitives"].([]any) {
+				obj(p)["attributes"] = map[string]any{}
+			}
+		}, "/meshes/0/primitives/0/attributes"},
+	} {
+		_, _, err := sceneface.ImportVRM(editVRM(t, c.edit))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: error %v, want one naming %q", name, err, c.want)
+		}
+	}
+}
+
+// TestImportVRMReportsReadableErrors imports an avatar whose emission is out of the specification's range, as avatars in use have, and reports it.
+func TestImportVRMReportsReadableErrors(t *testing.T) {
+	data := editVRM(t, func(doc map[string]any) {
+		obj(doc["materials"].([]any)[0])["emissiveFactor"] = []float64{2, 1, 1}
+	})
+	_, rep, err := sceneface.ImportVRM(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rep.Dropped, func(d scenelod.VRMDropped) bool {
+		return d.Kind == "glTF error" && strings.HasPrefix(d.Target, "/materials/0/emissiveFactor") && strings.Contains(d.Detail, "VALUE_NOT_IN_RANGE")
+	}) {
+		t.Errorf("no report of the emission in %+v", rep.Dropped)
+	}
 }
 
 // TestImportVRMRefusesNullEntry refuses a file whose human bone is on a null node rather than panicking.
