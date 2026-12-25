@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendbbone"
 )
 
 // The lattice interpolations.
@@ -216,6 +217,11 @@ const (
 
 // ArmaturePoints is the Armature modifier on points that have no skin to stand for it, a lattice's or a curve's control points: every point moves by the weighted mean of how the deforming bones that hold it have moved from rest to the pose of blend.Object.PoseMat (each bone's pose matrix after the inverse of its rest one, in the armature's space), its weights normalised, a point no bone holds staying put. With vertex groups on the bones a point is weighted to hold it, each times its envelope where the bone multiplies them; with bone envelopes on, a point in no deforming bone's group is held by the bones' envelopes. A curve has no vertex groups, so only envelopes move it. Then the modifier's own vertex group blends the point back by its weight. Preserving volume is an error.
 func ArmaturePoints(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
+	return ArmatureDeform(o, m, md, nil)
+}
+
+// ArmatureDeform is ArmaturePoints that, when basis gives the pose basis of each bone of the modifier's armature, moves what a B-Bone holds by the two segment ends either side of it (blendbbone.Weights) rather than as a straight bone.
+func ArmatureDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier, basis func(b *blend.Bone) blend.Transform) (*blend.Mesh, error) {
 	v := md.Value
 	flag := v.Int("deformflag")
 	groups, envelopes := flag&armatureGroups != 0 && m.Weights != nil, flag&armatureEnvelopes != 0
@@ -239,7 +245,13 @@ func ArmaturePoints(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.M
 	type move struct {
 		b *blend.Bone
 		m blend.Mat4
+		// ends holds the moves of a B-Bone's segment ends.
+		ends []blend.Mat4
 	}
+	pose := &blendbbone.Pose{Basis: basis, Matrix: func(b *blend.Bone) blend.Mat4 {
+		p, _ := arm.PoseMat(b.Name)
+		return p
+	}}
 	var moves []move
 	byGroup := map[int]move{}
 	for _, b := range arm.Armature.Bones {
@@ -256,6 +268,16 @@ func ArmaturePoints(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.M
 			return nil, fmt.Errorf("the rest transform of bone %q cannot be inverted", b.Name)
 		}
 		mv := move{b: b, m: inv.Mul(arm.World).Mul(p).Mul(rest).Mul(toArmature)}
+		if basis != nil && b.BBone.Segments > 1 {
+			atRest := blendbbone.Segments(arm.Armature, b, nil)
+			for i, s := range blendbbone.Segments(arm.Armature, b, pose) {
+				rest, ok := b.Rest.Mul(atRest[i]).Inverse()
+				if !ok {
+					return nil, fmt.Errorf("the rest transform of bone %q's segments cannot be inverted", b.Name)
+				}
+				mv.ends = append(mv.ends, inv.Mul(arm.World).Mul(p).Mul(s).Mul(rest).Mul(toArmature))
+			}
+		}
 		moves = append(moves, mv)
 		if g >= 0 && groups {
 			byGroup[g] = mv
@@ -265,14 +287,23 @@ func ArmaturePoints(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.M
 	return moved(m, func(vi int, p [3]float64) [3]float64 {
 		var sum [3]float64
 		total := 0.0
-		add := func(mv move, w float64) {
-			q := mv.m.Point(p)
+		at := toArmature.Point(p)
+		by := func(m blend.Mat4, w float64) {
+			q := m.Point(p)
 			for k := range 3 {
 				sum[k] += w * q[k]
 			}
 			total += w
 		}
-		at := toArmature.Point(p)
+		add := func(mv move, w float64) {
+			if mv.ends == nil {
+				by(mv.m, w)
+				return
+			}
+			i, wi, j, wj := blendbbone.Weights(mv.b, at, w)
+			by(mv.ends[i], wi)
+			by(mv.ends[j], wj)
+		}
 		grouped := false
 		if groups && vi < len(m.Weights) {
 			for _, w := range m.Weights[vi] {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -658,6 +659,71 @@ func TestBlendPosedReads(t *testing.T) {
 			if at := js[0].m[12]; math.Abs(at-map[string]float64{PoseRest: 0, PoseCurrent: 7}[pose]) > 1e-4 {
 				t.Errorf("%s: %s's joint at x %v", pose, o.Name, at)
 			}
+		}
+	}
+}
+
+// TestBlendReadShapes reads readshape_b52.blend (generator testdata/gen/make_readshape_fixtures.py, Blender 5.2, saved at frame 4): Object Info nodes, Booleans and arrays that read tetrahedra shaped by relative, driven, absolute and pinned shape keys and by Armature modifiers, still, animated and with a B-Bone, a bone of one constrained to a mesh that reads what it poses. Each reader is where Blender evaluates it at frame 0 and at every frame of the range, within 1e-4, those that read a changing shape by a morph target per frame, while the tetrahedra's own drawables keep their shape keys and skins.
+func TestBlendReadShapes(t *testing.T) {
+	const dir = "testdata/nodereads"
+	data, err := os.ReadFile(dir + "/readshape_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(dir), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		// What their own drawables leave out.
+		if d.Target != "Dressed" && d.Target != "Masked" && d.Target != "Driven" && d.Target != "Kept" {
+			t.Errorf("dropped %+v", d)
+		}
+	}
+	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+		return d.Kind == "modifier" && d.Target == "Kept" && strings.Contains(d.Detail, "preserves volume")
+	}) {
+		t.Errorf("the volume the read mesh Kept loses is not reported: %+v", rep.Dropped)
+	}
+	js, err := os.ReadFile(dir + "/readshape_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for name := range want["0"] {
+		t.Run(name, func(t *testing.T) {
+			o, d := simDraw(t, bi, name)
+			still := reflect.DeepEqual(want["1"][name], want["6"][name])
+			if names, _ := bi.timeVarying(o); still != (d.morph == nil) || still && len(names) > 0 {
+				t.Fatalf("morph %+v, %q evaluated at every frame", d.morph, names)
+			}
+			for f := range 7 {
+				var got, rows [][]float64
+				for i, p := range d.mesh.pos {
+					if f > 0 && !still {
+						o := d.mesh.targets[f-1].pos[i]
+						p = [3]float64{p[0] + o[0], p[1] + o[1], p[2] + o[2]}
+					}
+					got = append(got, p[:])
+				}
+				for _, p := range want[fmt.Sprint(f)][name] {
+					rows = append(rows, p[:])
+				}
+				if strings.HasPrefix(name, "Cut") {
+					nearRows(t, fmt.Sprintf("frame %d", f), got, rows, nil, nil)
+					continue
+				}
+				nearVertices(t, fmt.Sprintf("frame %d", f), func(i int) [3]float64 { return [3]float64(got[i]) }, d.mesh.points, want[fmt.Sprint(f)][name])
+			}
+		})
+	}
+	for name, keys := range map[string]int{"Mixed": 3, "Keyed": 2, "Absolute": 2, "Rigged": 0, "Dressed": 1} {
+		_, d := simDraw(t, bi, name)
+		if n := len(d.mesh.targets); n != keys || (d.skin != nil) != (name == "Rigged" || name == "Dressed") {
+			t.Errorf("%s: %d targets, want %d; skin %v", name, n, keys, d.skin != nil)
 		}
 	}
 }

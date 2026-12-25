@@ -158,6 +158,8 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		timeMeshes:     map[*blend.Object]map[int]*blend.Mesh{},
 		tooLong:        map[*blend.Object]bool{},
 		memo:           map[any]any{},
+		readMemo:       map[any]any{},
+		readMeshes:     map[readAs]*blend.Mesh{},
 		stepping:       map[*blend.Object]bool{},
 		failed:         map[modifierOf]bool{},
 		held:           map[heldKey]*heldMesh{},
@@ -340,6 +342,12 @@ type blendImport struct {
 	// memo is the modifiers' blend.Modifier.Memo, and keep their Keep, set while meshAt has the scene at a frame as it plays.
 	memo map[any]any
 	keep bool
+	// readMemo is memo for the objects other objects read in another shape than their own drawable has (readsShaped), whose simulation zones step from it.
+	readMemo map[any]any
+	// readMeshes holds the meshes objects read of others at each frame (readMesh), which hold readVertices vertices, and cutShort says that one being evaluated reads itself in turn.
+	readMeshes   map[readAs]*blend.Mesh
+	readVertices int
+	cutShort     bool
 	// stepping holds the objects stepTo is stepping, and failed the Geometry Nodes modifiers that could not be evaluated at some frame.
 	stepping map[*blend.Object]bool
 	failed   map[modifierOf]bool
@@ -1337,7 +1345,9 @@ type modifierOf struct {
 type stackReport int
 
 const (
-	reportNothing stackReport = iota
+	// asRead reports nothing but what readArmature leaves out, and gives the object the shape other objects' modifiers read: its shape keys mixed and its Armature modifiers applied, which its own drawable carries as morph targets and a skin.
+	asRead stackReport = iota
+	reportNothing
 	// reportFailures reports the modifiers it cannot evaluate and nothing else, for the meshes of frames other than the posed one, which may be all that is drawn of an object whose stack changes its vertex count over time (frameNodes).
 	reportFailures
 	// reportAll also reports the edge marks a modifier loses and records the deform modifiers after the armature that skins the mesh (afterArmature), for the mesh drawn at the posed frame.
@@ -1360,7 +1370,7 @@ func (bi *blendImport) stepTo(o *blend.Object, at *blend.Scene, report stackRepo
 	for _, md := range o.Modifiers {
 		k := modifierOf{o, md.Name}
 		if md.Viewport && md.Kind == "nodes" && !bi.failed[k] {
-			md.Scene, md.Memo = at, bi.memo
+			md.Scene, md.Memo = at, bi.memoOf(o, report)
 			if f, ok := blendgeo.NextStep(o, md); ok {
 				next, steps = min(next, float64(f)), append(steps, k)
 			}
@@ -1381,14 +1391,16 @@ func (bi *blendImport) stepTo(o *blend.Object, at *blend.Scene, report stackRepo
 	}
 }
 
-// geometryAt returns all of object o's geometry after its modifiers with the scene at, as Object Info reads it (blend.Modifier.Geometry), reporting nothing.
+// geometryAt returns all of object o's geometry after its modifiers with the scene at, as Object Info reads it (blend.Modifier.Geometry, asRead).
 func (bi *blendImport) geometryAt(o *blend.Object, at *blend.Scene) *blend.Mesh {
 	if o.PointCloud != nil {
-		return bi.modifiedFrom(o, at, reportNothing, true, o.Geometry(), o.Modifiers)
+		return bi.modifiedFrom(o, at, asRead, true, o.Geometry(), o.Modifiers)
 	}
-	bi.stepTo(o, at, reportNothing)
-	m := bi.modifiedFrom(o, at, reportNothing, true, nil, nil)
-	bi.hold(heldKey{o, true}, m, at.Frame)
+	bi.stepTo(o, at, asRead)
+	m := bi.modifiedFrom(o, at, asRead, true, nil, nil)
+	if !readsShaped(o) {
+		bi.hold(heldKey{o, true}, m, at.Frame)
+	}
 	return m
 }
 
@@ -1412,11 +1424,9 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 		m = start
 	} else if o.Curves != nil {
 		m, what = &blend.Mesh{Name: o.Curves.Name, Materials: o.Curves.Materials, Curves: o.Curves}, "curves"
-	} else if m != nil && len(o.Modifiers) > 0 && o.Value.Int("modifier_flag")&restPositionFlag != 0 {
-		m = withRestPosition(m)
 	}
 	drop := func(kind, detail string) {
-		if report != reportNothing {
+		if report > reportNothing {
 			bi.bd.drop(kind, o.Name, detail)
 		}
 	}
@@ -1435,13 +1445,18 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 	// apply runs md on ob's mesh m, or reports it and returns m when it is not evaluated.
 	apply := func(ob *blend.Object, m *blend.Mesh, md blend.Modifier) *blend.Mesh {
 		eval := blendModifiers[md.Kind]
+		if md.Kind == "armature" {
+			eval = func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
+				return bi.readArmature(o, m, md, at), nil
+			}
+		}
 		if eval == nil {
 			drop("modifier", fmt.Sprintf("the %s modifier %q is not evaluated; the %s is read without it; export glTF from Blender to keep it", md.Kind, md.Name, what))
 			return m
 		}
 		md.Scene, md.Points = at, points
 		if start == nil {
-			md.Memo, md.Keep = bi.memo, bi.keep
+			md.Memo, md.Keep = bi.memoOf(o, report), bi.keep
 		}
 		md.Warn = func(detail string) {
 			drop("texture_file", fmt.Sprintf("the %s modifier %q: %s", md.Kind, md.Name, detail))
@@ -1454,23 +1469,19 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 			drop(kind, fmt.Sprintf("the %s modifier %q: %s", md.Kind, md.Name, detail))
 		}
 		md.Evaluate = func(c *blend.Object) *blend.Mesh {
-			if c == o || c.Mesh == nil || bi.evaluating[c] {
+			if c == o || c.Mesh == nil {
 				return nil
 			}
-			bi.evaluating[c] = true
-			defer delete(bi.evaluating, c)
-			return bi.modifiedAt(c, at, reportNothing)
+			return bi.readMesh(c, at, false)
 		}
 		md.Geometry = func(c *blend.Object) *blend.Mesh {
 			if c.Volume != nil {
 				drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q reads the volume object %q; its grids are not read there and are left out", md.Name, c.Name))
 			}
-			if c == o || c.Geometry() == nil || bi.evaluating[c] {
+			if c == o || c.Geometry() == nil {
 				return nil
 			}
-			bi.evaluating[c] = true
-			defer delete(bi.evaluating, c)
-			return bi.geometryAt(c, at)
+			return bi.readMesh(c, at, true)
 		}
 		out, err := eval(ob, m, md)
 		if err != nil && md.Kind == "nodes" {
@@ -1507,6 +1518,9 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 		if ob.Value.Block() != o.Value.Block() {
 			return points(ob, pm, md)
 		}
+		if md.Kind == "armature" && report == asRead {
+			return points(ob, pm, md)
+		}
 		if md.Kind == "armature" {
 			drop("modifier", fmt.Sprintf("the armature modifier %q moves the curve's control points in Blender; kiln skins its mesh instead", md.Name))
 			return pm
@@ -1533,6 +1547,12 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 			m, mods = made, rest
 		}
 	}
+	if start == nil && o.Curves == nil && m != nil && (len(o.Modifiers) > 0 || report == asRead) && o.Value.Int("modifier_flag")&restPositionFlag != 0 {
+		m = withRestPosition(m)
+	}
+	if start == nil && report == asRead && o.Type == "mesh" {
+		m = bi.keyShaped(o, m, at)
+	}
 	arm := -1
 	if start == nil && report == reportAll && o.Type == "mesh" {
 		arm = bi.skinningArmature(mods)
@@ -1541,7 +1561,7 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 		if i == arm {
 			bi.afterArmature(o, m, mods[i:])
 		}
-		if !md.Viewport || md.Kind == "armature" {
+		if !md.Viewport || md.Kind == "armature" && report != asRead {
 			continue
 		}
 		if curves && md.Kind != "nodes" && len(m.Positions) == 0 {

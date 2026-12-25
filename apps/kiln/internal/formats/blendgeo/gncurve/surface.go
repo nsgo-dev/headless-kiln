@@ -131,12 +131,12 @@ type surfaceShape struct {
 	err         error
 }
 
-// loadSurface reads surface object so as the node sees it: its mesh after its modifiers, deformed by its shape keys at the scene's frame and then by its armature, and its rest positions.
+// loadSurface reads surface object so as the node sees it: its mesh after its modifiers, in the shape its shape keys and armature give it at the scene's frame, which the import evaluates (blend.Modifier.Evaluate) and which without it keyed and armatureDeform give its own mesh, and its rest positions.
 func loadSurface(x *gn.Exec, so *blend.Object) *surfaceShape {
-	m := so.Mesh
+	m, shaped := so.Mesh, false
 	if x.Env.Evaluate != nil {
 		if e := x.Env.Evaluate(so); e != nil {
-			m = e
+			m, shaped = e, true
 		}
 	}
 	s := &surfaceShape{m: m, grids: map[string]*uvGrid{}}
@@ -150,8 +150,10 @@ func loadSurface(x *gn.Exec, so *blend.Object) *surfaceShape {
 	}
 	s.rest = restPositions(m)
 	s.now = keyed(so, m, state)
-	if s.err = armatureDeform(so, m, s.now, state); s.err != nil {
-		return s
+	if !shaped {
+		if s.err = armatureDeform(so, m, s.now, state); s.err != nil {
+			return s
+		}
 	}
 	deformed := withPositions(m, s.now)
 	for f := range m.Faces() {

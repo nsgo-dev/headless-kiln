@@ -233,11 +233,11 @@ type Modifier struct {
 	Inputs map[Channel]float64
 	// Scene is the scene the modifier is read in, whose current frame and frame rate a modifier that changes over time, such as Build or Mesh Cache, is evaluated at.
 	Scene *Scene
-	// Evaluate, when the importer sets it, returns another object's mesh with its modifiers, as a Geometry Nodes tree that reads that object sees it; nil for the object's own mesh, as when the objects read each other.
+	// Evaluate, when the importer sets it, returns another object's mesh in the shape its shape keys, modifiers and armature give it, without shape keys, as a Geometry Nodes tree that reads that object sees it; nil for the object's own mesh, as when the objects read each other.
 	Evaluate func(o *Object) *Mesh
 	// Points, when the importer sets it, runs a modifier of another curve object on its control points, as what follows that curve or is as long as it sees them (Object.DeformedCurve); nil for what the modifier does without it: an Array takes the saved points.
 	Points PointEval
-	// Geometry, when the importer sets it, returns all of another object's geometry with its modifiers, as Object Info reads it: what Object.Geometry returns, with the instances, points and curves its Geometry Nodes modifiers make; nil for that alone, as when the objects read each other.
+	// Geometry, when the importer sets it, returns all of another object's geometry with its modifiers, a mesh in the shape Evaluate gives it, as Object Info reads it: what Object.Geometry returns, with the instances, points and curves its Geometry Nodes modifiers make; nil for that alone, as when the objects read each other.
 	Geometry func(o *Object) *Mesh
 	// Open reads a file the modifier names, such as a mesh cache, by its path as Blender saved it, // standing for the directory of the .blend it is in; nil when Options.Open is.
 	Open func(path string) ([]byte, error)
