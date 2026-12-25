@@ -53,6 +53,9 @@ type program struct {
 	cvary []bool
 	// surface and volume are the closure registers of the output's Surface and Volume, -1 for none; displace is the value register of the displacement the output's Displacement reads, -1 for none.
 	surface, volume, displace int32
+	// occlusion is the value register of the occlusion, -1 for none, and shaded the number of images the program sampled before it.
+	occlusion int32
+	shaded    int
 	// bump is set when the displacement is turned into a bump of the shading normal, which the step bumpStep runs, before every step that shades the surface.
 	bump     *bumpEval
 	bumpStep int
@@ -175,7 +178,7 @@ type compileFor struct {
 }
 
 func compile(g *graph, opts Options, warn func(kind, format string, args ...any), cf compileFor) *compiler {
-	c := &compiler{g: g, p: &program{surface: -1, volume: -1, displace: -1, bumpStep: -1, uvNames: []string{""}, needUV: map[int]bool{}, needColor: map[int]bool{}, tangentMaps: map[int]bool{}}, reg: map[*output]int32{}, creg: map[*output]int32{}, wrote: map[int32]int{}, done: map[*node]bool{}, busy: map[*node]bool{}, warned: map[string]bool{}, warn: warn, opts: opts, textures: map[*node]*texture{}, nodeVaries: map[*node]bool{}}
+	c := &compiler{g: g, p: &program{surface: -1, volume: -1, displace: -1, occlusion: -1, bumpStep: -1, uvNames: []string{""}, needUV: map[int]bool{}, needColor: map[int]bool{}, tangentMaps: map[int]bool{}}, reg: map[*output]int32{}, creg: map[*output]int32{}, wrote: map[int32]int{}, done: map[*node]bool{}, busy: map[*node]bool{}, warned: map[string]bool{}, warn: warn, opts: opts, textures: map[*node]*texture{}, nodeVaries: map[*node]bool{}}
 	c.findUsers(cf.displace)
 	if g.output != nil {
 		x := &nc{c: c, n: g.output}
@@ -195,6 +198,10 @@ func compile(g *graph, opts Options, warn func(kind, format string, args ...any)
 		}
 		c.p.surface = x.shaderInput("Surface")
 		c.p.volume = x.shaderInput("Volume")
+	}
+	c.p.shaded = len(c.p.images)
+	if g.occlusion != nil {
+		c.p.occlusion = c.occlusion(g.occlusion)
 	}
 	c.fold()
 	return c

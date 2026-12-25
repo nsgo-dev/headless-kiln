@@ -56,6 +56,7 @@ func Compile(m *blend.Material, opts Options) *Shader {
 	t := s.g.readTree(m.Value.Get("nodetree"), nil, "")
 	s.g.output = materialOutput(t)
 	s.g.resolve()
+	s.g.occlusion, s.g.occlusionStrength = findOcclusion(s.g)
 	if s.g.output == nil {
 		s.warn("shader_node", "the material has no material output; it draws black")
 	}
@@ -134,11 +135,12 @@ const (
 	chSSSRadius
 	chDT
 	chDTColor
+	chOcclusion
 	numChannels
 )
 
 // channelWidth is the number of components of each channel.
-var channelWidth = [numChannels]int{chBase: 3, chAlpha: 1, chMetal: 1, chRough: 1, chNormal: 3, chEmit: 3, chCoat: 1, chCoatRough: 1, chCoatNormal: 3, chSheen: 3, chSheenRough: 1, chTrans: 1, chIOR: 1, chSpec: 1, chSpecTint: 3, chAniso: 1, chAnisoRot: 1, chFilm: 1, chFilmIOR: 1, chSSS: 1, chSSSRadius: 3, chDT: 1, chDTColor: 3}
+var channelWidth = [numChannels]int{chBase: 3, chAlpha: 1, chMetal: 1, chRough: 1, chNormal: 3, chEmit: 3, chCoat: 1, chCoatRough: 1, chCoatNormal: 3, chSheen: 3, chSheenRough: 1, chTrans: 1, chIOR: 1, chSpec: 1, chSpecTint: 3, chAniso: 1, chAnisoRot: 1, chFilm: 1, chFilmIOR: 1, chSSS: 1, chSSSRadius: 3, chDT: 1, chDTColor: 3, chOcclusion: 1}
 
 // channelInputs names the Principled BSDF inputs each channel reads.
 var channelInputs = [numChannels][]string{
@@ -195,6 +197,8 @@ func (l *lobes) get(ch int, out []float32) {
 		out[0] = l.dt
 	case chDTColor:
 		set3(l.dtColor)
+	case chOcclusion:
+		out[0] = l.occlusion
 	}
 }
 
@@ -215,6 +219,8 @@ type Result struct {
 	VertexColor bool
 	// NormalScale scales the normal map's X and Y.
 	NormalScale float32
+	// OcclusionStrength is how much of the occlusion map's occlusion the surface has.
+	OcclusionStrength float32
 
 	Coat, CoatRoughness   float32
 	Transmission, IOR     float32
@@ -233,9 +239,10 @@ type Result struct {
 	// Volume is the absorption of the material's volume, nil for none.
 	Volume *Volume
 
-	// The maps, nil for none: BaseColor (sRGB RGB, linear alpha), MetallicRoughness (roughness in green, metalness in blue), Normal and CoatNormal (tangent space), Emission (sRGB), Coat (coat in red, its roughness in green), Sheen (sRGB colour, roughness in alpha) and Transmission (red).
+	// The maps, nil for none: BaseColor (sRGB RGB, linear alpha), MetallicRoughness (roughness in green, metalness in blue), Normal and CoatNormal (tangent space), Emission (sRGB), Coat (coat in red, its roughness in green), Sheen (sRGB colour, roughness in alpha), Transmission (red) and Occlusion (red, which may be the same image as MetallicRoughness).
 	BaseColorMap, MetallicRoughnessMap, NormalMap, EmissionMap *Map
 	CoatMap, CoatNormalMap, SheenMap, TransmissionMap          *Map
+	OcclusionMap                                               *Map
 }
 
 // Volume is a material's volume as KHR_materials_volume holds it: the colour white light keeps after AttenuationDistance in the medium.
@@ -305,6 +312,12 @@ func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 		varying[chNormal], varying[chCoatNormal] = true, true
 		pass[chNormal] = nil
 	}
+	varying[chOcclusion] = s.occlusionVaries()
+	if varying[chOcclusion] {
+		pass[chOcclusion] = s.occlusionMap(tile)
+	} else if p.occlusion >= 0 {
+		s.flatOcclusion(p.vals[p.occlusion].X)
+	}
 	uniform := s.uniform()
 	setFactors(r, &uniform)
 	s.volume(r)
@@ -322,7 +335,7 @@ func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 	if !need {
 		return r
 	}
-	w, h := s.size()
+	w, h := s.size(varying[chOcclusion] && pass[chOcclusion] == nil)
 	r.W, r.H = w, h
 	b := s.bakeTile(surf, w, h, varying, pass, tile)
 	if b == nil {
@@ -434,8 +447,17 @@ func (s *Shader) constant(in *input) vec {
 	return vec{}
 }
 
-// imageMap returns the map of an input fed straight by an image's Color (or the output out), sampled at the render UV map with flat projection, as glTF samples a texture, with the node and its texture (of tile, for a tiled image); nil when it is fed otherwise. data says whether the image must be read as data or as sRGB colour.
+// imageMap is flatImage of an image that loaded, read as data or as sRGB colour as data says.
 func (s *Shader) imageMap(in *input, out string, data bool, tile int) (*Map, *node, *texture) {
+	m, n, t := s.flatImage(in, out, tile)
+	if t == nil || t.missing || t.data != data || (!data && !t.srgb) {
+		return nil, nil, nil
+	}
+	return m, n, t
+}
+
+// flatImage returns the map of an input fed straight by an image's Color (or the output out), sampled at the render UV map with flat projection, as glTF samples a texture, with the node and its texture (of tile, for a tiled image); nil when it is fed otherwise.
+func (s *Shader) flatImage(in *input, out string, tile int) (*Map, *node, *texture) {
 	if in == nil || in.src == nil || in.src.node.idname != "ShaderNodeTexImage" || in.src.name != out {
 		return nil, nil, nil
 	}
@@ -457,7 +479,7 @@ func (s *Shader) imageMap(in *input, out string, data bool, tile int) (*Map, *no
 	if t != nil && t.tiles != nil {
 		t = t.tiles[max(tile, 1001)]
 	}
-	if t == nil || t.missing || t.data != data || (!data && !t.srgb) {
+	if t == nil {
 		return nil, nil, nil
 	}
 	ext := []string{"repeat", "extend", "clip", "mirror"}[min(max(int(st.Int("extension")), 0), 3)]
@@ -503,7 +525,7 @@ func (s *Shader) VertexColor() (name string, ok bool) {
 	return "", false
 }
 
-// passThrough finds, for a lone Principled BSDF, which channels vary and which of them are an image as it is: a base colour (with that image's alpha, or a constant alpha), an emission colour at a constant strength, and a tangent-space normal map of a Non-Color image at a constant strength.
+// passThrough finds, for a lone Principled BSDF, which channels vary and which of them are an image as it is: a base colour (with that image's alpha, or a constant alpha), an emission colour at a constant strength, roughness and metalness in the green and blue of one Non-Color image, and a tangent-space normal map of a Non-Color image at a constant strength.
 func (s *Shader) passThrough(surf *Surface, varying *[numChannels]bool, tile int) [numChannels]*Map {
 	var pass [numChannels]*Map
 	pn := s.principled
@@ -543,6 +565,16 @@ func (s *Shader) passThrough(surf *Surface, varying *[numChannels]bool, tile int
 			pass[chEmit] = m
 		}
 	}
+	if varying[chMetal] || varying[chRough] {
+		if m := s.metalRoughMap(varying[chMetal], varying[chRough], tile); m != nil {
+			if varying[chMetal] {
+				pass[chMetal] = m
+			}
+			if varying[chRough] {
+				pass[chRough] = m
+			}
+		}
+	}
 	if varying[chNormal] {
 		if in := sock("Normal"); in != nil && in.src != nil && in.src.node.idname == "ShaderNodeNormalMap" {
 			nm := in.src.node
@@ -575,6 +607,12 @@ func (s *Shader) applyPass(r *Result, ch int, m *Map) {
 		k := s.constant(pn.socket(principledNames["Emission Strength"]...)).X
 		r.EmissionMap = m
 		r.Emission = [3]float32{k, k, k}
+	case chMetal:
+		r.MetallicRoughnessMap, r.Metallic = m, 1
+	case chRough:
+		r.MetallicRoughnessMap, r.Roughness = m, 1
+	case chOcclusion:
+		r.OcclusionMap, r.OcclusionStrength = m, s.g.occlusionStrength
 	case chNormal:
 		r.NormalMap = m
 		r.NormalScale = s.constant(pn.socket(principledNames["Normal"]...).src.node.socket("Strength")).X
@@ -597,13 +635,17 @@ func setFactors(r *Result, l *lobes) {
 	r.Translucency, r.TranslucencyColor = clamp01(l.dt), [3]float32{l.dtColor.X, l.dtColor.Y, l.dtColor.Z}
 }
 
-// size is Options.Size, else the largest image the material samples, else DefaultSize.
-func (s *Shader) size() (int, int) {
+// size is Options.Size, else the largest image the material samples, those its occlusion alone samples counting only when occlusion is set, else DefaultSize.
+func (s *Shader) size(occlusion bool) (int, int) {
 	if s.opts.Size > 0 {
 		return s.opts.Size, s.opts.Size
 	}
 	w, h := 0, 0
-	for _, t := range s.p.images {
+	images := s.p.images
+	if !occlusion {
+		images = images[:s.p.shaded]
+	}
+	for _, t := range images {
 		if !t.missing && t.w*t.h > w*h {
 			w, h = t.w, t.h
 		}
@@ -668,7 +710,7 @@ func (s *Shader) bakeTile(surf *Surface, w, h int, varying [numChannels]bool, pa
 	}
 	b := &baked{w: w, h: h, covered: make([]bool, w*h), opaque: make([]bool, w*h), tangent: sf != nil && sf.ctan[0] != nil}
 	for ch := range numChannels {
-		if varying[ch] && pass[ch] == nil {
+		if varying[ch] && pass[ch] == nil && (ch != chOcclusion || p.occlusion >= 0) {
 			b.ch[ch] = make([]float32, w*h*channelWidth[ch])
 		}
 	}
@@ -738,7 +780,11 @@ func (s *Shader) shade(e *ectx, pt *point, sf *surface, ref texelRef, w, h int) 
 	if p.surface >= 0 {
 		c = e.clos[p.surface]
 	}
-	return c.resolve(pt.N), c.w > 0
+	l := c.resolve(pt.N)
+	if p.occlusion >= 0 {
+		l.occlusion = clamp01(e.vals[p.occlusion].X)
+	}
+	return l, c.w > 0
 }
 
 // texel writes channel ch of l at p into dst as a baked map holds it, its normals in tangent space.
@@ -833,7 +879,7 @@ func (b *baked) differs(r *Result, i int, p *point, l *lobes) bool {
 	}
 	top := func(c [3]float32) float32 { return max(c[0], c[1], c[2], 1e-6) }
 	byteOf := map[int]func(v float32) uint8{
-		chBase: srgbByte, chAlpha: linearByte, chMetal: linearByte, chRough: linearByte, chTrans: linearByte,
+		chBase: srgbByte, chAlpha: linearByte, chMetal: linearByte, chRough: linearByte, chTrans: linearByte, chOcclusion: linearByte,
 		chEmit:   func(v float32) uint8 { return srgbByte(v / top(r.Emission)) },
 		chNormal: func(v float32) uint8 { return linearByte(v*0.5 + 0.5) },
 	}
@@ -1011,7 +1057,7 @@ func (s *Shader) collect(r *Result, b *baked, varying [numChannels]bool, pass [n
 		}
 	}
 
-	// Metalness and roughness share one map.
+	// Metalness and roughness share one map, and with them the occlusion.
 	metalVar, roughVar := b.ch[chMetal] != nil && !constant(chMetal), b.ch[chRough] != nil && !constant(chRough)
 	if b.ch[chMetal] != nil && !metalVar {
 		r.Metallic = clamp01(first(chMetal)[0])
@@ -1019,7 +1065,11 @@ func (s *Shader) collect(r *Result, b *baked, varying [numChannels]bool, pass [n
 	if b.ch[chRough] != nil && !roughVar {
 		r.Roughness = clamp01(first(chRough)[0])
 	}
-	if metalVar || roughVar {
+	occlusionVar := b.ch[chOcclusion] != nil && !constant(chOcclusion)
+	if b.ch[chOcclusion] != nil && !occlusionVar {
+		s.flatOcclusion(first(chOcclusion)[0])
+	}
+	if metalVar || roughVar || occlusionVar {
 		m := img()
 		for i := range n {
 			o := i * 4
@@ -1030,8 +1080,16 @@ func (s *Shader) collect(r *Result, b *baked, varying [numChannels]bool, pass [n
 			if metalVar {
 				m.Pix[o+2] = linearByte(b.ch[chMetal][i])
 			}
+			if occlusionVar {
+				m.Pix[o] = linearByte(b.ch[chOcclusion][i])
+			}
 		}
-		r.MetallicRoughnessMap = &Map{Image: m}
+		if occlusionVar {
+			r.OcclusionMap, r.OcclusionStrength = &Map{Image: m}, s.g.occlusionStrength
+		}
+		if metalVar || roughVar {
+			r.MetallicRoughnessMap = &Map{Image: m}
+		}
 		if roughVar {
 			r.Roughness = 1
 		}

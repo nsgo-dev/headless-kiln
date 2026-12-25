@@ -1,6 +1,8 @@
 package blendtests
 
 import (
+	"bytes"
+	"image"
 	"math"
 	"os"
 	"slices"
@@ -61,6 +63,91 @@ func TestConvertBlendBaseColorAboveOneMatchesBlender(t *testing.T) {
 		}
 		if ge, we := g.EmissiveFactor, w.EmissiveFactor; !near(ge.X, we.X) || !near(ge.Y, we.Y) || !near(ge.Z, we.Z) {
 			t.Errorf("%s: emission %v, Blender's %v", w.Name, ge, we)
+		}
+	}
+}
+
+// TestConvertBlendOcclusionMatchesBlender converts the occlusion fixture (testdata/gen/make_occlusion_fixtures.py), whose materials feed the Occlusion input of the glTF Material Output group, and holds each material's occlusion texture, its strength and the red the occlusion is read from to Blender's glTF export of it, with whether it is the metallic-roughness texture too. The images used as they are keep their bytes, and an occlusion the same all over, which glTF cannot hold, is reported.
+func TestConvertBlendOcclusionMatchesBlender(t *testing.T) {
+	const dir = "../testdata/"
+	data, err := os.ReadFile(dir + "occlusion_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := sceneimport.ConvertBlend(data, os.DirFS(dir), ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Dropped) != 1 || rep.Dropped[0].Target != "flat" {
+		t.Errorf("reported %+v, want the occlusion of flat alone", rep.Dropped)
+	}
+	wantData, err := os.ReadFile(dir + "occlusion_b52.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type occlusion struct {
+		strength float32
+		packed   bool
+		img      glbImage
+	}
+	read := func(glb []byte) map[string]*occlusion {
+		doc, err := gltf.Load(glb, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		images := glbImages(t, glb)
+		source := func(r *gltf.TextureRef) int { return doc.Textures[r.TextureIndex].Source }
+		out := map[string]*occlusion{}
+		for _, m := range doc.Materials {
+			out[m.Name] = nil
+			if o := m.OcclusionTexture; o != nil {
+				mr := m.MetallicRoughnessTexture
+				out[m.Name] = &occlusion{strength: o.Strength, packed: mr != nil && source(mr) == source(o), img: images[doc.Images[source(o)].Name]}
+			}
+		}
+		return out
+	}
+	got, want := read(glb), read(wantData)
+	if len(want) != 6 {
+		t.Fatalf("Blender's export has %d materials, want 6", len(want))
+	}
+	for name, w := range want {
+		g, ok := got[name]
+		if !ok || (g == nil) != (w == nil) {
+			t.Errorf("%s: occlusion %+v, Blender's %+v", name, g, w)
+			continue
+		}
+		if w == nil {
+			continue
+		}
+		if math.Abs(float64(g.strength-w.strength)) > 1e-6 || g.packed != w.packed {
+			t.Errorf("%s: strength %v, shared with the metallic-roughness texture %v; Blender's %v, %v", name, g.strength, g.packed, w.strength, w.packed)
+		}
+		if name != "green" {
+			if !bytes.Equal(g.img.data, w.img.data) {
+				t.Errorf("%s: the image is not the material's own", name)
+			}
+			continue
+		}
+		gp, _, err := image.Decode(bytes.NewReader(g.img.data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		wp, _, err := image.Decode(bytes.NewReader(w.img.data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gp.Bounds() != wp.Bounds() {
+			t.Fatalf("%s: the image is %v, Blender's %v", name, gp.Bounds(), wp.Bounds())
+		}
+		for y := range gp.Bounds().Dy() {
+			for x := range gp.Bounds().Dx() {
+				gr, _, _, _ := gp.At(x, y).RGBA()
+				wr, _, _, _ := wp.At(x, y).RGBA()
+				if d := int(gr>>8) - int(wr>>8); d < -1 || d > 1 {
+					t.Fatalf("%s: occlusion %d at %d, %d, Blender's %d", name, gr>>8, x, y, wr>>8)
+				}
+			}
 		}
 	}
 }
