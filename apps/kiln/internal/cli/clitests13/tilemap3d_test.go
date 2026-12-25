@@ -107,13 +107,13 @@ func TestTilemap3dRejects(t *testing.T) {
 	}
 }
 
-// TestTilemap3dGridMap builds the dungeon with its kit pieces as a grid map: the report names the grid map and mesh library it wrote, a second run writes the same bytes, and kiln render draws it from the level's own camera like the golden the object scene matches.
+// TestTilemap3dGridMap builds the dungeon with its kit pieces as a grid map: the report names the grid map and mesh library it wrote and the box colliders the scene gives its five kit pieces, a second run writes the same bytes, and kiln render draws it from the level's own camera like the golden the object scene matches.
 func TestTilemap3dGridMap(t *testing.T) {
 	dir := tilemapFixture(t)
 	scene := filepath.Join(dir, "dungeon.scene.yaml")
 	doc := runTilemap3d(t, filepath.Join(dir, "dungeon.tmj"), "-format", "gridmap", "-o", scene)
 	g := doc.GridMap
-	if g == nil || g.GridMap != "dungeon_chunks/kit.gridmap.yaml" || g.MeshLibrary != "dungeon_chunks/kit.meshlib.glb" || g.Cells+g.Boxes == 0 || doc.KitPieces != 5 || doc.Colliders.Kits != 0 {
+	if g == nil || g.GridMap != "dungeon_chunks/kit.gridmap.yaml" || g.MeshLibrary != "dungeon_chunks/kit.meshlib.glb" || g.Cells+g.Boxes == 0 || g.Colliders != "boxes" || g.Passable != nil || doc.KitPieces != 5 || doc.Colliders.Kits != 5 {
 		t.Fatalf("report %+v", doc.Report)
 	}
 	first := map[string][]byte{}
