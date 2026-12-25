@@ -1972,27 +1972,18 @@ func envelopeFalloff(b *blend.Bone, p [3]float64) float64 {
 
 func clamp32(v float32) float32 { return float32(clamp01(float64(v))) }
 
-// readBeside reads a file a .blend names, such as a font that is not packed, as textures are found: a // path from dir, else its name in dir.
+// readBeside reads a file a .blend names, such as a font that is not packed, as textures are found: a // path from dir, which may lead above it (BlendDir), else its name in dir.
 func readBeside(fsys fs.FS, dir, file string) ([]byte, error) {
-	if fsys == nil {
-		return nil, errors.New("no directory was given to read it from")
-	}
+	file, linked := blendPath(dir, file)
+	data, _, _, err := findFile(fsys, dir, file, linked)
+	return data, err
+}
+
+// blendPath returns the path of a file as a .blend names it as a path in the file system dir, the .blend's directory, is in, and whether it is a // path, relative to the .blend.
+func blendPath(dir, file string) (string, bool) {
 	file = strings.ReplaceAll(file, "\\", "/")
 	if rel, ok := strings.CutPrefix(file, "//"); ok {
-		file = path.Join(dir, rel)
+		return path.Join(dir, rel), true
 	}
-	var err error
-	for _, p := range []string{path.Clean(file), path.Join(dir, path.Base(file))} {
-		if !fs.ValidPath(p) {
-			continue
-		}
-		var d []byte
-		if d, err = fs.ReadFile(fsys, p); err == nil {
-			return d, nil
-		}
-	}
-	if err == nil {
-		err = fs.ErrNotExist
-	}
-	return nil, err
+	return file, false
 }

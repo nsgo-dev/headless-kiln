@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"path"
-	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
@@ -287,11 +285,8 @@ func (bi *blendImport) image(img *blend.Image, user string) *scenemodel.Texture 
 		bi.tex.cache[key] = nil
 		return bi.tex.decode(key, img.Name, img.Packed, user)
 	}
-	file := strings.ReplaceAll(img.Path, "\\", "/")
-	if rel, ok := strings.CutPrefix(file, "//"); ok {
-		file = path.Join(bi.tex.dir, rel)
-	}
-	tex := bi.tex.load(file, user)
+	file, linked := blendPath(bi.tex.dir, img.Path)
+	tex := bi.tex.loadFile(file, user, linked)
 	bi.tex.cache[key] = tex
 	return tex
 }
