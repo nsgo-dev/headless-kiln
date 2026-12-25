@@ -1,4 +1,4 @@
-# Writes the level set OpenVDB files testdata/grid/vdb/ball.vdb, pair.vdb and block.vdb with Blender's bundled openvdb module (a sphere, two overlapping spheres with a crease where they meet, and a box), and builds testdata/grid/volsdffilter_b52.blend, objects whose Geometry Nodes modifiers filter SDF grids: SDF Grid Offset, Mean, Median, Laplacian, Mean Curvature and Fillet, of the imported level sets, of Points to SDF Grid and of SDF Grid Boolean. Each object's geometry is the points Grid to Points makes of the grid a case ends in, or points that sample it; testdata/grid/volsdffilter_b52.json holds what Blender evaluates, written by gnlib.record_geometry. Two more objects end in errors kiln reports: an offset of a grid that is not a level set, and an SDF grid wired into a field input.
+# Writes the level set OpenVDB files testdata/grid/vdb/ball.vdb, pair.vdb and block.vdb with Blender's bundled openvdb module (a sphere, two overlapping spheres with a crease where they meet, and a box), and builds testdata/grid/volsdffilter_b52.blend, objects whose Geometry Nodes modifiers filter SDF grids: SDF Grid Offset, Mean, Median, Laplacian, Mean Curvature and Fillet, of the imported level sets, of Points to SDF Grid and of SDF Grid Boolean. Each object's geometry is the points Grid to Points makes of the grid a case ends in, or points that sample it; testdata/grid/volsdffilter_b52.json holds what Blender evaluates, written by gnlib.record_geometry. Two more objects end in errors kiln reports: an offset of a grid that is not a level set, and grid math wired into a geometry node's field input, which reads no grid.
 #
 #   timeout 300 Blender -b --factory-startup --disable-autoexec --python make_volume_sdffilter_fixtures.py -- <testdata dir>/grid
 import math
@@ -130,7 +130,7 @@ def errors():
     ftg.inputs["G"].default_value = 0.1
     c.points(c.n("GeometryNodeSDFGridOffset", {"Grid": ftg.outputs["G"], "Distance": 0.05}).outputs[0], info=False)
     c.done()
-    # An SDF grid wired into a field input, which kiln does not evaluate.
+    # Grid math wired into Store Named Attribute's field input, which reads no grid.
     c = Case("ErrorGridAsField")
     g = imported(c, "ball")
     c.store("s", c.n("ShaderNodeMath", {0: g, 1: 2.0}, operation="MULTIPLY").outputs[0], "FLOAT")

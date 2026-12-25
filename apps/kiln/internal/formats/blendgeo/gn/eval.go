@@ -359,7 +359,11 @@ func (f *frame) run(n *Node) (map[*Socket]Value, error) {
 		}
 		return nil, fmt.Errorf("%s: %w", n.Label(), err)
 	}
-	if x.lists {
+	if x.grids != nil {
+		if err := x.gridOutputs(); err != nil {
+			return nil, fmt.Errorf("%s: %w", n.Label(), err)
+		}
+	} else if x.lists {
 		if err := x.listOutputs(); err != nil {
 			return nil, fmt.Errorf("%s: %w", n.Label(), err)
 		}
@@ -392,6 +396,8 @@ type Exec struct {
 	// lists is set once a list is read as a field, making the node's field outputs lists of the longest one's length.
 	lists bool
 	listN int
+	// grids are the grids read as fields, which make the node's field outputs grids.
+	grids []gridRead
 }
 
 // In returns the value of the input with the identifier or name key, as its socket's type; a missing socket is an error.
@@ -421,11 +427,15 @@ func (x *Exec) Field(key string, t Type) (*Field, error) {
 	if v.List != nil {
 		v = FieldValue(x.listField(v.List))
 	}
-	if v.Field == nil {
-		if v.Grid != nil || v.Type.Data() {
-			// A grid socket carries no field; Blender reads a grid wired to a field input voxel by voxel, which kiln does not evaluate.
-			return nil, fmt.Errorf("the input %s is a %s grid, not a %s field, and kiln does not evaluate grids as fields", key, v.Type, t)
+	if v.Field == nil && (v.Grid != nil || v.Type.Data()) {
+		// A grid socket, which may hold no grid, is read voxel by voxel.
+		f, err := x.gridField(key, v)
+		if err != nil {
+			return nil, err
 		}
+		v = FieldValue(f)
+	}
+	if v.Field == nil {
 		return nil, fmt.Errorf("the input %s is a %s, not a %s", key, v.Type, t)
 	}
 	f, ok := Convert(v.Field, t)

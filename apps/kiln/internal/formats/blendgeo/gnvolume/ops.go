@@ -3,24 +3,13 @@ package gnvolume
 import (
 	"errors"
 	"fmt"
-	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
 // The grid operations: Field to Grid and the Voxel Index input it evaluates fields with, the derivative nodes Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid. Written from the Blender manual and the grids Blender 5.2 evaluates for testdata/gen/volume/make_volume_ops_fixtures.py, without reference to Blender's or OpenVDB's source code.
 
-// The hidden attributes a grid's elements carry while Field to Grid evaluates its fields on them, which the Voxel Index input reads.
-const (
-	voxelX       = ".voxel_index_x"
-	voxelY       = ".voxel_index_y"
-	voxelZ       = ".voxel_index_z"
-	voxelExtent  = ".voxel_extent"
-	voxelTile    = ".voxel_is_tile"
-	backgroundIx = math.MinInt32
-)
-
-// voxelInput reads one of the hidden voxel attributes, zero outside Field to Grid.
+// voxelInput reads one of the hidden voxel attributes, zero where no grid is evaluated.
 type voxelInput struct {
 	name string
 	t    gn.Type
@@ -40,7 +29,7 @@ func inputVoxelIndex(x *gn.Exec) error {
 	for _, o := range [...]struct {
 		out, name string
 		t         gn.Type
-	}{{"X", voxelX, gn.TInt}, {"Y", voxelY, gn.TInt}, {"Z", voxelZ, gn.TInt}, {"Is Tile", voxelTile, gn.TBool}, {"Extent X", voxelExtent, gn.TInt}, {"Extent Y", voxelExtent, gn.TInt}, {"Extent Z", voxelExtent, gn.TInt}} {
+	}{{"X", gn.VoxelX, gn.TInt}, {"Y", gn.VoxelY, gn.TInt}, {"Z", gn.VoxelZ, gn.TInt}, {"Is Tile", gn.VoxelTile, gn.TBool}, {"Extent X", gn.VoxelExtent, gn.TInt}, {"Extent Y", gn.VoxelExtent, gn.TInt}, {"Extent Z", gn.VoxelExtent, gn.TInt}} {
 		x.SetField(o.out, gn.FromInput(o.t, voxelInput{o.name, o.t}))
 	}
 	return nil
@@ -74,33 +63,7 @@ func fieldToGrid(x *gn.Exec) error {
 		return nil
 	}
 	active := topo.Active()
-	n := len(active) + 1
-	pos := gn.NewArray(gn.TVector, n)
-	ix, iy, iz, ext := gn.NewArray(gn.TInt, n), gn.NewArray(gn.TInt, n), gn.NewArray(gn.TInt, n), gn.NewArray(gn.TInt, n)
-	tile := gn.NewArray(gn.TBool, n)
-	for i, a := range active {
-		h := float64(a.Extent-1) / 2
-		p := topo.IndexToObject([3]float64{float64(a.Coord[0]) + h, float64(a.Coord[1]) + h, float64(a.Coord[2]) + h})
-		pos.SetVec(i, gn.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])})
-		ix.SetInt(i, a.Coord[0])
-		iy.SetInt(i, a.Coord[1])
-		iz.SetInt(i, a.Coord[2])
-		ext.SetInt(i, a.Extent)
-		tile.SetBool(i, a.Extent > 1)
-	}
-	bg := n - 1
-	p := topo.IndexToObject([3]float64{-0.5, -0.5, -0.5})
-	pos.SetVec(bg, gn.Vec3{X: float32(p[0]), Y: float32(p[1]), Z: float32(p[2])})
-	ix.SetInt(bg, backgroundIx)
-	iy.SetInt(bg, backgroundIx)
-	iz.SetInt(bg, backgroundIx)
-	tile.SetBool(bg, true)
-	pc := &gn.PointCloud{}
-	pc.Set(&gn.Attribute{Name: "position", Domain: gn.Point, DataType: gn.DFloat3, Data: pos})
-	for name, a := range map[string]*gn.Array{voxelX: ix, voxelY: iy, voxelZ: iz, voxelExtent: ext, voxelTile: tile} {
-		pc.Set(&gn.Attribute{Name: name, Domain: gn.Point, DataType: gn.DataTypeOf(a.Type), Data: a})
-	}
-	ctx := gn.NewContext(pc, gn.Point)
+	ctx := gn.VoxelContext(topo.Transform, active)
 	for _, it := range its {
 		f, err := x.Field(it.in, it.t)
 		if err != nil {
@@ -110,16 +73,7 @@ func fieldToGrid(x *gn.Exec) error {
 		if err != nil {
 			return fmt.Errorf("its item %s: %w", it.in, err)
 		}
-		g := gn.NewGrid(it.t, gn.GridValueOf(vals, bg))
-		g.Transform = topo.Transform
-		for i, a := range active {
-			if a.Extent > 1 {
-				g.SetTile(a.Coord, a.Extent, gn.GridValueOf(vals, i), true)
-			} else {
-				g.Set(a.Coord, gn.GridValueOf(vals, i), true)
-			}
-		}
-		setGrid(x, it.out, it.t, g)
+		setGrid(x, it.out, it.t, gn.GridFromValues(it.t, topo.Transform, active, vals))
 	}
 	return nil
 }
