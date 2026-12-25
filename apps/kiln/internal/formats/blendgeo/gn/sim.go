@@ -8,21 +8,63 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// Simulation zones and Bake nodes, as files saved from Blender 5.2 evaluate them. A simulation zone keeps its items from one frame to the next: at the start frame its zone runs once on the Simulation Input node's items with a Delta Time of zero, at each later frame once more on the items the last frame left, Delta Time the seconds between them, and before the start frame the input items pass through unchanged; Skip passes the items on without running the zone. A field item is stored on the first geometry item, on the item's domain, and read back from there. Without a bake, the modifier is evaluated at every frame from the scene's start frame (or the bake's own start) to the frame asked for, so each step sees the scene at its own frame; the object's own geometry is the one at the frame asked for. A zone whose bake holds frames reads the last baked frame at or before the one asked for, and passes its inputs through before the bake's first frame; a Bake node reads its bake at every frame, the nearest baked frame outside its range, and passes its items through when it has no bake.
+// Simulation zones and Bake nodes, as files saved from Blender 5.2 evaluate them. A simulation zone keeps its items from one frame to the next: at the start frame its zone runs once on the Simulation Input node's items with a Delta Time of zero, at each later frame once more on the items the last frame left, Delta Time the seconds between them, and before the start frame the input items pass through unchanged; Skip passes the items on without running the zone. A field item is stored on the first geometry item, on the item's domain, and read back from there. Without a bake, the modifier is evaluated at every frame from the scene's start frame (or the bake's own start) to the frame asked for, so each step sees the scene at its own frame: an importer evaluates it at the frames NextStep names, with the inputs, objects and geometry of each, and the state it keeps there (blend.Modifier.Keep) carries over. Evaluated on its own, the steps take all but the frame from the frame asked for. A zone whose bake holds frames reads the last baked frame at or before the one asked for, and passes its inputs through before the bake's first frame; a Bake node reads its bake at every frame, the nearest baked frame outside its range, and passes its items through when it has no bake.
 
 // simRun is what one evaluation of a modifier shares across the frames it steps: each simulation zone's state after the last frame it ran, by its output node's path, and the modifier's bakes.
 type simRun struct {
 	states map[string]*simState
 	bakes  map[int32]*Bake
 	mats   []*blend.Material
-	// frame is the frame the run went up to, for one kept in blend.Modifier.Memo.
-	frame float64
+	// frame is the frame the run went up to and before the states it had before that frame, for one kept in blend.Modifier.Memo.
+	frame  float64
+	before map[string]*simState
 }
 
 // simKey is the key in blend.Modifier.Memo of the run of object's modifier.
 type simKey struct {
 	object   *blend.Object
 	modifier string
+}
+
+// simStart is the key in blend.Modifier.Memo of the frame the simulations of object's modifier step from.
+type simStart simKey
+
+// stepsFrom returns the frame the simulation zones of md, modifier of o whose tree is t, step from when one has no baked frames (simulationSteps), and false when none steps.
+func stepsFrom(t *Tree, bakes map[int32]*Bake, start int) (int, bool) {
+	if !simulationSteps(t, bakes, start) {
+		return 0, false
+	}
+	for _, b := range bakes {
+		if b.Custom {
+			start = min(start, b.Start)
+		}
+	}
+	return start, true
+}
+
+// NextStep returns the first frame modifier md of o must be evaluated at, each frame after it in turn, for its simulation zones to reach the scene's frame: the one after the last frame it kept its state at, or the first. It is false for a modifier that does not step, whose zones have bakes or that has none.
+func NextStep(o *blend.Object, md blend.Modifier) (int, bool) {
+	group := md.Value.Get("node_group")
+	if md.Memo == nil || md.Scene == nil || !group.Valid() {
+		return 0, false
+	}
+	key := simStart{o, md.Name}
+	from, seen := md.Memo[key].(*int)
+	if !seen {
+		if t, err := ReadTree(group); err == nil {
+			if f, ok := stepsFrom(t, readBakes(o, md), md.Scene.FrameStart); ok {
+				from = &f
+			}
+		}
+		md.Memo[key] = from
+	}
+	if from == nil {
+		return 0, false
+	}
+	if run, ok := md.Memo[simKey{o, md.Name}].(*simRun); ok && run.frame <= md.Scene.Frame {
+		return int(run.frame) + 1, true
+	}
+	return *from, true
 }
 
 // simState is a simulation zone's items after frame.

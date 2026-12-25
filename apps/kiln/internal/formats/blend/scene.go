@@ -241,9 +241,9 @@ type Modifier struct {
 	Geometry func(o *Object) *Mesh
 	// Open reads a file the modifier names, such as a mesh cache, by its path as Blender saved it, // standing for the directory of the .blend it is in; nil when Options.Open is.
 	Open func(path string) ([]byte, error)
-	// Memo, when the importer sets it, holds what modifiers keep from one evaluation of the import to the next, by keys of their own. Steady says that this modifier is evaluated at consecutive frames with nothing it reads changing but the frame, so one that steps from frame to frame may go on from what it kept.
-	Memo   map[any]any
-	Steady bool
+	// Memo, when the importer sets it, holds what modifiers keep from one evaluation of the import to the next, by keys of their own. Keep says that the scene stands at the modifier's frame as it plays, so a modifier that steps from frame to frame keeps its state there for the next frame.
+	Memo map[any]any
+	Keep bool
 	// Warn, when the importer sets it, reports what the modifier reads as Blender does but without its data, such as an image file that cannot be read, which a texture samples as zero.
 	Warn func(detail string)
 	// Differs reports values of its result that may differ from Blender's.

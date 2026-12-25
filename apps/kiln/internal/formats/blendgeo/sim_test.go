@@ -63,8 +63,8 @@ func TestSimulationPassThrough(t *testing.T) {
 	}
 }
 
-// TestSimulationSteadySteps evaluates the unbaked simulations of sim_b52 at each frame of a range in turn, as an import that bakes the range does: told that nothing but the frame changes, each runs its zone once a frame and gives what it gives when every frame starts anew, and starts anew at a frame before the last.
-func TestSimulationSteadySteps(t *testing.T) {
+// TestSimulationKeepsState evaluates the unbaked simulations of sim_b52 at each frame of a range in turn, as an import that bakes the range does: told to keep its state, each runs its zone once a frame and gives what it gives when every frame starts anew, and starts anew at a frame before the last.
+func TestSimulationKeepsState(t *testing.T) {
 	data, err := os.ReadFile("testdata/sim/sim_b52.blend")
 	if err != nil {
 		t.Fatal(err)
@@ -107,11 +107,11 @@ func TestSimulationSteadySteps(t *testing.T) {
 			return m, runs
 		}
 		fresh := o.Modifiers[0]
-		steady := fresh
-		steady.Memo, steady.Steady = map[any]any{}, true
+		kept := fresh
+		kept.Memo, kept.Keep = map[any]any{}, true
 		for k, frame := range frames {
 			want, all := at(fresh, frame)
-			got, n := at(steady, frame)
+			got, n := at(kept, frame)
 			steps := frame - sc.FrameStart + 1
 			if all != steps {
 				t.Errorf("%s at frame %d: %d runs from the start, want %d", name, frame, all, steps)

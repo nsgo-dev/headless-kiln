@@ -17,6 +17,9 @@ type repeatStep struct {
 // maxIterations is how many times a Repeat zone, a blur or a filter runs at most.
 const maxIterations = 100000
 
+// MaxSteps is how many frames a simulation without a bake steps through at most to reach the frame asked for.
+const MaxSteps = maxIterations
+
 // CheckIterations returns an error when n iterations are more than kiln runs.
 func CheckIterations(n int32) error {
 	if n > maxIterations {

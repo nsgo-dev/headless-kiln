@@ -11,8 +11,10 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendtest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
@@ -477,5 +479,118 @@ func TestBlendEmitterCopies(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestBlendSimulationInputs holds to Blender, at each frame, simulation zones without a bake that add up a value of their own frame: a keyed and a driven input of the modifier, the location of a keyed object, the height a modifier before them gives the mesh, another object's mesh that a zone of its own moves, that of an object which reads one, and an input that does not change. The clip holds every frame, and the model the frame the file was saved on.
+func TestBlendSimulationInputs(t *testing.T) {
+	data, err := os.ReadFile("testdata/nodereads/simanim_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile("testdata/nodereads/simanim_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, pose := range []string{"", PoseCurrent} {
+		_, _, _, bi, err := readBlend(data, os.DirFS("testdata/nodereads"), ".", BlendOptions{Pose: pose})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for object := range want["1"] {
+			_, d := simDraw(t, bi, object)
+			if d.morph == nil || len(d.mesh.targets) != 6 {
+				t.Fatalf("%s: %d targets, want one for each of 6 frames", object, len(d.mesh.targets))
+			}
+			x := func(i int, off float64) float64 {
+				// The triangle's second vertex starts at X 1, the others at 0.
+				if d.mesh.points[i] == 1 {
+					off--
+				}
+				return d.mesh.pos[i][0] + off
+			}
+			for i := range d.mesh.pos {
+				if got := x(i, 0); pose == PoseCurrent && math.Abs(got-want["5"][object]) > 1e-3 {
+					t.Errorf("%s posed at frame 5: X %g, Blender %g", object, got, want["5"][object])
+				}
+				for f := 1; f <= 6; f++ {
+					if got, w := x(i, d.mesh.targets[f-1].pos[i][0]), want[fmt.Sprint(f)][object]; math.Abs(got-w) > 1e-3 {
+						t.Errorf("%s at frame %d, pose %q: X %g, Blender %g", object, f, pose, got, w)
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestBlendSimulationStepsOnce reads files whose simulations cannot go on from the frame before, over 40 frames: a tree with a node kiln does not know, and objects whose zones read themselves or each other. Each frame is stepped once, where stepping up to a frame inside each step up to it would double the time with every frame, and a failure is reported once.
+func TestBlendSimulationStepsOnce(t *testing.T) {
+	// reads makes the zone that reads the object from read the object to.
+	reads := func(t *testing.T, f *blendtest.File, from, to string) {
+		t.Helper()
+		blocks := map[string]*blend.Block{}
+		for _, e := range f.All("Object") {
+			blocks[e.IDName()] = e.Block()
+		}
+		for _, e := range f.Inputs(t, "GeometryNodeObjectInfo", "Object") {
+			if b := e.Ptr("value"); b == blocks[from].OldPtr {
+				e.Point(t, "value", blocks[to])
+				return
+			}
+		}
+		t.Fatalf("no zone reads %s", from)
+	}
+	for _, c := range []struct {
+		name   string
+		change func(t *testing.T, f *blendtest.File)
+		failed bool
+	}{
+		{"unknown node", func(t *testing.T, f *blendtest.File) {
+			for _, e := range f.All("bNode") {
+				if e.String("idname") == "GeometryNodeSetPosition" {
+					e.Set(t, "idname[0]", 'X')
+				}
+			}
+		}, true},
+		// Reader reads Keyed and Second reads Reader.
+		{"reads itself", func(t *testing.T, f *blendtest.File) { reads(t, f, "Keyed", "Reader") }, false},
+		{"read each other", func(t *testing.T, f *blendtest.File) { reads(t, f, "Keyed", "Second") }, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := blendtest.Open(t, "testdata/nodereads/simanim_b52.blend")
+			f.First(t, "Scene", nil).Set(t, "r.efra", 40)
+			c.change(t, f)
+			type result struct {
+				rep Report
+				err error
+			}
+			done := make(chan result, 1)
+			go func() {
+				_, _, rep, _, err := readBlend(f.Raw, os.DirFS("testdata/nodereads"), ".", BlendOptions{Pose: PoseCurrent})
+				done <- result{rep, err}
+			}()
+			select {
+			case r := <-done:
+				if r.err != nil {
+					t.Fatal(r.err)
+				}
+				var of []string
+				for _, d := range r.rep.Dropped {
+					if d.Kind == "geometry_nodes" || d.Kind == "modifier" {
+						of = append(of, d.Target)
+					}
+				}
+				slices.Sort(of)
+				if want := []string{"Constant", "Driven", "Follow", "Keyed", "Reader", "Second", "Upstream"}; c.failed && !slices.Equal(of, want) || !c.failed && len(of) > 0 {
+					t.Errorf("reported %v: %+v", of, r.rep.Dropped)
+				}
+			case <-time.After(2 * time.Minute):
+				t.Fatal("still stepping after two minutes")
+			}
+		})
 	}
 }

@@ -1,0 +1,56 @@
+{
+"1": {
+"Constant": 0.5,
+"Driven": 2.0,
+"Follow": 0.5,
+"Keyed": 1.0,
+"Reader": 1.33333,
+"Second": 1.66667,
+"Upstream": 0.25
+},
+"2": {
+"Constant": 1.0,
+"Driven": 6.0,
+"Follow": 2.5,
+"Keyed": 5.0,
+"Reader": 6.66667,
+"Second": 8.66667,
+"Upstream": 1.25
+},
+"3": {
+"Constant": 1.5,
+"Driven": 12.0,
+"Follow": 7.0,
+"Keyed": 14.0,
+"Reader": 21.0,
+"Second": 30.0,
+"Upstream": 3.5
+},
+"4": {
+"Constant": 2.0,
+"Driven": 20.0,
+"Follow": 15.0,
+"Keyed": 30.0,
+"Reader": 51.33334,
+"Second": 81.66667,
+"Upstream": 7.5
+},
+"5": {
+"Constant": 2.5,
+"Driven": 30.0,
+"Follow": 27.5,
+"Keyed": 55.0,
+"Reader": 106.66667,
+"Second": 188.66667,
+"Upstream": 13.75
+},
+"6": {
+"Constant": 3.0,
+"Driven": 42.0,
+"Follow": 45.5,
+"Keyed": 91.0,
+"Reader": 198.0,
+"Second": 387.0,
+"Upstream": 22.75
+}
+}

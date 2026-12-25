@@ -45,6 +45,9 @@ var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifie
 // timeNodes are the nodes whose output changes with the scene's frame: the Scene Time node, a simulation zone, which steps from frame to frame, and a Bake node, which reads its bake at the frame.
 var timeNodes = map[string]bool{"GeometryNodeInputSceneTime": true, "GeometryNodeSimulationInput": true, "GeometryNodeSimulationOutput": true, "GeometryNodeBake": true}
 
+// NextStep is gn.NextStep: the first frame a modifier with a simulation zone that has no bake must be evaluated at to reach its scene's frame.
+func NextStep(o *blend.Object, md blend.Modifier) (int, bool) { return gn.NextStep(o, md) }
+
 // UsesTime reports whether Geometry Nodes modifier md's node group, or a group it nests, holds a node whose output changes with the scene's frame (timeNodes), so the modifier can change from frame to frame by itself.
 func UsesTime(md blend.Modifier) bool {
 	group := md.Value.Get("node_group")
