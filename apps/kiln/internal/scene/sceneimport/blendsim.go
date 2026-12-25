@@ -82,7 +82,6 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 	}
 	targets := make([]ixTarget, 0, len(frames))
 	moves := false
-	defer bi.steadily(o, varying, placed)()
 	for _, f := range frames {
 		m := bi.timeMeshes[o][f]
 		if m == nil {
@@ -299,24 +298,6 @@ var timeModifiers = map[string]bool{"wave": true, "meshcache": true, "meshseqcac
 // bakedKind reports whether a time-varying stack bakes modifier md over the frames: kiln evaluates its kind, which is neither the Armature modifier, which a skin carries, nor a simulation, which its cache bakes.
 func bakedKind(md blend.Modifier) bool {
 	return md.Kind != "armature" && blendModifiers[md.Kind] != nil && blendsim.Modifiers[md.Kind] == nil
-}
-
-// steadyModifier names a modifier of an object that nothing but the frame changes: neither its settings, nor the mesh it gets, nor an object it reads.
-type steadyModifier struct {
-	object   *blend.Object
-	modifier string
-}
-
-// steadily makes the first modifier of o's stack the import's steady one when it is a Geometry Nodes modifier that nothing but the frame changes, given what timeVarying returns for o, so a simulation without a bake takes one step for each of the frames o is evaluated at in turn (blend.Modifier.Steady). What it returns ends that.
-func (bi *blendImport) steadily(o *blend.Object, varying []string, placed []*blend.Object) func() {
-	bi.steady = steadyModifier{}
-	first := slices.IndexFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Viewport })
-	if first >= 0 && len(varying) > 0 && len(placed) == 0 && !meshAnimated(o) && animatedModifiers(o) == nil && len(o.Outlines) == 0 {
-		if md := o.Modifiers[first]; md.Kind == "nodes" && md.Name == varying[0] {
-			bi.steady = steadyModifier{o, md.Name}
-		}
-	}
-	return func() { bi.steady = steadyModifier{} }
 }
 
 // evaluatesObjects are the kinds of modifier that read another mesh object as its own modifiers make it (blend.Modifier.Evaluate), of those that name it in their settings; a Geometry Nodes modifier's tree names its own.

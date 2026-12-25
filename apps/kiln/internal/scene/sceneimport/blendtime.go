@@ -265,6 +265,13 @@ func (bi *blendImport) reportModifierDrivers() {
 
 // meshAt returns mesh object o's mesh as its modifiers make it at frame: the objects of placed where the scene's animation, drivers, parents and constraints put them there, armatures posed (placeAt), and the modifier properties the actions of o and those objects animate and their drivers set at their values there (animateModifiers). A modifier it cannot evaluate there is reported, as one at the posed frame is (reportFailures).
 func (bi *blendImport) meshAt(o *blend.Object, placed []*blend.Object, frame float64) *blend.Mesh {
+	return bi.meshThen(o, placed, frame, reportFailures)
+}
+
+// meshThen is meshAt that reports what report says.
+func (bi *blendImport) meshThen(o *blend.Object, placed []*blend.Object, frame float64, report stackReport) *blend.Mesh {
+	defer func(keep bool) { bi.keep = keep }(bi.keep)
+	bi.keep = true
 	at := *bi.at
 	at.Frame = frame
 	s := bi.solvedAt(frame)
@@ -281,7 +288,7 @@ func (bi *blendImport) meshAt(o *blend.Object, placed []*blend.Object, frame flo
 		o.Mesh, _ = o.Mesh.Animated(vals)
 		defer func() { o.Mesh = saved }()
 	}
-	return bi.modifiedAt(o, &at, reportFailures)
+	return bi.modifiedAt(o, &at, report)
 }
 
 // meshValues returns the values the actions and drivers of mesh object o's data give its mesh's own properties at st's frame, by channel, the drivers' last as Blender evaluates them; a driver kiln cannot evaluate is reported and leaves its property to the actions or its saved value.
@@ -405,7 +412,6 @@ func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 	if !morphs && onlyMoves(o) {
 		return tooLong(fmt.Sprintf("which take more than the %d offsets and weights kiln turns into morph targets", maxMorphDeltas))
 	}
-	defer bi.steadily(o, varying, placed)()
 	var frames []int
 	var meshes []*blend.Mesh
 	reshaped, held := false, 0

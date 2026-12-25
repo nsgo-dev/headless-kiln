@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -268,7 +269,7 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	if err != nil {
 		return nil, err
 	}
-	if md.Steady && md.Memo != nil && len(e.sim.states) > 0 {
+	if md.Memo != nil && e.sim.before != nil {
 		md.Memo[simKey{o, md.Name}] = e.sim
 	}
 	var result *Geometry
@@ -381,37 +382,30 @@ func StoreOutputs(g *Geometry, t *Tree, outs map[string]Value, props map[string]
 	return g, nil
 }
 
-// stepSimulations reads the modifier's bakes into env and, when the tree has a simulation zone without baked frames, evaluates the tree at every frame from the scene's start up to env's frame, so its zones reach env's frame one step at a time. A steady modifier (blend.Modifier.Steady) goes on from the last frame it was evaluated at, whose run env then holds for EvalModifierGeometry to keep.
+// stepSimulations reads the modifier's bakes into env and, when the tree has a simulation zone without baked frames, evaluates the tree at every frame from the scene's start up to env's frame, so its zones reach env's frame one step at a time. A modifier that kept its state at an earlier frame (blend.Modifier.Keep) goes on from there.
 func stepSimulations(env *Env, t *Tree, o *blend.Object, m *blend.Mesh, md blend.Modifier) error {
 	env.sim = &simRun{states: map[string]*simState{}, bakes: readBakes(o, md)}
 	if m != nil {
 		env.sim.mats = m.Materials
 	}
 	start, _, fps := env.simRange()
-	if env.Scene == nil || !simulationSteps(t, env.sim.bakes, start) {
+	if env.Scene == nil {
 		return nil
 	}
-	if md.Steady && md.Memo != nil {
-		env.sim.frame = env.Frame
-		if run, ok := md.Memo[simKey{o, md.Name}].(*simRun); ok && run.frame < env.Frame {
-			delete(md.Memo, simKey{o, md.Name})
-			start, run.frame = int(run.frame)+1, env.Frame
-			env.sim = run
-			return step(env, t, m, md, start, fps)
+	start, ok := stepsFrom(t, env.sim.bakes, start)
+	if !ok {
+		return nil
+	}
+	if run, ok := md.Memo[simKey{o, md.Name}].(*simRun); ok {
+		switch {
+		case run.frame < env.Frame:
+			env.sim.states, start = maps.Clone(run.states), int(run.frame)+1
+		case run.frame == env.Frame:
+			env.sim.states, start = maps.Clone(run.before), int(run.frame)
 		}
 	}
-	for _, b := range env.sim.bakes {
-		if b.Custom {
-			start = min(start, b.Start)
-		}
-	}
-	return step(env, t, m, md, start, fps)
-}
-
-// step evaluates the tree at every frame from start up to env's frame.
-func step(env *Env, t *Tree, m *blend.Mesh, md blend.Modifier, start int, fps float64) error {
-	if n := env.Frame - float64(start); n > maxIterations {
-		return fmt.Errorf("a simulation without a bake steps %.0f frames to frame %g, and kiln steps at most %d", n, env.Frame, maxIterations)
+	if n := env.Frame - float64(start); n > MaxSteps {
+		return fmt.Errorf("a simulation without a bake steps %.0f frames to frame %g, and kiln steps at most %d", n, env.Frame, MaxSteps)
 	}
 	for k := start; float64(k) < env.Frame; k++ {
 		e := *env
@@ -419,6 +413,9 @@ func step(env *Env, t *Tree, m *blend.Mesh, md blend.Modifier, start int, fps fl
 		if _, err := Evaluate(&e, t, ModifierInputs(t, md, FromBlendGeometry(m))); err != nil {
 			return err
 		}
+	}
+	if md.Keep && env.Frame == math.Trunc(env.Frame) {
+		env.sim.frame, env.sim.before = env.Frame, maps.Clone(env.sim.states)
 	}
 	return nil
 }

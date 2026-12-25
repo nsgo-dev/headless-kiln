@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendconstraint"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendhair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendmod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
@@ -157,6 +158,8 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		timeMeshes:     map[*blend.Object]map[int]*blend.Mesh{},
 		tooLong:        map[*blend.Object]bool{},
 		memo:           map[any]any{},
+		stepping:       map[*blend.Object]bool{},
+		failed:         map[modifierOf]bool{},
 		framed:         map[*blend.Object]bool{},
 		modReads:       map[*blend.Object]map[string]map[string]bool{},
 	}
@@ -332,9 +335,12 @@ type blendImport struct {
 	nodeReads map[*blend.Object]map[string][]blendgeo.Read
 	// solved holds the scene evaluated at each frame a time-varying modifier stack is baked at (solvedAt).
 	solved map[int]solvedFrame
-	// memo is the modifiers' blend.Modifier.Memo, and steady the modifier evaluated at consecutive frames with nothing it reads changing but the frame (steadyModifier).
-	memo   map[any]any
-	steady steadyModifier
+	// memo is the modifiers' blend.Modifier.Memo, and keep their Keep, set while meshAt has the scene at a frame as it plays.
+	memo map[any]any
+	keep bool
+	// stepping holds the objects stepTo is stepping, and failed the Geometry Nodes modifiers that could not be evaluated at some frame.
+	stepping map[*blend.Object]bool
+	failed   map[modifierOf]bool
 	// rigid is the scene's rigid body world, nil for none, and rigidAnims the bodies its baked cache moves.
 	rigid      *blendsim.RigidWorld
 	rigidAnims []rigidAnim
@@ -1336,6 +1342,12 @@ func withRestPosition(m *blend.Mesh) *blend.Mesh {
 	return &out
 }
 
+// modifierOf names a modifier of an object.
+type modifierOf struct {
+	object *blend.Object
+	name   string
+}
+
 // stackReport is what modifiedFrom reports of the modifier stack it evaluates.
 type stackReport int
 
@@ -1349,7 +1361,39 @@ const (
 
 // modifiedAt is modified with the scene at, such as at another frame, reporting what report says.
 func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report stackReport) *blend.Mesh {
+	bi.stepTo(o, at, report)
 	return bi.modifiedFrom(o, at, report, false, nil, nil)
+}
+
+// stepTo evaluates o's modifiers at each frame before at's that a simulation zone without a bake among them has not stepped through, so each step reads the scene as it is at the step's own frame, as Blender's do. A modifier that fails once keeps no state to go on from and is not stepped again, and an object being stepped, which its own steps evaluate and an object it reads may read back, is not stepped inside.
+func (bi *blendImport) stepTo(o *blend.Object, at *blend.Scene, report stackReport) {
+	if bi.stepping[o] {
+		return
+	}
+	next := at.Frame
+	var steps []modifierOf
+	for _, md := range o.Modifiers {
+		k := modifierOf{o, md.Name}
+		if md.Viewport && md.Kind == "nodes" && !bi.failed[k] {
+			md.Scene, md.Memo = at, bi.memo
+			if f, ok := blendgeo.NextStep(o, md); ok {
+				next, steps = min(next, float64(f)), append(steps, k)
+			}
+		}
+	}
+	// The modifier reports a longer way.
+	if next >= at.Frame || at.Frame-next > gn.MaxSteps {
+		return
+	}
+	_, placed := bi.timeVarying(o)
+	bi.stepping[o] = true
+	defer delete(bi.stepping, o)
+	for f := next; f < at.Frame; f++ {
+		if steps = slices.DeleteFunc(steps, func(k modifierOf) bool { return bi.failed[k] }); len(steps) == 0 {
+			return
+		}
+		bi.meshThen(o, placed, f, min(report, reportFailures))
+	}
 }
 
 // geometryAt returns all of object o's geometry after its modifiers with the scene at, as Object Info reads it (blend.Modifier.Geometry), reporting nothing.
@@ -1357,6 +1401,7 @@ func (bi *blendImport) geometryAt(o *blend.Object, at *blend.Scene) *blend.Mesh 
 	if o.PointCloud != nil {
 		return bi.modifiedFrom(o, at, reportNothing, true, o.Geometry(), o.Modifiers)
 	}
+	bi.stepTo(o, at, reportNothing)
 	return bi.modifiedFrom(o, at, reportNothing, true, nil, nil)
 }
 
@@ -1408,7 +1453,9 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 			return m
 		}
 		md.Scene, md.Points = at, points
-		md.Memo, md.Steady = bi.memo, ob == o && start == nil && bi.steady == steadyModifier{o, md.Name}
+		if start == nil {
+			md.Memo, md.Keep = bi.memo, bi.keep
+		}
 		md.Warn = func(detail string) {
 			drop("texture_file", fmt.Sprintf("the %s modifier %q: %s", md.Kind, md.Name, detail))
 		}
@@ -1439,6 +1486,9 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 			return bi.geometryAt(c, at)
 		}
 		out, err := eval(ob, m, md)
+		if err != nil && md.Kind == "nodes" {
+			bi.failed[modifierOf{ob, md.Name}] = true
+		}
 		if errors.Is(err, blend.ErrNodeGroup) {
 			drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q is not evaluated: %v; the %s is read without it; export glTF from Blender to keep it", md.Name, err, what))
 			return m
