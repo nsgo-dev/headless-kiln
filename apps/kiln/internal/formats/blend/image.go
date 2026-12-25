@@ -271,11 +271,9 @@ func (img *Image) Picture(open func(path string) ([]byte, error)) (image.Image, 
 	return pix, nil
 }
 
-// DecodeImage decodes an image file: PNG, JPEG, JPEG 2000, BMP, TIFF and WebP through the image package, a Photoshop document's merged composite (formats/psd), DDS (its first level) and TGA through NSGo Game's decoders, a Radiance HDR image through NSGo Game as a FloatImage of linear values, an OpenEXR image through go-openexr (any compression, scanline or tiled, its first part) as a FloatImage of the values it stores, its alpha and negative values kept, and DPX, Cineon and SGI IRIS files as Blender reads them (formats/blendimg), those deeper than 8 bits a channel as a FloatImage.
+// DecodeImage decodes an image file: PNG, JPEG, JPEG 2000, BMP, TIFF and WebP through the image package, a Photoshop document's merged composite (formats/psd), DDS (its first level) and TGA through NSGo Game's decoders, a Radiance HDR image through NSGo Game as a FloatImage of linear values, an OpenEXR image through go-openexr (any compression, scanline or tiled, its first part) as a FloatImage of the values it stores, its alpha and negative values kept, and DPX, Cineon, SGI IRIS and AVIF files as Blender reads them (formats/blendimg), DPX and Cineon deeper than 8 bits a channel as a FloatImage.
 func DecodeImage(data []byte) (image.Image, error) {
-	if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
-		return img, nil
-	}
+	// blendimg goes first: the AVIF decoder it uses also registers with the image package, which would give AVIF's chroma interpolated where Blender takes the nearest sample.
 	if p, ok, err := blendimg.Decode(data); ok {
 		switch {
 		case err != nil:
@@ -284,6 +282,9 @@ func DecodeImage(data []byte) (image.Image, error) {
 			return p.Image, nil
 		}
 		return &FloatImage{W: p.W, H: p.H, Pix: p.Float}, nil
+	}
+	if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+		return img, nil
 	}
 	switch {
 	case bytes.HasPrefix(data, []byte("8BPS")):
@@ -320,7 +321,7 @@ func DecodeImage(data []byte) (image.Image, error) {
 	if img, err := render3d.DecodeTGABytes(data); err == nil {
 		return img, nil
 	}
-	return nil, errors.New("not a PNG, JPEG, JPEG 2000, BMP, TIFF, WebP, PSD, DDS, TGA, Radiance HDR, OpenEXR, DPX, Cineon or IRIS image kiln decodes")
+	return nil, errors.New("not a PNG, JPEG, JPEG 2000, BMP, TIFF, WebP, PSD, DDS, TGA, Radiance HDR, OpenEXR, DPX, Cineon, IRIS or AVIF image kiln decodes")
 }
 
 // StoredColor returns pixel x, y of pix, in its bounds' coordinates, as its file stores it, 16 bits a channel: the colour of a decoder's straight image as it is, and that of a decoder's premultiplied one (image.RGBA, image.RGBA64), such as a TIFF of associated alpha, without its alpha divided out, since Blender reads what a file stores as the image's alpha mode says rather than as the decoder does.

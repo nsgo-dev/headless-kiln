@@ -1,4 +1,4 @@
-// Package blendimg decodes the image files Blender reads that neither the image package nor NSGo Game decodes: DPX, Cineon and SGI IRIS. Each gives the values Blender reads from it, which were measured from Blender's own output: DPX and IRIS codes as they are stored, whatever the file says of their transfer, and Cineon's printing densities converted as Blender converts them.
+// Package blendimg decodes the image files Blender reads that neither the image package nor NSGo Game decodes: DPX, Cineon, SGI IRIS and AVIF. Each gives the values Blender reads from it, which were measured from Blender's own output: DPX and IRIS codes as they are stored, whatever the file says of their transfer, Cineon's printing densities converted as Blender converts them, and AVIF's straight colour.
 package blendimg
 
 import (
@@ -16,7 +16,7 @@ type Picture struct {
 	Float []float32
 }
 
-// Decode decodes data as a DPX, Cineon or IRIS file. It returns false when data is none of them.
+// Decode decodes data as a DPX, Cineon, IRIS or AVIF file. It returns false when data is none of them.
 func Decode(data []byte) (Picture, bool, error) {
 	switch {
 	case len(data) >= 4 && (string(data[:4]) == "SDPX" || string(data[:4]) == "XPDS"):
@@ -27,6 +27,9 @@ func Decode(data []byte) (Picture, bool, error) {
 		return p, true, err
 	case len(data) >= 2 && binary.BigEndian.Uint16(data) == irisMagic:
 		p, err := decodeIRIS(data)
+		return p, true, err
+	case isAVIF(data):
+		p, err := decodeAVIF(data)
 		return p, true, err
 	}
 	return Picture{}, false, nil
