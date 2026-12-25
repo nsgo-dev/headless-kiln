@@ -123,7 +123,11 @@ func setPosition(x *gn.Exec) error {
 		if in, ok := c.(*gn.Instances); ok {
 			return setInstancePositions(in, sel, moved)
 		}
-		return write(c, "position", gn.Point, gn.DFloat3, sel, moved)
+		out, err := write(c, "position", gn.Point, gn.DFloat3, sel, moved)
+		if cv, ok := out.(*gn.Curves); ok && err == nil && gn.MoveHandles != nil {
+			return gn.MoveHandles(cv, c.(*gn.Curves)), nil
+		}
+		return out, err
 	})
 }
 

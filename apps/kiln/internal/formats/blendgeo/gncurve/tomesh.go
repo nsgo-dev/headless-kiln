@@ -127,6 +127,9 @@ func sweep(c, profile *gn.Curves, scale *gn.Array, caps bool) (*gn.Mesh, error) 
 		}
 	}
 	m := &gn.Mesh{Edges: [][2]int32{}, FaceOffsets: []int32{0}}
+	if len(c.Materials) > 0 {
+		m.Src = &blend.Mesh{Materials: c.Materials}
+	}
 	var pos []v3
 	var mainSrc, profSrc []int
 	var sharpFace []bool

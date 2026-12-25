@@ -2,6 +2,7 @@ package gn
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -159,14 +160,14 @@ func toGNMat(m blend.Mat4) Mat4 {
 	return out
 }
 
-// fromBlendGeometry returns the geometry set of .blend mesh m, with the instances, point cloud and curves an earlier Geometry Nodes modifier left on it, or the curves of the Curves object it stands for; a mesh without elements that carries curves gives no mesh component, as a Curves object's geometry has none.
-func fromBlendGeometry(m *blend.Mesh) *Geometry {
+// FromBlendGeometry returns the geometry set of .blend mesh m, with the instances, point cloud and curves an earlier Geometry Nodes modifier left on it, or the curves or points of the object it stands for (blend.Object.Geometry); a mesh without elements that carries curves or points gives no mesh component, as the geometry of a Curves object, a curve object or a point cloud has none.
+func FromBlendGeometry(m *blend.Mesh) *Geometry {
 	g := &Geometry{Mesh: FromBlend(m)}
 	if m.Curves != nil {
 		g.Curves = FromBlendCurves(m.Curves)
-		if len(m.Positions) == 0 {
-			g.Mesh = nil
-		}
+	}
+	if len(m.Positions) == 0 && (m.Curves != nil || m.Points != nil) {
+		g.Mesh = nil
 	}
 	if len(m.Instances) > 0 {
 		in := &Instances{}
@@ -190,9 +191,12 @@ func fromBlendGeometry(m *blend.Mesh) *Geometry {
 			pos.SetVec(i, Vec3{X: v[0], Y: v[1], Z: v[2]})
 		}
 		p.Set(&Attribute{Name: "position", Domain: Point, DataType: DFloat3, Data: pos})
-		radius := NewArray(TFloat, len(pc.Radius))
-		copy(radius.F, pc.Radius)
-		p.Set(&Attribute{Name: "radius", Domain: Point, DataType: DFloat, Data: radius})
+		// A point cloud that stores no radius has 0.01 at every point, as Blender reads it.
+		if slices.ContainsFunc(pc.Radius, func(r float32) bool { return r != 0.01 }) {
+			radius := NewArray(TFloat, len(pc.Radius))
+			copy(radius.F, pc.Radius)
+			p.Set(&Attribute{Name: "radius", Domain: Point, DataType: DFloat, Data: radius})
+		}
 		for _, a := range pc.Attributes {
 			if dt, ok := DataTypeByName(a.Type); ok && dt != DString {
 				p.Set(&Attribute{Name: a.Name, Domain: Point, DataType: dt, Data: fromValues(dt, a.Values)})

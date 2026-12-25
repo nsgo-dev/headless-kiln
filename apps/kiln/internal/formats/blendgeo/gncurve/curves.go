@@ -156,10 +156,6 @@ func evaluate(c *gn.Curves) *evaluated {
 			e.catmullRom(v, k)
 		} else {
 			s := v.spline(k)
-			// A NURBS curve of fewer points than its order evaluates to its control points.
-			if s.Type == blendcurve.NURBS && (s.U.Order < 2 || len(s.Points) < s.U.Order) {
-				s.Type = blendcurve.Poly
-			}
 			samples := s.Evaluate()
 			w := s.Weights()
 			for i, sm := range samples {

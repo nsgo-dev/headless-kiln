@@ -114,7 +114,7 @@ func (bi *blendImport) bakeArmatures() {
 			l := toNode.Point(acc)
 			posed.Positions[v] = [3]float32{float32(l[0]), float32(l[1]), float32(l[2])}
 		}
-		baked := bi.modifiedFrom(o, bi.at, reportNothing, &posed, b.mods)
+		baked := bi.modifiedFrom(o, bi.at, reportNothing, false, &posed, b.mods)
 		bi.unskinned[o] = true
 		d := bi.meshDraw(o, baked)
 		n.draws[at] = d

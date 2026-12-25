@@ -148,24 +148,9 @@ func (o *Object) SplineModifiers(eval PointEval) (*Mesh, []Modifier, error) {
 	if o.Mesh == nil || !data.Valid() {
 		return o.Mesh, o.Modifiers, nil
 	}
-	r := &reader{f: o.Value.f, sc: &Scene{}, seen: map[string]bool{}}
-	for _, field := range outlineFields {
-		c := o.Outlines[field]
-		if c == nil {
-			continue
-		}
-		ps, _ := c.PointModifiers()
-		if len(ps) == 0 {
-			continue
-		}
-		splines, err := c.movedSplines(r, ps, eval)
-		if err != nil {
-			return nil, nil, err
-		}
-		if r.moved == nil {
-			r.moved = map[string][]blendcurve.Spline{}
-		}
-		r.moved[field] = splines
+	r, err := o.movedOutlines(eval)
+	if err != nil {
+		return nil, nil, err
 	}
 	if len(points) == 0 && r.moved == nil {
 		return o.Mesh, o.Modifiers, nil
@@ -174,14 +159,8 @@ func (o *Object) SplineModifiers(eval PointEval) (*Mesh, []Modifier, error) {
 		if o.text == nil {
 			return o.Mesh, o.Modifiers, nil
 		}
-		t := *o.text
-		if splines := r.moved["textoncurve"]; splines != nil {
-			if paths := r.followPaths(data.Deref("textoncurve"), splines); len(paths) > 0 {
-				t.Path = &paths[0]
-			}
-		}
 		// What the mesh leaves out was reported when the text was read.
-		cm, _ := r.curve(o, data, t.Layout().Splines).Mesh()
+		cm, _ := r.curve(o, data, o.laidOut(r)).Mesh()
 		return curveMesh(data, cm, o.Mesh.Materials), rest, nil
 	}
 	splines, err := o.movedSplines(r, points, eval)
@@ -195,6 +174,41 @@ func (o *Object) SplineModifiers(eval PointEval) (*Mesh, []Modifier, error) {
 		return nil, nil, fmt.Errorf("the 2D fill of the moved curve could not be triangulated: %w", err)
 	}
 	return curveMesh(data, cm, o.Mesh.Materials), rest, nil
+}
+
+// movedOutlines returns a reader to make o's data again with, whose moved holds the splines of the curves the data is made with (Outlines) where eval moves them by their modifiers.
+func (o *Object) movedOutlines(eval PointEval) (*reader, error) {
+	r := &reader{f: o.Value.f, sc: &Scene{}, seen: map[string]bool{}}
+	for _, field := range outlineFields {
+		c := o.Outlines[field]
+		if c == nil {
+			continue
+		}
+		ps, _ := c.PointModifiers()
+		if len(ps) == 0 {
+			continue
+		}
+		splines, err := c.movedSplines(r, ps, eval)
+		if err != nil {
+			return nil, err
+		}
+		if r.moved == nil {
+			r.moved = map[string][]blendcurve.Spline{}
+		}
+		r.moved[field] = splines
+	}
+	return r, nil
+}
+
+// laidOut lays text object o out again along the curve it follows where r has it moved.
+func (o *Object) laidOut(r *reader) []blendcurve.Spline {
+	t := *o.text
+	if splines := r.moved["textoncurve"]; splines != nil {
+		if paths := r.followPaths(o.Value.Get("data").Deref("textoncurve"), splines); len(paths) > 0 {
+			t.Path = &paths[0]
+		}
+	}
+	return t.Layout().Splines
 }
 
 // PointEval evaluates a modifier on a curve or surface object's control points: it is given a copy of the object whose mesh holds the points and no faces (a Bezier point as its left handle, itself and its right handle, in spline order, as a hook's indices count them), those points as the modifiers before it moved them and the modifier, and returns them moved.
@@ -453,6 +467,7 @@ func (r *reader) curveKeys(cu Value, splines []blendcurve.Spline) {
 			p.Pos, p.Tilt, p.Radius = vec(at), out[at+3], out[at+4]
 			at += keyPointFloats
 		}
+		splines[si].Recalculate()
 	}
 }
 

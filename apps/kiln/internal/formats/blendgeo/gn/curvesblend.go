@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// FromBlendCurves returns the curves component of .blend curves c: their offsets, positions and other attributes, and of the built-in ones Curves holds in its own fields (radius, curve type, resolution, cyclic, Bézier handles and NURBS settings) those that differ from the value Blender gives curves that lack them, as a Curves object's curves enter its modifiers.
+// FromBlendCurves returns the curves component of .blend curves c: their offsets, positions and other attributes, and of the built-in ones Curves holds in its own fields (radius, curve type, resolution, cyclic, Bézier handles and NURBS settings) those that c says it stores or that differ from the value Blender gives curves that lack them, as a Curves object's curves enter its modifiers.
 func FromBlendCurves(c *blend.Curves) *Curves {
 	out := &Curves{CurveOffsets: slices.Clone(c.Offsets), Materials: c.Materials}
 	if len(out.CurveOffsets) == 0 {
@@ -19,24 +19,25 @@ func FromBlendCurves(c *blend.Curves) *Curves {
 		pos.SetVec(i, Vec3{X: p[0], Y: p[1], Z: p[2]})
 	}
 	out.Set(&Attribute{Name: "position", Domain: Point, DataType: DFloat3, Data: pos})
-	if slices.ContainsFunc(c.Radius, func(r float32) bool { return r != 0 }) && len(c.Radius) == np {
+	stored := func(name string) bool { return slices.Contains(c.Stored, name) }
+	if (stored("radius") || slices.ContainsFunc(c.Radius, func(r float32) bool { return r != 0 })) && len(c.Radius) == np {
 		a := NewArray(TFloat, np)
 		copy(a.F, c.Radius)
 		out.Set(&Attribute{Name: "radius", Domain: Point, DataType: DFloat, Data: a})
 	}
-	if slices.ContainsFunc(c.Types, func(t int8) bool { return t != blend.CurveCatmullRom }) && len(c.Types) == nc {
+	if (stored("curve_type") || slices.ContainsFunc(c.Types, func(t int8) bool { return t != blend.CurveCatmullRom })) && len(c.Types) == nc {
 		a := NewArray(TInt, nc)
 		for i, t := range c.Types {
 			a.I[i] = int32(t)
 		}
 		out.Set(&Attribute{Name: "curve_type", Domain: Curve, DataType: DInt8, Data: a})
 	}
-	if slices.ContainsFunc(c.Resolution, func(r int32) bool { return r != int32(curveDefaults["resolution"]) }) && len(c.Resolution) == nc {
+	if (stored("resolution") || slices.ContainsFunc(c.Resolution, func(r int32) bool { return r != int32(curveDefaults["resolution"]) })) && len(c.Resolution) == nc {
 		a := NewArray(TInt, nc)
 		copy(a.I, c.Resolution)
 		out.Set(&Attribute{Name: "resolution", Domain: Curve, DataType: DInt, Data: a})
 	}
-	if slices.Contains(c.Cyclic, true) && len(c.Cyclic) == nc {
+	if (stored("cyclic") || slices.Contains(c.Cyclic, true)) && len(c.Cyclic) == nc {
 		a := NewArray(TBool, nc)
 		copy(a.B, c.Cyclic)
 		out.Set(&Attribute{Name: "cyclic", Domain: Curve, DataType: DBool, Data: a})
@@ -56,7 +57,7 @@ func FromBlendCurves(c *blend.Curves) *Curves {
 		out.Set(&Attribute{Name: name, Domain: Point, DataType: DFloat3, Data: a})
 	}
 	setInt8s := func(name string, d Domain, vs []int8, n int, def int8) {
-		if len(vs) != n || !slices.ContainsFunc(vs, func(v int8) bool { return v != def }) {
+		if len(vs) != n || (!stored(name) && !slices.ContainsFunc(vs, func(v int8) bool { return v != def })) {
 			return
 		}
 		a := NewArray(TInt, n)
@@ -69,7 +70,8 @@ func FromBlendCurves(c *blend.Curves) *Curves {
 	setInt8s("handle_type_right", Point, c.HandleTypeRight, np, 0)
 	setInt8s("nurbs_order", Curve, c.NURBSOrder, nc, int8(curveDefaults["nurbs_order"]))
 	setInt8s("knots_mode", Curve, c.KnotsMode, nc, 0)
-	if len(c.NURBSWeight) == np && slices.ContainsFunc(c.NURBSWeight, func(w float32) bool { return w != float32(curveDefaults["nurbs_weight"]) }) {
+	setInt8s("normal_mode", Curve, c.NormalMode, nc, blend.NormalMinimumTwist)
+	if len(c.NURBSWeight) == np && (stored("nurbs_weight") || slices.ContainsFunc(c.NURBSWeight, func(w float32) bool { return w != float32(curveDefaults["nurbs_weight"]) })) {
 		a := NewArray(TFloat, np)
 		copy(a.F, c.NURBSWeight)
 		out.Set(&Attribute{Name: "nurbs_weight", Domain: Point, DataType: DFloat, Data: a})
@@ -85,7 +87,7 @@ func FromBlendCurves(c *blend.Curves) *Curves {
 	return out
 }
 
-// ToBlend returns curves c as .blend curves named name with material slots mats: their offsets, positions, radius, curve types, resolution, cyclic flags, Bézier handles and NURBS settings, the built-in ones c lacks at Blender's defaults, handles nil, and every other attribute but strings and Blender's own.
+// ToBlend returns curves c as .blend curves named name with material slots mats: their offsets, positions, radius, curve types, resolution, cyclic flags, Bézier handles, NURBS settings and normal modes, the built-in ones c lacks at Blender's defaults, handles nil, and every other attribute but strings and Blender's own.
 func (c *Curves) ToBlend(name string, mats []*blend.Material) *blend.Curves {
 	np, nc := c.Size(Point), c.Size(Curve)
 	out := &blend.Curves{Name: name, Offsets: slices.Clone(c.CurveOffsets), Materials: mats, Positions: make([][3]float32, np), Radius: make([]float32, np), Types: make([]int8, nc), Resolution: make([]int32, nc), Cyclic: make([]bool, nc)}
@@ -142,6 +144,7 @@ func (c *Curves) ToBlend(name string, mats []*blend.Material) *blend.Curves {
 	}
 	out.HandleTypeLeft, out.HandleTypeRight = int8s("handle_type_left", Point, np, 0), int8s("handle_type_right", Point, np, 0)
 	out.NURBSOrder, out.KnotsMode = int8s("nurbs_order", Curve, nc, int8(curveDefaults["nurbs_order"])), int8s("knots_mode", Curve, nc, 0)
+	out.NormalMode = int8s("normal_mode", Curve, nc, blend.NormalMinimumTwist)
 	out.NURBSWeight = make([]float32, np)
 	for i := range out.NURBSWeight {
 		out.NURBSWeight[i] = float32(curveDefaults["nurbs_weight"])
@@ -150,6 +153,9 @@ func (c *Curves) ToBlend(name string, mats []*blend.Material) *blend.Curves {
 		copy(out.NURBSWeight, ConvertArray(w, TFloat).F)
 	}
 	for _, a := range c.List {
+		if a.Name != "position" && blend.IsCurvesBuiltin(a.Name) {
+			out.Stored = append(out.Stored, a.Name)
+		}
 		if blend.IsCurvesBuiltin(a.Name) || strings.HasPrefix(a.Name, ".") || a.DataType == DString {
 			continue
 		}

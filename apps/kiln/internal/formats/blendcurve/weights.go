@@ -12,7 +12,9 @@ func (s *Spline) Weights() [][]Term {
 	case Bezier:
 		return s.bezierWeights()
 	case NURBS:
-		return s.nurbsWeights()
+		if s.evaluates() {
+			return s.nurbsWeights()
+		}
 	}
 	out := make([][]Term, len(s.Points))
 	for i := range out {

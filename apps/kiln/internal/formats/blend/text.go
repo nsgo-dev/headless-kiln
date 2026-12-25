@@ -87,6 +87,7 @@ func (r *reader) textObject(o *Object, data Value) {
 	if res.Truncated > 0 {
 		r.warn("text", o.Name, "the text box truncates %d lines, left out as Blender leaves them out", res.Truncated)
 	}
+	o.glyphs = res.Splines
 	c := r.curve(o, data, res.Splines)
 	cm, err := c.Mesh()
 	if err != nil {

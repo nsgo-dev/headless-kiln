@@ -238,7 +238,7 @@ func EvalModifier(env *Env, o *blend.Object, m *blend.Mesh, md blend.Modifier) (
 func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Geometry, error) {
 	group := md.Value.Get("node_group")
 	if !group.Valid() {
-		return fromBlendGeometry(m), nil
+		return FromBlendGeometry(m), nil
 	}
 	t, err := ReadTree(group)
 	if err != nil {
@@ -249,7 +249,7 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	}
 	e := *env
 	e.Object = o
-	e.Evaluate = md.Evaluate
+	e.Evaluate, e.Geometry = md.Evaluate, md.Geometry
 	e.Open, e.Warn = md.Open, md.Warn
 	if e.cache == nil {
 		e.cache = map[any]any{}
@@ -264,7 +264,7 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	if err := stepSimulations(&e, t, o, m, md); err != nil {
 		return nil, err
 	}
-	outs, err := Evaluate(&e, t, ModifierInputs(t, md, fromBlendGeometry(m)))
+	outs, err := Evaluate(&e, t, ModifierInputs(t, md, FromBlendGeometry(m)))
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +396,7 @@ func stepSimulations(env *Env, t *Tree, o *blend.Object, m *blend.Mesh, md blend
 	for k := start; float64(k) < env.Frame; k++ {
 		e := *env
 		e.Frame, e.Time = float64(k), float64(k)/fps
-		if _, err := Evaluate(&e, t, ModifierInputs(t, md, fromBlendGeometry(m))); err != nil {
+		if _, err := Evaluate(&e, t, ModifierInputs(t, md, FromBlendGeometry(m))); err != nil {
 			return err
 		}
 	}

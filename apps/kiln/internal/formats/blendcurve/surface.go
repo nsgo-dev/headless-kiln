@@ -5,7 +5,7 @@ func SurfaceMesh(splines []Spline) *Mesh {
 	m := &Mesh{}
 	for si := range splines {
 		s := &splines[si]
-		if s.Type != NURBS || s.V.Points < 2 || len(s.Points) != s.U.Points*s.V.Points || !validNURBS(s.U) || !validNURBS(s.V) {
+		if s.Type != NURBS || s.V.Points < 2 || len(s.Points) != s.U.Points*s.V.Points || !enoughPoints(s.U) || !enoughPoints(s.V) {
 			continue
 		}
 		us, vs := surfaceParams(s.U), surfaceParams(s.V)

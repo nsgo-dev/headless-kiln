@@ -4,6 +4,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
 )
 
 // Attribute domains, as Blender numbers them.
@@ -974,6 +976,10 @@ type Curves struct {
 	NURBSOrder  []int8
 	NURBSWeight []float32
 	KnotsMode   []int8
+	// NormalMode is how each curve's normals turn along it: NormalMinimumTwist unless the curves store another, NormalZUp or NormalFree.
+	NormalMode []int8
+	// Stored names the attributes above that the curves store even where every value is the one curves without the attribute have, for a node that reads an attribute by its name; nil when Read does not say, as of a Curves object.
+	Stored []string
 	// Attributes holds the curves' other point and curve attributes, Domain "point" or "curve", in the file's order; Blender's own, whose names start with a dot, and those of Bézier handles and NURBS curves are left out.
 	Attributes []Attribute
 	// Materials are the curves' own material slots.
@@ -1002,6 +1008,13 @@ const (
 	KnotsBezier         = 2
 	KnotsEndpointBezier = 3
 	KnotsCustom         = 4
+)
+
+// The ways a curve's normals turn along it, of Curves.NormalMode.
+const (
+	NormalMinimumTwist = 0
+	NormalZUp          = 1
+	NormalFree         = 2
 )
 
 // curvesBuiltins are the point and curve attributes Curves holds in its own fields, or leaves out as Bézier and NURBS settings.
@@ -1095,6 +1108,8 @@ func (r *reader) curves(v Value) *Curves {
 			c.NURBSOrder = r.int8s(&a, nc)
 		case a.domain == curveDomain && a.name == "knots_mode" && a.kind == "int8":
 			c.KnotsMode = r.int8s(&a, nc)
+		case a.domain == curveDomain && a.name == "normal_mode" && a.kind == "int8":
+			c.NormalMode = r.int8s(&a, nc)
 		case curvesBuiltins[a.name] || strings.HasPrefix(a.name, "."):
 		default:
 			comps, ok := kindComponents[a.kind]
@@ -1153,6 +1168,9 @@ func (r *reader) curves(v Value) *Curves {
 	if c.KnotsMode == nil {
 		c.KnotsMode = make([]int8, nc)
 	}
+	if c.NormalMode == nil {
+		c.NormalMode = make([]int8, nc)
+	}
 	return r.curveMaterials(v, c)
 }
 
@@ -1166,5 +1184,147 @@ func (r *reader) curveMaterials(v Value, c *Curves) *Curves {
 		c.Materials = append(c.Materials, mat)
 	}
 	c.Materials = upTo(c.Materials, int(v.Int("totcol")))
+	return c
+}
+
+// Geometry returns what a Geometry Nodes tree that reads object o gets of it before its modifiers: its mesh, or a mesh without elements that carries a Curves object's curves, a point cloud's points, or the curves of a curve or text object Blender gives no faces (SplineCurves); nil for an object with none of them.
+func (o *Object) Geometry() *Mesh {
+	if o.Curves != nil {
+		return &Mesh{Name: o.Curves.Name, Materials: o.Curves.Materials, Curves: o.Curves}
+	}
+	if pc := o.PointCloud; pc != nil {
+		return &Mesh{Name: pc.Name, Materials: pc.Materials, Points: pc}
+	}
+	// Without modifiers to run on them, reading the control points cannot fail.
+	if m, _ := o.SplineCurves(nil); m != nil {
+		return m
+	}
+	return o.Mesh
+}
+
+// GivesCurves reports whether Blender 5.2 gives a Geometry Nodes tree that reads curve or text object o its splines as curves, rather than the mesh it draws: it has no bevel depth, extrusion or bevel object, and is not a 2D curve that fills on either side, even one with nothing to fill. A surface object always gives its mesh.
+func (o *Object) GivesCurves() bool {
+	cu := o.Value.Get("data")
+	if (o.Type != "curve" && o.Type != "text") || o.Mesh == nil || !cu.Valid() {
+		return false
+	}
+	flag := cu.Int("flag")
+	filled := flag&cu3D == 0 && flag&(cuFront|cuBack) != 0
+	return !filled && cu.Float("ext1") <= 0 && cu.Float("ext2") <= 0 && (cu.Int("bevel_mode") != bevelObject || cu.Deref("bevobj") == nil)
+}
+
+// SplineCurves returns a mesh without elements that carries the splines of an object that GivesCurves as the curves Blender makes of them, nil for another object. The modifiers Blender runs on the control points (PointModifiers), its own or those of the curve a text follows, move them through eval first; a nil eval leaves them where they are saved.
+func (o *Object) SplineCurves(eval PointEval) (*Mesh, error) {
+	if !o.GivesCurves() {
+		return nil, nil
+	}
+	splines := o.glyphs
+	if o.Type == "curve" {
+		c := o.Curve()
+		if eval != nil {
+			var err error
+			if c, err = o.DeformedCurve(eval); err != nil {
+				return nil, err
+			}
+		}
+		splines = c.Splines
+	} else if eval != nil && o.text != nil {
+		r, err := o.movedOutlines(eval)
+		if err != nil {
+			return nil, err
+		}
+		if r.moved != nil {
+			splines = o.laidOut(r)
+		}
+	}
+	cu := o.Value.Get("data")
+	c := curvesOf(splines)
+	if o.Type == "text" {
+		i := 0
+		for _, s := range splines {
+			for _, p := range s.Points {
+				if s.Type == blendcurve.Bezier && p.Smooth() {
+					c.HandleTypeLeft[i], c.HandleTypeRight[i] = HandleAlign, HandleAlign
+				}
+				i++
+			}
+		}
+	}
+	c.Name, c.Materials, c.Value = cu.IDName(), o.Mesh.Materials, cu
+	if twist := blendcurve.TwistMode(cu.Int("twist_mode")); twist == blendcurve.ZUp || twist == blendcurve.Tangent {
+		for i := range c.NormalMode {
+			c.NormalMode[i] = NormalZUp
+		}
+	}
+	return &Mesh{Name: c.Name, Materials: c.Materials, Curves: c}, nil
+}
+
+// curvesOf returns splines as curves, storing the attributes Blender 5.2 stores on the curves it makes of a curve object's splines: always the curve types, cyclic flags, radii, tilts and normal modes; the resolutions when a spline is Bezier or NURBS; the handles when one is Bezier and the NURBS settings when one is NURBS. A poly spline keeps the default resolution, whatever its own, and what is not a spline's kind of setting stays at its default.
+func curvesOf(splines []blendcurve.Spline) *Curves {
+	n := 0
+	bezier, nurbs := false, false
+	for _, s := range splines {
+		n += len(s.Points)
+		bezier = bezier || s.Type == blendcurve.Bezier
+		nurbs = nurbs || s.Type == blendcurve.NURBS
+	}
+	c := &Curves{Offsets: []int32{0}, Stored: []string{"curve_type", "cyclic", "radius", "normal_mode"}, NormalMode: make([]int8, len(splines)), HandleTypeLeft: make([]int8, n), HandleTypeRight: make([]int8, n)}
+	if bezier || nurbs {
+		c.Stored = append(c.Stored, "resolution")
+	}
+	if bezier {
+		c.Stored = append(c.Stored, "handle_left", "handle_right", "handle_type_left", "handle_type_right")
+		c.HandleLeft, c.HandleRight = make([][3]float32, n), make([][3]float32, n)
+	}
+	if nurbs {
+		c.Stored = append(c.Stored, "nurbs_weight", "nurbs_order", "knots_mode")
+	}
+	tilt := Attribute{Name: "tilt", Domain: "point", Type: "float", Components: 1}
+	side := func(vector, auto, aligned bool) int8 {
+		switch {
+		case vector:
+			return HandleVector
+		case auto:
+			return HandleAuto
+		case aligned:
+			return HandleAlign
+		}
+		return HandleFree
+	}
+	i := 0
+	for _, s := range splines {
+		kind, res, order, knots := int8(CurvePoly), int32(defaultCurveResolution), int8(defaultNURBSOrder), int8(KnotsNormal)
+		switch s.Type {
+		case blendcurve.Bezier:
+			kind, res = CurveBezier, int32(s.U.Resolution)
+		case blendcurve.NURBS:
+			kind, res, order = CurveNURBS, int32(s.U.Resolution), int8(s.U.Order)
+			if s.U.Endpoint {
+				knots |= KnotsEndpoint
+			}
+			if s.U.BezierKnots {
+				knots |= KnotsBezier
+			}
+		}
+		for _, p := range s.Points {
+			w := float32(1)
+			switch s.Type {
+			case blendcurve.Bezier:
+				c.HandleLeft[i], c.HandleRight[i] = vec32(p.Left), vec32(p.Right)
+				c.HandleTypeLeft[i], c.HandleTypeRight[i] = side(p.LeftVector, p.LeftAuto, p.LeftAligned), side(p.RightVector, p.RightAuto, p.RightAligned)
+			case blendcurve.NURBS:
+				w = float32(p.Weight)
+			}
+			c.Positions = append(c.Positions, vec32(p.Pos))
+			c.Radius = append(c.Radius, float32(p.Radius))
+			c.NURBSWeight = append(c.NURBSWeight, w)
+			tilt.Values = append(tilt.Values, float32(p.Tilt))
+			i++
+		}
+		c.Offsets = append(c.Offsets, int32(i))
+		c.Types, c.Resolution, c.Cyclic = append(c.Types, kind), append(c.Resolution, res), append(c.Cyclic, s.U.Cyclic)
+		c.NURBSOrder, c.KnotsMode = append(c.NURBSOrder, order), append(c.KnotsMode, knots)
+	}
+	c.Attributes = []Attribute{tilt}
 	return c
 }

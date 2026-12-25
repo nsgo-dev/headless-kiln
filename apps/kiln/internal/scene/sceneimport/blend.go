@@ -1313,11 +1313,32 @@ const (
 
 // modifiedAt is modified with the scene at, such as at another frame, reporting what report says.
 func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report stackReport) *blend.Mesh {
-	return bi.modifiedFrom(o, at, report, nil, nil)
+	return bi.modifiedFrom(o, at, report, false, nil, nil)
 }
 
-// modifiedFrom is modifiedAt that, when start is set, runs the modifiers from on mesh start rather than the object's own stack on its own mesh.
-func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report stackReport, start *blend.Mesh, from []blend.Modifier) *blend.Mesh {
+// geometryAt returns all of object o's geometry after its modifiers with the scene at, as Object Info reads it (blend.Modifier.Geometry), reporting nothing.
+func (bi *blendImport) geometryAt(o *blend.Object, at *blend.Scene) *blend.Mesh {
+	if o.PointCloud != nil {
+		return bi.modifiedFrom(o, at, reportNothing, true, o.Geometry(), o.Modifiers)
+	}
+	return bi.modifiedFrom(o, at, reportNothing, true, nil, nil)
+}
+
+// splinesFirst reports whether the modifiers left to run on curve or text object o once its control points are moved, rest, start from its splines as curves rather than from the mesh Blender tessellates of them: Blender gives it curves (blend.Object.GivesCurves) and the first of rest that is on is a Geometry Nodes modifier, any other kind running on the mesh. With none on, they do for an object read whole and not for one drawn.
+func splinesFirst(o *blend.Object, rest []blend.Modifier, whole bool) bool {
+	if !o.GivesCurves() {
+		return false
+	}
+	for _, md := range rest {
+		if md.Viewport && (md.Kind != "nodes" || md.Value.Ptr("node_group") != 0) {
+			return md.Kind == "nodes"
+		}
+	}
+	return whole
+}
+
+// modifiedFrom is modifiedAt that, when start is set, runs the modifiers from on mesh start rather than the object's own stack on its own mesh, and for an object read whole (geometryAt) keeps the splines of a curve or text object that no modifier makes a mesh of as curves.
+func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report stackReport, whole bool, start *blend.Mesh, from []blend.Modifier) *blend.Mesh {
 	m, what := o.Mesh, "mesh"
 	if start != nil {
 		m = start
@@ -1362,6 +1383,17 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 			defer delete(bi.evaluating, c)
 			return bi.modifiedAt(c, at, reportNothing)
 		}
+		md.Geometry = func(c *blend.Object) *blend.Mesh {
+			if c.Volume != nil {
+				drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q reads the volume object %q; its grids are not read there and are left out", md.Name, c.Name))
+			}
+			if c == o || c.Geometry() == nil || bi.evaluating[c] {
+				return nil
+			}
+			bi.evaluating[c] = true
+			defer delete(bi.evaluating, c)
+			return bi.geometryAt(c, at)
+		}
 		out, err := eval(ob, m, md)
 		if errors.Is(err, blend.ErrNodeGroup) {
 			drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q is not evaluated: %v; the %s is read without it; export glTF from Blender to keep it", md.Name, err, what))
@@ -1374,6 +1406,12 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 		if report == reportAll && ob == o {
 			bi.lostMarks(o, md, m, out)
 		}
+		if md.Kind != "nodes" && out != m && (m.Curves != nil || m.Points != nil || m.Instances != nil) {
+			// The other modifiers change the mesh alone and leave the curves, points and instances that Geometry Nodes made as they are.
+			c := *out
+			c.Curves, c.Points, c.Instances = m.Curves, m.Points, m.Instances
+			out = &c
+		}
 		if md.Kind == "nodes" {
 			lastNodes = md.Name
 			for _, s := range out.LeftOut {
@@ -1383,20 +1421,31 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 		return out
 	}
 	mods := o.Modifiers
+	// onPoints runs md on the control points of the curve object, or as points does on those of a curve it is made with.
+	onPoints := func(ob *blend.Object, pm *blend.Mesh, md blend.Modifier) *blend.Mesh {
+		if ob.Value.Block() != o.Value.Block() {
+			return points(ob, pm, md)
+		}
+		if md.Kind == "armature" {
+			drop("modifier", fmt.Sprintf("the armature modifier %q moves the curve's control points in Blender; kiln skins its mesh instead", md.Name))
+			return pm
+		}
+		return apply(ob, pm, md)
+	}
+	_, rest := o.PointModifiers()
+	curves := start == nil && splinesFirst(o, rest, whole)
 	if start != nil {
 		mods = from
+	} else if curves {
+		cm, err := o.SplineCurves(onPoints)
+		if err != nil {
+			drop("modifier", fmt.Sprintf("the modifiers on the curve's control points are left out: %v; the curve is read without them; export glTF from Blender to keep them", err))
+			cm = o.Geometry()
+		}
+		m, mods, what = cm, rest, "curve"
 	} else if o.Curves == nil {
 		// A curve's hooks, and the deform modifiers before the last of them or one set to Apply on Spline, move its control points before it is tessellated, as they move those of its bevel and taper objects and of the curve a text follows.
-		made, rest, err := o.SplineModifiers(func(ob *blend.Object, pm *blend.Mesh, md blend.Modifier) *blend.Mesh {
-			if ob.Value.Block() != o.Value.Block() {
-				return points(ob, pm, md)
-			}
-			if md.Kind == "armature" {
-				drop("modifier", fmt.Sprintf("the armature modifier %q moves the curve's control points in Blender; kiln skins its mesh instead", md.Name))
-				return pm
-			}
-			return apply(ob, pm, md)
-		})
+		made, rest, err := o.SplineModifiers(onPoints)
 		if err != nil {
 			drop("modifier", fmt.Sprintf("the modifiers on the curve's control points are left out: %v; the curve is read without them; export glTF from Blender to keep them", err))
 		} else {
@@ -1414,9 +1463,13 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 		if !md.Viewport || md.Kind == "armature" {
 			continue
 		}
+		if curves && md.Kind != "nodes" && len(m.Positions) == 0 {
+			// The other modifiers change only the mesh the Geometry Nodes before them make of the curves.
+			continue
+		}
 		m = apply(o, m, md)
 	}
-	if o.Curves == nil && m.Curves != nil && len(m.Curves.Offsets) > 1 {
+	if o.Curves == nil && lastNodes != "" && m.Curves != nil && len(m.Curves.Offsets) > 1 {
 		// A mesh object's curves are left out, as Blender's glTF exporter leaves them out; a Curves object draws them (blendImport.curves).
 		drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q makes %d curves, which kiln does not draw, as Blender's glTF exporter leaves curves out; they are left out", lastNodes, len(m.Curves.Offsets)-1))
 	}

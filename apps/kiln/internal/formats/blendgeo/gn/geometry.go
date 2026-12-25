@@ -150,6 +150,8 @@ type Mesh struct {
 	// groups names the attributes that are Src's vertex groups, and read holds the attributes as FromBlend read them, so ToBlend knows what changed.
 	groups []string
 	read   map[string]*Array
+	// made holds the edges FromBlend made from the faces of a mesh that stores none.
+	made [][2]int32
 }
 
 func (m *Mesh) Attrs() *Attributes { return &m.Attributes }

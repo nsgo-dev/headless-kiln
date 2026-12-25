@@ -55,6 +55,8 @@ type Env struct {
 	Scene *blend.Scene
 	// Evaluate returns another object's mesh with its modifiers; nil, or a nil result, leaves the object's own mesh.
 	Evaluate func(o *blend.Object) *blend.Mesh
+	// Geometry returns all of another object's geometry with its modifiers, as blend.Modifier.Geometry does; nil, or a nil result, leaves the object's own (blend.Object.Geometry).
+	Geometry func(o *blend.Object) *blend.Mesh
 	// Frame is the scene frame, Time the scene time in seconds.
 	Frame, Time float64
 	// Open reads a file a node names by its path, // standing for the .blend's directory, as blend.Modifier.Open does; nil when files cannot be read.

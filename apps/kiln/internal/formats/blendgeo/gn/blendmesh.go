@@ -7,11 +7,15 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// FromBlend returns the mesh component of .blend mesh m: its positions, topology and generic attributes, the UV maps, sharp faces and material indices of files that store them outside the generic attributes, and its vertex groups as float point attributes, as geometry nodes read them by name.
+// FromBlend returns the mesh component of .blend mesh m: its positions, topology and generic attributes, the UV maps, sharp faces and material indices of files that store them outside the generic attributes, and its vertex groups as float point attributes, as geometry nodes read them by name. A mesh with faces and no stored edges, such as a swept curve's or a metaball's, gets the edges of its faces.
 func FromBlend(m *blend.Mesh) *Mesh {
 	out := &Mesh{Edges: m.Edges, FaceOffsets: m.FaceOffsets, CornerVerts: m.CornerVerts, Src: m}
 	if len(out.FaceOffsets) == 0 {
 		out.FaceOffsets = []int32{0}
+	}
+	if len(out.Edges) == 0 && out.Faces() > 0 {
+		out.Edges = faceEdges(out)
+		out.made = out.Edges
 	}
 	pos := NewArray(TVector, len(m.Positions))
 	for i, p := range m.Positions {
@@ -66,6 +70,23 @@ func FromBlend(m *blend.Mesh) *Mesh {
 	out.read = map[string]*Array{}
 	for _, a := range out.List {
 		out.read[a.Name] = a.Data
+	}
+	return out
+}
+
+// faceEdges lists the edges of m's faces, each once, in the order they first appear.
+func faceEdges(m *Mesh) [][2]int32 {
+	var out [][2]int32
+	seen := map[[2]int32]bool{}
+	for f := range m.Faces() {
+		cs := m.CornerVerts[m.FaceOffsets[f]:m.FaceOffsets[f+1]]
+		for i, a := range cs {
+			b := cs[(i+1)%len(cs)]
+			if k := edgeKey(a, b); !seen[k] {
+				seen[k] = true
+				out = append(out, [2]int32{a, b})
+			}
+		}
 	}
 	return out
 }
@@ -263,7 +284,11 @@ func (m *Mesh) topologyChanged() bool {
 		return true
 	}
 	same := func(a, b []int32) bool { return len(a) == len(b) && (len(a) == 0 || &a[0] == &b[0]) }
-	return m.Verts() != len(m.Src.Positions) || len(m.Edges) != len(m.Src.Edges) || (len(m.Edges) > 0 && &m.Edges[0] != &m.Src.Edges[0]) ||
+	edges := m.Src.Edges
+	if len(edges) == 0 {
+		edges = m.made
+	}
+	return m.Verts() != len(m.Src.Positions) || len(m.Edges) != len(edges) || (len(edges) > 0 && &m.Edges[0] != &edges[0]) ||
 		!same(m.CornerVerts, m.Src.CornerVerts) || !same(m.FaceOffsets, m.Src.FaceOffsets)
 }
 
