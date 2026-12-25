@@ -8,6 +8,7 @@ import (
 
 func init() {
 	gn.CurveNormals = func(c *gn.Curves) *gn.Array { return vecs(newMeasure(c).normals()) }
+	gn.MoveHandles = moveHandles
 	gn.CurvePositions = func(c *gn.Curves) *gn.Array { return vecs(evaluate(c).pos) }
 }
 

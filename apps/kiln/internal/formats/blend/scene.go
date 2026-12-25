@@ -163,6 +163,8 @@ type Object struct {
 	PointCloud *PointCloud
 	// Curves is a Curves object's curves.
 	Curves *Curves
+	// glyphs are a text object's outlines as laid out, for SplineCurves.
+	glyphs []blendcurve.Spline
 	// GreasePencil is a Grease Pencil object's layers and drawings.
 	GreasePencil *GreasePencil
 	// Instance is the collection an empty instances, nil for none.
@@ -223,6 +225,8 @@ type Modifier struct {
 	Evaluate func(o *Object) *Mesh
 	// Points, when the importer sets it, runs a modifier of another curve object on its control points, as what follows that curve or is as long as it sees them (Object.DeformedCurve); nil for what the modifier does without it: an Array takes the saved points.
 	Points PointEval
+	// Geometry, when the importer sets it, returns all of another object's geometry with its modifiers, as Object Info reads it: what Object.Geometry returns, with the instances, points and curves its Geometry Nodes modifiers make; nil for that alone, as when the objects read each other.
+	Geometry func(o *Object) *Mesh
 	// Open reads a file the modifier names, such as a mesh cache, by its path as Blender saved it, // standing for the directory of the .blend it is in; nil when Options.Open is.
 	Open func(path string) ([]byte, error)
 	// Warn, when the importer sets it, reports what the modifier reads as Blender does but without its data, such as an image file that cannot be read, which a texture samples as zero.

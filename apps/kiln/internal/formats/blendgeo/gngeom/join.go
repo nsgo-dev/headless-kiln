@@ -322,7 +322,10 @@ func joinCurves(cs []*gn.Curves) *gn.Curves {
 	parts := make([]gn.Component, len(cs))
 	offsets := make([]map[gn.Domain]int, len(cs))
 	var pts int32
-	if slices.ContainsFunc(cs, func(c *gn.Curves) bool { return len(c.Materials) > 0 }) {
+	if !slices.ContainsFunc(cs, func(c *gn.Curves) bool { return c.Get("material_index") != nil }) {
+		// Curves that name no material of theirs keep the first ones' list, as Blender keeps it.
+		out.Materials = cs[0].Materials
+	} else if slices.ContainsFunc(cs, func(c *gn.Curves) bool { return len(c.Materials) > 0 }) {
 		// Curves with materials, as Grease Pencil to Curves makes them, join their lists as Grease Pencils do.
 		cs = slices.Clone(cs)
 		for k, c := range cs {

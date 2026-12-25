@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math2d"
 )
 
-// Mesh is the mesh Blender evaluates for a curve or surface: positions, faces as runs of corners, loose edges for a wire, and per face its material slot and flat shading, with Blender's generated UV map per corner.
+// Mesh is the mesh Blender evaluates for a curve or surface: positions, faces as runs of corners, the edges of a wire, which a mesh of faces alone leaves out, and per face its material slot and flat shading, with Blender's generated UV map per corner.
 type Mesh struct {
 	Positions     [][3]float32
 	FaceOffsets   []int32
@@ -189,15 +189,19 @@ func (m *Mesh) grid(base int32, rows, cols int, cyclic, closed, sharp bool, mat 
 	}
 }
 
-// flatFill returns a 2D curve filled without bevel or extrude, as Blender's curve geometry fills it: faces up over the evaluated points of its closed splines, one fill per material and fill group.
+// flatFill returns a 2D curve filled without bevel or extrude, as Blender's curve geometry fills it: faces up over the evaluated points of its closed splines, one fill per material and fill group, then the splines that enclose nothing, open or of two points, as wires.
 func (c *Curve) flatFill() (*Mesh, error) {
 	m := &Mesh{}
 	var polys [][]Vec3
 	var keys []fillKey
+	var wires [][]Sample
 	for si := range c.Splines {
 		s := &c.Splines[si]
 		pts := s.Evaluate()
 		if !s.U.Cyclic || len(pts) < 3 {
+			if len(pts) > 1 {
+				wires = append(wires, pts)
+			}
 			continue
 		}
 		poly := make([]Vec3, len(pts))
@@ -219,6 +223,12 @@ func (c *Curve) flatFill() (*Mesh, error) {
 			continue
 		}
 		m.cap(verts, tris, true, g.mat)
+	}
+	if len(wires) > 0 {
+		m.faceEdges()
+	}
+	for _, pts := range wires {
+		m.wire(pts, false)
 	}
 	return m, ferr
 }
@@ -259,28 +269,42 @@ func (m *Mesh) cap(verts []Vec3, tris [][3]int, sharp bool, mat int) {
 	}
 }
 
+// faceEdges adds the edges of m's faces, each once, in the order they first appear.
+func (m *Mesh) faceEdges() {
+	seen := map[[2]int32]bool{}
+	for f := range m.Faces() {
+		cs := m.CornerVerts[m.FaceOffsets[f]:m.FaceOffsets[f+1]]
+		for i, a := range cs {
+			b := cs[(i+1)%len(cs)]
+			if k := [2]int32{min(a, b), max(a, b)}; !seen[k] {
+				seen[k] = true
+				m.Edges = append(m.Edges, [2]int32{a, b})
+			}
+		}
+	}
+}
+
 // wire returns the curve as Blender's curve geometry evaluates it without a surface: each spline's evaluated points joined by edges.
 func (c *Curve) wire() *Mesh {
 	m := &Mesh{}
 	for si := range c.Splines {
-		s := &c.Splines[si]
-		pts := s.Evaluate()
-		if len(pts) == 0 {
-			continue
-		}
-		base := int32(len(m.Positions))
-		for _, p := range pts {
-			m.vertex(p.Pos)
-		}
-		n := int32(len(pts))
-		for i := int32(0); i+1 < n; i++ {
-			m.Edges = append(m.Edges, [2]int32{base + i, base + i + 1})
-		}
-		if s.U.Cyclic && n > 2 {
-			m.Edges = append(m.Edges, [2]int32{base + n - 1, base})
-		}
+		m.wire(c.Splines[si].Evaluate(), c.Splines[si].U.Cyclic)
 	}
 	return m
+}
+
+// wire adds the evaluated points pts of a spline joined by edges.
+func (m *Mesh) wire(pts []Sample, cyclic bool) {
+	base, n := int32(len(m.Positions)), int32(len(pts))
+	for _, p := range pts {
+		m.vertex(p.Pos)
+	}
+	for i := int32(0); i+1 < n; i++ {
+		m.Edges = append(m.Edges, [2]int32{base + i, base + i + 1})
+	}
+	if cyclic && n > 2 {
+		m.Edges = append(m.Edges, [2]int32{base + n - 1, base})
+	}
 }
 
 // triangulateOutline splits a closed profile outline into triangles wound as it is.

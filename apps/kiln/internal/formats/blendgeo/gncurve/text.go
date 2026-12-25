@@ -193,7 +193,7 @@ func glyphCurves(splines []blendcurve.Spline) *gn.Curves {
 			pos.SetVec(i, vec(p.Pos))
 			left.SetVec(i, vec(p.Left))
 			right.SetVec(i, vec(p.Right))
-			smooth := !p.LeftVector && !p.RightVector && collinear(p)
+			smooth := p.Smooth()
 			tl.I[i], tr.I[i] = handleSide(p.LeftVector, smooth), handleSide(p.RightVector, smooth)
 			radius.F[i] = 1
 			i++
@@ -227,12 +227,4 @@ func handleSide(vector, smooth bool) int32 {
 		return handleAlign
 	}
 	return handleFree
-}
-
-// collinear reports whether a point's handles lie on one line through it, pointing opposite ways, as the outline's smooth points have them: Blender's glyphs show at most 0.006 of the handles' lengths across, and 0.87 at a corner.
-func collinear(p blendcurve.Point) bool {
-	ux, uy := p.Pos[0]-p.Left[0], p.Pos[1]-p.Left[1]
-	vx, vy := p.Right[0]-p.Pos[0], p.Right[1]-p.Pos[1]
-	n := math.Hypot(ux, uy) * math.Hypot(vx, vy)
-	return n > 0 && ux*vx+uy*vy > 0 && math.Abs(ux*vy-uy*vx) <= 0.05*n
 }

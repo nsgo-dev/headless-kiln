@@ -71,6 +71,9 @@ var CurveNormals func(c *Curves) *Array
 // CurvePositions returns the positions of the evaluated points of curves c, as Blender draws them; package gncurve, which evaluates curves, sets it.
 var CurvePositions func(c *Curves) *Array
 
+// MoveHandles returns curves c with the Bezier handles they hold moved as their points moved from where was has them; package gncurve sets it.
+var MoveHandles func(c, was *Curves) *Curves
+
 func (NormalInput) Eval(c *Context) (*Array, error) {
 	if cv, ok := c.Comp.(*Curves); ok && CurveNormals != nil {
 		return cv.Adapt(CurveNormals(cv), Point, c.Domain)

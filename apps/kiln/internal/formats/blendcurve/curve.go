@@ -43,6 +43,14 @@ type Point struct {
 	Tilt, Radius                                   float64
 }
 
+// Smooth reports whether p's handles are not vector ones and lie on one line through it, pointing opposite ways, as a glyph outline's smooth points have them, which Blender gives aligned handles: its glyphs show at most 0.006 of the handles' lengths across, and 0.87 at a corner.
+func (p Point) Smooth() bool {
+	ux, uy := p.Pos[0]-p.Left[0], p.Pos[1]-p.Left[1]
+	vx, vy := p.Right[0]-p.Pos[0], p.Right[1]-p.Pos[1]
+	n := math.Hypot(ux, uy) * math.Hypot(vx, vy)
+	return !p.LeftVector && !p.RightVector && n > 0 && ux*vx+uy*vy > 0 && math.Abs(ux*vy-uy*vx) <= 0.05*n
+}
+
 // Dir is one parametric direction of a spline: U along a curve, U and V across a surface.
 type Dir struct {
 	// Points is the number of control points in this direction.
@@ -81,9 +89,18 @@ func (s *Spline) Evaluate() []Sample {
 	case Bezier:
 		return s.bezier(false)
 	case NURBS:
-		return s.nurbs(false)
+		if s.evaluates() {
+			return s.nurbs(false)
+		}
 	}
 	return s.poly()
+}
+
+// evaluates reports whether a NURBS spline can be evaluated (validNURBS); as curve geometry, one that cannot gives its control points, and swept with a bevel it gives nothing.
+func (s *Spline) evaluates() bool {
+	d := s.U
+	d.Points = len(s.Points)
+	return validNURBS(d)
 }
 
 func (s *Spline) poly() []Sample {

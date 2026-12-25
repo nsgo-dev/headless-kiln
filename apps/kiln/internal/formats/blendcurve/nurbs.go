@@ -125,8 +125,21 @@ func nurbsRange(d Dir) (int, int) {
 	return d.Order - 1, hi
 }
 
-// validNURBS reports whether a NURBS direction can be evaluated: an order of at least 2 and no more than its points.
+// validNURBS reports whether a NURBS curve's direction can be evaluated: an order of at least 2 and no more than its points, and with Bezier knots, points that fill whole segments of Order-1 when cyclic, and more of them than the order when open without Endpoint, as Blender 5.2 evaluates curves of 3 to 8 points of order 3 and 4.
 func validNURBS(d Dir) bool {
+	switch {
+	case !enoughPoints(d):
+		return false
+	case d.BezierKnots && d.Cyclic:
+		return d.Points%(d.Order-1) == 0
+	case d.BezierKnots && !d.Endpoint:
+		return d.Points > d.Order
+	}
+	return true
+}
+
+// enoughPoints reports whether a direction has an order of at least 2 and no more than its points.
+func enoughPoints(d Dir) bool {
 	return d.Order >= 2 && d.Points >= d.Order
 }
 

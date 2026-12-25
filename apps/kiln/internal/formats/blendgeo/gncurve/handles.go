@@ -90,6 +90,25 @@ func (h *handles) neighbours(k, i int) (prev, next v3, hasPrev, hasNext bool) {
 	return prev, next, hasPrev, hasNext
 }
 
+// moveHandles moves every handle of c as far as its point has moved from its place in was, whatever its curve's type, then places the automatic and vector handles of the Bezier curves again, as Set Position does.
+func moveHandles(c, was *gn.Curves) *gn.Curves {
+	if c.Get("handle_left") == nil && c.Get("handle_right") == nil {
+		return c
+	}
+	h := editHandles(c)
+	old := newView(was)
+	for i := range c.Size(gn.Point) {
+		d := h.v.point(i).sub(old.point(i))
+		if d == (v3{}) {
+			continue
+		}
+		h.left.SetVec(i, of(h.left.Vec(i)).add(d).vec())
+		h.right.SetVec(i, of(h.right.Vec(i)).add(d).vec())
+	}
+	h.recalculate()
+	return h.done()
+}
+
 // recalculate places the automatic and vector handles of every Bezier curve from the points about them, then turns each aligned handle across from one of those to line up with it, keeping its length.
 func (h *handles) recalculate() { h.recalculateCurves(nil) }
 
