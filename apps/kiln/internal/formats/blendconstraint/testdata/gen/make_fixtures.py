@@ -1,6 +1,6 @@
 # Builds testdata/constraints_b52.blend, one case per constraint setup, and testdata/constraints_b52.json, the world matrix Blender gives every object and the pose matrix it gives every pose bone at each frame of the scene, with the Blender that runs it, so they can be made again:
 #
-#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> [constraints_b52|paths_b52|tracking_b52|ik_b52|settings_b52]
+#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> [constraints_b52|paths_b52|tracking_b52|ik_b52|settings_b52|deformed_paths_b52]
 #
 # Every case is a few objects named after it: an owner carrying the constraint, or an armature whose bones carry it, and the targets it reads, keyed over the frames so each frame poses them differently. Only Blender's Python API and what it gives back are used, so the fixtures record what Blender does without reference to its source code.
 import bpy
@@ -23,7 +23,7 @@ OUT = os.path.abspath(ARGS[0])
 FRAMES = range(1, 7)
 
 # Each fixture is its own list of cases, so adding to one leaves the other's file as it is.
-FIXTURES = {"constraints_b52": [], "paths_b52": [], "tracking_b52": [], "ik_b52": [], "settings_b52": []}
+FIXTURES = {"constraints_b52": [], "paths_b52": [], "tracking_b52": [], "ik_b52": [], "settings_b52": [], "deformed_paths_b52": []}
 CASES = FIXTURES["constraints_b52"]
 
 
@@ -928,7 +928,8 @@ def copy_rotation_axes(x):
     axes = [dict(use_x=False, use_y=False), dict(use_z=False), dict(use_y=False, invert_x=True)]
     for mix in ("REPLACE", "ADD", "BEFORE", "AFTER"):
         for i, props in enumerate(axes + ([dict(), dict(invert_y=True)] if mix == "ADD" else [])):
-            o = turned("copy_rotation_axes_%s_%d" % (mix.lower(), i), x + 0.3 * i, amp=-2.2)
+            # The larger turn of the owners copying every axis brings the target's other Euler solution nearer them.
+            o = turned("copy_rotation_axes_%s_%d" % (mix.lower(), i), x + 0.3 * i, amp=-2.2 if i < 3 else 4.5)
             add(o, "COPY_ROTATION", target=t, mix_mode=mix, euler_order=("AUTO", "ZYX", "YXZ", "AUTO", "XZY")[i], **props)
 
 
@@ -951,7 +952,7 @@ def pivot_ranges(x):
 
 
 # ---- paths of curves whose modifiers move their control points ----
-CASES = FIXTURES["deformed_paths_b52"] = []
+CASES = FIXTURES["deformed_paths_b52"]
 
 
 def still_curve(name, x, **kw):
