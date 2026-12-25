@@ -2489,6 +2489,8 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			if dof, ok := rendercore.FrameDOF(sc.Built, ptCam, dof, 1); ok {
 				ptOpts.DepthOfField = &dof
 			}
+			// The denoiser's guides rasterize both sides of every surface, so only the trace needs the materials changed.
+			defer rendercore.IgnoreRasterCulling(sc.Built, &ptOpts)()
 			var ci *lightbake.CameraImage
 			var mask *image.Alpha
 			var err error

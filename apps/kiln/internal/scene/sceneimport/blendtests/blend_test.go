@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
@@ -224,6 +225,10 @@ func checkBlendMaterials(t *testing.T, got, want *gltf.Document) {
 		}
 		if g.AlphaMode != w.AlphaMode || g.DoubleSided != w.DoubleSided || (g.BaseColorTexture == nil) != (w.BaseColorTexture == nil) {
 			t.Errorf("material %s: alpha %v double-sided %v texture %v; want %v, %v, %v", w.Name, g.AlphaMode, g.DoubleSided, g.BaseColorTexture != nil, w.AlphaMode, w.DoubleSided, w.BaseColorTexture != nil)
+		}
+		// A material that culls back faces is marked, since Cycles shades them all the same.
+		if marked := strings.Contains(string(g.Extras), `"`+rendercore.RasterCullingExtrasKey+`":true`); marked == w.DoubleSided {
+			t.Errorf("material %s: extras %s, double-sided %v", w.Name, g.Extras, w.DoubleSided)
 		}
 	}
 }

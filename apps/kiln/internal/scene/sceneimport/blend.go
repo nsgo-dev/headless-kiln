@@ -116,7 +116,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	}
 	read := len(sc.Warnings)
 	bd := newBuilder(&rep)
-	bd.skinsInPlace = true
+	bd.skinsInPlace, bd.meshNames = true, true
 	bd.mayDrawNothing = opts.anyScene
 	bi := &blendImport{
 		sc: sc, bd: bd, ix: &ixScene{up: "z", unit: 1},

@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/surface/scenesurfacequery"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -131,7 +132,11 @@ func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *b
 	return i, r.VertexColor
 }
 
+// addMaterial adds m as the scene material of key, marking one that culls back faces, which only Blender's rasterizers do, so kiln's path tracer shades them as Cycles does (rendercore.IgnoreRasterCulling).
 func (bi *blendImport) addMaterial(key blendMatKey, m scenemodel.Material) int {
+	if !m.DoubleSided {
+		m.Extras = `{"` + rendercore.RasterCullingExtrasKey + `":true}`
+	}
 	i := len(bi.ix.mats)
 	bi.mats[key] = i
 	bi.ix.mats = append(bi.ix.mats, m)
