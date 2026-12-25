@@ -2,6 +2,7 @@ package blend
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -22,7 +23,8 @@ type Slot struct {
 	Name   string
 	IDType string
 	Handle int
-	Curves []*FCurve
+	// Curves are the slot's F-curves that play, and Muted its muted ones, which leave their property alone but still count in the action's range.
+	Curves, Muted []*FCurve
 }
 
 // FCurve animates one value, element Index of the RNA property at Path (pose.bones["spine"].rotation_quaternion, key_blocks["Smile"].value), by its keyframes or baked samples.
@@ -37,6 +39,8 @@ type FCurve struct {
 	Discrete     bool
 	// Integer rounds the curve's value to a whole number, as for an integer property.
 	Integer bool
+	// Muted is set for a curve switched off, which has no effect.
+	Muted bool
 	// Driver is what sets a driver's curve, nil for an animation curve.
 	Driver *Driver
 	// Modifiers are the curve's F-curve modifiers, top first.
@@ -88,9 +92,11 @@ type NLAStrip struct {
 	AnimInfluence     bool
 	InfluenceCurve    *FCurve
 	BlendIn, BlendOut float64
-	// TimeCurve, used when AnimTime is set, gives the action frame the strip plays at each scene frame in place of its repeats and scale. Both curves are read at the frame the strip plays, its end where it holds.
+	// TimeCurve, used when AnimTime is set, gives the action frame the strip plays at each scene frame in place of its repeats and scale, or Time gives it when that curve is muted. Both curves are read at the frame the strip plays, its end where it holds; a muted one is nil.
 	AnimTime  bool
 	TimeCurve *FCurve
+	Time      float64
+	TimeMuted bool
 }
 
 // SlotFor returns the slot of a that animates an ID of type idType through handle: the slot with that handle, else, for an action from before slots, its only slot.
@@ -108,14 +114,23 @@ func (a *Action) SlotFor(handle int, idType string) *Slot {
 	return nil
 }
 
-// Range returns the frames the action spans: its manual frame range, else from its first to its last key over every slot.
+// add adds the F-curve c to the slot's Curves, or to its Muted when it is muted.
+func (s *Slot) add(c *FCurve) {
+	if c.Muted {
+		s.Muted = append(s.Muted, c)
+		return
+	}
+	s.Curves = append(s.Curves, c)
+}
+
+// Range returns the frames the action spans: its manual frame range, else from its first to its last key over every slot, its muted curves included as in Blender's frame_range.
 func (a *Action) Range() (start, end float64) {
 	if a.ManualRange {
 		return a.FrameStart, a.FrameEnd
 	}
 	start, end = math.Inf(1), math.Inf(-1)
 	for _, s := range a.Slots {
-		for _, c := range s.Curves {
+		for _, c := range slices.Concat(s.Curves, s.Muted) {
 			if n := len(c.Keys); n > 0 {
 				start, end = min(start, c.Keys[0].Frame), max(end, c.Keys[n-1].Frame)
 			} else if n := len(c.Samples); n > 0 {
@@ -132,6 +147,7 @@ func (a *Action) Range() (start, end float64) {
 // action flags (bAction.flag) and F-curve flags (FCurve.flag) Read uses.
 const (
 	actFrameRange   = 1 << 12
+	fcurveMuted     = 1 << 4
 	fcurveInteger   = 1 << 11
 	fcurveDiscrete  = 1 << 13
 	fcurveExtendLin = 1
@@ -206,7 +222,7 @@ func (r *reader) actionData(v Value) *Action {
 					continue
 				}
 				for _, fc := range bag.Array("fcurve_array", "fcurve_array_num") {
-					s.Curves = append(s.Curves, r.fcurve(a.Name, fc))
+					s.add(r.fcurve(a.Name, fc))
 				}
 			}
 		}
@@ -215,7 +231,7 @@ func (r *reader) actionData(v Value) *Action {
 	s := &Slot{IDType: idTypeCode(v.Int("idroot"))}
 	a.Slots = []*Slot{s}
 	for _, fc := range v.List("curves") {
-		s.Curves = append(s.Curves, r.fcurve(a.Name, fc))
+		s.add(r.fcurve(a.Name, fc))
 	}
 	return a
 }
@@ -230,10 +246,10 @@ func idTypeCode(n int64) string {
 
 // fcurve reads an F-curve of owner, an action or the drivers of an ID, which warnings name.
 func (r *reader) fcurve(owner string, v Value) *FCurve {
-	c := &FCurve{Path: v.CString("rna_path"), Index: int(v.Int("array_index")), LinearExtend: v.Int("extend") == fcurveExtendLin, Discrete: v.Int("flag")&fcurveDiscrete != 0, Integer: v.Int("flag")&fcurveInteger != 0}
+	c := &FCurve{Path: v.CString("rna_path"), Index: int(v.Int("array_index")), LinearExtend: v.Int("extend") == fcurveExtendLin, Discrete: v.Int("flag")&fcurveDiscrete != 0, Integer: v.Int("flag")&fcurveInteger != 0, Muted: v.Int("flag")&fcurveMuted != 0}
 	for _, mv := range v.List("modifiers") {
 		m := r.fmodifier(mv)
-		if !m.Muted && (m.Type == fmodFilter || m.Type == fmodPython || m.Type < fmodGenerator || m.Type > fmodSmooth) {
+		if !c.Muted && !m.Muted && (m.Type == fmodFilter || m.Type == fmodPython || m.Type < fmodGenerator || m.Type > fmodSmooth) {
 			r.warn("animation", owner, "the %s F-curve modifier on %s[%d] is not applied", fmodName(m.Type), c.Path, c.Index)
 		}
 		c.Modifiers = append(c.Modifiers, m)
@@ -283,6 +299,10 @@ func (r *reader) animData(v Value) *AnimData {
 	d := &AnimData{Action: r.action(adt.Get("action")), SlotHandle: int(adt.Int("slot_handle")), ActBlend: int(adt.Int("act_blendmode")), ActInfluence: adt.Float("act_influence"), NLAOff: flag&adtNLAOff != 0, SoloTrack: flag&adtSolo != 0}
 	for _, fc := range adt.List("drivers") {
 		c := r.fcurve(v.IDName(), fc)
+		// A muted driver leaves its property to its saved value or the animation.
+		if c.Muted {
+			continue
+		}
 		if c.Driver = r.driver(fc.Get("driver")); c.Driver != nil {
 			d.Drivers = append(d.Drivers, c)
 		}
@@ -305,15 +325,17 @@ func (r *reader) animData(v Value) *AnimData {
 				Start: sv.Float("start"), End: sv.Float("end"), ActStart: sv.Float("actstart"), ActEnd: sv.Float("actend"),
 				Repeat: sv.Float("repeat"), Scale: sv.Float("scale"), Mute: sf&stripMut != 0, Reverse: sf&stripReverse != 0,
 				Blend: int(sv.Int("blendmode")), Extend: int(sv.Int("extendmode")), Flags: int(sf),
-				Influence: sv.Float("influence"), AnimInfluence: sf&stripInfluence != 0, BlendIn: sv.Float("blendin"), BlendOut: sv.Float("blendout"), AnimTime: sf&stripTime != 0,
+				Influence: sv.Float("influence"), AnimInfluence: sf&stripInfluence != 0, BlendIn: sv.Float("blendin"), BlendOut: sv.Float("blendout"), AnimTime: sf&stripTime != 0, Time: sv.Float("strip_time"),
 			}
 			// The strip's own F-curves animate its influence and time.
 			for _, fc := range sv.List("fcurves") {
 				c := r.fcurve(t.Name, fc)
-				switch c.Path {
-				case "influence":
+				switch {
+				case c.Path == "influence" && !c.Muted:
 					s.InfluenceCurve = c
-				case "strip_time":
+				case c.Path == "strip_time" && c.Muted:
+					s.TimeMuted = true
+				case c.Path == "strip_time":
 					s.TimeCurve = c
 				}
 			}
@@ -415,6 +437,8 @@ func (t NLATrack) at(frame float64) (Layer, bool) {
 	l := s.layer(at)
 	if s.AnimTime && s.TimeCurve != nil {
 		l.Frame = s.TimeCurve.Eval(at)
+	} else if s.AnimTime && s.TimeMuted {
+		l.Frame = s.Time
 	}
 	l.Influence = s.influence(at)
 	return l, true
@@ -533,7 +557,7 @@ func init() {
 
 // Channels indexes a slot's F-curves by owner and property: the object's own transform under "", a pose bone's under its name, a shape key's value under key_blocks and its name.
 type Channels struct {
-	// Object and Bones hold transform curves by property name; Keys the curve of each shape key's value by key name; Other every curve read as none of those.
+	// Object and Bones hold transform curves by property name, the muted ones too, which key their channel but which Apply skips; Keys the curve of each shape key's value by key name; Other every curve read as none of those.
 	Object map[string][]*FCurve
 	Bones  map[string]map[string][]*FCurve
 	Keys   map[string]*FCurve
@@ -543,11 +567,9 @@ type Channels struct {
 // Channels sorts the slot's F-curves by what they animate.
 func (s *Slot) Channels() Channels {
 	ch := Channels{Object: map[string][]*FCurve{}, Bones: map[string]map[string][]*FCurve{}, Keys: map[string]*FCurve{}}
-	for _, c := range s.Curves {
+	for _, c := range slices.Concat(s.Curves, s.Muted) {
 		owner, prop, ok := splitPath(c.Path)
 		switch {
-		case !ok:
-			ch.Other = append(ch.Other, c)
 		case owner == (pathOwner{}) && transformChannels[prop] != nil:
 			ch.Object[prop] = append(ch.Object[prop], c)
 		case owner.kind == "pose.bones" && transformChannels[prop] != nil:
@@ -557,6 +579,10 @@ func (s *Slot) Channels() Channels {
 				ch.Bones[owner.name] = m
 			}
 			m[prop] = append(m[prop], c)
+		case c.Muted:
+			// Nothing else reads a muted curve.
+		case !ok:
+			ch.Other = append(ch.Other, c)
 		case owner.kind == "key_blocks" && prop == "value":
 			ch.Keys[owner.name] = c
 		default:
@@ -583,12 +609,12 @@ func splitPath(p string) (owner pathOwner, prop string, ok bool) {
 	return pathOwner{kind: p[:i], name: name}, prop, !strings.ContainsAny(prop, ".[")
 }
 
-// Apply sets the channels the curves animate on t at frame.
+// Apply sets the channels the curves animate on t at frame, a muted one leaving its channel as t has it.
 func Apply(curves map[string][]*FCurve, frame float64, t *Transform) {
 	for prop, cs := range curves {
 		dst := transformChannels[prop](t)
 		for _, c := range cs {
-			if c.Index >= 0 && c.Index < len(dst) {
+			if !c.Muted && c.Index >= 0 && c.Index < len(dst) {
 				dst[c.Index] = c.Eval(frame)
 			}
 		}
