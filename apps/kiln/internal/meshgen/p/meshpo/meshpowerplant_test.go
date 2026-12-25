@@ -20,7 +20,7 @@ func TestMeshPowerplantCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "powerplant",
-		"-preset", "nuclear",
+		"-style", "nuclear",
 		"-length", "90",
 		"-width", "60",
 		"-tower-height", "52",
@@ -70,7 +70,7 @@ func TestMeshPowerplantCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "powerplant",
-		"-preset", "solar",
+		"-style", "solar",
 		"-tower-height", "44",
 		"-o", outSolar,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshPowerplantCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "powerplant"},
 		{"gen", "mesh", "powerplant", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "powerplant", "-preset", "hydro", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-style", "hydro", "-o", outPath},
 		{"gen", "mesh", "powerplant", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "powerplant", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "powerplant", "-tower-height", "0", "-o", outPath},

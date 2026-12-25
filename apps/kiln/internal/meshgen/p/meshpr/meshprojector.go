@@ -42,7 +42,7 @@ func mprjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "projector `preset`: cinema, carousel, digital, magiclantern, or holo")
+	fs.StringVar(&preset, "style", defaults.Preset, "projector `style`: cinema, carousel, digital, magiclantern, or holo")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform scale `factor` (0.05..50)")
 	fs.Float64Var(&reelRadius, "reel-radius", defaults.ReelRadius, "film reel or slide tray `radius` in meters (0.04..0.50)")
 	fs.Float64Var(&lensLength, "lens-length", defaults.LensLength, "optical lens barrel `length` in meters (0.03..0.60)")
@@ -70,7 +70,7 @@ func mprjDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "cinema", "carousel", "digital", "magiclantern", "holo":
 		default:
-			return clikit.Usagef("-preset must be cinema, carousel, digital, magiclantern, or holo, got %q", preset)
+			return clikit.Usagef("-style must be cinema, carousel, digital, magiclantern, or holo, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < 0.05 || scale > 50.0 {

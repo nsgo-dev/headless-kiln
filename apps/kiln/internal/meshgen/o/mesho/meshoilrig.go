@@ -44,22 +44,22 @@ func moilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset,
-		fmt.Sprintf("oil rig `preset`: %s (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -length, -width and -seed here)", strings.Join(authormeshpotion.MeshOilrigPresets(), ", ")))
-	fs.Float64Var(&length, "length", defaults.Length, "platform length along X in `meters` (0 uses preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "platform width along Z in `meters` (0 uses preset default)")
-	fs.Float64Var(&deckHeight, "deck-height", defaults.DeckHeight, "main deck elevation above Y=0 in `meters` (0 uses preset default)")
-	fs.Float64Var(&derrickHeight, "derrick-height", defaults.DerrickHeight, "derrick or superstructure height above main deck in `meters` (0 uses preset default)")
-	fs.IntVar(&legs, "legs", defaults.Legs, "support leg or column `count` (0 uses preset default, or 3..8)")
+	fs.StringVar(&preset, "style", defaults.Preset,
+		fmt.Sprintf("oil rig `style`: %s (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -length, -width and -seed here)", strings.Join(authormeshpotion.MeshOilrigPresets(), ", ")))
+	fs.Float64Var(&length, "length", defaults.Length, "platform length along X in `meters` (0 uses style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "platform width along Z in `meters` (0 uses style default)")
+	fs.Float64Var(&deckHeight, "deck-height", defaults.DeckHeight, "main deck elevation above Y=0 in `meters` (0 uses style default)")
+	fs.Float64Var(&derrickHeight, "derrick-height", defaults.DerrickHeight, "derrick or superstructure height above main deck in `meters` (0 uses style default)")
+	fs.IntVar(&legs, "legs", defaults.Legs, "support leg or column `count` (0 uses style default, or 3..8)")
 	fs.BoolVar(&flare, "flare", defaults.Flare, "include angled flare boom or vent stack with emissive gas flame")
 	fs.BoolVar(&helipad, "helipad", defaults.Helipad, "include cantilevered octagonal helipad with safety-yellow H marking")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for cylindrical legs, silos, and flames (6..32)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for crane, armor, and flame variation")
-	fs.StringVar(&steelColor, "steel-color", "", "structural steel jacket and derrick `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&hullColor, "hull-color", "", "hull, pontoon, quarters, and tank `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&deckColor, "deck-color", "", "concrete or anti-slip deck `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&warningColor, "warning-color", "", "safety-yellow cranes, railings, and markings `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&flameColor, "flame-color", "", "emissive flare flame and beacon `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&steelColor, "steel-color", "", "structural steel jacket and derrick `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&hullColor, "hull-color", "", "hull, pontoon, quarters, and tank `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&deckColor, "deck-color", "", "concrete or anti-slip deck `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&warningColor, "warning-color", "", "safety-yellow cranes, railings, and markings `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&flameColor, "flame-color", "", "emissive flare flame and beacon `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -75,7 +75,7 @@ func moilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "offshore", "pumpjack", "semisub", "jackup", "fortress":
 		default:
-			return clikit.Usagef("-preset must be offshore, pumpjack, semisub, jackup, or fortress, got %q", preset)
+			return clikit.Usagef("-style must be offshore, pumpjack, semisub, jackup, or fortress, got %q", preset)
 		}
 		if preset == "pumpjack" {
 			return moilRunPumpjack(a, fs, outPath, length, width, seed, asJSON)
@@ -141,13 +141,13 @@ func moilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// moilRunPumpjack forwards -preset pumpjack to the classic pumpjack of kiln gen mesh oilpumpjack, which has the fuller nodding-donkey model, passing -length, -width and -seed and that command's own defaults for the flags left unset.
+// moilRunPumpjack forwards -style pumpjack to the classic pumpjack of kiln gen mesh oilpumpjack, which has the fuller nodding-donkey model, passing -length, -width and -seed and that command's own defaults for the flags left unset.
 func moilRunPumpjack(a *clikit.IO, fs *flag.FlagSet, outPath string, length, width float64, seed int64, asJSON bool) error {
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 	for _, name := range []string{"deck-height", "derrick-height", "legs", "flare", "helipad", "segments", "steel-color", "hull-color", "deck-color", "warning-color", "flame-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset pumpjack, which builds kiln gen mesh oilpumpjack -style classic; run that command for its other flags", name)
+			return clikit.Usagef("-%s does not apply to -style pumpjack, which builds kiln gen mesh oilpumpjack -style classic; run that command for its other flags", name)
 		}
 	}
 	if !set["seed"] {

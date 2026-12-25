@@ -43,12 +43,12 @@ func mradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "radio `preset`: cathedral, boombox, military, bakelite, or ham")
-	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in metres (0 uses preset default)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in metres (0 uses preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "cabinet `height` in metres (0 uses preset default)")
-	fs.Float64Var(&antennaLength, "antenna-length", defaults.AntennaLength, "whip antenna `length` in metres (0 uses preset default)")
-	fs.IntVar(&knobs, "knobs", defaults.Knobs, "number of rotary tuning `knobs` (0 uses preset default, 1..12)")
+	fs.StringVar(&preset, "style", defaults.Preset, "radio `style`: cathedral, boombox, military, bakelite, or ham")
+	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in metres (0 uses style default)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in metres (0 uses style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "cabinet `height` in metres (0 uses style default)")
+	fs.Float64Var(&antennaLength, "antenna-length", defaults.AntennaLength, "whip antenna `length` in metres (0 uses style default)")
+	fs.IntVar(&knobs, "knobs", defaults.Knobs, "number of rotary tuning `knobs` (0 uses style default, 1..12)")
 	fs.Float64Var(&dialGlow, "dial-glow", defaults.DialGlow, "emissive backlit dial and meter `intensity` (0..4, 0 disables glow)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial curve `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for dial needles, knobs, and switch states")
@@ -72,7 +72,7 @@ func mradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "cathedral", "boombox", "military", "bakelite", "ham":
 		default:
-			return clikit.Usagef("-preset must be cathedral, boombox, military, bakelite, or ham, got %q", preset)
+			return clikit.Usagef("-style must be cathedral, boombox, military, bakelite, or ham, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {

@@ -34,7 +34,7 @@ func TestMeshPilloryAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "pillory",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", out,
 			}, nil, &stdout, &stderr); code != ExitOK {
@@ -119,7 +119,7 @@ func TestMeshPilloryFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "pillory",
-			"-preset", "standing",
+			"-style", "standing",
 			"-finish", "darkwood",
 			"-scale", "1.25",
 			"-open=1",
@@ -191,7 +191,7 @@ func TestMeshPilloryFlagsAndDeterminism(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "pillory",
-		"-preset", "weathered",
+		"-style", "weathered",
 		"-open=0",
 		"-finish", "iron",
 		"-json",
@@ -218,7 +218,7 @@ func TestMeshPilloryCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing -o", []string{"gen", "mesh", "pillory"}},
 		{"extra positional arg", []string{"gen", "mesh", "pillory", "-o", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "pillory", "-preset", "guillotine", "-o", out}},
+		{"bad preset", []string{"gen", "mesh", "pillory", "-style", "guillotine", "-o", out}},
 		{"bad finish", []string{"gen", "mesh", "pillory", "-finish", "plastic", "-o", out}},
 		{"scale zero", []string{"gen", "mesh", "pillory", "-scale", "0", "-o", out}},
 		{"scale negative", []string{"gen", "mesh", "pillory", "-scale", "-1", "-o", out}},

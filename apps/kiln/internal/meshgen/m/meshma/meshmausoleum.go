@@ -43,7 +43,7 @@ func mmslDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "mausoleum `preset`: classical, gothic, egyptian, rotunda, or ruined")
+	fs.StringVar(&preset, "style", defaults.Preset, "mausoleum `style`: classical, gothic, egyptian, rotunda, or ruined")
 	fs.Float64Var(&width, "width", defaults.Width, "overall footprint `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall footprint `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall landmark `height` in meters (> 0)")
@@ -52,11 +52,11 @@ func mmslDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&doorOpen, "door-open", defaults.DoorOpen, "crypt door opening `fraction` (0..1)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial and arch curve `segments` (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for weathering and variation")
-	fs.StringVar(&stoneColor, "stone-color", "", "primary masonry `color` in #RRGGBB hex (preset default when empty)")
-	fs.StringVar(&roofColor, "roof-color", "", "roof or dome `color` in #RRGGBB hex (preset default when empty)")
-	fs.StringVar(&metalColor, "metal-color", "", "crypt door and ironwork `color` in #RRGGBB hex (preset default when empty)")
-	fs.StringVar(&accentColor, "accent-color", "", "trim, gold, moss, or plinth `color` in #RRGGBB hex (preset default when empty)")
-	fs.StringVar(&glowColor, "glow-color", "", "emissive interior or stained-glass `color` in #RRGGBB hex (preset default when empty)")
+	fs.StringVar(&stoneColor, "stone-color", "", "primary masonry `color` in #RRGGBB hex (style default when empty)")
+	fs.StringVar(&roofColor, "roof-color", "", "roof or dome `color` in #RRGGBB hex (style default when empty)")
+	fs.StringVar(&metalColor, "metal-color", "", "crypt door and ironwork `color` in #RRGGBB hex (style default when empty)")
+	fs.StringVar(&accentColor, "accent-color", "", "trim, gold, moss, or plinth `color` in #RRGGBB hex (style default when empty)")
+	fs.StringVar(&glowColor, "glow-color", "", "emissive interior or stained-glass `color` in #RRGGBB hex (style default when empty)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mmslDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "classical", "gothic", "egyptian", "rotunda", "ruined":
 		default:
-			return clikit.Usagef("-preset must be classical, gothic, egyptian, rotunda, or ruined, got %q", preset)
+			return clikit.Usagef("-style must be classical, gothic, egyptian, rotunda, or ruined, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

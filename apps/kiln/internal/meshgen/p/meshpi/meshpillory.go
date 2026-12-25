@@ -79,11 +79,11 @@ func mplrPilloryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mplrDefaultPreset, "pillory `preset`: standing, stocks, double, platform, dungeon, or weathered")
+	fs.StringVar(&preset, "style", mplrDefaultPreset, "pillory `style`: standing, stocks, double, platform, dungeon, or weathered")
 	fs.Float64Var(&scale, "scale", mplrDefaultScale, "uniform scale `factor` (0.1..10.0)")
-	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: raise hinged top yoke open (defaults to true for weathered preset)")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: raise hinged top yoke open (defaults to true for weathered style)")
 	fs.BoolVar(&padlock, "padlock", true, "include forged iron padlock and chain")
-	fs.StringVar(&finish, "finish", "", "material `finish`: oak, darkwood, weathered, or iron (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: oak, darkwood, weathered, or iron (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mplrDefaultSeed, "deterministic PRNG `seed` for timber, hardware, and weathering variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -100,7 +100,7 @@ func mplrPilloryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		switch preset {
 		case "standing", "stocks", "double", "platform", "dungeon", "weathered":
 		default:
-			return clikit.Usagef("-preset must be standing, stocks, double, platform, dungeon, or weathered, got %q", preset)
+			return clikit.Usagef("-style must be standing, stocks, double, platform, dungeon, or weathered, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mplrMinScale || scale > mplrMaxScale {
@@ -276,7 +276,7 @@ func mplrBuild(opts mplrOptions) (*scenemodel.Built, mplrReport, error) {
 	switch preset {
 	case "standing", "stocks", "double", "platform", "dungeon", "weathered":
 	default:
-		return nil, mplrReport{}, fmt.Errorf("gen mesh pillory: unknown preset %q", preset)
+		return nil, mplrReport{}, fmt.Errorf("gen mesh pillory: unknown style %q", preset)
 	}
 
 	scale := opts.Scale

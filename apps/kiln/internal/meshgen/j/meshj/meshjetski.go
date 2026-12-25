@@ -44,19 +44,19 @@ func mjskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "watercraft `preset`: racing, standup, rescue, touring, hydrofoil, or one of "+strings.Join(mjskxPresetNames, ", ")+", the sport jet ski, the coast-guard rescue water-scooter and the touring wave runner")
-	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters (0 uses preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "maximum beam `width` in meters (0 uses preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall craft `height` in meters (0 uses preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "watercraft `style`: racing, standup, rescue, touring, hydrofoil, or one of "+strings.Join(mjskxPresetNames, ", ")+", the sport jet ski, the coast-guard rescue water-scooter and the touring wave runner")
+	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters (0 uses style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "maximum beam `width` in meters (0 uses style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall craft `height` in meters (0 uses style default)")
 	fs.Float64Var(&steerAngle, "steer-angle", defaults.SteerAngle, "handlebar and jet-nozzle steering `angle` in degrees (-40..40, or -25..25 with "+strings.Join(mjskxPresetNames, ", ")+", where it defaults to 0)")
 	fs.BoolVar(&sponsons, "sponsons", defaults.Sponsons, "add contoured side hull stabilizer sponsons")
 	fs.IntVar(&segments, "segments", defaults.Segments, "longitudinal hull and tube tessellation `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle hull variation")
-	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "lower hull fiberglass/carbon `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&deckColor, "deck-color", defaults.DeckColor, "upper deck and cowl `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "racing stripe and sponson accent `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "matte saddle seat and rubber footwell `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "metallic jet-nozzle, handlebar, and hardware `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "lower hull fiberglass/carbon `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&deckColor, "deck-color", defaults.DeckColor, "upper deck and cowl `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "racing stripe and sponson accent `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&seatColor, "seat-color", defaults.SeatColor, "matte saddle seat and rubber footwell `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "metallic jet-nozzle, handlebar, and hardware `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	own.define(fs)
 
@@ -77,13 +77,13 @@ func mjskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, name := range mjskxOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(mjskxPresetNames, ", "))
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(mjskxPresetNames, ", "))
 			}
 		}
 		switch preset {
 		case "racing", "standup", "rescue", "touring", "hydrofoil":
 		default:
-			return clikit.Usagef("-preset must be racing, standup, rescue, touring, hydrofoil, or %s, got %q", strings.Join(mjskxPresetNames, ", "), preset)
+			return clikit.Usagef("-style must be racing, standup, rescue, touring, hydrofoil, or %s, got %q", strings.Join(mjskxPresetNames, ", "), preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {

@@ -36,7 +36,7 @@ func TestMeshPodiumAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "podium",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -183,7 +183,7 @@ func TestMeshPodiumFlagsAndMeshValidity(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "podium",
-			"-preset", "olympic",
+			"-style", "olympic",
 			"-finish", fin,
 			"-scale", "1.1",
 			"-trophy=true",
@@ -208,7 +208,7 @@ func TestMeshPodiumDeterminism(t *testing.T) {
 	args := func(out string) []string {
 		return []string{
 			"gen", "mesh", "podium",
-			"-preset", "award",
+			"-style", "award",
 			"-finish", "marble",
 			"-scale", "1.15",
 			"-trophy=true",
@@ -249,7 +249,7 @@ func TestMeshPodiumUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "podium"},
 		{"gen", "mesh", "podium", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "podium", "-preset", "invalid", "-o", outPath},
+		{"gen", "mesh", "podium", "-style", "invalid", "-o", outPath},
 		{"gen", "mesh", "podium", "-finish", "invalid", "-o", outPath},
 		{"gen", "mesh", "podium", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "podium", "-scale", "-1.5", "-o", outPath},

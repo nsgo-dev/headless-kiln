@@ -43,20 +43,20 @@ func mmngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "mining rig `preset`: bucketwheel, headframe, drillrig, scifi, or stampmill")
-	fs.Float64Var(&length, "length", defaults.Length, "overall rig `length` in meters (0 = preset default)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall rig `width` in meters (0 = preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall rig `height` in meters (0 = preset default)")
-	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "bucket wheel, sheave pulley, drill head, plasma collar, or flywheel `radius` in meters (0 = preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "mining rig `style`: bucketwheel, headframe, drillrig, scifi, or stampmill")
+	fs.Float64Var(&length, "length", defaults.Length, "overall rig `length` in meters (0 = style default)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall rig `width` in meters (0 = style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall rig `height` in meters (0 = style default)")
+	fs.Float64Var(&wheelRadius, "wheel-radius", defaults.WheelRadius, "bucket wheel, sheave pulley, drill head, plasma collar, or flywheel `radius` in meters (0 = style default)")
 	fs.Float64Var(&boomAngle, "boom-angle", defaults.BoomAngle, "boom, backstay, mast, or ore chute elevation `degrees` (-30..75)")
-	fs.IntVar(&buckets, "buckets", defaults.Buckets, "digging buckets, pulley spokes, drill cutters, ore pods, or stamps `count` (0 = preset default, 4..32)")
+	fs.IntVar(&buckets, "buckets", defaults.Buckets, "digging buckets, pulley spokes, drill cutters, ore pods, or stamps `count` (0 = style default, 4..32)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial cylinder and wheel tessellation `segments` (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for phase and detail variation")
-	fs.StringVar(&steelColor, "steel-color", defaults.SteelColor, "structural steel or timber truss `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "painted superstructure, body, or shed `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "safety handrail and trim `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&trackColor, "track-color", defaults.TrackColor, "forged-steel buckets, tracks, cables, or stamps `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive work floodlights, beacons, or plasma beam `color` in #RRGGBB hex (empty = preset default)")
+	fs.StringVar(&steelColor, "steel-color", defaults.SteelColor, "structural steel or timber truss `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&paintColor, "paint-color", defaults.PaintColor, "painted superstructure, body, or shed `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "safety handrail and trim `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&trackColor, "track-color", defaults.TrackColor, "forged-steel buckets, tracks, cables, or stamps `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive work floodlights, beacons, or plasma beam `color` in #RRGGBB hex (empty = style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mmngDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "bucketwheel", "headframe", "drillrig", "scifi", "stampmill":
 		default:
-			return clikit.Usagef("-preset must be bucketwheel, headframe, drillrig, scifi, or stampmill, got %q", preset)
+			return clikit.Usagef("-style must be bucketwheel, headframe, drillrig, scifi, or stampmill, got %q", preset)
 		}
 
 		var lengthSet, widthSet, heightSet, wheelSet, bucketsSet bool

@@ -77,11 +77,11 @@ func mprscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mprscDefaultPreset, "periscope `preset`: submarine, mast, trench, tank, steampunk, or scifi")
+	fs.StringVar(&preset, "style", mprscDefaultPreset, "periscope `style`: submarine, mast, trench, tank, steampunk, or scifi")
 	fs.Float64Var(&scale, "scale", mprscDefaultScale, "uniform `scale` factor (> 0)")
-	fs.Float64Var(&height, "height", 0, "override mast or column `height` in meters (0 uses preset default)")
+	fs.Float64Var(&height, "height", 0, "override mast or column `height` in meters (0 uses style default)")
 	fs.BoolVar(&handles, "handles", mprscDefaultHandles, "include fold-out grips, handlebars, or elevation wheels")
-	fs.StringVar(&finish, "finish", "", "material `finish`: steel, naval, olive, brass, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: steel, naval, olive, brass, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mprscDefaultSeed, "deterministic PRNG `seed` for subtle fixture and angle variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -96,7 +96,7 @@ func mprscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mprscValidPreset(preset) {
-			return clikit.Usagef("-preset must be submarine, mast, trench, tank, steampunk, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be submarine, mast, trench, tank, steampunk, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -393,7 +393,7 @@ func mprscBuild(opts mprscOptions) (*scenemodel.Built, mprscReport, error) {
 		preset = mprscDefaultPreset
 	}
 	if !mprscValidPreset(preset) {
-		return nil, mprscReport{}, fmt.Errorf("gen mesh periscope: invalid preset %q", preset)
+		return nil, mprscReport{}, fmt.Errorf("gen mesh periscope: invalid style %q", preset)
 	}
 
 	scale := opts.Scale

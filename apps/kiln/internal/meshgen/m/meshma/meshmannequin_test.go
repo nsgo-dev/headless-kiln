@@ -33,7 +33,7 @@ func TestMeshMannequinAllPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "mannequin",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -149,7 +149,7 @@ func TestMeshMannequinPosesStandFinishesAndScale(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "mannequin",
-			"-preset", "fashion",
+			"-style", "fashion",
 			"-finish", finish,
 			"-stand=false",
 			"-o", outPath,
@@ -185,7 +185,7 @@ func TestMeshMannequinDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "mannequin",
-			"-preset", "horror",
+			"-style", "horror",
 			"-pose", "contrapposto",
 			"-finish", "weathered",
 			"-scale", "1.15",
@@ -217,7 +217,7 @@ func TestMeshMannequinCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "mannequin"},
 		{"gen", "mesh", "mannequin", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "mannequin", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mannequin", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "mannequin", "-pose", "tpose", "-o", outPath},
 		{"gen", "mesh", "mannequin", "-finish", "marble", "-o", outPath},
 		{"gen", "mesh", "mannequin", "-scale", "0", "-o", outPath},

@@ -170,7 +170,7 @@ func TestMeshRevolverCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "revolver",
-		"-preset", "holster",
+		"-style", "holster",
 		"-finish", "brass",
 		"-scale", "1.5",
 		"-barrel-len", "1.2",
@@ -214,7 +214,7 @@ func TestMeshRevolverCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "revolver",
-		"-preset", "tactical",
+		"-style", "tactical",
 		"-finish", "tactical",
 		"-chambers", "8",
 		"-o", outTac,
@@ -233,7 +233,7 @@ func TestMeshRevolverCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "revolver"},
 		{"gen", "mesh", "revolver", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "revolver", "-preset", "flintlock", "-o", outPath},
+		{"gen", "mesh", "revolver", "-style", "flintlock", "-o", outPath},
 		{"gen", "mesh", "revolver", "-finish", "gold", "-o", outPath},
 		{"gen", "mesh", "revolver", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "revolver", "-scale", "-1", "-o", outPath},

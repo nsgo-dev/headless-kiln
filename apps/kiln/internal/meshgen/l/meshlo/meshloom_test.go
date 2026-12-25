@@ -175,7 +175,7 @@ func TestMeshLoomCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "loom",
-		"-preset", "floor",
+		"-style", "floor",
 		"-scale", "1.25",
 		"-bench=true",
 		"-cloth-color", "emerald",
@@ -219,7 +219,7 @@ func TestMeshLoomCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "loom",
-		"-preset", "industrial",
+		"-style", "industrial",
 		"-bench=false",
 		"-cloth-color", "ochre",
 		"-finish", "iron",
@@ -241,7 +241,7 @@ func TestMeshLoomCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "loom"},
 		{"gen", "mesh", "loom", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "loom", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "loom", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "loom", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "loom", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "loom", "-cloth-color", "purple", "-o", outPath},

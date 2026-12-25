@@ -179,7 +179,7 @@ func TestMeshIncubatorCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "incubator",
-		"-preset", "hatchery",
+		"-style", "hatchery",
 		"-scale", "1.1",
 		"-lit=true",
 		"-eggs", "5",
@@ -222,7 +222,7 @@ func TestMeshIncubatorCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "incubator",
-		"-preset", "broken",
+		"-style", "broken",
 		"-lit=false",
 		"-color", "green",
 		"-o", outBroken,
@@ -241,7 +241,7 @@ func TestMeshIncubatorCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "incubator"},
 		{"gen", "mesh", "incubator", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "incubator", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "incubator", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "incubator", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "incubator", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "incubator", "-eggs", "0", "-o", outPath},

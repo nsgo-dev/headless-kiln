@@ -80,12 +80,12 @@ func mmxbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output `.glb` file path (required)")
-	fs.StringVar(&preset, "preset", mmxbDefaultPreset, "console `preset`: studio, live, broadcast, compact, lighting, or vintage")
+	fs.StringVar(&preset, "style", mmxbDefaultPreset, "console `style`: studio, live, broadcast, compact, lighting, or vintage")
 	fs.Float64Var(&scale, "scale", mmxbDefaultScale, "uniform scale `factor` (> 0)")
-	fs.IntVar(&channels, "channels", 0, "number of channel `strips` (0 uses preset default, else 8..24)")
+	fs.IntVar(&channels, "channels", 0, "number of channel `strips` (0 uses style default, else 8..24)")
 	fs.BoolVar(&lit, "lit", true, "include backlit VU meter bridge, glowing LED level ladders, and touchscreens")
 	fs.BoolVar(&stand, "stand", true, "include floor console pedestal legs or flight-case stand")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: studio, black, vintage, broadcast, or cyber (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: studio, black, vintage, broadcast, or cyber (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mmxbDefaultSeed, "deterministic PRNG `seed` for fader, knob, and LED meter variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -103,7 +103,7 @@ func mmxbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
 		if !mmxbValidPreset(presetNorm) {
-			return clikit.Usagef("-preset must be studio, live, broadcast, compact, lighting, or vintage, got %q", preset)
+			return clikit.Usagef("-style must be studio, live, broadcast, compact, lighting, or vintage, got %q", preset)
 		}
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
@@ -443,7 +443,7 @@ func mmxbBuild(opts mmxbOptions) (*scenemodel.Built, mmxbReport, error) {
 	case "vintage":
 		mmxbBuildVintage(opts, rng, b)
 	default:
-		return nil, mmxbReport{}, fmt.Errorf("gen mesh mixingboard: unknown preset %q", opts.preset)
+		return nil, mmxbReport{}, fmt.Errorf("gen mesh mixingboard: unknown style %q", opts.preset)
 	}
 
 	// Ground strictly at y = 0 and apply uniform scale.

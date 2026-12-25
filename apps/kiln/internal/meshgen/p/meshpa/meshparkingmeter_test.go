@@ -209,7 +209,7 @@ func TestMeshParkingMeterCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "parkingmeter",
-		"-preset", "kiosk",
+		"-style", "kiosk",
 		"-scale", "1.0",
 		"-expired=false",
 		"-solar=true",
@@ -252,7 +252,7 @@ func TestMeshParkingMeterCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "parkingmeter",
-		"-preset", "barrier",
+		"-style", "barrier",
 		"-color", "yellow",
 		"-o", outBarrier,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -272,7 +272,7 @@ func TestMeshParkingMeterCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "parkingmeter"},
 		{"gen", "mesh", "parkingmeter", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "parkingmeter", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "parkingmeter", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "parkingmeter", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "parkingmeter", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "parkingmeter", "-color", "neon", "-o", outPath},

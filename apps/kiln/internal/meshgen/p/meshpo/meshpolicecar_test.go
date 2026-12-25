@@ -20,7 +20,7 @@ func TestMeshPolicecarCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "policecar",
-		"-preset", "cruiser",
+		"-style", "cruiser",
 		"-length", "5.20",
 		"-width", "1.98",
 		"-height", "1.60",
@@ -72,7 +72,7 @@ func TestMeshPolicecarCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "policecar",
-		"-preset", "spinner",
+		"-style", "spinner",
 		"-push-bar=false",
 		"-antennas", "1",
 		"-o", outSpinner,
@@ -91,7 +91,7 @@ func TestMeshPolicecarCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "policecar"},
 		{"gen", "mesh", "policecar", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "policecar", "-preset", "tank", "-o", outPath},
+		{"gen", "mesh", "policecar", "-style", "tank", "-o", outPath},
 		{"gen", "mesh", "policecar", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "policecar", "-width", "-0.5", "-o", outPath},
 		{"gen", "mesh", "policecar", "-height", "-2", "-o", outPath},

@@ -33,7 +33,7 @@ func TestMeshLawnmowerAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "lawnmower",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
@@ -196,7 +196,7 @@ func TestMeshLawnmowerFlagsAndDeterminism(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "lawnmower",
-		"-preset", "electric",
+		"-style", "electric",
 		"-color", "blue",
 		"-bag=false",
 		"-scale", "1.25",
@@ -219,7 +219,7 @@ func TestMeshLawnmowerCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "lawnmower"},
 		{"gen", "mesh", "lawnmower", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "lawnmower", "-preset", "hover", "-o", outPath},
+		{"gen", "mesh", "lawnmower", "-style", "hover", "-o", outPath},
 		{"gen", "mesh", "lawnmower", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "lawnmower", "-scale", "-2", "-o", outPath},
 		{"gen", "mesh", "lawnmower", "-scale", "101", "-o", outPath},

@@ -125,7 +125,7 @@ func TestMeshIVStandCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "ivstand",
-		"-preset", "hospital",
+		"-style", "hospital",
 		"-scale", "1.2",
 		"-bags", "3",
 		"-pumps", "2",
@@ -170,7 +170,7 @@ func TestMeshIVStandCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "ivstand",
-		"-preset", "icu",
+		"-style", "icu",
 		"-o", outICU,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh ivstand icu exit %d, stderr=%s", code, stderr.String())
@@ -188,7 +188,7 @@ func TestMeshIVStandCLIOperations(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "ivstand",
-			"-preset", "scifi",
+			"-style", "scifi",
 			"-finish", fin,
 			"-lit=false",
 			"-pumps", "0",
@@ -210,7 +210,7 @@ func TestMeshIVStandCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "ivstand"},
 		{"gen", "mesh", "ivstand", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "ivstand", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "ivstand", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "ivstand", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "ivstand", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "ivstand", "-scale", "25", "-o", outPath},

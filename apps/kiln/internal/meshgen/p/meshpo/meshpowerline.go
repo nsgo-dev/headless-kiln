@@ -79,12 +79,12 @@ func mpwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpwlDefaultPreset, "powerline `preset`: pylon, woodpole, urban, hframe, span, or damaged")
+	fs.StringVar(&preset, "style", mpwlDefaultPreset, "powerline `style`: pylon, woodpole, urban, hframe, span, or damaged")
 	fs.Float64Var(&scale, "scale", mpwlDefaultScale, "uniform scale `multiplier` (> 0)")
-	fs.Float64Var(&towerHeight, "tower-height", mpwlDefaultTowerHeight, "tower or pole `height` in meters (0 uses preset default)")
+	fs.Float64Var(&towerHeight, "tower-height", mpwlDefaultTowerHeight, "tower or pole `height` in meters (0 uses style default)")
 	fs.BoolVar(&wires, "wires", mpwlDefaultWires, "include sagging catenary conductor cables")
 	fs.BoolVar(&transformer, "transformer", mpwlDefaultTransformer, "include pole-mounted transformer drum or control box")
-	fs.StringVar(&finish, "finish", "", "structure material `finish`: galvanized, wood, concrete, or rusted (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "structure material `finish`: galvanized, wood, concrete, or rusted (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mpwlDefaultSeed, "deterministic PRNG `seed` for subtle hardware and cable variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -102,7 +102,7 @@ func mpwlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if _, ok := mpwlPresetSpecFor(preset); !ok {
-			return clikit.Usagef("-preset must be pylon, woodpole, urban, hframe, span, or damaged, got %q", preset)
+			return clikit.Usagef("-style must be pylon, woodpole, urban, hframe, span, or damaged, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1239,7 +1239,7 @@ func mpwlCleanVec3(v [3]float64) [3]float64 {
 func mpwlBuildScene(opts mpwlOptions) (*scenemodel.Built, mpwlReport, error) {
 	spec, ok := mpwlPresetSpecFor(opts.Preset)
 	if !ok {
-		return nil, mpwlReport{}, fmt.Errorf("gen mesh powerline: unknown preset %q", opts.Preset)
+		return nil, mpwlReport{}, fmt.Errorf("gen mesh powerline: unknown style %q", opts.Preset)
 	}
 	h := opts.TowerHeight
 	if h <= 0 {
@@ -1282,7 +1282,7 @@ func mpwlBuildScene(opts mpwlOptions) (*scenemodel.Built, mpwlReport, error) {
 		}
 	}
 	if math.IsInf(minY, 1) {
-		return nil, mpwlReport{}, fmt.Errorf("gen mesh powerline: generated empty geometry for preset %q", opts.Preset)
+		return nil, mpwlReport{}, fmt.Errorf("gen mesh powerline: generated empty geometry for style %q", opts.Preset)
 	}
 
 	for _, sm := range geom.allSubmeshes() {

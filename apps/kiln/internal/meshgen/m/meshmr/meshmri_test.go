@@ -190,7 +190,7 @@ func TestMeshMRICLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "mri",
-		"-preset", "mri",
+		"-style", "mri",
 		"-scale", "1.1",
 		"-table-pos", "0.5",
 		"-lit=true",
@@ -234,7 +234,7 @@ func TestMeshMRICLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "mri",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh mri scifi exit %d, stderr=%s", code, stderr.String())
@@ -251,7 +251,7 @@ func TestMeshMRICLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "mri"},
 		{"gen", "mesh", "mri", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "mri", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mri", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "mri", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "mri", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "mri", "-table-pos", "-0.1", "-o", outPath},

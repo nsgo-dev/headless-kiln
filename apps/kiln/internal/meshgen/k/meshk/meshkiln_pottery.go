@@ -79,7 +79,7 @@ func mpklnValidStyle(s string) bool {
 	}
 }
 
-// mpklnPresets maps the -preset values of gen mesh kiln that build the beehive brick bottle kiln, anagama wood-fired tunnel kiln and electric studio kiln kiln gen mesh potterykiln made, before it was merged into kiln, to that builder's own style names.
+// mpklnPresets maps the -style values of gen mesh kiln that build the beehive brick bottle kiln, anagama wood-fired tunnel kiln and electric studio kiln kiln gen mesh potterykiln made, before it was merged into kiln, to that builder's own style names.
 var mpklnPresets = map[string]string{"brick-beehive": mpklnStyleBeehive, "tunnel-anagama": mpklnStyleAnagama, "electric": mpklnStyleElectric}
 
 // mpklnOnly are the flags that only those presets read.
@@ -94,10 +94,10 @@ type mpklnFlags struct {
 }
 
 func (f *mpklnFlags) define(fs *flag.FlagSet) {
-	fs.Float64Var(&f.width, "width", 0, "with -preset brick-beehive, tunnel-anagama or electric, overall kiln `width` in meters (0 uses style default; 0.2..30.0)")
-	fs.Float64Var(&f.depth, "depth", 0, "with -preset brick-beehive, tunnel-anagama or electric, overall kiln `depth` in meters (0 uses style default; 0.2..30.0)")
-	fs.Float64Var(&f.height, "height", 0, "with -preset brick-beehive, tunnel-anagama or electric, overall kiln `height` in meters (0 uses style default; 0.2..30.0)")
-	clikit.OpenSwitchVar(fs, &f.open, "open", false, "with -preset brick-beehive, tunnel-anagama or electric, open `fraction`, 0 or 1: open kiln door or lid to reveal interior shelves and ceramic vessels")
+	fs.Float64Var(&f.width, "width", 0, "with -style brick-beehive, tunnel-anagama or electric, overall kiln `width` in meters (0 uses style default; 0.2..30.0)")
+	fs.Float64Var(&f.depth, "depth", 0, "with -style brick-beehive, tunnel-anagama or electric, overall kiln `depth` in meters (0 uses style default; 0.2..30.0)")
+	fs.Float64Var(&f.height, "height", 0, "with -style brick-beehive, tunnel-anagama or electric, overall kiln `height` in meters (0 uses style default; 0.2..30.0)")
+	clikit.OpenSwitchVar(fs, &f.open, "open", false, "with -style brick-beehive, tunnel-anagama or electric, open `fraction`, 0 or 1: open kiln door or lid to reveal interior shelves and ceramic vessels")
 }
 
 // mpklnArgs are the kiln flags those presets read besides their own.
@@ -110,11 +110,11 @@ type mpklnArgs struct {
 	flags  mpklnFlags
 }
 
-// mpklnRun builds -preset brick-beehive, tunnel-anagama or electric with that builder's own defaults for the flags left unset: the style's own size, a closed door, -lit false and -seed 1.
+// mpklnRun builds -style brick-beehive, tunnel-anagama or electric with that builder's own defaults for the flags left unset: the style's own size, a closed door, -lit false and -seed 1.
 func mpklnRun(a *clikit.IO, set map[string]bool, v mpklnArgs) error {
 	for _, name := range []string{"scale", "pots", "chimney", "finish"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	style := mpklnPresets[v.preset]

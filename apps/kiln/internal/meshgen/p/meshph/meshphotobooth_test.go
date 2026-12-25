@@ -71,7 +71,7 @@ func TestMeshPhotoBoothPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "photobooth",
-				"-preset", preset,
+				"-style", preset,
 				"-o", outPath,
 				"-json",
 			}, nil, &stdout, &stderr); code != ExitOK {
@@ -99,7 +99,7 @@ func TestMeshPhotoBoothFlagsAndDeterminism(t *testing.T) {
 	// Determinism: identical args produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"gen", "mesh", "photobooth", "-preset", "purikura", "-scale", "1.25", "-curtain", "0.65", "-lit=true", "-color", "pink", "-seed", "99"}
+	argsBase := []string{"gen", "mesh", "photobooth", "-style", "purikura", "-scale", "1.25", "-curtain", "0.65", "-lit=true", "-color", "pink", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(append(append([]string{}, argsBase...), "-o", out), nil, &stdout, &stderr); code != ExitOK {
@@ -190,7 +190,7 @@ func TestMeshPhotoBoothCLIOperationsAndErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "photobooth",
-		"-preset", "classic",
+		"-style", "classic",
 		"-scale", "1.1",
 		"-curtain", "0.4",
 		"-lit=false",
@@ -218,7 +218,7 @@ func TestMeshPhotoBoothCLIOperationsAndErrors(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "photobooth",
-		"-preset", "cyber",
+		"-style", "cyber",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh photobooth plain exit %d: stderr=%s", code, stderr.String())
@@ -232,7 +232,7 @@ func TestMeshPhotoBoothCLIOperationsAndErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "photobooth"},
 		{"gen", "mesh", "photobooth", "extra.glb", "-o", outErr},
-		{"gen", "mesh", "photobooth", "-preset", "unknown", "-o", outErr},
+		{"gen", "mesh", "photobooth", "-style", "unknown", "-o", outErr},
 		{"gen", "mesh", "photobooth", "-scale", "0", "-o", outErr},
 		{"gen", "mesh", "photobooth", "-scale", "100", "-o", outErr},
 		{"gen", "mesh", "photobooth", "-curtain", "-0.1", "-o", outErr},

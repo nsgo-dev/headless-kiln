@@ -76,7 +76,7 @@ func mlftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mlftDefaultPreset, "lift `preset`: scissor, carlift, freight, palletjack, enginehoist, or scifi; kiln gen mesh palletjack is the full version of palletjack")
+	fs.StringVar(&preset, "style", mlftDefaultPreset, "lift `style`: scissor, carlift, freight, palletjack, enginehoist, or scifi; kiln gen mesh palletjack is the full version of palletjack")
 	fs.Float64Var(&scale, "scale", mlftDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&elevation, "lift", mlftDefaultElevation, "normalized lift `extension` height (0.0..1.0)")
 	fs.BoolVar(&rails, "rails", mlftDefaultRails, "include safety guardrails and protective barriers")
@@ -97,7 +97,7 @@ func mlftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "scissor", "carlift", "freight", "palletjack", "enginehoist", "scifi":
 		default:
-			return clikit.Usagef("-preset must be scissor, carlift, freight, palletjack, enginehoist, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be scissor, carlift, freight, palletjack, enginehoist, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1298,7 +1298,7 @@ func mlftBuild(opts mlftOptions) (*scenemodel.Built, mlftReport, error) {
 	case "scifi":
 		mlftBuildSciFi(ms, opts, rng)
 	default:
-		return nil, mlftReport{}, fmt.Errorf("gen mesh lift: unknown preset %q", opts.Preset)
+		return nil, mlftReport{}, fmt.Errorf("gen mesh lift: unknown style %q", opts.Preset)
 	}
 
 	subs := []*mlftSubmesh{ms.frame, ms.chrome, ms.deck, ms.rubber, ms.hazard, ms.console, ms.accent}

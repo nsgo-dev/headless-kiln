@@ -42,7 +42,7 @@ func mlthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "lighthouse `preset`: coastal, stone, harbor, pharos, or scifi; kiln dock -type lighthouse makes a lighthouse on a waterline foundation, and kiln lighthouse makes coastal lighthouse kit props")
+	fs.StringVar(&preset, "style", defaults.Preset, "lighthouse `style`: coastal, stone, harbor, pharos, or scifi; kiln dock -type lighthouse makes a lighthouse on a waterline foundation, and kiln lighthouse makes coastal lighthouse kit props")
 	fs.Float64Var(&height, "height", defaults.Height, "overall lighthouse `height` in meters (> 0)")
 	fs.Float64Var(&baseRadius, "base-radius", defaults.BaseRadius, "tower base `radius` in meters (> 0)")
 	fs.Float64Var(&topRadius, "top-radius", defaults.TopRadius, "tower top `radius` in meters (> 0)")
@@ -70,7 +70,7 @@ func mlthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "coastal", "stone", "harbor", "pharos", "scifi":
 		default:
-			return clikit.Usagef("-preset must be coastal, stone, harbor, pharos, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be coastal, stone, harbor, pharos, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {

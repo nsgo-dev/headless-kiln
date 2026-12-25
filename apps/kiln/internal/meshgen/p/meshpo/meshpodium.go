@@ -81,12 +81,12 @@ func mpdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpdmDefaultPreset, "podium `preset`: olympic, motorsport, lectern, esports, award, or marble")
+	fs.StringVar(&preset, "style", mpdmDefaultPreset, "podium `style`: olympic, motorsport, lectern, esports, award, or marble")
 	fs.Float64Var(&scale, "scale", mpdmDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.BoolVar(&trophy, "trophy", true, "include championship trophy cup (preset default applies if omitted)")
-	fs.BoolVar(&backdrop, "backdrop", false, "include sponsor or ceremony backdrop wall (preset default applies if omitted)")
+	fs.BoolVar(&trophy, "trophy", true, "include championship trophy cup (style default applies if omitted)")
+	fs.BoolVar(&backdrop, "backdrop", false, "include sponsor or ceremony backdrop wall (style default applies if omitted)")
 	fs.IntVar(&mics, "mics", 0, "number of gooseneck microphones (0..3; lectern defaults to 2 if omitted)")
-	fs.StringVar(&finish, "finish", "", "material `finish`: classic, racing, wood, esports, or marble (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "material `finish`: classic, racing, wood, esports, or marble (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mpdmDefaultSeed, "deterministic PRNG `seed` for procedural detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -103,7 +103,7 @@ func mpdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "olympic", "motorsport", "lectern", "esports", "award", "marble":
 		default:
-			return clikit.Usagef("-preset must be olympic, motorsport, lectern, esports, award, or marble, got %q", preset)
+			return clikit.Usagef("-style must be olympic, motorsport, lectern, esports, award, or marble, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1359,7 +1359,7 @@ func mpdmBuildScene(opts mpdmOptions) (*scenemodel.Built, mpdmReport, error) {
 	case "marble":
 		mpdmBuildMarble(mats, opts, rng)
 	default:
-		return nil, mpdmReport{}, fmt.Errorf("gen mesh podium: unknown preset %q", opts.preset)
+		return nil, mpdmReport{}, fmt.Errorf("gen mesh podium: unknown style %q", opts.preset)
 	}
 
 	pal := mpdmPaletteForFinish(opts.finish, opts.preset)

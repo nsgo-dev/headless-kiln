@@ -78,11 +78,11 @@ func mhydPressDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mhydDefaultPreset, "press `preset`: hydraulic, shop, printing, wine, stamping, or scifi; kiln gen mesh printingpress is the full version of printing")
+	fs.StringVar(&preset, "style", mhydDefaultPreset, "press `style`: hydraulic, shop, printing, wine, stamping, or scifi; kiln gen mesh printingpress is the full version of printing")
 	fs.Float64Var(&scale, "scale", mhydDefaultScale, "uniform `scale` factor (> 0)")
 	fs.Float64Var(&stroke, "stroke", mhydDefaultStroke, "ram extension `fraction` (0..1)")
 	fs.BoolVar(&workpiece, "workpiece", mhydDefaultWorkpiece, "include workpiece under the ram (billet, bearing, parchment, grapes, blank, or ingot)")
-	fs.StringVar(&color, "color", "", "frame finish `color`: red, gray, yellow, wood, or scifi (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "frame finish `color`: red, gray, yellow, wood, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mhydDefaultSeed, "deterministic PRNG `seed` for mechanical and material detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,7 +99,7 @@ func mhydPressDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "hydraulic", "shop", "printing", "wine", "stamping", "scifi":
 		default:
-			return clikit.Usagef("-preset must be hydraulic, shop, printing, wine, stamping, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be hydraulic, shop, printing, wine, stamping, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1271,7 +1271,7 @@ func mhydBuild(opts mhydOptions) (*scenemodel.Built, mhydReport, error) {
 	switch preset {
 	case "hydraulic", "shop", "printing", "wine", "stamping", "scifi":
 	default:
-		return nil, mhydReport{}, fmt.Errorf("gen mesh press: invalid preset %q", opts.Preset)
+		return nil, mhydReport{}, fmt.Errorf("gen mesh press: invalid style %q", opts.Preset)
 	}
 
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {

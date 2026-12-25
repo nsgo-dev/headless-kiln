@@ -43,7 +43,7 @@ func mrrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "coaster `preset`: loop, wooden, corkscrew, minetrain, or cyberpunk")
+	fs.StringVar(&preset, "style", defaults.Preset, "coaster `style`: loop, wooden, corkscrew, minetrain, or cyberpunk")
 	fs.Float64Var(&length, "length", defaults.Length, "overall track span `length` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "track crest or loop elevation `height` in meters (> 0)")
 	fs.Float64Var(&loopRadius, "loop-radius", defaults.LoopRadius, "vertical loop or corkscrew helix `radius` in meters (> 0)")
@@ -52,11 +52,11 @@ func mrrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&supports, "supports", defaults.Supports, "number of support bents or columns `count` (2..32)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "track spline subdivision `segments` (24..256)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for structural variation")
-	fs.StringVar(&railColor, "rail-color", "", "running rails and spine `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&supportColor, "support-color", "", "support columns or wooden trestle `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&carColor, "car-color", "", "coaster train car `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&footerColor, "footer-color", "", "concrete footer or rock pier `#RRGGBB` color (empty uses preset default)")
-	fs.StringVar(&lightColor, "light-color", "", "emissive headlight or neon LED `#RRGGBB` color (empty uses preset default)")
+	fs.StringVar(&railColor, "rail-color", "", "running rails and spine `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&supportColor, "support-color", "", "support columns or wooden trestle `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&carColor, "car-color", "", "coaster train car `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&footerColor, "footer-color", "", "concrete footer or rock pier `#RRGGBB` color (empty uses style default)")
+	fs.StringVar(&lightColor, "light-color", "", "emissive headlight or neon LED `#RRGGBB` color (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mrrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "loop", "wooden", "corkscrew", "minetrain", "cyberpunk":
 		default:
-			return clikit.Usagef("-preset must be loop, wooden, corkscrew, minetrain, or cyberpunk, got %q", preset)
+			return clikit.Usagef("-style must be loop, wooden, corkscrew, minetrain, or cyberpunk, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

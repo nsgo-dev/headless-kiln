@@ -19,7 +19,7 @@ func TestMeshMicroscopeCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "microscope",
-		"-preset", "lab",
+		"-style", "lab",
 		"-height", "0.40",
 		"-scale", "1.25",
 		"-objectives", "4",
@@ -69,7 +69,7 @@ func TestMeshMicroscopeCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "microscope",
-		"-preset", "scifi",
+		"-style", "scifi",
 		"-slide=false",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -87,7 +87,7 @@ func TestMeshMicroscopeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "microscope"},
 		{"gen", "mesh", "microscope", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "microscope", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "microscope", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "microscope", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "microscope", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "microscope", "-height", "-0.5", "-o", outPath},

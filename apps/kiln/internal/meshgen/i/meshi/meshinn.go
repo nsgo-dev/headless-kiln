@@ -44,7 +44,7 @@ func minnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "inn `preset`: coaching, ryokan, chalet, caravanserai, or motel")
+	fs.StringVar(&preset, "style", defaults.Preset, "inn `style`: coaching, ryokan, chalet, caravanserai, or motel")
 	fs.Float64Var(&length, "length", defaults.Length, "overall building footprint `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall building footprint `width` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall building `height` along Y in meters (> 0)")
@@ -54,11 +54,11 @@ func minnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&sign, "sign", defaults.Sign, "include hanging inn lantern sign, paper lanterns, portal braziers, or neon motel pylon")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for arches, columns, and lanterns (6..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for lit room patterns and subtle variation")
-	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall masonry/plaster/stucco `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "timber/balcony/trim `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "roof tile/slate/shingle `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "window glazing `color` in #RRGGBB hex (defaults to preset palette)")
-	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive window/lantern/neon `color` in #RRGGBB hex (defaults to preset palette)")
+	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "wall masonry/plaster/stucco `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "timber/balcony/trim `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "roof tile/slate/shingle `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "window glazing `color` in #RRGGBB hex (defaults to style palette)")
+	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive window/lantern/neon `color` in #RRGGBB hex (defaults to style palette)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -74,7 +74,7 @@ func minnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "coaching", "ryokan", "chalet", "caravanserai", "motel":
 		default:
-			return clikit.Usagef("-preset must be coaching, ryokan, chalet, caravanserai, or motel, got %q", preset)
+			return clikit.Usagef("-style must be coaching, ryokan, chalet, caravanserai, or motel, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

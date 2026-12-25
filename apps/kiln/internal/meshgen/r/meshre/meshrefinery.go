@@ -43,7 +43,7 @@ func mrfnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "refinery `preset`: petrochem, offshore, scifi, smelter, or rusted")
+	fs.StringVar(&preset, "style", defaults.Preset, "refinery `style`: petrochem, offshore, scifi, smelter, or rusted")
 	fs.Float64Var(&length, "length", defaults.Length, "overall X footprint `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall Z footprint `width` in meters (> 0)")
 	fs.Float64Var(&towerHeight, "tower-height", defaults.TowerHeight, "tallest tower or flare stack `height` in meters (> 0)")
@@ -52,11 +52,11 @@ func mrfnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&pipeCount, "pipe-count", defaults.PipeCount, "number of parallel manifold `pipes` (1..12)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial curve `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for layout and detail variation")
-	fs.StringVar(&steelColor, "steel-color", "", "structural steel `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&tankColor, "tank-color", "", "storage tank `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&pipeColor, "pipe-color", "", "manifold piping `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", "", "safety rail and accent `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&flameColor, "flame-color", "", "emissive flare, plasma, or beacon `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&steelColor, "steel-color", "", "structural steel `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&tankColor, "tank-color", "", "storage tank `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&pipeColor, "pipe-color", "", "manifold piping `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", "", "safety rail and accent `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&flameColor, "flame-color", "", "emissive flare, plasma, or beacon `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -72,7 +72,7 @@ func mrfnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "petrochem", "offshore", "scifi", "smelter", "rusted":
 		default:
-			return clikit.Usagef("-preset must be petrochem, offshore, scifi, smelter, or rusted, got %q", preset)
+			return clikit.Usagef("-style must be petrochem, offshore, scifi, smelter, or rusted, got %q", preset)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

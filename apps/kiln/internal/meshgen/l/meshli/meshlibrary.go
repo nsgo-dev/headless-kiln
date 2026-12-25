@@ -44,20 +44,20 @@ func mlibDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "library `preset`: classical, gothic, arcane, modern, or readingroom")
-	fs.Float64Var(&length, "length", defaults.Length, "overall X-axis `length` in meters (> 0; defaults to preset size when unset)")
-	fs.Float64Var(&width, "width", defaults.Width, "overall Z-axis `width` in meters (> 0; defaults to preset size when unset)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall main wall `height` in meters (> 0; defaults to preset size when unset)")
+	fs.StringVar(&preset, "style", defaults.Preset, "library `style`: classical, gothic, arcane, modern, or readingroom")
+	fs.Float64Var(&length, "length", defaults.Length, "overall X-axis `length` in meters (> 0; defaults to style size when unset)")
+	fs.Float64Var(&width, "width", defaults.Width, "overall Z-axis `width` in meters (> 0; defaults to style size when unset)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall main wall `height` in meters (> 0; defaults to style size when unset)")
 	fs.IntVar(&columns, "columns", defaults.Columns, "portico/colonnade/buttress/gallery `columns` count (2..16)")
 	fs.IntVar(&steps, "steps", defaults.Steps, "entry staircase or terrace `steps` count (1..20)")
 	fs.IntVar(&shelves, "shelves", defaults.Shelves, "bookshelf tiers or timber louver density `shelves` (2..12)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for domes, columns, arches, and lamps (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for architectural and book-row variation")
-	fs.StringVar(&stoneColor, "stone-color", "", "limestone/concrete/masonry base `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&roofColor, "roof-color", "", "copper/slate roof and dome base `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&woodColor, "wood-color", "", "oak/mahogany/timber base `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", "", "window/curtain-glass/skylight `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", "", "lamp/rune/banker-shade emissive accent `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&stoneColor, "stone-color", "", "limestone/concrete/masonry base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&roofColor, "roof-color", "", "copper/slate roof and dome base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&woodColor, "wood-color", "", "oak/mahogany/timber base `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", "", "window/curtain-glass/skylight `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", "", "lamp/rune/banker-shade emissive accent `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mlibDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "classical", "gothic", "arcane", "modern", "readingroom":
 		default:
-			return clikit.Usagef("-preset must be classical, gothic, arcane, modern, or readingroom, got %q", preset)
+			return clikit.Usagef("-style must be classical, gothic, arcane, modern, or readingroom, got %q", preset)
 		}
 
 		lengthSet, widthSet, heightSet := false, false, false

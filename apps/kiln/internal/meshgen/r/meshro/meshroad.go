@@ -42,14 +42,14 @@ func mrodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&pointsRaw, "points", "", "semicolon-separated `x,y,z` control points (overrides -preset)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "built-in path `preset`: straight, s-curve, turn90, loop, or bridge")
+	fs.StringVar(&pointsRaw, "points", "", "semicolon-separated `x,y,z` control points (overrides -style)")
+	fs.StringVar(&preset, "style", defaults.Preset, "built-in path `style`: straight, s-curve, turn90, loop, or bridge")
 	fs.Float64Var(&width, "width", defaults.Width, "roadbed lane `width` in meters (> 0)")
 	fs.Float64Var(&thickness, "thickness", defaults.Thickness, "road slab `thickness` below top surface in meters (> 0)")
 	fs.BoolVar(&curbs, "curbs", defaults.Curbs, "add raised left and right sidewalk curbs in a separate curb material")
 	fs.Float64Var(&camber, "camber", defaults.Camber, "center road crown `camber` height in meters (0..0.5)")
 	fs.IntVar(&steps, "steps", defaults.StepsPerSegment, "spline subdivision `steps` per control segment (1..64)")
-	fs.BoolVar(&closed, "closed", defaults.Closed, "close spline into a loop (loop preset defaults to true)")
+	fs.BoolVar(&closed, "closed", defaults.Closed, "close spline into a loop (loop style defaults to true)")
 	fs.Float64Var(&uvTileV, "uv-tile-v", defaults.UVTileV, "UV V `repeats` per meter along arc length (> 0)")
 	fs.StringVar(&color, "surface-color", defaults.Color, "road surface base `color` in #RRGGBB hex")
 	fs.StringVar(&curbColor, "curb-color", defaults.CurbColor, "curb base `color` in #RRGGBB hex")
@@ -83,7 +83,7 @@ func mrodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			switch preset {
 			case "straight", "s-curve", "turn90", "loop", "bridge":
 			default:
-				return clikit.Usagef("-preset must be straight, s-curve, turn90, loop, or bridge, got %q", preset)
+				return clikit.Usagef("-style must be straight, s-curve, turn90, loop, or bridge, got %q", preset)
 			}
 		}
 

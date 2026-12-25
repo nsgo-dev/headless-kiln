@@ -176,7 +176,7 @@ func TestMeshRifleCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "rifle",
-		"-preset", "sniper",
+		"-style", "sniper",
 		"-finish", "arctic",
 		"-scale", "1.5",
 		"-scope=true",
@@ -218,7 +218,7 @@ func TestMeshRifleCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "rifle",
-		"-preset", "rack",
+		"-style", "rack",
 		"-finish", "wood",
 		"-o", outRack,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -237,7 +237,7 @@ func TestMeshRifleCLIOperations(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "rifle",
-			"-preset", "scifi",
+			"-style", "scifi",
 			"-finish", fin,
 			"-o", outFin,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -256,7 +256,7 @@ func TestMeshRifleCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing -o", []string{"gen", "mesh", "rifle"}},
 		{"extra positional arg", []string{"gen", "mesh", "rifle", "-o", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "rifle", "-preset", "shotgun", "-o", out}},
+		{"bad preset", []string{"gen", "mesh", "rifle", "-style", "shotgun", "-o", out}},
 		{"bad finish", []string{"gen", "mesh", "rifle", "-finish", "neon", "-o", out}},
 		{"zero scale", []string{"gen", "mesh", "rifle", "-scale", "0", "-o", out}},
 		{"negative scale", []string{"gen", "mesh", "rifle", "-scale", "-1", "-o", out}},

@@ -19,7 +19,7 @@ func TestMeshPierCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "pier",
-		"-preset", "fishing",
+		"-style", "fishing",
 		"-length", "14.0",
 		"-width", "3.8",
 		"-deck-height", "1.5",
@@ -67,7 +67,7 @@ func TestMeshPierCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "pier",
-		"-preset", "stone",
+		"-style", "stone",
 		"-length", "16",
 		"-width", "4.5",
 		"-o", outStone,
@@ -86,7 +86,7 @@ func TestMeshPierCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "pier"},
 		{"gen", "mesh", "pier", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "pier", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pier", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "pier", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "pier", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "pier", "-deck-height", "0", "-o", outPath},

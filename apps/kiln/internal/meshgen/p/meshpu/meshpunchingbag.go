@@ -85,9 +85,9 @@ func mpbgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpbgDefaultPreset, "training prop `preset`: heavy, speedbag, freestanding, doubleend, rack, or wooden")
+	fs.StringVar(&preset, "style", mpbgDefaultPreset, "training prop `style`: heavy, speedbag, freestanding, doubleend, rack, or wooden")
 	fs.Float64Var(&scale, "scale", mpbgDefaultScale, "uniform scale `factor` in [0.05, 20]")
-	fs.IntVar(&bags, "bags", mpbgDefaultBags, "number of hanging heavy bags for rack preset (1..4)")
+	fs.IntVar(&bags, "bags", mpbgDefaultBags, "number of hanging heavy bags for rack style (1..4)")
 	fs.BoolVar(&gloves, "gloves", mpbgDefaultGloves, "include a pair of hanging or resting boxing gloves")
 	fs.BoolVar(&chains, "chains", mpbgDefaultChains, "include steel suspension chains and swivel links")
 	fs.StringVar(&color, "color", mpbgDefaultColor, "leather and finish `color`: black, red, leather, or vintage")
@@ -107,7 +107,7 @@ func mpbgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "heavy", "speedbag", "freestanding", "doubleend", "rack", "wooden":
 		default:
-			return clikit.Usagef("-preset must be heavy, speedbag, freestanding, doubleend, rack, or wooden, got %q", preset)
+			return clikit.Usagef("-style must be heavy, speedbag, freestanding, doubleend, rack, or wooden, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mpbgMinScale || scale > mpbgMaxScale {
@@ -1194,7 +1194,7 @@ func mpbgBuildScene(opts mpbgOptions) (*scenemodel.Built, mpbgReport, error) {
 	case "wooden":
 		mpbgBuildWooden(ms, opts, rng)
 	default:
-		return nil, mpbgReport{}, fmt.Errorf("gen mesh punchingbag: unsupported preset %q", opts.Preset)
+		return nil, mpbgReport{}, fmt.Errorf("gen mesh punchingbag: unsupported style %q", opts.Preset)
 	}
 
 	ms.scaleAndGround(opts.Scale)

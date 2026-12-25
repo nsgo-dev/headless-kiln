@@ -218,7 +218,7 @@ func TestMeshMonolithCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "monolith",
-		"-preset", "precursor",
+		"-style", "precursor",
 		"-height", "8.0",
 		"-scale", "1.25",
 		"-floating",
@@ -262,7 +262,7 @@ func TestMeshMonolithCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "monolith",
-		"-preset", "stonehenge",
+		"-style", "stonehenge",
 		"-height", "5.5",
 		"-lit=false",
 		"-color", "granite",
@@ -282,7 +282,7 @@ func TestMeshMonolithCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "monolith"},
 		{"gen", "mesh", "monolith", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "monolith", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "monolith", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "monolith", "-color", "marble", "-o", outPath},
 		{"gen", "mesh", "monolith", "-height", "0", "-o", outPath},
 		{"gen", "mesh", "monolith", "-height", "-3", "-o", outPath},

@@ -31,7 +31,7 @@ func TestMeshATVAllStyles(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "quadbike",
-				"-preset", tc.preset,
+				"-style", tc.preset,
 				"-lit=true",
 				"-seed", "7",
 				"-json",
@@ -216,7 +216,7 @@ func TestMeshATVSteerLitAndDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "quadbike",
-		"-preset", "ranch",
+		"-style", "ranch",
 		"-steer-angle", "-12.5",
 		"-lit=false",
 		"-o", out,
@@ -265,16 +265,16 @@ func TestMeshATVCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "quadbike", "-preset", "ranch"},
-		{"gen", "mesh", "quadbike", "-preset", "ranch", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "quadbike", "-preset", "unknown", "-o", outPath},
-		{"gen", "mesh", "quadbike", "-preset", "ranch", "-width", "-1", "-o", outPath},
-		{"gen", "mesh", "quadbike", "-preset", "motocross", "-length", "-0.5", "-o", outPath},
-		{"gen", "mesh", "quadbike", "-preset", "tactical", "-height", "-2", "-o", outPath},
-		{"gen", "mesh", "quadbike", "-preset", "ranch", "-steer-angle", "-31", "-o", outPath},
-		{"gen", "mesh", "quadbike", "-preset", "ranch", "-steer-angle", "30.5", "-o", outPath},
-		{"gen", "mesh", "quadbike", "-preset", "ranch", "-racks", "-o", outPath},
-		{"gen", "mesh", "quadbike", "-preset", "utility", "-lit", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-style", "ranch"},
+		{"gen", "mesh", "quadbike", "-style", "ranch", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-style", "ranch", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-style", "motocross", "-length", "-0.5", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-style", "tactical", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-style", "ranch", "-steer-angle", "-31", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-style", "ranch", "-steer-angle", "30.5", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-style", "ranch", "-racks", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-style", "utility", "-lit", "-o", outPath},
 	}
 
 	for _, args := range cases {

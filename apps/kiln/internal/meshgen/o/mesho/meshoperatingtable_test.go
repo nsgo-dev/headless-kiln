@@ -146,7 +146,7 @@ func TestMeshOperatingTableDeterminismAndCLI(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		args := []string{
 			"gen", "mesh", "operatingtable",
-			"-preset", "modern",
+			"-style", "modern",
 			"-finish", "steel",
 			"-scale", "1.1",
 			"-lamp=true",
@@ -202,7 +202,7 @@ func TestMeshOperatingTableDeterminismAndCLI(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "operatingtable",
-		"-preset", "abandoned",
+		"-style", "abandoned",
 		"-lit=false",
 		"-o", outAb,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -220,7 +220,7 @@ func TestMeshOperatingTableCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "operatingtable"},
 		{"gen", "mesh", "operatingtable", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "operatingtable", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "operatingtable", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "operatingtable", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "operatingtable", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "operatingtable", "-finish", "gold", "-o", outPath},

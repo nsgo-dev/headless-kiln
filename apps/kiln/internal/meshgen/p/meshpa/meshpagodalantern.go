@@ -91,12 +91,12 @@ func mpglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpglDefaultPreset, "lantern `preset`: kasuga, yukimi, oribe, bronze, pagoda, or mossy")
+	fs.StringVar(&preset, "style", mpglDefaultPreset, "lantern `style`: kasuga, yukimi, oribe, bronze, pagoda, or mossy")
 	fs.Float64Var(&scale, "scale", mpglDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include warm glowing fire-chamber lantern core")
 	fs.BoolVar(&moss, "moss", false, "include weathered moss caps on eaves and plinth")
-	fs.IntVar(&tiers, "tiers", mpglDefaultTiers, "number of roof `tiers` for pagoda preset (1..3)")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: granite, mossy, sandstone, bronze, or basalt (default: preset finish)")
+	fs.IntVar(&tiers, "tiers", mpglDefaultTiers, "number of roof `tiers` for pagoda style (1..3)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: granite, mossy, sandstone, bronze, or basalt (default: style finish)")
 	fs.Int64Var(&seed, "seed", mpglDefaultSeed, "deterministic PRNG `seed` for weathering and moss placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -113,7 +113,7 @@ func mpglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case mpglPresetKasuga, mpglPresetYukimi, mpglPresetOribe, mpglPresetBronze, mpglPresetPagoda, mpglPresetMossy:
 		default:
-			return clikit.Usagef("-preset must be kasuga, yukimi, oribe, bronze, pagoda, or mossy, got %q", preset)
+			return clikit.Usagef("-style must be kasuga, yukimi, oribe, bronze, pagoda, or mossy, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -248,7 +248,7 @@ func mpglBuild(opts mpglOptions) (*scenemodel.Built, mpglReport, error) {
 	switch preset {
 	case mpglPresetKasuga, mpglPresetYukimi, mpglPresetOribe, mpglPresetBronze, mpglPresetPagoda, mpglPresetMossy:
 	default:
-		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: unsupported preset %q", opts.Preset)
+		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: unsupported style %q", opts.Preset)
 	}
 
 	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale <= 0 {
@@ -299,14 +299,14 @@ func mpglBuild(opts mpglOptions) (*scenemodel.Built, mpglReport, error) {
 	}
 
 	if len(sb.body.pos) == 0 || len(sb.base.pos) == 0 || len(sb.firebox.pos) == 0 {
-		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: preset %q produced incomplete geometry", preset)
+		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: style %q produced incomplete geometry", preset)
 	}
 
 	// Ground cleanly at y = 0 and apply uniform scale.
 	builders := []*mpglBuilder{sb.body, sb.base, sb.firebox, sb.core, sb.moss}
 	bMin, bMax := mpglCombinedBounds(builders...)
 	if bMax[1]-bMin[1] <= 1e-9 {
-		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: degenerate bounds for preset %q", preset)
+		return nil, mpglReport{}, fmt.Errorf("gen mesh pagodalantern: degenerate bounds for style %q", preset)
 	}
 	shiftY := -bMin[1]
 	for _, b := range builders {

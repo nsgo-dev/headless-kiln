@@ -34,12 +34,12 @@ func TestMeshKotatsuPresetsAndMeshValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "kotatsu",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh kotatsu -preset %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh kotatsu -style %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mktsResult
@@ -127,7 +127,7 @@ func TestMeshKotatsuFlagsAndColors(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "kotatsu",
-			"-preset", "classic",
+			"-style", "classic",
 			"-color", col,
 			"-json",
 			"-o", outPath,
@@ -206,8 +206,8 @@ func TestMeshKotatsuDeterminismAndPlainOutput(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"gen", "mesh", "kotatsu", "-preset", "ryokan", "-cushions", "3", "-color", "crimson", "-seed", "42", "-o", outA}
-	argsB := []string{"gen", "mesh", "kotatsu", "-preset", "ryokan", "-cushions", "3", "-color", "crimson", "-seed", "42", "-o", outB}
+	argsA := []string{"gen", "mesh", "kotatsu", "-style", "ryokan", "-cushions", "3", "-color", "crimson", "-seed", "42", "-o", outA}
+	argsB := []string{"gen", "mesh", "kotatsu", "-style", "ryokan", "-cushions", "3", "-color", "crimson", "-seed", "42", "-o", outB}
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
 	if code := Run(argsA, nil, &stdoutA, &stderrA); code != ExitOK {
@@ -241,7 +241,7 @@ func TestMeshKotatsuCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "kotatsu"},
 		{"gen", "mesh", "kotatsu", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "kotatsu", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "kotatsu", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "kotatsu", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "kotatsu", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "kotatsu", "-cushions", "-1", "-o", outPath},

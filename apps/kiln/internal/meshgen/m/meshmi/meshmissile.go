@@ -80,12 +80,12 @@ func mmslMissileDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mmslDefaultPreset, "ordnance `preset`: airtoair, sam, cruise, silo, pod, or scifi; kiln gen mesh missilepod is the full version of pod")
+	fs.StringVar(&preset, "style", mmslDefaultPreset, "ordnance `style`: airtoair, sam, cruise, silo, pod, or scifi; kiln gen mesh missilepod is the full version of pod")
 	fs.Float64Var(&scale, "scale", mmslDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&fins, "fins", mmslDefaultFins, "stabilizer `fins` count: 4 or 6")
 	fs.BoolVar(&dolly, "dolly", mmslDefaultDolly, "include wheeled munitions dolly, launcher base, or stand")
 	fs.BoolVar(&bands, "bands", mmslDefaultBands, "include yellow and red ordnance identification bands")
-	fs.StringVar(&finish, "finish", "", "fuselage `finish`: white, olive, stealth, arctic, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "fuselage `finish`: white, olive, stealth, arctic, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mmslDefaultSeed, "deterministic PRNG `seed` for subtle layout variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -102,7 +102,7 @@ func mmslMissileDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 		switch preset {
 		case "airtoair", "sam", "cruise", "silo", "pod", "scifi":
 		default:
-			return clikit.Usagef("-preset must be airtoair, sam, cruise, silo, pod, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be airtoair, sam, cruise, silo, pod, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -252,7 +252,7 @@ func mmslBuild(opts mmslOptions) (*scenemodel.Built, mmslReport, error) {
 	case "scifi":
 		mmslBuildSciFi(mats, opts, rng)
 	default:
-		return nil, mmslReport{}, fmt.Errorf("gen mesh missile: unsupported preset %q", opts.Preset)
+		return nil, mmslReport{}, fmt.Errorf("gen mesh missile: unsupported style %q", opts.Preset)
 	}
 
 	// Scale uniformly and ground cleanly on y = 0.

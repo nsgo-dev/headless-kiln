@@ -22,7 +22,7 @@ func TestMeshPitStopAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "pitstop",
-				"-preset", preset,
+				"-style", preset,
 				"-tires", "4",
 				"-scale", "1.0",
 				"-team", "red",
@@ -122,7 +122,7 @@ func TestMeshPitStopFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "pitstop", "-preset", "gantry", "-tires", "6", "-team", "yellow", "-seed", "99", "-o", out,
+			"gen", "mesh", "pitstop", "-style", "gantry", "-tires", "6", "-team", "yellow", "-seed", "99", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("deterministic run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -204,7 +204,7 @@ func TestMeshPitStopCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "pitstop"},
 		{"gen", "mesh", "pitstop", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "pitstop", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pitstop", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "pitstop", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "pitstop", "-scale", "-2", "-o", outPath},
 		{"gen", "mesh", "pitstop", "-tires", "1", "-o", outPath},

@@ -82,12 +82,12 @@ func mrybDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mrybDefaultPreset, "royal bed `preset`: fourposter, baroque, gothic, oriental, noble, or dais")
+	fs.StringVar(&preset, "style", mrybDefaultPreset, "royal bed `style`: fourposter, baroque, gothic, oriental, noble, or dais")
 	fs.Float64Var(&scale, "scale", mrybDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&curtains, "curtains", true, "include tied-back corner canopy drapes (defaults false for noble unless set)")
 	fs.IntVar(&pillows, "pillows", mrybDefaultPillows, "number of plump `pillows` and bolsters (2..6)")
-	fs.BoolVar(&dais, "dais", false, "elevate bed on a 2-step carpeted chamber dais (defaults true for preset dais)")
-	fs.StringVar(&color, "color", "", "fabric palette `color`: crimson, royal, emerald, ivory, or gothic (empty uses preset default)")
+	fs.BoolVar(&dais, "dais", false, "elevate bed on a 2-step carpeted chamber dais (defaults true for style dais)")
+	fs.StringVar(&color, "color", "", "fabric palette `color`: crimson, royal, emerald, ivory, or gothic (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mrybDefaultSeed, "deterministic PRNG `seed` for organic drape and cushion variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -104,7 +104,7 @@ func mrybDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case "fourposter", "baroque", "gothic", "oriental", "noble", "dais":
 		default:
-			return clikit.Usagef("-preset must be fourposter, baroque, gothic, oriental, noble, or dais, got %q", preset)
+			return clikit.Usagef("-style must be fourposter, baroque, gothic, oriental, noble, or dais, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mrybMinScale || scale > mrybMaxScale {
@@ -1425,7 +1425,7 @@ func mrybBuildScene(opts mrybOptions) (*scenemodel.Built, mrybReport, error) {
 	case "dais":
 		mrybBuildDais(&bs, opts, yBase, rng)
 	default:
-		return nil, mrybReport{}, fmt.Errorf("gen mesh royalbed: unsupported preset %q", opts.Preset)
+		return nil, mrybReport{}, fmt.Errorf("gen mesh royalbed: unsupported style %q", opts.Preset)
 	}
 
 	// Apply uniform scale.
@@ -1521,7 +1521,7 @@ func mrybBuildScene(opts mrybOptions) (*scenemodel.Built, mrybReport, error) {
 	}
 
 	if len(parts) == 0 {
-		return nil, mrybReport{}, fmt.Errorf("gen mesh royalbed: preset %q produced no geometry", opts.Preset)
+		return nil, mrybReport{}, fmt.Errorf("gen mesh royalbed: style %q produced no geometry", opts.Preset)
 	}
 
 	nodeName := "royalbed_" + opts.Preset

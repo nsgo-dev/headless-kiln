@@ -159,7 +159,7 @@ func TestMeshPumpCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "pump",
-		"-preset", "gas",
+		"-style", "gas",
 		"-scale", "1.1",
 		"-hose=true",
 		"-gauges=true",
@@ -193,13 +193,13 @@ func TestMeshPumpCLIOperations(t *testing.T) {
 		t.Fatalf("expected 6 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// -preset pumpjack forwards to the classic pumpjack of gen mesh oilpumpjack and rejects the pump's own flags.
+	// -style pumpjack forwards to the classic pumpjack of gen mesh oilpumpjack and rejects the pump's own flags.
 	outJack := filepath.Join(dir, "pumpjack.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "pump",
-		"-preset", "pumpjack",
+		"-style", "pumpjack",
 		"-seed", "3",
 		"-o", outJack,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -210,8 +210,8 @@ func TestMeshPumpCLIOperations(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "pump", "-preset", "pumpjack", "-hose=false", "-o", outJack}, nil, &stdout, &stderr); code != ExitUsage {
-		t.Fatalf("gen mesh pump -preset pumpjack -hose=false exit %d, want ExitUsage; stderr=%s", code, stderr.String())
+	if code := Run([]string{"gen", "mesh", "pump", "-style", "pumpjack", "-hose=false", "-o", outJack}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("gen mesh pump -style pumpjack -hose=false exit %d, want ExitUsage; stderr=%s", code, stderr.String())
 	}
 }
 
@@ -222,7 +222,7 @@ func TestMeshPumpCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "pump"},
 		{"gen", "mesh", "pump", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "pump", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pump", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "pump", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "pump", "-scale", "-1", "-o", outPath},
 		{"gen", "mesh", "pump", "-scale", "100", "-o", outPath},

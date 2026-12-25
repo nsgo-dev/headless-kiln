@@ -79,12 +79,12 @@ func mktsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mktsDefaultPreset, "kotatsu `preset`: classic, ryokan, modern, round, summer, or hearth")
+	fs.StringVar(&preset, "style", mktsDefaultPreset, "kotatsu `style`: classic, ryokan, modern, round, summer, or hearth")
 	fs.Float64Var(&scale, "scale", mktsDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&cushions, "cushions", mktsDefaultCushions, "number of zabuton floor `cushions` or zaisu chairs (0..4)")
-	fs.BoolVar(&tea, "tea", true, "include teapot, teacups, and mikan tangerine bowl (or preset tabletop props)")
+	fs.BoolVar(&tea, "tea", true, "include teapot, teacups, and mikan tangerine bowl (or style tabletop props)")
 	fs.BoolVar(&tatami, "tatami", true, "include woven tatami floor mat base with brocade border")
-	fs.StringVar(&color, "color", "", "fabric `color` theme: indigo, crimson, plaid, cream, or matcha (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "fabric `color` theme: indigo, crimson, plaid, cream, or matcha (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mktsDefaultSeed, "deterministic PRNG `seed` for prop and fabric variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,7 +101,7 @@ func mktsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "classic", "ryokan", "modern", "round", "summer", "hearth":
 		default:
-			return clikit.Usagef("-preset must be classic, ryokan, modern, round, summer, or hearth, got %q", preset)
+			return clikit.Usagef("-style must be classic, ryokan, modern, round, summer, or hearth, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {

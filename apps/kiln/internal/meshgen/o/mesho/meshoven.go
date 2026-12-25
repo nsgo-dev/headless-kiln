@@ -72,12 +72,12 @@ func movnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", movnDefaultPreset, "oven `preset`: range, pizza, commercial, vintage, bakery, or retro")
+	fs.StringVar(&preset, "style", movnDefaultPreset, "oven `style`: range, pizza, commercial, vintage, bakery, or retro")
 	fs.Float64Var(&scale, "scale", movnDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include warm interior oven glow or pizza hearth flames")
 	fs.BoolVar(&cookware, "cookware", true, "include cookware (pot, skillet, kettle, loaves, or pizza peel)")
 	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: hinge oven door ajar revealing interior wire racks")
-	fs.StringVar(&color, "color", "", "body finish `color`: steel, black, brick, cream, or red (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "body finish `color`: steel, black, brick, cream, or red (empty uses style default)")
 	fs.Int64Var(&seed, "seed", movnDefaultSeed, "deterministic PRNG `seed` for subtle detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -94,7 +94,7 @@ func movnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case "range", "pizza", "commercial", "vintage", "bakery", "retro":
 		default:
-			return clikit.Usagef("-preset must be range, pizza, commercial, vintage, bakery, or retro, got %q", preset)
+			return clikit.Usagef("-style must be range, pizza, commercial, vintage, bakery, or retro, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1300,7 +1300,7 @@ func movnBuildScene(opts movnOptions) (*scenemodel.Built, movnResult, error) {
 	case "retro":
 		movnBuildRetro(opts, rng, mp)
 	default:
-		return nil, movnResult{}, fmt.Errorf("gen mesh oven: unknown preset %q", opts.Preset)
+		return nil, movnResult{}, fmt.Errorf("gen mesh oven: unknown style %q", opts.Preset)
 	}
 
 	// Ground cleanly on y = 0 and apply uniform scale.

@@ -34,7 +34,7 @@ func TestMeshMedkitPresetsAndValidity(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "medkit",
-				"-preset", tc.name,
+				"-style", tc.name,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -131,7 +131,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "medkit",
-			"-preset", "classic",
+			"-style", "classic",
 			"-open", "1",
 			"-emblem", emb,
 			"-color", col,
@@ -157,7 +157,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 	outBase := filepath.Join(dir, "scale1.glb")
 	outScaled := filepath.Join(dir, "scale25.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=0", "-scale", "1.0", "-json", "-o", outBase}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "medkit", "-style", "open", "-open=0", "-scale", "1.0", "-json", "-o", outBase}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("scale1 failed: %s", stderr.String())
 	}
 	var docBase mmdkResult
@@ -170,7 +170,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=0", "-scale", "2.5", "-json", "-o", outScaled}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "medkit", "-style", "open", "-open=0", "-scale", "2.5", "-json", "-o", outScaled}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("scale25 failed: %s", stderr.String())
 	}
 	var docScaled mmdkResult
@@ -187,7 +187,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "medkit",
-		"-preset", "military",
+		"-style", "military",
 		"-open", "1",
 		"-color", "scifi",
 		"-emblem", "heart",
@@ -210,7 +210,7 @@ func TestMeshMedkitDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "medkit",
-			"-preset", "scifi",
+			"-style", "scifi",
 			"-open", "1",
 			"-emblem", "caduceus",
 			"-seed", "99",
@@ -243,7 +243,7 @@ func TestMeshMedkitUsageErrors(t *testing.T) {
 	}{
 		{"missing -o", []string{"gen", "mesh", "medkit"}},
 		{"extra positional arg", []string{"gen", "mesh", "medkit", "-o", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "medkit", "-preset", "medieval", "-o", out}},
+		{"bad preset", []string{"gen", "mesh", "medkit", "-style", "medieval", "-o", out}},
 		{"bad emblem", []string{"gen", "mesh", "medkit", "-emblem", "skull", "-o", out}},
 		{"bad color", []string{"gen", "mesh", "medkit", "-color", "purple", "-o", out}},
 		{"zero scale", []string{"gen", "mesh", "medkit", "-scale", "0", "-o", out}},

@@ -20,7 +20,7 @@ func TestMeshPinballCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "pinball",
-		"-preset", "arcade",
+		"-style", "arcade",
 		"-length", "1.35",
 		"-width", "0.70",
 		"-height", "1.90",
@@ -71,7 +71,7 @@ func TestMeshPinballCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "pinball",
-		"-preset", "tabletop",
+		"-style", "tabletop",
 		"-ramps", "0",
 		"-o", outTabletop,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -89,7 +89,7 @@ func TestMeshPinballCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "pinball"},
 		{"gen", "mesh", "pinball", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "pinball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pinball", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "pinball", "-length", "0.1", "-o", outPath},
 		{"gen", "mesh", "pinball", "-width", "3.5", "-o", outPath},
 		{"gen", "mesh", "pinball", "-height", "-1", "-o", outPath},

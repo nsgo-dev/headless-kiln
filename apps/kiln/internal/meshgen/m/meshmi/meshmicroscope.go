@@ -43,10 +43,10 @@ func mmcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", string(defaults.Preset), "microscope `preset`: lab, antique, stereo, electron, or scifi")
+	fs.StringVar(&preset, "style", string(defaults.Preset), "microscope `style`: lab, antique, stereo, electron, or scifi")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform scale `factor` (> 0)")
-	fs.Float64Var(&height, "height", defaults.Height, "base prop `height` in meters before -scale (0 = preset default)")
-	fs.IntVar(&objectives, "objectives", defaults.Objectives, "number of objective barrels on turret/array (0 = preset default; otherwise 1..6)")
+	fs.Float64Var(&height, "height", defaults.Height, "base prop `height` in meters before -scale (0 = style default)")
+	fs.IntVar(&objectives, "objectives", defaults.Objectives, "number of objective barrels on turret/array (0 = style default; otherwise 1..6)")
 	fs.Float64Var(&armAngle, "arm-angle", defaults.ArmAngle, "stand arm / viewing head tilt `angle` in degrees (-35..35)")
 	fs.BoolVar(&slide, "slide", defaults.Slide, "include glass specimen slide, cover slip, and spring clips")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial lathe/cylinder `segments` (8..64)")
@@ -71,14 +71,14 @@ func mmcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "lab", "antique", "stereo", "electron", "scifi":
 		default:
-			return clikit.Usagef("-preset must be lab, antique, stereo, electron, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be lab, antique, stereo, electron, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
 		}
 		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-			return clikit.Usagef("-height must be finite and >= 0 (0 = preset default), got %v", height)
+			return clikit.Usagef("-height must be finite and >= 0 (0 = style default), got %v", height)
 		}
 		if objectives != 0 && (objectives < 1 || objectives > 6) {
 			return clikit.Usagef("-objectives must be 0 or in [1, 6], got %d", objectives)

@@ -71,7 +71,7 @@ func mkykbStyleDefaults(style string) (width, depth, height float64) {
 	}
 }
 
-// mkykbPresets are the -preset values of gen mesh kayak that build the kayaks kiln gen mesh kayakboat built before it was merged into kayak, each naming the kayakboat style it builds.
+// mkykbPresets are the -style values of gen mesh kayak that build the kayaks kiln gen mesh kayakboat built before it was merged into kayak, each naming the kayakboat style it builds.
 var mkykbPresets = map[string]string{
 	"sea-touring": "touring",
 	"playboat":    "whitewater",
@@ -95,26 +95,26 @@ type mkykbArgs struct {
 func mkykbRun(a *clikit.IO, set map[string]bool, v mkykbArgs) error {
 	for _, name := range []string{"rocker", "cockpits", "segments", "hull-color", "deck-color", "trim-color", "seat-color", "paddle-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	var width, depth, height float64
 	if set["width"] {
 		width = v.width
 		if !mkykbIsFinite(width) || width < mkykbMinWidth || width > mkykbMaxWidth {
-			return clikit.Usagef("-width must be finite and in [%.2f, %.2f] with -preset %s, got %v", mkykbMinWidth, mkykbMaxWidth, v.preset, width)
+			return clikit.Usagef("-width must be finite and in [%.2f, %.2f] with -style %s, got %v", mkykbMinWidth, mkykbMaxWidth, v.preset, width)
 		}
 	}
 	if set["length"] {
 		depth = v.length
 		if !mkykbIsFinite(depth) || depth < mkykbMinDepth || depth > mkykbMaxDepth {
-			return clikit.Usagef("-length must be finite and in [%.2f, %.2f] with -preset %s, got %v", mkykbMinDepth, mkykbMaxDepth, v.preset, depth)
+			return clikit.Usagef("-length must be finite and in [%.2f, %.2f] with -style %s, got %v", mkykbMinDepth, mkykbMaxDepth, v.preset, depth)
 		}
 	}
 	if set["hull-depth"] {
 		height = v.depth
 		if !mkykbIsFinite(height) || height < mkykbMinHeight || height > mkykbMaxHeight {
-			return clikit.Usagef("-hull-depth must be finite and in [%.2f, %.2f] with -preset %s, got %v", mkykbMinHeight, mkykbMaxHeight, v.preset, height)
+			return clikit.Usagef("-hull-depth must be finite and in [%.2f, %.2f] with -style %s, got %v", mkykbMinHeight, mkykbMaxHeight, v.preset, height)
 		}
 	}
 	paddle := mkykbDefaultPaddle

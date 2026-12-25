@@ -19,7 +19,7 @@ func TestMeshRoadCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "road",
-		"-preset", "bridge",
+		"-style", "bridge",
 		"-width", "7.5",
 		"-thickness", "0.4",
 		"-camber", "0.1",
@@ -95,7 +95,7 @@ func TestMeshRoadCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "road"},
 		{"gen", "mesh", "road", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "road", "-preset", "highway", "-o", outPath},
+		{"gen", "mesh", "road", "-style", "highway", "-o", outPath},
 		{"gen", "mesh", "road", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "road", "-thickness", "-0.1", "-o", outPath},
 		{"gen", "mesh", "road", "-camber", "0.8", "-o", outPath},

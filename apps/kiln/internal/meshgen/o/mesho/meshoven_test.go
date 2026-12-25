@@ -22,7 +22,7 @@ func TestMeshOvenAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "oven",
-				"-preset", preset,
+				"-style", preset,
 				"-lit=true",
 				"-cookware=true",
 				"-open=1",
@@ -76,7 +76,7 @@ func TestMeshOvenFlagsColorsAndScale(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "mesh", "oven",
-			"-preset", "range",
+			"-style", "range",
 			"-color", c,
 			"-scale", "1.5",
 			"-lit=false",
@@ -186,7 +186,7 @@ func TestMeshOvenCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "oven"},
 		{"gen", "mesh", "oven", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "oven", "-preset", "microwave", "-o", outPath},
+		{"gen", "mesh", "oven", "-style", "microwave", "-o", outPath},
 		{"gen", "mesh", "oven", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "oven", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "oven", "-color", "purple", "-o", outPath},

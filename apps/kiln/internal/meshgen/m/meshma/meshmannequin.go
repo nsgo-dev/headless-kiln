@@ -77,11 +77,11 @@ func mmnqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mmnqDefaultPreset, "mannequin `preset`: fashion, tailor, artist, crashtest, horror, or cyber")
+	fs.StringVar(&preset, "style", mmnqDefaultPreset, "mannequin `style`: fashion, tailor, artist, crashtest, horror, or cyber")
 	fs.Float64Var(&scale, "scale", mmnqDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.StringVar(&pose, "pose", "", "mannequin `pose`: neutral, contrapposto, action, or seated (empty uses preset default)")
+	fs.StringVar(&pose, "pose", "", "mannequin `pose`: neutral, contrapposto, action, or seated (empty uses style default)")
 	fs.BoolVar(&stand, "stand", mmnqDefaultStand, "include circular glass/wood display plinth or tripod pedestal")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: white, linen, wood, yellow, chrome, or weathered (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: white, linen, wood, yellow, chrome, or weathered (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mmnqDefaultSeed, "deterministic PRNG `seed` for pose, crack, and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,7 +98,7 @@ func mmnqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "fashion", "tailor", "artist", "crashtest", "horror", "cyber":
 		default:
-			return clikit.Usagef("-preset must be fashion, tailor, artist, crashtest, horror, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be fashion, tailor, artist, crashtest, horror, or cyber, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -281,7 +281,7 @@ func mmnqNormalize(opts mmnqOptions) (mmnqNormalized, error) {
 	switch preset {
 	case "fashion", "tailor", "artist", "crashtest", "horror", "cyber":
 	default:
-		return mmnqNormalized{}, fmt.Errorf("gen mesh mannequin: unsupported preset %q", opts.Preset)
+		return mmnqNormalized{}, fmt.Errorf("gen mesh mannequin: unsupported style %q", opts.Preset)
 	}
 
 	scale := opts.Scale

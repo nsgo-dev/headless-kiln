@@ -171,7 +171,7 @@ func TestMeshPotteryWheelCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "potterywheel",
-		"-preset", "workshop",
+		"-style", "workshop",
 		"-scale", "1.25",
 		"-vessel", "teapot",
 		"-stool=true",
@@ -214,7 +214,7 @@ func TestMeshPotteryWheelCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "potterywheel",
-		"-preset", "ancient",
+		"-style", "ancient",
 		"-vessel", "amphora",
 		"-finish", "stone",
 		"-o", outAncient,
@@ -233,7 +233,7 @@ func TestMeshPotteryWheelCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "potterywheel"},
 		{"gen", "mesh", "potterywheel", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "potterywheel", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "potterywheel", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "potterywheel", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "potterywheel", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "potterywheel", "-vessel", "mug", "-o", outPath},

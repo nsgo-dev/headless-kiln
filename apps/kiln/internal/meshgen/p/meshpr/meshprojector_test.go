@@ -18,7 +18,7 @@ func TestMeshProjectorCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "projector",
-		"-preset", "cinema",
+		"-style", "cinema",
 		"-scale", "1.2",
 		"-reel-radius", "0.18",
 		"-lens-length", "0.16",
@@ -65,7 +65,7 @@ func TestMeshProjectorCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "projector",
-		"-preset", "holo",
+		"-style", "holo",
 		"-beam-length", "0",
 		"-o", outHolo,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -83,7 +83,7 @@ func TestMeshProjectorCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "projector"},
 		{"gen", "mesh", "projector", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "projector", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "projector", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "projector", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "projector", "-reel-radius", "0.01", "-o", outPath},
 		{"gen", "mesh", "projector", "-lens-length", "1.5", "-o", outPath},

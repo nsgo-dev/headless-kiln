@@ -83,12 +83,12 @@ func mminDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mminDefaultPreset, "mine `preset`: naval, antitank, claymore, bouncing, proximity, or space")
+	fs.StringVar(&preset, "style", mminDefaultPreset, "mine `style`: naval, antitank, claymore, bouncing, proximity, or space")
 	fs.Float64Var(&scale, "scale", mminDefaultScale, "uniform `scale` factor (> 0)")
 	fs.IntVar(&horns, "horns", mminDefaultHorns, "number of contact `horns` for naval and space mines (6..18)")
 	fs.BoolVar(&armed, "armed", mminDefaultArmed, "include emissive armed sensor LED, dome, laser, or energy core bands")
 	fs.BoolVar(&chain, "chain", mminDefaultChain, "include mooring chain and seabed anchor weight for naval mine")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: olive, rusted, naval, tactical, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: olive, rusted, naval, tactical, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mminDefaultSeed, "deterministic PRNG `seed` for subtle geometry variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -103,7 +103,7 @@ func mminDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mminValidPreset(preset) {
-			return clikit.Usagef("-preset must be naval, antitank, claymore, bouncing, proximity, or space, got %q", preset)
+			return clikit.Usagef("-style must be naval, antitank, claymore, bouncing, proximity, or space, got %q", preset)
 		}
 		if !mminIsFinite(scale) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
@@ -306,7 +306,7 @@ func mminNormalizeOptions(opts mminOptions) (mminNormalizedOpts, error) {
 		preset = mminDefaultPreset
 	}
 	if !mminValidPreset(preset) {
-		return mminNormalizedOpts{}, fmt.Errorf("gen mesh mine: unsupported preset %q", opts.Preset)
+		return mminNormalizedOpts{}, fmt.Errorf("gen mesh mine: unsupported style %q", opts.Preset)
 	}
 	if !mminIsFinite(opts.Scale) || opts.Scale <= 0 {
 		return mminNormalizedOpts{}, fmt.Errorf("gen mesh mine: scale must be finite and > 0, got %v", opts.Scale)

@@ -75,11 +75,11 @@ func mlfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mlfrDefaultPreset, "lifebuoy `preset`: ring, cabinet, post, vintage, pool, or shiprail")
+	fs.StringVar(&preset, "style", mlfrDefaultPreset, "lifebuoy `style`: ring, cabinet, post, vintage, pool, or shiprail")
 	fs.Float64Var(&scale, "scale", mlfrDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&rope, "rope", mlfrDefaultRope, "include looped grab rope and coiled throw line")
 	fs.BoolVar(&post, "post", false, "include pier mounting post or stand (defaults true for cabinet, post, and pool)")
-	fs.StringVar(&color, "color", "", "lifebuoy color `scheme`: orange, red, white, yellow, or vintage (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "lifebuoy color `scheme`: orange, red, white, yellow, or vintage (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mlfrDefaultSeed, "deterministic PRNG `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -94,7 +94,7 @@ func mlfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mlfrValidPreset(preset) {
-			return clikit.Usagef("-preset must be ring, cabinet, post, vintage, pool, or shiprail, got %q", preset)
+			return clikit.Usagef("-style must be ring, cabinet, post, vintage, pool, or shiprail, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -171,7 +171,7 @@ func mlfrResolveConfig(opts mlfrOptions) (mlfrResolvedConfig, error) {
 		preset = mlfrDefaultPreset
 	}
 	if !mlfrValidPreset(preset) {
-		return mlfrResolvedConfig{}, fmt.Errorf("gen mesh lifering: unsupported preset %q", preset)
+		return mlfrResolvedConfig{}, fmt.Errorf("gen mesh lifering: unsupported style %q", preset)
 	}
 	scale := opts.Scale
 	if scale == 0 {

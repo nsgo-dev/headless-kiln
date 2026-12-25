@@ -22,7 +22,7 @@ func TestMeshRunestoneAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
 				"gen", "mesh", "runestone",
-				"-preset", preset,
+				"-style", preset,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -163,7 +163,7 @@ func TestMeshRunestoneFlagsAndDeterminism(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "runestone",
-			"-preset", "shattered",
+			"-style", "shattered",
 			"-finish", "obsidian",
 			"-rune-color", "violet",
 			"-scale", "1.25",
@@ -196,7 +196,7 @@ func TestMeshRunestoneCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "runestone"},
 		{"gen", "mesh", "runestone", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "runestone", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "runestone", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "runestone", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "runestone", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "runestone", "-rune-color", "magenta", "-o", outPath},

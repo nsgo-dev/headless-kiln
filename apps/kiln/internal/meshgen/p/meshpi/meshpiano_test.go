@@ -20,7 +20,7 @@ func TestMeshPianoCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "piano",
-		"-preset", "grand",
+		"-style", "grand",
 		"-lid-angle", "40",
 		"-bench=true",
 		"-octaves", "7",
@@ -66,7 +66,7 @@ func TestMeshPianoCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "piano",
-		"-preset", "synth",
+		"-style", "synth",
 		"-bench=false",
 		"-o", outSynth,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -84,7 +84,7 @@ func TestMeshPianoCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "piano"},
 		{"gen", "mesh", "piano", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "piano", "-preset", "organ", "-o", outPath},
+		{"gen", "mesh", "piano", "-style", "organ", "-o", outPath},
 		{"gen", "mesh", "piano", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "piano", "-width", "-0.5", "-o", outPath},
 		{"gen", "mesh", "piano", "-height", "-1", "-o", outPath},

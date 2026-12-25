@@ -75,11 +75,11 @@ func mphtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mphtDefaultPreset, "photo booth `preset`: classic, purikura, passport, vintage, selfie, or cyber")
+	fs.StringVar(&preset, "style", mphtDefaultPreset, "photo booth `style`: classic, purikura, passport, vintage, selfie, or cyber")
 	fs.Float64Var(&scale, "scale", mphtDefaultScale, "uniform scale `factor` (0.05..50)")
 	fs.Float64Var(&curtain, "curtain", mphtDefaultCurtain, "curtain pulled-open `fraction` (0.0 closed .. 1.0 open)")
 	fs.BoolVar(&lit, "lit", mphtDefaultLit, "include backlit marquee, interior flash diffuser, and illuminated screens")
-	fs.StringVar(&color, "color", "", "palette `color` override: red, cream, pink, blue, wood, or cyber (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "palette `color` override: red, cream, pink, blue, wood, or cyber (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mphtDefaultSeed, "deterministic PRNG `seed` for curtain ripple and photo strip variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -94,7 +94,7 @@ func mphtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !mphtValidPreset(preset) {
-			return clikit.Usagef("-preset must be classic, purikura, passport, vintage, selfie, or cyber, got %q", preset)
+			return clikit.Usagef("-style must be classic, purikura, passport, vintage, selfie, or cyber, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < 0.05 || scale > 50.0 {
@@ -1408,7 +1408,7 @@ func mphtBuildScene(opts mphtOptions) (*scenemodel.Built, mphtReport, error) {
 		preset = mphtDefaultPreset
 	}
 	if !mphtValidPreset(preset) {
-		return nil, mphtReport{}, fmt.Errorf("gen mesh photobooth: unsupported preset %q", opts.Preset)
+		return nil, mphtReport{}, fmt.Errorf("gen mesh photobooth: unsupported style %q", opts.Preset)
 	}
 	color := strings.ToLower(strings.TrimSpace(opts.Color))
 	if color == "" {

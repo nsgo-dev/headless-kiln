@@ -83,12 +83,12 @@ func mrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mrflDefaultPreset, "weapon `preset`: carbine, sniper, lever, bullpup, scifi, or rack")
+	fs.StringVar(&preset, "style", mrflDefaultPreset, "weapon `style`: carbine, sniper, lever, bullpup, scifi, or rack")
 	fs.Float64Var(&scale, "scale", mrflDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.BoolVar(&scope, "scope", false, "include telescopic or red-dot optic (default depends on preset)")
+	fs.BoolVar(&scope, "scope", false, "include telescopic or red-dot optic (default depends on style)")
 	fs.BoolVar(&bipod, "bipod", false, "include folding front bipod (default true for sniper, false otherwise)")
 	fs.BoolVar(&suppressor, "suppressor", false, "attach cylindrical muzzle suppressor (default true for sniper, false otherwise)")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: tactical, tan, wood, arctic, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: tactical, tan, wood, arctic, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mrflDefaultSeed, "deterministic PRNG `seed` for variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -105,7 +105,7 @@ func mrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "carbine", "sniper", "lever", "bullpup", "scifi", "rack":
 		default:
-			return clikit.Usagef("-preset must be carbine, sniper, lever, bullpup, scifi, or rack, got %q", preset)
+			return clikit.Usagef("-style must be carbine, sniper, lever, bullpup, scifi, or rack, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1372,7 +1372,7 @@ func mrflBuild(opts mrflOptions) (*scenemodel.Built, mrflReport, error) {
 	case "rack":
 		mrflBuildRack(mats, scope, bipod, suppressor, rng)
 	default:
-		return nil, mrflReport{}, fmt.Errorf("gen mesh rifle: unsupported preset %q", opts.Preset)
+		return nil, mrflReport{}, fmt.Errorf("gen mesh rifle: unsupported style %q", opts.Preset)
 	}
 
 	bMin, bMax := mrflGroundAndScale(mats, opts.Scale)

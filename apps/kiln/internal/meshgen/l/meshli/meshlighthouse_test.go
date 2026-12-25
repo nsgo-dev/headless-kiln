@@ -19,7 +19,7 @@ func TestMeshLighthouseCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "lighthouse",
-		"-preset", "coastal",
+		"-style", "coastal",
 		"-height", "26.0",
 		"-base-radius", "3.4",
 		"-top-radius", "1.9",
@@ -69,7 +69,7 @@ func TestMeshLighthouseCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "lighthouse",
-		"-preset", "pharos",
+		"-style", "pharos",
 		"-height", "32.0",
 		"-o", outPharos,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -87,7 +87,7 @@ func TestMeshLighthouseCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "lighthouse"},
 		{"gen", "mesh", "lighthouse", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "lighthouse", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "lighthouse", "-height", "0", "-o", outPath},
 		{"gen", "mesh", "lighthouse", "-height", "-2", "-o", outPath},
 		{"gen", "mesh", "lighthouse", "-base-radius", "0", "-o", outPath},

@@ -20,7 +20,7 @@ func TestMeshLibraryCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "library",
-		"-preset", "classical",
+		"-style", "classical",
 		"-length", "26",
 		"-width", "18",
 		"-height", "11",
@@ -70,7 +70,7 @@ func TestMeshLibraryCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "library",
-		"-preset", "readingroom",
+		"-style", "readingroom",
 		"-shelves", "6",
 		"-o", outReading,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshLibraryCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "library"},
 		{"gen", "mesh", "library", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "library", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "library", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "library", "-length", "0", "-o", outPath},
 		{"gen", "mesh", "library", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "library", "-height", "0", "-o", outPath},

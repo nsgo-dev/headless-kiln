@@ -19,7 +19,7 @@ func TestMeshPooltableCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "pooltable",
-		"-preset", "classic",
+		"-style", "classic",
 		"-length", "2.60",
 		"-width", "1.45",
 		"-height", "0.82",
@@ -70,7 +70,7 @@ func TestMeshPooltableCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "pooltable",
-		"-preset", "carom",
+		"-style", "carom",
 		"-cues=false",
 		"-o", outCarom,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshPooltableCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "pooltable"},
 		{"gen", "mesh", "pooltable", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "pooltable", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pooltable", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "pooltable", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "pooltable", "-width", "-0.5", "-o", outPath},
 		{"gen", "mesh", "pooltable", "-height", "-0.2", "-o", outPath},

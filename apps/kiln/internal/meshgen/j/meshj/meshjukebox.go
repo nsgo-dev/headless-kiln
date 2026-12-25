@@ -43,19 +43,19 @@ func mjbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "jukebox `preset`: wurlitzer, chrome, wallbox, cyberpunk, or steampunk, or classic, diner or holographic for the 1950s arched bubble-tube, 1970s diner vinyl and cyberpunk holographic wall-mount jukeboxes, which take -material and -lit and default to their own size and material and -seed 1")
-	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in meters (0 = preset default)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in meters (0 = preset default)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (0 = preset default)")
-	fs.IntVar(&buttons, "buttons", defaults.Buttons, "selection bank push-`buttons` (4..40, 0 = preset default)")
-	fs.IntVar(&records, "records", defaults.Records, "visible vinyl `records`, pages, bars, or gears (1..24, 0 = preset default)")
+	fs.StringVar(&preset, "style", defaults.Preset, "jukebox `style`: wurlitzer, chrome, wallbox, cyberpunk, or steampunk, or classic, diner or holographic for the 1950s arched bubble-tube, 1970s diner vinyl and cyberpunk holographic wall-mount jukeboxes, which take -material and -lit and default to their own size and material and -seed 1")
+	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in meters (0 = style default)")
+	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in meters (0 = style default)")
+	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (0 = style default)")
+	fs.IntVar(&buttons, "buttons", defaults.Buttons, "selection bank push-`buttons` (4..40, 0 = style default)")
+	fs.IntVar(&records, "records", defaults.Records, "visible vinyl `records`, pages, bars, or gears (1..24, 0 = style default)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial arch and dome `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle mechanical and light variation")
-	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "cabinet wood, paint, or chassis `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "mirror chrome or brass trim `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&grilleColor, "grille-color", defaults.GrilleColor, "speaker grille cloth or baffle `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&neonAColor, "neon-a-color", defaults.NeonAColor, "primary emissive neon `color` in #RRGGBB hex (empty = preset default)")
-	fs.StringVar(&neonBColor, "neon-b-color", defaults.NeonBColor, "secondary emissive neon or title backlight `color` in #RRGGBB hex (empty = preset default)")
+	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "cabinet wood, paint, or chassis `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&chromeColor, "chrome-color", defaults.ChromeColor, "mirror chrome or brass trim `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&grilleColor, "grille-color", defaults.GrilleColor, "speaker grille cloth or baffle `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&neonAColor, "neon-a-color", defaults.NeonAColor, "primary emissive neon `color` in #RRGGBB hex (empty = style default)")
+	fs.StringVar(&neonBColor, "neon-b-color", defaults.NeonBColor, "secondary emissive neon or title backlight `color` in #RRGGBB hex (empty = style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	prop.define(fs)
 
@@ -77,11 +77,11 @@ func mjbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "wurlitzer", "chrome", "wallbox", "cyberpunk", "steampunk":
 		default:
-			return clikit.Usagef("-preset must be wurlitzer, chrome, wallbox, cyberpunk, steampunk, classic, diner, or holographic, got %q", preset)
+			return clikit.Usagef("-style must be wurlitzer, chrome, wallbox, cyberpunk, steampunk, classic, diner, or holographic, got %q", preset)
 		}
 		for _, name := range mjkxpOnly {
 			if set[name] {
-				return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+				return clikit.Usagef("-%s does not apply to -style %s", name, preset)
 			}
 		}
 

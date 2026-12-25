@@ -89,11 +89,11 @@ func mincDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mincDefaultPreset, "incubator `preset`: specimen, lab, hatchery, neonatal, farm, or broken")
+	fs.StringVar(&preset, "style", mincDefaultPreset, "incubator `style`: specimen, lab, hatchery, neonatal, farm, or broken")
 	fs.Float64Var(&scale, "scale", mincDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&glow, "lit", mincDefaultGlow, "include emissive nutrient fluid, heat lamp, or LED telemetry readout")
-	fs.IntVar(&eggs, "eggs", mincDefaultEggs, "number of `eggs` for hatchery and farm presets (1..6)")
-	fs.StringVar(&color, "color", "", "material `color` theme: cyan, green, amber, clinical, or wood (empty uses preset default)")
+	fs.IntVar(&eggs, "eggs", mincDefaultEggs, "number of `eggs` for hatchery and farm styles (1..6)")
+	fs.StringVar(&color, "color", "", "material `color` theme: cyan, green, amber, clinical, or wood (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mincDefaultSeed, "deterministic PRNG `seed` for bubbles, egg tilt, and shard variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -110,7 +110,7 @@ func mincDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case mincPresetSpecimen, mincPresetLab, mincPresetHatchery, mincPresetNeonatal, mincPresetFarm, mincPresetBroken:
 		default:
-			return clikit.Usagef("-preset must be specimen, lab, hatchery, neonatal, farm, or broken, got %q", preset)
+			return clikit.Usagef("-style must be specimen, lab, hatchery, neonatal, farm, or broken, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -1540,7 +1540,7 @@ func mincBuild(opts mincOptions) (*scenemodel.Built, mincReport, error) {
 	case mincPresetBroken:
 		mincBuildBroken(opts, rng, b)
 	default:
-		return nil, mincReport{}, fmt.Errorf("gen mesh incubator: unknown preset %q", opts.preset)
+		return nil, mincReport{}, fmt.Errorf("gen mesh incubator: unknown style %q", opts.preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y=0.

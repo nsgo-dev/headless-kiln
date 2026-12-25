@@ -20,7 +20,7 @@ func TestMeshOilrigCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "oilrig",
-		"-preset", "offshore",
+		"-style", "offshore",
 		"-length", "38",
 		"-width", "28",
 		"-deck-height", "18",
@@ -67,14 +67,14 @@ func TestMeshOilrigCLIOperations(t *testing.T) {
 		t.Fatalf("expected 5 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// -preset pumpjack forwards to gen mesh oilpumpjack -style classic, writing its bytes, and rejects the rig's own flags.
+	// -style pumpjack forwards to gen mesh oilpumpjack -style classic, writing its bytes, and rejects the rig's own flags.
 	outPumpjack := filepath.Join(dir, "pumpjack.glb")
 	outClassic := filepath.Join(dir, "classic.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "oilrig",
-		"-preset", "pumpjack",
+		"-style", "pumpjack",
 		"-length", "8",
 		"-o", outPumpjack,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -95,12 +95,12 @@ func TestMeshOilrigCLIOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(jack, classic) {
-		t.Fatalf("gen mesh oilrig -preset pumpjack wrote %d bytes that differ from gen mesh oilpumpjack's %d", len(jack), len(classic))
+		t.Fatalf("gen mesh oilrig -style pumpjack wrote %d bytes that differ from gen mesh oilpumpjack's %d", len(jack), len(classic))
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "oilrig", "-preset", "pumpjack", "-flare=false", "-o", outPumpjack}, nil, &stdout, &stderr); code != ExitUsage {
-		t.Fatalf("gen mesh oilrig -preset pumpjack -flare=false exit %d, want ExitUsage; stderr=%s", code, stderr.String())
+	if code := Run([]string{"gen", "mesh", "oilrig", "-style", "pumpjack", "-flare=false", "-o", outPumpjack}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("gen mesh oilrig -style pumpjack -flare=false exit %d, want ExitUsage; stderr=%s", code, stderr.String())
 	}
 }
 
@@ -111,7 +111,7 @@ func TestMeshOilrigCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "oilrig"},
 		{"gen", "mesh", "oilrig", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "oilrig", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "oilrig", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "oilrig", "-length", "-1", "-o", outPath},
 		{"gen", "mesh", "oilrig", "-width", "-2", "-o", outPath},
 		{"gen", "mesh", "oilrig", "-deck-height", "-3", "-o", outPath},

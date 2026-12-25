@@ -2,7 +2,7 @@
   "fixtures": {
     "humanoid.glb": [{"kiln": ["gen", "mesh", "mannequin", "-o", "humanoid.glb", "-pose", "neutral", "-stand=false"]}],
     "mystery.glb": [
-      {"kiln": ["gen", "mesh", "mannequin", "-o", "mystery_src.glb", "-pose", "neutral", "-stand=false", "-preset", "crashtest"]},
+      {"kiln": ["gen", "mesh", "mannequin", "-o", "mystery_src.glb", "-pose", "neutral", "-stand=false", "-style", "crashtest"]},
       {"kiln": ["rig", "mystery_src.glb", "-o", "mystery_rig.glb"]},
       {"kiln": ["clip", "walk", "mystery_rig.glb"]},
       {"move": ["mystery_rig.clips.glb", "mystery.glb"]}
@@ -17,7 +17,7 @@
     "scan.obj": [{"python": "broken_scan", "out": "scan.obj"}],
     "shelf.obj": [{"python": "centimetre_shelf", "out": "shelf.obj"}],
     "goblin-sheet.png": [{"repo": "apps/kiln/examples/goblin/refs/goblin-sheet.png", "out": "goblin-sheet.png"}],
-    "android.glb": [{"kiln": ["gen", "mesh", "mannequin", "-o", "android.glb", "-preset", "cyber", "-pose", "neutral", "-stand=false"]}],
+    "android.glb": [{"kiln": ["gen", "mesh", "mannequin", "-o", "android.glb", "-style", "cyber", "-pose", "neutral", "-stand=false"]}],
     "modifiers.blend": [{"repo": "apps/kiln/internal/formats/blend/testdata/modifier_b52.blend", "out": "modifiers.blend"}],
     "nodes.blend": [{"repo": "apps/kiln/internal/formats/blendgeo/testdata/func/core_b52.blend", "out": "nodes.blend"}],
     "rig.blend": [{"repo": "apps/kiln/internal/formats/blendconstraint/testdata/constraints_b52.blend", "out": "rig.blend"}],

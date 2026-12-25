@@ -154,7 +154,7 @@ func TestMeshPressCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "press",
-		"-preset", "hydraulic",
+		"-style", "hydraulic",
 		"-scale", "1.1",
 		"-stroke", "0.45",
 		"-workpiece",
@@ -208,7 +208,7 @@ func TestMeshPressCLIOperations(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "press",
-			"-preset", tc.preset,
+			"-style", tc.preset,
 			"-color", tc.color,
 			"-workpiece=false",
 			"-o", out,
@@ -235,7 +235,7 @@ func TestMeshPressCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "press"},
 		{"gen", "mesh", "press", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "press", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "press", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "press", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "press", "-scale", "-1.5", "-o", outPath},
 		{"gen", "mesh", "press", "-stroke", "-0.1", "-o", outPath},

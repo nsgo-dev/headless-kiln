@@ -85,10 +85,10 @@ func mlwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "lawnmower `preset`: push, riding, zeroturn, reel, robot, or electric")
+	fs.StringVar(&preset, "style", defaults.Preset, "lawnmower `style`: push, riding, zeroturn, reel, robot, or electric")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&bag, "bag", defaults.Bag, "include rear grass-catcher bag attachment")
-	fs.StringVar(&color, "color", defaults.Color, "body paint `color`: red, green, yellow, orange, or blue (empty uses preset default)")
+	fs.StringVar(&color, "color", defaults.Color, "body paint `color`: red, green, yellow, orange, or blue (empty uses style default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for tire tread and fabric variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -105,7 +105,7 @@ func mlwmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case mlwmPresetPush, mlwmPresetRiding, mlwmPresetZeroTurn, mlwmPresetReel, mlwmPresetRobot, mlwmPresetElectric:
 		default:
-			return clikit.Usagef("-preset must be push, riding, zeroturn, reel, robot, or electric, got %q", preset)
+			return clikit.Usagef("-style must be push, riding, zeroturn, reel, robot, or electric, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 || scale > 100 {
@@ -313,7 +313,7 @@ func mlwmBuildScene(opts mlwmOptions) (*scenemodel.Built, mlwmReport, error) {
 		lightEmissive = math3d.Vec3{X: 0.20, Y: 0.92, Z: 0.48}
 		mlwmBuildElectric(b, opts)
 	default:
-		return nil, mlwmReport{}, fmt.Errorf("gen mesh lawnmower: unsupported preset %q", opts.Preset)
+		return nil, mlwmReport{}, fmt.Errorf("gen mesh lawnmower: unsupported style %q", opts.Preset)
 	}
 
 	slots := []mlwmSlot{

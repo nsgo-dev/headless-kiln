@@ -216,7 +216,7 @@ func TestMeshMicStandCLIEndToEnd(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "micstand",
-		"-preset", "studio",
+		"-style", "studio",
 		"-scale", "1.0",
 		"-popfilter=true",
 		"-cable=true",
@@ -258,7 +258,7 @@ func TestMeshMicStandCLIEndToEnd(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "micstand",
-		"-preset", "broadcast",
+		"-style", "broadcast",
 		"-popfilter=false",
 		"-cable=false",
 		"-finish", "black",
@@ -284,7 +284,7 @@ func TestMeshMicStandCLIUsageErrors(t *testing.T) {
 	}{
 		{"missing -o", []string{"gen", "mesh", "micstand"}},
 		{"extra positional arg", []string{"gen", "mesh", "micstand", "-o", out, "extra"}},
-		{"bad preset", []string{"gen", "mesh", "micstand", "-preset", "megaphone", "-o", out}},
+		{"bad preset", []string{"gen", "mesh", "micstand", "-style", "megaphone", "-o", out}},
 		{"bad finish", []string{"gen", "mesh", "micstand", "-finish", "neon", "-o", out}},
 		{"scale zero", []string{"gen", "mesh", "micstand", "-scale", "0", "-o", out}},
 		{"scale too large", []string{"gen", "mesh", "micstand", "-scale", "50", "-o", out}},

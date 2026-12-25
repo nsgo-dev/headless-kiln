@@ -18,7 +18,7 @@ func TestMeshLaunchsiteCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "launchsite",
-		"-preset", "orbital",
+		"-style", "orbital",
 		"-pad-radius", "16",
 		"-tower-height", "30",
 		"-swing-arms", "4",
@@ -65,7 +65,7 @@ func TestMeshLaunchsiteCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "launchsite",
-		"-preset", "silo",
+		"-style", "silo",
 		"-door-open", "0.75",
 		"-o", outSilo,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -83,7 +83,7 @@ func TestMeshLaunchsiteCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "launchsite"},
 		{"gen", "mesh", "launchsite", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "launchsite", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "launchsite", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "launchsite", "-pad-radius", "0", "-o", outPath},
 		{"gen", "mesh", "launchsite", "-tower-height", "-2", "-o", outPath},
 		{"gen", "mesh", "launchsite", "-swing-arms", "13", "-o", outPath},

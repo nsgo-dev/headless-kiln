@@ -44,7 +44,7 @@ func mmfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "mainframe `preset`: ibm360, bunker, vaulttec, pdp, or cyberpunk")
+	fs.StringVar(&preset, "style", defaults.Preset, "mainframe `style`: ibm360, bunker, vaulttec, pdp, or cyberpunk")
 	fs.Float64Var(&width, "width", defaults.Width, "overall mainframe bank `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall mainframe `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall mainframe `height` in meters (> 0)")
@@ -53,12 +53,12 @@ func mmfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&lights, "lights", defaults.Lights, "status indicator `lights` per register row (0..64)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for tape reels, dials, and tubes (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for lamp states and reel angles")
-	fs.StringVar(&chassisColor, "chassis-color", defaults.ChassisColor, "painted steel cabinet `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "secondary panel, door, and console `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "brushed metal trim, hub, and hardware `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted glass window, CRT, and tube `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&ledAColor, "led-a-color", defaults.LedAColor, "primary emissive LED, CRT trace, or conduit `color` in #RRGGBB hex (empty uses preset default)")
-	fs.StringVar(&ledBColor, "led-b-color", defaults.LedBColor, "secondary emissive status lamp or filament `color` in #RRGGBB hex (empty uses preset default)")
+	fs.StringVar(&chassisColor, "chassis-color", defaults.ChassisColor, "painted steel cabinet `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "secondary panel, door, and console `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "brushed metal trim, hub, and hardware `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted glass window, CRT, and tube `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&ledAColor, "led-a-color", defaults.LedAColor, "primary emissive LED, CRT trace, or conduit `color` in #RRGGBB hex (empty uses style default)")
+	fs.StringVar(&ledBColor, "led-b-color", defaults.LedBColor, "secondary emissive status lamp or filament `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -74,7 +74,7 @@ func mmfrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "ibm360", "bunker", "vaulttec", "pdp", "cyberpunk":
 		default:
-			return clikit.Usagef("-preset must be ibm360, bunker, vaulttec, pdp, or cyberpunk, got %q", preset)
+			return clikit.Usagef("-style must be ibm360, bunker, vaulttec, pdp, or cyberpunk, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

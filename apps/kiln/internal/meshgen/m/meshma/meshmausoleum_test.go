@@ -19,7 +19,7 @@ func TestMeshMausoleumCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "mausoleum",
-		"-preset", "classical",
+		"-style", "classical",
 		"-width", "6.0",
 		"-depth", "7.5",
 		"-height", "5.8",
@@ -70,7 +70,7 @@ func TestMeshMausoleumCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "mausoleum",
-		"-preset", "rotunda",
+		"-style", "rotunda",
 		"-columns", "8",
 		"-o", outRotunda,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -88,7 +88,7 @@ func TestMeshMausoleumCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "mausoleum"},
 		{"gen", "mesh", "mausoleum", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "mausoleum", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "mausoleum", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "mausoleum", "-depth", "-2", "-o", outPath},
 		{"gen", "mesh", "mausoleum", "-height", "0", "-o", outPath},

@@ -44,7 +44,7 @@ func mmnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "monastery `preset`: abbey, tibetan, zen, meteora, or ruined")
+	fs.StringVar(&preset, "style", defaults.Preset, "monastery `style`: abbey, tibetan, zen, meteora, or ruined")
 	fs.Float64Var(&width, "width", defaults.Width, "compound footprint `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "compound footprint `depth` in meters (> 0)")
 	fs.Float64Var(&wallHeight, "wall-height", defaults.WallHeight, "main cloister or hall `height` in meters (> 0)")
@@ -53,11 +53,11 @@ func mmnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&roofPitch, "roof-pitch", defaults.RoofPitch, "roof pitch `degrees` (10..60)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial `segments` for columns, domes, lanterns, and crags (8..48)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for weathering and silhouette variation")
-	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "primary masonry or whitewash wall `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "roof tile, slate, or gold `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "stone trim, cornice, or crag `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "carved timber balcony, door, and column `color` in #RRGGBB hex (default: preset palette)")
-	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "courtyard, moss, bell, and finial accent `color` in #RRGGBB hex (default: preset palette)")
+	fs.StringVar(&wallColor, "wall-color", defaults.WallColor, "primary masonry or whitewash wall `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&roofColor, "roof-color", defaults.RoofColor, "roof tile, slate, or gold `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "stone trim, cornice, or crag `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "carved timber balcony, door, and column `color` in #RRGGBB hex (default: style palette)")
+	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "courtyard, moss, bell, and finial accent `color` in #RRGGBB hex (default: style palette)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -73,7 +73,7 @@ func mmnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "abbey", "tibetan", "zen", "meteora", "ruined":
 		default:
-			return clikit.Usagef("-preset must be abbey, tibetan, zen, meteora, or ruined, got %q", preset)
+			return clikit.Usagef("-style must be abbey, tibetan, zen, meteora, or ruined, got %q", preset)
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {

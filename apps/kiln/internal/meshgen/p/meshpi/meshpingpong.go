@@ -82,12 +82,12 @@ func mpgpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpgpDefaultPreset, "table `preset`: tournament, recroom, outdoor, folded, arena, or mini")
+	fs.StringVar(&preset, "style", mpgpDefaultPreset, "table `style`: tournament, recroom, outdoor, folded, arena, or mini")
 	fs.Float64Var(&scale, "scale", mpgpDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&paddles, "paddles", mpgpDefaultPaddles, "number of paddles placed on the table (0..4)")
 	fs.IntVar(&balls, "balls", mpgpDefaultBalls, "number of ping-pong balls placed on the table (0..12)")
 	fs.BoolVar(&scoreboard, "scoreboard", false, "include a flip scoreboard prop beside the table")
-	fs.StringVar(&color, "color", "", "tabletop surface `color`: blue, green, charcoal, or concrete (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "tabletop surface `color`: blue, green, charcoal, or concrete (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mpgpDefaultSeed, "deterministic PRNG `seed` for paddle and ball placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -104,7 +104,7 @@ func mpgpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "tournament", "recroom", "outdoor", "folded", "arena", "mini":
 		default:
-			return clikit.Usagef("-preset must be tournament, recroom, outdoor, folded, arena, or mini, got %q", preset)
+			return clikit.Usagef("-style must be tournament, recroom, outdoor, folded, arena, or mini, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
@@ -449,7 +449,7 @@ func mpgpBuild(opts mpgpOptions) (*scenemodel.Built, mpgpReport, error) {
 	switch preset {
 	case "tournament", "recroom", "outdoor", "folded", "arena", "mini":
 	default:
-		return nil, mpgpReport{}, fmt.Errorf("gen mesh pingpong: unsupported preset %q", opts.preset)
+		return nil, mpgpReport{}, fmt.Errorf("gen mesh pingpong: unsupported style %q", opts.preset)
 	}
 	if math.IsNaN(opts.scale) || math.IsInf(opts.scale, 0) || opts.scale <= 0 {
 		return nil, mpgpReport{}, fmt.Errorf("gen mesh pingpong: scale must be finite and > 0, got %v", opts.scale)

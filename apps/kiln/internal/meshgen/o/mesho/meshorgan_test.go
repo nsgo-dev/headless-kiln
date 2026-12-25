@@ -20,7 +20,7 @@ func TestMeshOrganCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "organ",
-		"-preset", "cathedral",
+		"-style", "cathedral",
 		"-width", "3.8",
 		"-depth", "1.9",
 		"-height", "5.5",
@@ -80,7 +80,7 @@ func TestMeshOrganCLIOperations(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "organ",
-			"-preset", tc.preset,
+			"-style", tc.preset,
 			"-bench=" + tc.bench,
 			"-o", outFile,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -99,7 +99,7 @@ func TestMeshOrganCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "organ"},
 		{"gen", "mesh", "organ", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "organ", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "organ", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "organ", "-width", "-1", "-o", outPath},
 		{"gen", "mesh", "organ", "-depth", "-0.5", "-o", outPath},
 		{"gen", "mesh", "organ", "-height", "-2", "-o", outPath},

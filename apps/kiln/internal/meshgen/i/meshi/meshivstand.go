@@ -298,12 +298,12 @@ func mivsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mivsPresetHospital, "IV stand `preset`: hospital, icu, blood, field, vintage, or scifi")
+	fs.StringVar(&preset, "style", mivsPresetHospital, "IV stand `style`: hospital, icu, blood, field, vintage, or scifi")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform `scale` multiplier (0.1..10.0)")
-	fs.IntVar(&bags, "bags", 2, "hanging IV drip bags or bottles `count` (1..4; defaults to preset count if omitted)")
-	fs.IntVar(&pumps, "pumps", 1, "pole-mounted digital infusion pumps `count` (0..3; defaults to preset count if omitted)")
+	fs.IntVar(&bags, "bags", 2, "hanging IV drip bags or bottles `count` (1..4; defaults to style count if omitted)")
+	fs.IntVar(&pumps, "pumps", 1, "pole-mounted digital infusion pumps `count` (0..3; defaults to style count if omitted)")
 	fs.BoolVar(&lit, "lit", true, "include emissive pump LCD screens and glowing scifi vials")
-	fs.StringVar(&finish, "finish", "", "surface `finish`: chrome, clinical, olive, rusted, or scifi (empty uses preset default)")
+	fs.StringVar(&finish, "finish", "", "surface `finish`: chrome, clinical, olive, rusted, or scifi (empty uses style default)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed` for subtle bag and tubing variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -320,7 +320,7 @@ func mivsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch presetNorm {
 		case mivsPresetHospital, mivsPresetICU, mivsPresetBlood, mivsPresetField, mivsPresetVintage, mivsPresetSciFi:
 		default:
-			return clikit.Usagef("-preset must be hospital, icu, blood, field, vintage, or scifi, got %q", preset)
+			return clikit.Usagef("-style must be hospital, icu, blood, field, vintage, or scifi, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mivsMinScale || scale > mivsMaxScale {

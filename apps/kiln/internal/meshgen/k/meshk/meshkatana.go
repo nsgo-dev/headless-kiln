@@ -97,7 +97,7 @@ func mktnKatanaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mktnDefaultPreset, "weapon `preset`: katana, daisho, nodachi, tanto, cyber, or naginata")
+	fs.StringVar(&preset, "style", mktnDefaultPreset, "weapon `style`: katana, daisho, nodachi, tanto, cyber, or naginata")
 	fs.Float64Var(&scale, "scale", mktnDefaultScale, "uniform `scale` factor (> 0)")
 	fs.Float64Var(&curve, "curve", mktnDefaultCurve, "blade sori curvature `factor` (0..2)")
 	fs.BoolVar(&saya, "saya", mktnDefaultSaya, "include lacquered saya scabbard or blade sheath")
@@ -120,7 +120,7 @@ func mktnKatanaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		switch preset {
 		case "katana", "daisho", "nodachi", "tanto", "cyber", "naginata":
 		default:
-			return clikit.Usagef("-preset must be katana, daisho, nodachi, tanto, cyber, or naginata, got %q", preset)
+			return clikit.Usagef("-style must be katana, daisho, nodachi, tanto, cyber, or naginata, got %q", preset)
 		}
 
 		if !mktnIsFinite(scale) || scale <= 0 {
@@ -240,7 +240,7 @@ func mktnBuildScene(opts mktnOptions) (*scenemodel.Built, mktnKatanaResult, erro
 		spec := mktnNaginataSpec()
 		asm.buildNaginataProp(spec)
 	default:
-		return nil, mktnKatanaResult{}, fmt.Errorf("gen mesh katana: unsupported preset %q", opts.Preset)
+		return nil, mktnKatanaResult{}, fmt.Errorf("gen mesh katana: unsupported style %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly on Y=0.

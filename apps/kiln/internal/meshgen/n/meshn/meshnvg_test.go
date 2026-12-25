@@ -31,7 +31,7 @@ func TestMeshNVGAllPresetsAndMeshValidity(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "nvg",
-			"-preset", tc.name,
+			"-style", tc.name,
 			"-color", "black",
 			"-lit=true",
 			"-seed", "42",
@@ -121,7 +121,7 @@ func TestMeshNVGFlagsGlowFlippedColorsScale(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "nvg",
-			"-preset", "quad",
+			"-style", "quad",
 			"-color", col,
 			"-scale", "2.0",
 			"-o", outPath,
@@ -197,7 +197,7 @@ func TestMeshNVGDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 
 	args := func(out string) []string {
-		return []string{"gen", "mesh", "nvg", "-preset", "cased", "-color", "tan", "-lit=true", "-flipped=false", "-seed", "99", "-o", out}
+		return []string{"gen", "mesh", "nvg", "-style", "cased", "-color", "tan", "-lit=true", "-flipped=false", "-seed", "99", "-o", out}
 	}
 	var stdout, stderr bytes.Buffer
 	if code := Run(args(outA), nil, &stdout, &stderr); code != ExitOK {
@@ -229,7 +229,7 @@ func TestMeshNVGUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "nvg"},
 		{"gen", "mesh", "nvg", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "nvg", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "nvg", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "nvg", "-color", "neonpink", "-o", outPath},
 		{"gen", "mesh", "nvg", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "nvg", "-scale", "-1.5", "-o", outPath},

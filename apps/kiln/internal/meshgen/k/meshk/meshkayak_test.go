@@ -20,7 +20,7 @@ func TestMeshKayakCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "kayak",
-		"-preset", "touring",
+		"-style", "touring",
 		"-length", "5.20",
 		"-width", "0.60",
 		"-hull-depth", "0.35",
@@ -71,7 +71,7 @@ func TestMeshKayakCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "kayak",
-		"-preset", "fishing",
+		"-style", "fishing",
 		"-paddle=false",
 		"-o", outFishing,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -92,7 +92,7 @@ func TestMeshKayakCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "kayak"},
 		{"gen", "mesh", "kayak", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "kayak", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "kayak", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "kayak", "-length", "0.5", "-o", outPath},
 		{"gen", "mesh", "kayak", "-length", "10.0", "-o", outPath},
 		{"gen", "mesh", "kayak", "-width", "0.2", "-o", outPath},

@@ -60,7 +60,7 @@ type matvqResult struct {
 	matvqReport
 }
 
-// matvqStyles maps the -preset values of gen mesh quadbike that build the 4x4 utility quad, motocross sport quad and tactical recon 4-wheeler kiln gen mesh atv made, before it was merged into quadbike, to that builder's own style names.
+// matvqStyles maps the -style values of gen mesh quadbike that build the 4x4 utility quad, motocross sport quad and tactical recon 4-wheeler kiln gen mesh atv made, before it was merged into quadbike, to that builder's own style names.
 var matvqStyles = map[string]string{"ranch": "utility", "motocross": "sport", "tactical": "tactical"}
 
 // matvqOnly are the flags that only those presets read.
@@ -72,7 +72,7 @@ type matvqFlags struct {
 }
 
 func (f *matvqFlags) define(fs *flag.FlagSet) {
-	fs.BoolVar(&f.lit, "lit", matvqDefaultLit, "with -preset ranch, motocross or tactical, light the twin front LED headlights and rear brake taillight")
+	fs.BoolVar(&f.lit, "lit", matvqDefaultLit, "with -style ranch, motocross or tactical, light the twin front LED headlights and rear brake taillight")
 }
 
 // matvqArgs are the quadbike flags those presets read besides their own.
@@ -92,11 +92,11 @@ func matvqPick[T any](set map[string]bool, name string, flagValue, styleDefault 
 	return styleDefault
 }
 
-// matvqRun builds -preset ranch, motocross or tactical with those builds' own defaults for every flag left unset: a size of 0, which keeps each build's proportions, no steering and seed 1.
+// matvqRun builds -style ranch, motocross or tactical with those builds' own defaults for every flag left unset: a size of 0, which keeps each build's proportions, no steering and seed 1.
 func matvqRun(a *clikit.IO, set map[string]bool, v matvqArgs) error {
 	for _, name := range []string{"wheel-radius", "racks", "segments", "paint-color", "frame-color", "tire-color", "seat-color", "light-color"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.preset)
 		}
 	}
 	width := matvqPick(set, "width", v.width, matvqDefaultWidth)
@@ -106,16 +106,16 @@ func matvqRun(a *clikit.IO, set map[string]bool, v matvqArgs) error {
 	seed := matvqPick(set, "seed", v.seed, matvqDefaultSeed)
 
 	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-		return clikit.Usagef("-width must be finite and >= 0 with -preset %s, got %v", v.preset, width)
+		return clikit.Usagef("-width must be finite and >= 0 with -style %s, got %v", v.preset, width)
 	}
 	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-		return clikit.Usagef("-length must be finite and >= 0 with -preset %s, got %v", v.preset, depth)
+		return clikit.Usagef("-length must be finite and >= 0 with -style %s, got %v", v.preset, depth)
 	}
 	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-		return clikit.Usagef("-height must be finite and >= 0 with -preset %s, got %v", v.preset, height)
+		return clikit.Usagef("-height must be finite and >= 0 with -style %s, got %v", v.preset, height)
 	}
 	if math.IsNaN(steer) || math.IsInf(steer, 0) || steer < -30 || steer > 30 {
-		return clikit.Usagef("-steer-angle must be finite and in [-30, 30] with -preset %s, got %v", v.preset, steer)
+		return clikit.Usagef("-steer-angle must be finite and in [-30, 30] with -style %s, got %v", v.preset, steer)
 	}
 
 	opts := matvqOptions{

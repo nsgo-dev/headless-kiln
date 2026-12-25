@@ -23,7 +23,7 @@ func TestMeshKilnAllPresets(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
 				"gen", "mesh", "kiln",
-				"-preset", preset,
+				"-style", preset,
 				"-scale", "1.0",
 				"-lit=true",
 				"-pots", "4",
@@ -134,7 +134,7 @@ func TestMeshKilnFlagsAndFinishes(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
 			"gen", "mesh", "kiln",
-			"-preset", "beehive",
+			"-style", "beehive",
 			"-finish", finish,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -248,7 +248,7 @@ func TestMeshKilnCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "kiln"},
 		{"gen", "mesh", "kiln", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "kiln", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "kiln", "-style", "unknown", "-o", outPath},
 		{"gen", "mesh", "kiln", "-finish", "plastic", "-o", outPath},
 		{"gen", "mesh", "kiln", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "kiln", "-scale", "-1.5", "-o", outPath},
