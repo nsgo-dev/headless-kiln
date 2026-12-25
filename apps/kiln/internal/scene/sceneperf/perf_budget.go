@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -1216,7 +1217,7 @@ func perfProfileSceneFile(path string, budget PerfBudget, topN int) (PerfReport,
 						texRGBA8Bytes += rgba
 						texCompBytes += comp
 						rep.VRAM.TextureCount++
-						name := tex.Name
+						name := scenecore1.TextureName(tex)
 						if name == "" {
 							name = d.Object
 						}

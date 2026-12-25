@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
@@ -322,7 +323,7 @@ func BakeTintMasks(b *scenemodel.Built, opts TintMaskOptions) (TintMaskResult, e
 		if t := tp.p.Material.BaseColorTexture; t != nil {
 			s, err := texsample.New(t)
 			if err != nil {
-				return TintMaskResult{}, fmt.Errorf("base colour texture %s: %w", t.Name, err)
+				return TintMaskResult{}, fmt.Errorf("base colour texture %s: %w", scenecore1.TextureName(t), err)
 			}
 			tp.color = s
 		}

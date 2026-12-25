@@ -61,7 +61,7 @@ func DensityRange(ds []scenecore1.PartTexelDensity) (lo, hi int, ok bool) {
 
 // textureInfo sizes t, reading a KTX2 container's size from its header.
 func InternalTextureInfo(t *scenemodel.Texture) scenecore1.TextureInfo {
-	ti := scenecore1.TextureInfo{Name: t.Name}
+	ti := scenecore1.TextureInfo{Name: scenecore1.TextureName(t)}
 	switch {
 	case t.Image != nil:
 		b := t.Image.Bounds()

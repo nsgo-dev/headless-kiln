@@ -1418,7 +1418,7 @@ func redrawCloth(parts []sceneassembly.MvPart, ci int, views []*scenegarmentfit.
 		}
 	}
 	old := p.Material.BaseColorTexture
-	nt := &scenemodel.Texture{Name: old.Name + "_cel", Image: out, Sampler: old.Sampler, Mipmaps: old.Mipmaps}
+	nt := &scenemodel.Texture{Name: scenecore1.TextureName(old) + "_cel", Image: out, Sampler: old.Sampler, Mipmaps: old.Mipmaps}
 	for pi := range parts {
 		q := &parts[pi].D.Parts[parts[pi].Pi]
 		if q.Material.BaseColorTexture != nil && q.Material.BaseColorTexture.Image == src {

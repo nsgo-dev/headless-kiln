@@ -16,7 +16,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
@@ -167,7 +166,6 @@ func (s *Scene) load(o scenecore2.LoadOptions) ([]diag.Diagnostic, error) {
 		b, err := scenemodel.BuildWith(built, world.Root(), s.Assets, buildOpts)
 		if err == nil {
 			s.Built, s.World = b, world
-			scenelod.UnwrapTextureNames(b)
 			break
 		}
 		f := scenemarina.SplitBuildError(built, err)
