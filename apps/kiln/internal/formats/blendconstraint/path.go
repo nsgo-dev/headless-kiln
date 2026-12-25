@@ -233,6 +233,10 @@ func (sv *solver) pathTime(o *blend.Object, offset float64) float64 {
 
 // pathFrame is the frame Follow Path turns its owner to at a path point: the forward axis along the path, the up axis along the curve's normal there (which its tilt has turned) made square to it. An up axis that is the forward one, which only a path-parented object can have, gives way to Z, or to Y when Z is forward, as in Blender 5.2.
 func pathFrame(ps pathSample, forward, up int64) mat3 {
+	if forward < 0 || forward > 5 || up < 0 || up > 2 {
+		// Only a damaged file names such an axis, which turns nothing.
+		return ident3()
+	}
 	fwd, normal := ps.frame.col(1), ps.frame.col(2)
 	fi := int(forward % 3)
 	if forward >= 3 {

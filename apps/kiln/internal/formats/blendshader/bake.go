@@ -4,9 +4,7 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"runtime"
 	"slices"
-	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -744,44 +742,37 @@ func (s *Shader) bakeTile(surf *Surface, w, h int, varying [numChannels]bool, pa
 			b.ch[ch] = make([]float32, w*h*channelWidth[ch])
 		}
 	}
-	workers := min(runtime.GOMAXPROCS(0), h)
-	var wg sync.WaitGroup
 	rows := make(chan int, h)
 	for y := range h {
 		rows <- y
 	}
 	close(rows)
-	for range workers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			e, pt := p.newEval(), &point{}
-			for y := range rows {
-				for x := range w {
-					// Blender's images, and the UV square, run bottom up; texel row y is image row h-1-y.
-					ref := refs[y*w+x]
-					if ref.tri < 0 {
+	onWorkers(h, func() {
+		e, pt := p.newEval(), &point{}
+		for y := range rows {
+			for x := range w {
+				// Blender's images, and the UV square, run bottom up; texel row y is image row h-1-y.
+				ref := refs[y*w+x]
+				if ref.tri < 0 {
+					continue
+				}
+				if sf == nil {
+					*pt = point{N: vec{Z: 1}, Ng: vec{Z: 1}, Nsmooth: vec{Z: 1}, Nobj: vec{Z: 1}, uv: []vec{{X: tu + (float32(x)+0.5)/float32(w), Y: tv + (float32(y)+0.5)/float32(h)}}}
+				}
+				l, opaque := s.shade(e, pt, sf, ref, w, h)
+				i := (h-1-y)*w + x
+				b.covered[i], b.opaque[i] = true, opaque
+				for ch := range numChannels {
+					dst := b.ch[ch]
+					if dst == nil {
 						continue
 					}
-					if sf == nil {
-						*pt = point{N: vec{Z: 1}, Ng: vec{Z: 1}, Nsmooth: vec{Z: 1}, Nobj: vec{Z: 1}, uv: []vec{{X: tu + (float32(x)+0.5)/float32(w), Y: tv + (float32(y)+0.5)/float32(h)}}}
-					}
-					l, opaque := s.shade(e, pt, sf, ref, w, h)
-					i := (h-1-y)*w + x
-					b.covered[i], b.opaque[i] = true, opaque
-					for ch := range numChannels {
-						dst := b.ch[ch]
-						if dst == nil {
-							continue
-						}
-						k := channelWidth[ch]
-						l.texel(ch, pt, dst[i*k:i*k+k])
-					}
+					k := channelWidth[ch]
+					l.texel(ch, pt, dst[i*k:i*k+k])
 				}
 			}
-		}()
-	}
-	wg.Wait()
+		}
+	})
 	if sf != nil && p.needs.mesh {
 		b.name = surf.Name
 		b.clash = func(r *Result) float64 { return s.overlap(r, b, sf, tile) }

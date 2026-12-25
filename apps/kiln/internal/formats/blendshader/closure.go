@@ -310,7 +310,7 @@ func emission(x *nc) {
 
 func mixShader(x *nc) {
 	fac := x.get("Fac")
-	a, b := x.closure(x.n.in[1]), x.closure(x.n.in[2])
+	a, b := x.closure(x.input(1)), x.closure(x.input(2))
 	r := x.cout()
 	x.run(func(e *ectx) {
 		f := clamp01(e.f(fac))
@@ -319,7 +319,7 @@ func mixShader(x *nc) {
 }
 
 func addShader(x *nc) {
-	a, b := x.closure(x.n.in[0]), x.closure(x.n.in[1])
+	a, b := x.closure(x.input(0)), x.closure(x.input(1))
 	r := x.cout()
 	x.run(func(e *ectx) { e.clos[r] = e.c(a).add(e.c(b)) })
 }

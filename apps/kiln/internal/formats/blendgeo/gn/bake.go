@@ -313,7 +313,6 @@ func (b *Bake) geometry(bg *bakeGeometry, mats []*blend.Material) (*Geometry, er
 			me.FaceOffsets = int32s(d)
 		}
 		for _, a := range m.Attributes {
-			n := map[string]int{"POINT": m.Vertices, "FACE": m.Polygons}[a.Domain]
 			switch a.Name {
 			case ".edge_verts":
 				d, err := b.blob(a.Data)
@@ -325,7 +324,6 @@ func (b *Bake) geometry(bg *bakeGeometry, mats []*blend.Material) (*Geometry, er
 				for i := range me.Edges {
 					me.Edges[i] = [2]int32{v[2*i], v[2*i+1]}
 				}
-				continue
 			case ".corner_vert", ".corner_edge":
 				d, err := b.blob(a.Data)
 				if err != nil {
@@ -336,11 +334,19 @@ func (b *Bake) geometry(bg *bakeGeometry, mats []*blend.Material) (*Geometry, er
 				} else {
 					me.CornerEdges = int32s(d)
 				}
-				continue
 			}
-			if err := b.attribute(&me.Attributes, a, n); err != nil {
+		}
+		if err := checkBakedMesh(me, m.Vertices, m.Polygons); err != nil {
+			return nil, fmt.Errorf("the bake %d holds a damaged mesh: %w", b.ID, err)
+		}
+		sizes := map[string]int{"POINT": m.Vertices, "EDGE": len(me.Edges), "FACE": m.Polygons, "CORNER": len(me.CornerVerts)}
+		for _, a := range m.Attributes {
+			if err := b.attribute(&me.Attributes, a, sizes[a.Domain]); err != nil {
 				return nil, err
 			}
+		}
+		if me.Verts() != m.Vertices {
+			return nil, fmt.Errorf("the bake %d holds a damaged mesh: it has no positions for its %d vertices", b.ID, m.Vertices)
 		}
 		fixSizes(me)
 		if len(m.Materials) > 0 {
@@ -362,10 +368,18 @@ func (b *Bake) geometry(bg *bakeGeometry, mats []*blend.Material) (*Geometry, er
 	}
 	if p := bg.PointCloud; p != nil {
 		pc := &PointCloud{}
-		for _, a := range p.Attributes {
-			if err := b.attribute(&pc.Attributes, a, -1); err != nil {
-				return nil, err
+		// The positions, first, give the number of points.
+		n := -1
+		for _, positions := range []bool{true, false} {
+			for _, a := range p.Attributes {
+				if (a.Name == "position") != positions {
+					continue
+				}
+				if err := b.attribute(&pc.Attributes, a, n); err != nil {
+					return nil, err
+				}
 			}
+			n = pc.Size(Point)
 		}
 		g.Points = pc
 	}
@@ -377,6 +391,9 @@ func (b *Bake) geometry(bg *bakeGeometry, mats []*blend.Material) (*Geometry, er
 				return nil, err
 			}
 			cv.CurveOffsets = int32s(d)
+			if err := checkOffsets(cv.CurveOffsets, cv.Size(Point)); err != nil {
+				return nil, fmt.Errorf("the bake %d holds damaged curves: %w", b.ID, err)
+			}
 		}
 		for _, a := range c.Attributes {
 			n := cv.Size(Point)
@@ -391,6 +408,9 @@ func (b *Bake) geometry(bg *bakeGeometry, mats []*blend.Material) (*Geometry, er
 	}
 	if in := bg.Instances; in != nil {
 		inst := &Instances{}
+		if in.Instances < 0 {
+			return nil, fmt.Errorf("the bake %d holds %d instances", b.ID, in.Instances)
+		}
 		for i := range in.References {
 			rg, err := b.geometry(&in.References[i], mats)
 			if err != nil {
@@ -414,9 +434,58 @@ func (b *Bake) geometry(bg *bakeGeometry, mats []*blend.Material) (*Geometry, er
 		if inst.Refs == nil {
 			inst.Refs = make([]int32, in.Instances)
 		}
+		if err := checkIndices(inst.Refs, len(inst.References)); err != nil || len(inst.Refs) != in.Instances {
+			return nil, fmt.Errorf("the bake %d holds damaged instances: %d references for %d instances of %d geometries", b.ID, len(inst.Refs), in.Instances, len(inst.References))
+		}
 		g.Instances = inst
 	}
 	return g, nil
+}
+
+// checkBakedMesh reports what of a mesh read from a bake, of verts vertices and faces faces, does not fit the rest, as in a damaged file.
+func checkBakedMesh(m *Mesh, verts, faces int) error {
+	if verts < 0 || faces < 0 || m.Faces() != faces {
+		return fmt.Errorf("it counts %d vertices and %d faces and holds %d faces", verts, faces, m.Faces())
+	}
+	if err := checkOffsets(m.FaceOffsets, len(m.CornerVerts)); err != nil {
+		return err
+	}
+	if err := checkIndices(m.CornerVerts, verts); err != nil {
+		return fmt.Errorf("a corner's vertex: %w", err)
+	}
+	for i, e := range m.Edges {
+		if err := checkIndices(e[:], verts); err != nil {
+			return fmt.Errorf("edge %d: %w", i, err)
+		}
+	}
+	if m.CornerEdges == nil {
+		return nil
+	}
+	if len(m.CornerEdges) != len(m.CornerVerts) {
+		return fmt.Errorf("it has edges for %d of its %d corners", len(m.CornerEdges), len(m.CornerVerts))
+	}
+	if err := checkIndices(m.CornerEdges, len(m.Edges)); err != nil {
+		return fmt.Errorf("a corner's edge: %w", err)
+	}
+	return nil
+}
+
+// checkOffsets reports offsets that do not rise from 0 to n.
+func checkOffsets(offsets []int32, n int) error {
+	if len(offsets) == 0 || offsets[0] != 0 || int(offsets[len(offsets)-1]) != n || !slices.IsSorted(offsets) {
+		return fmt.Errorf("its offsets do not rise from 0 to %d", n)
+	}
+	return nil
+}
+
+// checkIndices reports the first index that is not one of n elements.
+func checkIndices(is []int32, n int) error {
+	for _, i := range is {
+		if i < 0 || int(i) >= n {
+			return fmt.Errorf("the index %d is not one of %d elements", i, n)
+		}
+	}
+	return nil
 }
 
 // fixSizes leaves a mesh read from a bake with every builtin array, the position first, as long as its domain.
@@ -426,7 +495,7 @@ func fixSizes(m *Mesh) {
 	}
 }
 
-// attribute adds the baked attribute a to as, unless it is internal (a name starting with a dot, such as a selection); a single value is repeated n times, n < 0 meaning the length of the attribute's first array, the position, of the component.
+// attribute adds the baked attribute a to as, unless it is internal (a name starting with a dot, such as a selection); it holds n values, a single one being repeated, or any number when n is negative.
 func (b *Bake) attribute(as *Attributes, a bakeAttr, n int) error {
 	if strings.HasPrefix(a.Name, ".") && !strings.HasPrefix(a.Name, ".bake") {
 		return nil
@@ -443,12 +512,13 @@ func (b *Bake) attribute(as *Attributes, a bakeAttr, n int) error {
 	}
 	arr := blobArray(dt, raw)
 	if a.Storage == "SINGLE" {
-		if n < 0 {
-			if p := as.Get("position"); p != nil {
-				n = p.Data.Len()
-			}
+		if arr.Len() == 0 {
+			return fmt.Errorf("the bake %d has no value for the attribute %s", b.ID, a.Name)
 		}
 		arr = arr.Expand(max(n, 0))
+	}
+	if n >= 0 && arr.Len() != n {
+		return fmt.Errorf("the bake %d has %d values of the attribute %s for %d elements", b.ID, arr.Len(), a.Name, n)
 	}
 	as.Set(&Attribute{Name: b.attrName(a.Name), Domain: d, DataType: dt, Data: arr})
 	return nil

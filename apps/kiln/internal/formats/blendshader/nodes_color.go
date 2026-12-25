@@ -346,7 +346,7 @@ func separateColor(x *nc) {
 
 func combineColor(x *nc) {
 	mode := colorMode(x)
-	a, b, c := x.in(x.n.in[0]), x.in(x.n.in[1]), x.in(x.n.in[2])
+	a, b, c := x.in(x.input(0)), x.in(x.input(1)), x.in(x.input(2))
 	r := x.outReg(0)
 	x.run(func(e *ectx) {
 		v := vec{X: e.f(a), Y: e.f(b), Z: e.f(c)}

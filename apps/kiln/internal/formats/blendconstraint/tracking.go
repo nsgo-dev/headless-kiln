@@ -322,7 +322,7 @@ func (s *Stacks) trackingWarnings(owner string, c *Constraint) {
 	d := c.Data
 	switch c.Kind {
 	case "camera_solver":
-		if len(mc.camera.solved) == 0 {
+		if mc.camera == nil || len(mc.camera.solved) == 0 {
 			warn("reads a clip whose camera is not solved, so it leaves its owner as it is")
 		}
 	case "object_solver":

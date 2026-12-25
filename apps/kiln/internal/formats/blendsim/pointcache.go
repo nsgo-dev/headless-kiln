@@ -284,6 +284,9 @@ func (c *Cache) bracket(frame float64) (lo, hi *Frame, t float64, err error) {
 func memFrame(m blend.Value) (*Frame, error) {
 	f := m.File()
 	n := int(m.Int("totpoint"))
+	if n < 0 {
+		return nil, fmt.Errorf("frame %d counts %d points", m.Int("frame"), n)
+	}
 	types := m.Int("data_types")
 	words := make([][]uint32, numData)
 	for t := range numData {

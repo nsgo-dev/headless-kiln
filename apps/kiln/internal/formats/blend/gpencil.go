@@ -302,9 +302,7 @@ func (r *reader) greasePencil(object string, v Value) *GreasePencil {
 		}
 		gp.Materials = append(gp.Materials, mat)
 	}
-	if k := int(v.Int("material_array_size")); len(gp.Materials) > k {
-		gp.Materials = gp.Materials[:k]
-	}
+	gp.Materials = upTo(gp.Materials, int(v.Int("material_array_size")))
 	return gp
 }
 

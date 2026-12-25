@@ -205,6 +205,10 @@ func (r *reader) actionData(v Value) *Action {
 		}
 		data := v.Array("strip_keyframe_data_array", "strip_keyframe_data_array_num")
 		layers := v.Array("layer_array", "layer_array_num")
+		if len(layers) == 0 {
+			r.warn("animation", a.Name, "the action's %d layers could not be read, and it is left out", v.Int("layer_array_num"))
+			return a
+		}
 		if len(layers) > 1 {
 			r.warn("animation", a.Name, "only the first of the action's %d layers is read", len(layers))
 		}
@@ -760,6 +764,10 @@ func (c *FCurve) evalKeys(frame float64) float64 {
 		return last.Value + c.endSlope(false)*(frame-last.Frame)
 	}
 	i := c.keyBefore(frame)
+	if i < 0 || i+1 >= len(c.Keys) {
+		// The frame, or a key's in a damaged file, is not a number or the keys are out of order.
+		return first.Value
+	}
 	return segment(c.Keys[i], c.Keys[i+1], frame)
 }
 
@@ -872,6 +880,9 @@ func evalSamples(s [][2]float64, frame float64) float64 {
 		return s[n-1][1]
 	}
 	i := sort.Search(n, func(i int) bool { return s[i][0] > frame }) - 1
+	if i < 0 || i+1 >= n {
+		return s[0][1]
+	}
 	a, b := s[i], s[i+1]
 	return a[1] + (b[1]-a[1])*(frame-a[0])/(b[0]-a[0])
 }

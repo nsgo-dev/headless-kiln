@@ -158,6 +158,10 @@ func (s *Stacks) stack(o *blend.Object, bone string, list []blend.Value) []*Cons
 			continue
 		}
 		d := c.Data
+		if setting, n := badAxis(c); setting != "" && !c.Off {
+			s.warn(owner, fmt.Sprintf("the %s constraint %q has the %s %d, which Blender does not have, so it leaves its owner as it is", c.Kind, c.Name, setting, n))
+			c.Off = true
+		}
 		switch c.Kind {
 		case "armature":
 			for _, t := range d.List("targets") {
@@ -228,6 +232,29 @@ func (s *Stacks) stack(o *blend.Object, bone string, list []blend.Value) []*Cons
 		out = append(out, c)
 	}
 	return out
+}
+
+// badAxis returns the axis setting of constraint c that names no axis, by its name in Blender, and its value, or "" when all do.
+func badAxis(c *Constraint) (setting string, n int64) {
+	d := c.Data
+	switch c.Kind {
+	case "maintain_volume":
+		if n = d.Int("flag"); n < 0 || n > 2 {
+			return "free axis", n
+		}
+	case "track_to":
+		if n = d.Int("reserved2"); n < 0 || n > 2 {
+			return "up axis", n
+		}
+	case "follow_path":
+		if n = d.Int("trackflag"); n < 0 || n > 5 {
+			return "forward axis", n
+		}
+		if n = d.Int("upflag"); n < 0 || n > 2 {
+			return "up axis", n
+		}
+	}
+	return "", 0
 }
 
 // smoothMesh reports whether o is a mesh with a face shaded smooth.

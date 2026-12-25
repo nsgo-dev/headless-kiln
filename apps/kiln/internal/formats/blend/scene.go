@@ -1182,6 +1182,10 @@ func (r *reader) armature(v Value) *Armature {
 	var walk func(list []Value, parent *Bone)
 	walk = func(list []Value, parent *Bone) {
 		for _, bv := range list {
+			if byBlock[bv.Block()] != nil {
+				r.warn("armature", a.Name, "the bone %s is listed twice, as only a damaged file does, and is read once", bv.String("name"))
+				continue
+			}
 			flag := bv.Int("flag")
 			b := &Bone{Name: bv.String("name"), Parent: parent, Rest: mat4From(bv.Floats("arm_mat")), Length: bv.Float("length"), Deform: flag&(1<<12) == 0, Relative: flag&(1<<23) != 0, Connected: flag&(1<<4) != 0, NoInheritRotation: flag&(1<<9) != 0, InheritScale: InheritScale(bv.Int("inherit_scale_mode")), NoLocalLocation: flag&(1<<22) != 0}
 			h, t := bv.Floats("arm_head"), bv.Floats("arm_tail")
@@ -1442,12 +1446,18 @@ func (o *Object) RayVisibility() RayVisibility {
 	}
 }
 
-// LayerCollections returns what the scene's active view layer sets on its collections for renders: the objects that collections set to Holdout hold directly, which Cycles cuts out of the picture as it does a holdout object (as rendering a child collection of a holdout one shows, it does not cut out theirs), and the names of the collections set to Indirect Only. Collections the view layer excludes are skipped.
-func (s *Scene) LayerCollections() (holdout map[*Object]bool, indirect []string) {
+// LayerCollections returns what the scene's active view layer sets on its collections for renders: the objects that collections set to Holdout hold directly, which Cycles cuts out of the picture as it does a holdout object (as rendering a child collection of a holdout one shows, it does not cut out theirs), the names of the collections set to Indirect Only, and those of the ones listed twice, such as within themselves, as only a damaged file does, which are read once. Collections the view layer excludes are skipped.
+func (s *Scene) LayerCollections() (holdout map[*Object]bool, indirect, repeated []string) {
+	seen := map[*Block]bool{}
 	var walk func(lcs []Value)
 	walk = func(lcs []Value) {
 		for _, lc := range lcs {
 			flag := lc.Int("flag")
+			if seen[lc.Block()] {
+				repeated = append(repeated, lc.Get("collection").IDName())
+				continue
+			}
+			seen[lc.Block()] = true
 			if flag&layerExclude != 0 {
 				continue
 			}
@@ -1471,7 +1481,7 @@ func (s *Scene) LayerCollections() (holdout map[*Object]bool, indirect []string)
 	if s.viewLayer.Valid() {
 		walk(s.viewLayer.List("layer_collections"))
 	}
-	return holdout, indirect
+	return holdout, indirect, repeated
 }
 
 // contextViewLayer is the view layer Blender makes active when it loads f: the one the first window showing scene shows, or, in a file saved without windows, scene's first, whether or not it renders.
@@ -1528,9 +1538,7 @@ func init() {
 			}
 			o.Volume.Materials = append(o.Volume.Materials, mat)
 		}
-		if n := int(data.Int("totcol")); len(o.Volume.Materials) > n {
-			o.Volume.Materials = o.Volume.Materials[:n]
-		}
+		o.Volume.Materials = upTo(o.Volume.Materials, int(data.Int("totcol")))
 		o.Materials = r.slots(o.Value, o.Volume.Materials)
 	}
 }

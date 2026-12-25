@@ -386,6 +386,15 @@ func (x *nc) get(names ...string) operand {
 	return x.in(in)
 }
 
+// input returns the node's input i, or nil, as one nothing feeds, when a damaged file's node has fewer, which it reports.
+func (x *nc) input(i int) *input {
+	if i < len(x.n.in) {
+		return x.n.in[i]
+	}
+	x.c.once("shader_node", "inputs:"+x.n.label, "%s has %d inputs, fewer than its kind; the others are read as 0", x.n, len(x.n.in))
+	return nil
+}
+
 // linked reports whether the named input is fed by a value.
 func (x *nc) linked(names ...string) bool {
 	in := x.n.socket(names...)
