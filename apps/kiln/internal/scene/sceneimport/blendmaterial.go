@@ -32,7 +32,7 @@ func (bi *blendImport) shader(m *blend.Material) *blendshader.Shader {
 	}
 	opts := bi.shaderOptions(m)
 	opts.Warn = func(kind, detail string) {
-		if kind != blendshader.KindClamp {
+		if kind != blendshader.KindClamp && kind != blendshader.KindOverlap {
 			detail += keepBlendGLTF
 		}
 		bi.bd.drop(kind, m.Name, detail)
@@ -51,8 +51,9 @@ func (bi *blendImport) shaderOptions(m *blend.Material) blendshader.Options {
 			}
 			return nil, nil
 		},
-		Size:  bi.bakeSize,
-		Frame: int(math.Floor(bi.sc.Frame)), FrameStart: bi.sc.FrameStart, FrameEnd: bi.sc.FrameEnd,
+		Size:     bi.bakeSize,
+		Animated: len(m.NodeAnim.Actions()) > 0,
+		Frame:    int(math.Floor(bi.sc.Frame)), FrameStart: bi.sc.FrameStart, FrameEnd: bi.sc.FrameEnd,
 		Socket: func(path string, v *[3]float32) {
 			for i := range 3 {
 				if x, ok := bi.drivenSockets[m][blend.Channel{Path: path, Index: i}]; ok {

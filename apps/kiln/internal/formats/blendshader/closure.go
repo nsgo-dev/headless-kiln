@@ -198,7 +198,7 @@ func principledBSDF(x *nc) {
 	aniso, anisoRot := pin(x, "Anisotropic", vec{}), pin(x, "Anisotropic Rotation", vec{})
 	trans := pin(x, "Transmission Weight", vec{})
 	coat, coatRough, coatIOR, coatTint := pin(x, "Coat Weight", vec{}), pin(x, "Coat Roughness", vec{X: 0.03}), pin(x, "Coat IOR", vec{X: 1.5}), pin(x, "Coat Tint", vec{X: 1, Y: 1, Z: 1})
-	coatN := x.bsdfNormal(principledNames["Coat Normal"]...)
+	coatN := x.coatNormal(principledNames["Coat Normal"]...)
 	sheen, sheenRough, sheenTint := pin(x, "Sheen Weight", vec{}), pin(x, "Sheen Roughness", vec{X: 0.5}), pin(x, "Sheen Tint", vec{X: 1, Y: 1, Z: 1})
 	emitC, emitS := pin(x, "Emission Color", vec{}), pin(x, "Emission Strength", vec{X: 1})
 	film, filmIOR := pin(x, "Thin Film Thickness", vec{}), pin(x, "Thin Film IOR", vec{X: 1.33})
