@@ -1035,7 +1035,7 @@ func (r *reader) world(o *Object, busy map[*Object]bool) Mat4 {
 	return o.World
 }
 
-// slots resolves each material slot: the object's material where the slot links to the object, the mesh's otherwise.
+// slots resolves each material slot: the object's material where the slot links to the object, none where it holds none there, the mesh's otherwise and where the object's material is not in the file.
 func (r *reader) slots(ob Value, meshMats []*Material) []*Material {
 	n := int(ob.Int("totcol"))
 	obMats := r.f.Pointers(ob.Deref("mat"))
@@ -1046,7 +1046,9 @@ func (r *reader) slots(ob Value, meshMats []*Material) []*Material {
 			out[i] = meshMats[i]
 		}
 		if bits != nil && i < len(bits.Data) && bits.Data[i] != 0 && i < len(obMats) {
-			if b := r.f.ResolveID(obMats[i]); b != nil {
+			if obMats[i] == 0 {
+				out[i] = nil
+			} else if b := r.f.ResolveID(obMats[i]); b != nil {
 				out[i] = r.material(r.f.View(b))
 			}
 		}
