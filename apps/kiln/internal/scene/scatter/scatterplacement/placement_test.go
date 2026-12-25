@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
@@ -264,79 +265,116 @@ func cellRun(t *testing.T, r *Result, cell float64) [][]procgen.PlacementPoint {
 	return out
 }
 
-// TestPlacementCellsStream runs the placement per streamed cell over a 2x2 split of the terrain. A density-sampled layer with only pointwise filters is seamless: its cells together hold exactly the whole run's points, with unique IDs. Poisson layers resample each cell, so their spacing holds within a cell, which the report says.
+// TestPlacementCellsStream runs the placement per streamed cell over a 2x2 split of the terrain. Every layer, the Poisson trees, the density-sampled rocks and the grass that keeps clear of the trees through distanceTo, is seamless under NSGo Game's world-anchored sampling: the cells together hold exactly the whole run's points, with the same transforms and unique IDs, and the report says so.
 func TestPlacementCellsStream(t *testing.T) {
 	r := buildTest(t, testRules, 7)
 	whole, err := r.Placement.Points(r.Input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cells := cellRun(t, r, 30)
+	key := func(p procgen.PlacementPoint) string {
+		return fmt.Sprintf("%s %s %.6f,%.6f h%.6f r%.6f s%.6f t%.6f/%.6f o%.6f", p.Step, p.Mesh, p.X, p.Y, p.Height, p.Rotation, p.Scale, p.Tilt, p.TiltAxis, p.HeightOffset)
+	}
 	ids := map[string]bool{}
-	key := func(p procgen.PlacementPoint) string { return fmt.Sprintf("%.6f,%.6f", p.X, p.Y) }
 	var union []string
-	var cellTrees [][]procgen.PlacementPoint
-	for _, pts := range cells {
-		var trees []procgen.PlacementPoint
+	for _, pts := range cellRun(t, r, 30) {
 		for _, p := range pts {
 			if ids[p.ID] {
 				t.Fatalf("point ID %s in two cells", p.ID)
 			}
 			ids[p.ID] = true
-			switch p.Step {
-			case "rocks":
-				union = append(union, key(p))
-			case "trees":
-				trees = append(trees, p)
-			}
+			union = append(union, key(p))
 		}
-		cellTrees = append(cellTrees, trees)
 	}
 	var want []string
+	perStep := map[string]int{}
 	for _, p := range whole {
-		if p.Step == "rocks" {
-			want = append(want, key(p))
-		}
+		want = append(want, key(p))
+		perStep[p.Step]++
 	}
 	slices.Sort(union)
 	slices.Sort(want)
-	if len(want) == 0 || !slices.Equal(union, want) {
-		t.Fatalf("rocks: the cells hold %d points, the whole run %d, and they differ", len(union), len(want))
+	if !slices.Equal(union, want) {
+		t.Fatalf("the cells hold %d points, the whole run %d, and they differ", len(union), len(want))
 	}
-	var rocks, trees LayerReport
 	for _, lr := range r.Report.Layers {
-		switch lr.Name {
-		case "rocks":
-			rocks = lr
-		case "trees":
-			trees = lr
+		if perStep[lr.Name] == 0 {
+			t.Errorf("layer %s places no points", lr.Name)
+		}
+		if !strings.HasPrefix(lr.Streaming, "seamless") {
+			t.Errorf("layer %s streaming %q", lr.Name, lr.Streaming)
 		}
 	}
-	if !strings.HasPrefix(rocks.Streaming, "seamless") || strings.HasPrefix(trees.Streaming, "seamless") {
-		t.Fatalf("streaming: rocks %q, trees %q", rocks.Streaming, trees.Streaming)
-	}
-	// Within a cell the trees keep minDist; across a border they need not, and the count of such pairs is what the report warns about.
-	seams := 0
-	for ci, a := range cellTrees {
-		for i, p := range a {
-			for _, q := range a[i+1:] {
-				if math.Hypot(float64(p.X-q.X), float64(p.Y-q.Y)) < 4-1e-4 {
-					t.Fatalf("cell %d: trees %s and %s closer than minDist", ci, p.ID, q.ID)
-				}
-			}
-			for _, b := range cellTrees[ci+1:] {
-				for _, q := range b {
-					if math.Hypot(float64(p.X-q.X), float64(p.Y-q.Y)) < 4-1e-4 {
-						seams++
-					}
-				}
-			}
-		}
-	}
-	t.Logf("trees: %d pairs across cell borders closer than minDist", seams)
 }
 
-// TestPlacementNotesUnsupported reports every option NSGo Game has no equivalent for.
+// TestPlacementPoissonCells holds a Poisson layer to NSGo Game's seamless rule directly: PointsForCell over four cells gives the points Points gives over their union, spaced by minDistance across the borders.
+func TestPlacementPoissonCells(t *testing.T) {
+	r := buildTest(t, `
+layers:
+  - name: trees
+    assets: [pine.glb]
+    count: 60
+    minDist: 4
+    scale: [0.8, 1.2]
+`, 11)
+	whole, err := r.Placement.Points(r.Input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var union []procgen.PlacementPoint
+	for _, c := range []procgen.PlacementCell{{MinX: -30, MinY: -30, MaxX: 0, MaxY: 0}, {MinX: 0, MinY: -30, MaxX: 30.001, MaxY: 0}, {MinX: -30, MinY: 0, MaxX: 0, MaxY: 30.001}, {MinX: 0, MinY: 0, MaxX: 30.001, MaxY: 30.001}} {
+		pts, err := r.Placement.PointsForCell(r.Input, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		union = append(union, pts...)
+	}
+	key := func(p procgen.PlacementPoint) string {
+		return fmt.Sprintf("%.6f,%.6f r%.6f s%.6f", p.X, p.Y, p.Rotation, p.Scale)
+	}
+	var got, want []string
+	for _, p := range union {
+		got = append(got, key(p))
+	}
+	for _, p := range whole {
+		want = append(want, key(p))
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if len(want) == 0 || !slices.Equal(got, want) {
+		t.Fatalf("four cells hold %d points, their union %d, and they differ", len(got), len(want))
+	}
+	for i, a := range union {
+		for _, b := range union[i+1:] {
+			if d := math.Hypot(float64(a.X-b.X), float64(a.Y-b.Y)); d < 4-1e-4 {
+				t.Fatalf("trees %s and %s are %.3f m apart, under minDist 4", a.ID, b.ID, d)
+			}
+		}
+	}
+	if s := r.Report.Layers[0].Streaming; !strings.HasPrefix(s, "seamless") {
+		t.Fatalf("streaming %q", s)
+	}
+}
+
+// TestPlacementStreamingRules reports a layer that reads a count or shape sampler as not seamless, naming the step, and its distanceTo readers with it.
+func TestPlacementStreamingRules(t *testing.T) {
+	steps := []procgen.PlacementStep{
+		{ID: "a", Sampler: procgen.SamplerSurface, Density: 0.1},
+		{ID: "b", Sampler: procgen.SamplerSurface, Count: 20},
+		{ID: "c", Input: "a", Filter: procgen.FilterDistanceTo, To: "b", MinDistance: 2},
+		{ID: "d", Input: "a", Filter: procgen.FilterSlope},
+	}
+	if s := streaming(steps, "d"); !strings.HasPrefix(s, "seamless") {
+		t.Errorf("d: %q", s)
+	}
+	for _, id := range []string{"b", "c"} {
+		if s := streaming(steps, id); strings.HasPrefix(s, "seamless") || !strings.Contains(s, "b keeps 20 points") {
+			t.Errorf("%s: %q", id, s)
+		}
+	}
+}
+
+// TestPlacementNotesUnsupported reports every option NSGo Game has no equivalent for or writes only approximately, and none for tiltMax, which tilt writes exactly.
 func TestPlacementNotesUnsupported(t *testing.T) {
 	r := buildTest(t, `
 layers:
@@ -345,6 +383,7 @@ layers:
     count: 30
     tiltMax: 10
     sink: 0.2
+    normalAlign: 0.5
     maxSlope: 120
   - name: grass
     assets: [grass.glb]
@@ -356,7 +395,7 @@ layers:
 	for _, n := range r.Report.Notes {
 		got[n.Layer+"/"+n.Option] = n.Handling
 	}
-	for k, want := range map[string]string{"/surface": Approximated, "props/tiltMax": Dropped, "props/sink": Dropped, "props/maxSlope": Approximated, "props/count": Approximated, "grass/near[0]": Dropped} {
+	for k, want := range map[string]string{"/surface": Approximated, "props/tiltMax": "", "props/sink": Approximated, "props/maxSlope": Approximated, "props/count": Approximated, "grass/near[0]": Dropped} {
 		if got[k] != want {
 			t.Errorf("note %s: %q, want %q (notes %v)", k, got[k], want, r.Report.Notes)
 		}
@@ -380,5 +419,89 @@ func TestPlacementApply(t *testing.T) {
 	}
 	if !bytes.Contains(data, []byte("terrain: hills.terrain.yaml")) || !bytes.Contains(data, []byte("model: hills.pine.glb")) {
 		t.Fatalf("scene:\n%s", data[:min(len(data), 800)])
+	}
+}
+
+// TestPlacementDensityMapFiles names each density map by its file beside the placement, so NSGo Game's ApplyPlacement, which loads the files itself, places the same objects as a run given the maps in DensityMaps.
+func TestPlacementDensityMapFiles(t *testing.T) {
+	r := buildTest(t, testRules, 7)
+	if !bytes.Contains(r.Files[0].Data, []byte("densityMap: hills.grass.density.png")) {
+		t.Fatalf("placement names no density map file:\n%s", r.Files[0].Data)
+	}
+	if r.FS()["hills.grass.density.png"] == nil {
+		t.Fatal("no hills.grass.density.png written")
+	}
+	apply := func(opts sceneformat.PlacementSceneOptions) []byte {
+		t.Helper()
+		doc := &sceneformat.SceneDoc{Version: sceneformat.CurrentVersion, Layers: []sceneformat.LayerDoc{{Name: "world"}}}
+		opts.Layer, opts.Source, opts.Heightmap = "world", "out/hills.placement.yaml", r.Input.Heightmap
+		res, err := sceneformat.ApplyPlacement(doc, r.Placement, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.ObjectsPlaced == 0 {
+			t.Fatal("no objects placed")
+		}
+		data, err := sceneformat.Encode(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	files := fstest.MapFS{}
+	for name, f := range r.FS() {
+		files["out/"+name] = f
+	}
+	if !bytes.Equal(apply(sceneformat.PlacementSceneOptions{FS: files}), apply(sceneformat.PlacementSceneOptions{DensityMaps: r.Input.DensityMaps})) {
+		t.Fatal("loading the density map files places different objects than passing the maps in")
+	}
+}
+
+// TestPlacementTiltSink writes tiltMax as tilt and sink as heightOffset, so NSGo Game's objects lean up to tiltMax and sink by sink.
+func TestPlacementTiltSink(t *testing.T) {
+	r := buildTest(t, `
+layers:
+  - name: props
+    assets: [rock.glb]
+    count: 40
+    tiltMax: 15
+    sink: 0.1
+`, 5)
+	if !bytes.Contains(r.Files[0].Data, []byte("tilt: [0, 15]")) || !bytes.Contains(r.Files[0].Data, []byte("heightOffset: [-0.1, -0.1]")) {
+		t.Fatalf("placement:\n%s", r.Files[0].Data)
+	}
+	for _, n := range r.Report.Notes {
+		if n.Option == "tiltMax" || n.Option == "sink" {
+			t.Errorf("note %+v", n)
+		}
+	}
+	pts, err := r.Placement.Points(r.Input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaning := 0
+	for _, p := range pts {
+		if p.Tilt < 0 || p.Tilt > 15 {
+			t.Fatalf("%s tilts %v degrees", p.ID, p.Tilt)
+		}
+		if p.Tilt > 1 {
+			leaning++
+		}
+		if math.Abs(float64(p.HeightOffset)+0.1) > 1e-6 {
+			t.Fatalf("%s height offset %v", p.ID, p.HeightOffset)
+		}
+		obj, ok := sceneformat.PlacementPointToObject(p, "g", true, 0, 0)
+		if !ok {
+			t.Fatalf("%s spawns nothing", p.ID)
+		}
+		if math.Abs(float64(obj.Y)-float64(p.Height)+0.1) > 1e-5 {
+			t.Fatalf("%s at y %v over terrain height %v", p.ID, obj.Y, p.Height)
+		}
+		if p.Tilt > 1 && obj.RotX == 0 && obj.RotZ == 0 {
+			t.Fatalf("%s tilts %v degrees but does not lean", p.ID, p.Tilt)
+		}
+	}
+	if len(pts) == 0 || leaning < len(pts)/2 {
+		t.Fatalf("%d of %d points lean", leaning, len(pts))
 	}
 }
