@@ -4,8 +4,13 @@ import (
 	"math"
 	"os"
 	"path"
+	"runtime/metrics"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendtest"
@@ -115,5 +120,81 @@ func TestConvertBlendLimits(t *testing.T) {
 				t.Errorf("no report has %q: %+v", tc.want, rep.Dropped)
 			}
 		})
+	}
+}
+
+// TestConvertBlendLongClip converts a mesh under a Build modifier over 5,000 frames, which gets a node for each: the clip shows the node of a frame from that frame until just before the next with at most four keys, also past the 512 seconds from which a float32 does not tell a time from a thousandth of a frame before it, and the import stays below 500 MB.
+func TestConvertBlendLongClip(t *testing.T) {
+	file := formats + "blend/testdata/deform/time/timemod2_b52.blend"
+	f := blendtest.Open(t, file)
+	const start, frames = 8000, 5000
+	for _, e := range f.All("Scene") {
+		e.Set(t, "r.sfra", start)
+		e.Set(t, "r.efra", start+frames-1)
+	}
+	for _, e := range f.All("BuildModifierData") {
+		e.Set(t, "start", start)
+		e.Set(t, "length", frames)
+	}
+	// The other meshes keep their vertices and would get a morph target for each frame.
+	for _, name := range []string{"WaveModifierData", "DisplaceModifierData", "HookModifierData", "MeshCacheModifierData", "OceanModifierData"} {
+		for _, e := range f.All(name) {
+			e.Set(t, "modifier.mode", 0)
+		}
+	}
+	// The memory the runtime has mapped only grows, so its growth bounds what the conversion held at once.
+	mapped := func() uint64 {
+		s := []metrics.Sample{{Name: "/memory/classes/total:bytes"}}
+		metrics.Read(s)
+		return s[0].Value.Uint64()
+	}
+	before := mapped()
+	glb, rep, err := sceneimport.ConvertBlend(f.Raw, os.DirFS(path.Dir(file)), ".", sceneimport.BlendOptions{FileName: path.Base(file)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if grown := mapped() - before; grown > 500<<20 {
+		t.Errorf("the conversion took %d MB", grown>>20)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == "simulation" })
+	if i < 0 {
+		t.Fatalf("no simulation clip: %v, %+v", rep.Clips, rep.Dropped)
+	}
+	seen := 0
+	for _, ch := range doc.Animations[i].Channels {
+		name, ok := strings.CutPrefix(doc.Nodes[ch.TargetNode].Name, "Built ")
+		n, err := strconv.Atoi(name)
+		if !ok || err != nil {
+			continue
+		}
+		seen++
+		if ch.Path != gltf.PathScale || len(ch.Times) > 4 {
+			t.Fatalf("Built %d: channel %v of %d keys", n, ch.Path, len(ch.Times))
+		}
+	}
+	if seen != frames {
+		t.Fatalf("%d of %d nodes have a channel", seen, frames)
+	}
+	at := func(frame float64) float32 { return float32(frame / 24) }
+	for _, n := range []int{start, start + 1, start + 2499, 12287, 12288, 12289, start + frames - 2, start + frames - 1} {
+		times := []float32{at(float64(n))}
+		if n < start+frames-1 {
+			times = append(times, min(at(float64(n+1)-1e-3), math.Nextafter32(at(float64(n+1)), 0)))
+		}
+		for _, x := range times {
+			var shown []string
+			for _, s := range doc.Animations[i].Sample(x) {
+				if s.Path == gltf.PathScale && s.Scale.Len() > 1e-3 {
+					shown = append(shown, doc.Nodes[s.Node].Name)
+				}
+			}
+			if len(shown) != 1 || shown[0] != "Built "+strconv.Itoa(n) {
+				t.Errorf("frame %d at %g s shows %v", n, x, shown)
+			}
+		}
 	}
 }

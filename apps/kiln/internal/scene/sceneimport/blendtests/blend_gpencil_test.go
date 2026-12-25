@@ -13,6 +13,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendtest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
@@ -171,6 +173,46 @@ func TestBlendGreasePencilClip(t *testing.T) {
 	} {
 		if got := shown(c.frame); !slices.Equal(got, c.want) {
 			t.Errorf("frame %v shows %v, want %v", c.frame, got, c.want)
+		}
+	}
+}
+
+// TestBlendGreasePencilClipEnds plays the fixture from frame -2, before its layers' first keys, with their last keys, at frame 9, empty: the clip still runs over the scene's frames though it shows nothing at either end.
+func TestBlendGreasePencilClipEnds(t *testing.T) {
+	f := blendtest.Open(t, blendTestdata+"gpencil/gpencil_b52.blend")
+	f.First(t, "Scene", nil).Set(t, "r.sfra", -2)
+	last := map[*blend.Block]blendtest.Elem{}
+	for _, e := range f.All("GreasePencilFrame") {
+		last[e.Block()] = e
+	}
+	for _, e := range last {
+		e.Set(t, "drawing_index", -1)
+	}
+	glb, _, err := sceneimport.ConvertBlend(f.Raw, fstest.MapFS{}, ".", sceneimport.BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == "Drawing drawings" })
+	if i < 0 {
+		t.Fatal("no clip Drawing drawings")
+	}
+	clip := &doc.Animations[i]
+	start := float32(math.Inf(1))
+	for _, ch := range clip.Channels {
+		start = min(start, ch.Times[0])
+	}
+	if start != 0 || math.Abs(float64(clip.Duration)-11.0/24) > 1e-6 {
+		t.Errorf("the clip plays from %v to %v s, want 0 to %v", start, clip.Duration, 11.0/24)
+	}
+	for _, x := range []float32{0, 2.9 / 24, 11.0 / 24} {
+		for _, s := range clip.Sample(x) {
+			if s.Path == gltf.PathScale && s.Scale.Len() > 1e-3 {
+				t.Errorf("%s shows at %v s", doc.Nodes[s.Node].Name, x)
+			}
 		}
 	}
 }

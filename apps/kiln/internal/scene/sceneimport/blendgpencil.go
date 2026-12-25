@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"sort"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgpmod"
@@ -24,8 +25,7 @@ const (
 
 // gpKey is one key of a Grease Pencil layer as the import draws it: the node that draws its drawing, shown while the layer shows the key.
 type gpKey struct {
-	node   *ixNode
-	object *blend.Object
+	node *ixNode
 	// li indexes layer in the object's Grease Pencil data.
 	li    int
 	layer *blend.GreasePencilLayer
@@ -44,21 +44,14 @@ func (bi *blendImport) gpLayerFrame(o *blend.Object, li int, frame float64) floa
 	return f
 }
 
-// gpKeyShows reports whether k's layer shows it at frame.
-func (bi *blendImport) gpKeyShows(k gpKey, frame float64) bool {
-	return gpShows(k.layer, k.frame, bi.gpLayerFrame(k.object, k.li, frame))
-}
-
 // gpKeyAt returns the frame of the key layer l shows at frame, false when it shows none: before its first key, or from an end key on.
 func gpKeyAt(l *blend.GreasePencilLayer, frame float64) (int, bool) {
-	key, ok := 0, false
-	for _, k := range l.Frames {
-		if float64(k.Frame) > frame {
-			break
-		}
-		key, ok = k.Frame, k.Drawing >= 0
+	i := sort.Search(len(l.Frames), func(i int) bool { return float64(l.Frames[i].Frame) > frame })
+	if i == 0 {
+		return 0, false
 	}
-	return key, ok
+	k := l.Frames[i-1]
+	return k.Frame, k.Drawing >= 0
 }
 
 // gpShows reports whether layer l shows its key at frame key at frame.
@@ -131,7 +124,7 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 				kn.draws = append(kn.draws, d)
 			}
 			parent.kids = append(parent.kids, kn)
-			bi.gpKeys[o] = append(bi.gpKeys[o], gpKey{node: kn, object: o, li: li, layer: l, frame: k.Frame, m: m})
+			bi.gpKeys[o] = append(bi.gpKeys[o], gpKey{node: kn, li: li, layer: l, frame: k.Frame, m: m})
 		}
 	}
 	bi.bd.drop("grease_pencil", o.Name, "the strokes are meshed as round tubes of each point's radius and the fills as flat polygons, lit as meshes; Blender draws strokes as flat ribbons facing the view")
@@ -500,16 +493,12 @@ func (bi *blendImport) gpClips() {
 			}
 		}
 		keys := bi.gpKeys[o]
-		if !bi.clipFits(o.Name+gpClipSuffix, 2*(end-start)+1, len(keys)) {
-			continue
-		}
-		changes := false
+		layers := map[int]bool{}
 		for _, k := range keys {
-			for f := start + 1; f <= end && !changes; f++ {
-				changes = bi.gpKeyShows(k, float64(f)) != bi.gpKeyShows(k, float64(f-1))
-			}
+			layers[k.li] = true
 		}
-		if !changes {
+		// Each layer shows one key at a time, so the clip's keys grow with its layers and not with their keys.
+		if !bi.clipFits(o.Name+gpClipSuffix, 2*(end-start)+1, len(layers)) {
 			continue
 		}
 		c := ixClip{name: o.Name + gpClipSuffix}
@@ -522,13 +511,40 @@ func (bi *blendImport) gpClips() {
 				c.times = append(c.times, (float64(f+1)-zero)/fps-hold)
 			}
 		}
+		keepApart(c.times)
+		// spans holds when each layer shows its key at each frame.
+		type layerKey struct{ li, frame int }
+		spans := map[layerKey][][2]int{}
 		for _, k := range keys {
-			ch := ixChannel{node: k.node}
-			for _, f := range frames {
-				ch.matrices = append(ch.matrices, gpShown(k.m, bi.gpKeyShows(k, f)))
+			if !layers[k.li] {
+				continue
 			}
-			c.channels = append(c.channels, ch)
+			delete(layers, k.li)
+			last, shown := layerKey{}, false
+			for i, f := range frames {
+				frame, ok := gpKeyAt(k.layer, bi.gpLayerFrame(o, k.li, f))
+				at := layerKey{k.li, frame}
+				switch ss := spans[at]; {
+				case !ok:
+				case shown && at == last:
+					ss[len(ss)-1][1] = i
+				default:
+					spans[at] = append(ss, [2]int{i, i})
+				}
+				last, shown = at, ok
+			}
 		}
+		// A key shown at every frame or at none changes nothing.
+		if !slices.ContainsFunc(keys, func(k gpKey) bool {
+			ss := spans[layerKey{k.li, k.frame}]
+			return len(ss) > 0 && ss[0] != [2]int{0, len(frames) - 1}
+		}) {
+			continue
+		}
+		for _, k := range keys {
+			c.channels = append(c.channels, shownChannel(k.node, c.times, spans[layerKey{k.li, k.frame}], gpShown(k.m, true), gpShown(k.m, false)))
+		}
+		c.keyEnds()
 		bi.ix.clips = append(bi.ix.clips, c)
 		bi.gpClipNames = append(bi.gpClipNames, c.name)
 	}

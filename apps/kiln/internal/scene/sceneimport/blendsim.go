@@ -601,6 +601,59 @@ func simWeights(s simAnim, x float64) []float64 {
 	return vs
 }
 
+// shownChannel is the channel of node n that holds the matrix on over the spans of times, each its first and last index, in order and apart, and off outside them. It is keyed only where the node appears and disappears, on each side of the change, so a node shown once has at most four keys however long the clip is.
+func shownChannel(n *ixNode, times []float64, spans [][2]int, on, off polymesh.Mat4) ixChannel {
+	// A node placed by the identity rests there too, so its translation and rotation need no keys.
+	ch := ixChannel{node: n, optional: on == polymesh.Identity(), keyed: [3]bool{2: true}}
+	last := -1
+	key := func(i int, m polymesh.Mat4) {
+		if i != last && i >= 0 && i < len(times) {
+			ch.times, ch.matrices, last = append(ch.times, times[i]), append(ch.matrices, m), i
+		}
+	}
+	for _, s := range spans {
+		key(s[0]-1, off)
+		key(s[0], on)
+		key(s[1], on)
+		key(s[1]+1, off)
+	}
+	if len(spans) == 0 {
+		key(0, off)
+	}
+	return ch
+}
+
+// keyEnds keys the clip's first and last times on its first channel where no channel has a key at them, as when nothing is shown there, so that the clip plays over all its times.
+func (c *ixClip) keyEnds() {
+	if len(c.times) == 0 || len(c.channels) == 0 || len(c.weights) > 0 {
+		return
+	}
+	first, last := c.times[0], c.times[len(c.times)-1]
+	var starts, ends bool
+	for _, ch := range c.channels {
+		if ch.times == nil {
+			return
+		}
+		starts, ends = starts || ch.times[0] == first, ends || ch.times[len(ch.times)-1] == last
+	}
+	ch := &c.channels[0]
+	if !starts {
+		ch.times, ch.matrices = slices.Insert(ch.times, 0, first), slices.Insert(ch.matrices, 0, ch.matrices[0])
+	}
+	if !ends {
+		ch.times, ch.matrices = append(ch.times, last), append(ch.matrices, ch.matrices[len(ch.matrices)-1])
+	}
+}
+
+// keepApart moves back each of a clip's times that a float32, which glTF stores times in, does not tell from the next: past 512 seconds a thousandth of a frame is too short.
+func keepApart(times []float64) {
+	for i := len(times) - 2; i >= 0; i-- {
+		if next := float32(times[i+1]); float32(times[i]) >= next {
+			times[i] = float64(math.Nextafter32(next, 0))
+		}
+	}
+}
+
 // simClip adds the clip "simulation", which plays the baked simulations simTargets, fluidNodes, emitter and readRigid found over the frames they cache together, each frame at its own time as an action's clip keys it. A point-cached object's morph weights are simWeights at each frame, the base mesh, the scene's frame, adding weight 1 minus the targets'. A liquid domain shows the child of the frame Blender shows and scales the others to nothing, switching just before the next frame, which a second key a thousandth of a frame before it holds. An emitter's point clouds show in turn as a liquid's frames do, and the copies on its particles take the transforms they have at each cached frame, held until the next, scaled to nothing outside the frames. A rigid body's node takes the transform the cache gives it at each frame.
 func (bi *blendImport) simClip() {
 	rlo, rhi, rigid := bi.rigidFrames()
@@ -636,6 +689,7 @@ func (bi *blendImport) simClip() {
 	for _, x := range xs {
 		c.times = append(c.times, (x-zero)/fps)
 	}
+	keepApart(c.times)
 	for _, s := range bi.sims {
 		w := ixWeights{morph: s.morph}
 		for _, x := range xs {
@@ -644,25 +698,22 @@ func (bi *blendImport) simClip() {
 		c.weights = append(c.weights, w)
 	}
 	for _, fa := range bi.fluids {
-		chans := make([]ixChannel, len(fa.kids)+1)
-		for i, k := range fa.kids {
-			chans[i].node = k
-		}
-		chans[len(fa.kids)].node = fa.outside
-		for _, x := range xs {
-			shown := fluidShown(fa.frames, x)
+		nodes := append(slices.Clone(fa.kids), fa.outside)
+		spans := make([][][2]int, len(nodes))
+		for i, last := 0, -1; i < len(xs); i++ {
+			shown := fluidShown(fa.frames, xs[i])
 			if shown < 0 {
 				shown = len(fa.kids)
 			}
-			for i := range chans {
-				m := hiddenNode
-				if i == shown {
-					m = polymesh.Identity()
-				}
-				chans[i].matrices = append(chans[i].matrices, m)
+			if shown != last {
+				spans[shown] = append(spans[shown], [2]int{i, i})
 			}
+			spans[shown][len(spans[shown])-1][1] = i
+			last = shown
 		}
-		c.channels = append(c.channels, chans...)
+		for i, n := range nodes {
+			c.channels = append(c.channels, shownChannel(n, c.times, spans[i], polymesh.Identity(), hiddenNode))
+		}
 	}
 	for _, pa := range bi.particleAnims {
 		for k, n := range pa.nodes {

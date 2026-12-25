@@ -284,7 +284,7 @@ func TestBlendSimFluid(t *testing.T) {
 		}
 		// At 3.999 the frame 3 child shows, at 4 the frame 4 child.
 		for ch, want := range map[int][2]bool{1: {true, false}, 2: {false, true}} {
-			got := [2]bool{c.channels[ch].matrices[3] == polymesh.Identity(), c.channels[ch].matrices[4] == polymesh.Identity()}
+			got := [2]bool{matrixAt(c, c.channels[ch], 3) == polymesh.Identity(), matrixAt(c, c.channels[ch], 4) == polymesh.Identity()}
 			if got != want {
 				t.Fatalf("%s: %s shown %v at 3.999 and 4, want %v", pose, c.channels[ch].node.name, got, want)
 			}
@@ -309,6 +309,30 @@ func TestBlendPhysicsModifiersNotReported(t *testing.T) {
 
 const hairFixtures = "../../formats/blendhair/testdata"
 
+// matrixAt returns the matrix channel ch of clip c gives its node at the clip's jth time, interpolating between the channel's own keys as glTF does when it has them.
+func matrixAt(c ixClip, ch ixChannel, j int) polymesh.Mat4 {
+	if ch.times == nil {
+		return ch.matrices[j]
+	}
+	t := c.times[j]
+	i, ok := slices.BinarySearch(ch.times, t)
+	switch {
+	case ok || i == 0:
+		return ch.matrices[i]
+	case i == len(ch.times):
+		return ch.matrices[i-1]
+	}
+	a, b, u := ch.matrices[i-1], ch.matrices[i], (t-ch.times[i-1])/(ch.times[i]-ch.times[i-1])
+	if a == b {
+		return a
+	}
+	var m polymesh.Mat4
+	for k := range m {
+		m[k] = a[k]*(1-u) + b[k]*u
+	}
+	return m
+}
+
 // simVisible returns the nodes among nodes that the clip "simulation" shows at scene frame f, which it keys at f over the scene's frame rate, and whether it keys f at all.
 func simVisible(t *testing.T, bi *blendImport, nodes []*ixNode, f int) (map[*ixNode]polymesh.Mat4, bool) {
 	t.Helper()
@@ -327,8 +351,8 @@ func simVisible(t *testing.T, bi *blendImport, nodes []*ixNode, f int) (map[*ixN
 	}
 	out := map[*ixNode]polymesh.Mat4{}
 	for _, ch := range c.channels {
-		if slices.Contains(nodes, ch.node) && ch.matrices[j] != hiddenNode {
-			out[ch.node] = ch.matrices[j]
+		if slices.Contains(nodes, ch.node) && matrixAt(c, ch, j) != hiddenNode {
+			out[ch.node] = matrixAt(c, ch, j)
 		}
 	}
 	return out, true

@@ -212,6 +212,8 @@ type ixWeights struct {
 type ixChannel struct {
 	node     *ixNode
 	matrices []polymesh.Mat4
+	// times, when set, holds the matrices' own times, which replace the clip's.
+	times []float64
 	// step marks the translation, rotation and scale whose values hold from one time to the next, which are written as STEP channels, and keyed those a curve of the file sets (optimizeChannels).
 	step, keyed [3]bool
 	// optional, for an object's channel, leaves out of the clip a path no curve keys while it holds, as Blender's glTF exporter does.
@@ -932,8 +934,16 @@ func (bd *builder) clip(c ixClip) (scenemodel.GLBAnimation, bool) {
 		a.Times = append(a.Times, float32(t))
 	}
 	for _, ch := range c.channels {
-		if ch.node == nil || ch.node.node == nil || len(ch.matrices) != len(c.times) {
+		times := c.times
+		if ch.times != nil {
+			times = ch.times
+		}
+		if ch.node == nil || ch.node.node == nil || len(ch.matrices) != len(times) {
 			continue
+		}
+		var own []float32
+		for _, t := range ch.times {
+			own = append(own, float32(t))
 		}
 		tr := scenemodel.GLBChannel{Node: ch.node.node, NodeName: ch.node.name, Path: scenemodel.GLBPathTranslation}
 		ro := scenemodel.GLBChannel{Node: ch.node.node, NodeName: ch.node.name, Path: scenemodel.GLBPathRotation}
@@ -952,6 +962,7 @@ func (bd *builder) clip(c ixClip) (scenemodel.GLBAnimation, bool) {
 			if ch.optional && !ch.keyed[k] && held[k] {
 				continue
 			}
+			out.Times = own
 			a.Channels = append(a.Channels, out)
 			bd.chans = append(bd.chans, glbChannel{anim: c.name, node: ch.node.node.Name, path: string(out.Path), step: ch.step[k], keyed: ch.keyed[k]})
 		}
