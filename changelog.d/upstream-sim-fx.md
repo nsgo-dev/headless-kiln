@@ -1,6 +1,6 @@
 ### Added
 
-- `kiln texcookie -scene` and `kiln texies -scene` attach a cube cookie to a point light as its projector (#3204 by @houko)
+- `kiln gen tex cookie -scene` and `kiln texies -scene` attach a cube cookie to a point light as its projector (#3204 by @houko)
 - `kiln fur -format nsgo` carries `-comb` onto NSGo Game's strand fur (#3204 by @houko)
 - `kiln rigidbody -contact-events` reports bodies landing on passive mesh colliders (#3204 by @houko)
 

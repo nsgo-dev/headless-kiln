@@ -9,7 +9,7 @@
 ### Changed
 
 - Change `kiln rumble -format nsgo` to write NSGo Game's `.rumble.yaml` rumble pattern format instead of `.rumble.json` (#3220 by @houko)
-- Change `kiln acoustics -format nsgo` to route listeners outside every room through the scene's `soundZoneDefaultBus` instead of an `acoustics_outdoors` zone (#3220 by @houko)
+- Change `kiln acoustics -engine nsgo` to route listeners outside every room through the scene's `soundZoneDefaultBus` instead of an `acoustics_outdoors` zone (#3220 by @houko)
 - Change the voice limit `kiln sfx -cue` writes to cap the whole sound, all variants together, as NSGo Game applies it (#3220 by @houko)
 - Change `kiln music -adaptive` to list its stingers in the music piece for `InteractiveMusic.Stinger` (#3220 by @houko)
 - Change `kiln fcurve -engine nsgo` to write per-side and counted cycles as NSGo Game `extrapolateBefore`, `extrapolateAfter`, `cyclesBefore` and `cyclesAfter` instead of baking them (#3220 by @houko)

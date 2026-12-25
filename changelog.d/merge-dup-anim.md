@@ -8,7 +8,7 @@
 - `kiln animloop` gains `-mode tail|symmetric|snap`, `-all`, `-keep-root-translation` and `-root-node` (#2788 by @houko)
 - `kiln pose bake` gains `-recalc-normals` (#2788 by @houko)
 - `kiln animcopy` takes 0-based indices and globs in `-clips` and `-exclude` and gains `-drop-empty` (#2788 by @houko)
-- `kiln animfilter` gains `-drop-others`, `-zero-start` and `-strip-meshes`, and `-paths` takes `all` (#2788 by @houko)
+- `kiln animfilter` gains `-drop-others`, `-zero-start` and `-strip-meshes`, and `-channels` takes `all` (#2788 by @houko)
 - `-clip` takes a 0-based index in `kiln animspeed`, `animbake`, `animmirror`, `rootmotion`, `animstat`, `animtrim`, `animoffset`, `animloop`, `animfilter` and `pose bake` (#2788 by @houko)
 
 ### Changed

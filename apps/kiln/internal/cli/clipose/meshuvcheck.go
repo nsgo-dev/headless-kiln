@@ -50,7 +50,7 @@ func muvcDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&noFlipped, "no-flipped", false, "fail if any UV triangles have negative signed area")
 	fs.BoolVar(&noDegenerate, "no-degenerate", false, "fail if any UV triangles have near-zero area")
 	fs.Float64Var(&minCoverage, "min-coverage", 0, "fail if UV coverage ratio is below this `fraction` in [0, 1] (0 disables)")
-	fs.IntVar(&lightmapRes, "lightmap-res", 0, "measure each mesh's UVs as a lightmap of `N` texels per side (8-4096): gutters, overlaps, small charts, charts outside [0,1] and the smallest resolution that keeps -min-gutter-px; -uv-channel defaults to 1 (0 disables)")
+	fs.IntVar(&lightmapRes, "lightmap-res", 0, "measure each mesh's UVs as a lightmap of `N` texels per side (8-4096): gutters, overlaps, small charts, charts outside [0,1] and the smallest resolution that keeps -min-gutter-px; -channel defaults to 1 (0 disables)")
 	fs.IntVar(&minGutterPx, "min-gutter-px", authorcore.DefaultLightmapMinGutterPx, "with -lightmap-res, fail if fewer than `texels` that no chart samples bilinearly separate two charts")
 	fs.IntVar(&minChartPx, "min-chart-px", authorcore.DefaultLightmapMinChartPx, "with -lightmap-res, fail if a chart's bounding box is narrower than `texels`")
 	fs.BoolVar(&texelSnap, "require-texel-snap", false, "with -lightmap-res, fail if a chart's bounds are off Unreal Engine's lightmap texel grid (spacing 1/(N-2), one padding texel per side)")
