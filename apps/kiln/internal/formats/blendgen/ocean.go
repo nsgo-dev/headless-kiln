@@ -67,6 +67,9 @@ func Ocean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, erro
 
 	out := m
 	if v.Int("geometry_mode") != oceanDisplace {
+		if err := blend.CheckSize("faces", res*res, res*res, max(int(v.Int("repeat_x")), 1), max(int(v.Int("repeat_y")), 1)); err != nil {
+			return nil, err
+		}
 		out = oceanGrid(m, res*res, int(v.Int("repeat_x")), int(v.Int("repeat_y")), field.Length)
 	} else {
 		cp := *m

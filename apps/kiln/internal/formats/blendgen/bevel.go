@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -257,6 +258,9 @@ func BevelMesh(m *blend.Mesh, opts BevelOptions) (*Bevelled, error) {
 		return nil, errors.New("bevel: the custom profile on a vertex bevel or with Harden Normals is not evaluated")
 	}
 	b := newBeveller(m, opts)
+	if err := b.checkSize(); err != nil {
+		return nil, err
+	}
 	if err := b.run(); err != nil {
 		return nil, err
 	}
@@ -387,6 +391,35 @@ func (b *beveller) clampFactor() float64 {
 		}
 	}
 	return f
+}
+
+// maxBevelSegments is the most segments kiln bevels with, five times as many as Blender's modifier takes; its Mesh Bevel node takes any number.
+const maxBevelSegments = 5000
+
+// checkSize returns an error when the bevel has more than maxBevelSegments segments or makes more faces than blend.MaxGrown: a strip along each bevelled edge and, where three or more meet, a patch of a sector grid per edge.
+func (b *beveller) checkSize() error {
+	n := b.opts.Segments
+	if n > maxBevelSegments {
+		return fmt.Errorf("bevel: it has %d segments, and kiln bevels with at most %d", n, maxBevelSegments)
+	}
+	meeting := map[int32]int{}
+	for e := range b.width {
+		meeting[e[0]]++
+		meeting[e[1]]++
+	}
+	for e := range b.opts.VertexSlides {
+		meeting[e[0]]++
+	}
+	faces := len(b.width) * n
+	for _, k := range meeting {
+		if k >= 3 {
+			faces += k * (n/2 + 1) * (n/2 + 1)
+		}
+	}
+	if err := blend.CheckGrown("faces", faces); err != nil {
+		return fmt.Errorf("bevel: %d segments: %w", n, err)
+	}
+	return nil
 }
 
 func newBeveller(m *blend.Mesh, opts BevelOptions) *beveller {
@@ -1099,7 +1132,28 @@ func superExponent(s float64) float64 {
 }
 
 // superellipse returns the n+1 points of Blender's profile of shape s, from (0, 1) to (1, 0) on the quarter of |x|^r + |y|^r = 1 where 0.5 is a circle, 0.25 a straight line and 1 the square corner (1, 1), spaced along it by equal chords, as Blender's are.
+//
+// Each point takes thousands of evaluations of the curve and every profile of a bevel is the same, so the last one worked out is kept; the caller must not change it.
 func superellipse(n int, s float64) [][2]float64 {
+	if e := lastEllipse.Load(); e != nil && e.n == n && e.s == s {
+		return e.pts
+	}
+	e := &ellipse{n: n, s: s, pts: equalChords(n, s)}
+	lastEllipse.Store(e)
+	return e.pts
+}
+
+// ellipse is the profile superellipse returned for n and s.
+type ellipse struct {
+	n   int
+	s   float64
+	pts [][2]float64
+}
+
+var lastEllipse atomic.Pointer[ellipse]
+
+// equalChords works out superellipse's points.
+func equalChords(n int, s float64) [][2]float64 {
 	r := superExponent(s)
 	// at is the curve's point at angle phi from the x axis.
 	at := func(phi float64) [2]float64 {

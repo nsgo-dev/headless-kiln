@@ -3,6 +3,7 @@ package gncurve
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -57,7 +58,7 @@ func curveToPoints(x *gn.Exec) error {
 	count, length := 0, 0.0
 	switch mode {
 	case pointsCount:
-		c, err := intIn(x, "Count")
+		c, err := resolutionIn(x, "Count")
 		if err != nil {
 			return err
 		}
@@ -72,7 +73,9 @@ func curveToPoints(x *gn.Exec) error {
 	names := map[string]string{"Tangent": gn.NewAnonymous("Tangent"), "Normal": gn.NewAnonymous("Normal"), "Rotation": gn.NewAnonymous("Rotation")}
 	out := &gn.Geometry{}
 	if g.Curves != nil && g.Curves.Size(gn.Curve) > 0 {
-		out.Points = curvePoints(g.Curves, mode, count, length, names)
+		if out.Points, err = curvePoints(g.Curves, mode, count, length, names); err != nil {
+			return err
+		}
 	}
 	x.Set("Points", gn.GeometryValue(out))
 	x.SetField("Tangent", gn.FromInput(gn.TVector, gn.NamedInput{Name: names["Tangent"], Type: gn.TVector}))
@@ -81,8 +84,21 @@ func curveToPoints(x *gn.Exec) error {
 	return nil
 }
 
-func curvePoints(c *gn.Curves, mode, count int, length float64, names map[string]string) *gn.PointCloud {
+func curvePoints(c *gn.Curves, mode, count int, length float64, names map[string]string) (*gn.PointCloud, error) {
 	m := newMeasure(c)
+	if mode != pointsEvaluated {
+		total := 0.0
+		for k := range m.v.curves() {
+			if mode == pointsLength {
+				total += m.length[k] / length
+			} else {
+				total += float64(count)
+			}
+		}
+		if err := blend.CheckSize("points", int(min(total, math.MaxInt32))); err != nil {
+			return nil, err
+		}
+	}
 	var all []sample
 	for k := range m.v.curves() {
 		lo, hi := int(m.e.offsets[k]), int(m.e.offsets[k+1])
@@ -130,5 +146,5 @@ func curvePoints(c *gn.Curves, mode, count int, length float64, names map[string
 	p.Set(&gn.Attribute{Name: names["Tangent"], Domain: gn.Point, DataType: gn.DFloat3, Data: vecs(tv)})
 	p.Set(&gn.Attribute{Name: names["Normal"], Domain: gn.Point, DataType: gn.DFloat3, Data: vecs(nv)})
 	p.Set(&gn.Attribute{Name: names["Rotation"], Domain: gn.Point, DataType: gn.DQuat, Data: rot})
-	return p
+	return p, nil
 }

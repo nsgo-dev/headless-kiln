@@ -2,6 +2,7 @@ package gnvolume
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
@@ -118,6 +119,10 @@ func gridDilateErode(x *gn.Exec) error {
 		setGrid(x, "Grid", t, g)
 		return nil
 	}
+	// Even a single voxel grows to an octahedron of about 4/3 n³ voxels in n steps.
+	if f := float64(n); n > 0 && len(g.Active()) > 0 && 4*f*f*f/3 > maxVoxels {
+		return fmt.Errorf("%d steps grow the grid to more than %d voxels", n, maxVoxels)
+	}
 	out := g.Copy()
 	var whole []gn.GridItem
 	if tiles.I[0] != tilesIgnore {
@@ -134,10 +139,25 @@ func gridDilateErode(x *gn.Exec) error {
 	}
 	nb := neighbours(connect.I[0])
 	for range max(n, -n) {
-		if n > 0 {
-			dilate(out, nb)
-		} else {
-			erode(out, nb)
+		active := len(out.Active())
+		if active == 0 {
+			break
+		}
+		if n < 0 {
+			// Tiles do not erode, so a step can be the last without leaving nothing.
+			if erode(out, nb) == 0 {
+				break
+			}
+			continue
+		}
+		dilate(out, nb)
+		// A step that reaches no new voxel is the last that changes the grid.
+		grown := len(out.Active())
+		if grown == active {
+			break
+		}
+		if grown > maxVoxels {
+			return fmt.Errorf("%d steps grow the grid to more than %d voxels", n, maxVoxels)
 		}
 	}
 	if n < 0 {
@@ -173,7 +193,7 @@ func dilate(g *gn.Grid, nb [][3]int32) {
 }
 
 // erode deactivates the active voxels with an inactive neighbour, keeping their values.
-func erode(g *gn.Grid, nb [][3]int32) {
+func erode(g *gn.Grid, nb [][3]int32) int {
 	var shrink [][3]int32
 	for _, a := range g.Active() {
 		if a.Extent > 1 {
@@ -190,6 +210,7 @@ func erode(g *gn.Grid, nb [][3]int32) {
 		v, _ := g.Get(c)
 		g.Set(c, v, false)
 	}
+	return len(shrink)
 }
 
 // intact reports whether every voxel of tile a is still active and holds its value.
@@ -207,8 +228,8 @@ func intact(g *gn.Grid, a gn.GridItem) bool {
 	return true
 }
 
-// filter reads the Width and Iterations of Grid Mean or Grid Median and sets the output to the grid after Iterations passes of pass, each over the grid the one before made; a width or iteration count under 1 leaves the grid as it is.
-func filter(x *gn.Exec, pass func(g *gn.Grid, t gn.Type, w int32) *gn.Grid) error {
+// filter reads the Width and Iterations of Grid Mean or Grid Median and sets the output to the grid after Iterations passes of pass, each over the grid the one before made, and each voxel's from a row of voxels, or with cube set a cube; a width or iteration count under 1 leaves the grid as it is.
+func filter(x *gn.Exec, cube bool, pass func(g *gn.Grid, t gn.Type, w int32) *gn.Grid) error {
 	t, err := dataType(x)
 	if err != nil {
 		return err
@@ -226,6 +247,9 @@ func filter(x *gn.Exec, pass func(g *gn.Grid, t gn.Type, w int32) *gn.Grid) erro
 		return err
 	}
 	if g != nil && w.I[0] > 0 {
+		if err := checkFilter(w.I[0], it.I[0], cube); err != nil {
+			return err
+		}
 		for range it.I[0] {
 			g = pass(g, t, w.I[0])
 		}
@@ -234,9 +258,21 @@ func filter(x *gn.Exec, pass func(g *gn.Grid, t gn.Type, w int32) *gn.Grid) erro
 	return nil
 }
 
+// checkFilter returns an error when a filter reads more voxels for each voxel than maxVoxels, w on each side of it in a row or a cube, or runs too many iterations.
+func checkFilter(w, iterations int32, cube bool) error {
+	n := 2*float64(w) + 1
+	if cube {
+		n = n * n * n
+	}
+	if n > maxVoxels {
+		return fmt.Errorf("its width %d reads more than %d voxels for each", w, maxVoxels)
+	}
+	return gn.CheckIterations(iterations)
+}
+
 // gridMean replaces each active voxel by the mean of the Width voxels on either side of it and itself, along X, then Z, then Y, each pass reading the one before; the voxels it reads that are not active keep their values, and the tiles stay. An integer grid's means are truncated.
 func gridMean(x *gn.Exec) error {
-	return filter(x, func(g *gn.Grid, t gn.Type, w int32) *gn.Grid {
+	return filter(x, false, func(g *gn.Grid, t gn.Type, w int32) *gn.Grid {
 		for _, axis := range []int{0, 2, 1} {
 			g = meanPass(g, t, w, axis)
 		}
@@ -272,7 +308,7 @@ func meanPass(g *gn.Grid, t gn.Type, w int32, axis int) *gn.Grid {
 
 // gridMedian replaces each active voxel by the median of the cube of voxels Width on each side of it, vectors ordered by X, then Y, then Z; the voxels it reads that are not active keep their values, and the tiles stay.
 func gridMedian(x *gn.Exec) error {
-	return filter(x, func(g *gn.Grid, _ gn.Type, w int32) *gn.Grid {
+	return filter(x, true, func(g *gn.Grid, _ gn.Type, w int32) *gn.Grid {
 		out := g.Copy()
 		vs := make([]gn.GridValue, 0, (2*w+1)*(2*w+1)*(2*w+1))
 		for _, a := range g.Active() {

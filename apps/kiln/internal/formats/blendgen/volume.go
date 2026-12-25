@@ -146,6 +146,9 @@ func OpenVDBGrid(data []byte, name string) (*Grid, blend.Mat4, error) {
 	return g, xf, nil
 }
 
+// maxGrown is how many voxels VolumeDisplace grows a grid's box to at most, those of a box of 512 along each side, unless the box is within twice the grid's own along each side.
+const maxGrown = 1 << 27
+
 // VolumeDisplace is Blender's Volume Displace modifier on grid g of volume object v, xf taking g's space into v's: each voxel takes the grid's value, interpolated trilinearly, from where the texture pushes it from, the texture's colour less the mid level times the strength, in v's units, sampled at the voxel's centre in v's space, in world space or in the map object's space as the mapping sets. Voxels within the sample radius times the strength over twice the voxel size, rounded up, of the grid's non-background ones, along each axis, are kept; the rest take the background. Without a texture the grid is left as it is.
 func VolumeDisplace(v *blend.Object, md blend.Modifier, g *Grid, xf blend.Mat4) (*Grid, error) {
 	val := md.Value
@@ -163,12 +166,18 @@ func VolumeDisplace(v *blend.Object, md blend.Modifier, g *Grid, xf blend.Mat4) 
 	}
 	// The reach along each axis, in voxels.
 	var reach [3]int
+	grown := 1.0
 	for a := range 3 {
 		var e vec3
 		e[a] = 1
 		vs := g.VoxelSize * len3(xf.Vector(e))
 		if vs > 0 {
-			reach[a] = int(math.Ceil(val.Float("texture_sample_radius") * math.Abs(strength) / (2 * vs)))
+			r := math.Ceil(val.Float("texture_sample_radius") * math.Abs(strength) / (2 * vs))
+			grown *= float64(g.Size[a]) + 2*r
+			if !(grown <= float64(max(maxGrown, 8*len(g.Values)))) {
+				return nil, fmt.Errorf("the texture sample radius %g grows the grid to more than %d voxels", val.Float("texture_sample_radius"), max(maxGrown, 8*len(g.Values)))
+			}
+			reach[a] = int(r)
 		}
 	}
 	keep := g.Near(reach)

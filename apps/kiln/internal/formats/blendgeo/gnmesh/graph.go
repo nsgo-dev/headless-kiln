@@ -59,6 +59,9 @@ func blurAttribute(x *gn.Exec) error {
 		return err
 	}
 	n := int(it.Int(0))
+	if err := gn.CheckIterations(it.Int(0)); err != nil {
+		return err
+	}
 	x.SetField("Value", gn.FromInput(t, input{t: t, fn: func(c *gn.Context) (*gn.Array, error) {
 		val, err := c.EvalFull(fs[0])
 		if err != nil {

@@ -28,6 +28,9 @@ func Multires(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, e
 	if total > 10 {
 		return nil, errors.New("multiresolution: more than 10 levels")
 	}
+	if err := checkSubdivision(m, levels); err != nil {
+		return nil, fmt.Errorf("multiresolution: %w", err)
+	}
 	grids, err := multiresGrids(m, total)
 	if err != nil {
 		return nil, err

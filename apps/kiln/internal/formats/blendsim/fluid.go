@@ -7,7 +7,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"math"
 	"strconv"
@@ -46,11 +45,21 @@ func FluidFrames(md blend.Modifier) ([]int, []BadFrame) {
 	}
 	var out []int
 	var damaged []BadFrame
-	for f := int(ds.Int("cache_frame_start")); f <= int(ds.Int("cache_frame_end")); f++ {
-		if _, err := liquidMesh(ds, md.Open, f); err == nil {
-			out = append(out, f)
-		} else if !errors.Is(err, fs.ErrNotExist) {
+	end, missing := min(int(ds.Int("cache_frame_end")), maxFrame), 0
+	for f := max(int(ds.Int("cache_frame_start")), -maxFrame); f <= end; f++ {
+		_, err := liquidMesh(ds, md.Open, f)
+		if errors.Is(err, fs.ErrNotExist) {
+			if missing++; missing == maxGap && f < end {
+				damaged = append(damaged, BadFrame{f, errGap(end)})
+				break
+			}
+			continue
+		}
+		missing = 0
+		if err != nil {
 			damaged = append(damaged, BadFrame{f, err})
+		} else {
+			out = append(out, f)
 		}
 	}
 	return out, damaged
@@ -175,7 +184,7 @@ func parseBOBJ(data []byte) (*blend.Mesh, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := io.ReadAll(zr)
+	raw, err := blend.Inflate(zr, len(data))
 	if err != nil {
 		return nil, err
 	}

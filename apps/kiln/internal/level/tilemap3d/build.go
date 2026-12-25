@@ -326,8 +326,16 @@ func (lv *level) resolve(o Options) error {
 		lv.report.Layers = append(lv.report.Layers, lr)
 	}
 	lv.resolveRamps()
+	for _, b := range lv.blocks {
+		if n := (b.top - b.bottom) / f.TileSize; !(n <= maxCellHeight) {
+			return fmt.Errorf("cell %d,%d is %.0f tiles high: want at most %d", b.x, b.y, n, maxCellHeight)
+		}
+	}
 	return lv.resolveAutotiles()
 }
+
+// maxCellHeight is how many tiles high a cell's block may stand, whose sides take a face per tile: as many as a map may have cells along a side.
+const maxCellHeight = 4096
 
 // cellTop is the top of the highest block in cell x, y, or -Inf outside the map or for an empty cell.
 func (lv *level) cellTop(x, y int) float64 {

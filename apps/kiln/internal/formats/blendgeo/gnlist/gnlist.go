@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -28,7 +29,8 @@ func count(x *gn.Exec) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return max(int(c.Int(0)), 0), nil
+	n := max(int(c.Int(0)), 0)
+	return n, blend.CheckSize("items", n)
 }
 
 // fieldToList evaluates each item's field for Count items, the item's index the field's index, with no geometry to read, so other field inputs read zero.

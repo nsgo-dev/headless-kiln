@@ -3,6 +3,7 @@ package gncurve
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gngeom"
 )
@@ -26,9 +27,25 @@ func builtinSetter(geo, key, name string, d gn.Domain, dt gn.DataType, lo float6
 			if !ok {
 				return comp, nil
 			}
-			return gngeom.Write(c, name, d, dt, sel, value)
+			out, err := gngeom.Write(c, name, d, dt, sel, value)
+			if set, ok := out.(*gn.Curves); ok && err == nil && name == "resolution" {
+				err = checkResolution(set)
+			}
+			return out, err
 		})
 	}
+}
+
+// checkResolution returns an error when curves c evaluate to more points than blend.MaxElements by their resolution, which a poly curve does not use.
+func checkResolution(c *gn.Curves) error {
+	v := newView(c)
+	total := 0
+	for k := range v.curves() {
+		if lo, hi := v.span(k); v.typ(k) != poly {
+			total += (hi - lo) * v.resolution(k)
+		}
+	}
+	return blend.CheckSize("points", total)
 }
 
 // clampField returns field f, a number, raised to at least lo.

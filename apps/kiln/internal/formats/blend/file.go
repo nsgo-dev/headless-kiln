@@ -75,13 +75,16 @@ func Parse(data []byte) (*File, error) {
 		if err != nil {
 			return nil, fmt.Errorf("blend: gzip: %w", err)
 		}
-		if data, err = io.ReadAll(zr); err != nil {
+		if data, err = inflate(zr, len(data)); err != nil {
 			return nil, fmt.Errorf("blend: gzip: %w", err)
 		}
 		f.Compression = "gzip"
 	case len(data) >= 4 && binary.LittleEndian.Uint32(data) == zstdMagic:
-		var err error
-		if data, err = decompressZstd(data); err != nil {
+		zr, err := zstdReader(data)
+		if err == nil {
+			data, err = inflate(zr, len(data))
+		}
+		if err != nil {
 			return nil, fmt.Errorf("blend: zstd: %w", err)
 		}
 		f.Compression = "zstd"
@@ -328,11 +331,48 @@ func IDCode(two string) string { return two + "\x00\x00" }
 // zstdMagic opens a Zstandard frame, which Blender 3.0 and later compress files with.
 const zstdMagic = 0xFD2FB528
 
-// DecompressZstd is decompressZstd, for the other files Blender compresses with Zstandard, such as a simulation's disk cache.
-func DecompressZstd(data []byte) ([]byte, error) { return decompressZstd(data) }
+// A compressed .blend, or a simulation cache beside it, may decompress to inflateRatio times its size, or to inflateFloor bytes when that is more. Models and images compress to between a tenth and all of their size, so a real file comes nowhere near the ratio, where one made to fill the memory has a ratio of thousands.
+const (
+	inflateRatio = 200
+	inflateFloor = 256 << 20
+)
 
-// decompressZstd decompresses a Zstandard stream of one or more frames, skipping skippable frames such as the seek table Blender appends. The standard library's only Zstandard decoder is the one debug/elf uses for compressed ELF sections, so the stream is wrapped as the one compressed section of a minimal in-memory ELF file and read back through it; it holds every frame Blender writes (whose windows are at most a few megabytes), and needs no module beyond the standard library.
-func decompressZstd(data []byte) ([]byte, error) {
+// inflate reads the bytes of a .blend that r decompresses from packed bytes, refusing data that does not start as a .blend does before it reads the rest, and more than a real file holds.
+func inflate(r io.Reader, packed int) ([]byte, error) {
+	head := make([]byte, 7)
+	if n, err := io.ReadFull(r, head); err != nil && n == 0 && err != io.EOF {
+		return nil, err
+	}
+	if string(head) != "BLENDER" {
+		return nil, ErrNotBlend
+	}
+	return Inflate(io.MultiReader(bytes.NewReader(head), r), packed)
+}
+
+// Inflate reads what r decompresses from packed bytes, refusing more than a real file holds.
+func Inflate(r io.Reader, packed int) ([]byte, error) {
+	limit := max(inflateFloor, inflateRatio*packed)
+	out, err := io.ReadAll(io.LimitReader(r, int64(limit)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(out) > limit {
+		return nil, fmt.Errorf("its %d bytes decompress to more than %d, as those of no real file do", packed, limit)
+	}
+	return out, nil
+}
+
+// DecompressZstd decompresses the Zstandard frames of data, for the other files Blender compresses so, such as a simulation cache's; it reads no further than one byte past size, how many the caller expects.
+func DecompressZstd(data []byte, size int) ([]byte, error) {
+	r, err := zstdReader(data)
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(io.LimitReader(r, int64(size)+1))
+}
+
+// zstdReader reads a Zstandard stream of one or more frames, skipping skippable frames such as the seek table Blender appends. The standard library's only Zstandard decoder is the one debug/elf uses for compressed ELF sections, so the stream is wrapped as the one compressed section of a minimal in-memory ELF file and read back through it; it holds every frame Blender writes (whose windows are at most a few megabytes), and needs no module beyond the standard library.
+func zstdReader(data []byte) (io.Reader, error) {
 	const (
 		ehdrSize = 64
 		shdrSize = 64
@@ -370,9 +410,5 @@ func decompressZstd(data []byte) ([]byte, error) {
 	if len(ef.Sections) != 2 {
 		return nil, fmt.Errorf("the decoder found %d sections", len(ef.Sections))
 	}
-	out, err := io.ReadAll(ef.Sections[1].Open())
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+	return ef.Sections[1].Open(), nil
 }

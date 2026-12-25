@@ -3,6 +3,7 @@ package gnmesh
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/subdiv"
 )
@@ -110,6 +111,10 @@ func sharpness(c *gn.Array) []float64 {
 // subdivided is m subdivided by o with edge and vertex sharpness es and vs. Positions follow the subdivision rules; the other point attributes are interpolated bilinearly and corner attributes bilinearly within each face, 2D vectors on corners by face-varying mode uv, integers rounded, booleans true where any source is and byte colours in their sRGB values; edges and faces keep their sources' values, edges inside a face zero.
 func subdivided(m *gn.Mesh, o subdiv.Options, es, vs []float64, uv subdiv.FVarMode) (*gn.Mesh, error) {
 	nv := m.Verts()
+	// Each level cuts every face into one quad per corner, so four of each quad.
+	if err := blend.CheckGrown("faces", len(m.CornerVerts), 1<<(2*min(o.Levels-1, 16))); err != nil {
+		return nil, err
+	}
 	s, err := subdiv.Subdivide(subdiv.Mesh{NumVerts: nv, FaceOffsets: m.FaceOffsets, CornerVerts: m.CornerVerts, Edges: m.Edges, EdgeSharpness: es, VertexSharpness: vs}, o)
 	if err != nil {
 		return nil, err

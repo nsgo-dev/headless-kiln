@@ -6,6 +6,7 @@ package gncurve
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -113,6 +114,15 @@ func intIn(x *gn.Exec, key string) (int, error) {
 		return 0, err
 	}
 	return int(a.I[0]), nil
+}
+
+// resolutionIn is intIn for an input that gives the number of points the node makes.
+func resolutionIn(x *gn.Exec, key string) (int, error) {
+	n, err := intIn(x, key)
+	if err == nil {
+		err = blend.CheckSize("points", n)
+	}
+	return n, err
 }
 
 func boolIn(x *gn.Exec, key string) (bool, error) {

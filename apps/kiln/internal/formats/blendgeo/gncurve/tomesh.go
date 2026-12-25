@@ -1,6 +1,7 @@
 package gncurve
 
 import (
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -40,7 +41,9 @@ func curveToMesh(x *gn.Exec) error {
 			if err != nil {
 				return nil, err
 			}
-			o.Mesh = sweep(g.Curves, profile, s, caps.B[0])
+			if o.Mesh, err = sweep(g.Curves, profile, s, caps.B[0]); err != nil {
+				return nil, err
+			}
 		}
 		return o, nil
 	})
@@ -111,7 +114,7 @@ func (s *sweptCurve) values() []*gn.Attribute {
 }
 
 // sweep returns the mesh of profile swept along curves c, scaled by scale on c's points; a nil profile is a single point at the origin.
-func sweep(c, profile *gn.Curves, scale *gn.Array, caps bool) *gn.Mesh {
+func sweep(c, profile *gn.Curves, scale *gn.Array, caps bool) (*gn.Mesh, error) {
 	main := newSwept(c, profile != nil)
 	scales := main.e.interpolate(scale, c.Size(gn.Point))
 	var prof *sweptCurve
@@ -119,6 +122,9 @@ func sweep(c, profile *gn.Curves, scale *gn.Array, caps bool) *gn.Mesh {
 	if profile != nil {
 		prof = newSwept(profile, false)
 		profCurves = prof.v.curves()
+		if err := blend.CheckSize("points", len(main.pos), len(prof.pos)); err != nil {
+			return nil, err
+		}
 	}
 	m := &gn.Mesh{Edges: [][2]int32{}, FaceOffsets: []int32{0}}
 	var pos []v3
@@ -209,7 +215,7 @@ func sweep(c, profile *gn.Curves, scale *gn.Array, caps bool) *gn.Mesh {
 	if prof != nil {
 		gather(prof.values(), profSrc)
 	}
-	return m
+	return m, nil
 }
 
 func bools(b []bool) *gn.Array {

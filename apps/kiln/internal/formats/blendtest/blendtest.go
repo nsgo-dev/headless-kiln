@@ -38,7 +38,7 @@ func Open(t testing.TB, path string) *File {
 	}
 	switch {
 	case bytes.HasPrefix(raw, []byte{0x28, 0xb5, 0x2f, 0xfd}):
-		raw, err = blend.DecompressZstd(raw)
+		raw, err = blend.DecompressZstd(raw, 1<<30)
 	case bytes.HasPrefix(raw, []byte{0x1f, 0x8b}):
 		var zr *gzip.Reader
 		if zr, err = gzip.NewReader(bytes.NewReader(raw)); err == nil {
@@ -138,4 +138,24 @@ func (e Elem) field(t testing.TB, path string) ([]byte, *blend.Field) {
 		st = e.f.SDNA.Lookup(fd.Type)
 	}
 	return b, fd
+}
+
+// Inputs returns the values of the unlinked inputs with identifier id of the nodes of type idname.
+func (f *File) Inputs(t testing.TB, idname, id string) []Elem {
+	t.Helper()
+	var out []Elem
+	for _, n := range f.All("bNode") {
+		if n.String("idname") != idname {
+			continue
+		}
+		for _, s := range n.List("inputs") {
+			if b := s.Deref("default_value"); b != nil && s.String("identifier") == id {
+				out = append(out, Elem{Value: f.View(b), f: f, data: b.Data})
+			}
+		}
+	}
+	if len(out) == 0 {
+		t.Fatalf("the file has no %s with an input %s", idname, id)
+	}
+	return out
 }

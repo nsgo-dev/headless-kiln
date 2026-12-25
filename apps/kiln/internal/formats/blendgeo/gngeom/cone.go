@@ -3,6 +3,7 @@ package gngeom
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -58,6 +59,12 @@ func cone(x *gn.Exec, n, side, fill int, rt, rb, depth, z0 float64) error {
 	if n < 3 || side < 1 || (fillType != 0 && fill < 1) {
 		x.Set("Mesh", gn.GeometryValue(&gn.Geometry{}))
 		return nil
+	}
+	if fillType == 0 {
+		fill = 0
+	}
+	if err := blend.CheckSize("points", n, side+1+2*fill); err != nil {
+		return err
 	}
 	b := &meshBuilder{}
 	ztop := z0 + depth

@@ -155,7 +155,11 @@ func gridLattice(g *gn.Grid, step [3]float64, threshold float64) ([]gn.Vec3, err
 		count := 1
 		for a := range 3 {
 			lo, hi := float64(it.Coord[a])-0.5, float64(it.Coord[a]+it.Extent)-0.5
-			for k := math.Ceil(lo/step[a]) - 1; k*step[a] < hi+step[a]; k++ {
+			first := math.Ceil(lo/step[a]) - 1
+			if lines := (hi - lo) / step[a]; !(lines <= maxVoxels) || math.Abs(first) > 1<<52 {
+				return nil, fmt.Errorf("the lattice's spacing is too fine: %g voxels", step[a])
+			}
+			for k := first; k*step[a] < hi+step[a]; k++ {
 				q := k * step[a]
 				if c := math.Floor(q + 0.5); c >= float64(it.Coord[a]) && c < float64(it.Coord[a]+it.Extent) {
 					n[a] = append(n[a], q)

@@ -3,6 +3,7 @@ package gncurve
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -79,6 +80,19 @@ func resampleCurve(x *gn.Exec) error {
 		}
 		m := newMeasure(c)
 		r := newRemade(c)
+		total := 0.0
+		for k := range r.v.curves() {
+			switch {
+			case !s.Bool(k) || mode.I[0] == resampleEvaluated:
+			case mode.I[0] == resampleLength:
+				total += m.length[k] / max(float64(lengths.Float(k)), 0.0001)
+			default:
+				total += float64(max(counts.Int(k), 1))
+			}
+		}
+		if err := blend.CheckSize("points", int(min(total, math.MaxInt32))); err != nil {
+			return nil, err
+		}
 		for k := range r.v.curves() {
 			if !s.Bool(k) {
 				r.keep(k)

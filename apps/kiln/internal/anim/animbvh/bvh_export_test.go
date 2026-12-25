@@ -3,6 +3,7 @@ package animbvh
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -306,5 +307,16 @@ func TestEulerFromMat(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestParseBVHDuration checks that a motion longer than a day, as a damaged frame time makes it, is refused.
+func TestParseBVHDuration(t *testing.T) {
+	const rig = "HIERARCHY\nROOT hip\n{\nOFFSET 0 0 0\nCHANNELS 3 Xposition Yposition Zposition\nEnd Site\n{\nOFFSET 0 1 0\n}\n}\nMOTION\nFrames: 2\nFrame Time: %v\n0 0 0\n0 1 0\n"
+	if _, err := ParseBVH(fmt.Appendf(nil, rig, 3600)); err != nil {
+		t.Errorf("two hours: %v", err)
+	}
+	if _, err := ParseBVH(fmt.Appendf(nil, rig, 2147483647)); err == nil || !strings.Contains(err.Error(), "hours: want at most 24") {
+		t.Errorf("a frame of 68 years: %v", err)
 	}
 }

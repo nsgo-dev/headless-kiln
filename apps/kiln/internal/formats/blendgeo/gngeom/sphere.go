@@ -3,6 +3,7 @@ package gngeom
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -20,6 +21,9 @@ func meshUVSphere(x *gn.Exec) error {
 	if segs < 3 || rings < 2 {
 		x.Set("Mesh", gn.GeometryValue(&gn.Geometry{}))
 		return nil
+	}
+	if err := blend.CheckSize("points", segs, rings); err != nil {
+		return err
 	}
 	b := &meshBuilder{}
 	top := b.vert(vec(0, 0, radius))
@@ -101,6 +105,9 @@ func meshIcoSphere(x *gn.Exec) error {
 		return err
 	}
 	level := min(max(n[0], 1), 10)
+	if err := blend.CheckSize("faces", 20, 1<<(2*(level-1))); err != nil {
+		return err
+	}
 	b := &meshBuilder{}
 	icoSphere(b, 1<<(level-1)-1, r[0])
 	output(x, b.mesh(true), b.uvArray(), nil)

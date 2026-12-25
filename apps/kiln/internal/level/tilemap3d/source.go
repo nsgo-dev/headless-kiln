@@ -79,9 +79,6 @@ func Load(file, level string) (*Source, error) {
 	default:
 		return nil, fmt.Errorf("%s: want a Tiled map (.tmx, .tmj) or an LDtk project (.ldtk)", file)
 	}
-	if err := s.readLayers(); err != nil {
-		return nil, fmt.Errorf("%s: %w", file, err)
-	}
 	m := s.Map
 	if m.Orientation != gametilemap.OrientationOrthogonal {
 		return nil, fmt.Errorf("%s: only orthogonal maps are supported", file)
@@ -91,6 +88,9 @@ func Load(file, level string) (*Source, error) {
 	}
 	if m.Width < 1 || m.Height < 1 || m.Width > 4096 || m.Height > 4096 {
 		return nil, fmt.Errorf("%s: a %dx%d map: want 1 to 4096 cells a side", file, m.Width, m.Height)
+	}
+	if err := s.readLayers(); err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
 	}
 	return s, nil
 }

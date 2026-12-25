@@ -67,6 +67,7 @@ func foreachOutput(x *Exec) error {
 		}
 	}
 	generated := map[string][]*Geometry{}
+	total := 0
 	main := g.Copy()
 	for _, comp := range g.Components() {
 		if !hasDomain(comp, d) {
@@ -138,6 +139,9 @@ func foreachOutput(x *Exec) error {
 					geo := v.Geometry
 					if geo == nil {
 						geo = &Geometry{}
+					}
+					if total, err = checkGenerated(total, geo); err != nil {
+						return err
 					}
 					if geo, err = propagate(geo, comp, d, i); err != nil {
 						return err

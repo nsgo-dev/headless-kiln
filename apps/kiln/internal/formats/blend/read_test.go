@@ -640,7 +640,34 @@ func decompressFixture(data []byte) ([]byte, error) {
 		}
 		return io.ReadAll(zr)
 	case len(data) >= 4 && binary.LittleEndian.Uint32(data) == zstdMagic:
-		return decompressZstd(data)
+		return DecompressZstd(data, 1<<30)
 	}
 	return data, nil
+}
+
+// TestInflateLimit checks that a compressed file is refused when its first bytes are not a .blend's, however many follow, and when it decompresses to far more than its size.
+func TestInflateLimit(t *testing.T) {
+	pack := func(head string, zeros int) []byte {
+		var b bytes.Buffer
+		w := gzip.NewWriter(&b)
+		if _, err := w.Write([]byte(head)); err != nil {
+			t.Fatal(err)
+		}
+		block := make([]byte, 1<<20)
+		for range zeros {
+			if _, err := w.Write(block); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
+	}
+	if _, err := Parse(pack("PK", 1)); !errors.Is(err, ErrNotBlend) {
+		t.Errorf("a file that is no .blend: %v", err)
+	}
+	if _, err := Parse(pack("BLENDER-v300", 257)); err == nil || !strings.Contains(err.Error(), "decompress to more than 268435456") {
+		t.Errorf("a file of 257 MB of zeros: %v", err)
+	}
 }

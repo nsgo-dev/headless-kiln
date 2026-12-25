@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -168,6 +169,9 @@ func duplicateElements(x *gn.Exec) error {
 		for i := range ctx.N {
 			if !vs[0].Bool(i) {
 				continue
+			}
+			if err := blend.CheckSize("copies", len(src)+int(max(vs[1].Int(i), 0))); err != nil {
+				return nil, nil, err
 			}
 			for k := range max(vs[1].Int(i), 0) {
 				src = append(src, i)
