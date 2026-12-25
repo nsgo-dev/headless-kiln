@@ -2,6 +2,7 @@ package blendconstraint
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -22,7 +23,7 @@ func evalPoints(on *blend.Object, m *blend.Mesh, md blend.Modifier, at *blend.Sc
 	return f(on, m, md)
 }
 
-// pointReads calls visit with every object the modifiers mods read, a lattice's own modifiers' included, and the bones of it they read.
+// pointReads calls visit with every object the modifiers mods read, a lattice's own modifiers' included, and the bones of it they read, in the order of the modifiers and of their fields' names: where objects depend on each other, what the solver makes of them depends on which it solves first.
 func pointReads(mods []blend.Modifier, visit func(o *blend.Object, bones []string)) {
 	seen := map[*blend.Object]bool{}
 	var walk func(mods []blend.Modifier)
@@ -31,7 +32,8 @@ func pointReads(mods []blend.Modifier, visit func(o *blend.Object, bones []strin
 			if !md.Viewport {
 				continue
 			}
-			for field, o := range md.Objects {
+			for _, field := range slices.Sorted(maps.Keys(md.Objects)) {
+				o := md.Objects[field]
 				if o == nil {
 					continue
 				}
