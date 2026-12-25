@@ -32,7 +32,7 @@ func runTouchkit(t *testing.T, want int, args ...string) (TouchkitResult, string
 func TestTouchkitCLI(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "ui")
-	doc, _ := runTouchkit(t, ExitOK, "-preset", "platformer", "-scale", "1,2", "-mirrored", "-out-dir", out, "-json")
+	doc, _ := runTouchkit(t, ExitOK, "-layout", "platformer", "-scale", "1,2", "-mirrored", "-out-dir", out, "-json")
 	if !doc.OK || doc.Preset != "platformer" || len(doc.Atlases) != 2 || len(doc.Diagnostics) != 0 || doc.Placement == nil || len(doc.Placement.Controls) != 4 {
 		t.Fatalf("doc %+v", doc)
 	}
@@ -101,8 +101,8 @@ func TestTouchkitDiagnostics(t *testing.T) {
 
 func TestTouchkitUsage(t *testing.T) {
 	for _, args := range [][]string{
-		{"-preset", "racing"},
-		{"-preset", "action", "-controls", "stick"},
+		{"-layout", "racing"},
+		{"-layout", "action", "-controls", "stick"},
 		{"-controls", "button"},
 		{"-controls", "stick,stick,button:a"},
 		{"-scale", "5"},
@@ -110,7 +110,7 @@ func TestTouchkitUsage(t *testing.T) {
 		{"-reference", "844"},
 		{"-style", "neon"},
 		{"-idle-alpha", "2"},
-		{"layout.touch.yaml", "-preset", "action"},
+		{"layout.touch.yaml", "-layout", "action"},
 	} {
 		runTouchkit(t, ExitUsage, append(args, "-out-dir", t.TempDir())...)
 	}

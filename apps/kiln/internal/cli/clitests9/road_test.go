@@ -24,7 +24,7 @@ func TestRoadCLIWithTerrainAndCarve(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := cliassetgraph.Run([]string{
 		"terrain",
-		"-preset", "hills",
+		"-style", "hills",
 		"-resolution", "32",
 		"-size", "40",
 		"-height", "6",

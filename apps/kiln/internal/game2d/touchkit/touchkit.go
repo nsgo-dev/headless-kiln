@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/input"
 )
 
-// Presets, as -preset names them.
+// Presets, as -layout names them.
 const (
 	PresetTwinStick  = "twin-stick"
 	PresetPlatformer = "platformer"

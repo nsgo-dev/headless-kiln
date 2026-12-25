@@ -21,7 +21,7 @@ import (
 func TestCuesPreset(t *testing.T) {
 	dir := t.TempDir()
 	out, preview := filepath.Join(dir, "game", "fx", "action.cues.yaml"), filepath.Join(dir, "sheet.png")
-	code, stdout, stderr := clitest1.RunCapture(t, "cues", "-preset", "action", "-o", out, "-root", filepath.Join(dir, "game"), "-preview", preview, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "cues", "-style", "action", "-o", out, "-root", filepath.Join(dir, "game"), "-preview", preview, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit %d\n%s\n%s", code, stdout, stderr)
 	}
@@ -57,7 +57,7 @@ func TestCuesPreset(t *testing.T) {
 	if _, err := png.Decode(f); err != nil {
 		t.Fatal(err)
 	}
-	code, stdout, _ = clitest1.RunCapture(t, "cues", "-preset", "action", "-o", out, "-root", filepath.Join(dir, "game"))
+	code, stdout, _ = clitest1.RunCapture(t, "cues", "-style", "action", "-o", out, "-root", filepath.Join(dir, "game"))
 	if again, _ := os.ReadFile(out); code != clicore.ExitOK || string(again) != string(data) {
 		t.Errorf("a second run (%d) wrote other bytes", code)
 	}
@@ -112,12 +112,12 @@ func TestCuesUsage(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"cues"},
-		{"cues", "-preset", "rpg"},
+		{"cues", "-style", "rpg"},
 		{"cues", manifest},
-		{"cues", manifest, "-preset", "action"},
-		{"cues", "-preset", "action", "-o", filepath.Join(dir, "out", "a.cues.yaml"), "-root", filepath.Join(dir, "elsewhere")},
-		{"cues", "-preset", "action", "-o", filepath.Join(dir, "a.json")},
-		{"cues", "-preset", "action", "-max-shake", "0"},
+		{"cues", manifest, "-style", "action"},
+		{"cues", "-style", "action", "-o", filepath.Join(dir, "out", "a.cues.yaml"), "-root", filepath.Join(dir, "elsewhere")},
+		{"cues", "-style", "action", "-o", filepath.Join(dir, "a.json")},
+		{"cues", "-style", "action", "-max-shake", "0"},
 	} {
 		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want %d\n%s", args, code, clicore.ExitUsage, stderr)

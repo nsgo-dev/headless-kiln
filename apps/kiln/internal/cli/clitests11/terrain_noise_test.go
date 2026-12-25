@@ -21,7 +21,7 @@ func TestTerrainCLINoiseControls(t *testing.T) {
 		return code, stdout.String(), stderr.String()
 	}
 
-	code, out, errOut := run("terrain", "-preset", "plateau", "-resolution", "33", "-seed", "5",
+	code, out, errOut := run("terrain", "-style", "plateau", "-resolution", "33", "-seed", "5",
 		"-noise", "hetero", "-warp", "0.4", "-terraces", "4", "-falloff", "square", "-falloff-width", "0.25",
 		"-o", filepath.Join(dir, "t.glb"), "-json")
 	if code != clicore.ExitOK {
@@ -40,13 +40,13 @@ func TestTerrainCLINoiseControls(t *testing.T) {
 	}
 
 	// Without the flags the preset keeps its own choices and the report carries no noise block.
-	code, out, _ = run("terrain", "-preset", "canyon", "-resolution", "17", "-o", filepath.Join(dir, "c.glb"), "-json")
+	code, out, _ = run("terrain", "-style", "canyon", "-resolution", "17", "-o", filepath.Join(dir, "c.glb"), "-json")
 	if code != clicore.ExitOK || strings.Contains(out, `"noise"`) {
 		t.Fatalf("default terrain reported noise controls (exit %d): %s", code, out)
 	}
 
 	outDir := filepath.Join(dir, "tiles")
-	code, out, errOut = run("terraintile", "-preset", "island", "-tiles", "2", "-tile-res", "8", "-lods", "1",
+	code, out, errOut = run("terraintile", "-style", "island", "-tiles", "2", "-tile-res", "8", "-lods", "1",
 		"-noise", "voronoi", "-falloff", "radial", "-terraces", "3", "-out-dir", outDir, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("terraintile exited %d: %s %s", code, errOut, out)

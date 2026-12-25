@@ -59,10 +59,10 @@ func touchkitDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		idleAfter                                                                              time.Duration
 		mirrored, asJSON                                                                       bool
 	)
-	fs.StringVar(&preset, "preset", touchkit.PresetAction, "starter `layout`: twin-stick (a move stick and an aim stick), platformer (a d-pad, jump and attack) or action (a move stick and four lettered buttons)")
-	fs.StringVar(&controls, "controls", "", "comma-separated `controls` instead of -preset, each stick, dpad, button or pause with :id and, on a button, =glyph (one to three letters or an icon: "+strings.Join(touchkit.Icons, ", ")+"), such as stick:move,button:jump=A,button:fire=fire,pause")
+	fs.StringVar(&preset, "layout", touchkit.PresetAction, "starter `layout`: twin-stick (a move stick and an aim stick), platformer (a d-pad, jump and attack) or action (a move stick and four lettered buttons)")
+	fs.StringVar(&controls, "controls", "", "comma-separated `controls` instead of -layout, each stick, dpad, button or pause with :id and, on a button, =glyph (one to three letters or an icon: "+strings.Join(touchkit.Icons, ", ")+"), such as stick:move,button:jump=A,button:fire=fire,pause")
 	fs.StringVar(&outDir, "out-dir", "touchkit", "`directory` to write the layout, atlases and preview into")
-	fs.StringVar(&name, "name", "", "base `name` of the files (default the preset, or the layout's name)")
+	fs.StringVar(&name, "name", "", "base `name` of the files (default the -layout, or the layout file's name)")
 	fs.StringVar(&reference, "reference", fmt.Sprintf("%dx%d", touchkit.DefaultReferenceWidth, touchkit.DefaultReferenceHeight), "reference screen `WxH` in points that the layout's sizes and offsets are written for, a landscape phone's by default")
 	fs.StringVar(&safe, "safe", "47,0,47,21", "safe-area `insets` in points, one for every edge or left,top,right,bottom, that the controls are checked inside on the reference screen (default a notched phone's in landscape)")
 	fs.StringVar(&screen, "screen", "", "preview screen `WxH` in points, placed as NSGo Game places the layout on it (default -reference)")
@@ -91,14 +91,14 @@ func touchkitDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		input0 := ""
 		if len(args) == 1 {
 			input0 = args[0]
-			for _, f := range []string{"preset", "controls", "reference", "mirrored", "idle-after", "idle-alpha", "max-scale"} {
+			for _, f := range []string{"layout", "controls", "reference", "mirrored", "idle-after", "idle-alpha", "max-scale"} {
 				if set[f] {
 					return clikit.Usagef("-%s writes a new layout; it does not apply to the layout %s", f, input0)
 				}
 			}
 		}
-		if set["preset"] && set["controls"] {
-			return clikit.Usagef("give -preset or -controls, not both")
+		if set["layout"] && set["controls"] {
+			return clikit.Usagef("give -layout or -controls, not both")
 		}
 		ref, err := touchkit.ParseSize(reference)
 		if err != nil {
@@ -168,7 +168,7 @@ func touchkitDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if list == "" {
 				var ok bool
 				if list, ok = touchkit.PresetControls(preset); !ok {
-					return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(touchkit.Presets, ", "), preset)
+					return clikit.Usagef("-layout must be one of %s, got %q", strings.Join(touchkit.Presets, ", "), preset)
 				}
 				doc.Preset = preset
 				if name == "" {

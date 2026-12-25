@@ -63,8 +63,8 @@ func defineTerrainTile(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 
 	fs.StringVar(&heightmapPath, "heightmap", "", terrainHeightmapUsage+" (overrides procedural generation)")
 	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or CxR of a -heightmap .r16, .raw or .r32 file that is not square")
-	fs.StringVar(&preset, "preset", string(sceneterraingen.DefaultTerrainPreset),
-		fmt.Sprintf("procedural terrain `preset`: %s", strings.Join(sceneterraingen.TerrainPresets(), ", ")))
+	fs.StringVar(&preset, "style", string(sceneterraingen.DefaultTerrainPreset),
+		fmt.Sprintf("procedural terrain `style`: %s", strings.Join(sceneterraingen.TerrainPresets(), ", ")))
 	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(sceneterraingen.DefaultTerrainTileSize, 'f', -1, 64), "world footprint `W` or WxD in metres (e.g. 128 or 256x128)")
 	fs.Float64Var(&height, "height", sceneterraingen.DefaultTerrainTileHeight, "maximum terrain elevation in `metres` (> 0)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for procedural terrain")

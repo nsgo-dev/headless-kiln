@@ -84,9 +84,9 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&preset, "preset", string(sceneterraingen.DefaultTerrainPreset),
-		fmt.Sprintf("procedural terrain `preset`: %s", strings.Join(sceneterraingen.TerrainPresets(), ", ")))
-	fs.StringVar(&heightmapPath, "heightmap", "", terrainHeightmapUsage+" (overrides -preset)")
+	fs.StringVar(&preset, "style", string(sceneterraingen.DefaultTerrainPreset),
+		fmt.Sprintf("procedural terrain `style`: %s", strings.Join(sceneterraingen.TerrainPresets(), ", ")))
+	fs.StringVar(&heightmapPath, "heightmap", "", terrainHeightmapUsage+" (overrides -style)")
 	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or CxR of a -heightmap .r16, .raw or .r32 file that is not square")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for noise and hydraulic erosion")
 	fs.IntVar(&octaves, "octaves", sceneterraingen.DefaultTerrainOctaves, fmt.Sprintf("noise octave count `N` (1-%d)", sceneterraingen.MaxTerrainOctaves))

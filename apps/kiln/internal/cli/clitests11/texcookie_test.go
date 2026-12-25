@@ -26,7 +26,7 @@ func TestTexCookieCLI(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "window.png")
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"gen", "tex", "cookie", "-preset", "window", "-size", "48", "-count", "3", "-rows", "2", "-o", out, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"gen", "tex", "cookie", "-style", "window", "-size", "48", "-count", "3", "-rows", "2", "-o", out, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("exit %d: %s %s", code, stderr.String(), stdout.String())
 	}
 	var doc clitintmask.TexcookieResult
@@ -42,7 +42,7 @@ func TestTexCookieCLI(t *testing.T) {
 
 	stdout.Reset()
 	faces := filepath.Join(dir, "faces")
-	if code := cliassetgraph.Run([]string{"gen", "tex", "cookie", "-preset", "foliage", "-kind", "point", "-size", "16", "-layout", "faces", "-out-dir", faces, "-prefix", "leaf", "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"gen", "tex", "cookie", "-style", "foliage", "-kind", "point", "-size", "16", "-layout", "faces", "-out-dir", faces, "-prefix", "leaf", "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("faces exit %d: %s", code, stdout.String())
 	}
 	if _, err := os.Stat(filepath.Join(faces, "leaf_nz.png")); err != nil {
@@ -266,7 +266,7 @@ func TestTexCookieSceneProjector(t *testing.T) {
 		t.Fatal(err)
 	}
 	cookie := filepath.Join(dir, "cookies", "window.png")
-	code, stdout, stderr := clitest1.RunCapture(t, "gen", "tex", "cookie", "-preset", "window", "-size", "32", "-o", cookie, "-scene", scene, "-light", "downlight", "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "gen", "tex", "cookie", "-style", "window", "-size", "32", "-o", cookie, "-scene", scene, "-light", "downlight", "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("texcookie exit %d: %s %s", code, stderr, stdout)
 	}

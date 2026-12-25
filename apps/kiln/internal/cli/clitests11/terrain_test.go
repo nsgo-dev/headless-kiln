@@ -24,7 +24,7 @@ func TestTerrainCLIProceduralAndExports(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
 		"terrain",
-		"-preset", "mountains",
+		"-style", "mountains",
 		"-resolution", "32",
 		"-size", "64x48",
 		"-height", "16",
@@ -144,7 +144,7 @@ func TestTerrainCLIUsageErrors(t *testing.T) {
 		{"bad res", []string{"terrain", "-o", glbPath, "-resolution", "abc"}, clicore.ExitUsage, "-resolution"},
 		{"bad size", []string{"terrain", "-o", glbPath, "-size", "64xabc"}, clicore.ExitUsage, "-size"},
 		{"positional arg", []string{"terrain", "-o", glbPath, "extra"}, clicore.ExitUsage, "positional"},
-		{"unknown preset", []string{"terrain", "-o", glbPath, "-preset", "mars"}, clicore.ExitFailed, "unknown terrain preset"},
+		{"unknown preset", []string{"terrain", "-o", glbPath, "-style", "mars"}, clicore.ExitFailed, "unknown terrain preset"},
 		{"bad flatten", []string{"terrain", "-o", glbPath, "-flatten", "1,2"}, clicore.ExitUsage, "-flatten"},
 		{"bad talus", []string{"terrain", "-o", glbPath, "-thermal", "5", "-talus", "90"}, clicore.ExitFailed, "talus angle"},
 	}
@@ -168,7 +168,7 @@ func TestTerrainCLIThermalAndFlattenFeedTiles(t *testing.T) {
 	heightPath := filepath.Join(dir, "height16.png")
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"terrain", "-preset", "mountains", "-resolution", "33", "-size", "64", "-height", "20", "-seed", "9",
+		"terrain", "-style", "mountains", "-resolution", "33", "-size", "64", "-height", "20", "-seed", "9",
 		"-thermal", "40", "-talus", "32", "-flatten", "0,0,6,8", "-flatten-blend", "3",
 		"-height-out", heightPath, "-o", filepath.Join(dir, "t.glb"), "-json",
 	}, nil, &stdout, &stderr)

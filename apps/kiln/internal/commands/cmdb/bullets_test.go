@@ -33,14 +33,14 @@ func runBullets(t *testing.T, want int, args ...string) (bulletsResult, string) 
 
 // denseRing is a preset no 3-point hitbox can dodge near the player once its rings arrive.
 func denseRing(dir string) []string {
-	return []string{"-preset", "ring", "-count", "64", "-speed", "60", "-rate", "20", "-spin", "0", "-radius", "2", "-duration", "2s",
+	return []string{"-style", "ring", "-count", "64", "-speed", "60", "-rate", "20", "-spin", "0", "-radius", "2", "-duration", "2s",
 		"-area", "200x200", "-emitter", "100,100", "-player", "100,170", "-near", "6", "-cell", "0.5", "-o", filepath.Join(dir, "dense.bullets.yaml")}
 }
 
 func TestBulletsPresetEndToEnd(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out")
-	args := []string{"-preset", "flower", "-duration", "2s", "-area", "160x120", "-o", filepath.Join(out, "flower.bullets.yaml"),
+	args := []string{"-style", "flower", "-duration", "2s", "-area", "160x120", "-o", filepath.Join(out, "flower.bullets.yaml"),
 		"-preview", filepath.Join(out, "flower.gif"), "-strip", filepath.Join(out, "strip.png"), "-heatmap", filepath.Join(out, "heat.png"), "-sprites", filepath.Join(dir, "sprites"), "-scale", "0.5"}
 	doc, _ := runBullets(t, ExitOK, args...)
 	if !doc.OK || doc.Command != "bullets" || doc.Preset != "flower" || len(doc.Patterns) != 1 || doc.Steps != 120 || doc.FPS != 60 {
@@ -112,7 +112,7 @@ func TestBulletsUndodgeableFlagged(t *testing.T) {
 
 func TestBulletsBudget(t *testing.T) {
 	dir := t.TempDir()
-	args := []string{"-preset", "ring", "-count", "24", "-rate", "2", "-duration", "1s", "-area", "2000x2000", "-emitter", "1000,1000", "-player", "1000,1800", "-cell", "8", "-o", filepath.Join(dir, "r.yaml")}
+	args := []string{"-style", "ring", "-count", "24", "-rate", "2", "-duration", "1s", "-area", "2000x2000", "-emitter", "1000,1000", "-player", "1000,1800", "-cell", "8", "-o", filepath.Join(dir, "r.yaml")}
 	doc, _ := runBullets(t, ExitFailed, append(args, "-budget", "30")...)
 	if len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodeBulletsOverBudget || doc.QA.PeakCount != 48 || doc.Diagnostics[0].Frames[0] != [2]int{31, 60} {
 		t.Errorf("over budget: %+v peak %d", doc.Diagnostics, doc.QA.PeakCount)
@@ -183,7 +183,7 @@ func TestBulletsParseError(t *testing.T) {
 func TestBulletsPatternFlag(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "aimed.bullets.yaml")
-	runBullets(t, ExitOK, "-preset", "aimed", "-duration", "1s", "-o", path)
+	runBullets(t, ExitOK, "-style", "aimed", "-duration", "1s", "-o", path)
 	doc, _ := runBullets(t, ExitOK, path, "-pattern", "aimed-3", "-duration", "1s")
 	if len(doc.Patterns) != 1 || doc.Patterns[0].Name != "aimed-3" || doc.Patterns[0].Line == 0 {
 		t.Errorf("patterns %+v", doc.Patterns)
@@ -193,31 +193,31 @@ func TestBulletsPatternFlag(t *testing.T) {
 func TestBulletsFlagErrors(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "r.yaml")
-	runBullets(t, ExitOK, "-preset", "ring", "-duration", "1s", "-o", path)
+	runBullets(t, ExitOK, "-style", "ring", "-duration", "1s", "-o", path)
 	for _, args := range [][]string{
 		{},
-		{path, "-preset", "ring"},
-		{"-preset", "cross"},
-		{"-preset", "ring", "-spread", "30"},
-		{"-preset", "ring", "-count", "0"},
-		{"-preset", "spiral", "-spin", "0"},
-		{"-preset", "ring", "-area", "0x10"},
-		{"-preset", "ring", "-emitter", "1"},
-		{"-preset", "ring", "-preview", "a.png"},
-		{"-preset", "ring", "-strip-times", "1"},
-		{"-preset", "ring", "-strip", "s.png", "-strip-times", "9"},
-		{"-preset", "ring", "-pattern", "ring"},
-		{"-preset", "ring", "-cell", "0"},
-		{"-preset", "ring", "-hitbox", "-1"},
-		{"-preset", "ring", "-fps", "0"},
-		{"-preset", "ring", "-report", "html"},
+		{path, "-style", "ring"},
+		{"-style", "cross"},
+		{"-style", "ring", "-spread", "30"},
+		{"-style", "ring", "-count", "0"},
+		{"-style", "spiral", "-spin", "0"},
+		{"-style", "ring", "-area", "0x10"},
+		{"-style", "ring", "-emitter", "1"},
+		{"-style", "ring", "-preview", "a.png"},
+		{"-style", "ring", "-strip-times", "1"},
+		{"-style", "ring", "-strip", "s.png", "-strip-times", "9"},
+		{"-style", "ring", "-pattern", "ring"},
+		{"-style", "ring", "-cell", "0"},
+		{"-style", "ring", "-hitbox", "-1"},
+		{"-style", "ring", "-fps", "0"},
+		{"-style", "ring", "-report", "html"},
 		{path, "-count", "4"},
 		{path, "-o", "x.yaml"},
 		{path, "-pattern", "nope"},
 	} {
 		var out, errBuf bytes.Buffer
 		full := append(args, "-json")
-		if len(args) > 0 && args[0] == "-preset" {
+		if len(args) > 0 && args[0] == "-style" {
 			full = append(full, "-o", filepath.Join(dir, "x.yaml"))
 		}
 		if code := Run(append([]string{"bullets"}, full...), bytes.NewReader(nil), &out, &errBuf); code != ExitUsage {

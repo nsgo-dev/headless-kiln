@@ -53,10 +53,10 @@ func enginesoundDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 		o         = mediaengine.DefaultOptions(mediaengine.Engine{})
 	)
-	fs.StringVar(&preset, "preset", "inline4", "engine `name`: "+strings.Join(mediaengine.PresetNames(), ", "))
-	fs.IntVar(&cylinders, "cylinders", 0, "cylinder `count` (pole pairs for electric); 0 keeps the preset's, another count fires evenly")
-	fs.Float64Var(&idle, "idle-rpm", 0, "lowest step's `rpm`; 0 keeps the preset's")
-	fs.Float64Var(&top, "max-rpm", 0, "highest step's `rpm`; 0 keeps the preset's")
+	fs.StringVar(&preset, "style", "inline4", "engine `name`: "+strings.Join(mediaengine.PresetNames(), ", "))
+	fs.IntVar(&cylinders, "cylinders", 0, "cylinder `count` (pole pairs for electric); 0 keeps the style's, another count fires evenly")
+	fs.Float64Var(&idle, "idle-rpm", 0, "lowest step's `rpm`; 0 keeps the style's")
+	fs.Float64Var(&top, "max-rpm", 0, "highest step's `rpm`; 0 keeps the style's")
 	fs.IntVar(&o.Steps, "steps", o.Steps, "`number` of RPM steps from idle to max, spaced by equal pitch ratios")
 	fs.StringVar(&load, "load", "on", "`load` of the loops: on (throttle open), off (coasting, with afterfire pops) or both")
 	fs.IntVar(&o.LoopMs, "loop-ms", o.LoopMs, "length each loop aims at in `ms`, rounded to whole engine cycles")
@@ -64,16 +64,16 @@ func enginesoundDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&o.Crossfade, "crossfade", o.Crossfade, "`share` of each pitch interval between neighbouring steps that they crossfade over (0..1)")
 	fs.Uint64Var(&o.Seed, "seed", o.Seed, "random `seed`; the same flags and seed write the same bytes")
 	fs.StringVar(&outDir, "o", ".", "output `dir` for the loops, <name>.engine.yaml and <name>.soundblend.yaml")
-	fs.StringVar(&name, "name", "", "file name `prefix` of the loops and manifest; empty uses the preset's name")
+	fs.StringVar(&name, "name", "", "file name `prefix` of the loops and manifest; empty uses the style's name")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("enginesound takes no arguments, got %q; pick the engine with -preset", args)
+			return clikit.Usagef("enginesound takes no arguments, got %q; pick the engine with -style", args)
 		}
 		e, ok := mediaengine.LookupPreset(preset)
 		if !ok {
-			return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(mediaengine.PresetNames(), ", "), preset)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(mediaengine.PresetNames(), ", "), preset)
 		}
 		if cylinders != 0 {
 			e = e.WithCylinders(cylinders)

@@ -144,8 +144,8 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&litColor, "lit-color", mediatrimsheet.DefaultToonLitColor, "toon-ramp lit hex `#rrggbb`")
 	fs.StringVar(&specularColor, "specular-color", "", "optional toon-ramp specular highlight hex `#rrggbb` (defaults to #ffffff for 4+ bands)")
 	fs.BoolVar(&twoD, "2d", false, "enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift")
-	fs.StringVar(&presetStr, "preset", string(mediatrimsheet.DefaultMatCapPreset),
-		fmt.Sprintf("matcap `preset`: %s", strings.Join(mediatrimsheet.MatCapPresets(), ", ")))
+	fs.StringVar(&presetStr, "finish", string(mediatrimsheet.DefaultMatCapPreset),
+		fmt.Sprintf("matcap `finish`: %s", strings.Join(mediatrimsheet.MatCapPresets(), ", ")))
 	fs.StringVar(&patternStr, "pattern", string(mediatrimsheet.DefaultHatchPattern),
 		fmt.Sprintf("seamless TAM hatch `pattern`: %s", strings.Join(mediatrimsheet.HatchPatterns(), ", ")))
 	fs.IntVar(&scale, "scale", mediatrimsheet.DefaultHatchScale,
@@ -270,7 +270,7 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 			preset, err := mediatrimsheet.ParseMatCapPreset(presetStr)
 			if err != nil {
-				return clicore.Usagef("-preset: %v", err)
+				return clicore.Usagef("-finish: %v", err)
 			}
 			sz := mediatrimsheet.DefaultMatCapSize
 			if hasSize {
@@ -426,7 +426,7 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 			preset, err := mediatrimsheet.ParseMatCapPreset(presetStr)
 			if err != nil {
-				return clicore.Usagef("-preset: %v", err)
+				return clicore.Usagef("-finish: %v", err)
 			}
 			pattern, err := mediatrimsheet.ParseHatchPattern(patternStr)
 			if err != nil {

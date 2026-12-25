@@ -49,7 +49,7 @@ func TestEmitterEngines(t *testing.T) {
 			var doc emitterCLIResult
 			for _, run := range []string{"a", "b"} {
 				dir := filepath.Join(t.TempDir(), run)
-				doc = runEmitter(t, "-preset", preset, "-engine", "godot,unity,nsgo,godot", "-unitypackage", filepath.Join(dir, "fx.unitypackage"), "-o", filepath.Join(dir, "fx.json"), "-json")
+				doc = runEmitter(t, "-style", preset, "-engine", "godot,unity,nsgo,godot", "-unitypackage", filepath.Join(dir, "fx.unitypackage"), "-o", filepath.Join(dir, "fx.json"), "-json")
 				runs = append(runs, read(dir))
 			}
 			var names []string

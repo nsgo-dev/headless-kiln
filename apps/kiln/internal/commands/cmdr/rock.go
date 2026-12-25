@@ -63,19 +63,19 @@ func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&preset, "preset", sceneperf.RockPresetBoulder,
-		fmt.Sprintf("rock `preset`: %s", strings.Join(sceneperf.RockPresets(), ", ")))
+	fs.StringVar(&preset, "style", sceneperf.RockPresetBoulder,
+		fmt.Sprintf("rock `style`: %s", strings.Join(sceneperf.RockPresets(), ", ")))
 	fs.Int64Var(&seed, "seed", sceneperf.DefaultRockSeed, "deterministic RNG `seed`")
 	fs.IntVar(&subdiv, "subdiv", sceneperf.DefaultRockSubdiv,
 		fmt.Sprintf("geodesic icosphere subdivision level `N` (%d-%d)", sceneperf.MinRockSubdiv, sceneperf.MaxRockSubdiv))
 	fs.IntVar(&facets, "facets", 0,
-		fmt.Sprintf("Voronoi planar fracture facet count `N` (0-%d; omit for preset default)", sceneperf.MaxRockFacets))
-	fs.Float64Var(&roughnessGeo, "roughness-geo", 0, "FBM/ridged geometric roughness `amplitude` (0-1.5; omit for preset default)")
-	fs.Float64Var(&strata, "strata", 0, "horizontal geological strata ledge `strength` (0-2.0; omit for preset default)")
-	fs.StringVar(&scaleStr, "scale", "", "non-uniform proportions `sx,sy,sz` or uniform s (omit for preset default)")
+		fmt.Sprintf("Voronoi planar fracture facet count `N` (0-%d; omit for style default)", sceneperf.MaxRockFacets))
+	fs.Float64Var(&roughnessGeo, "roughness-geo", 0, "FBM/ridged geometric roughness `amplitude` (0-1.5; omit for style default)")
+	fs.Float64Var(&strata, "strata", 0, "horizontal geological strata ledge `strength` (0-2.0; omit for style default)")
+	fs.StringVar(&scaleStr, "scale", "", "non-uniform proportions `sx,sy,sz` or uniform s (omit for style default)")
 	fs.BoolVar(&flatBottom, "flat-bottom", true, "flatten the base so the rock sits solidly on terrain (defaults false for asteroid unless set)")
 	fs.BoolVar(&mossVColor, "moss-vcolor", true, "bake COLOR_0 vertex colors (R=upward moss/snow slope, G=crevice AO, B=height, A=1)")
-	fs.StringVar(&color, "color", "", "material base sRGB `#rrggbb` color (empty uses preset default)")
+	fs.StringVar(&color, "color", "", "material base sRGB `#rrggbb` color (empty uses style default)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required unless -out-dir is set)")
 	fs.IntVar(&count, "count", 1,
 		fmt.Sprintf("number of rock variations `N` to batch-generate into -out-dir (1-%d)", sceneperf.MaxRockBatchCount))

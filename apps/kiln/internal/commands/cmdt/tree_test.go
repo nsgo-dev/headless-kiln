@@ -17,7 +17,7 @@ func TestTreeCLIDeterminismAndJSON(t *testing.T) {
 		var out, errBuf bytes.Buffer
 		code := Run([]string{
 			"tree",
-			"-preset", "oak",
+			"-style", "oak",
 			"-seed", "42",
 			"-height", "6",
 			"-o", outPath,
@@ -72,7 +72,7 @@ func TestTreeCLIPresetsAndFlags(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	code := Run([]string{
 		"tree",
-		"-preset", "dead",
+		"-style", "dead",
 		"-seed", "13",
 		"-gnarl", "0.6",
 		"-o", deadPath,
@@ -95,7 +95,7 @@ func TestTreeCLIPresetsAndFlags(t *testing.T) {
 	errBuf.Reset()
 	code = Run([]string{
 		"tree",
-		"-preset", "pine",
+		"-style", "pine",
 		"-seed", "77",
 		"-height", "8",
 		"-trunk-radius", "0.22",
@@ -125,7 +125,7 @@ func TestTreeCLIUsageErrors(t *testing.T) {
 		{"tree"},
 		{"tree", "-o", "bad.obj"},
 		{"tree", "extra.yaml", "-o", "tree.glb"},
-		{"tree", "-preset", "unknown", "-o", "tree.glb"},
+		{"tree", "-style", "unknown", "-o", "tree.glb"},
 		{"tree", "-levels", "5", "-o", "tree.glb"},
 		{"tree", "-bark-color", "bad", "-o", "tree.glb"},
 	}

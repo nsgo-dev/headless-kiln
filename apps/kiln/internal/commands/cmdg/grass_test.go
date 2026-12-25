@@ -18,7 +18,7 @@ func TestGrassCLISingleAndDeterminismJSON(t *testing.T) {
 		var out, errBuf bytes.Buffer
 		code := Run([]string{
 			"grass",
-			"-preset", "tuft",
+			"-style", "tuft",
 			"-blades", "20",
 			"-height", "0.5",
 			"-width", "0.045",
@@ -73,7 +73,7 @@ func TestGrassCLIFlowerDualMaterial(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	code := Run([]string{
 		"grass",
-		"-preset", "flower",
+		"-style", "flower",
 		"-seed", "11",
 		"-color", "#3e7428",
 		"-flower-color", "#ff6699",
@@ -101,7 +101,7 @@ func TestGrassCLIKitBatchExport(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	code := Run([]string{
 		"grass",
-		"-preset", "kit",
+		"-style", "kit",
 		"-out-dir", dir,
 		"-seed", "5",
 		"-json",
@@ -151,15 +151,15 @@ func TestGrassCLIUsageErrors(t *testing.T) {
 		{"grass"},
 		{"grass", "-o", filepath.Join(dir, "bad.obj")},
 		{"grass", "extra.yaml", "-o", filepath.Join(dir, "tuft.glb")},
-		{"grass", "-preset", "kit"},
-		{"grass", "-preset", "kit", "-o", filepath.Join(dir, "kit.glb"), "-out-dir", dir},
-		{"grass", "-preset", "tuft", "-out-dir", dir},
-		{"grass", "-preset", "unknown", "-o", filepath.Join(dir, "x.glb")},
+		{"grass", "-style", "kit"},
+		{"grass", "-style", "kit", "-o", filepath.Join(dir, "kit.glb"), "-out-dir", dir},
+		{"grass", "-style", "tuft", "-out-dir", dir},
+		{"grass", "-style", "unknown", "-o", filepath.Join(dir, "x.glb")},
 		{"grass", "-blades", "1", "-o", filepath.Join(dir, "x.glb")},
 		{"grass", "-height", "-1", "-o", filepath.Join(dir, "x.glb")},
 		{"grass", "-droop", "-0.5", "-o", filepath.Join(dir, "x.glb")},
 		{"grass", "-color", "bad", "-o", filepath.Join(dir, "x.glb")},
-		{"grass", "-preset", "flower", "-flower-color", "bad", "-o", filepath.Join(dir, "x.glb")},
+		{"grass", "-style", "flower", "-flower-color", "bad", "-o", filepath.Join(dir, "x.glb")},
 	}
 	for _, args := range cases {
 		var out, errBuf bytes.Buffer

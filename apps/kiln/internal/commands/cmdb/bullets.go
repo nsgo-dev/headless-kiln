@@ -104,22 +104,22 @@ func bulletsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		seed                                                        uint64
 		asJSON                                                      bool
 	)
-	fs.StringVar(&preset, "preset", "", "write a pattern from a `preset`: "+strings.Join(danmaku.Presets(), ", "))
-	fs.StringVar(&out, "o", "", "with -preset, the pattern `file` to write (default <name>.bullets.yaml)")
-	fs.StringVar(&name, "name", "", "with -preset, the pattern's `name`, or the stem of its numbered patterns (default the preset)")
+	fs.StringVar(&preset, "style", "", "write a pattern from a `style`: "+strings.Join(danmaku.Presets(), ", "))
+	fs.StringVar(&out, "o", "", "with -style, the pattern `file` to write (default <name>.bullets.yaml)")
+	fs.StringVar(&name, "name", "", "with -style, the pattern's `name`, or the stem of its numbered patterns (default the style)")
 	fs.StringVar(&pattern, "pattern", "", "with a pattern file, check only the pattern of this `name`")
-	fs.IntVar(&count, "count", 0, "bullets a shot: a ring's, an aimed fan's or a spray's, or a flower's bullets a bloom (default the preset's)")
-	fs.IntVar(&arms, "arms", 0, "a spiral's arms, a flower's petals or a wave's streams (default the preset's)")
-	fs.Float64Var(&speed, "speed", 0, "bullet `speed` in points a second (default the preset's)")
-	fs.Float64Var(&rate, "rate", 0, "`shots` (aimed: volleys) a second (default the preset's)")
-	fs.Float64Var(&spin, "spin", 0, "`degrees` each shot turns more than the one before (default the preset's)")
-	fs.Float64Var(&spread, "spread", 0, "an aimed fan's or a spray's arc, or a wave's sweep, in `degrees` (default the preset's)")
-	fs.Float64Var(&angle, "angle", 0, "first bullet's direction in `degrees` clockwise from +X, 90 down the screen; aimed and spray turn away from the player by it (default the preset's)")
+	fs.IntVar(&count, "count", 0, "bullets a shot: a ring's, an aimed fan's or a spray's, or a flower's bullets a bloom (default the style's)")
+	fs.IntVar(&arms, "arms", 0, "a spiral's arms, a flower's petals or a wave's streams (default the style's)")
+	fs.Float64Var(&speed, "speed", 0, "bullet `speed` in points a second (default the style's)")
+	fs.Float64Var(&rate, "rate", 0, "`shots` (aimed: volleys) a second (default the style's)")
+	fs.Float64Var(&spin, "spin", 0, "`degrees` each shot turns more than the one before (default the style's)")
+	fs.Float64Var(&spread, "spread", 0, "an aimed fan's or a spray's arc, or a wave's sweep, in `degrees` (default the style's)")
+	fs.Float64Var(&angle, "angle", 0, "first bullet's direction in `degrees` clockwise from +X, 90 down the screen; aimed and spray turn away from the player by it (default the style's)")
 	fs.IntVar(&burst, "burst", 0, "an aimed volley's `shots`, 80ms apart (default 3)")
 	fs.DurationVar(&period, "period", 0, "the `time` a wave takes to sweep there and back (default 1.2s)")
-	fs.Float64Var(&radius, "radius", 0, "bullet hit radius in `points` (default the preset's)")
-	fs.StringVar(&frame, "frame", "", "atlas `frame` the bullets draw with: orb, needle, star, or a name of the game's atlas (default the preset's)")
-	fs.DurationVar(&duration, "duration", 4*time.Second, "how long the preset fires and the check runs")
+	fs.Float64Var(&radius, "radius", 0, "bullet hit radius in `points` (default the style's)")
+	fs.StringVar(&frame, "frame", "", "atlas `frame` the bullets draw with: orb, needle, star, or a name of the game's atlas (default the style's)")
+	fs.DurationVar(&duration, "duration", 4*time.Second, "how long the pattern fires and the check runs")
 	fs.Uint64Var(&seed, "seed", 1, "random `seed` of the first pattern's emitter, the i-th pattern's being seed+i; the same input, flags and seed write the same bytes")
 	fs.StringVar(&areaArg, "area", "384x448", "play area `WxH` in points, y down")
 	fs.StringVar(&emitterArg, "emitter", "", "emitter position `X,Y` (default the top quarter's centre)")
@@ -143,7 +143,7 @@ func bulletsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		if len(args) > 1 || (len(args) == 1) == (preset != "") {
-			return clikit.Usagef("bullets takes either -preset or one pattern file")
+			return clikit.Usagef("bullets takes either -style or one pattern file")
 		}
 		if err := report.Validate(asJSON); err != nil {
 			return clikit.Usagef("%v", err)
@@ -182,11 +182,11 @@ func bulletsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		doc := bulletsResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "bullets", Diagnostics: []diag.Diagnostic{}}, Preset: preset, Patterns: []bulletsPattern{}, Timeline: []bulletsSample{}}
 		if preset != "" {
 			if set["pattern"] {
-				return clikit.Usagef("-pattern picks a pattern of a file; a preset writes its own")
+				return clikit.Usagef("-pattern picks a pattern of a file; -style writes its own")
 			}
 			p, ok := danmaku.DefaultParams(preset)
 			if !ok {
-				return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(danmaku.Presets(), ", "), preset)
+				return clikit.Usagef("-style must be one of %s, got %q", strings.Join(danmaku.Presets(), ", "), preset)
 			}
 			allowed := append(slices.Clone(bulletsCommon), danmaku.PresetFields(preset)...)
 			for _, f := range bulletsPresetOnly {
@@ -232,7 +232,7 @@ func bulletsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 			p.Duration = duration
 			if file, err = danmaku.Generate(preset, p); err != nil {
-				return clikit.Usagef("-preset %s: %v", preset, err)
+				return clikit.Usagef("-style %s: %v", preset, err)
 			}
 			if data, err = bullets.Encode(file); err != nil {
 				return err
@@ -252,7 +252,7 @@ func bulletsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		} else {
 			for _, f := range bulletsPresetOnly {
 				if set[f] {
-					return clikit.Usagef("-%s applies to -preset only", f)
+					return clikit.Usagef("-%s applies to -style only", f)
 				}
 			}
 			path = args[0]

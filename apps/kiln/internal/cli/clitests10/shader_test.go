@@ -99,7 +99,7 @@ func TestShaderCLIMatCapAndRimLUT(t *testing.T) {
 	code := cliassetgraph.Run([]string{
 		"shader",
 		"-type", "matcap",
-		"-preset", "rim-cyber",
+		"-finish", "rim-cyber",
 		"-size", "64",
 		"-o", matcapOut,
 		"-json",
@@ -204,7 +204,7 @@ func TestShaderCLIPackAndDeterminism(t *testing.T) {
 			"-type", "pack",
 			"-out-dir", outDir,
 			"-size", "64",
-			"-preset", "jade",
+			"-finish", "jade",
 			"-pattern", "woodcut",
 			"-bands", "3",
 			"-2d",
@@ -264,7 +264,7 @@ func TestShaderCLIUsageErrors(t *testing.T) {
 		{"shader", "-type", "toon-ramp"},                // missing -o
 		{"shader", "-type", "matcap", "-o", "out.jpg"},  // non-png
 		{"shader", "-type", "unknown", "-o", "out.png"}, // invalid type
-		{"shader", "-type", "matcap", "-preset", "bogus", "-o", "out.png"},
+		{"shader", "-type", "matcap", "-finish", "bogus", "-o", "out.png"},
 		{"shader", "-type", "hatch", "-pattern", "bogus", "-o", "out.png"},
 		{"shader", "-type", "matcap", "-size", "64x32", "-o", "out.png"},
 		{"shader", "extra-positional", "-out-dir", t.TempDir()},

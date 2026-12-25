@@ -37,7 +37,7 @@ const (
 	GoldenAngleRad    = 2.39996322972865332
 )
 
-// GrassKitPresets returns the 5 groundcover presets exported by -preset kit in stable order.
+// GrassKitPresets returns the 5 groundcover presets exported by -style kit in stable order.
 func GrassKitPresets() []string {
 	return []string{
 		GrassPresetTuft,
