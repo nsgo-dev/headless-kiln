@@ -257,6 +257,14 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 				continue
 			}
 			m := p.Mesh
+			// A part with morph targets is drawn from its posed mesh (Drawable.PosedMesh), morphed and, when skinned, already skinned, in the space of the matrix that comes with it; other parts are skinned by jointMats below.
+			wm, nMat, mvp, flipRigid := wm, nMat, mvp, flipRigid
+			morphed := false
+			if _, ok := d.PartMorphMesh(pi); ok && !item.Foliage {
+				m, wm = d.PosedMesh(pi)
+				nMat, mvp, flipRigid = renderlookdev.LookdevNormalMatrix(wm), vp.Mul(wm), d.PartMirrored(pi)
+				morphed = true
+			}
 			nv := len(m.Positions)
 			if nv < 3 {
 				stats.CulledItems++
@@ -340,7 +348,7 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 			hasUV := !triplanar && (mr != nil || nmap != nil || albedo != nil || terrain != nil || glass != nil) && len(m.UVs) == nv
 			hasTan := nmap != nil && len(m.Tangents) == nv
 			hasVCol := useColor && len(p.VertexColors) == nv
-			skinned := d.Skin != nil && p.Skin != nil && len(p.Skin.Joints) == nv && len(p.Skin.Weights) == nv && len(jointMats) > 0
+			skinned := !morphed && d.Skin != nil && p.Skin != nil && len(p.Skin.Joints) == nv && len(p.Skin.Weights) == nv && len(jointMats) > 0
 
 			var projection *renderlookdev.MeshProjection
 			if triplanar {

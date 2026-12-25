@@ -48,10 +48,11 @@ func RenderFaceOrientation(b *scenemodel.Built, cam *scene3d.Camera, fullW, full
 		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
-		wm := d.Node.WorldMatrix()
-		mvp := vp.Mul(wm)
 		for pi := range d.Parts {
-			m := d.Parts[pi].Mesh
+			m, wm := d.PosedMesh(pi)
+			mvp := vp.Mul(wm)
+			// Joints that mirror a skinned part reverse its posed winding, which the rasterizer undoes by drawing it with clockwise front faces; the overlay undoes it too, so that only faces whose normals point inward show as back faces.
+			skinMirrored := d.PartMirrored(pi) != (wm.Mat3().Det() < 0)
 			if len(m.Positions) < 3 {
 				continue
 			}
@@ -98,7 +99,7 @@ func RenderFaceOrientation(b *scenemodel.Built, cam *scene3d.Camera, fullW, full
 						continue
 					}
 					// In screen space (Y-down), CCW front-facing triangles in NDC have negative signed area.
-					front := area < 0
+					front := (area < 0) != skinMirrored
 					var base [3]float32
 					if front {
 						base = [3]float32{45, 115, 240} // front-facing blue
@@ -237,11 +238,11 @@ func DrawDebugOverlays(dst image.Image, b *scenemodel.Built, cam *scene3d.Camera
 			if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 				continue
 			}
-			wm := d.Node.WorldMatrix()
 			var box math3d.AABB
 			have := false
 			for pi := range d.Parts {
-				if pb := d.Parts[pi].Mesh.Bounds(); !pb.Empty() {
+				m, wm := d.PosedMesh(pi)
+				if pb := m.Bounds(); !pb.Empty() {
 					tb := pb.Transform(wm)
 					if !have {
 						box, have = tb, true
@@ -291,9 +292,9 @@ func buildSceneDepthBuffer(b *scenemodel.Built, cam *scene3d.Camera, fullW, full
 		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
-		mvp := vp.Mul(d.Node.WorldMatrix())
 		for pi := range d.Parts {
-			m := d.Parts[pi].Mesh
+			m, wm := d.PosedMesh(pi)
+			mvp := vp.Mul(wm)
 			if len(m.Positions) < 3 {
 				continue
 			}

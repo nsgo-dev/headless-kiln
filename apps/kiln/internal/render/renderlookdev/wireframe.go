@@ -136,10 +136,9 @@ func DrawWireframe(dst image.Image, b *scenemodel.Built, cam *scene3d.Camera, op
 		if d == nil || d.Node == nil || !NodeVisible(d.Node) {
 			continue
 		}
-		wm := d.Node.WorldMatrix()
-		mvp := vp.Mul(wm)
 		for pi := range d.Parts {
-			m := d.Parts[pi].Mesh
+			m, wm := d.PosedMesh(pi)
+			mvp := vp.Mul(wm)
 			if len(m.Positions) < 3 {
 				continue
 			}
