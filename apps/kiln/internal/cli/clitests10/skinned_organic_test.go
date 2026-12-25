@@ -956,8 +956,8 @@ primitives:
     k: 0.05
 `
 	want := map[string][2]string{
-		"arm64": {"43c93833c4202ccc88e57c2ded11dff3aba5f1dcbf5ce149e927972fde4ed400", "c076455712dc2381ab887075a027057bb3d1fcb693c54c9f43012c00a5e2f10d"},
-		"amd64": {"a68b7cc02c1b82ba42b103fa7fdcd014da636bcd605907261e22115bac8b43e9", "99e13e303aeccf34cfbdb8aa37af5939b89220ed0f7b0b2485564ad6dd556eae"},
+		"arm64": {"43c93833c4202ccc88e57c2ded11dff3aba5f1dcbf5ce149e927972fde4ed400", "17d92f4db79f73c1992d5251c263dfc3f72a6fe87f75d639fb4adca625b18d20"},
+		"amd64": {"a68b7cc02c1b82ba42b103fa7fdcd014da636bcd605907261e22115bac8b43e9", "3978d8a39f3639f438d7f2b9922ce02ef9a528e0eb98f3941bd1241781493722"},
 	}
 	dir := t.TempDir()
 	in := filepath.Join(dir, "legacy.sculpt.yaml")
@@ -988,7 +988,7 @@ primitives:
 		}
 		sum := sha256.Sum256(data)
 		if h, ok := want[runtime.GOARCH]; ok && hex.EncodeToString(sum[:]) != h[i] {
-			t.Errorf("sculpt %v output sha256 = %x, want %s (the bytes before materials existed, plus TEXCOORD_1 for -unwrap-uv)", args, sum, h[i])
+			t.Errorf("sculpt %v output sha256 = %x, want %s (the bytes before materials existed, plus a TEXCOORD_1 sharing the TEXCOORD_0 accessor for -unwrap-uv)", args, sum, h[i])
 		}
 	}
 }

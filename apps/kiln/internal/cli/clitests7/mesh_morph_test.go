@@ -53,6 +53,19 @@ func TestMeshDecimateKeepsMorphTargets(t *testing.T) {
 		checkMorphTransfer(t, mesh, full, chain, mesh, names)
 	}
 
+	// The combined file of kiln lodgen names its meshes after their levels too, the finest one _LOD0.
+	combined := filepath.Join(dir, "combined.glb")
+	if code, stdout, stderr := clitest1.RunCapture(t, "lodgen", face, "-ratios", "1,0.5", "-o", combined); code != clicore.ExitOK {
+		t.Fatalf("kiln lodgen: exit %d, stdout=%s stderr=%s", code, stdout, stderr)
+	}
+	var meshNames []string
+	for _, m := range clitest2.LoadGLBDoc(t, combined).Meshes {
+		meshNames = append(meshNames, m.Name)
+	}
+	if want := []string{"face_LOD0", "face_LOD1"}; !slices.Equal(meshNames, want) {
+		t.Errorf("kiln lodgen meshes = %v, want %v", meshNames, want)
+	}
+
 	// -normalize-size scales the model, and the targets with it.
 	norm := filepath.Join(dir, "norm.glb")
 	code, stdout, stderr = clitest1.RunCapture(t, "mesh", face, "-normalize-size", "2", "-center", "-o", norm, "-json")

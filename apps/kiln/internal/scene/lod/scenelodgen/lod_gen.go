@@ -3,6 +3,7 @@ package scenelodgen
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -48,13 +49,13 @@ func ExportCombinedLODGLB(b *scenemodel.Built, chain *scenelod.LODGenChain, anim
 	// Ensure every visible finest-level node carries an explicit _LOD0 suffix so the
 	// combined GLB contains <base>_LOD0, <base>_LOD1, ... consistently.
 	type savedName struct {
-		node *scene3d.Node
-		name string
+		drawable       *scenemodel.Drawable
+		name, meshName string
 	}
 	var saved []savedName
 	defer func() {
 		for _, s := range saved {
-			s.node.Name = s.name
+			s.drawable.Node.Name, s.drawable.MeshName = s.name, s.meshName
 		}
 	}()
 
@@ -72,8 +73,11 @@ func ExportCombinedLODGLB(b *scenemodel.Built, chain *scenelod.LODGenChain, anim
 			base = fmt.Sprintf("mesh_%d", meshIdx)
 		}
 		meshIdx++
-		saved = append(saved, savedName{node: d.Node, name: orig})
+		saved = append(saved, savedName{drawable: d, name: orig, meshName: d.MeshName})
 		d.Node.Name = scenelod.LodName(base, 0)
+		if d.MeshName != "" {
+			d.MeshName = scenelod.LodName(strings.TrimSuffix(d.MeshName, "_LOD0"), 0)
+		}
 	}
 
 	var sib scenelod.LODSiblings

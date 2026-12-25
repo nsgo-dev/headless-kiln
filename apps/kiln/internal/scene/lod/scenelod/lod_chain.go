@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -184,6 +185,9 @@ func AddLODSiblings(b *scenemodel.Built, levels []LODParts, flat bool) (LODSibli
 			nd := *d
 			nd.Node = sib
 			nd.Parts = parts
+			if d.MeshName != "" {
+				nd.MeshName = LodName(strings.TrimSuffix(d.MeshName, "_LOD0"), k+1)
+			}
 			b.Drawables = append(b.Drawables, &nd)
 			rep.Drawables[d][k] = &nd
 			if id, ok := objectOf[d.Node]; ok {
