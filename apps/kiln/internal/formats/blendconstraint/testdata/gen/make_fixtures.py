@@ -1,6 +1,6 @@
 # Builds testdata/constraints_b52.blend, one case per constraint setup, and testdata/constraints_b52.json, the world matrix Blender gives every object and the pose matrix it gives every pose bone at each frame of the scene, with the Blender that runs it, so they can be made again:
 #
-#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> [constraints_b52|paths_b52|tracking_b52|ik_b52]
+#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> [constraints_b52|paths_b52|tracking_b52|ik_b52|settings_b52]
 #
 # Every case is a few objects named after it: an owner carrying the constraint, or an armature whose bones carry it, and the targets it reads, keyed over the frames so each frame poses them differently. Only Blender's Python API and what it gives back are used, so the fixtures record what Blender does without reference to its source code.
 import bpy
@@ -23,7 +23,7 @@ OUT = os.path.abspath(ARGS[0])
 FRAMES = range(1, 7)
 
 # Each fixture is its own list of cases, so adding to one leaves the other's file as it is.
-FIXTURES = {"constraints_b52": [], "paths_b52": [], "tracking_b52": [], "ik_b52": []}
+FIXTURES = {"constraints_b52": [], "paths_b52": [], "tracking_b52": [], "ik_b52": [], "settings_b52": []}
 CASES = FIXTURES["constraints_b52"]
 
 
@@ -874,6 +874,80 @@ def ik_shared(x):
         ao = ik_case(name, x + 1.5 * i).id_data
         t = ik_target(name + "_t2", x + 1.5 * i - 0.5, 0.8)
         add(ao.pose.bones["mid"], "IK", target=t, chain_count=n)
+
+
+# ---- settings that change what a constraint does ----
+CASES = FIXTURES["settings_b52"]
+
+
+def turned(name, x, order="XYZ", amp=1.6):
+    """An empty turning far enough that its Euler angles' other solution matters, in the given rotation order."""
+    o = empty(name, loc=(x, 0.2, 0.1), scale=(0.9, 1.1, 1.3))
+    o.rotation_mode = order
+    wobble(o, (x, 0.2, 0.1), (0.8, 0.9, 0.7))
+    wobble(o, (0.4, 1.1, 1.7), (amp, amp, amp), "rotation_euler")
+    return o
+
+
+@case
+def same_axes(x):
+    t = target("same_axes_t", x)
+    for i, (track, up) in enumerate([("TRACK_X", "UP_X"), ("TRACK_Y", "UP_Y"), ("TRACK_Z", "UP_Z"), ("TRACK_NEGATIVE_X", "UP_X"), ("TRACK_NEGATIVE_Y", "UP_Y"), ("TRACK_NEGATIVE_Z", "UP_Z")]):
+        add(owner("same_axes_track_%d" % i, x + 0.3 * i), "TRACK_TO", target=t, track_axis=track, up_axis=up)
+    c = curve("same_axes_c", x)
+    for i, (track, up, follow) in enumerate([("FORWARD_X", "UP_X", True), ("FORWARD_Y", "UP_Y", True), ("FORWARD_Z", "UP_Z", True), ("TRACK_NEGATIVE_Z", "UP_Z", True), ("FORWARD_X", "UP_X", False)]):
+        add(owner("same_axes_path_%d" % i, x + 0.3 * i), "FOLLOW_PATH", target=c, use_fixed_location=True, offset_factor=0.4, use_curve_follow=follow, forward_axis=track, up_axis=up)
+
+
+CHILD_OF_CHANNELS = [kind + "_" + a for kind in ("location", "rotation", "scale") for a in "xyz"]
+
+
+@case
+def child_of_channels(x):
+    t = target("child_of_channels_t", x)
+    t.scale = (1.2, 0.8, 1.1)
+    inverse = mathutils.Matrix.LocRotScale((0.7, -0.4, 0.5), mathutils.Euler((0.6, -0.5, 0.8)), (0.7, 1.4, 1.2))
+    off = [["location_x"], ["location_y", "location_z"], CHILD_OF_CHANNELS[:3], CHILD_OF_CHANNELS[3:], ["rotation_z", "scale_y"], ["location_z", "rotation_x", "rotation_y", "scale_x", "scale_z"]]
+    for i, names in enumerate(off):
+        for k, inv in enumerate([mathutils.Matrix(), inverse]):
+            c = add(owner("child_of_channels_%d_%d" % (i, k), x + 0.3 * i), "CHILD_OF", target=t, set_inverse_pending=False, **{"use_" + n: False for n in names})
+            c.inverse_matrix = inv
+    for space in ("POSE", "WORLD", "LOCAL"):
+        ao = armature("child_of_channels_bone_" + space.lower(), x + 2)
+        c = add(ao.pose.bones["mid"], "CHILD_OF", target=t, owner_space=space, set_inverse_pending=False, use_location_x=False, use_rotation_y=False)
+        c.inverse_matrix = inverse
+    o = owner("child_of_channels_local", x)
+    o.parent = empty("child_of_channels_parent", loc=(x, 0, 1), rot=(0.4, 0.1, -0.2), scale=(1.2, 1.2, 1.2))
+    c = add(o, "CHILD_OF", target=t, owner_space="LOCAL", set_inverse_pending=False, use_location_x=False, use_rotation_y=False)
+    c.inverse_matrix = inverse
+
+
+@case
+def copy_rotation_axes(x):
+    t = turned("copy_rotation_axes_t", x)
+    axes = [dict(use_x=False, use_y=False), dict(use_z=False), dict(use_y=False, invert_x=True)]
+    for mix in ("REPLACE", "ADD", "BEFORE", "AFTER"):
+        for i, props in enumerate(axes + ([dict(), dict(invert_y=True)] if mix == "ADD" else [])):
+            o = turned("copy_rotation_axes_%s_%d" % (mix.lower(), i), x + 0.3 * i, amp=-2.2)
+            add(o, "COPY_ROTATION", target=t, mix_mode=mix, euler_order=("AUTO", "ZYX", "YXZ", "AUTO", "XZY")[i], **props)
+
+
+@case
+def floor_directions(x):
+    t = target("floor_directions_t", x)
+    i = 0
+    for d in ("FLOOR_NEGATIVE_X", "FLOOR_NEGATIVE_Y", "FLOOR_NEGATIVE_Z", "FLOOR_Y"):
+        for rot in (False, True):
+            for off in (0.4, -0.3):
+                add(owner("floor_directions_%d" % i, x + 1), "FLOOR", target=t, floor_location=d, use_rotation=rot, offset=off)
+                i += 1
+
+
+@case
+def pivot_ranges(x):
+    t = target("pivot_ranges_t", x)
+    for i, (order, r) in enumerate([("ZYX", "NX"), ("ZYX", "Z"), ("YXZ", "Y"), ("YXZ", "NZ"), ("XZY", "X"), ("XYZ", "NY")]):
+        add(turned("pivot_ranges_%d" % i, x + 0.3 * i, order), "PIVOT", target=t, rotation_range=r, offset=(0.2, 0, 0.1))
 
 
 def main():

@@ -17,6 +17,7 @@ func (a vec3) sub(b vec3) vec3             { return vec3{a[0] - b[0], a[1] - b[1
 func (a vec3) scale(s float64) vec3        { return vec3{a[0] * s, a[1] * s, a[2] * s} }
 func (a vec3) dot(b vec3) float64          { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
 func (a vec3) length() float64             { return math.Sqrt(a.dot(a)) }
+func (a vec3) absSum() float64             { return math.Abs(a[0]) + math.Abs(a[1]) + math.Abs(a[2]) }
 func (a vec3) lerp(b vec3, t float64) vec3 { return a.add(b.sub(a).scale(t)) }
 func (a vec3) cross(b vec3) vec3 {
 	return vec3{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
@@ -272,6 +273,25 @@ func eulerMat(e vec3, order int) mat3 {
 
 // matEuler returns the Euler angles (indexed by axis) of the rotation r in order, of the two sets that make it the one whose angles are smaller in sum.
 func matEuler(r mat3, order int) vec3 {
+	e1, e2 := matEulers(r, order)
+	if e1.absSum() > e2.absSum() {
+		return e2
+	}
+	return e1
+}
+
+// matEulerNear returns the Euler angles of the rotation r in order nearest old: both sets that make it moved by whole turns to old's angles (compatibleEuler), of which it takes the one whose angles differ from old's less in sum, as mathutils' to_euler does given a compatible Euler.
+func matEulerNear(r mat3, order int, old vec3) vec3 {
+	e1, e2 := matEulers(r, order)
+	e1, e2 = compatibleEuler(e1, old), compatibleEuler(e2, old)
+	if e1.sub(old).absSum() > e2.sub(old).absSum() {
+		return e2
+	}
+	return e1
+}
+
+// matEulers returns the two sets of Euler angles (indexed by axis) within a turn that make the rotation r in order, the same one twice where the middle angle leaves only their sum or difference fixed.
+func matEulers(r mat3, order int) (e1, e2 vec3) {
 	if order < 1 || order > 6 {
 		order = 1
 	}
@@ -285,7 +305,6 @@ func matEuler(r mat3, order int) vec3 {
 		sgn = -1
 	}
 	cy := math.Hypot(m(i, i), m(j, i))
-	var e1, e2 vec3
 	if cy > 1e-12 {
 		e1[i] = math.Atan2(sgn*m(k, j), m(k, k))
 		e1[j] = math.Atan2(-sgn*m(k, i), cy)
@@ -298,10 +317,7 @@ func matEuler(r mat3, order int) vec3 {
 		e1[j] = math.Atan2(-sgn*m(k, i), cy)
 		e2 = e1
 	}
-	if math.Abs(e1[0])+math.Abs(e1[1])+math.Abs(e1[2]) > math.Abs(e2[0])+math.Abs(e2[1])+math.Abs(e2[2]) {
-		return e2
-	}
-	return e1
+	return e1, e2
 }
 
 // compatibleEuler moves each angle of e by whole turns to lie within half a turn of old's, as Blender keeps Euler angles continuous.

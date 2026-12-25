@@ -3,6 +3,7 @@ package blendconstraint
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -64,7 +65,7 @@ var approximated = map[string]float64{"bone_ik": 0.2, "bone_ik_free": 0.2, "ik_l
 
 // TestSolveMatchesBlender evaluates each fixture's constraints at every frame and compares every object's world matrix and every pose bone's matrix with Blender's within 1e-4.
 func TestSolveMatchesBlender(t *testing.T) {
-	for _, name := range []string{"constraints_b52", "paths_b52", "tracking_b52", "ik_b52"} {
+	for _, name := range []string{"constraints_b52", "paths_b52", "tracking_b52", "ik_b52", "settings_b52"} {
 		t.Run(name, func(t *testing.T) { matchBlender(t, name) })
 	}
 }
@@ -114,4 +115,23 @@ func matchBlender(t *testing.T, fixture string) {
 
 func itoa(i int) string {
 	return string(rune('0' + i))
+}
+
+// TestSameAxesWarn checks that each Track To and Follow Path that Blender holds invalid for its track axis being its up axis is reported once.
+func TestSameAxesWarn(t *testing.T) {
+	sc, _ := loadFixture(t, "settings_b52")
+	got := map[string]int{}
+	for _, w := range Read(sc).Warnings {
+		got[w.Target]++
+	}
+	want := map[string]int{}
+	for i := range 6 {
+		want[fmt.Sprintf("same_axes_track_%d", i)] = 1
+	}
+	for i := range 5 {
+		want[fmt.Sprintf("same_axes_path_%d", i)] = 1
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("warnings by owner: got %v, want %v", got, want)
+	}
 }

@@ -219,7 +219,11 @@ func pathFrame(ps pathSample, forward, up int64) mat3 {
 	}
 	return r
 }
+
 func followPath(x *solveCtx) (blend.Mat4, bool) {
+	if sameAxes(x.c) {
+		return x.own, false
+	}
 	d := x.c.Data
 	co := x.c.Targets[0].Object
 	p := x.sv.s.pathOf(co)
