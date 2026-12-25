@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -297,7 +298,15 @@ func setExtras(bi *blendImport, b *scenemodel.Built, anims []scenemodel.GLBAnima
 	mats := map[uint32]string{}
 	for key, i := range bi.mats {
 		if key.m != nil && i < len(bi.bd.matIDs) {
-			mats[bi.bd.matIDs[i]] = string(raw(idExtras(key.m.Value)))
+			ex := idExtras(key.m.Value)
+			if !bi.ix.mats[i].DoubleSided {
+				// The mark addMaterial set stays beside the material's own properties.
+				if ex == nil {
+					ex = map[string]any{}
+				}
+				ex[rendercore.RasterCullingExtrasKey] = true
+			}
+			mats[bi.bd.matIDs[i]] = string(raw(ex))
 		}
 	}
 	for _, d := range b.Drawables {

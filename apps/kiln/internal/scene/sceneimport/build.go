@@ -248,6 +248,8 @@ type builder struct {
 	chans []glbChannel
 	// skinsInPlace, which .blend import sets, keeps a skinned mesh on its object's own node rather than on a new root node, which ExportGLB writes in place (ExportOptions.KeepSkinnedInPlace).
 	skinsInPlace bool
+	// meshNames, which .blend import sets, names each glTF mesh after its data, as Blender's glTF exporter does, rather than after its node.
+	meshNames bool
 	// inPlace are the nodes skinsInPlace keeps a skinned mesh on.
 	inPlace []*scene3d.Node
 	// mayDrawNothing lets the scene draw nothing, as one scene of a .blend file of several may.
@@ -585,6 +587,9 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 	}
 	m := d.mesh
 	dr := &scenemodel.Drawable{Node: n.node, Object: n.name}
+	if bd.meshNames {
+		dr.MeshName = m.name
+	}
 	var cps [][]int
 	for gi, g := range m.groups {
 		if len(g) < 3 {

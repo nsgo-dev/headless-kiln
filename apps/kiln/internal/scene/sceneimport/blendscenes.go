@@ -27,8 +27,8 @@ type blendScene struct {
 	bi    *blendImport
 	// keep holds the nodes the export keeps though they draw nothing.
 	keep map[*scene3d.Node]bool
-	// skins are the skins of the armatures no mesh deforms, which addArmatureSkins adds.
-	skins []armatureSkin
+	// skins are the skins of the armatures no mesh deforms.
+	skins []*scenemodel.Skin
 	// extras are the custom properties written outside the built scene, nil without BlendOptions.Extras.
 	extras *blendExtras
 }
@@ -94,7 +94,7 @@ func exportBlendScenes(parts []*blendScene, order []string) ([]byte, error) {
 		b = mergeScenes(parts)
 	}
 	// The scene's lights go into the GLB in glTF's units, as lightDoc converts them; a skinned mesh stays on its object's node, under its name and parent, as Blender's glTF exporter writes it.
-	opts := scenemodel.ExportOptions{Cameras: true, Lights: true, KeepSkinnedInPlace: true}
+	opts := scenemodel.ExportOptions{Cameras: true, Lights: true, KeepSkinnedInPlace: true, ResourceExtras: true}
 	for i, p := range scenes {
 		if p == parts[0] {
 			opts.DefaultScene = i
@@ -104,13 +104,14 @@ func exportBlendScenes(parts []*blendScene, order []string) ([]byte, error) {
 			s.Extras = p.extras.scene
 		}
 		opts.Scenes = append(opts.Scenes, s)
+		opts.Skins = append(opts.Skins, p.skins...)
 	}
 	keep := map[*scene3d.Node]bool{}
 	for _, p := range parts {
 		opts.Animations = append(opts.Animations, p.anims...)
 		maps.Copy(keep, p.keep)
 		if p.extras != nil {
-			opts.NodeExtras, opts.ResourceExtras = true, true
+			opts.NodeExtras = true
 		}
 	}
 	opts.KeepNodes = func(n *scene3d.Node) bool { return keep[n] }
@@ -136,9 +137,6 @@ func exportBlendScenes(parts []*blendScene, order []string) ([]byte, error) {
 			return nil, fmt.Errorf("scene: add the .blend point clouds: %w", err)
 		}
 		p.rep.Dropped = append(p.rep.Dropped, drops...)
-		if glb, err = addArmatureSkins(glb, p.skins, scope); err != nil {
-			return nil, fmt.Errorf("scene: add the skins of the .blend armatures no mesh deforms: %w", err)
-		}
 		var actions map[string]json.RawMessage
 		if p.extras != nil {
 			actions = p.extras.actions
