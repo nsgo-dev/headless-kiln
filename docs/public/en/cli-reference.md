@@ -2294,7 +2294,7 @@ kiln terrain [flags]
 | `-foliage-budget N` | `100000` | warn when -foliage places more than N instances at full density, counted with NSGo Game's own scatter |
 | `-height metres` | `16` | maximum terrain elevation in metres (> 0) |
 | `-height-out .png` |  | optional output 16-bit grayscale heightmap .png |
-| `-heightmap file` |  | external heightmap file: 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr (overrides -preset) |
+| `-heightmap file` |  | external heightmap file: 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr (overrides -style) |
 | `-heightmap-res C` |  | samples C or CxR of a -heightmap .r16, .raw or .r32 file that is not square |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layer-array` |  | with -engine, also write the layers' albedo, normal and ORM as texture array sheets (see kiln texarray), slice i for weight channel i; needs -layer-biome or -layer-rules with at most 4 layers |
@@ -2306,13 +2306,13 @@ kiln terrain [flags]
 | `-o .glb` |  | output .glb terrain file (required unless -engine is set) |
 | `-octaves N` | `6` | noise octave count N (1-12) |
 | `-out-dir directory` |  | output directory for -engine files |
-| `-preset preset` | `mountains` | procedural terrain preset: mountains, hills, canyon, island, dunes, plateau |
 | `-resolution N` | `128` | grid vertex resolution N or NxN (2-1024 per axis) |
 | `-scale scale` | `1` | procedural noise frequency scale (> 0) |
 | `-seed seed` |  | deterministic integer seed for noise and hydraulic erosion |
 | `-size W` | `64` | world footprint W or WxD in metres (e.g. 64 or 64x32) |
 | `-skirt metres` |  | vertical border skirt wall depth in metres (>= 0) to hide chunk seams |
 | `-splatmap .png` |  | optional output RGBA splatmap .png (R=grass, G=rock, B=sand, A=snow) |
+| `-style style` | `mountains` | procedural terrain style: mountains, hills, canyon, island, dunes, plateau |
 | `-talus degrees` | `35` | steepest stable slope in degrees for -thermal (5-85) |
 | `-terraces N` |  | strata step count N (0-64) replacing the preset's (canyon 6, others 0) |
 | `-thermal N` |  | thermal erosion passes N (0-500) that slump slopes steeper than -talus into scree |
@@ -2479,19 +2479,19 @@ kiln tree [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bark-color #rrggbb` |  | bark material base sRGB #rrggbb color (empty uses preset default) |
-| `-branches N` |  | primary child branch count N (1-64; 0 uses preset default) |
-| `-gnarl factor` |  | branch curvature and organic jitter factor (>= 0; omit for preset default) |
-| `-height metres` |  | target tree height in metres (0 uses preset default) |
+| `-bark-color #rrggbb` |  | bark material base sRGB #rrggbb color (empty uses style default) |
+| `-branches N` |  | primary child branch count N (1-64; 0 uses style default) |
+| `-gnarl factor` |  | branch curvature and organic jitter factor (>= 0; omit for style default) |
+| `-height metres` |  | target tree height in metres (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-leaf-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses preset default) |
-| `-leaf-density multiplier` |  | foliage leaf-card density multiplier (>= 0, 0 strips leaves; omit for preset default) |
-| `-leaf-size metres` |  | leaf card size in metres (0 scales with preset and height) |
-| `-levels N` |  | branching recursion depth N (1-4; 0 uses preset default) |
+| `-leaf-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses style default) |
+| `-leaf-density multiplier` |  | foliage leaf-card density multiplier (>= 0, 0 strips leaves; omit for style default) |
+| `-leaf-size metres` |  | leaf card size in metres (0 scales with style and height) |
+| `-levels N` |  | branching recursion depth N (1-4; 0 uses style default) |
 | `-o .glb` |  | output .glb file (required) |
-| `-preset preset` | `oak` | tree species preset: oak, pine, birch, dead or bush |
 | `-seed seed` | `42` | deterministic RNG seed |
-| `-trunk-radius metres` |  | base trunk radius in metres (0 scales with preset and height) |
+| `-style style` | `oak` | tree species style: oak, pine, birch, dead or bush |
+| `-trunk-radius metres` |  | base trunk radius in metres (0 scales with style and height) |
 
 ## kiln grass
 
@@ -2503,18 +2503,18 @@ kiln grass [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-blades N` |  | blade, stalk, frond or leaf count N (3-256; 0 uses preset default, 18 for tuft) |
-| `-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses preset default) |
-| `-droop factor` |  | blade arch and gravity droop factor (>= 0; omit for preset default) |
-| `-flower-color #rrggbb` |  | blossom material base sRGB #rrggbb color for the flower preset (empty uses preset default) |
-| `-height metres` |  | clump height in metres (0 uses preset default, 0.45 for tuft) |
+| `-blades N` |  | blade, stalk, frond or leaf count N (3-256; 0 uses style default, 18 for tuft) |
+| `-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses style default) |
+| `-droop factor` |  | blade arch and gravity droop factor (>= 0; omit for style default) |
+| `-flower-color #rrggbb` |  | blossom material base sRGB #rrggbb color for the flower style (empty uses style default) |
+| `-height metres` |  | clump height in metres (0 uses style default, 0.45 for tuft) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required for single-preset export) |
-| `-out-dir directory` |  | output directory for -preset kit batch export |
-| `-preset preset` | `tuft` | groundcover preset: tuft, wheat, fern, flower, moss, or kit (all 5 presets) |
-| `-radius metres` |  | clump footprint radius in metres (0 uses preset default, 0.25 for tuft) |
+| `-o .glb` |  | output .glb file (required for single-style export) |
+| `-out-dir directory` |  | output directory for -style kit batch export |
+| `-radius metres` |  | clump footprint radius in metres (0 uses style default, 0.25 for tuft) |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-width metres` |  | blade or frond width in metres (0 scales with preset and height) |
+| `-style style` | `tuft` | groundcover style: tuft, wheat, fern, flower, moss, or kit (all 5 styles) |
+| `-width metres` |  | blade or frond width in metres (0 scales with style and height) |
 
 ## kiln rock
 
@@ -2526,19 +2526,19 @@ kiln rock [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color #rrggbb` |  | material base sRGB #rrggbb color (empty uses preset default) |
+| `-color #rrggbb` |  | material base sRGB #rrggbb color (empty uses style default) |
 | `-count N` | `1` | number of rock variations N to batch-generate into -out-dir (1-256) |
-| `-facets N` |  | Voronoi planar fracture facet count N (0-64; omit for preset default) |
+| `-facets N` |  | Voronoi planar fracture facet count N (0-64; omit for style default) |
 | `-flat-bottom` | `true` | flatten the base so the rock sits solidly on terrain (defaults false for asteroid unless set) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-moss-vcolor` | `true` | bake COLOR\_0 vertex colors (R=upward moss/snow slope, G=crevice AO, B=height, A=1) |
 | `-o .glb` |  | output .glb file (required unless -out-dir is set) |
 | `-out-dir directory` |  | output directory for batch rock variations (rock\_000.glb, ...) |
-| `-preset preset` | `boulder` | rock preset: boulder, cliff, crystal, asteroid, pebble, slab |
-| `-roughness-geo amplitude` |  | FBM/ridged geometric roughness amplitude (0-1.5; omit for preset default) |
-| `-scale sx,sy,sz` |  | non-uniform proportions sx,sy,sz or uniform s (omit for preset default) |
+| `-roughness-geo amplitude` |  | FBM/ridged geometric roughness amplitude (0-1.5; omit for style default) |
+| `-scale sx,sy,sz` |  | non-uniform proportions sx,sy,sz or uniform s (omit for style default) |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-strata strength` |  | horizontal geological strata ledge strength (0-2.0; omit for preset default) |
+| `-strata strength` |  | horizontal geological strata ledge strength (0-2.0; omit for style default) |
+| `-style style` | `boulder` | rock style: boulder, cliff, crystal, asteroid, pebble, slab |
 | `-subdiv N` | `3` | geodesic icosphere subdivision level N (2-5) |
 
 ## kiln arch
@@ -4727,22 +4727,22 @@ kiln emitter [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-count count` |  | maximum live particle count (> 0; 0 uses preset default) |
+| `-count count` |  | maximum live particle count (> 0; 0 uses style default) |
 | `-engine engines` |  | comma-separated engines to write the emitter for beside -o: godot (\<stem>.particles.tscn, a GPUParticles3D with its ParticleProcessMaterial), unity (\<stem>.particles.unity.json and the editor script \<stem>.particles.unity.cs, which builds a ParticleSystem prefab) or nsgo (\<stem>.particles3d.yaml, NSGo Game's particles3d file) |
-| `-gravity gravity` |  | vertical gravity acceleration in m/s^2 (negative falls, positive rises; defaults to preset gravity) |
+| `-gravity gravity` |  | vertical gravity acceleration in m/s^2 (negative falls, positive rises; defaults to style gravity) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lifetime lifetime` |  | mean particle lifetime in seconds (> 0; 0 uses preset default) |
+| `-lifetime lifetime` |  | mean particle lifetime in seconds (> 0; 0 uses style default) |
 | `-mesh .glb` |  | optional output baked particle cloud preview .glb file |
-| `-name name` |  | emitter definition and preview node name (defaults to emitter\_\<preset>) |
+| `-name name` |  | emitter definition and preview node name (defaults to emitter\_\<style>) |
 | `-o .json` |  | output engine-neutral particle emitter .json file (required) |
-| `-preset preset` | `sparks` | VFX emitter preset: sparks, fire, smoke, rain, snow, magic-aura, muzzle-flash, portal-vortex |
-| `-rate rate` |  | continuous emission rate in particles/sec (>= 0; defaults to preset rate) |
+| `-rate rate` |  | continuous emission rate in particles/sec (>= 0; defaults to style rate) |
 | `-scale scale` | `1` | spatial and particle size scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic integer PRNG seed |
 | `-shape shape` |  | optional emitter shape override: point, cone, sphere, ring, box |
-| `-speed speed` |  | mean initial launch speed in metres/sec (>= 0; defaults to preset speed) |
-| `-spread spread` |  | emission cone spread angle in degrees in \[0, 360\] (defaults to preset spread) |
-| `-time seconds` |  | snapshot simulation time in seconds (>= 0; defaults to preset-calibrated peak time) |
+| `-speed speed` |  | mean initial launch speed in metres/sec (>= 0; defaults to style speed) |
+| `-spread spread` |  | emission cone spread angle in degrees in \[0, 360\] (defaults to style spread) |
+| `-style style` | `sparks` | VFX emitter style: sparks, fire, smoke, rain, snow, magic-aura, muzzle-flash, portal-vortex |
+| `-time seconds` |  | snapshot simulation time in seconds (>= 0; defaults to style-calibrated peak time) |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o file name>) |
 | `-unitypackage file` |  | -engine unity: also pack the Unity settings and editor script into this .unitypackage file |
 
@@ -4887,6 +4887,7 @@ kiln shader [flags]
 | `-2d` |  | enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift |
 | `-bands N` | `3` | toon-ramp cel band count N (2-8) |
 | `-engine engines` |  | pack: also write toon shaders that read the pack for the engines godot, unity-urp, unreal, nsgo (comma-separated), each in \<out-dir>/\<engine> |
+| `-finish finish` | `clay` | matcap finish: clay, anime-skin, chrome, jade, gold, rim-cyber, velvet, sketch |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit-color #rrggbb` | `#f5efe6` | toon-ramp lit hex #rrggbb |
 | `-mid-color #rrggbb` | `#8a799e` | toon-ramp midtone hex #rrggbb |
@@ -4896,7 +4897,6 @@ kiln shader [flags]
 | `-outline-width pixels` | `2` | pack: toon shader outline width in pixels at the render target's height, 0-64 (kiln\_outline\_width) |
 | `-pattern pattern` | `crosshatch` | seamless TAM hatch pattern: crosshatch, halftone, stipple, woodcut |
 | `-power N` | `3` | Fresnel rim exponent N (> 0) |
-| `-preset preset` | `clay` | matcap preset: clay, anime-skin, chrome, jade, gold, rim-cyber, velvet, sketch |
 | `-rim-color #rrggbb` | `#88ddff` | rim-lut highlight hex #rrggbb |
 | `-scale N` | `8` | integer tiling frequency N for hatch patterns (1-64) |
 | `-seed seed` | `1` | deterministic integer seed for hatch patterns |
@@ -4927,13 +4927,13 @@ kiln terraintile [flags]
 | `-noise basis` |  | noise basis replacing the preset's primary noise: fbm, ridged, hybrid, hetero, voronoi |
 | `-octaves N` | `6` | procedural noise octave count N (1-12) |
 | `-out-dir directory` | `out/terrain-tiles` | output directory for tile\_\*.glb files and tiles.json |
-| `-preset preset` | `mountains` | procedural terrain preset: mountains, hills, canyon, island, dunes, plateau |
 | `-roughness roughness` | `0.5` | procedural surface roughness (fBm persistence) in \[0, 1\] |
 | `-scale scale` | `1` | procedural noise frequency scale (> 0) |
 | `-scene .scene.yaml` |  | optional output NSGo Game version-4 .scene.yaml assembling all LOD0 tiles in world space |
 | `-seed seed` |  | deterministic integer seed for procedural terrain |
 | `-size W` | `128` | world footprint W or WxD in metres (e.g. 128 or 256x128) |
 | `-skirt metres` | `1.5` | downward boundary skirt depth in metres (>= 0; 0 disables skirts) |
+| `-style style` | `mountains` | procedural terrain style: mountains, hills, canyon, island, dunes, plateau |
 | `-terraces N` |  | strata step count N (0-64) replacing the preset's (canyon 6, others 0) |
 | `-tile-res N` | `32` | grid cells per tile per axis at LOD0 N (2-256) |
 | `-tiles N` | `2x2` | tile grid dimensions N or NxM (1-32 per axis) |
@@ -5011,16 +5011,16 @@ kiln skybox [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clouds amount` | `0.45` | cloud or mist coverage amount in \[0, 1\] (overrides preset default) |
+| `-clouds amount` | `0.45` | cloud or mist coverage amount in \[0, 1\] (overrides style default) |
 | `-face-size pixels` | `512` | cubemap face resolution in pixels (16-4096); equirectangular output is 2\*N x N |
 | `-format format` | `cubemap` | output format: cubemap, equirect, both |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-out-dir directory` |  | output directory for cubemap faces, equirectangular PNG and metadata (required) |
-| `-preset preset` | `day` | skybox preset: day, sunset, night-stars, nebula, overcast, alien-ring, dungeon-void |
 | `-seed seed` | `1` | deterministic integer seed |
-| `-stars amount` |  | starfield or ember intensity amount in \[0, 1\] (overrides preset default) |
-| `-sun-azimuth degrees` | `45` | sun/moon azimuth angle in degrees (0=+X, 90=+Z; overrides preset default) |
-| `-sun-elevation degrees` | `36` | sun/moon elevation angle in degrees (-90..90; overrides preset default) |
+| `-stars amount` |  | starfield or ember intensity amount in \[0, 1\] (overrides style default) |
+| `-style style` | `day` | skybox style: day, sunset, night-stars, nebula, overcast, alien-ring, dungeon-void |
+| `-sun-azimuth degrees` | `45` | sun/moon azimuth angle in degrees (0=+X, 90=+Z; overrides style default) |
+| `-sun-elevation degrees` | `36` | sun/moon elevation angle in degrees (-90..90; overrides style default) |
 
 ## kiln animgraph
 
@@ -9977,18 +9977,18 @@ kiln enginesound [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-crossfade share` | `0.5` | share of each pitch interval between neighbouring steps that they crossfade over (0..1) |
-| `-cylinders count` |  | cylinder count (pole pairs for electric); 0 keeps the preset's, another count fires evenly |
-| `-idle-rpm rpm` |  | lowest step's rpm; 0 keeps the preset's |
+| `-cylinders count` |  | cylinder count (pole pairs for electric); 0 keeps the style's, another count fires evenly |
+| `-idle-rpm rpm` |  | lowest step's rpm; 0 keeps the style's |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-load load` | `on` | load of the loops: on (throttle open), off (coasting, with afterfire pops) or both |
 | `-loop-ms ms` | `2000` | length each loop aims at in ms, rounded to whole engine cycles |
-| `-max-rpm rpm` |  | highest step's rpm; 0 keeps the preset's |
-| `-name prefix` |  | file name prefix of the loops and manifest; empty uses the preset's name |
+| `-max-rpm rpm` |  | highest step's rpm; 0 keeps the style's |
+| `-name prefix` |  | file name prefix of the loops and manifest; empty uses the style's name |
 | `-o dir` | `.` | output dir for the loops, \<name>.engine.yaml and \<name>.soundblend.yaml |
-| `-preset name` | `inline4` | engine name: inline4, v8, motorbike, electric, prop-plane |
 | `-rate Hz` | `44100` | sample rate in Hz |
 | `-seed seed` | `1` | random seed; the same flags and seed write the same bytes |
 | `-steps number` | `8` | number of RPM steps from idle to max, spaced by equal pitch ratios |
+| `-style name` | `inline4` | engine name: inline4, v8, motorbike, electric, prop-plane |
 
 ## kiln babble
 
@@ -10061,41 +10061,41 @@ kiln bullets [flags] [patterns.yaml]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-angle degrees` |  | first bullet's direction in degrees clockwise from +X, 90 down the screen; aimed and spray turn away from the player by it (default the preset's) |
+| `-angle degrees` |  | first bullet's direction in degrees clockwise from +X, 90 down the screen; aimed and spray turn away from the player by it (default the style's) |
 | `-area WxH` | `384x448` | play area WxH in points, y down |
-| `-arms int` |  | a spiral's arms, a flower's petals or a wave's streams (default the preset's) |
+| `-arms int` |  | a spiral's arms, a flower's petals or a wave's streams (default the style's) |
 | `-budget bullets` |  | most bullets that may be on screen at once; 0 checks none |
 | `-burst shots` |  | an aimed volley's shots, 80ms apart (default 3) |
 | `-cell size` | `2` | clearance grid cell size in points |
-| `-count int` |  | bullets a shot: a ring's, an aimed fan's or a spray's, or a flower's bullets a bloom (default the preset's) |
-| `-duration duration` | `4s` | how long the preset fires and the check runs |
+| `-count int` |  | bullets a shot: a ring's, an aimed fan's or a spray's, or a flower's bullets a bloom (default the style's) |
+| `-duration duration` | `4s` | how long the pattern fires and the check runs |
 | `-emitter X,Y` |  | emitter position X,Y (default the top quarter's centre) |
 | `-fps second` | `60` | simulation steps a second |
-| `-frame frame` |  | atlas frame the bullets draw with: orb, needle, star, or a name of the game's atlas (default the preset's) |
+| `-frame frame` |  | atlas frame the bullets draw with: orb, needle, star, or a name of the game's atlas (default the style's) |
 | `-heatmap PNG` |  | write a PNG of the clearance at the tightest moment of the first undodgeable window, or of the whole run |
 | `-hitbox points` | `3` | player hit radius in points |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-name name` |  | with -preset, the pattern's name, or the stem of its numbered patterns (default the preset) |
+| `-name name` |  | with -style, the pattern's name, or the stem of its numbered patterns (default the style) |
 | `-near radius` |  | check only the disc of this radius in points around -player; 0 checks the whole area |
-| `-o file` |  | with -preset, the pattern file to write (default \<name>.bullets.yaml) |
+| `-o file` |  | with -style, the pattern file to write (default \<name>.bullets.yaml) |
 | `-pattern name` |  | with a pattern file, check only the pattern of this name |
 | `-period time` |  | the time a wave takes to sweep there and back (default 1.2s) |
 | `-player X,Y` |  | player position X,Y, which aimed patterns aim at and -near is around (default centred, 85% down) |
 | `-player-speed points` | `150` | player speed in points a second that dodging may need; 0 checks only that a safe spot exists |
-| `-preset preset` |  | write a pattern from a preset: ring, spiral, aimed, flower, wave, spray |
 | `-preview GIF` |  | write a time-lapse GIF with trails |
-| `-radius points` |  | bullet hit radius in points (default the preset's) |
-| `-rate shots` |  | shots (aimed: volleys) a second (default the preset's) |
+| `-radius points` |  | bullet hit radius in points (default the style's) |
+| `-rate shots` |  | shots (aimed: volleys) a second (default the style's) |
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-scale float` | `1` | pixels a point of -preview, -strip and -heatmap |
 | `-seed seed` | `1` | random seed of the first pattern's emitter, the i-th pattern's being seed+i; the same input, flags and seed write the same bytes |
-| `-speed speed` |  | bullet speed in points a second (default the preset's) |
-| `-spin degrees` |  | degrees each shot turns more than the one before (default the preset's) |
-| `-spread degrees` |  | an aimed fan's or a spray's arc, or a wave's sweep, in degrees (default the preset's) |
+| `-speed speed` |  | bullet speed in points a second (default the style's) |
+| `-spin degrees` |  | degrees each shot turns more than the one before (default the style's) |
+| `-spread degrees` |  | an aimed fan's or a spray's arc, or a wave's sweep, in degrees (default the style's) |
 | `-sprites dir` |  | write the bullet sprites the patterns' frames use, at the sizes their radii need, and a TexturePacker atlas bullets.png and bullets.json, to dir |
 | `-strip PNG` |  | write a PNG strip of frames at -strip-times |
 | `-strip-times seconds` |  | comma-separated seconds of the strip's frames (default four evenly spaced) |
+| `-style style` |  | write a pattern from a style: ring, spiral, aimed, flower, wave, spray |
 
 ## kiln matchset
 
@@ -11557,12 +11557,12 @@ kiln cues [flags] [manifest.cuekit.yaml]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-shake units` | `12` | comfort limit: the largest camera offset in world units a shake may reach on NSGo Game's cue runner |
 | `-max-shake-time duration` | `500ms` | comfort limit: the longest duration a shake may last |
-| `-o file` |  | the cue file to write, with particles/ and sounds/ beside it (default the manifest's path with .cues.yaml, or \<preset>.cues.yaml) |
-| `-preset pack` |  | preset pack to write without a manifest: action (hit, crit, heal, pickup, death and levelup) |
+| `-o file` |  | the cue file to write, with particles/ and sounds/ beside it (default the manifest's path with .cues.yaml, or \<style>.cues.yaml) |
 | `-preview file` |  | write a PNG file contact sheet: each cue's particles, flash and shake curve |
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-root dir` |  | the game's asset root dir, which the cue file's paths are relative to and which must hold -o (default -o's directory) |
+| `-style pack` |  | preset pack to write without a manifest: action (hit, crit, heal, pickup, death and levelup) |
 
 ## kiln cropset
 
@@ -11662,16 +11662,16 @@ kiln touchkit [flags] [layout.touch.yaml]
 | --- | --- | --- |
 | `-accent colour` | `#3fa9f5` | pressed colour, #rrggbb or #rrggbbaa |
 | `-bg colour` | `#1b1f27` | body colour, #rrggbb or #rrggbbaa |
-| `-controls controls` |  | comma-separated controls instead of -preset, each stick, dpad, button or pause with :id and, on a button, =glyph (one to three letters or an icon: arrowUp, arrowDown, arrowLeft, arrowRight, pause, attack, dash, fire, shield, interact), such as stick:move,button:jump=A,button:fire=fire,pause |
+| `-controls controls` |  | comma-separated controls instead of -layout, each stick, dpad, button or pause with :id and, on a button, =glyph (one to three letters or an icon: arrowUp, arrowDown, arrowLeft, arrowRight, pause, attack, dash, fire, shield, interact), such as stick:move,button:jump=A,button:fire=fire,pause |
 | `-fg colour` | `#f5f6f8` | glyph and rim colour, #rrggbb or #rrggbbaa |
 | `-idle-after duration` | `4s` | how long the controls stay opaque after the last touch before fading, the layout's idleAfter; 0 never fades them |
 | `-idle-alpha opacity` | `0.35` | opacity from 0 to 1 the idle controls fade to, the layout's idleAlpha |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `action` | starter layout: twin-stick (a move stick and an aim stick), platformer (a d-pad, jump and attack) or action (a move stick and four lettered buttons) |
 | `-max-scale float` | `1.5` | most the layout grows on a screen larger than -reference, such as a tablet's, the layout's maxScale; 0 leaves it uncapped |
 | `-mirrored` |  | write the layout mirrored, every control swapped between left and right, for left-handed play |
-| `-name name` |  | base name of the files (default the preset, or the layout's name) |
+| `-name name` |  | base name of the files (default the -layout, or the layout file's name) |
 | `-out-dir directory` | `touchkit` | directory to write the layout, atlases and preview into |
-| `-preset layout` | `action` | starter layout: twin-stick (a move stick and an aim stick), platformer (a d-pad, jump and attack) or action (a move stick and four lettered buttons) |
 | `-preview-scale pixels` | `2` | preview pixels a point, from 1 to 4 |
 | `-reference WxH` | `844x390` | reference screen WxH in points that the layout's sizes and offsets are written for, a landscape phone's by default |
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
@@ -11746,7 +11746,7 @@ kiln cardface [flags] <cards.yaml>
 
 ## kiln cardtable
 
-Lay out a card game's table as an NSGo Game board file (pkg/cards BoardDoc) from a preset (solitaire, duel, tabletop, poker) or a zone list, and draw its playmat at the slot rectangles the board's layouts use: felt, per-player areas, card-sized slots and labels, with an optional preview dealing kiln cardface images into the slots.
+Lay out a card game's table as an NSGo Game board file (pkg/cards BoardDoc) from a style (solitaire, duel, tabletop, poker) or a zone list, and draw its playmat at the slot rectangles the board's layouts use: felt, per-player areas, card-sized slots and labels, with an optional preview dealing kiln cardface images into the slots.
 
 ```sh
 kiln cardtable [flags] [zones.cardtable.yaml]
@@ -11756,12 +11756,12 @@ kiln cardtable [flags] [zones.cardtable.yaml]
 | --- | --- | --- |
 | `-card-size N\|WxH` | `250x350` | card N\|WxH in board units, which are playmat pixels; the default is kiln cardface's face, so its images fill the slots (a zone list's card\_size unless set) |
 | `-felt colour` | `#1f5e3d` | playmat felt colour, '#rrggbb' |
-| `-field cards` |  | cards in each player's field row for -preset duel (default 5) or tabletop (default 4) |
+| `-field cards` |  | cards in each player's field row for -style duel (default 5) or tabletop (default 4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for board.yaml, table.cardtable.yaml, playmat.png and preview.png (default out/\<preset or zone list>-table) |
-| `-players count` |  | count of players for -preset: duel 2, tabletop 1 to 4 (default 2), poker 2 to 9 (default 6) |
-| `-preset name` |  | table name to lay out without a zone list: solitaire, duel, tabletop, poker |
-| `-table-size N\|WxH` |  | table and playmat N\|WxH in pixels (default the smallest table that holds the preset, or the zone list's table\_size, else its zones' extent) |
+| `-o directory` |  | output directory for board.yaml, table.cardtable.yaml, playmat.png and preview.png (default out/\<style or zone list>-table) |
+| `-players count` |  | count of players for -style: duel 2, tabletop 1 to 4 (default 2), poker 2 to 9 (default 6) |
+| `-style name` |  | table name to lay out without a zone list: solitaire, duel, tabletop, poker |
+| `-table-size N\|WxH` |  | table and playmat N\|WxH in pixels (default the smallest table that holds the style, or the zone list's table\_size, else its zones' extent) |
 | `-with-cards directory` |  | kiln cardface output directory to deal into the slots as preview.png: its \<id>.png faces in name order and back.png for face-down cards |
 
 ## kiln portrait
@@ -12905,10 +12905,10 @@ kiln pbrtex [flags]
 | `-directx` |  | use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-out-dir directory` |  | output directory for the 7 PNG maps (required) |
-| `-preset preset` | `brick` | material preset: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi |
 | `-scale count` | `4` | integer pattern repeat count (1-16) preserving exact 2D periodicity |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-size pixels` | `512` | square texture pixels (64-2048) |
+| `-style style` | `brick` | material style: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi |
 | `-tint #RRGGBB` |  | optional hex RGB albedo tint multiplier (#RRGGBB or #RGB) |
 | `-wear amount` | `0.3` | weathering, grime and edge-wear amount (0..1) |
 
