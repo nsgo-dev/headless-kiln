@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -44,7 +45,8 @@ func extractTriangles(b *scenemodel.Built, sel func(*scenemodel.Drawable) bool) 
 			bc := p.Material.BaseColor
 			base := [3]float64{float64(bc.X), float64(bc.Y), float64(bc.Z)}
 			var tex image.Image
-			if len(m.UVs) == n && p.Material.BaseColorTexture != nil {
+			uvs := sceneuvsets.Of(m, &p.Material, sceneuvsets.BaseColor)
+			if len(uvs) == n && p.Material.BaseColorTexture != nil {
 				tex = p.Material.BaseColorTexture.Image
 			}
 			pos := make([][3]float64, n)
@@ -76,7 +78,7 @@ func extractTriangles(b *scenemodel.Built, sel func(*scenemodel.Drawable) bool) 
 				t := triangle{v: [3][3]float64{pos[i0], pos[i1], pos[i2]}, col: [3][3]float64{col[i0], col[i1], col[i2]}, tex: tex, part: part}
 				if tex != nil {
 					for c, i := range [3]int{i0, i1, i2} {
-						t.uv[c] = [2]float64{float64(m.UVs[i].X), float64(m.UVs[i].Y)}
+						t.uv[c] = [2]float64{float64(uvs[i].X), float64(uvs[i].Y)}
 					}
 				}
 				tris = append(tris, t)

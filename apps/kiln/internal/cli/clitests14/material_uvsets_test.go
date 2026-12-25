@@ -236,6 +236,13 @@ func drawnUVSets(t *testing.T, path string) []uvsetSample {
 				} else {
 					s.c = math3d.Vec3{X: mat.BaseColor.X, Y: mat.BaseColor.Y, Z: mat.BaseColor.Z}.Scale(255)
 				}
+				if len(p.VertexColors) == len(m.Positions) {
+					var vc math3d.Vec3
+					for _, v := range tri {
+						vc = vc.Add(math3d.Vec3{X: p.VertexColors[v].X, Y: p.VertexColors[v].Y, Z: p.VertexColors[v].Z}.Scale(1.0 / 3))
+					}
+					s.c = math3d.Vec3{X: s.c.X * vc.X, Y: s.c.Y * vc.Y, Z: s.c.Z * vc.Z}
+				}
 				if mat.NormalTexture != nil && len(m.Tangents) == len(m.Positions) {
 					c := uvsetTexel(mat.NormalTexture, mid(sceneuvsets.Normal))
 					x, y := float32(c.R)/127.5-1, float32(c.G)/127.5-1
@@ -307,10 +314,11 @@ func TestToolsReadMaterialUVSets(t *testing.T) {
 	for _, c := range []struct {
 		args  string  // IN is the model, LEVEL a scene of it, PLAIN the plain one, OUT the output directory
 		out   string  // the model or image to compare
-		tol   float64 // the greatest colour error, 1 without
+		tol   float64 // the greatest colour error, 1 without, or the share of an image's pixels that may differ, 0.01 without
 		bump  bool    // whether the output keeps the normal map
 		plain bool    // whether the truth is what the plain model gives rather than the input, for a tool that repaints
 		two   bool
+		mixed bool // whether maps read in different places all fit
 	}{
 		{args: "export LEVEL -o OUT/o.obj", out: "o.obj"},
 		{args: "export LEVEL -o OUT/o.fbx", out: "o.fbx", bump: true},
@@ -330,6 +338,19 @@ func TestToolsReadMaterialUVSets(t *testing.T) {
 		{args: "glbopt IN -strip-uv1 -o OUT/o.glb", out: "o.glb", bump: true},
 		{args: "matops merge IN -o OUT/o.glb", out: "o.glb", bump: true, two: true},
 		{args: "merge IN -o OUT/o.glb", out: "o.glb", bump: true, two: true},
+		{args: "atlas IN -size 256 -o OUT/o.glb", out: "o.glb", plain: true, bump: true},
+		{args: "atlas IN -size 256 -mode rebake -o OUT/o.glb", out: "o.glb", bump: true, tol: 3, mixed: true},
+		{args: "atlas IN -size 256 -o OUT/o.glb -json", out: "o.glb", bump: true, two: true, tol: 4},
+		{args: "hlod LEVEL -cell 64 -tex-size 256 -o OUT", out: "hlod1_0_0.glb", plain: true, bump: true},
+		{args: "bakemaps IN -size 128 -ao-samples 1 -target-tris 100 -maps basecolor,normal,orm -maps-dir OUT -o OUT/o.glb", out: "o.glb", plain: true, bump: true, tol: 2},
+		{args: "texel IN -mode set -target 64 -o OUT/o.glb", out: "o.glb", plain: true, bump: true},
+		{args: "vcolor IN -bake basecolor -o OUT/o.glb", out: "o.glb", plain: true, bump: true},
+		{args: "vbake IN -o OUT/o.glb", out: "o.glb", plain: true, bump: true},
+		{args: "voxelize IN -resolution 8 -o OUT/o.glb", out: "o.glb", plain: true, tol: 3},
+		{args: "spritestack IN -layers 8 -size 32 -o OUT/o.png", out: "o.png", plain: true, tol: 0.05},
+		{args: "render IN -fast -size 64x48 -o OUT/o.png", out: "o.png", plain: true, tol: 0.05},
+		{args: "render IN -device cpu -size 64x64 -passes albedo,roughness -o OUT/o.png", out: "o.albedo.png", plain: true, tol: 0.05},
+		{args: "render IN -device cpu -size 64x64 -passes roughness -o OUT/o.png", out: "o.roughness.png", plain: true, tol: 0.05},
 	} {
 		t.Run(strings.ReplaceAll(c.args, "/", ":"), func(t *testing.T) {
 			t.Parallel()
@@ -352,13 +373,20 @@ func TestToolsReadMaterialUVSets(t *testing.T) {
 				runUVSets(t, args...)
 				return in, filepath.Join(out, c.out)
 			}
-			for _, k := range uvsetKinds {
-				in, out := run(k, uvsetSpelled)
+			for i := range len(uvsetKinds) * 2 {
+				k, mode := uvsetKinds[i/2], uvsetSpelled
+				if i%2 == 1 {
+					if !c.mixed {
+						continue
+					}
+					k.name, mode = k.name+" base colour", uvsetMixed
+				}
+				in, out := run(k, mode)
 				if c.plain {
 					_, in = run(k, uvsetPlain)
 				}
 				if filepath.Ext(c.out) == ".png" {
-					if n := differingPixels(t, in, out); n > 0.01 { // a turn may round to the texel beside
+					if n := differingPixels(t, in, out); n > max(c.tol, 0.01) { // a turn may round to the texel beside
 						t.Errorf("%s: %.0f%% of the pixels differ from the plain model's", k.name, 100*n)
 					}
 					continue
@@ -427,6 +455,14 @@ func TestMaterialUVSetsThatDoNotFit(t *testing.T) {
 			t.Errorf("%s: the colour is off by %.1f, normal map %v", ext, colour, got[0].bump != (math3d.Vec3{}))
 		}
 	}
+	out := filepath.Join(dir, "atlas.glb")
+	if log := runUVSets(t, "atlas", in, "-size", "256", "-o", out); !strings.Contains(log, "normal map of material") {
+		t.Errorf("atlas does not say that the normal map is left out: %s", log)
+	}
+	if colour, _ := uvsetErrors(drawnUVSets(t, in), drawnUVSets(t, out)); colour > 3 {
+		t.Errorf("atlas: the colour is off by %.1f", colour)
+	}
+	runUVSets(t, "voxelize", in, "-resolution", "4", "-keep-materials", "-o", filepath.Join(dir, "blocks.glb"))
 	for _, args := range []string{"lightmapuv", "uv -generate-uv2", "glbopt -strip-uv1"} {
 		var so, se bytes.Buffer
 		f := append(strings.Fields(args), in, "-o", filepath.Join(dir, "o.glb"))

@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -50,6 +51,8 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions)
 	}
 
 	scenelod.HydrateMaterialNames(b)
+	// Each tile holds a unit square of the UV set its material reads, so every map is sampled there through its own transform.
+	left := sceneuvsets.SwapToFirst(b)
 
 	type partEntry struct {
 		d    *scenemodel.Drawable
@@ -302,6 +305,8 @@ func BuildMaterialAtlas(b *scenemodel.Built, opts scenelod.MaterialAtlasOptions)
 		ORM:       ormImg,
 		Emissive:  emiImg,
 		Opacity:   opImg,
+
+		Diagnostics: sceneuvsets.Diagnostics("", left),
 	}
 	return res, nil
 }

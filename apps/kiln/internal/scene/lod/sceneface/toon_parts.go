@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -36,6 +37,8 @@ func ToonCharacter(b *scenemodel.Built, opts scenefbx.ToonOptions) (scenefbx.Too
 		flatShare[k] = 0
 	}
 
+	// The parts are told apart by, and painted on, the texels their base colour reads at Mesh.UVs.
+	rep.Left = sceneuvsets.ToFirst(b, nil)
 	srcIdx := map[*scenemodel.Part]int{}
 	var srcs []scenefbx.ToonSrc
 	texCache := map[*scenemodel.Texture]*image.NRGBA{}

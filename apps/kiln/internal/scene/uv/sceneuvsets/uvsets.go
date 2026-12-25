@@ -123,6 +123,9 @@ func Resolve(m *scenemodel.Material, s Map) render3d.TextureUV {
 	return uv
 }
 
+// Plain reports whether m's map s reads the first UV set as it is.
+func Plain(m *scenemodel.Material, s Map) bool { return plain(Resolve(m, s), false) }
+
 // Of returns the coordinates each vertex of mesh reads m's map s at. It is mesh.UVs itself when the map reads the first set as it is, and nil when the mesh has no coordinates.
 func Of(mesh *render3d.Mesh, m *scenemodel.Material, s Map) []math3d.Vec2 {
 	return apply(mesh, Resolve(m, s))
@@ -149,8 +152,18 @@ func Clear(m *scenemodel.Material) {
 	m.SlotUVs, m.UVTransform, m.UVRotation, m.UVTexCoord, m.DetailUVSet = render3d.MaterialSlotUVs{}, render3d.UVTransform{}, 0, 0, 0
 }
 
-// UseFirst makes m's maps read the first UV set as it is, for a tool that gives a material new maps on it after ToFirst.
+// UseFirst makes m's maps read the first UV set as it is, for a tool that gives a material new maps on it. The other maps with coordinates of their own stay where they are read; those without, which follow the material's, move with the new ones.
 func UseFirst(m *scenemodel.Material, maps ...Map) {
+	if shared(m) != canonical(render3d.TextureUV{}) || m.DetailUVSet != 0 {
+		var uvs render3d.MaterialSlotUVs
+		for s := range numMaps {
+			if s.used(m) {
+				*s.slot(&uvs) = Resolve(m, s)
+			}
+		}
+		Clear(m)
+		m.SlotUVs = uvs
+	}
 	for _, s := range maps {
 		*s.slot(&m.SlotUVs) = render3d.TextureUV{}
 	}
@@ -213,6 +226,14 @@ func CoordinatesOf(m *scenemodel.Material) Coordinates {
 
 // Same reports whether every map of a is read where b's is.
 func Same(a, b *scenemodel.Material) bool { return CoordinatesOf(a) == CoordinatesOf(b) }
+
+// Lead returns the coordinates a tool that knows one place per vertex reads m's maps at: the base colour's, or without one those most of its maps share, and the first UV set as it is for a material without maps.
+func Lead(m *scenemodel.Material) render3d.TextureUV {
+	if uv, ok := leading(m); ok {
+		return uv
+	}
+	return canonical(render3d.TextureUV{})
+}
 
 // leading returns the coordinates the first UV set is to hold for m: the base colour's, or without one those most of its maps share, the first of them on a tie. ok is false when m has no map.
 func leading(m *scenemodel.Material) (uv render3d.TextureUV, ok bool) {

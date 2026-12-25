@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneautorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -946,8 +947,13 @@ func TexelAt(mp MvPart, a, b, c int) ([3]float64, bool) {
 		return [3]float64{}, false
 	}
 	bnd := tex.Image.Bounds()
-	u := (p.Mesh.UVs[a].X + p.Mesh.UVs[b].X + p.Mesh.UVs[c].X) / 3
-	v := (p.Mesh.UVs[a].Y + p.Mesh.UVs[b].Y + p.Mesh.UVs[c].Y) / 3
+	uvs, t := sceneuvsets.Raw(&p.Mesh, &p.Material, sceneuvsets.BaseColor)
+	u := (uvs[a].X + uvs[b].X + uvs[c].X) / 3
+	v := (uvs[a].Y + uvs[b].Y + uvs[c].Y) / 3
+	if !t.IsIdentity() {
+		at := t.Apply(math3d.Vec2{X: u, Y: v})
+		u, v = at.X, at.Y
+	}
 	x := bnd.Min.X + int(math.Floor(float64(u-float32(math.Floor(float64(u))))*float64(bnd.Dx())))
 	y := bnd.Min.Y + int(math.Floor(float64(v-float32(math.Floor(float64(v))))*float64(bnd.Dy())))
 	r, g, bb, _ := tex.Image.At(x, y).RGBA()

@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -138,8 +139,9 @@ func (r *FaceRaster) Draw(m *FaceMesh, lo, hi float64, smooth bool) {
 	for k, dp := range m.Parts {
 		p := &dp.D.Parts[dp.Pi]
 		w, wn := m.World[k], m.Normals[k]
+		uvs, mrUVs := sceneuvsets.Of(&p.Mesh, &p.Material, sceneuvsets.BaseColor), sceneuvsets.Of(&p.Mesh, &p.Material, sceneuvsets.MetallicRoughness)
 		texture := func(t *scenemodel.Texture) image.Image {
-			if t != nil && t.Image != nil && len(p.Mesh.UVs) == len(w) {
+			if t != nil && t.Image != nil && len(uvs) == len(w) {
 				return t.Image
 			}
 			return nil
@@ -243,14 +245,16 @@ func (r *FaceRaster) Draw(m *FaceMesh, lo, hi float64, smooth bool) {
 					if img == nil && mrImg == nil {
 						continue
 					}
-					ua, ub, uc := p.Mesh.UVs[a], p.Mesh.UVs[bb], p.Mesh.UVs[c]
-					uv := math3d.Vec2{X: float32(l1)*ua.X + float32(l2)*ub.X + float32(l3)*uc.X, Y: float32(l1)*ua.Y + float32(l2)*ub.Y + float32(l3)*uc.Y}
+					uvAt := func(uvs []math3d.Vec2) math3d.Vec2 {
+						ua, ub, uc := uvs[a], uvs[bb], uvs[c]
+						return math3d.Vec2{X: float32(l1)*ua.X + float32(l2)*ub.X + float32(l3)*uc.X, Y: float32(l1)*ua.Y + float32(l2)*ub.Y + float32(l3)*uc.Y}
+					}
 					if img != nil {
-						c := sample(img, uv)
+						c := sample(img, uvAt(uvs))
 						r.col[at] = [3]float64{c[0] * col[0], c[1] * col[1], c[2] * col[2]}
 					}
 					if mrImg != nil {
-						c := sample(mrImg, uv)
+						c := sample(mrImg, uvAt(mrUVs))
 						r.mr[at] = [2]float64{c[1] * mrFactor[0], c[2] * mrFactor[1]}
 					}
 				}

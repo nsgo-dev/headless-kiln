@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -352,7 +353,8 @@ func extractVoxelTriangles(built *scenemodel.Built) ([]voxelInputTri, cadcore.BB
 			}
 
 			var tex *image.NRGBA
-			hasUV := len(m.UVs) == nVerts
+			uvs := sceneuvsets.Of(m, &p.Material, sceneuvsets.BaseColor)
+			hasUV := len(uvs) == nVerts
 			if hasUV && p.Material.BaseColorTexture != nil && p.Material.BaseColorTexture.Image != nil {
 				tex = imageToNRGBA(p.Material.BaseColorTexture.Image)
 			}
@@ -400,9 +402,9 @@ func extractVoxelTriangles(built *scenemodel.Built) ([]voxelInputTri, cadcore.BB
 				}
 				if hasUV {
 					vt.uv = [3][2]float64{
-						{float64(m.UVs[i0].X), float64(m.UVs[i0].Y)},
-						{float64(m.UVs[i1].X), float64(m.UVs[i1].Y)},
-						{float64(m.UVs[i2].X), float64(m.UVs[i2].Y)},
+						{float64(uvs[i0].X), float64(uvs[i0].Y)},
+						{float64(uvs[i1].X), float64(uvs[i1].Y)},
+						{float64(uvs[i2].X), float64(uvs[i2].Y)},
 					}
 				}
 				tris = append(tris, vt)

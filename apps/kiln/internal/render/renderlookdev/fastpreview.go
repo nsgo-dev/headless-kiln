@@ -66,11 +66,12 @@ type FpPartInfo struct {
 	Alpha, Cutoff float32 `json:"-" yaml:"-" xml:"-"`
 	Blended       bool    `json:"-" yaml:"-" xml:"-"`
 	Blend         scenemodel.MaterialBlend
-	Albedo        *PreviewAlbedo `json:"-" yaml:"-" xml:"-"`
-	UvTransform   render3d.UVTransform
-	Nmap          *LookdevNormalMap `json:"-" yaml:"-" xml:"-"`
-	BaseColor     [3]float32        `json:"-" yaml:"-" xml:"-"`
-	HasVCol       bool              `json:"-" yaml:"-" xml:"-"`
+	Albedo        *PreviewAlbedo       `json:"-" yaml:"-" xml:"-"`
+	UvTransform   render3d.UVTransform // the base colour's, which the maps without coordinates of their own follow
+	MrTransform   render3d.UVTransform // the metallic-roughness map's
+	Nmap          *LookdevNormalMap    `json:"-" yaml:"-" xml:"-"`
+	BaseColor     [3]float32           `json:"-" yaml:"-" xml:"-"`
+	HasVCol       bool                 `json:"-" yaml:"-" xml:"-"`
 	DoubleSided   bool
 	CullFront     bool
 }
@@ -127,17 +128,31 @@ func (part *FpPartInfo) SampleAlbedo(t *FpTri, a0, a1, a2, w0, w1, w2 float32) [
 	return part.sampleUV(t, a0, a1, a2, w0, w1, w2)
 }
 
+// uvTurned reports whether t does more than scale and move.
+func uvTurned(t render3d.UVTransform) bool { return t.Rotation != 0 || t.Center != (math3d.Vec2{}) }
+
 func (part *FpPartInfo) sampleUV(t *FpTri, a0, a1, a2, w0, w1, w2 float32) [4]float64 {
 	uv := part.UvTransform
 	raw := math3d.Vec2{X: t.U0*a0 + t.U1*a1 + t.U2*a2, Y: t.V0*a0 + t.V1*a1 + t.V2*a2}
 	u := float64(raw.X*uv.Scale[0] + uv.Offset[0])
 	v := float64(raw.Y*uv.Scale[1] + uv.Offset[1])
+	turned := uvTurned(uv)
+	if turned {
+		at := uv.Apply(raw)
+		u, v = float64(at.X), float64(at.Y)
+	}
 	// Keep cutout coverage and color on the same base texels in both camera and shadow passes.
 	if part.Cutoff > 0 || part.Albedo.filtered == nil {
 		return part.Albedo.base.Sample(u, v, true)
 	}
 	dx, dy, _, _ := t.gradients(raw, w0, w1, w2)
-	scale := func(d math3d.Vec2) math3d.Vec2 { return math3d.Vec2{X: d.X * uv.Scale[0], Y: d.Y * uv.Scale[1]} }
+	scale := func(d math3d.Vec2) math3d.Vec2 {
+		if turned {
+			m := uv.Affine2x3()
+			return math3d.Vec2{X: m[0]*d.X + m[1]*d.Y, Y: m[3]*d.X + m[4]*d.Y}
+		}
+		return math3d.Vec2{X: d.X * uv.Scale[0], Y: d.Y * uv.Scale[1]}
+	}
 	return part.Albedo.filtered.Sample(u, v, scale(dx), scale(dy))
 }
 
