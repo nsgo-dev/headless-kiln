@@ -1483,11 +1483,11 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 				if extraCols != nil {
 					colRow = colRow[:0]
 					for _, ec := range extraCols {
-						x := ec.Data[m.CornerVerts[c]]
+						i := m.CornerVerts[c]
 						if ec.Corner {
-							x = ec.Data[c]
+							i = c
 						}
-						for _, v := range x {
+						for _, v := range ec.Data[i] {
 							colRow = append(colRow, clamp32(v))
 						}
 					}

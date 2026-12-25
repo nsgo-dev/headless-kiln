@@ -1,4 +1,4 @@
-# Builds testdata/colorsets_b52.blend, cubes with two colour attributes each, and colorsets_b52.json, the attributes as Blender's Python gives them, linear: per vertex, with its world position, for a point attribute, per face, from its normal, for a corner one, whose corners on a face share one colour. Unread has a material that reads neither of its attributes, Mask (float, point, the render one) and Grime (byte, corner); Read has a material whose base colour is Paint (byte, corner), while its render attribute is Wear (float, point); Bare has no material, and Tint (float, point) and Dust (float, point, the render one).
+# Builds testdata/colorsets_b52.blend, cubes with two colour attributes each, and colorsets_b52.json, the attributes as Blender's Python gives them, linear: per vertex, with its world position, for a point attribute, per face, from its normal, for a corner one, whose corners on a face share one colour. Unread has a material that reads neither of its attributes, Mask (float, point, the render one) and Grime (byte, corner); Read has a material whose base colour is Paint (byte, corner), while its render attribute is Wear (float, point); Bare has no material, and Tint (float, point) and Dust (float, point, the render one); Loose has 30 vertices without a face before its cube's, more than the cube has corners, and Chalk (float, corner, the render one) and Moss (byte, corner), which its material does not read.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_colorsets_fixtures.py -- <testdata dir>
 import bpy
@@ -21,10 +21,12 @@ bpy.context.preferences.filepaths.save_version = 0
 scene = bpy.context.scene
 
 
-def cube(name, x, attrs, render, reads=None, material=True):
-    """A cube object named name at x with colour attributes attrs, each (name, type, domain), the one named render the render one, and a material whose base colour is the attribute named reads, or none, when material is set."""
+def cube(name, x, attrs, render, reads=None, material=True, loose=0):
+    """A cube object named name at x with colour attributes attrs, each (name, type, domain), the one named render the render one, and a material whose base colour is the attribute named reads, or none, when material is set. loose vertices without a face come before the cube's."""
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
+    for i in range(loose):
+        bm.verts.new((0.1 * i, 2, 0))
     bmesh.ops.create_cube(bm, size=1)
     bm.to_mesh(me)
     bm.free()
@@ -60,6 +62,7 @@ objects = [
     cube("Unread", 0, [("Mask", "FLOAT_COLOR", "POINT"), ("Grime", "BYTE_COLOR", "CORNER")], "Mask"),
     cube("Read", 3, [("Wear", "FLOAT_COLOR", "POINT"), ("Paint", "BYTE_COLOR", "CORNER")], "Wear", reads="Paint"),
     cube("Bare", 6, [("Tint", "FLOAT_COLOR", "POINT"), ("Dust", "FLOAT_COLOR", "POINT")], "Dust", material=False),
+    cube("Loose", 9, [("Chalk", "FLOAT_COLOR", "CORNER"), ("Moss", "BYTE_COLOR", "CORNER")], "Chalk", loose=30),
 ]
 
 bpy.context.view_layer.update()
