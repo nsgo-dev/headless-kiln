@@ -3,7 +3,7 @@ package scenecore2
 import (
 	"encoding/binary"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/meshopt"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf/meshopt"
 )
 
 // The two names of the meshopt buffer view compression extension: EXT_meshopt_compression, which most readers support, and its ratified successor KHR_meshopt_compression, which adds version 1 of the attribute codec and the COLOR filter.
@@ -14,7 +14,8 @@ const (
 
 // MeshoptReport summarizes MeshoptCompressGLB. The counts are buffer views.
 type MeshoptReport struct {
-	Extension string `json:"extension"`
+	// Extension is the extension the file uses, empty when compressing would not make the file smaller and it is as it was.
+	Extension string `json:"extension,omitempty"`
 	// Attributes, Triangles and Indices count the views compressed in each mode.
 	Attributes int `json:"attributes"`
 	Triangles  int `json:"triangles"`
@@ -23,7 +24,7 @@ type MeshoptReport struct {
 	Octahedral int `json:"octahedral,omitempty"`
 	Quaternion int `json:"quaternion,omitempty"`
 	Color      int `json:"color,omitempty"`
-	// Stored counts the views left uncompressed: images, sparse data, 8-bit indices and data the codecs cannot shrink.
+	// Stored counts the views left uncompressed: images, sparse data, 8-bit indices and data the codecs cannot shrink by more than the extension's JSON takes.
 	Stored      int `json:"stored"`
 	BytesBefore int `json:"bytesBefore"`
 	BytesAfter  int `json:"bytesAfter"`
@@ -38,34 +39,29 @@ type MoPlan struct {
 	Bits     int
 }
 
-// encode returns the compressed stream of data, the view's bytes, filtered first when the plan has a filter.
-func (p MoPlan) Encode(data []byte, version int) []byte {
-	switch p.Mode {
-	case "TRIANGLES", "INDICES":
-		idx := make([]uint32, len(data)/p.Stride)
-		for i := range idx {
-			if p.Stride == 2 {
-				idx[i] = uint32(binary.LittleEndian.Uint16(data[2*i:]))
-			} else {
-				idx[i] = binary.LittleEndian.Uint32(data[4*i:])
-			}
-		}
-		if p.Mode == "TRIANGLES" {
-			return meshopt.EncodeIndexBuffer(idx)
-		}
-		return meshopt.EncodeIndexSequence(idx)
-	}
+// Encode returns the compressed stream of data, the view's bytes, filtered first when the plan has a filter.
+func (p MoPlan) Encode(data []byte, version int) ([]byte, error) {
 	count := len(data) / p.Stride
+	switch p.Mode {
+	case "TRIANGLES":
+		return meshopt.EncodeIndexBuffer(data, count, p.Stride)
+	case "INDICES":
+		return meshopt.EncodeIndexSequence(data, count, p.Stride)
+	}
 	if p.Filter != "" {
 		in := p.FilterIn(data)
 		filtered := make([]byte, len(data))
+		var err error
 		switch p.Filter {
 		case "OCTAHEDRAL":
-			meshopt.EncodeFilterOct(filtered, count, p.Stride, p.Bits, in)
+			err = meshopt.EncodeFilterOct(filtered, count, p.Stride, p.Bits, in)
 		case "QUATERNION":
-			meshopt.EncodeFilterQuat(filtered, count, p.Stride, p.Bits, in)
+			err = meshopt.EncodeFilterQuat(filtered, count, p.Stride, p.Bits, in)
 		case "COLOR":
-			meshopt.EncodeFilterColor(filtered, count, p.Stride, p.Bits, in)
+			err = meshopt.EncodeFilterColor(filtered, count, p.Stride, p.Bits, in)
+		}
+		if err != nil {
+			return nil, err
 		}
 		data = filtered
 	}

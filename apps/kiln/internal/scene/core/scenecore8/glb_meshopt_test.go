@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// moTestGLB writes a 20 x 20 quad grid as a triangle list and its outline as a line list, both with 16-bit indices, and an embedded image.
+// moTestGLB writes a 20 x 20 quad grid as a triangle list and its columns as a line list, both with 16-bit indices, and an embedded image.
 func moTestGLB(t *testing.T) []byte {
 	t.Helper()
 	var bin []byte
@@ -55,8 +55,10 @@ func moTestGLB(t *testing.T) []byte {
 				tris = binary.LittleEndian.AppendUint16(tris, i)
 			}
 		}
-		lines = binary.LittleEndian.AppendUint16(lines, uint16(y*n))
-		lines = binary.LittleEndian.AppendUint16(lines, uint16(y*n+n))
+		for x := range n {
+			lines = binary.LittleEndian.AppendUint16(lines, uint16(y*n+x))
+			lines = binary.LittleEndian.AppendUint16(lines, uint16(y*n+n+x))
+		}
 	}
 	p, nm, tc := add(pos, 5126, "VEC3", n*n), add(nrm, 5126, "VEC3", n*n), add(uv, 5126, "VEC2", n*n)
 	ti, li := add(tris, 5123, "SCALAR", len(tris)/2), add(lines, 5123, "SCALAR", len(lines)/2)

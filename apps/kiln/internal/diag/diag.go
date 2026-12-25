@@ -209,6 +209,8 @@ const (
 	CodeExportAttributeDropped  = "export-attribute-dropped"
 	CodeExportNotSolid          = "export-not-solid"
 	CodeExportAnimDropped       = "export-anim-dropped"
+	// -meshopt and -meshopt-khr on kiln glbopt and kiln export
+	CodeMeshoptUnused = "meshopt-unused"
 	// kiln mirror, meshmirror, symmetrize and meshsymmetry on a skinned mesh
 	CodeMirrorBonesUnpaired = "mirror-bones-unpaired"
 	// kiln mesh and kiln bakemaps -lods

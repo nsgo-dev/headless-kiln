@@ -6,22 +6,24 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf/meshopt"
 )
 
 // MeshoptCompressGLB compresses the accessor data of glb with meshopt as gltfpack does: vertex attributes, animation keys and skin matrices in the attribute codec, triangle list indices in the triangle codec and other 16- and 32-bit indices in the index sequence codec. Integer normals and tangents (KHR_mesh_quantization) take the octahedral filter, int16 rotation keys the quaternion filter and, with khr, unsigned RGBA colours the color filter, which re-quantize them at their own precision; float data is compressed exactly, without a filter.
 //
-// The compressed streams replace the views' data in the binary chunk, and the views point at a fallback buffer without data, so the extension is listed in extensionsRequired as well as extensionsUsed. khr writes KHR_meshopt_compression with version 1 of the attribute codec, otherwise EXT_meshopt_compression with version 0. When no view shrinks glb is returned unchanged.
+// The compressed streams replace the views' data in the binary chunk, and the views point at a fallback buffer without data, so the extension is listed in extensionsRequired as well as extensionsUsed. khr writes KHR_meshopt_compression with version 1 of the attribute codec, otherwise EXT_meshopt_compression with version 0. A view stays uncompressed unless its stream saves more than the extension adds to the JSON, and when none does glb is returned unchanged.
 func MeshoptCompressGLB(glb []byte, khr bool) ([]byte, scenecore2.MeshoptReport, error) {
-	rep := scenecore2.MeshoptReport{Extension: scenecore2.ExtMeshoptEXT, BytesBefore: len(glb), BytesAfter: len(glb)}
-	version := 0
+	rep := scenecore2.MeshoptReport{BytesBefore: len(glb), BytesAfter: len(glb)}
+	name, version := scenecore2.ExtMeshoptEXT, 0
 	if khr {
-		rep.Extension, version = scenecore2.ExtMeshoptKHR, 1
+		name, version = scenecore2.ExtMeshoptKHR, 1
 	}
 	doc, bin, err := moOpen(glb)
 	if err != nil {
@@ -78,27 +80,47 @@ func MeshoptCompressGLB(glb []byte, khr bool) ([]byte, scenecore2.MeshoptReport,
 		}
 		var stream []byte
 		if plan.Mode != "" {
-			stream = plan.Encode(data, version)
+			stream, err = plan.Encode(data, version)
+			// The index sequence codec cannot hold indices far apart; such a view stays uncompressed.
+			if err != nil && !(plan.Mode == "INDICES" && errors.Is(err, meshopt.ErrLayout)) {
+				return nil, rep, fmt.Errorf("meshopt glb: buffer view %d: %w", vi, err)
+			}
 		}
-		if stream == nil || len(stream) >= n {
-			v["byteOffset"] = len(newBin)
+		raw := maps.Clone(v)
+		raw["byteOffset"] = len(newBin)
+		var packed map[string]any
+		if stream != nil {
+			ext := map[string]any{"buffer": 0, "byteOffset": len(newBin), "byteLength": len(stream), "byteStride": plan.Stride, "count": n / plan.Stride, "mode": plan.Mode}
+			if plan.Filter != "" {
+				ext["filter"] = plan.Filter
+			}
+			exts := map[string]any{}
+			if old, ok := v["extensions"].(map[string]any); ok {
+				maps.Copy(exts, old)
+			}
+			exts[name] = ext
+			packed = maps.Clone(v)
+			packed["extensions"], packed["buffer"], packed["byteOffset"] = exts, 1, fallback
+			rawSize, err := moViewSize(raw, n)
+			if err != nil {
+				return nil, rep, fmt.Errorf("meshopt glb: buffer view %d: %w", vi, err)
+			}
+			packedSize, err := moViewSize(packed, len(stream))
+			if err != nil {
+				return nil, rep, fmt.Errorf("meshopt glb: buffer view %d: %w", vi, err)
+			}
+			if packedSize >= rawSize {
+				packed = nil
+			}
+		}
+		if packed == nil {
+			views[vi] = raw
 			newBin = append(newBin, data...)
 			rep.Stored++
 			continue
 		}
-		ext := map[string]any{"buffer": 0, "byteOffset": len(newBin), "byteLength": len(stream), "byteStride": plan.Stride, "count": n / plan.Stride, "mode": plan.Mode}
-		if plan.Filter != "" {
-			ext["filter"] = plan.Filter
-		}
+		views[vi] = packed
 		newBin = append(newBin, stream...)
-		exts, _ := v["extensions"].(map[string]any)
-		if exts == nil {
-			exts = map[string]any{}
-		}
-		exts[rep.Extension] = ext
-		v["extensions"] = exts
-		v["buffer"] = 1
-		v["byteOffset"] = fallback
 		fallback += (n + 3) &^ 3
 		switch plan.Mode {
 		case "ATTRIBUTES":
@@ -117,9 +139,11 @@ func MeshoptCompressGLB(glb []byte, khr bool) ([]byte, scenecore2.MeshoptReport,
 			rep.Color++
 		}
 	}
+	unused := scenecore2.MeshoptReport{Stored: len(views), BytesBefore: len(glb), BytesAfter: len(glb)}
 	if fallback == 0 {
-		return glb, scenecore2.MeshoptReport{Extension: rep.Extension, Stored: len(views), BytesBefore: len(glb), BytesAfter: len(glb)}, nil
+		return glb, unused, nil
 	}
+	rep.Extension = name
 	buffers[0]["byteLength"] = len(newBin)
 	doc["buffers"] = []any{buffers[0], map[string]any{
 		"byteLength": fallback,
@@ -139,8 +163,18 @@ func MeshoptCompressGLB(glb []byte, khr bool) ([]byte, scenecore2.MeshoptReport,
 		return nil, rep, fmt.Errorf("meshopt glb: %w", err)
 	}
 	out := scenecore1.PackGLB(js, newBin)
+	// The views save bytes, but fewer than the fallback buffer and the extension's name in the lists take.
+	if len(out) >= len(glb) {
+		return glb, unused, nil
+	}
 	rep.BytesAfter = len(out)
 	return out, rep, nil
+}
+
+// moViewSize is what buffer view v and its n bytes take in a .glb: its JSON and the bytes, padded to the next view.
+func moViewSize(v map[string]any, n int) (int, error) {
+	js, err := json.Marshal(v)
+	return len(js) + (n+3)&^3, err
 }
 
 // moOpen splits glb into its document, with numbers kept as written, and its binary chunk.
