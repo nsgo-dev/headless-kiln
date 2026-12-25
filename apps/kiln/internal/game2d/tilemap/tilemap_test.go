@@ -626,7 +626,7 @@ func TestNSGoSceneLoads(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "level.tileset.yaml"), tsData, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	data, err := m.NSGo("level", "level.tileset.yaml", nil)
+	data, err := m.NSGo("level", "level.tileset.yaml", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

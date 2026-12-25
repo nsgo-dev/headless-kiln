@@ -3,6 +3,7 @@ package tilemap
 import (
 	"fmt"
 	"image"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,10 +22,13 @@ const (
 	torchReach = 4
 )
 
-// nsgoSceneVersion is the scene schema version the map is written in, the first with layered tile grids and the one NSGo Game's 2D scenes use.
-const nsgoSceneVersion = 3
+// nsgoSceneVersion is the scene schema version an orthogonal map is written in, the first with layered tile grids and grid offsets and the one NSGo Game's 2D scenes use, and nsgoOrientedSceneVersion the one of an isometric, staggered or hexagonal map, the first whose inline grids take an orientation.
+const (
+	nsgoSceneVersion         = 3
+	nsgoOrientedSceneVersion = 4
+)
 
-// NSGoTileset writes the tileset as a version 2 NSGo Game YAML tileset (*.tileset.yaml) cutting its tiles from the sheet at image, the sheet's path from the project root, with what tileset.NSGoTileset gives it: collision polygons traced from sheet's alpha on a physics layer and as the tiles' default shapes, ledges one-way with oneWay, a terrain ApplyAutotile places the tiles of as Build does, and the surface custom data. A top-down (square) tileset's tiles also get navigation polygons unless the map has a walls layer: NSGo Game's navbake.FromTilemapLayers reads every tile layer (pkg/pathfind/navbake/tilemap.go:57 in NSGo Game v0.7.0), and the walls layer places the same tiles on the solid cells.
+// NSGoTileset writes the tileset as a version 2 NSGo Game YAML tileset (*.tileset.yaml) cutting its tiles from the sheet at image, the sheet's path from the project root, with what tileset.NSGoTileset gives it: collision polygons traced from sheet's alpha on a physics layer and as the tiles' default shapes, ledges one-way with oneWay, a terrain ApplyAutotile places the tiles of as Build does (except on a staggered map, whose neighbours NSGo Game's autotiler does not match), and the surface custom data. A top-down (square) tileset's tiles also get navigation polygons unless the map has a walls layer: NSGo Game's navbake.FromTilemapLayers reads every tile layer (pkg/pathfind/navbake/tilemap.go:57 in NSGo Game v0.7.0), and the walls layer places the same tiles on the solid cells.
 func (m *Map) NSGoTileset(image string, sheet image.Image, oneWay bool) ([]byte, error) {
 	ts := m.Tileset
 	shapes, err := tileset.TraceShapes(sheet, ts.TileWidth, ts.TileHeight, ts.Columns, ts.TileCount)
@@ -40,7 +44,35 @@ func (m *Map) NSGoTileset(image string, sheet image.Image, oneWay bool) ([]byte,
 	if err != nil {
 		return nil, fmt.Errorf("tilemap: %w", err)
 	}
+	if m.Grid.Orientation == Staggered {
+		// NSGo Game's autotiler matches the cells beside a cell in the grid's own rows and columns (ComputeMask4 and ComputeMask8, pkg/tilemap/autotile.go:59 and :82), which on a staggered map are not the diamonds across the tile's sides that kiln matches, so a staggered map's tileset carries no terrain rather than one that repaints the map wrong.
+		doc.Terrains = nil
+		tiles := doc.Tiles[:0]
+		for _, t := range doc.Tiles {
+			t.Terrain, t.Neighbors = "", nil
+			if len(t.Shapes) > 0 || t.Name != "" || t.Weight != nil || len(t.Animation) > 0 {
+				tiles = append(tiles, t)
+			}
+		}
+		doc.Tiles = tiles
+	}
 	return gametilemap.EncodeTileset(doc)
+}
+
+// sceneBounds is the span of the map's cells in pixels of its frame (Centre): the least and greatest x and the greatest y, the least y being 0 on every grid.
+func (m *Map) sceneBounds() (minX, maxX, maxY float64) {
+	w, h := m.cellSize()
+	if m.Grid.Orientation == Orthogonal {
+		return 0, float64(m.Width) * w, float64(m.Height) * h
+	}
+	minX, maxX = math.Inf(1), math.Inf(-1)
+	for y := range m.Height {
+		for x := range m.Width {
+			c := m.Centre(x, y)
+			minX, maxX, maxY = min(minX, c[0]-w/2), max(maxX, c[0]+w/2), max(maxY, c[1]+h/2)
+		}
+	}
+	return minX, maxX, maxY
 }
 
 // NSGoRow writes row y of a tile layer as a scene's tile layer row: "." for an empty cell, else the local ID followed by the flips h, v and d.
@@ -70,54 +102,75 @@ func (c Cell) NSGoToken() string {
 	return s
 }
 
-// NSGo writes an orthogonal map as an NSGo Game 2D scene: a "map" layer holding a layered tile grid of the YAML tileset at tilesetFile (its path from the project root, as NSGoTileset writes it) and, with the walls layer, an occluder2d of shape tilemap casting shadows from the walls tiles, a "collision" layer of static box colliders, one per collision rectangle, and, with the decor layer, a "decor" layer of empty objects grouped by marker kind, each light marker a warm light2d point light and, with ev, each chest, stairs and door marker a map_event of the pages ev.Pages gives it. A scene's inline tile grid has no orientation, so other maps reach NSGo Game as Tiled maps, which its tilemap loader lays out in every orientation.
-func (m *Map) NSGo(name, tilesetFile string, ev *Events) ([]byte, error) {
-	return m.nsgoScene(name, tilesetFile, ev)
-}
-
-// NSGoChunked writes the scene NSGo does without its "map" layer, for a map whose tiles NSGo Game streams from the chunk files StreamChunks writes: the collision and decor layers still cover the whole map, since the chunk stream carries tiles only.
-func (m *Map) NSGoChunked(name string, ev *Events) ([]byte, error) {
-	return m.nsgoScene(name, "", ev)
-}
-
-// nsgoScene writes the scene, with the "map" layer of the tileset at tilesetFile unless it is empty and the map events of ev unless it is nil.
-func (m *Map) nsgoScene(name, tilesetFile string, ev *Events) ([]byte, error) {
-	if m.Grid.Orientation != Orthogonal {
-		return nil, fmt.Errorf("tilemap: an NSGo Game scene's inline tile grid is orthogonal, so a %s map cannot be one; write it as a Tiled map, which NSGo Game's tilemap loader reads", m.Grid.Orientation)
-	}
+// NSGo writes the map as an NSGo Game 2D scene: a "map" layer holding a layered tile grid of the YAML tileset at tilesetFile (its path from the project root, as NSGoTileset writes it) in the map's orientation and, with the walls layer, an occluder2d of shape tilemap casting shadows from the walls tiles, a "collision" layer of static colliders, one per collision shape (a box on an orthogonal map, else the polygon CollisionPolygon gives), and, with the decor layer, a "decor" layer of empty objects grouped by marker kind, each light marker a warm light2d point light and, with ev, each chest, stairs and door marker a map_event of the pages ev.Pages gives it. With chunks, the grid streams its tile layers from the chunk files StreamChunks writes into chunks.Dir instead of holding their rows. Everything is laid out in the pixel frame of NSGo Game's tilemap.Tilemap for the orientation, which is the map's own frame (Centre), moved right on an isometric map by the grid's offsetX so the leftmost cell starts at x 0, as Tiled draws it.
+func (m *Map) NSGo(name, tilesetFile string, chunks *sceneformat.TilemapChunksDoc, ev *Events) ([]byte, error) {
 	ts := m.Tileset
-	var layers []sceneformat.LayerDoc
-	if tilesetFile != "" {
-		grid := &sceneformat.TilemapDoc{
-			TileWidth: ts.TileWidth, TileHeight: ts.TileHeight, Width: m.Width, Height: m.Height,
-			TilesetFile: tilesetFile,
+	minX, maxX, maxY := m.sceneBounds()
+	dx := max(0, -minX)
+	grid := &sceneformat.TilemapDoc{
+		TileWidth: ts.TileWidth, TileHeight: ts.FloorHeight, Width: m.Width, Height: m.Height,
+		TilesetFile: tilesetFile, OffsetX: float32(dx), Chunks: chunks,
+	}
+	version := nsgoSceneVersion
+	if g := m.Grid; g.Orientation != Orthogonal {
+		version = nsgoOrientedSceneVersion
+		grid.Orientation = string(g.Orientation)
+		if g.Staggers() {
+			grid.StaggerAxis, grid.StaggerIndex = g.StaggerAxis, g.StaggerIndex
 		}
-		for _, l := range m.Layers {
-			tl := sceneformat.TileLayerDoc{Name: l.Name, Rows: make([]string, m.Height)}
+		grid.HexSideLength = float32(m.TiledHexSide())
+	}
+	if chunks != nil {
+		// A streamed grid is unbounded: its layers name their chunk folders and hold no rows.
+		grid.Width, grid.Height = 0, 0
+	}
+	for _, l := range m.Layers {
+		tl := sceneformat.TileLayerDoc{Name: l.Name}
+		if chunks == nil {
+			tl.Rows = make([]string, m.Height)
 			for y := range m.Height {
 				tl.Rows[y] = m.NSGoRow(l, y)
 			}
-			grid.TileLayers = append(grid.TileLayers, tl)
 		}
-		ml := sceneformat.LayerDoc{Name: "map", Space: sceneformat.SpaceWorld, Tilemap: grid}
-		if slices.ContainsFunc(m.Layers, func(l TileLayer) bool { return l.Name == Walls }) {
-			// The walls cast shadows through the tiles' default collision shapes, which an occluder2d of shape tilemap reads. NSGo Game can now name the occluder physics layer that casts shadows (Occluder2D.PhysicsLayer, pkg/sceneformat/lights2d.go:667); moving to it is pending with the rest of the version 2 tileset migration (https://github.com/nsgo-dev/nsgo-game/issues/4177).
-			ml.Objects = []sceneformat.ObjectDoc{{ID: "occluder", Components: map[string]any{
-				sceneformat.Occluder2DComponentName: map[string]any{"version": sceneformat.Lights2DComponentVersion, "shape": "tilemap", "layer": "map", "tileLayers": []string{Walls}},
-			}}}
-		}
-		layers = append(layers, ml)
+		grid.TileLayers = append(grid.TileLayers, tl)
 	}
+	ml := sceneformat.LayerDoc{Name: "map", Space: sceneformat.SpaceWorld, Tilemap: grid}
+	if slices.ContainsFunc(m.Layers, func(l TileLayer) bool { return l.Name == Walls }) {
+		// The walls cast shadows through the tiles' default collision shapes, which an occluder2d of shape tilemap reads. NSGo Game can now name the occluder physics layer that casts shadows (Occluder2D.PhysicsLayer, pkg/sceneformat/lights2d.go:667); moving to it is pending with the rest of the version 2 tileset migration (https://github.com/nsgo-dev/nsgo-game/issues/4177).
+		ml.Objects = []sceneformat.ObjectDoc{{ID: "occluder", Components: map[string]any{
+			sceneformat.Occluder2DComponentName: map[string]any{"version": sceneformat.Lights2DComponentVersion, "shape": "tilemap", "layer": "map", "tileLayers": []string{Walls}},
+		}}}
+	}
+	layers := []sceneformat.LayerDoc{ml}
 	col := sceneformat.LayerDoc{Name: "collision", Space: sceneformat.SpaceWorld, Order: 1}
 	for i, r := range m.Collision {
-		x, y, w, h := m.rectPixels(r)
-		col.Objects = append(col.Objects, sceneformat.ObjectDoc{
-			ID: fmt.Sprintf("solid-%d", i), X: float32(x + w/2), Y: float32(y + h/2),
-			Components: map[string]any{
-				sceneformat.Body2DComponentName:     map[string]any{"version": 1, "kind": "static"},
-				sceneformat.Collider2DComponentName: map[string]any{"version": 1, "shape": "box", "width": w, "height": h},
-			},
-		})
+		o := sceneformat.ObjectDoc{ID: fmt.Sprintf("solid-%d", i)}
+		collider := map[string]any{"version": 1}
+		if m.Grid.Orientation == Orthogonal {
+			x, y, w, h := m.rectPixels(r)
+			o.X, o.Y = float32(x+dx+w/2), float32(y+h/2)
+			collider["shape"], collider["width"], collider["height"] = "box", w, h
+		} else {
+			// The polygon sits about the middle of its bounding box, its points relative to it.
+			pts := m.CollisionPolygon(r)
+			lo, hi := pts[0], pts[0]
+			for _, p := range pts {
+				lo = [2]float64{min(lo[0], p[0]), min(lo[1], p[1])}
+				hi = [2]float64{max(hi[0], p[0]), max(hi[1], p[1])}
+			}
+			cx, cy := (lo[0]+hi[0])/2, (lo[1]+hi[1])/2
+			rel := make([][]float64, len(pts))
+			for k, p := range pts {
+				rel[k] = []float64{p[0] - cx, p[1] - cy}
+			}
+			o.X, o.Y = float32(cx+dx), float32(cy)
+			collider["shape"], collider["points"] = "polygon", rel
+		}
+		o.Components = map[string]any{
+			sceneformat.Body2DComponentName:     map[string]any{"version": 1, "kind": "static"},
+			sceneformat.Collider2DComponentName: collider,
+		}
+		col.Objects = append(col.Objects, o)
 	}
 	layers = append(layers, col)
 	if m.Decor {
@@ -126,7 +179,7 @@ func (m *Map) nsgoScene(name, tilesetFile string, ev *Events) ([]byte, error) {
 		for _, mk := range m.Markers {
 			o := sceneformat.ObjectDoc{
 				ID: fmt.Sprintf("%s-%d", mk.Kind, seen[mk.Kind]), Groups: []string{mk.Kind},
-				X: float32(mk.X), Y: float32(mk.Y),
+				X: float32(mk.X + dx), Y: float32(mk.Y),
 			}
 			if mk.Kind == LightMarker {
 				o.Components = map[string]any{sceneformat.Light2DComponentName: map[string]any{
@@ -148,8 +201,8 @@ func (m *Map) nsgoScene(name, tilesetFile string, ev *Events) ([]byte, error) {
 		layers = append(layers, dec)
 	}
 	doc := &sceneformat.SceneDoc{
-		Version: nsgoSceneVersion, Name: name,
-		VirtualWidth: float32(m.Width * ts.TileWidth), VirtualHeight: float32(m.Height * ts.TileHeight),
+		Version: version, Name: name,
+		VirtualWidth: float32(maxX - minX), VirtualHeight: float32(maxY),
 		Layers: layers,
 	}
 	data, err := sceneformat.Encode(doc)
