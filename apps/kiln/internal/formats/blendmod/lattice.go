@@ -40,7 +40,7 @@ func Lattice(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 	kinds := [3]int64{lt.Int("typeu"), lt.Int("typev"), lt.Int("typew")}
 	start := [3]float64{lt.Float("fu"), lt.Float("fv"), lt.Float("fw")}
 	step := [3]float64{lt.Float("du"), lt.Float("dv"), lt.Float("dw")}
-	points, err := latticePoints(lat, lt, n[0]*n[1]*n[2])
+	points, err := latticePoints(lat, lt, n[0]*n[1]*n[2], md)
 	if err != nil {
 		return nil, err
 	}
@@ -146,18 +146,18 @@ func splineWeights(kind int64, t float64) [4]float64 {
 	return [4]float64{-c*t3 + 2*c*t2 - c*t, (2-c)*t3 + (c-3)*t2 + 1, (c-2)*t3 + (3-2*c)*t2 + c*t, c*t3 - c*t2}
 }
 
-// latticeModifiers are the evaluators latticePoints runs a lattice object's own modifiers with: the deform modifiers, and Armature (ArmaturePoints), which an imported mesh's skin stands for but a lattice's points need run. They are set in init, as Modifiers holds Lattice.
-var latticeModifiers map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error)
+// pointModifiers are the evaluators EvalPoints runs. They are set in init, as Modifiers holds Lattice.
+var pointModifiers map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error)
 
 func init() {
-	latticeModifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){"armature": ArmaturePoints}
+	pointModifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){"armature": ArmaturePoints}
 	for k, f := range Modifiers {
-		latticeModifiers[k] = f
+		pointModifiers[k] = f
 	}
 }
 
-// latticePoints returns the n points of lattice data lt, in its object's space, after the lattice object lat's own modifiers on in the viewport, in stack order, as Blender evaluates the lattice before a Lattice modifier reads it: each modifier is given a copy of lat whose mesh holds the points, with no faces, and their weights in the lattice's vertex groups. A modifier kiln does not evaluate on a lattice is an error naming it.
-func latticePoints(lat *blend.Object, lt blend.Value, n int) ([][3]float32, error) {
+// latticePoints returns the n points of lattice data lt, in its object's space, after the lattice object lat's own modifiers on in the viewport, in stack order, as Blender evaluates the lattice before the Lattice modifier by reads it: each modifier is given a copy of lat whose mesh holds the points, with no faces, and their weights in the lattice's vertex groups. A modifier kiln does not evaluate on a lattice is an error naming it.
+func latticePoints(lat *blend.Object, lt blend.Value, n int, by blend.Modifier) ([][3]float32, error) {
 	pm := &blend.Mesh{Name: lt.IDName(), Value: lt}
 	for _, p := range lt.Elems("def") {
 		if len(pm.Positions) == n {
@@ -193,11 +193,11 @@ func latticePoints(lat *blend.Object, lt blend.Value, n int) ([][3]float32, erro
 		if !md.Viewport {
 			continue
 		}
-		f := latticeModifiers[md.Kind]
-		if f == nil {
-			return nil, fmt.Errorf("the lattice %s's %s modifier %q is not evaluated", lat.Name, md.Kind, md.Name)
+		if by.Scene != nil {
+			md.Scene = by.Scene
 		}
-		out, err := f(&on, m, md)
+		md.Points = by.Points
+		out, err := EvalPoints(&on, m, md)
 		if err != nil {
 			return nil, fmt.Errorf("the lattice %s's %s modifier %q: %w", lat.Name, md.Kind, md.Name, err)
 		}

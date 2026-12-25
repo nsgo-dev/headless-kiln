@@ -300,7 +300,64 @@ func bakedKind(md blend.Modifier) bool {
 	return md.Kind != "armature" && blendModifiers[md.Kind] != nil && blendsim.Modifiers[md.Kind] == nil
 }
 
-// timeVarying returns the name of mesh object o's mesh when its data's actions animate it (meshAnimated) and the names of its modifiers, on in the viewport or turned on and off by its actions or drivers, and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o moves, by its actions, drivers or constraints or its parents', a lattice parent's only when the lattice moves. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
+// evaluatesObjects are the kinds of modifier that read another mesh object as its own modifiers make it (blend.Modifier.Evaluate), of those that name it in their settings; a Geometry Nodes modifier's tree names its own.
+var evaluatesObjects = map[string]bool{"boolean": true, "array": true}
+
+// readBy returns the objects modifier md reads and, after each that it reads as that object's own modifiers make it, a curve or lattice by its points or an object an evaluatesObjects modifier reads, the objects those modifiers read in turn, each once.
+func readBy(md blend.Modifier) []*blend.Object {
+	var out []*blend.Object
+	var read func(md blend.Modifier)
+	read = func(md blend.Modifier) {
+		for _, field := range slices.Sorted(maps.Keys(md.Objects)) {
+			c := md.Objects[field]
+			if c == nil || slices.Contains(out, c) {
+				continue
+			}
+			out = append(out, c)
+			mesh := c.Type != "curve" && c.Type != "surface" && c.Type != "lattice"
+			if mesh && !evaluatesObjects[md.Kind] {
+				continue
+			}
+			for _, m := range slices.Concat(c.Modifiers, outlineReads(c)) {
+				// An imported mesh's skin stands for its Armature modifier.
+				if (m.Viewport || len(animatedModifiers(c)[m.Name]) > 0) && !(mesh && m.Kind == "armature") {
+					read(m)
+				}
+			}
+		}
+	}
+	read(md)
+	return out
+}
+
+// outlineReads returns, for each curve object o is made with that has modifiers (blend.Object.Outlines), a modifier named after it that reads it, for readBy to take it as one a modifier follows.
+func outlineReads(o *blend.Object) []blend.Modifier {
+	var out []blend.Modifier
+	for _, field := range slices.Sorted(maps.Keys(o.Outlines)) {
+		c := o.Outlines[field]
+		out = append(out, blend.Modifier{Name: c.Name, Kind: "curve", Viewport: true, Objects: map[string]*blend.Object{"object": c}})
+	}
+	return out
+}
+
+// sources returns the objects the modifiers of o read, on in the viewport or turned on and off by its actions or drivers, and those its own mesh is made with, with what those read in turn (readBy).
+func (bi *blendImport) sources(o *blend.Object) []*blend.Object {
+	var out []*blend.Object
+	props := animatedModifiers(o)
+	for _, md := range slices.Concat(o.Modifiers, outlineReads(o)) {
+		if !md.Viewport && len(props[md.Name]) == 0 {
+			continue
+		}
+		for _, c := range readBy(md) {
+			if !slices.Contains(out, c) {
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
+// timeVarying returns the name of mesh object o's mesh when its data's actions animate it (meshAnimated) and the names of its modifiers, on in the viewport or turned on and off by its actions or drivers, and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, or the curve its mesh is made with, when that object, one that object's own modifiers read (readBy) or o moves, by its actions, drivers or constraints or its parents', a lattice parent's only when the lattice moves. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
 func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*blend.Object) {
 	if bi.cons == nil {
 		bi.cons = blendconstraint.Read(bi.sc)
@@ -320,20 +377,25 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 		names = append(names, o.Mesh.Name)
 	}
 	props := animatedModifiers(o)
-	for _, md := range o.Modifiers {
+	// changes reports whether what c's own modifiers make of it can change as the frame does, by themselves or by their settings.
+	changes := func(c *blend.Object) bool {
+		return len(animatedModifiers(c)) > 0 || slices.ContainsFunc(c.Modifiers, func(md blend.Modifier) bool {
+			return md.Viewport && (timeModifiers[md.Kind] || (md.Kind == "nodes" && blendgeo.UsesTime(md)))
+		})
+	}
+	for _, md := range slices.Concat(o.Modifiers, outlineReads(o)) {
 		if !bakedKind(md) || (!md.Viewport && !slices.ContainsFunc(props[md.Name], func(p string) bool { return toggles(md, p) })) {
 			continue
 		}
 		varies := timeModifiers[md.Kind] || len(props[md.Name]) > 0 || (md.Kind == "nodes" && blendgeo.UsesTime(md))
-		for _, field := range slices.Sorted(maps.Keys(md.Objects)) {
-			c := md.Objects[field]
-			// Blender evaluates a lattice parent's deformation again only when it evaluates the object's mesh for another reason, such as the lattice moving, not when the object alone moves, which carries the deformation it has along.
-			if c == nil || (!animated(c) && (md.FromLatticeParent() || !animated(o))) {
-				continue
-			}
+		read := readBy(md)
+		// Blender evaluates a lattice parent's deformation again only when it evaluates the object's mesh for another reason, such as the lattice moving, not when the object alone moves, which carries the deformation it has along.
+		if len(read) > 0 && ((!md.FromLatticeParent() && animated(o)) || slices.ContainsFunc(read, animated) || slices.ContainsFunc(read, changes)) {
 			varies = true
-			if !slices.Contains(placed, c) {
-				placed = append(placed, c)
+			for _, c := range read {
+				if !slices.Contains(placed, c) {
+					placed = append(placed, c)
+				}
 			}
 		}
 		if varies {
@@ -348,7 +410,7 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 			}
 		}
 	}
-	if len(placed) > 0 {
+	if len(placed) > 0 && !slices.Contains(placed, o) {
 		placed = append(placed, o)
 	}
 	return names, placed

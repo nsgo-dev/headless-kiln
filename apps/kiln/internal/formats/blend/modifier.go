@@ -1162,7 +1162,11 @@ func arrayModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	case arrayFitLength:
 		count = fit(v.Float("length"))
 	case arrayFitCurve:
-		count = fit(arrayCurveLength(md.Objects["curve_ob"]))
+		length, err := arrayCurveLength(md.Objects["curve_ob"], md.Points)
+		if err != nil {
+			return nil, err
+		}
+		count = fit(length)
 	default:
 		return nil, fmt.Errorf("fit type %d is not evaluated", v.Int("fit_type"))
 	}
@@ -1377,19 +1381,25 @@ func capSlices[T any](a []T, n int, b []T, m int) []T {
 	return joinSlices(a, n, b, m)
 }
 
-// arrayCurveLength is the length Fit Curve spans, as Blender's evaluated meshes show it: the length of the path of the curve object's first spline (Paths), its points joined by straight lines and closed round a cyclic spline, a 2D curve's as a 3D one's, times the curve object's scale, the length its world transform gives the vector (1, 1, 1) over √3 (so 2 for a uniform scale of 2, whatever the rotation), whatever the array object's own transform; 0 for no curve. Blender does not make the modifier wait for the curve object's transform, so the first evaluation of a file it has just opened may, with several threads, take the curve as unscaled; kiln follows every later evaluation.
-func arrayCurveLength(c *Object) float64 {
+// arrayCurveLength is the length Fit Curve spans, as Blender's evaluated meshes show it: the length of the path of the curve object's first spline (Paths), its points joined by straight lines and closed round a cyclic spline, a 2D curve's as a 3D one's, its control points where its modifiers move them when eval is set, times the curve object's scale, the length its world transform gives the vector (1, 1, 1) over √3 (so 2 for a uniform scale of 2, whatever the rotation), whatever the array object's own transform; 0 for no curve. Blender does not make the modifier wait for the curve object's transform, so the first evaluation of a file it has just opened may, with several threads, take the curve as unscaled; kiln follows every later evaluation.
+func arrayCurveLength(c *Object, eval PointEval) (float64, error) {
 	if c == nil {
-		return 0
+		return 0, nil
 	}
 	cu := c.Curve()
+	if eval != nil {
+		var err error
+		if cu, err = c.DeformedCurve(eval); err != nil {
+			return 0, err
+		}
+	}
 	if cu == nil {
-		return 0
+		return 0, nil
 	}
 	cu.ThreeD = true
 	paths := cu.Paths()
 	if len(paths) == 0 {
-		return 0
+		return 0, nil
 	}
 	pts := paths[0].Points
 	length := 0.0
@@ -1399,7 +1409,7 @@ func arrayCurveLength(c *Object) float64 {
 	if paths[0].Cyclic && len(pts) > 1 {
 		length += len3(sub3(pts[0].Pos, pts[len(pts)-1].Pos))
 	}
-	return length * len3(c.World.Vector([3]float64{1, 1, 1})) / math.Sqrt(3)
+	return length * len3(c.World.Vector([3]float64{1, 1, 1})) / math.Sqrt(3), nil
 }
 
 // weldModifier merges vertices within the merge distance of each other, at their mean: in All mode any such vertices, each vertex in turn taking those near it not yet taken; in Connected mode only the ends of edges that short (of edges without faces when only loose edges are asked for). A vertex group limits it to the vertices in the group, or out of it when inverted.

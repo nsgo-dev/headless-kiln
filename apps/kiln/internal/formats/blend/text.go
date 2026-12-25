@@ -75,10 +75,11 @@ func (r *reader) textObject(o *Object, data Value) {
 		t.Overflow = blendtext.Overflowing
 	}
 	if b := data.Deref("textoncurve"); b != nil {
-		if paths := r.followPaths(b); len(paths) > 0 {
+		if paths := r.followPaths(b, nil); len(paths) > 0 {
 			t.Path = &paths[0]
 		}
 	}
+	o.text = t
 	res := t.Layout()
 	if len(res.Missing) > 0 {
 		r.warn("text", o.Name, "the font has no glyph for %q, left out", string(res.Missing))
@@ -146,8 +147,8 @@ func fontName(vf Value, path string) string {
 	return vf.IDName()
 }
 
-// followPaths returns the paths of the curve object a text follows, in its own object space, as Blender lays the text along its first; nil when the object is not a curve.
-func (r *reader) followPaths(b *Block) []blendcurve.Path {
+// followPaths returns the paths of the curve object a text follows, in its own object space, as Blender lays the text along its first, from its splines moved by its modifiers, or its saved ones when moved is nil; nil when the object is not a curve.
+func (r *reader) followPaths(b *Block, moved []blendcurve.Spline) []blendcurve.Path {
 	ob := r.f.View(b)
 	cu := ob.Get("data")
 	if ob.Int("type") != 2 || !cu.Valid() {
@@ -155,7 +156,10 @@ func (r *reader) followPaths(b *Block) []blendcurve.Path {
 	}
 	// A reader of its own, so the curve's settings are reported once, by the curve object itself.
 	cr := &reader{f: r.f, sc: &Scene{}, seen: map[string]bool{}}
-	return cr.curve(&Object{Name: ob.IDName()}, cu, cr.splines(cu)).Paths()
+	if moved == nil {
+		moved = cr.splines(cu)
+	}
+	return cr.curve(&Object{Name: ob.IDName()}, cu, moved).Paths()
 }
 
 // builtinFont returns Go Regular in place of Blender's built-in font, reported against target.

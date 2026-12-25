@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendtext"
 )
 
@@ -176,6 +177,10 @@ type Object struct {
 	Skeleton *Object
 	// Modifiers lists the object's modifiers in stack order, the Armature modifier included.
 	Modifiers []Modifier
+	// Outlines holds the curve objects a curve or text object's data makes its mesh with, by field: its bevel object (bevobj), its taper object (taperobj) and the curve a text follows (textoncurve), those with modifiers only, which may move their control points (SplineModifiers).
+	Outlines map[string]*Object
+	// text is a text object's text as it was read, along the saved curve it follows, for SplineModifiers to lay out again.
+	text *blendtext.Text
 	// VertexGroups names the mesh's vertex groups in index order.
 	VertexGroups []string
 	// Materials holds the material of each slot, the object's own where the slot links to the object, nil for an empty slot.
@@ -216,6 +221,8 @@ type Modifier struct {
 	Scene *Scene
 	// Evaluate, when the importer sets it, returns another object's mesh with its modifiers, as a Geometry Nodes tree that reads that object sees it; nil for the object's own mesh, as when the objects read each other.
 	Evaluate func(o *Object) *Mesh
+	// Points, when the importer sets it, runs a modifier of another curve object on its control points, as what follows that curve or is as long as it sees them (Object.DeformedCurve); nil for what the modifier does without it: an Array takes the saved points.
+	Points PointEval
 	// Open reads a file the modifier names, such as a mesh cache, by its path as Blender saved it, // standing for the directory of the .blend it is in; nil when Options.Open is.
 	Open func(path string) ([]byte, error)
 	// Warn, when the importer sets it, reports what the modifier reads as Blender does but without its data, such as an image file that cannot be read, which a texture samples as zero.
@@ -452,6 +459,8 @@ type reader struct {
 	instancers []*Object
 	seen       map[string]bool
 	open       func(path string) ([]byte, error)
+	// moved holds, by field of Object.Outlines, the splines of the curves the object being evaluated again is made with, where their modifiers move them; nil when it is read.
+	moved map[string][]blendcurve.Spline
 	// fonts caches each font data-block as text objects read it, nil for one that could not be read.
 	fonts map[*Block]*blendtext.Font
 	// goRegular is Go Regular, parsed once it replaces Blender's built-in font.
@@ -892,6 +901,9 @@ func (r *reader) object(b *Block) *Object {
 	}
 	for _, g := range v.List("defbase") {
 		o.VertexGroups = append(o.VertexGroups, g.String("name"))
+	}
+	if (o.Type == "curve" || o.Type == "text") && data.Valid() {
+		r.readOutlines(o, data)
 	}
 	if read := objectReaders[o.Type]; read != nil {
 		read(r, o, data)

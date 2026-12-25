@@ -3,6 +3,7 @@ package blendmod
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -67,5 +68,32 @@ func TestSplineModifiersMatchBlender(t *testing.T) {
 	}
 	if seen != len(golden.Deformed) {
 		t.Errorf("the fixture has %d of its golden's %d objects", seen, len(golden.Deformed))
+	}
+}
+
+// TestCurveDeformsItself checks that a mesh along a curve that follows a second curve, which follows the first in turn, is reported rather than evaluated without end.
+func TestCurveDeformsItself(t *testing.T) {
+	data, err := os.ReadFile("../blend/testdata/deform/splinemod_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := blend.Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]*blend.Object{}
+	for _, o := range sc.Objects {
+		byName[o.Name] = o
+	}
+	first, second, mesh := byName["CurveOnSpline"], byName["SplinePath"], byName["SplineTarget"]
+	along := first.Modifiers[0]
+	md := along
+	md.Objects = map[string]*blend.Object{"object": first}
+	if _, err := CurveDeform(mesh, mesh.Mesh, md); err != nil {
+		t.Fatalf("before the curves follow each other: %v", err)
+	}
+	second.Modifiers = []blend.Modifier{md}
+	if _, err := CurveDeform(mesh, mesh.Mesh, md); err == nil || !strings.Contains(err.Error(), "it reads SplinePath, which CurveOnSpline deforms in turn") {
+		t.Errorf("curves that follow each other: %v", err)
 	}
 }

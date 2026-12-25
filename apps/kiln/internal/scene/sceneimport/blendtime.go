@@ -219,10 +219,18 @@ func (bi *blendImport) solvedAt(frame float64) solvedFrame {
 	return s
 }
 
-// bakesProperty reports whether path is a property of one of o's modifiers that o's baked meshes follow over time, in morph targets or in a child per frame, rather than one its clips leave out: modifierFields or modifierBits names its field, and the modifier's evaluation read it while baking (animateModifiers).
+// bakesProperty reports whether path is a property of one of o's modifiers that o's baked meshes, or those of an object that reads o as its modifiers make it (sources), follow over time, in morph targets or in a child per frame, rather than one its clips leave out: modifierFields or modifierBits names its field, and the modifier's evaluation read it while baking (animateModifiers).
 func (bi *blendImport) bakesProperty(o *blend.Object, path string) bool {
 	name, prop, ok := modifierPath(path)
-	if !ok || (!bi.framed[o] && !slices.ContainsFunc(bi.sims, func(s simAnim) bool { return s.o == o })) {
+	if !ok {
+		return false
+	}
+	follows := func(c *blend.Object) bool { return c == o || slices.Contains(bi.sources(c), o) }
+	baked := slices.ContainsFunc(bi.sims, func(s simAnim) bool { return follows(s.o) })
+	for c := range bi.framed {
+		baked = baked || follows(c)
+	}
+	if !baked {
 		return false
 	}
 	return slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool {
@@ -251,15 +259,19 @@ func (bi *blendImport) reportModifierDrivers() {
 	}
 }
 
-// meshAt returns mesh object o's mesh as its modifiers make it at frame: the objects of placed where the scene's animation, drivers, parents and constraints put them there, armatures posed (placeAt), and the modifier properties o's actions animate and its drivers set at their values there (animateModifiers). A modifier it cannot evaluate there is reported, as one at the posed frame is (reportFailures).
+// meshAt returns mesh object o's mesh as its modifiers make it at frame: the objects of placed where the scene's animation, drivers, parents and constraints put them there, armatures posed (placeAt), and the modifier properties the actions of o and those objects animate and their drivers set at their values there (animateModifiers). A modifier it cannot evaluate there is reported, as one at the posed frame is (reportFailures).
 func (bi *blendImport) meshAt(o *blend.Object, placed []*blend.Object, frame float64) *blend.Mesh {
 	at := *bi.at
 	at.Frame = frame
 	s := bi.solvedAt(frame)
 	unplace := placeAt(placed, s.pose)
-	unanimate := bi.animateModifiers(o, s.st)
 	defer unplace()
-	defer unanimate()
+	defer bi.animateModifiers(o, s.st)()
+	for _, c := range placed {
+		if c != o {
+			defer bi.animateModifiers(c, s.st)()
+		}
+	}
 	if vals := bi.meshValues(o, s.st); len(vals) > 0 {
 		saved := o.Mesh
 		o.Mesh, _ = o.Mesh.Animated(vals)

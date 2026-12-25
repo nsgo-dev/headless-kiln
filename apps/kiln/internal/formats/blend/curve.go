@@ -120,14 +120,70 @@ func (o *Object) PointModifiers() (points, rest []Modifier) {
 	return points, rest
 }
 
-// SplineModifiers runs the modifiers that Blender runs on a curve or surface object's control points rather than on its mesh (PointModifiers), and returns the mesh made from the moved points with the modifiers left to run on it, in their order. An object of another type, or one with no such modifier, returns its mesh and all its modifiers.
+// outlineFields are the fields of a curve or text data-block that name the curves its mesh is made with: its bevel object, its taper object and the curve a text follows.
+var outlineFields = []string{"bevobj", "taperobj", "textoncurve"}
+
+// readOutlines sets o.Outlines, for a curve or text object with data-block data.
+func (r *reader) readOutlines(o *Object, data Value) {
+	for _, field := range outlineFields {
+		b := data.Deref(field)
+		if b == nil || (field == "bevobj" && data.Int("bevel_mode") != bevelObject) {
+			continue
+		}
+		if v := r.f.View(b); v.Int("type") != 2 || len(v.List("modifiers")) == 0 {
+			continue
+		}
+		if o.Outlines == nil {
+			o.Outlines = map[string]*Object{}
+		}
+		o.Outlines[field] = r.object(b)
+		r.refs = append(r.refs, o.Outlines[field])
+	}
+}
+
+// SplineModifiers runs the modifiers that Blender runs on control points rather than on a mesh (PointModifiers), those of a curve or surface object and those of the curves a curve or text object's mesh is made with (Outlines), and returns the mesh made from the moved points with the modifiers left to run on it, in their order. An object of another type, or one with no such modifier, returns its mesh and all its modifiers.
 func (o *Object) SplineModifiers(eval PointEval) (*Mesh, []Modifier, error) {
 	data := o.Value.Get("data")
 	points, rest := o.PointModifiers()
-	if o.Mesh == nil || !data.Valid() || len(points) == 0 {
+	if o.Mesh == nil || !data.Valid() {
 		return o.Mesh, o.Modifiers, nil
 	}
 	r := &reader{f: o.Value.f, sc: &Scene{}, seen: map[string]bool{}}
+	for _, field := range outlineFields {
+		c := o.Outlines[field]
+		if c == nil {
+			continue
+		}
+		ps, _ := c.PointModifiers()
+		if len(ps) == 0 {
+			continue
+		}
+		splines, err := c.movedSplines(r, ps, eval)
+		if err != nil {
+			return nil, nil, err
+		}
+		if r.moved == nil {
+			r.moved = map[string][]blendcurve.Spline{}
+		}
+		r.moved[field] = splines
+	}
+	if len(points) == 0 && r.moved == nil {
+		return o.Mesh, o.Modifiers, nil
+	}
+	if o.Type == "text" {
+		if o.text == nil {
+			return o.Mesh, o.Modifiers, nil
+		}
+		t := *o.text
+		if splines := r.moved["textoncurve"]; splines != nil {
+			if paths := r.followPaths(data.Deref("textoncurve"), splines); len(paths) > 0 {
+				t.Path = &paths[0]
+			}
+		}
+		// What the mesh leaves out was reported when the text was read.
+		cm, _ := r.curve(o, data, t.Layout().Splines).Mesh()
+		return curveMesh(data, cm, o.Mesh.Materials), rest, nil
+	}
 	splines, err := o.movedSplines(r, points, eval)
 	if err != nil {
 		return nil, nil, err
@@ -458,13 +514,13 @@ func (r *reader) curve(o *Object, cu Value, splines []blendcurve.Spline) *blendc
 	switch cu.Int("bevel_mode") {
 	case bevelObject:
 		if b := cu.Deref("bevobj"); b != nil {
-			c.Profile = r.bevelProfile(r.f.View(b))
+			c.Profile = r.bevelProfile(r.f.View(b), r.moved["bevobj"])
 		}
 	case bevelProfile:
 		c.CustomProfile = customProfile(cu.Get("bevel_profile"), c.BevelResolution+1)
 	}
 	if b := cu.Deref("taperobj"); b != nil {
-		if paths := r.outlines(r.f.View(b)); len(paths) > 0 {
+		if paths := r.outlines(r.f.View(b), r.moved["taperobj"]); len(paths) > 0 {
 			c.Taper = paths[0].pts
 		}
 	}
@@ -476,8 +532,8 @@ type outline struct {
 	closed bool
 }
 
-// outlines returns the evaluated outlines of a curve object, as its bevel or taper object reads them; nil if it is not a curve.
-func (r *reader) outlines(ob Value) []outline {
+// outlines returns the evaluated outlines of a curve object, as the curve it is the bevel or taper object of reads them, from its splines moved by its modifiers, or its saved ones when moved is nil; nil if it is not a curve.
+func (r *reader) outlines(ob Value, moved []blendcurve.Spline) []outline {
 	if ob.Int("type") != 2 {
 		return nil
 	}
@@ -485,8 +541,11 @@ func (r *reader) outlines(ob Value) []outline {
 	if !cu.Valid() {
 		return nil
 	}
+	if moved == nil {
+		moved = r.splines(cu)
+	}
 	var out []outline
-	for _, s := range r.splines(cu) {
+	for _, s := range moved {
 		o := outline{closed: s.U.Cyclic}
 		for _, pt := range s.Evaluate() {
 			o.pts = append(o.pts, pt.Pos)
@@ -530,15 +589,15 @@ func customProfile(prof Value, segments int) [][2]float64 {
 	return blendcurve.SampleProfile(pts, segments, flag&profileSampleStraight != 0, flag&profileSampleEven != 0)
 }
 
-// bevelProfile reads a bevel object's outlines, scaled by its scale: its -X out from the curve and its Y up.
-func (r *reader) bevelProfile(ob Value) []blendcurve.Outline {
+// bevelProfile reads a bevel object's outlines (outlines), scaled by its scale: its -X out from the curve and its Y up.
+func (r *reader) bevelProfile(ob Value, moved []blendcurve.Spline) []blendcurve.Outline {
 	size := ob.Floats("scale", "size")
 	sx, sy := 1.0, 1.0
 	if len(size) >= 2 {
 		sx, sy = size[0], size[1]
 	}
 	var out []blendcurve.Outline
-	for _, o := range r.outlines(ob) {
+	for _, o := range r.outlines(ob, moved) {
 		bo := blendcurve.Outline{Closed: o.closed}
 		for _, p := range o.pts {
 			bo.Points = append(bo.Points, [2]float64{-p[0] * sx, p[1] * sy})

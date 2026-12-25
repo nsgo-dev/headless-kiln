@@ -1257,15 +1257,24 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 // modified returns mesh object o's mesh after the modifiers kiln evaluates at the frame the scene is posed at (posedMesh), reporting those it does not; for a Curves object, the mesh without elements that carries its curves (blend.Mesh.Curves) after them, with what else its Geometry Nodes modifiers make.
 func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.posedMesh(o, reportAll) }
 
-// posedMesh is modifiedAt at the frame the scene is posed at, bi.at's, with the properties of o's modifiers and of its mesh data that its actions animate or its drivers set at their values there (animateModifiers, meshValues) rather than the ones the file saves, as Blender's glTF exporter evaluates the mesh at that frame.
+// posedMesh is modifiedAt at the frame the scene is posed at, bi.at's, with the properties of o's modifiers, of those of the objects they read as those make them (sources) and of its mesh data that their actions animate or its drivers set at their values there (animateModifiers, meshValues) rather than the ones the file saves, as Blender's glTF exporter evaluates the mesh at that frame.
 func (bi *blendImport) posedMesh(o *blend.Object, report stackReport) *blend.Mesh {
 	mods, data := animatedModifiers(o) != nil, meshAnimated(o)
-	if !mods && !data {
+	var read []*blend.Object
+	for _, c := range bi.sources(o) {
+		if c != o && animatedModifiers(c) != nil {
+			read = append(read, c)
+		}
+	}
+	if !mods && !data && len(read) == 0 {
 		return bi.modifiedAt(o, bi.at, report)
 	}
 	st := bi.solvedAt(bi.at.Frame).st
 	if mods {
 		defer bi.animateModifiers(o, st)()
+	}
+	for _, c := range read {
+		defer bi.animateModifiers(c, st)()
 	}
 	if data {
 		if vals := bi.meshValues(o, st); len(vals) > 0 {
@@ -1322,6 +1331,17 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 			bi.bd.drop(kind, o.Name, detail)
 		}
 	}
+	// points runs md on the control points m of curve ob, which another object follows or is made with, or reports it and returns m when it is not evaluated there.
+	var points blend.PointEval
+	points = func(ob *blend.Object, m *blend.Mesh, md blend.Modifier) *blend.Mesh {
+		md.Scene, md.Points = at, points
+		out, err := blendmod.EvalPoints(ob, m, md)
+		if err != nil {
+			drop("modifier", fmt.Sprintf("the %s modifier %q of the curve %s, which the %s follows, is left out there: %v; export glTF from Blender to keep it", md.Kind, md.Name, ob.Name, what, err))
+			return m
+		}
+		return out
+	}
 	lastNodes := ""
 	// apply runs md on ob's mesh m, or reports it and returns m when it is not evaluated.
 	apply := func(ob *blend.Object, m *blend.Mesh, md blend.Modifier) *blend.Mesh {
@@ -1330,7 +1350,7 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 			drop("modifier", fmt.Sprintf("the %s modifier %q is not evaluated; the %s is read without it; export glTF from Blender to keep it", md.Kind, md.Name, what))
 			return m
 		}
-		md.Scene = at
+		md.Scene, md.Points = at, points
 		md.Warn = func(detail string) {
 			drop("texture_file", fmt.Sprintf("the %s modifier %q: %s", md.Kind, md.Name, detail))
 		}
@@ -1366,8 +1386,11 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 	if start != nil {
 		mods = from
 	} else if o.Curves == nil {
-		// A curve's hooks, and the deform modifiers before the last of them or one set to Apply on Spline, move its control points before it is tessellated.
-		points, rest, err := o.SplineModifiers(func(ob *blend.Object, pm *blend.Mesh, md blend.Modifier) *blend.Mesh {
+		// A curve's hooks, and the deform modifiers before the last of them or one set to Apply on Spline, move its control points before it is tessellated, as they move those of its bevel and taper objects and of the curve a text follows.
+		made, rest, err := o.SplineModifiers(func(ob *blend.Object, pm *blend.Mesh, md blend.Modifier) *blend.Mesh {
+			if ob.Value.Block() != o.Value.Block() {
+				return points(ob, pm, md)
+			}
 			if md.Kind == "armature" {
 				drop("modifier", fmt.Sprintf("the armature modifier %q moves the curve's control points in Blender; kiln skins its mesh instead", md.Name))
 				return pm
@@ -1377,7 +1400,7 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 		if err != nil {
 			drop("modifier", fmt.Sprintf("the modifiers on the curve's control points are left out: %v; the curve is read without them; export glTF from Blender to keep them", err))
 		} else {
-			m, mods = points, rest
+			m, mods = made, rest
 		}
 	}
 	arm := -1
