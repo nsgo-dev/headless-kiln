@@ -10,6 +10,8 @@ import os
 import random
 import sys
 
+from mathutils import Matrix
+
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.abspath(__file__).rsplit("/internal/", 1)[0], "internal/formats/blend/testdata/gen"))
 import blendscrub  # noqa: E402
@@ -259,12 +261,11 @@ for seg in (2, 4):
 obj("CubeHarden3", cube("CubeHarden3"), limit_method="NONE", segments=3, harden_normals=True)
 marks(obj("CubeMarkSeam4", cube("CubeMarkSeam4"), limit_method="NONE", segments=4, mark_seam=True), "use_seam", [(0, 2), (0, 1), (6, 7), (3, 7), (5, 7)])
 # Vertex bevels of more segments, which close each vertex with a patch of the pyramid apex's kind.
-for seg in (2, 4):
+for seg in (2, 3, 4):
     obj("CubeVertices%d" % seg, cube("CubeVertices%d" % seg), limit_method="NONE", affect="VERTICES", segments=seg)
 obj("PyramidVertices4", pyramid("PyramidVertices4"), limit_method="NONE", affect="VERTICES", segments=4, profile=0.3)
-# Patches kiln reports: a pyramid's apex and a vertex bevel of a number of segments other than a power of two, whose points Blender places by a rule not reproduced.
+# A pyramid's apex in three segments.
 obj("PyramidSeg3", pyramid("PyramidSeg3"), limit_method="NONE", segments=3, width=0.15)
-obj("CubeVertices3", cube("CubeVertices3"), limit_method="NONE", affect="VERTICES", segments=3)
 
 
 
@@ -362,6 +363,182 @@ custom(obj("CubeTopCustom5", me, limit_method="WEIGHT", segments=5), [(0.75, 0.1
 custom(obj("CylinderCustom3", cylinder("CylinderCustom3"), segments=3, width=0.15), [(0.8, 0.4), (0.3, 0.7)], ["VECTOR", "AUTO", "AUTO", "VECTOR"], straight=True)
 custom(obj("CubeCustom1", cube("CubeCustom1"), limit_method="NONE", segments=1), [(0.8, 0.8)], ["AUTO"] * 3)
 custom(obj("CubeCustom2", cube("CubeCustom2"), unsupported=True, limit_method="NONE", segments=2), [(0.8, 0.8)], ["AUTO"] * 3)
+
+
+
+def built(name, build, move=0.0, weights=None):
+    """The mesh the bmesh operations of build make, each vertex moved by up to move, its edges given random bevel weights from the lowest to the highest of weights when it is set, a third of them 0."""
+    me, bm, rnd = bpy.data.meshes.new(name), bmesh.new(), random.Random(name)
+    build(bm)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for vert in bm.verts:
+        for a in range(3):
+            vert.co[a] += rnd.uniform(-move, move)
+    bm.to_mesh(me)
+    bm.free()
+    if weights:
+        bw = me.attributes.new("bevel_weight_edge", "FLOAT", "EDGE")
+        for d in bw.data:
+            d.value = 0 if rnd.random() < 1 / 3 else rnd.uniform(*weights)
+    return me
+
+
+def tricube(bm):
+    bmesh.ops.create_cube(bm, size=2)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+
+
+def turned(bm):
+    tricube(bm)
+    bmesh.ops.rotate(bm, verts=bm.verts, matrix=Matrix.Rotation(0.4, 3, (1, 2, 3)))
+
+
+def inset(bm):
+    bmesh.ops.create_cube(bm, size=2)
+    bmesh.ops.inset_individual(bm, faces=bm.faces[4:], thickness=0.5, depth=-0.3)
+
+
+def ico(bm):
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.2)
+
+
+def pierced(name, inner, outer=((-1, -1), (1, -1), (1, 1), (-1, 1))):
+    """A slab 0.8 m thick with a hole through the points inner, its front and back joined to the hole by n-gons between the outer corners and by edges from each to the hole's nearest point."""
+    me = bpy.data.meshes.new(name)
+    n, k = len(inner), len(outer)
+    ring = [(x * 1.5, y * 1.5) for x, y in outer] + list(inner)
+    v = [(x, y, z) for z in (-0.4, 0.4) for x, y in ring]
+    m = n + k
+    near = [min(range(n), key=lambda i: (inner[i][0] - x) ** 2 + (inner[i][1] - y) ** 2) for x, y in outer]
+    faces = []
+    for i in range(k):
+        j = (i + 1) % k
+        hole = [k + (near[i] + s) % n for s in range((near[j] - near[i]) % n + 1)]
+        face = [i, j] + hole[::-1]
+        faces += [face[::-1], [x + m for x in face], [i, j, j + m, i + m][::1]]
+    faces += [[k + (i + 1) % n, k + i, k + i + m, k + (i + 1) % n + m] for i in range(n)]
+    me.from_pydata(v, [], faces)
+    me.update()
+    return me
+
+
+def layout(ob, islands):
+    """Gives ob's UV map seams: each face of islands (lists of faces) laid out apart from the other lists' faces, the corners of the faces of one list agreeing at each vertex."""
+    rnd = random.Random(ob.name + "UV")
+    me = ob.data
+    for faces in islands:
+        at = {}
+        for f in faces:
+            for i in me.polygons[f].loop_indices:
+                v = me.loops[i].vertex_index
+                at.setdefault(v, (rnd.random(), rnd.random()))
+                me.uv_layers["UVMap"].data[i].uv = at[v]
+    return ob
+
+
+# Concave edges and corners, faces that several edges that are not bevelled split, as a triangulated or modelled mesh has them, and corners of three to five edges.
+for seg in (1, 2, 3):
+    obj("LBevel%d" % seg, lprism("LBevel%d" % seg), limit_method="NONE", segments=seg, width=0.15)
+    if seg < 3:  # Three segments build Blender's patch up to a fiftieth of the width away.
+        obj("TriCube%d" % seg, built("TriCube%d" % seg, turned), segments=seg)
+    obj("Ico%d" % seg, built("Ico%d" % seg, ico, 0.1), limit_method="NONE", segments=seg, width=0.08)
+for seg in (1, 4):
+    obj("InsetBevel%d" % seg, built("InsetBevel%d" % seg, inset), limit_method="NONE", segments=seg, width=0.08)
+for seg in (1, 2, 3):
+    hole = [(0.7 * math.cos(math.pi * (2 * i + 1) / 8), 0.7 * math.sin(math.pi * (2 * i + 1) / 8)) for i in range(8)]
+    obj("Drilled%d" % seg, pierced("Drilled%d" % seg, hole), segments=seg, width=0.08)
+    obj("Window%d" % seg, pierced("Window%d" % seg, [(-0.6, -0.5), (0.7, -0.5), (0.7, 0.8), (-0.6, 0.8)]), segments=seg, width=0.1, limit_method="NONE" if seg % 2 else "ANGLE")
+# Edges of different widths, which slide the points between them along the edges they share and change the widths along each other's chains.
+for seg in (1, 2, 3):
+    obj("CubeUneven%d" % seg, built("CubeUneven%d" % seg, lambda bm: bmesh.ops.create_cube(bm, size=2), 0.1, (0.4, 1)), limit_method="WEIGHT", segments=seg)
+obj("IcoUneven", built("IcoUneven", ico, 0.1, (0.4, 1)), unsupported=True, limit_method="WEIGHT", width=0.08)
+# The end of one bevelled edge at vertices of two, four and five edges.
+for seg in (1, 2, 3):
+    me = built("GridEnd%d" % seg, lambda bm: (bmesh.ops.create_cube(bm, size=2), bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)), 0.05)
+    weigh(me, [me.edges[5].vertices])
+    obj("GridEnd%d" % seg, me, limit_method="WEIGHT", segments=seg, width=0.1)
+    me = built("IcoEnd%d" % seg, ico)
+    obj("IcoEnd%d" % seg, weigh(me, [me.edges[7].vertices]), limit_method="WEIGHT", segments=seg, width=0.15)
+    me = built("HalfEdge%d" % seg, lambda bm: (bmesh.ops.create_cube(bm, size=2), bmesh.ops.subdivide_edges(bm, edges=bm.edges[:1], cuts=1)))
+    new = [e for e in me.edges if 8 in e.vertices]
+    if seg > 1:  # In one segment the UVs at the seam the bevel ends on differ.
+        obj("HalfEdge%d" % seg, weigh(me, [new[0].vertices]), limit_method="WEIGHT", segments=seg)
+# An open grid, whose bevels run out at its border.
+for seg in (1, 2):
+    obj("OpenGrid%d" % seg, built("OpenGrid%d" % seg, lambda bm: bmesh.ops.create_grid(bm, x_segments=3, y_segments=3, size=1.5), 0, (1, 1)), limit_method="WEIGHT", segments=seg, width=0.1)
+# UV seams: a cube unfolded into one island, a cube of six islands and an icosphere in two halves.
+for seg in (1, 2, 3):
+    ob = obj("CubeUnfolded%d" % seg, cube("CubeUnfolded%d" % seg), limit_method="NONE", segments=seg)
+    side = {0: (0, 1), 1: (1, 1), 2: (2, 1), 3: (3, 1), 4: (1, 0), 5: (1, 2)}
+    for p in ob.data.polygons:
+        for k, i in enumerate(p.loop_indices):
+            x, y = side[p.index]
+            ob.data.uv_layers["UVMap"].data[i].uv = ((x + (k in (1, 2))) / 4, (y + (k in (2, 3))) / 3)
+    layout(obj("CubeIslands%d" % seg, cube("CubeIslands%d" % seg), limit_method="NONE", segments=seg), [[f] for f in range(6)])
+    if seg == 3:
+        continue
+    layout(obj("IcoSeams%d" % seg, built("IcoSeams%d" % seg, ico, 0.1), limit_method="NONE", segments=seg, width=0.08), [range(0, 9), range(9, 20)])
+# Clamp Overlap on triangles and on the L, whose narrowest place is not along a bevelled edge's own length, and Harden Normals and the marks across the new corners.
+obj("TriCubeClamped", built("TriCubeClamped", tricube, 0.2), limit_method="NONE", segments=2, width=3)
+obj("LClamped", lprism("LClamped"), limit_method="NONE", width=3)
+for seg in (1, 3):
+    obj("LHarden%d" % seg, lprism("LHarden%d" % seg), limit_method="NONE", segments=seg, width=0.15, harden_normals=True)
+obj("TriCubeMarks1", built("TriCubeMarks1", tricube), segments=1, mark_seam=True, mark_sharp=True)
+
+
+def shuffled(name, build, density, move):
+    """A mesh built gives, its vertices, edges and faces renumbered at random and its faces started at any corner, since much of what Blender picks follows its numbering, with bevel weights on the share density of its edges."""
+    rnd = random.Random(name + "Shuffled")
+    old = built(name + "Old", build, move)
+    place = list(range(len(old.vertices)))
+    rnd.shuffle(place)
+    verts = [None] * len(place)
+    for v in old.vertices:
+        verts[place[v.index]] = tuple(v.co)
+    faces = []
+    for p in old.polygons:
+        f = [place[v] for v in p.vertices]
+        k = rnd.randrange(len(f))
+        faces.append(f[k:] + f[:k])
+    edges = [tuple(place[v] for v in e.vertices) for e in old.edges]
+    rnd.shuffle(faces)
+    rnd.shuffle(edges)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, edges, faces)
+    me.update()
+    bw = me.attributes.new("bevel_weight_edge", "FLOAT", "EDGE")
+    for d in bw.data:
+        d.value = rnd.random() < density
+    return me
+
+
+def lshape(bm):
+    bm.from_mesh(lprism("LShape"))
+
+
+def opened(bm):
+    bmesh.ops.create_cube(bm, size=2)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bmesh.ops.delete(bm, geom=bm.faces[:][3:4], context="FACES_ONLY")
+
+
+for seg, name, build, density, move in (
+    (1, "ShuffledIco", ico, 0.6, 0.1),
+    (3, "ShuffledIco", ico, 1, 0.1),
+    (1, "ShuffledTri", tricube, 0.5, 0.15),
+    (2, "ShuffledTri", tricube, 1, 0.15),
+    (1, "ShuffledL", lshape, 0.8, 0.05),
+    (2, "ShuffledL", lshape, 0.6, 0),
+    (3, "ShuffledInset", inset, 0.5, 0.05),
+    (1, "ShuffledOpen", opened, 0.45, 0.1),
+    (2, "ShuffledOpen", opened, 0.3, 0.1),
+):
+    obj("%s%d" % (name, seg), shuffled("%s%d" % (name, seg), build, density, move), limit_method="WEIGHT", segments=seg, width=0.05, use_clamp_overlap=False)
+# A profile that curves inwards and a custom one, whose bevels end further out on the edges between the faces beside them.
+obj("ShuffledConcave3", shuffled("ShuffledConcave3", ico, 0.3, 0.1), limit_method="WEIGHT", segments=3, width=0.05, profile=0.15, use_clamp_overlap=False)
+custom(obj("ShuffledCustom1", shuffled("ShuffledCustom1", ico, 0.5, 0.1), limit_method="WEIGHT", width=0.05, use_clamp_overlap=False), [(0.8, 0.8)], ["AUTO"] * 3)
+# Without Loop Slide, faces folded along several edges between two bevelled ones are reported.
+obj("TriCubeNoSlide", built("TriCubeNoSlide", tricube, 0.1, (0.4, 1)), unsupported=True, limit_method="WEIGHT", loop_slide=False)
 
 
 dg = bpy.context.evaluated_depsgraph_get()

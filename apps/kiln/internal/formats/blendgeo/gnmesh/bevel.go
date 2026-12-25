@@ -73,6 +73,9 @@ func meshBevel(x *gn.Exec) error {
 		if err != nil {
 			return nil, err
 		}
+		if w := res.Warning(); w != "" && x.Env.Differs != nil {
+			x.Env.Differs("Mesh Bevel: " + w)
+		}
 		out := gn.FromBlend(res.Mesh)
 		vf, ef := gn.NewArray(gn.TBool, out.Faces()), gn.NewArray(gn.TBool, out.Faces())
 		for f, k := range res.Faces {

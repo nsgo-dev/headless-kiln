@@ -3,6 +3,7 @@ package blendgen
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 )
@@ -89,10 +90,7 @@ func (b *beveller) mitreAll(vcorners [][]int32) error {
 	if o.VertexSlides != nil || o.MiterInner == BevelMiterSharp && o.MiterOuter == BevelMiterSharp {
 		return nil
 	}
-	if b.fn == nil {
-		b.fn = faceNormals(b.m)
-	}
-	fn := b.fn
+	fn := b.normals()
 	for v, cs := range vcorners {
 		if len(cs) == 0 {
 			continue
@@ -102,8 +100,8 @@ func (b *beveller) mitreAll(vcorners [][]int32) error {
 		}
 	}
 	// An inner Arc on a group of two faces whose edge between them also slides at its other end, where no miter splits it, makes Blender move the offsets of the edges about it by a rule not reproduced (a box's top split by a diagonal from its reflex corner, with Sharp outer miters).
-	for v, mv := range b.mitres {
-		for _, g := range mv.groups {
+	for _, v := range slices.Sorted(maps.Keys(b.mitres)) {
+		for _, g := range b.mitres[v].groups {
 			if len(g.corners) != 2 || !g.arc || g.kind != mitreInner {
 				continue
 			}
@@ -367,41 +365,16 @@ func (b *beveller) buildMitrePatch(v int32, mv *mitreVertex) error {
 	if err != nil {
 		return fmt.Errorf("bevel: vertex %d: %w", v, err)
 	}
-	h := n / 2
 	p := &vpatch{n: n, ids: map[[3]int]int32{}, faces: vmeshFaces(k, n)}
-	key := func(i, j, q int) [3]int { return vmeshKey(k, h, n, i, j, q) }
+	at := make([]int32, k)
 	for i := range k {
-		p.ids[key(i, 0, 0)] = ids[corner(i)]
+		at[i] = ids[corner(i)]
 		// Each sector takes the attributes of the face its corner lies in, as the patches of plain corners do.
 		p.source = append(p.source, faces[corner(i)])
 		p.order = append(p.order, b.cornerIn(v, faces[corner(i)]))
 		p.cross = append(p.cross, runs[(2*k-i-1)%k].edge)
 	}
-	for i := range k {
-		for j := 0; j <= h; j++ {
-			for q := 0; q <= h; q++ {
-				kk := key(i, j, q)
-				if _, ok := p.ids[kk]; !ok {
-					p.ids[kk] = b.add(g[kk[0]][kk[1]][kk[2]], v)
-				}
-			}
-		}
-	}
-	for i := range k {
-		ring := make([]int32, n+1)
-		for t := 0; t <= n; t++ {
-			if t <= h {
-				ring[t] = p.ids[key(i, t, 0)]
-			} else {
-				ring[t] = p.ids[key((i+1)%k, 0, n-t)]
-			}
-		}
-		if ring[0] > ring[n] {
-			slices.Reverse(ring)
-		}
-		b.profiles[[2]int32{ring[0], ring[n]}] = ring
-	}
-	b.vmesh[v] = p
+	b.placePatch(v, p, g, at)
 	// Each group's chain runs along its arcs or lines.
 	for _, g := range mv.groups {
 		ch := []int32{g.pts[0]}

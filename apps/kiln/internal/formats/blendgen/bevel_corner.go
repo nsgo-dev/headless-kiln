@@ -1,9 +1,7 @@
 package blendgen
 
 import (
-	"errors"
 	"fmt"
-	"math"
 	"slices"
 )
 
@@ -15,9 +13,11 @@ type vpatch struct {
 	cross  [][2]int32
 	faces  [][][3]int
 	source []int32
+	// groups are the groups of the sectors of a corner of bevelled edges, nil for the other patches, whose sectors take their values from source.
+	groups []*bevelGroup
 }
 
-// buildPatches makes the corner patches of two or more segments that bevel_vmesh.go builds, before any face is made, so that the bevels and faces that end on a patch take its boundary as their profile there: at each vertex where three or more bevelled edges meet, other than a corner of two segments the sphere patch closes (sphereCorner), and at each vertex a vertex bevel of two or more segments cuts off.
+// buildPatches makes the corner patches of two or more segments that bevel_vmesh.go builds, before any face is made, so that the bevels and faces that end on a patch take its boundary as their profile there: at each vertex where three or more bevelled edges meet, and at each vertex a vertex bevel of two or more segments cuts off.
 func (b *beveller) buildPatches(vcorners [][]int32) error {
 	n := b.opts.Segments
 	if n < 2 {
@@ -31,70 +31,34 @@ func (b *beveller) buildPatches(vcorners [][]int32) error {
 			}
 			continue
 		}
-		if len(cs) < 3 {
+		if bv := b.about[int32(v)]; bv != nil {
+			if len(bv.groups) > 2 {
+				if err := b.buildCornerPatch(int32(v), bv); err != nil {
+					return err
+				}
+			}
 			continue
 		}
-		vertex := b.opts.VertexSlides != nil
-		if !vertex {
-			all := true
-			for _, c := range cs {
-				all = all && b.meet[b.at[c]]
-			}
-			if !all {
-				continue
-			}
+		if len(cs) < 3 {
+			continue
 		}
 		order, err := b.around(int32(v), cs)
 		if err != nil {
 			return err
 		}
-		if !vertex && n == 2 && b.sphereCorner(int32(v), order) {
-			continue
-		}
-		if err := b.buildPatch(int32(v), order, vertex); err != nil {
+		if err := b.buildPatch(int32(v), order); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// sphereCorner says whether the patch of two segments in patch closes vertex v's corner, its corners in order about it: all its offsets equal and its profiles sharing their centre.
-func (b *beveller) sphereCorner(v int32, order []int32) bool {
-	w0, _ := b.offset(order[0], v)
-	for _, c := range order {
-		wi, _ := b.offset(b.prev[c], v)
-		wo, _ := b.offset(c, v)
-		if math.Abs(wi-w0) > 1e-9*(1+w0) || math.Abs(wo-w0) > 1e-9*(1+w0) {
-			return false
-		}
-	}
-	var centre vec3
-	for i, c := range order {
-		d := order[(i+1)%len(order)]
-		e := edgeKey(v, b.vert(b.prev[c]))
-		o := b.pos[e[0]]
-		dir := norm3(sub3(b.pos[e[1]], o))
-		mid := add3(o, scale3(dir, dot3(sub3(b.position(b.at[c]), o), dir)))
-		x := sub3(add3(b.position(b.at[c]), b.position(b.at[d])), mid)
-		if i > 0 && len3(sub3(x, centre)) > 1e-6 {
-			return false
-		}
-		centre = x
-	}
-	return true
-}
-
-// buildPatch makes the patch of vertex v, whose corners about it are order, and registers its boundary runs as the profiles between its corners. An edge bevel's patch corners are the points where its offsets meet in each face; a vertex bevel's are its new vertices on the vertex's edges, the corner of each run being the vertex itself, in the face holding both its ends.
-func (b *beveller) buildPatch(v int32, order []int32, vertex bool) error {
+// buildPatch makes the patch that closes vertex v, cut off by a vertex bevel, whose corners about it are order: its corners are the new vertices on the vertex's edges, and the corner of each of its runs, which lie in the faces, the vertex itself.
+func (b *beveller) buildPatch(v int32, order []int32) error {
 	n, s := b.opts.Segments, b.opts.Shape
 	k := len(order)
-	corner := func(c int32) int32 {
-		if vertex {
-			return b.slide[[2]int32{v, b.vert(b.next[c])}]
-		}
-		return b.at[c]
-	}
 	// The patch's corners wind round it as the faces about the vertex face.
+	corner := func(c int32) int32 { return b.slide[[2]int32{v, b.vert(b.next[c])}] }
 	pts := make([]vec3, k)
 	for i, c := range order {
 		pts[i] = b.position(corner(c))
@@ -103,7 +67,7 @@ func (b *beveller) buildPatch(v int32, order []int32, vertex bool) error {
 	for i := range pts {
 		ring = add3(ring, cross3(pts[i], pts[(i+1)%k]))
 	}
-	fn := faceNormals(b.m)
+	fn := b.normals()
 	for _, c := range order {
 		out = add3(out, fn[b.face[c]])
 	}
@@ -112,110 +76,28 @@ func (b *beveller) buildPatch(v int32, order []int32, vertex bool) error {
 		slices.Reverse(order)
 		slices.Reverse(pts)
 	}
-	ids := make([]int32, k)
-	for i, c := range order {
-		ids[i] = corner(c)
-	}
-	// Each run crosses the edge the faces of its two corners share, or for a vertex bevel lies in the face holding both its ends.
-	cross := make([][2]int32, k)
-	dirs := make([]vec3, k)
-	for i, c := range order {
-		d := order[(i+1)%k]
-		if vertex {
-			continue
-		}
-		shared := int32(-1)
-		for _, x := range [2]int32{b.vert(b.prev[c]), b.vert(b.next[c])} {
-			if x == b.vert(b.prev[d]) || x == b.vert(b.next[d]) {
-				shared = x
-			}
-		}
-		if shared < 0 {
-			return fmt.Errorf("bevel: the faces about vertex %d do not share edges in turn", v)
-		}
-		cross[i] = edgeKey(v, shared)
-		dirs[i] = norm3(sub3(b.pos[shared], b.pos[v]))
-	}
 	o := b.pos[v]
-	var g vgrid
-	var err error
-	switch {
-	case vertex:
-		g, err = vmeshFallback(o, pts, func(N int) [][]vec3 {
-			runs := make([][]vec3, k)
-			for i := range k {
-				runs[i] = profileRun(pts[i], pts[(i+1)%k], o, N, s)
-			}
-			return runs
-		}, n, s)
-	default:
-		equal := true
-		w0, _ := b.offset(order[0], v)
-		for _, c := range order {
-			wi, _ := b.offset(b.prev[c], v)
-			wo, _ := b.offset(c, v)
-			equal = equal && math.Abs(wi-w0) <= 1e-9*(1+w0) && math.Abs(wo-w0) <= 1e-9*(1+w0)
+	g, err := vmeshFallback(o, pts, func(N int) [][]vec3 {
+		runs := make([][]vec3, k)
+		for i := range k {
+			runs[i] = profileRun(pts[i], pts[(i+1)%k], o, N, s)
 		}
-		// Where its offsets differ, the profiles Blender bounds the patch with leave the equal-chord superellipse by a rule not reproduced: a box three times as long as it is wide, bevelled by Percent in two segments, has its runs' middles 5e-3 from it.
-		if !equal {
-			return errors.New("bevel: a corner patch whose offsets differ is not evaluated")
-		}
-		if isCubeCorner(dirs, equal) {
-			g = cubePatch(o, pts, n, s)
-			break
-		}
-		// Elsewhere each run's corner is the foot of the perpendicular from the middle of its ends onto the edge it crosses.
-		g, err = vmeshFallback(o, pts, func(N int) [][]vec3 {
-			runs := make([][]vec3, k)
-			for i := range k {
-				a, c := pts[i], pts[(i+1)%k]
-				foot := add3(o, scale3(dirs[i], dot3(sub3(scale3(add3(a, c), 0.5), o), dirs[i])))
-				runs[i] = profileRun(a, c, foot, N, s)
-			}
-			return runs
-		}, n, s)
-	}
+		return runs
+	}, n, s)
 	if err != nil {
 		return fmt.Errorf("bevel: vertex %d: %w", v, err)
 	}
-	h := n / 2
-	p := &vpatch{n: n, ids: map[[3]int]int32{}, order: order, cross: cross, faces: vmeshFaces(k, n)}
-	key := func(i, j, q int) [3]int { return vmeshKey(k, h, n, i, j, q) }
-	for i := range k {
-		p.ids[key(i, 0, 0)] = ids[i]
-		p.source = append(p.source, b.face[order[i]])
+	p := &vpatch{n: n, ids: map[[3]int]int32{}, order: order, cross: make([][2]int32, k), faces: vmeshFaces(k, n)}
+	ids := make([]int32, k)
+	for i, c := range order {
+		ids[i] = corner(c)
+		p.source = append(p.source, b.face[c])
 	}
-	for i := range k {
-		for j := 0; j <= h; j++ {
-			for q := 0; q <= h; q++ {
-				kk := key(i, j, q)
-				if _, ok := p.ids[kk]; !ok {
-					p.ids[kk] = b.add(g[kk[0]][kk[1]][kk[2]], v)
-				}
-			}
-		}
-	}
-	// Run i, from corner i to corner i+1, is sector i's first row and the next sector's first column backwards.
-	for i := range k {
-		run := make([]int32, n+1)
-		for t := 0; t <= n; t++ {
-			if t <= h {
-				run[t] = p.ids[key(i, t, 0)]
-			} else {
-				run[t] = p.ids[key((i+1)%k, 0, n-t)]
-			}
-		}
-		if run[0] > run[n] {
-			run = slices.Clone(run)
-			slices.Reverse(run)
-		}
-		b.profiles[[2]int32{run[0], run[n]}] = run
-	}
-	b.vmesh[v] = p
+	b.placePatch(v, p, g, ids)
 	return nil
 }
 
-// emitPatch adds the faces of vertex v's patch: each sector's quads take the attributes of the face its corner lies in, as do the strips between the sectors of an odd number of segments, and the face in their middle those of the vertex's first face (firstFace), each corner taking its values at its own point. A corner of Harden Normals takes the normal of the face a patch corner lies in, the mean of the bevel's faces either side of a point inside a profile, and the patch's faces' weighted by angle elsewhere. The patch's lines from its centre to the middles of its profiles are Bevelled.Mid's.
+// emitPatch adds the faces of the patch of a vertex v that a vertex bevel cuts off or whose miters add points: each sector's quads take the attributes of the face its corner lies in, as do the strips between the sectors of an odd number of segments, and the face in their middle those of the vertex's first face (firstFace), each corner taking its values at its own point. A corner of Harden Normals takes the normal of the face a patch corner lies in, the mean of the bevel's faces either side of a point inside a profile, and the patch's faces' weighted by angle elsewhere. The patch's lines from its centre to the middles of its profiles are Bevelled.Mid's.
 func (b *beveller) emitPatch(v int32, emit func([]int32, int32, int, []vec3, []int32)) {
 	p := b.vmesh[v]
 	k, h := len(p.order), p.n/2
