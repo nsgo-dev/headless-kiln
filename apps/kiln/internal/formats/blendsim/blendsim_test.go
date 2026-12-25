@@ -193,6 +193,56 @@ func TestDiskMatchesMemory(t *testing.T) {
 	}
 }
 
+// TestMemoryDamagedFrame counts one point more than a frame held in the file has data for: the other frames read, the damaged one is named, and once it is, the points at it are blended from the frames beside it.
+func TestMemoryDamagedFrame(t *testing.T) {
+	sc, _ := readFixture(t, "cloth_b52")
+	o := object(t, sc, "Sheet")
+	pc := o.Modifiers[0].Value.Get("point_cache")
+	points := func(v blend.Value) []byte {
+		return v.Block().Data[v.File().SDNA.Lookup("PTCacheMem").Field("totpoint").Offset:]
+	}
+	mem := pc.List("mem_cache")
+	order := mem[5].File().Order
+	n := order.Uint32(points(mem[5]))
+	order.PutUint32(points(mem[5]), n+1)
+	c, err := ModifierCache(o, o.Modifiers[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := int(mem[5].Int("frame"))
+	if _, err := c.Locations(float64(at)); err == nil {
+		t.Errorf("the damaged frame %d is read before Damaged reports it", at)
+	}
+	if bad := c.Damaged(); len(bad) != 1 || bad[0].Frame != at || bad[0].Err == nil || len(c.Frames()) != 15 {
+		t.Fatalf("damaged frames %v beside %v", bad, c.Frames())
+	}
+	before, err := c.Frame(at - 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := c.Frame(at + 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.Locations(float64(at))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range got {
+		for k := range 3 {
+			if want := (before.Location[i][k] + after.Location[i][k]) / 2; math.Abs(float64(got[i][k]-want)) > 1e-5 {
+				t.Fatalf("point %d at %v, want halfway between the frames beside it, %v", i, got[i], want)
+			}
+		}
+	}
+	for _, m := range mem {
+		order.PutUint32(points(m), n+1)
+	}
+	if _, err := ModifierCache(o, o.Modifiers[0]); err == nil || errors.Is(err, ErrNotBaked) {
+		t.Errorf("a cache of damaged frames alone gives %v", err)
+	}
+}
+
 func TestParseBPhysErrors(t *testing.T) {
 	head := func(typeFlag uint32, mode byte) []byte {
 		b := []byte("BPHYSICS")
@@ -244,7 +294,7 @@ func TestFluidMatchesBlender(t *testing.T) {
 	for _, name := range []string{"Tank", "Pool"} {
 		o := object(t, sc, name)
 		md := o.Modifiers[0]
-		if got := FluidFrames(md); len(got) != 4 || got[0] != 2 || got[3] != 5 {
+		if got, bad := FluidFrames(md); len(bad) != 0 || len(got) != 4 || got[0] != 2 || got[3] != 5 {
 			t.Fatalf("%s frames %v", name, got)
 		}
 		for f := 0; f <= 6; f++ {
@@ -287,7 +337,7 @@ func TestFluidKinds(t *testing.T) {
 	if out, err := Modifiers["fluid"](water, water.Mesh, md); err != nil || out != water.Mesh {
 		t.Fatalf("flow: %v", err)
 	}
-	if got := FluidFrames(md); got != nil {
+	if got, _ := FluidFrames(md); got != nil {
 		t.Fatalf("flow frames %v", got)
 	}
 	tank := object(t, sc, "Tank")

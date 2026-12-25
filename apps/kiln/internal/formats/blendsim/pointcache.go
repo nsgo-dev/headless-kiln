@@ -86,7 +86,16 @@ type Cache struct {
 	open        func(string) ([]byte, error)
 	mem         map[int]*Frame
 	frames      []int
+	damaged     []BadFrame
 	probed      bool
+	// skip is set once Damaged has returned the damaged frames, which bracket then passes over.
+	skip bool
+}
+
+// BadFrame is a frame a cache holds but that cannot be read, such as one of a file cut short, and why.
+type BadFrame struct {
+	Frame int
+	Err   error
 }
 
 // ErrNotBaked is what Open returns for a cache that holds no frames.
@@ -110,13 +119,17 @@ func Open(pc blend.Value, owner string, kind int, fileName string, open func(str
 		for _, m := range pc.List("mem_cache") {
 			fr, err := memFrame(m)
 			if err != nil {
-				return nil, err
+				c.damaged = append(c.damaged, BadFrame{int(m.Int("frame")), err})
+				continue
 			}
 			c.mem[fr.Frame] = fr
 			c.frames = append(c.frames, fr.Frame)
 		}
 		slices.Sort(c.frames)
 		c.probed = true
+		if len(c.frames) == 0 && len(c.damaged) > 0 {
+			return nil, c.damaged[0].Err
+		}
 		if len(c.frames) == 0 {
 			return nil, ErrNotBaked
 		}
@@ -167,17 +180,26 @@ func (c *Cache) Frame(n int) (*Frame, error) {
 	return fr, nil
 }
 
-// Frames returns the frames the cache holds in order, reading each file of a disk cache once to find them.
+// Frames returns the frames the cache holds in order, without those Damaged returns, reading each file of a disk cache once to find them.
 func (c *Cache) Frames() []int {
 	if !c.probed {
 		c.probed = true
 		for f := c.Start; f <= c.End; f++ {
 			if _, err := c.Frame(f); err == nil {
 				c.frames = append(c.frames, f)
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				c.damaged = append(c.damaged, BadFrame{f, err})
 			}
 		}
 	}
 	return c.frames
+}
+
+// Damaged returns the frames the cache holds that cannot be read, which Frames leaves out; a frame that was never baked is in neither. The caller reports them, so Locations and what else reads between frames then blends across them, as across frames never baked, where it otherwise fails at one.
+func (c *Cache) Damaged() []BadFrame {
+	c.Frames()
+	c.skip = true
+	return c.damaged
 }
 
 // Locations returns the points' world positions at frame, as Blender shows them: a cached frame's own, the first one's before the cache starts and the last one's after it ends, and between two cached frames their positions blended linearly.
@@ -207,7 +229,14 @@ func (c *Cache) Locations(frame float64) ([][3]float32, error) {
 
 // bracket returns the cached frames on either side of frame and how far frame is from the first to the second, both the same frame at or past either end of the cache.
 func (c *Cache) bracket(frame float64) (lo, hi *Frame, t float64, err error) {
+	// unread reports whether err says the cache does not hold a frame, or one Damaged returned.
+	unread := func(err error) bool { return c.skip || errors.Is(err, fs.ErrNotExist) }
 	if c.mem != nil {
+		for _, b := range c.damaged {
+			if !c.skip && math.Abs(float64(b.Frame)-frame) < 1 {
+				return nil, nil, 0, b.Err
+			}
+		}
 		fl := c.frames
 		i, _ := slices.BinarySearchFunc(fl, frame, func(f int, x float64) int { return cmp.Compare(float64(f), x) })
 		switch {
@@ -227,7 +256,7 @@ func (c *Cache) bracket(frame float64) (lo, hi *Frame, t float64, err error) {
 		if lo, err = c.Frame(g); err == nil {
 			break
 		}
-		if !errors.Is(err, fs.ErrNotExist) {
+		if !unread(err) {
 			return nil, nil, 0, err
 		}
 	}
@@ -235,7 +264,7 @@ func (c *Cache) bracket(frame float64) (lo, hi *Frame, t float64, err error) {
 		if hi, err = c.Frame(g); err == nil {
 			break
 		}
-		if !errors.Is(err, fs.ErrNotExist) {
+		if !unread(err) {
 			return nil, nil, 0, err
 		}
 		hi = nil

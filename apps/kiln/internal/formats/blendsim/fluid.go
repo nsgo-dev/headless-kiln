@@ -38,19 +38,40 @@ func fluidDomainSettings(md blend.Modifier) blend.Value {
 	return md.Value.Get("domain")
 }
 
-// FluidFrames returns the frames whose liquid mesh the cache of Fluid modifier md holds, in order, reading each file of the cache's range once; nil for a modifier that is not a liquid domain with a mesh cache.
-func FluidFrames(md blend.Modifier) []int {
+// FluidFrames returns the frames whose liquid mesh the cache of Fluid modifier md holds, in order, and those it holds but that cannot be read, reading each file of the cache's range once; nil for a modifier that is not a liquid domain with a mesh cache.
+func FluidFrames(md blend.Modifier) ([]int, []BadFrame) {
 	ds := fluidDomainSettings(md)
 	if !ds.Valid() || meshCacheProblem(ds) != nil || md.Open == nil {
-		return nil
+		return nil, nil
 	}
 	var out []int
+	var damaged []BadFrame
 	for f := int(ds.Int("cache_frame_start")); f <= int(ds.Int("cache_frame_end")); f++ {
-		if _, err := md.Open(fluidMeshFile(ds, f)); err == nil {
+		if _, err := liquidMesh(ds, md.Open, f); err == nil {
 			out = append(out, f)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			damaged = append(damaged, BadFrame{f, err})
 		}
 	}
-	return out
+	return out, damaged
+}
+
+// liquidMesh reads the liquid mesh the domain settings ds cache for frame, an error wrapping fs.ErrNotExist when the cache does not hold it.
+func liquidMesh(ds blend.Value, open func(string) ([]byte, error), frame int) (*blend.Mesh, error) {
+	file := fluidMeshFile(ds, frame)
+	data, err := open(file)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	parse := parseBOBJ
+	if ds.Int("cache_mesh_format") == meshOBJ {
+		parse = parseLiquidOBJ
+	}
+	m, err := parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	return m, nil
 }
 
 // meshCacheProblem says why the domain settings ds have no liquid mesh cache kiln reads, nil when they have one.
@@ -105,21 +126,12 @@ func fluid(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, erro
 	if f < int(ds.Int("cache_frame_start")) || f > int(ds.Int("cache_frame_end")) {
 		return m, nil
 	}
-	data, err := md.Open(fluidMeshFile(ds, f))
+	liquid, err := liquidMesh(ds, md.Open, f)
 	if errors.Is(err, fs.ErrNotExist) {
 		return m, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", fluidMeshFile(ds, f), err)
-	}
-	var liquid *blend.Mesh
-	if ds.Int("cache_mesh_format") == meshOBJ {
-		liquid, err = parseLiquidOBJ(data)
-	} else {
-		liquid, err = parseBOBJ(data)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", fluidMeshFile(ds, f), err)
+		return nil, err
 	}
 	placeLiquid(liquid, o, m)
 	liquid.Name, liquid.Materials = m.Name, m.Materials

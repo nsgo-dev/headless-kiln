@@ -6,6 +6,8 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendconstraint"
@@ -44,6 +46,7 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 			continue
 		}
 		fs := c.Frames()
+		bi.reportDamaged(o.Name, fmt.Sprintf("the %s modifier %q", md.Kind, md.Name), c.Damaged())
 		if len(fs) < 2 {
 			continue
 		}
@@ -140,6 +143,31 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 	}
 	bi.sims = append(bi.sims, simAnim{o: o, morph: morph, frames: frames, first: first})
 	return morph
+}
+
+// reportDamaged reports the frames of what's cache on target that cannot be read, in runs such as 3, 10-16, with why the first cannot.
+func (bi *blendImport) reportDamaged(target, what string, damaged []blendsim.BadFrame) {
+	if len(damaged) == 0 {
+		return
+	}
+	var runs []string
+	for i := 0; i < len(damaged); {
+		j := i
+		for j+1 < len(damaged) && damaged[j+1].Frame == damaged[j].Frame+1 {
+			j++
+		}
+		run := strconv.Itoa(damaged[i].Frame)
+		if j > i {
+			run += "-" + strconv.Itoa(damaged[j].Frame)
+		}
+		runs = append(runs, run)
+		i = j + 1
+	}
+	const most = 20
+	if n := len(runs) - most; n > 0 {
+		runs = append(runs[:most], fmt.Sprintf("and %d more runs", n))
+	}
+	bi.bd.drop("simulation", target, fmt.Sprintf("the cache of %s holds %d frames that cannot be read, which are left out: %s (%v)", what, len(damaged), strings.Join(runs, ", "), damaged[0].Err))
 }
 
 // drawnCorners picks the corner data of a mesh that meshDraw writes besides positions and normals: the colour attribute col names, the render one when col is empty, when colored is set.
@@ -368,7 +396,8 @@ func (bi *blendImport) fluidNodes(o *blend.Object, n *ixNode) bool {
 		return false
 	}
 	md.Scene = bi.at
-	frames := blendsim.FluidFrames(md)
+	frames, damaged := blendsim.FluidFrames(md)
+	bi.reportDamaged(o.Name, fmt.Sprintf("the fluid modifier %q", md.Name), damaged)
 	if len(frames) < 2 {
 		return false
 	}
