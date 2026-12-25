@@ -39,7 +39,7 @@ func (bi *blendImport) shader(m *blend.Material) *blendshader.Shader {
 	}
 	opts := bi.shaderOptions(m)
 	opts.Warn = func(kind, detail string) {
-		if kind != blendshader.KindClamp && kind != blendshader.KindOverlap {
+		if kind != blendshader.KindClamp && kind != blendshader.KindOverlap && kind != blendshader.KindResolution {
 			detail += keepBlendGLTF
 		}
 		bi.bd.drop(kind, m.Name, detail)
@@ -184,6 +184,10 @@ func (bi *blendImport) bakedMaterial(m *blend.Material, r *blendshader.Result, n
 	c := r.BaseColor
 	out.BaseColor = math3d.Vec4{X: c[0], Y: c[1], Z: c[2], W: c[3]}
 	out.Metallic, out.Roughness = r.Metallic, r.Roughness
+	if uv := r.UV; uv != nil {
+		out.UVTransform = render3d.UVTransform{Scale: uv.Scale, Offset: uv.Offset}
+		out.UVRotation = uv.Rotation
+	}
 	out.Emissive = math3d.Vec3{X: r.Emission[0], Y: r.Emission[1], Z: r.Emission[2]}
 	out.BaseColorTexture = bi.mapTexture(r.BaseColorMap, name, "base color")
 	out.MetallicRoughnessTexture = bi.mapTexture(r.MetallicRoughnessMap, name, "metallic roughness")

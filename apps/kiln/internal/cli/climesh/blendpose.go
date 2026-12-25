@@ -14,7 +14,7 @@ func DefinePose(fs *flag.FlagSet, v *string) {
 
 // DefineBakeSize defines -bake-size, the size of the maps a .blend material's node tree is baked to.
 func DefineBakeSize(fs *flag.FlagSet, v *int) {
-	fs.IntVar(v, "bake-size", 0, "width and height in `pixels` of the maps a .blend material's node tree is baked to where glTF cannot draw it from the material's own images; 0 takes the material's largest image, or 1024")
+	fs.IntVar(v, "bake-size", 0, "width and height in `pixels` of the maps a .blend material's node tree is baked to where glTF cannot draw it from the material's own images; 0 takes the material's largest image, grown where a Mapping node repeats it, or 1024")
 }
 
 // DefinePointCloud defines -point-cloud, how a .blend file's point clouds are drawn.

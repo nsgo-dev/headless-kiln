@@ -399,6 +399,12 @@ func (c *compiler) picture(img *blend.Image) *texture {
 			return t
 		}
 	}
+	for _, t := range c.loaded {
+		if t.img.Key() == key {
+			c.p.images = append(c.p.images, t)
+			return t
+		}
+	}
 	var pix image.Image
 	switch {
 	case img.Generated != nil:
