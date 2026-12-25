@@ -68,3 +68,39 @@ func TestBakeReports(t *testing.T) {
 		t.Errorf("leaf: IOR %v, want 1.4", r.IOR)
 	}
 }
+
+// TestBakeReportsNoTexels moves the UVs of an object whose material is baked off the UV square, and onto one point of it: no texel of its maps shows a face, so its factors stand for them, which is reported once with the object.
+func TestBakeReportsNoTexels(t *testing.T) {
+	data, err := os.ReadFile("testdata/reports_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, move := range map[string]func(uv [2]float32) [2]float32{
+		"outside":  func(uv [2]float32) [2]float32 { return [2]float32{uv[0] + 2, uv[1]} },
+		"one spot": func([2]float32) [2]float32 { return [2]float32{0.3, 0.3} },
+	} {
+		sc, err := blend.Read(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(sc.Objects, func(o *blend.Object) bool { return o.Name == "grime_apart" })
+		if i < 0 {
+			t.Fatal("no object grime_apart")
+		}
+		o := sc.Objects[i]
+		for _, l := range o.Mesh.UVs {
+			for k, uv := range l.Data {
+				l.Data[k] = move(uv)
+			}
+		}
+		var reports []string
+		sh := Compile(o.Materials[0], Options{Image: decodePacked, Warn: func(kind, detail string) { reports = append(reports, kind+": "+detail) }})
+		r := sh.Bake(&Surface{Name: o.Name, Mesh: o.Mesh, Normals: o.Mesh.CornerNormals(sc.Version), World: o.World, Slots: 1, Tangents: testTangents, Object: o, Rays: testRays})
+		if len(reports) != 1 || !strings.HasPrefix(reports[0], "shader_node: no face of grime_apart covers a texel") {
+			t.Errorf("%s: reported %q, want that no face covers a texel", name, reports)
+		}
+		if r.BaseColorMap != nil {
+			t.Errorf("%s: a base colour map without a texel of the surface", name)
+		}
+	}
+}

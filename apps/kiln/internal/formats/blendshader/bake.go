@@ -773,8 +773,10 @@ func (s *Shader) bakeTile(surf *Surface, w, h int, varying [numChannels]bool, pa
 			}
 		}
 	})
-	if sf != nil && p.needs.mesh {
+	if sf != nil {
 		b.name = surf.Name
+	}
+	if sf != nil && p.needs.mesh {
 		b.clash = func(r *Result) float64 { return s.overlap(r, b, sf, tile) }
 	}
 	return b
@@ -1018,6 +1020,7 @@ func (s *Shader) reportMissing(sf *surface) {
 func (s *Shader) collect(r *Result, b *baked, varying [numChannels]bool, pass [numChannels]*Map) {
 	idx := dilation(b.covered, b.w, b.h)
 	if idx == nil {
+		s.warn("shader_node", "no face of %s covers a texel of the UV square in its render UV map, over which the material's maps are baked at %dx%d; its factors are used", b.name, b.w, b.h)
 		return
 	}
 	for ch := range numChannels {
