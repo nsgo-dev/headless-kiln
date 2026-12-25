@@ -31,7 +31,7 @@ batches:
     approval: approved-by-ana
     assets:
       - {id: hero, kind: model, target: art/hero.png, priority: high}
-      - {id: wood, kind: texture, target: tex/wood.png, priority: normal, status: imported, generator: "kiln gen tex wood -preset 'oak' -width 16 -height 16"}
+      - {id: wood, kind: texture, target: tex/wood.png, priority: normal, status: imported, generator: "kiln gen tex wood -finish 'oak' -width 16 -height 16"}
       - {id: wood2, kind: texture, target: tex/wood.png, priority: low, generator: kiln nosuchcommand}
       - {id: bark, kind: texture, target: tex/bark.png, priority: low, generator: kiln gen tex wood -bogus 1}
       - {id: stone, kind: texture, target: tex/stone.png, priority: low, generator: kiln gen tex wood -o tex/other.png}

@@ -49,7 +49,7 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediaexr.DefaultTexBambooWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexBambooDim, mediaexr.MaxTexBambooDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexBambooHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexBambooDim, mediaexr.MaxTexBambooDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexBambooDim, mediaexr.MaxTexBambooDim)
-	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexBambooPreset), "bamboo surface `preset` ("+strings.Join(mediaexr.ListTexBambooPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediaexr.DefaultTexBambooPreset), "bamboo surface `style` ("+strings.Join(mediaexr.ListTexBambooPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexBambooMode), "primary output channel `mode` ("+strings.Join(mediaexr.ListTexBambooModes(), ", ")+")")
 	fs.IntVar(&poles, "poles", mediaexr.DefaultTexBambooPoles, fmt.Sprintf("vertical bamboo poles or weave repeats across X (%d..%d)", mediaexr.MinTexBambooPoles, mediaexr.MaxTexBambooPoles))
 	fs.Float64Var(&nodeFreq, "node-freq", mediaexr.DefaultTexBambooNodeFreq, fmt.Sprintf("horizontal bamboo node ring `frequency` per tile (%g..%g)", mediaexr.MinTexBambooNodeFreq, mediaexr.MaxTexBambooNodeFreq))
@@ -72,7 +72,7 @@ func tbmbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediaexr.ParseTexBambooPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediaexr.ParseTexBambooMode(modeStr)
 		if err != nil {

@@ -143,12 +143,12 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
-	fs.StringVar(&presetStr, "preset", txswDefaultPreset, "stone wall material `preset` ("+strings.Join(txswValidPresets, ", ")+")")
+	fs.StringVar(&presetStr, "style", txswDefaultPreset, "stone wall material `style` ("+strings.Join(txswValidPresets, ", ")+")")
 	size := clikit.SizeVar(fs, txswDefaultSize, txswMinSize, txswMaxSize)
 	fs.IntVar(&rows, "rows", txswDefaultRows, fmt.Sprintf("masonry `courses` per tile (%d..%d)", txswMinRows, txswMaxRows))
 	fs.Float64Var(&mortar, "mortar", txswDefaultMortar, fmt.Sprintf("mortar joint `width` fraction (%g..%g)", txswMinMortar, txswMaxMortar))
-	fs.Float64Var(&moss, "moss", txswDefaultMoss, "crevice `moss` growth factor (0..1; uses preset default when omitted)")
-	fs.Float64Var(&weathering, "weathering", txswDefaultWeathering, "surface chipping and erosion `weathering` factor (0..1; uses preset default when omitted)")
+	fs.Float64Var(&moss, "moss", txswDefaultMoss, "crevice `moss` growth factor (0..1; uses style default when omitted)")
+	fs.Float64Var(&weathering, "weathering", txswDefaultWeathering, "surface chipping and erosion `weathering` factor (0..1; uses style default when omitted)")
 	fs.Int64Var(&seed, "seed", txswDefaultSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -163,7 +163,7 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		spec, err := txswResolvePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if err := size.Check(); err != nil {
 			return err
@@ -382,7 +382,7 @@ func txswResolvePreset(raw string) (txswPresetSpec, error) {
 			ruinCracksLichen: true,
 		}, nil
 	default:
-		return txswPresetSpec{}, fmt.Errorf("unknown preset %q (want one of: %s)", raw, strings.Join(txswValidPresets, ", "))
+		return txswPresetSpec{}, fmt.Errorf("unknown style %q (want one of: %s)", raw, strings.Join(txswValidPresets, ", "))
 	}
 }
 

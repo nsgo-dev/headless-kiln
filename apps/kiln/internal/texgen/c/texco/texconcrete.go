@@ -40,7 +40,7 @@ func tcncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediaexr.DefaultTexConcreteHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexConcreteDim, mediaexr.MaxTexConcreteDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexConcreteDim, mediaexr.MaxTexConcreteDim)
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexConcreteMode), "concrete surface `mode` ("+strings.Join(mediaexr.ListTexConcreteModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexConcretePreset), "material color `preset` ("+strings.Join(mediaexr.ListTexConcretePresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediaexr.DefaultTexConcretePreset), "material color `finish` ("+strings.Join(mediaexr.ListTexConcretePresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediaexr.DefaultTexConcreteScale, fmt.Sprintf("periodic panel/cell `frequency` (%d..%d)", mediaexr.MinTexConcreteScale, mediaexr.MaxTexConcreteScale))
 	fs.Float64Var(&cracks, "cracks", mediaexr.DefaultTexConcreteCracks, fmt.Sprintf("surface hairline crack and spalling `intensity` (%g..%g)", mediaexr.MinTexConcreteCracks, mediaexr.MaxTexConcreteCracks))
 	fs.Float64Var(&grime, "grime", mediaexr.DefaultTexConcreteGrime, fmt.Sprintf("water-stain, efflorescence, and surface mottling `dirt` (%g..%g)", mediaexr.MinTexConcreteGrime, mediaexr.MaxTexConcreteGrime))
@@ -66,7 +66,7 @@ func tcncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediaexr.ParseTexConcretePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tcncCheckIntRange("width", width, mediaexr.MinTexConcreteDim, mediaexr.MaxTexConcreteDim); err != nil {
 			return err

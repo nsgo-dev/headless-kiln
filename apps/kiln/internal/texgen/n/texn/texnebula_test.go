@@ -19,7 +19,7 @@ func TestTexNebulaCLIOperations(t *testing.T) {
 		"gen", "tex", "nebula",
 		"-width", "128",
 		"-height", "64",
-		"-preset", "carina",
+		"-finish", "carina",
 		"-star-density", "1.5",
 		"-nebula-strength", "1.2",
 		"-equirect=true",
@@ -53,7 +53,7 @@ func TestTexNebulaCLIOperations(t *testing.T) {
 		"gen", "tex", "nebula",
 		"-width", "64",
 		"-height", "64",
-		"-preset", "inferno",
+		"-finish", "inferno",
 		"-star-density", "0",
 		"-equirect=false",
 		"-o", tilePath,
@@ -77,7 +77,7 @@ func TestTexNebulaCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "nebula", "-width", "5000", "-o", outPath},
 		{"gen", "tex", "nebula", "-height", "8", "-o", outPath},
 		{"gen", "tex", "nebula", "-height", "4097", "-o", outPath},
-		{"gen", "tex", "nebula", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "nebula", "-finish", "unknown", "-o", outPath},
 		{"gen", "tex", "nebula", "-star-density", "-0.5", "-o", outPath},
 		{"gen", "tex", "nebula", "-star-density", "6", "-o", outPath},
 		{"gen", "tex", "nebula", "-nebula-strength", "-1", "-o", outPath},
@@ -93,7 +93,7 @@ func TestTexNebulaCLIUsageErrors(t *testing.T) {
 
 	// Verify -json returns a failure JSON envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "nebula", "-preset", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "nebula", "-finish", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage with -json, got %d", code)
 	}
 	var failDoc clikit.Result

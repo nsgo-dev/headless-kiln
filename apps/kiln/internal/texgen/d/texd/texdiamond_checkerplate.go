@@ -26,7 +26,7 @@ const (
 
 var tchkpxStyles = []string{"steel", "aluminum", "rusted"}
 
-// txdmCheckerplatePresets maps the -preset values of gen tex diamond that draw what kiln gen tex checkerplate drew, before it was merged into diamond, to that command's -style values.
+// txdmCheckerplatePresets maps the -style values of gen tex diamond that draw what kiln gen tex checkerplate drew, before it was merged into diamond, to that command's -style values.
 var txdmCheckerplatePresets = map[string]string{"gunmetal-deck": "steel", "mirror-fivebar": "aluminum", "rusted-catwalk": "rusted"}
 
 type tchkpxResult struct {
@@ -95,10 +95,10 @@ type tchkpxLugSample struct {
 	anisoY    float64
 }
 
-// tchkpxRun draws the checker plates of the -preset values in txdmCheckerplatePresets, the generator kiln gen tex checkerplate ran before it was merged into diamond: -cells and -wear take its defaults when unset, and -tint takes #RRGGBB or #RGB.
+// tchkpxRun draws the checker plates of the -style values in txdmCheckerplatePresets, the generator kiln gen tex checkerplate ran before it was merged into diamond: -cells and -wear take its defaults when unset, and -tint takes #RRGGBB or #RGB.
 func tchkpxRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
 	if set["relief"] {
-		return clikit.Usagef("-relief does not apply to -preset %s", v.preset)
+		return clikit.Usagef("-relief does not apply to -style %s", v.preset)
 	}
 	outDir, size, repeat, tint, wear, seed, asJSON := v.out, v.size, v.cells, v.tint, v.wear, v.seed, v.asJSON
 	if !set["cells"] {
@@ -112,7 +112,7 @@ func tchkpxRun(a *clikit.IO, set map[string]bool, v txdmMergedArgs) error {
 		return clikit.Usagef("-size must be between %d and %d, got %s", tchkpxMinSize, tchkpxMaxSize, size)
 	}
 	if repeat < tchkpxMinRepeat || repeat > tchkpxMaxRepeat {
-		return clikit.Usagef("-cells must be between %d and %d with -preset %s, got %d", tchkpxMinRepeat, tchkpxMaxRepeat, v.preset, repeat)
+		return clikit.Usagef("-cells must be between %d and %d with -style %s, got %d", tchkpxMinRepeat, tchkpxMaxRepeat, v.preset, repeat)
 	}
 	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
 		return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)

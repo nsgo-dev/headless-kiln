@@ -134,10 +134,10 @@ func txlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, height, ao) (required)")
-	fs.StringVar(&preset, "preset", txlfDefaultPreset, "foliage surface `preset` ("+strings.Join(txlfPresetList, ", ")+")")
+	fs.StringVar(&preset, "style", txlfDefaultPreset, "foliage surface `style` ("+strings.Join(txlfPresetList, ", ")+")")
 	size := clikit.SizeVar(fs, txlfDefaultSize, txlfMinSize, txlfMaxSize)
 	fs.IntVar(&density, "density", txlfDefaultDensity, fmt.Sprintf("leaf scatter `density` per tile (%d..%d)", txlfMinDensity, txlfMaxDensity))
-	fs.Float64Var(&wet, "wet", txlfDefaultWet, "surface `wetness` and roughness reduction (0..1; uses preset default when omitted)")
+	fs.Float64Var(&wet, "wet", txlfDefaultWet, "surface `wetness` and roughness reduction (0..1; uses style default when omitted)")
 	fs.Float64Var(&veins, "veins", txlfDefaultVeins, "leaf midrib and lateral `veins` normal relief strength (0..1)")
 	fs.Int64Var(&seed, "seed", txlfDefaultSeed, "deterministic integer `seed` for leaf placement and color variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -153,7 +153,7 @@ func txlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		spec, err := txlfLookupPreset(preset)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if err := size.Check(); err != nil {
 			return err
@@ -432,7 +432,7 @@ func txlfLookupPreset(name string) (txlfPresetSpec, error) {
 			secondaryProb:   0.0,
 		}, nil
 	default:
-		return txlfPresetSpec{}, fmt.Errorf("unknown preset %q (want one of: %s)", name, strings.Join(txlfPresetList, ", "))
+		return txlfPresetSpec{}, fmt.Errorf("unknown style %q (want one of: %s)", name, strings.Join(txlfPresetList, ", "))
 	}
 }
 

@@ -49,7 +49,7 @@ func tthcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexThatchWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexThatchDim, mediatexthatch.MaxTexThatchDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexThatchHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexThatchDim, mediatexthatch.MaxTexThatchDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexThatchDim, mediatexthatch.MaxTexThatchDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexThatchPreset), "thatch material `preset` ("+strings.Join(mediatexthatch.ListTexThatchPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexthatch.DefaultTexThatchPreset), "thatch material `style` ("+strings.Join(mediatexthatch.ListTexThatchPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexThatchMode), "primary output PBR channel `mode` ("+strings.Join(mediatexthatch.ListTexThatchModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexthatch.DefaultTexThatchScale, fmt.Sprintf("tiling pattern `scale` multiplier (%g..%g)", mediatexthatch.MinTexThatchScale, mediatexthatch.MaxTexThatchScale))
 	fs.IntVar(&tiers, "tiers", mediatexthatch.DefaultTexThatchTiers, fmt.Sprintf("horizontal bundle courses or twine `tiers` across Y (%d..%d)", mediatexthatch.MinTexThatchTiers, mediatexthatch.MaxTexThatchTiers))
@@ -72,7 +72,7 @@ func tthcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexthatch.ParseTexThatchPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexthatch.ParseTexThatchMode(modeStr)
 		if err != nil {

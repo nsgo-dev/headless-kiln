@@ -12,11 +12,11 @@ import (
 	"strings"
 )
 
-// txwgPattern is the -pattern value of gen tex wood that draws the continuous timber kiln gen tex woodgrain drew, before it was merged into wood; -preset picks its species.
+// txwgPattern is the -pattern value of gen tex wood that draws the continuous timber kiln gen tex woodgrain drew, before it was merged into wood; -finish picks its species.
 const txwgPattern = "timber"
 
 // txwgFlags are the wood flags -pattern timber reads, besides -pattern, -o, -seed and -json.
-var txwgFlags = []string{"size", "preset", "rings", "knots", "varnish"}
+var txwgFlags = []string{"size", "finish", "rings", "knots", "varnish"}
 
 const (
 	txwgDefaultSize    = 512
@@ -271,7 +271,7 @@ type txwgKnot struct {
 	spin     float64
 }
 
-// txwgRun draws woodgrain's continuous timber with woodgrain's generator, writing the albedo, normal, roughness, height and ao maps it wrote; -size is N or WxH, -preset takes its species, -knots a whole count, -rings, -knots and -varnish take the species' defaults when unset, and -size, -preset and -seed take its defaults and ranges, so every output woodgrain wrote is written byte for byte.
+// txwgRun draws woodgrain's continuous timber with woodgrain's generator, writing the albedo, normal, roughness, height and ao maps it wrote; -size is N or WxH, -finish takes its species, -knots a whole count, -rings, -knots and -varnish take the species' defaults when unset, and -size, -finish and -seed take its defaults and ranges, so every output woodgrain wrote is written byte for byte.
 func txwgRun(a *clikit.IO, set map[string]bool, v twodArgs) error {
 	if err := twodReject(set, txwgPattern, txwgFlags); err != nil {
 		return err
@@ -282,13 +282,13 @@ func txwgRun(a *clikit.IO, set map[string]bool, v twodArgs) error {
 	}
 
 	presetStr := txwgDefaultPreset
-	if set["preset"] {
+	if set["finish"] {
 		presetStr = v.preset
 	}
 	presetKey := strings.ToLower(strings.TrimSpace(presetStr))
 	spec, ok := txwgPresets[presetKey]
 	if !ok {
-		return clikit.Usagef("-preset: unknown species %q with -pattern %s (want one of %s)", presetStr, txwgPattern, strings.Join(txwgPresetOrder, ", "))
+		return clikit.Usagef("-finish: unknown species %q with -pattern %s (want one of %s)", presetStr, txwgPattern, strings.Join(txwgPresetOrder, ", "))
 	}
 
 	w, h, err := twodSize(set, v, txwgDefaultSize, txwgDefaultSize, txwgMinSize, txwgMaxSize)

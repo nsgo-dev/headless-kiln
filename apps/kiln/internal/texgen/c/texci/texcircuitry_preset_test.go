@@ -19,7 +19,7 @@ func TestTexCircuitryPresetBoard(t *testing.T) {
 		"gen", "tex", "circuitry",
 		"-width", "128",
 		"-height", "96",
-		"-preset", "cyber-cyan",
+		"-board", "cyber-cyan",
 		"-grid", "16",
 		"-density", "0.75",
 		"-trace-width", "2.0",
@@ -29,7 +29,7 @@ func TestTexCircuitryPresetBoard(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex circuitry -preset exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex circuitry -board exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var res tcrcyResult
@@ -67,7 +67,7 @@ func TestTexCircuitryPresetBoard(t *testing.T) {
 		"gen", "tex", "circuitry",
 		"-width", "64",
 		"-height", "64",
-		"-preset", "blueprint",
+		"-board", "blueprint",
 		"-grid", "12",
 		"-chips", "2",
 		"-bg-color", "#0A1B2C",
@@ -76,7 +76,7 @@ func TestTexCircuitryPresetBoard(t *testing.T) {
 		"-mode", "height",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex circuitry -preset text mode exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex circuitry -board text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "preset=blueprint") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -92,26 +92,26 @@ func TestTexCircuitryPresetUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"gen", "tex", "circuitry", "-preset", "pcb-green"},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "extra-arg", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-width", "8", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-width", "5000", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-height", "4", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-grid", "4", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-grid", "200", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-density", "0.05", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-density", "1.5", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-trace-width", "0.2", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-trace-width", "32", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-chips", "-1", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-chips", "40", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-glow", "-0.5", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-glow", "20", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-mode", "emissive", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-mode", "metallic", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-style", "gold", "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "pcb-green", "-out-height", filepath.Join(dir, "h.png"), "-o", outPath},
-		{"gen", "tex", "circuitry", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green"},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "extra-arg", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-width", "8", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-height", "4", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-grid", "4", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-grid", "200", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-density", "0.05", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-density", "1.5", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-trace-width", "0.2", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-trace-width", "32", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-chips", "-1", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-chips", "40", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-glow", "-0.5", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-glow", "20", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-mode", "emissive", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-mode", "metallic", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-style", "gold", "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "pcb-green", "-out-height", filepath.Join(dir, "h.png"), "-o", outPath},
+		{"gen", "tex", "circuitry", "-board", "unknown", "-o", outPath},
 		{"gen", "tex", "circuitry", "-trace-width", "3", "-o", outPath},
 		{"gen", "tex", "circuitry", "-glow", "2", "-o", outPath},
 	}
@@ -125,7 +125,7 @@ func TestTexCircuitryPresetUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "circuitry", "-preset", "pcb-green", "-trace-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "circuitry", "-board", "pcb-green", "-trace-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result

@@ -28,7 +28,7 @@ func TestTexStuccoCLIJSONAndMultiMap(t *testing.T) {
 		"-out-ao", outAO,
 		"-width", "64",
 		"-height", "64",
-		"-preset", "tuscan",
+		"-style", "tuscan",
 		"-mode", "albedo",
 		"-scale", "4",
 		"-trowel", "0.7",
@@ -107,7 +107,7 @@ func TestTexStuccoCLIModesAndTextOutput(t *testing.T) {
 		"-o", out,
 		"-width", "32",
 		"-height", "32",
-		"-preset", "venetian",
+		"-style", "venetian",
 		"-mode", "normal",
 		"-cracks", "0",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -131,7 +131,7 @@ func TestTexStuccoCLIValidationErrors(t *testing.T) {
 	}{
 		{"missing-o", []string{"gen", "tex", "stucco", "-json"}, ExitUsage},
 		{"positional-arg", []string{"gen", "tex", "stucco", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"gen", "tex", "stucco", "-o", out, "-preset", "concrete", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "stucco", "-o", out, "-style", "concrete", "-json"}, ExitUsage},
 		{"bad-mode", []string{"gen", "tex", "stucco", "-o", out, "-mode", "metallic", "-json"}, ExitUsage},
 		{"zero-width", []string{"gen", "tex", "stucco", "-o", out, "-width", "0", "-json"}, ExitUsage},
 		{"bad-scale", []string{"gen", "tex", "stucco", "-o", out, "-scale", "0.1", "-json"}, ExitUsage},

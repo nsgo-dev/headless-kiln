@@ -24,7 +24,7 @@ func TestTexStuccoWallAllStylesAndMaps(t *testing.T) {
 			code := Run([]string{
 				"gen", "tex", "stucco",
 				"-o", outDir,
-				"-preset", tstcWallPresetOf[style],
+				"-style", tstcWallPresetOf[style],
 				"-size", "64",
 				"-repeat", "3",
 				"-weathering", "0.4",
@@ -238,7 +238,7 @@ func TestTexStuccoWallWearTintRepeatAndTextOutput(t *testing.T) {
 	code := Run([]string{
 		"gen", "tex", "stucco",
 		"-o", outDir,
-		"-preset", "sunbaked-adobe",
+		"-style", "sunbaked-adobe",
 		"-size", "48",
 		"-repeat", "4",
 		"-tint", "#C86A42",
@@ -256,7 +256,7 @@ func TestTexStuccoWallWearTintRepeatAndTextOutput(t *testing.T) {
 func TestTexStuccoWallNonSquare(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "wall")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-size", "64x32"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-size", "64x32"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
 		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
 	}
 	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
@@ -271,21 +271,21 @@ func TestTexStuccoWallCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "err_out")
 
 	cases := [][]string{
-		{"gen", "tex", "stucco", "-preset", "lime-stucco"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "extra-arg", "-o", outDir},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-preset", "unknown"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-size", "8"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-size", "8192"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-repeat", "0"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-repeat", "64"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-weathering", "-0.1"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-weathering", "1.5"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-tint", "not-a-color"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-tint", "#12345"},
-		{"gen", "tex", "stucco", "-preset", "lime-stucco", "-o", outDir, "-mode", "normal"},
-		{"gen", "tex", "stucco", "-preset", "peeling", "-o", outDir, "-out-normal", filepath.Join(outDir, "n.png")},
+		{"gen", "tex", "stucco", "-style", "lime-stucco"},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "extra-arg", "-o", outDir},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-style", "unknown"},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-size", "8"},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-size", "8192"},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-repeat", "0"},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-repeat", "64"},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-weathering", "-0.1"},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-weathering", "1.5"},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-tint", "#12345"},
+		{"gen", "tex", "stucco", "-style", "lime-stucco", "-o", outDir, "-mode", "normal"},
+		{"gen", "tex", "stucco", "-style", "peeling", "-o", outDir, "-out-normal", filepath.Join(outDir, "n.png")},
 		{"gen", "tex", "stucco", "-o", filepath.Join(outDir, "a.png"), "-repeat", "2"},
-		{"gen", "tex", "stucco", "-preset", "tuscan", "-o", filepath.Join(outDir, "a.png"), "-tint", "#ffffff"},
+		{"gen", "tex", "stucco", "-style", "tuscan", "-o", filepath.Join(outDir, "a.png"), "-tint", "#ffffff"},
 	}
 
 	for _, args := range cases {
@@ -349,5 +349,5 @@ func tstcwMeanRGB(img *image.NRGBA) (r, g, b float64) {
 	return r / n, g / n, b / n
 }
 
-// tstcWallPresetOf maps kiln gen tex stuccowall's former -style values to the gen tex stucco -preset values that draw them.
+// tstcWallPresetOf maps kiln gen tex stuccowall's former -style values to the gen tex stucco -style values that draw them.
 var tstcWallPresetOf = map[string]string{"mediterranean": "lime-stucco", "adobe": "sunbaked-adobe", "peeling": "peeling"}

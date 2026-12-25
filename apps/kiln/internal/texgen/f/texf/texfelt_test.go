@@ -22,7 +22,7 @@ func TestTexFeltCLIOperations(t *testing.T) {
 		"gen", "tex", "felt",
 		"-width", "96",
 		"-height", "96",
-		"-preset", "baize",
+		"-style", "baize",
 		"-mode", "albedo",
 		"-scale", "1.5",
 		"-fiber-density", "0.75",
@@ -74,7 +74,7 @@ func TestTexFeltCLIOperations(t *testing.T) {
 		"gen", "tex", "felt",
 		"-width", "64",
 		"-height", "64",
-		"-preset", "acoustic",
+		"-style", "acoustic",
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -98,7 +98,7 @@ func TestTexFeltCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "tex", "felt"},
 		{"gen", "tex", "felt", "extra-arg", "-o", outPath},
-		{"gen", "tex", "felt", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "felt", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "felt", "-mode", "unknown", "-o", outPath},
 		{"gen", "tex", "felt", "-width", "0", "-o", outPath},
 		{"gen", "tex", "felt", "-width", "8192", "-o", outPath},

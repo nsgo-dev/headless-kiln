@@ -40,7 +40,7 @@ func tgemDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGemHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGemDim, mediatexheight2normal.MaxTexGemDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGemDim, mediatexheight2normal.MaxTexGemDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGemMode), "crystal synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexGemModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexGemPreset), "gemstone palette `preset` ("+strings.Join(mediatexheight2normal.ListTexGemPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexheight2normal.DefaultTexGemPreset), "gemstone palette `finish` ("+strings.Join(mediatexheight2normal.ListTexGemPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGemScale, fmt.Sprintf("integer periodic crystal facet `frequency` for seamless tiling (%d..%d)", mediatexheight2normal.MinTexGemScale, mediatexheight2normal.MaxTexGemScale))
 	fs.Float64Var(&sparkle, "sparkle", mediatexheight2normal.DefaultTexGemSparkle, fmt.Sprintf("specular facet highlight glint `intensity` (%g..%g)", mediatexheight2normal.MinTexGemSparkle, mediatexheight2normal.MaxTexGemSparkle))
 	fs.Float64Var(&edgeGlow, "edge-glow", mediatexheight2normal.DefaultTexGemEdgeGlow, fmt.Sprintf("bright crystal ridge and bevel edge `accent` (%g..%g)", mediatexheight2normal.MinTexGemEdgeGlow, mediatexheight2normal.MaxTexGemEdgeGlow))
@@ -66,7 +66,7 @@ func tgemDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexheight2normal.ParseTexGemPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tgemCheckIntRange("width", width, mediatexheight2normal.MinTexGemDim, mediatexheight2normal.MaxTexGemDim); err != nil {
 			return err

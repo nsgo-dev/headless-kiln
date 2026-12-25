@@ -39,15 +39,15 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output MatCap texture PNG `file` (required)")
 	// A MatCap is a sphere seen head-on: its disc fills the frame, so the image must be square.
 	size := clikit.SquareSizeVar(fs, mediatexnormal2height.DefaultTexMatcapSize, mediatexnormal2height.MinTexMatcapSize, mediatexnormal2height.MaxTexMatcapSize)
-	fs.StringVar(&presetStr, "preset", mediatexnormal2height.DefaultTexMatcapPreset, "MatCap shading `preset` ("+strings.Join(mediatexnormal2height.ListTexMatcapPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", mediatexnormal2height.DefaultTexMatcapPreset, "MatCap shading `style` ("+strings.Join(mediatexnormal2height.ListTexMatcapPresets(), ", ")+")")
 	fs.StringVar(&baseColor, "base-color", "", "optional `#RRGGBB` base color override")
 	fs.StringVar(&rimColor, "rim-color", "", "optional `#RRGGBB` Fresnel rim color override")
-	fs.Float64Var(&rimStrength, "rim-strength", -1, fmt.Sprintf("Fresnel rim light `strength` (%g..%g, -1 uses preset default)", mediatexnormal2height.MinTexMatcapRimStrength, mediatexnormal2height.MaxTexMatcapRimStrength))
-	fs.Float64Var(&roughness, "roughness", -1, fmt.Sprintf("specular surface `roughness` (%g..%g, -1 uses preset default)", mediatexnormal2height.MinTexMatcapRoughness, mediatexnormal2height.MaxTexMatcapRoughness))
-	fs.Float64Var(&metallic, "metallic", -1, fmt.Sprintf("metallic reflection `factor` (%g..%g, -1 uses preset default)", mediatexnormal2height.MinTexMatcapMetallic, mediatexnormal2height.MaxTexMatcapMetallic))
+	fs.Float64Var(&rimStrength, "rim-strength", -1, fmt.Sprintf("Fresnel rim light `strength` (%g..%g, -1 uses style default)", mediatexnormal2height.MinTexMatcapRimStrength, mediatexnormal2height.MaxTexMatcapRimStrength))
+	fs.Float64Var(&roughness, "roughness", -1, fmt.Sprintf("specular surface `roughness` (%g..%g, -1 uses style default)", mediatexnormal2height.MinTexMatcapRoughness, mediatexnormal2height.MaxTexMatcapRoughness))
+	fs.Float64Var(&metallic, "metallic", -1, fmt.Sprintf("metallic reflection `factor` (%g..%g, -1 uses style default)", mediatexnormal2height.MinTexMatcapMetallic, mediatexnormal2height.MaxTexMatcapMetallic))
 	fs.Float64Var(&keyAzimuth, "key-azimuth", mediatexnormal2height.DefaultTexMatcapKeyAzimuth, "key light horizontal `degrees`")
 	fs.Float64Var(&keyElevation, "key-elevation", mediatexnormal2height.DefaultTexMatcapKeyElevation, "key light vertical `degrees`")
-	fs.IntVar(&toonSteps, "toon-steps", 0, fmt.Sprintf("cel-shading quantization `bands` (0 = preset default/smooth, %d..%d = quantized)", mediatexnormal2height.MinTexMatcapToonSteps, mediatexnormal2height.MaxTexMatcapToonSteps))
+	fs.IntVar(&toonSteps, "toon-steps", 0, fmt.Sprintf("cel-shading quantization `bands` (0 = style default/smooth, %d..%d = quantized)", mediatexnormal2height.MinTexMatcapToonSteps, mediatexnormal2height.MaxTexMatcapToonSteps))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -62,7 +62,7 @@ func tmcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexnormal2height.ParseTexMatcapPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if rimStrength != -1 {
 			if err := tmcpCheckFloatRange("rim-strength", rimStrength, mediatexnormal2height.MinTexMatcapRimStrength, mediatexnormal2height.MaxTexMatcapRimStrength); err != nil {

@@ -44,7 +44,7 @@ func tfomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFoamWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFoamHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexFoamDim, mediatexfoam.MaxTexFoamDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexfoam.DefaultTexFoamPreset), "foam material `preset` ("+strings.Join(mediatexfoam.ListTexFoamPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexfoam.DefaultTexFoamPreset), "foam material `style` ("+strings.Join(mediatexfoam.ListTexFoamPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexFoamMode), "primary output PBR channel `mode` ("+strings.Join(mediatexfoam.ListTexFoamModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexfoam.DefaultTexFoamScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", mediatexfoam.MinTexFoamScale, mediatexfoam.MaxTexFoamScale))
 	fs.Float64Var(&cellDensity, "cell-density", mediatexfoam.DefaultTexFoamCellDensity, fmt.Sprintf("bubble, bead, or pore `density` multiplier (%g..%g)", mediatexfoam.MinTexFoamCellDensity, mediatexfoam.MaxTexFoamCellDensity))
@@ -72,7 +72,7 @@ func tfomDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexfoam.ParseTexFoamPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexfoam.ParseTexFoamMode(modeStr)
 		if err != nil {

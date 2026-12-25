@@ -29,7 +29,7 @@ const (
 
 var tstcwStyles = []string{"mediterranean", "adobe", "peeling"}
 
-// tstcWallPresets maps the -preset values of gen tex stucco that draw what kiln gen tex stuccowall drew, before it was merged into stucco, to that command's -style values.
+// tstcWallPresets maps the -style values of gen tex stucco that draw what kiln gen tex stuccowall drew, before it was merged into stucco, to that command's -style values.
 var tstcWallPresets = map[string]string{"lime-stucco": "mediterranean", "sunbaked-adobe": "adobe", "peeling": "peeling"}
 
 // tstcWallNames are the keys of tstcWallPresets in kiln gen tex stuccowall's order of its styles.
@@ -100,7 +100,7 @@ type tstcwStraw struct {
 	depth  float64
 }
 
-// tstcwRun draws the -preset values in tstcWallPresets with the generator kiln gen tex stuccowall ran before it was merged into stucco: -o is the directory of its maps, its -wear is -weathering, and -weathering and -seed take its defaults when unset.
+// tstcwRun draws the -style values in tstcWallPresets with the generator kiln gen tex stuccowall ran before it was merged into stucco: -o is the directory of its maps, its -wear is -weathering, and -weathering and -seed take its defaults when unset.
 func tstcwRun(a *clikit.IO, set map[string]bool, outDir, mergedPreset string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["weathering"] {
 		wear = tstcwDefaultWear
@@ -110,7 +110,7 @@ func tstcwRun(a *clikit.IO, set map[string]bool, outDir, mergedPreset string, si
 	}
 	styleNorm, err := tstcwParseStyle(tstcWallPresets[mergedPreset])
 	if err != nil {
-		return clikit.Usagef("-preset: %v", err)
+		return clikit.Usagef("-style: %v", err)
 	}
 	if size.W < tstcwMinSize || size.W > tstcwMaxSize || size.H < tstcwMinSize || size.H > tstcwMaxSize {
 		return clikit.Usagef("-size must be between %d and %d, got %s", tstcwMinSize, tstcwMaxSize, size)

@@ -22,7 +22,7 @@ func TestTexCorkCLIOperations(t *testing.T) {
 		"gen", "tex", "cork",
 		"-width", "96",
 		"-height", "96",
-		"-preset", "tiled",
+		"-style", "tiled",
 		"-mode", "albedo",
 		"-scale", "1.5",
 		"-grain-size", "0.8",
@@ -73,7 +73,7 @@ func TestTexCorkCLIOperations(t *testing.T) {
 		"gen", "tex", "cork",
 		"-width", "64",
 		"-height", "64",
-		"-preset", "raw",
+		"-style", "raw",
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -97,7 +97,7 @@ func TestTexCorkCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "tex", "cork"},
 		{"gen", "tex", "cork", "extra-arg", "-o", outPath},
-		{"gen", "tex", "cork", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "cork", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "cork", "-mode", "unknown", "-o", outPath},
 		{"gen", "tex", "cork", "-width", "0", "-o", outPath},
 		{"gen", "tex", "cork", "-width", "8192", "-o", outPath},

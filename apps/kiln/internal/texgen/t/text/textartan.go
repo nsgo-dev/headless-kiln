@@ -44,7 +44,7 @@ func ttrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexTartanWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexTartanDim, mediatexthatch.MaxTexTartanDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexTartanHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexTartanDim, mediatexthatch.MaxTexTartanDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexTartanDim, mediatexthatch.MaxTexTartanDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexTartanPreset), "tartan plaid `preset` ("+strings.Join(mediatexthatch.ListTexTartanPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexthatch.DefaultTexTartanPreset), "tartan plaid `style` ("+strings.Join(mediatexthatch.ListTexTartanPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexTartanMode), "primary output PBR channel `mode` ("+strings.Join(mediatexthatch.ListTexTartanModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexthatch.DefaultTexTartanScale, fmt.Sprintf("full sett repeat `count` across the tile (%d..%d)", mediatexthatch.MinTexTartanScale, mediatexthatch.MaxTexTartanScale))
 	fs.IntVar(&threadCount, "thread-count", mediatexthatch.DefaultTexTartanThreadCount, fmt.Sprintf("warp and weft threads per sett `repeat` (%d..%d)", mediatexthatch.MinTexTartanThreadCount, mediatexthatch.MaxTexTartanThreadCount))
@@ -72,7 +72,7 @@ func ttrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexthatch.ParseTexTartanPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexthatch.ParseTexTartanMode(modeStr)
 		if err != nil {

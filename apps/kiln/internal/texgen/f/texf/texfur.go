@@ -40,7 +40,7 @@ func tfurDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexFurHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexFurDim, mediatexheight2normal.MaxTexFurDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexFurDim, mediatexheight2normal.MaxTexFurDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexFurMode), "fur or wool synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexFurModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexFurPreset), "coat color palette `preset` ("+strings.Join(mediatexheight2normal.ListTexFurPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexheight2normal.DefaultTexFurPreset), "coat color palette `finish` ("+strings.Join(mediatexheight2normal.ListTexFurPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexFurScale, fmt.Sprintf("integer periodic clump/pattern `frequency` for seamless tiling (%d..%d)", mediatexheight2normal.MinTexFurScale, mediatexheight2normal.MaxTexFurScale))
 	fs.Float64Var(&density, "density", mediatexheight2normal.DefaultTexFurDensity, fmt.Sprintf("fur strand thickness and layering `density` (%g..%g)", mediatexheight2normal.MinTexFurDensity, mediatexheight2normal.MaxTexFurDensity))
 	fs.Float64Var(&wave, "wave", mediatexheight2normal.DefaultTexFurWave, fmt.Sprintf("natural strand curl and `waviness` (%g..%g)", mediatexheight2normal.MinTexFurWave, mediatexheight2normal.MaxTexFurWave))
@@ -66,7 +66,7 @@ func tfurDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexheight2normal.ParseTexFurPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tfurCheckIntRange("width", width, mediatexheight2normal.MinTexFurDim, mediatexheight2normal.MaxTexFurDim); err != nil {
 			return err

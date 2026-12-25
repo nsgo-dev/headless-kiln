@@ -23,7 +23,7 @@ func TestTexLeafAllPresetsAndPBRMaps(t *testing.T) {
 			code := Run([]string{
 				"gen", "tex", "leaf",
 				"-o", outPrefix,
-				"-preset", preset,
+				"-style", preset,
 				"-size", "64",
 				"-density", "80",
 				"-veins", "0.75",
@@ -104,7 +104,7 @@ func TestTexLeafDeterminismAndSeedVariation(t *testing.T) {
 		code := Run([]string{
 			"gen", "tex", "leaf",
 			"-o", out,
-			"-preset", "autumn",
+			"-style", "autumn",
 			"-size", "64",
 			"-density", "90",
 			"-wet", "0.35",
@@ -276,7 +276,7 @@ func TestTexLeafOutputPathModesAndTextOutput(t *testing.T) {
 	code := Run([]string{
 		"gen", "tex", "leaf",
 		"-o", dir,
-		"-preset", "tropical",
+		"-style", "tropical",
 		"-size", "32",
 		"-density", "40",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -304,7 +304,7 @@ func TestTexLeafCLIValidationErrors(t *testing.T) {
 	}{
 		{"missing-out", []string{"gen", "tex", "leaf", "-json"}, ExitUsage},
 		{"positional-arg", []string{"gen", "tex", "leaf", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"gen", "tex", "leaf", "-o", out, "-preset", "cactus", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "leaf", "-o", out, "-style", "cactus", "-json"}, ExitUsage},
 		{"size-too-small", []string{"gen", "tex", "leaf", "-o", out, "-size", "8", "-json"}, ExitUsage},
 		{"size-too-large", []string{"gen", "tex", "leaf", "-o", out, "-size", "8192", "-json"}, ExitUsage},
 		{"density-too-small", []string{"gen", "tex", "leaf", "-o", out, "-density", "2", "-json"}, ExitUsage},

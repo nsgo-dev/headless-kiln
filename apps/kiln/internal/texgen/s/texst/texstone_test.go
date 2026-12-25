@@ -20,7 +20,7 @@ func TestTexStoneCLIOperations(t *testing.T) {
 		"-width", "96",
 		"-height", "64",
 		"-mode", "canyon",
-		"-preset", "red-canyon",
+		"-finish", "red-canyon",
 		"-scale", "8",
 		"-sharpness", "0.75",
 		"-moss", "0.2",
@@ -63,7 +63,7 @@ func TestTexStoneCLIOperations(t *testing.T) {
 		"-width", "64",
 		"-height", "64",
 		"-mode", "basalt",
-		"-preset", "obsidian-basalt",
+		"-finish", "obsidian-basalt",
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -84,12 +84,12 @@ func TestTexStoneCLIOperations(t *testing.T) {
 	mossZeroOut := filepath.Join(dir, "moss_zero.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "tex", "stone", "-width", "64", "-height", "64", "-preset", "mossy-cliff", "-o", mossDefaultOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "stone", "-width", "64", "-height", "64", "-finish", "mossy-cliff", "-o", mossDefaultOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("mossy-cliff default exit %d, stderr=%s", code, stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "tex", "stone", "-width", "64", "-height", "64", "-preset", "mossy-cliff", "-moss", "0", "-o", mossZeroOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "stone", "-width", "64", "-height", "64", "-finish", "mossy-cliff", "-moss", "0", "-o", mossZeroOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("mossy-cliff zero exit %d, stderr=%s", code, stderr.String())
 	}
 	imgDef := clikittest.ReadNRGBA(t, mossDefaultOut)
@@ -107,7 +107,7 @@ func TestTexStoneCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "stone"},
 		{"gen", "tex", "stone", "extra-arg", "-o", outPath},
 		{"gen", "tex", "stone", "-mode", "unknown", "-o", outPath},
-		{"gen", "tex", "stone", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "stone", "-finish", "unknown", "-o", outPath},
 		{"gen", "tex", "stone", "-width", "8", "-o", outPath},
 		{"gen", "tex", "stone", "-width", "5000", "-o", outPath},
 		{"gen", "tex", "stone", "-height", "4", "-o", outPath},

@@ -140,11 +140,11 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix for PBR maps, the file prefix or directory with standing-seam, boiler-plate and statue (required)")
-	fs.StringVar(&presetStr, "preset", txcpDefaultPresetName, "copper material `preset` ("+strings.Join(txcpPresetNames, ", ")+"), or standing-seam (oxidized standing-seam roof sheets), boiler-plate (hammered riveted boiler plates) or statue (patinated cast statue bronze)")
+	fs.StringVar(&presetStr, "style", txcpDefaultPresetName, "copper material `style` ("+strings.Join(txcpPresetNames, ", ")+"), or standing-seam (oxidized standing-seam roof sheets), boiler-plate (hammered riveted boiler plates) or statue (patinated cast statue bronze)")
 	size := clikit.SizeVar(fs, txcpDefaultSize, txcpMinSize, txcpMaxSize)
 	fs.Lookup("size").Usage = fmt.Sprintf("output size `N|WxH` in pixels, each side %d..%d (%d..%d with standing-seam, boiler-plate and statue)", txcpMinSize, txcpMaxSize, tcprpMinSize, tcprpMaxSize)
-	fs.Float64Var(&patina, "patina", txcpDefaultPatina, fmt.Sprintf("verdigris oxidation `coverage` in [0..1] (uses preset default when omitted, %g with standing-seam, boiler-plate and statue)", tcprpDefaultWear))
-	fs.Float64Var(&roughness, "roughness", txcpDefaultRoughness, "base metal `roughness` in [0..1] (uses preset default when omitted)")
+	fs.Float64Var(&patina, "patina", txcpDefaultPatina, fmt.Sprintf("verdigris oxidation `coverage` in [0..1] (uses style default when omitted, %g with standing-seam, boiler-plate and statue)", tcprpDefaultWear))
+	fs.Float64Var(&roughness, "roughness", txcpDefaultRoughness, "base metal `roughness` in [0..1] (uses style default when omitted)")
 	fs.Float64Var(&scale, "scale", txcpDefaultScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", txcpMinScale, txcpMaxScale))
 	fs.Int64Var(&seed, "seed", txcpDefaultSeed, "deterministic integer `seed` for surface variation")
 	fs.IntVar(&repeat, "repeat", tcprpDefaultRepeat, fmt.Sprintf("with standing-seam, boiler-plate and statue, panel, plate, or casting pattern `repeats` per tile (%d..%d)", tcprpMinRepeat, tcprpMaxRepeat))
@@ -163,20 +163,20 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if key := strings.ToLower(strings.TrimSpace(presetStr)); txcpPatinaPresets[key] != "" {
 			for _, name := range []string{"roughness", "scale"} {
 				if set[name] {
-					return clikit.Usagef("-%s does not apply to -preset %s", name, key)
+					return clikit.Usagef("-%s does not apply to -style %s", name, key)
 				}
 			}
 			return tcprpRun(a, set, strings.TrimSpace(outPath), key, size, repeat, tint, patina, seed, asJSON)
 		}
 		for _, name := range []string{"repeat", "tint"} {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(txcpPatinaNames, ", "))
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(txcpPatinaNames, ", "))
 			}
 		}
 
 		cfg, ok := txcpLookupPreset(presetStr)
 		if !ok {
-			return clikit.Usagef("-preset must be one of %s, %s, got %q", strings.Join(txcpPresetNames, ", "), strings.Join(txcpPatinaNames, ", "), presetStr)
+			return clikit.Usagef("-style must be one of %s, %s, got %q", strings.Join(txcpPresetNames, ", "), strings.Join(txcpPatinaNames, ", "), presetStr)
 		}
 		if err := size.Check(); err != nil {
 			return err

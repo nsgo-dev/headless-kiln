@@ -52,7 +52,7 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexShingleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexspecaa.MinTexShingleDim, mediatexspecaa.MaxTexShingleDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexShingleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexShingleDim, mediatexspecaa.MaxTexShingleDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexShingleDim, mediatexspecaa.MaxTexShingleDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexShinglePreset), "shingle material and geometry `preset` ("+strings.Join(tshgPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexspecaa.DefaultTexShinglePreset), "shingle material and geometry `style` ("+strings.Join(tshgPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexShingleMode), "primary output channel `mode` ("+strings.Join(mediatexspecaa.ListTexShingleModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediatexspecaa.DefaultTexShingleRows, fmt.Sprintf("shingle course `rows` across Y (%d..%d)", mediatexspecaa.MinTexShingleRows, mediatexspecaa.MaxTexShingleRows))
 	fs.IntVar(&cols, "cols", mediatexspecaa.DefaultTexShingleCols, fmt.Sprintf("shingle `columns` across X (%d..%d)", mediatexspecaa.MinTexShingleCols, mediatexspecaa.MaxTexShingleCols))
@@ -76,10 +76,10 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexspecaa.ParseTexShinglePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(tshgPresets(), ", "), presetStr)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tshgPresets(), ", "), presetStr)
 		}
 		if preset == mediatexspecaa.TexShinglePresetFishscale {
-			return clikit.Usagef("-preset fishscale moved to kiln gen tex roof -mode fishscale, where -mode is -channel, -weathering is -wear and -moss-amount is -moss")
+			return clikit.Usagef("-style fishscale moved to kiln gen tex roof -mode fishscale, where -mode is -channel, -weathering is -wear and -moss-amount is -moss")
 		}
 		mode, err := mediatexspecaa.ParseTexShingleMode(modeStr)
 		if err != nil {
@@ -154,7 +154,7 @@ func tshgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// tshgPresets lists the -preset values shingle still draws; fishscale moved to kiln gen tex roof -mode fishscale.
+// tshgPresets lists the -style values shingle still draws; fishscale moved to kiln gen tex roof -mode fishscale.
 func tshgPresets() []string {
 	var presets []string
 	for _, p := range mediatexspecaa.ListTexShinglePresets() {

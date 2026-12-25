@@ -98,7 +98,7 @@ func TestTexRoofRoofingModesCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "roof", "-mode", "clay-barrel"},
-		{"gen", "tex", "roof", "-mode", "clay-barrel", "-preset", "tuscan-clay", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "clay-barrel", "-finish", "tuscan-clay", "-o", outPath},
 		{"gen", "tex", "roof", "-mode", "clay-barrel", "-heightmap", "-channel", "mask", "-o", outPath},
 		{"gen", "tex", "roof", "-channel", "height", "-o", outPath},
 		{"gen", "tex", "roof", "-color1", "#C45B38", "-o", outPath},

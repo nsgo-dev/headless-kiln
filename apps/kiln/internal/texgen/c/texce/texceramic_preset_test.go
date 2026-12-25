@@ -19,7 +19,7 @@ func TestTexCeramicPresetCLIOperations(t *testing.T) {
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "subway",
-		"-preset", "terracotta",
+		"-style", "terracotta",
 		"-cols", "4",
 		"-rows", "8",
 		"-grout", "0.07",
@@ -29,7 +29,7 @@ func TestTexCeramicPresetCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex ceramic -preset exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex ceramic -style exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcrmPresetResult
@@ -61,13 +61,13 @@ func TestTexCeramicPresetCLIOperations(t *testing.T) {
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "moroccan",
-		"-preset", "emerald-zellige",
+		"-style", "emerald-zellige",
 		"-color1", "#2b8a6e",
 		"-grout-color", "#d8ccb8",
 		"-heightmap",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex ceramic -preset heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex ceramic -style heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "pattern=moroccan") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -89,27 +89,27 @@ func TestTexCeramicPresetCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"gen", "tex", "ceramic", "-preset", "white-subway"},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "extra-arg", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-pattern", "unknown", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "unknown", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-width", "8", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-width", "8192", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-height", "8", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-height", "8192", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-cols", "1", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-cols", "65", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-rows", "1", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-rows", "65", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-grout", "0.001", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-grout", "0.5", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-bevel", "-0.1", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-bevel", "0.5", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-variation", "-0.1", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-variation", "1.5", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-style", "mosaic", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-color2", "#ffffff", "-o", outPath},
-		{"gen", "tex", "ceramic", "-preset", "white-subway", "-out-mask", filepath.Join(dir, "mask.png"), "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway"},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "extra-arg", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-width", "8", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-height", "8", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-cols", "1", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-cols", "65", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-rows", "1", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-rows", "65", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-grout", "0.001", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-grout", "0.5", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-bevel", "-0.1", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-bevel", "0.5", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-variation", "-0.1", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-variation", "1.5", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-mode", "height", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-color2", "#ffffff", "-o", outPath},
+		{"gen", "tex", "ceramic", "-style", "white-subway", "-out-mask", filepath.Join(dir, "mask.png"), "-o", outPath},
 		{"gen", "tex", "ceramic", "-pattern", "hex", "-o", outPath},
 		{"gen", "tex", "ceramic", "-bevel", "0.1", "-o", outPath},
 	}
@@ -123,7 +123,7 @@ func TestTexCeramicPresetCLIUsageErrors(t *testing.T) {
 
 	// Bad hex override fails cleanly.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "ceramic", "-preset", "white-subway", "-color1", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "ceramic", "-style", "white-subway", "-color1", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color1: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

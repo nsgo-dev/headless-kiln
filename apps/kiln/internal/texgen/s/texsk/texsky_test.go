@@ -19,7 +19,7 @@ func TestTexSkyCLIOperations(t *testing.T) {
 		"gen", "tex", "sky",
 		"-width", "128",
 		"-height", "64",
-		"-preset", "sunset",
+		"-style", "sunset",
 		"-sun-elevation", "8",
 		"-sun-azimuth", "200",
 		"-clouds", "0.45",
@@ -61,7 +61,7 @@ func TestTexSkyCLIOperations(t *testing.T) {
 		"gen", "tex", "sky",
 		"-width", "64",
 		"-height", "32",
-		"-preset", "aurora",
+		"-style", "aurora",
 		"-o", auroraOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen tex sky text mode exit %d, stderr=%s", code, stderr.String())
@@ -82,7 +82,7 @@ func TestTexSkyCLIUsageErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"gen", "tex", "sky"},
 		{"gen", "tex", "sky", "extra-arg", "-o", outPath},
-		{"gen", "tex", "sky", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "sky", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "sky", "-width", "16", "-o", outPath},
 		{"gen", "tex", "sky", "-width", "5000", "-o", outPath},
 		{"gen", "tex", "sky", "-height", "16", "-o", outPath},

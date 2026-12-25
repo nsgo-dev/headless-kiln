@@ -295,7 +295,7 @@ func TestTexRoofSlateShinglesCLIValidation(t *testing.T) {
 		{"gen", "tex", "roof", "-mode", "welsh-slate"},
 		{"gen", "tex", "roof", "-mode", "welsh-slate", "extra-arg", "-o", outDir},
 		{"gen", "tex", "roof", "-mode", "welsh-slate", "-cols", "4", "-o", outDir},
-		{"gen", "tex", "roof", "-mode", "welsh-slate", "-preset", "english-slate", "-o", outDir},
+		{"gen", "tex", "roof", "-mode", "welsh-slate", "-finish", "english-slate", "-o", outDir},
 		{"gen", "tex", "roof", "-repeat", "4", "-o", outDir},
 		{"gen", "tex", "roof", "-mode", "welsh-slate", "-size", "8", "-o", outDir},
 		{"gen", "tex", "roof", "-mode", "welsh-slate", "-size", "8192", "-o", outDir},

@@ -51,7 +51,7 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexStuccoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexStuccoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexStuccoPreset), "stucco material `preset` ("+strings.Join(mediatexthatch.ListTexStuccoPresets(), ", ")+"), or one that writes five maps in the -o directory: lime-stucco (troweled Mediterranean lime stucco), sunbaked-adobe (sun-baked adobe plaster) or peeling (peeling painted colonial wall)")
+	fs.StringVar(&presetStr, "style", string(mediatexthatch.DefaultTexStuccoPreset), "stucco material `style` ("+strings.Join(mediatexthatch.ListTexStuccoPresets(), ", ")+"), or one that writes five maps in the -o directory: lime-stucco (troweled Mediterranean lime stucco), sunbaked-adobe (sun-baked adobe plaster) or peeling (peeling painted colonial wall)")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexStuccoMode), "primary output channel `mode` ("+strings.Join(mediatexthatch.ListTexStuccoModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexthatch.DefaultTexStuccoScale, fmt.Sprintf("spatial pattern repeat `scale` (%g..%g)", mediatexthatch.MinTexStuccoScale, mediatexthatch.MaxTexStuccoScale))
 	fs.Float64Var(&trowel, "trowel", mediatexthatch.DefaultTexStuccoTrowelStrength, fmt.Sprintf("hand-trowel sweep relief `strength` (%g..%g)", mediatexthatch.MinTexStuccoTrowelStrength, mediatexthatch.MaxTexStuccoTrowelStrength))
@@ -78,7 +78,7 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if key := strings.ToLower(strings.TrimSpace(presetStr)); tstcWallPresets[key] != "" {
 			for _, name := range tstcOwnOnly {
 				if set[name] {
-					return clikit.Usagef("-%s does not apply to -preset %s", name, key)
+					return clikit.Usagef("-%s does not apply to -style %s", name, key)
 				}
 			}
 			size := &clikit.Size{W: tstcwDefaultSize, H: tstcwDefaultSize}
@@ -89,13 +89,13 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, name := range []string{"repeat", "tint"} {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(tstcWallNames, ", "))
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(tstcWallNames, ", "))
 			}
 		}
 
 		preset, err := mediatexthatch.ParseTexStuccoPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v, or %s", err, strings.Join(tstcWallNames, ", "))
+			return clikit.Usagef("-style: %v, or %s", err, strings.Join(tstcWallNames, ", "))
 		}
 		mode, err := mediatexthatch.ParseTexStuccoMode(modeStr)
 		if err != nil {

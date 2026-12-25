@@ -9,13 +9,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
-// tcblsPresetOnly are the flags that only the -preset generator reads.
+// tcblsPresetOnly are the flags that only the classic cobble generator picked by -style reads.
 var tcblsPresetOnly = []string{"heightmap"}
 
-// tcblsPresetIgnored are the cobblestone flags the -preset generator has no use for.
+// tcblsPresetIgnored are the cobblestone flags the classic cobble generator picked by -style has no use for.
 var tcblsPresetIgnored = []string{"jitter", "roundness", "color1", "color2", "mortar-color", "out-height", "out-roughness", "out-mask"}
 
-// tcblsPresetArgs are the cobblestone flags the -preset generator reads.
+// tcblsPresetArgs are the cobblestone flags the classic cobble generator picked by -style reads.
 type tcblsPresetArgs struct {
 	width, height, scale int
 	pattern, preset      string
@@ -32,19 +32,19 @@ type tcblsPresetResult struct {
 }
 
 func tcblsDefinePreset(fs *flag.FlagSet, preset *string, heightMap *bool) {
-	fs.StringVar(preset, "preset", "", "stone colour `preset` of the classic cobble generator ("+strings.Join(mediaexr.ListTexCobblePresets(), ", ")+"); it takes -pattern "+strings.Join(mediaexr.ListTexCobblePatterns(), ", ")+" and its own defaults for -scale, -gap and -moss")
-	fs.BoolVar(heightMap, "heightmap", false, "with -preset, write a grayscale height map with domed stones bright and mortar joints dark")
+	fs.StringVar(preset, "style", "", "stone colour `style` of the classic cobble generator ("+strings.Join(mediaexr.ListTexCobblePresets(), ", ")+"); it takes -pattern "+strings.Join(mediaexr.ListTexCobblePatterns(), ", ")+" and its own defaults for -scale, -gap and -moss")
+	fs.BoolVar(heightMap, "heightmap", false, "with -style, write a grayscale height map with domed stones bright and mortar joints dark")
 }
 
 // tcblsRunPreset draws the classic cobble generator, the one kiln gen tex cobble ran before it was merged into cobblestone, with its own defaults for every flag left unset.
 func tcblsRunPreset(a *clikit.IO, set map[string]bool, v tcblsPresetArgs) error {
 	for _, name := range tcblsPresetIgnored {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset", name)
+			return clikit.Usagef("-%s does not apply to -style", name)
 		}
 	}
 	if set["mode"] {
-		return clikit.Usagef("-mode does not apply to -preset; use -heightmap for the height map")
+		return clikit.Usagef("-mode does not apply to -style; use -heightmap for the height map")
 	}
 	patternStr := string(mediaexr.DefaultTexCobblePattern)
 	if set["pattern"] {
@@ -56,7 +56,7 @@ func tcblsRunPreset(a *clikit.IO, set map[string]bool, v tcblsPresetArgs) error 
 	}
 	preset, err := mediaexr.ParseTexCobblePreset(v.preset)
 	if err != nil {
-		return clikit.Usagef("-preset: %v", err)
+		return clikit.Usagef("-style: %v", err)
 	}
 	scale := mediaexr.DefaultTexCobbleScale
 	if set["scale"] {

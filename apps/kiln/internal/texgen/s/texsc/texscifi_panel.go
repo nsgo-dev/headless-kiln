@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpixelscale"
 )
 
-// txsfPanelPresets maps the -preset values of gen tex scifi that draw what kiln gen tex panel drew, before it was merged into scifi, to that command's -mode values.
+// txsfPanelPresets maps the -style values of gen tex scifi that draw what kiln gen tex panel drew, before it was merged into scifi, to that command's -mode values.
 var txsfPanelPresets = map[string]mediatexpixelscale.TexPanelMode{
 	"armor-plates":    mediatexpixelscale.TexPanelHull,
 	"ribbed-bulkhead": mediatexpixelscale.TexPanelBulkhead,
@@ -37,7 +37,7 @@ type txsfPanelArgs struct {
 	asJSON                  bool
 }
 
-// tpnlRun draws the -preset values in txsfPanelPresets into one PNG with the generator kiln gen tex panel ran before it was merged into scifi: its -preset is -tint, -grid is -panels, -lights is -emissive, -heightmap and -emissive are -mode height and -mode emissive, and -tint, -panels, -bevel and -wear take its defaults when unset.
+// tpnlRun draws the -style values in txsfPanelPresets into one PNG with the generator kiln gen tex panel ran before it was merged into scifi: its -style is -tint, -grid is -panels, -lights is -emissive, -heightmap and -emissive are -mode height and -mode emissive, and -tint, -panels, -bevel and -wear take its defaults when unset.
 func tpnlRun(a *clikit.IO, set map[string]bool, v txsfPanelArgs) error {
 	var heightMap, emissiveOnly bool
 	switch v.mode {

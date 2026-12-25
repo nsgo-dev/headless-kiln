@@ -44,7 +44,7 @@ func tvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexwear.DefaultTexVelvetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexwear.MinTexVelvetDim, mediatexwear.MaxTexVelvetDim))
 	fs.IntVar(&height, "height", mediatexwear.DefaultTexVelvetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexwear.MinTexVelvetDim, mediatexwear.MaxTexVelvetDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexwear.MinTexVelvetDim, mediatexwear.MaxTexVelvetDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexwear.DefaultTexVelvetPreset), "velvet fabric `preset` ("+strings.Join(mediatexwear.ListTexVelvetPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexwear.DefaultTexVelvetPreset), "velvet fabric `style` ("+strings.Join(mediatexwear.ListTexVelvetPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexwear.DefaultTexVelvetMode), "primary output PBR channel `mode` ("+strings.Join(mediatexwear.ListTexVelvetModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexwear.DefaultTexVelvetScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", mediatexwear.MinTexVelvetScale, mediatexwear.MaxTexVelvetScale))
 	fs.Float64Var(&pileStrength, "pile-strength", mediatexwear.DefaultTexVelvetPileStrength, fmt.Sprintf("velvet pile depth and micro-fuzz `strength` (%g..%g)", mediatexwear.MinTexVelvetPileStrength, mediatexwear.MaxTexVelvetPileStrength))
@@ -72,7 +72,7 @@ func tvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexwear.ParseTexVelvetPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexwear.ParseTexVelvetMode(modeStr)
 		if err != nil {

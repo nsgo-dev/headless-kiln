@@ -44,7 +44,7 @@ func tlceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLaceWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexLaceDim, mediatexmagic.MaxTexLaceDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLaceHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexLaceDim, mediatexmagic.MaxTexLaceDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexLaceDim, mediatexmagic.MaxTexLaceDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexLacePreset), "lace fabric `preset` ("+strings.Join(mediatexmagic.ListTexLacePresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexmagic.DefaultTexLacePreset), "lace fabric `style` ("+strings.Join(mediatexmagic.ListTexLacePresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexLaceMode), "primary output PBR channel `mode` ("+strings.Join(mediatexmagic.ListTexLaceModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexmagic.DefaultTexLaceScale, fmt.Sprintf("pattern repeat `scale` (%g..%g)", mediatexmagic.MinTexLaceScale, mediatexmagic.MaxTexLaceScale))
 	fs.Float64Var(&threadThickness, "thread-thickness", mediatexmagic.DefaultTexLaceThreadThickness, fmt.Sprintf("thread and cordonnet `thickness` (%g..%g)", mediatexmagic.MinTexLaceThreadThickness, mediatexmagic.MaxTexLaceThreadThickness))
@@ -72,7 +72,7 @@ func tlceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexmagic.ParseTexLacePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexmagic.ParseTexLaceMode(modeStr)
 		if err != nil {

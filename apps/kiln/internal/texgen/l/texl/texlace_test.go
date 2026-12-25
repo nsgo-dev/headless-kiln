@@ -22,7 +22,7 @@ func TestTexLaceCLIOperations(t *testing.T) {
 		"gen", "tex", "lace",
 		"-width", "96",
 		"-height", "96",
-		"-preset", "chantilly",
+		"-style", "chantilly",
 		"-mode", "albedo",
 		"-scale", "1.5",
 		"-thread-thickness", "0.55",
@@ -73,7 +73,7 @@ func TestTexLaceCLIOperations(t *testing.T) {
 		"gen", "tex", "lace",
 		"-width", "64",
 		"-height", "64",
-		"-preset", "filigree",
+		"-style", "filigree",
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -97,7 +97,7 @@ func TestTexLaceCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "tex", "lace"},
 		{"gen", "tex", "lace", "extra-arg", "-o", outPath},
-		{"gen", "tex", "lace", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "lace", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "lace", "-mode", "unknown", "-o", outPath},
 		{"gen", "tex", "lace", "-width", "0", "-o", outPath},
 		{"gen", "tex", "lace", "-width", "8192", "-o", outPath},

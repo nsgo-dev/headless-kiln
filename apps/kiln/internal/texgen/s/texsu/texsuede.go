@@ -44,7 +44,7 @@ func tsudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexSuedeWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexSuedeDim, mediatexthatch.MaxTexSuedeDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexSuedeHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexSuedeDim, mediatexthatch.MaxTexSuedeDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexSuedeDim, mediatexthatch.MaxTexSuedeDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexthatch.DefaultTexSuedePreset), "suede material `preset` ("+strings.Join(mediatexthatch.ListTexSuedePresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexthatch.DefaultTexSuedePreset), "suede material `style` ("+strings.Join(mediatexthatch.ListTexSuedePresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexSuedeMode), "primary output PBR channel `mode` ("+strings.Join(mediatexthatch.ListTexSuedeModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexthatch.DefaultTexSuedeScale, fmt.Sprintf("directional nap cloud and panel repeat `scale` (%g..%g)", mediatexthatch.MinTexSuedeScale, mediatexthatch.MaxTexSuedeScale))
 	fs.Float64Var(&napStrength, "nap-strength", mediatexthatch.DefaultTexSuedeNapStrength, fmt.Sprintf("brushed directional nap cloud `strength` (%g..%g)", mediatexthatch.MinTexSuedeNapStrength, mediatexthatch.MaxTexSuedeNapStrength))
@@ -72,7 +72,7 @@ func tsudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexthatch.ParseTexSuedePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexthatch.ParseTexSuedeMode(modeStr)
 		if err != nil {

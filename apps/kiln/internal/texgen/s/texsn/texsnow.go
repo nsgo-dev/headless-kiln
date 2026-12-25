@@ -40,7 +40,7 @@ func tsnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSnowHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexSnowDim, mediatexspecaa.MaxTexSnowDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSnowDim, mediatexspecaa.MaxTexSnowDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSnowMode), "snow surface synthesis `mode` ("+strings.Join(mediatexspecaa.ListTexSnowModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexSnowPreset), "snow lighting and color `preset` ("+strings.Join(mediatexspecaa.ListTexSnowPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexspecaa.DefaultTexSnowPreset), "snow lighting and color `finish` ("+strings.Join(mediatexspecaa.ListTexSnowPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexspecaa.DefaultTexSnowScale, fmt.Sprintf("integer periodic drift `frequency` for seamless tiling (%d..%d)", mediatexspecaa.MinTexSnowScale, mediatexspecaa.MaxTexSnowScale))
 	fs.Float64Var(&sparkle, "sparkle", mediatexspecaa.DefaultTexSnowSparkle, fmt.Sprintf("crystalline ice-glint sparkle `density` (%g..%g)", mediatexspecaa.MinTexSnowSparkle, mediatexspecaa.MaxTexSnowSparkle))
 	fs.Float64Var(&depth, "depth", mediatexspecaa.DefaultTexSnowDepth, fmt.Sprintf("shadow and height relief `contrast` (%g..%g)", mediatexspecaa.MinTexSnowDepth, mediatexspecaa.MaxTexSnowDepth))
@@ -66,7 +66,7 @@ func tsnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexspecaa.ParseTexSnowPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tsnwCheckIntRange("width", width, mediatexspecaa.MinTexSnowDim, mediatexspecaa.MaxTexSnowDim); err != nil {
 			return err

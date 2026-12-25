@@ -36,7 +36,7 @@ func tlflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output lens-flare PNG `file` (required)")
 	size := clikit.SquareSizeVar(fs, mediatexmagic.DefaultTexLensFlareSize, mediatexmagic.MinTexLensFlareSize, mediatexmagic.MaxTexLensFlareSize)
-	fs.StringVar(&presetStr, "preset", mediatexmagic.DefaultTexLensFlarePreset, "optical flare `preset` ("+strings.Join(mediatexmagic.ListTexLensFlarePresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", mediatexmagic.DefaultTexLensFlarePreset, "optical flare `style` ("+strings.Join(mediatexmagic.ListTexLensFlarePresets(), ", ")+")")
 	fs.StringVar(&colorHex, "color", "", "optional `#RRGGBB` primary tint override")
 	fs.IntVar(&rays, "rays", mediatexmagic.DefaultTexLensFlareRays, fmt.Sprintf("diffraction starburst `count` for sun and sparkle (%d..%d)", mediatexmagic.MinTexLensFlareRays, mediatexmagic.MaxTexLensFlareRays))
 	fs.IntVar(&blades, "blades", mediatexmagic.DefaultTexLensFlareBlades, fmt.Sprintf("aperture polygon `sides` for bokeh (%d..%d)", mediatexmagic.MinTexLensFlareBlades, mediatexmagic.MaxTexLensFlareBlades))
@@ -57,7 +57,7 @@ func tlflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexmagic.ParseTexLensFlarePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if rays < mediatexmagic.MinTexLensFlareRays || rays > mediatexmagic.MaxTexLensFlareRays {
 			return clikit.Usagef("-rays must be between %d and %d, got %d", mediatexmagic.MinTexLensFlareRays, mediatexmagic.MaxTexLensFlareRays, rays)

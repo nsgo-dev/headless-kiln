@@ -146,7 +146,7 @@ func TestTexSciFiCLIDirectoryAndJSON(t *testing.T) {
 	code := Run([]string{
 		"gen", "tex", "scifi",
 		"-o", outDir,
-		"-preset", "bulkhead",
+		"-style", "bulkhead",
 		"-size", "64",
 		"-panels", "3",
 		"-bevel", "0.04",
@@ -215,7 +215,7 @@ func TestTexSciFiCLIPrefixAndNoEmissive(t *testing.T) {
 	code := Run([]string{
 		"gen", "tex", "scifi",
 		"-o", outFile,
-		"-preset", "deck",
+		"-style", "deck",
 		"-size", "64",
 		"-panels", "4",
 		"-emissive=false",
@@ -254,7 +254,7 @@ func TestTexSciFiCLIValidationErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out", []string{"gen", "tex", "scifi"}},
-		{"unknown preset", []string{"gen", "tex", "scifi", "-o", tmp, "-preset", "wood"}},
+		{"unknown preset", []string{"gen", "tex", "scifi", "-o", tmp, "-style", "wood"}},
 		{"size too small", []string{"gen", "tex", "scifi", "-o", tmp, "-size", "16"}},
 		{"panels zero", []string{"gen", "tex", "scifi", "-o", tmp, "-panels", "0"}},
 		{"bevel negative", []string{"gen", "tex", "scifi", "-o", tmp, "-bevel", "-0.1"}},

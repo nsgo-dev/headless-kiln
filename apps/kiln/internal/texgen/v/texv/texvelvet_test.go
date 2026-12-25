@@ -22,7 +22,7 @@ func TestTexVelvetCLIOperations(t *testing.T) {
 		"gen", "tex", "velvet",
 		"-width", "96",
 		"-height", "96",
-		"-preset", "tufted",
+		"-style", "tufted",
 		"-mode", "albedo",
 		"-scale", "1.25",
 		"-pile-strength", "0.8",
@@ -72,7 +72,7 @@ func TestTexVelvetCLIOperations(t *testing.T) {
 		"gen", "tex", "velvet",
 		"-width", "64",
 		"-height", "64",
-		"-preset", "curtain",
+		"-style", "curtain",
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -96,7 +96,7 @@ func TestTexVelvetCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "tex", "velvet"},
 		{"gen", "tex", "velvet", "extra-arg", "-o", outPath},
-		{"gen", "tex", "velvet", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "velvet", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "velvet", "-mode", "unknown", "-o", outPath},
 		{"gen", "tex", "velvet", "-width", "8", "-o", outPath},
 		{"gen", "tex", "velvet", "-width", "8192", "-o", outPath},

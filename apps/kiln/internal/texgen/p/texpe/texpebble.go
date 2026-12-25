@@ -52,12 +52,12 @@ func tpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPebbleWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPebbleDim, mediatexpixelscale.MaxTexPebbleDim))
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPebbleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPebbleDim, mediatexpixelscale.MaxTexPebbleDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexpixelscale.MinTexPebbleDim, mediatexpixelscale.MaxTexPebbleDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexpixelscale.DefaultTexPebblePreset), "pebble surface `preset` ("+strings.Join(mediatexpixelscale.ListTexPebblePresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexpixelscale.DefaultTexPebblePreset), "pebble surface `style` ("+strings.Join(mediatexpixelscale.ListTexPebblePresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexpixelscale.DefaultTexPebbleMode), "primary output PBR channel `mode` ("+strings.Join(mediatexpixelscale.ListTexPebbleModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexpixelscale.DefaultTexPebbleScale, fmt.Sprintf("tiling `scale` multiplier (%g..%g)", mediatexpixelscale.MinTexPebbleScale, mediatexpixelscale.MaxTexPebbleScale))
 	fs.Float64Var(&density, "density", mediatexpixelscale.DefaultTexPebbleDensity, fmt.Sprintf("pebble packing `density` (%g..%g)", mediatexpixelscale.MinTexPebbleDensity, mediatexpixelscale.MaxTexPebbleDensity))
 	fs.Float64Var(&roundness, "roundness", mediatexpixelscale.DefaultTexPebbleRoundness, fmt.Sprintf("pebble silhouette and crown `roundness` (%g..%g)", mediatexpixelscale.MinTexPebbleRoundness, mediatexpixelscale.MaxTexPebbleRoundness))
-	fs.Float64Var(&wetness, "wetness", mediatexpixelscale.DefaultTexPebbleWetness, fmt.Sprintf("surface `wetness` and specular sheen (%g..%g; uses preset default when omitted)", mediatexpixelscale.MinTexPebbleWetness, mediatexpixelscale.MaxTexPebbleWetness))
+	fs.Float64Var(&wetness, "wetness", mediatexpixelscale.DefaultTexPebbleWetness, fmt.Sprintf("surface `wetness` and specular sheen (%g..%g; uses style default when omitted)", mediatexpixelscale.MinTexPebbleWetness, mediatexpixelscale.MaxTexPebbleWetness))
 	fs.Float64Var(&colorVariation, "color-variation", mediatexpixelscale.DefaultTexPebbleColorVariation, fmt.Sprintf("per-pebble color and mineral `variation` (%g..%g)", mediatexpixelscale.MinTexPebbleColorVariation, mediatexpixelscale.MaxTexPebbleColorVariation))
 	fs.Float64Var(&groutDepth, "grout-depth", mediatexpixelscale.DefaultTexPebbleGroutDepth, fmt.Sprintf("recessed sand/mortar bed `depth` (%g..%g)", mediatexpixelscale.MinTexPebbleGroutDepth, mediatexpixelscale.MaxTexPebbleGroutDepth))
 	fs.Int64Var(&seed, "seed", mediatexpixelscale.DefaultTexPebbleSeed, "deterministic integer `seed` for pebble placement and mineral variation")
@@ -76,7 +76,7 @@ func tpblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexpixelscale.ParseTexPebblePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexpixelscale.ParseTexPebbleMode(modeStr)
 		if err != nil {

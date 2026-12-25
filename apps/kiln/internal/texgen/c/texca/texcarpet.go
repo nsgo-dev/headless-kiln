@@ -40,7 +40,7 @@ func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCarpetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCarpetDim, mediaexr.MaxTexCarpetDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexCarpetDim, mediaexr.MaxTexCarpetDim)
 	fs.StringVar(&patternStr, "pattern", string(mediaexr.DefaultTexCarpetPattern), "carpet or mat `pattern` ("+strings.Join(mediaexr.ListTexCarpetPatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexCarpetPreset), "color palette `preset` ("+strings.Join(mediaexr.ListTexCarpetPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediaexr.DefaultTexCarpetPreset), "color palette `finish` ("+strings.Join(mediaexr.ListTexCarpetPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediaexr.DefaultTexCarpetScale, fmt.Sprintf("integer motif repeat `count` across the tile (%d..%d)", mediaexr.MinTexCarpetScale, mediaexr.MaxTexCarpetScale))
 	fs.Float64Var(&pile, "pile", mediaexr.DefaultTexCarpetPile, fmt.Sprintf("tufted yarn and pile micro-texture `amplitude` (%g..%g)", mediaexr.MinTexCarpetPile, mediaexr.MaxTexCarpetPile))
 	fs.Float64Var(&wear, "wear", mediaexr.DefaultTexCarpetWear, fmt.Sprintf("traffic-path fading and pile compression `wear` (%g..%g)", mediaexr.MinTexCarpetWear, mediaexr.MaxTexCarpetWear))
@@ -66,7 +66,7 @@ func tcrpCarpetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		}
 		preset, err := mediaexr.ParseTexCarpetPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tcrpCarpetCheckIntRange("width", width, mediaexr.MinTexCarpetDim, mediaexr.MaxTexCarpetDim); err != nil {
 			return err

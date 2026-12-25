@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexspecaa"
 )
 
-// tshgModeValues maps the -mode values of gen tex roof that draw the shingles kiln gen tex shingle drew for the -preset values it gave up to roof, to that preset.
+// tshgModeValues maps the -mode values of gen tex roof that draw the shingles kiln gen tex shingle drew for the -style values it gave up to roof, to that preset.
 var tshgModeValues = map[string]mediatexspecaa.TexShinglePreset{
 	"fishscale": mediatexspecaa.TexShinglePresetFishscale,
 }

@@ -20,7 +20,7 @@ func TestTexRoofScaleShinglesCLIOperations(t *testing.T) {
 		"-mode", "shingles",
 		"-width", "96",
 		"-height", "64",
-		"-preset", "cedar-shingle",
+		"-finish", "cedar-shingle",
 		"-cols", "6",
 		"-rows", "12",
 		"-variation", "0.3",
@@ -60,7 +60,7 @@ func TestTexRoofScaleShinglesCLIUsageErrors(t *testing.T) {
 
 	cases := [][]string{
 		{"gen", "tex", "roof", "-mode", "shingles"},
-		{"gen", "tex", "roof", "-mode", "shingles", "-preset", "tuscan-clay", "-o", outPath},
+		{"gen", "tex", "roof", "-mode", "shingles", "-finish", "tuscan-clay", "-o", outPath},
 		{"gen", "tex", "roof", "-mode", "shingles", "-width", "8", "-o", outPath},
 		{"gen", "tex", "roof", "-mode", "shingles", "-cols", "1", "-o", outPath},
 		{"gen", "tex", "roof", "-mode", "shingles", "-rows", "128", "-o", outPath},

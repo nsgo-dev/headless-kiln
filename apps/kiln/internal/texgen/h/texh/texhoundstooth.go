@@ -44,7 +44,7 @@ func thndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexHoundstoothWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexHoundstoothDim, mediatexmagic.MaxTexHoundstoothDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexHoundstoothHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexHoundstoothDim, mediatexmagic.MaxTexHoundstoothDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexHoundstoothDim, mediatexmagic.MaxTexHoundstoothDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexHoundstoothPreset), "houndstooth fabric `preset` ("+strings.Join(mediatexmagic.ListTexHoundstoothPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexmagic.DefaultTexHoundstoothPreset), "houndstooth fabric `style` ("+strings.Join(mediatexmagic.ListTexHoundstoothPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexHoundstoothMode), "primary output PBR channel `mode` ("+strings.Join(mediatexmagic.ListTexHoundstoothModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexHoundstoothScale, fmt.Sprintf("houndstooth motif repeat `scale` per tile (%d..%d)", mediatexmagic.MinTexHoundstoothScale, mediatexmagic.MaxTexHoundstoothScale))
 	fs.IntVar(&threadCount, "thread-count", mediatexmagic.DefaultTexHoundstoothThreadCount, fmt.Sprintf("warp/weft yarns per motif `count` (%d..%d)", mediatexmagic.MinTexHoundstoothThreadCount, mediatexmagic.MaxTexHoundstoothThreadCount))
@@ -72,7 +72,7 @@ func thndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexmagic.ParseTexHoundstoothPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexmagic.ParseTexHoundstoothMode(modeStr)
 		if err != nil {

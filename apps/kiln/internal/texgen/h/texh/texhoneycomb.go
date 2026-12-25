@@ -129,7 +129,7 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix; writes albedo, normal, roughness, metallic, height, and ao PNGs (required)")
-	fs.StringVar(&preset, "preset", txhcDefaultPreset, "honeycomb material `preset` ("+strings.Join(txhcPresets, ", ")+")")
+	fs.StringVar(&preset, "style", txhcDefaultPreset, "honeycomb material `style` ("+strings.Join(txhcPresets, ", ")+")")
 	size := clikit.SizeVar(fs, txhcDefaultSize, txhcMinSize, txhcMaxSize)
 	fs.IntVar(&cells, "cells", txhcDefaultCells, fmt.Sprintf("hexagonal cell `columns` per tile (%d..%d)", txhcMinCells, txhcMaxCells))
 	fs.Float64Var(&bevel, "bevel", txhcDefaultBevel, fmt.Sprintf("cell wall `bevel` thickness (%g..%g)", txhcMinBevel, txhcMaxBevel))
@@ -147,7 +147,7 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		normPreset, err := txhcParsePreset(preset)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if err := size.Check(); err != nil {
 			return err
@@ -198,7 +198,7 @@ func txhcParsePreset(raw string) (string, error) {
 			return p, nil
 		}
 	}
-	return "", fmt.Errorf("unknown preset %q (want one of: %s)", raw, strings.Join(txhcPresets, ", "))
+	return "", fmt.Errorf("unknown style %q (want one of: %s)", raw, strings.Join(txhcPresets, ", "))
 }
 
 func txhcCheckIntRange(name string, v, lo, hi int) error {

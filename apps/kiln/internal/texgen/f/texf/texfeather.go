@@ -44,7 +44,7 @@ func tfthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFeatherWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexFeatherDim, mediatexfoam.MaxTexFeatherDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFeatherHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFeatherDim, mediatexfoam.MaxTexFeatherDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexFeatherDim, mediatexfoam.MaxTexFeatherDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexfoam.DefaultTexFeatherPreset), "plumage species `preset` ("+strings.Join(mediatexfoam.ListTexFeatherPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexfoam.DefaultTexFeatherPreset), "plumage species `style` ("+strings.Join(mediatexfoam.ListTexFeatherPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexFeatherMode), "primary output PBR channel `mode` ("+strings.Join(mediatexfoam.ListTexFeatherModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediatexfoam.DefaultTexFeatherRows, fmt.Sprintf("overlapping feather `rows` across the tile (%d..%d)", mediatexfoam.MinTexFeatherGrid, mediatexfoam.MaxTexFeatherGrid))
 	fs.IntVar(&cols, "cols", mediatexfoam.DefaultTexFeatherCols, fmt.Sprintf("overlapping feather `cols` across the tile (%d..%d)", mediatexfoam.MinTexFeatherGrid, mediatexfoam.MaxTexFeatherGrid))
@@ -72,7 +72,7 @@ func tfthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexfoam.ParseTexFeatherPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexfoam.ParseTexFeatherMode(modeStr)
 		if err != nil {

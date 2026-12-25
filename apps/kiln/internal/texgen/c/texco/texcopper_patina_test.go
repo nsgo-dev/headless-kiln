@@ -63,7 +63,7 @@ func TestTexCopperPatinaCLIJSONAndAllStyles(t *testing.T) {
 			code := Run([]string{
 				"gen", "tex", "copper",
 				"-o", prefix,
-				"-preset", txcpPatinaPresetOf[style],
+				"-style", txcpPatinaPresetOf[style],
 				"-size", "64",
 				"-repeat", "2",
 				"-tint", "verdigris",
@@ -309,7 +309,7 @@ func TestTexCopperPatinaOutputPathModesAndTextOutput(t *testing.T) {
 	code := Run([]string{
 		"gen", "tex", "copper",
 		"-o", outDir,
-		"-preset", "boiler-plate",
+		"-style", "boiler-plate",
 		"-size", "32",
 		"-repeat", "2",
 		"-tint", "brass",
@@ -334,7 +334,7 @@ func TestTexCopperPatinaOutputPathModesAndTextOutput(t *testing.T) {
 	code = Run([]string{
 		"gen", "tex", "copper",
 		"-o", pngPath,
-		"-preset", "statue",
+		"-style", "statue",
 		"-size", "32",
 		"-repeat", "2",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -355,18 +355,18 @@ func TestTexCopperPatinaCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "copper", "-preset", "standing-seam", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "copper", "-preset", "standing-seam", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "copper", "-preset", "standing-seam", "-o", out, "-preset", "brick", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "copper", "-preset", "standing-seam", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "copper", "-preset", "standing-seam", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "copper", "-preset", "standing-seam", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "copper", "-preset", "standing-seam", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "copper", "-preset", "standing-seam", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "copper", "-preset", "standing-seam", "-o", out, "-patina", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "copper", "-preset", "standing-seam", "-o", out, "-patina", "1.5", "-json"}, ExitUsage},
-		{"copper-only-flag", []string{"gen", "tex", "copper", "-preset", "statue", "-o", out, "-roughness", "0.5", "-json"}, ExitUsage},
-		{"patina-only-flag", []string{"gen", "tex", "copper", "-preset", "hammered", "-o", out, "-repeat", "2", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "copper", "-style", "standing-seam", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "copper", "-style", "standing-seam", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "copper", "-style", "standing-seam", "-o", out, "-style", "brick", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "copper", "-style", "standing-seam", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "copper", "-style", "standing-seam", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "copper", "-style", "standing-seam", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "copper", "-style", "standing-seam", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "copper", "-style", "standing-seam", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "copper", "-style", "standing-seam", "-o", out, "-patina", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "copper", "-style", "standing-seam", "-o", out, "-patina", "1.5", "-json"}, ExitUsage},
+		{"copper-only-flag", []string{"gen", "tex", "copper", "-style", "statue", "-o", out, "-roughness", "0.5", "-json"}, ExitUsage},
+		{"patina-only-flag", []string{"gen", "tex", "copper", "-style", "hammered", "-o", out, "-repeat", "2", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -391,5 +391,5 @@ func TestTexCopperPatinaCLIValidationErrors(t *testing.T) {
 	}
 }
 
-// txcpPatinaPresetOf maps kiln gen tex copperpatina's former -style values to the gen tex copper -preset values that draw them.
+// txcpPatinaPresetOf maps kiln gen tex copperpatina's former -style values to the gen tex copper -style values that draw them.
 var txcpPatinaPresetOf = map[string]string{"roof": "standing-seam", "riveted": "boiler-plate", "statue": "statue"}
