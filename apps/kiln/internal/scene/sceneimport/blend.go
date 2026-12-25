@@ -327,7 +327,7 @@ type blendImport struct {
 	// timeMeshes holds, by frame, the meshes frameNodes evaluated for an object whose modifier stack changes over time and keeps its vertex count, which simTargets bakes; framed the objects frameNodes drew a child for each frame of, which get no morph targets.
 	timeMeshes map[*blend.Object]map[int]*blend.Mesh
 	framed     map[*blend.Object]bool
-	// tooLong holds the objects frameNodes keeps as posed, since their stacks change over more frames than kiln keeps.
+	// tooLong holds the objects frameNodes keeps as posed, since their stacks change over more frames than kiln keeps or make loose edges and vertices alone.
 	tooLong map[*blend.Object]bool
 	// modReads holds, by object and modifier name, the fields of a modifier with animated properties that its evaluation read while its stack was baked (animateModifiers).
 	modReads map[*blend.Object]map[string]map[string]bool
@@ -1299,12 +1299,12 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 // modified returns mesh object o's mesh after the modifiers kiln evaluates at the frame the scene is posed at (posedMesh), reporting those it does not; for a Curves object, the mesh without elements that carries its curves (blend.Mesh.Curves) after them, with what else its Geometry Nodes modifiers make.
 func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.posedMesh(o, reportAll) }
 
-// posedMesh is modifiedAt at the frame the scene is posed at, bi.at's, with the properties of o's modifiers, of those of the objects they read as those make them (sources) and of its mesh data that their actions animate or its drivers set at their values there (animateModifiers, meshValues) rather than the ones the file saves, as Blender's glTF exporter evaluates the mesh at that frame.
+// posedMesh is modifiedAt at the frame the scene is posed at, bi.at's, with the properties of the modifiers and mesh data of o, and of the objects its modifiers read (sources), that their actions animate or their drivers set at their values there (animateModifiers, animateMesh) rather than the ones the file saves, as Blender's glTF exporter evaluates the mesh at that frame.
 func (bi *blendImport) posedMesh(o *blend.Object, report stackReport) *blend.Mesh {
 	mods, data := animatedModifiers(o) != nil, meshAnimated(o)
 	var read []*blend.Object
 	for _, c := range bi.sources(o) {
-		if c != o && animatedModifiers(c) != nil {
+		if c != o && (animatedModifiers(c) != nil || meshAnimated(c)) {
 			read = append(read, c)
 		}
 	}
@@ -1315,15 +1315,12 @@ func (bi *blendImport) posedMesh(o *blend.Object, report stackReport) *blend.Mes
 	if mods {
 		defer bi.animateModifiers(o, st)()
 	}
+	if data {
+		defer bi.animateMesh(o, st)()
+	}
 	for _, c := range read {
 		defer bi.animateModifiers(c, st)()
-	}
-	if data {
-		if vals := bi.meshValues(o, st); len(vals) > 0 {
-			saved := o.Mesh
-			o.Mesh, _ = o.Mesh.Animated(vals)
-			defer func() { o.Mesh = saved }()
-		}
+		defer bi.animateMesh(c, st)()
 	}
 	return bi.modifiedAt(o, bi.at, report)
 }

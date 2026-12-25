@@ -303,7 +303,10 @@ func bakedKind(md blend.Modifier) bool {
 // evaluatesObjects are the kinds of modifier that read another mesh object as its own modifiers make it (blend.Modifier.Evaluate), of those that name it in their settings; a Geometry Nodes modifier's tree names its own.
 var evaluatesObjects = map[string]bool{"boolean": true, "array": true}
 
-// reads returns the objects modifier md of o reads itself, with what of each its result depends on: those a Geometry Nodes tree reads (blendgeo.Reads), or those md's settings name, a curve or lattice by its points as its own modifiers move them and an object an evaluatesObjects modifier reads as they make it.
+// readsMesh are the kinds of modifier that read the mesh of the object their settings name as its data has it, without its modifiers.
+var readsMesh = map[string]bool{"shrinkwrap": true, "meshdeform": true, "surfacedeform": true, "datatransfer": true, "weightvgproximity": true}
+
+// reads returns the objects modifier md of o reads itself, with what of each its result depends on: those a Geometry Nodes tree reads (blendgeo.Reads), or those md's settings name, a curve or lattice by its points as its own modifiers move them and an object an evaluatesObjects modifier reads, a Boolean's collection's included, as they make it.
 func (bi *blendImport) reads(o *blend.Object, md blend.Modifier) []blendgeo.Read {
 	if md.Kind == "nodes" {
 		rs, ok := bi.nodeReads[o][md.Name]
@@ -324,6 +327,13 @@ func (bi *blendImport) reads(o *blend.Object, md blend.Modifier) []blendgeo.Read
 		if c := md.Objects[field]; c != nil {
 			// Blender evaluates a lattice parent's deformation again only when it evaluates the object's mesh for another reason, such as the lattice moving, not when the object alone moves, which carries the deformation it has along.
 			out = append(out, blendgeo.Read{Object: c, Place: true, Reader: !md.FromLatticeParent(), Geometry: byPoints(c) || evaluatesObjects[md.Kind]})
+		}
+	}
+	if md.Kind == "boolean" {
+		for _, c := range md.Collections["collection"] {
+			if c != o {
+				out = append(out, blendgeo.Read{Object: c, Place: true, Reader: true, Geometry: true})
+			}
 		}
 	}
 	return out
@@ -393,7 +403,7 @@ func (bi *blendImport) sources(o *blend.Object) []*blend.Object {
 	return out
 }
 
-// timeVarying returns the name of mesh object o's mesh when its data's actions animate it (meshAnimated) and the names of its modifiers, on in the viewport or turned on and off by its actions or drivers, and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, one its node tree reads or the curve its mesh is made with, when what it reads of that object (reads) changes: its place, or o's where the two count together, by actions, drivers or constraints, their own or their parents', or what the object's own modifiers make of it. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
+// timeVarying returns the name of mesh object o's mesh when its data's actions animate it (meshAnimated) and the names of its modifiers, on in the viewport or turned on and off by its actions or drivers, and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, one its node tree reads or the curve its mesh is made with, when what it reads of that object (reads) changes: its place, or o's where the two count together, by actions, drivers or constraints, their own or their parents', or what the object's own modifiers make of it or its data's actions and drivers of its mesh, where the modifier reads that. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
 func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*blend.Object) {
 	if bi.cons == nil {
 		bi.cons = blendconstraint.Read(bi.sc)
@@ -430,7 +440,7 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 	}
 	follows = func(on *blend.Object, md blend.Modifier) bool {
 		return slices.ContainsFunc(bi.reads(on, md), func(r blendgeo.Read) bool {
-			return r.Place && animated(r.Object) || r.Reader && animated(on) || r.Geometry && changes(r.Object)
+			return r.Place && animated(r.Object) || r.Reader && animated(on) || r.Geometry && changes(r.Object) || (r.Geometry || readsMesh[md.Kind]) && meshAnimated(r.Object)
 		})
 	}
 	for _, md := range slices.Concat(o.Modifiers, outlineReads(o)) {

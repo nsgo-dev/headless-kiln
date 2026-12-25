@@ -547,6 +547,83 @@ func TestBlendNodeReadsBake(t *testing.T) {
 	}
 }
 
+// TestBlendMeshReadsBake reads readmesh_b52.blend (generator testdata/gen/make_readmesh_fixtures.py, Blender 5.2, saved at frame 4): meshes whose Geometry Nodes, Boolean, Array, Shrinkwrap and Surface Deform modifiers read an object with a keyed vertex or attribute, directly, through another object's nodes, in a Boolean's collection or at each step of a simulation zone, or an object whose zone steps with its own keyed vertex. Each is drawn as Blender evaluates it at frame 0, but for the one that reads an object that moves, and gets a morph target per frame that takes its vertices to where Blender has them, within 1e-4 and in any order for the Booleans, and one that reads only the object's place is not evaluated at every frame. A mesh of loose edges that changes, in its vertices' places or their number, is reported and gets nothing; one that does not is not.
+func TestBlendMeshReadsBake(t *testing.T) {
+	const dir = "testdata/nodereads"
+	data, err := os.ReadFile(dir + "/readmesh_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(dir), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(dir + "/readmesh_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for name, target := range map[string]string{"Geometry": "Nodes 5", "Attribute": "Nodes 5", "Chained": "Nodes 5", "Cut": "Boolean 5", "Cuts": "Boolean 5", "Capped": "Array 5", "Wrapped": "Shrinkwrap 5", "Bound": "Surface_Deform 5", "Stepped": "Nodes 5", "Grown": "Grown 5", "Follower": "Nodes 5"} {
+		_, d := simDraw(t, bi, name)
+		if d.morph == nil || len(d.morph.names) != 6 || len(d.mesh.targets) != 6 || d.morph.names[4] != target {
+			t.Errorf("%s: morph %+v, %d targets", name, d.morph, len(d.mesh.targets))
+			continue
+		}
+		for f := range 7 {
+			if f == 0 && name == "Cuts" {
+				// The posed mesh reads an animated object where the file saved it.
+				continue
+			}
+			at := func(i int) [3]float64 {
+				p := d.mesh.pos[i]
+				if f > 0 {
+					o := d.mesh.targets[f-1].pos[i]
+					p = [3]float64{p[0] + o[0], p[1] + o[1], p[2] + o[2]}
+				}
+				return p
+			}
+			what, blender := fmt.Sprintf("%s frame %d", name, f), want[fmt.Sprint(f)][name]
+			if !strings.HasPrefix(name, "Cut") {
+				nearVertices(t, what, at, d.mesh.points, blender)
+				continue
+			}
+			var got, rows [][]float64
+			for i := range d.mesh.pos {
+				p := at(i)
+				got = append(got, p[:])
+			}
+			for _, p := range blender {
+				rows = append(rows, p[:])
+			}
+			nearRows(t, what, got, rows, nil, nil)
+		}
+	}
+	for _, name := range []string{"Place", "Still"} {
+		o, d := simDraw(t, bi, name)
+		if names, _ := bi.timeVarying(o); len(names) > 0 || d.morph != nil {
+			t.Errorf("%s: %q evaluated at every frame, morph %+v", name, names, d.morph)
+		}
+	}
+	for _, name := range []string{"Wire", "Hooked", "Repeated"} {
+		if _, d := simDraw(t, bi, name); d.morph != nil || len(d.mesh.pos) > 0 {
+			t.Errorf("%s: %d vertices, morph %+v", name, len(d.mesh.pos), d.morph)
+		}
+		if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+			return d.Kind == "simulation" && d.Target == name && strings.Contains(d.Detail, "has no faces")
+		}) {
+			t.Errorf("%s: its change is not reported", name)
+		}
+	}
+	for _, d := range rep.Dropped {
+		if d.Target != "Wire" && d.Target != "Hooked" && d.Target != "Repeated" {
+			t.Errorf("dropped %+v", d)
+		}
+	}
+}
+
 // datamorphCorner is a corner of datamorph_b52.json: its vertex, position, UV in each map and colour as Blender evaluates them at a frame.
 type datamorphCorner struct {
 	V  int          `json:"v"`
