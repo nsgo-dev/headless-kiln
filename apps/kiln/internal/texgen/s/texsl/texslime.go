@@ -41,7 +41,7 @@ func tslmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSlimeHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexSlimeDim, mediatexspecaa.MaxTexSlimeDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSlimeDim, mediatexspecaa.MaxTexSlimeDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSlimeMode), "slime synthesis `mode` ("+strings.Join(mediatexspecaa.ListTexSlimeModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexSlimePreset), "color palette `preset` ("+strings.Join(mediatexspecaa.ListTexSlimePresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexspecaa.DefaultTexSlimePreset), "color palette `finish` ("+strings.Join(mediatexspecaa.ListTexSlimePresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexspecaa.DefaultTexSlimeScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", mediatexspecaa.MinTexSlimeScale, mediatexspecaa.MaxTexSlimeScale))
 	fs.Float64Var(&bubbles, "bubbles", mediatexspecaa.DefaultTexSlimeBubbles, fmt.Sprintf("bubble and blister `density` and dome prominence (%g..%g)", mediatexspecaa.MinTexSlimeBubbles, mediatexspecaa.MaxTexSlimeBubbles))
 	fs.Float64Var(&phase, "phase", mediatexspecaa.DefaultTexSlimePhase, "periodic bubbling and pulsing animation `phase` in [0, 1) (0.0 and 1.0 match bit-for-bit)")
@@ -71,7 +71,7 @@ func tslmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexspecaa.ParseTexSlimePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tslmCheckIntRange("width", width, mediatexspecaa.MinTexSlimeDim, mediatexspecaa.MaxTexSlimeDim); err != nil {
 			return err

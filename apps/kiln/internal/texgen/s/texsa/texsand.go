@@ -40,7 +40,7 @@ func tsndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexSandHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexSandDim, mediatexsandstone.MaxTexSandDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexsandstone.MinTexSandDim, mediatexsandstone.MaxTexSandDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexSandMode), "terrain synthesis `mode` ("+strings.Join(mediatexsandstone.ListTexSandModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexsandstone.DefaultTexSandPreset), "mineral color `preset` ("+strings.Join(mediatexsandstone.ListTexSandPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexsandstone.DefaultTexSandPreset), "mineral color `finish` ("+strings.Join(mediatexsandstone.ListTexSandPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexsandstone.DefaultTexSandScale, fmt.Sprintf("integer periodic ripple or plate `frequency` for seamless tiling (%d..%d)", mediatexsandstone.MinTexSandScale, mediatexsandstone.MaxTexSandScale))
 	fs.Float64Var(&grain, "grain", mediatexsandstone.DefaultTexSandGrain, fmt.Sprintf("fine mineral sand grain micro-noise `amplitude` (%g..%g)", mediatexsandstone.MinTexSandGrain, mediatexsandstone.MaxTexSandGrain))
 	fs.Float64Var(&warp, "warp", mediatexsandstone.DefaultTexSandWarp, fmt.Sprintf("wind-drift domain-warp `distortion` (%g..%g)", mediatexsandstone.MinTexSandWarp, mediatexsandstone.MaxTexSandWarp))
@@ -66,7 +66,7 @@ func tsndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexsandstone.ParseTexSandPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tsndCheckIntRange("width", width, mediatexsandstone.MinTexSandDim, mediatexsandstone.MaxTexSandDim); err != nil {
 			return err

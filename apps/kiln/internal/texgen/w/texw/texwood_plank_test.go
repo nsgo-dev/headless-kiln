@@ -101,7 +101,7 @@ func TestTexWoodPlankLayoutsCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "wood", "-pattern", "staggered"},
 		{"gen", "tex", "wood", "-pattern", "staggered", "extra-arg", "-o", outPath},
 		{"gen", "tex", "wood", "-pattern", "unknown", "-o", outPath},
-		{"gen", "tex", "wood", "-pattern", "staggered", "-preset", "oak", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "staggered", "-finish", "oak", "-o", outPath},
 		{"gen", "tex", "wood", "-pattern", "staggered", "-rings", "10", "-o", outPath},
 		{"gen", "tex", "wood", "-pattern", "staggered", "-heightmap", "-mode", "mask", "-o", outPath},
 		{"gen", "tex", "wood", "-mode", "height", "-o", outPath},

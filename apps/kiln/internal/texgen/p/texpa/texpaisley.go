@@ -44,7 +44,7 @@ func tpsyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexPaisleyWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexPaisleyDim, mediatexpixelscale.MaxTexPaisleyDim))
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPaisleyHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPaisleyDim, mediatexpixelscale.MaxTexPaisleyDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexpixelscale.MinTexPaisleyDim, mediatexpixelscale.MaxTexPaisleyDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexpixelscale.DefaultTexPaisleyPreset), "paisley textile `preset` ("+strings.Join(mediatexpixelscale.ListTexPaisleyPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexpixelscale.DefaultTexPaisleyPreset), "paisley textile `style` ("+strings.Join(mediatexpixelscale.ListTexPaisleyPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexpixelscale.DefaultTexPaisleyMode), "primary output PBR channel `mode` ("+strings.Join(mediatexpixelscale.ListTexPaisleyModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexpixelscale.DefaultTexPaisleyScale, fmt.Sprintf("pattern tiling `scale` multiplier (%g..%g)", mediatexpixelscale.MinTexPaisleyScale, mediatexpixelscale.MaxTexPaisleyScale))
 	fs.Float64Var(&motifDensity, "motif-density", mediatexpixelscale.DefaultTexPaisleyMotifDensity, fmt.Sprintf("paisley boteh and floral filler `density` (%g..%g)", mediatexpixelscale.MinTexPaisleyMotifDensity, mediatexpixelscale.MaxTexPaisleyMotifDensity))
@@ -72,7 +72,7 @@ func tpsyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexpixelscale.ParseTexPaisleyPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexpixelscale.ParseTexPaisleyMode(modeStr)
 		if err != nil {

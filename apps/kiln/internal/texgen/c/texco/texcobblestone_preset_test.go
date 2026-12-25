@@ -20,14 +20,14 @@ func TestTexCobblestonePresetCLIOperations(t *testing.T) {
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "flagstone",
-		"-preset", "mossy-ruin",
+		"-style", "mossy-ruin",
 		"-scale", "5",
 		"-gap", "0.14",
 		"-seed", "7",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex cobblestone -preset exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex cobblestone -style exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcblsPresetResult
@@ -59,12 +59,12 @@ func TestTexCobblestonePresetCLIOperations(t *testing.T) {
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "ashlar",
-		"-preset", "dungeon-slate",
+		"-style", "dungeon-slate",
 		"-moss", "0.25",
 		"-heightmap",
 		"-o", hmOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex cobblestone -preset heightmap exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen tex cobblestone -style heightmap exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), hmOut) || !strings.Contains(stdout.String(), "pattern=ashlar") {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
@@ -82,23 +82,23 @@ func TestTexCobblestonePresetCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"gen", "tex", "cobblestone", "-preset", "granite"},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "extra-arg", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-pattern", "unknown", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "unknown", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-width", "8", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-width", "5000", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-height", "4", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-scale", "1", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-scale", "64", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-gap", "0.01", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-gap", "0.6", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-moss", "-0.1", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-moss", "1.5", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-pattern", "fan", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-jitter", "0.5", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-mode", "height", "-o", outPath},
-		{"gen", "tex", "cobblestone", "-preset", "granite", "-out-mask", filepath.Join(dir, "mask.png"), "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite"},
+		{"gen", "tex", "cobblestone", "-style", "granite", "extra-arg", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-width", "8", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-height", "4", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-gap", "0.01", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-gap", "0.6", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-moss", "-0.1", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-moss", "1.5", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-pattern", "fan", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-jitter", "0.5", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-mode", "height", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-style", "granite", "-out-mask", filepath.Join(dir, "mask.png"), "-o", outPath},
 		{"gen", "tex", "cobblestone", "-heightmap", "-o", outPath},
 	}
 
@@ -111,7 +111,7 @@ func TestTexCobblestonePresetCLIUsageErrors(t *testing.T) {
 
 	// Missing -o with -json still returns ExitUsage and writes a JSON failure document.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "cobblestone", "-preset", "granite", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "cobblestone", "-style", "granite", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("missing -o exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result

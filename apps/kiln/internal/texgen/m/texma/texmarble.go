@@ -42,7 +42,7 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMarbleHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMarbleDim, mediatexnormal2height.MaxTexMarbleDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexMarbleDim, mediatexnormal2height.MaxTexMarbleDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatexnormal2height.DefaultTexMarblePattern), "stone `pattern` ("+strings.Join(mediatexnormal2height.ListTexMarblePatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexnormal2height.DefaultTexMarblePreset), "stone color `preset` ("+strings.Join(mediatexnormal2height.ListTexMarblePresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexnormal2height.DefaultTexMarblePreset), "stone color `finish` ("+strings.Join(mediatexnormal2height.ListTexMarblePresets(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexnormal2height.DefaultTexMarbleScale, fmt.Sprintf("periodic feature `frequency` (%g..%g; rounded to integer period for seamless tiling)", mediatexnormal2height.MinTexMarbleScale, mediatexnormal2height.MaxTexMarbleScale))
 	fs.Float64Var(&turbulence, "turbulence", mediatexnormal2height.DefaultTexMarbleTurbulence, fmt.Sprintf("domain-warp distortion `intensity` (%g..%g)", mediatexnormal2height.MinTexMarbleTurbulence, mediatexnormal2height.MaxTexMarbleTurbulence))
 	fs.Float64Var(&sharpness, "sharpness", mediatexnormal2height.DefaultTexMarbleVeinSharpness, fmt.Sprintf("vein and pore contrast `exponent` (%g..%g)", mediatexnormal2height.MinTexMarbleVeinSharpness, mediatexnormal2height.MaxTexMarbleVeinSharpness))
@@ -70,7 +70,7 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexnormal2height.ParseTexMarblePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tmrbCheckIntRange("width", width, mediatexnormal2height.MinTexMarbleDim, mediatexnormal2height.MaxTexMarbleDim); err != nil {
 			return err

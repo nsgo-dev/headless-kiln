@@ -22,7 +22,7 @@ func TestTexPaisleyCLIOperations(t *testing.T) {
 		"gen", "tex", "paisley",
 		"-width", "96",
 		"-height", "96",
-		"-preset", "kashmir",
+		"-style", "kashmir",
 		"-mode", "albedo",
 		"-scale", "1.5",
 		"-motif-density", "0.75",
@@ -75,7 +75,7 @@ func TestTexPaisleyCLIOperations(t *testing.T) {
 		"gen", "tex", "paisley",
 		"-width", "64",
 		"-height", "64",
-		"-preset", "brocade",
+		"-style", "brocade",
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -99,7 +99,7 @@ func TestTexPaisleyCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "tex", "paisley"},
 		{"gen", "tex", "paisley", "extra-arg", "-o", outPath},
-		{"gen", "tex", "paisley", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "paisley", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "paisley", "-mode", "unknown", "-o", outPath},
 		{"gen", "tex", "paisley", "-width", "0", "-o", outPath},
 		{"gen", "tex", "paisley", "-width", "8192", "-o", outPath},

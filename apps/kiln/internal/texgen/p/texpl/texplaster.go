@@ -40,7 +40,7 @@ func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexPlasterHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexPlasterDim, mediatexsandstone.MaxTexPlasterDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexsandstone.MinTexPlasterDim, mediatexsandstone.MaxTexPlasterDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexPlasterMode), "plaster synthesis `mode` ("+strings.Join(mediatexsandstone.ListTexPlasterModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexsandstone.DefaultTexPlasterPreset), "architectural plaster palette `preset` ("+strings.Join(mediatexsandstone.ListTexPlasterPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexsandstone.DefaultTexPlasterPreset), "architectural plaster palette `finish` ("+strings.Join(mediatexsandstone.ListTexPlasterPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexsandstone.DefaultTexPlasterScale, fmt.Sprintf("base integer periodic `frequency` for seamless tiling (%d..%d)", mediatexsandstone.MinTexPlasterScale, mediatexsandstone.MaxTexPlasterScale))
 	fs.Float64Var(&roughness, "roughness", mediatexsandstone.DefaultTexPlasterRoughness, fmt.Sprintf("surface troweling and grit bump `amplitude` (%g..%g)", mediatexsandstone.MinTexPlasterRoughness, mediatexsandstone.MaxTexPlasterRoughness))
 	fs.Float64Var(&damage, "damage", mediatexsandstone.DefaultTexPlasterDamage, fmt.Sprintf("hairline cracks, water-stain mottling, and peeling `intensity` (%g..%g)", mediatexsandstone.MinTexPlasterDamage, mediatexsandstone.MaxTexPlasterDamage))
@@ -66,7 +66,7 @@ func tplsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexsandstone.ParseTexPlasterPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tplsCheckIntRange("width", width, mediatexsandstone.MinTexPlasterDim, mediatexsandstone.MaxTexPlasterDim); err != nil {
 			return err

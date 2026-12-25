@@ -162,7 +162,7 @@ func tcbwvParseTint(raw string) (string, tcbwvRGB, bool, error) {
 	return "", tcbwvRGB{}, false, fmt.Errorf("invalid tint %q (want none, charcoal, red, blue, gold, green, or #RRGGBB)", raw)
 }
 
-// txcfWeavePresets maps the -preset values of gen tex carbonfiber that draw what kiln gen tex carbonweave drew, before it was merged into carbonfiber, to that command's -style values.
+// txcfWeavePresets maps the -style values of gen tex carbonfiber that draw what kiln gen tex carbonweave drew, before it was merged into carbonfiber, to that command's -style values.
 var txcfWeavePresets = map[string]tcbwvStyle{"scuffed-twill": tcbwvStyleTwill, "scuffed-kevlar": tcbwvStyleKevlar, "scuffed-forged": tcbwvStyleForged}
 
 // txcfWeaveArgs are the carbonfiber flags the merged carbonweave presets read.
@@ -175,10 +175,10 @@ type txcfWeaveArgs struct {
 	asJSON                   bool
 }
 
-// tcbwvRun draws the -preset values in txcfWeavePresets, the generator kiln gen tex carbonweave ran before it was merged into carbonfiber: -cells, -tint and -wear take its defaults when unset.
+// tcbwvRun draws the -style values in txcfWeavePresets, the generator kiln gen tex carbonweave ran before it was merged into carbonfiber: -cells, -tint and -wear take its defaults when unset.
 func tcbwvRun(a *clikit.IO, set map[string]bool, v txcfWeaveArgs) error {
 	if set["gloss"] {
-		return clikit.Usagef("-gloss does not apply to -preset %s", v.preset)
+		return clikit.Usagef("-gloss does not apply to -style %s", v.preset)
 	}
 	outPath, size, repeat, tintStr, wear, seed, asJSON := v.outPath, v.size, v.repeat, v.tintStr, v.wear, v.seed, v.asJSON
 	if !set["cells"] {

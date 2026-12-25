@@ -41,7 +41,7 @@ func tfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFabricHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFabricDim, mediatexfoam.MaxTexFabricDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexFabricDim, mediatexfoam.MaxTexFabricDim)
 	fs.StringVar(&weaveStr, "weave", string(mediatexfoam.DefaultTexFabricWeave), "fabric `weave` pattern ("+strings.Join(mediatexfoam.ListTexFabricWeaves(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexfoam.DefaultTexFabricPreset), "color palette `preset` ("+strings.Join(mediatexfoam.ListTexFabricPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexfoam.DefaultTexFabricPreset), "color palette `finish` ("+strings.Join(mediatexfoam.ListTexFabricPresets(), ", ")+")")
 	fs.IntVar(&threads, "threads", mediatexfoam.DefaultTexFabricThreads, fmt.Sprintf("seamless thread or cell repeat `count` across the tile (%d..%d)", mediatexfoam.MinTexFabricThreads, mediatexfoam.MaxTexFabricThreads))
 	fs.Float64Var(&roughness, "roughness", mediatexfoam.DefaultTexFabricRoughness, fmt.Sprintf("fiber micro-variation and fuzz noise `strength` (%g..%g)", mediatexfoam.MinTexFabricRoughness, mediatexfoam.MaxTexFabricRoughness))
 	fs.StringVar(&warpColor, "warp", "", "optional warp `#RRGGBB` hex color override")
@@ -68,7 +68,7 @@ func tfbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexfoam.ParseTexFabricPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tfbrCheckIntRange("width", width, mediatexfoam.MinTexFabricDim, mediatexfoam.MaxTexFabricDim); err != nil {
 			return err

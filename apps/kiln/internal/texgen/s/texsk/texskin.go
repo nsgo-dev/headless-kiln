@@ -40,7 +40,7 @@ func tsknDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSkinHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexspecaa.MinTexSkinDim, mediatexspecaa.MaxTexSkinDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSkinDim, mediatexspecaa.MaxTexSkinDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexspecaa.DefaultTexSkinMode), "skin surface `mode` ("+strings.Join(mediatexspecaa.ListTexSkinModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexSkinPreset), "color palette `preset` ("+strings.Join(mediatexspecaa.ListTexSkinPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexspecaa.DefaultTexSkinPreset), "color palette `finish` ("+strings.Join(mediatexspecaa.ListTexSkinPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexspecaa.DefaultTexSkinScale, fmt.Sprintf("periodic pore or scale repeat `scale` across the tile (%d..%d)", mediatexspecaa.MinTexSkinScale, mediatexspecaa.MaxTexSkinScale))
 	fs.Float64Var(&blemishes, "blemishes", mediatexspecaa.DefaultTexSkinBlemishes, fmt.Sprintf("freckles, mottling, and vein/scar pigmentation `blemishes` (%g..%g)", mediatexspecaa.MinTexSkinBlemishes, mediatexspecaa.MaxTexSkinBlemishes))
 	fs.Float64Var(&depth, "depth", mediatexspecaa.DefaultTexSkinDepth, fmt.Sprintf("pore and crease bump relief `depth` (%g..%g)", mediatexspecaa.MinTexSkinDepth, mediatexspecaa.MaxTexSkinDepth))
@@ -66,7 +66,7 @@ func tsknDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexspecaa.ParseTexSkinPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tsknCheckIntRange("width", width, mediatexspecaa.MinTexSkinDim, mediatexspecaa.MaxTexSkinDim); err != nil {
 			return err

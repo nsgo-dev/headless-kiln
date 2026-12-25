@@ -22,9 +22,9 @@ func TestTexDiamondCheckerPlateCLIJSONAndAllStyles(t *testing.T) {
 			outDir := filepath.Join(dir, "plate_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "diamond", "-preset", "gunmetal-deck",
+				"gen", "tex", "diamond", "-style", "gunmetal-deck",
 				"-o", outDir,
-				"-preset", tchkpxPresetFor(style),
+				"-style", tchkpxPresetFor(style),
 				"-size", "64",
 				"-cells", "2",
 				"-wear", "0.35",
@@ -124,9 +124,9 @@ func TestTexDiamondCheckerPlateTextOutputAndPNGPath(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "al_dir")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "diamond", "-preset", "gunmetal-deck",
+		"gen", "tex", "diamond", "-style", "gunmetal-deck",
 		"-o", dir,
-		"-preset", tchkpxPresetFor("aluminum"),
+		"-style", tchkpxPresetFor("aluminum"),
 		"-size", "32",
 		"-cells", "2",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -148,9 +148,9 @@ func TestTexDiamondCheckerPlateTextOutputAndPNGPath(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "diamond", "-preset", "gunmetal-deck",
+		"gen", "tex", "diamond", "-style", "gunmetal-deck",
 		"-o", basePNG,
-		"-preset", tchkpxPresetFor("steel"),
+		"-style", tchkpxPresetFor("steel"),
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -226,9 +226,9 @@ func TestTexDiamondCheckerPlateWearAndTintVariations(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "diamond", "-preset", "gunmetal-deck",
+			"gen", "tex", "diamond", "-style", "gunmetal-deck",
 			"-o", tc.out,
-			"-preset", tchkpxPresetFor("steel"),
+			"-style", tchkpxPresetFor("steel"),
 			"-size", "64",
 			"-cells", "2",
 			"-tint", tc.tint,
@@ -292,17 +292,17 @@ func TestTexDiamondCheckerPlateValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck"}},
-		{"positional arg", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck", "-o", "foo", "extra"}},
-		{"bad style", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck", "-o", "foo", "-preset", tchkpxPresetFor("brass")}},
-		{"bad tint length", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck", "-o", "foo", "-tint", "#1234"}},
-		{"bad tint hex", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck", "-o", "foo", "-tint", "#zzzzzz"}},
-		{"size too small", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck", "-o", "foo", "-size", "8"}},
-		{"size too large", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck", "-o", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck", "-o", "foo", "-cells", "0"}},
-		{"repeat too large", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck", "-o", "foo", "-cells", "64"}},
-		{"wear negative", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck", "-o", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"gen", "tex", "diamond", "-preset", "gunmetal-deck", "-o", "foo", "-wear", "1.5"}},
+		{"missing out", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck"}},
+		{"positional arg", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck", "-o", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck", "-o", "foo", "-style", tchkpxPresetFor("brass")}},
+		{"bad tint length", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck", "-o", "foo", "-tint", "#1234"}},
+		{"bad tint hex", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck", "-o", "foo", "-tint", "#zzzzzz"}},
+		{"size too small", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck", "-o", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck", "-o", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck", "-o", "foo", "-cells", "0"}},
+		{"repeat too large", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck", "-o", "foo", "-cells", "64"}},
+		{"wear negative", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck", "-o", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "diamond", "-style", "gunmetal-deck", "-o", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {
@@ -371,7 +371,7 @@ func tchkpxMeanRGB(img *image.NRGBA) (r, g, b float64) {
 	return r * scale, g * scale, b * scale
 }
 
-// tchkpxPresetFor returns the gen tex diamond -preset that draws kiln gen tex checkerplate's -style style, or style itself when there is none.
+// tchkpxPresetFor returns the gen tex diamond -style that draws kiln gen tex checkerplate's -style style, or style itself when there is none.
 func tchkpxPresetFor(style string) string {
 	for preset, s := range txdmCheckerplatePresets {
 		if s == style {

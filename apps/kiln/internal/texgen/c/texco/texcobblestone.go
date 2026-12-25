@@ -79,7 +79,7 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-		if set["preset"] {
+		if set["style"] {
 			return tcblsRunPreset(a, set, tcblsPresetArgs{
 				width: width, height: height, scale: scale, pattern: patternStr, preset: preset,
 				gap: gap, moss: moss, heightMap: heightMap, seed: seed, out: out, asJSON: asJSON,
@@ -87,7 +87,7 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, name := range tcblsPresetOnly {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset only", name)
+				return clikit.Usagef("-%s applies to -style only", name)
 			}
 		}
 

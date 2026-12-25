@@ -39,7 +39,7 @@ func tcrkbImageChannelStddev(img image.Image) float64 {
 func TestTexCorkBoardNonSquare(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "bark.png")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "cork", "-preset", "bark", "-o", out, "-size", "64x32", "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "cork", "-style", "bark", "-o", out, "-size", "64x32", "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
 		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
 	}
 	var doc tcrkbResult
@@ -77,7 +77,7 @@ func TestTexCorkBoardCLIJSONAndAllStyles(t *testing.T) {
 			code := Run([]string{
 				"gen", "tex", "cork",
 				"-o", prefix,
-				"-preset", tcrkBoardPresetOf[style],
+				"-style", tcrkBoardPresetOf[style],
 				"-size", "64",
 				"-repeat", "2",
 				"-tint", "natural",
@@ -321,7 +321,7 @@ func TestTexCorkBoardOutputPathModesAndTextOutput(t *testing.T) {
 	code := Run([]string{
 		"gen", "tex", "cork",
 		"-o", outDir,
-		"-preset", "floor-tiles",
+		"-style", "floor-tiles",
 		"-size", "32",
 		"-repeat", "2",
 		"-tint", "honey",
@@ -344,7 +344,7 @@ func TestTexCorkBoardOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "cork", "-preset", "bulletin",
+		"gen", "tex", "cork", "-style", "bulletin",
 		"-o", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -366,18 +366,18 @@ func TestTexCorkBoardCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "cork", "-preset", "bulletin", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-preset", "brick", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "cork", "-preset", "bulletin", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
-		{"cork-only-flag", []string{"gen", "tex", "cork", "-preset", "floor-tiles", "-o", out, "-grain-size", "1.2", "-json"}, ExitUsage},
-		{"board-only-flag", []string{"gen", "tex", "cork", "-preset", "smoked", "-o", out + ".png", "-tint", "honey", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "cork", "-style", "bulletin", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "cork", "-style", "bulletin", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "cork", "-style", "bulletin", "-o", out, "-style", "brick", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "cork", "-style", "bulletin", "-o", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "cork", "-style", "bulletin", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "cork", "-style", "bulletin", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "cork", "-style", "bulletin", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "cork", "-style", "bulletin", "-o", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "cork", "-style", "bulletin", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "cork", "-style", "bulletin", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"cork-only-flag", []string{"gen", "tex", "cork", "-style", "floor-tiles", "-o", out, "-grain-size", "1.2", "-json"}, ExitUsage},
+		{"board-only-flag", []string{"gen", "tex", "cork", "-style", "smoked", "-o", out + ".png", "-tint", "honey", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -402,5 +402,5 @@ func TestTexCorkBoardCLIValidationErrors(t *testing.T) {
 	}
 }
 
-// tcrkBoardPresetOf maps kiln gen tex corkboard's former -style values to the gen tex cork -preset values that draw them.
+// tcrkBoardPresetOf maps kiln gen tex corkboard's former -style values to the gen tex cork -style values that draw them.
 var tcrkBoardPresetOf = map[string]string{"bulletin": "bulletin", "tiles": "floor-tiles", "bark": "bark"}

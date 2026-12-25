@@ -28,7 +28,7 @@ func TestTexPebbleCLIJSONAndMultiMap(t *testing.T) {
 		"-out-ao", outAO,
 		"-width", "64",
 		"-height", "64",
-		"-preset", "mosaic",
+		"-style", "mosaic",
 		"-mode", "albedo",
 		"-scale", "1.25",
 		"-density", "0.82",
@@ -108,7 +108,7 @@ func TestTexPebbleCLIModesAndTextOutput(t *testing.T) {
 		"-o", out,
 		"-width", "32",
 		"-height", "32",
-		"-preset", "stream",
+		"-style", "stream",
 		"-mode", "normal",
 	}, strings.NewReader(""), &stdout, &stderr)
 
@@ -135,7 +135,7 @@ func TestTexPebbleCLIValidationErrors(t *testing.T) {
 	}{
 		{"missing-o", []string{"gen", "tex", "pebble", "-json"}, ExitUsage},
 		{"positional-arg", []string{"gen", "tex", "pebble", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"gen", "tex", "pebble", "-o", out, "-preset", "lava", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "pebble", "-o", out, "-style", "lava", "-json"}, ExitUsage},
 		{"bad-mode", []string{"gen", "tex", "pebble", "-o", out, "-mode", "emissive", "-json"}, ExitUsage},
 		{"zero-width", []string{"gen", "tex", "pebble", "-o", out, "-width", "0", "-json"}, ExitUsage},
 		{"bad-scale", []string{"gen", "tex", "pebble", "-o", out, "-scale", "10", "-json"}, ExitUsage},

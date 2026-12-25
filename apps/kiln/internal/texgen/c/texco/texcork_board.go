@@ -26,7 +26,7 @@ const (
 var tcrkbStyles = []string{"bulletin", "tiles", "bark"}
 var tcrkbTints = []string{"natural", "honey", "smoked", "bleach", "espresso"}
 
-// tcrkBoardPresets maps the -preset values of gen tex cork that draw what kiln gen tex corkboard drew, before it was merged into cork, to that command's -style values.
+// tcrkBoardPresets maps the -style values of gen tex cork that draw what kiln gen tex corkboard drew, before it was merged into cork, to that command's -style values.
 var tcrkBoardPresets = map[string]string{"bulletin": "bulletin", "floor-tiles": "tiles", "bark": "bark"}
 
 // tcrkBoardNames are the keys of tcrkBoardPresets in kiln gen tex corkboard's order of its styles.
@@ -110,7 +110,7 @@ type tcrkbOutputPaths struct {
 	height    string
 }
 
-// tcrkbRun draws the -preset values in tcrkBoardPresets with the generator kiln gen tex corkboard ran before it was merged into cork: -o is the file prefix or directory of its maps, and -wear and -seed take its defaults when unset.
+// tcrkbRun draws the -style values in tcrkBoardPresets with the generator kiln gen tex corkboard ran before it was merged into cork: -o is the file prefix or directory of its maps, and -wear and -seed take its defaults when unset.
 func tcrkbRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["wear"] {
 		wear = tcrkbDefaultWear

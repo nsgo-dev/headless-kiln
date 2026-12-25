@@ -21,7 +21,7 @@ func TestTexCopperAllPresetsAndSeamless(t *testing.T) {
 			code := Run([]string{
 				"gen", "tex", "copper",
 				"-o", out,
-				"-preset", preset,
+				"-style", preset,
 				"-size", "64",
 				"-scale", "1.0",
 				"-seed", "42",
@@ -166,7 +166,7 @@ func TestTexCopperDeterminismAndSeedVariation(t *testing.T) {
 		code := Run([]string{
 			"gen", "tex", "copper",
 			"-o", out,
-			"-preset", "hammered",
+			"-style", "hammered",
 			"-size", "48",
 			"-patina", "0.35",
 			"-roughness", "0.25",
@@ -218,7 +218,7 @@ func TestTexCopperCLIValidationErrors(t *testing.T) {
 	}{
 		{"missing-out", []string{"gen", "tex", "copper", "-json"}, ExitUsage},
 		{"positional-arg", []string{"gen", "tex", "copper", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"gen", "tex", "copper", "-o", out, "-preset", "gold", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "copper", "-o", out, "-style", "gold", "-json"}, ExitUsage},
 		{"small-size", []string{"gen", "tex", "copper", "-o", out, "-size", "8", "-json"}, ExitUsage},
 		{"large-size", []string{"gen", "tex", "copper", "-o", out, "-size", "4096", "-json"}, ExitUsage},
 		{"bad-patina-low", []string{"gen", "tex", "copper", "-o", out, "-patina", "-0.1", "-json"}, ExitUsage},

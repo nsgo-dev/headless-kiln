@@ -9,13 +9,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexwear"
 )
 
-// tcrmPresetOnly are the flags that only the -preset generator reads.
+// tcrmPresetOnly are the flags that only the tile layout generator reads.
 var tcrmPresetOnly = []string{"pattern", "bevel", "variation", "heightmap"}
 
-// tcrmPresetIgnored are the ceramic flags the -preset generator has no use for.
-var tcrmPresetIgnored = []string{"style", "mode", "wear", "color2", "out-height", "out-roughness", "out-mask"}
+// tcrmPresetIgnored are the ceramic flags the tile layout generator has no use for.
+var tcrmPresetIgnored = []string{"mode", "wear", "color2", "out-height", "out-roughness", "out-mask"}
 
-// tcrmPresetFlags are the flags of the tile layout generator, the one kiln gen tex tile ran before it was merged into ceramic.
+// tcrmPresetFlags are the flags of the tile layout generator, the one kiln gen tex tile ran before it was merged into ceramic; preset is the -style value that picked it, one of mediatexwear.ListTexTilePresets.
 type tcrmPresetFlags struct {
 	preset    string
 	pattern   string
@@ -25,14 +25,13 @@ type tcrmPresetFlags struct {
 }
 
 func (p *tcrmPresetFlags) define(fs *flag.FlagSet) {
-	fs.StringVar(&p.preset, "preset", "", "tile colour `preset` of the tile layout generator ("+strings.Join(mediatexwear.ListTexTilePresets(), ", ")+"); it takes -pattern and its own defaults for -rows, -cols and -grout, and -color1 and -grout-color override the preset's colours")
-	fs.StringVar(&p.pattern, "pattern", string(mediatexwear.DefaultTexTilePattern), "with -preset, tile layout `pattern` ("+strings.Join(mediatexwear.ListTexTilePatterns(), ", ")+")")
-	fs.Float64Var(&p.bevel, "bevel", mediatexwear.DefaultTexTileBevel, fmt.Sprintf("with -preset, beveled tile edge profile `width` (%g..%g)", mediatexwear.MinTexTileBevel, mediatexwear.MaxTexTileBevel))
-	fs.Float64Var(&p.variation, "variation", mediatexwear.DefaultTexTileVariation, fmt.Sprintf("with -preset, per-tile glaze shade jitter and surface micro-glaze `amount` (%g..%g)", mediatexwear.MinTexTileVariation, mediatexwear.MaxTexTileVariation))
-	fs.BoolVar(&p.heightMap, "heightmap", false, "with -preset, write a grayscale height map instead of the albedo")
+	fs.StringVar(&p.pattern, "pattern", string(mediatexwear.DefaultTexTilePattern), "with the tile layout styles, tile layout `pattern` ("+strings.Join(mediatexwear.ListTexTilePatterns(), ", ")+")")
+	fs.Float64Var(&p.bevel, "bevel", mediatexwear.DefaultTexTileBevel, fmt.Sprintf("with the tile layout styles, beveled tile edge profile `width` (%g..%g)", mediatexwear.MinTexTileBevel, mediatexwear.MaxTexTileBevel))
+	fs.Float64Var(&p.variation, "variation", mediatexwear.DefaultTexTileVariation, fmt.Sprintf("with the tile layout styles, per-tile glaze shade jitter and surface micro-glaze `amount` (%g..%g)", mediatexwear.MinTexTileVariation, mediatexwear.MaxTexTileVariation))
+	fs.BoolVar(&p.heightMap, "heightmap", false, "with the tile layout styles, write a grayscale height map instead of the albedo")
 }
 
-// tcrmPresetArgs are the ceramic flags the -preset generator reads besides its own.
+// tcrmPresetArgs are the ceramic flags the tile layout generator reads besides its own.
 type tcrmPresetArgs struct {
 	width, height, rows, cols int
 	grout                     float64
@@ -52,7 +51,7 @@ type tcrmPresetResult struct {
 func tcrmRunPreset(a *clikit.IO, set map[string]bool, v tcrmPresetArgs) error {
 	for _, name := range tcrmPresetIgnored {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -preset", name)
+			return clikit.Usagef("-%s does not apply to the tile layout styles %s", name, strings.Join(mediatexwear.ListTexTilePresets(), ", "))
 		}
 	}
 	pattern, err := mediatexwear.ParseTexTilePattern(v.p.pattern)
@@ -61,7 +60,7 @@ func tcrmRunPreset(a *clikit.IO, set map[string]bool, v tcrmPresetArgs) error {
 	}
 	preset, err := mediatexwear.ParseTexTilePreset(v.p.preset)
 	if err != nil {
-		return clikit.Usagef("-preset: %v", err)
+		return clikit.Usagef("-style: %v", err)
 	}
 	opts := mediatexwear.TexTileOptions{
 		Width:     v.width,

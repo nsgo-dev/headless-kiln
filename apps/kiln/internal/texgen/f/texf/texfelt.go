@@ -44,7 +44,7 @@ func tfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexfoam.DefaultTexFeltWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexfoam.MinTexFeltDim, mediatexfoam.MaxTexFeltDim))
 	fs.IntVar(&height, "height", mediatexfoam.DefaultTexFeltHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexfoam.MinTexFeltDim, mediatexfoam.MaxTexFeltDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexfoam.MinTexFeltDim, mediatexfoam.MaxTexFeltDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexfoam.DefaultTexFeltPreset), "felt material `preset` ("+strings.Join(mediatexfoam.ListTexFeltPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexfoam.DefaultTexFeltPreset), "felt material `style` ("+strings.Join(mediatexfoam.ListTexFeltPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DefaultTexFeltMode), "primary output PBR channel `mode` ("+strings.Join(mediatexfoam.ListTexFeltModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexfoam.DefaultTexFeltScale, fmt.Sprintf("fiber and mottling tiling `scale` (%g..%g)", mediatexfoam.MinTexFeltScale, mediatexfoam.MaxTexFeltScale))
 	fs.Float64Var(&fiberDensity, "fiber-density", mediatexfoam.DefaultTexFeltFiberDensity, fmt.Sprintf("entangled wool fiber `density` (%g..%g)", mediatexfoam.MinTexFeltFiberDensity, mediatexfoam.MaxTexFeltFiberDensity))
@@ -72,7 +72,7 @@ func tfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexfoam.ParseTexFeltPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexfoam.ParseTexFeltMode(modeStr)
 		if err != nil {

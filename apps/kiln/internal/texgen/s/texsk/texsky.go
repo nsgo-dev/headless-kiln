@@ -40,13 +40,13 @@ func tskyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexspecaa.DefaultTexSkyWidth, fmt.Sprintf("output skybox `width` in pixels (%d..%d)", mediatexspecaa.MinTexSkyDim, mediatexspecaa.MaxTexSkyDim))
 	fs.IntVar(&height, "height", mediatexspecaa.DefaultTexSkyHeight, fmt.Sprintf("output skybox `height` in pixels (%d..%d)", mediatexspecaa.MinTexSkyDim, mediatexspecaa.MaxTexSkyDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexspecaa.MinTexSkyDim, mediatexspecaa.MaxTexSkyDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexspecaa.DefaultTexSkyPreset), "sky dome `preset` ("+strings.Join(mediatexspecaa.ListTexSkyPresets(), ", ")+")")
-	fs.Float64Var(&sunElevation, "sun-elevation", 0, fmt.Sprintf("sun elevation `degrees` (%g..%g; defaults per preset)", mediatexspecaa.MinTexSkySunElevation, mediatexspecaa.MaxTexSkySunElevation))
+	fs.StringVar(&presetStr, "style", string(mediatexspecaa.DefaultTexSkyPreset), "sky dome `style` ("+strings.Join(mediatexspecaa.ListTexSkyPresets(), ", ")+")")
+	fs.Float64Var(&sunElevation, "sun-elevation", 0, fmt.Sprintf("sun elevation `degrees` (%g..%g; defaults per style)", mediatexspecaa.MinTexSkySunElevation, mediatexspecaa.MaxTexSkySunElevation))
 	fs.Float64Var(&sunAzimuth, "sun-azimuth", mediatexspecaa.DefaultTexSkySunAzimuth, fmt.Sprintf("sun compass heading `degrees` (%g..%g)", mediatexspecaa.MinTexSkySunAzimuth, mediatexspecaa.MaxTexSkySunAzimuth))
 	fs.Float64Var(&clouds, "clouds", mediatexspecaa.DefaultTexSkyClouds, fmt.Sprintf("upper-hemisphere cloud cover `fraction` (%g..%g)", mediatexspecaa.MinTexSkyClouds, mediatexspecaa.MaxTexSkyClouds))
-	fs.Float64Var(&stars, "stars", mediatexspecaa.DefaultTexSkyStars, fmt.Sprintf("starfield `density` (%g..%g, or -1 for preset default)", mediatexspecaa.MinTexSkyStars, mediatexspecaa.MaxTexSkyStars))
+	fs.Float64Var(&stars, "stars", mediatexspecaa.DefaultTexSkyStars, fmt.Sprintf("starfield `density` (%g..%g, or -1 for style default)", mediatexspecaa.MinTexSkyStars, mediatexspecaa.MaxTexSkyStars))
 	fs.Float64Var(&turbidity, "turbidity", mediatexspecaa.DefaultTexSkyTurbidity, fmt.Sprintf("atmospheric Mie haze `turbidity` (%g..%g)", mediatexspecaa.MinTexSkyTurbidity, mediatexspecaa.MaxTexSkyTurbidity))
-	fs.StringVar(&groundColor, "ground", "", "lower-hemisphere ground bounce `#RRGGBB` hex color (defaults to preset)")
+	fs.StringVar(&groundColor, "ground", "", "lower-hemisphere ground bounce `#RRGGBB` hex color (defaults to style)")
 	fs.Int64Var(&seed, "seed", mediatexspecaa.DefaultTexSkySeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output equirectangular skybox PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -67,7 +67,7 @@ func tskyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexspecaa.ParseTexSkyPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if err := tskyCheckIntRange("width", width, mediatexspecaa.MinTexSkyDim, mediatexspecaa.MaxTexSkyDim); err != nil {
 			return err
@@ -90,7 +90,7 @@ func tskyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if set["stars"] {
 			if math.IsNaN(stars) || math.IsInf(stars, 0) || (stars != mediatexspecaa.DefaultTexSkyStars && (stars < mediatexspecaa.MinTexSkyStars || stars > mediatexspecaa.MaxTexSkyStars)) {
-				return clikit.Usagef("-stars must be between %g and %g (or -1 for preset default), got %v", mediatexspecaa.MinTexSkyStars, mediatexspecaa.MaxTexSkyStars, stars)
+				return clikit.Usagef("-stars must be between %g and %g (or -1 for style default), got %v", mediatexspecaa.MinTexSkyStars, mediatexspecaa.MaxTexSkyStars, stars)
 			}
 		}
 		if err := tskyCheckFloatRange("turbidity", turbidity, mediatexspecaa.MinTexSkyTurbidity, mediatexspecaa.MaxTexSkyTurbidity); err != nil {

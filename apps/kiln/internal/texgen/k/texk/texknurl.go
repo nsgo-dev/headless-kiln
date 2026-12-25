@@ -39,7 +39,7 @@ func tknrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexKnurlHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexKnurlDim, mediatexmagic.MaxTexKnurlDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexKnurlDim, mediatexmagic.MaxTexKnurlDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatexmagic.DefaultTexKnurlPattern), "knurl/grip surface `pattern` ("+strings.Join(mediatexmagic.ListTexKnurlPatterns(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexKnurlPreset), "material color `preset` ("+strings.Join(mediatexmagic.ListTexKnurlPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexmagic.DefaultTexKnurlPreset), "material color `finish` ("+strings.Join(mediatexmagic.ListTexKnurlPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexKnurlScale, fmt.Sprintf("integer tile repeat `count` across the texture (%d..%d)", mediatexmagic.MinTexKnurlScale, mediatexmagic.MaxTexKnurlScale))
 	fs.Float64Var(&depth, "depth", mediatexmagic.DefaultTexKnurlDepth, fmt.Sprintf("relief `depth` and cavity shadow contrast (%g..%g)", mediatexmagic.MinTexKnurlDepth, mediatexmagic.MaxTexKnurlDepth))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
@@ -64,7 +64,7 @@ func tknrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexmagic.ParseTexKnurlPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tknrCheckIntRange("width", width, mediatexmagic.MinTexKnurlDim, mediatexmagic.MaxTexKnurlDim); err != nil {
 			return err

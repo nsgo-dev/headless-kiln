@@ -44,7 +44,7 @@ func tbonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediaexr.DefaultTexBoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexBoneDim, mediaexr.MaxTexBoneDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexBoneHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexBoneDim, mediaexr.MaxTexBoneDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediaexr.MinTexBoneDim, mediaexr.MaxTexBoneDim)
-	fs.StringVar(&presetStr, "preset", string(mediaexr.DefaultTexBonePreset), "bone material `preset` ("+strings.Join(mediaexr.ListTexBonePresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediaexr.DefaultTexBonePreset), "bone material `style` ("+strings.Join(mediaexr.ListTexBonePresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexBoneMode), "primary output PBR channel `mode` ("+strings.Join(mediaexr.ListTexBoneModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediaexr.DefaultTexBoneScale, fmt.Sprintf("feature tiling `scale` multiplier (%g..%g)", mediaexr.MinTexBoneScale, mediaexr.MaxTexBoneScale))
 	fs.Float64Var(&crackDensity, "crack-density", mediaexr.DefaultTexBoneCrackDensity, fmt.Sprintf("desiccation crack or mineral vein `density` (%g..%g)", mediaexr.MinTexBoneCrackDensity, mediaexr.MaxTexBoneCrackDensity))
@@ -72,7 +72,7 @@ func tbonDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediaexr.ParseTexBonePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediaexr.ParseTexBoneMode(modeStr)
 		if err != nil {

@@ -40,7 +40,7 @@ func tpprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexPaperHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexPaperDim, mediatexpixelscale.MaxTexPaperDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexpixelscale.MinTexPaperDim, mediatexpixelscale.MaxTexPaperDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexpixelscale.DefaultTexPaperMode), "paper synthesis `mode` ("+strings.Join(mediatexpixelscale.ListTexPaperModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexpixelscale.DefaultTexPaperPreset), "paper color `preset` ("+strings.Join(mediatexpixelscale.ListTexPaperPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexpixelscale.DefaultTexPaperPreset), "paper color `finish` ("+strings.Join(mediatexpixelscale.ListTexPaperPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexpixelscale.DefaultTexPaperScale, fmt.Sprintf("integer periodic crease, flute, or fiber `frequency` for seamless tiling (%d..%d)", mediatexpixelscale.MinTexPaperScale, mediatexpixelscale.MaxTexPaperScale))
 	fs.Float64Var(&aging, "aging", mediatexpixelscale.DefaultTexPaperAging, fmt.Sprintf("foxing spots, stain blotches, and yellowing wear `intensity` (%g..%g)", mediatexpixelscale.MinTexPaperAging, mediatexpixelscale.MaxTexPaperAging))
 	fs.Float64Var(&fibers, "fibers", mediatexpixelscale.DefaultTexPaperFibers, fmt.Sprintf("visible paper fiber strand `density` (%g..%g)", mediatexpixelscale.MinTexPaperFibers, mediatexpixelscale.MaxTexPaperFibers))
@@ -66,7 +66,7 @@ func tpprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexpixelscale.ParseTexPaperPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tpprCheckIntRange("width", width, mediatexpixelscale.MinTexPaperDim, mediatexpixelscale.MaxTexPaperDim); err != nil {
 			return err

@@ -22,7 +22,7 @@ func TestTexStoneWallCLIAllPresetsAndMaps(t *testing.T) {
 			code := Run([]string{
 				"gen", "tex", "stonewall",
 				"-o", outDir,
-				"-preset", preset,
+				"-style", preset,
 				"-size", "64",
 				"-rows", "6",
 				"-mortar", "0.05",
@@ -118,7 +118,7 @@ func TestTexStoneWallCLIFilePrefixAndTextOutput(t *testing.T) {
 	code := Run([]string{
 		"gen", "tex", "stonewall",
 		"-o", outPNG,
-		"-preset", "ruin",
+		"-style", "ruin",
 		"-size", "48",
 		"-rows", "4",
 		"-moss", "0.65",
@@ -155,7 +155,7 @@ func TestTexStoneWallDeterminismAndSeedVariation(t *testing.T) {
 		code := Run([]string{
 			"gen", "tex", "stonewall",
 			"-o", outDir,
-			"-preset", "dungeon",
+			"-style", "dungeon",
 			"-size", "48",
 			"-rows", "5",
 			"-mortar", "0.04",
@@ -235,7 +235,7 @@ func TestTexStoneWallCLIValidationErrors(t *testing.T) {
 	}{
 		{"missing-out", []string{"gen", "tex", "stonewall", "-json"}},
 		{"positional-arg", []string{"gen", "tex", "stonewall", "-o", outDir, "extra", "-json"}},
-		{"bad-preset", []string{"gen", "tex", "stonewall", "-o", outDir, "-preset", "marble", "-json"}},
+		{"bad-style", []string{"gen", "tex", "stonewall", "-o", outDir, "-style", "marble", "-json"}},
 		{"size-too-small", []string{"gen", "tex", "stonewall", "-o", outDir, "-size", "8", "-json"}},
 		{"size-too-large", []string{"gen", "tex", "stonewall", "-o", outDir, "-size", "4096", "-json"}},
 		{"rows-too-small", []string{"gen", "tex", "stonewall", "-o", outDir, "-rows", "1", "-json"}},

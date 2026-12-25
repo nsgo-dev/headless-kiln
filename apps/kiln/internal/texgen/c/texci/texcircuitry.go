@@ -12,14 +12,14 @@ import (
 
 var TexcircuitryCommand = &clikit.Command{
 	Name:    "texcircuitry",
-	Summary: "Synthesize seamless procedural sci-fi PCB, cyberpunk glowing traces, IC chip pads, and alien circuitry PBR textures, or 45-degree palette-preset circuit boards with microchips and glow",
+	Summary: "Synthesize seamless procedural sci-fi PCB, cyberpunk glowing traces, IC chip pads, and alien circuitry PBR textures, or 45-degree palette circuit boards with microchips and glow",
 	Define:  tcrcyDefine,
 }
 
 type tcrcyResult struct {
 	clikit.Result
 	*mediaexr.TexCircuitryReport
-	// Circuit is the report of a -preset board, which takes the place of the circuitry's.
+	// Circuit is the report of a -board circuit board, which takes the place of the circuitry's.
 	Circuit *mediaexr.TexCircuitReport `json:"circuit,omitempty"`
 }
 
@@ -63,9 +63,9 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outHeight, "out-height", "", "optional companion heightmap PNG `file`")
 	fs.StringVar(&outMetallic, "out-metallic", "", "optional companion metallic mask PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-	fs.StringVar(&presetStr, "preset", "", "draw a 45-degree circuit board with microchips in this palette `preset` ("+strings.Join(mediaexr.ListTexCircuitPresets(), ", ")+") instead of a -style: -width and -height are 16..4096, -grid 8..128, -density 0.1..1, -chips 0..32, -seed defaults to 1, -mode is albedo or height (grayscale height and emissive mask), and -trace-width and -glow apply")
-	fs.Float64Var(&traceWidth, "trace-width", mediaexr.DefaultTexCircuitTraceWidth, fmt.Sprintf("with -preset, trace line width in `pixels` (%g..%g)", mediaexr.MinTexCircuitTraceWidth, mediaexr.MaxTexCircuitTraceWidth))
-	fs.Float64Var(&glow, "glow", mediaexr.DefaultTexCircuitGlow, fmt.Sprintf("with -preset, outer emissive glow `radius` in pixels around traces and vias (%g..%g)", mediaexr.MinTexCircuitGlow, mediaexr.MaxTexCircuitGlow))
+	fs.StringVar(&presetStr, "board", "", "draw a 45-degree circuit board with microchips in this `palette` ("+strings.Join(mediaexr.ListTexCircuitPresets(), ", ")+") instead of a -style: -width and -height are 16..4096, -grid 8..128, -density 0.1..1, -chips 0..32, -seed defaults to 1, -mode is albedo or height (grayscale height and emissive mask), and -trace-width and -glow apply")
+	fs.Float64Var(&traceWidth, "trace-width", mediaexr.DefaultTexCircuitTraceWidth, fmt.Sprintf("with -board, trace line width in `pixels` (%g..%g)", mediaexr.MinTexCircuitTraceWidth, mediaexr.MaxTexCircuitTraceWidth))
+	fs.Float64Var(&glow, "glow", mediaexr.DefaultTexCircuitGlow, fmt.Sprintf("with -board, outer emissive glow `radius` in pixels around traces and vias (%g..%g)", mediaexr.MinTexCircuitGlow, mediaexr.MaxTexCircuitGlow))
 
 	return func(args []string) error {
 		if err := sizeFlag.Apply(); err != nil {
@@ -87,7 +87,7 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, name := range []string{"trace-width", "glow"} {
 			if set[name] {
-				return clikit.Usagef("-%s applies to a -preset board", name)
+				return clikit.Usagef("-%s applies to a -board circuit board", name)
 			}
 		}
 		if width < mediaexr.MinTexCircuitryDim || width > mediaexr.MaxTexCircuitryDim {
@@ -162,16 +162,16 @@ func tcrcyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	}
 }
 
-// tcrcyPreset draws a -preset board through mediaexr.GenerateTexCircuitFile, where -mode height writes its grayscale height and emissive mask.
+// tcrcyPreset draws a -board circuit board through mediaexr.GenerateTexCircuitFile, where -mode height writes its grayscale height and emissive mask.
 func tcrcyPreset(a *clikit.IO, set map[string]bool, out, presetStr, modeStr string, width, height, grid int, density, traceWidth float64, chips int, glow float64, bgColor, traceColor, padColor string, seed int64, asJSON bool) error {
 	for _, name := range []string{"style", "out-emissive", "out-height", "out-metallic"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to a -preset board", name)
+			return clikit.Usagef("-%s does not apply to a -board circuit board", name)
 		}
 	}
 	preset, err := mediaexr.ParseTexCircuitPreset(presetStr)
 	if err != nil {
-		return clikit.Usagef("-preset: %v", err)
+		return clikit.Usagef("-board: %v", err)
 	}
 	heightMap := false
 	switch modeStr {
@@ -179,7 +179,7 @@ func tcrcyPreset(a *clikit.IO, set map[string]bool, out, presetStr, modeStr stri
 	case string(mediaexr.TexCircuitryModeHeight):
 		heightMap = true
 	default:
-		return clikit.Usagef("-mode must be %s or %s with -preset, got %q", mediaexr.TexCircuitryModeAlbedo, mediaexr.TexCircuitryModeHeight, modeStr)
+		return clikit.Usagef("-mode must be %s or %s with -board, got %q", mediaexr.TexCircuitryModeAlbedo, mediaexr.TexCircuitryModeHeight, modeStr)
 	}
 	if err := tcrcyCheckIntRange("width", width, mediaexr.MinTexCircuitDim, mediaexr.MaxTexCircuitDim); err != nil {
 		return err

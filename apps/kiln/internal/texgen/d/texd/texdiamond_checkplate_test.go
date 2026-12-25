@@ -21,9 +21,9 @@ func TestTexDiamondCheckPlateCLIAllStylesAndMaps(t *testing.T) {
 			prefix := filepath.Join(dir, "plate_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "diamond", "-preset", "teardrop",
+				"gen", "tex", "diamond", "-style", "teardrop",
 				"-o", prefix,
-				"-preset", tchkpPresetFor(style),
+				"-style", tchkpPresetFor(style),
 				"-size", "64",
 				"-cells", "4",
 				"-wear", "0.35",
@@ -154,9 +154,9 @@ func TestTexDiamondCheckPlateDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir string, seed string) tchkpPaths {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "tex", "diamond", "-preset", "teardrop",
+			"gen", "tex", "diamond", "-style", "teardrop",
 			"-o", outDir + string(os.PathSeparator),
-			"-preset", tchkpPresetFor("diamond"),
+			"-style", tchkpPresetFor("diamond"),
 			"-size", "64",
 			"-cells", "4",
 			"-wear", "0.45",
@@ -246,9 +246,9 @@ func TestTexDiamondCheckPlateTintWearAndOutputModes(t *testing.T) {
 	pngPrefix := filepath.Join(dir, "catwalk.png")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "diamond", "-preset", "teardrop",
+		"gen", "tex", "diamond", "-style", "teardrop",
 		"-o", pngPrefix,
-		"-preset", tchkpPresetFor("fivebar"),
+		"-style", tchkpPresetFor("fivebar"),
 		"-size", "32",
 		"-cells", "2",
 		"-tint", "#336699",
@@ -270,17 +270,17 @@ func TestTexDiamondCheckPlateTintWearAndOutputModes(t *testing.T) {
 func TestTexDiamondCheckPlateCLIValidationErrors(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "plate")
 	cases := [][]string{
-		{"gen", "tex", "diamond", "-preset", "teardrop"},
-		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "extra-arg"},
-		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-preset", tchkpPresetFor("unknown")},
-		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-size", "8"},
-		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-size", "8192"},
-		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-cells", "0"},
-		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-cells", "128"},
-		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-wear", "-0.1"},
-		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-wear", "1.5"},
-		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-tint", "not-a-color"},
-		{"gen", "tex", "diamond", "-preset", "teardrop", "-o", out, "-tint", "#ZZZZZZ"},
+		{"gen", "tex", "diamond", "-style", "teardrop"},
+		{"gen", "tex", "diamond", "-style", "teardrop", "-o", out, "extra-arg"},
+		{"gen", "tex", "diamond", "-style", "teardrop", "-o", out, "-style", tchkpPresetFor("unknown")},
+		{"gen", "tex", "diamond", "-style", "teardrop", "-o", out, "-size", "8"},
+		{"gen", "tex", "diamond", "-style", "teardrop", "-o", out, "-size", "8192"},
+		{"gen", "tex", "diamond", "-style", "teardrop", "-o", out, "-cells", "0"},
+		{"gen", "tex", "diamond", "-style", "teardrop", "-o", out, "-cells", "128"},
+		{"gen", "tex", "diamond", "-style", "teardrop", "-o", out, "-wear", "-0.1"},
+		{"gen", "tex", "diamond", "-style", "teardrop", "-o", out, "-wear", "1.5"},
+		{"gen", "tex", "diamond", "-style", "teardrop", "-o", out, "-tint", "not-a-color"},
+		{"gen", "tex", "diamond", "-style", "teardrop", "-o", out, "-tint", "#ZZZZZZ"},
 	}
 
 	for _, args := range cases {
@@ -339,7 +339,7 @@ func tchkpGrayEdgeDiff(img *image.Gray) float64 {
 	return sum / (float64(count) * 255.0)
 }
 
-// tchkpPresetFor returns the gen tex diamond -preset that draws kiln gen tex checkplate's -style style, or style itself when there is none.
+// tchkpPresetFor returns the gen tex diamond -style that draws kiln gen tex checkplate's -style style, or style itself when there is none.
 func tchkpPresetFor(style string) string {
 	for preset, s := range txdmCheckplatePresets {
 		if s == style {
@@ -352,10 +352,10 @@ func tchkpPresetFor(style string) string {
 func TestTexDiamondMergedPresetFlags(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "plate")
 	for _, args := range [][]string{
-		{"gen", "tex", "diamond", "-o", out, "-preset", "steel", "-tint", "#336699"},
-		{"gen", "tex", "diamond", "-o", out, "-preset", "studded", "-relief", "1.5"},
-		{"gen", "tex", "diamond", "-o", out, "-preset", "rusted-catwalk", "-relief", "0.5"},
-		{"gen", "tex", "diamond", "-o", out, "-preset", "mirror-fivebar", "-tint", "steel"},
+		{"gen", "tex", "diamond", "-o", out, "-style", "steel", "-tint", "#336699"},
+		{"gen", "tex", "diamond", "-o", out, "-style", "studded", "-relief", "1.5"},
+		{"gen", "tex", "diamond", "-o", out, "-style", "rusted-catwalk", "-relief", "0.5"},
+		{"gen", "tex", "diamond", "-o", out, "-style", "mirror-fivebar", "-tint", "steel"},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {

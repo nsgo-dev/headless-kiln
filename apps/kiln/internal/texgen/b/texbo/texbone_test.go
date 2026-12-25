@@ -22,7 +22,7 @@ func TestTexBoneCLIOperations(t *testing.T) {
 		"gen", "tex", "bone",
 		"-width", "96",
 		"-height", "96",
-		"-preset", "fossil",
+		"-style", "fossil",
 		"-mode", "albedo",
 		"-scale", "1.5",
 		"-crack-density", "0.65",
@@ -74,7 +74,7 @@ func TestTexBoneCLIOperations(t *testing.T) {
 		"gen", "tex", "bone",
 		"-width", "64",
 		"-height", "64",
-		"-preset", "ossuary",
+		"-style", "ossuary",
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -98,7 +98,7 @@ func TestTexBoneCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "tex", "bone"},
 		{"gen", "tex", "bone", "extra-arg", "-o", outPath},
-		{"gen", "tex", "bone", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "bone", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "bone", "-mode", "unknown", "-o", outPath},
 		{"gen", "tex", "bone", "-width", "8", "-o", outPath},
 		{"gen", "tex", "bone", "-width", "8192", "-o", outPath},

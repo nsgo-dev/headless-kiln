@@ -41,7 +41,7 @@ func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMudHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMudDim, mediatexnormal2height.MaxTexMudDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexMudDim, mediatexnormal2height.MaxTexMudDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexMudMode), "mud terrain synthesis `mode` ("+strings.Join(mediatexnormal2height.ListTexMudModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexnormal2height.DefaultTexMudPreset), "soil color `preset` ("+strings.Join(mediatexnormal2height.ListTexMudPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexnormal2height.DefaultTexMudPreset), "soil color `finish` ("+strings.Join(mediatexnormal2height.ListTexMudPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexnormal2height.DefaultTexMudScale, fmt.Sprintf("integer periodic lump or rut `frequency` for seamless tiling (%d..%d)", mediatexnormal2height.MinTexMudScale, mediatexnormal2height.MaxTexMudScale))
 	fs.Float64Var(&wetness, "wetness", mediatexnormal2height.DefaultTexMudWetness, fmt.Sprintf("water puddle flood `level` (%g..%g)", mediatexnormal2height.MinTexMudWetness, mediatexnormal2height.MaxTexMudWetness))
 	fs.Float64Var(&pebbles, "pebbles", mediatexnormal2height.DefaultTexMudPebbles, fmt.Sprintf("embedded stone and grit `density` (%g..%g)", mediatexnormal2height.MinTexMudPebbles, mediatexnormal2height.MaxTexMudPebbles))
@@ -71,7 +71,7 @@ func tmudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexnormal2height.ParseTexMudPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tmudCheckIntRange("width", width, mediatexnormal2height.MinTexMudDim, mediatexnormal2height.MaxTexMudDim); err != nil {
 			return err

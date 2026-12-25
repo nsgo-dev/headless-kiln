@@ -22,7 +22,7 @@ func TestTexCarbonFiberCLIJSONAndAllPresets(t *testing.T) {
 			code := Run([]string{
 				"gen", "tex", "carbonfiber",
 				"-o", prefix,
-				"-preset", preset,
+				"-style", preset,
 				"-size", "64",
 				"-cells", "2",
 				"-seed", "101",
@@ -220,7 +220,7 @@ func TestTexCarbonFiberOutputPathModesAndTextOutput(t *testing.T) {
 	code := Run([]string{
 		"gen", "tex", "carbonfiber",
 		"-o", outDir,
-		"-preset", "plain",
+		"-style", "plain",
 		"-size", "32",
 		"-cells", "2",
 		"-gloss", "0.75",
@@ -267,7 +267,7 @@ func TestTexCarbonFiberCLIValidationErrors(t *testing.T) {
 	}{
 		{"missing-out", []string{"gen", "tex", "carbonfiber", "-json"}, ExitUsage},
 		{"positional-arg", []string{"gen", "tex", "carbonfiber", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"gen", "tex", "carbonfiber", "-o", out, "-preset", "wood", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "carbonfiber", "-o", out, "-style", "wood", "-json"}, ExitUsage},
 		{"bad-tint", []string{"gen", "tex", "carbonfiber", "-o", out, "-tint", "purple", "-json"}, ExitUsage},
 		{"small-size", []string{"gen", "tex", "carbonfiber", "-o", out, "-size", "8", "-json"}, ExitUsage},
 		{"large-size", []string{"gen", "tex", "carbonfiber", "-o", out, "-size", "8192", "-json"}, ExitUsage},

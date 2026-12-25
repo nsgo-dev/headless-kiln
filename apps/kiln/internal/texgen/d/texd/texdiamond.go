@@ -117,11 +117,11 @@ func txdmParsePreset(raw string) (txdmPreset, error) {
 	case txdmPresetAluminum, txdmPresetSteel, txdmPresetRusted, txdmPresetPainted, txdmPresetRubber, txdmPresetFivebar:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown gen tex diamond preset %q (want %s)", raw, strings.Join(append(txdmListPresets(), txdmMergedPresets...), ", "))
+		return "", fmt.Errorf("unknown gen tex diamond style %q (want %s)", raw, strings.Join(append(txdmListPresets(), txdmMergedPresets...), ", "))
 	}
 }
 
-// txdmMergedPresets are the -preset values that draw the plates of kiln gen tex checkerplate and checkplate, merged into diamond, in the order of their styles there.
+// txdmMergedPresets are the -style values that draw the plates of kiln gen tex checkerplate and checkplate, merged into diamond, in the order of their styles there.
 var txdmMergedPresets = []string{"gunmetal-deck", "mirror-fivebar", "rusted-catwalk", "teardrop", "fivebar-checker", "studded"}
 
 // txdmMergedArgs are the diamond flags the merged checker plate and tread plate presets read.
@@ -147,13 +147,13 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output directory, file prefix, or albedo PNG `path` for synthesized PBR maps (required)")
-	fs.StringVar(&presetStr, "preset", string(txdmPresetAluminum), "diamond-plate material `preset` ("+strings.Join(txdmListPresets(), ", ")+"), or a plate with -tint and without -relief: gunmetal-deck (heavy rolled-steel diamond tread), mirror-fivebar (brushed silver five-bar), rusted-catwalk (rust-pooled catwalk), teardrop (raised teardrop tread), fivebar-checker (five-bar checker plate) or studded (round studs with drain rings)")
+	fs.StringVar(&presetStr, "style", string(txdmPresetAluminum), "diamond-plate material `style` ("+strings.Join(txdmListPresets(), ", ")+"), or a plate with -tint and without -relief: gunmetal-deck (heavy rolled-steel diamond tread), mirror-fivebar (brushed silver five-bar), rusted-catwalk (rust-pooled catwalk), teardrop (raised teardrop tread), fivebar-checker (five-bar checker plate) or studded (round studs with drain rings)")
 	size := clikit.SizeVar(fs, txdmDefaultSize, txdmMinSize, txdmMaxSize)
-	fs.IntVar(&cells, "cells", txdmDefaultCells, fmt.Sprintf("periodic tread cell repeat `count` per tile (%d..%d; with -preset gunmetal-deck, mirror-fivebar or rusted-catwalk %d by default and %d..%d, with teardrop, fivebar-checker or studded %d..%d)", txdmMinCells, txdmMaxCells, tchkpxDefaultRepeat, tchkpxMinRepeat, tchkpxMaxRepeat, tchkpMinRepeat, tchkpMaxRepeat))
-	fs.Float64Var(&wear, "wear", txdmDefaultWear, fmt.Sprintf("crest polish, paint-chip, grime, and rust `contrast` (%g..%g; %g by default with the merged plate presets)", txdmMinWear, txdmMaxWear, tchkpxDefaultWear))
+	fs.IntVar(&cells, "cells", txdmDefaultCells, fmt.Sprintf("periodic tread cell repeat `count` per tile (%d..%d; with -style gunmetal-deck, mirror-fivebar or rusted-catwalk %d by default and %d..%d, with teardrop, fivebar-checker or studded %d..%d)", txdmMinCells, txdmMaxCells, tchkpxDefaultRepeat, tchkpxMinRepeat, tchkpxMaxRepeat, tchkpMinRepeat, tchkpMaxRepeat))
+	fs.Float64Var(&wear, "wear", txdmDefaultWear, fmt.Sprintf("crest polish, paint-chip, grime, and rust `contrast` (%g..%g; %g by default with the merged plate styles)", txdmMinWear, txdmMaxWear, tchkpxDefaultWear))
 	fs.Float64Var(&relief, "relief", txdmDefaultRelief, fmt.Sprintf("normal map bump depth and height `relief` (%g..%g)", txdmMinRelief, txdmMaxRelief))
 	fs.Int64Var(&seed, "seed", txdmDefaultSeed, "deterministic integer `seed` for scratches, grain, and weathering")
-	fs.StringVar(&tint, "tint", "", "with the merged plate presets, optional metal `tint`: #RRGGBB, #RGB with gunmetal-deck, mirror-fivebar or rusted-catwalk, or with teardrop, fivebar-checker or studded one of steel, aluminum, gunmetal, galvanized, safety-yellow, oxide")
+	fs.StringVar(&tint, "tint", "", "with the merged plate styles, optional metal `tint`: #RRGGBB, #RGB with gunmetal-deck, mirror-fivebar or rusted-catwalk, or with teardrop, fivebar-checker or studded one of steel, aluminum, gunmetal, galvanized, safety-yellow, oxide")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -177,11 +177,11 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return tchkpRun(a, set, merged)
 		}
 		if set["tint"] {
-			return clikit.Usagef("-tint applies to -preset %s only", strings.Join(txdmMergedPresets, ", "))
+			return clikit.Usagef("-tint applies to -style %s only", strings.Join(txdmMergedPresets, ", "))
 		}
 		preset, err := txdmParsePreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if err := size.Check(); err != nil {
 			return err

@@ -26,7 +26,7 @@ const (
 var tcprpStyles = []string{"roof", "riveted", "statue"}
 var tcprpTints = []string{"verdigris", "copper", "bronze", "brass", "antique"}
 
-// txcpPatinaPresets maps the -preset values of gen tex copper that draw what kiln gen tex copperpatina drew, before it was merged into copper, to that command's -style values.
+// txcpPatinaPresets maps the -style values of gen tex copper that draw what kiln gen tex copperpatina drew, before it was merged into copper, to that command's -style values.
 var txcpPatinaPresets = map[string]string{"standing-seam": "roof", "boiler-plate": "riveted", "statue": "statue"}
 
 // txcpPatinaNames are the keys of txcpPatinaPresets in kiln gen tex copperpatina's order of its styles.
@@ -107,7 +107,7 @@ type tcprpOutputPaths struct {
 	height    string
 }
 
-// tcprpRun draws the -preset values in txcpPatinaPresets with the generator kiln gen tex copperpatina ran before it was merged into copper: -o is the file prefix or directory of its maps, its -wear is -patina, and -patina takes its default when unset.
+// tcprpRun draws the -style values in txcpPatinaPresets with the generator kiln gen tex copperpatina ran before it was merged into copper: -o is the file prefix or directory of its maps, its -wear is -patina, and -patina takes its default when unset.
 func tcprpRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["patina"] {
 		wear = tcprpDefaultWear

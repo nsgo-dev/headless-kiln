@@ -22,9 +22,9 @@ func TestTexCarbonFiberWeaveCLIAndStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "cw_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "carbonfiber", "-preset", "scuffed-twill",
+				"gen", "tex", "carbonfiber", "-style", "scuffed-twill",
 				"-o", prefix,
-				"-preset", tcbwvPresetFor(style),
+				"-style", tcbwvPresetFor(style),
 				"-size", "64",
 				"-cells", "4",
 				"-wear", "0.15",
@@ -108,9 +108,9 @@ func TestTexCarbonFiberWeaveCLIAndStyles(t *testing.T) {
 	outDir := filepath.Join(dir, "dir_out") + string(os.PathSeparator)
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "tex", "carbonfiber", "-preset", "scuffed-twill",
+		"gen", "tex", "carbonfiber", "-style", "scuffed-twill",
 		"-o", outDir,
-		"-preset", tcbwvPresetFor("twill"),
+		"-style", tcbwvPresetFor("twill"),
 		"-size", "32",
 		"-cells", "2",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -161,9 +161,9 @@ func TestTexCarbonFiberWeaveSeamlessAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b")
 	outC := filepath.Join(dir, "c")
 
-	tcbwvRunOK(t, []string{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outA, "-preset", tcbwvPresetFor("forged"), "-size", "64", "-cells", "4", "-seed", "99"})
-	tcbwvRunOK(t, []string{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outB, "-preset", tcbwvPresetFor("forged"), "-size", "64", "-cells", "4", "-seed", "99"})
-	tcbwvRunOK(t, []string{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outC, "-preset", tcbwvPresetFor("forged"), "-size", "64", "-cells", "4", "-seed", "100"})
+	tcbwvRunOK(t, []string{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outA, "-style", tcbwvPresetFor("forged"), "-size", "64", "-cells", "4", "-seed", "99"})
+	tcbwvRunOK(t, []string{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outB, "-style", tcbwvPresetFor("forged"), "-size", "64", "-cells", "4", "-seed", "99"})
+	tcbwvRunOK(t, []string{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outC, "-style", tcbwvPresetFor("forged"), "-size", "64", "-cells", "4", "-seed", "100"})
 
 	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		aBytes, err := os.ReadFile(outA + suffix)
@@ -225,16 +225,16 @@ func TestTexCarbonFiberWeaveCLIUsageErrors(t *testing.T) {
 	outPrefix := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill"},
-		{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "extra-arg", "-o", outPrefix},
-		{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outPrefix, "-preset", tcbwvPresetFor("unknown")},
-		{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outPrefix, "-size", "8"},
-		{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outPrefix, "-size", "8192"},
-		{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outPrefix, "-cells", "0"},
-		{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outPrefix, "-cells", "128"},
-		{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outPrefix, "-tint", "magenta-invalid"},
-		{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outPrefix, "-wear", "-0.1"},
-		{"gen", "tex", "carbonfiber", "-preset", "scuffed-twill", "-o", outPrefix, "-wear", "1.5"},
+		{"gen", "tex", "carbonfiber", "-style", "scuffed-twill"},
+		{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "extra-arg", "-o", outPrefix},
+		{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outPrefix, "-style", tcbwvPresetFor("unknown")},
+		{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outPrefix, "-size", "8"},
+		{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outPrefix, "-size", "8192"},
+		{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outPrefix, "-cells", "0"},
+		{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outPrefix, "-cells", "128"},
+		{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outPrefix, "-tint", "magenta-invalid"},
+		{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outPrefix, "-wear", "-0.1"},
+		{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outPrefix, "-wear", "1.5"},
 	}
 
 	for _, args := range cases {
@@ -301,7 +301,7 @@ func tcbwvSamplesClose(a, b tcbwvSample, eps float64) bool {
 		math.Abs(a.slopeY-b.slopeY) <= eps
 }
 
-// tcbwvPresetFor returns the gen tex carbonfiber -preset that draws kiln gen tex carbonweave's -style style, or style itself when there is none.
+// tcbwvPresetFor returns the gen tex carbonfiber -style that draws kiln gen tex carbonweave's -style style, or style itself when there is none.
 func tcbwvPresetFor(style string) string {
 	for preset, s := range txcfWeavePresets {
 		if string(s) == style {
@@ -314,8 +314,8 @@ func tcbwvPresetFor(style string) string {
 func TestTexCarbonFiberWeaveFlags(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "cf")
 	for _, args := range [][]string{
-		{"gen", "tex", "carbonfiber", "-o", out, "-preset", "twill", "-wear", "0.5"},
-		{"gen", "tex", "carbonfiber", "-o", out, "-preset", "scuffed-forged", "-gloss", "0.5"},
+		{"gen", "tex", "carbonfiber", "-o", out, "-style", "twill", "-wear", "0.5"},
+		{"gen", "tex", "carbonfiber", "-o", out, "-style", "scuffed-forged", "-gloss", "0.5"},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {

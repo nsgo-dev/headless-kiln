@@ -46,7 +46,7 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexdelight.DefaultTexCorkWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim))
 	fs.IntVar(&height, "height", mediatexdelight.DefaultTexCorkHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexdelight.MinTexCorkDim, mediatexdelight.MaxTexCorkDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexdelight.DefaultTexCorkPreset), "cork material `preset` ("+strings.Join(mediatexdelight.ListTexCorkPresets(), ", ")+"), or one that writes five maps beside -o: bulletin (pinned bulletin corkboard), floor-tiles (cork flooring tiles) or bark (raw cork bark)")
+	fs.StringVar(&presetStr, "style", string(mediatexdelight.DefaultTexCorkPreset), "cork material `style` ("+strings.Join(mediatexdelight.ListTexCorkPresets(), ", ")+"), or one that writes five maps beside -o: bulletin (pinned bulletin corkboard), floor-tiles (cork flooring tiles) or bark (raw cork bark)")
 	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexCorkMode), "primary output PBR channel `mode` ("+strings.Join(mediatexdelight.ListTexCorkModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexdelight.DefaultTexCorkScale, fmt.Sprintf("pattern tiling frequency `scale` (%g..%g)", mediatexdelight.MinTexCorkScale, mediatexdelight.MaxTexCorkScale))
 	fs.Float64Var(&grainSize, "grain-size", mediatexdelight.DefaultTexCorkGrainSize, fmt.Sprintf("cork granule or bark plate `size` multiplier (%g..%g)", mediatexdelight.MinTexCorkGrainSize, mediatexdelight.MaxTexCorkGrainSize))
@@ -78,7 +78,7 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if key := strings.ToLower(strings.TrimSpace(presetStr)); tcrkBoardPresets[key] != "" {
 			for _, name := range tcrkOwnOnly {
 				if set[name] {
-					return clikit.Usagef("-%s does not apply to -preset %s", name, key)
+					return clikit.Usagef("-%s does not apply to -style %s", name, key)
 				}
 			}
 			size := &clikit.Size{W: tcrkbDefaultSize, H: tcrkbDefaultSize}
@@ -89,13 +89,13 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		for _, name := range []string{"repeat", "tint"} {
 			if set[name] {
-				return clikit.Usagef("-%s applies to -preset %s only", name, strings.Join(tcrkBoardNames, ", "))
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(tcrkBoardNames, ", "))
 			}
 		}
 
 		preset, err := mediatexdelight.ParseTexCorkPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v, or %s", err, strings.Join(tcrkBoardNames, ", "))
+			return clikit.Usagef("-style: %v, or %s", err, strings.Join(tcrkBoardNames, ", "))
 		}
 		mode, err := mediatexdelight.ParseTexCorkMode(modeStr)
 		if err != nil {

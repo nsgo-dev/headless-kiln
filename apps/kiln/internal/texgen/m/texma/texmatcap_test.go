@@ -18,7 +18,7 @@ func TestTexMatcapCLIOperations(t *testing.T) {
 		"gen", "tex", "matcap",
 		"-o", outPath,
 		"-size", "128",
-		"-preset", "chrome",
+		"-style", "chrome",
 		"-roughness", "0.12",
 		"-rim-strength", "0.8",
 		"-key-azimuth", "-40",
@@ -58,7 +58,7 @@ func TestTexMatcapCLIOperations(t *testing.T) {
 		"gen", "tex", "matcap",
 		"-o", toonOut,
 		"-size", "64",
-		"-preset", "toon",
+		"-style", "toon",
 		"-base-color", "#E06040",
 		"-rim-color", "#FFF0C0",
 		"-toon-steps", "4",
@@ -81,7 +81,7 @@ func TestTexMatcapCLIErrors(t *testing.T) {
 	}{
 		{
 			name:     "missing-out",
-			args:     []string{"gen", "tex", "matcap", "-preset", "clay"},
+			args:     []string{"gen", "tex", "matcap", "-style", "clay"},
 			wantCode: ExitUsage,
 		},
 		{
@@ -90,8 +90,8 @@ func TestTexMatcapCLIErrors(t *testing.T) {
 			wantCode: ExitUsage,
 		},
 		{
-			name:     "invalid-preset",
-			args:     []string{"gen", "tex", "matcap", "-o", outPath, "-preset", "marble", "-json"},
+			name:     "invalid-style",
+			args:     []string{"gen", "tex", "matcap", "-o", outPath, "-style", "marble", "-json"},
 			wantCode: ExitUsage,
 		},
 		{

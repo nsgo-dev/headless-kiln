@@ -44,7 +44,7 @@ func tsatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediasprite.DefaultTexSatinWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediasprite.MinTexSatinDim, mediasprite.MaxTexSatinDim))
 	fs.IntVar(&height, "height", mediasprite.DefaultTexSatinHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediasprite.MinTexSatinDim, mediasprite.MaxTexSatinDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediasprite.MinTexSatinDim, mediasprite.MaxTexSatinDim)
-	fs.StringVar(&presetStr, "preset", string(mediasprite.DefaultTexSatinPreset), "silk satin material `preset` ("+strings.Join(mediasprite.ListTexSatinPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediasprite.DefaultTexSatinPreset), "silk satin material `style` ("+strings.Join(mediasprite.ListTexSatinPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediasprite.DefaultTexSatinMode), "primary output PBR channel `mode` ("+strings.Join(mediasprite.ListTexSatinModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediasprite.DefaultTexSatinScale, fmt.Sprintf("drape and motif tiling `scale` multiplier (%g..%g)", mediasprite.MinTexSatinScale, mediasprite.MaxTexSatinScale))
 	fs.IntVar(&threadDensity, "thread-density", mediasprite.DefaultTexSatinThreadDensity, fmt.Sprintf("satin warp/weft thread `density` per tile (%d..%d)", mediasprite.MinTexSatinThreadDensity, mediasprite.MaxTexSatinThreadDensity))
@@ -72,7 +72,7 @@ func tsatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediasprite.ParseTexSatinPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediasprite.ParseTexSatinMode(modeStr)
 		if err != nil {

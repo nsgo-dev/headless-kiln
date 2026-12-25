@@ -39,7 +39,7 @@ func tgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGoldHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGoldDim, mediatexheight2normal.MaxTexGoldDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGoldDim, mediatexheight2normal.MaxTexGoldDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGoldMode), "precious-metal synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexGoldModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexGoldPreset), "metal alloy color `preset` ("+strings.Join(mediatexheight2normal.ListTexGoldPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexheight2normal.DefaultTexGoldPreset), "metal alloy color `finish` ("+strings.Join(mediatexheight2normal.ListTexGoldPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGoldScale, fmt.Sprintf("integer periodic motif `scale` across the texture (%d..%d)", mediatexheight2normal.MinTexGoldScale, mediatexheight2normal.MaxTexGoldScale))
 	fs.Float64Var(&tarnish, "tarnish", mediatexheight2normal.DefaultTexGoldTarnish, fmt.Sprintf("antique oxidation and recess tarnish `amount` (%g..%g)", mediatexheight2normal.MinTexGoldTarnish, mediatexheight2normal.MaxTexGoldTarnish))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale relief heightmap instead of RGB albedo")
@@ -64,7 +64,7 @@ func tgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexheight2normal.ParseTexGoldPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tgldCheckIntRange("width", width, mediatexheight2normal.MinTexGoldDim, mediatexheight2normal.MaxTexGoldDim); err != nil {
 			return err

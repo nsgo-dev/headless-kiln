@@ -21,7 +21,7 @@ func TestTexWaterPresetNormalMap(t *testing.T) {
 		"-o", outPath,
 		"-width", "64",
 		"-height", "64",
-		"-preset", "ocean",
+		"-wave-normal", "ocean",
 		"-waves", "10",
 		"-strength", "1.2",
 		"-wind-angle", "45",
@@ -30,7 +30,7 @@ func TestTexWaterPresetNormalMap(t *testing.T) {
 		"-seed", "7",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex water -preset exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen tex water -wave-normal exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc twtrResult
@@ -59,8 +59,8 @@ func TestTexWaterPresetNormalMap(t *testing.T) {
 	rainPath := filepath.Join(dir, "rain_normal.jpg")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "tex", "water", "-o", rainPath, "-width", "64", "-height", "64", "-preset", "rain"}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen tex water -preset rain exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"gen", "tex", "water", "-o", rainPath, "-width", "64", "-height", "64", "-wave-normal", "rain"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("gen tex water -wave-normal rain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), rainPath) || !strings.Contains(stdout.String(), "preset=rain") {
 		t.Fatalf("unexpected plain output: %q", stdout.String())
@@ -72,18 +72,18 @@ func TestTexWaterPresetErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"gen", "tex", "water", "-preset", "ocean"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "extra"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-width", "16", "-height", "16"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-width", "4096", "-height", "4096"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-width", "64", "-height", "128"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "lava"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-waves", "1"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-waves", "64"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-strength", "0"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-strength", "-0.5"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-mode", "deep"},
-		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-normal-map"},
+		{"gen", "tex", "water", "-wave-normal", "ocean"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "ocean", "extra"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "ocean", "-width", "16", "-height", "16"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "ocean", "-width", "4096", "-height", "4096"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "ocean", "-width", "64", "-height", "128"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "lava"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "ocean", "-waves", "1"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "ocean", "-waves", "64"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "ocean", "-strength", "0"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "ocean", "-strength", "-0.5"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "ocean", "-mode", "deep"},
+		{"gen", "tex", "water", "-o", outPath, "-wave-normal", "ocean", "-normal-map"},
 		{"gen", "tex", "water", "-o", outPath, "-waves", "8"},
 		{"gen", "tex", "water", "-o", outPath, "-directx"},
 	}
@@ -95,7 +95,7 @@ func TestTexWaterPresetErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"gen", "tex", "water", "-o", filepath.Join(dir, "out.bmp"), "-preset", "pond", "-width", "64", "-height", "64", "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "tex", "water", "-o", filepath.Join(dir, "out.bmp"), "-wave-normal", "pond", "-width", "64", "-height", "64", "-json"}, nil, &stdout, &stderr)
 	if code != ExitFailed {
 		t.Fatalf("expected ExitFailed for unsupported extension, got %d (stderr=%s)", code, stderr.String())
 	}

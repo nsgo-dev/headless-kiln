@@ -17,14 +17,14 @@ var tsclModeValues = map[string]mediasprite.TexScalesPattern{
 var tsclModeNames = []string{"shingles"}
 
 // tsclFlags are the roof flags the scales shingle modes read.
-var tsclFlags = []string{"width", "height", "size", "preset", "cols", "rows", "variation", "color1", "color2", "heightmap"}
+var tsclFlags = []string{"width", "height", "size", "finish", "cols", "rows", "variation", "color1", "color2", "heightmap"}
 
 type tsclResult struct {
 	clikit.Result
 	mediasprite.TexScalesReport
 }
 
-// tsclRun draws a scales pattern with scales' generator into one PNG; -preset takes its color presets, and -width, -height, -size, -preset, -cols, -rows, -variation and -seed take its defaults and ranges when unset, so every output scales wrote for the pattern is written byte for byte.
+// tsclRun draws a scales pattern with scales' generator into one PNG; -finish takes its color presets, and -width, -height, -size, -finish, -cols, -rows, -variation and -seed take its defaults and ranges when unset, so every output scales wrote for the pattern is written byte for byte.
 func tsclRun(a *clikit.IO, set map[string]bool, pattern mediasprite.TexScalesPattern, v trofArgs) error {
 	if err := trofReject(set, v.mode, tsclFlags); err != nil {
 		return err
@@ -36,10 +36,10 @@ func tsclRun(a *clikit.IO, set map[string]bool, pattern mediasprite.TexScalesPat
 	if err != nil {
 		return err
 	}
-	presetStr := trofPick(set, "preset", v.preset, string(mediasprite.DefaultTexScalesPreset))
+	presetStr := trofPick(set, "finish", v.preset, string(mediasprite.DefaultTexScalesPreset))
 	preset, err := mediasprite.ParseTexScalesPreset(presetStr)
 	if err != nil {
-		return clikit.Usagef("-preset must be one of %s with -mode %s, got %q", strings.Join(mediasprite.ListTexScalesPresets(), ", "), v.mode, presetStr)
+		return clikit.Usagef("-finish must be one of %s with -mode %s, got %q", strings.Join(mediasprite.ListTexScalesPresets(), ", "), v.mode, presetStr)
 	}
 	cols := trofPickInt(set, "cols", v.cols, mediasprite.DefaultTexScalesCols)
 	rows := trofPickInt(set, "rows", v.rows, mediasprite.DefaultTexScalesRows)

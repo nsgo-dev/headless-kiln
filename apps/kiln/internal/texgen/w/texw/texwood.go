@@ -57,7 +57,7 @@ func twodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatrimsheet.DefaultTexWoodHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatrimsheet.MinTexWoodDim, mediatrimsheet.MaxTexWoodDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatrimsheet.MinTexWoodDim, mediatrimsheet.MaxTexWoodDim)
 	fs.StringVar(&patternStr, "pattern", string(mediatrimsheet.DefaultTexWoodPattern), "wood layout `pattern` ("+strings.Join(mediatrimsheet.ListTexWoodPatterns(), ", ")+"), "+txwgPattern+" for continuous timber with albedo, normal, roughness, height and ao maps, or the plank layouts "+strings.Join(twdpPatternNames, ", "))
-	fs.StringVar(&presetStr, "preset", string(mediatrimsheet.DefaultTexWoodPreset), "wood species color `preset` ("+strings.Join(mediatrimsheet.ListTexWoodPresets(), ", ")+"), or with -pattern "+txwgPattern+" its species ("+strings.Join(txwgPresetOrder, ", ")+"; default "+txwgDefaultPreset+")")
+	fs.StringVar(&presetStr, "finish", string(mediatrimsheet.DefaultTexWoodPreset), "wood species color `finish` ("+strings.Join(mediatrimsheet.ListTexWoodPresets(), ", ")+"), or with -pattern "+txwgPattern+" its species ("+strings.Join(txwgPresetOrder, ", ")+"; default "+txwgDefaultPreset+")")
 	fs.IntVar(&planksX, "planks-x", mediatrimsheet.DefaultTexWoodPlanksX, fmt.Sprintf("plank `columns` across X for planks, herringbone and the plank layouts (%d..%d)", mediatrimsheet.MinTexWoodPlanksX, mediatrimsheet.MaxTexWoodPlanksX))
 	fs.IntVar(&planksY, "planks-y", mediatrimsheet.DefaultTexWoodPlanksY, fmt.Sprintf("plank `rows` across Y (%d..%d; default %d with the plank layouts)", mediatrimsheet.MinTexWoodPlanksY, mediatrimsheet.MaxTexWoodPlanksY, mediatrimsheet.DefaultTexWoodPlankRows))
 	fs.Float64Var(&ringScale, "rings", mediatrimsheet.DefaultTexWoodRingScale, fmt.Sprintf("annual wood ring `density` (%g..%g; %g..%g, the species' default when omitted, with -pattern %s)", mediatrimsheet.MinTexWoodRingScale, mediatrimsheet.MaxTexWoodRingScale, txwgMinRings, txwgMaxRings, txwgPattern))
@@ -116,7 +116,7 @@ func twodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatrimsheet.ParseTexWoodPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := twodCheckIntRange("width", width, mediatrimsheet.MinTexWoodDim, mediatrimsheet.MaxTexWoodDim); err != nil {
 			return err
@@ -184,7 +184,7 @@ type twodArgs struct {
 }
 
 // twodFlags are the wood flags wood's own patterns read, besides -pattern, -o, -seed and -json.
-var twodFlags = []string{"width", "height", "size", "preset", "planks-x", "planks-y", "rings", "distortion", "seam", "heightmap"}
+var twodFlags = []string{"width", "height", "size", "finish", "planks-x", "planks-y", "rings", "distortion", "seam", "heightmap"}
 
 // twodReject fails on a set flag that -pattern does not read; every pattern reads -pattern, -o, -seed and -json.
 func twodReject(set map[string]bool, pattern string, reads []string) error {

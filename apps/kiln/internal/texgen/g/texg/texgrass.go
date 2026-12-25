@@ -40,7 +40,7 @@ func tgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGrassHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGrassDim, mediatexheight2normal.MaxTexGrassDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGrassDim, mediatexheight2normal.MaxTexGrassDim)
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGrassMode), "ground foliage synthesis `mode` ("+strings.Join(mediatexheight2normal.ListTexGrassModes(), ", ")+")")
-	fs.StringVar(&presetStr, "preset", string(mediatexheight2normal.DefaultTexGrassPreset), "foliage color palette `preset` ("+strings.Join(mediatexheight2normal.ListTexGrassPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", string(mediatexheight2normal.DefaultTexGrassPreset), "foliage color palette `finish` ("+strings.Join(mediatexheight2normal.ListTexGrassPresets(), ", ")+")")
 	fs.Float64Var(&density, "density", mediatexheight2normal.DefaultTexGrassDensity, fmt.Sprintf("blade, leaf, or clump coverage `density` (%g..%g)", mediatexheight2normal.MinTexGrassDensity, mediatexheight2normal.MaxTexGrassDensity))
 	fs.IntVar(&scale, "scale", mediatexheight2normal.DefaultTexGrassScale, fmt.Sprintf("base integer periodic `frequency` for seamless tiling (%d..%d)", mediatexheight2normal.MinTexGrassScale, mediatexheight2normal.MaxTexGrassScale))
 	fs.Float64Var(&flowers, "flowers", mediatexheight2normal.DefaultTexGrassFlowers, fmt.Sprintf("scattered wildflower or clover accent `density` (%g..%g)", mediatexheight2normal.MinTexGrassFlowers, mediatexheight2normal.MaxTexGrassFlowers))
@@ -66,7 +66,7 @@ func tgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexheight2normal.ParseTexGrassPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if err := tgrsCheckIntRange("width", width, mediatexheight2normal.MinTexGrassDim, mediatexheight2normal.MaxTexGrassDim); err != nil {
 			return err

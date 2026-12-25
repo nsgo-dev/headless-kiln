@@ -111,7 +111,7 @@ func TestTexRoofFishscaleCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "roof", "-mode", "fishscale", "-grain-strength", "2.0", "-o", out},
 		{"gen", "tex", "roof", "-mode", "fishscale", "-wear", "-0.1", "-o", out},
 		{"gen", "tex", "roof", "-mode", "fishscale", "-moss", "1.5", "-o", out},
-		{"gen", "tex", "roof", "-mode", "fishscale", "-preset", "tuscan-clay", "-o", out},
+		{"gen", "tex", "roof", "-mode", "fishscale", "-finish", "tuscan-clay", "-o", out},
 		{"gen", "tex", "roof", "-mode", "fishscale", "-out-mask", out, "-o", out},
 		{"gen", "tex", "roof", "-overlap", "0.4", "-o", out},
 	}

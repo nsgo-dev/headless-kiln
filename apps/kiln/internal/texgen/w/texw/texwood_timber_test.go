@@ -23,7 +23,7 @@ func TestTexWoodTimberCLIAllPresetsAndPBRMaps(t *testing.T) {
 			code := Run([]string{
 				"gen", "tex", "wood", "-pattern", "timber",
 				"-o", out,
-				"-preset", preset,
+				"-finish", preset,
 				"-size", "64",
 				"-seed", "42",
 				"-json",
@@ -101,7 +101,7 @@ func TestTexWoodTimberDeterminismAndSeedVariation(t *testing.T) {
 		code := Run([]string{
 			"gen", "tex", "wood", "-pattern", "timber",
 			"-o", out,
-			"-preset", "walnut",
+			"-finish", "walnut",
 			"-size", "64",
 			"-rings", "14",
 			"-knots", "3",
@@ -200,7 +200,7 @@ func TestTexWoodTimberCLIValidationErrors(t *testing.T) {
 	}{
 		{"missing-out", []string{"gen", "tex", "wood", "-pattern", "timber", "-json"}},
 		{"positional-arg", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "extra", "-json"}},
-		{"bad-preset", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-preset", "bamboo", "-json"}},
+		{"bad-finish", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-finish", "bamboo", "-json"}},
 		{"small-size", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-size", "8", "-json"}},
 		{"large-size", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-size", "8192", "-json"}},
 		{"low-rings", []string{"gen", "tex", "wood", "-pattern", "timber", "-o", out, "-rings", "0.5", "-json"}},

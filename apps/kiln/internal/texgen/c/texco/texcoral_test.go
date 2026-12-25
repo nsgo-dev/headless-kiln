@@ -22,7 +22,7 @@ func TestTexCoralCLIOperations(t *testing.T) {
 		"gen", "tex", "coral",
 		"-width", "96",
 		"-height", "96",
-		"-preset", "brain",
+		"-style", "brain",
 		"-mode", "albedo",
 		"-scale", "1.25",
 		"-ridge-freq", "1.5",
@@ -72,7 +72,7 @@ func TestTexCoralCLIOperations(t *testing.T) {
 		"gen", "tex", "coral",
 		"-width", "64",
 		"-height", "64",
-		"-preset", "honeycomb",
+		"-style", "honeycomb",
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -96,7 +96,7 @@ func TestTexCoralCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "tex", "coral"},
 		{"gen", "tex", "coral", "extra-arg", "-o", outPath},
-		{"gen", "tex", "coral", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "coral", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "coral", "-mode", "unknown", "-o", outPath},
 		{"gen", "tex", "coral", "-width", "0", "-o", outPath},
 		{"gen", "tex", "coral", "-width", "8192", "-o", outPath},

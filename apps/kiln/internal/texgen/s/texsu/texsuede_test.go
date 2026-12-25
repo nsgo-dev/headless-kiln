@@ -22,7 +22,7 @@ func TestTexSuedeCLIOperations(t *testing.T) {
 		"gen", "tex", "suede",
 		"-width", "96",
 		"-height", "96",
-		"-preset", "stitched",
+		"-style", "stitched",
 		"-mode", "albedo",
 		"-scale", "4",
 		"-nap-strength", "0.65",
@@ -73,7 +73,7 @@ func TestTexSuedeCLIOperations(t *testing.T) {
 		"gen", "tex", "suede",
 		"-width", "64",
 		"-height", "64",
-		"-preset", "alcantara",
+		"-style", "alcantara",
 		"-mode", "ao",
 		"-o", aoOnly,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -97,7 +97,7 @@ func TestTexSuedeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "tex", "suede"},
 		{"gen", "tex", "suede", "extra-arg", "-o", outPath},
-		{"gen", "tex", "suede", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "suede", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "suede", "-mode", "unknown", "-o", outPath},
 		{"gen", "tex", "suede", "-width", "0", "-o", outPath},
 		{"gen", "tex", "suede", "-width", "8192", "-o", outPath},

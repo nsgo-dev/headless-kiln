@@ -44,7 +44,7 @@ func tcrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexdelight.DefaultTexCoralWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexCoralDim, mediatexdelight.MaxTexCoralDim))
 	fs.IntVar(&height, "height", mediatexdelight.DefaultTexCoralHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexCoralDim, mediatexdelight.MaxTexCoralDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexdelight.MinTexCoralDim, mediatexdelight.MaxTexCoralDim)
-	fs.StringVar(&presetStr, "preset", string(mediatexdelight.DefaultTexCoralPreset), "coral biological `preset` ("+strings.Join(mediatexdelight.ListTexCoralPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "style", string(mediatexdelight.DefaultTexCoralPreset), "coral biological `style` ("+strings.Join(mediatexdelight.ListTexCoralPresets(), ", ")+")")
 	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexCoralMode), "primary output PBR channel `mode` ("+strings.Join(mediatexdelight.ListTexCoralModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexdelight.DefaultTexCoralScale, fmt.Sprintf("overall seamless tiling `scale` (%g..%g)", mediatexdelight.MinTexCoralScale, mediatexdelight.MaxTexCoralScale))
 	fs.Float64Var(&ridgeFreq, "ridge-freq", mediatexdelight.DefaultTexCoralRidgeFreq, fmt.Sprintf("labyrinth ridge and corallite `frequency` multiplier (%g..%g)", mediatexdelight.MinTexCoralRidgeFreq, mediatexdelight.MaxTexCoralRidgeFreq))
@@ -72,7 +72,7 @@ func tcrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexdelight.ParseTexCoralPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		mode, err := mediatexdelight.ParseTexCoralMode(modeStr)
 		if err != nil {

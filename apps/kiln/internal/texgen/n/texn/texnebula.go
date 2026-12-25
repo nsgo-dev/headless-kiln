@@ -38,7 +38,7 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexNebulaWidth, fmt.Sprintf("output width in `pixels` (%d..%d)", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexNebulaHeight, fmt.Sprintf("output height in `pixels` (%d..%d)", mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexNebulaDim, mediatexnormal2height.MaxTexNebulaDim)
-	fs.StringVar(&presetStr, "preset", mediatexnormal2height.DefaultTexNebulaPreset, "cosmic palette `preset` ("+strings.Join(mediatexnormal2height.ListTexNebulaPresets(), ", ")+")")
+	fs.StringVar(&presetStr, "finish", mediatexnormal2height.DefaultTexNebulaPreset, "cosmic palette `finish` ("+strings.Join(mediatexnormal2height.ListTexNebulaPresets(), ", ")+")")
 	fs.Float64Var(&starDensity, "star-density", mediatexnormal2height.DefaultTexNebulaStarDensity, fmt.Sprintf("starfield density `multiplier` (%g..%g; 0 disables stars)", mediatexnormal2height.MinTexNebulaStarDensity, mediatexnormal2height.MaxTexNebulaStarDensity))
 	fs.Float64Var(&nebulaStrength, "nebula-strength", mediatexnormal2height.DefaultTexNebulaStrength, fmt.Sprintf("nebula cloud brightness `multiplier` (%g..%g; 0 disables nebula)", mediatexnormal2height.MinTexNebulaStrength, mediatexnormal2height.MaxTexNebulaStrength))
 	fs.BoolVar(&equirect, "equirect", mediatexnormal2height.DefaultTexNebulaEquirect, "evaluate 3D unit-sphere clouds for pinch-free 2:1 equirectangular skyboxes (false for periodic 2D tiling)")
@@ -63,7 +63,7 @@ func tnblNebDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		preset, err := mediatexnormal2height.ParseTexNebulaPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-preset: %v", err)
+			return clikit.Usagef("-finish: %v", err)
 		}
 		if math.IsNaN(starDensity) || math.IsInf(starDensity, 0) ||
 			starDensity < mediatexnormal2height.MinTexNebulaStarDensity || starDensity > mediatexnormal2height.MaxTexNebulaStarDensity {

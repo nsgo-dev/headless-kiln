@@ -26,7 +26,7 @@ func TestTexDiamondPresetsAndMaps(t *testing.T) {
 			code := Run([]string{
 				"gen", "tex", "diamond",
 				"-o", outPrefix,
-				"-preset", preset,
+				"-style", preset,
 				"-size", "64",
 				"-cells", "4",
 				"-wear", "0.5",
@@ -120,7 +120,7 @@ func TestTexDiamondDeterminismAndSeed(t *testing.T) {
 		code := Run([]string{
 			"gen", "tex", "diamond",
 			"-o", out,
-			"-preset", "rusted",
+			"-style", "rusted",
 			"-size", "48",
 			"-cells", "3",
 			"-wear", "0.6",
@@ -231,7 +231,7 @@ func TestTexDiamondDirectoryOutputAndTextMode(t *testing.T) {
 	code := Run([]string{
 		"gen", "tex", "diamond",
 		"-o", dir,
-		"-preset", "fivebar",
+		"-style", "fivebar",
 		"-size", "32",
 		"-cells", "2",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -258,7 +258,7 @@ func TestTexDiamondValidationErrors(t *testing.T) {
 	}{
 		{"missing-out", []string{"gen", "tex", "diamond", "-json"}},
 		{"positional-arg", []string{"gen", "tex", "diamond", "-o", out, "extra", "-json"}},
-		{"bad-preset", []string{"gen", "tex", "diamond", "-o", out, "-preset", "wood", "-json"}},
+		{"bad-style", []string{"gen", "tex", "diamond", "-o", out, "-style", "wood", "-json"}},
 		{"small-size", []string{"gen", "tex", "diamond", "-o", out, "-size", "8", "-json"}},
 		{"large-size", []string{"gen", "tex", "diamond", "-o", out, "-size", "8192", "-json"}},
 		{"zero-cells", []string{"gen", "tex", "diamond", "-o", out, "-cells", "0", "-json"}},
