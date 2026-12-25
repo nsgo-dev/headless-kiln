@@ -13266,11 +13266,11 @@ kiln gen mesh satellite [flags]
 | `-metal-color color` | `#b8c0c8` | brushed aluminum and structural metal color in #RRGGBB hex |
 | `-metallic metallic` | `0.78` | base structural metal metallic factor (0.0..1.0) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `comms` | satellite preset: comms, telescope, cubesat, relay, or weather |
 | `-roughness roughness` | `0.36` | base structural metal roughness (0.04..1.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for antenna and hardware variation |
 | `-segments segments` | `24` | radial curvature segments (8..64) |
 | `-solar-color color` | `#182d5a` | photovoltaic solar panel color in #RRGGBB hex |
+| `-style style` | `comms` | satellite style: comms, telescope, cubesat, relay, or weather |
 | `-wing-span span` | `6.4` | overall solar wing or radiator span in meters (> 0) |
 
 ## kiln gen mesh satellitedish
@@ -13283,21 +13283,21 @@ kiln gen mesh satellitedish [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-accent-color color` |  | with -preset pedestal, rooftop-plate or observatory-pier, feed-horn, trim, and counterweight accent color in #RRGGBB hex (empty uses style default) |
-| `-base-color color` |  | with -preset pedestal, rooftop-plate or observatory-pier, pedestal or pier base color in #RRGGBB hex (empty uses style default) |
+| `-accent-color color` |  | with -style pedestal, rooftop-plate or observatory-pier, feed-horn, trim, and counterweight accent color in #RRGGBB hex (empty uses style default) |
+| `-base-color color` |  | with -style pedestal, rooftop-plate or observatory-pier, pedestal or pier base color in #RRGGBB hex (empty uses style default) |
 | `-beacon` | `true` | include red aviation/status warning beacon |
-| `-diameter diameter` |  | with -preset observatory, tactical or rooftop-sled, parabolic reflector diameter in meters (> 0; 0 uses style default); with -preset pedestal, rooftop-plate or observatory-pier, dish diameter, twice its radius (0.3..50; style default when omitted) |
-| `-dish-color color` |  | with -preset pedestal, rooftop-plate or observatory-pier, dish base color in #RRGGBB hex (empty uses style default) |
+| `-diameter diameter` |  | with -style observatory, tactical or rooftop-sled, parabolic reflector diameter in meters (> 0; 0 uses style default); with -style pedestal, rooftop-plate or observatory-pier, dish diameter, twice its radius (0.3..50; style default when omitted) |
+| `-dish-color color` |  | with -style pedestal, rooftop-plate or observatory-pier, dish base color in #RRGGBB hex (empty uses style default) |
 | `-elev degrees` | `45` | dish elevation tilt angle in degrees (15..85) |
-| `-finish finish` |  | surface finish: white, olive, galvanized, rusted, or scifi (empty uses preset default) |
-| `-height height` |  | with -preset observatory, tactical or rooftop-sled, pedestal elevation-pivot height in meters (> 0; 0 uses style default) |
+| `-finish finish` |  | surface finish: white, olive, galvanized, rusted, or scifi (empty uses style default) |
+| `-height height` |  | with -style observatory, tactical or rooftop-sled, pedestal elevation-pivot height in meters (> 0; 0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` |  | with -preset observatory, tactical or rooftop-sled, enable glowing aviation warning strobe and transceiver status LEDs |
+| `-lit` |  | with -style observatory, tactical or rooftop-sled, enable glowing aviation warning strobe and transceiver status LEDs |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `telescope` | dish preset: telescope, military, rooftop, array, radome, or scifi; observatory, tactical or rooftop-sled for the ribbed deep-space observatory, tactical uplink and sled-mounted rooftop telecom radio dishes, which take -diameter, -height, -ribs, -lit, -finish white, olive, arctic, weathered or industrial, -yaw at any angle and -elev 0 to 90, and default to -elev 35; or pedestal, rooftop-plate or observatory-pier for the pedestal satellite dish, footplate rooftop dish and concrete-pier radio telescope, which take -diameter 0.3 to 50, the color flags, -yaw -180 to 180 and -elev 0 to 85, and default to -elev 35 |
-| `-ribs ribs` | `12` | with -preset observatory, tactical or rooftop-sled, number of rear radial truss ribs (6..24) |
+| `-ribs ribs` | `12` | with -style observatory, tactical or rooftop-sled, number of rear radial truss ribs (6..24) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic variation seed |
+| `-style style` | `telescope` | dish style: telescope, military, rooftop, array, radome, or scifi; observatory, tactical or rooftop-sled for the ribbed deep-space observatory, tactical uplink and sled-mounted rooftop telecom radio dishes, which take -diameter, -height, -ribs, -lit, -finish white, olive, arctic, weathered or industrial, -yaw at any angle and -elev 0 to 90, and default to -elev 35; or pedestal, rooftop-plate or observatory-pier for the pedestal satellite dish, footplate rooftop dish and concrete-pier radio telescope, which take -diameter 0.3 to 50, the color flags, -yaw -180 to 180 and -elev 0 to 85, and default to -elev 35 |
 | `-yaw degrees` |  | dish azimuth yaw rotation in degrees (0..360) |
 
 ## kiln gen mesh sawmill
@@ -13315,10 +13315,10 @@ kiln gen mesh sawmill [flags]
 | `-logs logs` | `3` | number of bark-covered timber logs (1..6) |
 | `-o file` |  | output GLB file (required) |
 | `-planks` | `true` | include neatly stacked sawn lumber planks |
-| `-preset preset` | `frontier` | sawmill preset: frontier, bandsaw, tablesaw, shed, logdeck, or vintage |
 | `-roof` |  | include open-sided timber shed canopy roof |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for log and lumber variation |
+| `-style style` | `frontier` | sawmill style: frontier, bandsaw, tablesaw, shed, logdeck, or vintage |
 
 ## kiln gen mesh saxophone
 
@@ -13338,12 +13338,12 @@ kiln gen mesh saxophone [flags]
 | `-mouthpiece-color color` | `#16161a` | ebonite mouthpiece and rubber pad color in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
 | `-pearl-color color` | `#f2efe6` | iridescent mother-of-pearl key inlay color in #RRGGBB hex |
-| `-preset preset` | `alto` | saxophone preset: alto, tenor, baritone, soprano, or stage |
 | `-scale multiplier` | `1` | overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
 | `-segments segments` | `20` | radial tube segments (8..64) |
 | `-stand` | `true` | include folding tubular tripod saxophone stand |
 | `-stand-color color` | `#222428` | tubular steel tripod stand color in #RRGGBB hex |
+| `-style style` | `alto` | saxophone style: alto, tenor, baritone, soprano, or stage |
 
 ## kiln gen mesh scaffolding
 
@@ -13420,20 +13420,20 @@ kiln gen mesh scooter [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-cargo-box` |  | mount a painted rear insulated cargo box (always included on delivery preset) |
-| `-chrome-color color` |  | chrome bezel, mirror, rack, and fork color in #RRGGBB hex (default: preset palette) |
+| `-cargo-box` |  | mount a painted rear insulated cargo box (always included on delivery style) |
+| `-chrome-color color` |  | chrome bezel, mirror, rack, and fork color in #RRGGBB hex (default: style palette) |
 | `-height height` | `1.12` | overall scooter height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.78` | overall scooter length in meters (> 0) |
-| `-light-color color` |  | emissive headlamp, LED dash, and rim glow color in #RRGGBB hex (default: preset palette) |
+| `-light-color color` |  | emissive headlamp, LED dash, and rim glow color in #RRGGBB hex (default: style palette) |
 | `-o file` |  | output GLB file (required) |
-| `-paint-color color` |  | body fairing/stem color in #RRGGBB hex (default: preset palette) |
-| `-preset preset` | `vespa` | scooter preset: vespa, electric, delivery, trike, or cyberpunk |
-| `-seat-color color` |  | leather saddle seat and trim color in #RRGGBB hex (default: preset palette) |
+| `-paint-color color` |  | body fairing/stem color in #RRGGBB hex (default: style palette) |
+| `-seat-color color` |  | leather saddle seat and trim color in #RRGGBB hex (default: style palette) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
 | `-segments segments` | `20` | radial mesh segments (8..64) |
 | `-steer-angle degrees` |  | front steering turn degrees (-45..45) |
-| `-tire-color color` |  | matte rubber tire and grip color in #RRGGBB hex (default: preset palette) |
+| `-style style` | `vespa` | scooter style: vespa, electric, delivery, trike, or cyberpunk |
+| `-tire-color color` |  | matte rubber tire and grip color in #RRGGBB hex (default: style palette) |
 | `-wheel-radius radius` | `0.21` | wheel outer radius in meters (> 0) |
 | `-width width` | `0.68` | overall handlebar/body width in meters (> 0) |
 
@@ -13448,15 +13448,15 @@ kiln gen mesh scoreboard [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-away score` | `17` | away team score displayed on LED/flip panels (0..99) |
-| `-board-height height` |  | scoreboard cabinet height in meters (0 uses preset default) |
+| `-board-height height` |  | scoreboard cabinet height in meters (0 uses style default) |
 | `-home score` | `24` | home team score displayed on LED/flip panels (0..99) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `stadium` | scoreboard preset: stadium, jumbotron, baseball, gym, esports, or tabletop |
 | `-seed seed` | `1` | deterministic PRNG seed for clock time, innings, and indicator variation |
+| `-style style` | `stadium` | scoreboard style: stadium, jumbotron, baseball, gym, esports, or tabletop |
 | `-theme theme` | `classic` | color theme: classic, modern, retro, or esports |
 | `-truss` | `true` | include structural steel support truss, pylons, or rigging frame |
-| `-width width` |  | scoreboard cabinet width in meters (0 uses preset default) |
+| `-width width` |  | scoreboard cabinet width in meters (0 uses style default) |
 
 ## kiln gen mesh scythe
 
@@ -13468,14 +13468,14 @@ kiln gen mesh scythe [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-blade-len length` |  | blade sweep length in meters (0 uses preset default) |
-| `-finish finish` |  | blade and trim finish: steel, rusted, obsidian, bone, or arcane (empty uses preset default) |
+| `-blade-len length` |  | blade sweep length in meters (0 uses style default) |
+| `-finish finish` |  | blade and trim finish: steel, rusted, obsidian, bone, or arcane (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include emissive blade edge and rune highlight |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `reaper` | scythe preset: reaper, farm, warscythe, bone, kama, or display |
 | `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic and cloth variation |
+| `-style style` | `reaper` | scythe style: reaper, farm, warscythe, bone, kama, or display |
 | `-wraps` | `true` | include cloth or leather shaft wrappings |
 
 ## kiln gen mesh seawall
@@ -13614,22 +13614,22 @@ kiln gen mesh serverrack [flags]
 | --- | --- | --- |
 | `-cables` | `true` | include patch cables, conduits, or liquid-coolant tubes |
 | `-chassis-color #RRGGBB` |  | optional #RRGGBB override for cabinet/frame steel material |
-| `-depth depth` |  | cabinet depth in meters (0 uses preset default) |
+| `-depth depth` |  | cabinet depth in meters (0 uses style default) |
 | `-door-open-angle angle` |  | front door opening angle in degrees \[0, 135\] |
 | `-glass-color #RRGGBB` |  | optional #RRGGBB override for tinted glass door/window material |
-| `-height height` |  | cabinet height in meters (0 uses preset default) |
+| `-height height` |  | cabinet height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-led-a-color #RRGGBB` |  | optional #RRGGBB override for primary emissive status LEDs / coolant tubes |
 | `-led-b-color #RRGGBB` |  | optional #RRGGBB override for secondary emissive status LEDs |
-| `-lit` | `true` | with -preset enterprise, liquid or mainframe, include emissive status and activity LED arrays |
-| `-material material` | `obsidian` | with -preset enterprise, liquid or mainframe, surface material preset: obsidian, titanium, cleanroom, or retro |
+| `-lit` | `true` | with -style enterprise, liquid or mainframe, include emissive status and activity LED arrays |
+| `-material material` | `obsidian` | with -style enterprise, liquid or mainframe, surface material preset: obsidian, titanium, cleanroom, or retro |
 | `-metal-color #RRGGBB` |  | optional #RRGGBB override for brushed aluminum faceplates and hardware |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `datacenter` | server rack preset: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open-angle 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots |
 | `-seed seed` | `1` | deterministic PRNG seed for blade layout, LEDs, and cables |
 | `-segments segments` | `14` | radial segments for cylinders, reels, and cables (6..48) |
-| `-units count` |  | rack unit count U in \[4, 48\] (0 uses preset default) |
-| `-width width` |  | cabinet width in meters (0 uses preset default) |
+| `-style style` | `datacenter` | server rack style: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open-angle 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots |
+| `-units count` |  | rack unit count U in \[4, 48\] (0 uses style default) |
+| `-width width` |  | cabinet width in meters (0 uses style default) |
 
 ## kiln gen mesh sewer
 
@@ -13647,15 +13647,15 @@ kiln gen mesh sewer [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lamps` | `true` | include emissive cage lamps, fluorescent fixtures, or wall torches |
 | `-length length` | `8` | tunnel or chamber length along Z in meters (>= 1.5) |
-| `-light-color color` |  | emissive lamp or torch color in #RRGGBB hex (empty uses preset default) |
-| `-metal-color color` |  | rusted iron pipe, ladder, and grate color in #RRGGBB hex (empty uses preset default) |
+| `-light-color color` |  | emissive lamp or torch color in #RRGGBB hex (empty uses style default) |
+| `-metal-color color` |  | rusted iron pipe, ladder, and grate color in #RRGGBB hex (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `victorian` | sewer preset: victorian, culvert, junction, industrial, or catacomb |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and prop variation |
 | `-segments segments` | `20` | arch and pipe curve tessellation segments (8..64) |
-| `-walkway-color color` |  | damp stone or grated walkway color in #RRGGBB hex (empty uses preset default) |
-| `-wall-color color` |  | brick, concrete, or stone vault color in #RRGGBB hex (empty uses preset default) |
-| `-water-color color` |  | murky sewer water color in #RRGGBB hex (empty uses preset default) |
+| `-style style` | `victorian` | sewer style: victorian, culvert, junction, industrial, or catacomb |
+| `-walkway-color color` |  | damp stone or grated walkway color in #RRGGBB hex (empty uses style default) |
+| `-wall-color color` |  | brick, concrete, or stone vault color in #RRGGBB hex (empty uses style default) |
+| `-water-color color` |  | murky sewer water color in #RRGGBB hex (empty uses style default) |
 | `-water-level ratio` | `0.55` | effluent water fill ratio in \[0, 1\] (0 omits water) |
 | `-width width` | `4.8` | interior width along X in meters (>= 1.8) |
 
@@ -13690,13 +13690,13 @@ kiln gen mesh sewingmachine [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cloth` | `true` | include draped fabric swatch feeding under the presser foot |
-| `-finish finish` |  | surface finish: blackgold, white, mint, industrial, or weathered (empty uses preset default) |
+| `-finish finish` |  | surface finish: blackgold, white, mint, industrial, or weathered (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `treadle` | sewing machine preset: treadle, vintage, modern, industrial, tailor, or serger |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cloth drape and prop variation |
 | `-spools spools` | `2` | number of colorful thread spools or cones (1..6) |
+| `-style style` | `treadle` | sewing machine style: treadle, vintage, modern, industrial, tailor, or serger |
 
 ## kiln gen mesh sextant
 
@@ -13709,13 +13709,13 @@ kiln gen mesh sextant [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-angle angle` | `25` | index arm reading angle in degrees (0..60) |
-| `-finish finish` |  | material finish: brass, aged, ebony, black, or gold (default: preset finish) |
+| `-finish finish` |  | material finish: brass, aged, ebony, black, or gold (default: style finish) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `brass` | sextant preset: brass, octant, cased, stand, steampunk, or modern |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for micro-detail variation |
 | `-shades` | `true` | include hinged colored sun-filter shades |
+| `-style style` | `brass` | sextant style: brass, octant, cased, stand, steampunk, or modern |
 
 ## kiln gen mesh shield
 
@@ -13795,13 +13795,13 @@ kiln gen mesh shipwheel [flags]
 | --- | --- | --- |
 | `-angle angle` |  | wheel rotation angle in degrees (0..360) |
 | `-binnacle` |  | include a brass compass binnacle pedestal ahead of the wheel |
-| `-finish finish` |  | material finish: mahogany, oak, weathered, brass, or steampunk (empty uses preset default) |
+| `-finish finish` |  | material finish: mahogany, oak, weathered, brass, or steampunk (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `galleon` | ship wheel preset: galleon, double, brass, telegraph, wall, or airship |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle detail variation |
-| `-spokes spokes` |  | number of turned wheel spokes: 6, 8, or 10 (0 uses preset default) |
+| `-spokes spokes` |  | number of turned wheel spokes: 6, 8, or 10 (0 uses style default) |
+| `-style style` | `galleon` | ship wheel style: galleon, double, brass, telegraph, wall, or airship |
 
 ## kiln gen mesh shogitable
 
@@ -13838,9 +13838,9 @@ kiln gen mesh shoji [flags]
 | `-o file` |  | output GLB file (required) |
 | `-open open` | `0.25` | sliding door open fraction or folding zigzag angle factor (0..1) |
 | `-panels panels` | `4` | number of screen panels (2..6) |
-| `-preset preset` | `sliding` | shoji preset: sliding, folding, yukimi, moon, fusuma, or torn |
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for grain and damage variation |
+| `-style style` | `sliding` | shoji style: sliding, folding, yukimi, moon, fusuma, or torn |
 
 ## kiln gen mesh shootinggallery
 
@@ -13874,18 +13874,18 @@ kiln gen mesh shoppingcart [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-color color` | `red` | plastic accent and finish color: red, blue, green, yellow, or rusted |
-| `-count int` | `4` | number of interlocked carts for nested preset or stacked baskets (2..5) |
-| `-height metres` | `1.02` | with -preset grocery, platform or double, overall cart height in metres (> 0) |
+| `-count int` | `4` | number of interlocked carts for nested style or stacked baskets (2..5) |
+| `-height metres` | `1.02` | with -style grocery, platform or double, overall cart height in metres (> 0) |
 | `-items` |  | populate cart or basket with grocery or scavenged items |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length metres` | `1.05` | with -preset grocery, platform or double, overall cart length in metres (> 0) |
-| `-material preset` | `chrome` | with -preset grocery, platform or double, material preset: chrome, galvanized, painted, or weathered |
+| `-length metres` | `1.05` | with -style grocery, platform or double, overall cart length in metres (> 0) |
+| `-material preset` | `chrome` | with -style grocery, platform or double, material preset: chrome, galvanized, painted, or weathered |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `classic` | shopping cart preset: classic, nested, flatbed, survivor, basket, or full, or grocery, platform or double for the chrome wire-mesh grocery cart, heavy-duty warehouse platform push cart and compact double-basket trolley, which take -material, -length, -width, -height and -seat and default to their own size, -material chrome, -seat and -seed 1 |
 | `-scale scale` | `1` | uniform world scale multiplier (0.1..10.0) |
-| `-seat` | `true` | with -preset grocery, platform or double, include fold-down child seat flap (grocery) or rear utility/purse tray (platform, double) |
+| `-seat` | `true` | with -style grocery, platform or double, include fold-down child seat flap (grocery) or rear utility/purse tray (platform, double) |
 | `-seed seed` | `1` | deterministic PRNG seed for caster angles and item placement |
-| `-width metres` | `0.6` | with -preset grocery, platform or double, overall cart width in metres (> 0) |
+| `-style style` | `classic` | shopping cart style: classic, nested, flatbed, survivor, basket, or full, or grocery, platform or double for the chrome wire-mesh grocery cart, heavy-duty warehouse platform push cart and compact double-basket trolley, which take -material, -length, -width, -height and -seat and default to their own size, -material chrome, -seat and -seed 1 |
+| `-width metres` | `0.6` | with -style grocery, platform or double, overall cart width in metres (> 0) |
 
 ## kiln gen mesh shotgun
 
@@ -13897,15 +13897,15 @@ kiln gen mesh shotgun [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-finish finish` |  | surface finish: wood, tactical, weathered, chrome, or scifi (empty uses preset default) |
+| `-finish finish` |  | surface finish: wood, tactical, weathered, chrome, or scifi (empty uses style default) |
 | `-heatshield` |  | include perforated barrel heat-shield (auto-enabled on tactical unless explicitly false) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `pump` | shotgun preset: pump, double, sawedoff, tactical, drum, or scifi |
 | `-saddle` |  | include side receiver shell holder (auto-enabled on tactical unless explicitly false) |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for loose shell placement and weathering |
 | `-shells shells` | `4` | number of loose 12-gauge shells beside the shotgun (0..12) |
+| `-style style` | `pump` | shotgun style: pump, double, sawedoff, tactical, drum, or scifi |
 
 ## kiln gen mesh showerstall
 
@@ -13942,12 +13942,12 @@ kiln gen mesh shrine [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lantern-count count` | `2` | flanking lantern, obelisk, or brazier count (0..6) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `shinto` | shrine preset: shinto, wayside, waypoint, forest, or oasis |
 | `-roof-color color` | `#3e464f` | roof tile, slate, copper, or moss color in #RRGGBB hex |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic variation |
 | `-segments segments` | `16` | radial cylinder and lathe segments (6..64) |
 | `-steps steps` | `3` | foundation or pathway steps count (0..8) |
 | `-stone-color color` | `#9a968e` | carved stone or sandstone color in #RRGGBB hex |
+| `-style style` | `shinto` | shrine style: shinto, wayside, waypoint, forest, or oasis |
 | `-width width` | `3.2` | overall shrine width in meters (> 0) |
 | `-wood-color color` | `#b83224` | timber, ironwork, or gilded trim color in #RRGGBB hex |
 
@@ -14023,13 +14023,13 @@ kiln gen mesh silo [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-auger` | `true` | include external grain auger, discharge chute, or pipe manifold |
-| `-finish finish` |  | wall surface finish: galvanized, concrete, rusted, white, or industrial (empty uses preset default) |
+| `-finish finish` |  | wall surface finish: galvanized, concrete, rusted, white, or industrial (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include caged side access ladder, stairs, and roof rails |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `grain` | silo preset: grain, concrete, hopper, chemical, missile, or weathered |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and structural detail variation |
+| `-style style` | `grain` | silo style: grain, concrete, hopper, chemical, missile, or weathered |
 | `-towers towers` | `1` | number of linked silo towers (1..3; concrete defaults to 2 unless set) |
 
 ## kiln gen mesh silobunker
@@ -14063,22 +14063,22 @@ kiln gen mesh skateboard [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-accent-color color` |  | bushing, stripe, motor, or neon trim color in #RRGGBB hex (empty uses preset default) |
-| `-deck-color color` |  | deck underside/body color in #RRGGBB hex (empty uses preset default) |
-| `-grip-color color` |  | griptape or footpad color in #RRGGBB hex (empty uses preset default) |
+| `-accent-color color` |  | bushing, stripe, motor, or neon trim color in #RRGGBB hex (empty uses style default) |
+| `-deck-color color` |  | deck underside/body color in #RRGGBB hex (empty uses style default) |
+| `-grip-color color` |  | griptape or footpad color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-kick-angle angle` |  | kicktail angle in degrees (0..45; 0 uses preset default) |
-| `-length length` |  | deck length in meters (0.30..2.50; 0 uses preset default) |
+| `-kick-angle angle` |  | kicktail angle in degrees (0..45; 0 uses style default) |
+| `-length length` |  | deck length in meters (0.30..2.50; 0 uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `street` | board preset: street, longboard, retro, electric, or hoverboard |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
 | `-segments segments` | `20` | radial and curve tessellation segments (8..64) |
-| `-thickness thickness` |  | deck thickness in meters (0.005..0.08; 0 uses preset default) |
-| `-truck-color color` |  | truck, hardware, or thruster housing color in #RRGGBB hex (empty uses preset default) |
-| `-truck-height height` |  | truck or thruster height in meters (0.02..0.20; 0 uses preset default) |
-| `-wheel-color color` |  | wheel urethane, tire, or repulsor glow color in #RRGGBB hex (empty uses preset default) |
-| `-wheel-radius radius` |  | wheel radius in meters (0.012..0.15; 0 uses preset default) |
-| `-width width` |  | deck width in meters (0.10..0.60; 0 uses preset default) |
+| `-style style` | `street` | board style: street, longboard, retro, electric, or hoverboard |
+| `-thickness thickness` |  | deck thickness in meters (0.005..0.08; 0 uses style default) |
+| `-truck-color color` |  | truck, hardware, or thruster housing color in #RRGGBB hex (empty uses style default) |
+| `-truck-height height` |  | truck or thruster height in meters (0.02..0.20; 0 uses style default) |
+| `-wheel-color color` |  | wheel urethane, tire, or repulsor glow color in #RRGGBB hex (empty uses style default) |
+| `-wheel-radius radius` |  | wheel radius in meters (0.012..0.15; 0 uses style default) |
+| `-width width` |  | deck width in meters (0.10..0.60; 0 uses style default) |
 
 ## kiln gen mesh skatebowl
 
@@ -14132,12 +14132,12 @@ kiln gen mesh skee [flags]
 | `-balls balls` | `5` | number of skee-balls in return chute and ramp (0..9) |
 | `-cage` | `true` | include protective target wire or acrylic cage |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | lane length in meters (0 uses preset default, or in \[1.5, 6.0\]) |
+| `-length length` |  | lane length in meters (0 uses style default, or in \[1.5, 6.0\]) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `classic` | skee-ball preset: classic, neon, vintage, double, compact, or carnival |
 | `-scale scale` | `1` | uniform mesh scale factor in \[0.05, 20\] |
 | `-seed seed` | `1` | deterministic PRNG seed for ball placement and score display |
-| `-theme theme` |  | material palette theme: boardwalk, neon, vintage, or carnival (empty uses preset default) |
+| `-style style` | `classic` | skee-ball style: classic, neon, vintage, double, compact, or carnival |
+| `-theme theme` |  | material palette theme: boardwalk, neon, vintage, or carnival (empty uses style default) |
 | `-tickets` | `true` | include front ticket dispenser and coin box |
 
 ## kiln gen mesh ski
@@ -14152,12 +14152,12 @@ kiln gen mesh ski [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-pairs pairs` | `3` | number of ski pairs in rack preset (1..5) |
+| `-pairs pairs` | `3` | number of ski pairs in rack style (1..5) |
 | `-poles` | `true` | include ski poles, twin slalom gate poles, or jump guide flags |
-| `-preset preset` | `alpine` | ski prop preset: alpine, vintage, chairlift, rack, slalom, or jumpramp |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
-| `-seats seats` | `4` | number of seats in chairlift preset (2..4) |
+| `-seats seats` | `4` | number of seats in chairlift style (2..4) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-style style` | `alpine` | ski prop style: alpine, vintage, chairlift, rack, slalom, or jumpramp |
 | `-theme theme` | `alpine` | color theme: racing, alpine, vintage, or neon |
 
 ## kiln gen mesh skidsteer
@@ -14237,12 +14237,12 @@ kiln gen mesh sled [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.35` | overall sled length in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `flyer` | sled preset: flyer, toboggan, skeleton, snowracer, or pulk |
 | `-rope-color color` | `#b89c6f` | hemp pull rope, straps, and grip color in #RRGGBB hex |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle organic and cargo variation |
 | `-segments segments` | `16` | curve and tube subdivision segments (6..48) |
 | `-slats slats` | `5` | deck or planking slats count (3..12) |
 | `-steel-color color` | `#c8cfd6` | steel runners, frame, and hardware color in #RRGGBB hex |
+| `-style style` | `flyer` | sled style: flyer, toboggan, skeleton, snowracer, or pulk |
 | `-width width` | `0.54` | overall sled width in meters (> 0) |
 | `-wood-color color` | `#c68b4a` | varnished wood slats, deck, or hull color in #RRGGBB hex |
 
@@ -14256,15 +14256,15 @@ kiln gen mesh sleepingbag [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` |  | outer shell color: orange, olive, blue, red, tan, or plaid (empty uses preset default) |
+| `-color color` |  | outer shell color: orange, olive, blue, red, tan, or plaid (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-open fraction` | `1` | open fraction, 0 or 1: fold back top flap revealing inner lining |
 | `-pad` | `true` | include foam sleeping pad or tarp beneath |
 | `-pillow` | `true` | include camp pillow or frontier pillow log |
-| `-preset preset` | `mummy` | sleeping bag preset: mummy, rectangular, rolled, cot, frontier, or shelter |
 | `-scale scale` | `1` | uniform mesh scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for baffle and fold variation |
+| `-style style` | `mummy` | sleeping bag style: mummy, rectangular, rolled, cot, frontier, or shelter |
 
 ## kiln gen mesh sleigh
 
@@ -14276,22 +14276,22 @@ kiln gen mesh sleigh [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-body-color color` |  | body lacquer/wood/fiberglass/crystal color in #RRGGBB hex (empty uses preset default) |
+| `-body-color color` |  | body lacquer/wood/fiberglass/crystal color in #RRGGBB hex (empty uses style default) |
 | `-cargo` | `true` | include rear cargo bay items (gift sack & boxes, trunk, supply bag, gear, or crystal chest) |
-| `-height height` |  | overall sleigh height in meters (0 uses preset default, otherwise 0.45..2.4) |
+| `-height height` |  | overall sleigh height in meters (0 uses style default, otherwise 0.45..2.4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanterns` | `true` | include twin carriage lanterns, trail lamps, marker lights, or frost lanterns |
-| `-length length` |  | overall sleigh length in meters (0 uses preset default, otherwise 1.2..6.0) |
-| `-light-color color` |  | lantern glow and rune emissive color in #RRGGBB hex (empty uses preset default) |
+| `-length length` |  | overall sleigh length in meters (0 uses style default, otherwise 1.2..6.0) |
+| `-light-color color` |  | lantern glow and rune emissive color in #RRGGBB hex (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `holiday` | sleigh preset: holiday, troika, dogsled, bobsled, or icequeen |
-| `-runner-color color` |  | runner blade and stanchion color in #RRGGBB hex (empty uses preset default) |
+| `-runner-color color` |  | runner blade and stanchion color in #RRGGBB hex (empty uses style default) |
 | `-runner-curl curl` | `1` | front runner upturn and scroll curl factor (0.0..1.5) |
-| `-seat-color color` |  | velvet/fur/canvas/foam seat color in #RRGGBB hex (empty uses preset default) |
+| `-seat-color color` |  | velvet/fur/canvas/foam seat color in #RRGGBB hex (empty uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle variation |
 | `-segments segments` | `20` | curve and radial tessellation segments (8..48) |
-| `-trim-color color` |  | gold/brass/lashing/silver trim color in #RRGGBB hex (empty uses preset default) |
-| `-width width` |  | overall sleigh width in meters (0 uses preset default, otherwise 0.5..2.6) |
+| `-style style` | `holiday` | sleigh style: holiday, troika, dogsled, bobsled, or icequeen |
+| `-trim-color color` |  | gold/brass/lashing/silver trim color in #RRGGBB hex (empty uses style default) |
+| `-width width` |  | overall sleigh width in meters (0 uses style default, otherwise 0.5..2.6) |
 
 ## kiln gen mesh slideset
 
@@ -14323,21 +14323,21 @@ kiln gen mesh slotmachine [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-cabinet-color color` |  | cabinet body color in #RRGGBB hex (default per preset) |
-| `-chrome-color color` |  | chrome, brass, or metal trim color in #RRGGBB hex (default per preset) |
+| `-cabinet-color color` |  | cabinet body color in #RRGGBB hex (default per style) |
+| `-chrome-color color` |  | chrome, brass, or metal trim color in #RRGGBB hex (default per style) |
 | `-depth depth` | `0.56` | cabinet depth in meters (> 0) |
 | `-height height` | `1.72` | overall height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lever-angle angle` | `22` | side pull-lever or launch knob angle in degrees (-15..75) |
-| `-neon-a color` |  | primary emissive marquee/trim color in #RRGGBB hex (default per preset) |
-| `-neon-b color` |  | secondary emissive button/accent color in #RRGGBB hex (default per preset) |
+| `-neon-a color` |  | primary emissive marquee/trim color in #RRGGBB hex (default per style) |
+| `-neon-b color` |  | secondary emissive button/accent color in #RRGGBB hex (default per style) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `vegas` | slot machine preset: vegas, modern, antique, pachinko, or cyberpunk |
-| `-reel-color color` |  | reel drum or playfield color in #RRGGBB hex (default per preset) |
+| `-reel-color color` |  | reel drum or playfield color in #RRGGBB hex (default per style) |
 | `-reels reels` | `3` | number of spinning symbol reels (1..5) |
 | `-seed seed` | `1` | deterministic PRNG seed for reel phase and detail variation |
 | `-segments segments` | `20` | radial segments for curved parts (8..64) |
 | `-stool` |  | include a padded swivel casino stool in front of the cabinet |
+| `-style style` | `vegas` | slot machine style: vegas, modern, antique, pachinko, or cyberpunk |
 | `-width width` | `0.62` | cabinet width in meters (> 0) |
 
 ## kiln gen mesh smith
@@ -14351,21 +14351,21 @@ kiln gen mesh smith [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-chimney-height height` | `5.4` | forge chimney height in meters (> 0) |
-| `-glow-color color` |  | emissive coals, magma, or arcane rune color in #RRGGBB hex (preset default if empty) |
+| `-glow-color color` |  | emissive coals, magma, or arcane rune color in #RRGGBB hex (style default if empty) |
 | `-height height` | `3` | wall eave height in meters (> 0) |
-| `-iron-color color` |  | forged iron or bronze hardware color in #RRGGBB hex (preset default if empty) |
+| `-iron-color color` |  | forged iron or bronze hardware color in #RRGGBB hex (style default if empty) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `6.4` | workshop length along X in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
 | `-porch` | `true` | include front forging porch, veranda, or hitching yard |
-| `-preset preset` | `medieval` | smithy preset: medieval, dwarven, japanese, frontier, or arcane |
-| `-roof-color color` |  | slate, shingle, or tile roof color in #RRGGBB hex (preset default if empty) |
+| `-roof-color color` |  | slate, shingle, or tile roof color in #RRGGBB hex (style default if empty) |
 | `-roof-pitch angle` | `32` | roof slope angle in degrees (5..65) |
 | `-seed seed` | `1` | deterministic PRNG seed for coals, crystals, and prop placement |
 | `-segments segments` | `16` | radial segments for barrels, wheels, stumps, and rings (8..64) |
-| `-stone-color color` |  | stone, basalt, brick, or clay hearth color in #RRGGBB hex (preset default if empty) |
+| `-stone-color color` |  | stone, basalt, brick, or clay hearth color in #RRGGBB hex (style default if empty) |
+| `-style style` | `medieval` | smithy style: medieval, dwarven, japanese, frontier, or arcane |
 | `-width width` | `4.6` | workshop width along Z in meters (> 0) |
-| `-wood-color color` |  | timber framing, planks, and stump color in #RRGGBB hex (preset default if empty) |
+| `-wood-color color` |  | timber framing, planks, and stump color in #RRGGBB hex (style default if empty) |
 
 ## kiln gen mesh smokehouse
 
@@ -14419,13 +14419,13 @@ kiln gen mesh snowboard [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bindings` | `true` | include highback strap bindings (or plate bindings for alpine) |
-| `-boards boards` | `4` | number of upright boards for the rack preset (2..6) |
+| `-boards boards` | `4` | number of upright boards for the rack style (2..6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `freestyle` | snowboard preset: freestyle, powder, alpine, rack, rail, or boots |
 | `-scale scale` | `1` | uniform scale multiplier in \[0.1, 10.0\] |
 | `-seed seed` | `1` | deterministic PRNG seed for rack colorway and prop placement variation |
 | `-stance stance` | `duck` | binding stance: regular, goofy, or duck |
+| `-style style` | `freestyle` | snowboard style: freestyle, powder, alpine, rack, rail, or boots |
 | `-theme theme` | `alpine` | colorway theme: alpine, neon, wood, stealth, or retro |
 
 ## kiln gen mesh snowcat
@@ -14458,22 +14458,22 @@ kiln gen mesh snowmobile [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-glass-color color` |  | tinted windscreen color in #RRGGBB hex (default from preset) |
+| `-glass-color color` |  | tinted windscreen color in #RRGGBB hex (default from style) |
 | `-height height` | `1.22` | overall vehicle height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.85` | overall vehicle length in meters (> 0) |
-| `-light-color color` |  | emissive headlight, taillight, beacon, and vent color in #RRGGBB hex (default from preset) |
+| `-light-color color` |  | emissive headlight, taillight, beacon, and vent color in #RRGGBB hex (default from style) |
 | `-o file` |  | output GLB file (required) |
-| `-paint-color color` |  | nose cowl and body panel color in #RRGGBB hex (default from preset) |
-| `-preset preset` | `sport` | snowmobile preset: sport, rescue, military, vintage, or scifi |
-| `-seat-color color` |  | contoured saddle seat color in #RRGGBB hex (default from preset) |
+| `-paint-color color` |  | nose cowl and body panel color in #RRGGBB hex (default from style) |
+| `-seat-color color` |  | contoured saddle seat color in #RRGGBB hex (default from style) |
 | `-seed seed` | `1` | deterministic PRNG seed for micro-detail variation |
 | `-segments segments` | `16` | curve and cylinder tessellation segments (8..48) |
 | `-ski-length length` | `1.05` | front steering ski length in meters (> 0) |
 | `-steer-angle angle` |  | front ski and handlebar steering angle in degrees (-35..35) |
-| `-track-color color` |  | rubber drive track, ski, and grip color in #RRGGBB hex (default from preset) |
+| `-style style` | `sport` | snowmobile style: sport, rescue, military, vintage, or scifi |
+| `-track-color color` |  | rubber drive track, ski, and grip color in #RRGGBB hex (default from style) |
 | `-track-length length` | `1.65` | rear caterpillar drive track length in meters (> 0) |
-| `-tunnel-color color` |  | aluminum tunnel, suspension strut, and hardware color in #RRGGBB hex (default from preset) |
+| `-tunnel-color color` |  | aluminum tunnel, suspension strut, and hardware color in #RRGGBB hex (default from style) |
 | `-width width` | `1.18` | overall ski-stance width in meters (> 0) |
 
 ## kiln gen mesh snowplow
@@ -14487,22 +14487,22 @@ kiln gen mesh snowplow [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-blade-angle angle` | `15` | blade yaw or chute angle in degrees (-45..45) |
-| `-blade-color color` |  | snowplow blade or auger color in #RRGGBB hex (empty = preset default) |
+| `-blade-color color` |  | snowplow blade or auger color in #RRGGBB hex (empty = style default) |
 | `-blade-lift lift` |  | front blade lift height in meters (0..1.2) |
-| `-blade-width width` |  | front plow blade or auger width in meters (0 = preset default) |
-| `-glass-color color` |  | tinted cab glass color in #RRGGBB hex (empty = preset default) |
-| `-height height` |  | overall vehicle height in meters (0 = preset default) |
+| `-blade-width width` |  | front plow blade or auger width in meters (0 = style default) |
+| `-glass-color color` |  | tinted cab glass color in #RRGGBB hex (empty = style default) |
+| `-height height` |  | overall vehicle height in meters (0 = style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | overall vehicle length in meters (0 = preset default) |
-| `-light-color color` |  | emissive strobe and headlight color in #RRGGBB hex (empty = preset default) |
+| `-length length` |  | overall vehicle length in meters (0 = style default) |
+| `-light-color color` |  | emissive strobe and headlight color in #RRGGBB hex (empty = style default) |
 | `-o file` |  | output GLB file (required) |
-| `-paint-color color` |  | painted cab and hopper color in #RRGGBB hex (empty = preset default) |
-| `-preset preset` | `highway` | vehicle preset: highway, snowcat, blower, pickup, or arctic |
+| `-paint-color color` |  | painted cab and hopper color in #RRGGBB hex (empty = style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
 | `-segments segments` | `18` | radial segments for wheels, rollers, and beacons (8..48) |
-| `-steel-color color` |  | chassis and hydraulic steel color in #RRGGBB hex (empty = preset default) |
-| `-tire-color color` |  | tires and grouser tracks color in #RRGGBB hex (empty = preset default) |
-| `-width width` |  | overall vehicle width in meters (0 = preset default) |
+| `-steel-color color` |  | chassis and hydraulic steel color in #RRGGBB hex (empty = style default) |
+| `-style style` | `highway` | vehicle style: highway, snowcat, blower, pickup, or arctic |
+| `-tire-color color` |  | tires and grouser tracks color in #RRGGBB hex (empty = style default) |
+| `-width width` |  | overall vehicle width in meters (0 = style default) |
 
 ## kiln gen mesh soccer
 
@@ -14515,16 +14515,16 @@ kiln gen mesh soccer [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-balls balls` | `1` | number of paneled soccer balls placed around the goal (0..12) |
-| `-cones` |  | include agility training cones (enabled by default for training preset) |
-| `-depth depth` |  | rear stanchion and net depth in meters (0 uses preset default) |
-| `-flags` |  | include corner flags (enabled by default for dugout preset) |
-| `-goal-height height` |  | goal crossbar height in meters (0 uses preset default) |
+| `-cones` |  | include agility training cones (enabled by default for training style) |
+| `-depth depth` |  | rear stanchion and net depth in meters (0 uses style default) |
+| `-flags` |  | include corner flags (enabled by default for dugout style) |
+| `-goal-height height` |  | goal crossbar height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-net` | `true` | include braided net or cage mesh geometry |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `regulation` | soccer prop preset: regulation, futsal, street, training, dugout, or beach |
 | `-seed seed` | `1` | deterministic PRNG seed for ball, cone, and net variation |
-| `-width width` |  | goal mouth width in meters (0 uses preset default) |
+| `-style style` | `regulation` | soccer prop style: regulation, futsal, street, training, dugout, or beach |
+| `-width width` |  | goal mouth width in meters (0 uses style default) |
 
 ## kiln gen mesh sofa
 
@@ -14612,9 +14612,9 @@ kiln gen mesh solartower [flags]
 | `-lit` | `true` | include emissive superheated thermal receiver crown |
 | `-mirrors panels` | `12` | number of heliostat mirror panels (4..16) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `csp` | solar tower preset: csp, heliostat, colony, parabolic, beacon, or ruined |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and damage variation |
+| `-style style` | `csp` | solar tower style: csp, heliostat, colony, parabolic, beacon, or ruined |
 
 ## kiln gen mesh sonarstation
 
@@ -14671,18 +14671,18 @@ kiln gen mesh spaceport [flags]
 | --- | --- | --- |
 | `-beacons` | `true` | include emissive approach chevrons, floodlights, holo guide rings, and warning beacons |
 | `-blast-shields` | `true` | include blast deflectors, pit baffles, trenches, bumper shields, or regolith berms |
-| `-concrete-color color` |  | landing pad concrete/regolith color in #RRGGBB hex (empty uses preset default) |
-| `-glow-color color` |  | emissive beacon and approach light color in #RRGGBB hex (empty uses preset default) |
-| `-hull-color color` |  | terminal/hull plating color in #RRGGBB hex (empty uses preset default) |
+| `-concrete-color color` |  | landing pad concrete/regolith color in #RRGGBB hex (empty uses style default) |
+| `-glow-color color` |  | emissive beacon and approach light color in #RRGGBB hex (empty uses style default) |
+| `-hull-color color` |  | terminal/hull plating color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-pad-height height` | `1.2` | landing pad elevation height in meters (> 0) |
-| `-preset preset` | `terminal` | spaceport preset: terminal, frontier, military, orbital, or lunar |
 | `-radius radius` | `12` | landing pad or docking bay radius in meters (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop and hardware variation |
 | `-segments segments` | `24` | radial segments for cylindrical and dome geometry (8..64) |
+| `-style style` | `terminal` | spaceport style: terminal, frontier, military, orbital, or lunar |
 | `-tower-height height` | `14` | control spire, gantry, or comms tower height in meters (> 0) |
-| `-trim-color color` |  | blast deflector and steel truss color in #RRGGBB hex (empty uses preset default) |
+| `-trim-color color` |  | blast deflector and steel truss color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh spaceprobe
 
@@ -14741,9 +14741,9 @@ kiln gen mesh speakerstack [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing power, status, and clip LEDs |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `guitar` | speaker stack preset: guitar, festival, reggae, studio, wedge, or boombox |
 | `-scale scale` | `1` | uniform world scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing and subtle prop variation |
+| `-style style` | `guitar` | speaker stack style: guitar, festival, reggae, studio, wedge, or boombox |
 
 ## kiln gen mesh spear
 
@@ -14798,10 +14798,10 @@ kiln gen mesh spellbook [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing arcane sigil and gem accents |
 | `-o file` |  | output GLB file (required) |
-| `-open fraction` | `1` | open fraction, 0 or 1: open fanned pages instead of clasped closed cover (defaults per preset when omitted) |
-| `-preset preset` | `lectern` | spellbook preset: lectern, closed, floating, chained, stack, or altar |
+| `-open fraction` | `1` | open fraction, 0 or 1: open fanned pages instead of clasped closed cover (defaults per style when omitted) |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for page flutter, stack rotation, and rune variation |
+| `-style style` | `lectern` | spellbook style: lectern, closed, floating, chained, stack, or altar |
 
 ## kiln gen mesh spellcircle
 
@@ -14873,15 +14873,15 @@ kiln gen mesh spinningwheel [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-basket` |  | include woven yarn basket and 3-legged wooden milking stool (enabled by default for cottage preset) |
+| `-basket` |  | include woven yarn basket and 3-legged wooden milking stool (enabled by default for cottage style) |
 | `-distaff` | `true` | include tall flax and raw wool distaff pole |
-| `-finish finish` |  | wood and hardware finish: oak, walnut, cherry, weathered, or gilded (empty uses preset default) |
+| `-finish finish` |  | wood and hardware finish: oak, walnut, cherry, weathered, or gilded (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `saxony` | spinning wheel preset: saxony, castle, greatwheel, fairytale, cottage, or weathered |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle handmade variation |
 | `-spokes spokes` | `12` | turned wooden drive wheel spokes (8..16) |
+| `-style style` | `saxony` | spinning wheel style: saxony, castle, greatwheel, fairytale, cottage, or weathered |
 
 ## kiln gen mesh spotlight
 
@@ -14894,13 +14894,13 @@ kiln gen mesh spotlight [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-barndoors` | `true` | include 4 hinged barn-door light flaps |
-| `-color color` |  | housing finish color: black, silver, yellow, olive, or chrome (empty uses preset default) |
+| `-color color` |  | housing finish color: black, silver, yellow, olive, or chrome (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include bright emissive lens and subtle volumetric light cone stub |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `studio` | spotlight preset: studio, movinghead, searchlight, worklight, followspot, or parcan |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable, shutter, and accent variation |
+| `-style style` | `studio` | spotlight style: studio, movinghead, searchlight, worklight, followspot, or parcan |
 | `-tilt angle` | `15` | lamp pitch angle in degrees (-45..75) |
 
 ## kiln gen mesh sprinklerhead
@@ -14939,9 +14939,9 @@ kiln gen mesh spyglass [flags]
 | `-finish finish` | `brass` | metal finish: brass, aged, chrome, black, or steampunk |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `pirate` | spyglass preset: pirate, stand, binoculars, lookout, steampunk, or cased |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle ornament variation |
+| `-style style` | `pirate` | spyglass style: pirate, stand, binoculars, lookout, steampunk, or cased |
 
 ## kiln gen mesh stable
 
@@ -14980,12 +14980,12 @@ kiln gen mesh stadium [flags]
 | `-light-color color` | `#fff4d6` | emissive floodlight, scoreboard, and neon color in #RRGGBB hex |
 | `-light-towers count` | `4` | floodlight tower / pylon count (0..8) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `football` | stadium preset: football, baseball, athletics, dome, or scifi |
 | `-roof-color color` | `#dde3ea` | roof canopy and dome shell color in #RRGGBB hex |
 | `-roof-cover fraction` | `0.65` | roof canopy coverage fraction (0..1) |
 | `-seat-color color` | `#1e5aa8` | tiered grandstand seating color in #RRGGBB hex |
 | `-seed seed` | `1` | deterministic PRNG seed for structural detail variation |
 | `-segments segments` | `48` | circumferential tessellation segments (16..96) |
+| `-style style` | `football` | stadium style: football, baseball, athletics, dome, or scifi |
 | `-tiers tiers` | `2` | grandstand seating tiers (1..4) |
 | `-turf-color color` | `#2d7a36` | pitch and field turf color in #RRGGBB hex |
 | `-width width` | `130` | overall stadium width along Z in meters (> 0) |
@@ -15041,25 +15041,25 @@ kiln gen mesh stagecoach [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-body-color color` |  | coach cabin color in #RRGGBB hex (empty uses preset default) |
-| `-front-wheel-radius radius` |  | front wheel radius in meters (0 uses preset default, otherwise 0.25..1.50) |
-| `-glass-color color` |  | tinted carriage window glass color in #RRGGBB hex (empty uses preset default) |
-| `-height height` |  | overall coach height in meters (0 uses preset default, otherwise 1.6..5.0) |
-| `-iron-color color` |  | forged iron tire, spring, and rack color in #RRGGBB hex (empty uses preset default) |
+| `-body-color color` |  | coach cabin color in #RRGGBB hex (empty uses style default) |
+| `-front-wheel-radius radius` |  | front wheel radius in meters (0 uses style default, otherwise 0.25..1.50) |
+| `-glass-color color` |  | tinted carriage window glass color in #RRGGBB hex (empty uses style default) |
+| `-height height` |  | overall coach height in meters (0 uses style default, otherwise 1.6..5.0) |
+| `-iron-color color` |  | forged iron tire, spring, and rack color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanterns` | `true` | mount brass/iron carriage lanterns with emissive glow |
-| `-length length` |  | overall coach length in meters (0 uses preset default, otherwise 2.0..12.0) |
-| `-light-color color` |  | emissive carriage lantern glow color in #RRGGBB hex (empty uses preset default) |
+| `-length length` |  | overall coach length in meters (0 uses style default, otherwise 2.0..12.0) |
+| `-light-color color` |  | emissive carriage lantern glow color in #RRGGBB hex (empty uses style default) |
 | `-luggage` | `true` | include strapped rooftop trunks or rear cargo coffers |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `western` | coach preset: western, royal, gothic, armored, or mail |
-| `-rear-wheel-radius radius` |  | rear wheel radius in meters (0 uses preset default, otherwise 0.25..1.50) |
+| `-rear-wheel-radius radius` |  | rear wheel radius in meters (0 uses style default, otherwise 0.25..1.50) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and luggage variation |
 | `-segments segments` | `20` | radial segments for wheels, hubs, and arches (8..48) |
-| `-spokes count` |  | wheel spoke count (0 uses preset default, otherwise 6..24) |
-| `-trim-color color` |  | gold/brass trim and molding color in #RRGGBB hex (empty uses preset default) |
-| `-width width` |  | overall coach width in meters (0 uses preset default, otherwise 1.2..4.5) |
-| `-wood-color color` |  | spoked wheel and chassis wood color in #RRGGBB hex (empty uses preset default) |
+| `-spokes count` |  | wheel spoke count (0 uses style default, otherwise 6..24) |
+| `-style style` | `western` | coach style: western, royal, gothic, armored, or mail |
+| `-trim-color color` |  | gold/brass trim and molding color in #RRGGBB hex (empty uses style default) |
+| `-width width` |  | overall coach width in meters (0 uses style default, otherwise 1.2..4.5) |
+| `-wood-color color` |  | spoked wheel and chassis wood color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh stagecurtain
 
@@ -15322,14 +15322,14 @@ kiln gen mesh streetcar [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` |  | body color scheme override: crimson, yellow, blue, green, or cyber (empty uses preset default) |
+| `-color color` |  | body color scheme override: crimson, yellow, blue, green, or cyber (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | include glowing headlights and warm interior window glow |
 | `-o file` |  | output GLB file (required) |
 | `-pantograph` | `true` | include roof overhead pantograph or trolley pole |
-| `-preset preset` | `vintage` | streetcar preset: vintage, euro, modern, doubledecker, cyber, or wrecked |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
+| `-style style` | `vintage` | streetcar style: vintage, euro, modern, doubledecker, cyber, or wrecked |
 | `-tracks` |  | include cobblestone/asphalt embedded steel tram rails beneath |
 
 ## kiln gen mesh streetlamp
@@ -15344,13 +15344,13 @@ kiln gen mesh streetlamp [flags]
 | --- | --- | --- |
 | `-arms arms` | `1` | number of luminaire arms (1 or 2; boulevard defaults to 2 when omitted) |
 | `-banner` |  | include vertical street banner flag bracket |
-| `-finish finish` |  | metal finish: black, galvanized, bronze, rusted, or cyber (empty uses preset default) |
+| `-finish finish` |  | metal finish: black, galvanized, bronze, rusted, or cyber (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable emissive glowing bulb or diffuser lens |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `victorian` | streetlamp preset: victorian, highway, boulevard, modern, stadium, or cyber |
 | `-scale factor` | `1` | uniform scale factor (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-style style` | `victorian` | streetlamp style: victorian, highway, boulevard, modern, stadium, or cyber |
 
 ## kiln gen mesh streetsweeper
 
@@ -15472,9 +15472,9 @@ kiln gen mesh substation [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing status and arc indicators |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `yard` | substation preset: yard, transformer, switchgear, padmount, tesla, fenced |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and wire variation |
+| `-style style` | `yard` | substation style: yard, transformer, switchgear, padmount, tesla, fenced |
 | `-wires` | `true` | include overhead catenary busbar cables |
 
 ## kiln gen mesh subwaygate
@@ -15572,10 +15572,10 @@ kiln gen mesh sundial [flags]
 | `-latitude angle` | `45` | gnomon inclination angle in degrees (15..65) |
 | `-moss` |  | include weathered moss trim on plinth and pedestal |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `garden` | sundial preset: garden, armillary, roman, ancient, plaza, or puzzle |
 | `-scale scale` | `1` | overall uniform scale multiplier (0.1..20) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and puzzle ring variation |
 | `-steps steps` | `2` | number of plinth steps (1..3) |
+| `-style style` | `garden` | sundial style: garden, armillary, roman, ancient, plaza, or puzzle |
 
 ## kiln gen mesh supercomputer
 
@@ -15597,11 +15597,11 @@ kiln gen mesh supercomputer [flags]
 | `-height height` | `2.15` | overall height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `cray` | supercomputer preset: cray, quantum, exascale, aicore, or nasa |
 | `-radius radius` | `1.35` | footprint radius in meters (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for status light and cable variation |
 | `-segments segments` | `24` | radial segments (8..64) |
 | `-stages stages` | `5` | number of thermal stages, blade tiers, or lattice rings (2..10) |
+| `-style style` | `cray` | supercomputer style: cray, quantum, exascale, aicore, or nasa |
 
 ## kiln gen mesh supplydrop
 
@@ -15634,15 +15634,15 @@ kiln gen mesh surfboard [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-boards boards` | `4` | number of upright boards for the rack preset (2..6) |
-| `-fins fins` | `3` | number of skeg fins (1, 2, 3, or 4; preset default used when omitted) |
+| `-boards boards` | `4` | number of upright boards for the rack style (2..6) |
+| `-fins fins` | `3` | number of skeg fins (1, 2, 3, or 4; style default used when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `shortboard` | surfboard preset: shortboard, longboard, fish, sup, windsurf, or rack |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for board and prop variation |
 | `-stand` |  | include an upright wooden display stand |
 | `-stripe stripe` | `classic` | board color and stripe theme: classic, tropical, wood, neon, or vintage |
+| `-style style` | `shortboard` | surfboard style: shortboard, longboard, fish, sup, windsurf, or rack |
 
 ## kiln gen mesh surfboardrack
 
@@ -15720,10 +15720,10 @@ kiln gen mesh synth [flags]
 | `-lit` | `true` | include emissive LEDs, step pads, and oscilloscope display |
 | `-o file` |  | output GLB file (required) |
 | `-octaves octaves` | `3` | keyboard octaves (2..5) |
-| `-preset preset` | `analog` | synthesizer preset: analog, modular, stage, keytar, groovebox, or cyber |
 | `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for knob angles, LEDs, and cable routing |
 | `-stand` | `true` | include X-frame/Z-frame keyboard stand and sustain pedal |
+| `-style style` | `analog` | synthesizer style: analog, modular, stage, keytar, groovebox, or cyber |
 
 ## kiln gen mesh table
 
@@ -15763,11 +15763,11 @@ kiln gen mesh taiko [flags]
 | `-finish finish` | `keyaki` | barrel wood finish: keyaki, crimson, black, aged, or festival |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `odaiko` | taiko drum preset: odaiko, nagado, shime, war, ensemble, or festival |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
 | `-sticks` | `true` | include paired wooden bachi drumsticks |
 | `-studs studs` | `24` | brass rim studs count per row (16..40) |
+| `-style style` | `odaiko` | taiko drum style: odaiko, nagado, shime, war, ensemble, or festival |
 
 ## kiln gen mesh tank
 
@@ -15779,8 +15779,8 @@ kiln gen mesh tank [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-accent-color color` |  | emissive optics, headlights, and hover-vent color in #RRGGBB hex (empty uses preset default) |
-| `-armor-color color` |  | hull and turret armor color in #RRGGBB hex (empty uses preset default) |
+| `-accent-color color` |  | emissive optics, headlights, and hover-vent color in #RRGGBB hex (empty uses style default) |
+| `-armor-color color` |  | hull and turret armor color in #RRGGBB hex (empty uses style default) |
 | `-barrel-length length` | `4.8` | main cannon length in meters (> 0) |
 | `-barrel-pitch angle` | `3` | cannon elevation angle in degrees (-15..45) |
 | `-gun-color color` | `#3d4147` | cannon barrel and mechanical hardware color in #RRGGBB hex |
@@ -15788,9 +15788,9 @@ kiln gen mesh tank [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `6.8` | hull length in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `mbt` | tank preset: mbt, ww2, heavy, hover, or ifv |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware variation |
 | `-segments segments` | `16` | radial segments for wheels, barrels, and domes (8..48) |
+| `-style style` | `mbt` | tank style: mbt, ww2, heavy, hover, or ifv |
 | `-track-color color` | `#26282a` | tread, road-wheel, and thruster-cowling color in #RRGGBB hex |
 | `-turret-yaw angle` |  | turret rotation angle in degrees |
 | `-wheel-count wheels` | `6` | road wheels per side (3..10) |
@@ -15851,11 +15851,11 @@ kiln gen mesh tapereel [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing amber VU meters and transport status lamps |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `studio` | tape reel preset: studio, computer, wiretap, mastering, desktop, or scifi |
 | `-reels finish` | `silver` | metallic reel finish: silver, gold, black, or red |
 | `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for reel angles, tape balance, and meter needles |
 | `-stand` | `true` | include rolling studio trolley, cabinet pedestal, or field cradle |
+| `-style style` | `studio` | tape reel style: studio, computer, wiretap, mastering, desktop, or scifi |
 
 ## kiln gen mesh tavern
 
@@ -15868,22 +15868,22 @@ kiln gen mesh tavern [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-chimney` | `true` | include stone chimney stack, smoke louver, or exhaust flue |
-| `-glass-color color` |  | window/lantern glass color in #RRGGBB hex (empty = preset default) |
-| `-glow-color color` |  | emissive window/lantern glow color in #RRGGBB hex (empty = preset default) |
-| `-height height` |  | wall height to eaves in meters (0 = preset default; 2.4..16) |
+| `-glass-color color` |  | window/lantern glass color in #RRGGBB hex (empty = style default) |
+| `-glow-color color` |  | emissive window/lantern glow color in #RRGGBB hex (empty = style default) |
+| `-height height` |  | wall height to eaves in meters (0 = style default; 2.4..16) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | building length along X in meters (0 = preset default; 4..32) |
+| `-length length` |  | building length along X in meters (0 = style default; 4..32) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `medieval` | tavern preset: medieval, nordic, saloon, pirate, or izakaya |
-| `-roof-color color` |  | roof shingle/tile color in #RRGGBB hex (empty = preset default) |
-| `-roof-pitch degrees` |  | roof slope degrees (0 = preset default; 15..65) |
+| `-roof-color color` |  | roof shingle/tile color in #RRGGBB hex (empty = style default) |
+| `-roof-pitch degrees` |  | roof slope degrees (0 = style default; 15..65) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop and timber variation |
 | `-segments segments` | `16` | radial segments for barrels, lanterns, and pilings (8..48) |
 | `-sign` | `true` | include hanging tavern sign, saloon fascia, or noren signage |
-| `-stories stories` |  | number of stories (0 = preset default; 1..3) |
-| `-timber-color color` |  | timber framing color in #RRGGBB hex (empty = preset default) |
-| `-wall-color color` |  | wall material color in #RRGGBB hex (empty = preset default) |
-| `-width width` |  | building width along Z in meters (0 = preset default; 3.5..24) |
+| `-stories stories` |  | number of stories (0 = style default; 1..3) |
+| `-style style` | `medieval` | tavern style: medieval, nordic, saloon, pirate, or izakaya |
+| `-timber-color color` |  | timber framing color in #RRGGBB hex (empty = style default) |
+| `-wall-color color` |  | wall material color in #RRGGBB hex (empty = style default) |
+| `-width width` |  | building width along Z in meters (0 = style default; 3.5..24) |
 
 ## kiln gen mesh tavernbar
 
@@ -15918,21 +15918,21 @@ kiln gen mesh taxi [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-checkered` | `true` | include side checkered beltline or roofline accent trim |
-| `-chrome-color color` |  | chrome bumper, grille, and rim color in #RRGGBB hex (empty uses preset default) |
-| `-height height` |  | overall vehicle height in meters (0 uses preset default) |
+| `-chrome-color color` |  | chrome bumper, grille, and rim color in #RRGGBB hex (empty uses style default) |
+| `-height height` |  | overall vehicle height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | overall vehicle length in meters (0 uses preset default) |
-| `-light-color color` |  | emissive roof sign and accent light color in #RRGGBB hex (empty uses preset default) |
+| `-length length` |  | overall vehicle length in meters (0 uses style default) |
+| `-light-color color` |  | emissive roof sign and accent light color in #RRGGBB hex (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-paint-color color` |  | body paint color in #RRGGBB hex (empty uses preset default) |
-| `-preset preset` | `nyc` | taxi preset: nyc, london, tokyo, tuktuk, or hovercab |
+| `-paint-color color` |  | body paint color in #RRGGBB hex (empty uses style default) |
 | `-roof-sign` | `true` | include illuminated rooftop TAXI / FOR HIRE / lantern / holo-beacon sign |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle vehicle detail variation |
 | `-segments segments` | `18` | radial segments for wheels, lamps, and pods (8..48) |
-| `-tire-color color` |  | tire rubber color in #RRGGBB hex (empty uses preset default) |
-| `-trim-color color` |  | trim and checkered dark color in #RRGGBB hex (empty uses preset default) |
-| `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses preset default) |
-| `-width width` |  | overall vehicle width in meters (0 uses preset default) |
+| `-style style` | `nyc` | taxi style: nyc, london, tokyo, tuktuk, or hovercab |
+| `-tire-color color` |  | tire rubber color in #RRGGBB hex (empty uses style default) |
+| `-trim-color color` |  | trim and checkered dark color in #RRGGBB hex (empty uses style default) |
+| `-wheel-radius radius` |  | wheel or hover-pod radius in meters (0 uses style default) |
+| `-width width` |  | overall vehicle width in meters (0 uses style default) |
 
 ## kiln gen mesh teleporter
 
@@ -15946,15 +15946,15 @@ kiln gen mesh teleporter [flags]
 | --- | --- | --- |
 | `-active` | `true` | include bright glowing energy rings and beam or portal field |
 | `-color color` | `cyan` | energy glow color: cyan, amber, violet, emerald, or crimson |
-| `-diameter diameter` | `4.4` | with -preset starship, quantum or arcane, overall platform diameter in meters (2.0..14.0) |
+| `-diameter diameter` | `4.4` | with -style starship, quantum or arcane, overall platform diameter in meters (2.0..14.0) |
 | `-finish finish` | `titanium` | hull surface finish: titanium, white, dark, brass, or obsidian (tesla defaults to brass, alien defaults to obsidian) |
-| `-height height` | `3.6` | with -preset starship, quantum or arcane, overall pylon or arch height in meters (1.6..12.0) |
+| `-height height` | `3.6` | with -style starship, quantum or arcane, overall pylon or arch height in meters (1.6..12.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `pad` | teleporter preset: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default |
 | `-pylons pylons` | `3` | number of outer emitter pylons (3..6) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cable routing, chevron offset, and crystal variation |
+| `-style style` | `pad` | teleporter style: pad, chamber, arch, tesla, alien, or pod, or starship, quantum or arcane for the starship transporter pad, quantum gate and arcane rune circle, which take -diameter and -height, -finish default, titanium, obsidian, brass, marble or rust, and default to a 4.4 m platform 3.6 m high with -finish default |
 
 ## kiln gen mesh telescope
 
@@ -15990,18 +15990,18 @@ kiln gen mesh television [flags]
 | `-bezel-color color` |  | override bezel, controls, and cable color in #RRGGBB hex |
 | `-cabinet-color color` |  | override main cabinet color in #RRGGBB hex |
 | `-chrome-color color` |  | override chrome, brass, and aluminum hardware color in #RRGGBB hex |
-| `-depth depth` |  | override overall depth in meters (0 uses preset default, else 0.05..20) |
+| `-depth depth` |  | override overall depth in meters (0 uses style default, else 0.05..20) |
 | `-glow-color color` |  | override emissive screen glow color in #RRGGBB hex |
-| `-height height` |  | override overall height in meters (0 uses preset default, else 0.05..20) |
+| `-height height` |  | override overall height in meters (0 uses style default, else 0.05..20) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-legs` | `true` | add splayed legs, pedestal stand, rubber feet, or rack base |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `vintage` | television preset: vintage, crt80s, oled, spaceage, or stack |
 | `-screen-color color` |  | override dark screen glass color in #RRGGBB hex |
 | `-screen-on` | `true` | enable glowing emissive screen phosphor and power indicator |
 | `-seed seed` | `1` | deterministic PRNG seed for dial, antenna, and stack variation |
 | `-segments segments` | `16` | curved screen, dial, and cylinder tessellation segments (8..48) |
-| `-width width` |  | override overall width in meters (0 uses preset default, else 0.05..20) |
+| `-style style` | `vintage` | television style: vintage, crt80s, oled, spaceage, or stack |
+| `-width width` |  | override overall width in meters (0 uses style default, else 0.05..20) |
 
 ## kiln gen mesh temple
 
@@ -16013,7 +16013,7 @@ kiln gen mesh temple [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-accent-color color` |  | altar, brazier, or ornamental accent color in #RRGGBB hex (preset default if empty) |
+| `-accent-color color` |  | altar, brazier, or ornamental accent color in #RRGGBB hex (style default if empty) |
 | `-columns-x N` | `6` | column count across width N (2..16) |
 | `-columns-z N` | `10` | column count along length N (2..24) |
 | `-damage damage` |  | weathering and ruin damage factor in \[0, 1\] |
@@ -16021,13 +16021,13 @@ kiln gen mesh temple [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `16` | temple length along Z in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `greek` | temple preset: greek, mayan, egyptian, asian, or ruined |
-| `-roof-color color` |  | roof tile or cap color in #RRGGBB hex (preset default if empty) |
+| `-roof-color color` |  | roof tile or cap color in #RRGGBB hex (style default if empty) |
 | `-seed seed` | `1` | deterministic PRNG seed for ruin and overgrowth placement |
 | `-segments segments` | `16` | radial segments for columns and round details (6..48) |
 | `-steps N` | `3` | platform or terrace step count N (1..12) |
-| `-stone-color color` |  | masonry stone color in #RRGGBB hex (preset default if empty) |
-| `-trim-color color` |  | bronze, gold, lacquer, or moss trim color in #RRGGBB hex (preset default if empty) |
+| `-stone-color color` |  | masonry stone color in #RRGGBB hex (style default if empty) |
+| `-style style` | `greek` | temple style: greek, mayan, egyptian, asian, or ruined |
+| `-trim-color color` |  | bronze, gold, lacquer, or moss trim color in #RRGGBB hex (style default if empty) |
 | `-width width` | `10` | temple width along X in meters (> 0) |
 
 ## kiln gen mesh tennis
@@ -16041,12 +16041,12 @@ kiln gen mesh tennis [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-balls balls` | `12` | number of optic-yellow tennis balls to scatter (0..200) |
-| `-benches` |  | include court-side player benches (enabled by default on clay and grass presets) |
+| `-benches` |  | include court-side player benches (enabled by default on clay and grass styles) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-net-height height` | `1.07` | net post height in meters (0.4..3.0) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `court` | tennis asset preset: court, umpire, ballmachine, racketset, clay, or grass |
 | `-seed seed` | `1` | deterministic PRNG seed for scattered balls and prop placement |
+| `-style style` | `court` | tennis asset style: court, umpire, ballmachine, racketset, clay, or grass |
 | `-surface surface` | `hard` | court surface palette: hard, clay, grass, or indoor |
 | `-umpire` |  | include an elevated umpire chair beside the net |
 | `-width width` | `10.97` | court doubles width in meters (2..30) |
@@ -16112,10 +16112,10 @@ kiln gen mesh terrain [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-octaves octaves` | `5` | noise octaves (1..8) |
-| `-preset preset` | `hills` | terrain preset: hills, mountains, canyon, island, crater, or dunes |
 | `-seed seed` | `1` | deterministic heightfield seed |
 | `-segments N` | `64` | grid resolution N producing N x N quads (4..256) |
 | `-skirt depth` |  | downward perimeter chunk skirt depth in meters (>= 0) |
+| `-style style` | `hills` | terrain style: hills, mountains, canyon, island, crater, or dunes |
 | `-uv-tile tiling` | `4` | world-space UV tiling factor (> 0) |
 | `-width width` | `20` | chunk width along X in meters (> 0) |
 
@@ -16138,11 +16138,11 @@ kiln gen mesh theater [flags]
 | `-length length` | `24` | overall theater length along Z in meters (> 0) |
 | `-light-color color` | `#ffd98a` | emissive footlight, marquee, and foyer color in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `opera` | theater preset: opera, globe, proscenium, broadway, or concert |
 | `-roof-color color` | `#4d8c78` | copper dome, thatch, deck, or plaza color in #RRGGBB hex |
 | `-seed seed` | `1` | deterministic PRNG seed for architectural variation |
 | `-segments segments` | `20` | curve, dome, and column segments (8..64) |
 | `-stone-color color` | `#dfd5c3` | primary stone, plaster, brick, or shell color in #RRGGBB hex |
+| `-style style` | `opera` | theater style: opera, globe, proscenium, broadway, or concert |
 | `-tiers tiers` | `3` | number of gallery, balcony, or shell tiers (1..6) |
 | `-width width` | `18` | overall theater width along X in meters (> 0) |
 
@@ -16178,13 +16178,13 @@ kiln gen mesh throne [flags]
 | --- | --- | --- |
 | `-braziers` |  | include flanking fire braziers/pillars (default true for stone) |
 | `-canopy` |  | include tall draped throne canopy/backdrop (default true for baroque) |
-| `-color color` |  | theme color: crimson, royal, obsidian, gold, or ice (empty uses preset default) |
+| `-color color` |  | theme color: crimson, royal, obsidian, gold, or ice (empty uses style default) |
 | `-dais` | `true` | include stepped carpeted dais platform |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `royal` | throne preset: royal, darklord, stone, baroque, ice, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for sculptural detail variation |
+| `-style style` | `royal` | throne style: royal, darklord, stone, baroque, ice, or scifi |
 
 ## kiln gen mesh thronechair
 
@@ -16357,14 +16357,14 @@ kiln gen mesh torii [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-count gates` | `1` | number of sequential gates (1..6; corridor defaults to 5) |
-| `-finish finish` |  | material finish: vermilion, cedar, stone, mossy, or dark (default: preset finish) |
+| `-finish finish` |  | material finish: vermilion, cedar, stone, mossy, or dark (default: style finish) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanterns` |  | include flanking stone toro lanterns (stone defaults to true unless set) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `myojin` | torii preset: myojin, shinmei, ryobu, stone, corridor, or ruined |
 | `-rope` | `true` | include braided shimenawa rope and white paper shide (shinmei defaults to false unless set) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and organic variation |
+| `-style style` | `myojin` | torii style: myojin, shinmei, ryobu, stone, corridor, or ruined |
 
 ## kiln gen mesh torpedo
 
@@ -16377,13 +16377,13 @@ kiln gen mesh torpedo [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cradle` | `true` | include wheeled loading dolly or magnetic cradle |
-| `-finish finish` |  | surface finish: naval, olive, black, brass, or scifi (empty uses preset default) |
+| `-finish finish` |  | surface finish: naval, olive, black, brass, or scifi (empty uses style default) |
 | `-fins fins` | `4` | number of stabilizer fins (4 or 6) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `ww2` | torpedo preset: ww2, modern, rack, launcher, mini, or photon; kiln gen mesh torpedorack is the full version of rack |
 | `-scale scale` | `1` | uniform world scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and banding variation |
+| `-style style` | `ww2` | torpedo style: ww2, modern, rack, launcher, mini, or photon; kiln gen mesh torpedorack is the full version of rack |
 
 ## kiln gen mesh torpedorack
 
@@ -16505,24 +16505,24 @@ kiln gen mesh tractor [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cab` | `true` | include enclosed glazed operator cab (false uses open ROPS station) |
-| `-front-wheel-radius radius` |  | front tire or track pod radius in meters (0 uses preset default) |
-| `-glass-color color` |  | cab glass tint color in #RRGGBB hex (empty uses preset default) |
-| `-height height` |  | overall tractor height in meters (0 uses preset default) |
+| `-front-wheel-radius radius` |  | front tire or track pod radius in meters (0 uses style default) |
+| `-glass-color color` |  | cab glass tint color in #RRGGBB hex (empty uses style default) |
+| `-height height` |  | overall tractor height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | overall tractor length in meters (0 uses preset default) |
-| `-light-color color` |  | emissive work light color in #RRGGBB hex (empty uses preset default) |
-| `-lit` |  | with -preset modern, open-station or prairie, light the headlights, cab roof floodlights and amber warning beacon |
-| `-loader-lift lift` | `0.25` | front loader arm lift fraction in \[0, 1\] for loader preset |
+| `-length length` |  | overall tractor length in meters (0 uses style default) |
+| `-light-color color` |  | emissive work light color in #RRGGBB hex (empty uses style default) |
+| `-lit` |  | with -style modern, open-station or prairie, light the headlights, cab roof floodlights and amber warning beacon |
+| `-loader-lift lift` | `0.25` | front loader arm lift fraction in \[0, 1\] for loader style |
 | `-o file` |  | output GLB file (required) |
-| `-paint-color color` |  | body paint color in #RRGGBB hex (empty uses preset default) |
-| `-preset preset` | `farm` | tractor preset: farm, vintage, articulated, tracked, or loader, or modern, open-station, or prairie for the modern glazed-cab row-crop tractor, 1950s open-station tractor and articulated dual-wheel prairie tractor, which take -steer and -lit and default to 2.55 x 4.60 x 3.10 m |
-| `-rear-wheel-radius radius` |  | rear tire or track pod radius in meters (0 uses preset default) |
-| `-rim-color color` |  | wheel rim and grille color in #RRGGBB hex (empty uses preset default) |
+| `-paint-color color` |  | body paint color in #RRGGBB hex (empty uses style default) |
+| `-rear-wheel-radius radius` |  | rear tire or track pod radius in meters (0 uses style default) |
+| `-rim-color color` |  | wheel rim and grille color in #RRGGBB hex (empty uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for tread and detail variation |
 | `-segments segments` | `24` | radial wheel and cylinder segments (8..64) |
-| `-steer angle` |  | with -preset modern, open-station or prairie, front wheel or articulated pivot steering angle in degrees (-30 to 30) |
-| `-tire-color color` |  | rubber tire and chassis color in #RRGGBB hex (empty uses preset default) |
-| `-width width` |  | overall tractor width in meters (0 uses preset default) |
+| `-steer angle` |  | with -style modern, open-station or prairie, front wheel or articulated pivot steering angle in degrees (-30 to 30) |
+| `-style style` | `farm` | tractor style: farm, vintage, articulated, tracked, or loader, or modern, open-station, or prairie for the modern glazed-cab row-crop tractor, 1950s open-station tractor and articulated dual-wheel prairie tractor, which take -steer and -lit and default to 2.55 x 4.60 x 3.10 m |
+| `-tire-color color` |  | rubber tire and chassis color in #RRGGBB hex (empty uses style default) |
+| `-width width` |  | overall tractor width in meters (0 uses style default) |
 
 ## kiln gen mesh trafficcone
 
@@ -16556,14 +16556,14 @@ kiln gen mesh trafficlight [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-arm-len length` | `5.5` | cantilever mast-arm, gate, or gantry span length in meters (1.0..15.0) |
-| `-color color` |  | housing/finish color scheme: yellow, black, galvanized, green, or cyber (empty uses preset default) |
+| `-color color` |  | housing/finish color scheme: yellow, black, galvanized, green, or cyber (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-ped` | `true` | include lower pedestrian crosswalk signal box and push-button where applicable |
-| `-preset preset` | `mastarm` | signal preset: mastarm, pedestrian, european, railroad, racing, or cyber |
 | `-scale scale` | `1` | uniform output scale multiplier (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware and detail variation |
 | `-state state` | `green` | active lamp state: red, yellow, green, or off |
+| `-style style` | `mastarm` | signal style: mastarm, pedestrian, european, railroad, racing, or cyber |
 
 ## kiln gen mesh train
 
@@ -16639,10 +16639,10 @@ kiln gen mesh trampoline [flags]
 | `-net` | `true` | include safety enclosure net and poles |
 | `-o file` |  | output GLB file (required) |
 | `-pad-color color` | `blue` | vinyl spring pad color: blue, green, red, black, or yellow |
-| `-preset preset` | `backyard` | trampoline preset: backyard, olympic, park, rebounder, water, or octagon |
-| `-radius radius` |  | mat/frame radius in meters (0 uses preset default, valid range 0.35..8.0) |
+| `-radius radius` |  | mat/frame radius in meters (0 uses style default, valid range 0.35..8.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for spring phase and weave variation |
-| `-springs springs` |  | visible radial springs count (0 uses preset default, valid range 8..120) |
+| `-springs springs` |  | visible radial springs count (0 uses style default, valid range 8..120) |
+| `-style style` | `backyard` | trampoline style: backyard, olympic, park, rebounder, water, or octagon |
 
 ## kiln gen mesh trapdoor
 
@@ -16719,9 +16719,9 @@ kiln gen mesh treadmill [flags]
 | `-incline degrees` |  | deck incline angle in degrees (0..15) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `commercial` | cardio machine preset: commercial, curved, folding, vr, rower, or elliptical; kiln gen mesh vrmachine is the full version of vr |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical variations |
+| `-style style` | `commercial` | cardio machine style: commercial, curved, folding, vr, rower, or elliptical; kiln gen mesh vrmachine is the full version of vr |
 
 ## kiln gen mesh treasurechest
 
@@ -16758,10 +16758,10 @@ kiln gen mesh treasurepile [flags]
 | `-gems gemstones` | `12` | number of faceted gemstones (4..24) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `hoard` | treasure pile preset: hoard, pirate, bullion, relics, small, or cursed |
-| `-radius radius` |  | mound spread radius in meters (0 selects preset default) |
+| `-radius radius` |  | mound spread radius in meters (0 selects style default) |
 | `-scale scale` | `1` | uniform output scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for scatter and prop placement |
+| `-style style` | `hoard` | treasure pile style: hoard, pirate, bullion, relics, small, or cursed |
 
 ## kiln gen mesh trebuchet
 
@@ -16775,18 +16775,18 @@ kiln gen mesh trebuchet [flags]
 | --- | --- | --- |
 | `-arm-angle degrees` | `25` | throwing arm pose degrees \[-45, 75\] |
 | `-height height` | `4.8` | overall frame height in meters \[1.5, 40\] |
-| `-iron-color color` |  | forged iron or gilded bronze hardware color in #RRGGBB hex (default depends on preset) |
+| `-iron-color color` |  | forged iron or gilded bronze hardware color in #RRGGBB hex (default depends on style) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `5.6` | overall chassis length in meters \[1.5, 40\] |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `counterweight` | trebuchet preset: counterweight, warwolf, traction, rampart, or arcane |
-| `-rope-color color` |  | hemp rope sling and cordage color in #RRGGBB hex (default depends on preset) |
+| `-rope-color color` |  | hemp rope sling and cordage color in #RRGGBB hex (default depends on style) |
 | `-seed seed` | `1` | deterministic PRNG seed for stone faceting and detail variation |
 | `-segments segments` | `16` | radial segments for wheels, axles, ropes, and projectiles \[6, 48\] |
-| `-stone-color color` |  | stone boulder or arcane crystal color in #RRGGBB hex (default depends on preset) |
+| `-stone-color color` |  | stone boulder or arcane crystal color in #RRGGBB hex (default depends on style) |
+| `-style style` | `counterweight` | trebuchet style: counterweight, warwolf, traction, rampart, or arcane |
 | `-wheel-radius radius` | `0.55` | transport wheel radius in meters \[0.15, 2.5\] |
 | `-width width` | `2.8` | overall frame width in meters \[0.8, 25\] |
-| `-wood-color color` |  | timber frame and beam color in #RRGGBB hex (default depends on preset) |
+| `-wood-color color` |  | timber frame and beam color in #RRGGBB hex (default depends on style) |
 
 ## kiln gen mesh tree
 
@@ -16858,7 +16858,7 @@ kiln gen mesh trumpet [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-banner` | `true` | attach hanging embroidered heraldic banner on herald preset |
+| `-banner` | `true` | attach hanging embroidered heraldic banner on herald style |
 | `-banner-color color` | `#9e1b24` | heraldic cloth banner color in #RRGGBB hex |
 | `-bell-radius radius` | `0.062` | flared acoustic bell rim radius in meters (> 0) |
 | `-brass-color color` | `#d8a638` | polished golden brass tubing and bell color in #RRGGBB hex |
@@ -16867,11 +16867,11 @@ kiln gen mesh trumpet [flags]
 | `-length length` | `0.48` | nominal instrument length in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
 | `-pearl-color color` | `#f2efe8` | mother-of-pearl valve button inlay color in #RRGGBB hex |
-| `-preset preset` | `jazz` | trumpet preset: jazz, herald, bugle, frenchhorn, or flugelhorn |
 | `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hardware and cloth variation |
 | `-segments segments` | `20` | radial tube and lathe segments (8..64) |
 | `-silver-color color` | `#d8dce2` | silver-plated body, chrome slide, and mouthpiece color in #RRGGBB hex |
+| `-style style` | `jazz` | trumpet style: jazz, herald, bugle, frenchhorn, or flugelhorn |
 | `-valves valves` | `3` | number of piston or rotary valves (0..4) |
 
 ## kiln gen mesh tugboat
@@ -16947,15 +16947,15 @@ kiln gen mesh turnstile [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-finish finish` |  | cabinet housing finish: steel, dark, brass, yellow, or cyber (empty uses preset default) |
+| `-finish finish` |  | cabinet housing finish: steel, dark, brass, yellow, or cyber (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lanes lanes` | `1` | number of side-by-side passage lanes (1..4) |
 | `-lit` | `true` | include emissive green/red lane status arrows and contactless card pad glow |
 | `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | open fraction, 0 or 1: retract speedgate wings / cyber barriers and show green go status |
-| `-preset preset` | `subway` | turnstile preset: subway, speedgate, fullheight, vintage, stadium, or cyber |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle rotor angle and detail variation |
+| `-style style` | `subway` | turnstile style: subway, speedgate, fullheight, vintage, stadium, or cyber |
 
 ## kiln gen mesh turret
 
@@ -17010,14 +17010,14 @@ kiln gen mesh typewriter [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-carriage offset` |  | horizontal carriage slide offset (-1.0..1.0) |
-| `-color color` |  | body finish color: black, mint, red, cream, brass, or weathered (empty uses preset default) |
+| `-color color` |  | body finish color: black, mint, red, cream, brass, or weathered (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-paper` | `true` | include fed paper sheet curling out of the platen roller |
-| `-preset preset` | `classic` | typewriter preset: classic, portable, noir, electric, brass, or weathered |
 | `-ribbon` |  | include adjacent spare ink-ribbon tin |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-style style` | `classic` | typewriter style: classic, portable, noir, electric, brass, or weathered |
 
 ## kiln gen mesh ufo
 
@@ -17040,10 +17040,10 @@ kiln gen mesh ufo [flags]
 | `-leg-count count` | `3` | number of landing pods, tripod legs, or hangar bays count (2..8) |
 | `-lights-count lights` | `12` | number of rim viewport lights (0..64) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `saucer` | UFO preset: saucer, scout, abductor, tripod, or mothership |
 | `-radius radius` | `3.2` | outer hull radius in meters (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-segments segments` | `32` | radial lathe segments (8..64) |
+| `-style style` | `saucer` | UFO style: saucer, scout, abductor, tripod, or mothership |
 
 ## kiln gen mesh valve
 
@@ -17055,15 +17055,15 @@ kiln gen mesh valve [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` |  | handwheel and finish color: red, yellow, blue, brass, or rusted (empty uses preset default) |
+| `-color color` |  | handwheel and finish color: red, yellow, blue, brass, or rusted (empty uses style default) |
 | `-flanges` | `true` | include bolted pipe mating flanges |
 | `-gauge` | `true` | include brass dial pressure gauge |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `gate` | valve preset: gate, manifold, brass, ball, christmas, or puzzle; kiln gen mesh wellhead is the full version of christmas |
 | `-scale scale` | `1` | uniform prop scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bolt rotation, gauge needles, and detail variation |
 | `-spokes spokes` | `5` | number of handwheel spokes (4..6) |
+| `-style style` | `gate` | valve style: gate, manifold, brass, ball, christmas, or puzzle; kiln gen mesh wellhead is the full version of christmas |
 
 ## kiln gen mesh vanity
 
@@ -17183,21 +17183,21 @@ kiln gen mesh viaduct [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-accent-color color` |  | emissive lamp or maglev track color in #RRGGBB hex (preset default if empty) |
+| `-accent-color color` |  | emissive lamp or maglev track color in #RRGGBB hex (style default if empty) |
 | `-curve-angle angle` |  | total horizontal curve angle in degrees (-120..120) |
 | `-damage intensity` |  | weathering and fracture intensity (0..1) |
-| `-deck-color color` |  | asphalt, ballast, or composite deck color in #RRGGBB hex (preset default if empty) |
+| `-deck-color color` |  | asphalt, ballast, or composite deck color in #RRGGBB hex (style default if empty) |
 | `-deck-width width` | `8` | deck width in meters (> 0) |
 | `-height height` | `16` | viaduct deck height above ground in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-metal-color color` |  | steel rails, trusses, guardrails, and poles color in #RRGGBB hex (preset default if empty) |
+| `-metal-color color` |  | steel rails, trusses, guardrails, and poles color in #RRGGBB hex (style default if empty) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `railway` | viaduct preset: railway, highway, truss, ruined, or maglev |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `16` | arch and curve tessellation segments (6..48) |
 | `-span-length meters` | `14` | length of each span in meters (> 0) |
 | `-spans spans` | `3` | number of modular spans (1..12) |
-| `-stone-color color` |  | masonry or concrete structure color in #RRGGBB hex (preset default if empty) |
+| `-stone-color color` |  | masonry or concrete structure color in #RRGGBB hex (style default if empty) |
+| `-style style` | `railway` | viaduct style: railway, highway, truss, ruined, or maglev |
 
 ## kiln gen mesh vikingboat
 
@@ -17233,11 +17233,11 @@ kiln gen mesh violin [flags]
 | `-bow` | `true` | include horsehair bow resting beside the instrument |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `violin` | instrument preset: violin, viola, cello, doublebass, baroque, or electric |
 | `-scale scale` | `1` | uniform scale factor (0.05..20.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle wood/peg/bow variation |
 | `-stand` |  | include collapsible instrument stand |
 | `-strings strings` | `4` | number of strings (4 or 5) |
+| `-style style` | `violin` | instrument style: violin, viola, cello, doublebass, baroque, or electric |
 | `-varnish finish` | `amber` | varnish finish: amber, crimson, ebony, natural, or sunburst |
 
 ## kiln gen mesh volcano
@@ -17259,13 +17259,13 @@ kiln gen mesh volcano [flags]
 | `-lava-color color` | `#ff4d12` | emissive molten lava color in #RRGGBB hex |
 | `-lava-flows flows` | `4` | number of radial lava flows or fissures (0..16) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `stratovolcano` | volcano preset: stratovolcano, active, shield, island, or obsidian |
 | `-rings rings` | `28` | radial terrain rings (6..128) |
 | `-rock-color color` | `#2b292c` | dark basalt rock color in #RRGGBB hex |
 | `-roughness-amp amplitude` | `0.65` | procedural terrain roughness amplitude in meters (>= 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `48` | angular segments around the cone (12..128) |
-| `-water-color color` | `#144a66` | ocean water ring color in #RRGGBB hex (island preset) |
+| `-style style` | `stratovolcano` | volcano style: stratovolcano, active, shield, island, or obsidian |
+| `-water-color color` | `#144a66` | ocean water ring color in #RRGGBB hex (island style) |
 
 ## kiln gen mesh vrmachine
 
@@ -17296,23 +17296,23 @@ kiln gen mesh wagon [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-accent-color color` |  | trim, crate, barrel, and panel accent color in #RRGGBB hex (empty uses preset default) |
-| `-canvas-color color` |  | canvas canopy, awning, or curtain color in #RRGGBB hex (empty uses preset default) |
-| `-cargo` | `true` | include preset cargo, lanterns, barrels, chains, and potion props |
-| `-height height` |  | overall wagon height in meters (0 uses preset default, otherwise 1.0..4.5) |
-| `-hoops count` |  | canopy hoop, rib, or bay count (0 uses preset default, otherwise 3..12) |
-| `-iron-color color` |  | forged iron tire, bar, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-accent-color color` |  | trim, crate, barrel, and panel accent color in #RRGGBB hex (empty uses style default) |
+| `-canvas-color color` |  | canvas canopy, awning, or curtain color in #RRGGBB hex (empty uses style default) |
+| `-cargo` | `true` | include style cargo, lanterns, barrels, chains, and potion props |
+| `-height height` |  | overall wagon height in meters (0 uses style default, otherwise 1.0..4.5) |
+| `-hoops count` |  | canopy hoop, rib, or bay count (0 uses style default, otherwise 3..12) |
+| `-iron-color color` |  | forged iron tire, bar, and hardware color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | wagon bed length in meters (0 uses preset default, otherwise 1.5..8.0) |
-| `-light-color color` |  | emissive lantern, window, and potion color in #RRGGBB hex (empty uses preset default) |
+| `-length length` |  | wagon bed length in meters (0 uses style default, otherwise 1.5..8.0) |
+| `-light-color color` |  | emissive lantern, window, and potion color in #RRGGBB hex (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `covered` | wagon preset: covered, merchant, vardo, prisoner, or peddler |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and prop variation |
 | `-segments segments` | `16` | radial cylinder and arch segments (8..48) |
-| `-spokes wheel` |  | spokes per wheel (0 uses preset default, otherwise 6..20) |
-| `-wheel-radius radius` |  | rear spoked wheel radius in meters (0 uses preset default, otherwise 0.25..1.2) |
-| `-width width` |  | wagon bed width in meters (0 uses preset default, otherwise 0.8..3.5) |
-| `-wood-color color` |  | timber bed and wheel color in #RRGGBB hex (empty uses preset default) |
+| `-spokes wheel` |  | spokes per wheel (0 uses style default, otherwise 6..20) |
+| `-style style` | `covered` | wagon style: covered, merchant, vardo, prisoner, or peddler |
+| `-wheel-radius radius` |  | rear spoked wheel radius in meters (0 uses style default, otherwise 0.25..1.2) |
+| `-width width` |  | wagon bed width in meters (0 uses style default, otherwise 0.8..3.5) |
+| `-wood-color color` |  | timber bed and wheel color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh walkietalkie
 
@@ -17326,13 +17326,13 @@ kiln gen mesh walkietalkie [flags]
 | --- | --- | --- |
 | `-antenna multiplier` | `1` | antenna length multiplier (0.5..2.0) |
 | `-clip` | `true` | include belt clip, backpack bracket, or shoulder speaker-mic |
-| `-color color` |  | housing color scheme: black, olive, yellow, retro, or scifi (empty uses preset default) |
+| `-color color` |  | housing color scheme: black, olive, yellow, retro, or scifi (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `tactical` | walkie-talkie preset: tactical, retro, manpack, firefighter, scifi, or charger |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-screen` | `true` | enable backlit LCD display and glowing status LEDs |
 | `-seed seed` | `1` | deterministic PRNG seed for antenna flex and control variation |
+| `-style style` | `tactical` | walkie-talkie style: tactical, retro, manpack, firefighter, scifi, or charger |
 
 ## kiln gen mesh warbanner
 
@@ -17382,21 +17382,21 @@ kiln gen mesh warehouse [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-accent-color color` |  | bollard, skylight, and status light color in #RRGGBB hex (defaults to preset palette) |
+| `-accent-color color` |  | bollard, skylight, and status light color in #RRGGBB hex (defaults to style palette) |
 | `-dock-bays bays` | `3` | number of loading or freight bays (1..12) |
-| `-door-color color` |  | bay door and shutter color in #RRGGBB hex (defaults to preset palette) |
+| `-door-color color` |  | bay door and shutter color in #RRGGBB hex (defaults to style palette) |
 | `-door-open fraction` |  | bay door open fraction (0..1) |
 | `-height height` | `7` | main wall height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `24` | building length along X in meters (> 0) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `logistics` | warehouse preset: logistics, brick, quonset, sawtooth, or scifi |
-| `-roof-color color` |  | roof and rooftop unit color in #RRGGBB hex (defaults to preset palette) |
+| `-roof-color color` |  | roof and rooftop unit color in #RRGGBB hex (defaults to style palette) |
 | `-roof-pitch angle` | `22` | roof pitch angle in degrees (5..60) |
 | `-seed seed` | `1` | deterministic PRNG seed for rooftop and hardware layout variation |
 | `-segments segments` | `24` | curved and cylindrical segments (8..64) |
-| `-trim-color color` |  | dock, structural steel, and trim color in #RRGGBB hex (defaults to preset palette) |
-| `-wall-color color` |  | exterior wall color in #RRGGBB hex (defaults to preset palette) |
+| `-style style` | `logistics` | warehouse style: logistics, brick, quonset, sawtooth, or scifi |
+| `-trim-color color` |  | dock, structural steel, and trim color in #RRGGBB hex (defaults to style palette) |
+| `-wall-color color` |  | exterior wall color in #RRGGBB hex (defaults to style palette) |
 | `-width width` | `14` | building width along Z in meters (> 0) |
 
 ## kiln gen mesh warehousebay
@@ -17433,13 +17433,13 @@ kiln gen mesh warhammer [flags]
 | --- | --- | --- |
 | `-finish finish` | `steel` | metal finish: steel, darkiron, dwarven, gilded, or obsidian |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | haft length in meters (0 = preset default; otherwise in \[0.3, 3.0\]) |
+| `-length length` |  | haft length in meters (0 = style default; otherwise in \[0.3, 3.0\]) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `medieval` | warhammer preset: medieval, dwarven, nordic, colossal, paladin, or stand |
 | `-runes` | `true` | include metallic and emissive rune inlays |
 | `-scale multiplier` | `1` | uniform scale multiplier in \[0.1, 10.0\] |
 | `-seed seed` | `1` | deterministic PRNG seed for forging and rune variation |
 | `-spikes` | `true` | include crown, beak, and striking-face spikes |
+| `-style style` | `medieval` | warhammer style: medieval, dwarven, nordic, colossal, paladin, or stand |
 
 ## kiln gen mesh warhorn
 
@@ -17470,15 +17470,15 @@ kiln gen mesh warpcore [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` |  | plasma glow color: cyan, blue, amber, crimson, violet, or emerald (empty uses preset default) |
-| `-finish finish` |  | armor hull finish: titanium, dark, white, copper, or industrial (empty uses preset default) |
+| `-color color` |  | plasma glow color: cyan, blue, amber, crimson, violet, or emerald (empty uses style default) |
+| `-finish finish` |  | armor hull finish: titanium, dark, white, copper, or industrial (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable bright emissive plasma column, reaction chamber, and console screens |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `column` | warp core preset: column, singularity, tokamak, quantum, industrial, or critical |
 | `-rings rings` | `6` | number of magnetic constrictor coil rings (4..10) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and conduit variation |
+| `-style style` | `column` | warp core style: column, singularity, tokamak, quantum, industrial, or critical |
 
 ## kiln gen mesh washingmachine
 
@@ -17491,14 +17491,14 @@ kiln gen mesh washingmachine [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-basket` |  | include plastic laundry basket and detergent jug prop |
-| `-color color` |  | cabinet finish color: white, silver, black, mint, or rusted (empty uses preset default) |
+| `-color color` |  | cabinet finish color: white, silver, black, mint, or rusted (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include glowing LED cycle timer display |
 | `-o file` |  | output GLB file (required) |
 | `-open fraction` |  | open fraction, 0 or 1: open porthole door or top lid to reveal stainless inner drum |
-| `-preset preset` | `frontload` | washing machine preset: frontload, laundromat, stacked, topload, vintage, or abandoned |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop variation |
+| `-style style` | `frontload` | washing machine style: frontload, laundromat, stacked, topload, vintage, or abandoned |
 
 ## kiln gen mesh watchpost
 
@@ -17529,15 +17529,15 @@ kiln gen mesh watchtower [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-finish finish` |  | material finish: wood, stone, olive, concrete, or scifi (empty uses preset default) |
+| `-finish finish` |  | material finish: wood, stone, olive, concrete, or scifi (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `wooden` | watchtower preset: wooden, firelookout, military, medieval, prison, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural variation |
 | `-spotlight` | `true` | include roof/rail searchlight, hanging lantern, or signal brazier |
 | `-stairs` | `true` | include access ladder or switchback stairs |
-| `-tower-height height` |  | support structure height in meters (0 uses preset default) |
+| `-style style` | `wooden` | watchtower style: wooden, firelookout, military, medieval, prison, or scifi |
+| `-tower-height height` |  | support structure height in meters (0 uses style default) |
 
 ## kiln gen mesh watercooler
 
@@ -17549,14 +17549,14 @@ kiln gen mesh watercooler [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` |  | cabinet color scheme: white, black, steel, or beige (empty uses preset default) |
+| `-color color` |  | cabinet color scheme: white, black, steel, or beige (empty uses style default) |
 | `-cups` | `true` | include side paper-cup dispenser tube and wastebasket |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-level level` | `0.72` | water fill level inside translucent jug (0.2..0.95) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `office` | water cooler preset: office, fountain, bottlefiller, modern, vintage, or rack; kiln gen mesh waterfountain is the full version of fountain |
 | `-scale scale` | `1` | uniform model scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bubbles and prop micro-variation |
+| `-style style` | `office` | water cooler style: office, fountain, bottlefiller, modern, vintage, or rack; kiln gen mesh waterfountain is the full version of fountain |
 
 ## kiln gen mesh watercrane
 
@@ -17596,10 +17596,10 @@ kiln gen mesh waterfall [flags]
 | `-moss-color color` | `#3f6b3a` | moss, snow, or arcane rune trim color in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
 | `-pool-radius radius` | `2` | lower plunge pool radius in meters (> 0) |
-| `-preset preset` | `cliff` | waterfall preset: cliff, tiered, cave, frozen, or arcane |
 | `-rock-color color` | `#464b50` | wet cliff and boulder rock color in #RRGGBB hex |
 | `-seed seed` | `1` | deterministic PRNG seed for rock and water variation |
 | `-segments segments` | `20` | subdivision and radial segments (8..64) |
+| `-style style` | `cliff` | waterfall style: cliff, tiered, cave, frozen, or arcane |
 | `-tiers count` | `3` | cascade step count for tiered waterfalls (1..8) |
 | `-water-color color` | `#2c7da0` | flowing water, ice, or mana color in #RRGGBB hex |
 | `-width width` | `4.5` | overall cliff and cascade width in meters (> 0) |
@@ -17655,14 +17655,14 @@ kiln gen mesh watermill [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-finish finish` |  | material finish palette override: medieval, stone, frontier, japanese, or mossy (empty uses preset default) |
+| `-finish finish` |  | material finish palette override: medieval, stone, frontier, japanese, or mossy (empty uses style default) |
 | `-flume` | `true` | include elevated wooden water flume chute |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `medieval` | watermill preset: medieval, stone, frontier, japanese, ruined, or dual |
 | `-sacks` | `true` | include stacked grain/flour sacks and millstone by entrance |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and prop variation |
+| `-style style` | `medieval` | watermill style: medieval, stone, frontier, japanese, ruined, or dual |
 | `-wheel-angle degrees` |  | waterwheel rotation angle in degrees (0..360) |
 
 ## kiln gen mesh watertower
@@ -17675,22 +17675,22 @@ kiln gen mesh watertower [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bands bands` |  | tension hoop, seam ring, or stringcourse bands (0 uses preset default, 0..24) |
-| `-beacon-color color` |  | emissive aviation warning beacon or lantern color in #RRGGBB hex (empty uses preset default) |
+| `-bands bands` |  | tension hoop, seam ring, or stringcourse bands (0 uses style default, 0..24) |
+| `-beacon-color color` |  | emissive aviation warning beacon or lantern color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ladder` | `true` | include access ladder and safety cage/brackets |
-| `-legs legs` |  | support legs, buttresses, or pedestal flutes (0 uses preset default, 3..16) |
+| `-legs legs` |  | support legs, buttresses, or pedestal flutes (0 uses style default, 3..16) |
 | `-o file` |  | output GLB file (required) |
-| `-pipe-color color` |  | riser pipe, hoops, catwalk, ladder, and spout color in #RRGGBB hex (empty uses preset default) |
-| `-preset preset` | `rooftop` | water tower preset: rooftop, municipal, brick, railway, spheroid |
-| `-roof-color color` |  | conical roof, copper spire, or accent color in #RRGGBB hex (empty uses preset default) |
+| `-pipe-color color` |  | riser pipe, hoops, catwalk, ladder, and spout color in #RRGGBB hex (empty uses style default) |
+| `-roof-color color` |  | conical roof, copper spire, or accent color in #RRGGBB hex (empty uses style default) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
 | `-segments segments` | `24` | radial lathe segments (8..64) |
-| `-steel-color color` |  | support structure, trestle, shaft, or pedestal color in #RRGGBB hex (empty uses preset default) |
-| `-tank-color color` |  | tank stave/steel/brick color in #RRGGBB hex (empty uses preset default) |
-| `-tank-height height` |  | tank body height in meters (0 uses preset default) |
-| `-tank-radius radius` |  | tank radius in meters (0 uses preset default) |
-| `-tower-height height` |  | support structure height under the tank in meters (0 uses preset default) |
+| `-steel-color color` |  | support structure, trestle, shaft, or pedestal color in #RRGGBB hex (empty uses style default) |
+| `-style style` | `rooftop` | water tower style: rooftop, municipal, brick, railway, spheroid |
+| `-tank-color color` |  | tank stave/steel/brick color in #RRGGBB hex (empty uses style default) |
+| `-tank-height height` |  | tank body height in meters (0 uses style default) |
+| `-tank-radius radius` |  | tank radius in meters (0 uses style default) |
+| `-tower-height height` |  | support structure height under the tank in meters (0 uses style default) |
 
 ## kiln gen mesh waterwheel
 
@@ -17784,13 +17784,13 @@ kiln gen mesh weathervane [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cardinals` | `true` | include N/E/S/W compass crossbars |
-| `-finish finish` |  | metal finish: copper, verdigris, iron, brass, or steel (preset default if omitted) |
+| `-finish finish` |  | metal finish: copper, verdigris, iron, brass, or steel (style default if omitted) |
 | `-heading degrees` |  | wind pointer azimuth in degrees (0..360) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `rooster` | weathervane preset: rooster, dragon, ship, anemometer, cupola, or witch |
 | `-scale factor` | `1` | uniform scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic variation seed |
+| `-style style` | `rooster` | weathervane style: rooster, dragon, ship, anemometer, cupola, or witch |
 
 ## kiln gen mesh weightbench
 
@@ -17823,18 +17823,18 @@ kiln gen mesh welder [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cables` | `true` | include coiled torch, hose, and ground clamp cables |
-| `-color color` |  | body paint color theme: blue, red, yellow, industrial, or scifi (default per preset) |
-| `-height height` |  | with -preset mig-tig, twin-tank or plasma-cutter, overall cart height in metres (0 uses the preset default; range \[0.65, 2.0\]) |
+| `-color color` |  | body paint color theme: blue, red, yellow, industrial, or scifi (default per style) |
+| `-height height` |  | with -style mig-tig, twin-tank or plasma-cutter, overall cart height in metres (0 uses the style default; range \[0.65, 2.0\]) |
 | `-helmet` | `true` | include a welding hood/helmet resting on the unit |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | with -preset mig-tig, twin-tank or plasma-cutter, overall cart length in metres (0 uses the preset default; range \[0.45, 2.4\]) |
-| `-lit` | `true` | with -preset mig-tig, twin-tank or plasma-cutter, light the digital amp readout, power status LEDs and plasma indicators |
-| `-material preset` | `auto` | with -preset mig-tig, twin-tank or plasma-cutter, finish preset: auto, blue, red, steel, weathered, or scifi |
+| `-length length` |  | with -style mig-tig, twin-tank or plasma-cutter, overall cart length in metres (0 uses the style default; range \[0.45, 2.4\]) |
+| `-lit` | `true` | with -style mig-tig, twin-tank or plasma-cutter, light the digital amp readout, power status LEDs and plasma indicators |
+| `-material preset` | `auto` | with -style mig-tig, twin-tank or plasma-cutter, finish preset: auto, blue, red, steel, weathered, or scifi |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `mig` | welder preset: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for pose and cable variation |
-| `-width width` |  | with -preset mig-tig, twin-tank or plasma-cutter, overall cart width in metres (0 uses the preset default; range \[0.3, 1.4\]) |
+| `-style style` | `mig` | welder style: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit |
+| `-width width` |  | with -style mig-tig, twin-tank or plasma-cutter, overall cart width in metres (0 uses the style default; range \[0.3, 1.4\]) |
 
 ## kiln gen mesh well
 
@@ -17888,14 +17888,14 @@ kiln gen mesh wheelbarrow [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color color` |  | tray finish color: blue, red, yellow, wood, or rusted (empty uses preset default) |
+| `-color color` |  | tray finish color: blue, red, yellow, wood, or rusted (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-load load` |  | tray load fill: none, dirt, bricks, ore, logs, or concrete (empty uses preset default) |
+| `-load load` |  | tray load fill: none, dirt, bricks, ore, logs, or concrete (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `steel` | wheelbarrow preset: steel, medieval, garden, mining, concrete, or tipped |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-shovel` |  | include leaning spade/shovel resting in tray (defaults true for concrete and garden) |
+| `-style style` | `steel` | wheelbarrow style: steel, medieval, garden, mining, concrete, or tipped |
 
 ## kiln gen mesh wheelchair
 
@@ -17907,14 +17907,14 @@ kiln gen mesh wheelchair [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-finish finish` |  | frame material finish: chrome, black, wood, rusted, or scifi (empty uses preset default) |
+| `-finish finish` |  | frame material finish: chrome, black, wood, rusted, or scifi (empty uses style default) |
 | `-footrests` | `true` | include hinged front footrest plates |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `hospital` | wheelchair preset: hospital, vintage, electric, sports, abandoned, or scifi |
 | `-scale scale` | `1` | overall uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-spokes spokes` | `12` | number of radial wheel spokes (8..20) |
+| `-style style` | `hospital` | wheelchair style: hospital, vintage, electric, sports, abandoned, or scifi |
 
 ## kiln gen mesh whiteboard
 
@@ -17926,15 +17926,15 @@ kiln gen mesh whiteboard [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-finish finish` |  | frame finish: aluminum, oak, black, cork, or scifi (empty uses preset default) |
+| `-finish finish` |  | frame finish: aluminum, oak, black, cork, or scifi (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-markers` | `true` | include tray markers, chalk, styluses, and eraser |
 | `-notes notes` | `6` | number of sticky notes or pinned clue cards (0..16) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `rolling` | board preset: rolling, detective, chalkboard, heist, flipchart, or smartboard |
 | `-scale multiplier` | `1` | overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for note layout and prop variation |
-| `-strings` | `true` | include red conspiracy string web for detective and heist presets |
+| `-strings` | `true` | include red conspiracy string web for detective and heist styles |
+| `-style style` | `rolling` | board style: rolling, detective, chalkboard, heist, flipchart, or smartboard |
 
 ## kiln gen mesh windmill
 
@@ -17993,12 +17993,12 @@ kiln gen mesh windturbine [flags]
 | `-angle angle` |  | rotor spin angle in degrees (0..360) |
 | `-beacon` | `true` | include emissive red aviation warning light on nacelle |
 | `-blades blades` | `3` | number of rotor blades (2..6) |
-| `-finish finish` |  | surface finish: white, offshore, weathered, galvanized, or scifi (empty uses preset default) |
+| `-finish finish` |  | surface finish: white, offshore, weathered, galvanized, or scifi (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `modern` | wind turbine preset: modern, offshore, vertical, prairie, micro, or scifi |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural and weathering variation |
+| `-style style` | `modern` | wind turbine style: modern, offshore, vertical, prairie, micro, or scifi |
 
 ## kiln gen mesh winepress
 
@@ -18032,14 +18032,14 @@ kiln gen mesh winerack [flags]
 | --- | --- | --- |
 | `-cols columns` | `5` | number of bottle columns (3..8) |
 | `-fill bottles` | `0.85` | fraction of slots stocked with wine bottles (0.2..1.0) |
-| `-finish finish` |  | frame finish: oak, walnut, iron, steel, or weathered (empty uses preset default) |
+| `-finish finish` |  | frame finish: oak, walnut, iron, steel, or weathered (empty uses style default) |
 | `-glasses` | `true` | include stemmed wine glasses where supported |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `cellar` | wine rack preset: cellar, diamond, iron, barrel, cooler, or counter |
 | `-rows tiers` | `4` | number of bottle tiers (2..6) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for bottle placement and bottle variation |
+| `-style style` | `cellar` | wine rack style: cellar, diamond, iron, barrel, cooler, or counter |
 
 ## kiln gen mesh wizarddesk
 
@@ -18090,13 +18090,13 @@ kiln gen mesh workbench [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-finish finish` |  | material finish: garage, oak, industrial, weathered, or scifi (empty uses preset default) |
+| `-finish finish` |  | material finish: garage, oak, industrial, weathered, or scifi (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-pegboard` | `true` | include vertical tool pegboard, hutch, or gantry with overhead light |
-| `-preset preset` | `garage` | workbench preset: garage, carpenter, weapon, electronics, alchemist, or scifi |
 | `-scale scale` | `1` | uniform scale multiplier (0.1..10.0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop placement variation |
+| `-style style` | `garage` | workbench style: garage, carpenter, weapon, electronics, alchemist, or scifi |
 | `-tools` | `true` | populate desktop and backpanel with hand tools and station props |
 | `-vise` | `true` | include cast-iron, wooden, or pneumatic bench vise |
 
@@ -18114,11 +18114,11 @@ kiln gen mesh wrestling [flags]
 | `-deck-height height` | `1` | elevated ring deck height above Y=0 in meters (0.2..3.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `pro` | wrestling arena preset: pro, cage, hex, indie, ramp, or mat |
 | `-ropes tiers` | `3` | number of tensioned rope tiers (3 or 4) |
 | `-seed seed` | `1` | deterministic PRNG seed for prop placement variation |
 | `-size float` | `6` | ring width or mat diameter in meters (2.0..20.0) |
 | `-steps` | `true` | include diamond-plate steel corner steps |
+| `-style style` | `pro` | wrestling arena style: pro, cage, hex, indie, ramp, or mat |
 | `-table` |  | include ringside announcer table with monitors |
 
 ## kiln gen mesh wrestlingring
@@ -18155,9 +18155,9 @@ kiln gen mesh xray [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive glowing lightbox, collimator lamp, and monitor screens |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `radiology` | X-ray prop preset: radiology, lightbox, mobile, airport, dental, or vintage; kiln gen mesh xrayscanner is the full version of airport |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
+| `-style style` | `radiology` | X-ray prop style: radiology, lightbox, mobile, airport, dental, or vintage; kiln gen mesh xrayscanner is the full version of airport |
 
 ## kiln gen mesh xrayscanner
 
@@ -18190,22 +18190,22 @@ kiln gen mesh yacht [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-accent-color color` |  | underwater light, pool, and accent color in #RRGGBB hex (empty uses preset default) |
-| `-beam beam` |  | hull beam width in meters (0 uses preset default) |
-| `-deck-color color` |  | teak or mahogany deck color in #RRGGBB hex (empty uses preset default) |
-| `-decks decks` |  | number of superstructure decks (1..5; 0 uses preset default) |
-| `-glass-color color` |  | cabin window and windscreen color in #RRGGBB hex (empty uses preset default) |
-| `-height height` |  | hull and cabin height in meters (0 uses preset default) |
-| `-hull-color color` |  | sculpted hull color in #RRGGBB hex (empty uses preset default) |
+| `-accent-color color` |  | underwater light, pool, and accent color in #RRGGBB hex (empty uses style default) |
+| `-beam beam` |  | hull beam width in meters (0 uses style default) |
+| `-deck-color color` |  | teak or mahogany deck color in #RRGGBB hex (empty uses style default) |
+| `-decks decks` |  | number of superstructure decks (1..5; 0 uses style default) |
+| `-glass-color color` |  | cabin window and windscreen color in #RRGGBB hex (empty uses style default) |
+| `-height height` |  | hull and cabin height in meters (0 uses style default) |
+| `-hull-color color` |  | sculpted hull color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | overall yacht length in meters (0 uses preset default) |
-| `-mast-height height` |  | mast or radar tower height in meters (0 uses preset default) |
+| `-length length` |  | overall yacht length in meters (0 uses style default) |
+| `-mast-height height` |  | mast or radar tower height in meters (0 uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `superyacht` | yacht preset: superyacht, sport, sailing, runabout, or catamaran |
 | `-sails` |  | include billowing mainsail and jib sails (defaults true for sailing and catamaran) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `24` | hull and curve segments (8..64) |
-| `-trim-color color` |  | chrome railing, mast, and hardware color in #RRGGBB hex (empty uses preset default) |
+| `-style style` | `superyacht` | yacht style: superyacht, sport, sailing, runabout, or catamaran |
+| `-trim-color color` |  | chrome railing, mast, and hardware color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh yachtboat
 
@@ -18287,13 +18287,13 @@ kiln gen mesh zeppelin [flags]
 | `-light-color #RRGGBB` |  | optional emissive cabin window, searchlight, or holo #RRGGBB hex color override |
 | `-metal-color #RRGGBB` |  | optional metallic nacelle, propeller, or brass #RRGGBB hex color override |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `transatlantic` | zeppelin preset: transatlantic, military, steampunk, cyberpunk, or dreadnought |
 | `-prop-angle angle` | `22` | propeller blade rotation angle in degrees |
 | `-radius radius` | `6.8` | maximum hull radius in meters (> 0) |
 | `-ribs ribs` | `14` | number of structural hull ribs (4..48) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural variation |
 | `-segments segments` | `24` | radial hull segments (8..64) |
 | `-stripe-color #RRGGBB` |  | optional stripe or camouflage #RRGGBB hex color override |
+| `-style style` | `transatlantic` | zeppelin style: transatlantic, military, steampunk, cyberpunk, or dreadnought |
 
 ## kiln gen mesh zeppelinhangar
 
