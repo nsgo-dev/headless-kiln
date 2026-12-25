@@ -84,7 +84,30 @@ func (s *Shader) Varies(name string) (reached, varies bool) {
 }
 
 // NeedsMesh reports whether the material's maps depend on the object they are baked for, beyond its render UV map: its geometry, other attributes or tangents. A material that does not can be baked once for every object that uses it.
-func (s *Shader) NeedsMesh() bool { return s.p.needs.mesh || s.p.needs.tangent }
+func (s *Shader) NeedsMesh() bool { return s.NeedsMeshTile(0) }
+
+// NeedsMeshTile is NeedsMesh for a bake of a tile of the UDIM grid (BakeTile).
+func (s *Shader) NeedsMeshTile(tile int) bool {
+	n := s.p.needs
+	return n.mesh || n.tangent || (n.normalMap && !s.normalMapPasses(tile))
+}
+
+// normalMapPasses reports whether the material's Normal Map nodes are one that only gives a lone Principled BSDF its normal and whose image is the material's normal map as it is, so no bake reads the mesh for it.
+func (s *Shader) normalMapPasses(tile int) bool {
+	var varying [numChannels]bool
+	if s.passThrough(nil, &varying, tile)[chNormal] == nil {
+		return false
+	}
+	normal := s.principled.socket(principledNames["Normal"]...)
+	for n := range s.c.done {
+		for _, in := range n.in {
+			if in != normal && in.avail && in.src != nil && in.src.node.idname == "ShaderNodeNormalMap" {
+				return false
+			}
+		}
+	}
+	return true
+}
 
 // The glTF channels a bake fills.
 const (

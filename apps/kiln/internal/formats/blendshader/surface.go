@@ -170,7 +170,7 @@ func prepare(S *Surface, p *program, tile int) *surface {
 		s.cols = append(s.cols, col)
 	}
 	s.ctan = make([][][4]float32, len(s.uvs))
-	if p.needs.tangent && S.Tangents != nil {
+	if (p.needs.tangent || p.needs.normalMap) && S.Tangents != nil {
 		for i, uv := range s.uvs {
 			if uv == nil || !p.tangentMaps[i] {
 				continue

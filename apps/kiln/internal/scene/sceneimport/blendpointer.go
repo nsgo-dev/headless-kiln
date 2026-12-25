@@ -215,6 +215,8 @@ func (bi *blendImport) materialClips(fps float64, add func(string, scenecore4.Po
 	}
 	for _, m := range order {
 		slices.Sort(byMat[m])
+		// Objects a material comes out the same for share it.
+		byMat[m] = slices.Compact(byMat[m])
 	}
 	slices.SortFunc(order, func(a, b *blend.Material) int { return cmp.Compare(byMat[a][0], byMat[b][0]) })
 	for _, m := range order {
