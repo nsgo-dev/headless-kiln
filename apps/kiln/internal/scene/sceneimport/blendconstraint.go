@@ -350,7 +350,7 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 			bent = append(bent, o)
 		}
 	}
-	if len(items) == 0 {
+	if len(items) == 0 || !bi.clipFits(c.name, len(frames), len(items)) {
 		return
 	}
 	out := make([][]polymesh.Mat4, len(items))

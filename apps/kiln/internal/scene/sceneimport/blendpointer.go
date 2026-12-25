@@ -66,7 +66,7 @@ func (bi *blendImport) pointerClips() []pointerClip {
 			curves := slices.DeleteFunc(slices.Clone(s.Curves), func(c *blend.FCurve) bool {
 				return slices.ContainsFunc(anim.Drivers, func(d *blend.FCurve) bool { return d.Path == c.Path && d.Index == c.Index })
 			})
-			frames, times := actionFrames(st.Action, fps)
+			frames, times := bi.actionFrames(st.Action, fps)
 			props := map[string][]float32{}
 			var order []string
 			put := func(prop string, v ...float64) {
@@ -95,8 +95,8 @@ func (bi *blendImport) pointerClips() []pointerClip {
 }
 
 // actionFrames is clipFrames with the times as pointer tracks hold them.
-func actionFrames(a *blend.Action, fps float64) ([]float64, []float32) {
-	frames, at := clipFrames(a, fps)
+func (bi *blendImport) actionFrames(a *blend.Action, fps float64) ([]float64, []float32) {
+	frames, at := bi.clipFrames(a, fps)
 	times := make([]float32, len(at))
 	for i, t := range at {
 		times[i] = float32(t)
@@ -242,7 +242,7 @@ func (bi *blendImport) materialAnim(m *blend.Material, idx []int, fps float64, a
 		if len(curves) == 0 {
 			continue
 		}
-		frames, times := actionFrames(st.Action, fps)
+		frames, times := bi.actionFrames(st.Action, fps)
 		at := make([]matFactors, len(frames))
 		for i, f := range frames {
 			v := matFactors{base: m.BaseColor, metal: m.Metallic, rough: m.Roughness, uniform: blendshader.Uniform{BaseColor: true, Alpha: true, Metallic: true, Roughness: true, Emission: true}}
@@ -297,7 +297,7 @@ func (bi *blendImport) materialAnim(m *blend.Material, idx []int, fps float64, a
 		if len(curves) == 0 && len(props) == 0 {
 			continue
 		}
-		frames, times := actionFrames(st.Action, fps)
+		frames, times := bi.actionFrames(st.Action, fps)
 		at := make([]matFactors, len(frames))
 		for i, f := range frames {
 			opts := bi.shaderOptions(m)

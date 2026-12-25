@@ -268,6 +268,9 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	if err != nil {
 		return nil, err
 	}
+	if md.Steady && md.Memo != nil && len(e.sim.states) > 0 {
+		md.Memo[simKey{o, md.Name}] = e.sim
+	}
 	var result *Geometry
 	for _, is := range t.Outputs {
 		if is.Type == TGeometry {
@@ -378,9 +381,9 @@ func StoreOutputs(g *Geometry, t *Tree, outs map[string]Value, props map[string]
 	return g, nil
 }
 
-// stepSimulations reads the modifier's bakes into env and, when the tree has a simulation zone without baked frames, evaluates the tree at every frame from the scene's start up to env's frame, so its zones reach env's frame one step at a time.
+// stepSimulations reads the modifier's bakes into env and, when the tree has a simulation zone without baked frames, evaluates the tree at every frame from the scene's start up to env's frame, so its zones reach env's frame one step at a time. A steady modifier (blend.Modifier.Steady) goes on from the last frame it was evaluated at, whose run env then holds for EvalModifierGeometry to keep.
 func stepSimulations(env *Env, t *Tree, o *blend.Object, m *blend.Mesh, md blend.Modifier) error {
-	env.sim = &simRun{states: map[string]*simState{}, bakes: readBakes(md)}
+	env.sim = &simRun{states: map[string]*simState{}, bakes: readBakes(o, md)}
 	if m != nil {
 		env.sim.mats = m.Materials
 	}
@@ -388,10 +391,27 @@ func stepSimulations(env *Env, t *Tree, o *blend.Object, m *blend.Mesh, md blend
 	if env.Scene == nil || !simulationSteps(t, env.sim.bakes, start) {
 		return nil
 	}
+	if md.Steady && md.Memo != nil {
+		env.sim.frame = env.Frame
+		if run, ok := md.Memo[simKey{o, md.Name}].(*simRun); ok && run.frame < env.Frame {
+			delete(md.Memo, simKey{o, md.Name})
+			start, run.frame = int(run.frame)+1, env.Frame
+			env.sim = run
+			return step(env, t, m, md, start, fps)
+		}
+	}
 	for _, b := range env.sim.bakes {
 		if b.Custom {
 			start = min(start, b.Start)
 		}
+	}
+	return step(env, t, m, md, start, fps)
+}
+
+// step evaluates the tree at every frame from start up to env's frame.
+func step(env *Env, t *Tree, m *blend.Mesh, md blend.Modifier, start int, fps float64) error {
+	if n := env.Frame - float64(start); n > maxIterations {
+		return fmt.Errorf("a simulation without a bake steps %.0f frames to frame %g, and kiln steps at most %d", n, env.Frame, maxIterations)
 	}
 	for k := start; float64(k) < env.Frame; k++ {
 		e := *env

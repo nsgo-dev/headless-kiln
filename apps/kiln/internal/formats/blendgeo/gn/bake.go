@@ -80,6 +80,34 @@ type Bake struct {
 	dir        string
 	open       func(path string) ([]byte, error)
 	blobs      map[string][]byte
+	// memo holds which frames the bakes on disk have a file for, by bakeFrame, for all modifiers of an import; owner is the modifier the bake is of.
+	memo  map[any]any
+	owner simKey
+}
+
+// bakeFrame is frame of the bake id of owner.
+type bakeFrame struct {
+	owner simKey
+	id    int32
+	frame int
+}
+
+// maxBakeGap is how many frames in a row a bake on disk may lack a file for before kiln stops looking for more: over an hour at 24 frames a second.
+const maxBakeGap = 100000
+
+// has reports whether the bake holds a state for frame.
+func (b *Bake) has(frame int) bool {
+	name := bakeName(frame) + ".json"
+	if _, ok := b.packed["meta_files/"+name]; ok || b.dir == "" || b.open == nil {
+		return ok
+	}
+	key := bakeFrame{b.owner, b.ID, frame}
+	if ok, seen := b.memo[key].(bool); seen {
+		return ok
+	}
+	_, ok := b.file("meta", name)
+	b.memo[key] = ok
+	return ok
 }
 
 // Bake flags, as files saved from Blender 5.2 store them.
@@ -88,12 +116,16 @@ const (
 	bakeCustomPath  = 2
 )
 
-// readBakes reads the bakes of geometry nodes modifier md by id.
-func readBakes(md blend.Modifier) map[int32]*Bake {
+// readBakes reads the bakes of o's geometry nodes modifier md by id.
+func readBakes(o *blend.Object, md blend.Modifier) map[int32]*Bake {
 	out := map[int32]*Bake{}
+	memo := md.Memo
+	if memo == nil {
+		memo = map[any]any{}
+	}
 	target := md.Value.Int("bake_target")
 	for _, b := range md.Value.Elems("bakes") {
-		k := &Bake{ID: int32(b.Int("id")), Still: b.Int("bake_mode") == 1, Start: int(b.Int("frame_start")), End: int(b.Int("frame_end")), Custom: b.Int("flag")&bakeCustomRange != 0, open: md.Open, blobs: map[string][]byte{}}
+		k := &Bake{ID: int32(b.Int("id")), Still: b.Int("bake_mode") == 1, Start: int(max(b.Int("frame_start"), -blend.MaxFrame)), End: int(min(b.Int("frame_end"), blend.MaxFrame)), Custom: b.Int("flag")&bakeCustomRange != 0, open: md.Open, blobs: map[string][]byte{}, memo: memo, owner: simKey{o, md.Name}}
 		if p := b.Get("packed"); p.Valid() {
 			k.packed = map[string][]byte{}
 			for _, kind := range []string{"meta_files", "blob_files"} {
@@ -167,7 +199,7 @@ func (b *Bake) State(frame float64, first bool, lo, hi int) (m *bakeMeta, ok, mi
 		}
 	} else {
 		try := func(g int) bool {
-			_, ok := b.file("meta", bakeName(g)+".json")
+			ok := b.has(g)
 			if ok {
 				name = bakeName(g)
 			}
@@ -177,11 +209,11 @@ func (b *Bake) State(frame float64, first bool, lo, hi int) (m *bakeMeta, ok, mi
 		switch {
 		case b.Still:
 			found = try(f)
-			for g := lo; g <= hi && !found; g++ {
+			for g := lo; g <= min(hi, lo+maxBakeGap) && !found; g++ {
 				found = try(g)
 			}
 		default:
-			for g := min(f, hi); g >= lo && !found; g-- {
+			for g := min(f, hi); g >= max(lo, min(f, hi)-maxBakeGap) && !found; g-- {
 				found = try(g)
 			}
 			if !found && f < lo {

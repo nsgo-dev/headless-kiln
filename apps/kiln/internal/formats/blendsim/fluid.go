@@ -45,8 +45,8 @@ func FluidFrames(md blend.Modifier) ([]int, []BadFrame) {
 	}
 	var out []int
 	var damaged []BadFrame
-	end, missing := min(int(ds.Int("cache_frame_end")), maxFrame), 0
-	for f := max(int(ds.Int("cache_frame_start")), -maxFrame); f <= end; f++ {
+	end, missing := min(int(ds.Int("cache_frame_end")), blend.MaxFrame), 0
+	for f := max(int(ds.Int("cache_frame_start")), -blend.MaxFrame); f <= end; f++ {
 		_, err := liquidMesh(ds, md.Open, f)
 		if errors.Is(err, fs.ErrNotExist) {
 			if missing++; missing == maxGap && f < end {

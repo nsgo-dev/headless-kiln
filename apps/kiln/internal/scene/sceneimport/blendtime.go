@@ -201,6 +201,9 @@ type solvedFrame struct {
 	pose *blendconstraint.Pose
 }
 
+// maxSolved is how many frames solvedAt keeps.
+const maxSolved = 1 << 13
+
 // solvedAt returns the scene evaluated at frame, memoised: its animation and drivers (blend.Scene.Evaluate), then its parents and constraints (blendconstraint.Stacks.Solve).
 func (bi *blendImport) solvedAt(frame float64) solvedFrame {
 	f := int(frame)
@@ -212,7 +215,8 @@ func (bi *blendImport) solvedAt(frame float64) solvedFrame {
 	}
 	st := bi.sc.Evaluate(frame)
 	s := solvedFrame{st: st, pose: bi.cons.Solve(st)}
-	if bi.solved == nil {
+	// The oldest frames are of no use to an object whose range is longer than this, and each holds a matrix for every object and bone.
+	if bi.solved == nil || len(bi.solved) >= maxSolved {
 		bi.solved = map[int]solvedFrame{}
 	}
 	bi.solved[f] = s
@@ -353,6 +357,30 @@ func unfollowedData(o *blend.Object, cs []*blend.FCurve) []string {
 	return left
 }
 
+// maxFrameNodes is how many frames of a mesh that changes its vertex count kiln keeps, each as a node: over 45 minutes at 24 frames a second.
+const maxFrameNodes = 1 << 16
+
+// movers are the kinds of modifier that move vertices and neither add nor remove any.
+var movers = map[string]bool{"cast": true, "correctivesmooth": true, "curve": true, "displace": true, "hook": true, "laplaciandeform": true, "laplaciansmooth": true, "lattice": true, "meshcache": true, "meshdeform": true, "shrinkwrap": true, "simpledeform": true, "smooth": true, "surfacedeform": true, "warp": true, "wave": true}
+
+// onlyMoves reports whether every modifier kiln evaluates in o's stack is one of movers.
+func onlyMoves(o *blend.Object) bool {
+	return len(o.Outlines) == 0 && !slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return bakedKind(md) && !movers[md.Kind] })
+}
+
+// usedVertices is the number of vertices m's faces use.
+func usedVertices(m *blend.Mesh) int {
+	used := make([]bool, len(m.Positions))
+	n := 0
+	for _, v := range m.CornerVerts {
+		if !used[v] {
+			used[v] = true
+			n++
+		}
+	}
+	return n
+}
+
 // frameNodes hangs below n, the node of mesh object o whose modifier stack changes over time (timeVarying) and makes meshes of different vertex counts over the scene's frame range, as a Build modifier does, a child named after the object and frame for each frame of the range and one, "<object> posed", for the mesh at the frame the scene is posed at, each scaled to nothing but the one the posed frame shows, and records them for simClip, which shows each frame's child in turn as it does a liquid's (fluidAnim). It returns false, leaving o to be drawn as any mesh, when its stack does not change or keeps its vertex count, and when the meshes would hold more than maxMorphDeltas vertices, which is reported.
 func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 	if o.Mesh == nil || o.Curves != nil || bi.framed[o] {
@@ -362,12 +390,30 @@ func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 	if len(varying) == 0 {
 		return false
 	}
+	count := max(bi.sc.FrameEnd-bi.sc.FrameStart+1, 0)
+	tooLong := func(why string) bool {
+		bi.bd.drop("simulation", o.Name, fmt.Sprintf("the mesh changes with %q over the scene's %d frames, %s; the mesh keeps the posed frame", varying[0], count, why))
+		bi.tooLong[o] = true
+		return false
+	}
+	posed := bi.posedMesh(o, reportFailures)
+	// Morph targets take a weight per frame at each frame and the offsets of each drawn vertex, and a stack that only moves vertices gets nothing else.
+	morphs := count*(2*usedVertices(posed)+count) <= maxMorphDeltas
+	if !morphs && count > maxFrameNodes {
+		return tooLong(fmt.Sprintf("more than the %d kiln keeps a mesh for", maxFrameNodes))
+	}
+	if !morphs && onlyMoves(o) {
+		return tooLong(fmt.Sprintf("which take more than the %d offsets and weights kiln turns into morph targets", maxMorphDeltas))
+	}
+	defer bi.steadily(o, varying, placed)()
 	var frames []int
 	var meshes []*blend.Mesh
-	posed := bi.posedMesh(o, reportFailures)
-	reshaped := false
+	reshaped, held := false, 0
 	for f := bi.sc.FrameStart; f <= bi.sc.FrameEnd; f++ {
 		m := bi.meshAt(o, placed, float64(f))
+		if held += len(m.Positions); held > maxMorphDeltas && !morphs {
+			return tooLong(fmt.Sprintf("whose meshes hold more than the %d vertices kiln keeps", maxMorphDeltas))
+		}
 		frames, meshes = append(frames, f), append(meshes, m)
 		reshaped = reshaped || len(m.Positions) != len(posed.Positions) || len(m.FaceOffsets) != len(posed.FaceOffsets)
 	}

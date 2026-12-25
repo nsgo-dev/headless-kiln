@@ -98,9 +98,6 @@ type BadFrame struct {
 	Err   error
 }
 
-// maxFrame is the last frame Blender's scenes and caches can have, whose negative is the first a cache can.
-const maxFrame = 1048574
-
 // maxGap is how many frames in a row a cache on disk may lack a file for before kiln stops looking for more: over an hour at 24 frames a second. Every frame looked for opens a file, so a damaged range would take minutes.
 const maxGap = 100000
 
@@ -122,7 +119,7 @@ func Open(pc blend.Value, owner string, kind int, fileName string, open func(str
 		Name: pc.String("name"), Start: int(pc.Int("startframe")), End: int(pc.Int("endframe")), Step: max(1, int(pc.Int("step"))),
 		Baked: flag&flagBaked != 0, Disk: flag&flagDisk != 0, index: max(0, int(pc.Int("index"))), kind: kind, open: open,
 	}
-	c.Start, c.End = max(c.Start, -maxFrame), min(c.End, maxFrame)
+	c.Start, c.End = max(c.Start, -blend.MaxFrame), min(c.End, blend.MaxFrame)
 	if flag&flagExternal != 0 {
 		c.Disk, c.Dir = true, pc.String("path")
 	}
