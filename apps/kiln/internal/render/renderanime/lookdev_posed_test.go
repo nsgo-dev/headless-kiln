@@ -201,11 +201,10 @@ func TestLookdevModesDrawPosedMeshes(t *testing.T) {
 		t.Run(fx.name, func(t *testing.T) {
 			b := posedSphere(t, fx.skin, fx.morph)
 			baked := bakedScene(b)
-			// AO's radius, the shadow catcher's ground and the denoiser's position scale follow Built.WorldBounds, which leaves out the morph targets of a drawable without a skin (https://github.com/nsgo-dev/nsgo-game/issues/5146); those compare only where the bounds agree.
+			// AO's radius, the shadow catcher's ground and the denoiser's position scale follow Built.WorldBounds.
 			bb, _ := b.WorldBounds()
 			wb, _ := baked.WorldBounds()
-			sameBounds := bb.Min.Sub(wb.Min).Len() < 1e-5 && bb.Max.Sub(wb.Max).Len() < 1e-5
-			if fx.skin && !sameBounds {
+			if bb.Min.Sub(wb.Min).Len() >= 1e-5 || bb.Max.Sub(wb.Max).Len() >= 1e-5 {
 				t.Fatalf("posed bounds %v, rigid copy's %v", bb, wb)
 			}
 			lit := alphaCoverage(renderMode(t, b, cam, rendercore.ShadingLit, true))
@@ -221,8 +220,6 @@ func TestLookdevModesDrawPosedMeshes(t *testing.T) {
 					if n := unmatched(coverage(got), coverage(want), w, h) + unmatched(coverage(want), coverage(got), w, h); n > 0 {
 						t.Errorf("%s: %d pixels off the posed shape", mode, n)
 					}
-				case mode == rendercore.ShadingAO && !sameBounds:
-					// AO's radius follows the scene's bounds; see sameBounds.
 				case mode == rendercore.ShadingAnime && fx.skin && !fx.morph:
 					// FastPreview skins a part without targets by its own blend of the joint matrices, which rounds differently from Drawable.PosedMesh.
 					if n := differing(got, want, 8); n > w*h/100 {
@@ -266,9 +263,6 @@ func TestLookdevModesDrawPosedMeshes(t *testing.T) {
 					renderlookdev.ApplyShadowCatcher(img, b, cam, renderlookdev.ShadowCatcherOptions{})
 				},
 			} {
-				if name == "shadow catcher" && !sameBounds {
-					continue
-				}
 				if n := differing(draw(b, f), draw(baked, f), 0); n > 0 {
 					t.Errorf("%s: %d pixels differ", name, n)
 				}
@@ -280,9 +274,6 @@ func TestLookdevModesDrawPosedMeshes(t *testing.T) {
 					ci.Pix[i] = math3d.Vec3{X: v, Y: 1 - v, Z: 0.5}
 				}
 				return ci
-			}
-			if !sameBounds {
-				return
 			}
 			gotDN := renderlookdev.DenoiseCameraImage(b, cam, w, h, image.Rectangle{}, noisy(), renderlookdev.DenoiseFilterATrous)
 			wantDN := renderlookdev.DenoiseCameraImage(baked, cam, w, h, image.Rectangle{}, noisy(), renderlookdev.DenoiseFilterATrous)
