@@ -177,6 +177,7 @@ img, stats, err := sess.Render(cam)
 
 ```sh
 cd apps/kiln
+gofmt -l .
 go vet ./...
 go test ./...
 ```
