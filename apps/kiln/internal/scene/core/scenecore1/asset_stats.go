@@ -5,6 +5,8 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"strconv"
+	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -135,4 +137,20 @@ func TexImage(t *scenemodel.Texture) image.Image {
 		return nil
 	}
 	return t.Image
+}
+
+// TextureName returns the name of the image t was loaded from, for reports and for the names Kiln derives from it: Texture.SourceName ("" for an unnamed glTF image) while t.Name is still the "image <n> (<name>)" or "image <n>" label NSGo Game gives a glTF texture, and t.Name otherwise.
+func TextureName(t *scenemodel.Texture) string {
+	label := ""
+	if t.SourceName() != "" {
+		label = " (" + t.SourceName() + ")"
+	}
+	if n, ok := strings.CutPrefix(t.Name, "image "); ok {
+		if n, ok = strings.CutSuffix(n, label); ok {
+			if _, err := strconv.ParseUint(n, 10, 32); err == nil {
+				return t.SourceName()
+			}
+		}
+	}
+	return t.Name
 }

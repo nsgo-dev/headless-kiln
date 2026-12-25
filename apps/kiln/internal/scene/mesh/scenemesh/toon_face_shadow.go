@@ -172,7 +172,7 @@ func InternalToonFaceShadow(b *scenemodel.Built, face map[string]bool, h scenefb
 		}
 	}
 	first := refs[0].D.Parts[refs[0].Pi].Material.BaseColorTexture
-	tex := &scenemodel.Texture{Name: first.Name + " (face)", Image: img, Sampler: first.Sampler, Mipmaps: first.Mipmaps}
+	tex := &scenemodel.Texture{Name: scenecore1.TextureName(first) + " (face)", Image: img, Sampler: first.Sampler, Mipmaps: first.Mipmaps}
 
 	// Every part of a whole texture moves into the left half; a chart's vertices follow it.
 	for _, d := range b.Drawables {
@@ -244,7 +244,7 @@ func InternalToonFaceShadow(b *scenemodel.Built, face map[string]bool, h scenefb
 		}
 	}
 	scenefbx.GrowFaceShadow(mp, set)
-	mapTex := &scenemodel.Texture{Name: first.Name + " (face shadow)", Image: mp, Sampler: render3d.SamplerLinearClamp()}
+	mapTex := &scenemodel.Texture{Name: scenecore1.TextureName(first) + " (face shadow)", Image: mp, Sampler: render3d.SamplerLinearClamp()}
 	for _, r := range refs {
 		m := &r.D.Parts[r.Pi].Material
 		m.OcclusionTexture, m.OcclusionStrength = mapTex, 0

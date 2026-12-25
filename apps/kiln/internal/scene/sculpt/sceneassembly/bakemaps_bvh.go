@@ -264,7 +264,8 @@ func buildHighPolyBVH(high *scenemodel.Built, idMode BakeIDMode) *BakeBVH {
 		bt, err := scenecore5.NewBakeTex(t)
 		texCache[t] = bt
 		if err != nil {
-			key := object + "\x00" + t.Name
+			name := scenecore1.TextureName(t)
+			key := object + "\x00" + name
 			if !reported[key] {
 				reported[key] = true
 				bvh.diags = append(bvh.diags, diag.Diagnostic{
@@ -272,7 +273,7 @@ func buildHighPolyBVH(high *scenemodel.Built, idMode BakeIDMode) *BakeBVH {
 					Code:     diag.CodeBakeInputIgnored,
 					Stage:    diag.StageBake,
 					Object:   object,
-					Message:  fmt.Sprintf("the %s texture %q is KTX2 data whose base level cannot be decoded (%v), so the bake uses the material's factor without it", slot, t.Name, err),
+					Message:  fmt.Sprintf("the %s texture %q is KTX2 data whose base level cannot be decoded (%v), so the bake uses the material's factor without it", slot, name, err),
 					Fix:      "convert the texture to PNG, or to KTX2 in a format NSGo Game's ktx2 package decodes (RGBA8, BC1/3/7, ETC2, ASTC 4x4, UASTC or ETC1S)",
 				})
 			}

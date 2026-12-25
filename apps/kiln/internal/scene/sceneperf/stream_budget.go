@@ -10,6 +10,7 @@ import (
 	"sort"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -233,9 +234,9 @@ func StreamBudget(chunks []PartitionChunk, opts StreamBudgetOptions) (StreamBudg
 					}
 					w, h := streamTextureSize(t)
 					if w <= 0 || h <= 0 {
-						if !undecoded[t.Name] {
-							undecoded[t.Name] = true
-							notes = append(notes, fmt.Sprintf("texture %q has no readable size and is not counted", t.Name))
+						if name := scenecore1.TextureName(t); !undecoded[name] {
+							undecoded[name] = true
+							notes = append(notes, fmt.Sprintf("texture %q has no readable size and is not counted", name))
 						}
 						continue
 					}
@@ -245,7 +246,7 @@ func StreamBudget(chunks []PartitionChunk, opts StreamBudgetOptions) (StreamBudg
 					if !ok {
 						ti = len(texs)
 						texByHash[hash] = ti
-						texs = append(texs, streamTex{hash: hash, name: t.Name, w: w, h: h, fullBytes: mediatexpack.EstimateVRAMBytes(w, h, format, true)})
+						texs = append(texs, streamTex{hash: hash, name: scenecore1.TextureName(t), w: w, h: h, fullBytes: mediatexpack.EstimateVRAMBytes(w, h, format, true)})
 					}
 					sc.uses = append(sc.uses, streamUse{tex: ti, bounds: partBounds, uvPerMeter: uvPerMeter})
 				}

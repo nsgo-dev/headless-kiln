@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -281,7 +282,7 @@ func ToonCharacter(b *scenemodel.Built, opts scenefbx.ToonOptions) (scenefbx.Too
 		if ok {
 			nt := *t
 			nt.Image = c
-			nt.Name = t.Name + " (toon)"
+			nt.Name = scenecore1.TextureName(t) + " (toon)"
 			newTex[t] = &nt
 		}
 	}
