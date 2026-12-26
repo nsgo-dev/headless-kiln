@@ -26,8 +26,9 @@ func TestGrassGenPresetsAndMaterials(t *testing.T) {
 	for _, tc := range presets {
 		t.Run(tc.name, func(t *testing.T) {
 			sc, stats, err := BuildGrass(GrassSpec{
-				Preset: tc.name,
-				Seed:   DefaultGrassSeed,
+				Preset:     tc.name,
+				Seed:       DefaultGrassSeed,
+				WindColors: true,
 			})
 			if err != nil {
 				t.Fatalf("BuildGrass(%s): %v", tc.name, err)
@@ -108,9 +109,10 @@ func TestGrassGenPresetsAndMaterials(t *testing.T) {
 
 func TestGrassGenCanopyNormalsAndWindColors(t *testing.T) {
 	sc, stats, err := BuildGrass(GrassSpec{
-		Preset: GrassPresetTuft,
-		Seed:   7,
-		Blades: 20,
+		Preset:     GrassPresetTuft,
+		Seed:       7,
+		Blades:     20,
+		WindColors: true,
 	})
 	if err != nil {
 		t.Fatalf("BuildGrass: %v", err)
@@ -236,6 +238,11 @@ func TestGrassGenOverridesAndValidation(t *testing.T) {
 	}
 	if stats.Blades != 26 || stats.Flowers != 5 || len(sc.Built.Drawables[0].Parts) != 2 {
 		t.Fatalf("unexpected override stats: %+v parts=%d", stats, len(sc.Built.Drawables[0].Parts))
+	}
+	for i, part := range sc.Built.Drawables[0].Parts {
+		if stats.HasWindColors || len(part.VertexColors) != 0 || len(part.Mesh.LinearColors) != 0 {
+			t.Errorf("part %d has wind colors by default", i)
+		}
 	}
 
 	neg := -0.5

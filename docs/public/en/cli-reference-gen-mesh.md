@@ -579,6 +579,7 @@ kiln gen mesh armor [flags]
 | `-scale factor` | `1` | uniform scale factor applied to the armor piece |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-side side` |  | attachment side: left, right, or pair for paired pieces (pauldron, gauntlet, greaves) and left or right for shield; defaults to left for sided pieces |
+| `-wind-colors` |  | with -piece cape, write the cloth-pin weights kiln clothsim -pin vcolor reads into COLOR\_0 (R, G and B, 0 at the shoulders to 1 at the hem), which viewers multiply into the base color |
 
 ## kiln gen mesh armoredcar
 
@@ -2465,6 +2466,7 @@ kiln gen mesh bush [flags]
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-type type` | `shrub` | species type: shrub, berry-bush, fern-cluster, ivy-wall, hanging-vine or desert-cactus |
 | `-width metres` |  | target spread width in metres (0 uses type default) |
+| `-wind-colors` |  | write wind weights into COLOR\_0 (R=sway, G=tip flutter, B=cluster phase, A=core occlusion), which viewers multiply into the base color |
 
 ## kiln gen mesh busstop
 
@@ -2595,6 +2597,7 @@ kiln gen mesh cable [flags]
 | `-segments N` | `32` | catenary subdivision segments N per span (2-512) |
 | `-style style` | `cable` | cable style: cable, powerline, chain, rope, pipe, or bunting |
 | `-wind metres` |  | lateral wind sway displacement at mid-span in metres |
+| `-wind-colors` |  | write wind weights into COLOR\_0 (R=sway, 0 at the anchors to 1 mid-span, G=position along the span, B=strand phase, A=1), which viewers multiply into the base color |
 
 ## kiln gen mesh cablecar
 
@@ -7611,7 +7614,7 @@ kiln gen mesh grapple [flags]
 
 ## kiln gen mesh grass
 
-Generate procedural game grass, wheat, fern, wildflower or moss clumps with wind weights.
+Generate procedural game grass, wheat, fern, wildflower or moss clumps with optional wind weights.
 
 ```sh
 kiln gen mesh grass [flags]
@@ -7631,6 +7634,7 @@ kiln gen mesh grass [flags]
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-style style` | `tuft` | groundcover style: tuft, wheat, fern, flower, moss, or kit (all 5 styles) |
 | `-width metres` |  | blade or frond width in metres (0 scales with style and height) |
+| `-wind-colors` |  | write wind weights into COLOR\_0 (R=root-to-tip bend, G=per-blade phase, B=root occlusion, A=1), which viewers multiply into the base color |
 
 ## kiln gen mesh grave
 
@@ -14360,6 +14364,7 @@ kiln gen mesh sign [flags]
 | `-text text` |  | display text rendered onto the sign face (with -engine nsgo, drawn over it as a label3d); for the types that show text |
 | `-type type` | `road-sign` | sign type: showing -text and -icon road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, milestone; with blank panels, their UVs \[0, 1\], waypost, billboard, blank-road-sign, blank-tavern-sign, blank-notice-board |
 | `-width width` |  | sign display width in meters (0 uses sign-type default); for the types that show text |
+| `-wind-colors` |  | with -type war-banner, write its cloth's wind weights into COLOR\_0 (R=sway, 0 at the rod to 1 at the hem, G=edge flutter, B=phase, A=1), which viewers multiply into the base color; for the types that show text |
 
 ## kiln gen mesh signalsbox
 
@@ -18370,6 +18375,7 @@ kiln gen mesh weather [flags]
 | `-radius metres` |  | weather volume radius in metres (defaults per type) |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-type type` |  | weather VFX type: rain-sheets, snow-drift, sandstorm-dust, falling-leaves, ash-embers, lightning-bolt, fog-cards or god-rays (required) |
+| `-wind-colors` |  | with -type snow-drift or falling-leaves, write each card's drift phase into COLOR\_0 (B, in place of the tint's), which viewers multiply into the base color |
 | `-wind-tilt degrees` |  | wind or shaft tilt angle in degrees in \[-75, 75\] (defaults per type) |
 | `-with-texture` |  | embed procedural alpha streak/flake/ray PNG texture in the GLB |
 

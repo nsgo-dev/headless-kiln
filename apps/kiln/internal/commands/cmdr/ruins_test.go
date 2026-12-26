@@ -19,7 +19,7 @@ func TestRuinsCLISingleAndJSON(t *testing.T) {
 
 	code := Run([]string{
 		"ruins", "-type", "broken-pillar", "-era", "greek",
-		"-damage", "0.6", "-moss", "0.7", "-height", "4.2", "-scale", "1.1",
+		"-damage", "0.6", "-moss", "0.7", "-moss-vcolor", "-height", "4.2", "-scale", "1.1",
 		"-seed", "7", "-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -57,7 +57,7 @@ func TestRuinsCLIAllTypesAndEras(t *testing.T) {
 		out := filepath.Join(dir, rt+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"ruins", "-type", rt, "-era", era, "-damage", "0.5", "-moss", "0.6", "-o", out,
+			"ruins", "-type", rt, "-era", era, "-damage", "0.5", "-moss", "0.6", "-moss-vcolor", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("ruins -type %s -era %s: exit=%d stderr=%s", rt, era, code, stderr.String())
@@ -84,7 +84,8 @@ func TestRuinsCLIUsageErrors(t *testing.T) {
 		{"unknown type", []string{"ruins", "-type", "pyramid", "-o", filepath.Join(dir, "a.glb")}},
 		{"unknown era", []string{"ruins", "-era", "futuristic", "-o", filepath.Join(dir, "a.glb")}},
 		{"bad damage", []string{"ruins", "-damage", "2.0", "-o", filepath.Join(dir, "a.glb")}},
-		{"bad moss", []string{"ruins", "-moss", "-0.5", "-o", filepath.Join(dir, "a.glb")}},
+		{"bad moss", []string{"ruins", "-moss", "-0.5", "-moss-vcolor", "-o", filepath.Join(dir, "a.glb")}},
+		{"moss without its mask", []string{"ruins", "-moss", "0.5", "-o", filepath.Join(dir, "a.glb")}},
 		{"bad scale", []string{"ruins", "-scale", "0", "-o", filepath.Join(dir, "a.glb")}},
 	}
 	for _, tc := range cases {

@@ -82,6 +82,8 @@ type BushSpec struct {
 	Density float64 `json:"density,omitempty"`
 	Season  string  `json:"season,omitempty"`
 	Seed    int64   `json:"seed"`
+	// WindColors writes the wind and core-occlusion weights to COLOR_0, which glTF viewers multiply into the base colour.
+	WindColors bool `json:"windColors,omitempty"`
 }
 
 // BushStats summarizes the generated procedural bush/vine/cactus mesh.
@@ -298,7 +300,7 @@ func (b *bushMeshBuilder) AddQuad(i0, i1, i2, i3 uint32) {
 // climbing ivy wall, ceiling-anchored hanging vine, or fluted desert cactus.
 //
 // All meshes carry [0,1]^2 UV0, glTF tangents, outward blended canopy normals, distinct
-// stem/foliage/berry (or cactus/spine) PBR materials, and COLOR_0 wind + core-AO weights:
+// stem/foliage/berry (or cactus/spine) PBR materials, and, with spec.WindColors, COLOR_0 wind + core-AO weights:
 //   - R: sway weight from pinned anchor (0 at root/wall/ceiling, 1 at free tips)
 //   - G: radial / tip flutter weight
 //   - B: per-cluster phase [0..1]
@@ -331,6 +333,10 @@ func BuildBush(spec BushSpec) (*sceneclothedit1.Scene, BushStats, error) {
 
 	if len(stemB.positions) == 0 && len(foliageB.positions) == 0 && len(accentB.positions) == 0 {
 		return nil, BushStats{}, errors.New("scene: bush generator produced no geometry")
+	}
+
+	if !spec.WindColors {
+		stemB.colors, foliageB.colors, accentB.colors = nil, nil, nil
 	}
 
 	// Align pivot according to species anchor convention.
@@ -469,7 +475,7 @@ func BuildBush(spec BushSpec) (*sceneclothedit1.Scene, BushStats, error) {
 		Materials:     matList,
 		Bounds:        bounds,
 		HasTangents:   hasTangents,
-		HasWindColors: true,
+		HasWindColors: spec.WindColors,
 	}
 	return sc, stats, nil
 }

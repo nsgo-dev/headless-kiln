@@ -75,7 +75,7 @@ func RuinEras() []string {
 
 // RuinsSpec configures procedural ancient ruins and monument generation.
 // Generated assets rest flush on Y = 0 with bottom-center pivot near (0, 0, 0)
-// and carry baked COLOR_0 weathering channels (R=upward moss, G=ground dampness/dirt,
+// and, with MossVColor, carry baked COLOR_0 weathering channels (R=upward moss, G=ground dampness/dirt,
 // B=edge wear/chip curvature, A=cavity AO).
 type RuinsSpec struct {
 	Type   string   `json:"type,omitempty"`
@@ -85,6 +85,8 @@ type RuinsSpec struct {
 	Height float64  `json:"height,omitempty"`
 	Scale  float64  `json:"scale,omitempty"`
 	Seed   int64    `json:"seed,omitempty"`
+	// MossVColor writes the weathering mask, its moss scaled by Moss, to COLOR_0, which glTF viewers multiply into the base colour.
+	MossVColor bool `json:"mossVColor,omitempty"`
 }
 
 // RuinsStats summarizes a generated procedural ruin or monument.
@@ -726,7 +728,7 @@ type ruinsBuilderSet struct {
 }
 
 // BuildRuins generates a deterministic procedural ancient ruin or monument with
-// clean UVs, unit normals, glTF tangents, ground alignment (Y = 0), and baked COLOR_0
+// clean UVs, unit normals, glTF tangents, ground alignment (Y = 0), and, with spec.MossVColor, baked COLOR_0
 // weathering vertex colors (R=moss, G=ground dampness/dirt, B=edge curvature, A=cavity AO).
 func BuildRuins(spec RuinsSpec) (*sceneclothedit1.Scene, RuinsStats, error) {
 	norm, err := resolveRuinsSpec(spec)
@@ -894,8 +896,10 @@ func BuildRuins(spec RuinsSpec) (*sceneclothedit1.Scene, RuinsStats, error) {
 		Max: scenecore2.Vec{scenescatter.Round6(bounds.Max[0]), scenescatter.Round6(bounds.Max[1]), scenescatter.Round6(bounds.Max[2])},
 	}
 
-	// Bake COLOR_0 weathering vertex colors (R=moss, G=ground dampness, B=edge curvature, A=cavity AO).
-	bakeRuinsVertexColors(parts, bounds, norm.moss, noiseSeed)
+	// On request, bake COLOR_0 weathering vertex colors (R=moss, G=ground dampness, B=edge curvature, A=cavity AO).
+	if spec.MossVColor {
+		bakeRuinsVertexColors(parts, bounds, norm.moss, noiseSeed)
+	}
 
 	hasVColors := true
 	for _, p := range parts {

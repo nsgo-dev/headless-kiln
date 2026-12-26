@@ -1514,7 +1514,7 @@ func resolveClothVColorPins(norm normalizedClothSimOptions, m *scenecore1.ClothM
 			return fallback, nil, nil
 		}
 		if !slices.ContainsFunc(w, func(v float64) bool { return v < 1 }) {
-			return "", nil, errors.New("clothsim: -pin vcolor found no vertex of the input mesh with a COLOR_0 red below 1 to pin or weigh")
+			return "", nil, errors.New("clothsim: -pin vcolor found no vertex of the input mesh with a COLOR_0 red below 1 to pin or weigh; kiln vcolor paints one, and kiln gen mesh armor -piece cape writes one with -wind-colors")
 		}
 	}
 	return ClothPinVColor, w, nil

@@ -26,6 +26,7 @@ func TestGrassCLISingleAndDeterminismJSON(t *testing.T) {
 			"-droop", "0.4",
 			"-seed", "7",
 			"-color", "#4b802c",
+			"-wind-colors",
 			"-o", outPath,
 			"-json",
 		}, bytes.NewReader(nil), &out, &errBuf)
@@ -104,6 +105,7 @@ func TestGrassCLIKitBatchExport(t *testing.T) {
 		"-style", "kit",
 		"-out-dir", dir,
 		"-seed", "5",
+		"-wind-colors",
 		"-json",
 	}, bytes.NewReader(nil), &out, &errBuf)
 	if code != ExitOK {

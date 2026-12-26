@@ -59,6 +59,8 @@ type GrassSpec struct {
 	Droop       *float64 `json:"droop,omitempty"`
 	Color       string   `json:"color,omitempty"`
 	FlowerColor string   `json:"flowerColor,omitempty"`
+	// WindColors writes the wind-bend weights to COLOR_0, which glTF viewers multiply into the base colour.
+	WindColors bool `json:"windColors,omitempty"`
 }
 
 // GrassStats summarizes the generated procedural groundcover clump mesh.
@@ -260,7 +262,7 @@ func (b *grassMeshBuilder) AddQuad(i0, i1, i2, i3 uint32) {
 
 // BuildGrass generates a deterministic procedural game groundcover clump with
 // bottom-center pivot at (0,0,0), double-sided PBR material(s), [0,1]^2 UV0,
-// blended upward/spherical canopy normals, glTF tangents, and wind-bend vertex colors
+// blended upward/spherical canopy normals, glTF tangents, and, with spec.WindColors, wind-bend vertex colors
 // (COLOR_0: R=root-to-tip bend weight, G=per-blade random phase, B=root AO, A=1).
 func BuildGrass(spec GrassSpec) (*sceneclothedit1.Scene, GrassStats, error) {
 	norm, err := resolveGrassSpec(spec)
@@ -288,6 +290,10 @@ func BuildGrass(spec GrassSpec) (*sceneclothedit1.Scene, GrassStats, error) {
 
 	if len(foliage.positions) == 0 {
 		return nil, GrassStats{}, errors.New("scene: grass generator produced no geometry")
+	}
+
+	if !spec.WindColors {
+		foliage.colors, flowers.colors = nil, nil
 	}
 
 	// Recenter XZ and ground minY at 0 so the clump is bottom-center pivoted at (0,0,0).
@@ -405,7 +411,7 @@ func BuildGrass(spec GrassSpec) (*sceneclothedit1.Scene, GrassStats, error) {
 		Materials:     matList,
 		Bounds:        bounds,
 		HasTangents:   hasTangents,
-		HasWindColors: true,
+		HasWindColors: len(foliage.colors) > 0,
 	}
 	return sc, stats, nil
 }

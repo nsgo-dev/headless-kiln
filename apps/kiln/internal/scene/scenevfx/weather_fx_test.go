@@ -286,7 +286,24 @@ func TestWeatherFXGodRaysTopToBottomAlphaFade(t *testing.T) {
 }
 
 func TestWeatherFXSnowPhaseAndFogEdgeFade(t *testing.T) {
-	scSnow, _, err := BuildWeatherFX(WeatherFXSpec{Type: WeatherTypeSnowDrift, Seed: 9})
+	// Without the phase, every flake and leaf keeps the tint's own ratio of blue to red.
+	for _, tc := range []struct{ kind, tint string }{{WeatherTypeSnowDrift, "#ffffff"}, {WeatherTypeFallingLeaves, "#ff8000"}} {
+		sc, _, err := BuildWeatherFX(WeatherFXSpec{Type: tc.kind, Color: tc.tint, Seed: 9})
+		if err != nil {
+			t.Fatalf("BuildWeatherFX %s: %v", tc.kind, err)
+		}
+		for i, c := range sc.Built.Drawables[0].Parts[0].VertexColors {
+			want := c.X
+			if tc.kind == WeatherTypeFallingLeaves {
+				want = 0
+			}
+			if c.Z != want {
+				t.Fatalf("%s %s vertex %d has blue %v, want %v", tc.kind, tc.tint, i, c.Z, want)
+			}
+		}
+	}
+
+	scSnow, _, err := BuildWeatherFX(WeatherFXSpec{Type: WeatherTypeSnowDrift, Seed: 9, WindColors: true})
 	if err != nil {
 		t.Fatalf("BuildWeatherFX snow-drift: %v", err)
 	}
@@ -327,6 +344,7 @@ func TestWeatherFXValidationErrors(t *testing.T) {
 		{Type: WeatherTypeRainSheets, WindTiltDeg: &badTilt},
 		{Type: WeatherTypeRainSheets, Color: "not-a-color"},
 		{Type: WeatherTypeRainSheets, Emissive: &negEm},
+		{Type: WeatherTypeRainSheets, WindColors: true},
 	}
 	for i, spec := range cases {
 		if _, _, err := BuildWeatherFX(spec); err == nil {

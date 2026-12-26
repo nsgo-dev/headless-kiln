@@ -115,10 +115,11 @@ func TestBuildSignAllTypes(t *testing.T) {
 
 func TestBuildSignWarBannerWindColors(t *testing.T) {
 	sc, stats, err := BuildSign(SignSpec{
-		Type: SignTypeWarBanner,
-		Text: "IRON",
-		Icon: mediatrimsheet.SignIconSword,
-		Seed: 3,
+		Type:       SignTypeWarBanner,
+		Text:       "IRON",
+		Icon:       mediatrimsheet.SignIconSword,
+		Seed:       3,
+		WindColors: true,
 	})
 	if err != nil {
 		t.Fatalf("BuildSign(war-banner): %v", err)
@@ -246,6 +247,7 @@ func TestBuildSignValidationErrors(t *testing.T) {
 		{Type: SignTypeRoadSign, Width: -1},
 		{Type: SignTypeRoadSign, Height: -0.5},
 		{Type: SignTypeRoadSign, Emissive: -2},
+		{Type: SignTypeRoadSign, WindColors: true},
 	}
 	for i, tc := range cases {
 		if _, _, err := BuildSign(tc); err == nil {

@@ -2181,7 +2181,8 @@ kiln gen kit ruins [flags]
 | `-era theme` | `medieval` | material/era theme: greek, medieval, desert, obsidian, jungle |
 | `-height metres` |  | monument base height in metres (0 uses type default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-moss strength` | `0.5` | baked COLOR\_0 upward-facing moss strength (0..1; R=moss, G=ground dirt, B=edge wear, A=cavity AO) |
+| `-moss strength` | `0.5` | upward-facing moss strength in the -moss-vcolor mask (0..1) |
+| `-moss-vcolor` |  | bake a shader mask into COLOR\_0 (R=upward moss, G=ground dirt, B=edge wear, A=cavity AO), which viewers multiply into the base color |
 | `-o .glb` |  | output .glb file (required) |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic RNG seed |

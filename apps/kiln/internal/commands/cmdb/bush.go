@@ -17,8 +17,8 @@ import (
 )
 
 // bushCommand generates procedural game shrubs, berry bushes, fern clusters, climbing ivy walls,
-// ceiling-anchored hanging vines, and fluted desert cacti with outward canopy normals and COLOR_0
-// wind + core-AO vertex weights.
+// ceiling-anchored hanging vines, and fluted desert cacti with outward canopy normals and, on request,
+// COLOR_0 wind + core-AO vertex weights.
 var BushCommand = &clikit.Command{
 	Name:    "bush",
 	Summary: "Generate procedural game shrubs, berry bushes, ferns, ivy walls, hanging vines or desert cacti",
@@ -49,14 +49,15 @@ type bushResult struct {
 
 func defineBush(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
-		kind    string
-		width   float64
-		height  float64
-		density float64
-		season  string
-		seed    int64
-		out     string
-		asJSON  bool
+		kind       string
+		width      float64
+		height     float64
+		density    float64
+		season     string
+		seed       int64
+		windColors bool
+		out        string
+		asJSON     bool
 	)
 	fs.StringVar(&kind, "type", scenespline.BushTypeShrub, "species `type`: shrub, berry-bush, fern-cluster, ivy-wall, hanging-vine or desert-cactus")
 	fs.Float64Var(&width, "width", 0, "target spread width in `metres` (0 uses type default)")
@@ -64,6 +65,7 @@ func defineBush(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&density, "density", scenespline.DefaultBushDensity, fmt.Sprintf("foliage and stem density `multiplier` (%.1f-%.1f)", scenespline.MinBushDensity, scenespline.MaxBushDensity))
 	fs.StringVar(&season, "season", scenespline.BushSeasonSummer, "foliage palette `season`: spring, summer, autumn or winter")
 	fs.Int64Var(&seed, "seed", scenespline.DefaultBushSeed, "deterministic RNG `seed`")
+	fs.BoolVar(&windColors, "wind-colors", false, "write wind weights into COLOR_0 (R=sway, G=tip flutter, B=cluster phase, A=core occlusion), which viewers multiply into the base color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -79,12 +81,13 @@ func defineBush(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		spec := scenespline.BushSpec{
-			Type:    kind,
-			Width:   width,
-			Height:  height,
-			Density: density,
-			Season:  season,
-			Seed:    seed,
+			Type:       kind,
+			Width:      width,
+			Height:     height,
+			Density:    density,
+			Season:     season,
+			Seed:       seed,
+			WindColors: windColors,
 		}
 		builtScene, stats, err := scenespline.BuildBush(spec)
 		if err != nil {

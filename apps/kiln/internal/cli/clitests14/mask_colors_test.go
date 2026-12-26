@@ -1,6 +1,7 @@
 package clitests14
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// TestMaskColorsAreOptIn holds the generators that can bake a wind or moss mask into COLOR_0, which glTF multiplies into the base colour, to writing it only when their flag asks for it, and the generators that place their rocks and trees to never writing it.
+// TestMaskColorsAreOptIn holds the generators that can bake a wind, cloth-pin or moss mask into COLOR_0, which glTF multiplies into the base colour, to writing it only when their flag asks for it, and the generators that place their rocks, trees, shrubs and grass to never writing it.
 func TestMaskColorsAreOptIn(t *testing.T) {
 	colored := func(t *testing.T, path string) bool {
 		t.Helper()
@@ -44,6 +45,12 @@ func TestMaskColorsAreOptIn(t *testing.T) {
 		{"gen mesh tree -style pine -build solid", "-wind-colors"},
 		{"gen mesh flag", "-wind-colors"},
 		{"gen mesh billboard", "-wind-colors"},
+		{"gen mesh grass -style flower", "-wind-colors"},
+		{"gen mesh bush -type berry-bush", "-wind-colors"},
+		{"gen mesh cable -style bunting", "-wind-colors"},
+		{"gen mesh armor -piece cape", "-wind-colors"},
+		{"gen mesh sign -type war-banner", "-wind-colors"},
+		{"gen kit ruins", "-moss-vcolor"},
 	} {
 		t.Run(tc.args, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "out.glb")
@@ -58,24 +65,71 @@ func TestMaskColorsAreOptIn(t *testing.T) {
 			}
 		})
 	}
-	t.Run("biome", func(t *testing.T) {
-		dir := t.TempDir()
-		run(t, "gen", "kit", "biome", "-out-dir", dir)
-		files, err := filepath.Glob(filepath.Join(dir, "*.glb"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		n := 0
-		for _, f := range files {
-			if base := filepath.Base(f); strings.HasPrefix(base, "rock_") || strings.HasPrefix(base, "tree_") {
-				n++
-				if colored(t, f) {
-					t.Errorf("%s has a COLOR_0", base)
+	terrain := filepath.Join(t.TempDir(), "terrain.glb")
+	run(t, "terrain", "-size", "40", "-resolution", "33", "-o", terrain)
+	for _, tc := range []struct {
+		args     string
+		prefixes []string
+	}{
+		{"gen kit biome -out-dir DIR", []string{"rock_", "tree_", "grass_"}},
+		{"gen kit island -o DIR/isle.glb -scene DIR/isle.scene.yaml", []string{"island_rock_", "island_tree_", "island_grass_"}},
+		{"ecosystem TERRAIN -out-dir DIR", []string{"rock", "canopy", "shrub", "grass"}},
+	} {
+		t.Run(tc.args, func(t *testing.T) {
+			dir := t.TempDir()
+			args := strings.Fields(tc.args)
+			for i, a := range args {
+				args[i] = strings.NewReplacer("DIR", dir, "TERRAIN", terrain).Replace(a)
+			}
+			run(t, args...)
+			for _, prefix := range tc.prefixes {
+				files, err := filepath.Glob(filepath.Join(dir, prefix+"*.glb"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(files) == 0 {
+					t.Errorf("no %s*.glb is written", prefix)
+				}
+				for _, f := range files {
+					if colored(t, f) {
+						t.Errorf("%s has a COLOR_0", filepath.Base(f))
+					}
 				}
 			}
-		}
-		if n < 2 {
-			t.Errorf("found %d rock and tree models in %v", n, files)
+		})
+	}
+	// The cape's weights are cloth pins, so a cape made with them still pins at the shoulders, and one without falls back to the top.
+	t.Run("cape pins", func(t *testing.T) {
+		dir := t.TempDir()
+		for _, tc := range []struct {
+			flags     []string
+			pin, want string
+		}{
+			{[]string{"-wind-colors"}, "vcolor", "vcolor"},
+			{[]string{"-wind-colors"}, "auto", "vcolor"},
+			{nil, "auto", "top"},
+		} {
+			cape := filepath.Join(dir, "cape.glb")
+			run(t, append([]string{"gen", "mesh", "armor", "-piece", "cape", "-o", cape}, tc.flags...)...)
+			code, stdout, stderr := clitest1.RunCapture(t, "clothsim", cape, "-pin", tc.pin, "-frames", "2", "-o", filepath.Join(dir, "sim.glb"), "-json")
+			if code != clicore.ExitOK {
+				t.Fatalf("clothsim -pin %s: exit %d\n%s", tc.pin, code, stderr)
+			}
+			var doc struct {
+				Stats struct {
+					Pin             string `json:"pin"`
+					PinnedParticles int    `json:"pinnedParticles"`
+				} `json:"stats"`
+			}
+			if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+				t.Fatal(err)
+			}
+			if doc.Stats.Pin != tc.want || doc.Stats.PinnedParticles == 0 {
+				t.Errorf("a cape with %v pins %d particles by %q with -pin %s, want %q", tc.flags, doc.Stats.PinnedParticles, doc.Stats.Pin, tc.pin, tc.want)
+			}
+			if tc.want == "vcolor" && doc.Stats.PinnedParticles != 13 {
+				t.Errorf("%d particles are pinned, want the 13 of the cape's top row", doc.Stats.PinnedParticles)
+			}
 		}
 	})
 }

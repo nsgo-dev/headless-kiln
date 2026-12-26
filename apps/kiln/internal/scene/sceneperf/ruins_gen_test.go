@@ -17,11 +17,12 @@ func TestRuinsGenAllTypes(t *testing.T) {
 	for _, rt := range RuinTypes() {
 		t.Run(rt, func(t *testing.T) {
 			sc, stats, err := BuildRuins(RuinsSpec{
-				Type:   rt,
-				Era:    RuinEraMedieval,
-				Damage: floatPtr(0.5),
-				Moss:   floatPtr(0.75),
-				Seed:   7,
+				Type:       rt,
+				Era:        RuinEraMedieval,
+				Damage:     floatPtr(0.5),
+				Moss:       floatPtr(0.75),
+				Seed:       7,
+				MossVColor: true,
 			})
 			if err != nil {
 				t.Fatalf("BuildRuins(%s): %v", rt, err)
@@ -93,6 +94,11 @@ func TestRuinsGenAllEras(t *testing.T) {
 			if err != nil {
 				t.Fatalf("BuildRuins(era=%s): %v", era, err)
 			}
+			for i, part := range sc.Built.Drawables[0].Parts {
+				if stats.HasVertexColors || len(part.VertexColors) != 0 || len(part.Mesh.LinearColors) != 0 {
+					t.Errorf("part %d has a weathering mask by default", i)
+				}
+			}
 			if stats.Era != era {
 				t.Fatalf("era = %q, want %q", stats.Era, era)
 			}
@@ -152,11 +158,12 @@ func TestRuinsGenDamageVariation(t *testing.T) {
 
 func TestRuinsGenVertexColorsMossAndDirt(t *testing.T) {
 	sc, _, err := BuildRuins(RuinsSpec{
-		Type:   RuinTypeAltar,
-		Era:    RuinEraJungle,
-		Damage: floatPtr(0.4),
-		Moss:   floatPtr(0.9),
-		Seed:   5,
+		Type:       RuinTypeAltar,
+		Era:        RuinEraJungle,
+		Damage:     floatPtr(0.4),
+		Moss:       floatPtr(0.9),
+		Seed:       5,
+		MossVColor: true,
 	})
 	if err != nil {
 		t.Fatalf("BuildRuins: %v", err)
@@ -216,9 +223,10 @@ func TestRuinsGenVertexColorsMossAndDirt(t *testing.T) {
 
 	// Moss=0 must produce zero R channel everywhere.
 	scZero, _, err := BuildRuins(RuinsSpec{
-		Type: RuinTypeObelisk,
-		Moss: floatPtr(0.0),
-		Seed: 5,
+		Type:       RuinTypeObelisk,
+		Moss:       floatPtr(0.0),
+		Seed:       5,
+		MossVColor: true,
 	})
 	if err != nil {
 		t.Fatalf("BuildRuins(moss=0): %v", err)
@@ -234,13 +242,14 @@ func TestRuinsGenVertexColorsMossAndDirt(t *testing.T) {
 
 func TestRuinsGenGLBRoundTripAndDeterminism(t *testing.T) {
 	spec := RuinsSpec{
-		Type:   RuinTypeRuinedArch,
-		Era:    RuinEraDesert,
-		Damage: floatPtr(0.55),
-		Moss:   floatPtr(0.40),
-		Height: 4.5,
-		Scale:  1.2,
-		Seed:   42,
+		Type:       RuinTypeRuinedArch,
+		Era:        RuinEraDesert,
+		Damage:     floatPtr(0.55),
+		Moss:       floatPtr(0.40),
+		Height:     4.5,
+		Scale:      1.2,
+		Seed:       42,
+		MossVColor: true,
 	}
 	sc1, stats1, err := BuildRuins(spec)
 	if err != nil {

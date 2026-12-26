@@ -45,8 +45,8 @@ func TestCLISignAllTypesAndJSON(t *testing.T) {
 			if !doc.HasDisplayTexture || !doc.HasTangents || doc.Triangles == 0 {
 				t.Errorf("unexpected geometry flags: tex=%v tan=%v tris=%d", doc.HasDisplayTexture, doc.HasTangents, doc.Triangles)
 			}
-			if st == sceneprop.SignTypeWarBanner && !doc.HasWindColors {
-				t.Error("expected HasWindColors=true for war-banner")
+			if doc.HasWindColors {
+				t.Errorf("%s has wind colors by default", st)
 			}
 			if (st == sceneprop.SignTypeNeonSign || st == sceneprop.SignTypeHoloKiosk) && !doc.HasEmissiveTexture {
 				t.Errorf("expected HasEmissiveTexture=true for %s", st)

@@ -45,14 +45,15 @@ type armorResult struct {
 
 func defineArmor(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
-		piece    string
-		material string
-		side     string
-		scale    float64
-		ornate   float64
-		seed     int64
-		out      string
-		asJSON   bool
+		piece      string
+		material   string
+		side       string
+		scale      float64
+		ornate     float64
+		seed       int64
+		windColors bool
+		out        string
+		asJSON     bool
 	)
 	fs.StringVar(&piece, "piece", sceneprop.DefaultArmorPiece, "armor `piece`: helmet, pauldron, chestplate, gauntlet, greaves, shield, cape, or backpack")
 	fs.StringVar(&material, "material", sceneprop.DefaultArmorMaterial, "PBR material `style`: iron, steel, gold, obsidian, leather, or scifi-composite")
@@ -60,6 +61,7 @@ func defineArmor(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&scale, "scale", sceneprop.DefaultArmorScale, "uniform scale `factor` applied to the armor piece")
 	fs.Float64Var(&ornate, "ornate", sceneprop.DefaultArmorOrnate, "ornateness `level` in [0, 1] controlling crests, trim, and rivets")
 	fs.Int64Var(&seed, "seed", sceneprop.DefaultArmorSeed, "deterministic RNG `seed` for procedural variations")
+	fs.BoolVar(&windColors, "wind-colors", false, "with -piece cape, write the cloth-pin weights kiln clothsim -pin vcolor reads into COLOR_0 (R, G and B, 0 at the shoulders to 1 at the hem), which viewers multiply into the base color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -75,12 +77,13 @@ func defineArmor(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		spec := sceneprop.ArmorSpec{
-			Piece:    piece,
-			Material: material,
-			Side:     side,
-			Scale:    scale,
-			Ornate:   ornate,
-			Seed:     seed,
+			Piece:      piece,
+			Material:   material,
+			Side:       side,
+			Scale:      scale,
+			Ornate:     ornate,
+			Seed:       seed,
+			WindColors: windColors,
 		}
 		builtScene, stats, err := sceneprop.BuildArmor(spec)
 		if err != nil {

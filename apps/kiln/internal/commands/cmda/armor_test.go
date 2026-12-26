@@ -89,8 +89,8 @@ func TestArmorCLIAllPiecesAndMaterials(t *testing.T) {
 		if !doc.OK || doc.Piece != piece || doc.Material != mat || doc.Socket == "" || doc.Triangles <= 0 || !doc.HasTangents {
 			t.Errorf("unexpected result for %s: %+v", piece, doc)
 		}
-		if piece == sceneprop.ArmorPieceCape && (!doc.HasVertexColors || doc.Socket != "socket_back") {
-			t.Errorf("cape expected socket_back and hasVertexColors=true: %+v", doc)
+		if piece == sceneprop.ArmorPieceCape && (doc.HasVertexColors || doc.Socket != "socket_back") {
+			t.Errorf("cape expected socket_back and no vertex colors by default: %+v", doc)
 		}
 		info, err := os.Stat(outPath)
 		if err != nil || info.Size() == 0 || int(info.Size()) != doc.Bytes {
@@ -106,6 +106,7 @@ func TestArmorCLIUsageErrors(t *testing.T) {
 		{"armor", "-o", filepath.Join(dir, "bad.obj")},
 		{"armor", "extra.yaml", "-o", filepath.Join(dir, "helm.glb")},
 		{"armor", "-piece", "unknown", "-o", filepath.Join(dir, "x.glb")},
+		{"armor", "-piece", "helmet", "-wind-colors", "-o", filepath.Join(dir, "x.glb")},
 		{"armor", "-piece", "helmet", "-material", "wood", "-o", filepath.Join(dir, "x.glb")},
 		{"armor", "-piece", "helmet", "-side", "left", "-o", filepath.Join(dir, "x.glb")},
 		{"armor", "-piece", "shield", "-side", "pair", "-o", filepath.Join(dir, "x.glb")},
