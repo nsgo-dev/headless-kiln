@@ -89,24 +89,31 @@ func skinnedPositions(doc *gltf.Document, name string) []math3d.Vec3 {
 			continue
 		}
 		for _, p := range doc.Meshes[n.Mesh].Primitives {
-			for i, pos := range p.Positions {
-				if n.Skin < 0 || p.Joints0 == nil {
-					out = append(out, n.WorldMatrix.TransformPoint(pos))
-					continue
-				}
-				sk := doc.Skins[n.Skin]
-				var q math3d.Vec3
-				w := [4]float32{p.Weights0[i].X, p.Weights0[i].Y, p.Weights0[i].Z, p.Weights0[i].W}
-				for k := range 4 {
-					if w[k] == 0 {
-						continue
-					}
-					j := int(p.Joints0[i][k])
-					q = q.Add(doc.Nodes[sk.Joints[j]].WorldMatrix.Mul(sk.InverseBindMatrices[j]).TransformPoint(pos).Scale(w[k]))
-				}
-				out = append(out, q)
-			}
+			out = append(out, skinnedPrimitive(doc, n, p)...)
 		}
+	}
+	return out
+}
+
+// skinnedPrimitive returns the world positions of the vertices of primitive p of node n's mesh, each skinned by its joints as they are posed.
+func skinnedPrimitive(doc *gltf.Document, n gltf.Node, p gltf.Primitive) []math3d.Vec3 {
+	var out []math3d.Vec3
+	for i, pos := range p.Positions {
+		if n.Skin < 0 || p.Joints0 == nil {
+			out = append(out, n.WorldMatrix.TransformPoint(pos))
+			continue
+		}
+		sk := doc.Skins[n.Skin]
+		var q math3d.Vec3
+		w := [4]float32{p.Weights0[i].X, p.Weights0[i].Y, p.Weights0[i].Z, p.Weights0[i].W}
+		for k := range 4 {
+			if w[k] == 0 {
+				continue
+			}
+			j := int(p.Joints0[i][k])
+			q = q.Add(doc.Nodes[sk.Joints[j]].WorldMatrix.Mul(sk.InverseBindMatrices[j]).TransformPoint(pos).Scale(w[k]))
+		}
+		out = append(out, q)
 	}
 	return out
 }
@@ -287,6 +294,17 @@ func TestConvertBlendReadsAtRest(t *testing.T) {
 				continue
 			}
 			t.Run(pose+"/"+reader, func(t *testing.T) {
+				// What rests does not change over time, so the skin alone moves a mesh that reads objects of its own armature after it.
+				if after, ok := strings.CutPrefix(reader, "After "); ok && strings.HasSuffix(after, " Worn") {
+					for _, n := range doc.Nodes {
+						if n.Mesh < 0 || !framesOf(reader, n.Name) {
+							continue
+						}
+						if n.Skin < 0 || strings.TrimSuffix(n.Name, "_skin") != reader || len(doc.Meshes[n.Mesh].Primitives[0].Targets) > 0 {
+							t.Errorf("node %q draws it, skin %d, %d targets", n.Name, n.Skin, len(doc.Meshes[n.Mesh].Primitives[0].Targets))
+						}
+					}
+				}
 				for f := 1; f <= 6; f++ {
 					if baked && f != 4 {
 						continue
@@ -327,6 +345,32 @@ func farthest(a, b []math3d.Vec3) float64 {
 
 // playedPositions returns the world positions of the vertices of the mesh nodes named name, or name_skin, with every animation of doc played at time t: morphed, then skinned.
 func playedPositions(doc *gltf.Document, name string, t float32) []math3d.Vec3 {
+	return skinnedPositions(playedDocument(doc, t), name)
+}
+
+// playedTriangles returns the world positions of the corners of the triangles that have an area, of the mesh nodes whose names draws takes, with every animation of doc played at time t: morphed, then skinned.
+func playedTriangles(doc *gltf.Document, draws func(node string) bool, t float32) []math3d.Vec3 {
+	var out []math3d.Vec3
+	played := playedDocument(doc, t)
+	for _, n := range played.Nodes {
+		if n.Mesh < 0 || !draws(n.Name) {
+			continue
+		}
+		for _, p := range played.Meshes[n.Mesh].Primitives {
+			ps := skinnedPrimitive(played, n, p)
+			for i := 0; i+2 < len(p.Indices); i += 3 {
+				a, b, c := ps[p.Indices[i]], ps[p.Indices[i+1]], ps[p.Indices[i+2]]
+				if b.Sub(a).Cross(c.Sub(a)).Len() > 1e-8 {
+					out = append(out, a, b, c)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// playedDocument returns doc with every animation played at time t: its nodes' world matrices as they are then, and the meshes the animations morph in the shape their weights give.
+func playedDocument(doc *gltf.Document, t float32) *gltf.Document {
 	var clips []string
 	weights := map[int][]float32{}
 	for _, a := range doc.Animations {
@@ -360,5 +404,111 @@ func playedPositions(doc *gltf.Document, name string, t float32) []math3d.Vec3 {
 		n.Mesh = len(played.Meshes)
 		played.Meshes = append(played.Meshes, m)
 	}
-	return skinnedPositions(&played, name)
+	return &played
+}
+
+// TestConvertBlendReconnected plays the clips of meshes whose modifiers connect their vertices anew over the scene's frames (testdata/gen/make_reconnect_fixtures.py), Booleans whose vertices and faces keep their counts, one of them its surface too but not the triangles that cover it, and a Build whose do not, unrigged and rigged, and a Boolean that only lists the vertices of its cut in another order, and holds what glTF draws of each, its triangles that have an area, to Blender's in the world at every frame: their corners within 1e-4, and the surface they cover; the meshes that keep their surface keep their morph targets and skin.
+func TestConvertBlendReconnected(t *testing.T) {
+	const name = "../testdata/nodereads/reconnect_b52"
+	data, err := os.ReadFile(name + ".blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js, err := os.ReadFile(name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float32
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, pose := range []string{sceneimport.PoseRest, sceneimport.PoseCurrent} {
+		glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: pose})
+		if err != nil {
+			t.Fatal(err)
+		}
+		reported := map[string]bool{}
+		for _, d := range rep.Dropped {
+			if d.Kind == "skin" && strings.Contains(d.Detail, "a mesh per frame") {
+				reported[d.Target] = true
+				continue
+			}
+			t.Errorf("%s: dropped %+v", pose, d)
+		}
+		if len(reported) != 2 || !reported["Cut Rigged"] || !reported["Built Rigged"] {
+			t.Errorf("%s: the lost skins of %v are reported", pose, reported)
+		}
+		doc, err := gltf.Load(glb, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for mesh := range want["1"] {
+			t.Run(pose+"/"+mesh, func(t *testing.T) {
+				nodes, skins := 0, 0
+				for _, n := range doc.Nodes {
+					if n.Mesh >= 0 && framesOf(mesh, n.Name) {
+						nodes++
+						if n.Skin >= 0 {
+							skins++
+						}
+					}
+				}
+				if kept := mesh == "Moved" || strings.HasPrefix(mesh, "Slid"); (nodes == 1) != kept {
+					t.Errorf("%d nodes draw it", nodes)
+				}
+				if (skins > 0) != (mesh == "Slid Rigged") {
+					t.Errorf("%d nodes that draw it have a skin", skins)
+				}
+				for f := 1; f <= 6; f++ {
+					var blender []math3d.Vec3
+					for _, p := range want[strconv.Itoa(f)][mesh] {
+						blender = append(blender, yUp(p))
+					}
+					got := playedTriangles(doc, func(node string) bool { return framesOf(mesh, node) }, float32(f)/24)
+					if len(got) == 0 {
+						t.Fatalf("frame %d: nothing drawn", f)
+					}
+					if d := max(farthest(got, blender), farthest(blender, got)); d > 1e-4 {
+						t.Errorf("frame %d: a vertex is %.3g from Blender's", f, d)
+					}
+					if off, a, b := offSurface(got, blender), surfaceArea(got), surfaceArea(blender); off > 0 || math.Abs(a-b) > 1e-3 {
+						t.Errorf("frame %d: %d triangles are not on Blender's surface, area %.4g for %.4g", f, off, a, b)
+					}
+				}
+			})
+		}
+	}
+}
+
+// surfaceArea returns the area of triangles ts, three corners each.
+func surfaceArea(ts []math3d.Vec3) float64 {
+	sum := 0.0
+	for i := 0; i+2 < len(ts); i += 3 {
+		sum += float64(ts[i+1].Sub(ts[i]).Cross(ts[i+2].Sub(ts[i])).Len()) / 2
+	}
+	return sum
+}
+
+// offSurface returns how many of triangles ts have their middle on none of triangles on: where the triangles it makes with a triangle's sides cover more than that.
+func offSurface(ts, on []math3d.Vec3) int {
+	off := 0
+	for i := 0; i+2 < len(ts); i += 3 {
+		q := ts[i].Add(ts[i+1]).Add(ts[i+2]).Scale(1.0 / 3)
+		if !slices.ContainsFunc(slices.Collect(slices.Chunk(on, 3)), func(t []math3d.Vec3) bool {
+			return surfaceArea([]math3d.Vec3{q, t[0], t[1], q, t[1], t[2], q, t[2], t[0]})-surfaceArea(t) < 1e-5
+		}) {
+			off++
+		}
+	}
+	return off
+}
+
+// framesOf reports whether node is one that draws mesh object name, as itself or at a frame.
+func framesOf(name, node string) bool {
+	rest, ok := strings.CutPrefix(strings.TrimSuffix(node, "_skin"), name)
+	if !ok {
+		return false
+	}
+	_, err := strconv.Atoi(strings.TrimPrefix(rest, " "))
+	return rest == "" || rest == " posed" || err == nil
 }

@@ -1,6 +1,7 @@
 package sceneimport
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"math"
@@ -394,7 +395,7 @@ func usedVertices(m *blend.Mesh) int {
 	return n
 }
 
-// frameNodes hangs below n, the node of mesh object o whose modifier stack changes over time (timeVarying) and makes meshes of different vertex counts over the scene's frame range, as a Build modifier does, a child named after the object and frame for each frame of the range and one, "<object> posed", for the mesh at the frame the scene is posed at, each scaled to nothing but the one the posed frame shows, and records them for simClip, which shows each frame's child in turn as it does a liquid's (fluidAnim). It returns false, leaving o to be drawn as any mesh, when its stack does not change or keeps its vertex count, and when the meshes would hold more than maxMorphDeltas vertices or change without having a face at any frame, which are reported.
+// frameNodes hangs below n, the node of mesh object o whose modifier stack changes over time (timeVarying) and makes meshes of different vertex counts, or that connect their vertices differently, over the scene's frame range, as a Build modifier and a Boolean with a moving operand do, a child named after the object and frame for each frame of the range and one, "<object> posed", for the mesh at the frame the scene is posed at, each scaled to nothing but the one the posed frame shows, and records them for simClip, which shows each frame's child in turn as it does a liquid's (fluidAnim). The frames of an object with shape keys or an Armature modifier are drawn in the shape these give them (shapedFrames), without morph targets or a skin. It returns false, leaving o to be drawn as any mesh, when its stack does not change or keeps its vertices connected as they are, in whatever order it lists them (inOrder), and its triangles from folding (folds), and when the meshes would hold more than maxMorphDeltas vertices or change without having a face at any frame, which are reported.
 func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 	if o.Mesh == nil || o.Curves != nil || bi.framed[o] {
 		return false
@@ -422,14 +423,26 @@ func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 	var frames []int
 	var meshes []*blend.Mesh
 	reshaped, held := false, 0
+	// ordered holds the meshes of the frames at which the stack makes the posed mesh's surface with its elements in another order, in the posed mesh's.
+	ordered := map[int]*blend.Mesh{}
 	faces, moves := posed.Faces() > 0, false
+	last, ngons := posed, ngonTriangles(posed)
 	for f := bi.sc.FrameStart; f <= bi.sc.FrameEnd; f++ {
 		m := bi.meshAt(o, placed, float64(f))
 		if held += len(m.Positions); held > maxMorphDeltas && !morphs {
 			return tooLong(fmt.Sprintf("whose meshes hold more than the %d vertices kiln keeps", maxMorphDeltas))
 		}
 		frames, meshes = append(frames, f), append(meshes, m)
-		reshaped = reshaped || len(m.Positions) != len(posed.Positions) || len(m.FaceOffsets) != len(posed.FaceOffsets)
+		if !reshaped {
+			reshaped = true
+			if len(m.Positions) == len(posed.Positions) && slices.Equal(m.FaceOffsets, posed.FaceOffsets) && slices.Equal(m.CornerVerts, posed.CornerVerts) {
+				last, reshaped = m, folds(ngons, m)
+			} else if morphs {
+				if a := bi.inOrder(last, m); a != nil && !folds(ngons, a) {
+					last, ordered[f], reshaped = a, a, false
+				}
+			}
+		}
 		faces, moves = faces || m.Faces() > 0, moves || !slices.Equal(m.Positions, posed.Positions)
 	}
 	if o.Type == "mesh" && !faces && moves {
@@ -441,11 +454,17 @@ func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 		bi.timeMeshes[o] = map[int]*blend.Mesh{}
 		for i, f := range frames {
 			bi.timeMeshes[o][f] = meshes[i]
+			if m := ordered[f]; m != nil {
+				bi.timeMeshes[o][f] = m
+			}
 		}
 		return false
 	}
 	// The frames are drawn once each, without the morph targets a stack that keeps its vertex count would get.
 	bi.framed[o] = true
+	if readsShaped(o) {
+		posed = bi.shapedFrames(o, placed, frames, meshes, posed)
+	}
 	total := 0
 	draw := func(m *blend.Mesh) (ixDraw, bool, bool) {
 		if len(m.Positions) == 0 {
@@ -487,4 +506,290 @@ func (bi *blendImport) frameNodes(o *blend.Object, n *ixNode) bool {
 	n.kids = append(n.kids, fa.outside)
 	bi.fluids = append(bi.fluids, fa)
 	return true
+}
+
+// inOrder returns the places, corner normals, UV maps and colours of mesh m, which is what morph targets are made of, with m's vertices, faces and corners in the order of base's, when both connect as many vertices to the same surface and give its faces the same materials, as a Boolean does whose cut only moves but which lists the cut's vertices as they lie; nil when they do not (sameSurface).
+func (bi *blendImport) inOrder(base, m *blend.Mesh) *blend.Mesh {
+	verts, corners, ok := sameSurface(base, m)
+	if !ok {
+		return nil
+	}
+	out := &blend.Mesh{Name: m.Name, AutoSmooth: true, Materials: m.Materials, MaterialIndex: base.MaterialIndex, FaceOffsets: base.FaceOffsets, CornerVerts: base.CornerVerts, Positions: reordered(m.Positions, verts), CustomNormals: reordered(bi.cornerNormals(m), corners)}
+	for _, uv := range m.UVs {
+		out.UVs = append(out.UVs, blend.UVMap{Name: uv.Name, Data: reordered(uv.Data, corners)})
+	}
+	for _, c := range m.Colors {
+		by := verts
+		if c.Corner {
+			by = corners
+		}
+		out.Colors = append(out.Colors, blend.ColorAttribute{Name: c.Name, Corner: c.Corner, Data: reordered(c.Data, by)})
+	}
+	return out
+}
+
+// ngonTriangles returns the corners of the triangles each face of m with more than four corners is drawn as, by face.
+func ngonTriangles(m *blend.Mesh) map[int][][3]int32 {
+	out := map[int][][3]int32{}
+	for f := range m.Faces() {
+		if a, b := m.Face(f); b-a > 4 {
+			out[f] = m.Triangles(f)
+		}
+	}
+	return out
+}
+
+// folds reports whether one of ngons, triangles of the faces of a mesh connected as m is (ngonTriangles), faces against its face in m by more than a thousandth of the face's area: morph targets keep the triangles of the posed frame, which then lie over each other or over a hole, as when a Boolean's cut moves within a face.
+func folds(ngons map[int][][3]int32, m *blend.Mesh) bool {
+	for _, tris := range ngons {
+		var face [3]float64
+		areas := make([][3]float64, len(tris))
+		for i, t := range tris {
+			a, b, c := vec64(m.Positions[m.CornerVerts[t[0]]]), vec64(m.Positions[m.CornerVerts[t[1]]]), vec64(m.Positions[m.CornerVerts[t[2]]])
+			areas[i] = cross3(sub3(b, a), sub3(c, a))
+			for k := range face {
+				face[k] += areas[i][k]
+			}
+		}
+		for _, n := range areas {
+			if dot3(n, face) < -1e-3*dot3(face, face) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// reordered returns the values of vs at order, nil when vs does not have as many.
+func reordered[T any](vs []T, order []int32) []T {
+	if len(vs) != len(order) {
+		return nil
+	}
+	out := make([]T, len(order))
+	for i, j := range order {
+		out[i] = vs[j]
+	}
+	return out
+}
+
+// sameSurface finds mesh m's vertex for each vertex of p and m's corner for each corner of p that make m's faces p's: as many corners each, of the same material, with the same neighbour across every edge, wound the same way. Each connected part of p is matched from one of its faces outward, first from a face m has in the same place and otherwise from the nearest that fits, so that of the ways to lay a symmetric part over itself the one that moves it least is taken. It reports false when there is no match, when an edge has more than two faces or two wound against each other, and when finding one takes more than sameSurfaceSteps steps a corner. Vertices without a face, which are not drawn, are matched in their order.
+func sameSurface(p, m *blend.Mesh) (verts, corners []int32, ok bool) {
+	nv, nc := len(p.Positions), len(p.CornerVerts)
+	if len(m.Positions) != nv || m.Faces() != p.Faces() || len(m.CornerVerts) != nc {
+		return nil, nil, false
+	}
+	ps, ok := surfaceOf(p)
+	if !ok {
+		return nil, nil, false
+	}
+	ms, ok := surfaceOf(m)
+	if !ok {
+		return nil, nil, false
+	}
+	none := func(n int) []int32 { return slices.Repeat([]int32{-1}, n) }
+	verts, corners = none(nv), none(nc)
+	vertsBack, taken := none(nv), make([]bool, nc)
+	steps := sameSurfaceSteps * nc
+	// grow lays the part of p that corner c is in over m from corner d outward, and takes it back when it does not fit.
+	grow := func(c, d int32) bool {
+		var vs, cs []int32
+		fits := func() bool {
+			queue := [][2]int32{{c, d}}
+			for len(queue) > 0 {
+				c, d := queue[0][0], queue[0][1]
+				queue = queue[1:]
+				if corners[c] >= 0 || taken[d] {
+					if corners[c] != d {
+						return false
+					}
+					continue
+				}
+				if !ps.fits(c, ms, d) {
+					return false
+				}
+				for range ps.size(c) {
+					if steps--; steps < 0 {
+						return false
+					}
+					a, b := p.CornerVerts[c], m.CornerVerts[d]
+					if verts[a] < 0 && vertsBack[b] < 0 {
+						verts[a], vertsBack[b] = b, a
+						vs = append(vs, a)
+					}
+					if verts[a] != b {
+						return false
+					}
+					corners[c], taken[d] = d, true
+					cs = append(cs, c)
+					nextC, nextD := ps.next(c), ms.next(d)
+					over, has := ps.edges[[2]int32{p.CornerVerts[nextC], a}]
+					onto, also := ms.edges[[2]int32{m.CornerVerts[nextD], b}]
+					if has != also {
+						return false
+					}
+					if has {
+						queue = append(queue, [2]int32{over, onto})
+					}
+					c, d = nextC, nextD
+				}
+			}
+			return true
+		}
+		if fits() {
+			return true
+		}
+		for _, a := range vs {
+			vertsBack[verts[a]], verts[a] = -1, -1
+		}
+		for _, c := range cs {
+			taken[corners[c]], corners[c] = false, -1
+		}
+		return false
+	}
+	at := map[[3]float32][]int32{}
+	for d, v := range m.CornerVerts {
+		at[m.Positions[v]] = append(at[m.Positions[v]], int32(d))
+	}
+	for f := range p.Faces() {
+		first, end := p.Face(f)
+		if first == end || corners[first] >= 0 {
+			continue
+		}
+		for _, d := range at[p.Positions[p.CornerVerts[first]]] {
+			if !taken[d] && ps.apart(int32(first), ms, d) == 0 && grow(int32(first), d) {
+				break
+			}
+		}
+	}
+	for f := range p.Faces() {
+		first, end := p.Face(f)
+		if first == end || corners[first] >= 0 {
+			continue
+		}
+		type start struct {
+			corner int32
+			apart  float64
+		}
+		var starts []start
+		for d := range int32(nc) {
+			if steps--; !taken[d] && ps.fits(int32(first), ms, d) {
+				starts = append(starts, start{d, ps.apart(int32(first), ms, d)})
+			}
+		}
+		slices.SortStableFunc(starts, func(a, b start) int { return cmp.Compare(a.apart, b.apart) })
+		if !slices.ContainsFunc(starts, func(s start) bool { return grow(int32(first), s.corner) }) {
+			return nil, nil, false
+		}
+	}
+	loose := int32(0)
+	for a := range verts {
+		if verts[a] >= 0 {
+			continue
+		}
+		for vertsBack[loose] >= 0 {
+			loose++
+		}
+		verts[a], vertsBack[loose] = loose, int32(a)
+	}
+	return verts, corners, true
+}
+
+// sameSurfaceSteps is how many corners sameSurface looks at for each the mesh has before it gives up.
+const sameSurfaceSteps = 256
+
+// surface is a mesh with the face of each corner and, by its two vertices in the face's order, the corner each side of an edge starts at.
+type surface struct {
+	m     *blend.Mesh
+	faces []int32
+	edges map[[2]int32]int32
+}
+
+// surfaceOf returns m as a surface, and false when two faces run along an edge the same way.
+func surfaceOf(m *blend.Mesh) (surface, bool) {
+	s := surface{m: m, faces: make([]int32, len(m.CornerVerts)), edges: make(map[[2]int32]int32, len(m.CornerVerts))}
+	for f := range m.Faces() {
+		first, end := m.Face(f)
+		for c := first; c < end; c++ {
+			s.faces[c] = int32(f)
+		}
+	}
+	for c := range int32(len(m.CornerVerts)) {
+		e := [2]int32{m.CornerVerts[c], m.CornerVerts[s.next(c)]}
+		if _, twice := s.edges[e]; twice {
+			return s, false
+		}
+		s.edges[e] = c
+	}
+	return s, true
+}
+
+// next returns the corner after c in its face.
+func (s surface) next(c int32) int32 {
+	first, end := s.m.Face(int(s.faces[c]))
+	if int(c)+1 == end {
+		return int32(first)
+	}
+	return c + 1
+}
+
+// size returns how many corners the face of corner c has.
+func (s surface) size(c int32) int {
+	first, end := s.m.Face(int(s.faces[c]))
+	return end - first
+}
+
+// fits reports whether the face of s's corner c has as many corners and the same material as that of o's corner d.
+func (s surface) fits(c int32, o surface, d int32) bool {
+	return s.size(c) == o.size(d) && s.material(c) == o.material(d)
+}
+
+// material returns the material index of the face of corner c.
+func (s surface) material(c int32) int32 {
+	if f := int(s.faces[c]); f < len(s.m.MaterialIndex) {
+		return s.m.MaterialIndex[f]
+	}
+	return 0
+}
+
+// apart returns the sum of the squared distances of the corners of the face of s's corner c, from c on, from those of the face of o's corner d, from d on.
+func (s surface) apart(c int32, o surface, d int32) float64 {
+	sum := 0.0
+	for range s.size(c) {
+		a, b := s.m.Positions[s.m.CornerVerts[c]], o.m.Positions[o.m.CornerVerts[d]]
+		for k := range a {
+			sum += (float64(a[k]) - float64(b[k])) * (float64(a[k]) - float64(b[k]))
+		}
+		c, d = s.next(c), o.next(d)
+	}
+	return sum
+}
+
+// shapedFrames replaces meshes, those of object o at frames, by the ones Blender shows there, its shape keys mixed and its Armature modifiers applied in their place in the stack (asRead), and returns the one to show at the posed frame: posed itself, whose armature is in rest pose, or with -pose current the one Blender shows there. A skin cannot carry them, since glTF places a skinned mesh by its joints alone, so the frames that are not shown could not be hidden; o is drawn unskinned, which is reported when an armature deforms it. A frame glTF cannot hold keeps the mesh before it.
+func (bi *blendImport) shapedFrames(o *blend.Object, placed []*blend.Object, frames []int, meshes []*blend.Mesh, posed *blend.Mesh) *blend.Mesh {
+	placed = slices.Clone(placed)
+	if !slices.Contains(placed, o) {
+		placed = append(placed, o)
+	}
+	for _, md := range o.Modifiers {
+		if a := md.Objects["object"]; md.Kind == "armature" && a != nil && !slices.Contains(placed, a) {
+			placed = append(placed, a)
+		}
+	}
+	last := posed
+	for i, f := range frames {
+		if m := bi.meshThen(o, placed, float64(f), asRead); bi.soundMesh(m) {
+			last = m
+		}
+		meshes[i] = last
+	}
+	if bi.current {
+		if m := bi.meshThen(o, placed, bi.at.Frame, asRead); bi.soundMesh(m) {
+			posed = m
+		}
+	}
+	if bi.skinningArmature(o.Modifiers) >= 0 {
+		bi.unskinned[o] = true
+		bi.bd.drop("skin", o.Name, fmt.Sprintf("the modifiers change which vertices the mesh has or how they are connected over the scene's frames, so it is written as a mesh per frame in the pose of that frame, without a skin; only the clip %q moves it", simClipName))
+	}
+	return posed
 }
