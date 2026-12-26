@@ -222,8 +222,8 @@ func TestExtrudeImageCLI(t *testing.T) {
 			}
 		}
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"extrude", "-image", filepath.Join(dir, "missing.png"), "-o", o}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
-			t.Errorf("missing image: exit=%d", code)
+		if code := Run([]string{"extrude", "-image", filepath.Join(dir, "missing.png"), "-o", o}, strings.NewReader(""), &stdout, &stderr); code != ExitFailed || !strings.Contains(stderr.String(), "-image: ") {
+			t.Errorf("missing image: exit=%d, want %d (stderr=%s)", code, ExitFailed, stderr.String())
 		}
 	})
 }

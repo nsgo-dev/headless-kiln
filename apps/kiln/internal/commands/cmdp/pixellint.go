@@ -140,7 +140,7 @@ func pixellintDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if paletteArg != "" {
 			pal, err := mediacore.ReadPalette(paletteArg)
 			if err != nil {
-				return clikit.Usagef("-palette: %v", err)
+				return fmt.Errorf("-palette: %w", err)
 			}
 			opt.Palette = pal
 		}
@@ -149,7 +149,7 @@ func pixellintDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		for _, in := range args {
 			ims, err := pixellint.Load(in, cell)
 			if err != nil {
-				return clikit.Usagef("%v", err)
+				return err
 			}
 			images = append(images, ims...)
 		}

@@ -94,12 +94,12 @@ func TestTexSRGBCLIUsageAndRuntimeErrors(t *testing.T) {
 		}
 	}
 
-	// Non-PNG output extension returns ExitFailed with JSON error envelope.
+	// An output extension texsrgb cannot write is a wrong call, reported in the JSON error envelope.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"texsrgb", "-in", inPath, "-o", filepath.Join(dir, "out.tga"), "-json",
-	}, nil, &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("bad extension: got exit %d, want ExitFailed (%d)", code, ExitFailed)
+	}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("bad extension: got exit %d, want ExitUsage (%d)", code, ExitUsage)
 	}
 	var errDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &errDoc); err != nil {

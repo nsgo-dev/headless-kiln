@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -164,7 +165,7 @@ func TexSRGBFile(inPath, outPath string, opts TexSRGBOptions) (TexSRGBReport, er
 	switch ext {
 	case ".png", ".jpg", ".jpeg":
 	default:
-		return TexSRGBReport{}, fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
+		return TexSRGBReport{}, diag.Usagef("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 	}
 
 	f, err := os.Open(inPath)

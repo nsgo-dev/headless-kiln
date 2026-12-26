@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
@@ -69,7 +70,6 @@ func TestLatticeCLIUsageErrors(t *testing.T) {
 		{"lattice", inPath, "-strength", "NaN", "-o", outPath},
 		{"lattice", inPath, "-points", "0,0,0:1", "-o", outPath},
 		{"lattice", inPath, "-points", "2,0,0:1,0,0", "-o", outPath},
-		{"lattice", inPath, "-points-file", filepath.Join(dir, "missing.json"), "-o", outPath},
 		{"lattice", inPath, "-o", filepath.Join(dir, "out.txt")},
 		{"lattice", inPath, "-interp", "smoothstep", "-o", outPath},
 		{"lattice", inPath, "-top-scale-x", "0", "-o", outPath},
@@ -81,7 +81,6 @@ func TestLatticeCLIUsageErrors(t *testing.T) {
 		{"lattice", inPath, "-top-shift-x", "NaN", "-o", outPath},
 		{"lattice", inPath, "-top-shift-z", "Inf", "-o", outPath},
 		{"lattice", inPath, "-points-file", bothKeys, "-o", outPath},
-		{"lattice", inPath, "-lattice", filepath.Join(dir, "missing.lattice.yaml"), "-o", outPath},
 		{"lattice", inPath, "-lattice", badGrid, "-o", outPath},
 		{"lattice", inPath, "-lattice", grid, "-resolution", "3,3,3", "-o", outPath},
 		{"lattice", inPath, "-lattice", grid, "-preset", "twist", "-o", outPath},
@@ -90,6 +89,12 @@ func TestLatticeCLIUsageErrors(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage; stderr=%s", args, code, stderr.String())
+		}
+	}
+	for flag, file := range map[string]string{"-points-file": "missing.json", "-lattice": "missing.lattice.yaml"} {
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run([]string{"lattice", inPath, flag, filepath.Join(dir, file), "-o", outPath}, nil, &stdout, &stderr); code != clicore.ExitFailed || !strings.Contains(stderr.String(), flag) {
+			t.Errorf("missing %s file: got exit %d, want ExitFailed; stderr=%s", flag, code, stderr.String())
 		}
 	}
 }

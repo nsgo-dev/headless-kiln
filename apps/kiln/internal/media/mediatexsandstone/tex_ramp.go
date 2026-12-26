@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -266,7 +267,7 @@ func GenerateTexRampFile(outPath string, opts TexRampOptions) (TexRampReport, er
 	}
 	ext := strings.ToLower(filepath.Ext(outPath))
 	if ext != ".png" {
-		return TexRampReport{}, fmt.Errorf("media: ramp output must be .png, got %q", ext)
+		return TexRampReport{}, diag.Usagef("media: ramp output must be .png, got %q", ext)
 	}
 
 	img, report, err := GenerateTexRamp(opts)

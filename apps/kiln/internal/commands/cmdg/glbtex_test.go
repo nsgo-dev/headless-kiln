@@ -232,6 +232,7 @@ func TestGLBTexCLIUsageErrors(t *testing.T) {
 		{"bad_mode", []string{"glbtex", "-mode", "bogus", inPath}},
 		{"pack_missing_dir", []string{"glbtex", "-mode", "pack", "-o", filepath.Join(dir, "out.glb"), inPath}},
 		{"pack_missing_out", []string{"glbtex", "-mode", "pack", "-tex-dir", dir, inPath}},
+		{"unpack_out", []string{"glbtex", "-o", filepath.Join(dir, "sub", "out.glb"), inPath}},
 		{"pack_bad_ext", []string{"glbtex", "-mode", "pack", "-tex-dir", dir, "-o", filepath.Join(dir, "out.png"), inPath}},
 	}
 	for _, tc := range cases {
@@ -242,5 +243,9 @@ func TestGLBTexCLIUsageErrors(t *testing.T) {
 				t.Fatalf("exit = %d, want %d; stderr=%s", code, ExitUsage, stderr.String())
 			}
 		})
+	}
+	// A wrong call leaves no folder behind.
+	if left, err := os.ReadDir(dir); err != nil || len(left) != 1 {
+		t.Errorf("%s holds %v after the wrong calls (%v), want only the input", dir, left, err)
 	}
 }

@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // Image is one PNG to check and the sprites on it.
@@ -87,7 +89,7 @@ func Load(path string, cell image.Point) ([]Image, error) {
 		}
 		return []Image{im}, nil
 	}
-	return nil, fmt.Errorf("%s: pixellint reads a .png, a sprite sheet's .json atlas or a directory of .png files", path)
+	return nil, diag.Usagef("%s: pixellint reads a .png, a sprite sheet's .json atlas or a directory of .png files", path)
 }
 
 func readPNG(path string) (*image.NRGBA, error) {
@@ -121,7 +123,7 @@ func loadPNG(path string, cell image.Point) (Image, error) {
 	}
 	w, h := img.Rect.Dx(), img.Rect.Dy()
 	if w%cell.X != 0 || h%cell.Y != 0 {
-		return Image{}, fmt.Errorf("%s is %dx%d, not a whole number of %dx%d cells", path, w, h, cell.X, cell.Y)
+		return Image{}, diag.Usagef("%s is %dx%d, not a whole number of %dx%d cells", path, w, h, cell.X, cell.Y)
 	}
 	for y := 0; y < h; y += cell.Y {
 		for x := 0; x < w; x += cell.X {

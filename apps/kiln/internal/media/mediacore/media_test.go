@@ -480,10 +480,14 @@ func TestWritePNG(t *testing.T) {
 	}
 	assertOnlyFiles(t, dir, mediaexr.FrameName(3))
 
-	if err := mediaexr.WritePNG(filepath.Join(dir, "missing", "x.png"), img); err == nil {
-		t.Fatal("writing into a missing directory: no error")
+	if err := mediaexr.WritePNG(filepath.Join(dir, mediaexr.FrameName(3), "x.png"), img); err == nil {
+		t.Fatal("writing into a folder that is a file: no error")
 	}
 	assertOnlyFiles(t, dir, mediaexr.FrameName(3))
+	if err := mediaexr.WritePNG(filepath.Join(dir, "new", "x.png"), img); err != nil {
+		t.Fatal(err)
+	}
+	assertOnlyFiles(t, filepath.Join(dir, "new"), "x.png")
 }
 
 // assertOnlyFiles fails unless dir holds exactly names, so no temporary file is left behind.

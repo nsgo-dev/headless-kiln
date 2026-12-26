@@ -9,8 +9,10 @@ import (
 	_ "image/png"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -43,6 +45,9 @@ func ValidateMatcap(name string) error {
 		return nil
 	}
 	if _, err := LoadMatcapTexture(strings.TrimSpace(name)); err != nil {
+		if filepath.Ext(name) == "" {
+			return diag.Usagef("matcap must be clay, pearl, chrome, normal or a PNG or JPEG image file, got %q", name)
+		}
 		return fmt.Errorf("matcap must be clay, pearl, chrome, normal or a readable PNG/JPEG image file, got %q: %w", name, err)
 	}
 	return nil

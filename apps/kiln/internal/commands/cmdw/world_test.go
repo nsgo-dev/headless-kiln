@@ -211,13 +211,15 @@ func TestWorldFlagErrors(t *testing.T) {
 		{"-preview", "out.jpg"},
 		{"-preview-scale", "0"},
 		{"-room-templates", "rooms.json"},
-		{"-tileset", filepath.Join(dir, "missing.json")},
 		{"-tileset", corner},
 	} {
 		code, doc, _ := runWorld(t, append(args, "-o", filepath.Join(dir, "out"))...)
 		if code != ExitUsage || doc.OK || doc.Error == "" {
 			t.Errorf("%v: exit %d, %+v", args, code, doc.Result)
 		}
+	}
+	if code, doc, _ := runWorld(t, "-tileset", filepath.Join(dir, "missing.json"), "-o", filepath.Join(dir, "out")); code != ExitFailed || !strings.Contains(doc.Error, "-tileset: ") {
+		t.Errorf("missing -tileset file: exit %d, %+v", code, doc.Result)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "out")); !os.IsNotExist(err) {
 		t.Fatalf("a refused run wrote its output directory: %v", err)

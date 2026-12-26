@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -196,7 +197,7 @@ func TexHeight2NormalFile(inPath, outPath string, opts TexHeight2NormalOptions) 
 		return TexHeight2NormalReport{}, err
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexHeight2NormalReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexHeight2NormalReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

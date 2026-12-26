@@ -95,8 +95,11 @@ func defineRoadnet(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		if len(args) > 1 {
 			return clicore.Usagef("roadnet takes at most one network file, got %d", len(args))
 		}
-		if (len(args) == 1) == (len(points) > 0) {
-			return clicore.Usagef("roadnet needs a network file or -points, not both")
+		if len(args) == 0 && len(points) == 0 {
+			return clicore.Usagef("roadnet needs a network file, or roads given with -points")
+		}
+		if len(args) == 1 && len(points) > 0 {
+			return clicore.Usagef("roadnet takes a network file or -points, not both")
 		}
 		if out == "" {
 			return clicore.Usagef("roadnet needs -o <out.glb>")

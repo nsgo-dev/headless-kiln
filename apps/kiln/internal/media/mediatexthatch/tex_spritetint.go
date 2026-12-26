@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -311,7 +312,7 @@ func TexSpriteTintFile(inPath, outPath string, opts TexSpriteTintOptions) (TexSp
 
 	ext := strings.ToLower(filepath.Ext(outPath))
 	if ext != ".png" {
-		return TexSpriteTintReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexSpriteTintReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

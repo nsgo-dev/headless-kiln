@@ -182,6 +182,7 @@ func TestTexBlurCLIMergedModes(t *testing.T) {
 		{"-mode", "spin", "-center-x", "NaN"},
 		{"-mode", "highpass", "-premultiply"},
 		{"-mode", "box", "-luma-only"},
+		{"-o", filepath.Join(t.TempDir(), "x.glb")},
 	} {
 		stdout.Reset()
 		stderr.Reset()

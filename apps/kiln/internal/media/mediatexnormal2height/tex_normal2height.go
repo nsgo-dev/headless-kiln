@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -538,7 +539,7 @@ func tn2hCheckOutputExt(path string) error {
 	case ".png", ".jpg", ".jpeg":
 		return nil
 	default:
-		return fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
+		return diag.Usagef("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 	}
 }
 

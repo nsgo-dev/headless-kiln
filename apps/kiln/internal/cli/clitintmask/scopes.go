@@ -46,6 +46,9 @@ func defineScopes(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if len(args) != 1 {
 			return clicore.Usagef("scopes takes one image file (.png, .exr or .hdr), got %d arguments", len(args))
 		}
+		if out != "" && !strings.EqualFold(filepath.Ext(out), ".png") {
+			return clicore.Usagef("-o %q must end in .png", out)
+		}
 		scopeMode, err := mediacore.ValidateScopeMode(mode)
 		if err != nil {
 			return clicore.Usagef("-%v", err)

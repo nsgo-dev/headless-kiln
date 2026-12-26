@@ -93,7 +93,6 @@ func TestUiscreensUsage(t *testing.T) {
 		{"uiscreens", "-orientation", "square"},
 		{"uiscreens", "-design-width", "100"},
 		{"uiscreens", "-design-width", "640.5"},
-		{"uiscreens", "-theme", filepath.Join(dir, "missing.theme.yaml")},
 		{"uiscreens", "-theme", filepath.Join(dir, "theme.yaml")},
 		{"uiscreens", "-out-dir", " "},
 		{"uiscreens", "extra"},
@@ -102,5 +101,9 @@ func TestUiscreensUsage(t *testing.T) {
 		if code := cliassetgraph.Run(args, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
 			t.Errorf("%v exited %d, want usage: %s", args, code, stderr.String())
 		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"uiscreens", "-theme", filepath.Join(dir, "missing.theme.yaml")}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitFailed || !strings.Contains(stderr.String(), "-theme: ") {
+		t.Errorf("a missing -theme file exited %d, want %d: %s", code, clicore.ExitFailed, stderr.String())
 	}
 }
