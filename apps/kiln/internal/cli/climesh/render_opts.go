@@ -721,7 +721,7 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 	if strings.TrimSpace(o.skyPreset) != "" {
 		p, err := renderpasses.ParseNishitaPreset(o.skyPreset)
 		if err != nil {
-			return clicore.Usagef("-%v", err)
+			return clicore.Usagef("-sky-preset: %v", err)
 		}
 		o.skyPreset = p
 		o.sky = "nishita"

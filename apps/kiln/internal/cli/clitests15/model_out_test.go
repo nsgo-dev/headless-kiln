@@ -113,7 +113,7 @@ func TestModelToolsWriteTheirOutFormat(t *testing.T) {
 	names := newCommandNames()
 	for _, c := range cliassetgraph.Commands {
 		f := names.sets[c.Name].Lookup("o")
-		if f == nil || !strings.HasPrefix(c.Name, "mesh") || strings.Contains(f.Usage, ".fbx") || strings.Contains(f.Usage, "JSON") || strings.Contains(f.Usage, "`png`") {
+		if f == nil || !strings.HasPrefix(c.Name, "mesh") || strings.Contains(f.Usage, ".fbx") || strings.Contains(f.Usage, "JSON") || strings.Contains(f.Usage, "PNG") {
 			continue
 		}
 		if !slices.Contains(glbTools, c.Name) {

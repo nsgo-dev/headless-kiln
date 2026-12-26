@@ -227,8 +227,8 @@ func TestAnimPoseCLIUsageAndError(t *testing.T) {
 	}
 
 	code, stdout, _ := clitest1.RunCapture(t, "animpose", inPath, "-clip", "missing", "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("expected ExitFailed for missing clip, got %d", code)
+	if code != clicore.ExitUsage {
+		t.Fatalf("expected ExitUsage for missing clip, got %d", code)
 	}
 	var errResp struct {
 		OK    bool   `json:"ok"`

@@ -21,6 +21,7 @@ import (
 // LoottableCommand writes NSGo Game loot tables from rarity tiers and target drop rates and checks them by Monte Carlo simulation.
 var LoottableCommand = &clikit.Command{
 	Name:    "loottable",
+	OutExts: []string{".yaml"},
 	Args:    "<file.loottable.yaml>",
 	Summary: "Write an NSGo Game loot document from drop tables with rarity tiers, target percentages converted exactly to integer weights, quantity ranges, nested tables, guaranteed drops and pity rules, checking item IDs against an inventory catalog, and with -simulate roll it on NSGo Game's own loot.Roller to report each entry's observed rate against its pity-adjusted expectation and 95% interval, pity triggers and rolls to the first legendary, with a chart PNG",
 	Define:  loottableDefine,

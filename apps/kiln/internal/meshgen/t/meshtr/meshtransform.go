@@ -57,6 +57,9 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("meshtransform needs -o <output.glb>")
 		}
+		if err := clikit.NeedEdit(fs, "translate", "rotate", "scale", "axis-convert", "units", "ground"); err != nil {
+			return err
+		}
 
 		translate, err := mtrnParseVec3("-translate", translateStr)
 		if err != nil {

@@ -322,8 +322,7 @@ func defineRigidbody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: "blend-rigid-body", File: inPath, Message: n})
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
 		sc, ds, _, err := clibakemaps.LoadBakeInput(inPath)

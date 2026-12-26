@@ -210,7 +210,7 @@ func rigchkParseGLTF(data []byte, baseDir string) (*rigchkParsed, error) {
 	} else {
 		rawJSON = bytes.TrimSpace(data)
 		if len(rawJSON) == 0 || rawJSON[0] != '{' {
-			return nil, errors.New("rigcheck: input is neither a valid .glb nor a .gltf JSON file")
+			return nil, errors.New("rigcheck: input is neither a valid .glb nor a .gltf JSON file; fix: re-export or re-download the model as glTF (.glb or .gltf)")
 		}
 	}
 

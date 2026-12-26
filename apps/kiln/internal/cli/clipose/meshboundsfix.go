@@ -208,8 +208,7 @@ func mbfxRunAnim(a *cliassemble2.App, in, outPath, animList string, fps int, pad
 
 	doc := MbfxResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "meshboundsfix"}}
 	fail := func(err error) error {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	inBytes, err := os.ReadFile(in)
 	if err != nil {

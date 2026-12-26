@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -141,7 +142,7 @@ func SnapAnimGLB(inPath, outPath string, opts AnimSnapOptions) (AnimSnapReport, 
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
 		targetIdx = animcore.FindClipIndex(doc, clipName)
 		if targetIdx < 0 {
-			return rep, fmt.Errorf("animsnap: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
+			return rep, diag.Usagef("animsnap: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 	}
 
@@ -263,11 +264,11 @@ func asnpParseChannels(raw string) (map[string]bool, error) {
 		case "translation", "rotation", "scale", "weights":
 			out[name] = true
 		default:
-			return nil, fmt.Errorf("animsnap: invalid channel %q (want all, translation, rotation, scale, or weights)", tok)
+			return nil, diag.Usagef("-channels: invalid channel %q (want all, translation, rotation, scale, or weights)", tok)
 		}
 	}
 	if len(out) == 0 {
-		return nil, errors.New("animsnap: channels must not be empty")
+		return nil, diag.Usagef("-channels must not be empty")
 	}
 	return out, nil
 }

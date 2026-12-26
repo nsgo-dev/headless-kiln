@@ -166,8 +166,7 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		mono := animconstraints.SoundMono(pcm)
 		an, err := animconstraints.AnalyzeAudio(mono, pcm.SampleRate, ao)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.Audio = &audiobakeAudio{SampleRate: pcm.SampleRate, Channels: pcm.Channels, Seconds: math.Round(an.Seconds()*1e6) / 1e6, Onsets: len(an.Onsets), BPM: an.BPM}
 
@@ -175,8 +174,7 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if bake {
 			glb, err := os.ReadFile(args[0])
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			var rep animconstraints.AudioBakeReport
 			res, rep, err = animconstraints.BakeAudio(glb, an, o)
@@ -184,8 +182,7 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				return clicore.Usagef("%v", err)
 			}
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.AudioBakeReport = &rep
 		}
@@ -196,21 +193,18 @@ func audiobakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 			js, _ := json.MarshalIndent(beats, "", "  ")
 			if err := writeFileMkdir(beatsOut, append(js, '\n')); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.BeatsOut = beatsOut
 		}
 		if grid.wanted() {
 			if doc.Beatmap, err = grid.run(wav, pcm, mono, an); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 		}
 		if bake {
 			if err := writeFileMkdir(out, res); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 		}
 		if !asJSON {

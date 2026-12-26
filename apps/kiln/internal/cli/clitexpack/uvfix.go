@@ -341,8 +341,7 @@ func runUVChannelOp(a *cliassemble2.App, in, out string, opts authormeshuvcopy.M
 	doc := UvfixResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "uvfix"}, Input: in}
 	rep, err := authormeshuvcopy.CopyMeshUVGLB(in, out, opts)
 	if err != nil {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	if info, err := os.Stat(out); err == nil {
 		doc.Bytes = int(info.Size())

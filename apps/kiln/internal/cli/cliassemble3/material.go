@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
@@ -272,6 +273,7 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			logicalPath := filepath.Join(baseDir, "_kiln_material_preview.scene.yaml")
 			var lerr error
 			sc, ds, lerr = sceneclothedit1.LoadBytes(logicalPath, []byte(stageYAML), scenecore2.LoadOptions{FS: os.DirFS(baseDir)})
+			ds = scenecore4.WrappedModelDiagnostics(logicalPath, matPath, ds)
 			if lerr != nil && sc == nil {
 				return lerr
 			}

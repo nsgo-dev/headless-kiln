@@ -38,7 +38,7 @@ type ClothSeparation struct {
 
 func defineClothSeparate(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	id := fs.String("object", "", "cloth object `id` to move with its pins")
-	out := fs.String("o", "", "new `file.scene.yaml` next to the input")
+	out := fs.String("o", "", "new .scene.yaml `file` next to the input")
 	axis := fs.String("along", "auto", "world direction: auto, x, -x, y, -y, z or -z")
 	gap := fs.Float64("gap", 0, "minimum projected clearance in `metres`; zero uses the sum of each pair's particle radii")
 	jsonOut := fs.Bool("json", false, "write a JSON report to stdout")

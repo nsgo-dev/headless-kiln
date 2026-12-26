@@ -3,6 +3,7 @@ package scenecore5
 import (
 	"fmt"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -52,7 +53,7 @@ func GLTFClipDuration(b *scenemodel.Built, clipName string) (float64, bool) {
 func PoseGLTFClip(b *scenemodel.Built, clipName string, tSec float64) (float64, error) {
 	m, a, ok := scenecore3.FindModelClip(b, clipName)
 	if !ok {
-		return 0, fmt.Errorf("embedded glTF animation clip %q not found", clipName)
+		return 0, diag.Usagef("embedded glTF animation clip %q not found", clipName)
 	}
 	var end float32
 	for ci := range a.Channels {

@@ -62,7 +62,7 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 	)
 	presetNames := strings.Join(scenelighting.CameraPresetNames(), ", ")
 	fs.StringVar(&preset, "preset", scenelighting.CameraPresetThirdPerson, "game-genre camera `preset`: "+presetNames)
-	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <dir>/<stem>-<preset>.scene.yaml for assets, out/<stem>-<preset>.scene.yaml for scenes; '-' writes YAML to stdout)")
+	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <dir>/<stem>-<preset>.scene.yaml for assets, out/<stem>-<preset>.scene.yaml for scenes; '-' writes YAML to stdout; may be the input scene, which is then rewritten)")
 	fs.StringVar(&specPath, "spec", "", "optional engine-ready camera controller manifest JSON `file` (position, target, FOV, clamps, damping, frustum corners, screen-fill)")
 	fs.Float64Var(&distance, "distance", 0, "override camera boom/framing distance in `metres` (0 auto-frames from target bounds)")
 	fs.Float64Var(&fov, "fov", 0, "override vertical field of view in `degrees` (0 uses preset default)")
@@ -99,7 +99,7 @@ func defineCamera(a *App, fs *flag.FlagSet) func(args []string) error {
 
 		resolvedPreset, err := scenelighting.LookupCameraPreset(preset)
 		if err != nil {
-			return clicore.Usagef("-%v", err)
+			return clicore.Usagef("-preset: %v", err)
 		}
 
 		var distSet, fovSet, yawSet, pitchSet, shoulderSet bool

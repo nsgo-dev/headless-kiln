@@ -72,15 +72,13 @@ func definePreview(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		bin, err := a.FindPreviewBinary()
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.Binary = bin
 		pid, logPath, err := clicore.LaunchPreview(bin, dir, path, anim, device, newWindow)
 		doc.Log, doc.Device = logPath, device
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.Mode, doc.PID = clicore.PreviewLaunched, pid
 		if !asJSON {

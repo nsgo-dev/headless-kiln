@@ -13,6 +13,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -123,7 +124,7 @@ func ShiftAnimGLB(inPath, outPath string, opts AnimShiftOptions) (AnimShiftRepor
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
 		targetIdx = animcore.FindClipIndex(doc, clipName)
 		if targetIdx < 0 {
-			return rep, fmt.Errorf("animshift: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
+			return rep, diag.Usagef("animshift: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 	}
 

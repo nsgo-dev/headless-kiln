@@ -144,7 +144,7 @@ func TestTerrainCLIUsageErrors(t *testing.T) {
 		{"bad res", []string{"terrain", "-o", glbPath, "-resolution", "abc"}, clicore.ExitUsage, "-resolution"},
 		{"bad size", []string{"terrain", "-o", glbPath, "-size", "64xabc"}, clicore.ExitUsage, "-size"},
 		{"positional arg", []string{"terrain", "-o", glbPath, "extra"}, clicore.ExitUsage, "positional"},
-		{"unknown preset", []string{"terrain", "-o", glbPath, "-style", "mars"}, clicore.ExitFailed, "unknown terrain preset"},
+		{"unknown preset", []string{"terrain", "-o", glbPath, "-style", "mars"}, clicore.ExitUsage, "-style: unknown terrain style"},
 		{"bad flatten", []string{"terrain", "-o", glbPath, "-flatten", "1,2"}, clicore.ExitUsage, "-flatten"},
 		{"bad talus", []string{"terrain", "-o", glbPath, "-thermal", "5", "-talus", "90"}, clicore.ExitFailed, "talus angle"},
 	}

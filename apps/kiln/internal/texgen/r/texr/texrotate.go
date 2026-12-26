@@ -52,6 +52,9 @@ func trotDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texrotate needs -o for the output file")
 		}
+		if err := clikit.NeedEdit(fs, "angle"); err != nil {
+			return err
+		}
 		if math.IsNaN(angle) || math.IsInf(angle, 0) {
 			return clikit.Usagef("-angle must be finite, got %v", angle)
 		}

@@ -101,7 +101,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		colMode, err := clicore.ParseCollisionFlag(colStr)
+		colMode, err := clicore.ParseCollisionFlag("collision", colStr)
 		if err != nil {
 			return err
 		}

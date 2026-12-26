@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animwarp"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -142,8 +143,7 @@ func warpwinDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := warpwinResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "warpwin"}, Input: in, Clips: []warpwinClip{}}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.Result)
+			return a.Fail(asJSON, &doc, &doc.Result, err)
 		}
 		glb, err := os.ReadFile(in)
 		if err != nil {
@@ -160,7 +160,7 @@ func warpwinDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if clip != "" {
 			ai := animcore.FindClipIndex(model, clip)
 			if ai < 0 {
-				return fail(fmt.Errorf("clip %q not found (available: %s)", clip, strings.Join(animcore.AvailableClipNames(model), ", ")))
+				return fail(diag.Usagef("clip %q not found (available: %s)", clip, strings.Join(animcore.AvailableClipNames(model), ", ")))
 			}
 			indices = []int{ai}
 		} else {

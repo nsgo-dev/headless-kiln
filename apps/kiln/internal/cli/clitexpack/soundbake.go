@@ -162,8 +162,7 @@ func soundbakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		doc := soundbakeResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "soundbake"}}
 		glb, err := os.ReadFile(in)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		res, rep, err := animconstraints.BakeSound(glb, pcm, o)
 		if errors.Is(err, animconstraints.ErrSoundTarget) {
@@ -176,8 +175,7 @@ func soundbakeDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			err = mediaexr.WriteFile(out, res)
 		}
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.SoundBakeReport = &rep
 		if !asJSON {

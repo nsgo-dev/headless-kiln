@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -170,7 +171,7 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 	if strings.TrimSpace(opts.Clip) != "" {
 		ai = animcore.FindClipIndex(doc, opts.Clip)
 		if ai < 0 {
-			return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
+			return nil, RootMotionCurveManifest{}, diag.Usagef("rootmotion: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 	}
 

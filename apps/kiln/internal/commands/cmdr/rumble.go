@@ -73,7 +73,7 @@ func rumbleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 	fs.StringVar(&outDir, "o", ".", "output `dir` for each clip's pattern, <name>.rumble.yaml, <name>.ahap or <name>.haptic by -format")
 	fs.StringVar(&form, "format", "nsgo", "pattern `format`: nsgo (an NSGo Game rumble pattern, which input.LoadRumblePatternFS reads for Haptics.PlayPattern), ahap (Apple Core Haptics) or unity (Nice Vibrations .haptic)")
-	fs.StringVar(&goPath, "go", "", "also write every clip's steps as []input.RumbleStep variables for Haptics.PlayPattern to this Go `file`")
+	fs.StringVar(&goPath, "go", "", "also write every clip's steps as []input.RumbleStep variables for Haptics.PlayPattern to this .go `file`")
 	fs.StringVar(&goPkg, "go-package", "rumble", "package `name` of the -go file")
 	fs.StringVar(&preview, "preview", "", "plot the waveform, both motors and the transients to this `file` (.png); with several clips, <file>-<name>.png each")
 	fs.IntVar(&o.StepMs, "step-ms", d.StepMs, "step length in `ms`; the motors change at most once a step (NSGo Game's 50 ms mobile pulse interval)")

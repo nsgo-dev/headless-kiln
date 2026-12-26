@@ -211,13 +211,13 @@ func WriteCollisionSummary(w io.Writer, r *CollisionReport) {
 }
 
 // parseCollisionFlag parses a -collision value, nil when it is empty.
-func ParseCollisionFlag(s string) (*collision.Mode, error) {
+func ParseCollisionFlag(name, s string) (*collision.Mode, error) {
 	if s == "" {
 		return nil, nil
 	}
 	m, err := collision.ParseMode(s)
 	if err != nil {
-		return nil, Usagef("-collision: %v", err)
+		return nil, Usagef("-%s: %v", name, err)
 	}
 	return &m, nil
 }

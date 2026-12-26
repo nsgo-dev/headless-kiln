@@ -887,13 +887,9 @@ func BuildLookdevStage(fsys fs.FS, modelPath, sceneModelRef string, opts Lightin
 	// Probe the asset in-memory to measure exact world bounding box and bounding sphere.
 	probeYAML := scenecore8.WrapModelYAML("Probe", "asset", base)
 	probePath := path.Join(dir, "_kiln_lighting_probe.scene.yaml")
-	sc, ds, err := sceneclothedit1.LoadBytes(probePath, []byte(probeYAML), scenecore2.LoadOptions{FS: subFS, SkipAutoLightmaps: true})
-	ds = scenecore4.WrappedModelDiagnostics(probePath, clean, ds)
+	sc, ds, err := sceneclothedit1.LoadWrappedModel(probePath, clean, []byte(probeYAML), scenecore2.LoadOptions{FS: subFS, SkipAutoLightmaps: true})
 	if err != nil {
 		return nil, LightingRigReport{}, ds, err
-	}
-	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-		return nil, LightingRigReport{}, ds, scenecore2.ErrNotBuilt
 	}
 
 	center := [3]float64{0, 0, 0}

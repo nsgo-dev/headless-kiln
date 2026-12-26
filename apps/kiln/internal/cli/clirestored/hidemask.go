@@ -172,17 +172,14 @@ func defineHideMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		hm, err := sceneclothproxy.ComputeHideMask(body.Built, outfits, names, spec)
 		doc.HideMask = hm
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		data, _, err := sceneclothproxy.ExportHideMaskGLB(body.Built, anims, hm, outAttr, vcolor)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if err := mediaexr.WriteFile(out, data); err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.File, doc.Bytes, doc.Attribute = out, len(data), outAttr
 
@@ -195,12 +192,10 @@ func defineHideMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			sc := hideMaskSidecarFor(model, outfitPaths, hm, outAttr, vcolor)
 			buf, err := json.MarshalIndent(sc, "", "  ")
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := mediaexr.WriteFile(sidecar, append(buf, '\n')); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Sidecar = sidecar
 		}

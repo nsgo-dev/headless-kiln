@@ -215,14 +215,14 @@ func TestAnimShiftCLIErrors(t *testing.T) {
 		t.Fatalf("negative -sy: code=%d stderr=%s", code, stderr)
 	}
 
-	code, _, stderr = clitest1.RunCapture(t, "animshift", inPath, "-rotate-order", "bogus", "-o", outPath)
+	code, _, stderr = clitest1.RunCapture(t, "animshift", inPath, "-tx", "1", "-rotate-order", "bogus", "-o", outPath)
 	if code != clicore.ExitUsage || !strings.Contains(stderr, "-rotate-order") {
 		t.Fatalf("bad -rotate-order: code=%d stderr=%s", code, stderr)
 	}
 
 	code, stdout, _ := clitest1.RunCapture(t, "animshift", inPath, "-clip", "missing", "-ty", "0.1", "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("missing clip: code=%d want %d", code, clicore.ExitFailed)
+	if code != clicore.ExitUsage {
+		t.Fatalf("missing clip: code=%d want %d", code, clicore.ExitUsage)
 	}
 	var failDoc struct {
 		OK    bool   `json:"ok"`

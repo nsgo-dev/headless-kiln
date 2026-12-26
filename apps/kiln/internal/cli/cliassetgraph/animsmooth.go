@@ -87,15 +87,14 @@ func asmtDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("-strength must be in (0, 1], got %v", strength)
 		}
 		if _, err := animclipedit.ParseAnimSmoothChannels(channels); err != nil {
-			return clicore.Usagef("%v", err)
+			return clicore.Usagef("-channels: %v", err)
 		}
 
 		doc := asmtResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animsmooth"},
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
 		rep, err := animclipedit.SmoothAnimGLB(src, out, animclipedit.AnimSmoothOptions{

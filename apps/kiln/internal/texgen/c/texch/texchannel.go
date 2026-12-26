@@ -61,6 +61,9 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texchannel requires -o <out.png>")
 		}
+		if err := clikit.NeedEdit(fs, "swizzle", "flip-y", "renormalize", "alpha", "premul", "unpremul", "r", "g", "b", "a", "invert-channels"); err != nil {
+			return err
+		}
 		if premul && unpremul {
 			return clikit.Usagef("-premul and -unpremul are mutually exclusive")
 		}

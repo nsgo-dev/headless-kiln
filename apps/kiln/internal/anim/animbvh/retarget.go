@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -286,7 +287,7 @@ func retargetClips(src animcore.RetargetSource, dst *gltf.Document, tr *anim3d.R
 		for _, c := range src.Clips {
 			have = append(have, c.Name)
 		}
-		return nil, nil, fmt.Errorf("retarget: the source has no clip %v (it has %v)", missing, have)
+		return nil, nil, diag.Usagef("retarget: the source has no clip %v (it has %v)", missing, have)
 	}
 	if len(anims) == 0 {
 		return nil, nil, errors.New("retarget: the source has no named animation")

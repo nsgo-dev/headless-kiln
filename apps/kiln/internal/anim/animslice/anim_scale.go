@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -124,7 +125,7 @@ func ScaleAnimGLB(inPath, outPath string, opts AnimScaleOptions) (AnimScaleRepor
 	if clipFilter != "" {
 		idx := animcore.FindClipIndex(doc, clipFilter)
 		if idx < 0 {
-			return rep, fmt.Errorf("animscale: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
+			return rep, diag.Usagef("animscale: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 		targetClips[idx] = true
 	} else {

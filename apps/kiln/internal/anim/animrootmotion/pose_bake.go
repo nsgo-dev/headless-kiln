@@ -8,6 +8,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -478,7 +479,7 @@ func pbakeUnpackGLB(glb []byte) ([]byte, []byte, error) {
 	if len(glb) < 20 ||
 		binary.LittleEndian.Uint32(glb[0:4]) != pbakeGLBMagic ||
 		binary.LittleEndian.Uint32(glb[16:20]) != pbakeGLBChunkJSON {
-		return nil, nil, errors.New("pose bake: input is not a valid binary glTF (.glb)")
+		return nil, nil, fmt.Errorf("pose bake: %w", diag.ErrNotGLB)
 	}
 	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
 	if 20+jLen > len(glb) {

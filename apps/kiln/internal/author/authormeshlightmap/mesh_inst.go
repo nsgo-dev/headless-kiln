@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 const (
@@ -856,7 +858,7 @@ func minstExtractSourceRoots(oldNodes []map[string]json.RawMessage, scenes []map
 
 func minstUnpackGLB(glb []byte) (*minstGLBContainer, error) {
 	if len(glb) < 20 {
-		return nil, errors.New("input is too short to be a valid GLB")
+		return nil, diag.ErrNotGLB
 	}
 	magic := binary.LittleEndian.Uint32(glb[0:4])
 	version := binary.LittleEndian.Uint32(glb[4:8])

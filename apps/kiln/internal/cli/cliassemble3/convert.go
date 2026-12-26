@@ -131,8 +131,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		doc := ConvertResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "convert"}, Input: in}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		var glb []byte
 		if climesh.IsMap(in) {

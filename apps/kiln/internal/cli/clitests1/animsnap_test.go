@@ -86,8 +86,8 @@ func TestAnimSnapCLIErrors(t *testing.T) {
 	}
 
 	code, stdout, _ := clitest1.RunCapture(t, "animsnap", inPath, "-clip", "missing", "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("missing clip: code=%d want %d", code, clicore.ExitFailed)
+	if code != clicore.ExitUsage {
+		t.Fatalf("missing clip: code=%d want %d", code, clicore.ExitUsage)
 	}
 	var failDoc struct {
 		OK    bool   `json:"ok"`

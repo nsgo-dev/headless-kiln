@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // DefaultSkinPruneMaxInfluences is the default per-vertex bone influence cap.
@@ -470,7 +472,7 @@ func skprnWeightSteps(format string) int {
 
 func skprnParseGLB(data []byte) ([]byte, []byte, error) {
 	if len(data) < 20 {
-		return nil, nil, errors.New("skinprune: input is too short to be a valid GLB")
+		return nil, nil, fmt.Errorf("skinprune: %w", diag.ErrNotGLB)
 	}
 	if binary.LittleEndian.Uint32(data[0:4]) != skprnGLBMagic {
 		return nil, nil, errors.New("skinprune: invalid GLB magic header")

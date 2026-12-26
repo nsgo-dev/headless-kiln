@@ -55,13 +55,9 @@ func ImportModelYAML(fsys fs.FS, modelPath string, opts scenecore2.ImportOptions
 	frame, _ := scenecore7.MeshFrame(ext, "", "")
 	probeYAML := scenecore8.WrapModelYAML("Probe", "asset", base)
 	probePath := path.Join(dir, "_kiln_import_probe.scene.yaml")
-	sc, ds, err := LoadBytes(probePath, []byte(probeYAML), scenecore2.LoadOptions{FS: subFS, SkipAutoLightmaps: true})
-	ds = scenecore4.WrappedModelDiagnostics(probePath, clean, ds)
+	sc, ds, err := LoadWrappedModel(probePath, clean, []byte(probeYAML), scenecore2.LoadOptions{FS: subFS, SkipAutoLightmaps: true})
 	if err != nil {
 		return nil, ds, err
-	}
-	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-		return nil, ds, scenecore2.ErrNotBuilt
 	}
 
 	bounds, ok, _ := scenecore8.TargetBounds(sc.Built, "asset")

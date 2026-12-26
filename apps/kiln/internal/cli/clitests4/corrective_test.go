@@ -152,7 +152,7 @@ func TestCorrectiveCLIErrors(t *testing.T) {
 		want string
 	}{
 		{[]string{rigid, "-o", o, "-json"}, clicore.ExitFailed, "no skinned"},
-		{[]string{in, "-clip", "nope", "-o", o, "-json"}, clicore.ExitFailed, "nope"},
+		{[]string{in, "-clip", "nope", "-o", o, "-json"}, clicore.ExitUsage, "nope"},
 		{[]string{in, "-iterations", "-1", "-o", o}, clicore.ExitUsage, "iterations"},
 		{[]string{in, "-iterations", "201", "-o", o}, clicore.ExitUsage, "iterations"},
 		{[]string{in, "-factor", "2", "-o", o}, clicore.ExitUsage, "factor"},

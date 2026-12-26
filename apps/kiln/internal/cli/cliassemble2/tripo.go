@@ -92,8 +92,7 @@ func (a *App) tripoFail(doc *clicore.TripoResult, err error, asJSON bool) error 
 		p := gen.LookupProvider(gen.Tripo)
 		doc.NeedsKey = &clicore.GenNeedsKey{Provider: p.Name, Env: p.KeyEnv, KeyPage: gen.TripoSites[clicore.OrRegion(doc.Region)].KeyPage(), Command: p.SetupCommand()}
 	}
-	doc.Error = err.Error()
-	return a.Finish(asJSON, doc, &doc.JSONResult)
+	return a.Fail(asJSON, doc, &doc.JSONResult, err)
 }
 
 func (a *App) TripoTask(ctx context.Context, r *gen.Runner, args []string, o *clicore.TripoOpts, doc *clicore.TripoResult) error {

@@ -21,6 +21,7 @@ import (
 // CuesCommand gathers Kiln-made particles, sounds, shakes and flashes into an NSGo Game cue file.
 var CuesCommand = &clikit.Command{
 	Name:    "cues",
+	OutExts: []string{".yaml"},
 	Args:    "[manifest.cuekit.yaml]",
 	Summary: "Write an NSGo Game cue file (*.cues.yaml) that maps gameplay events such as hit, pickup or death to presentation with no code, as Unreal's GameplayCue notifies and Unity's Feel feedbacks do: kiln emitter particles converted to NSGo Game's 2D emitter, kiln sfx sounds rendered beside their params, camera shakes, sprite flashes in kiln texspritetint's colours and animation states, from a *.cuekit.yaml manifest or the action preset pack, with every flash run through kiln flashcheck's photosensitivity analysis, every shake held to a comfort limit on NSGo Game's own cue runner, and a contact sheet",
 	Define:  cuesDefine,

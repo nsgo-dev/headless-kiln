@@ -120,8 +120,7 @@ func defineRetarget(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		doc := RetargetResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "retarget"}, From: from, To: to}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		glb, err := os.ReadFile(to)
 		if err != nil {

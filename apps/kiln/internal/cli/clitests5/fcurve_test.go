@@ -88,7 +88,7 @@ func TestFCurveCLIErrors(t *testing.T) {
 		OK    bool   `json:"ok"`
 		Error string `json:"error"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &fail); err != nil || code != clicore.ExitFailed || fail.OK || !strings.Contains(fail.Error, "missing") {
+	if err := json.Unmarshal([]byte(stdout), &fail); err != nil || code != clicore.ExitUsage || fail.OK || !strings.Contains(fail.Error, "missing") {
 		t.Fatalf("missing clip: code=%d doc=%+v err=%v", code, fail, err)
 	}
 }

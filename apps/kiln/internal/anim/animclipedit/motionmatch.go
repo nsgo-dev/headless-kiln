@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -302,7 +303,7 @@ func ResolveSelectedClips(doc *gltf.Document, requested []string) ([]int, []stri
 	for _, name := range names {
 		ai := animcore.FindClipIndex(doc, name)
 		if ai < 0 {
-			return nil, nil, fmt.Errorf("motionmatch: the model has no clip %q (it has %v)", name, allNames)
+			return nil, nil, diag.Usagef("motionmatch: the model has no clip %q (it has %v)", name, allNames)
 		}
 		indices = append(indices, ai)
 	}
@@ -444,7 +445,7 @@ func QueryMotionDatabase(db *MotionDatabase, query MotionFrameFeature, toClips [
 		}
 		for name := range filterSet {
 			if !slices.Contains(have, name) {
-				return nil, 0, fmt.Errorf("motionmatch: database has no clip %q (it has %v)", name, have)
+				return nil, 0, diag.Usagef("motionmatch: database has no clip %q (it has %v)", name, have)
 			}
 		}
 	}

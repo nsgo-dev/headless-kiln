@@ -118,8 +118,7 @@ func defineGrip(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		}
 		doc := gripResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "grip", Diagnostics: []diag.Diagnostic{}}, Input: in, Prop: prop}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		raw, err := os.ReadFile(in)
 		if err != nil {

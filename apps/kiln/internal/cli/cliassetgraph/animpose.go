@@ -97,8 +97,7 @@ func aposDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animpose"},
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
 		rep, err := animslice.ExtractAnimPoseGLB(src, out, animslice.AnimPoseOptions{

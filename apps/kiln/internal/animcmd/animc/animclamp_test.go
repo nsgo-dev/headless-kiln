@@ -273,7 +273,7 @@ func TestAnimClampCLIErrors(t *testing.T) {
 		{
 			name:     "missing clip with json",
 			args:     []string{"animclamp", "-clip", "missing", "-min-y", "0", "-o", out, "-json", in},
-			wantCode: ExitFailed,
+			wantCode: ExitUsage,
 		},
 	}
 

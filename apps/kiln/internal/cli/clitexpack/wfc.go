@@ -21,6 +21,7 @@ import (
 
 var WfcCommand = &cliassemble2.Command{
 	Name:    "wfc",
+	OutExts: []string{".scene.yaml"},
 	Summary: "Lay out a level from a modular kit by wave function collapse: one tile, piece or nothing per grid cell, neighbours meeting only as the kit's tile sockets, its connectors or an example level allow, with pinned cells, per-piece weights and turns, the same level for the same seed, and the contradicting cells reported when there is none; writes a scene kiln export -level takes, or an NSGo Game grid map with its mesh library",
 	Define:  defineWFC,
 }
@@ -158,8 +159,7 @@ func defineWFC(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 
 		doc := WfcResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "wfc", Diagnostics: []diag.Diagnostic{}}, Kit: kitPath, Size: dims, Seed: seed, Border: border, Budget: budget, Format: format, Variants: []wfc.Variant{}, Pieces: []wfc.PieceCount{}}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		kit, err := wfc.LoadKit(kitPath)
 		if err != nil {

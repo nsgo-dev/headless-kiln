@@ -100,7 +100,7 @@ func buildWithEnv(env *authorbuild.SourceEnv, rawPath string, opts authorbuild.B
 			diag.Sort(pds)
 			res.Diagnostics = pds
 			res.Dependencies = env.Tracker.List()
-			return res, scenecore2.ErrNotBuilt
+			return res, scenecore2.NotBuilt(pds)
 		}
 	}
 	switch kind {
@@ -152,7 +152,7 @@ func buildWithEnv(env *authorbuild.SourceEnv, rawPath string, opts authorbuild.B
 	if diag.HasErrors(ds) || rawSc == nil || rawSc.Built == nil {
 		diag.Sort(ds)
 		res.Diagnostics = ds
-		return res, scenecore2.ErrNotBuilt
+		return res, scenecore2.NotBuilt(ds)
 	}
 
 	// Store unstaged compiled model in cache before prepareAssetScene mutates it with staging nodes/lights/camera.

@@ -113,8 +113,7 @@ func abkdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			Channels: channels,
 		})
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		rep.Input = in
 		doc.AnimBreakdownReport = &rep

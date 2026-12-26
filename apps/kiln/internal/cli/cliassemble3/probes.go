@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
@@ -26,6 +27,7 @@ import (
 
 var ProbesCommand = &cliassemble2.Command{
 	Name:    "probes",
+	OutExts: []string{".json", ""},
 	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
 	Summary: "Place a 3D GI light-probe grid over a level and bake deterministic L2 SH9 irradiance (.json and optional debug .glb); with -reflection, also place and bake reflection probes into scene data",
 	Define:  defineProbes,
@@ -101,6 +103,9 @@ func defineProbes(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if outPath == "" {
 				return clicore.Usagef("-reflection needs -o, the directory of the baked cubemaps")
 			}
+			if err := clikit.CheckFolderFlag("o", outPath); err != nil {
+				return err
+			}
 			if cubeSize < 1 || cubeSize > sceneformat.MaxReflectionProbeResolution {
 				return clicore.Usagef("-size must be between 1 and %d, got %d", sceneformat.MaxReflectionProbeResolution, cubeSize)
 			}
@@ -142,6 +147,10 @@ func defineProbes(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-debug-glb expects a .glb output path, got %q", debugGLB)
 		}
 
+		if outPath != "" && reflection == "" && !strings.EqualFold(filepath.Ext(outPath), ".json") {
+			return clicore.Usagef("-o %q must end with .json", outPath)
+		}
+
 		opts := scenepyramid.ProbeGridOptions{
 			Spacing:     spacing,
 			PruneInside: pruneInside,
@@ -177,12 +186,12 @@ func defineProbes(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if strings.TrimSpace(skyPreset) != "" {
 			p, err := renderpasses.ParseNishitaPreset(skyPreset)
 			if err != nil {
-				return clicore.Usagef("-%v", err)
+				return clicore.Usagef("-sky-preset: %v", err)
 			}
 			normPreset = p
 			nOpts, err := renderpasses.NishitaPresetOptions(p)
 			if err != nil {
-				return clicore.Usagef("-%v", err)
+				return clicore.Usagef("-sky-preset: %v", err)
 			}
 			skyRes, err := renderpasses.GenerateNishitaSky(nOpts, 128, 64)
 			if err != nil {

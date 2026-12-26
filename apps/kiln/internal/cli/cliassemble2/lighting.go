@@ -48,7 +48,7 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&azimuth, "azimuth", 0, "rotate the entire light rig around the subject in `degrees`")
 	fs.Float64Var(&elevation, "elevation", 0, "offset light elevation angles in `degrees`")
 	fs.Float64Var(&intensity, "intensity", 1.0, "overall rig intensity `multiplier` (>= 0)")
-	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <dir>/<stem>-<style>.scene.yaml for assets, out/<stem>-<style>.scene.yaml for scenes; '-' writes YAML to stdout)")
+	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <dir>/<stem>-<style>.scene.yaml for assets, out/<stem>-<style>.scene.yaml for scenes; '-' writes YAML to stdout; may be the input scene, which is then rewritten)")
 	fs.BoolVar(&list, "list", false, "list available studio light-rig styles and exit")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -78,7 +78,7 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 
 		resolvedStyle, err := scenelighting.LookupLightingRigStyle(style)
 		if err != nil {
-			return clicore.Usagef("-%v", err)
+			return clicore.Usagef("-style: %v", err)
 		}
 
 		var keySet, fillSet, rimSet bool

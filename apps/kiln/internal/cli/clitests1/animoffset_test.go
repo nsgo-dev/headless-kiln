@@ -213,9 +213,9 @@ func TestAnimOffsetCLIUsageAndError(t *testing.T) {
 		t.Fatalf("expected ExitUsage for -count 0, got %d", code)
 	}
 
-	code, stdout, _ := clitest1.RunCapture(t, "animoffset", inPath, "-clip", "missing", "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("expected ExitFailed for missing clip, got %d", code)
+	code, stdout, _ := clitest1.RunCapture(t, "animoffset", inPath, "-clip", "missing", "-phase", "0.5", "-o", outPath, "-json")
+	if code != clicore.ExitUsage {
+		t.Fatalf("expected ExitUsage for missing clip, got %d", code)
 	}
 	var errResp struct {
 		OK    bool   `json:"ok"`

@@ -24,6 +24,7 @@ import (
 // fitCommand moves chosen numbers of a sculpt or CAD file, within bounds, until its silhouettes match reference images.
 var FitCommand = &Command{
 	Name:    "fit",
+	OutExts: []string{".sculpt.yaml", ".cad.yaml"},
 	Args:    "<file.sculpt.yaml | file.cad.yaml>",
 	Summary: "Fit chosen numbers of a sculpt or CAD file to the silhouettes of reference images by a deterministic bounded search, and write them back into a copy of the file",
 	Define:  defineFit,

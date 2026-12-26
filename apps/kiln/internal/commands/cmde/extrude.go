@@ -155,6 +155,10 @@ func defineExtrude(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			})
 		}
 
+		if err := clikit.OnlyWith(fs, false, "-image", "style", "alpha-cutoff", "pixel-size", "size", "pivot", "tolerance"); err != nil {
+			return err
+		}
+
 		opts := authorglb.Extrude2DOptions{
 			Preset:       preset,
 			Points:       points,

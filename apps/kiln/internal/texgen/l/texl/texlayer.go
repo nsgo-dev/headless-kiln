@@ -51,8 +51,7 @@ func texlayerDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		doc := texlayerResult{Result: clikit.Result{Version: clikit.JSONVersion, Command: "texlayer"}}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.Result)
+			return a.Fail(asJSON, &doc, &doc.Result, err)
 		}
 		specPath := args[0]
 		data, err := os.ReadFile(specPath)

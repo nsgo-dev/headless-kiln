@@ -34,6 +34,7 @@ import (
 
 var FurCommand = &clikit.Command{
 	Name:    "fur",
+	OutExts: []string{".glb", ".scene.yaml"},
 	Args:    "<model.glb|scene.yaml>",
 	Summary: "Groom game fur over a model or scene object: shell layers with alpha-tested strand masks as a .glb, or an NSGo Game strand fur object with the shells as its distant LOD",
 	Define:  furDefine,

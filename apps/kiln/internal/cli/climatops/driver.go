@@ -54,7 +54,7 @@ func driverDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&side, "store-json", "", "also write the stored drivers to this JSON sidecar `file` (implies -store)")
 	fs.StringVar(&rbf, "rbf", "", "YAML or JSON `file` of RBF pose drivers, evaluated before the drivers each frame: {rbf: [{name, sources: [joint], distance: quaternion|swing|twist, twistAxis: auto|x|y|z, radius (degrees, 0 is the mean pose distance), normalize, regularization, outputs: [<node>/<channel>], poses: [{name, clip, time, rotations: {joint: [x, y, z] degrees}, quaternions: {joint: [x, y, z, w]}, values: [one per output]}]}]}; -store stores them in the first source's extras.kiln_rbf")
 	fs.StringVar(&rbfOut, "rbf-json", "", "write the RBF drivers' solver data (poses, Gaussian kernel coefficients and Unreal Pose Driver settings) to this JSON `file`")
-	fs.StringVar(&ue, "unreal", "", "write an Unreal Editor Python `file` that makes a PoseAsset of each RBF driver's poses clip, which this also adds to the output")
+	fs.StringVar(&ue, "unreal", "", "write an Unreal Editor Python .py `file` that makes a PoseAsset of each RBF driver's poses clip, which this also adds to the output")
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -122,16 +122,14 @@ func driverDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			stored, err := animconstraints.ReadRBF(glb)
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if len(stored) == 0 {
 				return clicore.Usagef("-rbf-json and -unreal need -rbf or RBF drivers stored in %s", in)
 			}
 			storedDrivers, err := animrootmotion.ReadDrivers(glb)
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			opts.RBF, opts.Drivers = stored, storedDrivers
 		}
@@ -155,8 +153,7 @@ func driverDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 		}
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.DriverReport = &rep
 		if !asJSON {

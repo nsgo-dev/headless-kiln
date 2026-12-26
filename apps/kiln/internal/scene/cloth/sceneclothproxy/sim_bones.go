@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -203,7 +202,7 @@ func sampleSimBonesClip(b *scenemodel.Built, clipName string, fps, frames int, o
 	}
 	model, anim, name, err := findVATClip(b, clipName)
 	if err != nil {
-		return nil, errors.New("simbones: " + strings.TrimPrefix(err.Error(), "vat bake: "))
+		return nil, clipError("simbones: ", err)
 	}
 	s := &simBonesSamples{clip: name, duration: vatClipDuration(anim), events: scenefbx.ModelClipEvents(anim.Extras)}
 	s.times = vatSampleTimes(s.duration, fps, frames)

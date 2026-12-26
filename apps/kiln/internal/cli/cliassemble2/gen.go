@@ -15,11 +15,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/gen"
 )
 
 var GenCommand = &Command{
 	Name:    "gen",
+	OutExts: []string{".png", ".glb", ""},
 	Args:    "image <prompt...|file.character.yaml> | turnaround <file.character.yaml|prompt...> | model <front.png|views dir> | keys set|list|remove|base <provider> [url]",
 	Summary: "Generate concept images and character turnarounds with an OpenAI-compatible images API and 3D models with Tencent Hunyuan 3D, cached so a rerun never pays twice, each file with a provenance sidecar",
 	Define:  defineGen,
@@ -134,8 +136,7 @@ func (a *App) genFail(doc *clicore.GenResult, err error, asJSON bool) error {
 		p := nk.Provider
 		doc.NeedsKey = &clicore.GenNeedsKey{Provider: p.Name, Env: p.KeyEnv, KeyPage: p.KeyPage, Command: p.SetupCommand()}
 	}
-	doc.Error = err.Error()
-	return a.Finish(asJSON, doc, &doc.JSONResult)
+	return a.Fail(asJSON, doc, &doc.JSONResult, err)
 }
 
 func (a *App) genImage(ctx context.Context, args []string, o *clicore.GenOpts) error {
@@ -212,6 +213,9 @@ func (a *App) genTurnaround(ctx context.Context, args []string, o *clicore.GenOp
 			name = clicore.SlugName(c.Name)
 		}
 		dir = filepath.Join("out", name+"-views")
+	}
+	if err := clikit.CheckFolderFlag("o", dir); err != nil {
+		return err
 	}
 	r, _ := a.GenRunner(o, gen.OpenAI)
 	if o.DryRun {

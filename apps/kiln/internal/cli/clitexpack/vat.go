@@ -165,6 +165,10 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 
 		inPath := args[0]
 		sc, ds, stem, err := clibakemaps.LoadBakeInput(inPath)
+		if err == nil && clicore.IsMeshModel(inPath) {
+			// A model that cannot be loaded leaves an empty scene.
+			err = diag.Failed(nil, ds)
+		}
 		if err != nil {
 			if asJSON && len(ds) > 0 {
 				_ = clicore.WriteJSON(a.Stdout, clicore.JSONResult{Version: clicore.JsonVersion, Command: "vat", OK: false, Error: err.Error(), Diagnostics: ds})
@@ -190,11 +194,8 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			MergedMesh: nsgo,
 		})
 		if err != nil {
-			if asJSON {
-				_ = clicore.WriteJSON(a.Stdout, clicore.JSONResult{Version: clicore.JsonVersion, Command: "vat", OK: false, Error: err.Error(), Diagnostics: ds})
-				return clicore.ErrReported
-			}
-			return err
+			doc := clicore.JSONResult{Version: clicore.JsonVersion, Command: "vat", Diagnostics: ds}
+			return a.Fail(asJSON, &doc, &doc, err)
 		}
 
 		if outDir == "" {

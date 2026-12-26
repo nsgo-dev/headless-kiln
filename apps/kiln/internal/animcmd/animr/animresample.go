@@ -64,8 +64,7 @@ func arsmDefineCommand(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animresample"},
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.Result)
+			return a.Fail(asJSON, &doc, &doc.Result, err)
 		}
 
 		rep, err := animrootmotion.ResampleAnimFPSGLB(src, out, animrootmotion.AnimResampleFPSOptions{

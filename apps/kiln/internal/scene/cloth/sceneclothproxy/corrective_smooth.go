@@ -774,7 +774,7 @@ func (s *csSetup) Finish() CorrectiveSmoothReport {
 func correctiveFindClip(b *scenemodel.Built, name string) (*scenemodel.Model, *gltf.Animation, string, error) {
 	m, a, found, err := findVATClip(b, name)
 	if err != nil {
-		return nil, nil, "", errors.New(strings.TrimPrefix(err.Error(), "vat bake: "))
+		return nil, nil, "", clipError("", err)
 	}
 	return m, a, found, nil
 }

@@ -122,8 +122,7 @@ func RunExport(a *cliassemble2.App, o Options) error {
 	}
 	res, err := bedrock.Export(model, bedrock.Options{Identifier: id, CubeSize: o.CubeSize, PolyMesh: o.PolyMesh, BoxUV: o.BoxUV, Pack: sceneexportbedrock.Pack})
 	if err != nil {
-		doc.Error = err.Error()
-		return a.Finish(o.AsJSON, &doc, &doc.JSONResult)
+		return a.Fail(o.AsJSON, &doc, &doc.JSONResult, err)
 	}
 	dir := filepath.Dir(o.Out)
 	if err := os.MkdirAll(dir, 0o755); err != nil {

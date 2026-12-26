@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
@@ -329,7 +330,7 @@ func ApplySpeedCurve(doc *gltf.Document, o SpeedCurveOptions) (scenecore4.GLBNod
 	}
 	ai := animcore.FindClipIndex(doc, o.Clip)
 	if ai < 0 {
-		return none, rep, fmt.Errorf("clip speedcurve: the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
+		return none, rep, diag.Usagef("clip speedcurve: the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
 	}
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {

@@ -147,7 +147,7 @@ func TestLineupReportAndUsage(t *testing.T) {
 		{[]string{"-height-px", "4", hero, twin}, "-height-px must lie"},
 		{[]string{"-min-contrast", "2", hero, twin}, "-min-contrast needs -backdrop"},
 		{[]string{"-backdrop", "nope.txt", hero, twin}, "-backdrop"},
-		{[]string{"-o", "x.jpg", hero, twin}, "-o must end in .png"},
+		{[]string{"-o", "x.jpg", hero, twin}, "must end with .png"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append([]string{"lineup"}, tc.args...)...)
 		if code != clicore.ExitUsage || !strings.Contains(stderr, tc.want) {

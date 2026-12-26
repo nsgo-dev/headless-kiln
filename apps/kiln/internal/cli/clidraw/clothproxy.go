@@ -188,28 +188,23 @@ func defineClothProxy(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		}
 		cp, err := sceneclothproxy.AddClothProxy(model.Built, spec)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.ClothProxy = cp
 		data, _, err := sceneexportglb.ExportGLB(model.Built, anims)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if err := mediaexr.WriteFile(out, data); err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.File, doc.Bytes = out, len(data)
 		buf, err := json.MarshalIndent(clothProxySidecarFor(filepath.Base(out), cp, spec), "", "  ")
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if err := mediaexr.WriteFile(binding, append(buf, '\n')); err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.Binding = binding
 		if !asJSON {

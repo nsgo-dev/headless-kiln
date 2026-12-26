@@ -104,8 +104,7 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			Target:     target,
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		writeBoneMap := func(slots map[string]string) error {
 			if boneMap == "" {

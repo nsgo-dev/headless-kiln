@@ -173,8 +173,7 @@ func splineikDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			Fit: fit, Even: even, YScale: yScale, XZScale: xzScale, UseCurveRadius: useRadius, Influence: inf,
 		})
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.SplineIKReport = &rep
 		if !asJSON {

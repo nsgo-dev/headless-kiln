@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
@@ -200,7 +201,7 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scenecore4.GLBNode
 	}
 	ai := animcore.FindClipIndex(doc, o.Clip)
 	if ai < 0 {
-		return none, rep, fmt.Errorf("clip events: the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
+		return none, rep, diag.Usagef("clip events: the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
 	}
 	player, err := anim3d.NewPlayer(doc)
 	if err == nil {
@@ -538,7 +539,7 @@ func BlendClips2D(doc *gltf.Document, o Blend2DOptions) (scenecore4.GLBNodeAnima
 
 		ai := animcore.FindClipIndex(doc, in.Clip)
 		if ai < 0 {
-			return none, rep, fmt.Errorf("clip blend2d: the model has no clip %q (it has %v)", in.Clip, animcore.AvailableClipNames(doc))
+			return none, rep, diag.Usagef("clip blend2d: the model has no clip %q (it has %v)", in.Clip, animcore.AvailableClipNames(doc))
 		}
 		indices[i] = ai
 

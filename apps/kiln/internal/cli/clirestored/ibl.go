@@ -151,11 +151,11 @@ func defineIBL(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if skyPreset != "" {
 			normPreset, err := renderpasses.ParseNishitaPreset(skyPreset)
 			if err != nil {
-				return clicore.Usagef("-%v", err)
+				return clicore.Usagef("-sky-preset: %v", err)
 			}
 			opts, err := renderpasses.NishitaPresetOptions(normPreset)
 			if err != nil {
-				return clicore.Usagef("-%v", err)
+				return clicore.Usagef("-sky-preset: %v", err)
 			}
 			skyRes, err := renderpasses.GenerateNishitaSky(opts, skySize.W, skySize.H)
 			if err != nil {

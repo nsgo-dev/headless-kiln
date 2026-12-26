@@ -81,15 +81,14 @@ func astgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if _, err := animslice.ParseAnimStaggerChannels(channels); err != nil {
-			return clikit.Usagef("%v", err)
+			return clikit.Usagef("-channels: %v", err)
 		}
 
 		doc := astgResult{
 			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animstagger"},
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.Result)
+			return a.Fail(asJSON, &doc, &doc.Result, err)
 		}
 
 		rep, err := animslice.StaggerAnimGLB(src, out, animslice.AnimStaggerOptions{

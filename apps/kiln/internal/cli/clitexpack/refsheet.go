@@ -26,6 +26,7 @@ import (
 // referenceCommand turns a concept image or turnaround sheet into reference masks and the *.reference.yaml that kiln compare and kiln fit read.
 var ReferenceCommand = &cliassemble2.Command{
 	Name:    "reference",
+	OutExts: []string{".reference.yaml"},
 	Args:    "<image.png | image.jpg | file.reference.yaml>",
 	Summary: "Turn a concept image or turnaround sheet into reference masks and a *.reference.yaml for compare and fit: key out the background, split the views, and scale them to a stated real height; or, with -perspective, solve a photo's camera from vanishing lines or point correspondences",
 	Define:  defineReference,

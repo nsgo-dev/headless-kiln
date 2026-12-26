@@ -86,8 +86,7 @@ func (f *traversalFlags) Run(a *App, fs *flag.FlagSet, op, in, out, mapFile stri
 	}
 	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: op, Input: in}
 	fail := func(err error) error {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	data, err := os.ReadFile(f.fromNavlink)
 	if err != nil {

@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshshrinkwrap"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexfoam"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -938,13 +939,13 @@ func dpntNewMeshBrush(b DynPaintBrush) (*dpntMeshBrush, error) {
 			}
 		}
 		if b.Clip == "" && len(names) > 1 {
-			return nil, fmt.Errorf("dynpaint: the brush has %d clips (%s); name the one that moves it with -clip", len(names), strings.Join(names, ", "))
+			return nil, diag.Usagef("dynpaint: the brush has %d clips (%s); name the one that moves it with -clip", len(names), strings.Join(names, ", "))
 		}
 		if b.Clip != "" && mb.anim == nil {
 			if len(names) == 0 {
-				return nil, fmt.Errorf("dynpaint: brush clip %q not found: the brush has no animations", b.Clip)
+				return nil, diag.Usagef("dynpaint: brush clip %q not found: the brush has no animations", b.Clip)
 			}
-			return nil, fmt.Errorf("dynpaint: brush clip %q not found (available: %s)", b.Clip, strings.Join(names, ", "))
+			return nil, diag.Usagef("dynpaint: brush clip %q not found (available: %s)", b.Clip, strings.Join(names, ", "))
 		}
 	}
 	if mb.anim != nil {

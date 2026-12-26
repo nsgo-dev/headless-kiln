@@ -104,7 +104,23 @@ func LoadBytes(path string, data []byte, o scenecore2.LoadOptions) (*Scene, []di
 	s := &Scene{Path: path, Dir: dir, Data: data, Assets: scenemodel.NewAssets(fsys), Fsys: fsys}
 	ds, err := s.load(o)
 	diag.Sort(ds)
+	if errors.Is(err, scenecore2.ErrNotBuilt) {
+		err = scenecore2.NotBuilt(ds)
+	}
 	return s, ds, err
+}
+
+// LoadWrappedModel loads the scene document yaml, which kiln wrote around the one model file at modelPath, as if it lay at wrapperPath. A model that cannot be loaded leaves such a scene built but empty, so an error among the diagnostics fails the load with scenecore2.NotBuilt; the diagnostics name the model, never the wrapper.
+func LoadWrappedModel(wrapperPath, modelPath string, yaml []byte, o scenecore2.LoadOptions) (*Scene, []diag.Diagnostic, error) {
+	sc, ds, err := LoadBytes(wrapperPath, yaml, o)
+	ds = scenecore4.WrappedModelDiagnostics(wrapperPath, modelPath, ds)
+	if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
+		return nil, ds, err
+	}
+	if err != nil || diag.HasErrors(ds) || sc == nil || sc.Built == nil {
+		return nil, ds, scenecore2.NotBuilt(ds)
+	}
+	return sc, ds, nil
 }
 
 func (s *Scene) load(o scenecore2.LoadOptions) ([]diag.Diagnostic, error) {

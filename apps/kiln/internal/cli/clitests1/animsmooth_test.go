@@ -117,8 +117,8 @@ func TestAnimSmoothCLIValidationErrors(t *testing.T) {
 
 	// Missing clip fails with ExitFailed and valid JSON envelope.
 	code, stdout, _ := clitest1.RunCapture(t, "animsmooth", inPath, "-clip", "missing", "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("missing clip exit=%d, want ExitFailed", code)
+	if code != clicore.ExitUsage {
+		t.Fatalf("missing clip exit=%d, want ExitUsage", code)
 	}
 	var errResp struct {
 		OK    bool   `json:"ok"`

@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
@@ -84,7 +85,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, E
 	}
 	ai := animcore.FindClipIndex(doc, o.Clip)
 	if ai < 0 {
-		return none, rep, fmt.Errorf("clip %s: the model has no clip %q (it has %v)", o.Op, o.Clip, animcore.AvailableClipNames(doc))
+		return none, rep, diag.Usagef("clip %s: the model has no clip %q (it has %v)", o.Op, o.Clip, animcore.AvailableClipNames(doc))
 	}
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {
@@ -566,7 +567,7 @@ func (p *RigPose) supportAnchor(m *anim3d.BoneMap, hips int, blend float64, outg
 func (p *RigPose) join(doc *gltf.Document, o EditOptions, src float64, first func(float64) []math3d.Transform, rep *EditReport) (func(float64) []math3d.Transform, float64, []scenecore2.GLBClipEvent, error) {
 	idx := animcore.FindClipIndex(doc, o.Next)
 	if idx < 0 || o.Next == "" {
-		return nil, 0, nil, fmt.Errorf("clip join: the model has no clip %q", o.Next)
+		return nil, 0, nil, diag.Usagef("clip join: the model has no clip %q", o.Next)
 	}
 	second, err := anim3d.NewPlayer(doc)
 	if err == nil {

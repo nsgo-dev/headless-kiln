@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -441,7 +442,7 @@ type perfGLBStats struct {
 
 func perfParseGLB(data []byte, assetLabel string) (*perfGLBStats, error) {
 	if len(data) < 20 || binary.LittleEndian.Uint32(data[0:4]) != perfGLBMagic {
-		return nil, errors.New("not a valid binary glTF (.glb) file")
+		return nil, diag.ErrNotGLB
 	}
 	jLen := int(binary.LittleEndian.Uint32(data[12:16]))
 	if binary.LittleEndian.Uint32(data[16:20]) != perfGLBChunkJSON || 20+jLen > len(data) {

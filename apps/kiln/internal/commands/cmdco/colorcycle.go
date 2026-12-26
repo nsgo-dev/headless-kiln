@@ -28,6 +28,7 @@ import (
 // ColorcycleCommand animates an indexed image by cycling palette ranges.
 var ColorcycleCommand = &clikit.Command{
 	Name:    "colorcycle",
+	OutExts: []string{".png", ".gif"},
 	Args:    "<image.png>",
 	Summary: "Animate pixel art by cycling ranges of its palette, as GrafX2, Aseprite and Mark Ferrari's water and fire do, into a sprite sheet with its atlas JSON or a GIF, and with -runtime into index and palette textures and WGSL and Godot shaders that cycle on the GPU",
 	Define:  colorcycleDefine,

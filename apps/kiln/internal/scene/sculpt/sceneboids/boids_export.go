@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -125,7 +126,7 @@ func ExportBoidsGLB(res *BoidResult, opts BoidExportOptions) ([]byte, BoidExport
 		}
 		channels = append(channels, agentChannels...)
 	} else if opts.AgentClip != "" {
-		return nil, rep, fmt.Errorf("scene: agent has no clip %q", opts.AgentClip)
+		return nil, rep, diag.Usagef("scene: agent has no clip %q", opts.AgentClip)
 	}
 	rep.Channels = len(channels)
 

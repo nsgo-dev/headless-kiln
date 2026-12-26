@@ -72,8 +72,7 @@ func defineViewmodel(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		}
 		doc := ViewmodelResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "viewmodel", Diagnostics: []diag.Diagnostic{}}}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		var in []byte
 		name := "viewmodel"

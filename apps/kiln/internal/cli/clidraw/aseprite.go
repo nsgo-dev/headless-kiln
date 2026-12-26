@@ -22,6 +22,7 @@ import (
 
 var AsepriteCommand = &cliassemble2.Command{
 	Name:    "aseprite",
+	OutExts: []string{".json", ".aseprite", ".ase"},
 	Args:    "import <file.aseprite> | export <atlas.json>",
 	Summary: "Pack an Aseprite file's frames, tags and slices into a sprite atlas, or write a sprite atlas back as an Aseprite file",
 	Define:  defineAseprite,

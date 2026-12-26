@@ -244,8 +244,8 @@ func TestAnimStaggerCLIShiftAndErrors(t *testing.T) {
 		"-json",
 		inPath,
 	}, nil, &stdout, &stderr)
-	if code != ExitFailed {
-		t.Fatalf("missing clip exit=%d, want %d", code, ExitFailed)
+	if code != ExitUsage {
+		t.Fatalf("missing clip exit=%d, want %d", code, ExitUsage)
 	}
 	var errDoc struct {
 		OK    bool   `json:"ok"`

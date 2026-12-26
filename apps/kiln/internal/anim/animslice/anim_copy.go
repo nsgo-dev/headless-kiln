@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -119,7 +120,7 @@ func CopyAnimGLB(inPath, outPath string, opts AnimCopyOptions) (AnimCopyReport, 
 
 	for _, pat := range excludePats { // a glob may match nothing, but a name or index of no clip is a mistake
 		if !acpyIsGlob(pat) && acpyFindClipIndex(doc, pat) < 0 {
-			return rep, fmt.Errorf("animcopy: -exclude clip %q not found (available: %v)", pat, acpyAvailableClipNames(doc))
+			return rep, diag.Usagef("animcopy: -exclude clip %q not found (available: %v)", pat, acpyAvailableClipNames(doc))
 		}
 	}
 
@@ -151,7 +152,7 @@ func CopyAnimGLB(inPath, outPath string, opts AnimCopyOptions) (AnimCopyReport, 
 			}
 			idx := acpyFindClipIndex(doc, spec.src)
 			if idx < 0 {
-				return rep, fmt.Errorf("animcopy: clip %q not found (available: %v)", spec.src, acpyAvailableClipNames(doc))
+				return rep, diag.Usagef("animcopy: clip %q not found (available: %v)", spec.src, acpyAvailableClipNames(doc))
 			}
 			srcName := acpyClipBaseName(doc.Animations[idx], idx)
 			if acpyMatchesAny(excludePats, -1, spec.src) || dropped(idx) {
@@ -187,7 +188,7 @@ func CopyAnimGLB(inPath, outPath string, opts AnimCopyOptions) (AnimCopyReport, 
 	for _, spec := range cloneSpecs {
 		idx := acpyFindClipIndex(doc, spec.src)
 		if idx < 0 {
-			return rep, fmt.Errorf("animcopy: clone source clip %q not found (available: %v)", spec.src, acpyAvailableClipNames(doc))
+			return rep, diag.Usagef("animcopy: clone source clip %q not found (available: %v)", spec.src, acpyAvailableClipNames(doc))
 		}
 		planned = append(planned, acpyPlannedClip{
 			srcIdx:     idx,

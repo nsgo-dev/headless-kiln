@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepreflight"
@@ -595,7 +596,7 @@ func glbbCheckLimits(rep GLBBudgetReport, limits GLBBudgetLimits) []GLBBudgetVio
 
 func glbbParseGLB(glb []byte) (glbbGLTFDoc, int64, int64, []byte, error) {
 	if len(glb) < 20 {
-		return glbbGLTFDoc{}, 0, 0, nil, errors.New("input is too short to be a valid GLB")
+		return glbbGLTFDoc{}, 0, 0, nil, diag.ErrNotGLB
 	}
 	magic := binary.LittleEndian.Uint32(glb[0:4])
 	version := binary.LittleEndian.Uint32(glb[4:8])

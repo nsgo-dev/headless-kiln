@@ -45,7 +45,7 @@ func tstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&opacity, "opacity", 1.0, "stamp `opacity` (0..1)")
 	fs.StringVar(&blendStr, "blend", string(mediatexthatch.TexStampBlendNormal), "blend `mode` (normal, multiply, screen, overlay or add)")
 	fs.BoolVar(&tile, "wrap", false, "wrap out-of-bounds stamp pixels toroidally across opposite texture edges")
-	fs.StringVar(&out, "o", "", "output image `file` (required; .png, .jpg or .jpeg)")
+	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

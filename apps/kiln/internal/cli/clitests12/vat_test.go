@@ -124,11 +124,11 @@ func TestVATCommandDelta8BitAndErrors(t *testing.T) {
 		t.Errorf("invalid bit-depth exit=%d, want %d", code, clicore.ExitUsage)
 	}
 
-	// Missing clip returns ExitFailed with JSON envelope when -json is set.
+	// Missing clip returns ExitUsage with JSON envelope when -json is set.
 	stdout.Reset()
 	stderr.Reset()
-	if code := cliassetgraph.Run([]string{"vat", rigPath, "-clip", "missing", "-json"}, nil, &stdout, &stderr); code != clicore.ExitFailed {
-		t.Errorf("missing clip exit=%d, want %d", code, clicore.ExitFailed)
+	if code := cliassetgraph.Run([]string{"vat", rigPath, "-clip", "missing", "-json"}, nil, &stdout, &stderr); code != clicore.ExitUsage {
+		t.Errorf("missing clip exit=%d, want %d", code, clicore.ExitUsage)
 	}
 	var failRes clicore.JSONResult
 	if err := json.Unmarshal(stdout.Bytes(), &failRes); err != nil {

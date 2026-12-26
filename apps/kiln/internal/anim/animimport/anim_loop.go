@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -142,7 +143,7 @@ func CloseAnimLoops(glb []byte, opts AnimLoopOptions) ([]byte, []AnimLoopReport,
 	} else if clipFilter := strings.TrimSpace(opts.Clip); clipFilter != "" {
 		targetIdx := animcore.FindClipIndex(doc, clipFilter)
 		if targetIdx < 0 {
-			return nil, rep, fmt.Errorf("animloop: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
+			return nil, rep, diag.Usagef("animloop: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 		targets[0] = targetIdx
 	}

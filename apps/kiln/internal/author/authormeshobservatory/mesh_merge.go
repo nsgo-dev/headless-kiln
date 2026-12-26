@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
@@ -226,19 +225,9 @@ func mmergeLoadGLB(path string) (*scenemodel.Built, error) {
 	dir := filepath.Dir(absPath)
 	base := filepath.Base(absPath)
 	wrapper := filepath.Join(dir, "_kiln_merge_wrapper.scene.yaml")
-	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML("asset", "asset", base), scenecore2.LoadOptions{FS: os.DirFS(dir)})
+	sc, _, err := sceneclothedit1.LoadWrappedModel(wrapper, path, scenecore8.WrapModelYAML("asset", "asset", base), scenecore2.LoadOptions{FS: os.DirFS(dir)})
 	if err != nil {
 		return nil, err
-	}
-	if diag.HasErrors(ds) {
-		for _, d := range ds {
-			if d.Severity == diag.Error {
-				return nil, errors.New(d.Message)
-			}
-		}
-	}
-	if sc == nil || sc.Built == nil {
-		return nil, errors.New("empty built scene")
 	}
 	return sc.Built, nil
 }

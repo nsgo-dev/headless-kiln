@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -208,7 +209,7 @@ func aqfxFindClipIndex(doc *gltf.Document, clip string) (int, error) {
 	if idx := animcore.FindClipIndex(doc, trimmed); idx >= 0 {
 		return idx, nil
 	}
-	return -1, fmt.Errorf("animquatfix: clip %q not found (available: %v, count: %d)", trimmed, animcore.AvailableClipNames(doc), len(doc.Animations))
+	return -1, diag.Usagef("animquatfix: clip %q not found (available: %v, count: %d)", trimmed, animcore.AvailableClipNames(doc), len(doc.Animations))
 }
 
 func aqfxInterpString(interp gltf.Interpolation) string {

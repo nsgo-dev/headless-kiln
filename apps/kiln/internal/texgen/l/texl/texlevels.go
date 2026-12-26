@@ -54,6 +54,9 @@ func tlvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texlevels needs -o <output-image>")
 		}
+		if err := clikit.NeedEdit(fs, "in-black", "in-white", "gamma", "out-black", "out-white", "auto"); err != nil {
+			return err
+		}
 		if err := tlvlCheckFlagRange("in-black", inBlack, 0.0, 1.0); err != nil {
 			return err
 		}

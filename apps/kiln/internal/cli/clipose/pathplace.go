@@ -78,7 +78,7 @@ func definePathPlace(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.Int64Var(&seed, "seed", scenespline.DefaultPathPlaceSeed, "deterministic PRNG `seed`")
 	fs.StringVar(&sceneIn, "scene-in", "", "existing `.scene.yaml` file to append placed instances into without losing existing objects")
 	fs.StringVar(&manifestOut, "manifest", "", "optional `.json` file to export engine-ready instance TRS list")
-	fs.StringVar(&out, "o", "", "output `.scene.yaml` file (required)")
+	fs.StringVar(&out, "o", "", "output `.scene.yaml` file, required; '-' writes YAML to stdout")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

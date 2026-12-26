@@ -106,8 +106,7 @@ func defineBuildMod(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 
 		doc := BuildModResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "buildmod"}, Input: inPath}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		sc, ds, err := climesh.LoadMeshInput(inPath)
 		doc.Diagnostics = append(doc.Diagnostics, ds...)

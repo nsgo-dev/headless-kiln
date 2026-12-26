@@ -105,8 +105,7 @@ func apropDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		doc := apropResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animpropagate"}}
 		rep, err := animclipedit.PropagatePoseGLB(src, out, opts)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		rep.Input = in
 		doc.AnimPropagateReport = &rep

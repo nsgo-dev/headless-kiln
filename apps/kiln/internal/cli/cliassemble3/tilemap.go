@@ -257,8 +257,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			Tileset:    tilesetPath, Gen: gen, Seed: seed, Layers: []tilemapLayerDoc{},
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		ts, err := tilemap.LoadTileset(tilesetPath)
 		if err != nil {

@@ -26,6 +26,7 @@ import (
 // BulletsCommand authors, previews and checks bullet-hell patterns in NSGo Game's pattern format.
 var BulletsCommand = &clikit.Command{
 	Name:    "bullets",
+	OutExts: []string{".yaml"},
 	Args:    "[patterns.yaml]",
 	Summary: "Author, preview and check bullet-hell patterns for shoot 'em ups and survivor-likes, as BulletML, the Danmakufu previewer and the BulletPro editor do: write ring, spiral, aimed, flower, wave and spray presets as NSGo Game pattern YAML, step them with NSGo Game's own bullet runtime, draw a time-lapse GIF with trails, a strip of fixed times, a clearance heatmap and glowing orb, needle and star bullet sprites, and report the bullets on screen against a budget, the largest gap the player's hitbox fits in and undodgeable windows, with JUnit or SARIF reports for CI",
 	Define:  bulletsDefine,

@@ -19,6 +19,7 @@ import (
 
 var MeshcacheCommand = &cliassemble2.Command{
 	Name:    "meshcache",
+	OutExts: []string{".glb", ".pc2", ".mdd"},
 	Args:    "apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>",
 	Summary: "Apply a PC2 or MDD vertex cache to a model as Blender's Mesh Cache modifier does, as morph targets and a weights clip or one evaluated frame, or export a model's animation to PC2 or MDD",
 	Define:  defineMeshCache,
@@ -142,8 +143,7 @@ func defineMeshCache(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 
 		doc := MeshcacheResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "meshcache"}, Op: op, Input: inPath}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		sc, ds, err := climesh.LoadMeshInput(inPath)
 		doc.Diagnostics = append(doc.Diagnostics, ds...)

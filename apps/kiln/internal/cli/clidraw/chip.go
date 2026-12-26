@@ -123,6 +123,15 @@ func defineChip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return err
 		}
 		doc.Report = rep
+		if rep.Chips == 0 {
+			d := diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeChipNone, Stage: diag.StageMesh, File: inPath, Message: "nothing was chipped, so the output is the input's shape", Fix: "give a smaller -size, a higher -amount or -protect none"}
+			if len(rep.Skipped) > 0 {
+				d.Object = rep.Skipped[0].Object
+				d.Message += fmt.Sprintf(": %s was skipped, %s", rep.Skipped[0].Object, rep.Skipped[0].Reason)
+				d.Fix = "make the part one closed mesh first, with kiln remesh or kiln meshclean"
+			}
+			doc.Diagnostics = append(doc.Diagnostics, d)
+		}
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile

@@ -110,7 +110,7 @@ func TestRagdollUsage(t *testing.T) {
 		{[]string{glb, "-impulse", "Head"}, "bone:x,y,z"},
 		{[]string{glb, "-impulse", "Head:1,2"}, "x,y,z"},
 		{[]string{glb, "-ground", "low"}, "-ground"},
-		{[]string{glb, "-o", "x.gltf"}, "-o must end in .glb"},
+		{[]string{glb, "-o", "x.gltf"}, "must end with .glb"},
 		{[]string{glb, "-clip-name", " "}, "-clip-name"},
 		{[]string{glb, "-rig", badRig}, "field extra not found"},
 	} {

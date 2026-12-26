@@ -119,10 +119,10 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			ConstantTol:       constantTol,
 		})
 		if err != nil {
-			doc.Error = err.Error()
 			if rep.Input == "" { // nothing could be read
-				return a.Finish(asJSON, &doc, &doc.Result)
+				return a.Fail(asJSON, &doc, &doc.Result, err)
 			}
+			doc.Error = err.Error()
 		}
 		rep.Input = in
 		doc.AnimStatReport = &rep

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -273,7 +274,7 @@ func ExtractPose(glb []byte, opts PoseExtractOptions) (*PoseAsset, error) {
 					have = append(have, a.Name)
 				}
 			}
-			return nil, fmt.Errorf("pose save: model has no clip %q (available: %v)", opts.Clip, have)
+			return nil, diag.Usagef("pose save: model has no clip %q (available: %v)", opts.Clip, have)
 		}
 		player, err := anim3d.NewPlayer(doc)
 		if err == nil {

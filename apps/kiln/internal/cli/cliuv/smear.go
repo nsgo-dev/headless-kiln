@@ -104,13 +104,11 @@ func defineSmear(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		rep, anims, err := smear.Apply(sc.Built, smear.Options{Clip: clip, FPS: fps, Threshold: threshold, Length: length, Style: st, Ghosts: ghosts, GhostOpacity: opac, Bones: clicore.SplitClipList(bones), MaxTargets: maxTargets})
 		doc.Report = rep
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		data, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err

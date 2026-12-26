@@ -1,7 +1,6 @@
 package climesh
 
 import (
-	"errors"
 	"fmt"
 	_ "golang.org/x/image/webp"
 	_ "image/gif"
@@ -168,17 +167,5 @@ func LoadAssetScene(src string) (*sceneclothedit1.Scene, []diag.Diagnostic, erro
 	if err != nil {
 		return nil, nil, err
 	}
-	sc, ds, err := sceneclothedit1.LoadBytes(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), scenecore8.WrapModelYAML("Probe", "asset", name), scenecore2.LoadOptions{FS: fsys})
-	if err != nil {
-		return nil, ds, err
-	}
-	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-		for _, d := range ds {
-			if d.Severity == diag.Error {
-				return nil, ds, errors.New(d.Message)
-			}
-		}
-		return nil, ds, fmt.Errorf("%s did not load", filepath.Base(src))
-	}
-	return sc, ds, nil
+	return sceneclothedit1.LoadWrappedModel(filepath.Join(dir, "_kiln_asset_probe.scene.yaml"), src, scenecore8.WrapModelYAML("Probe", "asset", name), scenecore2.LoadOptions{FS: fsys})
 }

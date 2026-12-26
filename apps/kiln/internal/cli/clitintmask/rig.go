@@ -457,8 +457,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if remapFile != "" {
 			var err error
 			if remapSpec, err = scenelod.ParseSkeletonRemapFile(remapFile); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 		}
 		hasWeightOp := transferWeights != "" || limitWeights > 0 || cleanWeights > 0 || normalizeWeights || smoothWeights > 0 || mirrorWeights != "" || levelsWeights != ""
@@ -684,16 +683,14 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			var err error
 			data, err = os.ReadFile(abs)
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 		} else {
-			doc.Diagnostics = append(doc.Diagnostics, scenesubway.SkinCheckDiagnostics(sc)...)
+			doc.Diagnostics = append(doc.Diagnostics, scenecore4.WrappedModelDiagnostics(wrapper, inPath, scenesubway.SkinCheckDiagnostics(sc))...)
 			var err error
 			data, err = sceneexportglb.EncodeGLBFull(sc.Built, nil)
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 		}
 		if len(doc.Chains) > 0 && remapFile == "" {
@@ -705,15 +702,13 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				}
 			}
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 		}
 		if remapFile != "" {
 			remapped, rrep, err := scenelod.RemapSkeletonGLB(data, remapSpec)
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			data = remapped
 			doc.Remap = &rrep
@@ -730,8 +725,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 		}
 		if err := mediaexr.WriteFile(out, data); err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.Output = out
 		if mapOut != "" {
@@ -744,8 +738,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 				err = mediaexr.WriteFile(mapOut, data)
 			}
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.BoneMap = mapOut
 		}

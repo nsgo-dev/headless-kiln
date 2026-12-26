@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -137,10 +138,10 @@ func PropagatePoseGLB(inPath, outPath string, opts AnimPropagateOptions) (AnimPr
 	clipIdx := 0
 	if name := strings.TrimSpace(opts.Clip); name != "" {
 		if clipIdx = animcore.FindClipIndex(doc, name); clipIdx < 0 {
-			return rep, fmt.Errorf("animpropagate: clip %q not found (available: %v)", name, animcore.AvailableClipNames(doc))
+			return rep, diag.Usagef("animpropagate: clip %q not found (available: %v)", name, animcore.AvailableClipNames(doc))
 		}
 	} else if len(doc.Animations) > 1 {
-		return rep, fmt.Errorf("animpropagate: the GLB has %d clips, so name one with -clip (available: %v)", len(doc.Animations), animcore.AvailableClipNames(doc))
+		return rep, diag.Usagef("animpropagate: the GLB has %d clips, so name one with -clip (available: %v)", len(doc.Animations), animcore.AvailableClipNames(doc))
 	}
 
 	var nodeSet map[int]bool

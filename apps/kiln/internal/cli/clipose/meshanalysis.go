@@ -54,7 +54,7 @@ func manDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.Float64Var(&opts.SharpMin, "sharp-min", opts.SharpMin, "flag edges whose faces meet at least this many `degrees` apart")
 	fs.Float64Var(&opts.SharpMax, "sharp-max", opts.SharpMax, "and at most this many `degrees`")
 	fs.StringVar(&failOn, "fail-on", "", "comma-separated `list` of analyses that fail the command when they flag anything")
-	fs.StringVar(&out, "o", "", "write a heatmap preview `png` of one analysis, flagged faces blue (mild) to red (worst), the rest grey")
+	fs.StringVar(&out, "o", "", "write a heatmap preview PNG `file` of one analysis, flagged faces blue (mild) to red (worst), the rest grey")
 	fs.StringVar(&show, "show", "", "`analysis` the preview colours (default the first one run; needs -o)")
 	fs.Var(&sz, "size", "preview size `N|WxH` (needs -o)")
 	fs.Float64Var(&az, "az", 35, "preview camera azimuth in `degrees` (needs -o)")

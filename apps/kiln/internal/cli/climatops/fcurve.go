@@ -10,10 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var FcurveCommand = &cliassemble2.Command{
 	Name:    "fcurve",
+	OutExts: []string{".glb", ""},
 	Args:    "<input.glb> | -engine nsgo -key <curve>...",
 	Summary: "Stack Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator) on glTF animation channels and bake them, or write keyed curves as NSGo Game curve resources",
 	Define:  fcurveDefine,
@@ -110,8 +112,7 @@ func fcurveDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			Modifiers: parsed,
 		})
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.FCurveStackReport = &rep
 		if !asJSON {
@@ -147,6 +148,9 @@ func fcurveExport(a *cliassemble2.App, fs *flag.FlagSet, args []string, export s
 	if strings.TrimSpace(out) == "" {
 		return clicore.Usagef("fcurve -engine needs -o <directory>")
 	}
+	if err := clikit.CheckFolderFlag("o", out); err != nil {
+		return err
+	}
 	if fps != 0 && (math.IsNaN(fps) || fps < 1 || fps > 240) {
 		return clicore.Usagef("-fps must be 0 or between 1 and 240, got %v", fps)
 	}
@@ -173,8 +177,7 @@ func fcurveExport(a *cliassemble2.App, fs *flag.FlagSet, args []string, export s
 	reps, err := animrootmotion.WriteNSGoCurves(out, curves, opts)
 	doc.Curves = reps
 	if err != nil {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	if !asJSON {
 		for _, r := range reps {

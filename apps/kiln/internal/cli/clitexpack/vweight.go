@@ -168,8 +168,7 @@ func defineVWeight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		rep, err := sceneclothproxy.ApplyVertexWeights(inScene.Built, spec, groups)
 		doc.VWeightReport = rep
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
 		var anims []scenemodel.GLBAnimation
@@ -179,12 +178,10 @@ func defineVWeight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		data, _, err := sceneexportglb.ExportGLB(inScene.Built, anims)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if err := mediaexr.WriteFile(out, data); err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.File = out
 		doc.Bytes = len(data)

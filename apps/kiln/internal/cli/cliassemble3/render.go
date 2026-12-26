@@ -8,11 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
@@ -27,6 +30,7 @@ import (
 // renderCommand renders one still of a scene, optionally posed by a timeline cutscene.
 var RenderCommand = &cliassemble2.Command{
 	Name:    "render",
+	OutExts: []string{".png", ".hdr", ".exr", ""},
 	Args:    "<scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | model" + clicore.ModelArgExts + ">",
 	Summary: "Render the scene, posed at -t or -frame when -anim is given, or a model file under studio lights, to one PNG",
 	Define:  defineRender,
@@ -63,11 +67,14 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if len(args) != 1 {
 			return clicore.Usagef("render takes one scene file, got %d arguments", len(args))
 		}
+		if err := checkRenderOut(out, o.Format, allCameras); err != nil {
+			return err
+		}
 		if scenefbx.IsScene2DFile(args[0]) {
 			return render2D(a, fs, c, o, out, args[0])
 		}
 		if c.TSet && c.Anim == "" {
-			return clicore.Usagef("-t needs -anim: without an animation nothing moves")
+			return cliassemble2.NoAnimError(args[0])
 		}
 		scenePath := args[0]
 		if o.SeedModel {
@@ -558,4 +565,22 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		return a.Finish(c.Json, &doc, &doc.JSONResult)
 	}
+}
+
+// checkRenderOut is a usage error when out is not named after what render writes there: a folder with -all-cameras, and otherwise an image of -format.
+func checkRenderOut(out, format string, allCameras bool) error {
+	if out == "" {
+		return nil
+	}
+	if allCameras {
+		return clikit.CheckFolderFlag("o", out)
+	}
+	want, got := renderpasses.FormatExt(format), strings.ToLower(filepath.Ext(out))
+	switch {
+	case got == want:
+		return nil
+	case slices.Contains([]string{".png", ".hdr", ".exr"}, got):
+		return clicore.Usagef("-o %q must end with %s, as -format %s writes; pass -format %s for a %s", out, want, format, got[1:], got)
+	}
+	return clicore.Usagef("-o %q must end with %s", out, want)
 }

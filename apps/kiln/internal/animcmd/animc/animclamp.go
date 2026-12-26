@@ -179,8 +179,7 @@ func aclpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Result: clikit.Result{Version: clikit.JSONVersion, Command: "animclamp"},
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.Result)
+			return a.Fail(asJSON, &doc, &doc.Result, err)
 		}
 
 		rep, err := animslice.ClampAnimGLB(src, out, opts)
