@@ -3,7 +3,6 @@ package cliuv
 import (
 	"flag"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,14 +20,13 @@ import (
 
 var PartsCommand = &cliassemble2.Command{
 	Name:    "parts",
-	Args:    "list <model.glb> | split <model.glb> | merge <a.glb> <b.glb> [...] | filter <model.glb>",
-	Summary: "List, split by part/material/island, merge and filter GLB model parts",
+	Args:    "list <model.glb> | merge <a.glb> <b.glb> [...] | filter <model.glb>",
+	Summary: "List, merge and filter GLB model parts; kiln split separates a model into its parts",
 	Define:  defineParts,
 }
 
 var partsFlags = map[string][]string{
 	"list":   {},
-	"split":  {"by", "out-dir", "center-pivot"},
 	"merge":  {"o", "join-same-material"},
 	"filter": {"o", "keep", "drop"},
 }
@@ -38,14 +36,6 @@ type PartsListResult struct {
 	Operation string `json:"operation"`
 	Model     string `json:"model"`
 	scenescatter.PartsListReport
-}
-
-type PartsSplitResult struct {
-	clicore.JSONResult
-	Operation string `json:"operation"`
-	Model     string `json:"model"`
-	OutDir    string `json:"outDir,omitempty"`
-	scenescatter.PartsSplitReport
 }
 
 type PartsMergeResult struct {
@@ -68,18 +58,12 @@ type PartsFilterResult struct {
 
 func defineParts(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
-		byStr            string
-		outDir           string
-		centerPivotStr   string
 		out              string
 		joinSameMaterial bool
 		keepStr          string
 		dropStr          string
 		asJSON           bool
 	)
-	fs.StringVar(&byStr, "by", "part", "split: separation `mode`: part, material or island")
-	fs.StringVar(&outDir, "out-dir", "", "split: output `directory` for separated .glb files (default out/<name>-parts)")
-	fs.StringVar(&centerPivotStr, "center-pivot", "none", "split: recenter each split piece's origin (`mode`: none, bottom or center)")
 	fs.StringVar(&out, "o", "", "merge, filter: output GLB `file`")
 	fs.BoolVar(&joinSameMaterial, "join-same-material", false, "merge: deduplicate identical materials and join compatible rigid parts sharing a material")
 	fs.StringVar(&keepStr, "keep", "", "filter: comma-separated part name `globs` to keep (such as \"Head*,Torso*\")")
@@ -88,12 +72,15 @@ func defineParts(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 	return func(args []string) error {
 		if len(args) < 1 {
-			return clicore.Usagef("parts requires a subcommand: list, split, merge or filter")
+			return clicore.Usagef("parts requires a subcommand: list, merge or filter")
 		}
 		op := strings.ToLower(strings.TrimSpace(args[0]))
+		if op == "split" {
+			return clicore.Usagef("parts split is now kiln split: -by part, no longer the default, and material keep their names, -by island is -by loose, which joins shells that touch across parts, -out-dir keeps its name with the default out/<name>-split instead of out/<name>-parts, and -center-pivot is -recenter")
+		}
 		allowed, ok := partsFlags[op]
 		if !ok {
-			return clicore.Usagef("unknown parts subcommand %q (want list, split, merge or filter)", args[0])
+			return clicore.Usagef("unknown parts subcommand %q (want list, merge or filter)", args[0])
 		}
 
 		set := map[string]bool{}
@@ -128,67 +115,6 @@ func defineParts(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			doc.PartsListReport = scenescatter.ListParts(sc.Built)
 			if !asJSON {
 				printPartsList(a, doc.PartsListReport)
-			}
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
-
-		case "split":
-			if len(args) != 2 {
-				return clicore.Usagef("parts split takes one model file, got %d arguments", len(args)-1)
-			}
-			modelPath := args[1]
-			mode, err := scenescatter.ParsePartsSplitMode(byStr)
-			if err != nil {
-				return clicore.Usagef("-by: %v", err)
-			}
-			pivotMode, err := scenescatter.ParsePartsSplitPivot(centerPivotStr)
-			if err != nil {
-				return clicore.Usagef("-center-pivot: %v", err)
-			}
-			if strings.TrimSpace(outDir) == "" {
-				outDir = filepath.Join("out", clicore.SceneBase(modelPath)+"-parts")
-			}
-
-			sc, ds, err := climesh.LoadMeshInput(modelPath)
-			if err != nil && sc == nil {
-				return err
-			}
-			doc := PartsSplitResult{
-				JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "parts", Diagnostics: ds},
-				Operation:  op,
-				Model:      modelPath,
-				OutDir:     outDir,
-			}
-			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
-			}
-
-			pieces, rep, err := scenemesh.SplitParts(sc.Built, scenescatter.PartsSplitOptions{
-				By:          mode,
-				CenterPivot: pivotMode,
-			})
-			if err != nil {
-				return err
-			}
-
-			if err := os.MkdirAll(outDir, 0o755); err != nil {
-				return err
-			}
-			for i, piece := range pieces {
-				dest := filepath.Join(outDir, piece.Info.File)
-				n, err := exportPartsGLB(piece.Built, dest)
-				if err != nil {
-					return err
-				}
-				rep.Pieces[i].File = dest
-				rep.Pieces[i].Bytes = n
-			}
-			doc.PartsSplitReport = rep
-			if !asJSON {
-				for _, p := range rep.Pieces {
-					fmt.Fprintf(a.Stdout, "%s (%s: %d verts, %d tris, %d bytes)\n",
-						p.File, p.Name, p.Vertices, p.Triangles, p.Bytes)
-				}
-				fmt.Fprintf(a.Stdout, "split %d piece(s) by %s into %s\n", rep.PieceCount, rep.By, outDir)
 			}
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 

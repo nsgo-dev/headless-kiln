@@ -8,13 +8,16 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -31,7 +34,9 @@ const (
 	MeshSplitLoose MeshSplitMode = "loose"
 	// MeshSplitMaterial groups primitives by material slot name/index (Blender Separate by Material).
 	MeshSplitMaterial MeshSplitMode = "material"
-	// MeshSplitPrimitive emits one GLB per mesh primitive in the input.
+	// MeshSplitPart emits one GLB per part kiln parts list shows, a primitive of a node's mesh, named after the node.
+	MeshSplitPart MeshSplitMode = "part"
+	// MeshSplitPrimitive emits the same GLBs as MeshSplitPart, numbered instead of named.
 	MeshSplitPrimitive MeshSplitMode = "primitive"
 	// MeshSplitNormals separates face sets grown across edges whose dihedral angle is at most AngleDeg (Blender Face Sets from Normals, then Face Set Extract), so a hard-surface model falls apart into its panels.
 	MeshSplitNormals MeshSplitMode = "normals"
@@ -41,14 +46,41 @@ const (
 	// DefaultMeshSplitAngleDeg is the default face-set angle of MeshSplitNormals.
 	DefaultMeshSplitAngleDeg = 30.0
 
-	msplitPosEps = 1e-5
+	// DefaultMeshSplitWeldTol is the default distance in metres within which vertices count as one when MeshSplitLoose and MeshSplitNormals look for connected faces.
+	DefaultMeshSplitWeldTol = 1e-5
 )
 
-// ParseMeshSplitMode parses a separation mode string ("loose", "material", "primitive", or "normals").
+// MeshSplitRecenter selects the point of its bounds each part's origin moves to.
+type MeshSplitRecenter string
+
+const (
+	// MeshSplitRecenterNone leaves every part where it is in the model.
+	MeshSplitRecenterNone MeshSplitRecenter = "none"
+	// MeshSplitRecenterBottom puts the bottom centre of each part's bounds at the origin.
+	MeshSplitRecenterBottom MeshSplitRecenter = "bottom"
+	// MeshSplitRecenterCenter puts the centre of each part's bounds at the origin.
+	MeshSplitRecenterCenter MeshSplitRecenter = "center"
+)
+
+// ParseMeshSplitRecenter parses a recentring mode; empty is none.
+func ParseMeshSplitRecenter(s string) (MeshSplitRecenter, error) {
+	switch m := MeshSplitRecenter(strings.ToLower(strings.TrimSpace(s))); m {
+	case "":
+		return MeshSplitRecenterNone, nil
+	case MeshSplitRecenterNone, MeshSplitRecenterBottom, MeshSplitRecenterCenter:
+		return m, nil
+	default:
+		return "", fmt.Errorf("unknown recentring %q (want none, bottom or center)", s)
+	}
+}
+
+// ParseMeshSplitMode parses a separation mode string ("loose", "part", "material", "primitive", or "normals").
 func ParseMeshSplitMode(s string) (MeshSplitMode, error) {
 	switch MeshSplitMode(strings.ToLower(strings.TrimSpace(s))) {
 	case "", MeshSplitLoose:
 		return MeshSplitLoose, nil
+	case MeshSplitPart:
+		return MeshSplitPart, nil
 	case MeshSplitMaterial:
 		return MeshSplitMaterial, nil
 	case MeshSplitPrimitive:
@@ -56,32 +88,41 @@ func ParseMeshSplitMode(s string) (MeshSplitMode, error) {
 	case MeshSplitNormals:
 		return MeshSplitNormals, nil
 	default:
-		return "", fmt.Errorf("unknown split mode %q (want loose, material, primitive, or normals)", s)
+		return "", fmt.Errorf("unknown split mode %q (want loose, part, material, primitive, or normals)", s)
 	}
 }
 
-// MeshSplitOptions configures SplitBuiltMesh and SplitBuiltMeshToDir.
+// MeshSplitOptions configures SplitBuiltMesh and SplitBuiltMeshFiles.
 type MeshSplitOptions struct {
 	// Mode selects the separation strategy (default MeshSplitLoose).
 	Mode MeshSplitMode
-	// Recenter shifts each extracted part's pivot to its bottom-center (X/Z=0, minY=0) and records its original world offset.
-	Recenter bool
+	// Recenter moves each part written to its own file to the origin and records its original world offset (default MeshSplitRecenterNone).
+	Recenter MeshSplitRecenter
 	// MinTris drops parts with fewer than MinTris triangles (default DefaultMeshSplitMinTris).
 	MinTris int
+	// MinSize drops parts whose bounding-box diagonal is less than MinSize metres.
+	MinSize float64
+	// LargestOnly keeps only the part with the most triangles among those that pass MinTris and MinSize.
+	LargestOnly bool
+	// WeldTol is the distance in metres within which vertices count as one for MeshSplitLoose and MeshSplitNormals (default DefaultMeshSplitWeldTol).
+	WeldTol float64
 	// AngleDeg is the largest dihedral angle in degrees between two faces of one face set for MeshSplitNormals; 0 keeps only coplanar faces together.
 	AngleDeg float64
 	// Prefix is the filename prefix for emitted GLB parts (default "part" or input basename).
 	Prefix string
 	// Input is the input path recorded in manifest.json.
 	Input string
+	// Clips are the model's animations; a part keeps those that move it.
+	Clips []scenemodel.GLBAnimation
 }
 
 // DefaultMeshSplitOptions returns the default Blender-style mesh separation settings.
 func DefaultMeshSplitOptions() MeshSplitOptions {
 	return MeshSplitOptions{
 		Mode:     MeshSplitLoose,
-		Recenter: false,
+		Recenter: MeshSplitRecenterNone,
 		MinTris:  DefaultMeshSplitMinTris,
+		WeldTol:  DefaultMeshSplitWeldTol,
 		AngleDeg: DefaultMeshSplitAngleDeg,
 	}
 }
@@ -95,29 +136,57 @@ type MeshSplitBounds struct {
 // MeshSplitPartInfo describes one emitted GLB part in manifest.json.
 type MeshSplitPartInfo struct {
 	Index          int             `json:"index"`
-	Name           string          `json:"name"`
-	File           string          `json:"file"`
+	Name           string          `json:"name,omitempty"`
+	File           string          `json:"file,omitempty"`
 	Material       string          `json:"material,omitempty"`
 	Vertices       int             `json:"vertices"`
 	Triangles      int             `json:"triangles"`
 	OriginalOffset [3]float64      `json:"originalOffset"`
 	Bounds         MeshSplitBounds `json:"bounds"`
+	// Diagonal is the length of the bounds' diagonal in metres, what MinSize compares.
+	Diagonal float64 `json:"diagonal"`
+	// Skins and Clips count what the part keeps of the model's skeletons and animations.
+	Skins int `json:"skins,omitempty"`
+	Clips int `json:"clips,omitempty"`
 }
 
-// MeshSplitPart pairs an emitted part's manifest metadata with its self-contained Built scene.
-type MeshSplitPart struct {
-	Info  MeshSplitPartInfo
+// MeshSplitPiece pairs an emitted part's manifest metadata with its self-contained scene.
+type MeshSplitPiece struct {
+	Info MeshSplitPartInfo
+	// Built is the part alone. A skinned, morphed or animated part keeps the model's nodes and stays where it is in the model until GLB moves it by -Info.OriginalOffset; any other has its world transform and the offset baked into the vertices.
 	Built *scenemodel.Built
+	// Clips are the model's animations that move the part.
+	Clips []scenemodel.GLBAnimation
+	// live says the part keeps the model's nodes.
+	live bool
 }
 
-// MeshSplitReport is written to <out-dir>/manifest.json and returned by SplitBuiltMesh / SplitBuiltMeshToDir.
+// GLB encodes the part.
+func (p *MeshSplitPiece) GLB() ([]byte, error) {
+	data, _, err := sceneexportglb.ExportGLB(p.Built, p.Clips)
+	if err != nil || !p.live || p.Info.OriginalOffset == ([3]float64{}) {
+		return data, err
+	}
+	// A rig's bones and bind matrices have to move with its vertices.
+	o := p.Info.OriginalOffset
+	data, _, err = scenecore8.TransformRig(data, scenecore3.RigTransform{Scale: 1, Rotation: [4]float64{0, 0, 0, 1}, Shift: [3]float64{-o[0], -o[1], -o[2]}})
+	return data, err
+}
+
+// MeshSplitReport is written to <out-dir>/manifest.json and returned by SplitBuiltMesh and SplitBuiltMeshFiles.
 type MeshSplitReport struct {
-	Mode         MeshSplitMode       `json:"mode"`
-	AngleDeg     float64             `json:"angleDeg,omitempty"`
-	Input        string              `json:"input"`
-	PartsCount   int                 `json:"partsCount"`
-	SkippedParts int                 `json:"skippedParts"`
-	Parts        []MeshSplitPartInfo `json:"parts"`
+	Mode     MeshSplitMode `json:"mode"`
+	AngleDeg float64       `json:"angleDeg,omitempty"`
+	Input    string        `json:"input"`
+	// Output is the one GLB that holds every kept part, when one was written.
+	Output          string              `json:"output,omitempty"`
+	PartsCount      int                 `json:"partsCount"`
+	SkippedParts    int                 `json:"skippedParts"`
+	TrianglesBefore int                 `json:"trianglesBefore"`
+	TrianglesAfter  int                 `json:"trianglesAfter"`
+	Parts           []MeshSplitPartInfo `json:"parts"`
+	// Skipped are the parts MinTris, MinSize and LargestOnly left out, so a caller can see what a filter costs.
+	Skipped []MeshSplitPartInfo `json:"skipped,omitempty"`
 }
 
 func msplitNormalizeOptions(opts *MeshSplitOptions) error {
@@ -131,6 +200,18 @@ func msplitNormalizeOptions(opts *MeshSplitOptions) error {
 	}
 	if opts.MinTris < 1 {
 		return fmt.Errorf("meshsplit: min-tris must be >= 1, got %d", opts.MinTris)
+	}
+	if math.IsNaN(opts.MinSize) || math.IsInf(opts.MinSize, 0) || opts.MinSize < 0 {
+		return fmt.Errorf("meshsplit: min-size must be finite and >= 0, got %v", opts.MinSize)
+	}
+	if opts.WeldTol == 0 {
+		opts.WeldTol = DefaultMeshSplitWeldTol
+	}
+	if math.IsNaN(opts.WeldTol) || math.IsInf(opts.WeldTol, 0) || opts.WeldTol < 0 {
+		return fmt.Errorf("meshsplit: weld-tol must be finite and > 0, got %v", opts.WeldTol)
+	}
+	if opts.Recenter, err = ParseMeshSplitRecenter(string(opts.Recenter)); err != nil {
+		return fmt.Errorf("meshsplit: %w", err)
 	}
 	if opts.Mode == MeshSplitNormals {
 		if math.IsNaN(opts.AngleDeg) || opts.AngleDeg < 0 || opts.AngleDeg > 180 {
@@ -158,6 +239,14 @@ type msplitMaterialRef struct {
 }
 
 type msplitWorldPrim struct {
+	drawable *scenemodel.Drawable
+	part     int
+	// source holds the index in the part's mesh of each of triangles.
+	source []int
+	// rest holds a skinned part's vertices where its joints put them at rest, which its node's transform does not, or nil.
+	rest []math3d.Vec3
+	// live says the part is skinned, morphed or moved by a clip, so baking its world transform would lose something.
+	live        bool
 	matSlot     int
 	matName     string
 	positions   []math3d.Vec3
@@ -306,136 +395,354 @@ type msplitCandidate struct {
 	vertices  int
 	bounds    math3d.AABB
 	matLabel  string
-	matSlug   string
+	slug      string
 	order     int
+	// tris lists the triangles the part takes from each primitive, by the index in its mesh.
+	tris map[int][]int
+	live bool
+}
+
+func (c *msplitCandidate) diagonal() float64 {
+	s := c.bounds.Size()
+	return math.Sqrt(float64(s.X)*float64(s.X) + float64(s.Y)*float64(s.Y) + float64(s.Z)*float64(s.Z))
 }
 
 // SplitBuiltMesh separates b into self-contained parts according to opts without mutating b.
-func SplitBuiltMesh(b *scenemodel.Built, opts MeshSplitOptions) ([]MeshSplitPart, MeshSplitReport, error) {
+func SplitBuiltMesh(b *scenemodel.Built, opts MeshSplitOptions) ([]MeshSplitPiece, MeshSplitReport, error) {
+	pieces, _, report, err := msplitSplit(b, opts)
+	return pieces, report, err
+}
+
+// msplitSplit is SplitBuiltMesh that also returns the triangles the kept parts take from each drawable's parts.
+func msplitSplit(b *scenemodel.Built, opts MeshSplitOptions) ([]MeshSplitPiece, msplitTris, MeshSplitReport, error) {
+	fail := func(err error) ([]MeshSplitPiece, msplitTris, MeshSplitReport, error) {
+		return nil, nil, MeshSplitReport{}, err
+	}
 	if b == nil {
-		return nil, MeshSplitReport{}, errors.New("meshsplit: nil built scene")
+		return fail(errors.New("meshsplit: nil built scene"))
 	}
 	if err := msplitNormalizeOptions(&opts); err != nil {
-		return nil, MeshSplitReport{}, err
+		return fail(err)
 	}
 
-	prims, matSlots := msplitExtractWorldPrims(b)
+	prims, matSlots := msplitExtractWorldPrims(b, opts.Clips)
 	if len(prims) == 0 {
-		return nil, MeshSplitReport{}, errors.New("meshsplit: model has no visible geometry to split")
+		return fail(errors.New("meshsplit: model has no visible geometry to split"))
 	}
 
 	var candidates []*msplitCandidate
 	switch opts.Mode {
 	case MeshSplitLoose:
-		candidates = msplitByLoose(prims, matSlots)
+		candidates = msplitByLoose(prims, matSlots, opts.WeldTol)
 	case MeshSplitMaterial:
 		candidates = msplitByMaterial(prims, matSlots)
-	case MeshSplitPrimitive:
+	case MeshSplitPart, MeshSplitPrimitive:
 		candidates = msplitByPrimitive(prims, matSlots)
 	case MeshSplitNormals:
-		candidates = msplitByNormals(prims, matSlots, opts.AngleDeg)
+		candidates = msplitByNormals(prims, matSlots, opts.AngleDeg, opts.WeldTol)
 	}
 
-	kept := make([]*msplitCandidate, 0, len(candidates))
-	skipped := 0
+	report := MeshSplitReport{Mode: opts.Mode, AngleDeg: opts.AngleDeg, Input: opts.Input, Parts: []MeshSplitPartInfo{}}
 	for _, c := range candidates {
-		if c.triangles < opts.MinTris {
-			skipped++
+		msplitMeasure(c, prims)
+		report.TrianglesBefore += c.triangles
+	}
+	if opts.Mode == MeshSplitLoose || opts.Mode == MeshSplitNormals {
+		msplitSortLooseCandidates(candidates)
+	}
+
+	keep := make([]bool, len(candidates))
+	largest := -1
+	for i, c := range candidates {
+		keep[i] = c.triangles >= opts.MinTris && c.diagonal() >= opts.MinSize
+		if keep[i] && (largest < 0 || c.triangles > candidates[largest].triangles) {
+			largest = i
+		}
+	}
+	usedNames := make(map[string]int, len(candidates))
+	kept := msplitTris{}
+	var pieces []MeshSplitPiece
+	for i, c := range candidates {
+		info := MeshSplitPartInfo{
+			Material:  c.matLabel,
+			Vertices:  c.vertices,
+			Triangles: c.triangles,
+			Bounds:    msplitBounds(c.bounds),
+			Diagonal:  c.diagonal(),
+		}
+		if !keep[i] || opts.LargestOnly && i != largest {
+			info.Index = len(report.Skipped) + 1
+			report.Skipped = append(report.Skipped, info)
 			continue
 		}
-		kept = append(kept, c)
-	}
-
-	if opts.Mode == MeshSplitLoose || opts.Mode == MeshSplitNormals {
-		msplitSortLooseCandidates(kept)
-	}
-
-	usedNames := make(map[string]int, len(kept))
-	parts := make([]MeshSplitPart, 0, len(kept))
-	infos := make([]MeshSplitPartInfo, 0, len(kept))
-
-	for i, c := range kept {
-		idx := i + 1
-		var partName string
-		if opts.Mode == MeshSplitMaterial {
-			slug := msplitSanitizeSlug(c.matSlug)
+		info.Index = len(pieces) + 1
+		info.Name = fmt.Sprintf("%s_%03d", opts.Prefix, info.Index)
+		if opts.Mode == MeshSplitMaterial || opts.Mode == MeshSplitPart {
+			slug := msplitSanitizeSlug(c.slug)
 			if slug == "" {
-				slug = fmt.Sprintf("material_%03d", idx)
+				slug = fmt.Sprintf("%s_%03d", opts.Mode, info.Index)
 			}
-			base := opts.Prefix + "_" + slug
-			if n := usedNames[base]; n > 0 {
-				usedNames[base] = n + 1
-				partName = fmt.Sprintf("%s_%d", base, n+1)
-			} else {
-				usedNames[base] = 1
-				partName = base
+			info.Name = opts.Prefix + "_" + slug
+			usedNames[info.Name]++
+			if n := usedNames[info.Name]; n > 1 {
+				info.Name = fmt.Sprintf("%s_%d", info.Name, n)
+			}
+		}
+
+		if opts.Recenter != MeshSplitRecenterNone {
+			box := c.bounds
+			offset := [3]float64{(float64(box.Min.X) + float64(box.Max.X)) * 0.5, float64(box.Min.Y), (float64(box.Min.Z) + float64(box.Max.Z)) * 0.5}
+			if opts.Recenter == MeshSplitRecenterCenter {
+				offset[1] = (float64(box.Min.Y) + float64(box.Max.Y)) * 0.5
+			}
+			info.OriginalOffset = offset
+		}
+		piece := MeshSplitPiece{live: c.live}
+		if c.live {
+			tris := msplitTris{}
+			tris.add(prims, c)
+			built, err := msplitSubset(b, tris)
+			if err != nil {
+				return fail(fmt.Errorf("meshsplit: %s: %w", info.Name, err))
+			}
+			piece.Built = &scenemodel.Built{Layers: b.Layers, Objects: b.Objects, Drawables: built, Skins: b.Skins, Materials: b.Materials}
+			skins := map[*scenemodel.Skin]bool{}
+			for _, d := range built {
+				piece.Built.Meshes += len(d.Parts)
+				if d.Skin != nil {
+					skins[d.Skin] = true
+				}
+			}
+			piece.Clips = msplitClips(opts.Clips, built)
+			info.Skins, info.Clips = len(skins), len(piece.Clips)
+			for k, o := range info.OriginalOffset {
+				info.Bounds.Min[k] -= o
+				info.Bounds.Max[k] -= o
 			}
 		} else {
-			partName = fmt.Sprintf("%s_%03d", opts.Prefix, idx)
+			box := c.bounds
+			if o := info.OriginalOffset; o != ([3]float64{}) {
+				box = msplitRecenterBuckets(c.buckets, o[0], o[1], o[2])
+				info.Bounds = msplitBounds(box)
+			}
+			piece.Built = msplitBuildScene(info.Name, c.buckets, matSlots, box)
 		}
-
-		var origOffset [3]float64
-		aabb := c.bounds
-		if opts.Recenter {
-			ox := (float64(aabb.Min.X) + float64(aabb.Max.X)) * 0.5
-			oy := float64(aabb.Min.Y)
-			oz := (float64(aabb.Min.Z) + float64(aabb.Max.Z)) * 0.5
-			origOffset = [3]float64{ox, oy, oz}
-			aabb = msplitRecenterBuckets(c.buckets, ox, oy, oz)
-		}
-
-		builtPart := msplitBuildScene(partName, c.buckets, matSlots, aabb)
-		info := MeshSplitPartInfo{
-			Index:          idx,
-			Name:           partName,
-			File:           partName + ".glb",
-			Material:       c.matLabel,
-			Vertices:       c.vertices,
-			Triangles:      c.triangles,
-			OriginalOffset: origOffset,
-			Bounds: MeshSplitBounds{
-				Min: [3]float64{float64(aabb.Min.X), float64(aabb.Min.Y), float64(aabb.Min.Z)},
-				Max: [3]float64{float64(aabb.Max.X), float64(aabb.Max.Y), float64(aabb.Max.Z)},
-			},
-		}
-		parts = append(parts, MeshSplitPart{Info: info, Built: builtPart})
-		infos = append(infos, info)
+		kept.add(prims, c)
+		report.TrianglesAfter += c.triangles
+		piece.Info = info
+		pieces = append(pieces, piece)
+		report.Parts = append(report.Parts, info)
 	}
-
-	report := MeshSplitReport{
-		Mode:         opts.Mode,
-		AngleDeg:     opts.AngleDeg,
-		Input:        opts.Input,
-		PartsCount:   len(parts),
-		SkippedParts: skipped,
-		Parts:        infos,
-	}
-	return parts, report, nil
+	report.PartsCount = len(pieces)
+	report.SkippedParts = len(report.Skipped)
+	return pieces, kept, report, nil
 }
 
-// SplitBuiltMeshToDir splits b, exports each part as a self-contained GLB into outDir,
-// and writes <outDir>/manifest.json atomically.
-func SplitBuiltMeshToDir(b *scenemodel.Built, outDir string, opts MeshSplitOptions) (MeshSplitReport, error) {
-	if strings.TrimSpace(outDir) == "" {
-		return MeshSplitReport{}, errors.New("meshsplit: empty output directory")
+func msplitBounds(b math3d.AABB) MeshSplitBounds {
+	return MeshSplitBounds{
+		Min: [3]float64{float64(b.Min.X), float64(b.Min.Y), float64(b.Min.Z)},
+		Max: [3]float64{float64(b.Max.X), float64(b.Max.Y), float64(b.Max.Z)},
 	}
-	parts, report, err := SplitBuiltMesh(b, opts)
+}
+
+// msplitMeasure marks c live when one of its primitives is, and measures a skinned one's bounds where its joints put it.
+func msplitMeasure(c *msplitCandidate, prims []*msplitWorldPrim) {
+	skinned := false
+	for pi := range c.tris {
+		c.live = c.live || prims[pi].live
+		skinned = skinned || prims[pi].rest != nil
+	}
+	if !skinned {
+		return
+	}
+	c.bounds = math3d.AABBEmpty()
+	for pi, tris := range c.tris {
+		pr := prims[pi]
+		at := pr.positions
+		if pr.rest != nil {
+			at = pr.rest
+		}
+		mesh := &pr.drawable.Parts[pr.part].Mesh
+		for _, t := range tris {
+			for k := range 3 {
+				v := 3*t + k
+				if len(mesh.Indices) >= 3 {
+					v = int(mesh.Indices[v])
+				}
+				c.bounds = c.bounds.ExpandPoint(at[v])
+			}
+		}
+	}
+}
+
+// msplitTris lists triangles by the drawable and part they come from.
+type msplitTris map[*scenemodel.Drawable]map[int][]int
+
+func (t msplitTris) add(prims []*msplitWorldPrim, c *msplitCandidate) {
+	for pi, tris := range c.tris {
+		pr := prims[pi]
+		if t[pr.drawable] == nil {
+			t[pr.drawable] = map[int][]int{}
+		}
+		t[pr.drawable][pr.part] = append(t[pr.drawable][pr.part], tris...)
+	}
+}
+
+// msplitSubset returns copies of b's drawables that hold only the triangles tris lists, with their skins and morph targets. A part whose triangles all stay is kept whole, with its LODs, unless it has vertices no triangle uses, such as those of the other objects of an .obj.
+func msplitSubset(b *scenemodel.Built, tris msplitTris) ([]*scenemodel.Drawable, error) {
+	var out []*scenemodel.Drawable
+	var meshID uint32
+	for _, d := range b.Drawables {
+		if len(tris[d]) == 0 {
+			continue
+		}
+		dst := *d
+		dst.Parts = nil
+		var morphs [][]scenemodel.MorphTarget
+		for pi := range d.Parts {
+			keep := tris[d][pi]
+			if len(keep) == 0 {
+				continue
+			}
+			part, targets := d.Parts[pi], d.MorphTargets(pi)
+			if len(keep) < scenecore2.TriangleCount(part.Mesh) || msplitUnused(part.Mesh) {
+				slices.Sort(keep)
+				var origin []int
+				part, origin = scenescatter.ExtractSubMeshRemap(part, keep)
+				meshID++
+				part.MeshID = uint32(b.Meshes) + meshID
+				targets = msplitMorphs(targets, origin)
+			}
+			dst.Parts = append(dst.Parts, part)
+			morphs = append(morphs, targets)
+		}
+		if len(d.MorphTargetNames()) > 0 {
+			for pi, targets := range morphs {
+				if err := dst.SetMorphTargets(pi, targets); err != nil {
+					return nil, err
+				}
+			}
+			if w := d.MorphWeights(); len(w) == len(dst.MorphTargetNames()) && len(w) > 0 {
+				if err := dst.SetMorphWeights(w); err != nil {
+					return nil, err
+				}
+			}
+		}
+		out = append(out, &dst)
+	}
+	return out, nil
+}
+
+// msplitUnused reports whether m has a vertex none of its triangles uses.
+func msplitUnused(m render3d.Mesh) bool {
+	if len(m.Indices) < 3 {
+		return len(m.Positions)%3 != 0
+	}
+	used, n := make([]bool, len(m.Positions)), 0
+	for _, v := range m.Indices {
+		if !used[v] {
+			used[v] = true
+			n++
+		}
+	}
+	return n < len(used)
+}
+
+// msplitMorphs returns targets for the vertices origin lists, by their index in the whole mesh.
+func msplitMorphs(targets []scenemodel.MorphTarget, origin []int) []scenemodel.MorphTarget {
+	out := slices.Clone(targets)
+	for i := range out {
+		t := &out[i]
+		t.Positions = msplitPick(t.Positions, origin)
+		t.Normals = msplitPick(t.Normals, origin)
+		t.Tangents = msplitPick(t.Tangents, origin)
+		t.TexCoords = slices.Clone(t.TexCoords)
+		for k := range t.TexCoords {
+			t.TexCoords[k] = msplitPick(t.TexCoords[k], origin)
+		}
+		t.Colors = slices.Clone(t.Colors)
+		for k := range t.Colors {
+			t.Colors[k] = msplitPick(t.Colors[k], origin)
+		}
+	}
+	return out
+}
+
+func msplitPick[T any](from []T, at []int) []T {
+	if len(from) == 0 {
+		return nil
+	}
+	out := make([]T, len(at))
+	for i, v := range at {
+		out[i] = from[v]
+	}
+	return out
+}
+
+// msplitClips returns the clips that move one of drawables: every clip that keys a node when one of them is skinned, and otherwise those that key one of their nodes or a parent of one. It leaves out the morph weights of nodes that are not among them, which an export could not write.
+func msplitClips(clips []scenemodel.GLBAnimation, drawables []*scenemodel.Drawable) []scenemodel.GLBAnimation {
+	morphed, moved, skinned := map[*scene3d.Node]bool{}, map[*scene3d.Node]bool{}, false
+	for _, d := range drawables {
+		morphed[d.Node] = len(d.MorphTargetNames()) > 0
+		skinned = skinned || d.Skin != nil
+		for n := d.Node; n != nil; n = n.Parent() {
+			moved[n] = true
+		}
+	}
+	var out []scenemodel.GLBAnimation
+	for _, clip := range clips {
+		channels := slices.DeleteFunc(slices.Clone(clip.Channels), func(c scenemodel.GLBChannel) bool {
+			return c.Path == scenemodel.GLBPathWeights && !morphed[c.Node]
+		})
+		if slices.ContainsFunc(channels, func(c scenemodel.GLBChannel) bool { return skinned || moved[c.Node] }) {
+			clip.Channels = channels
+			out = append(out, clip)
+		}
+	}
+	return out
+}
+
+// SplitBuiltMeshFiles splits b according to opts and writes each part as a self-contained GLB with a manifest.json into outDir, and every kept part together, where it is in the model, into the GLB outFile. An empty outDir or outFile writes none of it, so with both empty it only reports.
+func SplitBuiltMeshFiles(b *scenemodel.Built, outDir, outFile string, opts MeshSplitOptions) (MeshSplitReport, error) {
+	pieces, kept, report, err := msplitSplit(b, opts)
 	if err != nil {
 		return MeshSplitReport{}, err
 	}
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return MeshSplitReport{}, fmt.Errorf("meshsplit: create out-dir: %w", err)
+	if outFile != "" {
+		if len(pieces) == 0 {
+			return MeshSplitReport{}, fmt.Errorf("meshsplit: none of the %d parts passed the filters", report.SkippedParts)
+		}
+		whole := *b
+		if whole.Drawables, err = msplitSubset(b, kept); err != nil {
+			return MeshSplitReport{}, fmt.Errorf("meshsplit: %w", err)
+		}
+		whole.Meshes = 0
+		for _, d := range whole.Drawables {
+			whole.Meshes += len(d.Parts)
+		}
+		data, _, err := sceneexportglb.ExportGLB(&whole, msplitClips(opts.Clips, whole.Drawables))
+		if err != nil {
+			return MeshSplitReport{}, fmt.Errorf("meshsplit: export %s: %w", outFile, err)
+		}
+		if err := msplitWriteFileAtomic(outFile, data); err != nil {
+			return MeshSplitReport{}, fmt.Errorf("meshsplit: write %s: %w", outFile, err)
+		}
+	}
+	if outDir == "" {
+		report.Output = outFile
+		return report, nil
 	}
 
-	for _, part := range parts {
-		glbBytes, _, err := sceneexportglb.ExportGLB(part.Built, nil)
+	for i := range pieces {
+		name := pieces[i].Info.Name + ".glb"
+		data, err := pieces[i].GLB()
 		if err != nil {
-			return MeshSplitReport{}, fmt.Errorf("meshsplit: export %s: %w", part.Info.File, err)
+			return MeshSplitReport{}, fmt.Errorf("meshsplit: export %s: %w", name, err)
 		}
-		dest := filepath.Join(outDir, part.Info.File)
-		if err := msplitWriteFileAtomic(dest, glbBytes); err != nil {
-			return MeshSplitReport{}, fmt.Errorf("meshsplit: write %s: %w", dest, err)
+		if err := msplitWriteFileAtomic(filepath.Join(outDir, name), data); err != nil {
+			return MeshSplitReport{}, fmt.Errorf("meshsplit: write %s: %w", filepath.Join(outDir, name), err)
 		}
+		report.Parts[i].File = name
 	}
 
 	var buf bytes.Buffer
@@ -449,7 +756,7 @@ func SplitBuiltMeshToDir(b *scenemodel.Built, outDir string, opts MeshSplitOptio
 	if err := msplitWriteFileAtomic(manifestPath, buf.Bytes()); err != nil {
 		return MeshSplitReport{}, fmt.Errorf("meshsplit: write manifest: %w", err)
 	}
-
+	report.Output = outFile
 	return report, nil
 }
 
@@ -481,14 +788,22 @@ func SplitGLBFile(inPath, outDir string, opts MeshSplitOptions) (MeshSplitReport
 	if opts.Input == "" {
 		opts.Input = inPath
 	}
-	return SplitBuiltMeshToDir(sc.Built, outDir, opts)
+	return SplitBuiltMeshFiles(sc.Built, outDir, "", opts)
 }
 
-func msplitExtractWorldPrims(b *scenemodel.Built) ([]*msplitWorldPrim, []msplitMaterialRef) {
+// msplitExtractWorldPrims returns b's visible parts with their world transforms applied, and their materials; clips tell which of them move.
+func msplitExtractWorldPrims(b *scenemodel.Built, clips []scenemodel.GLBAnimation) ([]*msplitWorldPrim, []msplitMaterialRef) {
 	partGLTF := msplitResolveGLTFMaterials(b)
 	matKeyToSlot := make(map[string]int)
 	var matSlots []msplitMaterialRef
 	var prims []*msplitWorldPrim
+	keyed := map[*scene3d.Node]bool{}
+	for _, clip := range clips {
+		for _, c := range clip.Channels {
+			keyed[c.Node] = true
+		}
+	}
+	joints := map[*scenemodel.Skin][]math3d.Mat4{}
 
 	for _, d := range b.Drawables {
 		if d == nil || (d.Node != nil && !msplitNodeChainVisible(d.Node)) {
@@ -502,9 +817,27 @@ func msplitExtractWorldPrims(b *scenemodel.Built) ([]*msplitWorldPrim, []msplitM
 			}
 
 			wPos, wNorm, wTan, flipWinding := msplitTransformPart(d.Node, p)
-			tris := msplitValidTriangles(p.Mesh.Indices, nPos, flipWinding)
+			tris, source := msplitValidTriangles(p.Mesh.Indices, nPos, flipWinding)
 			if len(tris) == 0 {
 				continue
+			}
+			live := len(d.MorphTargets(pi)) > 0
+			for n := d.Node; n != nil && !live; n = n.Parent() {
+				live = keyed[n]
+			}
+			var rest []math3d.Vec3
+			if scenecore2.PartSkinned(d, p) && scenecore2.SkinLengthsMatch(p) {
+				live = true
+				rest = p.Mesh.Positions
+				if !d.Skin.WorldSpace {
+					if joints[d.Skin] == nil {
+						joints[d.Skin] = scenecore2.SkinRestJointMatrices(d.Skin)
+					}
+					rest = make([]math3d.Vec3, nPos)
+					for i, pos := range p.Mesh.Positions {
+						rest[i] = scenecore2.BlendRestMatrix(p.Skin.Joints[i], p.Skin.Weights[i], joints[d.Skin]).TransformPoint(pos)
+					}
+				}
 			}
 
 			key, name := msplitMaterialIdentity(p, partGLTF[p])
@@ -522,6 +855,11 @@ func msplitExtractWorldPrims(b *scenemodel.Built) ([]*msplitWorldPrim, []msplitM
 			}
 
 			prims = append(prims, &msplitWorldPrim{
+				drawable:    d,
+				part:        pi,
+				source:      source,
+				rest:        rest,
+				live:        live,
 				matSlot:     slot,
 				matName:     matSlots[slot].name,
 				positions:   wPos,
@@ -676,16 +1014,18 @@ func msplitTransformPart(node *scene3d.Node, p *scenemodel.Part) (positions []ma
 	return positions, normals, tangents, flipWinding
 }
 
-func msplitValidTriangles(indices []uint32, nPos int, flipWinding bool) [][3]uint32 {
+// msplitValidTriangles returns the triangles of indices that have three vertices, and where each is in indices.
+func msplitValidTriangles(indices []uint32, nPos int, flipWinding bool) ([][3]uint32, []int) {
 	indexed := len(indices) >= 3
 	triCount := len(indices) / 3
 	if !indexed {
 		triCount = nPos / 3
 	}
 	if triCount == 0 {
-		return nil
+		return nil, nil
 	}
 	tris := make([][3]uint32, 0, triCount)
+	source := make([]int, 0, triCount)
 	for t := range triCount {
 		var i0, i1, i2 uint32
 		if indexed {
@@ -703,8 +1043,9 @@ func msplitValidTriangles(indices []uint32, nPos int, flipWinding bool) [][3]uin
 			i1, i2 = i2, i1
 		}
 		tris = append(tris, [3]uint32{i0, i1, i2})
+		source = append(source, t)
 	}
-	return tris
+	return tris, source
 }
 
 type msplitDSU struct {
@@ -746,8 +1087,8 @@ type msplitGridCell struct {
 	X, Y, Z int64 `json:"-" yaml:"-" xml:"-"`
 }
 
-func msplitByLoose(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []*msplitCandidate {
-	primOffsets, dsu := msplitWeld(prims)
+func msplitByLoose(prims []*msplitWorldPrim, matSlots []msplitMaterialRef, weldTol float64) []*msplitCandidate {
+	primOffsets, dsu := msplitWeld(prims, weldTol)
 
 	// Connect triangle corners in the same DSU to flood-fill loose triangle shells.
 	for pi, pr := range prims {
@@ -766,8 +1107,8 @@ func msplitByLoose(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []*ms
 	})
 }
 
-// msplitWeld assigns a flat global vertex ID to every vertex across all source primitives, then merges spatially coincident vertices (within msplitPosEps) via a 3x3x3 grid and DSU, so hard-edged faces and UV seams stay connected.
-func msplitWeld(prims []*msplitWorldPrim) ([]int, *msplitDSU) {
+// msplitWeld assigns a flat global vertex ID to every vertex across all source primitives, then merges spatially coincident vertices (within tol metres) via a 3x3x3 grid and DSU, so hard-edged faces and UV seams stay connected.
+func msplitWeld(prims []*msplitWorldPrim, tol float64) ([]int, *msplitDSU) {
 	primOffsets := make([]int, len(prims))
 	totalVerts := 0
 	for pi, pr := range prims {
@@ -776,8 +1117,8 @@ func msplitWeld(prims []*msplitWorldPrim) ([]int, *msplitDSU) {
 	}
 	dsu := msplitNewDSU(totalVerts)
 
-	invEps := 1.0 / msplitPosEps
-	epsSq := msplitPosEps * msplitPosEps
+	invEps := 1.0 / tol
+	epsSq := tol * tol
 	grid := make(map[msplitGridCell][]int, totalVerts)
 	allPos := make([]math3d.Vec3, totalVerts)
 
@@ -794,6 +1135,10 @@ func msplitWeld(prims []*msplitWorldPrim) ([]int, *msplitDSU) {
 					for dz := int64(-1); dz <= 1; dz++ {
 						cell := msplitGridCell{X: gx + dx, Y: gy + dy, Z: gz + dz}
 						for _, other := range grid[cell] {
+							// A wide tolerance fills cells with vertices that are already one.
+							if dsu.Find(gid) == dsu.Find(other) {
+								continue
+							}
 							op := allPos[other]
 							ex := float64(pos.X) - float64(op.X)
 							ey := float64(pos.Y) - float64(op.Y)
@@ -817,6 +1162,7 @@ func msplitGroupTriangles(prims []*msplitWorldPrim, matSlots []msplitMaterialRef
 	type compAcc struct {
 		bucketsByMat map[int]*msplitBucket
 		remaps       map[[2]int]uint32 // [primIdx, localVertIdx] -> bucket vert idx
+		tris         map[int][]int
 	}
 	compOrder := make([]int, 0)
 	comps := make(map[int]*compAcc)
@@ -829,10 +1175,12 @@ func msplitGroupTriangles(prims []*msplitWorldPrim, matSlots []msplitMaterialRef
 				acc = &compAcc{
 					bucketsByMat: make(map[int]*msplitBucket),
 					remaps:       make(map[[2]int]uint32),
+					tris:         make(map[int][]int),
 				}
 				comps[root] = acc
 				compOrder = append(compOrder, root)
 			}
+			acc.tris[pi] = append(acc.tris[pi], pr.source[ti])
 			bk, ok := acc.bucketsByMat[pr.matSlot]
 			if !ok {
 				bk = &msplitBucket{matSlot: pr.matSlot}
@@ -865,14 +1213,16 @@ func msplitGroupTriangles(prims []*msplitWorldPrim, matSlots []msplitMaterialRef
 		for _, sid := range slotIDs {
 			bks = append(bks, acc.bucketsByMat[sid])
 		}
-		candidates = append(candidates, msplitFinalizeCandidate(bks, matSlots, i))
+		c := msplitFinalizeCandidate(bks, matSlots, i)
+		c.tris = acc.tris
+		candidates = append(candidates, c)
 	}
 	return candidates
 }
 
 // msplitByNormals grows face sets across welded edges whose two faces' normals differ by at most angleDeg, so a crease sharper than the limit bounds a set; faces of different primitives join when they share a welded edge.
-func msplitByNormals(prims []*msplitWorldPrim, matSlots []msplitMaterialRef, angleDeg float64) []*msplitCandidate {
-	primOffsets, weld := msplitWeld(prims)
+func msplitByNormals(prims []*msplitWorldPrim, matSlots []msplitMaterialRef, angleDeg, weldTol float64) []*msplitCandidate {
+	primOffsets, weld := msplitWeld(prims, weldTol)
 	// The slack keeps float noise on coplanar faces from splitting them at -angle 0.
 	cosLimit := math.Cos(angleDeg*math.Pi/180) - 1e-9
 
@@ -937,14 +1287,17 @@ func msplitByNormals(prims []*msplitWorldPrim, matSlots []msplitMaterialRef, ang
 func msplitByMaterial(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []*msplitCandidate {
 	bySlot := make(map[int]*msplitBucket)
 	slotOrder := make([]int, 0, len(matSlots))
+	tris := make(map[int]map[int][]int)
 
-	for _, pr := range prims {
+	for pi, pr := range prims {
 		bk, ok := bySlot[pr.matSlot]
 		if !ok {
 			bk = &msplitBucket{matSlot: pr.matSlot}
 			bySlot[pr.matSlot] = bk
 			slotOrder = append(slotOrder, pr.matSlot)
+			tris[pr.matSlot] = make(map[int][]int)
 		}
+		tris[pr.matSlot][pi] = pr.source
 		remap := make(map[uint32]uint32, len(pr.positions))
 		for _, tri := range pr.triangles {
 			var outTri [3]uint32
@@ -964,7 +1317,8 @@ func msplitByMaterial(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) []
 	candidates := make([]*msplitCandidate, 0, len(slotOrder))
 	for i, sid := range slotOrder {
 		c := msplitFinalizeCandidate([]*msplitBucket{bySlot[sid]}, matSlots, i)
-		c.matSlug = matSlots[sid].name
+		c.slug = matSlots[sid].name
+		c.tris = tris[sid]
 		candidates = append(candidates, c)
 	}
 	return candidates
@@ -988,7 +1342,12 @@ func msplitByPrimitive(prims []*msplitWorldPrim, matSlots []msplitMaterialRef) [
 			}
 			bk.mesh.Indices = append(bk.mesh.Indices, outTri[0], outTri[1], outTri[2])
 		}
-		candidates = append(candidates, msplitFinalizeCandidate([]*msplitBucket{bk}, matSlots, i))
+		c := msplitFinalizeCandidate([]*msplitBucket{bk}, matSlots, i)
+		c.tris = map[int][]int{i: pr.source}
+		if c.slug, _ = scenescatter.PartDisplayName(pr.drawable, pr.part); len(pr.drawable.Parts) > 1 {
+			c.slug = fmt.Sprintf("%s_%d", c.slug, pr.part)
+		}
+		candidates = append(candidates, c)
 	}
 	return candidates
 }
@@ -1121,6 +1480,9 @@ func msplitSanitizeSlug(s string) string {
 
 func msplitWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(dir, ".kiln-split-*.tmp")
 	if err != nil {
 		return err

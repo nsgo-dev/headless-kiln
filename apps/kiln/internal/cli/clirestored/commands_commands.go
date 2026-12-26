@@ -10,7 +10,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmde"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdg"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdi"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdj"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdl"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdm"
@@ -44,7 +43,6 @@ var (
 	FurCommand          = cliassemble2.FromKit(cmdf.FurCommand)
 	glbtexCommand       = cliassemble2.FromKit(cmdg.GlbtexCommand)
 	GltfcheckCommand    = cliassemble2.FromKit(cmdg.GltfcheckCommand)
-	IslandsCommand      = cliassemble2.FromKit(cmdi.IslandsCommand)
 	JumpcheckCommand    = cliassemble2.FromKit(cmdj.JumpcheckCommand)
 	LinkCommand         = cliassemble2.FromKit(cmdl.LinkCommand)
 	LoottableCommand    = cliassemble2.FromKit(cmdl.LoottableCommand)

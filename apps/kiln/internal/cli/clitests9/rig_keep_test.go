@@ -142,3 +142,34 @@ func TestPivotWarnsDroppedRigCLI(t *testing.T) {
 		t.Fatalf("missing dropped-rig warning: %s", stdout)
 	}
 }
+
+// TestSplitKeepsWalkCLI splits the walk into one file and into a recentred part: both keep the skin and the clip, and the part's bones and bind matrices move with its vertices.
+func TestSplitKeepsWalkCLI(t *testing.T) {
+	dir := clitest3.ClipRig(t)
+	clitest3.ClipRun(t, dir, "walk")
+	rig := filepath.Join(dir, "rig.glb")
+	one := filepath.Join(dir, "one.glb")
+	code, stdout, stderr := clitest1.RunCapture(t, "split", rig, "-o", one, "-out-dir", dir, "-recenter", "bottom", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("split: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var res struct {
+		Parts []struct {
+			File           string     `json:"file"`
+			Skins          int        `json:"skins"`
+			Clips          int        `json:"clips"`
+			OriginalOffset [3]float64 `json:"originalOffset"`
+		} `json:"parts"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil || len(res.Parts) != 1 || res.Parts[0].Skins != 1 || res.Parts[0].Clips != 1 {
+		t.Fatalf("want one part with a skin and a clip (%v): %s", err, stdout)
+	}
+	rigKeepCheck(t, dir, rig, one, 1, func(p [3]float64) [3]float64 { return p })
+	o := res.Parts[0].OriginalOffset
+	if o == ([3]float64{}) {
+		t.Fatalf("the part was not moved: %s", stdout)
+	}
+	rigKeepCheck(t, dir, rig, filepath.Join(dir, res.Parts[0].File), 1, func(p [3]float64) [3]float64 {
+		return [3]float64{p[0] - o[0], p[1] - o[1], p[2] - o[2]}
+	})
+}
