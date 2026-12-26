@@ -23,13 +23,33 @@ const (
 
 // Channel packing presets for common game engines.
 const (
-	TexPackPresetORM         = "orm"
-	TexPackPresetRMA         = "rma"
-	TexPackPresetUnityMask   = "unity-mask"
+	TexPackPresetORM       = "orm"
+	TexPackPresetRMA       = "rma"
+	TexPackPresetMRA       = "mra"
+	TexPackPresetUnityMask = "unity-mask"
+	// TexPackPresetUnityURP is the metallic map of Unity's URP and built-in Lit shaders: metallic in RGB and smoothness in A.
+	TexPackPresetUnityURP    = "unity-urp"
 	TexPackPresetAlbedoAlpha = "albedo-alpha"
 	// TexPackPresetHDRPDetail is the Unity HDRP detail map: desaturated albedo in R, normal Y in G, smoothness in B and normal X in A (https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Mask-Map-and-Detail-Map.html), imported with sRGB off; 0.5 in every channel changes nothing.
 	TexPackPresetHDRPDetail = "hdrp-detail"
 )
+
+// layoutNames maps the names other tools give a channel layout to the one texpack and texunpack use.
+var layoutNames = map[string]string{
+	"gltf":       TexPackPresetORM,
+	"arm":        TexPackPresetORM,
+	"mrao":       TexPackPresetMRA,
+	"unity-hdrp": TexPackPresetUnityMask,
+	"maskmap":    TexPackPresetUnityMask,
+}
+
+// LayoutHint returns " (use orm)" for another name of a channel layout, such as gltf, and "" for any other name.
+func LayoutHint(name string) string {
+	if now, ok := layoutNames[strings.ToLower(strings.TrimSpace(name))]; ok {
+		return " (use " + now + ")"
+	}
+	return ""
+}
 
 // ChannelSpec is a parsed channel specification from CLI flags: either a constant
 // scalar in [0, 1] or an image path with an optional channel selector and inversion.

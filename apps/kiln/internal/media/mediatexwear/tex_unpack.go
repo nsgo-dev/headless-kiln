@@ -16,16 +16,46 @@ import (
 
 // Supported texunpack preset names.
 const (
-	TexUnpackPresetRGBA    = "rgba"
-	TexUnpackPresetORM     = "orm"
-	TexUnpackPresetMaskMap = "maskmap"
-	TexUnpackPresetMRA     = "mra"
+	TexUnpackPresetRGBA        = "rgba"
+	TexUnpackPresetORM         = mediatexpack.TexPackPresetORM
+	TexUnpackPresetRMA         = mediatexpack.TexPackPresetRMA
+	TexUnpackPresetMRA         = mediatexpack.TexPackPresetMRA
+	TexUnpackPresetUnityMask   = mediatexpack.TexPackPresetUnityMask
+	TexUnpackPresetUnityURP    = mediatexpack.TexPackPresetUnityURP
+	TexUnpackPresetAlbedoAlpha = mediatexpack.TexPackPresetAlbedoAlpha
 )
+
+// tunpMap is one map a packed layout holds: its role and the channels it is stored in, one for a grayscale map and "rgb" for a colour one.
+type tunpMap struct {
+	channels, role string
+}
+
+// tunpLayouts are the maps of each preset, in the order they are written.
+var tunpLayouts = map[string][]tunpMap{
+	TexUnpackPresetRGBA:        {{"r", "r"}, {"g", "g"}, {"b", "b"}, {"a", "a"}},
+	TexUnpackPresetORM:         {{"r", "ao"}, {"g", "roughness"}, {"b", "metallic"}, {"a", "alpha"}},
+	TexUnpackPresetRMA:         {{"r", "roughness"}, {"g", "metallic"}, {"b", "ao"}, {"a", "alpha"}},
+	TexUnpackPresetMRA:         {{"r", "metallic"}, {"g", "roughness"}, {"b", "ao"}, {"a", "alpha"}},
+	TexUnpackPresetUnityMask:   {{"r", "metallic"}, {"g", "ao"}, {"b", "detail"}, {"a", "smoothness"}},
+	TexUnpackPresetUnityURP:    {{"r", "metallic"}, {"a", "smoothness"}},
+	TexUnpackPresetAlbedoAlpha: {{"rgb", "albedo"}, {"a", "alpha"}},
+}
+
+// ParseTexUnpackPreset returns the canonical name of a preset; "" is rgba.
+func ParseTexUnpackPreset(name string) (string, error) {
+	p := strings.ToLower(strings.TrimSpace(name))
+	if p == "" {
+		return TexUnpackPresetRGBA, nil
+	}
+	if _, ok := tunpLayouts[p]; !ok {
+		return "", fmt.Errorf("unknown preset %q%s, want rgba, orm, rma, mra, unity-mask, unity-urp or albedo-alpha", name, mediatexpack.LayoutHint(name))
+	}
+	return p, nil
+}
 
 // TexUnpackOptions configures TexUnpack and TexUnpackFile.
 type TexUnpackOptions struct {
-	// Preset selects the channel role naming scheme: "rgba", "orm", "maskmap", or "mra".
-	// Empty defaults to "rgba".
+	// Preset selects the channel layout, one of the TexUnpackPreset names; empty is "rgba".
 	Preset string
 	// Prefix is prepended to each output filename as "<prefix>_<role>.png".
 	// In TexUnpackFile, an empty Prefix defaults to the input filename stem.
@@ -35,9 +65,10 @@ type TexUnpackOptions struct {
 	Channels string
 	// Invert lists channels to invert as 255-v (e.g. "a" to convert Unity smoothness to roughness).
 	Invert string
-	// SkipOpaqueAlpha omits the alpha output when every pixel has A==255, unless
-	// "a" was explicitly requested in Channels or Preset is "maskmap".
+	// SkipOpaqueAlpha omits the alpha output when every pixel has A==255, unless "a" was explicitly requested in Channels or the preset stores smoothness or opacity in it.
 	SkipOpaqueAlpha bool
+	// EmitRoughness also writes the roughness of a preset that stores smoothness, its inverse.
+	EmitRoughness bool
 }
 
 // DefaultTexUnpackOptions returns unpack options with standard game-dev defaults.
@@ -48,7 +79,7 @@ func DefaultTexUnpackOptions() TexUnpackOptions {
 	}
 }
 
-// TexUnpackChannel summarizes one unpacked grayscale channel map.
+// TexUnpackChannel summarizes one unpacked map.
 type TexUnpackChannel struct {
 	Channel  string  `json:"channel"`
 	Role     string  `json:"role"`
@@ -78,10 +109,10 @@ type tunpResolved struct {
 	explicitAlpha   bool
 	invertChannel   [4]bool
 	skipOpaqueAlpha bool
+	emitRoughness   bool
 }
 
-// TexUnpack splits a packed RGBA texture into deterministic opaque grayscale
-// *image.NRGBA channel maps (R=G=B=v, A=255), keyed by role name.
+// TexUnpack splits a packed RGBA texture into deterministic opaque *image.NRGBA maps, keyed by role name: grayscale (R=G=B=v, A=255), or the colour of a map that takes three channels.
 func TexUnpack(img image.Image, opts TexUnpackOptions) (map[string]*image.NRGBA, TexUnpackReport, error) {
 	if img == nil {
 		return nil, TexUnpackReport{}, fmt.Errorf("media: input image is nil")
@@ -97,68 +128,68 @@ func TexUnpack(img image.Image, opts TexUnpackOptions) (map[string]*image.NRGBA,
 		return nil, TexUnpackReport{}, err
 	}
 
-	// Determine whether the alpha channel is uniformly opaque (A == 255).
-	opaqueAlpha := true
-	if cfg.wantChannel[3] && cfg.skipOpaqueAlpha && !cfg.explicitAlpha && cfg.preset != TexUnpackPresetMaskMap {
-		opaqueAlpha = tunpIsOpaqueAlpha(in, w, h)
+	type output struct {
+		tunpMap
+		invert [4]bool
+	}
+	var outputs []output
+	for _, m := range tunpLayouts[cfg.preset] {
+		want := false
+		for i := range len(m.channels) {
+			want = want || cfg.wantChannel[tunpChannelIndex(m.channels[i])]
+		}
+		if !want {
+			continue
+		}
+		// The alpha of a layout that keeps nothing there is worth a file only when it is not opaque.
+		unused := m.role == "a" || m.role == "alpha" && cfg.preset != TexUnpackPresetAlbedoAlpha
+		if unused && cfg.skipOpaqueAlpha && !cfg.explicitAlpha && tunpIsOpaqueAlpha(in, w, h) {
+			continue
+		}
+		if m.role == "smoothness" && cfg.invertChannel[3] {
+			m.role = "roughness"
+		}
+		outputs = append(outputs, output{m, cfg.invertChannel})
+	}
+	if cfg.emitRoughness {
+		outputs = append(outputs, output{tunpMap{"a", "roughness"}, [4]bool{3: true}})
 	}
 
-	channelKeys := [4]string{"r", "g", "b", "a"}
-	roles := tunpPresetRoles(cfg.preset, cfg.invertChannel[3])
-
-	outMaps := make(map[string]*image.NRGBA, 4)
-	channels := make([]TexUnpackChannel, 0, 4)
-	n := float64(w * h)
-
-	for chIdx := range 4 {
-		if !cfg.wantChannel[chIdx] {
-			continue
+	outMaps := make(map[string]*image.NRGBA, len(outputs))
+	channels := make([]TexUnpackChannel, 0, len(outputs))
+	for _, o := range outputs {
+		// A grayscale map repeats its one channel.
+		var src [3]int
+		for c := range src {
+			src[c] = tunpChannelIndex(o.channels[min(c, len(o.channels)-1)])
 		}
-		if chIdx == 3 && cfg.skipOpaqueAlpha && !cfg.explicitAlpha && cfg.preset != TexUnpackPresetMaskMap && opaqueAlpha {
-			continue
-		}
-
-		inv := cfg.invertChannel[chIdx]
 		dst := image.NewNRGBA(image.Rect(0, 0, w, h))
-		var minU8 uint8 = 255
-		var maxU8 uint8 = 0
+		var minU8, maxU8 uint8 = 255, 0
 		var sum uint64
-
 		for y := range h {
-			sRow := y * in.Stride
-			dRow := y * dst.Stride
+			sRow, dRow := y*in.Stride, y*dst.Stride
 			for x := range w {
-				v := in.Pix[sRow+x*4+chIdx]
-				if inv {
-					v = 255 - v
+				for c, chIdx := range src {
+					v := in.Pix[sRow+x*4+chIdx]
+					if o.invert[chIdx] {
+						v = 255 - v
+					}
+					minU8, maxU8 = min(minU8, v), max(maxU8, v)
+					sum += uint64(v)
+					dst.Pix[dRow+x*4+c] = v
 				}
-				if v < minU8 {
-					minU8 = v
-				}
-				if v > maxU8 {
-					maxU8 = v
-				}
-				sum += uint64(v)
-
-				dOff := dRow + x*4
-				dst.Pix[dOff+0] = v
-				dst.Pix[dOff+1] = v
-				dst.Pix[dOff+2] = v
-				dst.Pix[dOff+3] = 255
+				dst.Pix[dRow+x*4+3] = 255
 			}
 		}
-
-		role := roles[chIdx]
-		filename := tunpFilename(cfg.prefix, role)
-		outMaps[role] = dst
+		outMaps[o.role] = dst
 		channels = append(channels, TexUnpackChannel{
-			Channel:  channelKeys[chIdx],
-			Role:     role,
-			Filename: filename,
-			Inverted: inv,
+			Channel:  o.channels,
+			Role:     o.role,
+			Filename: tunpFilename(cfg.prefix, o.role),
+			Inverted: o.invert[src[0]],
 			Min:      tunpRound6(float64(minU8) / 255.0),
 			Max:      tunpRound6(float64(maxU8) / 255.0),
-			Mean:     tunpRound6(float64(sum) / (n * 255.0)),
+			Mean:     tunpRound6(float64(sum) / (float64(3*w*h) * 255.0)),
 		})
 	}
 
@@ -226,14 +257,9 @@ func TexUnpackFile(inPath, outDir string, opts TexUnpackOptions) (TexUnpackRepor
 }
 
 func tunpResolveOptions(opts TexUnpackOptions) (tunpResolved, error) {
-	preset := strings.ToLower(strings.TrimSpace(opts.Preset))
-	if preset == "" {
-		preset = TexUnpackPresetRGBA
-	}
-	switch preset {
-	case TexUnpackPresetRGBA, TexUnpackPresetORM, TexUnpackPresetMaskMap, TexUnpackPresetMRA:
-	default:
-		return tunpResolved{}, fmt.Errorf("media: unknown preset %q (want rgba, orm, maskmap, or mra)", opts.Preset)
+	preset, err := ParseTexUnpackPreset(opts.Preset)
+	if err != nil {
+		return tunpResolved{}, fmt.Errorf("media: %w", err)
 	}
 
 	prefix := strings.TrimSpace(opts.Prefix)
@@ -265,6 +291,15 @@ func tunpResolveOptions(opts TexUnpackOptions) (tunpResolved, error) {
 		inv = parsed
 	}
 
+	if opts.EmitRoughness {
+		if preset != TexUnpackPresetUnityMask && preset != TexUnpackPresetUnityURP {
+			return tunpResolved{}, fmt.Errorf("media: only the unity-mask and unity-urp presets store smoothness to make roughness of, not %s", preset)
+		}
+		if inv[3] {
+			return tunpResolved{}, fmt.Errorf("media: inverting channel a already writes the roughness in place of the smoothness")
+		}
+	}
+
 	return tunpResolved{
 		preset:          preset,
 		prefix:          prefix,
@@ -272,8 +307,11 @@ func tunpResolveOptions(opts TexUnpackOptions) (tunpResolved, error) {
 		explicitAlpha:   explicitAlpha,
 		invertChannel:   inv,
 		skipOpaqueAlpha: opts.SkipOpaqueAlpha,
+		emitRoughness:   opts.EmitRoughness,
 	}, nil
 }
+
+func tunpChannelIndex(c byte) int { return strings.IndexByte("rgba", c) }
 
 func tunpParseChannelSet(name, spec string) ([4]bool, error) {
 	var set [4]bool
@@ -292,23 +330,6 @@ func tunpParseChannelSet(name, spec string) ([4]bool, error) {
 		}
 	}
 	return set, nil
-}
-
-func tunpPresetRoles(preset string, invertA bool) [4]string {
-	switch preset {
-	case TexUnpackPresetORM:
-		return [4]string{"ao", "roughness", "metallic", "alpha"}
-	case TexUnpackPresetMaskMap:
-		alphaRole := "smoothness"
-		if invertA {
-			alphaRole = "roughness"
-		}
-		return [4]string{"metallic", "ao", "detail", alphaRole}
-	case TexUnpackPresetMRA:
-		return [4]string{"metallic", "roughness", "ao", "alpha"}
-	default:
-		return [4]string{"r", "g", "b", "a"}
-	}
 }
 
 func tunpFilename(prefix, role string) string {

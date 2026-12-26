@@ -23,7 +23,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	insetCommand,
 	masksplitCommand,
 	matauditCommand,
-	clitexpack.OrmCommand,
 	texbevelCommand,
 	clitexpack.TexblendCommand,
 	texboundsCommand,
