@@ -20,6 +20,7 @@ var MeshshadowCommand = &clikit.Command{
 
 type mshdwResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshshrinkwrap.MeshShadowReport
 }
 
@@ -37,7 +38,7 @@ func mshdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.Float64Var(&ratio, "ratio", defaults.Ratio, "target fraction of welded triangles to retain in (0, 1]")
 	fs.IntVar(&targetTris, "target-tris", defaults.TargetTris, "explicit target triangle `count` (>= 0; overrides -ratio when > 0)")
 	fs.IntVar(&minTris, "min-tris", defaults.MinTris, "minimum triangle `count` preserved during decimation (>= 1)")
@@ -84,15 +85,25 @@ func mshdwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MaterialName: material,
 		}
 
-		rep, err := authormeshshrinkwrap.BuildMeshShadowGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshshrinkwrap.BuildMeshShadowGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mshdwResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshshadow"},
 			MeshShadowReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout,
 				"%s (submeshes %d->%d, verts %d->%d [-%.1f%%], tris %d->%d [-%.1f%%], dropped=%d, bias=%.4g, %d->%d bytes)\n",

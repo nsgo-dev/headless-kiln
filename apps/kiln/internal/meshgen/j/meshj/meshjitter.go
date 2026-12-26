@@ -19,6 +19,7 @@ var MeshjitterCommand = &clikit.Command{
 
 type mjtrResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshlightmap.MeshJitterReport
 }
 
@@ -45,7 +46,7 @@ func mjtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic hash `seed`")
 	fs.BoolVar(&lockBase, "lock-base", defaults.LockBase, "lock vertices near minY so grounded meshes stay flush on the base plane")
 	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute smooth vertex normals after jittering")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -86,15 +87,25 @@ func mjtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := authormeshlightmap.JitterMeshGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshlightmap.JitterMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mjtrResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshjitter"},
 			MeshJitterReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d prims, %d verts, %d unique, %d locked, mode=%s, amount=%.4g, seed=%d, maxDisp=%.4g)\n",
 				rep.Output, rep.PrimitivesProcessed, rep.VerticesProcessed, rep.UniquePositions,

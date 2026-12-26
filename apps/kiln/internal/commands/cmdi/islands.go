@@ -21,6 +21,7 @@ var IslandsCommand = &clikit.Command{
 
 type mislResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshislands.IslandsReport
 }
 
@@ -41,7 +42,7 @@ func mislDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&minSize, "min-size", 0.0, "drop shells whose bounding-box diagonal is less than `meters`")
 	fs.BoolVar(&largestOnly, "largest-only", false, "keep only the single largest passing shell by triangle count")
 	fs.BoolVar(&centerEach, "center-each", false, "recenter XZ to 0 and ground minY=0 for each shell exported to -out-dir")
-	fs.StringVar(&outPath, "o", "", "output `file` (.glb) containing all kept shells merged together")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+", containing all kept shells merged together")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for individual island_XX.glb files and islands.json")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -67,15 +68,25 @@ func mislDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			CenterEach:  centerEach,
 		}
 
-		rep, err := authormeshislands.SplitIslandsGLB(args[0], strings.TrimSpace(outPath), strings.TrimSpace(outDir), opts)
+		model, err := a.ModelOut(strings.TrimSpace(outPath))
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshislands.SplitIslandsGLB(args[0], model.GLB, strings.TrimSpace(outDir), opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mislResult{
 			Result:        clikit.Result{Version: clikit.JSONVersion, Command: "islands"},
 			IslandsReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			for _, isl := range rep.Islands {
 				status := "kept"

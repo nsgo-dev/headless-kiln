@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing/fstest"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/features"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -32,34 +34,10 @@ import (
 )
 
 // meshFormatExts lists the mesh output extensions, for flag help and usage errors.
-const MeshFormatExts = ".glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz"
+const MeshFormatExts = clikit.MeshFormatExts
 
 // meshFormat returns the mesh format the extension of path names: glb, obj, stl, ply, 3mf, step (from .step or .stp), fbx, dae, usda or usdz.
-func MeshFormat(path string) (string, bool) {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".glb":
-		return "glb", true
-	case ".obj":
-		return "obj", true
-	case ".stl":
-		return "stl", true
-	case ".ply":
-		return "ply", true
-	case ".3mf":
-		return "3mf", true
-	case ".step", ".stp":
-		return "step", true
-	case ".fbx":
-		return "fbx", true
-	case ".dae":
-		return "dae", true
-	case ".usda":
-		return "usda", true
-	case ".usdz":
-		return "usdz", true
-	}
-	return "", false
-}
+func MeshFormat(path string) (string, bool) { return clikit.MeshFormat(path) }
 
 // meshAxisFlags are the -unit and -up flags of the commands that write mesh files.
 type MeshAxisFlags struct{ unit, up string }
@@ -255,6 +233,44 @@ func LoadGLBBytes(glb []byte, name string) (*sceneclothedit1.Scene, error) {
 		return nil, fmt.Errorf("reading back the .glb: %w", err)
 	}
 	return sc, nil
+}
+
+// ExportModelGLB writes the .glb file glb to out in the mesh format out's extension names, any but .glb, with its clips where the format holds them, and returns the files it wrote beside out and a warning for each thing the format leaves out (clikit.IO.ExportModel). A model the format cannot hold, such as an open mesh in a .step, is an error, and nothing is written.
+func ExportModelGLB(glb, out string) ([]string, []diag.Diagnostic, error) {
+	format, ok := MeshFormat(out)
+	if !ok {
+		return nil, nil, fmt.Errorf("%s must end with %s", out, MeshFormatExts)
+	}
+	data, err := os.ReadFile(glb)
+	if err != nil {
+		return nil, nil, err
+	}
+	stem := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+	sc, err := LoadGLBBytes(data, stem)
+	if err != nil {
+		return nil, nil, err
+	}
+	const fps = 30
+	clips, _ := scenefbx.ModelClips(sc.Built, fps)
+	var anims []scenemodel.GLBAnimation
+	for _, c := range clips {
+		anims = append(anims, c.Animation)
+	}
+	ds := MeshDropDiagnostics(sc.Built, format, out)
+	data, _, files, eds, err := EncodeClipMeshFile(sc.Built, anims, fps, format, out, out, sceneexportsolid.SolidOptions{Name: stem})
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, d := range eds {
+		if d.Severity == diag.Error {
+			return nil, nil, fmt.Errorf("%s: %s; %s", out, d.Message, d.Fix)
+		}
+	}
+	if err := mediaexr.WriteFile(out, data); err != nil {
+		return nil, nil, err
+	}
+	sidecars, err := WriteMeshFiles(out, files)
+	return sidecars, append(ds, eds...), err
 }
 
 // writeMeshFiles writes files beside the mesh file out and returns their paths.

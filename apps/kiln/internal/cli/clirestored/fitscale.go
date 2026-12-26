@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var fitscaleCommand = &cliassemble2.Command{
@@ -21,6 +22,7 @@ var fitscaleCommand = &cliassemble2.Command{
 
 type FscaResult struct {
 	clicore.JSONResult
+	Sidecars []string `json:"sidecars,omitempty"`
 	authornormal.FitScaleReport
 }
 
@@ -54,7 +56,7 @@ func fscaDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&ground, "ground", true, "translate Y so minY equals 0 (mutually exclusive with -center-y)")
 	fs.BoolVar(&centerXZ, "center-xz", true, "translate X and Z so centerX and centerZ equal 0")
 	fs.BoolVar(&centerY, "center-y", false, "translate Y so centerY equals 0 (mutually exclusive with -ground)")
-	fs.StringVar(&out, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -161,15 +163,25 @@ func fscaDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			CenterY:  centerY,
 		}
 
-		rep, err := authornormal.FitScaleGLB(inPath, out, opts)
+		model, err := a.KitIO().ModelOut(out)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authornormal.FitScaleGLB(inPath, model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := FscaResult{
 			JSONResult:     clicore.JSONResult{Version: clicore.JsonVersion, Command: "fitscale"},
 			FitScaleReport: rep,
 		}
+		if err := model.Save(&doc.JSONResult); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (scale=[%.4g, %.4g, %.4g], translate=[%.4g, %.4g, %.4g], size=[%.4g, %.4g, %.4g], verts=%d, tris=%d)\n",
 				rep.Output,

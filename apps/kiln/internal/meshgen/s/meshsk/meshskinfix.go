@@ -19,6 +19,7 @@ var MeshskinfixCommand = &clikit.Command{
 
 type mskfResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshsplit.MeshSkinFixReport
 }
 
@@ -41,7 +42,7 @@ func mskfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&sortDesc, "sort", defaults.SortDescending, "sort each vertex's (joint, weight) pairs descending by weight")
 	fs.IntVar(&quantize, "quantize", 0, "snap weights to whole steps of 1/`N` that still sum to 1 (0 disables, e.g. 255 for 8-bit)")
 	fs.StringVar(&weightFormat, "weight-format", authormeshsplit.MeshSkinWeightFloat, "WEIGHTS_0 storage `format`: float, or normalized u8 or u16 summing exactly to 255 or 65535 per vertex, which also narrows JOINTS_0 to u8 when joint indices fit")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -78,15 +79,25 @@ func mskfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Quantize:       quantize,
 			WeightFormat:   weightFormat,
 		}
-		rep, err := authormeshsplit.FixMeshSkinGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshsplit.FixMeshSkinGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mskfResult{
 			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshskinfix"},
 			MeshSkinFixReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d skinned primitives, %d vertices, %d unnormalized, %d zero-weight, %d out-of-range joints, %d pruned, max weight error %.2e -> %.2e)\n",
 				rep.Output, rep.SkinnedPrimitives, rep.SkinnedVertices, rep.FixedUnnormalized,

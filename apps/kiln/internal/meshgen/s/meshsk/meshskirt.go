@@ -19,6 +19,7 @@ var MeshskirtCommand = &clikit.Command{
 
 type mskrResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authorcore.MeshSkirtReport
 }
 
@@ -39,7 +40,7 @@ func mskrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&taper, "taper", defaults.Taper, "horizontal skirt bottom `taper` in [-0.5, 0.5] (> 0 flares outward, < 0 tucks inward)")
 	fs.Float64Var(&maxHeight, "max-height", defaults.MaxHeight, "only skirt open edges within `metres` of minY (0 disables filtering)")
 	fs.BoolVar(&capBottom, "cap-bottom", defaults.CapBottom, "close the underside of a flat-bottom skirt with a flat bottom cap polygon fan")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -68,15 +69,25 @@ func mskrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			CapBottom:  capBottom,
 		}
 
-		rep, err := authorcore.SkirtMeshGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authorcore.SkirtMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mskrResult{
 			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "meshskirt"},
 			MeshSkirtReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d prims, %d/%d boundary edges skirted, +%d skirt tris, %d->%d tris, bottomY=%.4g)\n",
 				rep.Output, rep.PrimitivesProcessed, rep.EdgesSkirted, rep.BoundaryEdgesFound,

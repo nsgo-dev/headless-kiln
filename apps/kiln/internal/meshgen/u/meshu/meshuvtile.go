@@ -19,6 +19,7 @@ var MeshuvtileCommand = &clikit.Command{
 
 type muvtlResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshweld.MeshUVTileReport
 }
 
@@ -43,7 +44,7 @@ func muvtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&repeatV, "repeat-v", defaults.RepeatV, "vertical UV tiling `multiplier` (non-zero)")
 	fs.IntVar(&udim, "udim", defaults.UDIM, "UDIM tile `number` in 1001..1100 (0 disables)")
 	fs.StringVar(&match, "match", defaults.Match, "optional case-insensitive material name `substring` filter")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -83,15 +84,25 @@ func muvtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Match:              match,
 		}
 
-		rep, err := authormeshweld.TileMeshUVGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshweld.TileMeshUVGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := muvtlResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshuvtile"},
 			MeshUVTileReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d verts, %d tris, ch=%d, td=%.4g->%.4g px/m, scale=%.4g, udim=%d, uv=[%.4g,%.4g]..[%.4g,%.4g])\n",
 				rep.Output, rep.Vertices, rep.Triangles, rep.UVChannel,

@@ -1663,6 +1663,9 @@ func mmgmCleanVec3(v [3]float64) [3]float64 {
 
 func mmgmWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(dir, ".kiln-meshmagicmirror-*.tmp")
 	if err != nil {
 		return err

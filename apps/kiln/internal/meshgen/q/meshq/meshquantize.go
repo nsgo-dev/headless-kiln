@@ -39,7 +39,7 @@ func mqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&uvBits, "uv-bits", defaults.UVBits, "UV quantization bit `depth` in [0, 16] (0 disables)")
 	fs.BoolVar(&dropDegenerate, "drop-degenerate", defaults.DropDegenerate, "remove triangles collapsed to zero area after quantization")
 	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute vertex normals after quantization")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output .glb `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -49,6 +49,9 @@ func mqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
 			return clikit.Usagef("meshquantize needs -o <output.glb>")
+		}
+		if err := clikit.NeedGLB(outPath, "only a .glb holds quantized vertices"); err != nil {
+			return err
 		}
 		if posBits < 0 || posBits > 16 {
 			return clikit.Usagef("-pos-bits must be in [0, 16], got %d", posBits)

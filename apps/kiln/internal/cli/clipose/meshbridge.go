@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var MeshbridgeCommand = &cliassemble2.Command{
@@ -20,6 +21,7 @@ var MeshbridgeCommand = &cliassemble2.Command{
 
 type MbrgResult struct {
 	clicore.JSONResult
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshcolorbake.MeshBridgeReport
 }
 
@@ -44,7 +46,7 @@ func mbrgDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute smooth area-weighted normals on the bridged geometry")
 	fs.BoolVar(&merge, "merge", defaults.Merge, "weld each loop pair onto one shared ring instead of adding faces (loops need equal vertex counts)")
 	fs.Float64Var(&mergeFactor, "merge-factor", defaults.MergeFactor, "merged ring position `factor` in [0, 1] from Loop A to Loop B")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -76,15 +78,25 @@ func mbrgDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			MergeFactor:      mergeFactor,
 		}
 
-		rep, err := authormeshcolorbake.BridgeMeshGLB(args[0], outPath, opts)
+		model, err := a.KitIO().ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshcolorbake.BridgeMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := MbrgResult{
 			JSONResult:       clicore.JSONResult{Version: clicore.JsonVersion, Command: "meshbridge"},
 			MeshBridgeReport: rep,
 		}
+		if err := model.Save(&doc.JSONResult); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON && merge {
 			fmt.Fprintf(a.Stdout, "%s (%d loops, %d pairs merged, %d vertices moved, factor=%.4g)\n",
 				rep.Output, rep.DetectedLoops, rep.BridgedPairs, rep.MergedVertices, mergeFactor)

@@ -51,7 +51,7 @@ func minstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&randomYaw, "random-yaw", defaults.RandomYaw, "add deterministic random Y rotation in [0, 360) degrees")
 	fs.Float64Var(&scaleJitter, "scale-jitter", defaults.ScaleJitter, "deterministic uniform scale jitter in `[0, 0.9]`")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic random `seed` for -random-yaw and -scale-jitter")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output .glb `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -61,6 +61,9 @@ func minstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
 			return clikit.Usagef("meshinst needs -o <output.glb>")
+		}
+		if err := clikit.NeedGLB(outPath, "only a .glb holds GPU instances"); err != nil {
+			return err
 		}
 
 		set := map[string]bool{}

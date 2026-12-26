@@ -47,7 +47,7 @@ func mstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&dropTextures, "drop-textures", false, "remove images, textures, samplers, and material texture references while keeping PBR scalar factors")
 	fs.BoolVar(&dropExtras, "drop-extras", false, "remove extras metadata and cameras")
 	fs.BoolVar(&compact, "compact", false, "garbage-collect unreferenced accessors/bufferViews and repack the BIN buffer even without a -drop-* flag")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output .glb `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -57,6 +57,9 @@ func mstpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
 			return clikit.Usagef("meshstrip needs -o <output.glb>")
+		}
+		if err := clikit.NeedGLB(outPath, "it strips the data of a .glb file"); err != nil {
+			return err
 		}
 
 		opts := authorsolidify.MeshStripOptions{
