@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climatops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
@@ -46,18 +47,13 @@ func TestMaskExtractCLI(t *testing.T) {
 		if len(a) == 0 || !bytes.Equal(a, b) {
 			t.Fatal("output not byte-identical")
 		}
-		code, stdout, stderr := clitest1.RunCapture(t, "manifold", outA, "-json")
+		code, stdout, stderr := clitest1.RunCapture(t, "inspect", outA, "-topology", "-json")
 		if code != clicore.ExitOK {
-			t.Fatalf("manifold exit %d: %s", code, stderr)
+			t.Fatalf("inspect exit %d: %s", code, stderr)
 		}
-		var rep struct {
-			Watertight        bool    `json:"watertight"`
-			Manifold          bool    `json:"manifold"`
-			InconsistentEdges int     `json:"inconsistentEdges"`
-			SignedVolume      float64 `json:"signedVolume"`
-		}
-		clitest1.DecodeOne(t, stdout, &rep)
-		if !rep.Watertight || !rep.Manifold || rep.InconsistentEdges != 0 || rep.SignedVolume <= 0 {
+		var doc cliassemble3.InspectResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		if mt := doc.ModelTopology; mt == nil || !mt.Watertight || !mt.Manifold || mt.InconsistentEdges != 0 || mt.DegenerateTriangles != 0 || mt.NonFiniteVertices != 0 || mt.Volume <= 0 {
 			t.Fatalf("extracted shell not closed: %s", stdout)
 		}
 	})

@@ -86,8 +86,10 @@ type InspectResult struct {
 	Picks      []scenecore5.PickResult               `json:"picks,omitempty"`
 	Measure    *scenecore5.MeasureResult             `json:"measure,omitempty"`
 	Topology   map[string]scenetopology.TopologyInfo `json:"topology,omitempty"`
-	Contacts   *clispatial.ContactsInfo              `json:"contacts,omitempty"`
-	Section    *clispatial.SectionInfo               `json:"section,omitempty"`
+	// ModelTopology measures every visible mesh together as one surface, welded across parts and objects; present with -topology.
+	ModelTopology *scenetopology.ModelTopology `json:"modelTopology,omitempty"`
+	Contacts      *clispatial.ContactsInfo     `json:"contacts,omitempty"`
+	Section       *clispatial.SectionInfo      `json:"section,omitempty"`
 	// Thickness is each object's wall thickness, keyed by object id; present with -thickness.
 	Thickness map[string]clicore.WallInfo `json:"thickness,omitempty"`
 	// Print is the model's 3D printability against a process; present with -print.
@@ -115,9 +117,11 @@ type inspectScene struct {
 	File string `json:"file"`
 	Anim string `json:"anim,omitempty"`
 	// Time is the pose time in seconds; Frame is the 1-based frame it came from when -frame was given.
-	Time        float64              `json:"time"`
-	Frame       int                  `json:"frame,omitempty"`
-	GOARCH      string               `json:"goarch"`
+	Time   float64 `json:"time"`
+	Frame  int     `json:"frame,omitempty"`
+	GOARCH string  `json:"goarch"`
+	// FileBytes is the size of a model file; a scene has none.
+	FileBytes   int64                `json:"fileBytes,omitempty"`
 	Counts      *scenescatter.Counts `json:"counts,omitempty"`
 	WorldBounds *scenecore4.Box      `json:"worldBounds,omitempty"`
 	// Asset is what check -budget measures: the visible parts, of the .glb a model file builds.
@@ -207,7 +211,7 @@ func defineInspect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&track, "track", "", "comma-separated object `ids` whose world position is reported at every frame of -anim")
 	fs.BoolVar(&nodes, "nodes", false, "add one record per object: world transform, bounds, triangles and where it lands on screen")
 	fs.BoolVar(&skins, "skins", false, "add one record per skin: its joints with their glTF names, the ids a cutscene names them by, parents, rest positions and weight shares, its parts, vertices, most influences per vertex and weight problems")
-	fs.BoolVar(&topology, "topology", false, "audit world-space mesh topology, game-mesh health (quad pairing, poles, slivers, ACMR) and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding, connected shells)")
+	fs.BoolVar(&topology, "topology", false, "audit world-space mesh topology, game-mesh health (quad pairing, poles, slivers, ACMR) and 3D-printability per object (surface area, signed volume, boundary, non-manifold and inconsistently wound edges, duplicate triangles, watertightness, inverted winding, connected shells), and of all visible meshes welded together as modelTopology, with degenerate triangles, non-finite vertices, the Euler characteristic and UVs outside 0..1")
 	fs.StringVar(&pickStr, "pick", "", "semicolon-separated screen pixel coordinates `x,y[;x2,y2...]` in -size to raycast against exact mesh triangles")
 	fs.StringVar(&measureStr, "measure", "", "two comma-separated object `idA,idB` whose closest world-space surface distance is measured")
 	fs.StringVar(&view, "view", "", "standard viewpoint `preset` (front, back, right, left, top, bottom, iso, isometric or dimetric) instead of the scene camera; excludes -camera")
@@ -386,7 +390,7 @@ func defineInspect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return err
 		}
 		if topology {
-			doc.Topology = sceneclothedit2.AnalyzeTopology(in.Sc)
+			doc.Topology, doc.ModelTopology = sceneclothedit2.AnalyzeTopology(in.Sc), scenetopology.AnalyzeModel(in.Sc.Built)
 		}
 		if ps != nil {
 			run, err := clispatial.RunPrint(in.Sc, ps)
@@ -467,6 +471,10 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&limits.MaxTexelSpread, "max-texel-spread", 0, "fail if the highest texel density of a textured part is more than `ratio` times the lowest")
 	fs.BoolVar(&limits.RequireUV, "require-uv", false, "fail if any visible mesh part lacks UV coordinates")
 	fs.BoolVar(&limits.RequireWatertight, "require-watertight", false, "fail if any visible mesh is non-watertight or has inverted winding")
+	fs.BoolVar(&limits.RequireWholeWatertight, "require-whole-watertight", false, "fail unless all visible meshes, welded together by position, close into watertight surfaces with consistent winding, as a body split into parts by material does; -require-watertight judges each object alone")
+	fs.BoolVar(&limits.NoNonManifold, "no-nonmanifold", false, "fail if more than two triangles share an edge of the visible meshes welded together by position")
+	fs.BoolVar(&limits.NoDegenerate, "no-degenerate", false, "fail if a triangle has an area under 1e-10 m2 or corners that weld together within 1e-5 m, or if a vertex is not finite")
+	fs.BoolVar(&limits.RequireUnitUV, "require-unit-uv", false, "fail if a vertex has a UV0 outside [0,1]")
 	fs.BoolVar(&limits.RequireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
 	fs.Float64Var(&limits.MaxFileMB, "max-file-mb", 0, "fail if a model's .glb, or the .glb another model exports as, is larger than `MiB` (overrides -budget)")
 	fs.Float64Var(&limits.MaxVRAMMB, "max-vram-mb", 0, "fail if a model's geometry and mipmapped RGBA8 textures take more than `MiB` of GPU memory (overrides -budget)")
@@ -783,10 +791,17 @@ func writeInspectSummary(w io.Writer, doc *InspectResult) {
 			fmt.Fprintf(w, "measure %s -> %s: %g m (touching %v, delta %s)\n", m.A, m.B, m.Distance, m.Touching, clicore.FmtVec(m.Delta))
 		}
 	}
+	if mt := doc.ModelTopology; mt != nil {
+		fmt.Fprintf(w, "topology (all meshes welded): %d vertices (%d unique, %d not finite), %d triangles (%d degenerate, %d duplicate), %d edges (%d boundary, %d non-manifold, %d inconsistent), watertight %v, manifold %v, shells %d, euler %d, area %g m2, vol %g m3, %d UVs outside 0..1\n",
+			mt.Vertices, mt.UniqueVertices, mt.NonFiniteVertices, mt.Triangles, mt.DegenerateTriangles, mt.DuplicateTriangles, mt.Edges, mt.BoundaryEdges, mt.NonManifoldEdges, mt.InconsistentEdges, mt.Watertight, mt.Manifold, mt.Shells, mt.EulerCharacteristic, mt.SurfaceArea, mt.Volume, mt.UVsOutsideUnit)
+	}
 	for _, id := range clicore.SortedKeys(doc.Topology) {
 		tp := doc.Topology[id]
 		fmt.Fprintf(w, "topology %s: area %g m2, vol %g m3, boundary %d, non-manifold %d, watertight %v, inverted %v, shells %d\n",
 			id, tp.SurfaceArea, tp.Volume, tp.BoundaryEdges, tp.NonManifoldEdges, tp.Watertight, tp.InvertedWinding, tp.Shells)
+		if tp.InconsistentEdges > 0 || tp.DuplicateTriangles > 0 {
+			fmt.Fprintf(w, "  %d inconsistently wound edges, %d duplicate triangles\n", tp.InconsistentEdges, tp.DuplicateTriangles)
+		}
 		if gt := tp.GameTopology; gt != nil {
 			fmt.Fprintf(w, "  game: %d quads, %d tris (quadRatio %g), poles %d, slivers %d, acmr %g\n",
 				gt.Quads, gt.RemainingTris, gt.QuadRatio, gt.HighValencePoles, gt.SliverTriangles, gt.ACMR)

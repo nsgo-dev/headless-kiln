@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -172,5 +173,20 @@ func TestBudgetMerge(t *testing.T) {
 	}
 	if !(BudgetOptions{Profile: "web"}).Active() || !(BudgetOptions{MaxInfluences: 4}).GLBLimits() || (BudgetOptions{MaxTriangles: 4}).GLBLimits() {
 		t.Error("Active or GLBLimits misjudges a profile or a .glb limit")
+	}
+}
+
+// TestNoDegenerateNonFiniteVertex fails a model for a vertex that is not finite even when no triangle uses it.
+func TestNoDegenerateNonFiniteVertex(t *testing.T) {
+	part := quadPart(1, 1, 0, scenemodel.Material{})
+	s := assetScene([]scenemodel.Part{part})
+	if ds := CheckBudget(s, BudgetOptions{NoDegenerate: true}); len(ds) != 0 {
+		t.Errorf("a quad: %v", ds)
+	}
+	mesh := &s.Built.Drawables[0].Parts[0].Mesh
+	mesh.Positions = append(mesh.Positions, math3d.Vec3{Y: float32(math.NaN())})
+	ds := CheckBudget(s, BudgetOptions{NoDegenerate: true})
+	if len(ds) != 1 || ds[0].Severity != diag.Error || ds[0].Code != diag.CodeAssetTopology || !strings.Contains(ds[0].Message, "1 of 5 vertices are not finite") {
+		t.Errorf("a quad with a loose vertex that is not a number: %v", ds)
 	}
 }

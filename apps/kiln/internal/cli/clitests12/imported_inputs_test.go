@@ -159,7 +159,9 @@ func TestStagedCommandsReadImportedModels(t *testing.T) {
 		sameFields(t, "compare", src, glb, "pixelSha256", "views")
 	})
 	forEach(t, "inspect", ms, func(t *testing.T, m importedModel, in, out string) map[string]any {
-		return jsonOf(t, kiln(t, "inspect", in, "-json"), in)
+		doc := jsonOf(t, kiln(t, "inspect", in, "-json"), in)
+		delete(doc["scene"].(map[string]any), "fileBytes") // the size of the file, not of the model
+		return doc
 	}, func(t *testing.T, m importedModel, src, glb map[string]any, _, _ string) {
 		sameFields(t, "inspect", src, glb, "scene", "clips")
 	})

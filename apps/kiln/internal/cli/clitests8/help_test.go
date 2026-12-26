@@ -34,7 +34,7 @@ var helpEvalTasks = []struct {
 	{"export the scene to fbx for unity", []string{"export"}},
 	{"bake the high poly detail into a normal map on the low poly mesh", []string{"bakemaps"}},
 	{"generate LODs for my game asset", []string{"lodgen"}},
-	{"fix holes and non-manifold geometry in a scanned mesh", []string{"meshclean", "manifold", "cap", "mesh"}},
+	{"fix holes and non-manifold geometry in a scanned mesh", []string{"meshclean", "cap", "mesh"}},
 	{"turn concept art into reference images", []string{"reference"}},
 	{"compare my model's silhouette to the concept art", []string{"compare"}},
 	{"make a sprite sheet of the character for a 2D game", []string{"sprite"}},
