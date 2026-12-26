@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshgramophoneCommand = &clikit.Command{
+var MeshgramophoneCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshgramophone",
-	Summary: "Generate procedural antique gramophone and phonograph GLBs (victorian, cylinder, victrola, portable, steampunk)",
+	Summary: "Generate procedural antique gramophone and phonograph GLBs (victorian, cylinder, victrola, portable, steampunk, morning-glory horn, Edison cylinder, record cabinet)",
 	Define:  mgrmDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"morning-glory", "gramophone"}, {"edison-cylinder", "cylinder"}, {"record-cabinet", "victrola"}},
+	Command: mphgCommand,
+})
 
 type mgrmResult struct {
 	clikit.Result

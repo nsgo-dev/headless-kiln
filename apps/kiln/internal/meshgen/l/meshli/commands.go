@@ -12,6 +12,5 @@ var Generators = []*clikit.Command{
 	MeshliftCommand,
 	MeshlighthouseCommand,
 	MeshlighthousebeaconCommand,
-	MeshlighthousepropCommand,
 	MeshlightshipCommand,
 }

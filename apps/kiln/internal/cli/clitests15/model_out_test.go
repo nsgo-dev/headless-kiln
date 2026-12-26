@@ -171,7 +171,7 @@ func TestOutputFoldersAreCreated(t *testing.T) {
 		"vbake":        {"vbake", crate},
 		"meshanalysis": {"meshanalysis", crate},
 	}
-	for _, k := range []string{"bomb", "dragonstatue", "firehydrant", "magicmirror", "satellitedish", "steamengine"} {
+	for _, k := range []string{"bomb", "dragonstatue", "hydrant", "magicmirror", "satellitedish", "steamengine"} {
 		runs[k] = []string{"gen", "mesh", k}
 	}
 	for name, args := range runs {

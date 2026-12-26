@@ -28,11 +28,14 @@ const (
 	mcrgsDefaultSeed   = int64(1)
 )
 
-var MeshcargoshipCommand = &clikit.Command{
+var MeshcargoshipCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshcargoship",
-	Summary: "Generate procedural commercial freighter vessel GLBs: stacked container ship, bulk grain/ore carrier, and crude oil tanker",
+	Summary: "Generate procedural commercial freighter vessel GLBs: stacked container ship, bulk grain/ore carrier, crude oil tanker, panamax and feeder containership, and handysize bulk carrier",
 	Define:  mcrgsDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"panamax", "panamax"}, {"feeder", "feeder"}, {"handysize-bulk", "bulk"}},
+	Command: mcntsCommand,
+})
 
 type mcrgsOptions struct {
 	Style  string

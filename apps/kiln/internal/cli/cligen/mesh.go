@@ -42,7 +42,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshch"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshci"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcl"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcn"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcoa"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcoc"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcof"
@@ -194,7 +193,6 @@ var meshGenerators = slices.Concat(
 	meshch.Generators,
 	meshci.Generators,
 	meshcl.Generators,
-	meshcn.Generators,
 	meshcoa.Generators,
 	meshcoc.Generators,
 	meshcof.Generators,

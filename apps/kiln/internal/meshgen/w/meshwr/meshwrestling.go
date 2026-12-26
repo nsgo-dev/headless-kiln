@@ -22,11 +22,14 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
 
-var MeshwrestlingCommand = &clikit.Command{
+var MeshwrestlingCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshwrestling",
-	Summary: "Generate procedural pro-wrestling ring, steel cage, lucha hex ring, entrance ramp, and Olympic mat GLBs",
+	Summary: "Generate procedural pro-wrestling ring, steel cage, lucha hex ring, entrance ramp, Olympic mat, televised pro ring, boxing ring, and lucha libre ring GLBs",
 	Define:  mwrsDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"broadcast-pro", "pro"}, {"boxing", "boxing"}, {"lucha", "lucha"}},
+	Command: mwstrCommand,
+})
 
 type mwrsReport struct {
 	Output     string     `json:"output"`

@@ -27,11 +27,14 @@ const (
 	mlthDefaultSeed      = int64(1)
 )
 
-var MeshlatheCommand = &clikit.Command{
+var MeshlatheCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshlathe",
-	Summary: "Generate procedural industrial engine, CNC, vintage, woodworking, benchtop, and sci-fi lathe GLBs",
+	Summary: "Generate procedural industrial engine, CNC, vintage, woodworking, benchtop, sci-fi, manual, turret, and CNC turning-center lathe GLBs",
 	Define:  mlthLatheDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"manual", "manual"}, {"turning-center", "cnc"}, {"turret", "turret"}},
+	Command: mcnclCommand,
+})
 
 type mlthOptions struct {
 	Preset    string

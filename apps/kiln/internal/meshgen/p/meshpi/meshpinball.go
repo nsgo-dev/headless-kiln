@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshpinballCommand = &clikit.Command{
+var MeshpinballCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshpinball",
-	Summary: "Generate procedural pinball machine and tabletop bagatelle GLBs (arcade, retro, scifi, horror, tabletop)",
+	Summary: "Generate procedural pinball machine and tabletop bagatelle GLBs (arcade, retro, scifi, horror, tabletop, classic, modern, vintage)",
 	Define:  mpnbDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"classic", "classic"}, {"modern", "modern"}, {"vintage", "vintage"}},
+	Command: mpnbpCommand,
+})
 
 type mpnbResult struct {
 	clikit.Result

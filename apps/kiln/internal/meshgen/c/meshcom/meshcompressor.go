@@ -21,11 +21,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
-var MeshcompressorCommand = &clikit.Command{
+var MeshcompressorCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshcompressor",
-	Summary: "Generate a procedural garage, vertical, pancake, towable, rotary-screw, or twin-stack air compressor GLB",
+	Summary: "Generate a procedural garage, vertical, pancake, towable, rotary-screw, twin-stack, belt-driven, or trailer air compressor GLB",
 	Define:  mcprDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"horizontal", "horizontal"}, {"belt-vertical", "vertical"}, {"trailer", "trailer"}},
+	Command: macmpCommand,
+})
 
 const (
 	mcprPresetGarage    = "garage"

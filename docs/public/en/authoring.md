@@ -316,6 +316,29 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `clothsim` | `clothbake` |
 | `check` | `preflight` and `glbbudget` |
 | `gen mesh vfx` | `vfxtrail` |
+| `gen mesh hydrant` | `meshfirehydrant` |
+| `gen mesh gramophone` | `meshphonograph` |
+| `gen mesh centrifuge` | `meshlabcentrifuge` |
+| `gen mesh orrery` | `meshclockworkorrery` |
+| `gen mesh longship` | `meshvikingboat` |
+| `gen mesh basketball` | `meshbasketballhoop` and `meshhoopball` |
+| `gen mesh pooltable` | `meshbilliard` |
+| `gen mesh wrestling` | `meshwrestlingring` |
+| `gen mesh boxing` | `meshboxingring` |
+| `gen mesh bowling` | `meshbowlinglane` |
+| `gen mesh pinball` | `meshpinballprop` |
+| `gen mesh busstop` | `meshbusstopprop` |
+| `gen mesh beehive` | `meshbeehivebox` |
+| `gen mesh compressor` | `meshaircompressor` |
+| `gen mesh throne` | `meshthronechair` |
+| `gen mesh yacht` | `meshyachtboat` |
+| `gen mesh bus` | `meshcitybus` |
+| `gen mesh harvester` | `meshcombine` |
+| `gen mesh turnstile` | `meshticketgate` |
+| `gen mesh cargoship` | `meshcontainership` |
+| `gen mesh obelisk` | `meshobeliskrune` |
+| `gen mesh lathe` | `meshcnclathe` |
+| `gen mesh lighthouse` | `meshlighthouseprop` |
 | `inspect` | `meshinfo` and `manifold` |
 | `clothseparate` | `cloth-separate` |
 

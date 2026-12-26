@@ -9,11 +9,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbusCommand = &clikit.Command{
+var MeshbusCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbus",
-	Summary: "Generate procedural buses (city, doubledecker, school, coach, shuttle) with multi-material PBR and lit headlights/marquee",
+	Summary: "Generate procedural buses (city, doubledecker, school, coach, shuttle, and transit, double-decker and intercity buses with modeled doors) with multi-material PBR and lit headlights/marquee",
 	Define:  mbusDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"transit", "transit"}, {"transit-doubledecker", "doubledecker"}, {"intercity-coach", "coach"}},
+	Command: mctbsCommand,
+})
 
 type mbusResult struct {
 	clikit.Result

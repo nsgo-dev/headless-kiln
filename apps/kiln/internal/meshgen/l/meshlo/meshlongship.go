@@ -28,11 +28,15 @@ const (
 	mlngsDefaultSeed    = int64(1)
 )
 
-var MeshlongshipCommand = &clikit.Command{
+var MeshlongshipCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshlongship",
-	Summary: "Generate procedural Norse Viking longship GLBs: dragon-prow drakkar war ship, wide trading knarr, and sleek raiding snekkja",
+	Summary: "Generate procedural Norse Viking longship GLBs: dragon-prow drakkar war ship, wide trading knarr, sleek raiding snekkja, and a small karve or other Viking boat with its oars out",
 	Define:  mlngsDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"rowed-drakkar", "drakkar"}, {"rowed-knarr", "knarr"}, {"karve", "karve"}},
+	Flags:   map[string]string{"shield-count": "shields"},
+	Command: mvkbtCommand,
+})
 
 type mlngsOptions struct {
 	Style   string

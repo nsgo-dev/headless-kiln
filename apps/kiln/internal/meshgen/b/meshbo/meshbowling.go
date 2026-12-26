@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbowlingCommand = &clikit.Command{
+var MeshbowlingCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbowling",
-	Summary: "Generate procedural bowling alley lane, pinset, ball rack, and skittles GLBs (lane, cosmic, pinset, ballrack, skittles)",
+	Summary: "Generate procedural bowling alley lane, pinset, ball rack, and skittles GLBs (lane, cosmic, pinset, ballrack, skittles, and retro, cosmic and vintage alleys with a pinsetter housing)",
 	Define:  mbwlDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"retro", "retro"}, {"cosmic-alley", "cosmic"}, {"vintage", "vintage"}},
+	Command: mbwlnCommand,
+})
 
 type mbwlResult struct {
 	clikit.Result

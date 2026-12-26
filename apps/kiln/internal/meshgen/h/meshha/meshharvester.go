@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshharvesterCommand = &clikit.Command{
+var MeshharvesterCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshharvester",
-	Summary: "Generate procedural grain combine, corn-head, forestry, desert spice crawler, and sci-fi planetary harvester GLBs",
+	Summary: "Generate procedural grain combine, corn-head, forestry, desert spice crawler, sci-fi planetary, and wheeled or tracked combine harvester GLBs",
 	Define:  mhrvDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"grain", "grain"}, {"corn-head", "corn"}, {"tracked", "tracked"}},
+	Command: mcmbnCommand,
+})
 
 type mhrvResult struct {
 	clikit.Result

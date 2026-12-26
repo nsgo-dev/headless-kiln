@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshboxingCommand = &clikit.Command{
+var MeshboxingCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshboxing",
-	Summary: "Generate procedural boxing ring, MMA octagon cage, and gym bag GLBs (ring, octagon, gymbag, vintage, cyber)",
+	Summary: "Generate procedural boxing ring, MMA octagon cage, and gym bag GLBs (ring, octagon, gymbag, vintage, cyber, championship, gym, wooden vintage)",
 	Define:  mbxgDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"championship", "championship"}, {"gym", "gym"}, {"wooden-vintage", "vintage"}},
+	Command: mbxrgCommand,
+})
 
 type mbxgResult struct {
 	clikit.Result

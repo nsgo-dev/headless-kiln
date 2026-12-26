@@ -32,11 +32,14 @@ const (
 	morrDefaultSeed    = int64(1)
 )
 
-var MeshorreryCommand = &clikit.Command{
+var MeshorreryCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshorrery",
-	Summary: "Generate procedural clockwork brass orrery, armillary sphere, holographic star-map, and arcane celestial prop GLBs",
+	Summary: "Generate procedural clockwork brass orrery, armillary sphere, holographic star-map, and arcane celestial prop GLBs, with adjustable planet phase in the library and floating-arcane styles",
 	Define:  morrDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"library-grand", "grand"}, {"library-armillary", "armillary"}, {"floating-arcane", "arcane"}},
+	Command: mcorrCommand,
+})
 
 type morrOptions struct {
 	Preset  string

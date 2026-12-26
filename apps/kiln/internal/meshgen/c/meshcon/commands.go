@@ -9,7 +9,6 @@ var Generators = []*clikit.Command{
 	MeshconsoleCommand,
 	MeshconsoledeskCommand,
 	MeshcontainerCommand,
-	MeshcontainershipCommand,
 	MeshcontrolpanelCommand,
 	MeshconveyorCommand,
 	MeshconveyorsortCommand,
