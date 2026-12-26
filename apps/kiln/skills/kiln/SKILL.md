@@ -65,7 +65,7 @@ Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-
 
 ### 9. Present
 
-`kiln turntable` orbits the model to frames, a GIF or an MP4; `kiln sprite` bakes it into a multi-direction sprite sheet and atlas for 2D games.
+`kiln turntable` orbits the model to frames, a GIF or an MP4; `kiln sprite` bakes it, with `-clip` playing one of its clips, into a multi-direction sprite sheet and atlas for 2D games.
 
 ## Sculpt quality
 

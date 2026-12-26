@@ -4,14 +4,19 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"math"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -27,8 +32,8 @@ import (
 
 var SpriteCommand = &cliassemble2.Command{
 	Name:    "sprite",
-	Args:    "[<scene.yaml>]",
-	Summary: "Bake 3D scenes (static or animated) into a multi-direction transparent spritesheet PNG and an engine-ready JSON atlas for 2D/2.5D games",
+	Args:    "[<scene.yaml|model.glb>]",
+	Summary: "Bake 3D scenes and models, static or playing a cutscene (-anim) or a model's own clips (-clip), into a multi-direction transparent spritesheet PNG and an engine-ready JSON atlas for 2D/2.5D games",
 	Define:  defineSprite,
 }
 
@@ -37,21 +42,23 @@ type SpriteAtlas = spritesheet.Atlas
 
 type SpriteResult struct {
 	clicore.JSONResult
-	Scene         string `json:"scene"`
-	Anim          string `json:"anim,omitempty"`
-	File          string `json:"file,omitempty"`
-	NormalAtlas   string `json:"normalAtlas,omitempty"`
-	DepthAtlas    string `json:"depthAtlas,omitempty"`
-	EmissionAtlas string `json:"emissionAtlas,omitempty"`
-	MaskAtlas     string `json:"maskAtlas,omitempty"`
-	MotionAtlas   string `json:"motionAtlas,omitempty"`
-	Atlas         string `json:"atlas,omitempty"`
-	Width         int    `json:"width"`
-	Height        int    `json:"height"`
-	CellWidth     int    `json:"cellWidth"`
-	CellHeight    int    `json:"cellHeight"`
-	Directions    int    `json:"directions"`
-	FramesPerDir  int    `json:"framesPerDir"`
+	Scene string `json:"scene"`
+	Anim  string `json:"anim,omitempty"`
+	// Clips are the model's own clips -clip plays, by their names in the model.
+	Clips         []string `json:"clips,omitempty"`
+	File          string   `json:"file,omitempty"`
+	NormalAtlas   string   `json:"normalAtlas,omitempty"`
+	DepthAtlas    string   `json:"depthAtlas,omitempty"`
+	EmissionAtlas string   `json:"emissionAtlas,omitempty"`
+	MaskAtlas     string   `json:"maskAtlas,omitempty"`
+	MotionAtlas   string   `json:"motionAtlas,omitempty"`
+	Atlas         string   `json:"atlas,omitempty"`
+	Width         int      `json:"width"`
+	Height        int      `json:"height"`
+	CellWidth     int      `json:"cellWidth"`
+	CellHeight    int      `json:"cellHeight"`
+	Directions    int      `json:"directions"`
+	FramesPerDir  int      `json:"framesPerDir"`
 	// Frames is how many frames the atlas lists, mirrored ones included.
 	Frames int `json:"frames"`
 	clicore.DeviceDoc
@@ -163,6 +170,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	var (
 		out          string
 		clips        animFlag
+		modelClips   clicore.MultiFlag
 		loop         loopFlag
 		fps          int
 		dirs         int
@@ -211,7 +219,8 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Var(&sz, "size", "per-frame sprite cell size `N|WxH`")
 	fs.StringVar(&out, "o", "", "output spritesheet PNG `file` (default out/<scene name>-sprite.png, or out/subjects-sprite.png without a scene); writes sibling .json atlas")
 	fs.Var(&clips, "anim", "timeline cutscene (*.cutscene.yaml) to bake every frame of per direction: one `file`, or repeat as name=file to put several clips in one atlas, their frames and tags named <name>_<direction>")
-	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frames per second `N` of -anim (1-%d)", animcore.MaxFPS))
+	fs.Var(&modelClips, "clip", "a model file's own clip to bake every frame of per direction in place of -anim, by `name` or 0-based index, as kiln frames -clip plays it; repeat it to put several clips in one atlas, their frames and tags named <name>_<direction>; kiln inspect lists them")
+	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frames per second `N` of -anim and -clip (1-%d)", animcore.MaxFPS))
 	fs.Var(&loop, "loop", "mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once")
 	fs.IntVar(&dirs, "dirs", 8, "number of evenly spaced azimuth directions `N` (1, 2, 4, 8 or 16)")
 	fs.Float64Var(&elevation, "elevation", 30, "camera elevation angle in `degrees` (-85 to 89)")
@@ -250,7 +259,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.BoolVar(&depthMap, "depth-map", false, "bake a pixel-aligned companion linear depth-map spritesheet (<out>_depth.png) with alpha matching the beauty sprite and record depthAtlas in the atlas JSON")
 	fs.BoolVar(&emissionMap, "emission-map", false, "bake a pixel-aligned companion spritesheet of the emission pass (<out>_emission.png): each pixel's emissive colour (glTF emissiveFactor times emissiveTexture) as sRGB clipped at 1, black where nothing glows, with alpha matching the beauty sprite, and record emissionAtlas in the atlas JSON")
 	fs.BoolVar(&maskMap, "mask-map", false, "bake a pixel-aligned companion mask spritesheet (<out>_mask.png) packing R = metallic, G = roughness, B = material id (the index + 1 of the material among those of its scene file, 0 where nothing is drawn, at most 255) and A = the beauty sprite's alpha, and record maskAtlas and maskChannels in the atlas JSON")
-	fs.BoolVar(&motionVecs, "motion-vectors", false, "-anim: also bake <out>_motion.png of each pixel's screen-space motion to the next frame of its clip (from the last frame of a looping clip to its first), encoded as kiln smokesim's: R and G = 0.5 + offset right and down per frame / (2 * -motion-range); a -mirror frame shares its source's vectors, so negate R where it is drawn flipped")
+	fs.BoolVar(&motionVecs, "motion-vectors", false, "-anim and -clip: also bake <out>_motion.png of each pixel's screen-space motion to the next frame of its clip (from the last frame of a looping clip to its first), encoded as kiln smokesim's: R and G = 0.5 + offset right and down per frame / (2 * -motion-range); a -mirror frame shares its source's vectors, so negate R where it is drawn flipped")
 	fs.StringVar(&motionRange, "motion-range", "auto", "per-frame offset, as a fraction of the cell, at the edge of the -motion-vectors encoding (> 0), or auto for the smallest that holds every offset")
 	fs.IntVar(&impostor, "impostor", 0, "bake an `N`xN octahedral impostor grid (2-32) tightly fitted to the bounding sphere instead of azimuth -dirs")
 	fs.StringVar(&impostorMode, "impostor-mode", spritesheet.ImpostorModeHemi, "octahedral mapping `mode` for -impostor: hemi (upper hemisphere) or full (full unit sphere)")
@@ -342,6 +351,55 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		case len(subjects) == 0:
 			subjects = []spritesheet.Subject{{Scene: scenePath}}
 		}
+		doc := SpriteResult{
+			JSONResult:  clicore.JSONResult{Version: clicore.JsonVersion, Command: "sprite"},
+			Scene:       scenePath,
+			Anim:        clips.String(),
+			CellWidth:   sz.W,
+			CellHeight:  sz.H,
+			Directions:  dirs,
+			GOARCH:      runtime.GOARCH,
+			AtlasFormat: atlasFormat,
+		}
+		cLoad := &clicore.Common{Size: sz, Ss: ss, Msaa: msaa}
+		// The model -clip plays is loaded here for its clips' names and handed to the bake as its first copy.
+		var loaded atomic.Pointer[climesh.RenderInputs]
+		if len(modelClips) > 0 {
+			if len(clips) > 0 {
+				return clicore.Usagef("-clip plays a model's own clip and -anim a cutscene; give one of them")
+			}
+			path := subjects[0].Scene
+			if !clispatial.IsModelFile(path) {
+				return clicore.Usagef("-clip plays a clip of a model file, and %s is a scene: give the model, or -anim a cutscene whose animation track plays the clip with gltfClip", path)
+			}
+			in, err := cliassemble2.LoadRenderInputs(path, cLoad)
+			if err != nil {
+				return err
+			}
+			if diag.HasErrors(in.Ds) || in.Sc == nil || in.Sc.Built == nil {
+				doc.Diagnostics = in.Ds
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
+			loaded.Store(in)
+			for i, selector := range modelClips {
+				name, err := cliassemble2.ModelClipName(path, in.Sc, selector)
+				if err != nil {
+					return err
+				}
+				tag := spritesheet.ClipNameOf(name)
+				if tag == "" {
+					tag = "clip" + strconv.Itoa(i)
+				}
+				if j := slices.IndexFunc(clips, func(c spritesheet.Clip) bool { return c.Name == tag }); j >= 0 {
+					return clicore.Usagef("-clip %s: its frames would be named %s, as those of clip %s are", name, tag, doc.Clips[j])
+				}
+				doc.Clips = append(doc.Clips, name)
+				clips = append(clips, spritesheet.Clip{Name: tag, File: fmt.Sprintf("clip %q of %s", name, path), Load: func(sc *sceneclothedit1.Scene, o animimport.Options) (*animimport.Clip, []diag.Diagnostic, error) {
+					_, clip, ds, err := cliassemble2.LoadModelClip(path, sc, name, o)
+					return clip, ds, err
+				}})
+			}
+		}
 		if loop.all {
 			for i := range clips {
 				clips[i].Loop = true
@@ -355,7 +413,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				}
 			}
 			if !found {
-				return clicore.Usagef("-loop=%s: no -anim clip is named %q", strings.Join(loop.names, ","), name)
+				return clicore.Usagef("-loop=%s: no -anim or -clip clip is named %q", strings.Join(loop.names, ","), name)
 			}
 		}
 
@@ -366,17 +424,8 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			out = filepath.Join("out", base+"-sprite.png")
 		}
-		doc := SpriteResult{
-			JSONResult:  clicore.JSONResult{Version: clicore.JsonVersion, Command: "sprite"},
-			Scene:       scenePath,
-			Anim:        clips.String(),
-			CellWidth:   sz.W,
-			CellHeight:  sz.H,
-			Directions:  dirs,
-			GOARCH:      runtime.GOARCH,
-			AtlasFormat: atlasFormat,
-		}
-		cLoad := &clicore.Common{Size: sz, Ss: ss, Msaa: msaa}
+		var unplayedMu sync.Mutex
+		unplayed := map[string][]string{} // the clips of each model baked at rest
 		t0 := time.Now()
 		res, err := spritesheet.Bake(spritesheet.Options{
 			Subjects:     subjects,
@@ -419,9 +468,17 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			Workers:      workers,
 			Image:        filepath.Base(out),
 			Load: func(path string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
-				in, err := cliassemble2.LoadRenderInputs(path, cLoad)
-				if err != nil {
-					return nil, nil, err
+				in := loaded.Swap(nil)
+				if in == nil {
+					var err error
+					if in, err = cliassemble2.LoadRenderInputs(path, cLoad); err != nil {
+						return nil, nil, err
+					}
+				}
+				if len(clips) == 0 && impostor == 0 && clispatial.IsModelFile(path) {
+					unplayedMu.Lock()
+					unplayed[path] = cliassemble2.ModelClipNames(in.Sc)
+					unplayedMu.Unlock()
 				}
 				return in.Sc, in.Ds, nil
 			},
@@ -442,6 +499,15 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if res.Sheet == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		for _, path := range slices.Sorted(maps.Keys(unplayed)) {
+			if names := unplayed[path]; len(names) > 0 {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+					Severity: diag.Warning, Code: diag.CodeSpriteClipUnplayed, Stage: diag.StageAnim, File: path,
+					Message: fmt.Sprintf("the sprite shows the model at rest: its clips are not played (%s)", strings.Join(names, ", ")),
+					Fix:     fmt.Sprintf("pass -clip %s to bake that clip, and repeat it for more", names[0]),
+				})
+			}
 		}
 		at := res.Atlas
 		if doc.Atlas, doc.ImportSidecar, err = res.Write(out, atlasFormat); err != nil {
