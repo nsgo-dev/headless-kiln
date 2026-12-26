@@ -20,7 +20,6 @@ import (
 
 // modelTools are the tools that make .glb bytes and convert them to the format of -o (clikit.IO.ModelOut), with arguments that make each one do its work on a crate.
 var modelTools = map[string][]string{
-	"fitscale":      {"-height", "2"},
 	"gridfill":      nil,
 	"islands":       nil,
 	"meshalign":     nil,

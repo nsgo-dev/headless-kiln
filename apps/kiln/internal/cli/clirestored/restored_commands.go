@@ -18,7 +18,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	bisectCommand,
 	capCommand,
 	clitexpack.DilateCommand,
-	fitscaleCommand,
 	glbtexCommand,
 	hullCommand,
 	insetCommand,
