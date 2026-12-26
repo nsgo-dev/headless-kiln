@@ -32,7 +32,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec/formspectest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/cuekit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/abilityart"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/cardface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/loottable"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/movelist"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/palettecheck"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/rig2d"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spriteshape/shapespec"
@@ -256,6 +259,32 @@ var kilnFormats = []struct {
 	{"cuekit", ".cuekit.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := cuekit.Parse(f, d)
 		return errDiag(f, err)
+	}},
+	{"loottable", ".loottable.yaml", func(f string, d []byte) []diag.Diagnostic {
+		s, err := loottable.Parse(d)
+		if err != nil {
+			return errDiag(f, err)
+		}
+		_, ds := loottable.Build(s, f, d, nil)
+		return ds
+	}},
+	{"movelist", ".movelist.yaml", func(f string, d []byte) []diag.Diagnostic {
+		m, err := movelist.Parse(f, d, true)
+		if err == nil {
+			_, err = m.MoveSet()
+		}
+		return errDiag(f, err)
+	}},
+	{"abilityicons", ".abilityicons.yaml", func(f string, d []byte) []diag.Diagnostic {
+		_, err := abilityart.ParseSpec(d)
+		return errDiag(f, err)
+	}},
+	{"pipeline", ".pipeline.yaml", func(f string, d []byte) []diag.Diagnostic {
+		var ds []diag.Diagnostic
+		clicore.ParsePipelineYAML(d, func(line int, format string, args ...any) {
+			ds = append(ds, diag.Diagnostic{Severity: diag.Error, File: f, Line: line, Message: fmt.Sprintf(format, args...)})
+		})
+		return ds
 	}},
 	{"foliagerules", ".foliagerules.yaml", func(f string, d []byte) []diag.Diagnostic {
 		_, err := sceneterrainfoliage.ParseRules(d)
@@ -497,7 +526,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			continue
 		}
 		switch kf.name {
-		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "captions", "statesmap", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "palette", "cuekit", "pattern", "landmarks", "rigremap":
+		case "assembly", "reference", "character", "batch", "localize", "scatter", "soundscape", "kitbash", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "surfacetype", "namelint", "budgetfit", "achievements", "captions", "statesmap", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "palette", "cuekit", "pattern", "landmarks", "rigremap", "pipeline":
 			continue // its parts, images, string tables, surfaces, models, rigs, sprites or scenes are files the example does not include, and a reference builds nothing
 		}
 		if err := os.WriteFile(file, []byte(f.Example), 0o644); err != nil {
@@ -510,6 +539,10 @@ func TestSpecExamplesBuild(t *testing.T) {
 			out = "maps" // a texture writes a directory of maps
 		case "strokes":
 			out = "strokes.png" // strokes write a flipbook sheet
+		case "loottable":
+			out = "example.loot.yaml"
+		case "movelist":
+			out = "example.moves.yaml"
 		case "skin":
 			args[0] = "skinmesh"
 		case "trim":
@@ -521,6 +554,9 @@ func TestSpecExamplesBuild(t *testing.T) {
 		args = append(args, "-o", out)
 		if kf.name == "texlayer" {
 			args = []string{"texlayer", file, "-out-dir", "texlayer", "-size", "16"} // a texture set is a directory of maps
+		}
+		if kf.name == "abilityicons" {
+			args = []string{"abilityicons", file, "-o", "icons"} // icons, an atlas and NSGo Game's data files are a directory
 		}
 		if kf.name == "link" {
 			// The example links the test crate, whose variant, slot and morph target it names.

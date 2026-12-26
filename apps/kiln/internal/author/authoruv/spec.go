@@ -21,7 +21,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/collision"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/cuekit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/abilityart"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/cardface"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/loottable"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/movelist"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/palettecheck"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/rig2d"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spriteshape/shapespec"
@@ -54,7 +57,7 @@ import (
 )
 
 // formatNames are the authoring formats kiln schema and kiln spec describe, in the order they list them: kiln's own, then NSGo Game's.
-var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "achievements", "captions", "statesmap", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "palette", "cuekit", "foliagerules", "link", "rigremap", "scene", "material", "animation", "cutscene", "pattern", "landmarks"}
+var formatNames = []string{"cad", "sculpt", "assembly", "reference", "texture", "character", "batch", "strokes", "localize", "scatter", "soundscape", "curve", "skin", "kitbash", "trim", "pose", "ragdoll", "lattice", "hooks", "rigidbody", "joints", "soundmap", "tween", "rbf", "ikchain", "drivers", "matanim", "roadnet", "hairguides", "texlayer", "surfacetype", "namelint", "budgetfit", "achievements", "captions", "statesmap", "portrait", "skeleton2d", "spriteshape", "tilemap3d", "cardface", "palette", "cuekit", "loottable", "movelist", "abilityicons", "foliagerules", "link", "rigremap", "pipeline", "scene", "material", "animation", "cutscene", "pattern", "landmarks"}
 
 // Formats returns the names of the authoring formats described by Spec and Schema in canonical order.
 func Formats() []string {
@@ -251,6 +254,14 @@ func kilnFormat(name string) (*formspec.Format, error) {
 		return palettecheck.Format()
 	case "cuekit":
 		return cuekit.Format()
+	case "loottable":
+		return loottable.Format()
+	case "movelist":
+		return movelist.Format()
+	case "abilityicons":
+		return abilityart.Format()
+	case "pipeline":
+		return pipelineFormat(), nil
 	case "foliagerules":
 		return sceneterrainfoliage.Format()
 	case "rigremap":
@@ -357,7 +368,10 @@ tracks:
 	"cutscene": {
 		root:  "Cutscene",
 		title: "kiln cutscene: *.cutscene.yaml, NSGo Game timeline cutscenes of camera, animation and property tracks over a scene; render with kiln frames <scene> -anim <file>",
-		notes: []string{"Durations are Go duration strings such as 1.5s or 250ms. " + gameTypes + " Full descriptions: kiln schema cutscene."},
+		notes: []string{
+			"Durations are Go duration strings such as 1.5s or 250ms. " + gameTypes + " Full descriptions: kiln schema cutscene.",
+			"An animation track's clip plays an *.animation.yaml or, on a mesh object, one of its model's own clips by name with gltfClip; kiln inspect lists them, and kiln frames <model> -clip <name> shows one without a cutscene.",
+		},
 		example: `version: 2
 kind: timeline
 scene: bike.scene.yaml
@@ -368,6 +382,11 @@ tracks:
     target: bike
     clips:
       - {start: 0s, duration: 2s, animation: spin.animation.yaml}
+  - id: walk
+    kind: animation
+    target: rider
+    clips:
+      - {start: 0s, duration: 2s, gltfClip: walk, loop: true}
 `,
 		schema: func() (*jsonschema.Schema, error) {
 			return cutscene.Schema(cutscene.CurrentVersion, jsonschema.Options{})

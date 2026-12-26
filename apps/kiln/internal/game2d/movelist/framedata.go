@@ -7,14 +7,18 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/framedata"
 	"github.com/nsgo-dev/nsgo-game/pkg/fighting"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 )
 
+// Report is what CrossCheck reads of the report kiln framedata writes. It is not framedata.Report, whose package reaches this one through kiln spec's formats.
+type Report struct {
+	Moves []Frames `json:"moves"`
+}
+
 // ReadFramedata reads the JSON report kiln framedata writes with -o.
-func ReadFramedata(data []byte) (*framedata.Report, error) {
-	var r framedata.Report
+func ReadFramedata(data []byte) (*Report, error) {
+	var r Report
 	if err := json.Unmarshal(data, &r); err != nil {
 		return nil, fmt.Errorf("not a kiln framedata report: %w", err)
 	}
@@ -46,7 +50,7 @@ type Frames struct {
 }
 
 // CrossCheck matches the moves to the framedata report's clips by ClipKey and reports a move with no clip as movelist-no-framedata and a clip no move plays as movelist-framedata-unused, both warnings. listFile and listData locate the moves, reportFile and reportData the clips. It returns each move's frames, nil where none matched.
-func (f *File) CrossCheck(rep *framedata.Report, listFile string, listData []byte, reportFile string, reportData []byte) ([]*Frames, []diag.Diagnostic) {
+func (f *File) CrossCheck(rep *Report, listFile string, listData []byte, reportFile string, reportData []byte) ([]*Frames, []diag.Diagnostic) {
 	clips := map[string]int{}
 	for i, m := range rep.Moves {
 		if _, dup := clips[ClipKey(m.Clip)]; !dup {
@@ -61,7 +65,7 @@ func (f *File) CrossCheck(rep *framedata.Report, listFile string, listData []byt
 		if k, ok := clips[ClipKey(m.ClipName())]; ok {
 			used[k] = true
 			c := rep.Moves[k]
-			frames[i] = &Frames{Clip: c.Clip, Startup: c.Startup, Active: c.Active, Recovery: c.Recovery}
+			frames[i] = &c
 			continue
 		}
 		d := diag.Diagnostic{
