@@ -3,6 +3,7 @@ package sceneobject
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -45,6 +46,24 @@ const (
 	StairsTurnLeft  = "left"
 	StairsTurnRight = "right"
 )
+
+// What carries the steps of a staircase.
+const (
+	// StairsSupportFrame is a stringer along each side with a riser under each tread, or a spiral's column and struts.
+	StairsSupportFrame = "frame"
+	// StairsSupportSolid fills the staircase down to the ground.
+	StairsSupportSolid = "solid"
+	// StairsSupportNone leaves the treads floating.
+	StairsSupportNone = "none"
+)
+
+// StairsSupports returns what can carry the steps of a staircase, the default first.
+func StairsSupports() []string {
+	return []string{StairsSupportFrame, StairsSupportSolid, StairsSupportNone}
+}
+
+// MaxStairsSteps is the most steps a staircase can be given.
+const MaxStairsSteps = 128
 
 // Default dimensions for procedural game stairs, ramps and ladders.
 const (
@@ -115,6 +134,14 @@ type StairsSpec struct {
 	TiltDeg       float64 `json:"tiltDeg,omitempty"`
 	BottomLanding float64 `json:"bottomLanding,omitempty"`
 	TopLanding    float64 `json:"topLanding,omitempty"`
+
+	// Steps is the exact number of steps or rungs, in place of the fewest that StepHeight allows.
+	Steps int `json:"steps,omitempty"`
+	// Support is one of StairsSupports.
+	Support string `json:"support,omitempty"`
+	// BaseColor is the #RRGGBB color of the treads and the structure, and RailColor that of the railings, in place of the style's.
+	BaseColor string `json:"baseColor,omitempty"`
+	RailColor string `json:"railColor,omitempty"`
 }
 
 // StairsStats summarizes a generated traversal mesh and its optional smooth collision proxy.
@@ -132,6 +159,7 @@ type StairsStats struct {
 	Turn               string         `json:"turn,omitempty"`
 	Turns              float64        `json:"turns,omitempty"`
 	Radius             float64        `json:"radius,omitempty"`
+	Support            string         `json:"support,omitempty"`
 	Length             float64        `json:"length,omitempty"`
 	TiltDeg            float64        `json:"tiltDeg,omitempty"`
 	BottomLanding      float64        `json:"bottomLanding,omitempty"`
@@ -260,6 +288,8 @@ type resolvedStairsSpec struct {
 	tiltDeg       float64
 	bottomLanding float64
 	topLanding    float64
+	steps         int
+	support       string
 	preset        stairsMaterialPreset
 	treadColor    math3d.Vec4
 	structColor   math3d.Vec4
@@ -273,6 +303,9 @@ func ResolveStairsSpec(spec StairsSpec) (resolvedStairsSpec, error) {
 	stType := strings.ToLower(strings.TrimSpace(spec.Type))
 	if stType == "" {
 		stType = DefaultStairsType
+	}
+	if now, ok := map[string]string{"l-turn": StairsTypeLShaped, "u-turn": StairsTypeUShaped}[stType]; ok {
+		return resolvedStairsSpec{}, fmt.Errorf("scene: stairs type %s is now %s", stType, now)
 	}
 	validType := false
 	for _, t := range StairsTypes() {
@@ -418,7 +451,47 @@ func ResolveStairsSpec(spec StairsSpec) (resolvedStairsSpec, error) {
 		return resolvedStairsSpec{}, fmt.Errorf("scene: top-landing must be >= 0, got %v", spec.TopLanding)
 	}
 
+	steps, least := spec.Steps, fewestSteps(stType)
+	if steps != 0 {
+		if stType == StairsTypeRamp {
+			return resolvedStairsSpec{}, fmt.Errorf("scene: a ramp has no steps")
+		}
+		if steps < least || steps > MaxStairsSteps {
+			return resolvedStairsSpec{}, fmt.Errorf("scene: %s stairs take %d to %d steps, got %d", stType, least, MaxStairsSteps, steps)
+		}
+	}
+
+	support := strings.ToLower(strings.TrimSpace(spec.Support))
+	if support == "" {
+		support = StairsSupportFrame
+	}
+	if !slices.Contains(StairsSupports(), support) {
+		return resolvedStairsSpec{}, fmt.Errorf("scene: unsupported stairs support %q (want one of: %s)", spec.Support, strings.Join(StairsSupports(), ", "))
+	}
+	if support != StairsSupportFrame {
+		if stType == StairsTypeRamp || stType == StairsTypeLadder {
+			return resolvedStairsSpec{}, fmt.Errorf("scene: a %s takes no support other than %s", stType, StairsSupportFrame)
+		}
+		if support == StairsSupportSolid && stType == StairsTypeSpiral && turns > 1 {
+			return resolvedStairsSpec{}, fmt.Errorf("scene: a solid spiral makes one turn at most, or it would fill the turn below, got %v", turns)
+		}
+	}
+
 	preset := stairsStylePreset(style)
+	for _, c := range []struct {
+		color string
+		slots []*string
+	}{{spec.BaseColor, []*string{&preset.treadColor, &preset.structColor}}, {spec.RailColor, []*string{&preset.railColor}}} {
+		if c.color == "" {
+			continue
+		}
+		if _, err := scenescatter.ParseCurveColor(c.color); err != nil {
+			return resolvedStairsSpec{}, fmt.Errorf("scene: stairs color %q must be #RRGGBB", c.color)
+		}
+		for _, slot := range c.slots {
+			*slot = c.color
+		}
+	}
 	parseColor := func(raw string) math3d.Vec4 {
 		col, err := scenescatter.ParseCurveColor(raw)
 		if err != nil {
@@ -443,12 +516,34 @@ func ResolveStairsSpec(spec StairsSpec) (resolvedStairsSpec, error) {
 		tiltDeg:       tiltDeg,
 		bottomLanding: bottomLanding,
 		topLanding:    topLanding,
+		steps:         steps,
+		support:       support,
 		preset:        preset,
 		treadColor:    parseColor(preset.treadColor),
 		structColor:   parseColor(preset.structColor),
 		railColor:     parseColor(preset.railColor),
 		accentColor:   parseColor(preset.accentColor),
 	}, nil
+}
+
+// fewestSteps is the least number of steps that make a staircase of a type.
+func fewestSteps(stairsType string) int {
+	switch stairsType {
+	case StairsTypeStraight:
+		return 1
+	case StairsTypeSpiral:
+		return 4
+	default:
+		return 2
+	}
+}
+
+// stepCount is how many steps the staircase has: those asked for, or the fewest whose risers are within the step height.
+func (n resolvedStairsSpec) stepCount() int {
+	if n.steps > 0 {
+		return n.steps
+	}
+	return max(fewestSteps(n.stairsType), int(math.Ceil(n.height/n.stepHeight-1e-9)))
 }
 
 // stairsMeshBuilder wraps bridgeMeshBuilder with sloped-prism and wedge helpers.
@@ -591,6 +686,40 @@ func (b *stairsMeshBuilder) addRampWedge(origin, right, fwd [3]float64, r0, r1, 
 	b.addPrism8(b0, b1, b2, b3, t0, t1, t2, t3)
 }
 
+// addSolidFlight emits the closed body under a flight's treads, from the ground at Y = 0 up to the underside of each tread.
+func (b *stairsMeshBuilder) addSolidFlight(origin, right, fwd [3]float64, halfW float64, steps int, riserH, stepDepth, treadT float64) {
+	ground := -origin[1]
+	pt := func(r, y, f float64) [3]float64 {
+		return [3]float64{
+			origin[0] + r*right[0] + f*fwd[0],
+			origin[1] + y,
+			origin[2] + r*right[2] + f*fwd[2],
+		}
+	}
+	down, up, back := [3]float64{0, -1, 0}, [3]float64{0, 1, 0}, sceneprop.PVecScale(fwd, -1)
+	below := ground
+	for i := range steps {
+		f0, f1 := float64(i)*stepDepth, float64(i+1)*stepDepth
+		top := float64(i+1)*riserH - treadT
+		b.AddQuad(pt(-halfW, below, f0), pt(halfW, below, f0), pt(halfW, top, f0), pt(-halfW, top, f0), back)
+		b.AddQuad(pt(-halfW, top, f0), pt(halfW, top, f0), pt(halfW, top, f1), pt(-halfW, top, f1), up)
+		b.AddQuad(pt(-halfW, ground, f0), pt(halfW, ground, f0), pt(halfW, ground, f1), pt(-halfW, ground, f1), down)
+		for _, side := range []float64{-1, 1} {
+			r, n := side*halfW, sceneprop.PVecScale(right, side)
+			corner := pt(r, ground, f1)
+			b.AddTri(corner, pt(r, top, f1), pt(r, top, f0), n)
+			b.AddTri(corner, pt(r, top, f0), pt(r, below, f0), n)
+			if i > 0 {
+				// The step below ends partway up this one's front edge.
+				b.AddTri(corner, pt(r, below, f0), pt(r, ground, f0), n)
+			}
+		}
+		below = top
+	}
+	end := float64(steps) * stepDepth
+	b.AddQuad(pt(-halfW, ground, end), pt(halfW, ground, end), pt(halfW, below, end), pt(-halfW, below, end), fwd)
+}
+
 func stairsRailingSides(mode string) (left, right bool) {
 	switch mode {
 	case StairsRailingsBoth:
@@ -632,10 +761,18 @@ func buildFlight(sb *stairsBuilders, origin, fwd [3]float64, steps int, riserH, 
 	riserT := 0.025
 	innerHalfW := halfW - stringerW*0.5
 
-	// Side stringers supporting the flight.
-	for _, side := range []float64{-1, 1} {
-		cx := side * (halfW - stringerW*0.5)
-		sb.structB.addSlopedSlab(origin, right, fwd, cx-stringerW*0.5, cx+stringerW*0.5, 0, riserH*0.65, totalRun, totalRise, stringerH)
+	switch norm.support {
+	case StairsSupportSolid:
+		innerHalfW = halfW
+		sb.structB.addSolidFlight(origin, right, fwd, halfW, steps, riserH, stepDepth, treadT)
+	case StairsSupportNone:
+		innerHalfW = halfW
+	default:
+		// Side stringers supporting the flight.
+		for _, side := range []float64{-1, 1} {
+			cx := side * (halfW - stringerW*0.5)
+			sb.structB.addSlopedSlab(origin, right, fwd, cx-stringerW*0.5, cx+stringerW*0.5, 0, riserH*0.65, totalRun, totalRise, stringerH)
+		}
 	}
 
 	// Individual treads, risers, and anti-slip nosing strips.
@@ -646,7 +783,9 @@ func buildFlight(sb *stairsBuilders, origin, fwd [3]float64, steps int, riserH, 
 		yTop := float64(i+1) * riserH
 
 		// Riser plate (closed for stone/concrete/wood, open-riser kick lip for metal/scifi).
-		if norm.style == StairsStyleMetal || norm.style == StairsStyleSciFi {
+		if norm.support != StairsSupportFrame {
+			// The solid body has its own risers, and floating treads have none.
+		} else if norm.style == StairsStyleMetal || norm.style == StairsStyleSciFi {
 			sb.structB.AddLocalBox(origin, right, fwd, -innerHalfW, innerHalfW, yTop-treadT-0.03, yTop-treadT, f0, f0+riserT)
 		} else {
 			sb.structB.AddLocalBox(origin, right, fwd, -innerHalfW, innerHalfW, yBot, yTop-treadT, f0, f0+riserT)
@@ -721,11 +860,14 @@ func buildFlight(sb *stairsBuilders, origin, fwd [3]float64, steps int, riserH, 
 
 // buildLandingSlab emits a horizontal landing platform with top surface at origin[1]
 // spanning [r0, r1] along right and [f0, f1] along fwd, plus optional structural corner posts
-// descending to Y = 0 and collision slab.
-func buildLandingSlab(sb *stairsBuilders, origin, fwd [3]float64, r0, r1, f0, f1, thick float64, supportToGround bool) {
+// descending to Y = 0 and collision slab. In a solid staircase the platform itself reaches down to Y = 0.
+func buildLandingSlab(sb *stairsBuilders, norm resolvedStairsSpec, origin, fwd [3]float64, r0, r1, f0, f1, thick float64, supportToGround bool) {
 	up := [3]float64{0, 1, 0}
 	right := scenescatter.CVecNormalize(scenescatter.SVecCross(fwd, up))
 	treadT := min(0.05, thick*0.3)
+	if norm.support == StairsSupportSolid {
+		thick = max(thick, origin[1])
+	}
 
 	// Walking top surface + structural slab underneath.
 	sb.tread.AddLocalBox(origin, right, fwd, r0, r1, -treadT, 0, f0, f1)
@@ -783,7 +925,7 @@ func buildGuardRailSegment(sb *stairsBuilders, p0, p1 [3]float64, norm resolvedS
 }
 
 func buildStairsStraight(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount int, riserH, treadDepth, slopeDeg float64, entry, exit [3]float64) {
-	stepCount = max(1, int(math.Ceil(norm.height/norm.stepHeight-1e-9)))
+	stepCount = norm.stepCount()
 	riserH = norm.height / float64(stepCount)
 	treadDepth = norm.stepDepth
 	slopeDeg = math.Atan2(riserH, treadDepth) * 180.0 / math.Pi
@@ -796,7 +938,7 @@ func buildStairsStraight(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount
 	zStart := 0.0
 	entry = [3]float64{0, 0, 0}
 	if norm.bottomLanding > 0 {
-		buildLandingSlab(sb, [3]float64{0, 0, 0}, fwd, -halfW, halfW, 0, norm.bottomLanding, landingT, false)
+		buildLandingSlab(sb, norm, [3]float64{0, 0, 0}, fwd, -halfW, halfW, 0, norm.bottomLanding, landingT, false)
 		zStart = norm.bottomLanding
 	}
 
@@ -808,7 +950,7 @@ func buildStairsStraight(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount
 
 	if norm.topLanding > 0 {
 		topOrigin := [3]float64{0, norm.height, zFlightEnd}
-		buildLandingSlab(sb, topOrigin, fwd, -halfW, halfW, 0, norm.topLanding, landingT, true)
+		buildLandingSlab(sb, norm, topOrigin, fwd, -halfW, halfW, 0, norm.topLanding, landingT, true)
 		railInset := scenescatter.ClampFloat(norm.width*0.03, 0.04, 0.08)
 		if leftRail {
 			r := -(halfW - railInset)
@@ -829,7 +971,7 @@ func buildStairsStraight(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount
 }
 
 func buildStairsLShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount int, riserH, treadDepth, slopeDeg float64, entry, exit [3]float64) {
-	stepCount = max(2, int(math.Ceil(norm.height/norm.stepHeight-1e-9)))
+	stepCount = norm.stepCount()
 	riserH = norm.height / float64(stepCount)
 	treadDepth = norm.stepDepth
 	slopeDeg = math.Atan2(riserH, treadDepth) * 180.0 / math.Pi
@@ -847,7 +989,7 @@ func buildStairsLShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount 
 	zStart := 0.0
 	entry = [3]float64{0, 0, 0}
 	if norm.bottomLanding > 0 {
-		buildLandingSlab(sb, [3]float64{0, 0, 0}, fwd1, -halfW, halfW, 0, norm.bottomLanding, landingT, false)
+		buildLandingSlab(sb, norm, [3]float64{0, 0, 0}, fwd1, -halfW, halfW, 0, norm.bottomLanding, landingT, false)
 		zStart = norm.bottomLanding
 	}
 
@@ -857,7 +999,7 @@ func buildStairsLShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount 
 
 	// Square W x W mid-landing at Y = midY.
 	midOrigin := [3]float64{0, midY, zMid}
-	buildLandingSlab(sb, midOrigin, fwd1, -halfW, halfW, 0, norm.width, landingT, true)
+	buildLandingSlab(sb, norm, midOrigin, fwd1, -halfW, halfW, 0, norm.width, landingT, true)
 
 	// Flight 2 turns 90 deg left (+X) or right (-X) from mid-landing.
 	var fwd2 [3]float64
@@ -902,7 +1044,7 @@ func buildStairsLShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount 
 
 	if norm.topLanding > 0 {
 		topOrigin := exit
-		buildLandingSlab(sb, topOrigin, fwd2, -halfW, halfW, 0, norm.topLanding, landingT, true)
+		buildLandingSlab(sb, norm, topOrigin, fwd2, -halfW, halfW, 0, norm.topLanding, landingT, true)
 		inset := scenescatter.ClampFloat(norm.width*0.03, 0.04, 0.08)
 		if leftRail {
 			r := -(halfW - inset)
@@ -927,7 +1069,7 @@ func buildStairsLShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount 
 }
 
 func buildStairsUShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount int, riserH, treadDepth, slopeDeg float64, entry, exit [3]float64) {
-	stepCount = max(2, int(math.Ceil(norm.height/norm.stepHeight-1e-9)))
+	stepCount = norm.stepCount()
 	riserH = norm.height / float64(stepCount)
 	treadDepth = norm.stepDepth
 	slopeDeg = math.Atan2(riserH, treadDepth) * 180.0 / math.Pi
@@ -946,7 +1088,7 @@ func buildStairsUShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount 
 	zStart := 0.0
 	entry = [3]float64{0, 0, 0}
 	if norm.bottomLanding > 0 {
-		buildLandingSlab(sb, [3]float64{0, 0, 0}, fwd1, -halfW, halfW, 0, norm.bottomLanding, landingT, false)
+		buildLandingSlab(sb, norm, [3]float64{0, 0, 0}, fwd1, -halfW, halfW, 0, norm.bottomLanding, landingT, false)
 		zStart = norm.bottomLanding
 	}
 
@@ -973,7 +1115,7 @@ func buildStairsUShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount 
 		rMax = halfW
 	}
 	midOrigin := [3]float64{0, midY, zMid}
-	buildLandingSlab(sb, midOrigin, fwd1, rMin, rMax, 0, norm.width, landingT, !norm.Stacked)
+	buildLandingSlab(sb, norm, midOrigin, fwd1, rMin, rMax, 0, norm.width, landingT, !norm.Stacked)
 
 	// Guard rails around the outer perimeter of the 180-degree mid-landing.
 	if leftRail || rightRail {
@@ -999,7 +1141,7 @@ func buildStairsUShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount 
 
 	if norm.topLanding > 0 {
 		topOrigin := exit
-		buildLandingSlab(sb, topOrigin, fwd2, -halfW, halfW, 0, norm.topLanding, landingT, true)
+		buildLandingSlab(sb, norm, topOrigin, fwd2, -halfW, halfW, 0, norm.topLanding, landingT, true)
 		inset := scenescatter.ClampFloat(norm.width*0.03, 0.04, 0.08)
 		if leftRail {
 			r := -(halfW - inset)
@@ -1020,7 +1162,7 @@ func buildStairsUShaped(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount 
 }
 
 func buildStairsSpiral(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount int, riserH, treadDepth, slopeDeg float64, entry, exit [3]float64) {
-	stepCount = max(4, int(math.Ceil(norm.height/norm.stepHeight-1e-9)))
+	stepCount = norm.stepCount()
 	riserH = norm.height / float64(stepCount)
 
 	rOuter := norm.radius
@@ -1059,7 +1201,9 @@ func buildStairsSpiral(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount i
 		yBot := yTop - treadT
 
 		// Central hub sleeve around newel column.
-		sb.structB.AddCylinder(0, 0, yBot-0.02, yTop+0.01, newelR*1.12, 12)
+		if norm.support != StairsSupportSolid {
+			sb.structB.AddCylinder(0, 0, yBot-0.02, yTop+0.01, newelR*1.12, 12)
+		}
 
 		// Wedge tread prism from rInner to rOuter.
 		b0 := polarPt(rInner, yBot, a0)
@@ -1072,6 +1216,9 @@ func buildStairsSpiral(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount i
 		t2 := polarPt(rOuter, yTop, a1)
 		t3 := polarPt(rInner, yTop, a1)
 		sb.tread.addPrism8(b0, b1, b2, b3, t0, t1, t2, t3)
+		if norm.support == StairsSupportSolid {
+			sb.structB.addPrism8(polarPt(rInner, 0, a0), polarPt(rOuter, 0, a0), polarPt(rOuter, 0, a1), polarPt(rInner, 0, a1), b0, b1, b2, b3)
+		}
 
 		// Subtle leading-edge accent strip.
 		nosingEnd := a0 + dirSign*min(stepAngle*0.15, 0.04)
@@ -1087,7 +1234,7 @@ func buildStairsSpiral(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount i
 		)
 
 		// Support strut under outer tread edge to previous tread for structural solidity.
-		if i > 0 {
+		if i > 0 && norm.support == StairsSupportFrame {
 			prevY := float64(i) * riserH
 			pPrev := polarPt(rOuter-0.06, prevY, dirSign*float64(i)*stepAngle)
 			pCurr := polarPt(rOuter-0.06, yBot, dirSign*float64(i)*stepAngle)
@@ -1172,7 +1319,7 @@ func buildStairsRamp(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount int
 	zStart := 0.0
 	entry = [3]float64{0, 0, 0}
 	if norm.bottomLanding > 0 {
-		buildLandingSlab(sb, [3]float64{0, 0, 0}, fwd, -halfW, halfW, 0, norm.bottomLanding, landingT, false)
+		buildLandingSlab(sb, norm, [3]float64{0, 0, 0}, fwd, -halfW, halfW, 0, norm.bottomLanding, landingT, false)
 		zStart = norm.bottomLanding
 	}
 
@@ -1271,7 +1418,7 @@ func buildStairsRamp(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount int
 	exit = [3]float64{0, norm.height, zEnd}
 	if norm.topLanding > 0 {
 		topOrigin := [3]float64{0, norm.height, zEnd}
-		buildLandingSlab(sb, topOrigin, fwd, -halfW, halfW, 0, norm.topLanding, landingT, true)
+		buildLandingSlab(sb, norm, topOrigin, fwd, -halfW, halfW, 0, norm.topLanding, landingT, true)
 		exit = [3]float64{0, norm.height, zEnd + norm.topLanding}
 	}
 
@@ -1284,7 +1431,7 @@ func buildStairsLadder(sb *stairsBuilders, norm resolvedStairsSpec) (stepCount i
 	dxRun := norm.height * math.Tan(tiltRad)
 	slopeDeg = 90.0 - norm.tiltDeg
 
-	stepCount = max(2, int(math.Ceil(norm.height/norm.stepHeight-1e-9)))
+	stepCount = norm.stepCount()
 	riserH = norm.height / float64(stepCount)
 
 	halfW := norm.width * 0.5
@@ -1569,6 +1716,9 @@ func BuildStairsResolved(norm resolvedStairsSpec) (visual *sceneclothedit1.Scene
 		HasTangents:        hasTangents,
 		CollisionVertices:  colVerts,
 		CollisionTriangles: colTris,
+	}
+	if norm.support != StairsSupportFrame {
+		stats.Support = norm.support
 	}
 	switch norm.stairsType {
 	case StairsTypeLShaped, StairsTypeUShaped:

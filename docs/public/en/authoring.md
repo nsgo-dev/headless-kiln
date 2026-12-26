@@ -223,6 +223,10 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex wood` | `texwoodgrain` and `texwoodplank` |
 | `gen tex warning` | `texstripes` |
 | `gen tex trimpack` | `trimtex` |
+| `gen mesh stairs` | `meshstairs` |
+| `gen mesh mech` | `meshmech` |
+| `gen tex noise` | `texnoise` |
+| `gen tex flipbook` | `texflipbook` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |
 | `texcurvature` | `texcurv` |

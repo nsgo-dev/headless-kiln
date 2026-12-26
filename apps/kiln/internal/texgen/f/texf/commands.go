@@ -11,7 +11,6 @@ var Generators = []*clikit.Command{
 	TexfeltCommand,
 	TexfireCommand,
 	TexfleeceCommand,
-	TexflipbookCommand,
 	TexflowCommand,
 	TexfoamCommand,
 	TexfoammatCommand,

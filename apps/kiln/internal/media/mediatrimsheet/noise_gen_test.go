@@ -9,8 +9,8 @@ import (
 
 func TestNoiseAllTypes8And16Bit(t *testing.T) {
 	types := NoiseTypes()
-	if len(types) != 14 {
-		t.Fatalf("expected 14 noise types, got %d", len(types))
+	if len(types) != 15 {
+		t.Fatalf("expected 15 noise types, got %d", len(types))
 	}
 
 	for _, name := range types {
@@ -19,7 +19,8 @@ func TestNoiseAllTypes8And16Bit(t *testing.T) {
 			for _, bitDepth := range []int{8, 16} {
 				res, err := GenerateNoise(NoiseOptions{
 					Type:     nt,
-					Size:     32,
+					Width:    32,
+					Height:   32,
 					Scale:    4,
 					Octaves:  4,
 					Seed:     1,
@@ -28,27 +29,27 @@ func TestNoiseAllTypes8And16Bit(t *testing.T) {
 				if err != nil {
 					t.Fatalf("GenerateNoise(%s, %d-bit) failed: %v", name, bitDepth, err)
 				}
-				if res.Size != 32 || res.BitDepth != bitDepth {
+				if res.Width != 32 || res.Height != 32 || res.BitDepth != bitDepth {
 					t.Fatalf("unexpected metadata: %+v", res)
 				}
 				if res.Image.Bounds().Dx() != 32 || res.Image.Bounds().Dy() != 32 {
 					t.Fatalf("unexpected bounds %v", res.Image.Bounds())
 				}
 
-				if nt == NoiseCurl {
+				if nt == NoiseCurl || nt == NoiseVoronoiColor {
 					if res.Channels != 4 {
-						t.Fatalf("curl expected 4 channels, got %d", res.Channels)
+						t.Fatalf("%s expected 4 channels, got %d", name, res.Channels)
 					}
 					if bitDepth == 8 {
 						img, ok := res.Image.(*image.NRGBA)
 						if !ok {
-							t.Fatalf("curl 8-bit expected *image.NRGBA, got %T", res.Image)
+							t.Fatalf("%s 8-bit expected *image.NRGBA, got %T", name, res.Image)
 						}
 						assertNonConstantBytes(t, name+"-8bit", img.Pix)
 					} else {
 						img, ok := res.Image.(*image.NRGBA64)
 						if !ok {
-							t.Fatalf("curl 16-bit expected *image.NRGBA64, got %T", res.Image)
+							t.Fatalf("%s 16-bit expected *image.NRGBA64, got %T", name, res.Image)
 						}
 						assertNonConstantBytes(t, name+"-16bit", img.Pix)
 					}
@@ -92,21 +93,22 @@ func assertNonConstantBytes(t *testing.T, label string, pix []byte) {
 func TestNoiseSeamlessTileability(t *testing.T) {
 	const seed = uint64(0x123456789abcdef0)
 	sampleCoords := []float64{0.07, 0.23, 0.51, 0.78, 0.93}
+	grid := noiseField{scale: 4, octaves: 4, lacunarity: DefaultNoiseLacunarity, gain: DefaultNoiseGain}
 
 	for _, name := range NoiseTypes() {
 		nt := NoiseType(name)
-		if nt == NoiseBlueNoise || nt == NoiseCurl {
+		if nt == NoiseBlueNoise || nt == NoiseCurl || nt == NoiseVoronoiColor {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {
 			for _, coord := range sampleCoords {
-				u0 := evalNoiseSample(nt, 0.0, coord, 4, 4, seed)
-				u1 := evalNoiseSample(nt, 1.0, coord, 4, 4, seed)
+				u0 := evalNoiseSample(nt, 0.0, coord, grid, seed)
+				u1 := evalNoiseSample(nt, 1.0, coord, grid, seed)
 				if math.Abs(u0-u1) > 1e-9 {
 					t.Fatalf("%s not seamless in U at v=%.2f: f(0)=%v vs f(1)=%v", name, coord, u0, u1)
 				}
-				v0 := evalNoiseSample(nt, coord, 0.0, 4, 4, seed)
-				v1 := evalNoiseSample(nt, coord, 1.0, 4, 4, seed)
+				v0 := evalNoiseSample(nt, coord, 0.0, grid, seed)
+				v1 := evalNoiseSample(nt, coord, 1.0, grid, seed)
 				if math.Abs(v0-v1) > 1e-9 {
 					t.Fatalf("%s not seamless in V at u=%.2f: f(0)=%v vs f(1)=%v", name, coord, v0, v1)
 				}
@@ -162,7 +164,8 @@ func TestNoiseBlueNoiseHistogramAndSpectrum(t *testing.T) {
 func TestNoiseDeterminismAndModifiers(t *testing.T) {
 	opts := NoiseOptions{
 		Type:     NoiseFBM,
-		Size:     32,
+		Width:    32,
+		Height:   32,
 		Scale:    4,
 		Octaves:  4,
 		Seed:     1337,
@@ -243,7 +246,8 @@ func TestNoisePackRGBA8And16Bit(t *testing.T) {
 
 	res8, err := GenerateNoise(NoiseOptions{
 		PackRGBA: pack,
-		Size:     32,
+		Width:    32,
+		Height:   32,
 		Scale:    4,
 		Octaves:  4,
 		Seed:     7,
@@ -279,7 +283,8 @@ func TestNoisePackRGBA8And16Bit(t *testing.T) {
 
 	res16, err := GenerateNoise(NoiseOptions{
 		PackRGBA: pack,
-		Size:     32,
+		Width:    32,
+		Height:   32,
 		Scale:    4,
 		Octaves:  4,
 		Seed:     7,
@@ -305,7 +310,7 @@ func TestNoiseValidation(t *testing.T) {
 	if _, err := ParsePackRGBA("fbm,voronoi,ridged,nope"); err == nil {
 		t.Fatalf("expected error for invalid channel in pack-rgba")
 	}
-	if _, err := GenerateNoise(NoiseOptions{Size: 4}); err == nil {
+	if _, err := GenerateNoise(NoiseOptions{Width: 4}); err == nil {
 		t.Fatalf("expected error for too-small size")
 	}
 	if _, err := GenerateNoise(NoiseOptions{Scale: 999}); err == nil {
@@ -319,5 +324,36 @@ func TestNoiseValidation(t *testing.T) {
 	}
 	if _, err := GenerateNoise(NoiseOptions{Contrast: -1.0}); err == nil {
 		t.Fatalf("expected error for negative contrast")
+	}
+}
+
+// TestNoiseOctaves holds gain and lacunarity to the multi-octave patterns, their defaults to the picture without them, and both to leave a pattern of one octave alone.
+func TestNoiseOctaves(t *testing.T) {
+	pix := func(o NoiseOptions) []byte {
+		o.Width, o.Height, o.Scale = 32, 16, 3
+		res, err := GenerateNoise(o)
+		if err != nil {
+			t.Fatalf("%+v: %v", o, err)
+		}
+		switch img := res.Image.(type) {
+		case *image.Gray:
+			return img.Pix
+		case *image.NRGBA:
+			return img.Pix
+		}
+		t.Fatalf("%+v: %T", o, res.Image)
+		return nil
+	}
+	for _, nt := range []NoiseType{NoiseFBM, NoiseRidged, NoiseWorleyFBM, NoiseCurl, NoiseMarble, NoiseWoodRings} {
+		plain := pix(NoiseOptions{Type: nt})
+		if !bytes.Equal(plain, pix(NoiseOptions{Type: nt, Gain: DefaultNoiseGain, Lacunarity: DefaultNoiseLacunarity})) {
+			t.Errorf("%s: the default gain and lacunarity change the picture", nt)
+		}
+		if bytes.Equal(plain, pix(NoiseOptions{Type: nt, Gain: 0.8})) || bytes.Equal(plain, pix(NoiseOptions{Type: nt, Lacunarity: 3})) {
+			t.Errorf("%s: gain or lacunarity changes nothing", nt)
+		}
+	}
+	if !bytes.Equal(pix(NoiseOptions{Type: NoiseVoronoi}), pix(NoiseOptions{Type: NoiseVoronoi, Gain: 0.8, Lacunarity: 3})) {
+		t.Error("voronoi has one octave, yet gain or lacunarity changes it")
 	}
 }

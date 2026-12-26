@@ -21,6 +21,8 @@ const (
 	FlipbookMagicRing FlipbookEffect = "magic-ring"
 	FlipbookSparks    FlipbookEffect = "sparks"
 	FlipbookCaustics  FlipbookEffect = "caustics"
+	FlipbookShockwave FlipbookEffect = "shockwave"
+	FlipbookPortal    FlipbookEffect = "portal"
 )
 
 const (
@@ -48,13 +50,15 @@ func FlipbookEffects() []string {
 		string(FlipbookMagicRing),
 		string(FlipbookSparks),
 		string(FlipbookCaustics),
+		string(FlipbookShockwave),
+		string(FlipbookPortal),
 	}
 }
 
 // DefaultFlipbookLoop reports whether effect loops seamlessly by default.
 func DefaultFlipbookLoop(effect FlipbookEffect) bool {
 	switch effect {
-	case FlipbookExplosion, FlipbookSparks:
+	case FlipbookExplosion, FlipbookSparks, FlipbookShockwave:
 		return false
 	default:
 		return true
@@ -86,6 +90,9 @@ type FlipbookResult struct {
 	Loop     bool
 	Color    *image.NRGBA
 	Normal   *image.NRGBA
+
+	// VisibleFrames is how many of the frames have a pixel that is not fully transparent.
+	VisibleFrames int
 }
 
 // ParseFlipbookGrid parses a flipbook grid specification "CxR" (e.g. "4x4", "8x4").
@@ -135,7 +142,9 @@ func RenderFlipbook(opts FlipbookOptions) (*FlipbookResult, error) {
 	}
 	switch effect {
 	case FlipbookFire, FlipbookSmoke, FlipbookExplosion, FlipbookRipple,
-		FlipbookMagicRing, FlipbookSparks, FlipbookCaustics:
+		FlipbookMagicRing, FlipbookSparks, FlipbookCaustics, FlipbookShockwave, FlipbookPortal:
+	case "spark", "flame":
+		return nil, fmt.Errorf("flipbook effect %s is now %s", effect, map[FlipbookEffect]FlipbookEffect{"spark": FlipbookSparks, "flame": FlipbookFire}[effect])
 	default:
 		return nil, fmt.Errorf("unknown flipbook effect %q (want %s)", opts.Effect, strings.Join(FlipbookEffects(), ", "))
 	}
@@ -204,6 +213,8 @@ func RenderFlipbook(opts FlipbookOptions) (*FlipbookResult, error) {
 	}
 
 	tint := rgb3{r: tintR, g: tintG, b: tintB}
+	energy := newEnergyEffect(effect, tint, strings.TrimSpace(opts.Color) != "", opts.Seed)
+	visibleFrames := 0
 
 	for f := range frames {
 		col := f % cols
@@ -212,12 +223,16 @@ func RenderFlipbook(opts FlipbookOptions) (*FlipbookResult, error) {
 		y0 := row * cellSize
 
 		var t float64
-		if opts.Loop || frames == 1 {
+		if effect == FlipbookShockwave && (!opts.Loop || frames == 1) {
+			// Neither end of a shockwave shows a ring, so its frames sample the middle of their share of the time.
+			t = (float64(f) + 0.5) / float64(frames)
+		} else if opts.Loop || frames == 1 {
 			t = float64(f) / float64(frames)
 		} else {
 			t = float64(f) / float64(frames-1)
 		}
 
+		visible := false
 		for py := range cellSize {
 			v := (float64(py) + 0.5) / float64(cellSize)
 			dstRow := (y0 + py) * colorSheet.Stride
@@ -240,6 +255,8 @@ func RenderFlipbook(opts FlipbookOptions) (*FlipbookResult, error) {
 					cr, cg, cb, ca, ch = evalSparksPixel(u, v, t, opts.Loop, tint, sparkList)
 				case FlipbookCaustics:
 					cr, cg, cb, ca, ch = evalCausticsPixel(u, v, t, tint, seed)
+				case FlipbookShockwave, FlipbookPortal:
+					cr, cg, cb, ca, ch = energy.pixel(u, v, t, opts.Loop)
 				}
 
 				off := dstRow + (x0+px)*4
@@ -247,10 +264,15 @@ func RenderFlipbook(opts FlipbookOptions) (*FlipbookResult, error) {
 				colorSheet.Pix[off+1] = mediatexpack.QuantizeU8(cg)
 				colorSheet.Pix[off+2] = mediatexpack.QuantizeU8(cb)
 				colorSheet.Pix[off+3] = mediatexpack.QuantizeU8(ca)
+				visible = visible || colorSheet.Pix[off+3] != 0
 				if opts.NormalMap {
 					cellHeight[py*cellSize+px] = ch
 				}
 			}
+		}
+
+		if visible {
+			visibleFrames++
 		}
 
 		if opts.NormalMap {
@@ -270,6 +292,8 @@ func RenderFlipbook(opts FlipbookOptions) (*FlipbookResult, error) {
 		Loop:     opts.Loop,
 		Color:    colorSheet,
 		Normal:   normalSheet,
+
+		VisibleFrames: visibleFrames,
 	}, nil
 }
 
@@ -292,6 +316,10 @@ func resolveFlipbookTint(effect FlipbookEffect, raw string) (r, g, b float64, er
 		return ParseHexColor("#ff8822")
 	case FlipbookCaustics:
 		return ParseHexColor("#44ddff")
+	case FlipbookShockwave:
+		return ParseHexColor("#33d6ff")
+	case FlipbookPortal:
+		return ParseHexColor("#a638ff")
 	default:
 		return ParseHexColor(DefaultFlipbookColor)
 	}

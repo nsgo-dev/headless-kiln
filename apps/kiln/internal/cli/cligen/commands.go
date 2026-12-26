@@ -3,6 +3,7 @@ package cligen
 import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climatops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
@@ -206,10 +207,12 @@ var (
 		cliassemble2.FromKit(cmdf.FurnitureCommand),
 		cliassemble2.FromKit(cmdg.GrassCommand),
 		climatops.HaircardCommand,
+		cliassemble2.FromKit(cmdm.MechCommand),
 		cliassemble2.FromKit(cmdp.PickupCommand),
 		cliassemble2.FromKit(cmdp.PropCommand),
 		cliassemble2.FromKit(cmdsc.ScrewCommand),
 		cliassemble2.FromKit(cmdsp.SplineCommand),
+		cliassemble2.FromKit(cmdst.StairsCommand),
 		clitintmask.Text3dCommand,
 		cliassemble2.FromKit(cmdt.TrackCommand),
 		cliassemble2.FromKit(cmdt.TrapCommand),
@@ -223,6 +226,8 @@ var (
 	texCommands = []*cliassemble2.Command{
 		cliassemble2.FromKit(cmdc.CausticCommand),
 		cliassemble2.FromKit(cmdd.DecalgenCommand),
+		climatops.FlipbookCommand,
+		clipose.NoiseCommand,
 		cliassemble2.FromKit(cmdp.PbrtexCommand),
 		clirestored.ShaderCommand,
 		cliassemble2.FromKit(cmdsk.SkyboxCommand),

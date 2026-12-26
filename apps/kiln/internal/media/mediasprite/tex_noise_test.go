@@ -2,11 +2,11 @@ package mediasprite
 
 import (
 	"bytes"
-	"image/png"
+	"image"
 	"math"
-	"os"
-	"path/filepath"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 )
 
 func TestTexNoiseParseAndList(t *testing.T) {
@@ -167,48 +167,19 @@ func TestTexNoiseColorTintInvertSeedAndDeterminism(t *testing.T) {
 	}
 }
 
-func TestTexNoiseFileRoundTrip(t *testing.T) {
-	dir := t.TempDir()
-	outPath := filepath.Join(dir, "sub", "noise.png")
-	opts := DefaultTexNoiseOptions()
-	opts.Type = TexNoiseVoronoiEdge
-	opts.Width = 64
-	opts.Height = 48
-	opts.Scale = 3
-	opts.Seed = 11
-
-	expectedImg, _, err := GenerateTexNoise(opts)
+// TestTexNoiseVoronoiColorMatchesGenerator holds the noise layer's voronoi-color to the picture kiln gen tex noise makes of the same options.
+func TestTexNoiseVoronoiColorMatchesGenerator(t *testing.T) {
+	layer, _, err := GenerateTexNoise(TexNoiseOptions{Type: TexNoiseVoronoiColor, Width: 96, Height: 64, Scale: 5, Contrast: 1.5, Invert: true, ColorA: "#102030", ColorB: "#ffcc88", Seed: 7})
 	if err != nil {
-		t.Fatalf("GenerateTexNoise: %v", err)
+		t.Fatal(err)
 	}
-	rep, err := GenerateTexNoiseFile(outPath, opts)
+	res, err := mediatrimsheet.GenerateNoise(mediatrimsheet.NoiseOptions{Type: mediatrimsheet.NoiseVoronoiColor, Width: 96, Height: 64, Scale: 5, Contrast: 1.5, Invert: true, ColorLow: "#102030", ColorHigh: "#ffcc88", Seed: 7})
 	if err != nil {
-		t.Fatalf("GenerateTexNoiseFile: %v", err)
+		t.Fatal(err)
 	}
-	if rep.Output != outPath || rep.Width != 64 || rep.Height != 48 || rep.Type != string(TexNoiseVoronoiEdge) {
-		t.Fatalf("unexpected file report: %+v", rep)
-	}
-
-	f, err := os.Open(outPath)
-	if err != nil {
-		t.Fatalf("open written png: %v", err)
-	}
-	defer f.Close()
-	decoded, err := png.Decode(f)
-	if err != nil {
-		t.Fatalf("decode png: %v", err)
-	}
-	if decoded.Bounds().Dx() != 64 || decoded.Bounds().Dy() != 48 {
-		t.Fatalf("decoded bounds mismatch: %v", decoded.Bounds())
-	}
-	for y := range 48 {
-		for x := range 64 {
-			er, eg, eb, ea := expectedImg.At(x, y).RGBA()
-			gr, gg, gb, ga := decoded.At(x, y).RGBA()
-			if er != gr || eg != gg || eb != gb || ea != ga {
-				t.Fatalf("pixel (%d,%d) round-trip mismatch", x, y)
-			}
-		}
+	img, ok := res.Image.(*image.NRGBA)
+	if !ok || !bytes.Equal(img.Pix, layer.Pix) {
+		t.Fatalf("the generator's %T differs from the noise layer's picture", res.Image)
 	}
 }
 
@@ -237,8 +208,5 @@ func TestTexNoiseValidationErrors(t *testing.T) {
 		if _, _, err := GenerateTexNoise(opts); err == nil {
 			t.Fatalf("case %d (%+v): expected error, got nil", i, opts)
 		}
-	}
-	if _, err := GenerateTexNoiseFile("", DefaultTexNoiseOptions()); err == nil {
-		t.Fatalf("expected error for empty output path")
 	}
 }

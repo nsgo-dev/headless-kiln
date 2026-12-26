@@ -4,12 +4,8 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // TexNoiseType names a strictly 2D-periodic procedural noise pattern.
@@ -80,11 +76,11 @@ func ParseTexNoiseType(raw string) (TexNoiseType, error) {
 		TexNoiseWoodRings:
 		return t, nil
 	default:
-		return "", fmt.Errorf("unknown gen tex noise type %q (want %s)", raw, strings.Join(ListTexNoiseTypes(), ", "))
+		return "", fmt.Errorf("unknown noise type %q (want %s)", raw, strings.Join(ListTexNoiseTypes(), ", "))
 	}
 }
 
-// TexNoiseOptions configures GenerateTexNoise and GenerateTexNoiseFile.
+// TexNoiseOptions configures GenerateTexNoise.
 type TexNoiseOptions struct {
 	Type       TexNoiseType
 	Width      int
@@ -120,7 +116,6 @@ func DefaultTexNoiseOptions() TexNoiseOptions {
 
 // TexNoiseReport summarizes a generated 2D-periodic procedural noise texture.
 type TexNoiseReport struct {
-	Output       string  `json:"output,omitempty"`
 	Type         string  `json:"type"`
 	Width        int     `json:"width"`
 	Height       int     `json:"height"`
@@ -281,28 +276,6 @@ func GenerateTexNoise(opts TexNoiseOptions) (*image.NRGBA, TexNoiseReport, error
 		VertSeamMAE:  vSeam,
 	}
 	return img, report, nil
-}
-
-// GenerateTexNoiseFile generates a 2D-periodic procedural noise texture and writes it atomically as PNG.
-func GenerateTexNoiseFile(outPath string, opts TexNoiseOptions) (TexNoiseReport, error) {
-	if strings.TrimSpace(outPath) == "" {
-		return TexNoiseReport{}, fmt.Errorf("media: output path is required")
-	}
-	img, report, err := GenerateTexNoise(opts)
-	if err != nil {
-		return TexNoiseReport{}, err
-	}
-	dir := filepath.Dir(outPath)
-	if dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return TexNoiseReport{}, fmt.Errorf("media: create output directory %s: %w", dir, err)
-		}
-	}
-	if err := mediaexr.WritePNG(outPath, img); err != nil {
-		return TexNoiseReport{}, err
-	}
-	report.Output = outPath
-	return report, nil
 }
 
 func tnoiEvalScalar(t TexNoiseType, u, v float64, scale, octaves, lacunarity int, gain float64, seed int64) float64 {
