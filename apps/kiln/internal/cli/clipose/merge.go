@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -125,6 +126,7 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 				return a.Finish(asJSON, &doc, &doc.JSONResult)
 			}
+			doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "merge", "merge the static meshes alone; kiln parts merge keeps skins")...)
 			builts[i] = sc.Built
 		}
 

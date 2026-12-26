@@ -145,6 +145,9 @@ func TestMeshGeneratorsRefuseOtherFormats(t *testing.T) {
 			continue
 		}
 		for _, ext := range []string{".png", ".obj", ""} {
+			if slices.Contains(g.Command.OutExts, ext) {
+				continue
+			}
 			code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", g.Kind, "-o", filepath.Join(dir, g.Kind+ext))
 			if code != clicore.ExitUsage || !strings.Contains(stderr, "must end with .glb") {
 				t.Errorf("gen mesh %s -o x%s: exit %d, %s", g.Kind, ext, code, stderr)
