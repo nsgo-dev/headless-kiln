@@ -30,6 +30,7 @@ func TestMeshBillboardCLIOperations(t *testing.T) {
 		"-base-color", "#44aa33",
 		"-material", "grass_mat",
 		"-seed", "7",
+		"-wind-colors",
 		"-json",
 		"-o", outClump,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -62,7 +63,7 @@ func TestMeshBillboardCLIOperations(t *testing.T) {
 		t.Fatalf("expected COLOR_0 attribute in output GLB")
 	}
 
-	// Plain text star run with backfaces enabled and wind-colors disabled.
+	// Plain text star run with backfaces enabled and default wind-colors.
 	outStar := filepath.Join(dir, "bush_star.glb")
 	stdout.Reset()
 	stderr.Reset()
@@ -71,7 +72,6 @@ func TestMeshBillboardCLIOperations(t *testing.T) {
 		"-layout", "star",
 		"-cards", "4",
 		"-backfaces",
-		"-wind-colors=false",
 		"-o", outStar,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh billboard star exit %d, stderr=%s", code, stderr.String())

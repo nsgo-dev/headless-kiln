@@ -20,6 +20,7 @@ func TestTreeCLIDeterminismAndJSON(t *testing.T) {
 			"-style", "oak",
 			"-seed", "42",
 			"-height", "6",
+			"-wind-colors",
 			"-o", outPath,
 			"-json",
 		}, bytes.NewReader(nil), &out, &errBuf)

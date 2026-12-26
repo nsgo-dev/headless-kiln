@@ -9,12 +9,14 @@ import (
 )
 
 func TestRockGenPresets(t *testing.T) {
+	moss := true
 	for _, preset := range RockPresets() {
 		t.Run(preset, func(t *testing.T) {
 			sc, stats, err := BuildRock(RockSpec{
-				Preset: preset,
-				Seed:   1,
-				Subdiv: 3,
+				Preset:     preset,
+				Seed:       1,
+				Subdiv:     3,
+				MossVColor: &moss,
 			})
 			if err != nil {
 				t.Fatalf("BuildRock(%s): %v", preset, err)
@@ -32,7 +34,7 @@ func TestRockGenPresets(t *testing.T) {
 				t.Fatal("expected glTF tangents")
 			}
 			if !stats.HasMossVColor {
-				t.Fatal("expected moss/AO/height COLOR_0 by default")
+				t.Fatal("expected moss/AO/height COLOR_0")
 			}
 			if stats.UVCharts < 1 || stats.UVCoverage <= 0 {
 				t.Fatalf("unexpected UV stats: charts=%d coverage=%v", stats.UVCharts, stats.UVCoverage)
@@ -199,7 +201,6 @@ func TestRockGenSubdivAndOptions(t *testing.T) {
 		}
 	}
 
-	noMoss := false
 	flat := true
 	facets := 20
 	rough := 0.25
@@ -214,14 +215,13 @@ func TestRockGenSubdivAndOptions(t *testing.T) {
 		Strata:       &strata,
 		Scale:        &scale,
 		FlatBottom:   &flat,
-		MossVColor:   &noMoss,
 		Color:        "#556677",
 	})
 	if err != nil {
 		t.Fatalf("custom options: %v", err)
 	}
 	if st.HasMossVColor || len(sc.Built.Drawables[0].Parts[0].VertexColors) != 0 {
-		t.Error("expected no vertex colors when MossVColor=false")
+		t.Error("expected no vertex colors by default")
 	}
 	if !st.FlatBottom || math.Abs(st.Bounds.Min[1]) > 1e-4 {
 		t.Errorf("expected forced flatBottom on asteroid to ground at Y=0, got %+v", st.Bounds)

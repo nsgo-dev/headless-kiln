@@ -28,6 +28,7 @@ func TestMeshFlagAllStyles(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			opts := DefaultMeshFlagOptions()
 			opts.Style = tc.name
+			opts.WindColors = true
 
 			built, rep, err := BuildMeshFlag(opts)
 			if err != nil {

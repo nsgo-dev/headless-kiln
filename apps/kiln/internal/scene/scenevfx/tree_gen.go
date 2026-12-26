@@ -50,6 +50,8 @@ type TreeSpec struct {
 	LeafSize    float64  `json:"leafSize,omitempty"`
 	BarkColor   string   `json:"barkColor,omitempty"`
 	LeafColor   string   `json:"leafColor,omitempty"`
+	// WindColors writes the wind-sway weights to COLOR_0, which glTF viewers multiply into the base colour.
+	WindColors bool `json:"windColors,omitempty"`
 }
 
 // TreeStats summarizes the generated procedural tree mesh.
@@ -356,7 +358,7 @@ type leafClusterSpec struct {
 
 // BuildTree generates a deterministic procedural game tree with a tapered tubular bark mesh,
 // crossed double-sided foliage leaf-card clusters with outward spherical canopy normals,
-// and wind-sway vertex colors (COLOR_0: R=height sway, G=branch bend, B=flutter phase, A=1).
+// and, with spec.WindColors, wind-sway vertex colors (COLOR_0: R=height sway, G=branch bend, B=flutter phase, A=1).
 func BuildTree(spec TreeSpec) (*sceneclothedit1.Scene, TreeStats, error) {
 	norm, err := resolveTreeSpec(spec)
 	if err != nil {
@@ -409,43 +411,11 @@ func BuildTree(spec TreeSpec) (*sceneclothedit1.Scene, TreeStats, error) {
 	// 4. Build foliage leaf-card geometry with outward spherical canopy normals.
 	leafPos, leafNrm, leafUV, leafIdx, leafDist, leafPhase, leafCards := buildFoliageGeometry(clusters, norm, rng)
 
-	// 5. Compute global bounds and wind-sway vertex colors (COLOR_0) across all vertices.
+	// 5. Compute global bounds and, on request, wind-sway vertex colors (COLOR_0) across all vertices.
 	bounds := computeTreeBounds(barkPos, leafPos)
-	minY := bounds.Min[1]
-	heightSpan := max(bounds.Max[1]-minY, 1e-6)
-
-	var maxDist float64
-	for _, d := range barkDist {
-		if d > maxDist {
-			maxDist = d
-		}
-	}
-	for _, d := range leafDist {
-		if d > maxDist {
-			maxDist = d
-		}
-	}
-	distScale := 1.0
-	if maxDist > 1e-6 {
-		distScale = 1.0 / maxDist
-	}
-
-	barkColors := make([]math3d.Vec4, len(barkPos))
-	for i, p := range barkPos {
-		r := scenecore1.Clamp01((float64(p.Y) - minY) / heightSpan)
-		g := scenecore1.Clamp01(barkDist[i] * distScale)
-		barkColors[i] = math3d.Vec4{X: float32(r), Y: float32(g), Z: 0, W: 1}
-	}
-
-	var leafColors []math3d.Vec4
-	if len(leafPos) > 0 {
-		leafColors = make([]math3d.Vec4, len(leafPos))
-		for i, p := range leafPos {
-			r := scenecore1.Clamp01((float64(p.Y) - minY) / heightSpan)
-			g := scenecore1.Clamp01(leafDist[i] * distScale)
-			b := scenecore1.Clamp01(leafPhase[i])
-			leafColors[i] = math3d.Vec4{X: float32(r), Y: float32(g), Z: float32(b), W: 1}
-		}
+	var barkColors, leafColors []math3d.Vec4
+	if spec.WindColors {
+		barkColors, leafColors = treeWindColors(bounds, barkPos, leafPos, barkDist, leafDist, leafPhase)
 	}
 
 	// 6. Assemble bark and foliage meshes with glTF tangents and dual materials.
@@ -550,9 +520,49 @@ func BuildTree(spec TreeSpec) (*sceneclothedit1.Scene, TreeStats, error) {
 		LeafTriangles: len(leafMesh.Indices) / 3,
 		Bounds:        bounds,
 		HasTangents:   hasTangents,
-		HasWindColors: true,
+		HasWindColors: len(barkColors) > 0,
 	}
 	return sc, stats, nil
+}
+
+// treeWindColors returns COLOR_0 wind-sway weights for the bark and leaf vertices: R the height, G the distance from the trunk and B the leaf cluster's flutter phase.
+func treeWindColors(bounds scenecore4.Box, barkPos, leafPos []math3d.Vec3, barkDist, leafDist, leafPhase []float64) (barkColors, leafColors []math3d.Vec4) {
+	minY := bounds.Min[1]
+	heightSpan := max(bounds.Max[1]-minY, 1e-6)
+
+	var maxDist float64
+	for _, d := range barkDist {
+		if d > maxDist {
+			maxDist = d
+		}
+	}
+	for _, d := range leafDist {
+		if d > maxDist {
+			maxDist = d
+		}
+	}
+	distScale := 1.0
+	if maxDist > 1e-6 {
+		distScale = 1.0 / maxDist
+	}
+
+	barkColors = make([]math3d.Vec4, len(barkPos))
+	for i, p := range barkPos {
+		r := scenecore1.Clamp01((float64(p.Y) - minY) / heightSpan)
+		g := scenecore1.Clamp01(barkDist[i] * distScale)
+		barkColors[i] = math3d.Vec4{X: float32(r), Y: float32(g), Z: 0, W: 1}
+	}
+
+	if len(leafPos) > 0 {
+		leafColors = make([]math3d.Vec4, len(leafPos))
+		for i, p := range leafPos {
+			r := scenecore1.Clamp01((float64(p.Y) - minY) / heightSpan)
+			g := scenecore1.Clamp01(leafDist[i] * distScale)
+			b := scenecore1.Clamp01(leafPhase[i])
+			leafColors[i] = math3d.Vec4{X: float32(r), Y: float32(g), Z: float32(b), W: 1}
+		}
+	}
+	return barkColors, leafColors
 }
 
 func growBranch(

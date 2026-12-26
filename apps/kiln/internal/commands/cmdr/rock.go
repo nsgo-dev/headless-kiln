@@ -74,7 +74,7 @@ func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&strata, "strata", 0, "horizontal geological strata ledge `strength` (0-2.0; omit for style default)")
 	fs.StringVar(&scaleStr, "scale", "", "non-uniform proportions `sx,sy,sz` or uniform s (omit for style default)")
 	fs.BoolVar(&flatBottom, "flat-bottom", true, "flatten the base so the rock sits solidly on terrain (defaults false for asteroid unless set)")
-	fs.BoolVar(&mossVColor, "moss-vcolor", true, "bake COLOR_0 vertex colors (R=upward moss/snow slope, G=crevice AO, B=height, A=1)")
+	fs.BoolVar(&mossVColor, "moss-vcolor", false, "bake a shader mask into COLOR_0 (R=upward moss/snow slope, G=crevice AO, B=height, A=1), which viewers multiply into the base color")
 	fs.StringVar(&color, "color", "", "material base sRGB `#rrggbb` color (empty uses style default)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required unless -out-dir is set)")
 	fs.IntVar(&count, "count", 1,

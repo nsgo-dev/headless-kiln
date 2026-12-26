@@ -207,7 +207,6 @@ type ecosystemPresetConfig struct {
 
 func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 	flatTrue := true
-	mossTrue := true
 	strataHigh := 0.72
 
 	switch preset {
@@ -220,7 +219,7 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			trunkClearance: 1.15,
 			shrubSpec:      BushSpec{Type: BushTypeShrub, Season: BushSeasonSummer, Width: 1.25, Height: 0.95},
 			shrubShadeBias: 0.65,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#7c8085"},
+			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#7c8085"},
 			rockFootprint:  1.35,
 			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetFlower, Height: 0.46, Color: "#4c7d34", FlowerColor: "#e6c844"},
 			canopyRule: scenescatter.ScatterLayerRule{
@@ -254,7 +253,7 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			trunkClearance: 1.05,
 			shrubSpec:      BushSpec{Type: BushTypeDesertCactus, Season: BushSeasonSummer, Width: 1.1, Height: 1.8},
 			shrubShadeBias: 0.50,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetSlab, Strata: &strataHigh, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#b58656"},
+			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetSlab, Strata: &strataHigh, FlatBottom: &flatTrue, Color: "#b58656"},
 			rockFootprint:  1.45,
 			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetWheat, Height: 0.58, Color: "#bda052"},
 			canopyRule: scenescatter.ScatterLayerRule{
@@ -288,7 +287,7 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			trunkClearance: 1.30,
 			shrubSpec:      BushSpec{Type: BushTypeFernCluster, Season: BushSeasonSummer, Width: 1.35, Height: 0.85},
 			shrubShadeBias: 0.85,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#596152"},
+			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#596152"},
 			rockFootprint:  1.25,
 			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetFern, Height: 0.56, Color: "#2f5e28"},
 			canopyRule: scenescatter.ScatterLayerRule{
@@ -322,7 +321,7 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			trunkClearance: 1.10,
 			shrubSpec:      BushSpec{Type: BushTypeBerryBush, Season: BushSeasonAutumn, Width: 1.3, Height: 1.0},
 			shrubShadeBias: 0.75,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#666b70"},
+			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, FlatBottom: &flatTrue, Color: "#666b70"},
 			rockFootprint:  1.40,
 			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetMoss, Height: 0.20, Color: "#3d632a"},
 			canopyRule: scenescatter.ScatterLayerRule{
@@ -356,7 +355,7 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			trunkClearance: 1.35,
 			shrubSpec:      BushSpec{Type: BushTypeFernCluster, Season: BushSeasonSpring, Width: 1.5, Height: 1.05},
 			shrubShadeBias: 0.90,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#5e6456"},
+			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#5e6456"},
 			rockFootprint:  1.30,
 			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetFern, Height: 0.65, Color: "#2b7028"},
 			canopyRule: scenescatter.ScatterLayerRule{
@@ -390,7 +389,7 @@ func ecosystemConfigFor(preset EcosystemPreset) ecosystemPresetConfig {
 			trunkClearance: 1.25,
 			shrubSpec:      BushSpec{Type: BushTypeBerryBush, Season: BushSeasonSummer, Width: 1.4, Height: 1.1},
 			shrubShadeBias: 0.80,
-			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#75736c"},
+			rockSpec:       sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#75736c"},
 			rockFootprint:  1.35,
 			grassSpec:      scenevfx.GrassSpec{Preset: scenevfx.GrassPresetTuft, Height: 0.45, Color: "#4a7d2e"},
 			canopyRule: scenescatter.ScatterLayerRule{

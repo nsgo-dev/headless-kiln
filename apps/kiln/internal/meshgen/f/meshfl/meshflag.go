@@ -45,7 +45,7 @@ func mflgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&flagWidth, "flag-width", defaults.FlagWidth, "cloth `width` in meters (0 uses style default: 1.4 flagpole/pennant, 0.8 banner/tapestry/stand)")
 	fs.Float64Var(&flagHeight, "flag-height", defaults.FlagHeight, "cloth `height` in meters (0 uses style default: 0.9 flagpole/pennant, 1.8 banner/tapestry/stand)")
 	fs.Float64Var(&waveAmp, "wave", defaults.WaveAmp, "sinusoidal cloth ripple `amplitude` (0..1)")
-	fs.BoolVar(&windColors, "wind-colors", defaults.WindColors, "write COLOR_0 cloth flutter weights (0 at pinned edge to 1 at free edge)")
+	fs.BoolVar(&windColors, "wind-colors", defaults.WindColors, "write COLOR_0 cloth flutter weights (0 at pinned edge to 1 at free edge), which viewers multiply into the base color")
 	fs.StringVar(&poleColor, "pole-color", defaults.PoleColor, "pole/hardware material `color` in #RRGGBB hex")
 	fs.StringVar(&clothColor, "cloth-color", defaults.ClothColor, "cloth material `color` in #RRGGBB hex")
 	fs.StringVar(&engine, "engine", "", "also write the flag for an `engine`: nsgo writes <name>.cloth.scene.yaml beside -o, an NSGo Game scene drawing the .glb and simulating its cloth mesh as a cloth3d cloth pinned along its hoist or rod edge by a _MAX_DISTANCE vertex attribute it adds to the .glb, fluttering in a gusty wind taken from -wave")

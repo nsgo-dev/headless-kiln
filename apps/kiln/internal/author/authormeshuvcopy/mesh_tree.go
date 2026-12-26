@@ -60,7 +60,6 @@ func DefaultMeshTreeOptions() MeshTreeOptions {
 		Tiers:       mtreDefaultTiers,
 		Branches:    mtreDefaultBranches,
 		Fronds:      mtreDefaultFronds,
-		WindColors:  true,
 		BarkColor:   "",
 		LeafColor:   "",
 		Seed:        mtreDefaultSeed,

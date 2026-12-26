@@ -25,8 +25,9 @@ func TestTreeGenPresetsAndDualMaterials(t *testing.T) {
 	for _, tc := range presets {
 		t.Run(tc.name, func(t *testing.T) {
 			sc, stats, err := BuildTree(TreeSpec{
-				Preset: tc.name,
-				Seed:   DefaultTreeSeed,
+				Preset:     tc.name,
+				Seed:       DefaultTreeSeed,
+				WindColors: true,
 			})
 			if err != nil {
 				t.Fatalf("BuildTree(%s): %v", tc.name, err)
@@ -138,8 +139,9 @@ func TestTreeGenCanopyNormalsAndUVs(t *testing.T) {
 
 func TestTreeGenWindVertexColors(t *testing.T) {
 	sc, _, err := BuildTree(TreeSpec{
-		Preset: TreePresetOak,
-		Seed:   42,
+		Preset:     TreePresetOak,
+		Seed:       42,
+		WindColors: true,
 	})
 	if err != nil {
 		t.Fatalf("BuildTree: %v", err)
