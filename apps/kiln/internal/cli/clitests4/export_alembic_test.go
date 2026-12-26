@@ -148,7 +148,6 @@ func TestExportModelAlembicMatchesPC2(t *testing.T) {
 	for _, args := range [][]string{
 		{"meshcache", "export", walk, "-o", filepath.Join(dir, "bad.abc")},
 		{"export", walk, "-space", "local", "-o", filepath.Join(dir, "bad.abc")},
-		{"export", walk, "-o", filepath.Join(dir, "bad.glb")},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Fatalf("%v: exit %d, want usage", args, code)

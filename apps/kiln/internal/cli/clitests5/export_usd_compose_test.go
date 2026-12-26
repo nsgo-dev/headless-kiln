@@ -99,6 +99,15 @@ func TestExportUSDMaterialVariants(t *testing.T) {
 	if prims[0] != prims[1] || prims[1] != prims[2] {
 		t.Fatalf("the variants bind different prims: %v", prims)
 	}
+	// The model exported without a scene keeps its variants too.
+	direct := filepath.Join(dir, "direct.usda")
+	if code, stdout, stderr := clitest1.RunCapture(t, "export", glb, "-usd-variants", "-o", direct, "-json"); code != clicore.ExitOK {
+		t.Fatalf("export -usd-variants of a model: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	stem := strings.ReplaceAll(strings.TrimSuffix(filepath.Base(glb), ".glb"), "-", "_")
+	if p := parseUSDAFile(t, direct).Find("/" + stem); p == nil || p.Variant("materialVariant", "blue") == nil || len(p.Variants["materialVariant"]) != 3 {
+		t.Errorf("the model's own export has no materialVariant set of default, red and blue: %+v", p)
+	}
 	if usdcat, err := exec.LookPath("usdcat"); err == nil {
 		pick := filepath.Join(dir, "pick.usda")
 		clitest2.WriteFile(t, pick, "#usda 1.0\n\ndef \"Pick\" (\n    variants = {\n        string materialVariant = \"blue\"\n    }\n    prepend references = @./helmet.usda@\n)\n{\n}\n")

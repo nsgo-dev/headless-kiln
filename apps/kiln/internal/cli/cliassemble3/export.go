@@ -39,11 +39,11 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz or an Alembic .abc geometry cache.
+// exportCommand exports a built 3D scene or a model file (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz or an Alembic .abc geometry cache.
 var ExportCommand = &cliassemble2.Command{
 	Name:    "export",
 	Args:    "<scene.yaml|model>",
-	Summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or one clip of a scene or model to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
+	Summary: "Export a 3D scene or a model with its clips (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or one clip of a scene or model to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
 	Define:  defineExport,
 }
 
@@ -125,6 +125,9 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if len(args) != 1 {
 				return clicore.Usagef("export takes one scene file, got %d arguments", len(args))
 			}
+			if clicore.IsMeshModel(args[0]) {
+				return clicore.Usagef("-level writes the prototypes a scene places and where it places them, and %q is a model; kiln import writes a scene around it", args[0])
+			}
 			return cliassemble2.RunExportLevel(a, level, set, args[0], asJSON)
 		}
 		if set["out-dir"] || set["instance-threshold"] || set["unitypackage"] || set["unity-root"] || set["data-layers"] {
@@ -151,9 +154,6 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if set[name] {
 				return clicore.Usagef("-%s applies only to a .geo.json output", name)
 			}
-		}
-		if clicore.IsMeshModel(args[0]) && !isABC {
-			return clicore.Usagef("export reads a model file only for an .abc or .geo.json output, got %q; kiln import writes a scene around it to export, and -only with the model's object id, its file stem, leaves out the ground, lights and camera import adds", args[0])
 		}
 		if climesh.IsMap(out) {
 			onlyIDs, err := climesh.ParseListFlag("-only", onlyStr)

@@ -120,7 +120,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			out = filepath.Join(filepath.Dir(in), strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))+".glb")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
-			return clicore.Usagef("-o %q must end with .glb", out)
+			return clicore.Usagef("-o %q must end with .glb, which kiln convert writes; kiln export %s -o %s writes the other formats", out, in, out)
 		}
 		absIn, err := filepath.Abs(in)
 		if err != nil {
