@@ -7410,7 +7410,7 @@ kiln islands [flags] <input.glb>
 | `-largest-only` |  | keep only the single largest passing shell by triangle count |
 | `-min-size meters` |  | drop shells whose bounding-box diagonal is less than meters |
 | `-min-tris N` | `1` | drop shells with fewer than N triangles |
-| `-o file` |  | output file (.glb) containing all kept shells merged together |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, containing all kept shells merged together |
 | `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
 | `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
 
@@ -10542,7 +10542,7 @@ kiln gridfill [flags] <input.glb>
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop index` | `-1` | fill only open boundary loop index in detection order (-1 = every loop) |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-offset N` |  | rotate the first grid corner by N loop vertices |
 | `-span N` |  | grid columns N; rows are loop vertices/2 - N (0 = fit the loop's corners) |
 
@@ -12460,7 +12460,7 @@ kiln fitscale [flags] <input.glb>
 | `-ground` | `true` | translate Y so minY equals 0 (mutually exclusive with -center-y) |
 | `-height metres` |  | uniformly scale so resulting Y height equals metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-scale factor` |  | explicit uniform scale factor when no target dimension is set (> 0; 0 defaults to 1.0) |
 | `-stretch` |  | allow non-uniform per-axis scaling with -fit-box |
 | `-width metres` |  | uniformly scale so resulting X width equals metres (> 0) |
@@ -13169,7 +13169,7 @@ kiln weld [flags] <input.glb>
 | `-keep-degenerates` |  | keep the triangles welding collapses instead of dropping them, so the triangle count and order stay as they were |
 | `-mode mode` | `all` | Blender Weld mode: all merges every vertex pair within -weld-tol, connected merges only the ends of edges shorter than -weld-tol so touching shells stay apart |
 | `-normal-deg degrees` | `30` | maximum normal angle difference in degrees (0-180; 180 ignores normals) |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-recalc-normals` |  | recompute area-weighted smooth normals after welding |
 | `-recalc-tangents` | `true` | recompute glTF tangents after welding |
 | `-uv-tol <0` | `0.0001` | maximum UV distance to allow welding (\<0 ignores UVs) |
