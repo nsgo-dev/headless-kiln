@@ -1520,7 +1520,7 @@ kiln gen mesh billboard [flags]
 | `-spread radius` | `0.35` | scatter radius in meters for clump layout (>= 0) |
 | `-subdiv-y subdivisions` | `1` | vertical quad subdivisions (1..8) |
 | `-width width` | `1` | card width in meters (> 0) |
-| `-wind-colors` | `true` | write COLOR\_0 root-to-tip wind-sway gradient (0 at root to 1 at tips) |
+| `-wind-colors` |  | write COLOR\_0 root-to-tip wind-sway gradient (0 at root to 1 at tips), which viewers multiply into the base color |
 
 ## kiln gen mesh billboardprop
 
@@ -6396,7 +6396,7 @@ kiln gen mesh flag [flags]
 | `-pole-color color` | `#7a7e84` | pole/hardware material color in #RRGGBB hex |
 | `-style style` | `flagpole` | flag style: flagpole, banner, pennant, tapestry, or stand |
 | `-wave amplitude` | `0.12` | sinusoidal cloth ripple amplitude (0..1) |
-| `-wind-colors` | `true` | write COLOR\_0 cloth flutter weights (0 at pinned edge to 1 at free edge) |
+| `-wind-colors` |  | write COLOR\_0 cloth flutter weights (0 at pinned edge to 1 at free edge), which viewers multiply into the base color |
 
 ## kiln gen mesh flail
 
@@ -17217,7 +17217,7 @@ kiln gen mesh tree [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-species species` | `pine` | tree species: pine, oak, palm, birch, or deadwood |
 | `-trunk-radius radius` | `0.22` | base trunk radius in meters (> 0) |
-| `-wind-colors` | `true` | write COLOR\_0 wind-sway weights (R=height, G=radial flutter) |
+| `-wind-colors` |  | write COLOR\_0 wind-sway weights (R=height, G=radial flutter), which viewers multiply into the base color |
 
 ## kiln gen mesh trellis
 

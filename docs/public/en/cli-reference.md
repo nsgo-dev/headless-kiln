@@ -2413,7 +2413,7 @@ kiln pathexport [flags] [curve.yaml | waypoints.json | lanes.json | patrol.json 
 
 ## kiln tree
 
-Generate a procedural game tree with bark tubes, canopy-normal leaf cards and wind weights.
+Generate a procedural game tree with bark tubes, canopy-normal leaf cards and optional wind weights.
 
 ```sh
 kiln tree [flags]
@@ -2434,6 +2434,7 @@ kiln tree [flags]
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-style style` | `oak` | tree species style: oak, pine, birch, dead or bush |
 | `-trunk-radius metres` |  | base trunk radius in metres (0 scales with style and height) |
+| `-wind-colors` |  | write wind-sway weights into COLOR\_0 (R=height, G=branch bend, B=flutter phase, A=1), which viewers multiply into the base color |
 
 ## kiln rock
 
@@ -2450,7 +2451,7 @@ kiln rock [flags]
 | `-facets N` |  | Voronoi planar fracture facet count N (0-64; omit for style default) |
 | `-flat-bottom` | `true` | flatten the base so the rock sits solidly on terrain (defaults false for asteroid unless set) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-moss-vcolor` | `true` | bake COLOR\_0 vertex colors (R=upward moss/snow slope, G=crevice AO, B=height, A=1) |
+| `-moss-vcolor` |  | bake a shader mask into COLOR\_0 (R=upward moss/snow slope, G=crevice AO, B=height, A=1), which viewers multiply into the base color |
 | `-o .glb` |  | output .glb file (required unless -out-dir is set) |
 | `-out-dir directory` |  | output directory for batch rock variations (rock\_000.glb, ...) |
 | `-roughness-geo amplitude` |  | FBM/ridged geometric roughness amplitude (0-1.5; omit for style default) |
