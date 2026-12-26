@@ -14,7 +14,7 @@ var TexweatherCommand = &clikit.Command{
 	Name:    "texweather",
 	Args:    "<input-image>",
 	Summary: "Composite procedural weathering (rust, moss, grime, dust or scratches) onto a game texture",
-	Define:  twthDefine,
+	Define:  clikit.OneInput(twthDefine),
 }
 
 type twthResult struct {

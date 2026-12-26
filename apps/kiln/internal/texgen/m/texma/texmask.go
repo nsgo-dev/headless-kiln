@@ -14,7 +14,7 @@ var TexmaskCommand = &clikit.Command{
 	Name:    "texmask",
 	Args:    "<input-image>",
 	Summary: "Shrink or grow the bright or opaque area of a texture by a disk, as a black and white mask",
-	Define:  tmskDefine,
+	Define:  clikit.OneInput(tmskDefine),
 }
 
 type tmskResult struct {

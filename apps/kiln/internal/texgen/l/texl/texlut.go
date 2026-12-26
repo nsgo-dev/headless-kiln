@@ -14,7 +14,7 @@ var TexlutCommand = &clikit.Command{
 	Name:    "texlut",
 	Args:    "[input-image]",
 	Summary: "Generate or apply 3D color grading LUTs, as game-engine horizontal strips or square Hald CLUTs",
-	Define:  tlutDefine,
+	Define:  clikit.OneInput(tlutDefine),
 }
 
 type tlutResult struct {

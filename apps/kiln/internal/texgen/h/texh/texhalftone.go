@@ -15,7 +15,7 @@ var TexhalftoneCommand = &clikit.Command{
 	Name:    "texhalftone",
 	Args:    "<input.png>",
 	Summary: "Apply stylized comic or manga halftone dot, line-screen, diamond, or CMYK rosette screening to a texture",
-	Define:  thlfDefine,
+	Define:  clikit.OneInput(thlfDefine),
 }
 
 type thlfResult struct {

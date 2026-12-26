@@ -11,8 +11,9 @@ import (
 
 var TexpixelscaleCommand = &clikit.Command{
 	Name:    "texpixelscale",
+	Args:    "<input.png>",
 	Summary: "Upscale pixel-art sprites and tilesets by integer factors using Nearest, Scale2x/EPX, Scale3x, or Eagle2x",
-	Define:  tpxsDefine,
+	Define:  clikit.OneInput(tpxsDefine),
 }
 
 type tpxsResult struct {
@@ -31,21 +32,15 @@ func tpxsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output PNG `file` (required)")
 	fs.StringVar(&algo, "algo", defaults.Algo, "upscaling `algorithm`: scale2x, scale3x, eagle2x, or nearest")
 	fs.IntVar(&scale, "scale", defaults.Scale, "integer scale `factor` (0 = algo default; 2/4/8 for scale2x/eagle2x, 3/9 for scale3x, 1..16 for nearest)")
 	fs.BoolVar(&wrap, "wrap", defaults.Wrap, "sample borders toroidally for seamlessly tiling pixel-art tilesets")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texpixelscale takes no positional arguments, got %d", len(args))
-		}
+	return func([]string) error {
 		inPath = strings.TrimSpace(inPath)
-		if inPath == "" {
-			return clikit.Usagef("texpixelscale needs -in <input-image>")
-		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
 			return clikit.Usagef("texpixelscale needs -o <output.png>")

@@ -14,7 +14,7 @@ var TexstatsCommand = &clikit.Command{
 	Name:    "texstats",
 	Args:    "<input.png>",
 	Summary: "Inspect game texture dimensions, block alignment, alpha usage, seamlessness, VRAM and budget gates",
-	Define:  tstsDefine,
+	Define:  clikit.OneInput(tstsDefine),
 }
 
 type tstsResult struct {

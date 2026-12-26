@@ -11,8 +11,9 @@ import (
 
 var TexunpackCommand = &clikit.Command{
 	Name:    "texunpack",
+	Args:    "<packed.png>",
 	Summary: "Unpack a packed ORM, RMA, MRA, Unity mask or metallic-smoothness, albedo-alpha or RGBA texture into one PNG per map",
-	Define:  tunpDefine,
+	Define:  clikit.OneInput(tunpDefine),
 }
 
 type tunpResult struct {
@@ -33,7 +34,7 @@ func tunpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON          bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input packed RGBA PNG or JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input packed RGBA PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the unpacked PNG files, each <prefix>_<map>.png (required)")
 	fs.StringVar(&preset, "preset", mediatexwear.TexUnpackPresetRGBA, "channel layout `preset`, named as by texpack: rgba, orm (ao/roughness/metallic), rma (roughness/metallic/ao), mra (metallic/roughness/ao), unity-mask (metallic/ao/detail/smoothness), unity-urp (metallic/smoothness) or albedo-alpha (colour albedo/alpha)")
 	fs.StringVar(&prefix, "prefix", "", "output filename `prefix` (defaults to input filename stem)")
@@ -43,13 +44,7 @@ func tunpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&emitRoughness, "emit-roughness", false, "with -preset unity-mask or unity-urp, also write the roughness, the inverse of the smoothness")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texunpack takes flags only, got unexpected positional argument %q", args[0])
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texunpack requires -in <file>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outDir) == "" {
 			return clikit.Usagef("texunpack requires -out-dir <dir>")
 		}

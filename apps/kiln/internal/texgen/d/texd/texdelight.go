@@ -14,7 +14,7 @@ var TexdelightCommand = &clikit.Command{
 	Name:    "texdelight",
 	Args:    "<input-image>",
 	Summary: "Remove uneven baked lighting gradients and directional shadows from an albedo texture",
-	Define:  tdltDefine,
+	Define:  clikit.OneInput(tdltDefine),
 }
 
 type tdltResult struct {

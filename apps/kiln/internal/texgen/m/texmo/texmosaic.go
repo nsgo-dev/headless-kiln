@@ -15,7 +15,7 @@ var TexmosaicCommand = &clikit.Command{
 	Name:    "texmosaic",
 	Args:    "<input.png>",
 	Summary: "Stylize a texture into stained-glass, Voronoi crystal, hexagonal honeycomb, triangular, or diamond mosaic cells",
-	Define:  tmscDefine,
+	Define:  clikit.OneInput(tmscDefine),
 }
 
 type tmscResult struct {

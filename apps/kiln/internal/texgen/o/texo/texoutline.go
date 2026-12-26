@@ -14,7 +14,7 @@ var TexoutlineCommand = &clikit.Command{
 	Name:    "texoutline",
 	Args:    "<input-image>",
 	Summary: "Outline a transparent sprite or icon, smooth, pixel-perfect or as an inner rim, with an outer glow and a blurred drop shadow",
-	Define:  toutDefine,
+	Define:  clikit.OneInput(toutDefine),
 }
 
 type toutResult struct {

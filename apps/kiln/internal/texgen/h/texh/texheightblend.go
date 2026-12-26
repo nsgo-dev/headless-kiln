@@ -12,6 +12,7 @@ import (
 
 var TexheightblendCommand = &clikit.Command{
 	Name:    "texheightblend",
+	Args:    "-a <a.png> -b <b.png>",
 	Summary: "Blend two PBR textures using heightmaps, an optional weight mask, and adjustable transition contrast",
 	Define:  thblDefine,
 }

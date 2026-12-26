@@ -14,7 +14,7 @@ var TexbevelCommand = &clikit.Command{
 	Name:    "texbevel",
 	Args:    "<input-image>",
 	Summary: "Generate beveled height, tangent-space normal and directional-lit embossed maps from an icon or decal mask",
-	Define:  tbvlDefine,
+	Define:  clikit.OneInput(tbvlDefine),
 }
 
 type tbvlResult struct {

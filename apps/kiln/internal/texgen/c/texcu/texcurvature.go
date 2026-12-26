@@ -14,7 +14,7 @@ var TexcurvatureCommand = &clikit.Command{
 	Name:    "texcurvature",
 	Args:    "<input-image>",
 	Summary: "Bake a signed curvature, convexity edge-wear, or concave cavity map from a heightmap or normal map",
-	Define:  tcrvDefine,
+	Define:  clikit.OneInput(tcrvDefine),
 }
 
 type tcrvResult struct {

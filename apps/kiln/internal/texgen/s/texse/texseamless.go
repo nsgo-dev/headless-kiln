@@ -14,7 +14,7 @@ var TexseamlessCommand = &clikit.Command{
 	Name:    "texseamless",
 	Args:    "<input-image>",
 	Summary: "Make textures seamlessly tileable or audit border seam error",
-	Define:  tsmlDefine,
+	Define:  clikit.OneInput(tsmlDefine),
 }
 
 type tsmlResult struct {

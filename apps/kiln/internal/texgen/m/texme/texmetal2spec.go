@@ -12,6 +12,7 @@ import (
 
 var Texmetal2specCommand = &clikit.Command{
 	Name:    "texmetal2spec",
+	Args:    "-basecolor <basecolor.png>",
 	Summary: "Convert PBR Metallic/Roughness or packed ORM textures into Specular/Glossiness diffuse, specular, and glossiness maps",
 	Define:  tm2sDefine,
 }

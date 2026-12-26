@@ -12,8 +12,9 @@ import (
 
 var Texheight2normalCommand = &clikit.Command{
 	Name:    "texheight2normal",
+	Args:    "<heightmap.png>",
 	Summary: "Convert a grayscale heightmap into a tangent-space normal map",
-	Define:  th2nDefine,
+	Define:  clikit.OneInput(th2nDefine),
 }
 
 type th2nResult struct {
@@ -34,7 +35,7 @@ func th2nDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		blur     float64
 		asJSON   bool
 	)
-	fs.StringVar(&in, "in", "", "input heightmap `file` (PNG or JPEG, required)")
+	fs.StringVar(&in, "in", "", "input heightmap `file`, PNG or JPEG (the same as the argument)")
 	fs.StringVar(&out, "o", "", "output 8-bit RGBA PNG normal map `file` (required)")
 	fs.StringVar(&filter, "filter", mediatexheight2normal.TexHeight2NormalFilterSobel, "gradient `filter`: sobel, scharr, prewitt, or central")
 	fs.StringVar(&channel, "channel", mediatexheight2normal.TexHeight2NormalChannelLuma, "height source `channel`: luma, r, g, b, or a")
@@ -45,13 +46,7 @@ func th2nDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&blur, "blur", 0, "optional Gaussian pre-smoothing `sigma` in pixels (>= 0)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texheight2normal takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(in) == "" {
-			return clikit.Usagef("texheight2normal needs -in for the input heightmap")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texheight2normal needs -o for the output file")
 		}

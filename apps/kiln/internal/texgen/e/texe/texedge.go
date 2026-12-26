@@ -15,7 +15,7 @@ var TexedgeCommand = &clikit.Command{
 	Name:    "texedge",
 	Args:    "<input.png>",
 	Summary: "Extract edge-wear masks, ink contours, or stylized line-art overlays from a texture",
-	Define:  tedgDefine,
+	Define:  clikit.OneInput(tedgDefine),
 }
 
 type tedgResult struct {

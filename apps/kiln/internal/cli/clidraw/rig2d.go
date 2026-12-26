@@ -25,8 +25,9 @@ import (
 
 var Rig2dCommand = &cliassemble2.Command{
 	Name:    "rig2d",
+	Args:    "<sprite.png|.aseprite|.psd|.ora>",
 	Summary: "Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file or guessed from the silhouette, and bone-heat weights, as Spine weighted meshes, a Godot Skeleton2D with Polygon2Ds, Unity 2D Animation sprites and NSGo Game skeletal meshes, optionally with procedural idle, walk, run, jump, attack, hit and death clips",
-	Define:  defineRig2d,
+	Define:  clikit.OneInput(defineRig2d),
 }
 
 // Rig2dPart is one part's mesh in the -json result.
@@ -145,10 +146,10 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		co                                                  = rig2danim.DefaultOptions()
 		lo                                                  = layersprite.DefaultOptions()
 	)
-	fs.StringVar(&in, "in", "", "character sprite `file`: a PNG with alpha (one part), an Aseprite file whose visible layers are the parts, bottom to top, or a Photoshop .psd or OpenRaster .ora file whose layers are the parts as kiln psd makes them (required)")
+	fs.StringVar(&in, "in", "", "character sprite `file`: a PNG with alpha (one part), an Aseprite file whose visible layers are the parts, bottom to top, or a Photoshop .psd or OpenRaster .ora file whose layers are the parts as kiln psd makes them (the same as the argument)")
 	fs.StringVar(&skelPath, "skeleton", "", "skeleton YAML `file`: bones with name, parent and head and tail in pixels from the top left, y down, and optionally parts limiting each part's bones; without it a one-part sprite's skeleton is guessed from its silhouette and written as <name>.skeleton.yaml")
 	fs.StringVar(&outDir, "o", "", "output `directory` (default out/<name>-rig2d)")
-	fs.StringVar(&name, "name", "", "`name` of the files and of the Godot scene's root (default: -in's file name without extension)")
+	fs.StringVar(&name, "name", "", "`name` of the files and of the Godot scene's root (default: the input's file name without extension)")
 	fs.StringVar(&engines, "engine", "spine,godot", "comma-separated engine `files`, all on the <name>.png atlas page: spine (<name>.spine.json and its <name>.atlas), godot (<name>.tscn) unity (<name>.unity.json and KilnRig2D.cs, which sets the sprites, bones and weighted meshes through the 2D Animation package) and nsgo (the NSGo Game rig <name>.skel.yaml and its TexturePacker atlas <name>.json)")
 	fs.IntVar(&frame, "frame", 0, "Aseprite `frame` whose layers are the parts")
 	lo.Define(fs, "-in .psd/.ora: ")
@@ -170,14 +171,8 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.BoolVar(&sheet, "sheet", false, "-clips: also render each clip's keys into a sprite strip <name>-<clip>.png with its TexturePacker atlas <name>-<clip>.json")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clicore.Usagef("rig2d takes its input as -in, got %d arguments", len(args))
-		}
+	return func([]string) error {
 		in, skelPath = strings.TrimSpace(in), strings.TrimSpace(skelPath)
-		if in == "" {
-			return clicore.Usagef("rig2d needs -in <sprite.png|.aseprite|.psd|.ora>")
-		}
 		if err := opts.Validate(); err != nil {
 			return clicore.Usagef("%v", err)
 		}

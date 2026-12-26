@@ -13,7 +13,7 @@ var TexcropCommand = &clikit.Command{
 	Name:    "texcrop",
 	Args:    "<input-image>",
 	Summary: "Trim the transparent or solid-color margin of a sprite, or crop a rectangle, pad to square, even or power-of-two canvases, and report its alpha, content bounds and pivot",
-	Define:  tcrpDefine,
+	Define:  clikit.OneInput(tcrpDefine),
 }
 
 type tcrpResult struct {

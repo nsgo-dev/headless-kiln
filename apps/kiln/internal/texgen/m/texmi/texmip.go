@@ -20,8 +20,9 @@ import (
 
 var TexmipCommand = &clikit.Command{
 	Name:    "texmip",
+	Args:    "<input.png>",
 	Summary: "Generate mipmap chains, preview strips and block-compressed KTX2 or DDS textures with sRGB-linear filtering, normal renormalization, and alpha-cutout preservation",
-	Define:  tmipDefine,
+	Define:  clikit.OneInput(tmipDefine),
 }
 
 type tmipResult struct {
@@ -58,7 +59,7 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for generated mipmap PNG levels (required without -o or -dds)")
 	fs.StringVar(&ktx2Path, "o", "", "output .ktx2 `file` holding the chain in -format, or without one as Basis Universal UASTC, which needs the full chain (default -min-size and -max-levels); sRGB when -srgb applies")
 	fs.StringVar(&ddsPath, "dds", "", "output .dds `file` holding the chain in -format, a BC format; with a DX10 header for BC4, BC5, BC7 and sRGB")
@@ -81,13 +82,7 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&manifest, "manifest", "", "optional output JSON `file` holding the report: each level's size, file and alpha coverage, and the source, filter and outputs")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texmip takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texmip requires -in <image>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outDir) == "" && strings.TrimSpace(ktx2Path) == "" && strings.TrimSpace(ddsPath) == "" {
 			return clikit.Usagef("texmip requires -out-dir <dir>, -o <file.ktx2> or -dds <file.dds>")
 		}

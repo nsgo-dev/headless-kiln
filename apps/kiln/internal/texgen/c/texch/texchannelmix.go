@@ -13,8 +13,9 @@ import (
 
 var TexchannelmixCommand = &clikit.Command{
 	Name:    "texchannelmix",
+	Args:    "<input.png>",
 	Summary: "Transform texture RGB channels with a 3x3 color matrix, bias offsets, row normalization, linear-light mode and presets",
-	Define:  tcmxDefine,
+	Define:  clikit.OneInput(tcmxDefine),
 }
 
 type tcmxResult struct {
@@ -37,7 +38,7 @@ func tcmxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (required)")
+	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
 	fs.StringVar(&preset, "preset", mediatexpack.TexChannelMixPresetCustom, "color-matrix `preset` ("+strings.Join(mediatexpack.ListTexChannelMixPresets(), ", ")+")")
 	fs.StringVar(&redStr, "red", "1,0,0", "output red row weights `r,g,b` (overrides preset)")
@@ -49,13 +50,7 @@ func tcmxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&normalizeRows, "normalize-rows", false, "normalize each matrix row with non-zero sum to sum to 1.0")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texchannelmix takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(in) == "" {
-			return clikit.Usagef("texchannelmix needs -in <input-image>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texchannelmix needs -o <output-image>")
 		}
