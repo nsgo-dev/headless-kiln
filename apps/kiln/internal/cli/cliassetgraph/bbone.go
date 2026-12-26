@@ -36,7 +36,7 @@ func defineBBone(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		out    string
 		asJSON bool
 	)
-	fs.StringVar(&bones, "bones", "", "comma-separated skin joint `names` or glob patterns to split (required)")
+	fs.StringVar(&bones, "joints", "", "comma-separated skin joint `names` or glob patterns to split (required)")
 	fs.IntVar(&opts.Segments, "segments", opts.Segments, fmt.Sprintf("B-Bone segments `N` (2-%d); each bone gets N+1 joints from head to tail", scenevertex.MaxBBoneSegments))
 	fs.StringVar(&opts.Handle, "handle", opts.Handle, "handle `mode`: auto (connected parent and child), absolute (parent and child, connected or not) or tangent (their directions)")
 	fs.Float64Var(&opts.EaseIn, "ease-in", opts.EaseIn, "head handle length `factor`; 0 gives a straight start")

@@ -25,7 +25,7 @@ func TestTexDotsCLIOperations(t *testing.T) {
 		"-radius", "0.34",
 		"-softness", "0.05",
 		"-dot-color", "#E2E8F0",
-		"-bg", "#0F172A",
+		"-bg-color", "#0F172A",
 		"-seed", "7",
 		"-o", outPath,
 		"-json",

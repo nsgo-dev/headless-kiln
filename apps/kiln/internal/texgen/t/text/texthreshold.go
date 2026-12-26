@@ -51,7 +51,7 @@ func tthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&bias, "bias", 0.0, "offset `bias` in [-0.5, 0.5] added to local mean in adaptive mode")
 	fs.BoolVar(&invert, "invert", false, "invert the resulting mask")
 	fs.StringVar(&fg, "fg", "#FFFFFF", "foreground `#RRGGBB` color for duotone output")
-	fs.StringVar(&bg, "bg", "#000000", "background `#RRGGBB` color for duotone output")
+	fs.StringVar(&bg, "bg-color", "#000000", "background `#RRGGBB` color for duotone output")
 	fs.StringVar(&out, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -100,7 +100,7 @@ func tthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-fg must be a #RRGGBB hex color, got %q", fg)
 		}
 		if !tthrValidHex(bg) {
-			return clikit.Usagef("-bg must be a #RRGGBB hex color, got %q", bg)
+			return clikit.Usagef("-bg-color must be a #RRGGBB hex color, got %q", bg)
 		}
 
 		opts := mediatexwear.DefaultTexThresholdOptions()

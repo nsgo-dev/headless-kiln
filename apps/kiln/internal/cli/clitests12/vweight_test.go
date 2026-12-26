@@ -59,7 +59,7 @@ func TestVWeightCLI(t *testing.T) {
 
 	t.Run("edit adds a joint and stays normalized", func(t *testing.T) {
 		out := filepath.Join(dir, "edit.glb")
-		code, doc, stderr := runVWeight(t, "edit", in, "-group", "joint:Tail", "-default", "0.4", "-add-threshold", "0.1", "-o", out, "-json")
+		code, doc, stderr := runVWeight(t, "edit", in, "-vgroup", "joint:Tail", "-default", "0.4", "-add-threshold", "0.1", "-o", out, "-json")
 		if code != clicore.ExitOK || !doc.OK {
 			t.Fatalf("exit %d: %+v %s", code, doc, stderr)
 		}
@@ -91,7 +91,7 @@ func TestVWeightCLI(t *testing.T) {
 
 		// The same run writes the same bytes.
 		again := filepath.Join(dir, "edit-again.glb")
-		if code, _, _ := runVWeight(t, "edit", in, "-group", "joint:Tail", "-default", "0.4", "-add-threshold", "0.1", "-o", again, "-json"); code != clicore.ExitOK {
+		if code, _, _ := runVWeight(t, "edit", in, "-vgroup", "joint:Tail", "-default", "0.4", "-add-threshold", "0.1", "-o", again, "-json"); code != clicore.ExitOK {
 			t.Fatal(code)
 		}
 		a, _ := os.ReadFile(out)
@@ -103,7 +103,7 @@ func TestVWeightCLI(t *testing.T) {
 
 	t.Run("mix and proximity write color channels", func(t *testing.T) {
 		out := filepath.Join(dir, "mix.glb")
-		code, doc, stderr := runVWeight(t, "mix", in, "-group", "color:r", "-group-b", "joint:Root", "-mix-mode", "multiply", "-mix-set", "all", "-o", out, "-json")
+		code, doc, stderr := runVWeight(t, "mix", in, "-vgroup", "color:r", "-vgroup-b", "joint:Root", "-mix-mode", "multiply", "-mix-set", "all", "-o", out, "-json")
 		if code != clicore.ExitOK || doc.Affected != 3 {
 			t.Fatalf("exit %d: %+v %s", code, doc, stderr)
 		}
@@ -111,7 +111,7 @@ func TestVWeightCLI(t *testing.T) {
 			t.Fatalf("mix weights %+v", doc)
 		}
 		out = filepath.Join(dir, "prox.glb")
-		code, doc, stderr = runVWeight(t, "proximity", in, "-group", "color:g", "-target", "Head", "-min-dist", "1", "-max-dist", "0", "-falloff", "smooth", "-o", out, "-json")
+		code, doc, stderr = runVWeight(t, "proximity", in, "-vgroup", "color:g", "-target", "Head", "-min-dist", "1", "-max-dist", "0", "-falloff", "smooth", "-o", out, "-json")
 		if code != clicore.ExitOK || doc.Affected != 3 || !doc.OK {
 			t.Fatalf("exit %d: %+v %s", code, doc, stderr)
 		}
@@ -122,7 +122,7 @@ func TestVWeightCLI(t *testing.T) {
 		if err := os.WriteFile(groups, []byte("vertexGroups:\n  all: {type: sphere, radius: 10}\nmodifiers: []\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		code, doc, stderr := runVWeight(t, "edit", in, "-group", "joint:Spine", "-falloff", "sharp", "-mask", "group:all", "-mask-factor", "0.5", "-groups", groups, "-o", filepath.Join(dir, "g.glb"), "-json")
+		code, doc, stderr := runVWeight(t, "edit", in, "-vgroup", "joint:Spine", "-falloff", "sharp", "-mask", "group:all", "-mask-factor", "0.5", "-groups", groups, "-o", filepath.Join(dir, "g.glb"), "-json")
 		if code != clicore.ExitOK || doc.Changed != 2 {
 			t.Fatalf("exit %d: %+v %s", code, doc, stderr)
 		}
@@ -130,7 +130,7 @@ func TestVWeightCLI(t *testing.T) {
 
 	t.Run("human summary", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run([]string{"vweight", "edit", in, "-group", "joint:Root", "-invert", "-o", filepath.Join(dir, "h.glb")}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		if code := cliassetgraph.Run([]string{"vweight", "edit", in, "-vgroup", "joint:Root", "-invert", "-o", filepath.Join(dir, "h.glb")}, nil, &stdout, &stderr); code != clicore.ExitOK {
 			t.Fatalf("exit %d: %s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "edit joint:Root") {
@@ -139,7 +139,7 @@ func TestVWeightCLI(t *testing.T) {
 	})
 
 	t.Run("missing joint fails with json", func(t *testing.T) {
-		code, doc, _ := runVWeight(t, "edit", in, "-group", "joint:Nope", "-o", filepath.Join(dir, "x.glb"), "-json")
+		code, doc, _ := runVWeight(t, "edit", in, "-vgroup", "joint:Nope", "-o", filepath.Join(dir, "x.glb"), "-json")
 		if code != clicore.ExitFailed || doc.OK || !strings.Contains(doc.Error, "Nope") {
 			t.Fatalf("exit %d: %+v", code, doc)
 		}
@@ -148,26 +148,26 @@ func TestVWeightCLI(t *testing.T) {
 	t.Run("usage errors", func(t *testing.T) {
 		o := filepath.Join(dir, "bad.glb")
 		for name, args := range map[string][]string{
-			"no op":              {in, "-group", "joint:Root", "-o", o},
-			"bad op":             {"blur", in, "-group", "joint:Root", "-o", o},
+			"no op":              {in, "-vgroup", "joint:Root", "-o", o},
+			"bad op":             {"blur", in, "-vgroup", "joint:Root", "-o", o},
 			"no group":           {"edit", in, "-o", o},
-			"bad channel":        {"edit", in, "-group", "uv:0", "-o", o},
-			"bad falloff":        {"edit", in, "-group", "joint:Root", "-falloff", "wobbly", "-o", o},
-			"curve no points":    {"edit", in, "-group", "joint:Root", "-falloff", "curve", "-o", o},
-			"bad curve":          {"edit", in, "-group", "joint:Root", "-falloff", "curve", "-curve", "0.5:0,0.2:1", "-o", o},
-			"mix flag on edit":   {"edit", in, "-group", "joint:Root", "-mix-mode", "add", "-o", o},
-			"edit flag on mix":   {"mix", in, "-group", "joint:Root", "-group-b", "color:r", "-add-threshold", "0.5", "-o", o},
-			"bad mix mode":       {"mix", in, "-group", "joint:Root", "-group-b", "color:r", "-mix-mode", "screen", "-o", o},
-			"and without b":      {"mix", in, "-group", "joint:Root", "-o", o},
-			"no target":          {"proximity", in, "-group", "joint:Root", "-o", o},
-			"bad mode":           {"proximity", in, "-group", "joint:Root", "-target", "Head", "-mode", "near", "-o", o},
-			"nearest on object":  {"proximity", in, "-group", "joint:Root", "-target", "Head", "-nearest", "face", "-o", o},
-			"negative dist":      {"proximity", in, "-group", "joint:Root", "-target", "Head", "-min-dist", "-1", "-o", o},
-			"mask factor":        {"edit", in, "-group", "joint:Root", "-mask-factor", "2", "-o", o},
-			"max influences":     {"edit", in, "-group", "joint:Root", "-max-influences", "5", "-o", o},
-			"seed not random":    {"edit", in, "-group", "joint:Root", "-seed", "3", "-o", o},
-			"group without file": {"edit", in, "-group", "joint:Root", "-mask", "group:x", "-o", o},
-			"obj output":         {"edit", in, "-group", "joint:Root", "-o", filepath.Join(dir, "bad.obj")},
+			"bad channel":        {"edit", in, "-vgroup", "uv:0", "-o", o},
+			"bad falloff":        {"edit", in, "-vgroup", "joint:Root", "-falloff", "wobbly", "-o", o},
+			"curve no points":    {"edit", in, "-vgroup", "joint:Root", "-falloff", "curve", "-o", o},
+			"bad curve":          {"edit", in, "-vgroup", "joint:Root", "-falloff", "curve", "-curve", "0.5:0,0.2:1", "-o", o},
+			"mix flag on edit":   {"edit", in, "-vgroup", "joint:Root", "-mix-mode", "add", "-o", o},
+			"edit flag on mix":   {"mix", in, "-vgroup", "joint:Root", "-vgroup-b", "color:r", "-add-threshold", "0.5", "-o", o},
+			"bad mix mode":       {"mix", in, "-vgroup", "joint:Root", "-vgroup-b", "color:r", "-mix-mode", "screen", "-o", o},
+			"and without b":      {"mix", in, "-vgroup", "joint:Root", "-o", o},
+			"no target":          {"proximity", in, "-vgroup", "joint:Root", "-o", o},
+			"bad mode":           {"proximity", in, "-vgroup", "joint:Root", "-target", "Head", "-mode", "near", "-o", o},
+			"nearest on object":  {"proximity", in, "-vgroup", "joint:Root", "-target", "Head", "-nearest", "face", "-o", o},
+			"negative dist":      {"proximity", in, "-vgroup", "joint:Root", "-target", "Head", "-min-dist", "-1", "-o", o},
+			"mask factor":        {"edit", in, "-vgroup", "joint:Root", "-mask-factor", "2", "-o", o},
+			"max influences":     {"edit", in, "-vgroup", "joint:Root", "-max-influences", "5", "-o", o},
+			"seed not random":    {"edit", in, "-vgroup", "joint:Root", "-seed", "3", "-o", o},
+			"group without file": {"edit", in, "-vgroup", "joint:Root", "-mask", "group:x", "-o", o},
+			"obj output":         {"edit", in, "-vgroup", "joint:Root", "-o", filepath.Join(dir, "bad.obj")},
 		} {
 			if code, _, stderr := runVWeight(t, args...); code != clicore.ExitUsage {
 				t.Errorf("%s: exit %d, want usage (%s)", name, code, stderr)
@@ -178,7 +178,7 @@ func TestVWeightCLI(t *testing.T) {
 
 func TestVWeightSpecFlagNames(t *testing.T) {
 	err := scenevertex.ValidateVWeightSpec(scenevertex.VWeightSpec{Op: scenevertex.VWeightEdit, Group: "joint:A", GroupB: "joint:B"})
-	if err == nil || !strings.Contains(clitexpack.VweightFlagNames(err), "-group-b") {
+	if err == nil || !strings.Contains(clitexpack.VweightFlagNames(err), "-vgroup-b") {
 		t.Fatalf("got %v", err)
 	}
 }

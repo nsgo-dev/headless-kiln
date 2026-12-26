@@ -175,7 +175,7 @@ func TestAnimPoseCLIClipAndRestModes(t *testing.T) {
 	}
 
 	// Clip mode with -append=false, -name, -duration, text output.
-	code, stdout, stderr = clitest1.RunCapture(t, "animpose", inPath, "-clip", "idle", "-time", "1.0", "-name", "aim_idle", "-duration", "0.05", "-append=false", "-o", outReplace)
+	code, stdout, stderr = clitest1.RunCapture(t, "animpose", inPath, "-clip", "idle", "-t", "1.0", "-name", "aim_idle", "-duration", "0.05", "-append=false", "-o", outReplace)
 	if code != clicore.ExitOK {
 		t.Fatalf("animpose replace exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -216,8 +216,8 @@ func TestAnimPoseCLIUsageAndError(t *testing.T) {
 	if code, _, _ := clitest1.RunCapture(t, "animpose", inPath); code != clicore.ExitUsage {
 		t.Fatalf("expected ExitUsage for missing -o, got %d", code)
 	}
-	if code, _, _ := clitest1.RunCapture(t, "animpose", inPath, "-time", "0.2", "-phase", "0.5", "-o", outPath); code != clicore.ExitUsage {
-		t.Fatalf("expected ExitUsage for mutually exclusive -time and -phase, got %d", code)
+	if code, _, _ := clitest1.RunCapture(t, "animpose", inPath, "-t", "0.2", "-phase", "0.5", "-o", outPath); code != clicore.ExitUsage {
+		t.Fatalf("expected ExitUsage for mutually exclusive -t and -phase, got %d", code)
 	}
 	if code, _, _ := clitest1.RunCapture(t, "animpose", inPath, "-phase", "1.5", "-o", outPath); code != clicore.ExitUsage {
 		t.Fatalf("expected ExitUsage for -phase 1.5, got %d", code)

@@ -224,6 +224,73 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	}
 }
 
+// TestOneFlagNamePerMeaning holds every command to one name for the joints it works on (-joints), the weight channel (-vgroup), the pose time (-t) and the background colour (-bg-color), and holds a command that had another name to the pointer at the one it has.
+func TestOneFlagNamePerMeaning(t *testing.T) {
+	cmds := slices.Clone(cliassetgraph.Commands)
+	for _, g := range cligen.Catalog {
+		cmds = append(cmds, g.Named())
+	}
+	for _, c := range cmds {
+		if g := strings.HasPrefix(c.Name, "gen "); !g && strings.Contains(c.Name, "-") {
+			t.Errorf("kiln %s: a command name is one word without hyphens", c.Name)
+		}
+		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		fs.VisitAll(func(f *flag.Flag) {
+			value, usage := flag.UnquoteUsage(f)
+			want := ""
+			switch f.Name {
+			case "bones": // skinbind and simbones count the bones they make
+				if value != "N" {
+					want = "joints"
+				}
+			case "group", "group-b":
+				if strings.Contains(usage, "joint:<name>") {
+					want = "v" + f.Name
+				}
+			case "time": // water, emitter and ocean advance a simulation
+				if !strings.Contains(usage, "simulation time") {
+					want = "t"
+				}
+			case "bg", "background": // a spec also takes a gradient, an image or a keying method
+				if value != "spec" && value != "auto" && value != "background" {
+					want = "bg-color"
+				}
+			case "normal-deg":
+				want = "normal-angle"
+			case "uv-eps":
+				want = "uv-tol"
+			case "scene-out": // daylight reads a scene with -scene-in and writes it back
+				if fs.Lookup("scene-in") == nil {
+					want = "scene"
+				}
+			}
+			if want != "" {
+				t.Errorf("kiln %s takes -%s %s (%s); name it -%s", c.Name, f.Name, value, usage, want)
+			}
+		})
+	}
+	for _, r := range []struct{ cmd, old, name string }{
+		{"weld", "normal-deg", "normal-angle"}, {"meshclean", "uv-eps", "uv-tol"},
+		{"bbone", "bones", "joints"}, {"helperbone", "bones", "joints"}, {"smear", "bones", "joints"}, {"spring", "bones", "joints"}, {"mask", "bones", "joints"},
+		{"mask", "group", "vgroup"}, {"warp", "group", "vgroup"}, {"vweight", "group", "vgroup"}, {"vweight", "group-b", "vgroup-b"},
+		{"animpose", "time", "t"}, {"animpropagate", "time", "t"}, {"animbreakdown", "time", "t"},
+		{"cursor", "bg", "bg-color"}, {"dilate", "bg", "bg-color"}, {"flashcheck", "bg", "bg-color"}, {"portrait", "bg", "bg-color"}, {"prompts", "bg", "bg-color"}, {"touchkit", "bg", "bg-color"}, {"spriteshape", "background", "bg-color"},
+		{"texcrop", "bg", "bg-color"}, {"texedge", "bg", "bg-color"}, {"texsheet", "bg", "bg-color"}, {"texthreshold", "bg", "bg-color"},
+		{"gen tex caustic", "bg", "bg-color"}, {"gen tex dots", "bg", "bg-color"}, {"gen tex grid", "bg", "bg-color"}, {"gen tex rune", "bg", "bg-color"},
+		{"gen kit dungeon", "scene-out", "scene"},
+	} {
+		code, _, stderr := clitest1.RunCapture(t, append(strings.Fields(r.cmd), "-"+r.old, "1")...)
+		if want := "\n-" + r.old + " is now -" + r.name + "\n"; code != clicore.ExitUsage || !strings.Contains(stderr, want) {
+			t.Errorf("kiln %s -%s: exit %d, stderr %q lacks %q", r.cmd, r.old, code, stderr, want)
+		}
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "cloth-separate", "a.scene.yaml"); code != clicore.ExitUsage || !strings.Contains(stderr, "kiln clothseparate") {
+		t.Errorf("kiln cloth-separate: exit %d, stderr %q lacks the new name", code, stderr)
+	}
+}
+
 // TestWidthPointsAtWxHSize holds the hint for -width and -height, the names other tools give an image's size: a command whose -size takes WxH points them at it, and one whose -size is something else, such as biome's side in metres, does not.
 func TestWidthPointsAtWxHSize(t *testing.T) {
 	for _, args := range [][]string{{"frames", "scene.yaml", "-width", "240"}, {"render", "scene.yaml", "-height", "640"}} {

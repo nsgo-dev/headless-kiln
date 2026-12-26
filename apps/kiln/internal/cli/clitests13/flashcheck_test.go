@@ -217,7 +217,7 @@ func TestFlashcheckFlagErrors(t *testing.T) {
 		{frames, "-area", "1.5"},
 		{frames, "-viewing", "cinema"},
 		{frames, "-fps", "0"},
-		{frames, "-bg", "white"},
+		{frames, "-bg-color", "white"},
 		{frames, "-plot", "strip.jpg"},
 		{frames, "-size", "64x36"},
 		{frames, "-frames", "3"},

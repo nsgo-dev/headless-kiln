@@ -73,7 +73,7 @@ func touchkitDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&maxScale, "max-scale", touchkit.DefaultMaxScale, "most the layout grows on a screen larger than -reference, such as a tablet's, the layout's maxScale; 0 leaves it uncapped")
 	fs.StringVar(&style, "style", touchkit.StyleGlass, "`style`: "+strings.Join(touchkit.Styles, ", "))
 	fs.StringVar(&fg, "fg", touchkitColor(touchkit.DefaultFG), "glyph and rim `colour`, #rrggbb or #rrggbbaa")
-	fs.StringVar(&bg, "bg", touchkitColor(touchkit.DefaultBG), "body `colour`, #rrggbb or #rrggbbaa")
+	fs.StringVar(&bg, "bg-color", touchkitColor(touchkit.DefaultBG), "body `colour`, #rrggbb or #rrggbbaa")
 	fs.StringVar(&accent, "accent", touchkitColor(touchkit.DefaultAccent), "pressed `colour`, #rrggbb or #rrggbbaa")
 	fs.StringVar(&scales, "scale", "1,2,3", "comma-separated atlas `scales`, pixels a point, from 1 to "+strconv.Itoa(touchkit.MaxScale))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -127,7 +127,7 @@ func touchkitDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		for _, c := range []struct {
 			flag, val string
 			dst       *color.NRGBA
-		}{{"fg", fg, &opts.FG}, {"bg", bg, &opts.BG}, {"accent", accent, &opts.Accent}} {
+		}{{"fg", fg, &opts.FG}, {"bg-color", bg, &opts.BG}, {"accent", accent, &opts.Accent}} {
 			if *c.dst, err = touchkit.ParseColor(c.val); err != nil {
 				return clikit.Usagef("-%s: %v", c.flag, err)
 			}

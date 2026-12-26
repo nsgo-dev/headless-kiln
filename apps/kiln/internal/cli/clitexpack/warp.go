@@ -59,7 +59,7 @@ func defineWarp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&radius, "radius", 0, "falloff `distance` in world metres beyond which vertices stay put")
 	fs.Float64Var(&strength, "strength", 1, "warp `factor`; negative warps by the inverse rotation and scale")
 	fs.StringVar(&mode, "mode", string(sceneclothproxy.WarpOffset), "`blend` of partly weighted vertices: offset moves them straight toward the warped position, transform interpolates the transform (Blender's Preserve Volume)")
-	fs.StringVar(&group, "group", "", "vertex `group` weighting the warp: joint:<name>, color:r|g|b|a or group:<name> (default every vertex)")
+	fs.StringVar(&group, "vgroup", "", "vertex `group` weighting the warp: joint:<name>, color:r|g|b|a or group:<name> (default every vertex)")
 	fs.StringVar(&groupsPath, "groups", "", "modifier stack `file` (*.modifiers.yaml) whose vertexGroups group:<name> reads")
 	fs.StringVar(&object, "object", "", "warp only the meshes under this `node`")
 	fs.StringVar(&clip, "clip", "", "embedded glTF `clip`, a name or 0-based index, moving the from or to node: bake one morph target per frame into it")
@@ -131,9 +131,9 @@ func defineWarp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			kind, name, ok := strings.Cut(strings.TrimSpace(group), ":")
 			switch kind = strings.ToLower(strings.TrimSpace(kind)); {
 			case !ok || strings.TrimSpace(name) == "" || (kind != "joint" && kind != "color" && kind != "group"):
-				return clicore.Usagef("-group %q must be joint:<name>, color:r|g|b|a or group:<name>", group)
+				return clicore.Usagef("-vgroup %q must be joint:<name>, color:r|g|b|a or group:<name>", group)
 			case kind == "group" && groupsPath == "":
-				return clicore.Usagef("-group %s needs -groups <file.modifiers.yaml>", group)
+				return clicore.Usagef("-vgroup %s needs -groups <file.modifiers.yaml>", group)
 			case kind == "group":
 				if _, found := groups[strings.TrimSpace(name)]; !found {
 					return clicore.Usagef("-groups %s has no vertex group %q", groupsPath, strings.TrimSpace(name))

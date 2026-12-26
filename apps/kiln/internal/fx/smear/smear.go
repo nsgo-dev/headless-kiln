@@ -181,7 +181,7 @@ func Apply(b *scenemodel.Built, o Options) (Report, []scenemodel.GLBAnimation, e
 		}
 	}
 	if rep.Vertices == 0 {
-		return rep, nil, fmt.Errorf("smear: the -bones nodes %q weigh no vertex", o.Bones)
+		return rep, nil, fmt.Errorf("smear: the -joints nodes %q weigh no vertex", o.Bones)
 	}
 
 	times := frameTimes(dur, o.FPS)

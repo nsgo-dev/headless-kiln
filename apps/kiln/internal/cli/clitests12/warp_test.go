@@ -90,8 +90,8 @@ func TestWarpCLIUsageErrors(t *testing.T) {
 		{[]string{in, "-from", "0,0,0", "-to", "0,1,0", "-mode", "bend"}, "mode"},
 		{[]string{in, "-from", "0,0,0", "-to", "0,1,0", "-scale", "1,0,1"}, "scale"},
 		{[]string{in, "-from", "0,0,0", "-to", "0,1,0", "-rotate", "1,2"}, "-rotate"},
-		{[]string{in, "-from", "0,0,0", "-to", "0,1,0", "-group", "bone:x"}, "-group"},
-		{[]string{in, "-from", "0,0,0", "-to", "0,1,0", "-group", "group:tip"}, "-groups"},
+		{[]string{in, "-from", "0,0,0", "-to", "0,1,0", "-vgroup", "bone:x"}, "-vgroup"},
+		{[]string{in, "-from", "0,0,0", "-to", "0,1,0", "-vgroup", "group:tip"}, "-groups"},
 		{[]string{in, "-from", "0,0,0", "-to", "0,1,0", "-o", "x.obj"}, ".glb"},
 	} {
 		var stdout, stderr bytes.Buffer

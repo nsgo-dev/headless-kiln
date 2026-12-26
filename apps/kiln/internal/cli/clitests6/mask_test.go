@@ -27,8 +27,8 @@ func TestMaskCLI(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"armature", []string{"-bones", "Root"}},
-		{"vertex group inverted", []string{"-group", "joint:Spine", "-invert"}},
+		{"armature", []string{"-joints", "Root"}},
+		{"vertex group inverted", []string{"-vgroup", "joint:Spine", "-invert"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
@@ -40,7 +40,7 @@ func TestMaskCLI(t *testing.T) {
 				t.Fatalf("report %+v", doc)
 			}
 			// The kept half reads back, still skinned, and masks to nothing on the other joint.
-			code, again, _ := clitest4.RunMask(t, out, "-bones", "Spine", "-o", filepath.Join(dir, "again.glb"), "-json")
+			code, again, _ := clitest4.RunMask(t, out, "-joints", "Spine", "-o", filepath.Join(dir, "again.glb"), "-json")
 			if code == clicore.ExitOK || again.OK || again.TrianglesBefore != 1 || again.TrianglesAfter != 0 {
 				t.Fatalf("remasking: exit %d %+v", code, again)
 			}
@@ -49,17 +49,17 @@ func TestMaskCLI(t *testing.T) {
 
 	for _, args := range [][]string{
 		{in},
-		{in, "-group", "joint:Root", "-bones", "Root"},
-		{in, "-group", "joint:Root", "-children"},
-		{in, "-bones", "Root", "-threshold", "1"},
-		{in, "-bones", "Root", "-o", filepath.Join(dir, "x.obj")},
+		{in, "-vgroup", "joint:Root", "-joints", "Root"},
+		{in, "-vgroup", "joint:Root", "-children"},
+		{in, "-joints", "Root", "-threshold", "1"},
+		{in, "-joints", "Root", "-o", filepath.Join(dir, "x.obj")},
 	} {
 		if code, _, _ := clitest4.RunMask(t, args...); code != clicore.ExitUsage {
 			t.Fatalf("%v: exit %d, want usage", args, code)
 		}
 	}
 
-	code, doc, _ := clitest4.RunMask(t, in, "-bones", "Tail", "-json")
+	code, doc, _ := clitest4.RunMask(t, in, "-joints", "Tail", "-json")
 	if code == clicore.ExitOK || doc.OK || doc.Error == "" {
 		t.Fatalf("unknown bone: exit %d %+v", code, doc)
 	}

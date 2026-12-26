@@ -142,7 +142,7 @@ func definePortrait(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.IntVar(&o.outline, "outline", 0, fmt.Sprintf("silhouette ink outline thickness in `pixels` (0-%d)", clicore.IconMaxOutline))
 	fs.StringVar(&outlineColorStr, "outline-color", "#000000", "hex `#rrggbb` outline colour")
 	fs.BoolVar(&o.shadow, "shadow", false, "add kiln icon's soft offset drop shadow behind the character")
-	fs.StringVar(&bgStr, "bg", "", "fill the background with this `#rrggbb` instead of leaving it transparent")
+	fs.StringVar(&bgStr, "bg-color", "", "fill the background with this `#rrggbb` instead of leaving it transparent")
 	fs.BoolVar(&o.toon, "toon", false, "cel-shade with the anime look of kiln views -shading anime instead of lit shading")
 	fs.StringVar(&studioPreset, "studio-preset", scenecore3.StudioPreset3Point, "studio lighting `preset` every portrait shares: product, 3-point, rembrandt, rim, outdoor, dramatic or flat")
 	fs.Float64Var(&o.studioRotate, "studio-rotate", 0, "rotate the studio lighting rig around world Y in `degrees`")
@@ -187,7 +187,7 @@ func definePortrait(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return err
 		}
 		if bgStr != "" {
-			bg, err := climesh.ParseNamedHexColor("-bg", bgStr)
+			bg, err := climesh.ParseNamedHexColor("-bg-color", bgStr)
 			if err != nil {
 				return err
 			}

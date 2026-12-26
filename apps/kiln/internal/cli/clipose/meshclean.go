@@ -56,7 +56,7 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-cleaned.glb)")
 	fs.Float64Var(&weld, "weld-tol", authornormal.DefaultMeshCleanWeld, "spatial vertex weld distance in `metres` (0 disables)")
-	fs.Float64Var(&uvEps, "uv-eps", authornormal.DefaultMeshCleanUVEps, "UV seam threshold for -weld-tol")
+	fs.Float64Var(&uvEps, "uv-tol", authornormal.DefaultMeshCleanUVEps, "UV seam threshold for -weld-tol")
 	fs.Float64Var(&normalAngle, "normal-angle", authornormal.DefaultMeshCleanNormalAngleDeg, "normal angle threshold in `degrees` (0-180) preserving hard edges during -weld-tol")
 	fs.BoolVar(&ignoreSeams, "ignore-seams", false, "weld vertices within -weld-tol distance even across hard edges and UV seams")
 	fs.BoolVar(&removeDegenerate, "remove-degenerate", true, "remove repeated-index and near-zero-area triangles, and exact duplicate triangles unless -remove-duplicates=false")
@@ -80,7 +80,7 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return clicore.Usagef("-weld-tol must be >= 0, got %v", weld)
 		}
 		if math.IsNaN(uvEps) || math.IsInf(uvEps, 0) || uvEps < 0 {
-			return clicore.Usagef("-uv-eps must be >= 0, got %v", uvEps)
+			return clicore.Usagef("-uv-tol must be >= 0, got %v", uvEps)
 		}
 		if math.IsNaN(normalAngle) || math.IsInf(normalAngle, 0) || normalAngle < 0 || normalAngle > 180 {
 			return clicore.Usagef("-normal-angle must be in [0, 180], got %v", normalAngle)

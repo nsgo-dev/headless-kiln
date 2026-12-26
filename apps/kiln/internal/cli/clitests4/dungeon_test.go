@@ -33,7 +33,7 @@ func TestDungeonCLIProceduralJSONAndSceneRender(t *testing.T) {
 			"-json",
 		}
 		if scOut != "" {
-			args = append(args, "-scene-out", scOut)
+			args = append(args, "-scene", scOut)
 		}
 		var out, errBuf bytes.Buffer
 		code := cliassetgraph.Run(args, bytes.NewReader(nil), &out, &errBuf)
@@ -116,7 +116,7 @@ func TestDungeonCLIASCIIMap(t *testing.T) {
 		"gen", "kit", "dungeon",
 		"-map", mapPath,
 		"-o", glbPath,
-		"-scene-out", scenePath,
+		"-scene", scenePath,
 		"-json",
 	}, bytes.NewReader(nil), &out, &errBuf)
 	if code != clicore.ExitOK {

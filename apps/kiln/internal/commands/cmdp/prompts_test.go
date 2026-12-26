@@ -51,7 +51,7 @@ func TestPromptsCommandWritesAtlasSidecarGlyphSetAndSplit(t *testing.T) {
 	}
 	out := filepath.Join(dir, "ui", "prompts.png")
 	split := filepath.Join(dir, "split")
-	doc, code, log := runPrompts(t, "-o", out, "-style", "3d", "-size", "20", "-pressed", "-devices", "keyboard,gamepad", "-tokens", "space,KeyW,south,left_shoulder,start", "-fg", "#ffd166", "-bg", "1b1f2a", "-outline", "000000", "-font", fontPath, "-split", split)
+	doc, code, log := runPrompts(t, "-o", out, "-style", "3d", "-size", "20", "-pressed", "-devices", "keyboard,gamepad", "-tokens", "space,KeyW,south,left_shoulder,start", "-fg", "#ffd166", "-bg-color", "1b1f2a", "-outline", "000000", "-font", fontPath, "-split", split)
 	if code != ExitOK || !doc.OK {
 		t.Fatalf("prompts exited %d: %s", code, log)
 	}
@@ -114,7 +114,7 @@ func TestPromptsCommandWritesAtlasSidecarGlyphSetAndSplit(t *testing.T) {
 	}
 
 	again := filepath.Join(dir, "again.png")
-	if _, code, log := runPrompts(t, "-o", again, "-style", "3d", "-size", "20", "-pressed", "-devices", "keyboard,gamepad", "-tokens", "space,KeyW,south,left_shoulder,start", "-fg", "#ffd166", "-bg", "1b1f2a", "-outline", "000000", "-font", fontPath); code != ExitOK {
+	if _, code, log := runPrompts(t, "-o", again, "-style", "3d", "-size", "20", "-pressed", "-devices", "keyboard,gamepad", "-tokens", "space,KeyW,south,left_shoulder,start", "-fg", "#ffd166", "-bg-color", "1b1f2a", "-outline", "000000", "-font", fontPath); code != ExitOK {
 		t.Fatalf("second run exited %d: %s", code, log)
 	}
 	if !bytes.Equal(promptsReadPNG(t, again).Pix, atlas.Pix) {

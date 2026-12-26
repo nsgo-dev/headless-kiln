@@ -23,7 +23,7 @@ import (
 )
 
 var ClothSeparateCommand = &cliassemble2.Command{
-	Name:    "cloth-separate",
+	Name:    "clothseparate",
 	Args:    "<file.scene.yaml>",
 	Summary: "Move one cloth grid clear of other sheets at rest and write a new scene",
 	Define:  defineClothSeparate,
@@ -44,7 +44,7 @@ func defineClothSeparate(a *cliassemble2.App, fs *flag.FlagSet) func([]string) e
 	jsonOut := fs.Bool("json", false, "write a JSON report to stdout")
 	return func(args []string) error {
 		if len(args) != 1 || *id == "" || !strings.HasSuffix(*out, ".scene.yaml") {
-			return clicore.Usagef("cloth-separate needs one scene, -object and a new sibling -o file.scene.yaml")
+			return clicore.Usagef("clothseparate needs one scene, -object and a new sibling -o file.scene.yaml")
 		}
 		src, err := filepath.Abs(args[0])
 		if err != nil {
@@ -75,7 +75,7 @@ func defineClothSeparate(a *cliassemble2.App, fs *flag.FlagSet) func([]string) e
 		if err != nil {
 			return err
 		}
-		rep := ClothSeparation{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "cloth-separate", Diagnostics: ds}, Object: *id, Output: *out}
+		rep := ClothSeparation{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clothseparate", Diagnostics: ds}, Object: *id, Output: *out}
 		if diag.HasErrors(ds) {
 			return a.FinishReport(*jsonOut, &rep, &rep.JSONResult, nil)
 		}

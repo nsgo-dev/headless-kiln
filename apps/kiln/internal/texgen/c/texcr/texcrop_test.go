@@ -32,7 +32,7 @@ func TestTexCropCLIOperations(t *testing.T) {
 		"-pow2",
 		"-square",
 		"-align", "bottom-center",
-		"-bg", "#10203080",
+		"-bg-color", "#10203080",
 		"-o", outAuto,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -95,7 +95,7 @@ func TestTexCropCLIUsageErrors(t *testing.T) {
 		{"texcrop", inPath, "-threshold", "1.5", "-o", outPath},
 		{"texcrop", inPath, "-pad", "-2", "-o", outPath},
 		{"texcrop", inPath, "-align", "right", "-o", outPath},
-		{"texcrop", inPath, "-bg", "notacolor", "-o", outPath},
+		{"texcrop", inPath, "-bg-color", "notacolor", "-o", outPath},
 		{"texcrop", inPath, "-x", "1", "-y", "1", "-o", outPath},
 		{"texcrop", inPath, "-x", "-1", "-width", "4", "-height", "4", "-o", outPath},
 		{"texcrop", inPath, "-auto=true", "-width", "4", "-height", "4", "-o", outPath},

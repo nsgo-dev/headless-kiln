@@ -1039,7 +1039,7 @@ kiln gen kit dungeon [flags]
 | `-map file` |  | ASCII 2D tilemap file (# wall, . floor, D door, P pillar, S stairs, C chest, L light, @ player); omits procedural BSP generation |
 | `-o .glb` |  | output .glb file (required) |
 | `-rooms N` | `6` | target room count N for procedural BSP generation (1-64) |
-| `-scene-out file` |  | optional .scene.yaml file referencing the exported .glb with point lights at every L marker |
+| `-scene file` |  | optional .scene.yaml file referencing the exported .glb with point lights at every L marker |
 | `-seed seed` | `1` | deterministic RNG seed for procedural generation |
 | `-size WxD` | `20x20` | procedural dungeon grid dimensions WxD in cells (9x9 to 128x128) |
 | `-trim-color #rrggbb` | `#595047` | trim material base sRGB #rrggbb color |

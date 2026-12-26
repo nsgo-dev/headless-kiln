@@ -39,7 +39,7 @@ func mwldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.Float64Var(&dist, "weld-tol", authormeshweld.DefaultWeldDistance, "spatial merge threshold in `meters` (>0)")
-	fs.Float64Var(&normalDeg, "normal-deg", authormeshweld.DefaultWeldNormalDeg, "maximum normal angle difference in `degrees` (0-180; 180 ignores normals)")
+	fs.Float64Var(&normalDeg, "normal-angle", authormeshweld.DefaultWeldNormalDeg, "maximum normal angle difference in `degrees` (0-180; 180 ignores normals)")
 	fs.Float64Var(&uvTol, "uv-tol", authormeshweld.DefaultWeldUVTol, "maximum UV distance to allow welding (`<0` ignores UVs)")
 	fs.BoolVar(&ignoreUV, "ignore-uv", false, "weld vertices across UV seams regardless of -uv-tol")
 	fs.BoolVar(&recalcNormals, "recalc-normals", false, "recompute area-weighted smooth normals after welding")
@@ -61,7 +61,7 @@ func mwldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-weld-tol must be > 0, got %v", dist)
 		}
 		if math.IsNaN(normalDeg) || math.IsInf(normalDeg, 0) || normalDeg < 0 || normalDeg > 180 {
-			return clikit.Usagef("-normal-deg must be in [0, 180], got %v", normalDeg)
+			return clikit.Usagef("-normal-angle must be in [0, 180], got %v", normalDeg)
 		}
 		if math.IsNaN(uvTol) || math.IsInf(uvTol, 0) {
 			return clikit.Usagef("-uv-tol must be finite, got %v", uvTol)

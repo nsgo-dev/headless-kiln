@@ -20,7 +20,7 @@ kiln gen tex acoustic [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `2` | panel tile repeats per axis (1..32; default 4 with the foam profiles and 4, up to 64, with the tiles) |
 | `-seed seed` | `42` | deterministic integer seed for micro-grain and block variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -39,7 +39,7 @@ kiln gen tex agedconcrete [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o string` |  | output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height), the directory with board, snap-tie and ribbed (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | periodic concrete panel or slab repeat count per tile (1..8; 1..32, 3 by default, with board, snap-tie and ribbed) |
 | `-seed seed` | `42` | deterministic integer seed for concrete features and variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..2048 (16..4096 with board, snap-tie and ribbed) |
@@ -58,7 +58,7 @@ kiln gen tex anodized [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory where albedo.png, normal.png, roughness.png, ao.png, and height.png are written (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | machined panel or rib tiling repeat count (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for grain, scratches, and heat-tint variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -77,7 +77,7 @@ kiln gen tex ashground [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | tiling pattern repeat frequency per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for ash, ember, and cinder variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -100,7 +100,7 @@ kiln gen tex asphalt [flags]
 | `-height height` | `512` | output texture height in pixels (1..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
-| `-o file` |  | output primary asphalt PNG file, or the directory of the albedo, normal, roughness, AO and height maps with centerline, zebra and parking (required) |
+| `-o file` |  | output primary asphalt PNG file; with centerline, zebra and parking, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-height file` |  | optional extra grayscale heightmap PNG file |
 | `-out-mask file` |  | optional extra grayscale paint-marking and puddle mask PNG file |
 | `-out-roughness file` |  | optional extra grayscale roughness map PNG file |
@@ -109,7 +109,7 @@ kiln gen tex asphalt [flags]
 | `-repeat repeats` | `2` | with centerline, zebra and parking, lane or stripe pattern repeats per tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed (42 by default with centerline, zebra and parking) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
-| `-style style` | `weathered` | road surface style (fresh, weathered, highway, dashed, crosswalk), or striped road asphalt that writes five maps in the -o directory: centerline (highway lanes with a yellow centerline), zebra (zebra crosswalk) or parking (parking stall lines) |
+| `-style style` | `weathered` | road surface style (fresh, weathered, highway, dashed, crosswalk), or striped road asphalt that writes five maps: centerline (highway lanes with a yellow centerline), zebra (zebra crosswalk) or parking (parking stall lines) |
 | `-wear intensity` | `0.3` | paint chipping and tire-track wear intensity (0..1; 0.3 by default with centerline, zebra and parking) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -124,7 +124,7 @@ kiln gen tex astroturf [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | pattern tiling repeat count per tile (1..64) |
 | `-seed seed` | `42` | deterministic integer seed for blade, infill, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -143,7 +143,7 @@ kiln gen tex azulejo [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | tile repeats per axis (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for brushwork and kiln variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -165,8 +165,7 @@ kiln gen tex bake [flags]
 | `-list` |  | list all built-in procedural PBR materials and exit |
 | `-material preset` | `brick` | PBR material preset: brick, cobblestone, wood-planks, bark, concrete, asphalt, metal-plate, rust, fabric, sand, snow, mud, marble, ceramic-tile, scifi-hull, grass-ground |
 | `-normal-strength multiplier` | `2.5` | tangent-space normal slope multiplier (> 0) |
-| `-o dir` |  | short for -out-dir: the output dir |
-| `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png, height.png and material.json (required unless -list) |
+| `-o folder` |  | output folder for albedo.png, normal.png, orm.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it, and material.json (required unless -list) |
 | `-scale count` | `1` | integer tiling repeat count (1-16) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -211,7 +210,7 @@ kiln gen tex bamboofloor [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix, PNG path, or directory for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | bamboo plank, parquet block, or weave repeats per tile (2..32) |
 | `-seed seed` | `42` | deterministic integer seed for culm fiber, node placement, and weathering variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -230,7 +229,7 @@ kiln gen tex bamboomat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | periodic pattern repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for fiber, node, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -249,7 +248,7 @@ kiln gen tex barbedwire [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `2` | wire run repeats per tile (1..16) |
 | `-seed seed` | `1` | deterministic integer seed for weathering and variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -290,7 +289,7 @@ kiln gen tex barkbirch [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height), or with the boreal birch styles an albedo PNG path with suffixed companions, a directory, or a prefix (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | seamless pattern repeat count per tile (1..32; 1..8, default 2, with the boreal birch styles) |
 | `-seed seed` | `42` | deterministic integer seed for lenticels, scars, and bark variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -309,7 +308,7 @@ kiln gen tex barkpine [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `3` | pattern tiling repeats across tile (1..16) |
 | `-seed seed` | `1` | deterministic integer seed for bark plates, grain, and weathering |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -328,7 +327,7 @@ kiln gen tex basalt [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | periodic pattern repeats per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -347,7 +346,7 @@ kiln gen tex basaltcolumn [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | hexagonal column repeat count per tile axis (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for column layout, stepping, and surface detail |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -422,7 +421,7 @@ kiln gen tex brassplate [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -441,7 +440,7 @@ kiln gen tex brickherringbone [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | periodic herringbone repeat count per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for brick firing, chipping, and mortar variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -496,7 +495,7 @@ kiln gen tex brushedsteel [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | integer periodic pattern repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for micro-striations, scratches, and smudges |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -515,7 +514,7 @@ kiln gen tex brushedtitanium [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -534,7 +533,7 @@ kiln gen tex burlap [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `8` | plain-weave cycle repeats per tile (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for yarn slub, twist, stray fibers, and patina |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -575,7 +574,7 @@ kiln gen tex canvas [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output directory or file prefix for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat density` | `16` | weave thread repeat density per tile (2..128) |
 | `-seed seed` | `42` | deterministic integer seed for slub, crease, and weathering variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -594,7 +593,7 @@ kiln gen tex canvasfabric [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | macro weave and seam repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for yarn, slub, and weathering variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -641,7 +640,7 @@ kiln gen tex carbonfiber [flags]
 | `-cells repeats` | `8` | weave or flake repeats per tile (2..64; 1..64 with the scuffed styles) |
 | `-gloss glossiness` | `0.85` | clearcoat glossiness (0..1; uses style default when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, metallic.png, height.png and ao.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-seed seed` | `42` | deterministic integer seed for fiber and flake variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `twill` | carbon-fiber composite style (twill, plain, forged, kevlar, dry, tinted), or scuffed-twill (glossy 2x2 twill), scuffed-kevlar (plain-weave carbon-Kevlar hybrid) or scuffed-forged (marbled chopped tow), which wear their clearcoat with -wear and take no -gloss |
@@ -659,7 +658,7 @@ kiln gen tex carbonhoneycomb [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | hexagonal lattice repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -701,7 +700,7 @@ kiln gen tex carpetpersian [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo, normal, roughness, ao, and height PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `2` | pattern repeat count per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for dye abrash, knot, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -720,7 +719,7 @@ kiln gen tex castiron [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `3` | pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for casting grain and hammer variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -738,7 +737,7 @@ kiln gen tex caustic [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bg #RRGGBB` | `#000000` | deep water background #RRGGBB hex color |
+| `-bg-color #RRGGBB` | `#000000` | deep water background #RRGGBB hex color |
 | `-brightness multiplier` | `1` | caustic intensity multiplier (0.1..4) |
 | `-cells count` | `8` | periodic cell grid count for seamless tiling (2..64) |
 | `-color #RRGGBB` | `#B8F2FF` | caustic light #RRGGBB hex tint |
@@ -769,8 +768,7 @@ kiln gen tex causticloop [flags]
 | `-frame-size pixels` | `128` | square frame resolution in pixels (16-1024) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-strength multiplier` | `2.5` | tangent-space normal slope multiplier for water\_normal.png (> 0) |
-| `-o dir` |  | short for -out-dir: the output dir |
-| `-out-dir directory` |  | output directory for caustics.png, water\_normal.png, caustics.json and optional water\_height.png (required) |
+| `-o folder` |  | output folder for caustics.png, water\_normal.png, caustics.json and optional water\_height.png (required) |
 | `-rows rows` | `4` | flipbook grid rows (1-16) |
 | `-scale multiplier` | `1` | integer spatial tiling frequency multiplier (1-16) |
 | `-seed seed` | `1` | deterministic integer seed |
@@ -821,7 +819,7 @@ kiln gen tex ceramicglaze [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `3` | pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for glaze flow, crazing, and speckle variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -840,7 +838,7 @@ kiln gen tex ceramicgrid [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | tile grid repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for tile, crack, and grime variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -859,7 +857,7 @@ kiln gen tex ceramicmosaic [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | mosaic pattern repeat count per tile axis (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for tile variation and weathering |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -878,7 +876,7 @@ kiln gen tex chainlink [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `8` | mesh cell repeats per tile (2..32; with galvanized, rusted or vinyl 4 by default and 1..16) |
 | `-seed seed` | `42` | deterministic integer seed for zinc spangle, rust, and weathering |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -984,7 +982,7 @@ kiln gen tex cinderblock [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for cinderblock PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | running-bond block column repeats per tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for block, pore, and stain variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -1003,11 +1001,11 @@ kiln gen tex circuitgold [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or .png file prefix (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `3` | circuit pattern repeats across the tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for trace routing, IC layout, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `pcb` | circuit board style (pcb, server, cyber, motherboard, cyberboard, vintage); the solder-mask board styles motherboard, cyberboard, vintage default to -repeat 2 (1..16) and a per-style -wear, and a non-directory -o is a prefix for \<prefix>\_albedo.png and the other maps |
+| `-style style` | `pcb` | circuit board style (pcb, server, cyber, motherboard, cyberboard, vintage); the solder-mask board styles motherboard, cyberboard, vintage default to -repeat 2 (1..16) and a per-style -wear |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for substrate or conduit palette, or a board style's solder mask |
 | `-wear amount` | `0.15` | surface scuffing, flux patina, tarnish, and dust amount (0..1) |
 
@@ -1053,7 +1051,7 @@ kiln gen tex claycourt [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | pattern sweep or rake repeat count per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for grit, mottling, and scuff patterns |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -1131,7 +1129,7 @@ kiln gen tex cobblestreet [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | periodic pattern repeat count per tile (2..16; 1..32 for the wet styles) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -1201,7 +1199,7 @@ kiln gen tex copper [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output albedo PNG file or base path prefix for PBR maps, the file prefix or directory with standing-seam, boiler-plate and statue (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, metallic.png, height.png and ao.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-patina coverage` | `0.55` | verdigris oxidation coverage in \[0..1\] (uses style default when omitted, 0.45 with standing-seam, boiler-plate and statue) |
 | `-repeat repeats` | `4` | with standing-seam, boiler-plate and statue, panel, plate, or casting pattern repeats per tile (1..32) |
 | `-roughness roughness` | `0.28` | base metal roughness in \[0..1\] (uses style default when omitted) |
@@ -1254,7 +1252,7 @@ kiln gen tex cork [flags]
 | `-height height` | `512` | output texture height in pixels (1..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, height, ao) |
-| `-o file` |  | output cork texture PNG file, or the file prefix or directory of the albedo, normal, roughness, AO and height maps with bulletin, floor-tiles and bark (required) |
+| `-o file` |  | output cork texture PNG file; with bulletin, floor-tiles and bark, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
 | `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
 | `-out-normal file` |  | optional companion tangent-space normal map PNG file |
@@ -1284,7 +1282,7 @@ kiln gen tex corrugated [flags]
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, ao, height) |
-| `-o file` |  | output primary corrugated metal PNG file, or the directory or file prefix of a merged style's maps (required) |
+| `-o file` |  | output primary corrugated metal PNG file; with a merged style, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-ao file` |  | optional companion grayscale ambient occlusion PNG file |
 | `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
 | `-out-metallic file` |  | optional companion grayscale metallic map PNG file |
@@ -1311,7 +1309,7 @@ kiln gen tex courtmaple [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | maple strip tile repeat factor (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for board tone, grain, and scuffs |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -1330,7 +1328,7 @@ kiln gen tex crackedasphalt [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory, file prefix, or albedo PNG path for the 5-map PBR set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | crack network and patch repeat count per tile (1..64) |
 | `-seed seed` | `42` | deterministic integer seed for cracks, aggregate, patches, and puddles |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -1349,7 +1347,7 @@ kiln gen tex crackedmud [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `6` | primary polygonal mud-plate repeats per tile (2..32) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -1390,7 +1388,7 @@ kiln gen tex crystalvein [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for synthesized PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | periodic vein network repeat frequency per tile (1..16) |
 | `-seed seed` | `1` | deterministic integer seed for fractures, veins, and crystal facets |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -1428,7 +1426,7 @@ kiln gen tex damagedplaster [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -1500,8 +1498,7 @@ kiln gen tex decalgen [flags]
 | `-color #rrggbb` |  | optional sRGB hex tint #rrggbb or #rgb (defaults to each decal's palette) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-strength multiplier` | `3` | tangent-space normal slope multiplier (> 0) |
-| `-o dir` |  | short for -out-dir: the output dir |
-| `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png (and atlas.json for sheets) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png and orm.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it; a sheet adds atlas.json (required) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size pixels` | `256` | per-decal square resolution in pixels (32-2048) |
 | `-type type` | `sheet` | decal type: sheet (4x2 atlas of all 8), a single type (crack, bullet-hole, scorch, vent, grate, rivets, warning, rune), or a comma-separated list |
@@ -1543,11 +1540,11 @@ kiln gen tex denimtwill [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | twill weave pattern repeat count per tile (1..64) |
 | `-seed seed` | `42` | deterministic integer seed for slub, fiber, and distress variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `indigo` | denim twill fabric style (indigo, stonewash, charcoal), or the dyed fabrics selvedge, faded, duck-canvas, which write -o as a PNG path, prefix or directory |
+| `-style style` | `indigo` | denim twill fabric style (indigo, stonewash, charcoal), or the dyed fabrics selvedge, faded, duck-canvas |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for warp yarn dyeing; with selvedge, faded, duck-canvas, a fabric dye (natural, warm, cool, aged, default natural) |
 | `-wear wear` | `0.25` | fading, whiskering, and abrasion wear intensity (0..1; 0..1 with the dyed fabrics, each defaulting to its own) |
 
@@ -1563,7 +1560,7 @@ kiln gen tex diamond [flags]
 | --- | --- | --- |
 | `-cells count` | `8` | periodic tread cell repeat count per tile (1..64; with -style gunmetal-deck, mirror-fivebar or rusted-catwalk 4 by default and 1..32, with teardrop, fivebar-checker or studded 1..64) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory, file prefix, or albedo PNG path for synthesized PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, metallic.png, height.png and ao.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-relief relief` | `1` | normal map bump depth and height relief (0..2) |
 | `-seed seed` | `42` | deterministic integer seed for scratches, grain, and weathering |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -1608,7 +1605,7 @@ kiln gen tex dots [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bg #RRGGBB` | `#1E293B` | background #RRGGBB or #RRGGBBAA hex color (ignored with -transparent) |
+| `-bg-color #RRGGBB` | `#1E293B` | background #RRGGBB or #RRGGBBAA hex color (ignored with -transparent) |
 | `-cols columns` | `12` | dot grid columns across the tile (2..128) |
 | `-dot-color #RRGGBB` | `#F8FAFC` | dot foreground #RRGGBB or #RRGGBBAA hex color |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
@@ -1635,7 +1632,7 @@ kiln gen tex dryearth [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | periodic pattern repeat multiplier per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for terrain micro-detail and stone scatter |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -1678,7 +1675,7 @@ kiln gen tex fabricvelvet [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | pattern tiling repeat count per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for pile, mottling, and crease variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -1776,7 +1773,7 @@ kiln gen tex fleece [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory, file prefix, or PNG path for synthesized PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | periodic pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for tufts, fibers, and pilling |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -1786,7 +1783,7 @@ kiln gen tex fleece [flags]
 
 ## kiln gen tex flipbook
 
-Synthesize procedural VFX particle flipbook sprite sheets with clean cell-border falloff and grid metadata.
+Generate procedural animated game VFX flipbook sprite sheets and companion normal maps.
 
 ```sh
 kiln gen tex flipbook [flags]
@@ -1794,14 +1791,17 @@ kiln gen tex flipbook [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-cell-size pixels` | `64` | per-frame square pixels (16..512) |
-| `-color #RRGGBB` |  | optional #RRGGBB primary tint override |
-| `-cols columns` | `4` | flipbook grid columns (1..16) |
-| `-effect preset` | `explosion` | VFX particle preset (explosion, smoke, spark, shockwave, portal or flame) |
+| `-cell-size pixels` | `128` | square cell resolution in pixels (16-1024) |
+| `-color #rrggbb` |  | optional sRGB hex tint #rrggbb or #rgb (defaults to effect palette, e.g. #ff6622 for fire) |
+| `-effect effect` | `fire` | procedural VFX effect: fire, smoke, explosion, ripple, magic-ring, sparks, caustics, shockwave, portal |
+| `-fps N` | `24` | playback frame rate N recorded in metadata (1-240) |
+| `-grid CxR` | `4x4` | flipbook frame grid CxR (e.g. 4x4, 8x4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output flipbook PNG sprite-sheet file (required) |
-| `-rows rows` | `4` | flipbook grid rows (1..16) |
-| `-seed seed` | `1` | deterministic integer seed |
+| `-loop` |  | seamlessly loop animation across frames (defaults to false for explosion, sparks and shockwave, true for the others) |
+| `-normal-out .png` |  | optional output companion tangent-space normal-map flipbook .png |
+| `-normal-strength multiplier` | `2.5` | tangent slope multiplier for -normal-out (> 0) |
+| `-o .png` |  | output RGBA sprite sheet .png file (required) |
+| `-seed seed` |  | deterministic integer seed for procedural turbulence and particles |
 
 ## kiln gen tex flow
 
@@ -1870,7 +1870,7 @@ kiln gen tex foammat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | pattern repeat count across the tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation and wear |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
@@ -1917,7 +1917,7 @@ kiln gen tex forestfloor [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory, prefix, or .png path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | base pattern tiling repeat density (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for organic scatter and noise |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
@@ -1982,7 +1982,7 @@ kiln gen tex glacier [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | structural fracture and ridge repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for fracture and frost variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2047,7 +2047,7 @@ kiln gen tex goldleaf [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `3` | tileable pattern repeats across each axis (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for leaf variation, hammer dimples, and craquelure |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2092,7 +2092,7 @@ kiln gen tex graffitiwall [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `2` | integer tile repeat count for panels, bricks, or tiles (1..16) |
 | `-seed seed` | `1` | deterministic integer seed for tags, drips, and surface distress |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2111,7 +2111,7 @@ kiln gen tex granite [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | tileable pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -2130,7 +2130,7 @@ kiln gen tex granitepolish [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for polished granite PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | crystal pattern tile repeat frequency (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for crystal grain and mineralization |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2199,7 +2199,7 @@ kiln gen tex gravelroad [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `8` | periodic primary stone cell repeats per tile (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for stone layout and mineral variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2217,7 +2217,7 @@ kiln gen tex grid [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bg #RRGGBB` |  | background #RRGGBB or #RRGGBBAA hex color (defaults to mode palette, or transparent with -transparent) |
+| `-bg-color #RRGGBB` |  | background #RRGGBB or #RRGGBBAA hex color (defaults to mode palette, or transparent with -transparent) |
 | `-cells count` | `8` | major cell or polar ring count (1..128) |
 | `-glow radius` |  | soft outer glow halo radius in pixels around major lines (0..16) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
@@ -2304,7 +2304,7 @@ kiln gen tex herringbone [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | herringbone pattern repeats across the tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for per-piece variation and surface wear |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
@@ -2348,7 +2348,7 @@ kiln gen tex hexmesh [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | hexagonal cell repeats across tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for grain, wear, and cell variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2367,7 +2367,7 @@ kiln gen tex hexpaver [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | periodic hex grid repeat count per tile (2..16) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -2412,7 +2412,7 @@ kiln gen tex hologrid [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for synthesized PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | grid pattern repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for circuit routing, noise, and wear |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2434,7 +2434,7 @@ kiln gen tex honeycomb [flags]
 | `-cells columns` | `8` | hexagonal cell columns per tile (2..64) |
 | `-depth depth` | `0.75` | cell cavity relief depth (0..1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output albedo PNG file or base path prefix; writes albedo, normal, roughness, metallic, height, and ao PNGs (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, metallic.png, height.png and ao.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-seed seed` | `42` | deterministic integer seed for cell and micro-surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
 | `-style style` | `armor` | honeycomb material style (armor, beeswax, vent, cyber, aerospace, tile) |
@@ -2502,7 +2502,7 @@ kiln gen tex icecrack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | periodic fracture cell repeat count per tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for fracture and crystal variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2521,7 +2521,7 @@ kiln gen tex iceglacier [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output directory or file prefix for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat density` | `4` | fracture, bubble, or sastrugi repeat density per tile (1..64) |
 | `-seed seed` | `42` | deterministic integer seed for fracture, bubble, and drift variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2540,7 +2540,7 @@ kiln gen tex kevlarweave [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory or file prefix for 5-map PBR PNG output (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | periodic weave pattern repeats per tile (1..64) |
 | `-seed seed` | `42` | deterministic integer seed for fiber striations, dye jitter, and wear |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2565,7 +2565,7 @@ kiln gen tex knit [flags]
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output channel mode (albedo, height, roughness, mask) |
-| `-o file` |  | primary output PNG file, or with the wool styles the output directory (required) |
+| `-o file` |  | primary output PNG file; with the wool styles, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-height file` |  | optional companion seamless heightmap PNG file |
 | `-out-mask file` |  | optional companion yarn-loop-vs-gap mask PNG file |
 | `-out-roughness file` |  | optional companion roughness map PNG file |
@@ -2573,7 +2573,7 @@ kiln gen tex knit [flags]
 | `-rows rows` | `16` | vertical stitch repeat rows across the tile (2..128) |
 | `-seed seed` | `1` | deterministic integer seed for yarn fuzz and dye variation (default 42 with the wool styles) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker), or the wool aran-cable, fisherman-rib, fair-isle, which writes albedo, normal, roughness, ao and height maps into the directory -o |
+| `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker), or the wool aran-cable, fisherman-rib, fair-isle, which writes albedo, normal, roughness, ao and height maps |
 | `-wear wear` | `0.15` | with the wool styles, pilling, fuzz, and fade wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -2610,7 +2610,7 @@ kiln gen tex knurling [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG output (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `16` | periodic knurling pitch repeats per tile (2..128) |
 | `-seed seed` | `42` | deterministic integer seed for lathe striations, tool chatter, and wear |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2681,7 +2681,7 @@ kiln gen tex lavaflow [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | pattern tile repeat count per axis (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for fractures, flow warps, and ash |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2701,7 +2701,7 @@ kiln gen tex leaf [flags]
 | --- | --- | --- |
 | `-density density` | `120` | leaf scatter density per tile (10..1000) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o string` |  | output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, height, ao) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, height.png and ao.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-seed seed` | `42` | deterministic integer seed for leaf placement and color variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..2048 |
 | `-style style` | `autumn` | foliage surface style (autumn, forest, hedge, tropical, dead, clover) |
@@ -2741,7 +2741,7 @@ kiln gen tex leatherstitch [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | leather panel grid tile repeat count across U and V (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for leather grain, creases, and stitch variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..2048 |
@@ -2806,7 +2806,7 @@ kiln gen tex limestone [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -2825,7 +2825,7 @@ kiln gen tex linen [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory, prefix, or primary albedo PNG path for seamless PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `12` | weave repeat count per tile (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for yarn slubs, weave variation, and weathering |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..2048 |
@@ -2844,7 +2844,7 @@ kiln gen tex linenweave [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | macro weave repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -2863,7 +2863,7 @@ kiln gen tex louver [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix, PNG path, or directory for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `6` | louver slat or blister repeats per tile (2..32) |
 | `-seed seed` | `42` | deterministic integer seed for grain, spangle, and weathering variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -2882,7 +2882,7 @@ kiln gen tex macrame [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory or file prefix for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | lattice or column pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for twist, fiber, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
@@ -2950,7 +2950,7 @@ kiln gen tex marbleslab [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps, the directory with the jointless styles (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | slab tile repeats per edge (1..16; vein pattern repeats, 2 by default, with the jointless styles) |
 | `-seed seed` | `42` | deterministic integer seed for vein and slab variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3083,7 +3083,7 @@ kiln gen tex mosaicglass [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `3` | pattern repeats across the tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for pane colors, swirls, and surface wear |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
@@ -3129,7 +3129,7 @@ kiln gen tex mossybark [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3148,7 +3148,7 @@ kiln gen tex mossyrock [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps, the directory with mossy-granite, lichen and stream (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | macro boulder or masonry repeats per tile (1..16; rock formation cells, 1..16 and 3 by default, with mossy-granite, lichen and stream) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -3167,7 +3167,7 @@ kiln gen tex mossystone [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | masonry pattern tile repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3210,7 +3210,7 @@ kiln gen tex mudcrack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | periodic polygon plate repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for polygon layout and surface detail |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3229,7 +3229,7 @@ kiln gen tex muddyground [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `2` | integer tile repeat count for ruts, churn, and drainage features (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for mud relief, footprints, puddles, and debris |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
@@ -3285,7 +3285,7 @@ kiln gen tex neon [flags]
 
 ## kiln gen tex noise
 
-Generate strictly 2D-seamless procedural noise PNG textures.
+Generate a seamless noise texture in one of 15 patterns, gray or in color, or 4 patterns packed into one RGBA mask.
 
 ```sh
 kiln gen tex noise [flags]
@@ -3293,21 +3293,23 @@ kiln gen tex noise [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color1 color` | `#000000` | low-value hex color (#RRGGBB) |
-| `-color2 color` | `#ffffff` | high-value hex color (#RRGGBB) |
-| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (0.1..4) |
-| `-gain persistence` | `0.5` | amplitude persistence per octave (0.1..0.9) |
-| `-height pixels` | `256` | output height in pixels (16..2048) |
-| `-invert` |  | invert output values (1 - x) |
+| `-bit-depth N` | `8` | PNG bit depth N: 8 or 16 |
+| `-color1 color` |  | hex color of the darkest value, for a color image (default #000000 when -color2 is set) |
+| `-color2 color` |  | hex color of the brightest value, for a color image (default #ffffff when -color1 is set) |
+| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (> 0) |
+| `-gain multiplier` | `0.5` | strength multiplier per octave of the multi-octave patterns (0.1-0.9), higher being rougher |
+| `-height pixels` | `512` | texture height in pixels (8-4096) |
+| `-invert` |  | invert output values (1 - v) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lacunarity multiplier` | `2` | integer frequency multiplier per octave (2..4) |
-| `-o file` |  | output PNG file (required) |
-| `-octaves octaves` | `4` | fractal octaves (1..8) |
-| `-scale frequency` | `4` | integer periodic cell frequency (1..64) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
-| `-type type` | `fbm` | noise type (perlin, fbm, ridged, voronoi-f1, voronoi-edge, voronoi-color, marble or wood-rings) |
-| `-width pixels` | `256` | output width in pixels (16..2048) |
+| `-lacunarity multiplier` | `2` | frequency multiplier per octave of the multi-octave patterns (2-4) |
+| `-o .png` |  | output .png file (required) |
+| `-octaves N` | `4` | octave count N for multi-octave patterns (1-8) |
+| `-pack-rgba fbm,voronoi,ridged,curl` |  | pack 4 seamless noise patterns into R,G,B,A of one RGBA PNG, e.g. fbm,voronoi,ridged,curl |
+| `-scale N` | `8` | integer tiling frequency N for exact seamless wrap (1-256) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 8..4096, instead of -width and -height |
+| `-type pattern` | `fbm` | seamless tileable noise pattern: perlin, fbm, ridged, voronoi, voronoi-edge, voronoi-color, worley-fbm, curl, blue-noise, checker, radial-gradient, vignette, caustics, marble, wood-rings |
+| `-width pixels` | `512` | texture width in pixels (8-4096) |
 
 ## kiln gen tex obsidian
 
@@ -3320,7 +3322,7 @@ kiln gen tex obsidian [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output directory or file prefix for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | tileable pattern repeat density (1..32) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3339,7 +3341,7 @@ kiln gen tex paintchip [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | periodic pattern repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for flake pattern, grain, and corrosion |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3409,7 +3411,7 @@ kiln gen tex paperwall [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | pattern repeat count across tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for grain, stains, tears, and fibers |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3435,11 +3437,11 @@ kiln gen tex parquet [flags]
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output channel mode (albedo, height, roughness, mask) |
-| `-o file` |  | output parquet texture PNG file, or with the wood floor patterns the output directory (required) |
+| `-o file` |  | output parquet texture PNG file; with the wood floor patterns, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-height file` |  | optional extra output PNG file for grayscale heightmap |
 | `-out-mask file` |  | optional extra output PNG file for wood-vs-seam mask |
 | `-out-roughness file` |  | optional extra output PNG file for grayscale roughness map |
-| `-pattern pattern` | `versailles` | parquet layout pattern (versailles, herringbone, basketweave, chevron, star), or the wood floors oak-herringbone, walnut-chevron, aged-versailles, which write albedo, normal, roughness, ao and height maps into the directory -o |
+| `-pattern pattern` | `versailles` | parquet layout pattern (versailles, herringbone, basketweave, chevron, star), or the wood floors oak-herringbone, walnut-chevron, aged-versailles, which write albedo, normal, roughness, ao and height maps |
 | `-scale count` | `4` | tile repeat count across texture (1..32; 1..16, default 2, with the wood floors) |
 | `-seed seed` | `1` | deterministic integer seed (default 42 with the wood floors) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
@@ -3457,7 +3459,7 @@ kiln gen tex patina [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output albedo PNG file or base path prefix for 5-map PBR set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `2` | periodic pattern repeats per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for patina variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -3489,27 +3491,6 @@ kiln gen tex pattern [flags]
 | `-type type` | `hex` | geometric pattern type (hex, brick, herringbone, chevron, scales, diamond, weave, polka) |
 | `-variation amount` |  | per-tile tonal variation amount (0..0.5) |
 | `-width width` | `256` | output texture width in pixels (16..2048) |
-
-## kiln gen tex pbrtex
-
-Generate strictly 2D-seamless procedural PBR texture sets (albedo, normal, roughness, metallic, ao, height, orm).
-
-```sh
-kiln gen tex pbrtex [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-directx` |  | use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o dir` |  | short for -out-dir: the output dir |
-| `-out-dir directory` |  | output directory for the 7 PNG maps (required) |
-| `-scale count` | `4` | integer pattern repeat count (1-16) preserving exact 2D periodicity |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-size pixels` | `512` | square texture pixels (64-2048) |
-| `-style style` | `brick` | material style: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi |
-| `-tint #RRGGBB` |  | optional hex RGB albedo tint multiplier (#RRGGBB or #RGB) |
-| `-wear amount` | `0.3` | weathering, grime and edge-wear amount (0..1) |
 
 ## kiln gen tex pebble
 
@@ -3552,7 +3533,7 @@ kiln gen tex pegboard [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNGs (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `8` | perforation grid repeats per tile (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for grain and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3571,7 +3552,7 @@ kiln gen tex perforatedmetal [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png, or a file prefix with staggered-round, louver or hex (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | perforation grid repeats per tile (1..32; 1..16 with staggered-round, louver or hex) |
 | `-seed seed` | `42` | deterministic integer seed for grain, foam, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3615,7 +3596,7 @@ kiln gen tex pinebark [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | periodic bark plate or ridge repeat frequency (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for bark plates and fissures |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3657,7 +3638,7 @@ kiln gen tex plastercrack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | base seamless tile pattern repeat frequency (1..16) |
 | `-seed seed` | `1` | deterministic integer seed for cracks, spalling, wood grain, and stains |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3676,7 +3657,7 @@ kiln gen tex poolwater [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | pattern tiling repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for waves, caustics, and surface detail |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3695,7 +3676,7 @@ kiln gen tex porcelain [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `3` | pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for glaze pooling, crackle, and brushwork |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3714,11 +3695,11 @@ kiln gen tex quilt [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5 PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | quilt pattern repeats per tile (1..32; default 4 with the dyed leathers and 3 with the leathers) |
 | `-seed seed` | `42` | deterministic integer seed for grain, mottling, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `chesterfield` | quilted upholstery style (chesterfield, diamond, channel), the dyed leathers antique-chesterfield, sportscar, riveted-gambeson, or the leathers burnished-chesterfield, brass-gambeson, cockpit, which write -o as a directory |
+| `-style style` | `chesterfield` | quilted upholstery style (chesterfield, diamond, channel), the dyed leathers antique-chesterfield, sportscar, riveted-gambeson, or the leathers burnished-chesterfield, brass-gambeson, cockpit |
 | `-tint color` |  | optional base upholstery color (#RRGGBB hex or named tint: oxblood, cognac, espresso, emerald, navy, ivory, charcoal, burgundy; with the dyed leathers, one of oxblood, cognac, espresso, obsidian, olive, default oxblood; with the leathers, an optional hex color) |
 | `-wear wear` | `0.2` | surface patina, crest scuffing, and crease wear intensity (0..1; default 0.3 with the dyed leathers and 0.25 with the leathers) |
 
@@ -3757,7 +3738,7 @@ kiln gen tex rattan [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `6` | weave pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for strand and fiber variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3776,7 +3757,7 @@ kiln gen tex redclay [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `2` | periodic pattern repeat count per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for mineral, crack, and pebble variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3795,7 +3776,7 @@ kiln gen tex ribbedrubber [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | rib or mat cell repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for micro-pebble grain, EPDM speckles, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3822,10 +3803,10 @@ kiln gen tex roof [flags]
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `terracotta` | roofing geometry mode (terracotta, slate, thatch, standing-seam), the colorable roofing clay-barrel, stone-slate, scallop, shake, straw-thatch, the slate shingles welsh-slate, scalloped-slate, mossy-slate, which write albedo, normal, roughness, ao and height maps into the directory -o, or the shingles fishscale, shingles |
+| `-mode mode` | `terracotta` | roofing geometry mode (terracotta, slate, thatch, standing-seam), the colorable roofing clay-barrel, stone-slate, scallop, shake, straw-thatch, the slate shingles welsh-slate, scalloped-slate, mossy-slate, which write albedo, normal, roughness, ao and height maps, or the shingles fishscale, shingles |
 | `-moss coverage` |  | mossy lichen seam coverage (0..1; default 0.1 with the colorable roofing and 0.2 with -mode fishscale) |
 | `-moss-color #RRGGBB` | `#4A6132` | with the colorable roofing, moss and lichen #RRGGBB hex color |
-| `-o file` |  | output roof texture PNG file, or directory with the slate shingles (required) |
+| `-o file` |  | output roof texture PNG file; with the slate shingles, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-albedo file` |  | with -mode fishscale, optional companion albedo PNG file |
 | `-out-ao file` |  | with -mode fishscale, optional companion grayscale ambient occlusion map PNG file |
 | `-out-height file` |  | with the colorable roofing or -mode fishscale, optional grayscale heightmap PNG file |
@@ -3853,7 +3834,7 @@ kiln gen tex rubbergrid [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for grain, scuff, and dust variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3872,7 +3853,7 @@ kiln gen tex rubbermat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | pattern tile repeat count per edge (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for rubber grain and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -3890,7 +3871,7 @@ kiln gen tex rune [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bg #RRGGBB` | `#000000` | background #RRGGBB hex color used when -transparent=false |
+| `-bg-color #RRGGBB` | `#000000` | background #RRGGBB hex color used when -transparent=false |
 | `-color #RRGGBB` | `#38BDF8` | emissive rune #RRGGBB hex color (hot white core with tinted glow) |
 | `-glow radius` | `6` | soft outer emissive glow halo radius in pixels (0..24) |
 | `-height height` | `512` | output decal height in pixels (64..4096) |
@@ -3939,7 +3920,7 @@ kiln gen tex rustysteel [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | integer periodic plate/pattern repeat count per tile (1..32; with hull-plate, peeling or flaked 2 by default and 1..16) |
 | `-seed seed` | `42` | deterministic integer seed for corrosion pits, rust flakes, drips, and blisters |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 (32..2048 with hull-plate, peeling or flaked) |
@@ -3981,7 +3962,7 @@ kiln gen tex sanddunes [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height), or their file prefix or directory with quartz-sahara, beach and pebbled-mars (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | primary wind or wave ripple repeat count per tile (1..32; 2..32, 6 by default, with quartz-sahara, beach and pebbled-mars) |
 | `-seed seed` | `42` | deterministic integer seed for ripples, grains, and weathering |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4026,7 +4007,7 @@ kiln gen tex sandstonewall [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | masonry course repeat factor per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for block layout, strata, and erosion |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4078,7 +4059,7 @@ kiln gen tex scale [flags]
 | `-height height` | `256` | output texture height in pixels (16..4096; default 512 with the single-map scales) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output PBR channel mode (albedo, normal, roughness, metallic, ao, height; albedo or height with the single-map scales) |
-| `-o file` |  | primary output scale texture PNG file, or directory with the scale armor (required) |
+| `-o file` |  | primary output scale texture PNG file; with the scale armor, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-albedo file` |  | optional companion seamless albedo PNG file |
 | `-out-ao file` |  | optional companion seamless grayscale ambient occlusion PNG file |
 | `-out-height file` |  | optional companion seamless grayscale heightmap PNG file |
@@ -4090,7 +4071,7 @@ kiln gen tex scale [flags]
 | `-rows rows` | `10` | overlapping scale rows across Y (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for scale jitter, pigment, and micro-detail (default 1 with the single-map scales) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `dragon` | scale material and geometry style (dragon, armor, koi), the single-map scales teardrop, fish, lamellar, or the scale armor steel, gilded-dragon, bronze, which writes albedo, normal, roughness, ao and height maps into the directory -o |
+| `-style style` | `dragon` | scale material and geometry style (dragon, armor, koi), the single-map scales teardrop, fish, lamellar, or the scale armor steel, gilded-dragon, bronze, which writes albedo, normal, roughness, ao and height maps |
 | `-tint preset` |  | with the single-map scales, color preset (emerald-dragon, crimson-wyrm, koi-gold, slate-roof, cedar-shingle, steel-lamellar; default emerald-dragon), or with the scale armor an optional #RRGGBB base metal or lacquer tint |
 | `-variation jitter` | `0.2` | with the single-map scales, per-scale color and value jitter (0..1) |
 | `-wear intensity` | `0.35` | edge wear, patina, or organic mottling intensity (0..1) |
@@ -4111,7 +4092,7 @@ kiln gen tex scifi [flags]
 | `-height height` | `512` | with the single-map styles, output height in pixels (64..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode map` | `albedo` | with the single-map styles, the map to write: albedo, height (grayscale height) or emissive (the glowing lights on black) |
-| `-o directory` |  | output directory (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or .png file prefix (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, metallic.png, height.png, ao.png and emissive.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-panels density` | `4` | base panel grid subdivision density (1..32; 2..16 with the single-map styles) |
 | `-seed seed` | `1` | deterministic integer seed for panel layout, greebles, and surface wear |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
@@ -4158,7 +4139,7 @@ kiln gen tex sequin [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `12` | sequin column repeats per tile (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for disc tilt, shimmer, and flip variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4178,13 +4159,12 @@ kiln gen tex shader [flags]
 | --- | --- | --- |
 | `-2d` |  | enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift |
 | `-bands N` | `3` | toon-ramp cel band count N (2-8) |
-| `-engine engines` |  | pack: also write toon shaders that read the pack for the engines godot, unity-urp, unreal, nsgo (comma-separated), each in \<out-dir>/\<engine> |
+| `-engine engines` |  | pack: also write toon shaders that read the pack for the engines godot, unity-urp, unreal, nsgo (comma-separated), each in the folder \<engine> of -o |
 | `-finish finish` | `clay` | matcap finish: clay, anime-skin, chrome, jade, gold, rim-cyber, velvet, sketch |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit-color #rrggbb` | `#f5efe6` | toon-ramp lit hex #rrggbb |
 | `-mid-color #rrggbb` | `#8a799e` | toon-ramp midtone hex #rrggbb |
-| `-o .png` |  | output .png file for single-texture modes (toon-ramp, matcap, hatch packed tam.png, rim-lut) |
-| `-out-dir directory` |  | output directory for pack (toon\_ramp.png, matcap.png, tam.png, rim\_lut.png, shader\_pack.json) or hatch (hatch\_0..3.png + tam.png) |
+| `-o path` |  | output path: the .png of a toon-ramp, matcap, rim-lut or packed hatch texture, or the folder of a pack (toon\_ramp.png, matcap.png, tam.png, rim\_lut.png, shader\_pack.json) or of hatch levels (hatch\_0..3.png and tam.png) (required) |
 | `-outline-color #rrggbb` | `#1a1426` | pack: toon shader outline hex #rrggbb (kiln\_outline\_color in shader\_pack.json) |
 | `-outline-width pixels` | `2` | pack: toon shader outline width in pixels at the render target's height, 0-64 (kiln\_outline\_width) |
 | `-pattern pattern` | `crosshatch` | seamless TAM hatch pattern: crosshatch, halftone, stipple, woodcut |
@@ -4240,7 +4220,7 @@ kiln gen tex shoji [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG set (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | lattice cell repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for wood grain, washi fibers, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4259,7 +4239,7 @@ kiln gen tex silverplate [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `3` | integer periodic motif repeat across the tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4328,8 +4308,7 @@ kiln gen tex skybox [flags]
 | `-face-size pixels` | `512` | cubemap face resolution in pixels (16-4096); equirectangular output is 2\*N x N |
 | `-format format` | `cubemap` | output format: cubemap, equirect, both |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o dir` |  | short for -out-dir: the output dir |
-| `-out-dir directory` |  | output directory for cubemap faces, equirectangular PNG and metadata (required) |
+| `-o folder` |  | output folder for cubemap faces, equirectangular PNG and metadata (required) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-stars amount` |  | starfield or ember intensity amount in \[0, 1\] (overrides style default) |
 | `-style style` | `day` | skybox style: day, sunset, night-stars, nebula, overcast, alien-ring, dungeon-void |
@@ -4373,7 +4352,7 @@ kiln gen tex slatecliff [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | strata pattern repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for geological variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4392,7 +4371,7 @@ kiln gen tex slatefloor [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | tile course repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4482,7 +4461,7 @@ kiln gen tex snowdrift [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `3` | wind drift pattern repeats across tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for snowdrift variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4501,7 +4480,7 @@ kiln gen tex snowtrack [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output directory or file prefix for 5-map PBR PNGs (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `2` | periodic track or rib repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for drift, tracks, and crystal sparkle |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4520,7 +4499,7 @@ kiln gen tex solarcell [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | solar cell grid repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for wafer variation, grain shimmer, and weathering |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4596,7 +4575,7 @@ kiln gen tex stainedwood [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output directory or file prefix for 5-map PBR PNGs (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | periodic plank courses or siding boards repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for grain, knots, char scales, and board variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4640,7 +4619,7 @@ kiln gen tex stonewall [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mortar width` | `0.04` | mortar joint width fraction (0.005..0.25) |
 | `-moss moss` |  | crevice moss growth factor (0..1; uses style default when omitted) |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, height.png and ao.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-rows courses` | `6` | masonry courses per tile (2..32) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -4662,7 +4641,7 @@ kiln gen tex stucco [flags]
 | `-height height` | `512` | output texture height in pixels (1..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output channel mode (albedo, normal, roughness, height, ao) |
-| `-o file` |  | output primary stucco texture PNG file, or the directory of the albedo, normal, roughness, AO and height maps with lime-stucco, sunbaked-adobe and peeling (required) |
+| `-o file` |  | output primary stucco texture PNG file; with lime-stucco, sunbaked-adobe and peeling, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-ao file` |  | optional companion grayscale ambient occlusion map PNG file |
 | `-out-height file` |  | optional companion grayscale height/displacement map PNG file |
 | `-out-normal file` |  | optional companion tangent-space normal map PNG file |
@@ -4671,7 +4650,7 @@ kiln gen tex stucco [flags]
 | `-scale scale` | `4` | spatial pattern repeat scale (0.5..32) |
 | `-seed seed` | `1` | deterministic integer seed (42 by default with lime-stucco, sunbaked-adobe and peeling) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
-| `-style style` | `mediterranean` | stucco material style (mediterranean, tuscan, adobe, weathered, venetian), or one that writes five maps in the -o directory: lime-stucco (troweled Mediterranean lime stucco), sunbaked-adobe (sun-baked adobe plaster) or peeling (peeling painted colonial wall) |
+| `-style style` | `mediterranean` | stucco material style (mediterranean, tuscan, adobe, weathered, venetian), or one that writes five maps: lime-stucco (troweled Mediterranean lime stucco), sunbaked-adobe (sun-baked adobe plaster) or peeling (peeling painted colonial wall) |
 | `-tint #RRGGBB` |  | with lime-stucco, sunbaked-adobe and peeling, optional base plaster tint #RRGGBB hex color override |
 | `-trowel strength` | `0.5` | hand-trowel sweep relief strength (0..1) |
 | `-weathering weathering` | `0.3` | patina, staining, and flaking weathering intensity (0..1; 0.35 by default with lime-stucco, sunbaked-adobe and peeling) |
@@ -4744,11 +4723,11 @@ kiln gen tex tatami [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `2` | tatami layout repeats per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for rush and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `classic` | tatami mat style (classic, ryukyu, dojo), or the close woven rush weave-fresh, weave-aged, weave-ryukyu, which writes -o as a directory |
+| `-style style` | `classic` | tatami mat style (classic, ryukyu, dojo), or the close woven rush weave-fresh, weave-aged, weave-ryukyu |
 | `-tint tint` | `fresh` | igusa rush and border color tint (fresh, aged, amber, charcoal; with the woven rush, an optional #RRGGBB color blended into the rush) |
 | `-wear intensity` | `0.25` | barefoot traffic wear and reed smoothing intensity (0..1; default 0.2 with the woven rush) |
 
@@ -4763,7 +4742,7 @@ kiln gen tex terracotta [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for 5-map PBR PNG output, the directory or .png file prefix with mexican-saltillo, tomette and quarry (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | tile pattern repeats per axis (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for kiln firing variation and clay pores (1 by default with mexican-saltillo, tomette and quarry) |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 (32..4096 with mexican-saltillo, tomette and quarry) |
@@ -4782,7 +4761,7 @@ kiln gen tex terracottaroof [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | tile course repeats per seamless texture (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for tile variation and weathering |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4807,14 +4786,14 @@ kiln gen tex terrazzo [flags]
 | `-height height` | `512` | output texture height in pixels (1..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
-| `-o file` |  | primary output texture PNG file, or the directory of the albedo, normal, roughness, AO and height maps with venetian-tile, modern-tile and basalt (required) |
+| `-o file` |  | primary output texture PNG file; with venetian-tile, modern-tile and basalt, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-height file` |  | optional companion grayscale heightmap PNG file |
 | `-out-mask file` |  | optional companion chip-vs-binder mask PNG file |
 | `-out-roughness file` |  | optional companion grayscale roughness PNG file |
 | `-repeat repeat` | `2` | with venetian-tile, modern-tile and basalt, tile bay repeat count per axis (1..16) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
-| `-style style` | `venetian` | terrazzo style (venetian, modern, dark, pastel, brass), or polished tiles in bays that write five square maps in the -o directory: venetian-tile (warm Venetian marble chips), modern-tile (sparse modern chips) or basalt (dark basalt with brass chips) |
+| `-style style` | `venetian` | terrazzo style (venetian, modern, dark, pastel, brass), or polished tiles in bays that write five square maps: venetian-tile (warm Venetian marble chips), modern-tile (sparse modern chips) or basalt (dark basalt with brass chips) |
 | `-wear wear` | `0.15` | with venetian-tile, modern-tile and basalt, surface scuffing, micro-pitting, and matte wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -4857,7 +4836,7 @@ kiln gen tex trackrubber [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for albedo.png, normal.png, roughness.png, ao.png, and height.png (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `3` | running lanes or interlocking gym tile repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for granules, speckles, and wear |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4876,7 +4855,7 @@ kiln gen tex travertine [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `2` | pattern repeats per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -4898,8 +4877,7 @@ kiln gen tex trimpack [flags]
 | `-directx` |  | flip the normal map's green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-strength multiplier` | `3` | tangent-space normal slope multiplier (> 0); a weathered style defaults to its own |
-| `-o dir` |  | short for -out-dir: the output dir |
-| `-out-dir directory` |  | output directory for the PNG maps, trimsheet.json and trimsheet.trim.yaml (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, orm.png, roughness.png, metallic.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it, trimsheet.json and trimsheet.trim.yaml among them (required) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size pixels` | `1024` | square texture resolution in pixels (64-4096; at most 2048 for a weathered style) |
 | `-style style` | `scifi` | trim-sheet preset style: scifi, medieval, industrial, wood, or the weathered scifi-panel, medieval-stone, industrial-metal, ornate-wood, cyber-trim |
@@ -4917,7 +4895,7 @@ kiln gen tex tweedwool [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for yarn, fleck, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -4925,27 +4903,9 @@ kiln gen tex tweedwool [flags]
 | `-tint override` |  | optional hex color override (e.g. #4a6b52 or #7a3b2e) |
 | `-wear intensity` | `0.15` | fabric nap wear, pilling, and fading intensity (0..1) |
 
-## kiln gen tex uvchecker
-
-Generate Blender-style UV test grid, color grid, radial and coordinate gradient textures.
-
-```sh
-kiln gen tex uvchecker [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-labels` | `true` | draw crisp alphanumeric tile coordinate labels (A1, B1, ...) in color-grid and uv-grid |
-| `-o .png` |  | output .png file (required) |
-| `-size pixels` | `1024` | square PNG width and height in pixels (64-4096) |
-| `-subtiles N` | `4` | fine sub-checker divisions per macro tile N (1-8) |
-| `-tiles N` | `8` | macro grid tiles per axis N (2-32) |
-| `-type style` | `color-grid` | UV diagnostic grid style: color-grid, uv-grid, radial, gradient |
-
 ## kiln gen tex uvgrid
 
-Generate color-coded, monochrome, or texel-density UV calibration grid textures.
+Generate UV calibration grids: color-coded, monochrome or texel-density tiles, Blender's color and UV test grids, a radial grid or a UV gradient.
 
 ```sh
 kiln gen tex uvgrid [flags]
@@ -4953,15 +4913,15 @@ kiln gen tex uvgrid [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-arrows` | `true` | draw upward +V orientation chevrons inside each tile |
-| `-circles` | `true` | draw anti-aliased stretch-detection circles inside each tile |
+| `-arrows` | `true` | draw upward +V orientation chevrons inside each tile (color, mono and texel) |
+| `-circles` | `true` | draw anti-aliased stretch-detection circles inside each tile (color, mono and texel) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-labels` | `true` | draw 5x7 bitmap coordinate labels (A1..H8) in each tile |
+| `-labels` | `true` | draw 5x7 bitmap coordinate labels (A1..H8) in each tile (not radial or gradient) |
 | `-o file` |  | output UV calibration grid PNG file (required) |
 | `-size N` | `512` | output size N in pixels (64..4096); square only |
-| `-style style` | `color` | grid visual style (color, mono, texel) |
+| `-style style` | `color` | grid visual style (color, mono, texel, color-grid, uv-grid, radial, gradient); color-grid and uv-grid are Blender's test grids, and gradient is U in red and V in green |
 | `-subdiv divisions` | `2` | sub-checker divisions per major tile (1..8) |
-| `-tiles divisions` | `8` | major grid divisions per axis (2..26; e.g. 8 gives A1..H8) |
+| `-tiles divisions` | `8` | major grid divisions per axis (2..26, or up to 32 for color-grid, uv-grid, radial and gradient; e.g. 8 gives A1..H8) |
 
 ## kiln gen tex velvet
 
@@ -5002,7 +4962,7 @@ kiln gen tex ventlouver [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output directory or file prefix for 5-map PBR PNG output (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `3` | periodic louver bay repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for metal grain, spangle, rust, and wear |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -5021,7 +4981,7 @@ kiln gen tex volcanicrock [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -5229,7 +5189,7 @@ kiln gen tex weldedseam [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `2` | plate pattern repeats per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for plate, weld, and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -5248,7 +5208,7 @@ kiln gen tex wetasphalt [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | macro surface feature repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for aggregate, puddles, and cracks |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -5267,7 +5227,7 @@ kiln gen tex wetcobble [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | periodic pattern repeat count per tile (2..16) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
@@ -5286,7 +5246,7 @@ kiln gen tex wetconcrete [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | concrete slab repeat count per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for slab variation, cracks, and puddles |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -5317,7 +5277,7 @@ kiln gen tex wood [flags]
 | `-knots intensity` | `0.3` | with the plank layouts, wood knot density and intensity (0..1), or with -pattern timber a whole number of knots (0..6; the species' default when omitted) |
 | `-mode mode` | `albedo` | with the plank layouts, primary output mode (albedo, height, roughness, mask) |
 | `-nails` |  | with the plank layouts, add recessed nail-head or wood-plug dots near plank ends |
-| `-o file` |  | output wood texture PNG file, or with -pattern timber the albedo PNG or a path prefix for its maps (required) |
+| `-o file` |  | output wood texture PNG file; with -pattern timber, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-out-height file` |  | with the plank layouts, optional extra grayscale heightmap PNG file |
 | `-out-mask file` |  | with the plank layouts, optional extra grayscale plank-vs-seam mask PNG file |
 | `-out-roughness file` |  | with the plank layouts, optional extra grayscale roughness map PNG file |
@@ -5342,7 +5302,7 @@ kiln gen tex woodshingles [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for PBR PNG maps (albedo, normal, roughness, ao, height; required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeat` | `4` | periodic course repeat count per tile (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for wood grain, shake width, and moss variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -5361,7 +5321,7 @@ kiln gen tex wovenburlap [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | weave pattern repeats per edge (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for weave and fiber variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -5380,7 +5340,7 @@ kiln gen tex wovenrattan [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `4` | weave pattern repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for strand and fiber variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
@@ -5399,7 +5359,7 @@ kiln gen tex wroughtiron [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
+| `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-repeat repeats` | `2` | pattern tile repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |

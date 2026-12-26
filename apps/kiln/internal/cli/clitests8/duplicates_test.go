@@ -139,7 +139,7 @@ func TestAuthoringDuplicatesTable(t *testing.T) {
 		section = section[:next]
 	}
 	row := regexp.MustCompile("(?m)^\\| `([a-z0-9]+(?: [a-z0-9]+)*)` \\| (.+) \\|$")
-	name := regexp.MustCompile("`([a-z0-9]+)`")
+	name := regexp.MustCompile("`([a-z0-9-]+)`")
 	documented := map[string][]string{}
 	for _, m := range row.FindAllStringSubmatch(section, -1) {
 		if _, dup := documented[m[1]]; dup {
