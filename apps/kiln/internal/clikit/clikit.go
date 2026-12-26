@@ -819,6 +819,10 @@ var RemovedFlags = map[string]map[string]string{
 	"pivot": {
 		"apply-transforms": "it did nothing, since pivot always bakes node transforms into the vertices, except in a skinned or animated model written as .glb, .fbx, .dae, .usda or .usdz, which keeps its nodes, bones and clips",
 	},
+	"rigcheck": {
+		"fix": "rigcheck only checks; run kiln meshskinfix <model> -o <out.glb>, adding -prune 0 -sort=false to repair no more than rigcheck did",
+		"o":   "it was the output of -fix, and rigcheck only checks; run kiln meshskinfix <model> -o <out.glb>",
+	},
 	"texmask": {
 		"softness": "it was for -mode threshold, which is kiln texthreshold now, where it counts the whole width of the fade, twice as much",
 		"spread":   "it was for -mode sdf, which is kiln texsdf now",

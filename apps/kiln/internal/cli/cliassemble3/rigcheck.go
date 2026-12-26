@@ -13,20 +13,18 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 var RigcheckCommand = &cliassemble2.Command{
 	Name:    "rigcheck",
 	Args:    "<model" + clicore.ModelArgExts + ">",
-	Summary: "Audit game-engine rig/skinning integrity and optionally auto-repair vertex weights",
+	Summary: "Audit game-engine rig/skinning integrity; kiln meshskinfix repairs the skin weights it finds broken",
 	Define:  defineRigCheck,
 }
 
 type rigcheckResult struct {
 	clicore.JSONResult
-	Input  string `json:"input"`
-	Output string `json:"output,omitempty"`
+	Input string `json:"input"`
 	*animbvh.RigCheckReport
 }
 
@@ -36,16 +34,12 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		tolerance float64
 		humanoid  bool
 		strict    bool
-		fix       bool
-		out       string
 		asJSON    bool
 	)
 	fs.IntVar(&maxBones, "max-bones", animbvh.DefaultRigCheckMaxBones, "maximum allowed bone count `N` (e.g. 64 for mobile, 128 for desktop)")
 	fs.Float64Var(&tolerance, "tolerance", animbvh.DefaultRigCheckTolerance, "vertex weight sum normalization `tolerance`")
 	fs.BoolVar(&humanoid, "humanoid", false, "warn when core humanoid bones are missing")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero when rig status is fail (for CI gating)")
-	fs.BoolVar(&fix, "fix", false, "repair vertex skin weights and write the fixed .glb to -o")
-	fs.StringVar(&out, "o", "", "output `file` (.glb) when -fix is set")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	report := clireport.Define(fs)
 
@@ -65,16 +59,6 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		if math.IsNaN(tolerance) || math.IsInf(tolerance, 0) || tolerance <= 0 {
 			return clicore.Usagef("-tolerance must be finite and > 0, got %g", tolerance)
-		}
-		if fix {
-			if strings.TrimSpace(out) == "" {
-				return clicore.Usagef("-fix requires -o <out.glb>")
-			}
-			if !strings.EqualFold(filepath.Ext(out), ".glb") {
-				return clicore.Usagef("-o %q must end with .glb", out)
-			}
-		} else if strings.TrimSpace(out) != "" {
-			return clicore.Usagef("-o requires -fix")
 		}
 
 		doc := rigcheckResult{
@@ -98,24 +82,11 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			BaseDir:   filepath.Dir(inPath),
 		}
 
-		var rep animbvh.RigCheckReport
-		if fix {
-			outBytes, fixRep, err := animbvh.FixRigGLB(data, opts)
-			if err != nil {
-				return fail(err)
-			}
-			if err := mediaexr.WriteFile(out, outBytes); err != nil {
-				return fail(err)
-			}
-			doc.Output = out
-			rep = fixRep
-		} else {
-			checkRep, err := animbvh.CheckRig(data, opts)
-			if err != nil {
-				return fail(err)
-			}
-			rep = checkRep
+		rep, err := animbvh.CheckRig(data, opts)
+		if err != nil {
+			return fail(err)
 		}
+		fix := rigcheckFix(inPath, &rep)
 
 		doc.RigCheckReport = &rep
 		if strict && rep.Status == animbvh.RigCheckStatusFail {
@@ -126,6 +97,9 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				}
 			}
 			doc.Error = fmt.Sprintf("rigcheck failed with %d error issue(s)", errCount)
+			if fix != "" {
+				doc.Error += "; repair the skin weights with " + fix
+			}
 		}
 
 		stdout := a.Stdout
@@ -134,10 +108,23 @@ func defineRigCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		a.Stdout = report.Stdout(stdout, a.Stderr)
 		if !asJSON {
-			printRigCheckReport(a, inPath, doc.Output, rep)
+			printRigCheckReport(a, inPath, fix, rep)
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// rigcheckFix sets the Fix of the issues kiln meshskinfix repairs in the model at path and returns the command, empty when there are none.
+func rigcheckFix(path string, rep *animbvh.RigCheckReport) string {
+	fix := ""
+	for i := range rep.Issues {
+		switch rep.Issues[i].Code {
+		case "out_of_range_joint", "non_finite_weight", "negative_weight", "zero_weight_vertex", "unnormalized_weight", "duplicate_joint_slot":
+			fix = "kiln meshskinfix " + path + " -o <fixed.glb>"
+			rep.Issues[i].Fix = fix
+		}
+	}
+	return fix
 }
 
 // rigcheckRun returns the check's issues as a -report run; an issue counts the joints, weights or primitives it found, so its message carries the count.
@@ -153,7 +140,7 @@ func describeRigCheck(code string) clireport.Rule {
 	return clireport.Rule{Short: clireport.Humanize(code), Full: "kiln rigcheck issue " + code + ": " + strings.ToLower(clireport.Humanize(code)) + " in the model's skins or skin weights."}
 }
 
-func printRigCheckReport(a *cliassemble2.App, inPath, outPath string, rep animbvh.RigCheckReport) {
+func printRigCheckReport(a *cliassemble2.App, inPath, fix string, rep animbvh.RigCheckReport) {
 	if len(rep.Issues) > 0 {
 		tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(tw, "SEVERITY\tCODE\tCOUNT\tMESSAGE")
@@ -167,10 +154,8 @@ func printRigCheckReport(a *cliassemble2.App, inPath, outPath string, rep animbv
 			rep.HumanoidCoverage.CoreMapped, rep.HumanoidCoverage.CoreTotal,
 			rep.HumanoidCoverage.DetectedConvention, rep.HumanoidCoverage.Confidence)
 	}
-	if rep.Fixed != nil && outPath != "" {
-		fmt.Fprintf(a.Stdout, "fixed: %s (primitives=%d, clamped=%d, merged=%d, normalized=%d, zero-assigned=%d, oor-clamped=%d)\n",
-			outPath, rep.Fixed.RepairedPrimitives, rep.Fixed.ClampedWeights, rep.Fixed.MergedDuplicateSlots,
-			rep.Fixed.NormalizedVertices, rep.Fixed.ZeroWeightAssigned, rep.Fixed.OutOfRangeClamped)
+	if fix != "" {
+		fmt.Fprintf(a.Stdout, "repair the skin weights with %s\n", fix)
 	}
 	fmt.Fprintf(a.Stdout, "rigcheck %s: %s (skins=%d, joints=%d, skinned-primitives=%d, vertices=%d, max-influences=%d)\n",
 		inPath, strings.ToUpper(string(rep.Status)), rep.Skins, rep.Joints,

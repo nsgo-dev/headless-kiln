@@ -82,7 +82,7 @@ func TestRigCheckCLI(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("unmarshal strict fail json: %v\nraw: %s", err, stdout.String())
 		}
-		if doc.OK || doc.Status != "fail" || doc.Error == "" {
+		if doc.OK || doc.Status != "fail" || !strings.Contains(doc.Error, "kiln meshskinfix "+badPath+" -o") {
 			t.Fatalf("unexpected strict fail json: %+v", doc)
 		}
 	})
@@ -105,33 +105,19 @@ func TestRigCheckCLI(t *testing.T) {
 		}
 	})
 
-	t.Run("fix_and_recheck_strict", func(t *testing.T) {
-		fixedPath := filepath.Join(dir, "fixed.glb")
+	t.Run("meshskinfix_repairs_what_it_names", func(t *testing.T) {
 		var stdout, stderr bytes.Buffer
-		code := cliassetgraph.Run([]string{"rigcheck", badPath, "-fix", "-o", fixedPath, "-strict", "-json"}, strings.NewReader(""), &stdout, &stderr)
-		if code != clicore.ExitOK {
-			t.Fatalf("expected exit %d after -fix, got %d (stdout=%s stderr=%s)", clicore.ExitOK, code, stdout.String(), stderr.String())
+		if code := cliassetgraph.Run([]string{"rigcheck", badPath}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK || !strings.Contains(stdout.String(), "kiln meshskinfix "+badPath+" -o") {
+			t.Fatalf("rigcheck exit %d, want the repair named: %s%s", code, stdout.String(), stderr.String())
 		}
-		var doc struct {
-			OK     bool   `json:"ok"`
-			Output string `json:"output"`
-			Status string `json:"status"`
-			Fixed  *struct {
-				RepairedPrimitives int `json:"repairedPrimitives"`
-			} `json:"fixed"`
+		fixedPath := filepath.Join(dir, "fixed.glb")
+		stdout.Reset()
+		if code := cliassetgraph.Run([]string{"meshskinfix", badPath, "-o", fixedPath}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("meshskinfix exit %d: %s", code, stderr.String())
 		}
-		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
-			t.Fatalf("unmarshal fix json: %v", err)
-		}
-		if !doc.OK || doc.Status != "ok" || doc.Output != fixedPath || doc.Fixed == nil || doc.Fixed.RepairedPrimitives != 1 {
-			t.Fatalf("unexpected fix json doc: %+v", doc)
-		}
-
-		// Re-run rigcheck -strict on the written file.
-		var reOut, reErr bytes.Buffer
-		reCode := cliassetgraph.Run([]string{"rigcheck", fixedPath, "-strict"}, strings.NewReader(""), &reOut, &reErr)
-		if reCode != clicore.ExitOK {
-			t.Fatalf("recheck -strict expected exit %d, got %d (stdout=%s stderr=%s)", clicore.ExitOK, reCode, reOut.String(), reErr.String())
+		stdout.Reset()
+		if code := cliassetgraph.Run([]string{"rigcheck", fixedPath, "-strict"}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK || strings.Contains(stdout.String(), "meshskinfix") {
+			t.Fatalf("rigcheck -strict of the repaired rig: exit %d: %s%s", code, stdout.String(), stderr.String())
 		}
 	})
 
@@ -150,9 +136,8 @@ func TestRigCheckCLI(t *testing.T) {
 		cases := [][]string{
 			{"rigcheck"},
 			{"rigcheck", filepath.Join(dir, "foo.txt")},
-			{"rigcheck", cleanPath, "-fix"},
+			{"rigcheck", cleanPath, "-fix", "-o", filepath.Join(dir, "out.glb")},
 			{"rigcheck", cleanPath, "-o", filepath.Join(dir, "out.glb")},
-			{"rigcheck", cleanPath, "-fix", "-o", filepath.Join(dir, "out.obj")},
 			{"rigcheck", cleanPath, "-max-bones", "0"},
 			{"rigcheck", cleanPath, "-tolerance", "0"},
 		}
