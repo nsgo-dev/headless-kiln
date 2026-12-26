@@ -157,7 +157,7 @@ kiln meshflip [flags] <input.glb>
 | `-crease-deg degrees` | `60` | crease angle threshold in degrees \[0..180\] for normal recomputation |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `outward` | orientation mode: outward, inward or flip |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-recalc-normals` |  | recalculate angle-weighted smooth/creased vertex normals after winding orientation |
 | `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for connected-shell adjacency (> 0) |
 
@@ -193,7 +193,7 @@ kiln meshalign [flags] <input.glb>
 | `-ground` |  | shift the snapped mesh vertically so its minimum Y rests on y=0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `nearest` | rounding mode: nearest, floor or ceil |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-recalc-normals` |  | recompute smooth vertex normals after quantization |
 | `-texel-size resolution` |  | texture pixel resolution for UV snapping (sets UV step to 1/N; mutually exclusive with -uv-grid) |
 | `-uv-grid step` |  | UV coordinate snap step (0 disables UV snapping) |
@@ -214,7 +214,7 @@ kiln meshjitter [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lock-base` |  | lock vertices near minY so grounded meshes stay flush on the base plane |
 | `-mode mode` | `uniform` | displacement mode: uniform, normal or axes |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-recalc-normals` | `true` | recompute smooth vertex normals after jittering |
 | `-seed seed` | `1` | deterministic hash seed |
 | `-uniformity factor` |  | blend factor between per-vertex hash jitter (0) and smooth 3D value noise (1) |
@@ -258,7 +258,7 @@ kiln meshflatten [flags] <input.glb>
 | `-ground` |  | shift mesh vertically so the flattened plane rests at y = 0 when -axis y and -side min |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mix strength` | `1` | blend strength toward the target plane in \[0, 1\] (1 = strictly planar) |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-plane coordinate` |  | explicit plane coordinate in meters (overrides -fraction when set) |
 | `-recalc-normals` | `true` | recompute smooth vertex normals after flattening |
 | `-side side` | `min` | which side of the plane to flatten: min, max or both |
@@ -279,7 +279,7 @@ kiln meshextrude [flags] <input.glb>
 | `-jitter 0..1` |  | seeded height variation factor in 0..1 (distance \* (1 + uniform(-jitter, +jitter))) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-min-dot 0..1` | `0.5` | world-Y normal alignment threshold in 0..1 for up/down selection |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-ratio 0.01..1.0` | `0.5` | fraction of triangles extruded in 0.01..1.0 when -select random |
 | `-region` |  | extrude each connected patch of selected faces as one region along its average normal, with walls only along its outline (implies -faces all when -faces is not set) |
 | `-seed seed` | `1` | deterministic RNG seed for -select random and -jitter |
@@ -300,7 +300,7 @@ kiln meshskirt [flags] <input.glb>
 | `-flat-bottom` | `true` | align skirt bottom to a flat horizontal plane at minY - depth (false follows terrain contour) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-height metres` |  | only skirt open edges within metres of minY (0 disables filtering) |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-taper taper` |  | horizontal skirt bottom taper in \[-0.5, 0.5\] (> 0 flares outward, \< 0 tucks inward) |
 
 ## kiln meshdirtskirt
@@ -318,7 +318,7 @@ kiln meshdirtskirt [flags] <model.glb|scene.yaml>
 | `-ground file` |  | ground model file, or for a scene the id of its ground object (a mesh or heightmap terrain); a flat plane at -y when empty |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift metres` | `0.005` | metres the skirt floats above the ground to avoid z-fighting |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-only` |  | write the skirt alone instead of the model with the skirt added (always so for a scene) |
 | `-segments rows` | `4` | rows across the skirt; columns along it are -width/-segments apart |
 | `-uv mapping` | `strip` | UV mapping: strip (u along the contact line, v across, in metres) or world (world X and Z in metres) |
@@ -340,7 +340,7 @@ kiln meshdecimate [flags] <input.glb>
 | `-invert-vgroup` |  | use 1 - w for the -vgroup weights |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-error error` |  | maximum quadric error threshold (>= 0; stops early when exceeded) |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-pin-boundaries` | `true` | lock open boundary edges so terrain tiles and skirts keep crisp perimeters |
 | `-ratio float` | `0.5` | target fraction of original triangles to retain in \[0.01..1.0\] |
 | `-recalc-normals` | `true` | recompute smooth weighted vertex normals after decimation |
@@ -381,7 +381,7 @@ kiln meshbridge [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-merge` |  | weld each loop pair onto one shared ring instead of adding faces (loops need equal vertex counts) |
 | `-merge-factor factor` | `0.5` | merged ring position factor in \[0, 1\] from Loop A to Loop B |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-recalc-normals` | `true` | recompute smooth area-weighted normals on the bridged geometry |
 | `-segments segments` | `1` | number of longitudinal bridge segments in \[1, 64\] |
 | `-smooth smooth` |  | cubic Hermite / bulge profile smooth factor in \[-1, 1\] (> 0 curves outward, \< 0 pinches inward) |
@@ -400,7 +400,7 @@ kiln meshtangent [flags] <input.glb>
 | `-channel channel` |  | UV attribute channel to derive tangents from (0 or 1) |
 | `-flip-handedness` |  | negate tangent handedness w (+1 \<-> -1) for opposite bitangent sign conventions |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-overwrite` | `true` | recompute tangents on submeshes that already have them (false keeps the input's tangents) |
 | `-recalc-normals` |  | recompute smooth angle-weighted vertex normals before tangent generation |
 | `-weight mode` | `angle` | triangle tangent weighting mode: angle (MikkTSpace), area, or uniform |
@@ -419,7 +419,7 @@ kiln meshnormal [flags] <input.glb>
 | `-flip` |  | reverse triangle winding and negate normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode string` | `weighted` | normal mode: weighted, smooth, flat, autosmooth, or radial |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-recalc-outside` |  | flip closed connected components with negative signed volume so normals point outward |
 | `-weight-power float` | `2` | face-area weight exponent (0..10) for weighted and autosmooth |
 
@@ -460,7 +460,7 @@ kiln meshtransform [flags] <input.glb>
 | `-axis-convert preset` | `none` | coordinate-system or cardinal-turn preset applied before -scale and -rotate: none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front (180 degrees about Y), quarter-y (+90) or neg-quarter-y (-90) |
 | `-ground` |  | shift Y after transforming so the minimum Y bound sits at 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-pivot point` | `origin` | point the units, axis conversion, scale and rotation keep fixed: origin, or the center or bottom-center of the bounding box before the transform |
 | `-rotate rx,ry,rz` | `0,0,0` | XYZ Euler rotation rx,ry,rz in degrees |
 | `-scale s` | `1,1,1` | uniform s or per-axis sx,sy,sz scale (non-zero on all axes) |
@@ -480,7 +480,7 @@ kiln meshoutline [flags] <input.glb>
 | `-color #RRGGBB` | `#141418` | outline material sRGB #RRGGBB base color |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material name` | `outline` | outline material name |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-relative` |  | scale -thickness proportionally by the input bounding-box diagonal |
 | `-shell-only` |  | output only the inverted-hull outline shell without original submeshes |
 | `-thickness distance` | `0.02` | outline extrusion distance in metres (> 0, or fraction of bbox diagonal with -relative) |
@@ -500,7 +500,7 @@ kiln meshground [flags] <input.glb>
 | `-center-xz` |  | center XZ bounding box to (0, 0) before grounding (when no -terrain) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `drop` | grounding mode: drop or conform |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-per-component` |  | ground each loose connected component independently |
 | `-sink offset` |  | vertical offset in metres after grounding (negative sinks base into ground) |
 | `-terrain file` |  | optional target terrain GLB file (flat plane at -y when empty) |
@@ -519,7 +519,7 @@ kiln meshquantize [flags] <input.glb>
 | `-drop-degenerate` | `true` | remove triangles collapsed to zero area after quantization |
 | `-grid step` |  | explicit world-space grid step (> 0 overrides -pos-bits) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output .glb file (required) |
 | `-pos-bits depth` | `12` | fixed-point position bit depth in \[0, 16\] across the mesh bounds (0 disables) |
 | `-recalc-normals` |  | recompute vertex normals after quantization |
 | `-uv-bits depth` |  | UV quantization bit depth in \[0, 16\] (0 disables) |
@@ -539,7 +539,7 @@ kiln meshshadow [flags] <input.glb>
 | `-material name` | `shadow_proxy` | single matte material name for the shadow proxy |
 | `-min-part-tris triangles` |  | drop loose connected parts with fewer than this many triangles (>= 0) |
 | `-min-tris count` | `4` | minimum triangle count preserved during decimation (>= 1) |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-ratio float` | `0.5` | target fraction of welded triangles to retain in (0, 1\] |
 | `-target-tris count` |  | explicit target triangle count (>= 0; overrides -ratio when > 0) |
 | `-weld-tol meters` | `0.0001` | spatial vertex weld radius in meters (>= 0) |
@@ -565,7 +565,7 @@ kiln meshstrip [flags] <input.glb>
 | `-drop-uv0` |  | remove TEXCOORD\_0 vertex attributes |
 | `-drop-uv1` |  | remove TEXCOORD\_1 vertex attributes |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output .glb file (required) |
 
 ## kiln meshskinfix
 
@@ -580,7 +580,7 @@ kiln meshskinfix [flags] <input.glb>
 | `-fallback-joint index` |  | fallback joint index (>= 0) assigned to zero-weight vertices |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-influences [1, 4]` | `4` | maximum bone influences per vertex in \[1, 4\] |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-prune threshold` | `0.001` | prune bone weights strictly below threshold in \[0, 0.5\] |
 | `-quantize N` |  | snap weights to whole steps of 1/N that still sum to 1 (0 disables, e.g. 255 for 8-bit) |
 | `-sort` | `true` | sort each vertex's (joint, weight) pairs descending by weight |
@@ -618,7 +618,7 @@ kiln meshinst [flags] <input.glb>
 | `-count count` |  | instance count for circle (default 8) or line (default 5) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layout mode` | `grid` | procedural layout mode: grid, circle or line |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output .glb file (required) |
 | `-radius meters` | `3` | circle layout radius in meters |
 | `-random-yaw` |  | add deterministic random Y rotation in \[0, 360) degrees |
 | `-rows count` | `3` | grid row count along +Z |
@@ -683,7 +683,7 @@ kiln meshexplode [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-center` |  | keep the part closest to the assembly center stationary |
 | `-mode mode` | `radial` | displacement mode: radial or axis |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-proportional` |  | scale radial push proportionally to initial distance from assembly center; with -mode axis, move each loose part or submesh by -distance times its centre's offset along -axis instead of spacing them evenly |
 | `-weld-tol metres` | `1e-05` | grid spacing in metres to which -group loose rounds vertex positions, joining triangles whose vertices land on one grid point into one part (> 0) |
 
@@ -701,7 +701,7 @@ kiln meshsubmesh [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep patterns` |  | comma-separated submesh indices, material names, or glob patterns to keep (mutually exclusive with -drop) |
 | `-min-tris N` |  | drop submeshes with fewer than N triangles (>= 0) |
-| `-o file` |  | output GLB file (omit for inspect-only mode) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (omit for inspect-only mode) |
 | `-sort order` | `none` | submesh sort order: none, draw-order, tris-desc, or material |
 
 ## kiln meshuvtile
@@ -717,7 +717,7 @@ kiln meshuvtile [flags] <input.glb>
 | `-channel index` |  | UV channel index: 0 for TEXCOORD\_0 or 1 for TEXCOORD\_1 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-match substring` |  | optional case-insensitive material name substring filter |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-repeat-u multiplier` | `1` | horizontal UV tiling multiplier (non-zero) |
 | `-repeat-v multiplier` | `1` | vertical UV tiling multiplier (non-zero) |
 | `-tex-size pixels` | `1024` | reference square texture pixels for texel density (>= 16) |
@@ -738,7 +738,7 @@ kiln meshdouble [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-match substring` |  | optional case-insensitive material name substring filter |
 | `-mode mode` | `geometry` | conversion mode: geometry (duplicate flipped back faces) or material (set glTF doubleSided=true) |
-| `-o file` |  | output GLB file (required) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-offset offset` |  | back-face separation offset in metres along -normal (>= 0, geometry mode) |
 
 ## kiln meshdeform
