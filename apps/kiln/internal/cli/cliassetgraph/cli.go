@@ -37,19 +37,49 @@ func InternalRun(args []string, a *cliassemble2.App) int {
 	case "help", "-h", "-help", "--help":
 		return clikit.Exec(HelpCommand.Kit(a), rest, *a.KitIO())
 	}
-	if name == clikit.GenCommand && len(rest) > 0 && cligen.IsFamily(rest[0]) {
-		return cligen.Run(a, rest)
+	if name == clikit.GenCommand && len(rest) > 0 {
+		if cligen.IsFamily(rest[0]) {
+			return cligen.Run(a, rest)
+		}
+		// Before gen's own flags are read, since those after a generator's kind are the generator's.
+		if err := cligen.UnknownOperation(rest[0]); err != nil {
+			return clikit.FailUnknown(args, err, *a.KitIO())
+		}
 	}
 	c := Lookup(name)
 	if c == nil {
-		if msg := RemovedMessage(name); msg != "" {
-			fmt.Fprintf(a.Stderr, "kiln: %s\n", msg)
-			return clicore.ExitUsage
-		}
-		fmt.Fprintf(a.Stderr, "kiln: unknown command %q\nRun 'kiln help' for the commands, or 'kiln help -search \"<task>\"' for the ones that fit a task.\n", name)
-		return clicore.ExitUsage
+		return clikit.FailUnknown(args, unknownCommand(name), *a.KitIO())
 	}
 	return clikit.Exec(c.Kit(a), rest, *a.KitIO())
+}
+
+// unknownCommand returns the error of name, which is no command: what to run instead of a removed one, the generator whose kind it is, the names it is a small typo of, or else the commands and generators kiln help -search finds for it.
+func unknownCommand(name string) error {
+	if m, ok := clicore.MergedInto(name); ok {
+		return cligen.UnknownName(m.Into, nil, "%s", RemovedMessage(name))
+	}
+	if g, ok := cligen.Moved(name); ok {
+		return cligen.UnknownName(g.Name(), nil, "%s", RemovedMessage(name))
+	}
+	msg := fmt.Sprintf("unknown command %q", name)
+	if names := cligen.OfKind(name); len(names) > 0 {
+		return cligen.RunInstead(msg, names)
+	}
+	commands := make([]string, len(Commands))
+	for i, c := range Commands {
+		commands[i] = c.Name
+	}
+	names := cligen.Near(name, "", commands)
+	if len(names) == 0 {
+		topics, topicNames := helpTopics()
+		for _, m := range clicore.SearchHelp(topics, name, 3) {
+			names = append(names, topicNames[m.Topic])
+		}
+	}
+	if len(names) > 0 {
+		return cligen.UnknownName("", names, "%s; did you mean %s?", msg, cligen.Runs(names, ", "))
+	}
+	return cligen.UnknownName("", nil, "%s; find one with kiln help -search \"<task>\"", msg)
 }
 
 // RemovedMessage says what to run instead of the removed command name: the command it was merged into, or the kiln gen generator it became. It returns "" when name was never removed.

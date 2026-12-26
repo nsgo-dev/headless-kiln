@@ -48,6 +48,15 @@ func Nearest(s string, candidates []string) string {
 	return best
 }
 
+// Typo reports whether s is a small typo of name, ignoring case, and in how many edits: one, or one for every four letters of a longer s. A word of fewer than four letters is too close to others to tell.
+func Typo(s, name string) (edits int, ok bool) {
+	if len(s) < 4 {
+		return 0, false
+	}
+	edits = editDistance(strings.ToLower(s), strings.ToLower(name))
+	return edits, edits <= len(s)/4
+}
+
 // editDistance is the Levenshtein distance between a and b, in bytes.
 func editDistance(a, b string) int {
 	prev := make([]int, len(b)+1)

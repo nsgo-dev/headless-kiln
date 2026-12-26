@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -50,6 +51,9 @@ func defineGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 			if IsFamily(args[0]) {
 				return clicore.Usagef("put the generator's flags after its kind: kiln gen %s <kind> [flags]", args[0])
+			}
+			if err := UnknownOperation(args[0]); err != nil {
+				return err
 			}
 			return paid(args)
 		}
@@ -122,8 +126,7 @@ func entry(g Generator, score int) CatalogEntry {
 func Run(a *cliassemble2.App, args []string) int {
 	g, rest, err := Resolve(args)
 	if err != nil {
-		fmt.Fprintf(a.Stderr, "kiln gen: %v\n", err)
-		return clicore.ExitUsage
+		return clikit.FailUnknown(append([]string{clikit.GenCommand}, args...), err, *a.KitIO())
 	}
 	return clikit.Exec(clikit.AsGenerator(g.Command.Kit(a), g.Family, g.Kind), rest, *a.KitIO())
 }
@@ -132,44 +135,79 @@ func Run(a *cliassemble2.App, args []string) int {
 func Resolve(args []string) (*Generator, []string, error) {
 	family := args[0]
 	if len(args) < 2 || strings.HasPrefix(args[1], "-") {
-		return nil, nil, fmt.Errorf("kiln gen %s takes a kind: kiln gen -list %s lists them", family, family)
+		return nil, nil, UnknownName("", nil, "kiln gen %s takes a kind: kiln gen -list %s lists them", family, family)
 	}
 	kind := args[1]
 	if g := Lookup(family, kind); g != nil {
 		return g, args[2:], nil
 	}
-	return nil, nil, fmt.Errorf("%s", unknownKind(family, kind))
+	return nil, nil, unknownKind(family, kind)
 }
 
-// unknownKind says that family has no generator kind, and what to run instead: the command it was merged into, or the generators that match it best.
-func unknownKind(family, kind string) string {
+// UnknownName returns the error of a name that is no command or generator, with the command to run instead or the closest names, either of which may be empty.
+func UnknownName(replacement string, suggestions []string, format string, args ...any) error {
+	return &clikit.UnknownNameError{UsageError: clikit.UsageError{Msg: fmt.Sprintf(format, args...)}, Replacement: replacement, Suggestions: suggestions}
+}
+
+// unknownKind says that family has no generator kind, and what to run instead: the command it was merged into, the generator of that kind in another family, or the generators closest to it.
+func unknownKind(family, kind string) error {
 	msg := fmt.Sprintf("kiln gen has no %s generator %q", family, kind)
-	if merged := clicore.MergedMessage(family + kind); merged != "" {
-		return msg + "; " + merged
+	if m, ok := clicore.MergedInto(family + kind); ok {
+		return UnknownName(m.Into, nil, "%s; %s", msg, clicore.MergedMessage(m.Name))
 	}
 	if m, ok := clicore.MergedInto(kind); ok && strings.HasPrefix(m.Into, clikit.GenCommand+" ") {
-		return msg + "; " + clicore.MergedMessage(kind)
+		return UnknownName(m.Into, nil, "%s; %s", msg, clicore.MergedMessage(m.Name))
 	}
-	if trimmed, ok := strings.CutPrefix(kind, family); ok && Lookup(family, trimmed) != nil {
-		return msg + fmt.Sprintf("; did you mean kiln gen %s %s?", family, trimmed)
-	}
-	var names []string
-	for _, other := range Families {
-		if g := Lookup(other, kind); g != nil {
-			names = append(names, "kiln "+g.Name())
+	if trimmed, ok := strings.CutPrefix(kind, family); ok {
+		if g := Lookup(family, trimmed); g != nil {
+			return UnknownName(g.Name(), nil, "%s; did you mean kiln %s?", msg, g.Name())
 		}
 	}
-	if len(names) > 0 {
-		return msg + "; did you mean " + strings.Join(names, " or ") + "?"
+	if names := OfKind(kind); len(names) > 0 {
+		return RunInstead(msg, names)
 	}
+	names := Near(kind, family, nil)
 	for _, m := range Search(kind, family) {
-		if len(names) == 3 {
+		if len(names) >= maxSuggestions {
 			break
 		}
-		names = append(names, "kiln "+m.Name())
+		if !slices.Contains(names, m.Name()) {
+			names = append(names, m.Name())
+		}
 	}
 	if len(names) > 0 {
-		return msg + "; did you mean " + strings.Join(names, ", ") + "? kiln gen -search finds more"
+		return UnknownName("", names, "%s; did you mean %s? kiln gen -search finds more", msg, Runs(names, ", "))
 	}
-	return msg + "; kiln gen -list " + family + " lists them"
+	return UnknownName("", nil, "%s; kiln gen -list %s lists them", msg, family)
+}
+
+// UnknownOperation returns the error of op, the word after kiln gen, when it is neither a family nor an operation of the paid services, with the generators it may mean, or nil when kiln gen takes op or op is a flag.
+func UnknownOperation(op string) error {
+	if _, ok := clicore.GenFlags[op]; ok || op == "keys" || IsFamily(op) || strings.HasPrefix(op, "-") {
+		return nil
+	}
+	msg := fmt.Sprintf("unknown gen operation %q", op)
+	if names := OfKind(op); len(names) > 0 {
+		return RunInstead(msg, names)
+	}
+	if names := Near(op, "", nil); len(names) > 0 {
+		return UnknownName("", names, "%s; did you mean %s?", msg, Runs(names, ", "))
+	}
+	return UnknownName("", nil, "%s: want %s <kind> for a procedural generator (kiln gen -search finds one), or image, turnaround, model or keys set|list|remove|base", msg, strings.Join(Families, " <kind>, "))
+}
+
+// RunInstead returns the error msg starts for a name that is no command but the kind of the generators names: the one to run, or, when several families have the kind, each of them.
+func RunInstead(msg string, names []string) error {
+	err := &clikit.UnknownNameError{UsageError: clikit.UsageError{Msg: fmt.Sprintf("%s; did you mean %s?", msg, Runs(names, " or "))}}
+	if len(names) == 1 {
+		err.Replacement = names[0]
+	} else {
+		err.Suggestions = names
+	}
+	return err
+}
+
+// Runs joins names, each as kiln runs it, with sep.
+func Runs(names []string, sep string) string {
+	return "kiln " + strings.Join(names, sep+"kiln ")
 }

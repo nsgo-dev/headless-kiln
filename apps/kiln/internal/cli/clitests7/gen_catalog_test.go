@@ -318,3 +318,72 @@ func TestGeneratorsAreInCatalog(t *testing.T) {
 		}
 	}
 }
+
+// TestUnknownNameJSON holds a name that is no command or generator to exit 2, one failure document with -json that says what to run instead, and the same words on stderr.
+func TestUnknownNameJSON(t *testing.T) {
+	cases := []struct {
+		args        []string
+		command     string
+		replacement string
+		// suggestion is one the document must list, "" when it must list none.
+		suggestion string
+		want       string
+	}{
+		{[]string{"zzqqzz", "-json"}, "zzqqzz", "", "", `unknown command "zzqqzz"; find one with kiln help -search`},
+		{[]string{"meshremesh", "-json", "a.glb", "-o", "b.glb"}, "meshremesh", "remesh", "", "kiln meshremesh was merged into kiln remesh: "},
+		{[]string{"meshbackhoe", "-json"}, "meshbackhoe", "gen mesh backhoe", "", "kiln meshbackhoe moved to kiln gen mesh backhoe"},
+		{[]string{"barrel", "-json"}, "barrel", "gen mesh barrel", "", `unknown command "barrel"; did you mean kiln gen mesh barrel?`},
+		{[]string{"barrel", "-style", "oak", "-json=true"}, "barrel", "gen mesh barrel", "", "did you mean kiln gen mesh barrel?"},
+		{[]string{"meshbarel", "-json"}, "meshbarel", "", "gen mesh barrel", "did you mean kiln gen mesh barrel"},
+		{[]string{"turntabel", "-json"}, "turntabel", "", "turntable", "did you mean kiln turntable"},
+		{[]string{"decimate", "-json"}, "decimate", "", "meshdecimate", "kiln meshdecimate"},
+		{[]string{"marble", "-json"}, "marble", "gen tex marble", "", "did you mean kiln gen tex marble?"},
+		{[]string{"help", "barrel", "-json"}, "help", "gen mesh barrel", "", "did you mean kiln gen mesh barrel?"},
+		{[]string{"help", "gen", "barrel", "-json"}, "help", "gen mesh barrel", "", "did you mean kiln gen mesh barrel?"},
+		{[]string{"gen", "barrel", "-json"}, "gen", "gen mesh barrel", "", `unknown gen operation "barrel"; did you mean kiln gen mesh barrel?`},
+		{[]string{"gen", "barrel", "-style", "oak", "-json"}, "gen", "gen mesh barrel", "", "did you mean kiln gen mesh barrel?"},
+		{[]string{"gen", "-json", "barrel"}, "gen", "gen mesh barrel", "", "did you mean kiln gen mesh barrel?"},
+		{[]string{"gen", "zzqqzz", "-json"}, "gen", "", "", "want mesh <kind>, kit <kind>, tex <kind>"},
+		{[]string{"gen", "mesh", "barel", "-json"}, "gen", "", "gen mesh barrel", "did you mean kiln gen mesh barrel"},
+		{[]string{"gen", "tex", "barrel", "-json"}, "gen", "gen mesh barrel", "", "did you mean kiln gen mesh barrel?"},
+		{[]string{"gen", "mesh", "zzqqzz", "-json"}, "gen", "", "", `kiln gen has no mesh generator "zzqqzz"`},
+		{[]string{"gen", "mesh", "wall", "-json"}, "gen", "gen kit arch", "", "kiln meshwall was merged into kiln gen kit arch"},
+		{[]string{"gen", "kit", "harbor", "-json"}, "gen", "gen kit lighthouse", "", "kiln harbor was merged into kiln gen kit lighthouse"},
+		{[]string{"tavern", "-json"}, "tavern", "gen kit tavern", "", "kiln tavern moved to kiln gen kit tavern"},
+		{[]string{"gen", "tavern", "-json"}, "gen", "", "gen kit tavern", "did you mean kiln gen mesh tavern or kiln gen kit tavern?"},
+		{[]string{"gen", "mesh", "-json"}, "gen", "", "", "kiln gen mesh takes a kind"},
+	}
+	for _, c := range cases {
+		code, stdout, stderr := clitest1.RunCapture(t, c.args...)
+		var doc struct {
+			Version     int      `json:"version"`
+			Command     string   `json:"command"`
+			OK          *bool    `json:"ok"`
+			Error       string   `json:"error"`
+			Replacement string   `json:"replacement"`
+			Suggestions []string `json:"suggestions"`
+		}
+		clitest1.DecodeOne(t, stdout, &doc)
+		if code != clicore.ExitUsage || doc.Version != 1 || doc.Command != c.command || doc.OK == nil || *doc.OK {
+			t.Errorf("kiln %v: exit %d, %s", c.args, code, stdout)
+		}
+		if !strings.Contains(doc.Error, c.want) || !strings.Contains(stderr, doc.Error) {
+			t.Errorf("kiln %v: error %q lacks %q, or stderr %q lacks the error", c.args, doc.Error, c.want, stderr)
+		}
+		if doc.Replacement != c.replacement || (c.suggestion == "") != (len(doc.Suggestions) == 0) || c.suggestion != "" && !slices.Contains(doc.Suggestions, c.suggestion) {
+			t.Errorf("kiln %v: replacement %q and suggestions %q, want %q and %q", c.args, doc.Replacement, doc.Suggestions, c.replacement, c.suggestion)
+		}
+		for _, name := range append(doc.Suggestions, doc.Replacement) {
+			if name == "" {
+				continue
+			}
+			if code, _, stderr := clitest1.RunCapture(t, append([]string{"help"}, strings.Fields(name)...)...); code != clicore.ExitOK {
+				t.Errorf("kiln %v names %q, which kiln help does not know: %s", c.args, name, stderr)
+			}
+		}
+	}
+	// Without -json stdout stays empty.
+	if code, stdout, stderr := clitest1.RunCapture(t, "gen", "mesh", "barel"); code != clicore.ExitUsage || stdout != "" || !strings.HasPrefix(stderr, "kiln gen: ") {
+		t.Errorf("kiln gen mesh barel: exit %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
