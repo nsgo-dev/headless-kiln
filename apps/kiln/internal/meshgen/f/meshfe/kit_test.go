@@ -2,6 +2,7 @@ package meshfe
 
 import (
 	"io"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
@@ -14,5 +15,5 @@ const (
 
 // Run runs the package's commands as kiln does.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	return clikit.Run(Generators, args, stdin, stdout, stderr)
+	return clikit.Run(append(slices.Clone(Generators), MeshfenceCommand), args, stdin, stdout, stderr)
 }

@@ -16,7 +16,7 @@ func TestRockCLISingleAndJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"rock", "-o", out, "-style", "boulder", "-seed", "7", "-subdiv", "3",
+		"rock", "-o", out, "-type", "boulder", "-seed", "7", "-subdiv", "3",
 		"-flat-bottom", "-scale", "1.4,0.9,1.1", "-moss-vcolor", "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -52,7 +52,7 @@ func TestRockCLIBatchVariations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"rock", "-style", "cliff", "-seed", "10", "-subdiv", "2",
+		"rock", "-type", "cliff", "-seed", "10", "-subdiv", "2",
 		"-count", "3", "-out-dir", outDir, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -105,7 +105,7 @@ func TestRockCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"rock", "-o", filepath.Join(dir, "a.obj")}},
 		{"count with -o", []string{"rock", "-o", filepath.Join(dir, "a.glb"), "-count", "2"}},
 		{"bad scale", []string{"rock", "-o", filepath.Join(dir, "a.glb"), "-scale", "1,2"}},
-		{"unknown preset", []string{"rock", "-o", filepath.Join(dir, "a.glb"), "-style", "lava"}},
+		{"unknown preset", []string{"rock", "-o", filepath.Join(dir, "a.glb"), "-type", "lava"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -119,7 +119,7 @@ func TestRockCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"rock", "-o", filepath.Join(dir, "a.glb"), "-style", "lava", "-json"}, strings.NewReader(""), &stdout, &stderr)
+	code := Run([]string{"rock", "-o", filepath.Join(dir, "a.glb"), "-type", "lava", "-json"}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("json failure exit=%d, want %d", code, ExitUsage)
 	}

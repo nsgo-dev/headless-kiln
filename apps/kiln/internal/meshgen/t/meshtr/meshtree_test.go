@@ -19,7 +19,7 @@ func TestMeshTreeCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "tree",
-		"-species", "oak",
+		"-style", "oak",
 		"-height", "6.5",
 		"-trunk-radius", "0.28",
 		"-crown-radius", "2.1",
@@ -61,7 +61,7 @@ func TestMeshTreeCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "tree",
-		"-species", "deadwood",
+		"-style", "deadwood",
 		"-o", outDead,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh tree deadwood exit %d, stderr=%s", code, stderr.String())
@@ -92,7 +92,7 @@ func TestMeshTreeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "tree"},
 		{"gen", "mesh", "tree", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "tree", "-species", "maple", "-o", outPath},
+		{"gen", "mesh", "tree", "-style", "maple", "-o", outPath},
 		{"gen", "mesh", "tree", "-height", "0", "-o", outPath},
 		{"gen", "mesh", "tree", "-height", "-3", "-o", outPath},
 		{"gen", "mesh", "tree", "-trunk-radius", "0", "-o", outPath},

@@ -231,6 +231,18 @@ func TestGenMoved(t *testing.T) {
 		{[]string{"mech"}, "kiln mech moved to kiln gen mesh mech"},
 		{[]string{"noise"}, "kiln noise moved to kiln gen tex noise"},
 		{[]string{"flipbook"}, "kiln flipbook moved to kiln gen tex flipbook"},
+		{[]string{"tree", "-style", "oak"}, "kiln tree moved to kiln gen mesh tree"},
+		{[]string{"rock"}, "kiln rock moved to kiln gen mesh rock"},
+		{[]string{"fence"}, "kiln fence moved to kiln gen mesh fence"},
+		{[]string{"sign"}, "kiln sign moved to kiln gen mesh sign"},
+		{[]string{"turret"}, "kiln turret moved to kiln gen mesh turret"},
+		{[]string{"train"}, "kiln train moved to kiln gen mesh train"},
+		{[]string{"meshtree"}, "kiln meshtree was merged into kiln gen mesh tree: "},
+		{[]string{"gen", "mesh", "tree", "-species", "pine"}, "-species is now -style; "},
+		{[]string{"gen", "mesh", "rock", "-style", "crystal"}, "-style is now -type; "},
+		{[]string{"gen", "mesh", "sign", "-style", "roadsign"}, "-style is now -type; "},
+		{[]string{"gen", "mesh", "train", "-style", "tram"}, "-style is now -type; "},
+		{[]string{"gen", "mesh", "turret", "-style", "sentry"}, "-style is now -type"},
 		{[]string{"meshstairs"}, "kiln meshstairs was merged into kiln gen mesh stairs: "},
 		{[]string{"gen", "mesh", "stairs", "-layout", "l-turn"}, "-layout is now -type; l-turn and u-turn are l-shaped and u-shaped with -turn left, and a spiral takes its width W as -radius 1.18*W"},
 		{[]string{"gen", "mesh", "stairs", "-railings", "-o", "x.glb"}, "-railings takes both, left, right or none"},
@@ -305,7 +317,6 @@ var notCatalog = map[string][]string{
 	"it simulates or bakes":                                               {"boids", "ocean", "smokesim"},
 	"it makes 2D or UI art or sound, which the catalog has no family for": {"cropset", "enginesound", "matchset", "mergeset", "music", "prompts", "uikit", "uiscreens"},
 	"it is a tool that also has presets":                                  {"emitter", "extrude", "lens", "matlib", "modular"},
-	"a kiln gen kind has its name, and the two are yet to be merged":      {"fence", "rock", "sign", "train", "tree", "turret"},
 }
 
 // TestGeneratorsAreInCatalog holds every command that writes an output, takes no argument and has no -in to notCatalog: any other makes an asset from its flags alone, so it belongs in the catalog.

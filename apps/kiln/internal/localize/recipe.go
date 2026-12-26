@@ -37,7 +37,7 @@ type Recipe struct {
 	Texture  *TextureRecipe `yaml:"texture"`
 }
 
-// SignRecipe bakes one kiln sign per locale, its text box filling the sign's text area.
+// SignRecipe bakes one kiln gen mesh sign per locale, its text box filling the sign's text area.
 type SignRecipe struct {
 	Type     string   `yaml:"type"`
 	Icon     string   `yaml:"icon"`
@@ -208,13 +208,13 @@ func Format() (*formspec.Format, error) {
 			"Recipe.fallback":          {Doc: "font files tried in order for runes the primary font lacks (CJK, Arabic, Hebrew, Thai...); -font-fallback adds more"},
 			"Recipe.locales":           {Doc: "default every locale of the tables; -locales replaces it"},
 			"Recipe.overflow":          {Default: OverflowFail, Enum: overflows, Doc: "what a box whose text does not fit at its minimum size does"},
-			"Recipe.sign":              {Doc: "bake a kiln sign per locale; give sign or texture"},
+			"Recipe.sign":              {Doc: "bake a kiln gen mesh sign per locale; give sign or texture"},
 			"Recipe.texture":           {Doc: "bake a texture per locale"},
-			"SignRecipe.type":          {Doc: "as kiln sign -type"},
-			"SignRecipe.icon":          {Doc: "as kiln sign -icon"},
+			"SignRecipe.type":          {Doc: "as kiln gen mesh sign -type"},
+			"SignRecipe.icon":          {Doc: "as kiln gen mesh sign -icon"},
 			"SignRecipe.bgColor":       {Doc: "'#rrggbb'; default per sign type"},
 			"SignRecipe.fgColor":       {Doc: "'#rrggbb'; default per sign type, and the text colour"},
-			"SignRecipe.emissive":      {Doc: "as kiln sign -emissive"},
+			"SignRecipe.emissive":      {Doc: "as kiln gen mesh sign -emissive"},
 			"SignRecipe.width":         {Unit: "m"},
 			"SignRecipe.height":        {Unit: "m"},
 			"SignRecipe.text":          {Required: true, Doc: "the text box; it has no rect and aligns center by default"},

@@ -39,9 +39,9 @@ func TestMaskColorsAreOptIn(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ args, flag string }{
-		{"rock -style boulder", "-moss-vcolor"},
-		{"tree -style pine", "-wind-colors"},
-		{"gen mesh tree", "-wind-colors"},
+		{"gen mesh rock -type boulder", "-moss-vcolor"},
+		{"gen mesh tree -style pine -build cards", "-wind-colors"},
+		{"gen mesh tree -style pine -build solid", "-wind-colors"},
 		{"gen mesh flag", "-wind-colors"},
 		{"gen mesh billboard", "-wind-colors"},
 	} {

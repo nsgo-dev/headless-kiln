@@ -152,11 +152,11 @@ func TestFoliageCLITextOutputAndTreeIntegration(t *testing.T) {
 	treePath := filepath.Join(dir, "oak.glb")
 	outPath := filepath.Join(dir, "oak-foliage.glb")
 
-	// Generate a procedural tree with `kiln tree`, then run `kiln foliage` on it in text mode.
+	// Generate a procedural tree with `kiln gen mesh tree`, then run `kiln foliage` on it in text mode.
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"tree", "-style", "bush", "-seed", "1", "-o", treePath}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"gen", "mesh", "tree", "-style", "bush", "-seed", "1", "-o", treePath}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
-		t.Fatalf("kiln tree exit=%d stderr=%s", code, stderr.String())
+		t.Fatalf("kiln gen mesh tree exit=%d stderr=%s", code, stderr.String())
 	}
 
 	stdout.Reset()

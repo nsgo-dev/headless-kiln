@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	// CoplanarRelTolerance is the distance, as a fraction of the drawn geometry's bounding-box diagonal, within which two triangles count as coplanar: 0.2 mm on a 2 m model, so the 2 mm or more kiln decal and kiln sign lift their overlays by stays clear of it.
+	// CoplanarRelTolerance is the distance, as a fraction of the drawn geometry's bounding-box diagonal, within which two triangles count as coplanar: 0.2 mm on a 2 m model, so the 2 mm or more kiln decal and kiln gen mesh sign lift their overlays by stays clear of it.
 	CoplanarRelTolerance = 1e-4
 	// CoplanarMinTolerance and CoplanarMaxTolerance clamp that distance; the maximum is the 8 mm NSGo Game's ResolveStaticCoplanarConflicts treats as coplanar by default (render3d.CoplanarResolveOptions.PlaneTolerance).
 	CoplanarMinTolerance = 1e-6
@@ -72,7 +72,7 @@ func CoplanarFindings(file string, sc *sceneclothedit1.Scene, loc SpatialLocator
 			Object:   pb.object,
 			Message: fmt.Sprintf("%q (material %q) and %q (material %q) overlap in one plane over %s around %s, so they z-fight",
 				pa.object, pa.material, pb.object, pb.material, cadcore.FormatArea(h.area, ""), cadcore.FormatPoint(h.at, "")),
-			Fix: fmt.Sprintf("lift %q (material %q) at least %s off the surface under it, or give its material a glTF extras.depthLayer above the other's (kiln decal or kiln sign -depth-layer 1) so NSGo Game draws it on top",
+			Fix: fmt.Sprintf("lift %q (material %q) at least %s off the surface under it, or give its material a glTF extras.depthLayer above the other's (kiln decal or kiln gen mesh sign -depth-layer 1) so NSGo Game draws it on top",
 				pb.object, pb.material, cadcore.FormatLength(2*tol, "")),
 		}
 		if loc != nil {
