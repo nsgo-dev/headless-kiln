@@ -13,7 +13,7 @@ import (
 var TexlutCommand = &clikit.Command{
 	Name:    "texlut",
 	Args:    "[input-image]",
-	Summary: "Generate or apply game-engine horizontal strip 3D color grading LUTs",
+	Summary: "Generate or apply 3D color grading LUTs, as game-engine horizontal strips or square Hald CLUTs",
 	Define:  tlutDefine,
 }
 
@@ -27,6 +27,7 @@ func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		modeStr       string
 		presetStr     string
 		size          int
+		layoutStr     string
 		lutPath       string
 		strength      float64
 		preserveAlpha bool
@@ -35,8 +36,9 @@ func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&modeStr, "mode", "apply", "operation `mode` (gen or apply)")
 	fs.StringVar(&presetStr, "preset", "", "LUT look `preset` (identity, teal-orange, noir-bw, vintage-warm, cyber-magenta, bleach-bypass, forest-emerald or horror-desat; defaults to identity in gen mode)")
-	fs.IntVar(&size, "size", 16, "LUT cube dimension `N` for -mode gen (8, 16 or 32; outputs N*N x N strip PNG)")
-	fs.StringVar(&lutPath, "lut", "", "horizontal strip 3D LUT PNG `file` for -mode apply")
+	fs.StringVar(&layoutStr, "layout", mediatexmagic.TexLUTLayoutStrip, "image `layout` of the LUT -mode gen writes: strip, the N*N x N row of slices game engines read, or hald, the square Hald CLUT photo tools read")
+	fs.IntVar(&size, "size", 0, "`N` colours along each axis of the cube -mode gen writes: 4..64 for a strip (default 16) or a square number from 4 to 256 for hald (default 64, a 512x512 image)")
+	fs.StringVar(&lutPath, "lut", "", "3D LUT image `file` for -mode apply, a strip or a Hald CLUT")
 	fs.Float64Var(&strength, "mix", 1.0, "LUT blend `strength` for -mode apply (0..1)")
 	fs.BoolVar(&preserveAlpha, "preserve-alpha", true, "keep the original alpha channel unmodified in -mode apply")
 	fs.StringVar(&out, "o", "", "output image `file` (required; .png for gen, .png/.jpg/.jpeg for apply)")
@@ -62,8 +64,20 @@ func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			if strings.TrimSpace(lutPath) != "" {
 				return clikit.Usagef("-lut is only valid with -mode apply")
 			}
-			if size != 8 && size != 16 && size != 32 {
-				return clikit.Usagef("-size must be 8, 16 or 32, got %d", size)
+			layout := strings.ToLower(strings.TrimSpace(layoutStr))
+			sizeSet := false
+			fs.Visit(func(f *flag.Flag) { sizeSet = sizeSet || f.Name == "size" })
+			switch layout {
+			case mediatexmagic.TexLUTLayoutStrip:
+				if sizeSet && (size < 4 || size > 64) {
+					return clikit.Usagef("-size must be 4..64 for a strip, got %d", size)
+				}
+			case mediatexmagic.TexLUTLayoutHald:
+				if r := int(math.Round(math.Sqrt(float64(max(size, 0))))); sizeSet && (size < 4 || size > 256 || r*r != size) {
+					return clikit.Usagef("-size must be a square number from 4 to 256 for -layout hald, such as 16, 25, 36 or 64, got %d", size)
+				}
+			default:
+				return clikit.Usagef("-layout must be strip or hald, got %q", layoutStr)
 			}
 			preset := mediatexmagic.TexLUTPresetIdentity
 			if strings.TrimSpace(presetStr) != "" {
@@ -72,8 +86,9 @@ func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 					return clikit.Usagef("-preset: %v", err)
 				}
 			}
-			report, err = mediatexmagic.GenerateStripLUTFile(out, mediatexmagic.TexLUTGenOptions{
+			report, err = mediatexmagic.GenerateLUTFile(out, mediatexmagic.TexLUTGenOptions{
 				Preset: preset,
+				Layout: layout,
 				Size:   size,
 			})
 			if err != nil {
@@ -93,7 +108,7 @@ func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				return clikit.Usagef("-lut and -preset are mutually exclusive")
 			}
 			if lutClean == "" && presetClean == "" {
-				return clikit.Usagef("texlut -mode apply needs -lut <strip.png> or -preset <name>")
+				return clikit.Usagef("texlut -mode apply needs -lut <lut.png> or -preset <name>")
 			}
 			var preset mediatexmagic.TexLUTPreset
 			if presetClean != "" {

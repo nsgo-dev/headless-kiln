@@ -19,6 +19,10 @@ const (
 	DilateModeMask  DilateMode = "mask"
 )
 
+func lumaRec709(r, g, b float64) float64 {
+	return 0.2126*r + 0.7152*g + 0.0722*b
+}
+
 // ParseDilateMode parses a dilation foreground-detection mode name.
 func ParseDilateMode(s string) (DilateMode, error) {
 	m := DilateMode(strings.ToLower(strings.TrimSpace(s)))

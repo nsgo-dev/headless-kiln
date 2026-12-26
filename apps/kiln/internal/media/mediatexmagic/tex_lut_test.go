@@ -104,7 +104,7 @@ func TestTexLUTGenerateSizesAndIdentityRoundTrip(t *testing.T) {
 	}
 
 	// Invalid sizes must fail.
-	for _, badSize := range []int{-1, 4, 12, 64} {
+	for _, badSize := range []int{-1, 3, 65} {
 		if _, _, err := GenerateStripLUT(TexLUTGenOptions{Size: badSize}); err == nil {
 			t.Fatalf("expected error for invalid size %d", badSize)
 		}
@@ -253,9 +253,9 @@ func TestTexLUTFileRoundTripAndDeterminism(t *testing.T) {
 		t.Fatalf("WritePNG input: %v", err)
 	}
 
-	genRep, err := GenerateStripLUTFile(lutPath, TexLUTGenOptions{Preset: TexLUTPresetTealOrange, Size: 16})
+	genRep, err := GenerateLUTFile(lutPath, TexLUTGenOptions{Preset: TexLUTPresetTealOrange, Size: 16})
 	if err != nil {
-		t.Fatalf("GenerateStripLUTFile: %v", err)
+		t.Fatalf("GenerateLUTFile: %v", err)
 	}
 	if genRep.Output != lutPath || genRep.Width != 256 || genRep.Height != 16 || genRep.LUTSize != 16 {
 		t.Fatalf("unexpected gen report: %+v", genRep)

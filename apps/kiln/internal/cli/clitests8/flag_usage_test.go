@@ -157,7 +157,7 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
 		}
 	}
-	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}, {"texblur", "-tile"}, {"texatlas", "-format", "phaser"}, {"texnormalblend", "-flip-out-y"}, {"texgamma", "-gamma", "2"}, {"gen", "kit", "observatory", "-style", "polar-research"}, {"gen", "kit", "sewer", "-style", "brick"}} {
+	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}, {"texblur", "-tile"}, {"texatlas", "-format", "phaser"}, {"texnormalblend", "-flip-out-y"}, {"texsrgb", "-gamma", "2"}, {"gen", "kit", "observatory", "-style", "polar-research"}, {"gen", "kit", "sewer", "-style", "brick"}} {
 		_, _, stderr := clitest1.RunCapture(t, args...)
 		flagAt := slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "-") })
 		old, cmd := args[flagAt][1:], strings.Join(args[:flagAt], " ")

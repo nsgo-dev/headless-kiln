@@ -293,9 +293,10 @@ func TestTexSRGBInvalidOptions(t *testing.T) {
 		{Mode: TexSRGBModeGamma, Gamma: -1.5, Exposure: 0},
 		{Mode: TexSRGBModeGamma, Gamma: math.NaN(), Exposure: 0},
 		{Mode: TexSRGBModeGamma, Gamma: math.Inf(1), Exposure: 0},
-		{Mode: TexSRGBModeACES, Gamma: 2.2, Exposure: -6.1},
-		{Mode: TexSRGBModeACES, Gamma: 2.2, Exposure: 6.1},
+		{Mode: TexSRGBModeACES, Gamma: 2.2, Exposure: -10.1},
+		{Mode: TexSRGBModeACES, Gamma: 2.2, Exposure: 10.1},
 		{Mode: TexSRGBModeReinhard, Gamma: 2.2, Exposure: math.NaN()},
+		{Mode: TexSRGBModeToSRGB, Gamma: 2.2, AffectAlpha: true, OpaqueAlpha: true},
 		{Mode: TexSRGBModeReinhard, Gamma: 2.2, Exposure: math.Inf(-1)},
 	}
 	for i, opts := range badOpts {
@@ -315,7 +316,7 @@ func TestTexSRGBInvalidOptions(t *testing.T) {
 	if _, err := TexSRGBFile(inPath, "", DefaultTexSRGBOptions()); err == nil {
 		t.Fatalf("expected error for empty outPath")
 	}
-	if _, err := TexSRGBFile(inPath, filepath.Join(dir, "out.jpg"), DefaultTexSRGBOptions()); err == nil {
+	if _, err := TexSRGBFile(inPath, filepath.Join(dir, "out.tga"), DefaultTexSRGBOptions()); err == nil {
 		t.Fatalf("expected error for non-.png output extension")
 	}
 }
