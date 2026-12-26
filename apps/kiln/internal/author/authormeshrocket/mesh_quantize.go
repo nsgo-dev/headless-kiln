@@ -25,6 +25,9 @@ const (
 	mqntMaxBits        = 16
 	mqntEps            = 1e-12
 	mqntAreaEps        = 1e-12
+	// mqntSnapEps is how far below a grid step, relative to the steps from zero, a floor or ceil still counts as on it, so that a coordinate already on the grid stays there.
+	mqntSnapEps   = 1e-6
+	mqntWeldScale = 1e5
 )
 
 // MeshQuantizeOptions configures QuantizeMeshBuilt and QuantizeMeshGLB.
@@ -37,13 +40,23 @@ type MeshQuantizeOptions struct {
 	// round(v / GridStep) * GridStep when > 0 (overrides PosBits): the positions the
 	// node's transform gives them, except those of a skinned mesh, which ignores it.
 	GridStep float64
+	// Axes selects the world axes GridStep snaps: any of x, y and z (empty for all three).
+	Axes string
+	// Mode rounds to the GridStep and UVGrid step "nearest", "floor" or "ceil" (empty for "nearest").
+	Mode string
 	// UVBits quantizes UV coordinates to 2^UVBits - 1 steps across [0, 1] when > 0
 	// (default 0, range [0, 16]).
 	UVBits int
+	// UVGrid snaps UV coordinates to multiples of this step when > 0, such as 1/256 for the texels of a 256 px texture; it excludes UVBits.
+	UVGrid float64
+	// Ground moves the quantized model up or down until its lowest vertex is at y = 0.
+	Ground bool
 	// DropDegenerate removes triangles collapsed to zero area after quantization (default true).
 	DropDegenerate bool
 	// RecomputeNormals recomputes area-and-angle-weighted vertex normals after quantization (default false).
 	RecomputeNormals bool
+	// SmoothSeams makes RecomputeNormals average across the vertices that share a position, so UV seams and hard edges shade smooth.
+	SmoothSeams bool
 }
 
 // DefaultMeshQuantizeOptions returns the default mesh quantization options.
@@ -74,6 +87,54 @@ type MeshQuantizeReport struct {
 	PosBits               int     `json:"posBits"`
 	GridStep              float64 `json:"gridStep"`
 	UVBits                int     `json:"uvBits"`
+	// Axes and Mode are the options a grid or UV grid snapped with.
+	Axes   string  `json:"axes,omitempty"`
+	Mode   string  `json:"mode,omitempty"`
+	UVGrid float64 `json:"uvGrid,omitempty"`
+	Ground bool    `json:"ground,omitempty"`
+	// BoundsMin and BoundsMax are the model's world-space bounds afterwards.
+	BoundsMin [3]float64 `json:"boundsMin"`
+	BoundsMax [3]float64 `json:"boundsMax"`
+}
+
+// ParseMeshQuantizeMode returns the rounding mode s names.
+func ParseMeshQuantizeMode(s string) (string, error) {
+	switch mode := strings.ToLower(strings.TrimSpace(s)); mode {
+	case "nearest", "floor", "ceil":
+		return mode, nil
+	}
+	return "", fmt.Errorf("%q must be nearest, floor or ceil", s)
+}
+
+// ParseMeshQuantizeAxes returns the axes s names in xyz order, each once.
+func ParseMeshQuantizeAxes(s string) (string, error) {
+	t := strings.ToLower(strings.TrimSpace(s))
+	if t == "" || strings.Trim(t, "xyz") != "" {
+		return "", fmt.Errorf("%q must be one or more of x, y and z", s)
+	}
+	var out strings.Builder
+	for _, axis := range "xyz" {
+		if strings.ContainsRune(t, axis) {
+			out.WriteRune(axis)
+		}
+	}
+	return out.String(), nil
+}
+
+// mqntNormalizeOptions fills in the axes and mode opts leaves empty and validates the rest.
+func mqntNormalizeOptions(opts *MeshQuantizeOptions) error {
+	var err error
+	if opts.Axes == "" {
+		opts.Axes = "xyz"
+	} else if opts.Axes, err = ParseMeshQuantizeAxes(opts.Axes); err != nil {
+		return fmt.Errorf("meshquantize: axes: %w", err)
+	}
+	if opts.Mode == "" {
+		opts.Mode = "nearest"
+	} else if opts.Mode, err = ParseMeshQuantizeMode(opts.Mode); err != nil {
+		return fmt.Errorf("meshquantize: mode: %w", err)
+	}
+	return mqntValidateOptions(*opts)
 }
 
 func mqntValidateOptions(opts MeshQuantizeOptions) error {
@@ -85,6 +146,12 @@ func mqntValidateOptions(opts MeshQuantizeOptions) error {
 	}
 	if opts.UVBits < 0 || opts.UVBits > mqntMaxBits {
 		return fmt.Errorf("meshquantize: uv-bits must be in [0, %d], got %d", mqntMaxBits, opts.UVBits)
+	}
+	if !mqntIsFiniteFloat(opts.UVGrid) || opts.UVGrid < 0 {
+		return fmt.Errorf("meshquantize: uv-grid must be finite and >= 0, got %v", opts.UVGrid)
+	}
+	if opts.UVBits > 0 && opts.UVGrid > 0 {
+		return errors.New("meshquantize: uv-bits and uv-grid each quantize the UVs; give one")
 	}
 	return nil
 }
@@ -108,14 +175,21 @@ type mqntStats struct {
 	maxUVErr     float64
 }
 
+// mqntPlaced is one mesh of a part with the transform that places its vertices in the scene and the one that takes them back.
+type mqntPlaced struct {
+	mesh             *render3d.Mesh
+	toWorld, toLocal math3d.Mat4
+	lod              bool
+}
+
 // QuantizeMeshBuilt quantizes vertex positions and optional UVs across all drawables
-// in b in place, optionally dropping collapsed degenerate triangles and recomputing
-// vertex normals.
+// in b in place, optionally moving the model onto the ground, dropping collapsed
+// degenerate triangles and recomputing vertex normals.
 func QuantizeMeshBuilt(b *scenemodel.Built, opts MeshQuantizeOptions) (MeshQuantizeReport, error) {
 	if b == nil {
 		return MeshQuantizeReport{}, errors.New("meshquantize: nil built scene")
 	}
-	if err := mqntValidateOptions(opts); err != nil {
+	if err := mqntNormalizeOptions(&opts); err != nil {
 		return MeshQuantizeReport{}, err
 	}
 
@@ -129,19 +203,28 @@ func QuantizeMeshBuilt(b *scenemodel.Built, opts MeshQuantizeOptions) (MeshQuant
 		uniqueAfter:  make(map[mqntPosKey]struct{}),
 	}
 
+	if opts.GridStep > 0 {
+		rep.Axes = opts.Axes
+	}
+	if opts.GridStep > 0 || opts.UVGrid > 0 {
+		rep.Mode = opts.Mode
+	}
+	rep.UVGrid, rep.Ground = mqntCleanZero64(opts.UVGrid), opts.Ground
+
+	// Moving vertices in the scene needs each placement of a shared mesh to have vertices of its own.
+	placed := opts.GridStep > 0 || opts.Ground
 	own := newMqntInstances(b)
+	var meshes []mqntPlaced
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
-		var bounds math3d.AABB
-		hasBounds := false
 		world, local := math3d.Mat4Identity(), math3d.Mat4Identity()
-		if d.Node != nil && opts.GridStep > 0 {
+		if d.Node != nil {
 			if m := d.Node.WorldMatrix(); m != world {
 				inv, ok := m.Inverse()
-				if !ok {
-					return MeshQuantizeReport{}, fmt.Errorf("meshquantize: node %q has a zero scale, so its vertices cannot be snapped to a world-space grid", d.Node.Name)
+				if !ok && placed {
+					return MeshQuantizeReport{}, fmt.Errorf("meshquantize: node %q has a zero scale, so its vertices cannot be snapped to a world-space grid or moved to the ground", d.Node.Name)
 				}
 				world, local = m, inv
 			}
@@ -156,29 +239,65 @@ func QuantizeMeshBuilt(b *scenemodel.Built, opts MeshQuantizeOptions) (MeshQuant
 			if scenecore2.PartSkinned(d, p) {
 				toWorld, toLocal = math3d.Mat4Identity(), math3d.Mat4Identity()
 			}
-			if opts.GridStep > 0 {
+			if placed {
 				p.MeshID = own.mesh(&p.Mesh, p.MeshID, toWorld)
 			}
-			mqntQuantizeMesh(&p.Mesh, toWorld, toLocal, opts, &rep, &st)
+			meshes = append(meshes, mqntPlaced{mesh: &p.Mesh, toWorld: toWorld, toLocal: toLocal})
 			for li := range p.LODs {
 				lm := &p.LODs[li].Mesh
 				if len(lm.Positions) == 0 {
 					continue
 				}
-				if opts.GridStep > 0 {
+				if placed {
 					p.LODs[li].MeshID = own.mesh(lm, p.LODs[li].MeshID, toWorld)
 				}
-				mqntQuantizeMesh(lm, toWorld, toLocal, opts, nil, nil)
-			}
-			pb := p.Mesh.Bounds()
-			if !hasBounds {
-				bounds = pb
-				hasBounds = true
-			} else {
-				bounds = mqntUnionAABB(bounds, pb)
+				meshes = append(meshes, mqntPlaced{mesh: lm, toWorld: toWorld, toLocal: toLocal, lod: true})
 			}
 		}
-		if d.Node != nil && hasBounds {
+	}
+
+	for _, pm := range meshes {
+		if pm.lod {
+			mqntQuantizeMesh(pm, opts, nil, nil)
+		} else {
+			mqntQuantizeMesh(pm, opts, &rep, &st)
+		}
+	}
+	bMin, bMax, hasBounds := mqntWorldBounds(meshes)
+	if opts.Ground && hasBounds && bMin[1] != 0 {
+		for _, pm := range meshes {
+			mqntShiftY(pm, -bMin[1])
+		}
+		bMin, bMax, _ = mqntWorldBounds(meshes)
+	}
+	for axis := range 3 {
+		rep.BoundsMin[axis], rep.BoundsMax[axis] = mqntCleanZero64(bMin[axis]), mqntCleanZero64(bMax[axis])
+	}
+	for _, pm := range meshes {
+		if pm.lod {
+			mqntFinishMesh(pm.mesh, opts, nil)
+		} else {
+			mqntFinishMesh(pm.mesh, opts, &rep)
+		}
+	}
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil {
+			continue
+		}
+		var bounds math3d.AABB
+		hasBounds := false
+		for pi := range d.Parts {
+			m := &d.Parts[pi].Mesh
+			if len(m.Positions) == 0 {
+				continue
+			}
+			if !hasBounds {
+				bounds, hasBounds = m.Bounds(), true
+			} else {
+				bounds = mqntUnionAABB(bounds, m.Bounds())
+			}
+		}
+		if hasBounds {
 			d.Node.LocalBounds = bounds
 		}
 	}
@@ -193,7 +312,7 @@ func QuantizeMeshBuilt(b *scenemodel.Built, opts MeshQuantizeOptions) (MeshQuant
 	return rep, nil
 }
 
-// mqntInstances gives each placement of a mesh several nodes draw a mesh of its own, since a world-space grid moves the vertices of each by different amounts. Placements of one transform still share.
+// mqntInstances gives each placement of a mesh several nodes draw a mesh of its own, since a world-space grid or the ground moves the vertices of each by different amounts. Placements of one transform still share.
 type mqntInstances struct {
 	ids  map[mqntPlacement]uint32
 	used map[uint32]bool
@@ -247,7 +366,7 @@ func QuantizeMeshGLB(inPath, outPath string, opts MeshQuantizeOptions) (MeshQuan
 	if strings.TrimSpace(outPath) == "" {
 		return MeshQuantizeReport{}, errors.New("meshquantize: output path is required")
 	}
-	if err := mqntValidateOptions(opts); err != nil {
+	if err := mqntNormalizeOptions(&opts); err != nil {
 		return MeshQuantizeReport{}, err
 	}
 
@@ -299,12 +418,71 @@ func QuantizeMeshGLB(inPath, outPath string, opts MeshQuantizeOptions) (MeshQuan
 	return rep, nil
 }
 
-// mqntQuantizeMesh quantizes m, whose vertices toWorld places in the scene and toLocal takes back.
-func mqntQuantizeMesh(m *render3d.Mesh, toWorld, toLocal math3d.Mat4, opts MeshQuantizeOptions, rep *MeshQuantizeReport, st *mqntStats) {
-	n := len(m.Positions)
-	if n == 0 {
-		return
+// mqntWorldBounds returns the world-space bounds of the meshes, counting a part's detail levels as the part itself.
+func mqntWorldBounds(meshes []mqntPlaced) (bMin, bMax [3]float64, has bool) {
+	for _, pm := range meshes {
+		if pm.lod {
+			continue
+		}
+		world := pm.mesh.Positions
+		if pm.toWorld != math3d.Mat4Identity() {
+			world = make([]math3d.Vec3, len(pm.mesh.Positions))
+			for i, p := range pm.mesh.Positions {
+				world[i] = pm.toWorld.TransformPoint(p)
+			}
+		}
+		lo, hi, ok := mqntPositionBounds(world)
+		if !ok {
+			continue
+		}
+		if !has {
+			bMin, bMax, has = lo, hi, true
+			continue
+		}
+		for axis := range 3 {
+			bMin[axis], bMax[axis] = min(bMin[axis], lo[axis]), max(bMax[axis], hi[axis])
+		}
 	}
+	return bMin, bMax, has
+}
+
+// mqntShiftY moves pm's vertices dy up in the scene.
+func mqntShiftY(pm mqntPlaced, dy float64) {
+	moved := pm.toWorld != math3d.Mat4Identity()
+	for i, p := range pm.mesh.Positions {
+		if moved {
+			p = pm.toWorld.TransformPoint(p)
+		}
+		if !mqntIsFiniteFloat(float64(p.X)) || !mqntIsFiniteFloat(float64(p.Y)) || !mqntIsFiniteFloat(float64(p.Z)) {
+			continue
+		}
+		p.Y = mqntCleanZero32(float32(float64(p.Y) + dy))
+		if moved {
+			p = pm.toLocal.TransformPoint(p)
+		}
+		pm.mesh.Positions[i] = p
+	}
+}
+
+// mqntSnap rounds v to a multiple of step.
+func mqntSnap(v, step float64, mode string) float64 {
+	q := v / step
+	tol := mqntSnapEps * max(1, math.Abs(q))
+	switch mode {
+	case "floor":
+		q = math.Floor(q + tol)
+	case "ceil":
+		q = math.Ceil(q - tol)
+	default:
+		q = math.Round(q)
+	}
+	return q * step
+}
+
+// mqntQuantizeMesh quantizes the positions and UVs of pm.
+func mqntQuantizeMesh(pm mqntPlaced, opts MeshQuantizeOptions, rep *MeshQuantizeReport, st *mqntStats) {
+	m := pm.mesh
+	n := len(m.Positions)
 
 	if rep != nil {
 		rep.Vertices += n
@@ -318,19 +496,26 @@ func mqntQuantizeMesh(m *render3d.Mesh, toWorld, toLocal math3d.Mat4, opts MeshQ
 
 	// Quantize positions.
 	if opts.GridStep > 0 {
-		invGrid := 1.0 / opts.GridStep
-		moved := toWorld != math3d.Mat4Identity()
+		snapX, snapY, snapZ := strings.Contains(opts.Axes, "x"), strings.Contains(opts.Axes, "y"), strings.Contains(opts.Axes, "z")
+		moved := pm.toWorld != math3d.Mat4Identity()
 		for i, old := range m.Positions {
 			if moved {
-				old = toWorld.TransformPoint(old)
+				old = pm.toWorld.TransformPoint(old)
 			}
 			ox, oy, oz := float64(old.X), float64(old.Y), float64(old.Z)
 			if !mqntIsFiniteFloat(ox) || !mqntIsFiniteFloat(oy) || !mqntIsFiniteFloat(oz) {
 				continue
 			}
-			qx := math.Round(ox*invGrid) * opts.GridStep
-			qy := math.Round(oy*invGrid) * opts.GridStep
-			qz := math.Round(oz*invGrid) * opts.GridStep
+			qx, qy, qz := ox, oy, oz
+			if snapX {
+				qx = mqntSnap(ox, opts.GridStep, opts.Mode)
+			}
+			if snapY {
+				qy = mqntSnap(oy, opts.GridStep, opts.Mode)
+			}
+			if snapZ {
+				qz = mqntSnap(oz, opts.GridStep, opts.Mode)
+			}
 			np := math3d.Vec3{
 				X: mqntCleanZero32(float32(qx)),
 				Y: mqntCleanZero32(float32(qy)),
@@ -338,7 +523,7 @@ func mqntQuantizeMesh(m *render3d.Mesh, toWorld, toLocal math3d.Mat4, opts MeshQ
 			}
 			m.Positions[i] = np
 			if moved {
-				m.Positions[i] = toLocal.TransformPoint(np)
+				m.Positions[i] = pm.toLocal.TransformPoint(np)
 			}
 			if st != nil {
 				mqntAccumPosError(st, old, np)
@@ -385,9 +570,19 @@ func mqntQuantizeMesh(m *render3d.Mesh, toWorld, toLocal math3d.Mat4, opts MeshQ
 	// Quantize UVs when requested.
 	if opts.UVBits > 0 {
 		uvLevels := float64((int(1) << opts.UVBits) - 1)
-		mqntQuantizeUVSlice(m.UVs, uvLevels, st)
-		mqntQuantizeUVSlice(m.UV2s, uvLevels, st)
+		snap := func(v float64) float64 { return math.Round(v*uvLevels) / uvLevels }
+		mqntQuantizeUVSlice(m.UVs, snap, st)
+		mqntQuantizeUVSlice(m.UV2s, snap, st)
+	} else if opts.UVGrid > 0 {
+		snap := func(v float64) float64 { return mqntSnap(v, opts.UVGrid, opts.Mode) }
+		mqntQuantizeUVSlice(m.UVs, snap, st)
+		mqntQuantizeUVSlice(m.UV2s, snap, st)
 	}
+}
+
+// mqntFinishMesh drops the triangles quantizing m collapsed and recomputes its normals, as opts asks.
+func mqntFinishMesh(m *render3d.Mesh, opts MeshQuantizeOptions, rep *MeshQuantizeReport) {
+	n := len(m.Positions)
 
 	// Drop degenerate triangles collapsed by quantization.
 	triBefore := mqntTriCount(m)
@@ -434,7 +629,11 @@ func mqntQuantizeMesh(m *render3d.Mesh, toWorld, toLocal math3d.Mat4, opts MeshQ
 
 	// Optionally recompute normals from quantized positions.
 	if opts.RecomputeNormals && triAfter > 0 {
-		mqntRecalcSmoothNormals(m)
+		if opts.SmoothSeams {
+			mqntRecalcSeamNormals(m)
+		} else {
+			mqntRecalcSmoothNormals(m)
+		}
 		if len(m.Tangents) == n && len(m.UVs) == n {
 			_ = authorcore.GenerateGLTFAwareTangents(m)
 		}
@@ -499,14 +698,13 @@ func mqntAccumPosError(st *mqntStats, oldPos, newPos math3d.Vec3) {
 	}
 }
 
-func mqntQuantizeUVSlice(uvs []math3d.Vec2, levels float64, st *mqntStats) {
+func mqntQuantizeUVSlice(uvs []math3d.Vec2, snap func(float64) float64, st *mqntStats) {
 	for i, old := range uvs {
 		ou, ov := float64(old.X), float64(old.Y)
 		if !mqntIsFiniteFloat(ou) || !mqntIsFiniteFloat(ov) {
 			continue
 		}
-		qu := math.Round(ou*levels) / levels
-		qv := math.Round(ov*levels) / levels
+		qu, qv := snap(ou), snap(ov)
 		nuv := math3d.Vec2{
 			X: mqntCleanZero32(float32(qu)),
 			Y: mqntCleanZero32(float32(qv)),
@@ -572,6 +770,65 @@ func mqntRecalcSmoothNormals(m *render3d.Mesh) {
 		} else {
 			m.Normals[i] = math3d.Vec3{X: 0, Y: 1, Z: 0}
 		}
+	}
+}
+
+// mqntRecalcSeamNormals gives every vertex of m at one position the same area-and-angle-weighted normal.
+func mqntRecalcSeamNormals(m *render3d.Mesh) {
+	type weldKey [3]int64
+	n := len(m.Positions)
+	groups := make(map[weldKey]int, n)
+	group := make([]int, n)
+	for i, p := range m.Positions {
+		key := weldKey{
+			int64(math.Round(float64(p.X) * mqntWeldScale)),
+			int64(math.Round(float64(p.Y) * mqntWeldScale)),
+			int64(math.Round(float64(p.Z) * mqntWeldScale)),
+		}
+		g, ok := groups[key]
+		if !ok {
+			g = len(groups)
+			groups[key] = g
+		}
+		group[i] = g
+	}
+
+	acc := make([][3]float64, len(groups))
+	// first is the normal of a group's first face, for the groups whose faces cancel out.
+	first := make([][3]float64, len(groups))
+	seen := make([]bool, len(groups))
+	for t := range mqntTriCount(m) {
+		i0, i1, i2 := mqntTriIndices(m, t)
+		if int(i0) >= n || int(i1) >= n || int(i2) >= n {
+			continue
+		}
+		p := [3][3]float64{mqntVec3To64(m.Positions[i0]), mqntVec3To64(m.Positions[i1]), mqntVec3To64(m.Positions[i2])}
+		fn, area := mqntTriNormalArea(p[0], p[1], p[2])
+		if area <= 0 {
+			continue
+		}
+		for c, vi := range [3]uint32{i0, i1, i2} {
+			g, w := group[vi], area*mqntCornerAngle(p[c], p[(c+1)%3], p[(c+2)%3])
+			for axis := range 3 {
+				acc[g][axis] += fn[axis] * w
+			}
+			if !seen[g] {
+				first[g], seen[g] = fn, true
+			}
+		}
+	}
+
+	m.Normals = make([]math3d.Vec3, n)
+	for i, g := range group {
+		u, ok := mqntNormalize3(acc[g])
+		switch {
+		case ok:
+		case seen[g]:
+			u = first[g]
+		default:
+			u = [3]float64{0, 1, 0}
+		}
+		m.Normals[i] = math3d.Vec3{X: mqntCleanZero32(float32(u[0])), Y: mqntCleanZero32(float32(u[1])), Z: mqntCleanZero32(float32(u[2]))}
 	}
 }
 

@@ -21,7 +21,7 @@ import (
 var TexelCommand = &cliassemble2.Command{
 	Name:    "texel",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Audit, equalize, or scale UV island texel density (px/m) to a target resolution",
+	Summary: "Audit, equalize, or scale UV island texel density (px/m) to a target resolution, each island on its own where kiln uvfix -texel-density scales the whole layout by one factor",
 	Define:  defineTexel,
 }
 

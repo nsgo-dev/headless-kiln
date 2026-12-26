@@ -1,7 +1,7 @@
 ### Changed
 
 - `gen mesh -o` exits 2 for a file format the kind does not write, instead of writing GLB bytes under another extension (#3431 by @houko)
-- `meshinst`, `meshquantize`, `meshstrip` and `meshboundsfix` exit 2 for an `-o` that is not a `.glb`, the only format that holds what they make (#3431 by @houko)
+- `meshinst`, `meshstrip` and `meshboundsfix` exit 2 for an `-o` that is not a `.glb`, the only format that holds what they make (#3431 by @houko)
 
 ### Fixed
 

@@ -81,7 +81,7 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&axisStr, "axis-convert", "none", "coordinate-system or cardinal-turn `preset` applied before -rotate-y, as kiln meshtransform takes: "+authorcore.AxisConvertNames()+"; z-up-to-y-up turns raw Z-up Blender or CAD coordinates (x, y, z) to glTF Y-up (x, z, -y)")
 	fs.StringVar(&offsetStr, "offset", "", "explicit translation `x,y,z` applied after -origin")
 	fs.StringVar(&cursorStr, "cursor", "", "world-space point `x,y,z` moved to (0, 0, 0) when -origin cursor is set")
-	fs.Float64Var(&snapGrid, "snap-grid", 0, "quantize vertex coordinates to the nearest multiple of `step` (metres, > 0) and recompute normals")
+	fs.Float64Var(&snapGrid, "snap-grid", 0, "quantize vertex coordinates to the nearest multiple of `step` (metres, > 0) and recompute normals; kiln meshquantize -grid also picks the axes and rounding, sets texel steps and keeps rigs")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-pivot.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -124,7 +124,7 @@ func TestUVFixCLI(t *testing.T) {
 		args []string
 	}{
 		{"missing -o", []string{"uvfix", inPath}},
-		{"bad ext", []string{"uvfix", inPath, "-o", filepath.Join(dir, "out.obj")}},
+		{"bad ext", []string{"uvfix", inPath, "-o", filepath.Join(dir, "out.png")}},
 		{"no input", []string{"uvfix", "-o", outFlip}},
 		{"bad channel", []string{"uvfix", inPath, "-channel", "2", "-o", outFlip}},
 		{"bad scale", []string{"uvfix", inPath, "-scale", "0", "-o", outFlip}},

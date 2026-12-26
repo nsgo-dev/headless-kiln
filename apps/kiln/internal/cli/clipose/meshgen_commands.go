@@ -2,7 +2,6 @@ package clipose
 
 import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/a/meshal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/d/meshde"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/d/meshdi"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/d/meshdo"
@@ -22,12 +21,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshsu"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshta"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshtr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/u/meshu"
 )
 
 // The mesh tools of the internal/meshgen packages, as commands of kiln's table; the packages' generators are in the gen catalog (internal/cli/cligen).
 var (
-	MeshalignCommand     = cliassemble2.FromKit(meshal.MeshalignCommand)
 	MeshdecimateCommand  = cliassemble2.FromKit(meshde.MeshdecimateCommand)
 	MeshdirtskirtCommand = cliassemble2.FromKit(meshdi.MeshdirtskirtCommand)
 	MeshdoubleCommand    = cliassemble2.FromKit(meshdo.MeshdoubleCommand)
@@ -50,5 +47,4 @@ var (
 	MeshsubmeshCommand   = cliassemble2.FromKit(meshsu.MeshsubmeshCommand)
 	MeshtangentCommand   = cliassemble2.FromKit(meshta.MeshtangentCommand)
 	MeshtransformCommand = cliassemble2.FromKit(meshtr.MeshtransformCommand)
-	MeshuvtileCommand    = cliassemble2.FromKit(meshu.MeshuvtileCommand)
 )

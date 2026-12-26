@@ -44,7 +44,7 @@ var helpGroupPlaces = map[string][]string{
 	"review":    {"preview", "showcase"},
 	"reference": {"score"},
 	"mesh":      {"chip", "edgemark", "extrude", "fur", "lowpoly", "maskextract", "parts", "skinmesh", "transfer"},
-	"uv":        {"meshuvcheck", "meshuvtile", "triplanar"},
+	"uv":        {"meshuvcheck", "triplanar"},
 	"material":  {"decalstamp", "glbtex", "lens", "masksplit", "tintmask"},
 	"bake":      {"animimpostor", "dirtyvc"},
 	"rig":       {"clothmask", "meshskinfix", "morph", "vehiclerig", "vweight"},
