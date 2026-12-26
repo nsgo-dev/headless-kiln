@@ -16,14 +16,16 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 )
 
 var MatswapCommand = &cliassemble2.Command{
 	Name:    "matswap",
-	Args:    "<input.glb>",
-	Summary: "Inspect, override or reskin PBR material slots in a GLB with presets, physically calibrated library materials or direct parameter flags",
+	Args:    "<model" + clicore.ModelArgExts + ">",
+	Summary: "List a model's PBR material slots, or change them with presets, calibrated library materials, parameters and textures",
 	Define:  defineMatSwap,
 }
 
@@ -34,6 +36,19 @@ type MatswapResult struct {
 	File      string `json:"file,omitempty"`
 	Bytes     int    `json:"bytes,omitempty"`
 	authorbuild.MatSwapReport
+	// Audit is what -list measures of how the model draws its slots.
+	Audit *MatswapAudit `json:"audit,omitempty"`
+}
+
+// MatswapAudit counts how a model draws its material slots.
+type MatswapAudit struct {
+	ActiveCount    int `json:"activeCount"`
+	UnusedCount    int `json:"unusedCount"`
+	DuplicateCount int `json:"duplicateCount"`
+	DrawCalls      int `json:"drawCalls"`
+	Triangles      int `json:"triangles"`
+	// Warnings name unused slots, duplicate materials and rigid parts that could be joined, each with the command that fixes it.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // matswapOverrides are the flags that set one material override, for the base materials or for one -variant.
@@ -55,10 +70,13 @@ type matswapOverrides struct {
 	stripTextures    bool
 	rename           string
 	alphaCutoff      float64
+	baseColorTex     string
+	normalTex        string
+	ormTex           string
 }
 
 // matswapOverrideFlags names the flags matswapOverrides defines; -slot is left out because it selects rather than overrides.
-var matswapOverrideFlags = []string{"preset", "library", "roughness-delta", "emissive-scale", "color", "tint", "alpha", "metallic", "roughness", "emissive", "emissive-strength", "alpha-mode", "alpha-cutoff", "double-sided", "strip-textures", "rename"}
+var matswapOverrideFlags = []string{"preset", "library", "roughness-delta", "emissive-scale", "color", "tint", "alpha", "metallic", "roughness", "emissive", "emissive-strength", "alpha-mode", "alpha-cutoff", "double-sided", "strip-textures", "rename", "basecolor-tex", "normal-tex", "orm-tex"}
 
 // define registers m's flags on fs; with args set, each records itself there as it is parsed.
 func (m *matswapOverrides) Define(fs *flag.FlagSet, args *[]matswapArg) {
@@ -87,6 +105,9 @@ func (m *matswapOverrides) Define(fs *flag.FlagSet, args *[]matswapArg) {
 	str(&m.doubleSidedStr, "double-sided", "", "double-sided shading `flag`: true or false")
 	fs.Var(&recordedBool{p: &m.stripTextures, name: "strip-textures", args: args}, "strip-textures", "remove baseColorTexture from targeted slots so color overrides show cleanly")
 	str(&m.rename, "rename", "", "new `name` for the targeted slots, or for the material -create adds")
+	str(&m.baseColorTex, "basecolor-tex", "", "PNG or JPEG base color texture `file` to embed, which the base color multiplies, so set -color '#ffffff' to show it as it is")
+	str(&m.normalTex, "normal-tex", "", "PNG or JPEG tangent-space normal map `file` to embed, green up")
+	str(&m.ormTex, "orm-tex", "", "PNG or JPEG texture `file` to embed with occlusion in red, roughness in green and metallic in blue, which -roughness and -metallic multiply, so set both to 1 to use it as it is")
 }
 
 // options validates m, whose flags named in set were given, into material swap options.
@@ -142,6 +163,17 @@ func (m *matswapOverrides) Options(set map[string]bool) (authorbuild.MatSwapOpti
 		return authorbuild.MatSwapOptions{}, clicore.Usagef("-alpha-cutoff must be in [0, 1], got %v", m.alphaCutoff)
 	}
 
+	var maps [3]*authorbuild.MatSwapTexture
+	for i, f := range []struct{ name, path string }{{"basecolor-tex", m.baseColorTex}, {"normal-tex", m.normalTex}, {"orm-tex", m.ormTex}} {
+		if !set[f.name] {
+			continue
+		}
+		var err error
+		if maps[i], err = authorbuild.LoadMatSwapTexture(f.path); err != nil {
+			return authorbuild.MatSwapOptions{}, fmt.Errorf("-%s: %w", f.name, err)
+		}
+	}
+
 	return authorbuild.MatSwapOptions{
 		Slot:                m.slot,
 		Preset:              parsedPreset,
@@ -164,6 +196,9 @@ func (m *matswapOverrides) Options(set map[string]bool) (authorbuild.MatSwapOpti
 		Rename:              m.rename,
 		AlphaCutoff:         m.alphaCutoff,
 		HasAlphaCutoff:      set["alpha-cutoff"],
+		BaseColorTex:        maps[0],
+		NormalTex:           maps[1],
+		ORMTex:              maps[2],
 	}, nil
 }
 
@@ -340,16 +375,16 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	)
 	variants := variantFlag{args: &order}
 
-	fs.BoolVar(&list, "list", false, "list every material slot's PBR parameters and exit (no -o required)")
+	fs.BoolVar(&list, "list", false, "list every material slot's PBR parameters, textures, parts and triangles, the draw calls, and warnings about unused and duplicate slots, and exit (no -o required)")
 	m.Define(fs, &order)
-	fs.BoolVar(&create, "create", false, "when the GLB has no materials, add one named by -rename (default material) and assign it to every primitive before the overrides apply")
+	fs.BoolVar(&create, "create", false, "when the model has no materials, add one named by -rename (default material) and assign it to every primitive before the overrides apply")
 	fs.Var(&variants, "variant", "add a KHR_materials_variants `name` to the one output GLB, repeatable: the -slot and override flags after it, up to the next -variant, make its materials from copies of the slots they pick, and the flags before the first -variant change the base materials")
 	fs.StringVar(&out, "o", "", "output GLB `file` (required unless -list is set)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("matswap takes one input GLB file, got %d arguments", len(args))
+			return clicore.Usagef("matswap takes one model file, got %d arguments", len(args))
 		}
 		inPath := args[0]
 
@@ -362,7 +397,12 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 					return clicore.Usagef("-%s is not used with -list", name)
 				}
 			}
-			inBytes, err := os.ReadFile(inPath)
+			src, done, err := a.KitIO().ModelGLB("matswap", inPath)
+			if err != nil {
+				return err
+			}
+			defer done()
+			inBytes, err := os.ReadFile(src)
 			if err != nil {
 				return fmt.Errorf("read %s: %w", inPath, err)
 			}
@@ -370,6 +410,7 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if err != nil {
 				return err
 			}
+			audit := matswapAudit(src, rep.Slots)
 			doc := MatswapResult{
 				JSONResult: clicore.JSONResult{
 					Version:     clicore.JsonVersion,
@@ -379,9 +420,10 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				Operation:     "list",
 				Input:         inPath,
 				MatSwapReport: rep,
+				Audit:         &audit,
 			}
 			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
-				printMatSwapList(w, rep)
+				printMatSwapList(w, rep, audit)
 			})
 		}
 
@@ -427,7 +469,7 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return err
 			}
 			if !opts.HasAnyOverride() {
-				return clicore.Usagef("matswap requires -preset, -library or at least one PBR override flag (-color, -tint, -alpha, -metallic, -roughness, -emissive, -emissive-strength, -alpha-mode, -alpha-cutoff, -double-sided, -strip-textures, -rename)")
+				return clicore.Usagef("matswap requires -preset, -library or at least one PBR override flag (-color, -tint, -alpha, -metallic, -roughness, -emissive, -emissive-strength, -alpha-mode, -alpha-cutoff, -double-sided, -strip-textures, -rename, -basecolor-tex, -normal-tex, -orm-tex)")
 			}
 			swap = func(in []byte) ([]byte, authorbuild.MatSwapReport, error) {
 				out, rep, err := authorbuild.SwapGLBMaterials(in, opts)
@@ -439,7 +481,12 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 		}
 
-		inBytes, err := os.ReadFile(inPath)
+		src, done, err := a.KitIO().ModelGLB("matswap", inPath)
+		if err != nil {
+			return err
+		}
+		defer done()
+		inBytes, err := os.ReadFile(src)
 		if err != nil {
 			return fmt.Errorf("read %s: %w", inPath, err)
 		}
@@ -539,19 +586,67 @@ func matswapVariantGroups(order []matswapArg) (*authorbuild.MatSwapOptions, []au
 	return base, vars, nil
 }
 
-func printMatSwapList(w io.Writer, rep authorbuild.MatSwapReport) {
+// matswapAudit measures how the .glb at path draws the material slots of its report, filling in each slot's parts and triangles. A model that does not load has only a warning saying so, as its slots are listed from the file alone.
+func matswapAudit(path string, slots []authorbuild.MatSwapSlotReport) MatswapAudit {
+	sc, ds, err := climesh.LoadMeshInput(path)
+	if err == nil && (diag.HasErrors(ds) || sc == nil || sc.Built == nil) {
+		err = errors.New("kiln check says why")
+		for _, d := range ds {
+			if d.Severity == diag.Error {
+				err = errors.New(d.Message)
+				break
+			}
+		}
+	}
+	if err != nil {
+		return MatswapAudit{Warnings: []string{fmt.Sprintf("the model does not load, so its draw calls are not counted: %v", err)}}
+	}
+	rep := scenelod.ListMaterials(sc.Built)
+	for _, s := range rep.Slots {
+		if s.GLTFIndex < 0 || s.GLTFIndex >= len(slots) {
+			continue
+		}
+		slot := &slots[s.GLTFIndex]
+		slot.Parts += s.Parts
+		slot.Triangles += s.Triangles
+		slot.Unused = s.Unused
+	}
+	return MatswapAudit{
+		ActiveCount:    rep.ActiveCount,
+		UnusedCount:    rep.UnusedCount,
+		DuplicateCount: rep.DuplicateCount,
+		DrawCalls:      rep.DrawCalls,
+		Triangles:      rep.Triangles,
+		Warnings:       rep.Warnings,
+	}
+}
+
+func printMatSwapList(w io.Writer, rep authorbuild.MatSwapReport, audit MatswapAudit) {
 	if len(rep.Slots) == 0 {
 		fmt.Fprintln(w, "no materials")
 		return
 	}
 	tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
-	fmt.Fprintln(tw, "INDEX\tNAME\tBASE COLOR\tALPHA\tMETALLIC\tROUGHNESS\tEMISSIVE\tALPHA MODE\tDOUBLE SIDED")
+	fmt.Fprintln(tw, "INDEX\tNAME\tBASE COLOR\tALPHA\tMETALLIC\tROUGHNESS\tEMISSIVE\tALPHA MODE\tDOUBLE SIDED\tTEXTURES\tPARTS\tTRIANGLES")
 	for _, s := range rep.Slots {
 		b := s.Before
-		fmt.Fprintf(tw, "%d\t%s\t%s\t%.2f\t%.2f\t%.2f\t%s\t%s\t%t\n",
-			s.Index, s.Name, b.BaseColorHex, b.Alpha, b.Metallic, b.Roughness, b.EmissiveHex, b.AlphaMode, b.DoubleSided)
+		textures := "-"
+		if len(b.Textures) > 0 {
+			textures = strings.Join(b.Textures, ",")
+		}
+		emissive := b.EmissiveHex
+		if b.EmissiveStrength > 1 {
+			emissive += "*" + strconv.FormatFloat(b.EmissiveStrength, 'g', 3, 64)
+		}
+		fmt.Fprintf(tw, "%d\t%s\t%s\t%.2f\t%.2f\t%.2f\t%s\t%s\t%t\t%s\t%d\t%d\n",
+			s.Index, s.Name, b.BaseColorHex, b.Alpha, b.Metallic, b.Roughness, emissive, b.AlphaMode, b.DoubleSided, textures, s.Parts, s.Triangles)
 	}
 	_ = tw.Flush()
+	fmt.Fprintf(w, "materials: %d (%d active, %d unused, %d duplicate), draw calls: %d, triangles: %d\n",
+		rep.MaterialsTotal, audit.ActiveCount, audit.UnusedCount, audit.DuplicateCount, audit.DrawCalls, audit.Triangles)
+	for _, m := range audit.Warnings {
+		fmt.Fprintf(w, "warning: %s\n", m)
+	}
 }
 
 func printMatSwapSummary(w io.Writer, out string, size int, rep authorbuild.MatSwapReport) {

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"math"
+	"reflect"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -178,7 +179,7 @@ func TestMatSwapSlotSelectionAndIsolation(t *testing.T) {
 		t.Errorf("iron metallic = %v, want 0.9", rep.Slots[1].After.Metallic)
 	}
 	// Verify wood before == after.
-	if rep.Slots[0].Before != *rep.Slots[0].After {
+	if !reflect.DeepEqual(rep.Slots[0].Before, *rep.Slots[0].After) {
 		t.Errorf("wood changed: before=%+v after=%+v", rep.Slots[0].Before, *rep.Slots[0].After)
 	}
 

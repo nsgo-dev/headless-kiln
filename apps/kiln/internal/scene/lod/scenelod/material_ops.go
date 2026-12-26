@@ -33,7 +33,9 @@ const DefaultMaterialMergeTolerance = 0.01
 
 // MaterialSlotInfo describes one material slot found in a scene or GLB model.
 type MaterialSlotInfo struct {
-	Index             int      `json:"index"`
+	Index int `json:"index"`
+	// GLTFIndex is the slot's index in the materials of the glTF file it comes from, or -1.
+	GLTFIndex         int      `json:"-"`
 	MaterialID        uint32   `json:"materialId,omitempty"`
 	Name              string   `json:"name"`
 	BaseColor         string   `json:"baseColor"`
@@ -479,9 +481,12 @@ func ListMaterials(b *scenemodel.Built) MaterialListReport {
 		return rep
 	}
 	partNames, usedGLTF := ResolveGLTFMaterials(b)
+	gltfIndex := map[*scenemodel.Part]int{}
+	WalkGLTFPartMaterials(b, func(string) {}, func(_ string, p *scenemodel.Part, mi int, _ *gltf.Material) { gltfIndex[p] = mi })
 
 	type activeSlot struct {
 		id             uint32
+		gltf           int
 		name           string
 		mat            scenemodel.Material
 		tris           int
@@ -512,8 +517,12 @@ func ListMaterials(b *scenemodel.Built) MaterialListReport {
 				}
 				slot = &activeSlot{
 					id:   p.MaterialID,
+					gltf: -1,
 					name: name,
 					mat:  p.Material,
+				}
+				if mi, ok := gltfIndex[p]; ok {
+					slot.gltf = mi
 				}
 				byID[p.MaterialID] = slot
 				active = append(active, slot)
@@ -530,6 +539,7 @@ func ListMaterials(b *scenemodel.Built) MaterialListReport {
 		emHex, emInt := formatLinearEmissive(s.mat.Emissive)
 		info := MaterialSlotInfo{
 			Index:             len(rep.Slots),
+			GLTFIndex:         s.gltf,
 			MaterialID:        s.id,
 			Name:              s.name,
 			BaseColor:         formatLinearRGBAHex(s.mat.BaseColor),
@@ -562,6 +572,15 @@ func ListMaterials(b *scenemodel.Built) MaterialListReport {
 			continue
 		}
 		used := usedGLTF[mk]
+		// A material only a KHR_materials_variants variant draws is not unused.
+		variant := map[int]bool{}
+		for _, mesh := range m.Doc.Meshes {
+			for _, prim := range mesh.Primitives {
+				for _, mi := range prim.VariantMappings {
+					variant[mi] = true
+				}
+			}
+		}
 		for mi, gm := range m.Doc.Materials {
 			if used[mi] {
 				continue
@@ -582,6 +601,7 @@ func ListMaterials(b *scenemodel.Built) MaterialListReport {
 			emHex, emInt := formatLinearEmissive(emVec)
 			info := MaterialSlotInfo{
 				Index:             len(rep.Slots),
+				GLTFIndex:         mi,
 				Name:              name,
 				BaseColor:         formatLinearRGBAHex(gm.BaseColorFactor),
 				Roughness:         gm.RoughnessFactor,
@@ -591,12 +611,15 @@ func ListMaterials(b *scenemodel.Built) MaterialListReport {
 				AlphaMode:         gltfAlphaModeString(gm.AlphaMode),
 				DoubleSided:       gm.DoubleSided,
 				Textures:          gltfMaterialTextureSlots(gm),
-				Unused:            true,
+				Unused:            !variant[mi],
 			}
 			if gm.AlphaMode == gltf.AlphaMask {
 				info.AlphaCutoff = gm.AlphaCutoff
 			}
 			rep.Slots = append(rep.Slots, info)
+			if !info.Unused {
+				continue
+			}
 			rep.UnusedCount++
 			rep.Warnings = append(rep.Warnings, fmt.Sprintf("unused material slot %q (index %d): referenced by 0 parts", name, info.Index))
 		}

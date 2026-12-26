@@ -394,6 +394,12 @@ func ParseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 			return positional, nil
 		}
 		positional = append(positional, rest[0])
+		if len(positional) == 1 {
+			// Before the flags after it, which went with the operation, fail as unknown.
+			if err := removedOperation(fs, rest[0]); err != nil {
+				return nil, err
+			}
+		}
 		args = rest[1:]
 	}
 }
@@ -722,6 +728,34 @@ const (
 	jointsPrefixNote    = "it takes comma-separated case-insensitive globs, so write Spine* to match names starting with Spine"
 	frameNote           = "-frame now counts from 1, as on render, so the old -frame N is -frame N+1"
 )
+
+// RemovedOperation is what took over an operation a command lost.
+type RemovedOperation struct {
+	// Into is the command to run instead.
+	Into string
+	// How says how to get what the operation did from Into: a clause that follows "kiln <command> <operation> was merged into kiln <Into>: ".
+	How string
+}
+
+// RemovedOperations maps a command to the operations, its first argument, that were merged into another command. The command answers one of them, whatever flags follow it, with what to run instead.
+var RemovedOperations = map[string]map[string]RemovedOperation{
+	"matops": {
+		"list": {"matswap", "run kiln matswap <model> -list, which adds each slot's triangles, parts and textures, the draw calls and the warnings under audit in the -json report"},
+		"edit": {"matswap", "run kiln matswap <model> -o <out.glb>, which requires -o; -match is -slot, which ignores case and takes a name, a glob or an index, -alpha is -alpha-mode, as matswap's -alpha is the opacity, -emissive-intensity is -emissive-strength, which multiplies the emissive colour, where the old flag without -emissive made its brightest channel that value, and lights a slot without an emissive colour only with -emissive, and -color, -roughness, -metallic, -emissive, -double-sided, -rename, -basecolor-tex, -normal-tex and -orm-tex keep their names"},
+	},
+}
+
+// removedOperation returns the usage error for op, the first argument of fs's command, when RemovedOperations has it, after writing it to fs's output as the flag package does its own errors.
+func removedOperation(fs *flag.FlagSet, op string) error {
+	cmd := strings.TrimPrefix(fs.Name(), "kiln ")
+	r, ok := RemovedOperations[cmd][strings.ToLower(op)]
+	if !ok {
+		return nil
+	}
+	err := Usagef("kiln %s %s was merged into kiln %s: %s", cmd, strings.ToLower(op), r.Into, r.How)
+	fmt.Fprintln(fs.Output(), err)
+	return err
+}
 
 // RemovedFlags says, keyed "<command> -<old name>", why a command dropped a flag that no other took over, in a clause that follows "-<old name> was removed: ".
 var RemovedFlags = map[string]string{
