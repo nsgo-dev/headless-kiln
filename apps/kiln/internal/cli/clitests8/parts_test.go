@@ -3,7 +3,6 @@ package clitests8
 import (
 	"bytes"
 	"encoding/json"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -121,50 +120,6 @@ func TestPartsListCLI(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "Loose_Props") || !strings.Contains(stdout.String(), "islands: 4") {
 		t.Errorf("unexpected human list output:\n%s", stdout.String())
-	}
-}
-
-func TestPartsSplitCLI(t *testing.T) {
-	dir := t.TempDir()
-	glb := writePartsFixtureGLB(t, dir, "hero.glb")
-
-	// Split by island with bottom pivot
-	outDir := filepath.Join(dir, "islands")
-	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"parts", "split", glb, "-by", "island", "-out-dir", outDir, "-center-pivot", "bottom", "-json"}, strings.NewReader(""), &stdout, &stderr)
-	if code != clicore.ExitOK {
-		t.Fatalf("split island exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
-	}
-	var doc cliuv.PartsSplitResult
-	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
-		t.Fatalf("unmarshal split json: %v\n%s", err, stdout.String())
-	}
-	if !doc.OK || doc.PieceCount != 4 || doc.By != "island" || doc.CenterPivot != "bottom" {
-		t.Fatalf("unexpected split result: %+v", doc)
-	}
-	for _, p := range doc.Pieces {
-		if _, err := os.Stat(p.File); err != nil {
-			t.Errorf("missing split file %s: %v", p.File, err)
-		}
-		if p.Bounds == nil || math.Abs(p.Bounds.Min[1]) > 1e-4 {
-			t.Errorf("piece %s expected bottom-centered Min.Y=0, got %+v", p.Name, p.Bounds)
-		}
-	}
-
-	// Split by material
-	matDir := filepath.Join(dir, "by_mat")
-	stdout.Reset()
-	stderr.Reset()
-	code = cliassetgraph.Run([]string{"parts", "split", glb, "-by", "material", "-out-dir", matDir, "-json"}, strings.NewReader(""), &stdout, &stderr)
-	if code != clicore.ExitOK {
-		t.Fatalf("split material exit %d: %s", code, stderr.String())
-	}
-	var matDoc cliuv.PartsSplitResult
-	if err := json.Unmarshal(stdout.Bytes(), &matDoc); err != nil {
-		t.Fatalf("unmarshal mat split json: %v", err)
-	}
-	if !matDoc.OK || matDoc.PieceCount != 2 {
-		t.Fatalf("unexpected material split result: %+v", matDoc)
 	}
 }
 

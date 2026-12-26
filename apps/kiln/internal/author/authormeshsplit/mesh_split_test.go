@@ -158,13 +158,13 @@ func TestMeshSplitLooseHardEdgedCubes(t *testing.T) {
 	loaded := msplitTestRoundTripBuilt(t, b)
 
 	outDir := filepath.Join(t.TempDir(), "out")
-	rep, err := SplitBuiltMeshToDir(loaded, outDir, MeshSplitOptions{
+	rep, err := SplitBuiltMeshFiles(loaded, outDir, "", MeshSplitOptions{
 		Mode:   MeshSplitLoose,
 		Prefix: "cubes",
 		Input:  "cubes.glb",
 	})
 	if err != nil {
-		t.Fatalf("SplitBuiltMeshToDir: %v", err)
+		t.Fatalf("SplitBuiltMeshFiles: %v", err)
 	}
 	if rep.PartsCount != 3 {
 		t.Fatalf("PartsCount = %d, want 3 (hard-edged cubes must not split into faces)", rep.PartsCount)
@@ -233,7 +233,7 @@ func TestMeshSplitRecenterAndOriginalOffset(t *testing.T) {
 
 	parts, rep, err := SplitBuiltMesh(b, MeshSplitOptions{
 		Mode:     MeshSplitLoose,
-		Recenter: true,
+		Recenter: MeshSplitRecenterBottom,
 		Prefix:   "kit",
 	})
 	if err != nil {
@@ -278,13 +278,13 @@ func TestMeshSplitByMaterial(t *testing.T) {
 	loaded := msplitTestRoundTripBuilt(t, b)
 
 	outDir := filepath.Join(t.TempDir(), "by-mat")
-	rep, err := SplitBuiltMeshToDir(loaded, outDir, MeshSplitOptions{
+	rep, err := SplitBuiltMeshFiles(loaded, outDir, "", MeshSplitOptions{
 		Mode:   MeshSplitMaterial,
 		Prefix: "wall",
 		Input:  "wall.glb",
 	})
 	if err != nil {
-		t.Fatalf("SplitBuiltMeshToDir(material): %v", err)
+		t.Fatalf("SplitBuiltMeshFiles(material): %v", err)
 	}
 	if rep.PartsCount != 2 {
 		t.Fatalf("PartsCount = %d, want 2", rep.PartsCount)
@@ -369,13 +369,13 @@ func TestMeshSplitDeterminism(t *testing.T) {
 
 	dir1 := filepath.Join(t.TempDir(), "run1")
 	dir2 := filepath.Join(t.TempDir(), "run2")
-	opts := MeshSplitOptions{Mode: MeshSplitLoose, Recenter: true, Prefix: "det", Input: "det.glb"}
+	opts := MeshSplitOptions{Mode: MeshSplitLoose, Recenter: MeshSplitRecenterBottom, Prefix: "det", Input: "det.glb"}
 
-	rep1, err := SplitBuiltMeshToDir(b, dir1, opts)
+	rep1, err := SplitBuiltMeshFiles(b, dir1, "", opts)
 	if err != nil {
 		t.Fatalf("run 1: %v", err)
 	}
-	rep2, err := SplitBuiltMeshToDir(b, dir2, opts)
+	rep2, err := SplitBuiltMeshFiles(b, dir2, "", opts)
 	if err != nil {
 		t.Fatalf("run 2: %v", err)
 	}
@@ -407,5 +407,64 @@ func TestMeshSplitDeterminism(t *testing.T) {
 		if !bytes.Equal(g1, g2) {
 			t.Fatalf("%s GLB bytes differ between deterministic runs", p.File)
 		}
+	}
+}
+
+// TestMeshSplitFiltersSkinnedMorphedModel leaves a stray triangle out of a skinned, morphed mesh whose bone stands a metre up: the rest keeps its skin, weights and morph target, and is measured and recentred where the bone puts it.
+func TestMeshSplitFiltersSkinnedMorphedModel(t *testing.T) {
+	mesh := msplitTestHardCube(math3d.Vec3{X: 3, Y: 1}, 0.5)
+	msplitTestAppendMesh(&mesh, render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 5}, {X: 5.1}, {X: 5, Y: 0.1}},
+		Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}},
+		UVs:       []math3d.Vec2{{}, {X: 1}, {Y: 1}},
+		Indices:   []uint32{0, 1, 2},
+	})
+	n := len(mesh.Positions)
+	weights, deltas := make([]math3d.Vec4, n), make([]math3d.Vec3, n)
+	for i := range n {
+		weights[i], deltas[i] = math3d.Vec4{X: 1}, math3d.Vec3{Z: float32(i)}
+	}
+	b := msplitTestBuilt(scenemodel.Part{
+		MeshID: 1, MaterialID: 1, Material: scenemodel.Material{Name: "skin", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}, Mesh: mesh,
+		Skin: &scenemodel.PartSkin{Joints: make([][4]uint16, n), Weights: weights},
+	})
+	bone := scene3d.NewNode("bone")
+	bone.SetPosition(math3d.Vec3{Y: 1})
+	bone.SetParent(b.Layers["main"], false)
+	skin := &scenemodel.Skin{Name: "rig", Joints: []*scene3d.Node{bone}, InverseBind: []math3d.Mat4{math3d.Mat4Identity()}}
+	b.Skins, b.Drawables[0].Skin = []*scenemodel.Skin{skin}, skin
+	if err := b.Drawables[0].SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "bulge", Positions: deltas}}); err != nil {
+		t.Fatal(err)
+	}
+
+	dir := t.TempDir()
+	one := filepath.Join(dir, "one.glb")
+	rep, err := SplitBuiltMeshFiles(b, dir, one, MeshSplitOptions{Mode: MeshSplitLoose, MinTris: 4, Recenter: MeshSplitRecenterBottom, Prefix: "p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.PartsCount != 1 || rep.SkippedParts != 1 || rep.Skipped[0].Triangles != 1 || rep.TrianglesBefore != 13 || rep.TrianglesAfter != 12 {
+		t.Fatalf("unexpected report %+v", rep)
+	}
+	p := rep.Parts[0]
+	if p.Skins != 1 || p.OriginalOffset != [3]float64{3, 1.5, 0} || p.Bounds.Min != [3]float64{-0.5, 0, -0.5} {
+		t.Errorf("part %+v, want one skin, moved from 3,1.5,0", p)
+	}
+	for _, f := range []string{one, filepath.Join(dir, p.File)} {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := gltf.Load(raw, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prim := doc.Meshes[0].Primitives[0]
+		if len(doc.Skins) != 1 || len(prim.Positions) != 24 || len(prim.Indices) != 36 || len(prim.Targets) != 1 {
+			t.Errorf("%s: %d skins, %d vertices, %d indices and %d targets, want 1, 24, 36 and 1", filepath.Base(f), len(doc.Skins), len(prim.Positions), len(prim.Indices), len(prim.Targets))
+		}
+	}
+	if len(b.Drawables[0].Parts[0].Mesh.Positions) != n {
+		t.Error("splitting changed the input")
 	}
 }

@@ -140,7 +140,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `decal` | `meshdecal` |
 | `scatter` | `meshscatter` |
 | `merge` | `meshmerge` |
-| `split` | `meshsplit` |
+| `split` | `meshsplit` and `islands` |
 | `meshexplode` | `explode` |
 | `meshoutline` | `outline3d` |
 | `cage` | `meshcage` |
