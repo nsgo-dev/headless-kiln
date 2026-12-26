@@ -1,4 +1,4 @@
-# Builds testdata/nodereads/readrest_b52.blend, meshes the armature Rig deforms whose other modifiers read objects it deforms too, over the scene's frames 1 to 6: Rig moves and its bone Bone moves and turns. What they read are the tetrahedra Worn, which Rig deforms, and Loose, the same without a parent; Foreign, which the armature Other deforms with a bone of its own; Kid, a child of the object Rig; and the readers "Chain", a triangle whose Object Info joins Worn to it, and "Chain After", whose Armature modifier comes before that. "After <kind> <object>" has the Armature modifier before the one that reads the object, "Before <kind> <object>" after it and "Plain <kind> <object>" has none, the kind being Boolean, a cube cut by the object, Cap, an array without an offset it ends, Join, a triangle its Object Info's geometry is joined to, or a triangle that a Shrinkwrap puts on the object's nearest vertices (Nearest), a Surface Deform binds to its surface (Surface) or a Mesh Deform to it as a cage (Cage), each bound at frame 2; "Baked Join Loose" has a Displace between the two, which kiln deforms the posed mesh with. All of them but the last and Plain are children of Rig. The file is saved at frame 4. readrest_b52.json records each reader's vertices, in the world, as Blender evaluates them at every frame of the range, leaving out those a Boolean makes at its cut, which have no weights for a skin to move them by.
+# Builds testdata/nodereads/readrest_b52.blend, meshes the armature Rig deforms whose other modifiers read objects it deforms too, over the scene's frames 1 to 6: Rig moves and its bone Bone moves and turns. What they read are the tetrahedra Worn, which Rig deforms, and Loose, the same without a parent; Foreign, which the armature Other deforms with a bone of its own; Kid, a child of the object Rig; Carried, a child of Rig's bone, and Grandkid, a child of an empty that is one; Hung, a child of Rig's bone Hook, which does not deform, with a vertex group named Bone; Near, another beside the bone; Tagged, which has that group too and nothing that moves it; Followed, which a Child Of constraint has follow the bone, and Both, which is its child and deformed by Rig as well, whose readers are not recorded, nor is the cube that Hung cuts, which another bone than Hook moves; and the readers "Chain", a triangle whose Object Info joins Worn to it, and "Chain After", whose Armature modifier comes before that. "After <kind> <object>" has the Armature modifier before the one that reads the object, "Before <kind> <object>" after it, "Enveloped <kind> <object>" is as the first with the bones' envelopes in place of the vertex groups, and "Plain <kind> <object>" has none, the kind being Boolean, a cube cut by the object, Cap, an array without an offset it ends, Join, a triangle its Object Info's geometry is joined to, or a triangle that a Shrinkwrap puts on the object's nearest vertices (Nearest), a Surface Deform binds to its surface (Surface) or a Mesh Deform to it as a cage (Cage), each bound at frame 2; "Baked Join Loose" has a Displace between the two, which kiln deforms the posed mesh with. All of them but the last and Plain are children of Rig. The file is saved at frame 4. readrest_b52.json records each reader's vertices, in the world, as Blender evaluates them at every frame of the range, leaving out those a Boolean makes at its cut, which are neither the mesh's nor the object's.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_readrest_fixtures.py -- <testdata dir>/nodereads
 import bpy
@@ -45,13 +45,14 @@ def linear(owner):
                         kp.interpolation = "LINEAR"
 
 
-def armature(name, bone, loc, rot):
-    """An armature of one bone, which moves by loc and turns by rot from its pose at frame 1, half as far, to frame 6."""
-    o = add(name, bpy.data.armatures.new(name))
+def armature(name, bone, loc, rot, o=None):
+    """An armature, o or a new one, with a bone that moves by loc and turns by rot from its pose at frame 1, half as far, to frame 6."""
+    o = o or add(name, bpy.data.armatures.new(name))
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.mode_set(mode="EDIT")
     b = o.data.edit_bones.new(bone)
     b.head, b.tail = (0.1, 0, -0.5), (0.1, 0.2, 0.7)
+    b.use_deform = bone != "Hook"
     bpy.ops.object.mode_set(mode="OBJECT")
     p = o.pose.bones[bone]
     p.rotation_mode = "XYZ"
@@ -125,6 +126,7 @@ CUBE_FACES = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 
 KINDS = {"Boolean": boolean, "Cap": cap, "Join": join, "Nearest": nearest, "Surface": surface, "Cage": cage}
 
 rig = armature("Rig", "Bone", (0.3, 0.4, -0.2), (0.4, 0.3, -0.2))
+armature("Rig", "Hook", (-0.3, 0.2, 0.4), (0.3, -0.2, 0.5), rig)
 rig.location = (0.2, 0.1, 0)
 rig.keyframe_insert("location", frame=1)
 rig.location = (0.6, 0.1, 0.3)
@@ -142,8 +144,10 @@ def reader(order, kind, source):
         o = mesh(name, INSIDE if kind == "Cage" else [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
     if order not in ("Plain", "Baked"):
         o.parent = rig
-    if order in ("After", "Baked"):
+    if order in ("After", "Baked", "Enveloped"):
         deform(o, rig)
+    if order == "Enveloped":
+        o.modifiers[-1].use_vertex_groups, o.modifiers[-1].use_bone_envelopes = False, True
     if order == "Baked":
         md = o.modifiers.new("Displace", "DISPLACE")
         md.direction, md.strength, md.mid_level = "X", 0.1, 0
@@ -162,6 +166,23 @@ foreign = tetrahedron("Foreign", "Foreign Bone")
 deform(foreign, other)
 kid = tetrahedron("Kid", None)
 kid.parent = rig
+carried = tetrahedron("Carried", None)
+carried.parent, carried.parent_type, carried.parent_bone = rig, "BONE", "Bone"
+holder = add("Holder")
+holder.parent, holder.parent_type, holder.parent_bone, holder.location = rig, "BONE", "Bone", (0.1, -0.2, 0)
+grandkid = tetrahedron("Grandkid", None)
+grandkid.parent = holder
+hung = tetrahedron("Hung")
+hung.parent, hung.parent_type, hung.parent_bone = rig, "BONE", "Hook"
+near = mesh("Near", [(0.1, 0, 0), (0.2, 0, 0), (0.1, 0.1, 0), (0.1, 0, 0.1)], [(0, 1, 2), (0, 3, 1), (1, 3, 2), (2, 3, 0)], None)
+near.parent, near.parent_type, near.parent_bone = rig, "BONE", "Hook"
+tagged = tetrahedron("Tagged")
+both = tetrahedron("Both")
+both.parent, both.parent_type, both.parent_bone = rig, "BONE", "Bone"
+deform(both, rig)
+followed = tetrahedron("Followed", None)
+c = followed.constraints.new("CHILD_OF")
+c.target, c.subtarget = rig, "Bone"
 chain = mesh("Chain", [(0, 0, 2), (1, 0, 2), (0, 1, 2)], [(0, 1, 2)], None)
 chain.parent = rig
 join(chain, worn)
@@ -174,6 +195,10 @@ scene.frame_set(2)
 readers = [chain, chained]
 readers += [reader("After", kind, worn) for kind in KINDS if kind != "Cage"] + [reader("Before", kind, worn) for kind in KINDS if kind != "Boolean"]
 readers += [reader("Plain", "Join", worn), reader("Baked", "Join", loose), reader("After", "Join", foreign), reader("After", "Join", kid), reader("After", "Join", chain), reader("After", "Join", chained)]
+readers += [reader("After", "Join", o) for o in (carried, grandkid)] + [reader("After", "Boolean", carried), reader("After", "Cap", carried), reader("Before", "Join", carried)]
+readers += [reader("After", kind, hung) for kind in ("Join", "Cap")] + [reader("After", "Join", tagged), reader("Enveloped", "Join", near)]
+for kind, o in (("Join", followed), ("Join", both), ("Boolean", hung)):
+    reader("After", kind, o)
 truth = {}
 for f in range(scene.frame_start, scene.frame_end + 1):
     scene.frame_set(f)
@@ -182,7 +207,13 @@ for f in range(scene.frame_start, scene.frame_end + 1):
     for o in readers:
         ev = o.evaluated_get(dg)
         m = ev.to_mesh()
-        frame[o.name] = [[round(c, 6) for c in ev.matrix_world @ v.co] for v in m.vertices if v.groups or "Boolean" not in o.name]
+        ps = [ev.matrix_world @ v.co for v in m.vertices]
+        if "Boolean" in o.name:
+            source = o.modifiers["Boolean"].object.evaluated_get(dg)
+            own = [source.matrix_world @ v.co for v in source.to_mesh().vertices]
+            source.to_mesh_clear()
+            ps = [p for p, v in zip(ps, m.vertices) if v.groups or any((p - q).length < 1e-5 for q in own)]
+        frame[o.name] = [[round(c, 6) for c in p] for p in ps]
         ev.to_mesh_clear()
     truth[str(f)] = frame
 for o in readers:
