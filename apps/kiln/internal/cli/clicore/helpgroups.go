@@ -29,7 +29,9 @@ var HelpGroups = []HelpGroup{
 	{ID: "bake", Title: "Bake", Core: []string{"bakemaps", "cage", "multires", "bake", "vcolor", "vat"}},
 	{ID: "rig", Title: "Rig and skin", Core: []string{"rig", "rigcheck", "retargetmap", "shape"}},
 	{ID: "animate", Title: "Animate", Core: []string{"clip", "retarget", "animtrim", "animspeed", "animsplit", "animgraph", "rootmotion", "lip", "spring", "pose"}},
-	{ID: "game", Title: "Export and ship to a game", Core: []string{"export", "glbopt", "lodpack", "collision", "hull", "vrm", "sprite", "icon"}},
+	{ID: "game", Title: "Export and ship to a game", Core: []string{"export", "glbopt", "budgetfit", "lodpack", "collision", "hull", "vrm"}},
+	{ID: "art2d", Title: "2D art and UI", Core: []string{"sprite", "icon", "uikit", "cursor", "spriteslice"}},
+	{ID: "audio", Title: "Sound and music", Core: []string{"sfx", "music", "enginesound", "audiopack"}},
 	{ID: "scene", Title: "Scenes and levels", Core: []string{"mood", "lighting", "camera", "sky", "terrain", "scatter", "navmesh", "probes"}},
 	{ID: "automate", Title: "Pipelines and agents", Core: []string{"pipeline", "batch", "plan", "mcp", "skill"}},
 	{ID: "generate", Title: "Generators", Core: []string{"gen", "character"},
@@ -47,9 +49,11 @@ var helpGroupPlaces = map[string][]string{
 	"uv":        {"meshuvcheck", "triplanar"},
 	"material":  {"decalstamp", "glbtex", "lens", "masksplit", "tintmask"},
 	"bake":      {"animimpostor", "dirtyvc"},
-	"rig":       {"clothmask", "meshskinfix", "morph", "vehiclerig", "vweight"},
+	"rig":       {"clothmask", "clothproxy", "meshskinfix", "morph", "vehiclerig", "vweight"},
 	"animate":   {"audiobake", "buildmod", "camtrack", "matanim", "meshcache", "morphanim", "softbody", "soundbake", "warpwin"},
-	"game":      {"bullets", "emitter", "enginenames", "fontatlas", "hidemask", "hitbox", "interact", "localize", "matchset", "physprop", "portrait", "rig2d", "socket", "spawnwaves", "storeart", "storeshots"},
+	"game":      {"bullets", "emitter", "enginenames", "hidemask", "hitbox", "interact", "localize", "physprop", "socket", "spawnwaves", "storeart", "storeshots"},
+	"art2d":     {"abilityicons", "aseprite", "cardface", "cardfit", "cardtable", "colorcycle", "cropset", "fontatlas", "matchset", "mergeset", "parallax", "portrait", "prompts", "rig2d", "rotsprite", "touchkit"},
+	"audio":     {"rumble"},
 	"scene":     {"crowd", "daylight", "footprint", "meshinst", "navlink", "occluder", "pathexport", "portal", "roadnet", "settle", "tilemap", "tilemap3d"},
 	"automate":  {"help"},
 	"generate":  {"tripo"},
@@ -82,7 +86,9 @@ var helpGroupRules = []helpGroupRule{
 	{group: "uv", prefixes: []string{"uv", "udim"}},
 	{group: "rig", prefixes: []string{"skin", "bone"}},
 	{group: "material", prefixes: []string{"tex", "mat"}},
-	{group: "game", prefixes: []string{"sprite", "tile", "ui", "audio", "sfx", "glb"}},
+	{group: "art2d", prefixes: []string{"sprite", "tile", "ui"}},
+	{group: "audio", prefixes: []string{"audio", "sfx"}},
+	{group: "game", prefixes: []string{"glb"}},
 	{group: "mesh", prefixes: []string{"mesh"}},
 	{group: "author", words: []string{"import", "scaffold", "kitbash", "authoring", "gaussian", "link"}},
 	{group: "check", words: []string{"audit", "validate", "lint", "check", "inspect", "measure", "budget", "dependency"}},
@@ -92,7 +98,9 @@ var helpGroupRules = []helpGroupRule{
 	{group: "bake", words: []string{"bake", "lightmap"}},
 	{group: "material", words: []string{"texture", "material", "pbr", "normal map"}},
 	{group: "scene", words: []string{"level", "terrain", "heightmap", "scene", "navigation", "world", "sky", "spawn", "track"}},
-	{group: "game", words: []string{"sprite", "2d", "icon", "sound", "audio", "voice", "card", "pixel", "aseprite", "playtest", "gamepad", "portrait", "game", "engine", "unity", "unreal", "godot"}},
+	{group: "audio", words: []string{"sound", "audio", "voice", "music"}},
+	{group: "art2d", words: []string{"sprite", "2d", "pixel", "card", "ui"}},
+	{group: "game", words: []string{"icon", "playtest", "gamepad", "game", "engine", "unity", "unreal", "godot"}},
 	{group: "review", words: []string{"render", "preview", "compare", "drawing"}},
 	{group: "automate", words: []string{"pipeline", "yaml queue", "agent", "schema"}},
 	{group: "mesh", words: []string{"mesh", "model", "deform", "vertices", "vertex", "edge", "boundary", "quad", "cut", "wrap", "snap", "shell", "reduce", "faces", "triangle", "geometry", "blender"}},
@@ -164,7 +172,7 @@ func helpStems(s string) string {
 	return strings.Join(words, " ")
 }
 
-// firstClause returns summary up to its first colon or semicolon without its parenthesised asides, the part that says what the command does before the details.
+// firstClause returns summary up to its first colon or semicolon without its parenthesised asides and the space before each, the part that says what the command does before the details.
 func firstClause(summary string) string {
 	var b strings.Builder
 	depth := 0
@@ -176,12 +184,17 @@ func firstClause(summary string) string {
 			depth--
 		case depth > 0:
 		case r == ':' || r == ';':
-			return strings.Join(strings.Fields(b.String()), " ")
+			return joinClause(b.String())
 		default:
 			b.WriteRune(r)
 		}
 	}
-	return strings.Join(strings.Fields(b.String()), " ")
+	return joinClause(b.String())
+}
+
+// joinClause returns s with one space between its words and none before a comma, where an aside was left out.
+func joinClause(s string) string {
+	return strings.ReplaceAll(strings.Join(strings.Fields(s), " "), " ,", ",")
 }
 
 // ShortSummary returns summary's first clause cut to at most width bytes, as the kiln help overview shows it.

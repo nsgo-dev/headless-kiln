@@ -9,7 +9,7 @@ import (
 
 // HelpTopic is one entry kiln help -search ranks: a command of the table, or an entry a catalog command adds, such as one kind of kiln gen.
 type HelpTopic struct {
-	// Name is what the agent runs after kiln, such as "lodgen".
+	// Name is what the agent runs after kiln, such as "lodgen" or "gen mesh barrel".
 	Name string
 	// Summary is the topic's line in kiln help.
 	Summary string
@@ -23,29 +23,36 @@ type HelpTopic struct {
 
 // HelpMatch is a topic kiln help -search found and how well it matches the query.
 type HelpMatch struct {
-	// Topic is the index of the topic in the slice SearchHelp was given.
+	// Topic is the index of the topic in the index's Topics.
 	Topic int
 	// Score is higher for a better match, rounded to three decimals.
 	Score float64
 }
 
-// Weights of SearchHelp's scoring, a BM25 ranking of the summaries with bonuses for the name.
+// Weights of HelpIndex.Search's scoring, a BM25 ranking of the summaries with bonuses for the name.
 const (
 	helpBM25K1        = 1.2
 	helpBM25B         = 0.75
 	helpSynonymWeight = 0.5  // a synonym of a query word counts half as much as the word
 	helpFlagWeight    = 0.3  // a flag named like a query word counts this share of the word's IDF
-	helpNameExact     = 8.0  // the name is the word
-	helpNameWord      = 4.0  // a word of the name is the word, such as carpet in gen tex carpet
-	helpNamePart      = 3.0  // a word of the name starts or ends with the word, such as decimate in meshdecimate
-	helpNameInner     = 0.5  // the word is only inside a word of the name, such as rug in corrugated, which is no whole word
+	helpNameExact     = 8.0  // the name, or the kind of a generator, is the word or two words of the query in a row, such as fishingboat for fishing boat
+	helpNamePart      = 3.0  // the name starts or ends with the word, such as decimate in meshdecimate
+	helpNameInner     = 0.5  // the word is only inside the name, such as rug in corrugated, which is no whole word
+	helpFamilyMatch   = 2.0  // a generator of the family a word of the query names, such as kit
+	helpAsideWeight   = 0.65 // a word after the first preposition, such as terrain in place trees on the terrain, says less about the task
 	helpCoreBoost     = 1.3  // the overview lists the topic
-	helpGeneratorCut  = 0.55 // a generator, when the query does not ask to generate
+	helpGeneratorCut  = 0.55 // a generator, when the query does not ask to generate or name just its kind
 	helpTaskBonus     = 12.0 // helpTasks names the topic for the query
 )
 
 // helpStopWords are query words too common to say what the task is.
 var helpStopWords = map[string]bool{}
+
+// helpPrepositions start the aside of a query, whose words count helpAsideWeight.
+var helpPrepositions = map[string]bool{}
+
+// helpFamilyWords are the words of a query that name a family of kiln gen.
+var helpFamilyWords = map[string]string{"mesh": "mesh", "prop": "mesh", "props": "mesh", "kit": "kit", "kits": "kit", "texture": "tex", "textures": "tex", "material": "tex"}
 
 // helpGenerateWords in a query ask for something to be generated, so generators keep their score.
 var helpGenerateWords = map[string]bool{}
@@ -56,6 +63,9 @@ var helpSynonyms = map[string][]string{}
 func init() {
 	for _, w := range strings.Fields("a an the my our your this that these those it its i me we us you for to of with without and or in on onto into from by be is are was as at so some any all each every can could should would will how do does doing get got use using want need needs please kiln file files new one make create") {
 		helpStopWords[w] = true
+	}
+	for _, w := range strings.Fields("of from for on in with without behind around inside onto after at") {
+		helpPrepositions[w] = true
 	}
 	for _, w := range strings.Fields("generate generator procedural synthesize synthesise") {
 		helpGenerateWords[helpStem(w)] = true
@@ -102,6 +112,14 @@ func init() {
 		{"size", "resize", "downscale", "memory", "vram"},
 		{"frame", "frames", "video", "mp4", "gif"},
 		{"navmesh", "pathfinding", "navigation"},
+		{"gamepad", "controller", "joystick"},
+		{"join", "stitch"},
+		{"place", "scatter", "distribute"},
+		{"rust", "rusty"},
+		{"weather", "rust", "grime", "wet"},
+		{"ambient", "ambience"},
+		{"fall", "drop"},
+		{"measure", "height", "dimension"},
 	} {
 		stems := make([]string, len(group))
 		for i, w := range group {
@@ -109,23 +127,69 @@ func init() {
 		}
 		for _, s := range stems {
 			for _, o := range stems {
-				if o != s && !slices.Contains(helpSynonyms[s], o) {
-					helpSynonyms[s] = append(helpSynonyms[s], o)
-				}
+				addSynonym(s, o)
 			}
+		}
+	}
+	// These words also find the others, but not the other way round: a search for icon does not want a renderer.
+	for word, others := range map[string]string{
+		"thumbnail": "icon render preview", "lower": "decimate reduce", "shrink": "compress reduce", "small": "compress reduce", "compress": "optimize shrink",
+		"cube": "box primitive", "primitive": "box cylinder", "cape": "cloth spring", "hair": "spring",
+	} {
+		for _, o := range strings.Fields(others) {
+			addSynonym(helpStem(word), helpStem(o))
 		}
 	}
 }
 
-// helpTasks name the command to run for a task whose words its summary lacks, or that other summaries hold more often: a query with every one of words, in any form helpStem gives the same stem, adds helpTaskBonus to the topic name.
+// addSynonym makes a query with the stem s find o too.
+func addSynonym(s, o string) {
+	if o != s && !slices.Contains(helpSynonyms[s], o) {
+		helpSynonyms[s] = append(helpSynonyms[s], o)
+	}
+}
+
+// helpTasks name the command to run for a task whose words its summary lacks, or that other summaries hold more often: a query with every one of words in this order, in any form helpStem gives the same stem and with any words between them, adds helpTaskBonus to the topic name. Words are as ReadSearchQuery gives them, so height map is heightmap.
 var helpTasks = []struct{ words, name string }{
 	{"recolor", "matswap"},
 	{"change color", "matswap"},
 	{"drop shadow", "texshadow"},
-	{"human body", "meshmannequin"},
-	{"human base", "meshmannequin"},
-	{"base mesh", "meshmannequin"},
+	{"human body", "gen mesh mannequin"},
+	{"human base", "gen mesh mannequin"},
+	{"base mesh", "gen mesh mannequin"},
 	{"unwrap", "uv"},
+	{"normal from heightmap", "texheight2normal"},
+	{"heightmap to normal", "texheight2normal"},
+	{"heightmap into normal", "texheight2normal"},
+	{"heightmap from normal", "texnormal2height"},
+	{"normal to heightmap", "texnormal2height"},
+	{"normal into heightmap", "texnormal2height"},
+	{"bake ao", "bakemaps"},
+	{"controller button", "prompts"},
+	{"gamepad button", "prompts"},
+	{"walk cycle", "clip"},
+	{"remove background", "texchroma"},
+	{"basic shapes", "cad"},
+	{"box", "cad"},
+	{"cube", "cad"},
+	{"cylinder", "cad"},
+	{"sphere", "cad"},
+}
+
+// HelpTaskNames returns the topics helpTasks names for the words of a query.
+func HelpTaskNames(words []string) []string {
+	var names []string
+	for _, t := range helpTasks {
+		rest := words
+		if !slices.ContainsFunc(helpWords(t.words), func(w string) bool {
+			i := slices.IndexFunc(rest, func(r string) bool { return helpStem(r) == helpStem(w) })
+			rest = rest[i+1:]
+			return i < 0
+		}) {
+			names = append(names, t.name)
+		}
+	}
+	return names
 }
 
 // helpWords splits s into lowercase words of letters and digits.
@@ -162,18 +226,61 @@ func helpStem(w string) string {
 	return w
 }
 
-// helpDoc is a topic as SearchHelp scores it.
+// helpDoc is a topic as Search scores it.
 type helpDoc struct {
-	name   string
-	stem   string   // the stem of the name
-	words  []string // the words of the name
+	name   string // the topic's name, or a generator's kind, such as barrel of gen mesh barrel
+	stem   string // the stem of the name
+	family string // the family of a generator, "" for a command
 	tf     map[string]int
 	flags  map[string]bool
 	length int
 }
 
-// SearchHelp ranks topics by how well they match query and returns at most limit of them, best first, ties in the order of topics; a topic that matches no word of the query is left out.
-func SearchHelp(topics []HelpTopic, query string, limit int) []HelpMatch {
+// HelpIndex holds topics ready for Search.
+type HelpIndex struct {
+	Topics []HelpTopic
+	docs   []helpDoc
+	df     map[string]int // how many topics hold a stem
+	length float64        // the average length of a topic
+}
+
+// NewHelpIndex reads the words of topics.
+func NewHelpIndex(topics []HelpTopic) *HelpIndex {
+	x := &HelpIndex{Topics: topics, docs: make([]helpDoc, len(topics)), df: map[string]int{}}
+	total := 0
+	for i, t := range topics {
+		d := helpDoc{name: strings.ToLower(t.Name), tf: map[string]int{}, flags: map[string]bool{}}
+		if f := strings.Fields(d.name); t.Generator && len(f) == 3 {
+			d.family, d.name = f[1], f[2]
+		}
+		d.stem = helpStem(d.name)
+		for _, w := range append([]string{d.name}, replacePhrases(helpWords(t.Summary), false)...) {
+			d.tf[helpStem(w)]++
+			d.length++
+		}
+		for _, f := range t.Flags {
+			for _, w := range helpWords(f) {
+				d.flags[helpStem(w)] = true
+			}
+		}
+		for s := range d.tf {
+			x.df[s]++
+		}
+		total += d.length
+		x.docs[i] = d
+	}
+	x.length = float64(total) / float64(max(len(topics), 1))
+	return x
+}
+
+// idf weighs the stem s by how few topics hold it.
+func (x *HelpIndex) idf(s string) float64 {
+	n, f := float64(len(x.docs)), float64(x.df[s])
+	return math.Log(1 + (n-f+0.5)/(f+0.5))
+}
+
+// Search ranks the topics by how well they match query and returns at most limit of them, best first, ties in the order of Topics; a topic that matches no word of the query is left out.
+func (x *HelpIndex) Search(query string, limit int) []HelpMatch {
 	type term struct {
 		stem, word string // word is the query's own word, "" for a synonym
 		weight     float64
@@ -190,93 +297,87 @@ func SearchHelp(topics []HelpTopic, query string, limit int) []HelpMatch {
 		weightOf[stem] = len(terms)
 		terms = append(terms, term{stem, word, w})
 	}
-	generate := false
-	asked := map[string]bool{}
-	for _, w := range helpWords(query) {
-		asked[helpStem(w)] = true
-		if helpStopWords[w] {
-			continue
+	words := ReadSearchQuery(query).Words
+	telling := 0 // words that are no stop words
+	for _, w := range words {
+		if !helpStopWords[w] {
+			telling++
+		}
+	}
+	// "make a boat" asks for a boat, "make the texture tile" for a tool.
+	generate := len(words) > 1 && slices.Contains([]string{"make", "create", "build"}, words[0]) && (words[1] == "a" || words[1] == "an")
+	families := map[string]bool{}
+	pairs := map[string]bool{} // the stem of each two words in a row, written as one
+	weight := 1.0
+	for i, w := range words {
+		if i > 0 && !helpStopWords[w] && !helpStopWords[words[i-1]] {
+			pairs[helpStem(words[i-1]+w)] = true
+		}
+		if f := helpFamilyWords[w]; f != "" {
+			families[f] = true
+		}
+		if helpPrepositions[w] && len(terms) > 0 {
+			weight = helpAsideWeight
 		}
 		s := helpStem(w)
+		// A query of nothing but stop words, such as kiln, is about them, and a number, such as a triangle count, is about nothing unless it has a synonym, as 360 does.
+		if helpStopWords[w] && telling > 0 || !strings.ContainsFunc(w, unicode.IsLetter) && helpSynonyms[s] == nil {
+			continue
+		}
 		generate = generate || helpGenerateWords[s]
-		add(s, w, 1)
+		add(s, w, weight)
 		for _, syn := range helpSynonyms[s] {
-			add(syn, "", helpSynonymWeight)
+			add(syn, "", weight*helpSynonymWeight)
 		}
 	}
 	if len(terms) == 0 {
 		return nil
 	}
 
-	docs := make([]helpDoc, len(topics))
-	df := map[string]int{}
-	total := 0
-	for i, t := range topics {
-		d := helpDoc{name: strings.ToLower(t.Name), stem: helpStem(strings.ToLower(t.Name)), words: helpWords(t.Name), tf: map[string]int{}, flags: map[string]bool{}}
-		for _, w := range append(helpWords(t.Name), helpWords(t.Summary)...) {
-			d.tf[helpStem(w)]++
-			d.length++
-		}
-		for _, f := range t.Flags {
-			for _, w := range helpWords(f) {
-				d.flags[helpStem(w)] = true
-			}
-		}
-		for s := range d.tf {
-			df[s]++
-		}
-		total += d.length
-		docs[i] = d
-	}
-	n := float64(len(docs))
-	avg := float64(total) / n
-	idf := func(s string) float64 {
-		f := float64(df[s])
-		return math.Log(1 + (n-f+0.5)/(f+0.5))
-	}
-
 	bonus := map[string]float64{}
-	for _, t := range helpTasks {
-		if !slices.ContainsFunc(helpWords(t.words), func(w string) bool { return !asked[helpStem(w)] }) {
-			bonus[t.name] = helpTaskBonus
-		}
+	for _, name := range HelpTaskNames(words) {
+		bonus[name] = helpTaskBonus
 	}
 
 	var matches []HelpMatch
-	for i, d := range docs {
+	for i, d := range x.docs {
+		topic := x.Topics[i]
 		score := 0.0
 		for _, t := range terms {
 			s := 0.0
 			if tf := float64(d.tf[t.stem]); tf > 0 {
-				s += idf(t.stem) * tf * (helpBM25K1 + 1) / (tf + helpBM25K1*(1-helpBM25B+helpBM25B*float64(d.length)/avg))
+				s += x.idf(t.stem) * tf * (helpBM25K1 + 1) / (tf + helpBM25K1*(1-helpBM25B+helpBM25B*float64(d.length)/x.length))
 			}
 			if d.flags[t.stem] {
-				s += helpFlagWeight * idf(t.stem)
+				s += helpFlagWeight * x.idf(t.stem)
 			}
 			switch {
 			case d.stem == t.stem || d.name == t.word:
 				s += helpNameExact
-			case slices.ContainsFunc(d.words, func(w string) bool { return helpStem(w) == t.stem }):
-				s += helpNameWord
-			case len(t.stem) >= 3 && slices.ContainsFunc(d.words, func(w string) bool {
-				return strings.HasPrefix(w, t.stem) || strings.HasSuffix(w, t.stem) || strings.HasSuffix(helpStem(w), t.stem)
-			}):
+			case len(t.stem) >= 3 && (strings.HasPrefix(d.name, t.stem) || strings.HasSuffix(d.name, t.stem) || strings.HasSuffix(d.stem, t.stem)):
 				s += helpNamePart
 			case len(t.stem) >= 3 && strings.Contains(d.name, t.stem):
 				s += helpNameInner
 			}
 			score += t.weight * s
 		}
-		if score == 0 && bonus[topics[i].Name] == 0 {
+		if pairs[d.stem] {
+			score += helpNameExact
+		}
+		if score > 0 && families[d.family] {
+			score += helpFamilyMatch
+		}
+		if score == 0 && bonus[topic.Name] == 0 {
 			continue
 		}
-		if topics[i].Core {
+		if topic.Core {
 			score *= helpCoreBoost
 		}
-		if topics[i].Generator && !generate {
+		// A query that is only the kind of a generator, such as rug, asks for it as much as for any tool.
+		if j, ok := weightOf[d.stem]; topic.Generator && !generate && !(telling <= 1 && ok && terms[j].word != "") {
 			score *= helpGeneratorCut
 		}
-		score += bonus[topics[i].Name]
+		score += bonus[topic.Name]
 		matches = append(matches, HelpMatch{Topic: i, Score: math.Round(score*1000) / 1000})
 	}
 	slices.SortStableFunc(matches, func(a, b HelpMatch) int {

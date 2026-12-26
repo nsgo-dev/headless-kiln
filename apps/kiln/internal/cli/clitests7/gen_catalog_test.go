@@ -131,8 +131,42 @@ func TestGenSearch(t *testing.T) {
 		}
 	}
 	code, stdout, _ := clitest1.RunCapture(t, "gen", "-search", "zzzqqq")
-	if code != clicore.ExitOK || !strings.Contains(stdout, "No generator matches") {
+	if code != clicore.ExitOK || !strings.Contains(stdout, "No generator matches") || !strings.Contains(stdout, `kiln help -search "zzzqqq"`) {
 		t.Errorf("a search that matches nothing: exit %d, %q", code, stdout)
+	}
+}
+
+// TestGenSearchMakers finds the commands outside the catalog that make what kiln gen has no family for, each as kiln runs it and only in a search of every family, and reads Chinese.
+func TestGenSearchMakers(t *testing.T) {
+	for _, c := range []struct{ query, want string }{
+		{"ui buttons", "kiln uikit"}, {"mouse cursor", "kiln cursor"}, {"sound effect", "kiln sfx"}, {"game music", "kiln music"}, {"engine sound", "kiln enginesound"}, {"gamepad button prompts", "kiln prompts"},
+		{"cube", "kiln cad"}, {"modular level kit", "kiln modular"}, {"modular level kit", "kiln gen kit arch"}, {"make a sword", "kiln gen mesh sword"}, {"street lamp", "kiln gen mesh streetlamp"},
+		{"make a wooden crate prop with beveled edges", "kiln gen mesh crate"}, {"剑", "kiln gen mesh sword"}, {"草地", "kiln gen tex grass"}, {"音乐", "kiln music"}, {"texture", "kiln texture"}, {"prop", "kiln gen mesh prop"},
+	} {
+		code, stdout, _ := clitest1.RunCapture(t, "gen", "-search", c.query, "-json")
+		var doc cligen.CatalogResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		var top []string
+		for _, e := range doc.Generators[:min(3, len(doc.Generators))] {
+			top = append(top, e.Run)
+		}
+		if code != clicore.ExitOK || !slices.Contains(top, c.want) {
+			t.Errorf("kiln gen -search %q: exit %d, the top three are %q, want %s among them", c.query, code, top, c.want)
+		}
+	}
+	for _, m := range cligen.Search("ui buttons", cligen.Mesh) {
+		if m.Family != cligen.Mesh {
+			t.Errorf("kiln gen -search \"ui buttons\" mesh lists %s", m.Name())
+		}
+	}
+	makers := map[string]bool{}
+	for _, m := range cligen.Makers {
+		makers[m.Kind] = true
+	}
+	for _, name := range notCatalog["it makes 2D or UI art or sound, which the catalog has no family for"] {
+		if !makers[name] {
+			t.Errorf("kiln gen -search does not rank %s; add it to cligen's makerNames", name)
+		}
 	}
 }
 

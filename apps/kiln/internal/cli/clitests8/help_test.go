@@ -190,10 +190,102 @@ func TestHelpSearchTasks(t *testing.T) {
 		{"a base mesh to sculpt", []string{"gen mesh mannequin"}},
 		{"drop shadow", []string{"texshadow"}},
 		{"unwrap", []string{"uv"}},
+		{"make a sword", []string{"gen mesh sword"}},
+		{"make a wooden crate prop with beveled edges", []string{"gen mesh crate"}},
+		{"make a normal map from a height map", []string{"texheight2normal"}},
+		{"turn a normal map into a height map", []string{"texnormal2height"}},
+		{"bake ambient occlusion into a texture", []string{"bakemaps"}},
+		{"reduce triangle count to 5000", []string{"meshdecimate"}},
+		{"lower the poly count of a model", []string{"meshdecimate"}},
+		{"compress a glb file for the web", []string{"glbopt"}},
+		{"make a cube", []string{"cad"}},
+		{"make a simple box", []string{"cad"}},
+		{"basic shapes", []string{"cad"}},
+		{"model a table from boxes and cylinders", []string{"cad"}},
+		{"make a hard surface part", []string{"cad"}},
+		{"make a walk cycle animation", []string{"clip"}},
+		{"attack animation", []string{"clip"}},
+		{"ui buttons", []string{"uikit"}},
+		{"mouse cursor", []string{"cursor"}},
+		{"sound effect", []string{"sfx"}},
+		{"game music", []string{"music"}},
+		{"level of detail", []string{"lodgen"}},
+		{"LOD", []string{"lodgen"}},
+		{"thumbnail", []string{"render", "icon"}},
+		{"modular level kit", []string{"modular"}},
+		{"modular level kit", []string{"gen kit arch"}},
+		{"fishing boat", []string{"gen mesh fishingboat"}},
+		{"turn the model into lego style voxels", []string{"voxelize"}},
+		{"scale a model to 1.8 metres tall", []string{"pivot", "meshtransform"}},
+		{"xbox controller button icons", []string{"prompts"}},
+		{"place trees on the terrain", []string{"scatter", "ecosystem"}},
+		{"把模型减面到一半", []string{"meshdecimate"}},
+		{"生成一把剑", []string{"gen mesh sword"}},
+		{"剑", []string{"gen mesh sword"}},
+		{"草地", []string{"gen tex grass", "gen mesh grass"}},
+		{"给角色绑定骨骼", []string{"rig", "skinbind"}},
+		{"做一个走路动画", []string{"clip"}},
+		{"压缩 glb 文件大小", []string{"glbopt"}},
+		{"高度图转法线贴图", []string{"texheight2normal"}},
+		{"背景音乐", []string{"music"}},
 	} {
 		got := helpSearchMatches(t, c.task)
 		if top := got[:min(3, len(got))]; !slices.ContainsFunc(top, func(n string) bool { return slices.Contains(c.want, n) }) {
 			t.Errorf("kiln help -search %q: the top three are %v, want one of %v", c.task, top, c.want)
+		}
+	}
+}
+
+// TestHelpSearchKinds searches for every generator by its kind alone: kiln help -search and kiln gen -search rank it in the top three.
+func TestHelpSearchKinds(t *testing.T) {
+	for _, g := range cligen.Catalog {
+		if top := helpSearchMatches(t, g.Kind); !slices.Contains(top[:min(3, len(top))], g.Name()) {
+			t.Errorf("kiln help -search %s: kiln %s is not in the top three of %v", g.Kind, g.Name(), top)
+		}
+		var top []string
+		for _, m := range cligen.Search(g.Kind, "") {
+			top = append(top, m.Name())
+		}
+		if !slices.Contains(top[:min(3, len(top))], g.Name()) {
+			t.Errorf("kiln gen -search %s: kiln %s is not in the top three of %v", g.Kind, g.Name(), top)
+		}
+	}
+}
+
+// TestHelpSearchReading checks what kiln help -search and kiln gen -search say about a query in another script, the English a Chinese one was read as or that search works best in English, and that each names the other search.
+func TestHelpSearchReading(t *testing.T) {
+	const note = "Search works best in English"
+	for _, c := range []struct {
+		query, readAs string
+		note          bool
+	}{
+		{"把模型减面到一半", "model reduce triangle count", false},
+		{"压缩glb文件", "compress glb", false},
+		{"嗯嗯", "", true},
+		{"剣を作る", "", true},
+		{"zzqqzz", "", false},
+		{"wooden crate", "", false},
+	} {
+		for _, s := range []struct{ command, next string }{{"help", "kiln gen -search "}, {"gen", "kiln help -search "}} {
+			code, stdout, _ := clitest1.RunCapture(t, s.command, "-search", c.query, "-json")
+			var doc struct {
+				ReadAs string `json:"readAs"`
+				Note   string `json:"note"`
+				Next   string `json:"next"`
+			}
+			if err := json.Unmarshal([]byte(stdout), &doc); code != clicore.ExitOK || err != nil {
+				t.Fatalf("kiln %s -search %q -json: exit %d, %v", s.command, c.query, code, err)
+			}
+			if doc.ReadAs != c.readAs || strings.HasPrefix(doc.Note, note) != c.note || !strings.HasPrefix(doc.Next, s.next) {
+				t.Errorf("kiln %s -search %q -json: %+v, want readAs %q, a note %v and next %q", s.command, c.query, doc, c.readAs, c.note, s.next)
+			}
+			code, text, _ := clitest1.RunCapture(t, s.command, "-search", c.query)
+			if code != clicore.ExitOK || strings.Contains(text, note) != c.note || c.readAs != "" && !strings.Contains(text, "read as \""+c.readAs+"\"") {
+				t.Errorf("kiln %s -search %q: exit %d\n%s", s.command, c.query, code, text)
+			}
+			if !strings.Contains(text, s.next) && !strings.Contains(text, "kiln help -all") {
+				t.Errorf("kiln %s -search %q names no next step:\n%s", s.command, c.query, text)
+			}
 		}
 	}
 }
@@ -225,8 +317,10 @@ func TestHelpGroups(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]string{
-		"texmip": "material", "texshadow": "material", "meshoutline": "mesh", "matchset": "game", "score": "reference", "rig2d": "game", "vehiclerig": "rig", "settle": "scene", "occluder": "scene",
+		"texmip": "material", "texshadow": "material", "meshoutline": "mesh", "matchset": "art2d", "score": "reference", "rig2d": "art2d", "vehiclerig": "rig", "settle": "scene", "occluder": "scene",
 		"pathexport": "scene", "interact": "game", "physprop": "game", "spawnwaves": "game", "maskextract": "mesh", "camtrack": "animate", "triplanar": "uv", "help": "automate", "skinbind": "rig",
+		"budgetfit": "game", "clothproxy": "rig", "clothmask": "rig", "colorcycle": "art2d", "sprite": "art2d", "uikit": "art2d", "uiscreens": "art2d", "prompts": "art2d", "touchkit": "art2d", "cursor": "art2d", "cropset": "art2d", "mergeset": "art2d",
+		"abilityicons": "art2d", "aseprite": "art2d", "rotsprite": "art2d", "sfx": "audio", "music": "audio", "enginesound": "audio", "babble": "audio", "audiopack": "audio", "rumble": "audio", "movelist": "game", "loottable": "game",
 	} {
 		if got := group[name]; got != want && (got != "" || cliassetgraph.RemovedMessage(name) == "") {
 			t.Errorf("%s is under %q, want %q", name, got, want)
@@ -280,6 +374,17 @@ func TestHelpOverview(t *testing.T) {
 	t.Logf("kiln help overview: %d bytes, %d lines", len(stdout), strings.Count(stdout, "\n"))
 	if len(stdout) > helpOverviewBudget {
 		t.Errorf("the overview takes %d bytes, over its budget of %d", len(stdout), helpOverviewBudget)
+	}
+	if strings.Contains(stdout, " ,") {
+		t.Errorf("the overview has a space before a comma:\n%s", stdout)
+	}
+	for _, c := range cliassetgraph.Commands {
+		if s := clicore.ShortSummary(c.Summary, 1000); strings.Contains(s, " ,") || strings.Contains(c.Summary, " ,") {
+			t.Errorf("the summary of %s has a space before a comma: %s", c.Name, s)
+		}
+	}
+	if !strings.Contains(clicore.ShortSummary(cliassetgraph.Lookup("clip").Summary, 62), "walk, run") {
+		t.Errorf("the overview's line for clip names no walk: %s", clicore.ShortSummary(cliassetgraph.Lookup("clip").Summary, 62))
 	}
 	seen := map[string]string{}
 	for _, g := range clicore.HelpGroups {

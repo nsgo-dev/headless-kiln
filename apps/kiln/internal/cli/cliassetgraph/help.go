@@ -25,6 +25,7 @@ const (
 var HelpCommand *cliassemble2.Command
 
 func init() {
+	cligen.SetMakers(Lookup)
 	HelpCommand = &cliassemble2.Command{
 		Name:    "help",
 		Args:    "[command | gen mesh|kit|tex <kind>]",
@@ -32,7 +33,7 @@ func init() {
 		Define: func(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			all := fs.Bool("all", false, "list every command, grouped by purpose")
 			var search, s string
-			fs.StringVar(&search, "search", "", "rank the commands by how well they fit a task described in `words`, best first")
+			fs.StringVar(&search, "search", "", "rank the commands by how well they fit a task described in `words`, best first; English works best, and common Chinese terms are read too")
 			fs.StringVar(&s, "s", "", "short for -search: rank the commands for a task described in `words`")
 			asJSON := fs.Bool("json", false, "write one JSON document to stdout, also on failure")
 			return func(args []string) error {
@@ -97,6 +98,7 @@ type helpSearchDoc struct {
 	clikit.Result
 	Query   string      `json:"query"`
 	Matches []helpEntry `json:"matches"`
+	clicore.SearchReading
 }
 
 // helpFlagDoc is one flag of a command as kiln help <command> -json shows it.
@@ -236,50 +238,54 @@ func printAll(w io.Writer, groups [][]*cliassemble2.Command) {
 	fmt.Fprintf(w, "\nRun 'kiln help <command>' for a command's flags, or 'kiln help -search \"<task>\"' for the commands that fit a task.\nkiln gen runs %d more generators of meshes, kits and textures: kiln gen -list lists them.\n", len(cligen.Catalog))
 }
 
-// helpTopics returns what kiln help -search ranks, with their flags: the commands, then kiln gen's generators. A generator is ranked under its old command name, such as meshbarrel or tavern, so its words weigh as they did before kiln gen held it; names holds the name each topic is listed under, such as gen mesh barrel.
-var helpTopics = sync.OnceValues(func() (topics []clicore.HelpTopic, names []string) {
-	topic := func(c *cliassemble2.Command, name string, generator bool) {
+// helpIndex returns what kiln help -search ranks, with their flags: the commands, then kiln gen's generators.
+var helpIndex = sync.OnceValue(func() *clicore.HelpIndex {
+	var topics []clicore.HelpTopic
+	topic := func(c *cliassemble2.Command, generator bool) {
 		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
-		t := clicore.HelpTopic{Name: name, Summary: c.Summary, Core: clicore.HelpCoreGroup(c.Name) >= 0, Generator: generator}
+		t := clicore.HelpTopic{Name: c.Name, Summary: c.Summary, Core: clicore.HelpCoreGroup(c.Name) >= 0, Generator: generator}
 		fs.VisitAll(func(f *flag.Flag) { t.Flags = append(t.Flags, f.Name) })
 		topics = append(topics, t)
-		names = append(names, c.Name)
 	}
 	for _, c := range helpCommands() {
-		topic(c, c.Name, false)
+		topic(c, false)
 	}
 	for _, g := range cligen.Catalog {
-		topic(g.Named(), g.OldName(), true)
+		topic(g.Named(), true)
 	}
-	return topics, names
+	return clicore.NewHelpIndex(topics)
 })
 
 // helpSearch writes the commands that best fit query, best first.
 func helpSearch(a *cliassemble2.App, query string, asJSON bool) error {
-	topics, names := helpTopics()
-	matches := clicore.SearchHelp(topics, query, helpSearchLimit)
+	index := helpIndex()
+	topics := index.Topics
+	reading := clicore.ReadingOf(query, "kiln gen -search")
+	matches := index.Search(query, helpSearchLimit)
 	if asJSON {
-		doc := helpSearchDoc{Result: clikit.Result{Version: clikit.JSONVersion, Command: "help"}, Query: query, Matches: []helpEntry{}}
+		doc := helpSearchDoc{Result: clikit.Result{Version: clikit.JSONVersion, Command: "help"}, Query: query, Matches: []helpEntry{}, SearchReading: reading}
 		for _, m := range matches {
-			name := names[m.Topic]
+			name := topics[m.Topic].Name
 			doc.Matches = append(doc.Matches, helpEntry{Name: name, Summary: topics[m.Topic].Summary, Preferred: preferredOf(name), Score: m.Score})
 		}
 		return a.KitIO().Finish(true, &doc, &doc.Result)
 	}
 	if len(matches) == 0 {
-		fmt.Fprintf(a.Stdout, "No command matches %q. Try other words, or list every command with kiln help -all.\n", query)
+		fmt.Fprintf(a.Stdout, "No command matches %s. Try other words, or list every command with kiln help -all.\n", reading.Title(query))
+		reading.WriteNote(a.Stdout)
 		return nil
 	}
-	fmt.Fprintf(a.Stdout, "Commands for %q, best first:\n", query)
+	fmt.Fprintf(a.Stdout, "Commands for %s, best first:\n", reading.Title(query))
 	tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
 	for _, m := range matches {
-		name := names[m.Topic]
+		name := topics[m.Topic].Name
 		fmt.Fprintf(tw, "  %s\t%s%s\n", name, clicore.CutSummary(topics[m.Topic].Summary, helpSearchWidth), clicore.PreferenceHint(name))
 	}
 	_ = tw.Flush()
-	fmt.Fprint(a.Stdout, "\nRun 'kiln help <command>' for a command's flags.\n")
+	fmt.Fprintf(a.Stdout, "\nRun 'kiln help <command>' for a command's flags. To make an asset from nothing: %s\n", reading.Next)
+	reading.WriteNote(a.Stdout)
 	return nil
 }
 

@@ -30,7 +30,7 @@ var familyNouns = map[string]string{
 
 // Generator is one entry of the catalog.
 type Generator struct {
-	// Family is mesh, kit or tex.
+	// Family is mesh, kit or tex, or TopLevel for one of Makers.
 	Family string
 	// Kind is what the generator makes: backhoe for meshbackhoe, tavern for the kit generator tavern.
 	Kind string
@@ -41,8 +41,13 @@ type Generator struct {
 // ID is the generator as JSON documents name it, family/kind such as mesh/backhoe.
 func (g Generator) ID() string { return g.Family + "/" + g.Kind }
 
-// Name is the generator as kiln runs it, after kiln: gen mesh backhoe.
-func (g Generator) Name() string { return clikit.GenCommand + " " + g.Family + " " + g.Kind }
+// Name is the generator as kiln runs it, after kiln: gen mesh backhoe, or uikit for one of Makers.
+func (g Generator) Name() string {
+	if g.Family == TopLevel {
+		return g.Kind
+	}
+	return clikit.GenCommand + " " + g.Family + " " + g.Kind
+}
 
 // OldName is the command name the generator had in kiln's table before kiln gen held it, such as meshbackhoe or tavern.
 func (g Generator) OldName() string { return g.Command.Name }

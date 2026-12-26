@@ -23,6 +23,7 @@ var Command = &cliassemble2.Command{
 
 // CatalogEntry is one generator in kiln gen -list's and -search's documents.
 type CatalogEntry struct {
+	// Family is mesh, kit or tex, or command for a command outside the catalog that -search found, whose Kind is its name.
 	Family  string `json:"family"`
 	Kind    string `json:"kind"`
 	Run     string `json:"run"`
@@ -37,11 +38,12 @@ type CatalogResult struct {
 	Family     string         `json:"family,omitempty"`
 	Search     string         `json:"search,omitempty"`
 	Generators []CatalogEntry `json:"generators"`
+	clicore.SearchReading
 }
 
 func defineGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	list := fs.Bool("list", false, "list the catalog's generators, or one family's (mesh, kit or tex), with what each makes")
-	search := fs.String("search", "", "rank the catalog's generators, or one family's, by how well their kind and summary match these `words`")
+	search := fs.String("search", "", "rank the catalog's generators, or one family's, by how well their kind and summary match these `words`, with the commands that make sound, UI and 2D art, places and skies; English works best, and common Chinese terms are read too")
 	paid := cliassemble2.GenCommand.Define(a, fs)
 	return func(args []string) error {
 		if !*list && *search == "" {
@@ -95,6 +97,7 @@ func writeOverview(w io.Writer) {
 func writeCatalog(a *cliassemble2.App, family, search string, asJSON bool) error {
 	doc := &CatalogResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: clikit.GenCommand}, Family: family, Search: search, Generators: []CatalogEntry{}}
 	if search != "" {
+		doc.SearchReading = clicore.ReadingOf(search, "kiln help -search")
 		for _, m := range Search(search, family) {
 			doc.Generators = append(doc.Generators, entry(m.Generator, m.Score))
 		}
@@ -107,7 +110,8 @@ func writeCatalog(a *cliassemble2.App, family, search string, asJSON bool) error
 	}
 	return a.FinishReport(asJSON, doc, &doc.JSONResult, func(w io.Writer) {
 		if len(doc.Generators) == 0 {
-			fmt.Fprintf(w, "No generator matches %q; kiln gen -list lists them all.\n", search)
+			fmt.Fprintf(w, "No generator matches %s. Try other words, %s for every command, or kiln gen -list for every generator.\n", doc.Title(search), doc.Next)
+			doc.WriteNote(w)
 			return
 		}
 		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
@@ -115,6 +119,10 @@ func writeCatalog(a *cliassemble2.App, family, search string, asJSON bool) error
 			fmt.Fprintf(tw, "%s\t%s\n", e.Run, e.Summary)
 		}
 		_ = tw.Flush()
+		if search != "" {
+			fmt.Fprintf(w, "\nBest first for %s. Add -h to one for its flags. To work on a model, image or sound you have: %s\n", doc.Title(search), doc.Next)
+			doc.WriteNote(w)
+		}
 	})
 }
 
