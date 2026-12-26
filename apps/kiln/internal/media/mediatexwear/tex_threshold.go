@@ -47,7 +47,7 @@ const (
 
 	tthrMinWindow   = 3
 	tthrMaxWindow   = 127
-	tthrMaxSoftness = 0.5
+	tthrMaxSoftness = 1.0
 	tthrMinBias     = -0.5
 	tthrMaxBias     = 0.5
 )
@@ -335,7 +335,7 @@ func tthrResolveOptions(opts TexThresholdOptions) (tthrResolved, error) {
 
 	softness := opts.Softness
 	if math.IsNaN(softness) || math.IsInf(softness, 0) || softness < 0 || softness > tthrMaxSoftness {
-		return tthrResolved{}, fmt.Errorf("media: softness must be in [0, 0.5], got %v", softness)
+		return tthrResolved{}, fmt.Errorf("media: softness must be in [0, 1], got %v", softness)
 	}
 
 	window := opts.Window

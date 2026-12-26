@@ -13,7 +13,7 @@ import (
 var TexoutlineCommand = &clikit.Command{
 	Name:    "texoutline",
 	Args:    "<input-image>",
-	Summary: "Add solid antialiased outline, radial outer glow and blurred drop shadow to transparent sprites or icons",
+	Summary: "Outline a transparent sprite or icon, smooth, pixel-perfect or as an inner rim, with an outer glow and a blurred drop shadow",
 	Define:  toutDefine,
 }
 
@@ -27,6 +27,9 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		alphaCutoff   int
 		outlineWidth  float64
 		outlineColor  string
+		mode          string
+		feather       float64
+		outlineOnly   bool
 		glowRadius    float64
 		glowColor     string
 		glowIntensity float64
@@ -40,8 +43,11 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 	fs.IntVar(&alphaCutoff, "alpha-threshold", 128, "minimum alpha `value` (0..255) treated as foreground")
-	fs.Float64Var(&outlineWidth, "outline-width", 2.0, "solid outline width in `pixels` (0..64)")
+	fs.Float64Var(&outlineWidth, "outline-width", 2.0, "outline width in `pixels` (0..512), rounded up to whole pixels in the pixel modes")
 	fs.StringVar(&outlineColor, "outline-color", "#000000", "outline hex `color` (#RRGGBB or #RRGGBBAA)")
+	fs.StringVar(&mode, "mode", mediatexpixelscale.TexOutlineRound, "outline `mode`: round is smooth, pixel4 and pixel8 are hard whole pixels for pixel art, without and with diagonal steps, and inner is a smooth rim inside the sprite")
+	fs.Float64Var(&feather, "feather", 1, "how many `pixels` the edge of a round or inner outline fades over, centred on -outline-width (0..16, 0 is a hard edge)")
+	fs.BoolVar(&outlineOnly, "outline-only", false, "write the outline without the sprite, such as for a separate layer; takes no glow or shadow")
 	fs.Float64Var(&glowRadius, "glow-radius", 0.0, "outer radial glow radius in `pixels` (0..64)")
 	fs.StringVar(&glowColor, "glow-color", "#ffdd44", "outer glow hex `color` (#RRGGBB or #RRGGBBAA)")
 	fs.Float64Var(&glowIntensity, "glow-intensity", 0.8, "outer glow `intensity` multiplier (0..2)")
@@ -64,8 +70,17 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if alphaCutoff < 0 || alphaCutoff > 255 {
 			return clikit.Usagef("-alpha-threshold must be between 0 and 255, got %d", alphaCutoff)
 		}
-		if err := toutCheckFlagRange("outline-width", outlineWidth, 0.0, 64.0); err != nil {
+		if err := toutCheckFlagRange("outline-width", outlineWidth, 0.0, 512.0); err != nil {
 			return err
+		}
+		if _, err := mediatexpixelscale.ParseTexOutlineMode(mode); err != nil {
+			return clikit.Usagef("-%v", err)
+		}
+		if err := toutCheckFlagRange("feather", feather, 0.0, 16.0); err != nil {
+			return err
+		}
+		if outlineOnly && (glowRadius > 0 || shadowDX != 0 || shadowDY != 0 || shadowBlur > 0) {
+			return clikit.Usagef("-outline-only draws the outline alone: drop the glow and shadow flags")
 		}
 		if _, err := mediatexpixelscale.ParseTexOutlineColor(outlineColor); err != nil {
 			return clikit.Usagef("-outline-color: %v", err)
@@ -93,6 +108,9 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.AlphaCutoff = uint8(alphaCutoff)
 		opts.OutlineWidth = outlineWidth
 		opts.OutlineColor = outlineColor
+		opts.Mode = mode
+		opts.Feather = feather
+		opts.OutlineOnly = outlineOnly
 		opts.GlowRadius = glowRadius
 		opts.GlowColor = glowColor
 		opts.GlowIntensity = glowIntensity
@@ -113,9 +131,9 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TexOutlineReport: report,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d -> %dx%d, outline=%.2f, glow=%.2f, shadow=%t, +%d px)\n",
+			fmt.Fprintf(a.Stdout, "%s (%dx%d -> %dx%d, mode=%s, outline=%.2f, glow=%.2f, shadow=%t, +%d px)\n",
 				report.Output, report.WidthBefore, report.HeightBefore, report.WidthAfter, report.HeightAfter,
-				report.OutlineWidth, report.GlowRadius, report.HasShadow, report.PixelsAdded)
+				report.Mode, report.OutlineWidth, report.GlowRadius, report.HasShadow, report.PixelsAdded)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}

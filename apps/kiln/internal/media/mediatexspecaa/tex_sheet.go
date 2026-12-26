@@ -34,16 +34,32 @@ type FlipbookFrameMeta struct {
 	V1     float64 `json:"v1"`
 }
 
+// How PackFlipbookFiles fits frames whose size differs from the cell's, and where it places a frame smaller than its cell.
+const (
+	FlipbookFitContain = "contain"
+	FlipbookFitStretch = "stretch"
+
+	FlipbookAlignCenter       = "center"
+	FlipbookAlignTopLeft      = "top-left"
+	FlipbookAlignBottomCenter = "bottom-center"
+)
+
 // FlipbookPackOptions configures PackFlipbookFiles.
 type FlipbookPackOptions struct {
 	// Cols is the number of grid columns (0 selects ceil(sqrt(N))).
 	Cols int
-	// CellWidth is the target cell width in pixels (0 infers from the first frame).
-	CellWidth int
-	// CellHeight is the target cell height in pixels (0 infers from the first frame).
-	CellHeight int
+	// CellWidth and CellHeight are the cell size in pixels. 0 takes the largest frame's, or the first frame's when Fit is stretch.
+	CellWidth, CellHeight int
+	// Fit is contain (the default), which keeps each frame's aspect ratio, scaling it to the cell only when a cell size is given, or stretch, which resizes each frame to exactly the cell.
+	Fit string
+	// Align places a frame smaller than its cell: center (the default), top-left or bottom-center.
+	Align string
 	// Padding is the spacing in pixels between adjacent cells (>= 0, default 0).
 	Padding int
+	// Margin is the border in pixels around the whole grid (>= 0, default 0).
+	Margin int
+	// Pow2 grows the sheet to the right and below up to power-of-two sizes.
+	Pow2 bool
 	// BgColor is the sheet background fill: "transparent" (default), "#RRGGBB" or "#RRGGBBAA".
 	BgColor string
 	// MetaPath optionally writes the JSON manifest with normalized UV rects.
@@ -61,32 +77,35 @@ type FlipbookPackReport struct {
 	CellWidth  int                 `json:"cellWidth"`
 	CellHeight int                 `json:"cellHeight"`
 	Padding    int                 `json:"padding"`
+	Margin     int                 `json:"margin"`
+	Fit        string              `json:"fit"`
+	Align      string              `json:"align"`
 	FrameCount int                 `json:"frameCount"`
 	Frames     []FlipbookFrameMeta `json:"frames"`
 }
 
-// FlipbookUnpackOptions configures UnpackFlipbookFile.
-type FlipbookUnpackOptions struct {
-	// Cols is the number of grid columns (>= 1).
-	Cols int
-	// Rows is the number of grid rows (>= 1).
-	Rows int
-	// Padding is the spacing in pixels between adjacent cells (>= 0).
-	Padding int
-	// MaxFrames caps the number of unpacked frames (0 unpacks all Cols * Rows cells).
-	MaxFrames int
+// ParseFlipbookFit validates and normalizes a fit mode; empty means contain.
+func ParseFlipbookFit(s string) (string, error) {
+	switch f := strings.ToLower(strings.TrimSpace(s)); f {
+	case "":
+		return FlipbookFitContain, nil
+	case FlipbookFitContain, FlipbookFitStretch:
+		return f, nil
+	default:
+		return "", fmt.Errorf("fit must be %s or %s, got %q", FlipbookFitContain, FlipbookFitStretch, s)
+	}
 }
 
-// FlipbookUnpackReport summarizes a completed flipbook unpack operation.
-type FlipbookUnpackReport struct {
-	Input      string   `json:"input"`
-	OutDir     string   `json:"outDir"`
-	Cols       int      `json:"cols"`
-	Rows       int      `json:"rows"`
-	CellWidth  int      `json:"cellWidth"`
-	CellHeight int      `json:"cellHeight"`
-	FrameCount int      `json:"frameCount"`
-	Files      []string `json:"files"`
+// ParseFlipbookAlign validates and normalizes a cell alignment; empty means center.
+func ParseFlipbookAlign(s string) (string, error) {
+	switch a := strings.ToLower(strings.TrimSpace(s)); a {
+	case "":
+		return FlipbookAlignCenter, nil
+	case FlipbookAlignCenter, FlipbookAlignTopLeft, FlipbookAlignBottomCenter:
+		return a, nil
+	default:
+		return "", fmt.Errorf("align must be %s, %s or %s, got %q", FlipbookAlignCenter, FlipbookAlignTopLeft, FlipbookAlignBottomCenter, s)
+	}
 }
 
 // ParseFlipbookBgColor parses a flipbook background color ("transparent", "#RRGGBB" or "#RRGGBBAA").
@@ -94,9 +113,7 @@ func ParseFlipbookBgColor(s string) (color.NRGBA, error) {
 	return tshParseBgColor(s)
 }
 
-// PackFlipbookFiles reads ordered PNG/JPEG frame images, optionally bilinear-resizes them
-// to a uniform cell size, packs them into a cols x rows PNG sprite sheet atomically at
-// outPath, and optionally writes a JSON UV manifest to opts.MetaPath.
+// PackFlipbookFiles reads ordered PNG/JPEG frame images, fits each to a uniform cell, packs them into a cols x rows PNG sprite sheet atomically at outPath, and optionally writes a JSON UV manifest to opts.MetaPath.
 func PackFlipbookFiles(framePaths []string, outPath string, opts FlipbookPackOptions) (FlipbookPackReport, error) {
 	if len(framePaths) == 0 {
 		return FlipbookPackReport{}, fmt.Errorf("media: at least one frame image is required")
@@ -115,6 +132,17 @@ func PackFlipbookFiles(framePaths []string, outPath string, opts FlipbookPackOpt
 	}
 	if opts.Padding < 0 {
 		return FlipbookPackReport{}, fmt.Errorf("media: padding must be >= 0, got %d", opts.Padding)
+	}
+	if opts.Margin < 0 {
+		return FlipbookPackReport{}, fmt.Errorf("media: margin must be >= 0, got %d", opts.Margin)
+	}
+	fit, err := ParseFlipbookFit(opts.Fit)
+	if err != nil {
+		return FlipbookPackReport{}, fmt.Errorf("media: %w", err)
+	}
+	align, err := ParseFlipbookAlign(opts.Align)
+	if err != nil {
+		return FlipbookPackReport{}, fmt.Errorf("media: %w", err)
 	}
 	bg, err := tshParseBgColor(opts.BgColor)
 	if err != nil {
@@ -144,20 +172,29 @@ func PackFlipbookFiles(framePaths []string, outPath string, opts FlipbookPackOpt
 	}
 	rows := (n + cols - 1) / cols
 
-	cellW := opts.CellWidth
-	if cellW == 0 {
-		cellW = frames[0].Bounds().Dx()
+	autoW, autoH := frames[0].Bounds().Dx(), frames[0].Bounds().Dy()
+	if fit == FlipbookFitContain {
+		for _, fr := range frames {
+			autoW, autoH = max(autoW, fr.Bounds().Dx()), max(autoH, fr.Bounds().Dy())
+		}
 	}
-	cellH := opts.CellHeight
+	scale := opts.CellWidth > 0 || opts.CellHeight > 0
+	cellW, cellH := opts.CellWidth, opts.CellHeight
+	if cellW == 0 {
+		cellW = autoW
+	}
 	if cellH == 0 {
-		cellH = frames[0].Bounds().Dy()
+		cellH = autoH
 	}
 
-	pad := opts.Padding
-	sheetW := cols*cellW + (cols-1)*pad
-	sheetH := rows*cellH + (rows-1)*pad
+	pad, margin := opts.Padding, opts.Margin
+	sheetW := 2*margin + cols*cellW + (cols-1)*pad
+	sheetH := 2*margin + rows*cellH + (rows-1)*pad
+	if opts.Pow2 {
+		sheetW, sheetH = tshNextPow2(sheetW), tshNextPow2(sheetH)
+	}
 	sheet := image.NewNRGBA(image.Rect(0, 0, sheetW, sheetH))
-	if bg.R != 0 || bg.G != 0 || bg.B != 0 || bg.A != 0 {
+	if bg != (color.NRGBA{}) {
 		tshFillNRGBA(sheet, bg)
 	}
 
@@ -167,14 +204,21 @@ func PackFlipbookFiles(framePaths []string, outPath string, opts FlipbookPackOpt
 	for i, fr := range frames {
 		col := i % cols
 		row := i / cols
-		x := col * (cellW + pad)
-		y := row * (cellH + pad)
+		x := margin + col*(cellW+pad)
+		y := margin + row*(cellH+pad)
 
-		cell := fr
-		if fr.Bounds().Dx() != cellW || fr.Bounds().Dy() != cellH {
-			cell = tshResizeBilinear(fr, cellW, cellH)
+		w, h := fr.Bounds().Dx(), fr.Bounds().Dy()
+		switch {
+		case fit == FlipbookFitStretch:
+			w, h = cellW, cellH
+		case scale:
+			w, h = tshFitAspect(w, h, cellW, cellH)
 		}
-		tshBlitCell(sheet, cell, x, y, bg.A > 0)
+		if w != fr.Bounds().Dx() || h != fr.Bounds().Dy() {
+			fr = tshResizeBilinear(fr, w, h)
+		}
+		offX, offY := tshAlignOffset(cellW, cellH, w, h, align)
+		tshBlitOver(sheet, fr, x+offX, y+offY)
 
 		metas[i] = FlipbookFrameMeta{
 			Index:  i,
@@ -210,6 +254,9 @@ func PackFlipbookFiles(framePaths []string, outPath string, opts FlipbookPackOpt
 		CellWidth:  cellW,
 		CellHeight: cellH,
 		Padding:    pad,
+		Margin:     margin,
+		Fit:        fit,
+		Align:      align,
 		FrameCount: n,
 		Frames:     metas,
 	}
@@ -229,88 +276,6 @@ func PackFlipbookFiles(framePaths []string, outPath string, opts FlipbookPackOpt
 	}
 
 	return report, nil
-}
-
-// UnpackFlipbookFile slices a cols x rows flipbook sprite sheet at inPath into individual
-// ordered frame PNGs (frame_000.png, frame_001.png, ...) inside outDir.
-func UnpackFlipbookFile(inPath, outDir string, opts FlipbookUnpackOptions) (FlipbookUnpackReport, error) {
-	if strings.TrimSpace(inPath) == "" {
-		return FlipbookUnpackReport{}, fmt.Errorf("media: input path is empty")
-	}
-	if strings.TrimSpace(outDir) == "" {
-		return FlipbookUnpackReport{}, fmt.Errorf("media: output directory is empty")
-	}
-	if opts.Cols < 1 {
-		return FlipbookUnpackReport{}, fmt.Errorf("media: cols must be >= 1, got %d", opts.Cols)
-	}
-	if opts.Rows < 1 {
-		return FlipbookUnpackReport{}, fmt.Errorf("media: rows must be >= 1, got %d", opts.Rows)
-	}
-	if opts.Padding < 0 {
-		return FlipbookUnpackReport{}, fmt.Errorf("media: padding must be >= 0, got %d", opts.Padding)
-	}
-	if opts.MaxFrames < 0 {
-		return FlipbookUnpackReport{}, fmt.Errorf("media: max-frames must be >= 0, got %d", opts.MaxFrames)
-	}
-
-	img, err := tshDecodeImage(inPath)
-	if err != nil {
-		return FlipbookUnpackReport{}, err
-	}
-	sheet := tshToNRGBA(img)
-	sheetW, sheetH := sheet.Bounds().Dx(), sheet.Bounds().Dy()
-	if sheetW <= 0 || sheetH <= 0 {
-		return FlipbookUnpackReport{}, fmt.Errorf("media: input sheet %s is empty", inPath)
-	}
-
-	pad := opts.Padding
-	availW := sheetW - (opts.Cols-1)*pad
-	availH := sheetH - (opts.Rows-1)*pad
-	if availW <= 0 || availH <= 0 {
-		return FlipbookUnpackReport{}, fmt.Errorf("media: sheet %dx%d is too small for %dx%d grid with padding %d",
-			sheetW, sheetH, opts.Cols, opts.Rows, pad)
-	}
-	if availW%opts.Cols != 0 || availH%opts.Rows != 0 {
-		return FlipbookUnpackReport{}, fmt.Errorf("media: sheet %dx%d is not evenly divisible into %dx%d cells with padding %d",
-			sheetW, sheetH, opts.Cols, opts.Rows, pad)
-	}
-
-	cellW := availW / opts.Cols
-	cellH := availH / opts.Rows
-	totalSlots := opts.Cols * opts.Rows
-	frameCount := totalSlots
-	if opts.MaxFrames > 0 && opts.MaxFrames < frameCount {
-		frameCount = opts.MaxFrames
-	}
-
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return FlipbookUnpackReport{}, fmt.Errorf("media: mkdir %s: %w", outDir, err)
-	}
-
-	files := make([]string, frameCount)
-	for i := range frameCount {
-		col := i % opts.Cols
-		row := i / opts.Cols
-		x := col * (cellW + pad)
-		y := row * (cellH + pad)
-		cell := tshSliceCell(sheet, x, y, cellW, cellH)
-		outPath := filepath.Join(outDir, fmt.Sprintf("frame_%03d.png", i))
-		if err := mediaexr.WritePNG(outPath, cell); err != nil {
-			return FlipbookUnpackReport{}, err
-		}
-		files[i] = outPath
-	}
-
-	return FlipbookUnpackReport{
-		Input:      inPath,
-		OutDir:     outDir,
-		Cols:       opts.Cols,
-		Rows:       opts.Rows,
-		CellWidth:  cellW,
-		CellHeight: cellH,
-		FrameCount: frameCount,
-		Files:      files,
-	}, nil
 }
 
 func tshParseBgColor(s string) (color.NRGBA, error) {
@@ -393,138 +358,172 @@ func tshFillNRGBA(dst *image.NRGBA, c color.NRGBA) {
 	}
 }
 
-func tshBlitCell(dst, src *image.NRGBA, dstX, dstY int, composite bool) {
-	w, h := src.Bounds().Dx(), src.Bounds().Dy()
-	if !composite {
-		rowBytes := w * 4
-		for y := range h {
-			sRow := y * src.Stride
-			dRow := (dstY+y)*dst.Stride + dstX*4
-			copy(dst.Pix[dRow:dRow+rowBytes], src.Pix[sRow:sRow+rowBytes])
-		}
-		return
+func tshNextPow2(n int) int {
+	if n <= 1 {
+		return 1
 	}
-	for y := range h {
+	p := 1
+	for p < n {
+		p <<= 1
+	}
+	return p
+}
+
+func tshFitAspect(srcW, srcH, boxW, boxH int) (int, int) {
+	scale := math.Min(float64(boxW)/float64(srcW), float64(boxH)/float64(srcH))
+	dstW := max(1, int(math.Round(float64(srcW)*scale)))
+	dstH := max(1, int(math.Round(float64(srcH)*scale)))
+	if dstW > boxW {
+		dstW = boxW
+	}
+	if dstH > boxH {
+		dstH = boxH
+	}
+	return dstW, dstH
+}
+
+func tshAlignOffset(cellW, cellH, fw, fh int, align string) (int, int) {
+	switch align {
+	case FlipbookAlignTopLeft:
+		return 0, 0
+	case FlipbookAlignBottomCenter:
+		return (cellW - fw) / 2, cellH - fh
+	default: // center
+		return (cellW - fw) / 2, (cellH - fh) / 2
+	}
+}
+
+// tshBlitOver composites src over dst with its top left at dstX, dstY.
+func tshBlitOver(dst, src *image.NRGBA, dstX, dstY int) {
+	sw, sh := src.Bounds().Dx(), src.Bounds().Dy()
+	dw, dh := dst.Bounds().Dx(), dst.Bounds().Dy()
+	for y := range sh {
+		ty := dstY + y
+		if ty < 0 || ty >= dh {
+			continue
+		}
 		sRow := y * src.Stride
-		dRow := (dstY+y)*dst.Stride + dstX*4
-		for x := range w {
-			so := sRow + x*4
-			do := dRow + x*4
-			sa := src.Pix[so+3]
-			if sa == 255 {
-				dst.Pix[do+0] = src.Pix[so+0]
-				dst.Pix[do+1] = src.Pix[so+1]
-				dst.Pix[do+2] = src.Pix[so+2]
-				dst.Pix[do+3] = 255
+		dRow := ty * dst.Stride
+		for x := range sw {
+			tx := dstX + x
+			if tx < 0 || tx >= dw {
+				continue
+			}
+			sOff := sRow + x*4
+			dOff := dRow + tx*4
+			sa := src.Pix[sOff+3]
+			da := dst.Pix[dOff+3]
+			if sa == 255 || da == 0 {
+				// Over nothing a frame keeps the color of its transparent pixels, which texture filtering reads.
+				dst.Pix[dOff] = src.Pix[sOff]
+				dst.Pix[dOff+1] = src.Pix[sOff+1]
+				dst.Pix[dOff+2] = src.Pix[sOff+2]
+				dst.Pix[dOff+3] = sa
 				continue
 			}
 			if sa == 0 {
 				continue
 			}
-			saf := float64(sa) / 255.0
-			daf := float64(dst.Pix[do+3]) / 255.0
-			outA := saf + daf*(1.0-saf)
+			// Straight-alpha Porter-Duff source-over compositing.
+			sAlpha := float64(sa) / 255.0
+			dAlpha := float64(da) / 255.0
+			outA := sAlpha + dAlpha*(1.0-sAlpha)
 			if outA <= 0 {
-				dst.Pix[do+0] = 0
-				dst.Pix[do+1] = 0
-				dst.Pix[do+2] = 0
-				dst.Pix[do+3] = 0
+				dst.Pix[dOff] = 0
+				dst.Pix[dOff+1] = 0
+				dst.Pix[dOff+2] = 0
+				dst.Pix[dOff+3] = 0
 				continue
 			}
 			invOutA := 1.0 / outA
-			for c := range 3 {
-				sc := float64(src.Pix[so+c]) / 255.0
-				dc := float64(dst.Pix[do+c]) / 255.0
-				outC := (sc*saf + dc*daf*(1.0-saf)) * invOutA
-				dst.Pix[do+c] = tshToU8(outC)
-			}
-			dst.Pix[do+3] = tshToU8(outA)
+			dst.Pix[dOff] = tshClampU8((float64(src.Pix[sOff])*sAlpha + float64(dst.Pix[dOff])*dAlpha*(1.0-sAlpha)) * invOutA)
+			dst.Pix[dOff+1] = tshClampU8((float64(src.Pix[sOff+1])*sAlpha + float64(dst.Pix[dOff+1])*dAlpha*(1.0-sAlpha)) * invOutA)
+			dst.Pix[dOff+2] = tshClampU8((float64(src.Pix[sOff+2])*sAlpha + float64(dst.Pix[dOff+2])*dAlpha*(1.0-sAlpha)) * invOutA)
+			dst.Pix[dOff+3] = tshClampU8(outA * 255.0)
 		}
 	}
 }
 
-func tshSliceCell(src *image.NRGBA, x, y, w, h int) *image.NRGBA {
-	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
-	rowBytes := w * 4
-	for row := range h {
-		so := (y+row)*src.Stride + x*4
-		do := row * dst.Stride
-		copy(dst.Pix[do:do+rowBytes], src.Pix[so:so+rowBytes])
-	}
-	return dst
-}
-
+// tshResizeBilinear resizes src by bilinear sampling of premultiplied color, so transparent pixels lend no color to an edge.
 func tshResizeBilinear(src *image.NRGBA, dstW, dstH int) *image.NRGBA {
 	srcW, srcH := src.Bounds().Dx(), src.Bounds().Dy()
 	dst := image.NewNRGBA(image.Rect(0, 0, dstW, dstH))
 	scaleX := float64(srcW) / float64(dstW)
 	scaleY := float64(srcH) / float64(dstH)
+	maxX := float64(srcW - 1)
+	maxY := float64(srcH - 1)
 
 	for dy := range dstH {
-		sy := (float64(dy)+0.5)*scaleY - 0.5
-		y0 := int(math.Floor(sy))
-		fy := sy - float64(y0)
-		y1 := tshClampInt(y0+1, 0, srcH-1)
-		y0 = tshClampInt(y0, 0, srcH-1)
-		wy0 := 1.0 - fy
-		wy1 := fy
-
+		v := (float64(dy)+0.5)*scaleY - 0.5
+		if v < 0 {
+			v = 0
+		} else if v > maxY {
+			v = maxY
+		}
+		y0 := int(math.Floor(v))
+		y1 := min(y0+1, srcH-1)
+		fy := v - float64(y0)
 		row0 := y0 * src.Stride
 		row1 := y1 * src.Stride
 		dRow := dy * dst.Stride
 
 		for dx := range dstW {
-			sx := (float64(dx)+0.5)*scaleX - 0.5
-			x0 := int(math.Floor(sx))
-			fx := sx - float64(x0)
-			x1 := tshClampInt(x0+1, 0, srcW-1)
-			x0 = tshClampInt(x0, 0, srcW-1)
-			wx0 := 1.0 - fx
-			wx1 := fx
+			u := (float64(dx)+0.5)*scaleX - 0.5
+			if u < 0 {
+				u = 0
+			} else if u > maxX {
+				u = maxX
+			}
+			x0 := int(math.Floor(u))
+			x1 := min(x0+1, srcW-1)
+			fx := u - float64(x0)
+
+			w00 := (1.0 - fx) * (1.0 - fy)
+			w10 := fx * (1.0 - fy)
+			w01 := (1.0 - fx) * fy
+			w11 := fx * fy
 
 			o00 := row0 + x0*4
 			o10 := row0 + x1*4
 			o01 := row1 + x0*4
 			o11 := row1 + x1*4
-			do := dRow + dx*4
 
-			for c := range 4 {
-				top := wx0*float64(src.Pix[o00+c]) + wx1*float64(src.Pix[o10+c])
-				bot := wx0*float64(src.Pix[o01+c]) + wx1*float64(src.Pix[o11+c])
-				val := wy0*top + wy1*bot
-				dst.Pix[do+c] = tshClampU8(val)
+			a00 := float64(src.Pix[o00+3]) / 255.0
+			a10 := float64(src.Pix[o10+3]) / 255.0
+			a01 := float64(src.Pix[o01+3]) / 255.0
+			a11 := float64(src.Pix[o11+3]) / 255.0
+
+			a := w00*a00 + w10*a10 + w01*a01 + w11*a11
+			dOff := dRow + dx*4
+			if a <= 1e-6 {
+				dst.Pix[dOff] = 0
+				dst.Pix[dOff+1] = 0
+				dst.Pix[dOff+2] = 0
+				dst.Pix[dOff+3] = 0
+				continue
 			}
+
+			r := w00*float64(src.Pix[o00])*a00 + w10*float64(src.Pix[o10])*a10 + w01*float64(src.Pix[o01])*a01 + w11*float64(src.Pix[o11])*a11
+			g := w00*float64(src.Pix[o00+1])*a00 + w10*float64(src.Pix[o10+1])*a10 + w01*float64(src.Pix[o01+1])*a01 + w11*float64(src.Pix[o11+1])*a11
+			b := w00*float64(src.Pix[o00+2])*a00 + w10*float64(src.Pix[o10+2])*a10 + w01*float64(src.Pix[o01+2])*a01 + w11*float64(src.Pix[o11+2])*a11
+
+			invA := 1.0 / a
+			dst.Pix[dOff] = tshClampU8(r * invA)
+			dst.Pix[dOff+1] = tshClampU8(g * invA)
+			dst.Pix[dOff+2] = tshClampU8(b * invA)
+			dst.Pix[dOff+3] = tshClampU8(a * 255.0)
 		}
 	}
 	return dst
 }
 
-func tshClampInt(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
-
-func tshToU8(v float64) uint8 {
-	if v <= 0 {
-		return 0
-	}
-	if v >= 1 {
-		return 255
-	}
-	return uint8(math.Round(v * 255.0))
-}
-
 func tshClampU8(v float64) uint8 {
-	if v <= 0 {
+	r := math.Round(v)
+	if r <= 0 {
 		return 0
 	}
-	if v >= 255 {
+	if r >= 255 {
 		return 255
 	}
-	return uint8(math.Round(v))
+	return uint8(r)
 }

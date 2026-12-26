@@ -176,6 +176,10 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `splat` | `texsplat` and `texsplatmap` |
 | `texseamless` | `texseam` and `texwrap` |
 | `texroughness` | `texrough` |
+| `texcrop` | `textrim` and `texbounds` |
+| `texsheet` | `texcontactsheet` |
+| `textransform` | `texflip` |
+| `texoutline` | `texoutline2d` |
 | `gen tex voronoi` | `texworley` |
 | `gen tex brickwall` | `texbrick` |
 | `gen tex cobblestone` | `texcobble` |

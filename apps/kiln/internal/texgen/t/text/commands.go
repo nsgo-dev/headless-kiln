@@ -20,5 +20,4 @@ var Generators = []*clikit.Command{
 var Tools = []*clikit.Command{
 	TexthresholdCommand,
 	TextransformCommand,
-	TextrimCommand,
 }

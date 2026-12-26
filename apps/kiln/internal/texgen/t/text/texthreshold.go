@@ -46,7 +46,7 @@ func tthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&cutoff, "cutoff", 0.5, "normalized threshold `cutoff` in [0, 1] for fixed mode")
 	fs.Float64Var(&low, "low", 0.25, "lower bandpass `bound` in [0, 1) for range mode")
 	fs.Float64Var(&high, "high", 0.75, "upper bandpass `bound` in (0, 1] for range mode")
-	fs.Float64Var(&softness, "softness", 0.0, "smoothstep feather `width` in [0, 0.5] (0 for crisp binary)")
+	fs.Float64Var(&softness, "softness", 0.0, "smoothstep feather `width` in [0, 1], centred on the threshold (0 for crisp binary)")
 	fs.IntVar(&window, "window", 15, "local neighborhood `width` (odd 3..127) for adaptive mode")
 	fs.Float64Var(&bias, "bias", 0.0, "offset `bias` in [-0.5, 0.5] added to local mean in adaptive mode")
 	fs.BoolVar(&invert, "invert", false, "invert the resulting mask")
@@ -87,8 +87,8 @@ func tthrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			low < 0 || high > 1 || low >= high {
 			return clikit.Usagef("-low and -high must satisfy 0 <= low < high <= 1, got low=%v high=%v", low, high)
 		}
-		if math.IsNaN(softness) || math.IsInf(softness, 0) || softness < 0 || softness > 0.5 {
-			return clikit.Usagef("-softness must be in [0, 0.5], got %v", softness)
+		if math.IsNaN(softness) || math.IsInf(softness, 0) || softness < 0 || softness > 1 {
+			return clikit.Usagef("-softness must be in [0, 1], got %v", softness)
 		}
 		if window < 3 || window > 127 || window%2 == 0 {
 			return clikit.Usagef("-window must be an odd integer between 3 and 127, got %d", window)

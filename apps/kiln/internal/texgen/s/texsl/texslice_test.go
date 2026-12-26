@@ -3,9 +3,11 @@ package texsl
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
 	"image"
 	"image/color"
+	"image/draw"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -127,5 +129,39 @@ func TestTexSliceCLIUsageErrors(t *testing.T) {
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
+	}
+}
+
+// TestTexSliceUnpacksAsTexsheet holds texslice to the frames texsheet -mode unpack wrote, and checks that a grid that does not divide the sheet is reported.
+func TestTexSliceUnpacksAsTexsheet(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "sheet.png")
+	sheet := image.NewNRGBA(image.Rect(0, 0, 3*18+2*2, 2*16+2))
+	for i := range 5 {
+		s := clikittest.Sprite(18, 16, true)
+		s.SetNRGBA(9, 8, color.NRGBA{R: uint8(50 * i), A: 255})
+		at := image.Pt(i%3*20, i/3*18)
+		draw.Draw(sheet, s.Bounds().Add(at), s, image.Point{}, draw.Src)
+	}
+	clikittest.WriteNRGBA(t, in, sheet)
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"texslice", "-in", in, "-cols", "3", "-rows", "2", "-spacing", "2", "-max-frames", "5", "-out-dir", dir}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("exit %d, %s", code, stderr.String())
+	}
+	if strings.Contains(stdout.String(), "uneven") {
+		t.Errorf("an even grid is called uneven: %q", stdout.String())
+	}
+	var frames []*image.NRGBA
+	for i := range 5 {
+		frames = append(frames, clikittest.ReadNRGBA(t, filepath.Join(dir, fmt.Sprintf("frame_%03d.png", i))))
+	}
+	if got, want := clikittest.Hash(frames...), "2c1821fe15130482"; got != want {
+		t.Errorf("frames hash %s, want %s", got, want)
+	}
+
+	stdout.Reset()
+	if code := Run([]string{"texslice", "-in", in, "-cols", "5", "-rows", "3", "-out-dir", dir}, nil, &stdout, &stderr); code != ExitOK || !strings.Contains(stdout.String(), "uneven grid leaves 3 px right and 1 px below") {
+		t.Errorf("58x34 in 5x3 cells: exit %d, %q", code, stdout.String())
 	}
 }
