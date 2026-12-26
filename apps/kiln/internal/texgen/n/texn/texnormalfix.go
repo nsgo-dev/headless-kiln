@@ -14,6 +14,7 @@ var TexnormalfixCommand = &clikit.Command{
 	Name:    "texnormalfix",
 	Args:    "<normal.png>",
 	Summary: "Repair, renormalize, scale strength, flip OpenGL/DirectX axes, reconstruct BC5 Z, and unpack DXT5nm normal maps",
+	Note:    "To invert the green channel and change nothing else, use kiln texchannel -flip-y, which neither renormalizes nor drops the alpha channel.",
 	Define:  clikit.OneInput(tnfxDefine),
 }
 
@@ -34,6 +35,7 @@ func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		unpackDXT5nm bool
 		clampZ       float64
 		renormalize  bool
+		keepAlpha    bool
 		asJSON       bool
 	)
 
@@ -46,6 +48,7 @@ func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&unpackDXT5nm, "unpack-dxt5nm", defaults.UnpackDXT5nm, "unpack DXT5nm AG->RG swizzled normal map and reconstruct Z")
 	fs.Float64Var(&clampZ, "clamp-z", defaults.ClampZ, "minimum Z `value` in [0, 1] before renormalization")
 	fs.BoolVar(&renormalize, "renormalize", defaults.Renormalize, "normalize (nx, ny, nz) to unit length")
+	fs.BoolVar(&keepAlpha, "keep-alpha", defaults.KeepAlpha, "keep the input's alpha channel, such as a height map packed with the normals, instead of writing an opaque image")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func([]string) error {
@@ -58,6 +61,9 @@ func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(clampZ) || math.IsInf(clampZ, 0) || clampZ < 0 || clampZ > 1 {
 			return clikit.Usagef("-clamp-z must be finite and between 0 and 1, got %v", clampZ)
 		}
+		if keepAlpha && unpackDXT5nm {
+			return clikit.Usagef("-unpack-dxt5nm reads X from the alpha channel, so there is no alpha for -keep-alpha to keep")
+		}
 
 		opts := mediatexpixelscale.TexNormalFixOptions{
 			Strength:     strength,
@@ -67,6 +73,7 @@ func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			UnpackDXT5nm: unpackDXT5nm,
 			ClampZ:       clampZ,
 			Renormalize:  renormalize,
+			KeepAlpha:    keepAlpha,
 		}
 
 		report, err := mediatexpixelscale.TexNormalFixFile(inPath, outPath, opts)

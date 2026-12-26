@@ -99,10 +99,16 @@ func TestTexOutlineCLIUsageErrors(t *testing.T) {
 		{"texoutline", inPath, "-glow-intensity", "-0.1", "-o", outPath},
 		{"texoutline", inPath, "-glow-intensity", "2.5", "-o", outPath},
 		{"texoutline", inPath, "-shadow-blur", "-1", "-o", outPath},
-		{"texoutline", inPath, "-shadow-blur", "33", "-o", outPath},
+		{"texoutline", inPath, "-shadow-blur", "257", "-o", outPath},
 		{"texoutline", inPath, "-shadow-color", "000000", "-o", outPath},
 		{"texoutline", inPath, "-shadow-opacity", "-0.1", "-o", outPath},
 		{"texoutline", inPath, "-shadow-opacity", "1.5", "-o", outPath},
+		{"texoutline", inPath, "-shadow-spread", "-1", "-o", outPath},
+		{"texoutline", inPath, "-shadow-spread", "129", "-o", outPath},
+		{"texoutline", inPath, "-outline-only", "-shadow-spread", "1", "-o", outPath},
+		{"texoutline", inPath, "-shadow-only", "-outline-width", "1", "-o", outPath},
+		{"texoutline", inPath, "-shadow-only", "-outline-only", "-o", outPath},
+		{"texoutline", inPath, "-shadow-only", "-glow-radius", "2", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -331,7 +331,7 @@ func helpCommandUsage(a *cliassemble2.App, name string, asJSON bool) error {
 	fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
-	doc := helpUsageDoc{Result: clikit.Result{Version: clikit.JSONVersion, Command: "help"}, Name: c.Name, Usage: c.Usage(fs), Summary: c.Summary, Note: clicore.PreferenceNote(c.Name), Flags: []helpFlagDoc{}}
+	doc := helpUsageDoc{Result: clikit.Result{Version: clikit.JSONVersion, Command: "help"}, Name: c.Name, Usage: c.Usage(fs), Summary: c.Summary, Note: c.HelpNote(), Flags: []helpFlagDoc{}}
 	fs.VisitAll(func(f *flag.Flag) {
 		value, usage := flag.UnquoteUsage(f)
 		def := f.DefValue

@@ -34,12 +34,15 @@ func TestTexWarpZeroStrengthIdentity(t *testing.T) {
 		TexWarpModeWave,
 		TexWarpModeRipple,
 		TexWarpModeBulge,
+		TexWarpModeSwirl,
+		TexWarpModeBarrel,
 		TexWarpModeTurbulence,
 	}
 	for _, mode := range modes {
 		opts := DefaultTexWarpOptions()
 		opts.Mode = mode
 		opts.Strength = 0
+		opts.Angle = 0
 		out, rep, err := TexWarp(src, opts)
 		if err != nil {
 			t.Fatalf("mode %s strength=0 failed: %v", mode, err)
@@ -326,17 +329,19 @@ func TestTexWarpValidationErrors(t *testing.T) {
 	}
 
 	badOpts := []TexWarpOptions{
-		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Mode = "swirl"; return o }(),
+		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Mode = "vortex"; return o }(),
 		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Border = "mirror"; return o }(),
-		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Strength = 2.5; return o }(),
-		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Strength = -2.5; return o }(),
+		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Strength = 3.5; return o }(),
+		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Strength = -3.5; return o }(),
 		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Frequency = 0; return o }(),
 		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Frequency = -1; return o }(),
 		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Phase = math.NaN(); return o }(),
 		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Radius = 0; return o }(),
 		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Radius = 2.5; return o }(),
-		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.CenterX = -0.1; return o }(),
-		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.CenterY = 1.1; return o }(),
+		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.CenterX = math.Inf(-1); return o }(),
+		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.CenterY = math.NaN(); return o }(),
+		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Mix = 1.5; return o }(),
+		func() TexWarpOptions { o := DefaultTexWarpOptions(); o.Angle = 1441; return o }(),
 	}
 	for i, opts := range badOpts {
 		if _, _, err := TexWarp(src, opts); err == nil {
@@ -357,5 +362,30 @@ func TestTexWarpValidationErrors(t *testing.T) {
 	}
 	if _, err := TexWarpFile(inPath, filepath.Join(dir, "out.jpg"), DefaultTexWarpOptions()); err == nil {
 		t.Fatal("expected error for non-png outPath")
+	}
+}
+
+// TestTexWarpCircular checks that Circular keeps a bulge round on a wide image: a pixel as far below the centre as another is beside it moves by as much.
+func TestTexWarpCircular(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 61, 31))
+	for y := range 31 {
+		for x := range 61 {
+			d := math.Hypot(float64(x-30), float64(y-15))
+			v := uint8(max(0, 255-8*d))
+			src.SetNRGBA(x, y, color.NRGBA{R: v, G: v, B: v, A: 255})
+		}
+	}
+	opts := DefaultTexWarpOptions()
+	opts.Mode, opts.Strength, opts.Radius, opts.Border = TexWarpModeBulge, 1, 0.8, TexWarpBorderClamp
+	for _, circular := range []bool{false, true} {
+		opts.Circular = circular
+		out, _, err := TexWarp(src, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		beside, below := out.NRGBAAt(38, 15).R, out.NRGBAAt(30, 23).R
+		if round := beside == below; round != circular {
+			t.Errorf("circular %v: %d beside the centre and %d below it", circular, beside, below)
+		}
 	}
 }

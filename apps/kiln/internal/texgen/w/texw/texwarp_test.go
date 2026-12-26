@@ -94,11 +94,15 @@ func TestTexWarpCLIUsageErrors(t *testing.T) {
 		{"texwarp", "-in", inPath, "-o", outPath, "extra"},
 		{"texwarp", "-in", inPath, "-o", outPath, "-mode", "vortex"},
 		{"texwarp", "-in", inPath, "-o", outPath, "-border", "mirror"},
-		{"texwarp", "-in", inPath, "-o", outPath, "-strength", "3.0"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-strength", "3.1"},
 		{"texwarp", "-in", inPath, "-o", outPath, "-frequency", "0"},
 		{"texwarp", "-in", inPath, "-o", outPath, "-radius", "0"},
-		{"texwarp", "-in", inPath, "-o", outPath, "-center-x", "-0.1"},
-		{"texwarp", "-in", inPath, "-o", outPath, "-center-y", "1.5"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-center-x", "NaN"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-center-y", "+Inf"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-mix", "1.1"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-angle", "90"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-mode", "swirl", "-angle", "1441"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-mode", "swirl", "-strength", "1"},
 	}
 
 	for _, args := range cases {

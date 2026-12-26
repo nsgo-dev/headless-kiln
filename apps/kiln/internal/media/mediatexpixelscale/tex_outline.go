@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,6 +22,9 @@ const (
 	toutInf             = 1e20
 	toutMaxOutlineWidth = 512.0
 	toutMaxFeather      = 16.0
+	// TexOutlineMaxShadowBlur and TexOutlineMaxShadowSpread bound the drop shadow, in pixels.
+	TexOutlineMaxShadowBlur   = 256.0
+	TexOutlineMaxShadowSpread = 128
 )
 
 // Where TexOutlineOptions.Mode draws the outline and how it measures its width.
@@ -75,7 +79,11 @@ type TexOutlineOptions struct {
 	ShadowColor      string
 	ShadowOpacity    float64
 	ShadowOpacitySet bool
-	Expand           bool
+	// ShadowSpread grows the shadow by this many pixels, in a circle around each of the sprite's, before the blur.
+	ShadowSpread int
+	// ShadowOnly leaves out the sprite and the outline, so the output holds the shadow alone, also one with no offset; a glow cannot be combined with it.
+	ShadowOnly bool
+	Expand     bool
 }
 
 // DefaultTexOutlineOptions returns outline, outer glow and drop-shadow options
@@ -138,6 +146,8 @@ type toutResolved struct {
 	shadowBlur    float64
 	shadowColor   color.NRGBA
 	shadowOpacity float64
+	shadowSpread  int
+	shadowOnly    bool
 	hasShadow     bool
 	expand        bool
 }
@@ -240,28 +250,9 @@ func ApplyTextureOutline(src image.Image, opts TexOutlineOptions) (*image.NRGBA,
 	}
 	outlineCov := toutOutlineCoverage(cfg, dist, inside, outW, outH)
 
-	// Build offset + Gaussian-blurred drop shadow alpha field.
 	var shadowAlpha []float64
 	if cfg.hasShadow {
-		shadowAlpha = make([]float64, n)
-		for y := range outH {
-			sy := y - cfg.shadowDY
-			if sy < 0 || sy >= outH {
-				continue
-			}
-			srcRowOff := sy * canvas.Stride
-			dstRowOff := y * outW
-			for x := range outW {
-				sx := x - cfg.shadowDX
-				if sx < 0 || sx >= outW {
-					continue
-				}
-				shadowAlpha[dstRowOff+x] = float64(canvas.Pix[srcRowOff+sx*4+3]) / 255.0
-			}
-		}
-		if cfg.shadowBlur > 0 {
-			shadowAlpha = toutGaussianBlur2D(shadowAlpha, outW, outH, cfg.shadowBlur)
-		}
+		shadowAlpha = toutShadowAlpha(in, cfg, padLeft, padTop, outW, outH)
 	}
 
 	outR := float64(cfg.outlineColor.R) / 255.0
@@ -327,7 +318,7 @@ func ApplyTextureOutline(src image.Image, opts TexOutlineOptions) (*image.NRGBA,
 			}
 
 			// 4. Original Foreground Sprite
-			if srcA8 > 0 && !cfg.outlineOnly {
+			if srcA8 > 0 && !cfg.outlineOnly && !cfg.shadowOnly {
 				sr := float64(canvas.Pix[co+0]) / 255.0
 				sg := float64(canvas.Pix[co+1]) / 255.0
 				sb := float64(canvas.Pix[co+2]) / 255.0
@@ -428,7 +419,7 @@ func toutResolveOptions(opts TexOutlineOptions) (toutResolved, error) {
 	}
 
 	outlineWidth := opts.OutlineWidth
-	hasOtherEffects := opts.GlowRadius != 0 || opts.ShadowDX != 0 || opts.ShadowDY != 0 || opts.ShadowBlur != 0
+	hasOtherEffects := opts.GlowRadius != 0 || opts.ShadowDX != 0 || opts.ShadowDY != 0 || opts.ShadowBlur != 0 || opts.ShadowSpread != 0
 	if !opts.OutlineWidthSet && outlineWidth == 0 && !hasOtherEffects {
 		outlineWidth = 2.0
 	}
@@ -477,7 +468,10 @@ func toutResolveOptions(opts TexOutlineOptions) (toutResolved, error) {
 		return toutResolved{}, err
 	}
 
-	if err := toutCheckRange("shadow-blur", opts.ShadowBlur, 0.0, 32.0); err != nil {
+	if err := toutCheckRange("shadow-blur", opts.ShadowBlur, 0.0, TexOutlineMaxShadowBlur); err != nil {
+		return toutResolved{}, err
+	}
+	if err := toutCheckRange("shadow-spread", float64(opts.ShadowSpread), 0, TexOutlineMaxShadowSpread); err != nil {
 		return toutResolved{}, err
 	}
 	shadowColorStr := strings.TrimSpace(opts.ShadowColor)
@@ -497,8 +491,14 @@ func toutResolveOptions(opts TexOutlineOptions) (toutResolved, error) {
 		return toutResolved{}, err
 	}
 
-	hasShadow := shadowOpacity > 0 && shadowColor.A > 0 && (opts.ShadowDX != 0 || opts.ShadowDY != 0 || opts.ShadowBlur > 0)
+	hasShadow := shadowOpacity > 0 && shadowColor.A > 0 && (opts.ShadowDX != 0 || opts.ShadowDY != 0 || opts.ShadowBlur > 0 || opts.ShadowSpread > 0 || opts.ShadowOnly)
 
+	if opts.ShadowOnly {
+		if opts.OutlineOnly || opts.GlowRadius > 0 {
+			return toutResolved{}, fmt.Errorf("media: shadow-only draws no outline or glow")
+		}
+		outlineWidth = 0
+	}
 	if opts.OutlineOnly && (hasShadow || opts.GlowRadius > 0) {
 		return toutResolved{}, fmt.Errorf("media: outline-only draws no glow or shadow")
 	}
@@ -518,6 +518,8 @@ func toutResolveOptions(opts TexOutlineOptions) (toutResolved, error) {
 		shadowBlur:    opts.ShadowBlur,
 		shadowColor:   shadowColor,
 		shadowOpacity: shadowOpacity,
+		shadowSpread:  opts.ShadowSpread,
+		shadowOnly:    opts.ShadowOnly,
 		hasShadow:     hasShadow,
 		expand:        opts.Expand,
 	}, nil
@@ -549,7 +551,7 @@ func toutComputePadding(cfg toutResolved) (left, right, top, bottom int) {
 	}
 	left, right, top, bottom = effectPad, effectPad, effectPad, effectPad
 	if cfg.hasShadow {
-		sRad := int(math.Ceil(cfg.shadowBlur))
+		sRad := cfg.shadowSpread + int(math.Ceil(cfg.shadowBlur))
 		if p := max(0, -cfg.shadowDX) + sRad; p > left {
 			left = p
 		}
@@ -715,6 +717,66 @@ func toutEDT2D(grid []float64, w, h int) []float64 {
 		}
 	}
 	return out
+}
+
+// toutShadowAlpha returns the alpha of the drop shadow of in on an outW x outH canvas that has in at padLeft, padTop. The spread and the blur run beyond the canvas, so what the canvas cuts off still darkens what is on it.
+func toutShadowAlpha(in *image.NRGBA, cfg toutResolved, padLeft, padTop, outW, outH int) []float64 {
+	w, h := in.Bounds().Dx(), in.Bounds().Dy()
+	halo := cfg.shadowSpread + int(math.Ceil(cfg.shadowBlur))
+	workW, workH := w+2*halo, h+2*halo
+	work := make([]float64, workW*workH)
+	for y := range h {
+		for x := range w {
+			work[(y+halo)*workW+halo+x] = float64(in.Pix[y*in.Stride+x*4+3]) / 255.0
+		}
+	}
+	if cfg.shadowSpread > 0 {
+		work = toutDilateCircle(work, workW, workH, cfg.shadowSpread)
+	}
+	if cfg.shadowBlur > 0 {
+		work = toutGaussianBlur2D(work, workW, workH, cfg.shadowBlur)
+	}
+	out := make([]float64, outW*outH)
+	for y := range outH {
+		wy := y - padTop - cfg.shadowDY + halo
+		if wy < 0 || wy >= workH {
+			continue
+		}
+		for x := range outW {
+			if wx := x - padLeft - cfg.shadowDX + halo; wx >= 0 && wx < workW {
+				out[y*outW+x] = work[wy*workW+wx]
+			}
+		}
+	}
+	return out
+}
+
+// toutDilateCircle returns the highest value within radius pixels of each pixel.
+func toutDilateCircle(src []float64, w, h, radius int) []float64 {
+	var offsets [][2]int
+	for dy := -radius; dy <= radius; dy++ {
+		for dx := -radius; dx <= radius; dx++ {
+			if dx*dx+dy*dy <= radius*radius {
+				offsets = append(offsets, [2]int{dx, dy})
+			}
+		}
+	}
+	dst := slices.Clone(src)
+	for y := range h {
+		for x := range w {
+			v := src[y*w+x]
+			// A pixel whose neighbours are all as high adds nothing: whatever it reaches, the neighbour on the way there reaches too.
+			if v == 0 || (x == 0 || src[y*w+x-1] >= v) && (x == w-1 || src[y*w+x+1] >= v) && (y == 0 || src[(y-1)*w+x] >= v) && (y == h-1 || src[(y+1)*w+x] >= v) {
+				continue
+			}
+			for _, o := range offsets {
+				if nx, ny := x+o[0], y+o[1]; nx >= 0 && nx < w && ny >= 0 && ny < h {
+					dst[ny*w+nx] = max(dst[ny*w+nx], v)
+				}
+			}
+		}
+	}
+	return dst
 }
 
 // toutGaussianKernel builds a normalized 1D Gaussian kernel of half-width ceil(radius).

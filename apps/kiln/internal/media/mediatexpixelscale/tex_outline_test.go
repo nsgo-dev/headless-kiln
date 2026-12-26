@@ -148,6 +148,58 @@ func TestTexOutlineDropShadow(t *testing.T) {
 	}
 }
 
+func TestTexOutlineShadowSpreadAndOnly(t *testing.T) {
+	src := toutMakeCenteredSquare()
+	opts := DefaultTexOutlineOptions()
+	opts.ShadowDX, opts.ShadowSpread, opts.ShadowOpacity, opts.ShadowOnly = 1, 3, 1, true
+	out, rep, err := ApplyTextureOutline(src, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.HasShadow {
+		t.Fatalf("no shadow reported: %+v", rep)
+	}
+	// The square covers [10..21]: spread by 3 and moved by 1 it covers [8..25] along its middle row, black and without the white sprite.
+	for x := range 32 {
+		want := color.NRGBA{}
+		if x >= 8 && x <= 25 {
+			want.A = 255
+		}
+		if got := out.NRGBAAt(x, 15); got != want {
+			t.Fatalf("(%d,15) = %v, want %v", x, got, want)
+		}
+	}
+}
+
+// TestTexOutlineShadowAtCanvasEdge checks that the canvas edge does not blur into the shadow of a sprite that touches it.
+func TestTexOutlineShadowAtCanvasEdge(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 16, 16))
+	for y := range 16 {
+		for x := range 8 {
+			src.SetNRGBA(x, y, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
+		}
+	}
+	opts := DefaultTexOutlineOptions()
+	opts.ShadowBlur, opts.ShadowOpacity, opts.ShadowOnly = 5, 1, true
+	out, _, err := ApplyTextureOutline(src, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts.Expand = true
+	wide, _, err := ApplyTextureOutline(src, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pad := (wide.Bounds().Dx() - 16) / 2
+	for y := range 16 {
+		for x := range 16 {
+			if got, want := out.NRGBAAt(x, y), wide.NRGBAAt(x+pad, y+pad); got != want {
+				t.Fatalf("(%d,%d) = %v, but %v on the padded canvas", x, y, got, want)
+			}
+		}
+	}
+}
+
 func TestTexOutlineExpandCanvas(t *testing.T) {
 	src := toutMakeCenteredSquare()
 	opts := DefaultTexOutlineOptions()
@@ -260,7 +312,9 @@ func TestTexOutlineTransparentCanvasAndValidation(t *testing.T) {
 		{GlowIntensity: -0.1, GlowIntensitySet: true},
 		{GlowIntensity: 2.5, GlowIntensitySet: true},
 		{ShadowBlur: -1},
-		{ShadowBlur: 33},
+		{ShadowBlur: 257},
+		{ShadowSpread: -1},
+		{ShadowSpread: 129},
 		{ShadowColor: "000000"},
 		{ShadowOpacity: -0.1, ShadowOpacitySet: true},
 		{ShadowOpacity: 1.5, ShadowOpacitySet: true},

@@ -40,7 +40,7 @@ func txaoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&heightScale, "height-scale", 8.0, "vertical relief `scale` in pixels (>0)")
 	fs.Float64Var(&strength, "strength", 1.0, "occlusion `strength` multiplier (>=0)")
 	fs.Float64Var(&bias, "bias", 0.05, "minimum horizon elevation `threshold` to avoid self-shadowing (0..0.9)")
-	fs.Float64Var(&gamma, "gamma", 1.0, "output contrast `gamma` (>0)")
+	fs.Float64Var(&gamma, "exponent", 1.0, "`exponent` of the output (>0; >1 darkens the occlusion)")
 	fs.BoolVar(&tile, "wrap", true, "enable periodic toroidal wrapping for tileable game heightmaps")
 	fs.BoolVar(&invert, "invert", false, "output inverted cavity mask where deep crevices are bright white")
 	fs.StringVar(&out, "o", "", "output grayscale RGBA PNG or JPEG `file`")
@@ -69,7 +69,7 @@ func txaoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-bias must be between 0 and 0.9, got %v", bias)
 		}
 		if math.IsNaN(gamma) || math.IsInf(gamma, 0) || gamma <= 0 {
-			return clikit.Usagef("-gamma must be greater than 0, got %v", gamma)
+			return clikit.Usagef("-exponent must be greater than 0, got %v", gamma)
 		}
 
 		opts := mediatexpack.DefaultTexAOOptions()

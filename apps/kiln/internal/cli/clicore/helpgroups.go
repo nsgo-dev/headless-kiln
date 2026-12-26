@@ -47,7 +47,7 @@ var helpGroupPlaces = map[string][]string{
 	"reference": {"score"},
 	"mesh":      {"chip", "edgemark", "extrude", "fur", "lowpoly", "maskextract", "parts", "skinmesh", "transfer"},
 	"uv":        {"meshuvcheck", "triplanar"},
-	"material":  {"decalstamp", "glbtex", "lens", "masksplit", "tintmask"},
+	"material":  {"decalstamp", "glbtex", "masksplit", "tintmask"},
 	"bake":      {"animimpostor", "dirtyvc"},
 	"rig":       {"clothmask", "clothproxy", "meshskinfix", "morph", "vehiclerig", "vweight"},
 	"animate":   {"audiobake", "buildmod", "camtrack", "matanim", "meshcache", "morphanim", "softbody", "soundbake", "warpwin"},

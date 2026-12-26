@@ -34,7 +34,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/s/texsp"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/s/texsr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/s/texst"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/s/texsw"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/s/texsy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/t/text"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/u/texu"
@@ -70,7 +69,6 @@ var (
 	TexembossCommand        = cliassemble2.FromKit(texe.TexembossCommand)
 	TexemissiveCommand      = cliassemble2.FromKit(texe.TexemissiveCommand)
 	TexglitchCommand        = cliassemble2.FromKit(texg.TexglitchCommand)
-	texgradeCommand         = cliassemble2.FromKit(texg.TexgradeCommand)
 	TexgradientmapCommand   = cliassemble2.FromKit(texg.TexgradientmapCommand)
 	TexgrayscaleCommand     = cliassemble2.FromKit(texg.TexgrayscaleCommand)
 	TexhalftoneCommand      = cliassemble2.FromKit(texh.TexhalftoneCommand)
@@ -102,7 +100,6 @@ var (
 	TexroughnessCommand     = cliassemble2.FromKit(texr.TexroughnessCommand)
 	TexsdfCommand           = cliassemble2.FromKit(texsd.TexsdfCommand)
 	texseamlessCommand      = cliassemble2.FromKit(texse.TexseamlessCommand)
-	TexshadowCommand        = cliassemble2.FromKit(texsh.TexshadowCommand)
 	texsheetCommand         = cliassemble2.FromKit(texsh.TexsheetCommand)
 	TexsliceCommand         = cliassemble2.FromKit(texsl.TexsliceCommand)
 	Texspec2metalCommand    = cliassemble2.FromKit(texsp.Texspec2metalCommand)
@@ -110,7 +107,6 @@ var (
 	TexsrgbCommand          = cliassemble2.FromKit(texsr.TexsrgbCommand)
 	texstampCommand         = cliassemble2.FromKit(texst.TexstampCommand)
 	TexstatsCommand         = cliassemble2.FromKit(texst.TexstatsCommand)
-	TexswirlCommand         = cliassemble2.FromKit(texsw.TexswirlCommand)
 	TexsynthCommand         = cliassemble2.FromKit(texsy.TexsynthCommand)
 	TexthresholdCommand     = cliassemble2.FromKit(text.TexthresholdCommand)
 	TextransformCommand     = cliassemble2.FromKit(text.TextransformCommand)

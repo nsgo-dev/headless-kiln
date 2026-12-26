@@ -20,6 +20,8 @@ const (
 	TexWarpModeWave       = "wave"
 	TexWarpModeRipple     = "ripple"
 	TexWarpModeBulge      = "bulge"
+	TexWarpModeSwirl      = "swirl"
+	TexWarpModeBarrel     = "barrel"
 	TexWarpModeTurbulence = "turbulence"
 	TexWarpModePolar      = "polar"
 	TexWarpModeCartesian  = "cartesian"
@@ -37,15 +39,19 @@ const (
 	twarpDefaultFrequency = 4.0
 	twarpDefaultRadius    = 0.5
 	twarpDefaultCenter    = 0.5
-	twarpDefaultSeed      = int64(1)
+	twarpDefaultAngle     = 180.0
+	twarpMaxAngle         = 1440.0
+	// TexWarpMaxStrength is how far a strength may be from 0.
+	TexWarpMaxStrength = 3.0
+	twarpDefaultSeed   = int64(1)
 )
 
 // TexWarpOptions configures TexWarp and TexWarpFile.
 // Use DefaultTexWarpOptions when explicitly overriding numeric defaults to zero
-// (such as Strength=0, CenterX=0, CenterY=0, or Seed=0); a bare zero-value
+// (such as Strength=0, CenterX=0, CenterY=0, Seed=0, Angle=0 or Mix=0); a bare zero-value
 // TexWarpOptions{} applies all defaults (Mode="wave", Strength=0.05,
 // Frequency=4.0, Phase=0, Radius=0.5, CenterX=0.5, CenterY=0.5, Border="wrap",
-// Seed=1).
+// Seed=1, Angle=180, Mix=1).
 type TexWarpOptions struct {
 	Mode         string
 	Strength     float64
@@ -62,6 +68,14 @@ type TexWarpOptions struct {
 	Border       string
 	Seed         int64
 	SeedSet      bool
+	// Angle is the twist at the centre of swirl in degrees, 180 when 0 unless AngleSet is true.
+	Angle    float64
+	AngleSet bool
+	// Circular measures the radius and the strength by the shorter side on both axes, so a non-square image keeps round shapes. Swirl and barrel always do.
+	Circular bool
+	// Mix is how much of the warped image to blend over the original, 1 when 0 unless MixSet is true.
+	Mix    float64
+	MixSet bool
 }
 
 // DefaultTexWarpOptions returns warp options with all defaults explicitly set.
@@ -82,6 +96,10 @@ func DefaultTexWarpOptions() TexWarpOptions {
 		Border:       TexWarpBorderWrap,
 		Seed:         twarpDefaultSeed,
 		SeedSet:      true,
+		Angle:        twarpDefaultAngle,
+		AngleSet:     true,
+		Mix:          1,
+		MixSet:       true,
 	}
 }
 
@@ -93,6 +111,7 @@ type TexWarpReport struct {
 	Height           int     `json:"height"`
 	Mode             string  `json:"mode"`
 	Strength         float64 `json:"strength"`
+	Angle            float64 `json:"angle,omitempty"`
 	Frequency        float64 `json:"frequency"`
 	Border           string  `json:"border"`
 	MeanDisplacement float64 `json:"meanDisplacement"`
@@ -109,6 +128,9 @@ type twarpResolved struct {
 	centerY   float64
 	border    string
 	seed      int64
+	angle     float64
+	circular  bool
+	mix       float64
 }
 
 // ParseTexWarpMode validates and normalizes a warp mode name.
@@ -118,12 +140,12 @@ func ParseTexWarpMode(raw string) (string, error) {
 		return TexWarpModeWave, nil
 	}
 	switch m {
-	case TexWarpModeWave, TexWarpModeRipple, TexWarpModeBulge,
+	case TexWarpModeWave, TexWarpModeRipple, TexWarpModeBulge, TexWarpModeSwirl, TexWarpModeBarrel,
 		TexWarpModeTurbulence, TexWarpModePolar, TexWarpModeCartesian:
 		return m, nil
 	default:
-		return "", fmt.Errorf("media: mode must be %q, %q, %q, %q, %q, or %q, got %q",
-			TexWarpModeWave, TexWarpModeRipple, TexWarpModeBulge,
+		return "", fmt.Errorf("media: mode must be %q, %q, %q, %q, %q, %q, %q, or %q, got %q",
+			TexWarpModeWave, TexWarpModeRipple, TexWarpModeBulge, TexWarpModeSwirl, TexWarpModeBarrel,
 			TexWarpModeTurbulence, TexWarpModePolar, TexWarpModeCartesian, raw)
 	}
 }
@@ -167,6 +189,16 @@ func TexWarp(img image.Image, opts TexWarpOptions) (*image.NRGBA, TexWarpReport,
 	invH := 1.0 / fh
 	twoPi := 2.0 * math.Pi
 
+	// The image is kx by ky of the unit the radius and the strength are measured in.
+	kx, ky := 1.0, 1.0
+	side := math.Min(fw, fh)
+	if cfg.circular {
+		kx, ky = fw/side, fh/side
+	}
+	centerPx, centerPy := cfg.centerX*fw-0.5, cfg.centerY*fh-0.5
+	angle := cfg.angle * math.Pi / 180
+	barrelNorm := math.Max(1, math.Max(fw-1, fh-1)*0.5)
+
 	var sumDisp, maxDisp float64
 	turbPeriod := max(1, int(math.Round(cfg.frequency)))
 	turbPhaseShift := cfg.phase / twoPi
@@ -183,21 +215,21 @@ func TexWarp(img image.Image, opts TexWarpOptions) (*image.NRGBA, TexWarpReport,
 			switch cfg.mode {
 			case TexWarpModeWave:
 				if cfg.strength != 0 {
-					du = cfg.strength * math.Sin(twoPi*cfg.frequency*v+cfg.phase)
-					dv = cfg.strength * math.Cos(twoPi*cfg.frequency*u+cfg.phase)
+					du = cfg.strength * math.Sin(twoPi*cfg.frequency*v+cfg.phase) / kx
+					dv = cfg.strength * math.Cos(twoPi*cfg.frequency*u+cfg.phase) / ky
 				}
 				sx = float64(x) + du*fw
 				sy = float64(y) + dv*fh
 
 			case TexWarpModeRipple:
 				if cfg.strength != 0 {
-					dx := u - cfg.centerX
-					dy := v - cfg.centerY
+					dx := (u - cfg.centerX) * kx
+					dy := (v - cfg.centerY) * ky
 					r := math.Hypot(dx, dy)
 					if r > 1e-9 {
 						wave := cfg.strength * math.Sin(twoPi*cfg.frequency*r+cfg.phase)
-						du = (dx / r) * wave
-						dv = (dy / r) * wave
+						du = (dx / r) * wave / kx
+						dv = (dy / r) * wave / ky
 					}
 				}
 				sx = float64(x) + du*fw
@@ -205,8 +237,8 @@ func TexWarp(img image.Image, opts TexWarpOptions) (*image.NRGBA, TexWarpReport,
 
 			case TexWarpModeBulge:
 				if cfg.strength != 0 {
-					dx := u - cfg.centerX
-					dy := v - cfg.centerY
+					dx := (u - cfg.centerX) * kx
+					dy := (v - cfg.centerY) * ky
 					r := math.Hypot(dx, dy)
 					if r > 1e-9 && r < cfg.radius {
 						rn := r / cfg.radius
@@ -217,26 +249,49 @@ func TexWarp(img image.Image, opts TexWarpOptions) (*image.NRGBA, TexWarpReport,
 							rnSrc = math.Pow(rn, 1.0/(1.0-cfg.strength))
 						}
 						scale := (rnSrc * cfg.radius) / r
-						du = dx * (scale - 1.0)
-						dv = dy * (scale - 1.0)
+						du = dx * (scale - 1.0) / kx
+						dv = dy * (scale - 1.0) / ky
 					}
 				}
 				sx = float64(x) + du*fw
 				sy = float64(y) + dv*fh
 
+			case TexWarpModeSwirl:
+				// The twist falls off with the square of the distance to the edge of the circle.
+				dx, dy := float64(x)-centerPx, float64(y)-centerPy
+				sx, sy = float64(x), float64(y)
+				if dist, rad := math.Hypot(dx, dy), cfg.radius*side; dist < rad {
+					t := 1 - dist/rad
+					sin, cos := math.Sincos(angle * t * t)
+					sx = centerPx + dx*cos - dy*sin
+					sy = centerPy + dx*sin + dy*cos
+				}
+				du, dv = (sx-float64(x))*invW, (sy-float64(y))*invH
+
+			case TexWarpModeBarrel:
+				dx, dy := float64(x)-centerPx, float64(y)-centerPy
+				nx, ny := dx/barrelNorm, dy/barrelNorm
+				scale := 1 + cfg.strength*(nx*nx+ny*ny)
+				if cfg.strength < 0 {
+					scale = 1 / (1 - cfg.strength*(nx*nx+ny*ny))
+				}
+				sx = centerPx + dx*scale
+				sy = centerPy + dy*scale
+				du, dv = (sx-float64(x))*invW, (sy-float64(y))*invH
+
 			case TexWarpModeTurbulence:
 				if cfg.strength != 0 {
 					nx := twarpFBM(u*cfg.frequency+turbPhaseShift, v*cfg.frequency, turbPeriod, cfg.seed, 0)
 					ny := twarpFBM(u*cfg.frequency+17.3, v*cfg.frequency+turbPhaseShift+31.7, turbPeriod, cfg.seed, 1)
-					du = cfg.strength * nx
-					dv = cfg.strength * ny
+					du = cfg.strength * nx / kx
+					dv = cfg.strength * ny / ky
 				}
 				sx = float64(x) + du*fw
 				sy = float64(y) + dv*fh
 
 			case TexWarpModePolar:
-				dx := u - cfg.centerX
-				dy := v - cfg.centerY
+				dx := (u - cfg.centerX) * kx
+				dy := (v - cfg.centerY) * ky
 				r := math.Hypot(dx, dy)
 				theta := math.Atan2(dy, dx)
 				ang := (theta + cfg.phase) / twoPi
@@ -250,8 +305,8 @@ func TexWarp(img image.Image, opts TexWarpOptions) (*image.NRGBA, TexWarpReport,
 			case TexWarpModeCartesian:
 				theta := u*twoPi - cfg.phase
 				r := v * cfg.radius
-				su := cfg.centerX + r*math.Cos(theta)
-				sv := cfg.centerY + r*math.Sin(theta)
+				su := cfg.centerX + r*math.Cos(theta)/kx
+				sv := cfg.centerY + r*math.Sin(theta)/ky
 				du = su - u
 				dv = sv - v
 				sx = su*fw - 0.5
@@ -265,6 +320,9 @@ func TexWarp(img image.Image, opts TexWarpOptions) (*image.NRGBA, TexWarpReport,
 			}
 
 			r, g, b, a := twarpSampleBilinear(in, w, h, sx, sy, cfg.border, cfg.mode == TexWarpModePolar)
+			if cfg.mix < 1 {
+				r, g, b, a = twarpMix(in, x, y, r, g, b, a, cfg.mix)
+			}
 			dOff := dRow + x*4
 			out.Pix[dOff+0] = mediatexpack.QuantizeU8(r)
 			out.Pix[dOff+1] = mediatexpack.QuantizeU8(g)
@@ -282,6 +340,9 @@ func TexWarp(img image.Image, opts TexWarpOptions) (*image.NRGBA, TexWarpReport,
 		Border:           cfg.border,
 		MeanDisplacement: twarpRound6(sumDisp / float64(w*h)),
 		MaxDisplacement:  twarpRound6(maxDisp),
+	}
+	if cfg.mode == TexWarpModeSwirl {
+		report.Strength, report.Angle = 0, cfg.angle
 	}
 	return out, report, nil
 }
@@ -344,8 +405,8 @@ func twarpResolveOptions(opts TexWarpOptions) (twarpResolved, error) {
 	if !opts.StrengthSet && strength == 0 {
 		strength = twarpDefaultStrength
 	}
-	if math.IsNaN(strength) || math.IsInf(strength, 0) || strength < -2 || strength > 2 {
-		return twarpResolved{}, fmt.Errorf("media: strength must be in [-2, 2], got %v", strength)
+	if math.IsNaN(strength) || math.IsInf(strength, 0) || math.Abs(strength) > TexWarpMaxStrength {
+		return twarpResolved{}, fmt.Errorf("media: strength must be in [-%g, %g], got %v", TexWarpMaxStrength, TexWarpMaxStrength, strength)
 	}
 
 	frequency := opts.Frequency
@@ -372,21 +433,36 @@ func twarpResolveOptions(opts TexWarpOptions) (twarpResolved, error) {
 	if !opts.CenterXSet && centerX == 0 {
 		centerX = twarpDefaultCenter
 	}
-	if math.IsNaN(centerX) || math.IsInf(centerX, 0) || centerX < 0 || centerX > 1 {
-		return twarpResolved{}, fmt.Errorf("media: center-x must be in [0, 1], got %v", centerX)
+	if math.IsNaN(centerX) || math.IsInf(centerX, 0) {
+		return twarpResolved{}, fmt.Errorf("media: center-x must be finite, got %v", centerX)
 	}
 
 	centerY := opts.CenterY
 	if !opts.CenterYSet && centerY == 0 {
 		centerY = twarpDefaultCenter
 	}
-	if math.IsNaN(centerY) || math.IsInf(centerY, 0) || centerY < 0 || centerY > 1 {
-		return twarpResolved{}, fmt.Errorf("media: center-y must be in [0, 1], got %v", centerY)
+	if math.IsNaN(centerY) || math.IsInf(centerY, 0) {
+		return twarpResolved{}, fmt.Errorf("media: center-y must be finite, got %v", centerY)
 	}
 
 	seed := opts.Seed
 	if !opts.SeedSet && seed == 0 {
 		seed = twarpDefaultSeed
+	}
+
+	angle := opts.Angle
+	if !opts.AngleSet && angle == 0 {
+		angle = twarpDefaultAngle
+	}
+	if math.IsNaN(angle) || math.Abs(angle) > twarpMaxAngle {
+		return twarpResolved{}, fmt.Errorf("media: angle must be in [-%g, %g], got %v", twarpMaxAngle, twarpMaxAngle, angle)
+	}
+	mix := opts.Mix
+	if !opts.MixSet && mix == 0 {
+		mix = 1
+	}
+	if math.IsNaN(mix) || mix < 0 || mix > 1 {
+		return twarpResolved{}, fmt.Errorf("media: mix must be in [0, 1], got %v", mix)
 	}
 
 	return twarpResolved{
@@ -399,7 +475,25 @@ func twarpResolveOptions(opts TexWarpOptions) (twarpResolved, error) {
 		centerY:   centerY,
 		border:    border,
 		seed:      seed,
+		angle:     angle,
+		circular:  opts.Circular,
+		mix:       mix,
 	}, nil
+}
+
+// twarpMix blends the warped color r, g, b, a over the pixel of src at x, y in premultiplied alpha.
+func twarpMix(src *image.NRGBA, x, y int, r, g, b, a, mix float64) (float64, float64, float64, float64) {
+	p := src.Pix[src.PixOffset(x, y):]
+	a0 := float64(p[3]) / 255.0 * (1 - mix)
+	a1 := a * mix
+	sum := a0 + a1
+	if sum <= 1e-6 {
+		return 0, 0, 0, 0
+	}
+	blend := func(c uint8, v float64) float64 {
+		return mediatexpack.Clamp01((float64(c)/255.0*a0 + v*a1) / sum)
+	}
+	return blend(p[0], r), blend(p[1], g), blend(p[2], b), mediatexpack.Clamp01(sum)
 }
 
 func twarpMod(a, n int) int {

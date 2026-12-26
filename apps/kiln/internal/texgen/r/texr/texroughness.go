@@ -46,7 +46,7 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&edgePolish, "edge-polish", -0.15, "Sobel edge roughness `bias` (-1..1; negative polishes worn edges, positive roughens chipped edges)")
 	fs.IntVar(&radius, "radius", 2, "local variance window `radius` in pixels (1..32)")
 	fs.Float64Var(&contrast, "contrast", 1.0, "roughness signal `contrast` (>0)")
-	fs.Float64Var(&gamma, "gamma", 1.0, "roughness signal `gamma` (>0)")
+	fs.Float64Var(&gamma, "exponent", 1.0, "`exponent` of the roughness signal (>0; >1 lowers its middle)")
 	fs.BoolVar(&gloss, "gloss", false, "output inverted glossiness (1 - roughness) for specular-gloss workflows")
 	fs.BoolVar(&tile, "wrap", true, "enable seamless periodic wrapping for tileable game textures")
 	fs.StringVar(&out, "o", "", "output 8-bit grayscale RGBA PNG or JPEG `file` (required)")
@@ -98,7 +98,7 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-contrast must be greater than 0, got %v", contrast)
 		}
 		if math.IsNaN(gamma) || math.IsInf(gamma, 0) || gamma <= 0.0 {
-			return clikit.Usagef("-gamma must be greater than 0, got %v", gamma)
+			return clikit.Usagef("-exponent must be greater than 0, got %v", gamma)
 		}
 
 		opts := mediatexsandstone.DefaultTexRoughOptions()

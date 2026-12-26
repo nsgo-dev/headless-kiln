@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
@@ -114,48 +115,6 @@ func TestTexPackPresets(t *testing.T) {
 	}
 }
 
-func TestTexPackNormalMap(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "nrm.png")
-	outPath := filepath.Join(dir, "nrm_gl.png")
-
-	clitest3.WriteTestNRGBA(t, inPath, clitest3.SolidNRGBA(4, 4, color.NRGBA{R: 180, G: 60, B: 200, A: 255}))
-
-	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{
-		"texpack",
-		"-normal", inPath,
-		"-flip-y",
-		"-normal-strength", "1.5",
-		"-renormalize",
-		"-json",
-		"-o", outPath,
-	}, nil, &stdout, &stderr)
-	if code != clicore.ExitOK {
-		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
-	}
-
-	var doc clitexpack.TexpackResult
-	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
-		t.Fatalf("unmarshal json: %v", err)
-	}
-	if !doc.OK || doc.Mode != "normal" || !doc.FlipY || !doc.Renormalize || doc.NormalStrength == nil || *doc.NormalStrength != 1.5 {
-		t.Fatalf("unexpected json doc: %+v", doc)
-	}
-
-	got := clitest3.ReadTestNRGBA(t, outPath).NRGBAAt(0, 0)
-	if got.G <= 128 {
-		t.Fatalf("expected flipped green > 128 (original G=60), got %+v", got)
-	}
-	nx := (float64(got.R)/255.0)*2 - 1
-	ny := (float64(got.G)/255.0)*2 - 1
-	nz := (float64(got.B)/255.0)*2 - 1
-	length := math.Sqrt(nx*nx + ny*ny + nz*nz)
-	if math.Abs(length-1.0) > 0.02 {
-		t.Fatalf("normal %+v length = %.4f, want ~1.0", got, length)
-	}
-}
-
 func TestTexPackDilate(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "island.png")
@@ -166,7 +125,7 @@ func TestTexPackDilate(t *testing.T) {
 	clitest3.WriteTestNRGBA(t, inPath, src)
 
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"texpack", "-in", inPath, "-dilate", "1", "-o", outPath}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"texpack", "-preset", "albedo-alpha", "-albedo", inPath, "-alpha", inPath + ":a", "-dilate", "1", "-o", outPath}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
 	}
 	got := clitest3.ReadTestNRGBA(t, outPath)
@@ -187,7 +146,7 @@ func TestTexPackUsageErrors(t *testing.T) {
 		{"texpack", "-r", "1.0"}, // missing -o
 		{"texpack", "-o", out},   // missing mode/inputs
 		{"texpack", "-o", out, "-preset", "bogus"},
-		{"texpack", "-o", out, "-r", "1.0", "-flip-y"},
+		{"texpack", "-o", out, "-in", "a.png", "-r", "1.0"},
 		{"texpack", "-o", out, "-r", "1.0", "-dilate", "-1"},
 		{"texpack", "-o", out, "-r", "1.0", "-normal", "n.png"},
 		{"texpack", "-o", out, "-r", "1.0", "extra.png"},
@@ -235,5 +194,26 @@ func TestTexPackHDRPDetail(t *testing.T) {
 	}
 	if p := clitest3.ReadTestNRGBA(t, out).NRGBAAt(0, 0); p.R < 127 || p.R > 128 || p.G != p.R || p.B != p.R || p.A != p.R {
 		t.Fatalf("neutral pixel = %+v", p)
+	}
+}
+
+// TestTexPackRemovedModes checks that the modes that took one image name the command that does them now.
+func TestTexPackRemovedModes(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out.png")
+	for _, c := range []struct {
+		args string
+		want string
+	}{
+		{"-in a.png -dilate 4", "kiln dilate"},
+		{"-normal n.png -flip-y", "texnormalfix"},
+		{"-normal n.png", "texnormalfix"},
+		{"-r 1.0 -flip-y", "texnormalfix"},
+		{"-r 1.0 -normal-strength 2", "texnormalfix"},
+		{"-r 1.0 -renormalize", "texnormalfix"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"texpack", "-o", out}, strings.Fields(c.args)...), nil, &stdout, &stderr); code != clicore.ExitUsage || !strings.Contains(stderr.String(), c.want) {
+			t.Errorf("texpack %s: exit %d, stderr %q, want a usage error naming %s", c.args, code, stderr.String(), c.want)
+		}
 	}
 }

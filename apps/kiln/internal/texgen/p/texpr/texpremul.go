@@ -1,6 +1,7 @@
 package texpr
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"strings"
@@ -12,7 +13,8 @@ import (
 var TexpremulCommand = &clikit.Command{
 	Name:    "texpremul",
 	Args:    "<input.png>",
-	Summary: "Convert textures between straight and premultiplied alpha, bleed RGB into transparent pixels, or flatten onto a solid matte",
+	Summary: "Convert textures between straight and premultiplied alpha, or flatten onto a solid matte",
+	Note:    "To bleed the colors of an image with straight alpha into its transparent pixels, use kiln dilate -margin; -bleed here does it to the colors -mode unpremultiply recovers.",
 	Define:  clikit.OneInput(tprmDefine),
 }
 
@@ -34,15 +36,18 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
-	fs.StringVar(&modeStr, "mode", mediatexsandstone.TexPremulModePremultiply, "alpha `mode`: premultiply, unpremultiply, bleed, or flatten")
+	fs.StringVar(&modeStr, "mode", mediatexsandstone.TexPremulModePremultiply, "alpha `mode`: premultiply, unpremultiply, or flatten")
 	fs.BoolVar(&linear, "linear", false, "perform premultiply, unpremultiply, and flatten in linear light (sRGB <-> linear)")
-	fs.IntVar(&bleed, "bleed", 0, "bleed and unpremultiply modes: anti-halo RGB dilation `iterations` into alpha==0 pixels (>=0; defaults to 8 in bleed mode)")
+	fs.IntVar(&bleed, "bleed", 0, "unpremultiply mode: anti-halo RGB dilation `iterations` into alpha==0 pixels (>=0)")
 	fs.StringVar(&bgColor, "bg-color", "#000000", "matte background `#RRGGBB` color for flatten mode")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texpremul requires -o <output.png>")
+		}
+		if strings.EqualFold(strings.TrimSpace(modeStr), "bleed") {
+			return clikit.Usagef("-mode bleed was removed: run kiln dilate <image> -margin %d -o <out.png>", cmp.Or(bleed, 8))
 		}
 		mode, err := mediatexsandstone.ParseTexPremulMode(modeStr)
 		if err != nil {
@@ -52,7 +57,7 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-bleed must be >= 0, got %d", bleed)
 		}
 		if why := mediatexsandstone.TexPremulBleedReason(mode); bleed > 0 && why != "" {
-			return clikit.Usagef("-bleed applies to -mode bleed and unpremultiply only, not %s: %s", mode, why)
+			return clikit.Usagef("-bleed applies to -mode unpremultiply only, not %s: %s", mode, why)
 		}
 
 		opts := mediatexsandstone.DefaultTexPremulOptions()

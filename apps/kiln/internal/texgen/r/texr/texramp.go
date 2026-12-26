@@ -43,12 +43,12 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, 1, 4096)
 	fs.StringVar(&stopsSpec, "stops", "", "comma-separated hex color `stops` (#RRGGBB or #RRGGBBAA with optional :pos in 0..1; defaults to #000000,#ffffff)")
 	fs.Float64Var(&angle, "angle", 0.0, "orientation angle in `degrees` for linear and angular ramps")
-	fs.Float64Var(&gamma, "gamma", 1.0, "falloff curve `exponent` (0.1..8.0)")
+	fs.Float64Var(&gamma, "exponent", 1.0, "falloff curve `exponent` (0.1..8.0; >1 darkens the middle)")
 	fs.IntVar(&cells, "cells", 8, "subdivision `count` per axis for checker and grid types (2..128)")
 	fs.IntVar(&lineWidth, "line-width", 2, "grid line thickness in `pixels` for grid type (1..16)")
 	fs.BoolVar(&smooth, "smooth", false, "use smoothstep interpolation between ramp stops instead of linear")
 	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
-	fs.StringVar(&gradient, "gradient", "", "also write the ramp's colours as an NSGo Game gradient resource `file` <name>.gradient.yaml, stop for stop, or with extra stops where -gamma or -smooth bends the mix")
+	fs.StringVar(&gradient, "gradient", "", "also write the ramp's colours as an NSGo Game gradient resource `file` <name>.gradient.yaml, stop for stop, or with extra stops where -exponent or -smooth bends the mix")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -74,7 +74,7 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := trmpCheckFinite("angle", angle); err != nil {
 			return err
 		}
-		if err := trmpCheckRange("gamma", gamma, 0.1, 8.0); err != nil {
+		if err := trmpCheckRange("exponent", gamma, 0.1, 8.0); err != nil {
 			return err
 		}
 		if cells < 2 || cells > 128 {
@@ -130,7 +130,7 @@ func trmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Gradient:      grad,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, type=%s, stops=%d, angle=%.1f, gamma=%.2f)\n",
+			fmt.Fprintf(a.Stdout, "%s (%dx%d, type=%s, stops=%d, angle=%.1f, exponent=%.2f)\n",
 				report.Output, report.Width, report.Height, report.Type, report.StopCount, report.AngleDeg, report.Gamma)
 			if grad != nil {
 				how := "stop for stop"

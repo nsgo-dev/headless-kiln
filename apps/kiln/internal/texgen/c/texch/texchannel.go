@@ -15,6 +15,7 @@ var TexchannelCommand = &clikit.Command{
 	Name:    "texchannel",
 	Args:    "<input-image>",
 	Summary: "Swizzle, invert, extract or combine RGBA texture channels and convert normal map Y polarity",
+	Note:    "-flip-y inverts the green channel and nothing else; to strengthen, renormalize or repair a normal map as well, use kiln texnormalfix. To pack several images into one, use kiln texpack.",
 	Define:  clikit.OneInput(tchnDefine),
 }
 

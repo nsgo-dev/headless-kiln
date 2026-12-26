@@ -103,6 +103,12 @@ func TestTexColorGradeCLIUsageAndFailureErrors(t *testing.T) {
 		{"texcolorgrade", "-in", inPath, "-o", outPath, "-contrast", "5"},
 		{"texcolorgrade", "-in", inPath, "-o", outPath, "-saturation", "-0.5"},
 		{"texcolorgrade", "-in", inPath, "-o", outPath, "-vibrance", "1.5"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-brightness", "1.5"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-hsv-saturation", "-1"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-value", "-1"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-tint-color", "red"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-tint-color", "#ff0000", "-tint-strength", "2"},
+		{"texcolorgrade", "-in", inPath, "-o", outPath, "-tint-strength", "0.5"},
 	}
 
 	for _, args := range usageCases {

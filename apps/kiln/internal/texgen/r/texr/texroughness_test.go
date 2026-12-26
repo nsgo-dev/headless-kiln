@@ -40,7 +40,7 @@ func TestTexRoughCLIOperations(t *testing.T) {
 		"-edge-polish", "-0.2",
 		"-radius", "3",
 		"-contrast", "1.1",
-		"-gamma", "0.95",
+		"-exponent", "0.95",
 		"-wrap=true",
 		"-o", outPath,
 		"-json",
@@ -104,7 +104,7 @@ func TestTexRoughCLIUsageErrors(t *testing.T) {
 		{"texroughness", inPath, "-edge-polish", "-1.5", "-o", outPath},
 		{"texroughness", inPath, "-radius", "0", "-o", outPath},
 		{"texroughness", inPath, "-contrast", "0", "-o", outPath},
-		{"texroughness", inPath, "-gamma", "-0.5", "-o", outPath},
+		{"texroughness", inPath, "-exponent", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

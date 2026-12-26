@@ -41,6 +41,15 @@ type TexColorGradeOptions struct {
 	Saturation  float64
 	Vibrance    float64
 
+	// Brightness is added to every channel with the contrast.
+	Brightness float64
+	// HSVSaturation and Value multiply the saturation and value of each color in HSV, where Saturation moves it toward its luminance.
+	HSVSaturation float64
+	Value         float64
+	// TintColor, a #RRGGBB color or empty, multiplies the image by TintStrength of the way.
+	TintColor    string
+	TintStrength float64
+
 	// PresetApplied indicates that Preset's parameters have already been populated
 	// into the numeric fields above, so TexColorGrade uses them verbatim without
 	// overwriting fields that happen to equal identity defaults.
@@ -60,6 +69,10 @@ func DefaultTexColorGradeOptions() TexColorGradeOptions {
 		Contrast:    1,
 		Saturation:  1,
 		Vibrance:    0,
+
+		HSVSaturation: 1,
+		Value:         1,
+		TintStrength:  0.5,
 	}
 }
 
@@ -101,11 +114,15 @@ type tcgdResolved struct {
 	contrast    float64
 	saturation  float64
 	vibrance    float64
+	brightness  float64
+	hsvSat      float64
+	value       float64
+	tintMul     [3]float64
 }
 
 // TexColorGrade applies deterministic color grading (exposure, white balance
-// temperature/tint, ASC-CDL lift/gamma/gain, contrast, saturation, vibrance,
-// and optional look preset) to img while preserving the alpha channel.
+// temperature/tint, ASC-CDL lift/gamma/gain, contrast and brightness, saturation, vibrance,
+// HSV saturation and value, multiply tint, and optional look preset) to img while preserving the alpha channel.
 func TexColorGrade(img image.Image, opts TexColorGradeOptions) (*image.NRGBA, TexColorGradeReport, error) {
 	if img == nil {
 		return nil, TexColorGradeReport{}, fmt.Errorf("media: input image is nil")
@@ -344,6 +361,17 @@ func tcgdResolveOptions(opts TexColorGradeOptions) (tcgdResolved, error) {
 		return tcgdResolved{}, err
 	}
 
+	tintMul := [3]float64{1, 1, 1}
+	if raw := strings.TrimSpace(merged.TintColor); raw != "" {
+		c, err := tclrParseHexRGB("tint-color", raw)
+		if err != nil {
+			return tcgdResolved{}, err
+		}
+		for i, v := range c {
+			tintMul[i] = 1 - merged.TintStrength + merged.TintStrength*v
+		}
+	}
+
 	return tcgdResolved{
 		preset:      preset,
 		exposure:    merged.Exposure,
@@ -355,6 +383,10 @@ func tcgdResolveOptions(opts TexColorGradeOptions) (tcgdResolved, error) {
 		contrast:    merged.Contrast,
 		saturation:  merged.Saturation,
 		vibrance:    merged.Vibrance,
+		brightness:  merged.Brightness,
+		hsvSat:      merged.HSVSaturation,
+		value:       merged.Value,
+		tintMul:     tintMul,
 	}, nil
 }
 
@@ -392,7 +424,16 @@ func tcgdValidateNumeric(opts TexColorGradeOptions) error {
 	if err := tcgdCheckRange("vibrance", opts.Vibrance, -1, 1); err != nil {
 		return err
 	}
-	return nil
+	if err := tcgdCheckRange("brightness", opts.Brightness, -1, 1); err != nil {
+		return err
+	}
+	if err := tcgdCheckRange("hsv-saturation", opts.HSVSaturation, 0, 4); err != nil {
+		return err
+	}
+	if err := tcgdCheckRange("value", opts.Value, 0, 4); err != nil {
+		return err
+	}
+	return tcgdCheckRange("tint-strength", opts.TintStrength, 0, 1)
 }
 
 func tcgdCheckRange(name string, v, lo, hi float64) error {
@@ -428,11 +469,11 @@ func tcgdApply(r, g, b float64, cfg tcgdResolved) (float64, float64, float64) {
 		b = tcgdApplyCDLChannel(b, cfg.lift[2], cfg.gamma[2], cfg.gain[2])
 	}
 
-	// 4. Contrast pivoted around 0.5.
-	if cfg.contrast != 1.0 {
-		r = Clamp01((r-0.5)*cfg.contrast + 0.5)
-		g = Clamp01((g-0.5)*cfg.contrast + 0.5)
-		b = Clamp01((b-0.5)*cfg.contrast + 0.5)
+	// 4. Contrast pivoted around 0.5, and brightness.
+	if cfg.contrast != 1.0 || cfg.brightness != 0 {
+		r = Clamp01((r-0.5)*cfg.contrast + 0.5 + cfg.brightness)
+		g = Clamp01((g-0.5)*cfg.contrast + 0.5 + cfg.brightness)
+		b = Clamp01((b-0.5)*cfg.contrast + 0.5 + cfg.brightness)
 	}
 
 	// 5. Saturation.
@@ -455,6 +496,15 @@ func tcgdApply(r, g, b float64, cfg tcgdResolved) (float64, float64, float64) {
 		g = Clamp01(luma + (g-luma)*eff)
 		b = Clamp01(luma + (b-luma)*eff)
 	}
+
+	// 7. HSV saturation and value.
+	if cfg.hsvSat != 1 || cfg.value != 1 {
+		h, s, v := tclrRGBToHSV(r, g, b)
+		r, g, b = tclrHSVToRGB(h, Clamp01(s*cfg.hsvSat), Clamp01(v*cfg.value))
+	}
+
+	// 8. Multiply tint.
+	r, g, b = r*cfg.tintMul[0], g*cfg.tintMul[1], b*cfg.tintMul[2]
 
 	return Clamp01(r), Clamp01(g), Clamp01(b)
 }

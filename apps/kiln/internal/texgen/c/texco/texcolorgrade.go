@@ -14,7 +14,8 @@ import (
 var TexcolorgradeCommand = &clikit.Command{
 	Name:    "texcolorgrade",
 	Args:    "<input.png>",
-	Summary: "Color-grade textures with ASC-CDL lift/gamma/gain, exposure, white balance, contrast, saturation, vibrance and look presets",
+	Summary: "Color-grade textures with exposure, white balance, ASC-CDL lift/gamma/gain, contrast, brightness, saturation, vibrance, HSV value, a multiply tint and look presets",
+	Note:    "The steps run in this order: -exposure, -temperature and -tint, -lift, -gamma and -gain, -contrast and -brightness, -saturation, -vibrance, -hsv-saturation and -value, -tint-color. Use kiln texlevels for black and white points, kiln texcolorize to turn hues, kiln texchannel -invert-channels rgb to invert, and kiln texlut for a look as a LUT file.",
 	Define:  clikit.OneInput(tcgdDefine),
 }
 
@@ -37,6 +38,11 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		contrast    float64
 		saturation  float64
 		vibrance    float64
+		brightness  float64
+		hsvSat      float64
+		value       float64
+		tintColor   string
+		tintAmount  float64
 		asJSON      bool
 	)
 	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (the same as the argument)")
@@ -46,11 +52,16 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&temperature, "temperature", 0, "white-balance temperature `shift` (-1 cool blue .. +1 warm amber)")
 	fs.Float64Var(&tint, "tint", 0, "white-balance tint `shift` (-1 green .. +1 magenta)")
 	fs.StringVar(&liftStr, "lift", "0,0,0", "ASC-CDL shadow lift `r,g,b` (-1..1 per channel)")
-	fs.StringVar(&gammaStr, "gamma", "1,1,1", "ASC-CDL midtone gamma `r,g,b` (>0 per channel)")
+	fs.StringVar(&gammaStr, "gamma", "1,1,1", "ASC-CDL midtone gamma `r,g,b` (>0 per channel; >1 brightens)")
 	fs.StringVar(&gainStr, "gain", "1,1,1", "ASC-CDL highlight gain `r,g,b` (>=0 per channel)")
 	fs.Float64Var(&contrast, "contrast", 1, "contrast `multiplier` pivoted around 0.5 (0..4)")
-	fs.Float64Var(&saturation, "saturation", 1, "saturation `multiplier` (0..4)")
+	fs.Float64Var(&saturation, "saturation", 1, "saturation `multiplier` toward or away from each color's luminance (0..4)")
 	fs.Float64Var(&vibrance, "vibrance", 0, "vibrance `boost` (-1..1; boosts muted colors more than vivid colors)")
+	fs.Float64Var(&brightness, "brightness", 0, "`offset` added to every channel with -contrast (-1..1)")
+	fs.Float64Var(&hsvSat, "hsv-saturation", 1, "HSV saturation `multiplier`, which keeps each color's brightest channel as it is (0..4)")
+	fs.Float64Var(&value, "value", 1, "HSV value `multiplier`, which scales the brightness and keeps hue and saturation (0..4)")
+	fs.StringVar(&tintColor, "tint-color", "", "`#RRGGBB` color to multiply the image by")
+	fs.Float64Var(&tintAmount, "tint-strength", 0.5, "how much of -tint-color to `blend` in (0..1)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func([]string) error {
@@ -139,6 +150,29 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 			opts.Vibrance = vibrance
+		}
+		for _, f := range []struct {
+			name      string
+			v, lo, hi float64
+			to        *float64
+		}{
+			{"brightness", brightness, -1, 1, &opts.Brightness},
+			{"hsv-saturation", hsvSat, 0, 4, &opts.HSVSaturation},
+			{"value", value, 0, 4, &opts.Value},
+			{"tint-strength", tintAmount, 0, 1, &opts.TintStrength},
+		} {
+			if err := tcgdCheckFlagRange(f.name, f.v, f.lo, f.hi); err != nil {
+				return err
+			}
+			*f.to = f.v
+		}
+		if visited["tint-color"] {
+			if err := tclrCheckHexFlag("tint-color", tintColor); err != nil {
+				return err
+			}
+			opts.TintColor = tintColor
+		} else if visited["tint-strength"] {
+			return clikit.Usagef("-tint-strength is how much of -tint-color to blend in: give the color too")
 		}
 
 		report, err := mediatexpack.TexColorGradeFile(strings.TrimSpace(in), strings.TrimSpace(out), opts)
