@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climatops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 )
 
@@ -32,12 +32,8 @@ func TestGridFillCLI(t *testing.T) {
 	if !doc.OK || doc.Command != "gridfill" || doc.DetectedLoops != 2 || doc.FilledLoops != 2 || doc.AddedQuads != 16 || doc.AddedTriangles != 32 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
-	rep, err := authormeshcolorbake.AuditManifoldGLB(out, "", authormeshcolorbake.DefaultManifoldOptions())
-	if err != nil {
-		t.Fatalf("audit: %v", err)
-	}
-	if !rep.Watertight || !rep.Manifold || rep.InconsistentEdges != 0 {
-		t.Fatalf("filled output not watertight: %+v", rep)
+	if code, stdout, _ := clitest1.RunCapture(t, "check", out, "-require-whole-watertight", "-no-degenerate"); code != clicore.ExitOK {
+		t.Fatalf("filled output not watertight: %s", stdout)
 	}
 
 	stdout.Reset()
@@ -96,11 +92,7 @@ func TestMeshBridgeCLIMerge(t *testing.T) {
 	if !strings.Contains(stdout.String(), "1 pairs merged, 24 vertices moved") {
 		t.Fatalf("unexpected stdout: %q", stdout.String())
 	}
-	rep, err := authormeshcolorbake.AuditManifoldGLB(out, "", authormeshcolorbake.DefaultManifoldOptions())
-	if err != nil {
-		t.Fatalf("audit: %v", err)
-	}
-	if !rep.Watertight || !rep.Manifold {
-		t.Fatalf("merged output not watertight: %+v", rep)
+	if code, stdout, _ := clitest1.RunCapture(t, "check", out, "-require-whole-watertight", "-no-degenerate"); code != clicore.ExitOK {
+		t.Fatalf("merged output not watertight: %s", stdout)
 	}
 }

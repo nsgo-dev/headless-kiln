@@ -36,7 +36,6 @@ var (
 	MeshflattenCommand   = cliassemble2.FromKit(meshfl.MeshflattenCommand)
 	MeshflipCommand      = cliassemble2.FromKit(meshfl.MeshflipCommand)
 	MeshgroundCommand    = cliassemble2.FromKit(meshgr.MeshgroundCommand)
-	MeshinfoCommand      = cliassemble2.FromKit(meshi.MeshinfoCommand)
 	MeshinstCommand      = cliassemble2.FromKit(meshi.MeshinstCommand)
 	MeshjitterCommand    = cliassemble2.FromKit(meshj.MeshjitterCommand)
 	MeshletsCommand      = cliassemble2.FromKit(meshle.MeshletsCommand)

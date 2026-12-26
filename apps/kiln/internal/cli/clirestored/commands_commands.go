@@ -46,7 +46,6 @@ var (
 	JumpcheckCommand    = cliassemble2.FromKit(cmdj.JumpcheckCommand)
 	LinkCommand         = cliassemble2.FromKit(cmdl.LinkCommand)
 	LoottableCommand    = cliassemble2.FromKit(cmdl.LoottableCommand)
-	manifoldCommand     = cliassemble2.FromKit(cmdm.ManifoldCommand)
 	masksplitCommand    = cliassemble2.FromKit(cmdm.MasksplitCommand)
 	matauditCommand     = cliassemble2.FromKit(cmdm.MatauditCommand)
 	MatchsetCommand     = cliassemble2.FromKit(cmdm.MatchsetCommand)

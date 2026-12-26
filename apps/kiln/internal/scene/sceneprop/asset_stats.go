@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -21,7 +22,7 @@ func MeasureAsset(s *sceneclothedit1.Scene) *scenecore4.AssetStats {
 	if s == nil || s.Built == nil {
 		return nil
 	}
-	st := &scenecore4.AssetStats{Textures: []scenecore1.TextureInfo{}, Bones: scenecore6.SkinJointCount(s.Built)}
+	st := &scenecore4.AssetStats{Textures: []scenecore1.TextureInfo{}, Bones: scenecore6.SkinJointCount(s.Built), Skins: len(scenecore5.SceneSkins(s.Built))}
 	mats := map[uint32]bool{}
 	morphs := map[string]bool{}
 	texIndex := map[*scenemodel.Texture]int{}

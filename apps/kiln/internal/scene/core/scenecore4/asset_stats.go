@@ -18,6 +18,8 @@ type AssetStats struct {
 	Materials int `json:"materials"`
 	DrawCalls int `json:"drawCalls"`
 	Bones     int `json:"bones"`
+	// Skins counts the skins whose joints Bones counts.
+	Skins int `json:"skins,omitempty"`
 	// Morphs counts distinct morph target names.
 	Morphs   int                      `json:"morphs"`
 	Textures []scenecore1.TextureInfo `json:"textures"`

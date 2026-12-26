@@ -303,6 +303,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `clothsim` | `clothbake` |
 | `check` | `preflight` and `glbbudget` |
 | `gen mesh vfx` | `vfxtrail` |
+| `inspect` | `meshinfo` and `manifold` |
 
 ## Scene files
 
@@ -3219,7 +3220,7 @@ kiln meshsculpt rock.glb -brush flatten -stroke "0,0.02,0 0.3,0.02,0.1" -radius 
 kiln meshsculpt horn.glb -brush grab -stroke "0,1.8,0.1 0,2.1,0.2" -radius 0.08 -remesh 1.5 -o out/horn.glb
 ```
 
-- A `-stroke` is a world-space polyline (`kiln meshinfo` prints the model's bounds) whose points may set their own radius and strength as `x,y,z,radius,strength`; repeat `-stroke` for more strokes. Stamps fall every `-spacing` of the radius, weighted from the centre out by the `-falloff` curve, and a stamp centre within its radius of the surface moves onto it. All strokes together may place at most 100,000 stamps, each `-symmetry` mirror copy counting as one.
+- A `-stroke` is a world-space polyline (`kiln inspect` prints the model's bounds) whose points may set their own radius and strength as `x,y,z,radius,strength`; repeat `-stroke` for more strokes. Stamps fall every `-spacing` of the radius, weighted from the centre out by the `-falloff` curve, and a stamp centre within its radius of the surface moves onto it. All strokes together may place at most 100,000 stamps, each `-symmetry` mirror copy counting as one.
 - `draw` raises along the area normal, `clay` builds up to a plane above the area, `inflate` pushes along each vertex's own normal, `crease` cuts a groove and pinches it sharp, `flatten` pulls toward the area's plane, `smooth` relaxes toward the neighbours' mean, `pinch` pulls toward the stroke and `grab` drags what lies under the stroke's first point to its last; `-invert` reverses all but `smooth` and `grab`.
 - `-strength` is how far a whole stroke moves the surface, as a fraction of the radius or of the way to the brush's target, however densely it is stamped; a one-point stroke stamps once at full strength.
 - `-symmetry x` mirrors every stamp across the plane x = 0, and where a stamp and its mirror image overlap, as on a nose or spine on the plane, they blend into one stamp's effect instead of adding up; `-front-faces` leaves the far side of a thin part alone and `-connected` leaves separate pieces inside the radius alone.
@@ -5715,12 +5716,12 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `pbr-metallic-range` | scene | warning | Over a quarter of a material's surface has metalness between 0.1 and 0.9 (`-pbr-ranges`). |
 | `pbr-duplicate-emissive` | scene | warning | A material's emissive texture duplicates its base colour texture with a non-zero emissive factor, blowing out PBR highlights (`-pbr-ranges`). |
 | `asset-missing-uv` | scene | error | A visible mesh part lacks UV coordinates when `-require-uv` or `-budget` is active. |
-| `asset-not-watertight` | scene | error | A visible mesh has open boundary edges, non-manifold edges or inverted winding when `-require-watertight` is active. |
+| `asset-not-watertight` | scene | error | A visible mesh has open boundary edges, non-manifold edges or inverted winding when `-require-watertight` is active, or all visible meshes welded together do when `-require-whole-watertight` is. |
 | `asset-not-grounded` | scene | error | The scene's world bottom `minY` deviates from `y = 0` by more than `0.01 m` when `-require-grounded` is active. |
 | `asset-duplicate-materials` | scene | warning | On a model with a `-budget` preset, material slots are identical; `-fix` merges them. |
 | `asset-unapplied-transform` | scene | error or warning | On a model with a `-budget` preset, a rigid part's node mirrors it (an error, as its winding inverts) or scales it; `-fix` bakes the transform into the vertices. |
-| `asset-uv-bounds` | scene | error or warning | On a model with a `-budget` preset, UV0 triangles have no area (an error past a tenth of them) or reach outside `[0,1]`. |
-| `asset-topology` | scene | error or warning | On a model with a `-budget` preset, the mesh has non-manifold edges (an error), sliver triangles, or an average cache miss ratio (ACMR) over 1.5 vertices per triangle. |
+| `asset-uv-bounds` | scene | error or warning | On a model with a `-budget` preset, UV0 triangles have no area (an error past a tenth of them) or reach outside `[0,1]`. With `-require-unit-uv`, any vertex outside `[0,1]` is an error. |
+| `asset-topology` | scene | error or warning | On a model with a `-budget` preset, the mesh has non-manifold edges (an error), sliver triangles, or an average cache miss ratio (ACMR) over 1.5 vertices per triangle. With `-no-nonmanifold` or `-no-degenerate`, non-manifold edges of all meshes welded together, or triangles without area and vertices that are not finite, are errors. |
 | `asset-skin-weights` | scene | error or warning | On a model with a `-budget` preset, skinned vertices weigh out-of-range joints, have no weight, weights that do not sum to 1 or more influences than the platform allows (errors), or name one joint twice (a warning); `-fix` limits and normalizes them. |
 | `palette-color` | lint | error | A colour a sculpt, CAD, assembly or texture file writes is not in its `palette` or `-palette` file; the fix names the palette's nearest colour. |
 | `parts-intersect` | scene | error | With `-min-clearance` or `-print`, two objects' closed meshes overlap; the message gives how deep and the fix how far to move the later one. |
