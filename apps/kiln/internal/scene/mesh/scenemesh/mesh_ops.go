@@ -78,8 +78,20 @@ type MeshProcessReport struct {
 	Repair *meshrepair.Report `json:"repair,omitempty"`
 	// Cleanup counts what MeshProcessOptions.Cleanup dropped.
 	Cleanup *CleanupReport `json:"cleanup,omitempty"`
+	// Decimation says what the decimation was asked for and reached; nil when none ran.
+	Decimation *DecimationReport `json:"decimation,omitempty"`
 	// Protected are the spheres a protected decimation weighted, presets resolved (see ApplyMeshModifiersProtected).
 	Protected []ProtectRegion `json:"protected,omitempty"`
+}
+
+// DecimationReport compares the visible triangles a decimation left with those it was asked for. It can leave more: the simplifier keeps the corners of UV charts, hard edges and open borders.
+type DecimationReport struct {
+	// SourceTriangles are the triangles decimation started from, after the modifiers that run before it.
+	SourceTriangles int `json:"sourceTriangles"`
+	TargetTriangles int `json:"targetTriangles"`
+	Triangles       int `json:"triangles"`
+	// RatioReached is Triangles over SourceTriangles.
+	RatioReached float64 `json:"ratioReached"`
 }
 
 // SnapshotDrawableMeshes captures a deep copy of every drawable's parts in b, with their joint influences and morph targets, and of every skin's inverse bind matrices, and returns a closure that restores them verbatim (used for generating multiple LOD levels from the same base mesh).

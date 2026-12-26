@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -205,11 +206,35 @@ type LodMeasure struct {
 	targets   []LodTarget
 	report    *meshReport
 	path      string
+	baseTris  int
+	maxError  float64
 }
 
-// newLODMeasure captures b, the base model the levels decimate, and with reportPath renders its row of the sheet.
-func NewLODMeasure(b *scenemodel.Built, file string, targets []LodTarget, reportPath string, baseTris int, freeSeams bool) (*LodMeasure, error) {
-	m := &LodMeasure{file: file, freeSeams: freeSeams, src: scenemesh.CaptureSurface(b), targets: targets, path: reportPath}
+// MissedTarget reports whether triangles is more than LodSlack past target, the triangles a decimation was asked for.
+func MissedTarget(triangles, target int) bool {
+	return target > 0 && float64(triangles) > float64(target)*(1+clicore.LodSlack)
+}
+
+// DecimationMissed warns that what, the model or a LOD level of file, kept more than LodSlack past the target triangles asked, or returns nil. QEM keeps the corners of UV charts, hard edges and open borders, so a model cut into many charts, as generators unwrap it, or one with small hard-edged details stops well above a small budget; with freeSeams the charts no longer hold it. maxError is the -max-error bound, which can stop it as well.
+func DecimationMissed(file, what string, triangles, target int, freeSeams bool, maxError float64) *diag.Diagnostic {
+	if !MissedTarget(triangles, target) {
+		return nil
+	}
+	msg := fmt.Sprintf("%s kept %d triangles of the %d asked: decimation keeps the corners of the model's UV charts, its hard edges and its open borders", what, triangles, target)
+	fix := fmt.Sprintf("pass -free-seams to decimate across the UV seams, run kiln meshdecimate -target-tris %d, which also collapses across hard edges, or bake a level of its own with kiln bakemaps -target-tris %d, which unwraps the decimated mesh anew and bakes the textures onto it", target, target)
+	if freeSeams {
+		msg = fmt.Sprintf("%s kept %d triangles of the %d asked: decimation keeps the model's hard edges and open borders, weights protected regions and leaves every part a few triangles", what, triangles, target)
+		fix = fmt.Sprintf("close or remove open borders (kiln mesh -cleanup), lower the -protect weights, run kiln meshdecimate -target-tris %d, which collapses across hard edges, or bake a level of its own with kiln bakemaps -target-tris %d", target, target)
+	}
+	if maxError > 0 {
+		fix = fmt.Sprintf("raise -max-error %g if it is what stopped the decimation; else ", maxError) + fix
+	}
+	return &diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeLODTargetMissed, Stage: diag.StageMesh, File: file, Message: msg, Fix: fix}
+}
+
+// newLODMeasure captures b, the base model of baseTris triangles the levels decimate, and with reportPath renders its row of the sheet.
+func NewLODMeasure(b *scenemodel.Built, file string, targets []LodTarget, reportPath string, baseTris int, freeSeams bool, maxError float64) (*LodMeasure, error) {
+	m := &LodMeasure{file: file, freeSeams: freeSeams, baseTris: baseTris, maxError: maxError, src: scenemesh.CaptureSurface(b), targets: targets, path: reportPath}
 	if reportPath == "" {
 		return m, nil
 	}
@@ -228,22 +253,16 @@ func (m *LodMeasure) Level(b *scenemodel.Built, lv *clicore.LodLevelResult) erro
 	if lv.Level < len(m.targets) {
 		lv.Target = m.targets[lv.Level].Tris
 	}
-	if lv.Target > 0 && lv.Triangles > lv.Target+lv.Target/10 {
-		// QEM keeps the corners of UV charts and open borders, so a model cut into many charts, as generators unwrap it, stops well above a small budget. With -free-seams the charts no longer hold it, so what is left is open borders, protected regions and the floor each part keeps.
-		msg := fmt.Sprintf("lod%d kept %d triangles of the %d asked: decimation keeps the corners of the model's UV charts and its open borders", lv.Level, lv.Triangles, lv.Target)
-		fix := fmt.Sprintf("pass -free-seams to decimate across the UV seams, or bake a level of its own with kiln bakemaps -target-tris %d, which unwraps the decimated mesh anew and bakes the textures onto it", lv.Target)
-		if m.freeSeams || lv.FreeSeams {
-			msg = fmt.Sprintf("lod%d kept %d triangles of the %d asked: decimation keeps the model's open borders, weights protected regions and leaves every part a few triangles", lv.Level, lv.Triangles, lv.Target)
-			fix = fmt.Sprintf("close or remove open borders (kiln mesh -cleanup), lower the -protect weights, or bake a level of its own with kiln bakemaps -target-tris %d", lv.Target)
-		}
-		m.diags = append(m.diags, diag.Diagnostic{
-			Severity: diag.Warning,
-			Code:     diag.CodeLODTargetMissed,
-			Stage:    diag.StageMesh,
-			File:     m.file,
-			Message:  msg,
-			Fix:      fix,
-		})
+	target := lv.Target
+	if target == 0 {
+		// Face decals keep every triangle at every level, so the ratio is of the rest.
+		target = lv.KeptTriangles + int(math.Round(lv.Ratio*float64(m.baseTris-lv.KeptTriangles)))
+	}
+	if m.baseTris > 0 {
+		lv.RatioReached = scenelod.RoundTo(float64(lv.Triangles)/float64(m.baseTris), 4)
+	}
+	if d := DecimationMissed(m.file, fmt.Sprintf("lod%d", lv.Level), lv.Triangles, target, m.freeSeams || lv.FreeSeams, m.maxError); d != nil {
+		m.diags = append(m.diags, *d)
 	}
 	if lv.Ratio < 1 {
 		dev := roundDeviation(m.src.Deviation(b, math3d.Mat4Identity()))

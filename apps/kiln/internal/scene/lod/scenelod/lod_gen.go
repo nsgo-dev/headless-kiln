@@ -91,15 +91,18 @@ type LODGenOptions struct {
 
 // LODGenLevelReport holds geometry, GPU cache, surface deviation and screen-size transition metrics for one LOD level.
 type LODGenLevelReport struct {
-	Level      int     `json:"level"`
-	Ratio      float64 `json:"ratio"`
-	Triangles  int     `json:"triangles"`
-	Vertices   int     `json:"vertices"`
-	ACMR       float64 `json:"acmr"`
-	ATVR       float64 `json:"atvr"`
-	MaxError   float64 `json:"maxError"`
-	MeanError  float64 `json:"meanError"`
-	ScreenSize float64 `json:"screenSize"`
+	Level int `json:"level"`
+	// Ratio is the triangle ratio asked for, TargetTriangles the triangles it comes to on the source model, raised to the MinTriangles floor, and RatioReached the ratio the level has: decimation keeps the corners of UV charts, hard edges and open borders, so a level can stop above its target.
+	Ratio           float64 `json:"ratio"`
+	TargetTriangles int     `json:"targetTriangles,omitempty"`
+	RatioReached    float64 `json:"ratioReached,omitempty"`
+	Triangles       int     `json:"triangles"`
+	Vertices        int     `json:"vertices"`
+	ACMR            float64 `json:"acmr"`
+	ATVR            float64 `json:"atvr"`
+	MaxError        float64 `json:"maxError"`
+	MeanError       float64 `json:"meanError"`
+	ScreenSize      float64 `json:"screenSize"`
 	// DeviationScreenSize is the screen size the surface deviation gave the level (AssignLODScreenSizes), kept when a rendered pixel measurement set ScreenSize instead; PixelScreenSize is the largest measured screen size at which the level pops fewer pixels than the budget against the level before it, PixelErrors the pixels that changed at each measured size, and PixelLimited says the level popped the budget or more even at the smallest measured size.
 	DeviationScreenSize float64          `json:"deviationScreenSize,omitempty"`
 	PixelScreenSize     float64          `json:"pixelScreenSize,omitempty"`

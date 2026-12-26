@@ -164,9 +164,12 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 			TargetTriangles: opts.TargetTriangles,
 			MaxError:        opts.MaxError,
 		}
+		dec := &scenemesh.DecimationReport{}
+		dec.SourceTriangles, _ = countGeo()
 		var joinedBudget map[*scenemodel.Drawable]int
 		if (opts.JoinParts || opts.WholeModel) && opts.TargetTriangles > 0 {
 			joinedBudget = scenemesh.JoinedTargets(b, opts.TargetTriangles)
+			dec.TargetTriangles = min(opts.TargetTriangles, dec.SourceTriangles)
 		}
 		for _, d := range b.Drawables {
 			if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
@@ -192,6 +195,11 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 				if err := ctx.Err(); err != nil {
 					return rep, err
 				}
+				if joinedBudget == nil {
+					for pi := range d.Parts {
+						dec.TargetTriangles += decimationTarget(d.Parts[pi].Mesh, sopts)
+					}
+				}
 				if err := scenemesh.DecimateJoined(d, sopts, mm, label); err != nil {
 					return rep, fmt.Errorf("%s decimate: %w", d.Object, err)
 				}
@@ -204,6 +212,9 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 				p := &d.Parts[pi]
 				in := p.Mesh
 				n := len(in.Positions)
+				if joinedBudget == nil {
+					dec.TargetTriangles += decimationTarget(in, sopts)
+				}
 				free := opts.FreeSeams && n > 0 && len(in.UVs) == n && len(in.UV2s) == 0
 				if free {
 					in = scenecore2.CloneMesh(in)
@@ -243,6 +254,11 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 				}
 			}
 		}
+		dec.Triangles, _ = countGeo()
+		if dec.SourceTriangles > 0 {
+			dec.RatioReached = scenecore3.Round4Topo(float64(dec.Triangles) / float64(dec.SourceTriangles))
+		}
+		rep.Decimation = dec
 	}
 
 	if err := carry.Transfer(); err != nil {
@@ -433,6 +449,18 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 
 	rep.AfterTriangles, rep.AfterVertices = countGeo()
 	return rep, nil
+}
+
+// decimationTarget is how many of m's triangles the simplifier aims to keep under o.
+func decimationTarget(m render3d.Mesh, o render3d.SimplifyOptions) int {
+	n := len(m.Indices) / 3
+	if len(m.Indices) == 0 {
+		n = len(m.Positions) / 3
+	}
+	if o.TargetTriangles > 0 {
+		return min(o.TargetTriangles, n)
+	}
+	return min(max(1, int(math.Round(float64(n)*float64(o.Ratio)))), n)
 }
 
 // uvCoverage is the fraction of the [0,1] UV square m's UV triangles cover, rounded to 4 decimals; the charts of an unwrap never overlap, so their areas add up.
