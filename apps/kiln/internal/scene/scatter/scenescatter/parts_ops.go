@@ -17,52 +17,6 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// PartsSplitMode selects how SplitParts separates a model into individual pieces.
-type PartsSplitMode string
-
-const (
-	PartsSplitByPart     PartsSplitMode = "part"
-	PartsSplitByMaterial PartsSplitMode = "material"
-	PartsSplitByIsland   PartsSplitMode = "island"
-)
-
-// ParsePartsSplitMode parses a -by flag value into a PartsSplitMode.
-func ParsePartsSplitMode(s string) (PartsSplitMode, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "", string(PartsSplitByPart):
-		return PartsSplitByPart, nil
-	case string(PartsSplitByMaterial):
-		return PartsSplitByMaterial, nil
-	case string(PartsSplitByIsland):
-		return PartsSplitByIsland, nil
-	default:
-		return "", fmt.Errorf("want part, material or island, got %q", s)
-	}
-}
-
-// PartsSplitPivot selects how SplitParts repositions each split piece's origin.
-type PartsSplitPivot string
-
-const (
-	PartsSplitPivotNone   PartsSplitPivot = "none"
-	PartsSplitPivotBottom PartsSplitPivot = "bottom"
-	PartsSplitPivotCenter PartsSplitPivot = "center"
-)
-
-// ParsePartsSplitPivot parses a -center-pivot flag value into a PartsSplitPivot.
-func ParsePartsSplitPivot(s string) (PartsSplitPivot, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "", string(PartsSplitPivotNone):
-		return PartsSplitPivotNone, nil
-	case string(PartsSplitPivotBottom), "bottom-center":
-		return PartsSplitPivotBottom, nil
-	case string(PartsSplitPivotCenter), "bounds-center":
-		return PartsSplitPivotCenter, nil
-	default:
-		return "", fmt.Errorf("want none, bottom or center, got %q", s)
-	}
-}
-
 // PartInfo describes one drawable part in a model for ListParts.
 type PartInfo struct {
 	Index     int             `json:"index"`
@@ -86,38 +40,6 @@ type PartsListReport struct {
 	TotalTriangles int             `json:"totalTriangles"`
 	TotalIslands   int             `json:"totalIslands"`
 	WorldBounds    *scenecore4.Box `json:"worldBounds,omitempty"`
-}
-
-// PartsSplitOptions configures SplitParts.
-type PartsSplitOptions struct {
-	By          PartsSplitMode
-	CenterPivot PartsSplitPivot
-}
-
-// SplitPieceInfo summarizes one separated piece produced by SplitParts.
-type SplitPieceInfo struct {
-	Name      string          `json:"name"`
-	File      string          `json:"file"`
-	Material  string          `json:"material,omitempty"`
-	Vertices  int             `json:"vertices"`
-	Triangles int             `json:"triangles"`
-	Bounds    *scenecore4.Box `json:"bounds,omitempty"`
-	Skinned   bool            `json:"skinned"`
-	Bytes     int             `json:"bytes,omitempty"`
-}
-
-// SplitPiece pairs a separated scene with its metadata.
-type SplitPiece struct {
-	Info  SplitPieceInfo
-	Built *scenemodel.Built
-}
-
-// PartsSplitReport summarizes the pieces produced by SplitParts.
-type PartsSplitReport struct {
-	By          string           `json:"by"`
-	CenterPivot string           `json:"centerPivot"`
-	PieceCount  int              `json:"pieceCount"`
-	Pieces      []SplitPieceInfo `json:"pieces"`
 }
 
 // MergePartInput is one loaded asset passed to MergeParts.
@@ -585,13 +507,7 @@ func MeshLooseIslands(m render3d.Mesh) [][]int {
 	return islands
 }
 
-// extractSubMesh extracts a compact copy of p containing only the triangles in triIndices.
-func ExtractSubMesh(p scenemodel.Part, triIndices []int) scenemodel.Part {
-	out, _ := ExtractSubMeshRemap(p, triIndices)
-	return out
-}
-
-// extractSubMeshRemap is extractSubMesh that also returns, for each vertex of the copy, the index of the vertex of p it came from, so per-vertex data the copy does not carry, such as morph target deltas, can follow it.
+// ExtractSubMeshRemap extracts a compact copy of p containing only the triangles in triIndices, and returns, for each vertex of the copy, the index of the vertex of p it came from, so per-vertex data the copy does not carry, such as morph target deltas, can follow it.
 func ExtractSubMeshRemap(p scenemodel.Part, triIndices []int) (scenemodel.Part, []int) {
 	src := p.Mesh
 	nPos := len(src.Positions)

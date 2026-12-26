@@ -725,6 +725,9 @@ const (
 
 // RemovedFlags says, keyed "<command> -<old name>", why a command dropped a flag that no other took over, in a clause that follows "-<old name> was removed: ".
 var RemovedFlags = map[string]string{
+	"parts -by":               "parts split is now kiln split, where -by part and material keep their names and -by island is -by loose",
+	"parts -out-dir":          "parts split is now kiln split, which takes it",
+	"parts -center-pivot":     "parts split is now kiln split, where it is -recenter",
 	"pivot -apply-transforms": "it did nothing, since pivot always bakes node transforms into the vertices, except in a skinned or animated .glb written as .glb, which keeps its nodes",
 }
 

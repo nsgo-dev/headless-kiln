@@ -3,8 +3,11 @@ package clitests10
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -86,7 +89,7 @@ func TestSplitCLI(t *testing.T) {
 	// 1. Default -by loose with -recenter and -json.
 	outLoose := filepath.Join(dir, "loose-out")
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"split", inPath, "-out-dir", outLoose, "-recenter", "-json"}, strings.NewReader(""), &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"split", inPath, "-out-dir", outLoose, "-recenter", "bottom", "-json"}, strings.NewReader(""), &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln split -by loose failed (code=%d): stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -143,6 +146,15 @@ func TestSplitCLI(t *testing.T) {
 		{"split"},
 		{"split", inPath, "-by", "bogus"},
 		{"split", inPath, "-min-tris", "0"},
+		{"split", "-recenter", inPath},
+		{"split", inPath, "-by", "part", "-weld-tol", "0.1"},
+		{"split", inPath, "-weld-tol", "0"},
+		{"split", inPath, "-min-size", "-1"},
+		{"split", inPath, "-o", "out.png"},
+		{"split", inPath, "-o", "out.glb", "-recenter", "center"},
+		{"split", inPath, "-dry-run", "-out-dir", outMat},
+		{"parts", "split", inPath},
+		{"parts", "split", inPath, "-by", "island"},
 	}
 	for _, args := range cases {
 		stdout.Reset()
@@ -150,5 +162,106 @@ func TestSplitCLI(t *testing.T) {
 		if got := cliassetgraph.Run(args, strings.NewReader(""), &stdout, &stderr); got != clicore.ExitUsage {
 			t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", args, got, clicore.ExitUsage, stderr.String())
 		}
+	}
+}
+
+// splitTestBoxes is three boxes and a stray triangle in two objects, two of the boxes 0.5 mm apart.
+func splitTestBoxes() string {
+	var sb strings.Builder
+	n := 0
+	for _, b := range []struct {
+		object        string
+		x, y, z, half float64
+	}{{"body", 0, 1, 0, 1}, {"body", 2.0005, 1, 0, 1}, {"body", 4, 0.5, 0, 0.5}, {"knob", -3, 2, 1, 0.25}} {
+		if n == 0 || b.object == "knob" {
+			fmt.Fprintf(&sb, "o %s\n", b.object)
+		}
+		for i := range 8 {
+			at := func(bit int) float64 { return float64(i>>bit&1)*2*b.half - b.half }
+			fmt.Fprintf(&sb, "v %g %g %g\n", b.x+at(0), b.y+at(1), b.z+at(2))
+		}
+		for _, q := range [][4]int{{1, 3, 4, 2}, {5, 6, 8, 7}, {1, 2, 6, 5}, {3, 7, 8, 4}, {1, 5, 7, 3}, {2, 4, 8, 6}} {
+			fmt.Fprintf(&sb, "f %d %d %d %d\n", q[0]+n, q[1]+n, q[2]+n, q[3]+n)
+		}
+		n += 8
+	}
+	fmt.Fprintf(&sb, "v 9 0 0\nv 9.1 0 0\nv 9 0.1 0\nf %d %d %d\n", n+1, n+2, n+3)
+	return sb.String()
+}
+
+// TestSplitTakesOverIslands holds split to what islands and parts split gave for the same boxes: the shells at each -weld-tol, and the bounds and triangles of what they wrote.
+func TestSplitTakesOverIslands(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "boxes.obj")
+	if err := os.WriteFile(in, []byte(splitTestBoxes()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	type want struct {
+		tris   int
+		bounds [6]float64
+	}
+	for _, tc := range []struct {
+		old, now string
+		tris     []int
+		file     string
+		want     want
+	}{
+		{"islands", "-dry-run", []int{12, 12, 12, 12, 1}, "", want{}},
+		{"islands -weld-tol 1e-3", "-dry-run -weld-tol 1e-3", []int{24, 12, 12, 1}, "", want{}},
+		{"islands -min-size 0.9 -o", "-min-size 0.9 -o OUT/one.glb", []int{12, 12, 12}, "one.glb", want{36, [6]float64{-1, 0, -1, 4.5, 2, 1}}},
+		{"islands -weld-tol 1e-3 -largest-only -center-each -out-dir", "-weld-tol 1e-3 -largest-only -recenter bottom -out-dir OUT", []int{24}, "boxes_001.glb", want{24, [6]float64{-2.00025, 0, -1, 2.00025, 2, 1}}},
+		{"parts split -by part", "-by part -out-dir OUT", []int{36, 13}, "boxes_body.glb", want{36, [6]float64{-1, 0, -1, 4.5, 2, 1}}},
+		{"parts split -by material", "-by material -out-dir OUT", []int{49}, "boxes_material_0.glb", want{49, [6]float64{-3.25, 0, -1, 9.1, 2.25, 1.25}}},
+		{"parts split -by island -center-pivot center", "-by loose -recenter center -out-dir OUT", []int{12, 12, 12, 12, 1}, "boxes_001.glb", want{12, [6]float64{-0.25, -0.25, -0.25, 0.25, 0.25, 0.25}}},
+	} {
+		t.Run(tc.old, func(t *testing.T) {
+			out := t.TempDir()
+			args := append([]string{"split", in, "-json"}, strings.Fields(strings.ReplaceAll(tc.now, "OUT", filepath.ToSlash(out)))...)
+			var stdout, stderr bytes.Buffer
+			if code := cliassetgraph.Run(args, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+				t.Fatalf("kiln %v: exit %d\n%s\n%s", args, code, &stdout, &stderr)
+			}
+			var res authormeshsplit.MeshSplitReport
+			if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+				t.Fatal(err)
+			}
+			var tris []int
+			for _, p := range res.Parts {
+				tris = append(tris, p.Triangles)
+			}
+			if !slices.Equal(tris, tc.tris) {
+				t.Errorf("split %s: parts of %v triangles, %s gave %v", tc.now, tris, tc.old, tc.tris)
+			}
+			if tc.file == "" {
+				return
+			}
+			raw, err := os.ReadFile(filepath.Join(out, tc.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc, err := gltf.Load(raw, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			inf := math.Inf(1)
+			got := want{0, [6]float64{inf, inf, inf, -inf, -inf, -inf}}
+			for _, m := range doc.Meshes {
+				for _, pr := range m.Primitives {
+					got.tris += len(pr.Indices) / 3
+					for _, p := range pr.Positions {
+						for k, v := range [3]float32{p.X, p.Y, p.Z} {
+							got.bounds[k], got.bounds[3+k] = min(got.bounds[k], float64(v)), max(got.bounds[3+k], float64(v))
+						}
+					}
+				}
+			}
+			near := got.tris == tc.want.tris
+			for k := range got.bounds {
+				near = near && math.Abs(got.bounds[k]-tc.want.bounds[k]) < 1e-4
+			}
+			if !near {
+				t.Errorf("split %s: %s holds %v, %s gave %v", tc.now, tc.file, got, tc.old, tc.want)
+			}
+		})
 	}
 }
