@@ -264,7 +264,7 @@ func CheckMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 
 // applySimilarity applies the world-space similarity S (uniform scale, then offset) to every visible drawable: rigid parts get their node's world matrix and S baked into their vertices, skinned parts get S applied in their bind space with every joint moved to S times its world matrix and every inverse bind matrix multiplied by S^-1 on the right (so J' * IBM' * S*v = S * J * IBM * v), and the drawables' node chains are reset to the identity.
 func ApplySimilarity(b *scenemodel.Built, mm *MeshMutator, scale float32, offset math3d.Vec3, modifier string) error {
-	rec := recordJoints(b)
+	rec := recordJoints(b, false)
 	origWMs := make([]math3d.Mat4, len(b.Drawables))
 	for i, d := range b.Drawables {
 		if d != nil && d.Node != nil && scenecore4.NodeChainVisible(d.Node) {

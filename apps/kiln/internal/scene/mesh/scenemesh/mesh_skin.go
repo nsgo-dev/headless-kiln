@@ -3,6 +3,7 @@ package scenemesh
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -94,16 +95,19 @@ func RestWorldBounds(b *scenemodel.Built) (math3d.AABB, bool) {
 	return box, have
 }
 
-// jointRecord holds the rest world matrix and local transform of every joint of the skins of b's visible skinned drawables, parents first, so a bake that resets node transforms can put the skeleton back.
+// jointRecord holds the rest world matrix and local transform of every joint of the skins of b's visible skinned drawables, and of nodes of its models, parents first, so a bake that resets node transforms can put them back.
 type jointRecord struct {
 	joints []*scene3d.Node
 	world  map[*scene3d.Node]math3d.Mat4
 	local  map[*scene3d.Node]math3d.Transform
 	skins  []*scenemodel.Skin
+	// other marks the recorded nodes that are not joints.
+	other map[*scene3d.Node]bool
 }
 
-func recordJoints(b *scenemodel.Built) *jointRecord {
-	rec := &jointRecord{world: map[*scene3d.Node]math3d.Mat4{}, local: map[*scene3d.Node]math3d.Transform{}}
+// recordJoints records the joints of b and every node of its models that holds neither visible geometry nor a joint, such as a socket, a camera or a hidden part; with all, every node of its models.
+func recordJoints(b *scenemodel.Built, all bool) *jointRecord {
+	rec := &jointRecord{world: map[*scene3d.Node]math3d.Mat4{}, local: map[*scene3d.Node]math3d.Transform{}, other: map[*scene3d.Node]bool{}}
 	seenSkin := map[*scenemodel.Skin]bool{}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || d.Skin == nil || !scenecore4.NodeChainVisible(d.Node) || seenSkin[d.Skin] {
@@ -123,6 +127,40 @@ func recordJoints(b *scenemodel.Built) *jointRecord {
 			rec.joints = append(rec.joints, j)
 		}
 	}
+	// A node above a joint or a drawn part is no such node: the bake resets it.
+	above := map[*scene3d.Node]bool{}
+	mark := func(n *scene3d.Node) {
+		for ; n != nil && !above[n]; n = n.Parent() {
+			above[n] = true
+		}
+	}
+	if !all {
+		for _, d := range b.Drawables {
+			if d != nil && d.Node != nil && scenecore4.NodeChainVisible(d.Node) {
+				mark(d.Node)
+			}
+		}
+		for _, j := range rec.joints {
+			mark(j)
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(b.Models)) {
+		if b.Models[id] == nil {
+			continue
+		}
+		for _, n := range b.Models[id].Nodes {
+			if n == nil || above[n] {
+				continue
+			}
+			if _, ok := rec.world[n]; ok {
+				continue
+			}
+			rec.world[n] = n.WorldMatrix()
+			rec.local[n] = n.Local
+			rec.joints = append(rec.joints, n)
+			rec.other[n] = true
+		}
+	}
 	depth := func(n *scene3d.Node) int {
 		d := 0
 		for cur := n.Parent(); cur != nil; cur = cur.Parent() {
@@ -134,7 +172,7 @@ func recordJoints(b *scenemodel.Built) *jointRecord {
 	return rec
 }
 
-// restore rewrites each recorded joint's local transform, parents first, so its world matrix becomes S * its recorded world matrix (S is the identity when identity is true). A joint whose parent was restored and whose own local transform the bake left alone already has that world matrix and keeps its local transform exactly.
+// restore rewrites each recorded node's local transform, parents first, so its world matrix becomes S * its recorded world matrix (S is the identity when identity is true). A node whose parent was restored and whose own local transform the bake left alone already has that world matrix and keeps its local transform exactly. A node other than a joint keeps its rotation and scale when its new local transform is not decomposable, and its transform when its parent is singular.
 func (rec *jointRecord) Restore(s math3d.Mat4, identity bool) error {
 	done := map[*scene3d.Node]bool{}
 	for _, j := range rec.joints {
@@ -153,14 +191,21 @@ func (rec *jointRecord) Restore(s math3d.Mat4, identity bool) error {
 		local := want
 		if par := j.Parent(); par != nil {
 			inv, ok := par.WorldMatrix().Inverse()
+			if !ok && rec.other[j] {
+				continue
+			}
 			if !ok {
-				return fmt.Errorf("joint %q: parent world matrix is singular", j.Name)
+				return fmt.Errorf("node %q: parent world matrix is singular", j.Name)
 			}
 			local = inv.Mul(want)
 		}
 		pos, rot, scale, ok := local.Decompose()
+		if !ok && rec.other[j] {
+			// Under a stretched, turned node it has a shear no transform holds; it keeps its place.
+			pos, rot, scale, ok = local.TransformPoint(math3d.Vec3{}), j.Local.Rot, j.Local.Scale, true
+		}
 		if !ok {
-			return fmt.Errorf("joint %q: restored local transform is not decomposable to translation, rotation and scale", j.Name)
+			return fmt.Errorf("node %q: restored local transform is not decomposable to translation, rotation and scale", j.Name)
 		}
 		j.SetLocal(math3d.Transform{Pos: pos, Rot: rot, Scale: scale})
 		done[j] = true
@@ -225,7 +270,7 @@ func rebaseRigid(b *scenemodel.Built, mm *MeshMutator, modifier string) error {
 	return nil
 }
 
-// worldSpaceBake is the state of an organic-modifier pass that works on every visible part in world space: the joints to restore and, for each skinned part, the per-vertex rest matrices that took it there (nil for a WorldSpace skin) and the triangles whose winding was reversed because those matrices mirror them.
+// worldSpaceBake is the state of an organic-modifier pass that works on every visible part in world space: the joints and model nodes to restore and, for each skinned part, the per-vertex rest matrices that took it there (nil for a WorldSpace skin) and the triangles whose winding was reversed because those matrices mirror them.
 type worldSpaceBake struct {
 	joints  *jointRecord
 	restMat map[*scenemodel.Part][]math3d.Mat4
@@ -234,7 +279,7 @@ type worldSpaceBake struct {
 
 // enterWorldSpace moves every visible part's vertices into world space: rigid parts through their node's world matrix, as before, and skinned parts through their rest blend matrices M_v (a WorldSpace skin's vertices already are), reversing the winding of the triangles M_v mirrors as a mirroring node's parts are reversed, so the deformers' recomputed normals face the way the part's normals do. It then resets the drawables' node chains to the identity. It refuses, naming modifier, a skinned vertex whose rest matrix is singular.
 func EnterWorldSpace(b *scenemodel.Built, mm *MeshMutator, modifier string) (*worldSpaceBake, error) {
-	ws := &worldSpaceBake{joints: recordJoints(b), restMat: map[*scenemodel.Part][]math3d.Mat4{}, flipped: map[*scenemodel.Part][]bool{}}
+	ws := &worldSpaceBake{joints: recordJoints(b, true), restMat: map[*scenemodel.Part][]math3d.Mat4{}, flipped: map[*scenemodel.Part][]bool{}}
 	jms := map[*scenemodel.Skin][]math3d.Mat4{}
 	for _, sk := range ws.joints.skins {
 		jms[sk] = scenecore2.SkinRestJointMatrices(sk)
@@ -293,7 +338,7 @@ func EnterWorldSpace(b *scenemodel.Built, mm *MeshMutator, modifier string) (*wo
 	return ws, nil
 }
 
-// leave maps the skinned parts back into their bind space with the inverse of the rest matrices that took them out (normals by the transpose) and restores the winding of the triangles enterWorldSpace reversed, restores the joints, and maps rigid parts left under a restored joint back into their node's space.
+// leave maps the skinned parts back into their bind space with the inverse of the rest matrices that took them out (normals by the transpose) and restores the winding of the triangles enterWorldSpace reversed, restores the joints and the nodes of the models, and maps rigid parts on or under a restored node back into their node's space.
 func (ws *worldSpaceBake) Leave(b *scenemodel.Built, mm *MeshMutator, modifier string) error {
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {

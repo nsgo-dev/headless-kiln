@@ -1111,10 +1111,32 @@ func skinBindBakeWorldTransforms(draws []*scenemodel.Drawable) error {
 			p.Mesh = m
 		}
 	}
+	reset := map[*scene3d.Node]bool{}
 	for _, d := range draws {
 		for cur := d.Node; cur != nil; cur = cur.Parent() {
-			cur.SetLocal(math3d.TransformIdentity())
+			reset[cur] = true
 		}
+	}
+	// The other nodes below those, such as sockets and cameras, stay where they are.
+	kept := map[*scene3d.Node]math3d.Mat4{}
+	for n := range reset {
+		for _, c := range n.Children() {
+			if !reset[c] {
+				kept[c] = c.WorldMatrix()
+			}
+		}
+	}
+	for n := range reset {
+		n.SetLocal(math3d.TransformIdentity())
+	}
+	for n, world := range kept {
+		at := n.Local
+		if pos, rot, scale, ok := world.Decompose(); ok {
+			at = math3d.Transform{Pos: pos, Rot: rot, Scale: scale}
+		} else {
+			at.Pos = world.TransformPoint(math3d.Vec3{})
+		}
+		n.SetLocal(at)
 	}
 	return nil
 }
