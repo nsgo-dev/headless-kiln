@@ -1815,7 +1815,7 @@ kiln clip creature spider-rigged.glb -gait tetrapod -map spider.bonemap.yaml -in
 
 A serpent's `undulate` sends a wave down the spine as fast as the body moves forward, so each point of the body follows the path the head traces, the swing widening toward the tail; `-stride` is the wavelength, and the report gives the tail's `amplitude` and the `slip`, the farthest any spine joint strays from the head's path. A hexapod's `tripod` steps its left front, right middle and left hind legs against the other three, a spider's `tetrapod` its legs in two diagonal sets of four, and either's `wave` one leg at a time from the hind legs forward; feet are planted by two-bone IK as a quadruped's paws are, and each landing writes a `footstep` naming the leg (`left_1` at the front). A bird's `flap` sweeps the wings down spread and up folded, at a rate that falls with the wingspan, and writes a `wingbeat` event at each downstroke; `glide` holds them out with small corrections over `-duration`, and `hop` springs on both feet. Every body also has an `idle`.
 
-A cutscene plays the clip with `gltfClip: walk` on the model's object for the reported duration, so `check -anim -anim-contacts` verifies it and `export -anim` and `sprite -anim` bake it. The ankles hold still to float precision; skin blended between foot and shin, as a sculpt's `skinBlend` makes it, still lets planted vertices shift a millimetre or two as the shin turns.
+`kiln frames` renders a model's own clip under studio lights, as in `kiln frames knight.glb -clip walk -gif`. A cutscene plays the clip with `gltfClip: walk` on the model's object for the reported duration, so `check -anim -anim-contacts` verifies it and `export -anim` and `sprite -anim` bake it. The ankles hold still to float precision; skin blended between foot and shin, as a sculpt's `skinBlend` makes it, still lets planted vertices shift a millimetre or two as the shin turns.
 
 On stairs, slopes and bridges, use `kiln check level.scene.yaml -anim walk.cutscene.yaml -anim-contacts -anim-ground deck`. The named object must draw the same stationary mesh for the entire clip. Kiln compares each vertex to the highest triangle directly under its XZ coordinates, measures penetration vertically and tracks horizontal drift. Holes and points outside the mesh have no support. For stacked levels select a separate mesh for the walked surface. For a rigid moving support, replace `-anim-ground deck` with `-anim-platform deck`. Kiln measures sliding and penetration in the platform's rest frame and reports penetration points in world space. Omitting both flags keeps the infinite plane at `y = 0`.
 
@@ -3279,7 +3279,7 @@ jobs:
 
 ### Incremental pipelines
 
-A pipeline file names steps, each a kiln command with its `args`, the files it reads (`inputs`, which may be globs) and the files or directories it writes (`outputs`, inside the file's directory). Every path is relative to the pipeline file. A step runs after the steps listed in its `deps` and after any step that writes one of its inputs. `kiln pipeline build` reruns a step only when its command, args, the content of an input or the kiln build changed, or when an output is missing or was edited, so a step whose upstream rerun wrote the same bytes is skipped. Declare every file a step reads, or a change to it goes unseen.
+A pipeline file names steps, each a kiln command with its `args`, the files it reads (`inputs`, which may be globs) and the files or directories it writes (`outputs`, inside the file's directory). Every path is relative to the pipeline file. A step runs after the steps listed in its `deps` and after any step that writes one of its inputs. `kiln pipeline build` reruns a step only when its command, args, the content of an input or the kiln build changed, or when an output is missing or was edited, so a step whose upstream rerun wrote the same bytes is skipped. Declare every file a step reads, or a change to it goes unseen. `kiln spec pipeline` lists the keys.
 
 <!-- kiln: assets.pipeline.yaml -->
 ```yaml
@@ -4806,7 +4806,7 @@ kiln prompts -tokens space,e,south,west,start -font fonts/Inter-Bold.ttf -o ui/h
 
 ### Fighting-game move lists
 
-`kiln movelist` turns a fighting game's move list, written in the numpad notation fighting-game wikis and frame data sites use, into an NSGo Game `fighting.MoveSet` that `fighting.NewRecognizer` runs, and draws the command list a pause menu shows.
+`kiln movelist` turns a fighting game's move list, written in the numpad notation fighting-game wikis and frame data sites use, into an NSGo Game `fighting.MoveSet` that `fighting.NewRecognizer` runs, and draws the command list a pause menu shows. `kiln spec movelist` lists the file's keys.
 
 ```sh
 kiln movelist ryu.movelist.yaml -style 3d -size 40
@@ -4847,7 +4847,7 @@ combos:
 
 ### Loot tables
 
-`kiln loottable` writes a game's drop tables as an NSGo Game loot document (`*.loot.yaml`, read by `loot.Parse` and rolled by `loot.Roller`) from rarity tiers and target drop rates, and rolls it on NSGo Game's own `loot.Roller` to show that the rates and pity rules do what the table says.
+`kiln loottable` writes a game's drop tables as an NSGo Game loot document (`*.loot.yaml`, read by `loot.Parse` and rolled by `loot.Roller`) from rarity tiers and target drop rates, and rolls it on NSGo Game's own `loot.Roller` to show that the rates and pity rules do what the table says. `kiln spec loottable` lists the file's keys.
 
 ```sh
 kiln loottable dungeon.loottable.yaml -items dungeon.items.yaml
@@ -4999,7 +4999,7 @@ kiln icon -catalog items.yaml -model-map items.models.yaml -out-dir resources -r
 
 ### Ability and status-effect icons
 
-`kiln abilityicons` draws a game's ability and status-effect icons from a YAML spec, as action bars and buff rows show them, and writes them as NSGo Game data (`pkg/ability` and `pkg/stats`, both experimental in NSGo Game 0.7): an ability set whose abilities find their icons by ID, and the statuses as stats effects.
+`kiln abilityicons` draws a game's ability and status-effect icons from a YAML spec, as action bars and buff rows show them, and writes them as NSGo Game data (`pkg/ability` and `pkg/stats`, both experimental in NSGo Game 0.7): an ability set whose abilities find their icons by ID, and the statuses as stats effects. `kiln spec abilityicons` lists the spec's keys.
 
 ```sh
 kiln abilityicons hud.abilityicons.yaml -o art -name hud
