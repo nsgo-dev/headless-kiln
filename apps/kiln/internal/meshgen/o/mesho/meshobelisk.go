@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshobeliskCommand = &clikit.Command{
+var MeshobeliskCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshobelisk",
-	Summary: "Generate procedural obelisk, runic monolith, sci-fi alien monolith, ruined monument, and arcane pylon GLBs",
+	Summary: "Generate procedural obelisk, runic monolith, sci-fi alien monolith, ruined monument, arcane pylon, torchlit Egyptian, and cursed rune obelisk GLBs",
 	Define:  moblDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"torchlit-egyptian", "egyptian"}, {"arcane", "arcane"}, {"cursed", "cursed"}},
+	Command: mobkrCommand,
+})
 
 type moblResult struct {
 	clikit.Result

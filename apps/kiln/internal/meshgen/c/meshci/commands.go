@@ -9,5 +9,4 @@ var Generators = []*clikit.Command{
 	MeshcinemaCommand,
 	MeshcircusCommand,
 	MeshcircustentCommand,
-	MeshcitybusCommand,
 }

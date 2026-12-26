@@ -9,11 +9,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbeehiveCommand = &clikit.Command{
+var MeshbeehiveCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbeehive",
-	Summary: "Generate procedural Langstroth, woven skep, wild, hollow-log, and garden bee hotel GLBs",
+	Summary: "Generate procedural Langstroth, woven skep, wild, hollow-log, garden bee hotel, tiered Langstroth, sheltered skep, and top-bar beehive GLBs",
 	Define:  mbhvDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"tiered-langstroth", "langstroth"}, {"sheltered-skep", "skep"}, {"topbar", "topbar"}},
+	Command: mbhbCommand,
+})
 
 type mbhvResult struct {
 	clikit.Result

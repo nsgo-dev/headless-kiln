@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshhydrantCommand = &clikit.Command{
+var MeshhydrantCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshhydrant",
-	Summary: "Generate procedural urban fire hydrant, standpipe, and bollard GLBs (american, european, industrial, bollard, vintage)",
+	Summary: "Generate procedural urban fire hydrant, standpipe, and bollard GLBs (american, european, industrial, bollard, vintage, and three with cap chains and two-tone paint)",
 	Define:  mhydDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"chained-american", "american"}, {"chained-european", "european"}, {"chained-industrial", "industrial"}},
+	Command: mfrhdCommand,
+})
 
 type mhydResult struct {
 	clikit.Result

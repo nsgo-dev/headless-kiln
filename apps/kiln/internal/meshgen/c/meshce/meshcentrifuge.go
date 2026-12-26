@@ -31,11 +31,14 @@ const (
 	mcntfMaxTubes = 12
 )
 
-var MeshcentrifugeCommand = &clikit.Command{
+var MeshcentrifugeCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshcentrifuge",
-	Summary: "Generate procedural laboratory, industrial, aerospace, and sci-fi centrifuge GLBs (bench, floor, industrial, aerospace, vintage, scifi)",
+	Summary: "Generate procedural laboratory, industrial, aerospace, and sci-fi centrifuge GLBs (bench, floor, industrial, aerospace, vintage, scifi, and three lab centrifuges with a hinged lid)",
 	Define:  mcntfDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"benchtop", "benchtop"}, {"floor-cabinet", "floor"}, {"domed-scifi", "scifi"}},
+	Command: mlbcfCommand,
+})
 
 type mcntfReport struct {
 	Output    string     `json:"output,omitempty"`

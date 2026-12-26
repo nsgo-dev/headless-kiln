@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshlighthouseCommand = &clikit.Command{
+var MeshlighthouseCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshlighthouse",
-	Summary: "Generate procedural lighthouse landmark GLBs (coastal, stone, harbor, pharos, scifi)",
+	Summary: "Generate procedural lighthouse landmark GLBs (coastal, stone, harbor, pharos, scifi, glazed coastal, iron skeletal, paneled scifi)",
 	Define:  mlthDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"glazed-coastal", "coastal"}, {"skeletal", "skeletal"}, {"paneled-scifi", "scifi"}},
+	Command: mlghtCommand,
+})
 
 type mlthResult struct {
 	clikit.Result

@@ -11,11 +11,17 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbasketballCommand = &clikit.Command{
+var MeshbasketballCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbasketball",
-	Summary: "Generate procedural NBA arena hoop, streetball gooseneck hoop, portable driveway hoop, indoor half-court, and Pop-A-Shot arcade basketball GLBs",
+	Summary: "Generate procedural NBA arena hoop, streetball gooseneck hoop, portable driveway hoop, indoor half-court, and Pop-A-Shot arcade basketball GLBs, and plain street, arena, driveway and yard basketball hoops",
 	Define:  mbskDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"street-hoop", "street"}, {"arena-hoop", "arena"}, {"driveway-hoop", "driveway"}},
+	Command: mbkhpCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"padded-arena", "arena"}, {"slatted-street", "street"}, {"yard", "yard"}},
+	Command: mhpblCommand,
+})
 
 type mbskResult struct {
 	clikit.Result

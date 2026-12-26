@@ -11,11 +11,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshyachtCommand = &clikit.Command{
+var MeshyachtCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshyacht",
-	Summary: "Generate procedural superyacht, sport cruiser, sailing sloop, classic mahogany runabout, and catamaran yacht GLBs",
+	Summary: "Generate procedural superyacht, sport cruiser, sailing sloop, classic mahogany runabout, catamaran, helipad superyacht, express cruiser, and explorer yacht GLBs",
 	Define:  mychDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"helipad-superyacht", "superyacht"}, {"express", "express"}, {"explorer", "explorer"}},
+	Command: mychbCommand,
+})
 
 type mychResult struct {
 	clikit.Result

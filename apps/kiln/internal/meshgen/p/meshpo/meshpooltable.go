@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshpooltableCommand = &clikit.Command{
+var MeshpooltableCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshpooltable",
-	Summary: "Generate procedural billiard, pool, snooker, barbox, and carom table GLBs (classic, snooker, barbox, modern, carom)",
+	Summary: "Generate procedural billiard, pool, snooker, barbox, and carom table GLBs (classic, snooker, barbox, modern, carom, pub, tournament snooker, chrome modern)",
 	Define:  mpltDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"pub", "pub"}, {"tournament-snooker", "snooker"}, {"chrome-modern", "modern"}},
+	Command: mbldrCommand,
+})
 
 type mpltResult struct {
 	clikit.Result

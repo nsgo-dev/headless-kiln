@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshbusstopCommand = &clikit.Command{
+var MeshbusstopCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbusstop",
-	Summary: "Generate grounded bus stop shelter and transit signpost GLBs",
+	Summary: "Generate grounded bus stop shelter and transit signpost GLBs (modern, rural, retro, cyberpunk, signpost, arched modern, timber rural, cyber)",
 	Define:  mbstDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"arched-modern", "modern"}, {"timber-rural", "rural"}, {"cyber", "cyber"}},
+	Command: mbsspCommand,
+})
 
 type mbstResult struct {
 	clikit.Result

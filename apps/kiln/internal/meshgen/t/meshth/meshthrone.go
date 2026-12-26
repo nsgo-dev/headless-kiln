@@ -18,11 +18,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshthroneCommand = &clikit.Command{
+var MeshthroneCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshthrone",
-	Summary: "Generate procedural royal, darklord, stone, baroque, ice, and scifi throne GLBs",
+	Summary: "Generate procedural royal, darklord, stone, baroque, ice, scifi, tufted royal, iron blade, and dwarven throne chair GLBs",
 	Define:  mthrDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"tufted-royal", "royal"}, {"iron", "iron"}, {"dwarven", "dwarven"}},
+	Command: mthrcCommand,
+})
 
 const (
 	mthrDefaultPreset = "royal"

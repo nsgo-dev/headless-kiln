@@ -12,5 +12,4 @@ var Generators = []*clikit.Command{
 	MeshclockCommand,
 	MeshclocktowerCommand,
 	MeshclockworkgearCommand,
-	MeshclockworkorreryCommand,
 }

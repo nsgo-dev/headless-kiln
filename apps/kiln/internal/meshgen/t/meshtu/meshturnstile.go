@@ -19,11 +19,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshturnstileCommand = &clikit.Command{
+var MeshturnstileCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshturnstile",
-	Summary: "Generate procedural subway, speedgate, full-height, vintage, stadium, and cyber turnstile GLBs",
+	Summary: "Generate procedural subway, speedgate, full-height, vintage, stadium, and cyber turnstile and subway ticket gate GLBs, and rows of ticket gates with flap, tripod or canopied full-height barriers",
 	Define:  mtrnstDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"flap-gate", "subway"}, {"tripod", "tripod"}, {"canopy-fullheight", "fullheight"}},
+	Command: mtckgCommand,
+})
 
 const (
 	mtrnstPresetSubway     = "subway"
