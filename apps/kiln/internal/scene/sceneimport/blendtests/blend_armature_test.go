@@ -254,7 +254,7 @@ func playedWorlds(doc *gltf.Document, clips []string, t float32) []math3d.Mat4 {
 	return out
 }
 
-// TestConvertBlendReadsAtRest plays the clips of meshes an armature skins whose modifiers read objects it deforms too (testdata/gen/make_readrest_fixtures.py), and holds each mesh's vertices in the world, morphed and skinned, to Blender's within 1e-4 at every frame: what a modifier after the Armature modifier reads moves with the armature once, what one before it reads twice, and what another armature deforms, or no armature reads, as that has it. In the saved pose, a mesh baked posed reads the others posed.
+// TestConvertBlendReadsAtRest plays the clips of meshes an armature skins whose modifiers read objects it deforms too (testdata/gen/make_readrest_fixtures.py), and holds each mesh's vertices in the world, morphed and skinned, to Blender's within 1e-4 at every frame: what a modifier after the Armature modifier reads moves with the armature once, what one before it reads twice, what a bone carries with that bone, and what another armature deforms, or no armature reads, as that has it. In the saved pose, a mesh baked posed reads the others posed.
 func TestConvertBlendReadsAtRest(t *testing.T) {
 	const name = "../testdata/nodereads/readrest_b52"
 	data, err := os.ReadFile(name + ".blend")
@@ -278,11 +278,19 @@ func TestConvertBlendReadsAtRest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		reported := 0
 		for _, d := range rep.Dropped {
+			if d.Target == "After Join Followed" && strings.Contains(d.Detail, `whose constraint "Child Of" follows a bone`) || d.Target == "After Join Both" && strings.Contains(d.Detail, "deformed by it as well") || d.Target == "After Boolean Hung" && strings.Contains(d.Detail, `which the bone "Hook" carries`) {
+				reported++
+				continue
+			}
 			// The vertices no group weighs are those of the objects without groups and those at the Boolean's cut.
-			if d.Kind != "skin_unweighted" && !bakesPosed(d.Target) {
+			if d.Kind != "skin_unweighted" && !bakesPosed(d.Target) && d.Target != "Both" {
 				t.Errorf("%s: dropped %+v", pose, d)
 			}
+		}
+		if reported != 3 {
+			t.Errorf("%s: %d of the readers of what a constraint puts on a bone, what a bone carries and deforms and what cuts a mesh another bone moves are reported", pose, reported)
 		}
 		doc, err := gltf.Load(glb, nil)
 		if err != nil {
