@@ -389,12 +389,12 @@ func ProjectUVsUnusable(parts []ProjectPart) string {
 	return ""
 }
 
-// stripTextureMaps drops the texture maps the parts' materials sample through UVs an unwrap is about to replace; captureProjectMaps has kept those the new atlas carries.
+// stripTextureMaps drops the maps the parts' materials read through the UVs an unwrap replaces; captureProjectMaps has kept those the new atlas carries and named the others.
 func StripTextureMaps(parts []ProjectPart) {
 	for _, pp := range parts {
-		m := &pp.P.Material
-		m.BaseColorTexture, m.MetallicRoughnessTexture, m.RoughnessTexture, m.NormalTexture = nil, nil, nil, nil
-		m.OcclusionTexture, m.EmissiveTexture, m.TransmissionTexture = nil, nil, nil
+		for _, t := range sceneuvsets.Textures(&pp.P.Material) {
+			*t.Field = nil
+		}
 	}
 }
 

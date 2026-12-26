@@ -422,6 +422,7 @@ func BakeProjectFace(ctx context.Context, parts []ProjectPart, faceMats map[uint
 	res.Img = img
 
 	tex := &scenemodel.Texture{Name: opts.Name + "_face_baseColor", Image: img, Sampler: render3d.SamplerLinearClamp(), Mipmaps: true}
+	StripTextureMaps(fparts)
 	for k, i := range idx {
 		p := parts[i].P
 		p.Mesh.UVs = fuv[k].UVs

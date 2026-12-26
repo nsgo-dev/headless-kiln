@@ -182,6 +182,9 @@ func TestSkinnedRefusals(t *testing.T) {
 		{"unwrap textured", func(b *scenemodel.Built) {
 			b.Drawables[1].Parts[0].Material.NormalTexture = &scenemodel.Texture{Name: "n"}
 		}, scenemesh.MeshProcessOptions{UnwrapUV: true}, "-unwrap-uv"},
+		{"unwrap clear coat map", func(b *scenemodel.Built) {
+			b.Drawables[1].Parts[0].Material.ClearcoatTexture = &scenemodel.Texture{Name: "c"}
+		}, scenemesh.MeshProcessOptions{UnwrapUV: true}, "-unwrap-uv"},
 		{"mismatched skin", func(b *scenemodel.Built) {
 			ps := b.Drawables[0].Parts[0].Skin
 			ps.Weights = ps.Weights[:len(ps.Weights)-1]

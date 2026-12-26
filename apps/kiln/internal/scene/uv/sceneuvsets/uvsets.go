@@ -108,6 +108,29 @@ func (s Map) textures(m *scenemodel.Material) []**scenemodel.Texture {
 	}[s-Clearcoat]}
 }
 
+// NamedTexture is a field of a material that holds an image, and what its map is called.
+type NamedTexture struct {
+	Name  string
+	Field **scenemodel.Texture
+}
+
+// Textures returns the maps m has that are read through the UVs of the mesh, for a tool that replaces those. The ones looked up by the light or the view, a toon ramp and a matcap, are not among them, nor are those a shader of m's own reads.
+func Textures(m *scenemodel.Material) []NamedTexture {
+	var out []NamedTexture
+	for s := range numMaps {
+		for _, t := range s.textures(m) {
+			out = append(out, NamedTexture{s.String(), t})
+		}
+	}
+	toon := &m.Toon
+	out = append(out, []NamedTexture{
+		{"height", &m.HeightTexture}, {"tint mask", &m.TintMaskTexture}, {"detail mask", &m.DetailMaskTexture}, {"outline width", &m.OutlineWidthSource.Texture},
+		{"toon shade", &toon.ShadeMultiplyTexture}, {"toon shading shift", &toon.ShadingShiftTexture}, {"toon rim", &toon.RimMultiplyTexture},
+		{"toon face shadow", &toon.FaceShadow.Map}, {"toon UV animation mask", &toon.UVAnimationMaskTexture},
+	}...)
+	return slices.DeleteFunc(out, func(t NamedTexture) bool { return *t.Field == nil })
+}
+
 func (s Map) used(m *scenemodel.Material) bool {
 	return slices.ContainsFunc(s.textures(m), func(t **scenemodel.Texture) bool { return *t != nil })
 }

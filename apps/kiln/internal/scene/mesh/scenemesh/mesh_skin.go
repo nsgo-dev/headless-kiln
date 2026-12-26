@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -30,11 +31,7 @@ func (e *MeshModifierError) Error() string {
 
 // materialHasTextureMap reports whether m samples any texture through mesh UVs, which a UV unwrap would break. A triplanar material projects its textures along the object axes and reads no UVs.
 func materialHasTextureMap(m scenemodel.Material) bool {
-	if m.Triplanar {
-		return false
-	}
-	return m.BaseColorTexture != nil || m.MetallicRoughnessTexture != nil || m.RoughnessTexture != nil ||
-		m.NormalTexture != nil || m.OcclusionTexture != nil || m.EmissiveTexture != nil || m.TransmissionTexture != nil
+	return !m.Triplanar && len(sceneuvsets.Textures(&m)) > 0
 }
 
 // partRestMatrices returns, for every vertex of the skinned part p of d, the matrix M_v that maps it from the skin's bind space to its rest world position. It returns nil for a WorldSpace (envelope) skin, whose vertices are already rest world positions, so M_v is the identity.
