@@ -169,7 +169,11 @@ func TestRenderVariant(t *testing.T) {
 		{[]string{"render", filepath.Join("..", "..", "examples", "sculpt", "hard-surface.sculpt.yaml"), "-variant", "red"}, "-variant needs a model file"},
 		{[]string{"turntable", path, "-variant", "green"}, "its variants: red, blue"},
 	} {
-		code, _, stderr := clitest1.RunCapture(t, append(tc.args, "-o", filepath.Join(t.TempDir(), "x.png"))...)
+		out := filepath.Join(t.TempDir(), "x.png")
+		if tc.args[0] == "turntable" {
+			out = t.TempDir()
+		}
+		code, _, stderr := clitest1.RunCapture(t, append(tc.args, "-o", out)...)
 		if code == clicore.ExitOK || !strings.Contains(stderr, tc.want) {
 			t.Errorf("%v: exit %d, stderr %q, want %q", tc.args, code, stderr, tc.want)
 		}

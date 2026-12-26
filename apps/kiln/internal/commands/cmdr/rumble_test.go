@@ -196,7 +196,7 @@ func TestRumbleSplitsSprites(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, arg := range []string{files.Manifest, web} {
-		doc := runRumble(t, arg, "-o", filepath.Join(dir, "out", filepath.Base(arg)))
+		doc := runRumble(t, arg, "-o", filepath.Join(dir, "out", strings.TrimSuffix(filepath.Base(arg), ".json")))
 		if len(doc.Clips) != 2 || doc.Clips[0].Name != "boom" || doc.Clips[1].Name != "ouch" || doc.Clips[0].Input != files.Manifest+"#boom" {
 			t.Fatalf("%s: clips %+v", arg, doc.Clips)
 		}

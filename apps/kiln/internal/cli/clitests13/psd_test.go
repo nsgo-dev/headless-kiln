@@ -222,7 +222,7 @@ func TestPsdHero(t *testing.T) {
 		{skel, 21, []string{"-clips", "walk", "-sheet"}},
 		{layout, len(heroOrder) + 1, nil},
 	} {
-		args := append([]string{"rig2d", "-in", in, "-groups", "flatten", "-skeleton", c.skeleton, "-o", filepath.Join(dir, "rig-"+filepath.Base(c.skeleton)), "-engine", "spine,nsgo", "-json"}, c.extra...)
+		args := append([]string{"rig2d", "-in", in, "-groups", "flatten", "-skeleton", c.skeleton, "-o", filepath.Join(dir, strings.TrimSuffix("rig-"+filepath.Base(c.skeleton), ".yaml")), "-engine", "spine,nsgo", "-json"}, c.extra...)
 		code, stdout, stderr := clitest1.RunCapture(t, args...)
 		if code != clicore.ExitOK {
 			t.Fatalf("rig2d %v: exit %d: %s %s", c.skeleton, code, stdout, stderr)
