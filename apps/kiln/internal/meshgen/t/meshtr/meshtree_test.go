@@ -26,6 +26,7 @@ func TestMeshTreeCLIOperations(t *testing.T) {
 		"-bark-color", "#5a3d2b",
 		"-leaf-color", "#2f7a3e",
 		"-seed", "11",
+		"-wind-colors",
 		"-json",
 		"-o", outOak,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -54,14 +55,13 @@ func TestMeshTreeCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected oak glTF materials: %+v", g.Materials)
 	}
 
-	// Plain text deadwood run with wind-colors disabled (1 submesh: bark only).
+	// Plain text deadwood run with default wind-colors (1 submesh: bark only).
 	outDead := filepath.Join(dir, "deadwood.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "tree",
 		"-species", "deadwood",
-		"-wind-colors=false",
 		"-o", outDead,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh tree deadwood exit %d, stderr=%s", code, stderr.String())
@@ -81,7 +81,7 @@ func TestMeshTreeCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected deadwood glTF materials: %+v", gd.Materials)
 	}
 	if _, ok := gd.Meshes[0].Primitives[0].Attributes["COLOR_0"]; ok {
-		t.Fatalf("expected no COLOR_0 when -wind-colors=false")
+		t.Fatalf("expected no COLOR_0 without -wind-colors")
 	}
 }
 

@@ -72,7 +72,6 @@ func DefaultMeshBillboardOptions() MeshBillboardOptions {
 		NormalMode:   mblbDefaultNormalMode,
 		DoubleSided:  true,
 		Backfaces:    false,
-		WindColors:   true,
 		BaseColor:    mblbDefaultBaseColor,
 		MaterialName: mblbDefaultMaterialName,
 		Seed:         mblbDefaultSeed,

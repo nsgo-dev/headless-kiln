@@ -25,6 +25,7 @@ func TestMeshFlagCLIOperations(t *testing.T) {
 		"-wave", "0.2",
 		"-pole-color", "#444850",
 		"-cloth-color", "#1f4e99",
+		"-wind-colors",
 		"-json",
 		"-o", outBanner,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -56,14 +57,13 @@ func TestMeshFlagCLIOperations(t *testing.T) {
 		t.Fatal("a flag written without -engine nsgo has a _MAX_DISTANCE attribute")
 	}
 
-	// Plain text run with tapestry style and wind-colors disabled.
+	// Plain text run with tapestry style and default wind-colors.
 	outTapestry := filepath.Join(dir, "wall_tapestry.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "flag",
 		"-style", "tapestry",
-		"-wind-colors=false",
 		"-o", outTapestry,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh flag tapestry exit %d, stderr=%s", code, stderr.String())

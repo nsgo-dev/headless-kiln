@@ -511,7 +511,6 @@ func islandNormalizeOptions(opts IslandOptions) (islandNormalizedOptions, error)
 
 func islandProfileFor(preset IslandPreset) islandPresetProfile {
 	flatTrue := true
-	mossTrue := true
 	strataHigh := 0.82
 
 	switch preset {
@@ -564,8 +563,8 @@ func islandProfileFor(preset IslandPreset) islandPresetProfile {
 				{filename: "island_tree_1.glb", spec: scenevfx.TreeSpec{Preset: scenevfx.TreePresetPine, Height: 4.8, BarkColor: "#46372b", LeafColor: "#2b5238"}},
 			},
 			rockVariants: []islandRockSpec{
-				{filename: "island_rock_0.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#5b626b"}},
-				{filename: "island_rock_1.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#4f565f"}},
+				{filename: "island_rock_0.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#5b626b"}},
+				{filename: "island_rock_1.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, FlatBottom: &flatTrue, Color: "#4f565f"}},
 			},
 			grassVariants: []islandGrassSpec{
 				{filename: "island_grass_0.glb", spec: scenevfx.GrassSpec{Preset: scenevfx.GrassPresetMoss, Color: "#48613b"}},
@@ -669,7 +668,7 @@ func islandProfileFor(preset IslandPreset) islandPresetProfile {
 				{filename: "island_tree_1.glb", spec: scenevfx.TreeSpec{Preset: scenevfx.TreePresetBush, Height: 1.35, BarkColor: "#634c35", LeafColor: "#449139"}},
 			},
 			rockVariants: []islandRockSpec{
-				{filename: "island_rock_0.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#7c7a70"}},
+				{filename: "island_rock_0.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#7c7a70"}},
 				{filename: "island_rock_1.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetPebble, FlatBottom: &flatTrue, Color: "#918c7d"}},
 			},
 			grassVariants: []islandGrassSpec{

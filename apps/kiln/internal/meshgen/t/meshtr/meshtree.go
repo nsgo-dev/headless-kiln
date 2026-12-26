@@ -41,7 +41,7 @@ func mtreDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", defaults.Height, "total tree `height` in meters (> 0)")
 	fs.Float64Var(&trunkRadius, "trunk-radius", defaults.TrunkRadius, "base trunk `radius` in meters (> 0)")
 	fs.Float64Var(&crownRadius, "crown-radius", defaults.CrownRadius, "foliage crown `radius` in meters (> 0)")
-	fs.BoolVar(&windColors, "wind-colors", defaults.WindColors, "write COLOR_0 wind-sway weights (R=height, G=radial flutter)")
+	fs.BoolVar(&windColors, "wind-colors", defaults.WindColors, "write COLOR_0 wind-sway weights (R=height, G=radial flutter), which viewers multiply into the base color")
 	fs.StringVar(&barkColor, "bark-color", defaults.BarkColor, "optional bark `color` override in #RRGGBB hex")
 	fs.StringVar(&leafColor, "leaf-color", defaults.LeafColor, "optional foliage `color` override in #RRGGBB hex")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")

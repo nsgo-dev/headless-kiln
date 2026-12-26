@@ -17,7 +17,7 @@ func TestRockCLISingleAndJSON(t *testing.T) {
 
 	code := Run([]string{
 		"rock", "-o", out, "-style", "boulder", "-seed", "7", "-subdiv", "3",
-		"-flat-bottom", "-scale", "1.4,0.9,1.1", "-json",
+		"-flat-bottom", "-scale", "1.4,0.9,1.1", "-moss-vcolor", "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
@@ -53,7 +53,7 @@ func TestRockCLIBatchVariations(t *testing.T) {
 
 	code := Run([]string{
 		"rock", "-style", "cliff", "-seed", "10", "-subdiv", "2",
-		"-count", "3", "-out-dir", outDir, "-moss-vcolor=false", "-json",
+		"-count", "3", "-out-dir", outDir, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())

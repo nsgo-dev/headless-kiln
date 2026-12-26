@@ -307,7 +307,8 @@ func resolveRockSpec(spec RockSpec) (resolvedRockSpec, error) {
 		flatBottom = *spec.FlatBottom
 	}
 
-	mossVColor := true
+	// COLOR_0 tints the base colour in every glTF viewer, so the mask is only written on request.
+	mossVColor := false
 	if spec.MossVColor != nil {
 		mossVColor = *spec.MossVColor
 	}

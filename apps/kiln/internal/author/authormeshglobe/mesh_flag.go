@@ -67,7 +67,6 @@ func DefaultMeshFlagOptions() MeshFlagOptions {
 		FlagWidth:  0,
 		FlagHeight: 0,
 		WaveAmp:    mflgDefaultWaveAmp,
-		WindColors: true,
 		PoleColor:  mflgDefaultPoleColor,
 		ClothColor: mflgDefaultClothColor,
 	}

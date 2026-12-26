@@ -31,6 +31,7 @@ func TestMeshTreeAllSpecies(t *testing.T) {
 			opts.TrunkRadius = 0.24
 			opts.CrownRadius = 1.8
 			opts.Seed = 7
+			opts.WindColors = true
 
 			built, rep, err := BuildMeshTree(opts)
 			if err != nil {

@@ -53,7 +53,7 @@ func mblbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&normalMode, "normal-mode", defaults.NormalMode, "vertex normal `mode`: up, radial, or face")
 	fs.BoolVar(&doubleSided, "double-sided", defaults.DoubleSided, "set glTF material doubleSided flag")
 	fs.BoolVar(&backfaces, "backfaces", defaults.Backfaces, "duplicate back-facing triangles with inverted normals")
-	fs.BoolVar(&windColors, "wind-colors", defaults.WindColors, "write COLOR_0 root-to-tip wind-sway gradient (0 at root to 1 at tips)")
+	fs.BoolVar(&windColors, "wind-colors", defaults.WindColors, "write COLOR_0 root-to-tip wind-sway gradient (0 at root to 1 at tips), which viewers multiply into the base color")
 	fs.StringVar(&color, "base-color", defaults.BaseColor, "material base `color` in #RRGGBB hex")
 	fs.StringVar(&materialName, "material", defaults.MaterialName, "glTF material `name`")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for clump layout")

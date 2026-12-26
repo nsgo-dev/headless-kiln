@@ -186,7 +186,6 @@ type biomeConfig struct {
 
 func biomeConfigFor(preset BiomePreset) biomeConfig {
 	flatTrue := true
-	mossTrue := true
 	strataHigh := 0.78
 
 	switch preset {
@@ -206,8 +205,8 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "tree_bush.glb", spec: scenevfx.TreeSpec{Preset: scenevfx.TreePresetBush, Height: 1.35, BarkColor: "#7a6448", LeafColor: "#7d8242"}},
 			},
 			rocks: []biomeRockVariant{
-				{filename: "rock_slab.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetSlab, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#b88b5a"}},
-				{filename: "rock_cliff.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, Strata: &strataHigh, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#a87648"}},
+				{filename: "rock_slab.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetSlab, FlatBottom: &flatTrue, Color: "#b88b5a"}},
+				{filename: "rock_cliff.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, Strata: &strataHigh, FlatBottom: &flatTrue, Color: "#a87648"}},
 			},
 			grass: []biomeGrassVariant{
 				{filename: "grass_wheat.glb", spec: scenevfx.GrassSpec{Preset: scenevfx.GrassPresetWheat, Height: 0.65, Color: "#bfa054"}},
@@ -238,8 +237,8 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "tree_dead.glb", spec: scenevfx.TreeSpec{Preset: scenevfx.TreePresetDead, Height: 5.6, BarkColor: "#4f4a43"}},
 			},
 			rocks: []biomeRockVariant{
-				{filename: "rock_boulder.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#5b6154"}},
-				{filename: "rock_pebble.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetPebble, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#53584d"}},
+				{filename: "rock_boulder.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#5b6154"}},
+				{filename: "rock_pebble.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetPebble, FlatBottom: &flatTrue, Color: "#53584d"}},
 			},
 			grass: []biomeGrassVariant{
 				{filename: "grass_fern.glb", spec: scenevfx.GrassSpec{Preset: scenevfx.GrassPresetFern, Height: 0.62, Color: "#2f5c28"}},
@@ -270,9 +269,9 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "tree_dead.glb", spec: scenevfx.TreeSpec{Preset: scenevfx.TreePresetDead, Height: 5.4, BarkColor: "#332e2c"}},
 			},
 			rocks: []biomeRockVariant{
-				{filename: "rock_cliff.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#383436"}},
-				{filename: "rock_boulder.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#443e3e"}},
-				{filename: "rock_crystal.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetCrystal, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#d85a24"}},
+				{filename: "rock_cliff.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, FlatBottom: &flatTrue, Color: "#383436"}},
+				{filename: "rock_boulder.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#443e3e"}},
+				{filename: "rock_crystal.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetCrystal, FlatBottom: &flatTrue, Color: "#d85a24"}},
 			},
 			grass: []biomeGrassVariant{
 				{filename: "grass_tuft.glb", spec: scenevfx.GrassSpec{Preset: scenevfx.GrassPresetTuft, Height: 0.30, Color: "#5c4e38"}},
@@ -302,8 +301,8 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "tree_bush.glb", spec: scenevfx.TreeSpec{Preset: scenevfx.TreePresetBush, Height: 1.5, LeafColor: "#447834"}},
 			},
 			rocks: []biomeRockVariant{
-				{filename: "rock_boulder.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#87837a"}},
-				{filename: "rock_slab.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetSlab, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#9a9488"}},
+				{filename: "rock_boulder.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#87837a"}},
+				{filename: "rock_slab.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetSlab, FlatBottom: &flatTrue, Color: "#9a9488"}},
 			},
 			grass: []biomeGrassVariant{
 				{filename: "grass_tuft.glb", spec: scenevfx.GrassSpec{Preset: scenevfx.GrassPresetTuft, Color: "#5b8c38"}},
@@ -330,8 +329,8 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "tree_birch.glb", spec: scenevfx.TreeSpec{Preset: scenevfx.TreePresetBirch, Height: 6.4, LeafColor: "#5a8734"}},
 			},
 			rocks: []biomeRockVariant{
-				{filename: "rock_slab.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetSlab, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#8e8a80"}},
-				{filename: "rock_boulder.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#7a7870"}},
+				{filename: "rock_slab.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetSlab, FlatBottom: &flatTrue, Color: "#8e8a80"}},
+				{filename: "rock_boulder.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#7a7870"}},
 			},
 			grass: []biomeGrassVariant{
 				{filename: "grass_fern.glb", spec: scenevfx.GrassSpec{Preset: scenevfx.GrassPresetFern, Color: "#396b2b"}},
@@ -369,8 +368,8 @@ func biomeConfigFor(preset BiomePreset) biomeConfig {
 				{filename: "tree_birch.glb", spec: scenevfx.TreeSpec{Preset: scenevfx.TreePresetBirch, Height: 6.4, LeafColor: "#688f3a"}},
 			},
 			rocks: []biomeRockVariant{
-				{filename: "rock_boulder.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#787a7e"}},
-				{filename: "rock_cliff.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, FlatBottom: &flatTrue, MossVColor: &mossTrue, Color: "#676a70"}},
+				{filename: "rock_boulder.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetBoulder, FlatBottom: &flatTrue, Color: "#787a7e"}},
+				{filename: "rock_cliff.glb", spec: sceneperf.RockSpec{Preset: sceneperf.RockPresetCliff, FlatBottom: &flatTrue, Color: "#676a70"}},
 			},
 			grass: []biomeGrassVariant{
 				{filename: "grass_tuft.glb", spec: scenevfx.GrassSpec{Preset: scenevfx.GrassPresetTuft, Color: "#4c7a34"}},

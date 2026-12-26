@@ -17,10 +17,10 @@ import (
 )
 
 // treeCommand generates a procedural game tree (bark tubes, double-sided foliage leaf cards
-// with outward spherical canopy normals, and wind-sway vertex colors) into a dual-material GLB.
+// with outward spherical canopy normals, and, on request, wind-sway vertex colors) into a dual-material GLB.
 var TreeCommand = &clikit.Command{
 	Name:    "tree",
-	Summary: "Generate a procedural game tree with bark tubes, canopy-normal leaf cards and wind weights",
+	Summary: "Generate a procedural game tree with bark tubes, canopy-normal leaf cards and optional wind weights",
 	Define:  defineTree,
 }
 
@@ -57,6 +57,7 @@ func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		leafSize    float64
 		barkColor   string
 		leafColor   string
+		windColors  bool
 		out         string
 		asJSON      bool
 	)
@@ -71,6 +72,7 @@ func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&leafSize, "leaf-size", 0, "leaf card size in `metres` (0 scales with style and height)")
 	fs.StringVar(&barkColor, "bark-color", "", "bark material base sRGB `#rrggbb` color (empty uses style default)")
 	fs.StringVar(&leafColor, "leaf-color", "", "foliage material base sRGB `#rrggbb` color (empty uses style default)")
+	fs.BoolVar(&windColors, "wind-colors", false, "write wind-sway weights into COLOR_0 (R=height, G=branch bend, B=flutter phase, A=1), which viewers multiply into the base color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -98,6 +100,7 @@ func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			LeafSize:    leafSize,
 			BarkColor:   barkColor,
 			LeafColor:   leafColor,
+			WindColors:  windColors,
 		}
 		if set["gnarl"] {
 			v := gnarl

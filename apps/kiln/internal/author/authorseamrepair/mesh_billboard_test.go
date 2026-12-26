@@ -16,6 +16,7 @@ func TestMeshBillboardSingle(t *testing.T) {
 	opts.Width = 1.5
 	opts.Height = 2.0
 	opts.SubdivY = 1
+	opts.WindColors = true
 
 	built, rep, err := BuildMeshBillboard(opts)
 	if err != nil {
@@ -230,6 +231,7 @@ func TestMeshBillboardDeterminismAndGLBRoundTrip(t *testing.T) {
 	opts.BaseColor = "#55aa44"
 	opts.MaterialName = "fern_card"
 	opts.Seed = 42
+	opts.WindColors = true
 
 	repA, err := WriteMeshBillboardGLB(outA, opts)
 	if err != nil {
