@@ -19,7 +19,7 @@ import (
 
 var TexpackCommand = &cliassemble2.Command{
 	Name:    "texpack",
-	Summary: "Pack PBR texture channels (ORM/RMA/Unity Mask/Albedo+Alpha), convert DirectX/OpenGL normal maps and dilate alpha seams",
+	Summary: "Pack PBR texture channels (ORM, RMA, MRA, Unity mask or metallic-smoothness, albedo and alpha), convert DirectX/OpenGL normal maps and dilate alpha seams",
 	Define:  defineTexpack,
 }
 
@@ -48,6 +48,7 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		preset         string
 		aoSpec         string
 		roughnessSpec  string
+		smoothnessSpec string
 		metallicSpec   string
 		detailSpec     string
 		albedoSpec     string
@@ -67,9 +68,10 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&gSpec, "g", "", "green channel `source`: <file>[:r|g|b|a|luma], optional ~ prefix to invert, or constant 0..1")
 	fs.StringVar(&bSpec, "b", "", "blue channel `source`: <file>[:r|g|b|a|luma], optional ~ prefix to invert, or constant 0..1")
 	fs.StringVar(&aSpec, "a", "", "alpha channel `source`: <file>[:r|g|b|a|luma], optional ~ prefix to invert, or constant 0..1 (defaults to 1.0)")
-	fs.StringVar(&preset, "preset", "", "PBR channel packing `preset`: orm (R=AO, G=Roughness, B=Metallic), rma (R=Roughness, G=Metallic, B=AO), unity-mask (R=Metallic, G=AO, B=Detail, A=~Roughness), albedo-alpha (RGB=Albedo, A=Alpha) or hdrp-detail (R=desaturated -albedo, G=-normal Y, B=~-roughness, A=-normal X)")
+	fs.StringVar(&preset, "preset", "", "PBR channel packing `preset`: orm (R=AO, G=Roughness, B=Metallic), rma (R=Roughness, G=Metallic, B=AO), mra (R=Metallic, G=Roughness, B=AO), unity-mask (HDRP: R=Metallic, G=AO, B=Detail, A=~Roughness), unity-urp (RGB=Metallic, A=~Roughness), albedo-alpha (RGB=Albedo, A=Alpha) or hdrp-detail (R=desaturated -albedo, G=-normal Y, B=~-roughness, A=-normal X)")
 	fs.StringVar(&aoSpec, "ao", "", "ambient occlusion `source` for -preset (defaults to 1.0)")
 	fs.StringVar(&roughnessSpec, "roughness", "", "roughness `source` for -preset (defaults to 1.0)")
+	fs.StringVar(&smoothnessSpec, "smoothness", "", "smoothness or gloss `source` for -preset in place of -roughness, which it is the inverse of")
 	fs.StringVar(&metallicSpec, "metallic", "", "metallic `source` for -preset (defaults to 0.0)")
 	fs.StringVar(&detailSpec, "detail", "", "detail mask `source` for -preset unity-mask (defaults to 1.0)")
 	fs.StringVar(&albedoSpec, "albedo", "", "albedo image `file` for -preset albedo-alpha or hdrp-detail")
@@ -110,7 +112,13 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 
 		hasPackFlags := preset != "" || rSpec != "" || gSpec != "" || bSpec != "" || aSpec != "" ||
-			aoSpec != "" || roughnessSpec != "" || metallicSpec != "" || detailSpec != "" || albedoSpec != "" || alphaSpec != ""
+			aoSpec != "" || roughnessSpec != "" || smoothnessSpec != "" || metallicSpec != "" || detailSpec != "" || albedoSpec != "" || alphaSpec != ""
+		if smoothnessSpec != "" {
+			if roughnessSpec != "" {
+				return clicore.Usagef("-roughness and -smoothness are the inverse of each other; give one of them")
+			}
+			roughnessSpec = invertSpecString(smoothnessSpec)
+		}
 		detail := strings.EqualFold(strings.TrimSpace(preset), mediatexpack.TexPackPresetHDRPDetail)
 		hasNormal := normalPath != "" && !detail
 		hasIn := inPath != ""
@@ -270,7 +278,7 @@ func resolveTexpackChannels(preset, rSpec, gSpec, bSpec, aSpec, aoSpec, roughnes
 	switch p {
 	case "":
 		if aoSpec != "" || roughnessSpec != "" || metallicSpec != "" || detailSpec != "" || albedoSpec != "" || alphaSpec != "" {
-			return "", "", "", "", "", clicore.Usagef("-ao, -roughness, -metallic, -detail, -albedo and -alpha require -preset")
+			return "", "", "", "", "", clicore.Usagef("-ao, -roughness, -smoothness, -metallic, -detail, -albedo and -alpha require -preset")
 		}
 		r = firstChannelSpec(rSpec, "0.0")
 		g = firstChannelSpec(gSpec, "0.0")
@@ -289,10 +297,21 @@ func resolveTexpackChannels(preset, rSpec, gSpec, bSpec, aSpec, aoSpec, roughnes
 		b = firstChannelSpec(bSpec, aoSpec, "1.0")
 		a = firstChannelSpec(aSpec, "1.0")
 		return r, g, b, a, p, nil
-	case mediatexpack.TexPackPresetUnityMask:
+	case mediatexpack.TexPackPresetMRA:
 		r = firstChannelSpec(rSpec, metallicSpec, "0.0")
-		g = firstChannelSpec(gSpec, aoSpec, "1.0")
-		b = firstChannelSpec(bSpec, detailSpec, "1.0")
+		g = firstChannelSpec(gSpec, roughnessSpec, "1.0")
+		b = firstChannelSpec(bSpec, aoSpec, "1.0")
+		a = firstChannelSpec(aSpec, "1.0")
+		return r, g, b, a, p, nil
+	case mediatexpack.TexPackPresetUnityMask, mediatexpack.TexPackPresetUnityURP:
+		r = firstChannelSpec(rSpec, metallicSpec, "0.0")
+		if p == mediatexpack.TexPackPresetUnityMask {
+			g = firstChannelSpec(gSpec, aoSpec, "1.0")
+			b = firstChannelSpec(bSpec, detailSpec, "1.0")
+		} else {
+			g = firstChannelSpec(gSpec, metallicSpec, "0.0")
+			b = firstChannelSpec(bSpec, metallicSpec, "0.0")
+		}
 		smooth := "0.0"
 		if roughnessSpec != "" {
 			smooth = invertSpecString(roughnessSpec)
@@ -331,7 +350,7 @@ func resolveTexpackChannels(preset, rSpec, gSpec, bSpec, aSpec, aoSpec, roughnes
 		a = firstChannelSpec(aSpec, aDef)
 		return r, g, b, a, p, nil
 	default:
-		return "", "", "", "", "", clicore.Usagef("-preset must be orm, rma, unity-mask, albedo-alpha or hdrp-detail, got %q", preset)
+		return "", "", "", "", "", clicore.Usagef("-preset must be orm, rma, mra, unity-mask, unity-urp, albedo-alpha or hdrp-detail, got %q%s", preset, mediatexpack.LayoutHint(preset))
 	}
 }
 
