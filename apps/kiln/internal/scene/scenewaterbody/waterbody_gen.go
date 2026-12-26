@@ -91,7 +91,7 @@ type WaterbodyOptions struct {
 	Seed        int64         // deterministic seed
 }
 
-// WaterMaskAttribute is the custom vertex attribute (glTF `_WATER_MASK`, four floats) on every part kiln waterbody builds, holding the mask a game's water shader reads: on the water R is the foam mask, G the normalized depth (0 shallow to 1 deep), B the flow speed and A the edge opacity fade; on the riverbed or basin R is 0, G the depth below the water surface, B the wetness and A 1.
+// WaterMaskAttribute is the custom vertex attribute (glTF `_WATER_MASK`, four floats) on every part kiln gen mesh waterbody builds, holding the mask a game's water shader reads: on the water R is the foam mask, G the normalized depth (0 shallow to 1 deep), B the flow speed and A the edge opacity fade; on the riverbed or basin R is 0, G the depth below the water surface, B the wetness and A 1.
 const WaterMaskAttribute = "_WATER_MASK"
 
 // WaterbodyStats summarizes a generated waterbody mesh and its baked shader attributes.

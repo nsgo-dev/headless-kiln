@@ -19,7 +19,7 @@ import (
 // jumpcheckController is a controller whose jump rises 72.5 pixels and crosses 6 tiles, with no coyote time, wall jumps, air jumps or dash.
 const jumpcheckController = "version: 1\njump_speed: 300\njump_cut: 1\ngravity: 600\nrun_speed: 90\n"
 
-// jumpcheckPlan is a side-on level in kiln dungeon's characters: the chest sits on a shelf 5 tiles up, out of jump, and the pit under the floor is 5 tiles deep.
+// jumpcheckPlan is a side-on level in kiln gen kit dungeon's characters: the chest sits on a shelf 5 tiles up, out of jump, and the pit under the floor is 5 tiles deep.
 const jumpcheckPlan = `##############
 #............#
 #..C.........#

@@ -23,10 +23,10 @@ type PlanMarker struct {
 	X, Y       int
 }
 
-// planMarkers names the marker of each ASCII map character that has one, as kiln dungeon reads them.
+// planMarkers names the marker of each ASCII map character that has one, as kiln gen kit dungeon reads them.
 var planMarkers = map[byte]string{'D': "door", 'P': "pillar", 'S': "stairs", 'C': "chest", 'L': "light", '@': "player"}
 
-// PlanFromRows reads a plan from rows of kiln dungeon's ASCII map characters: '.', 'D', 'S', 'C', 'L' and '@' are open, '#', ' ' and the pillar 'P' solid, and every character but '.', '#' and ' ' leaves a marker. Short rows are padded with void.
+// PlanFromRows reads a plan from rows of kiln gen kit dungeon's ASCII map characters: '.', 'D', 'S', 'C', 'L' and '@' are open, '#', ' ' and the pillar 'P' solid, and every character but '.', '#' and ' ' leaves a marker. Short rows are padded with void.
 func PlanFromRows(rows []string) (*Plan, error) {
 	if len(rows) == 0 {
 		return nil, fmt.Errorf("tilemap: empty plan")
@@ -54,7 +54,7 @@ func PlanFromRows(rows []string) (*Plan, error) {
 	return p, nil
 }
 
-// DungeonPlan lays out a BSP dungeon of rooms and corridors, width by height cells, as kiln dungeon does.
+// DungeonPlan lays out a BSP dungeon of rooms and corridors, width by height cells, as kiln gen kit dungeon does.
 func DungeonPlan(width, height, rooms int, seed int64) (*Plan, error) {
 	rows, err := scenespline.DungeonPlan(scenespline.DungeonSpec{Width: width, Depth: height, Rooms: rooms, Seed: seed})
 	if err != nil {
@@ -63,7 +63,7 @@ func DungeonPlan(width, height, rooms int, seed int64) (*Plan, error) {
 	return PlanFromRows(rows)
 }
 
-// ASCIIPlan reads a plan from an ASCII map in kiln dungeon's characters, validated as kiln dungeon -map validates it.
+// ASCIIPlan reads a plan from an ASCII map in kiln gen kit dungeon's characters, validated as kiln gen kit dungeon -map validates it.
 func ASCIIPlan(text string) (*Plan, error) {
 	rows, err := scenespline.DungeonPlan(scenespline.DungeonSpec{MapText: text})
 	if err != nil {
@@ -72,7 +72,7 @@ func ASCIIPlan(text string) (*Plan, error) {
 	return PlanFromRows(rows)
 }
 
-// CavePlan cuts the cave kiln cave builds in style at walking height into a width by height plan.
+// CavePlan cuts the cave kiln gen mesh cave builds in style at walking height into a width by height plan.
 func CavePlan(width, height int, style string, seed int64) (*Plan, error) {
 	open, err := scenevertex.CavePlan(scenevertex.CaveSpec{Style: style, Seed: seed}, width, height)
 	if err != nil {

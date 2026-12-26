@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// SplatMap names a terrain data map that a layer rule can test: the erosion maps kiln terrain -maps writes, and latitude, which kiln planet supplies from each vertex's distance from the equator (0) to a pole (1).
+// SplatMap names a terrain data map that a layer rule can test: the erosion maps kiln terrain -maps writes, and latitude, which kiln gen kit planet supplies from each vertex's distance from the equator (0) to a pole (1).
 type SplatMap string
 
 const (

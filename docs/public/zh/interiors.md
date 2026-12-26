@@ -8,7 +8,7 @@ order: 47
 `kiln interiormap` 让城市建筑的窗后有房间，而不必为它们建模。`-atlas` 从房间敞开的正面外侧渲染带家具的盒子房间，每个房间是一张一点透视的图：后墙在中间，侧墙、地板和天花板在四周。这就是 Unreal 和 Unity 的伪室内材质以及《漫威蜘蛛侠》等游戏用来代替立方体贴图的二维房间贴图集。房间沿贴图集横向排列，变体纵向排列。`-facade` 找出建筑的窗户，把它们移进 `interior` 材质，告诉着色器每扇窗显示哪个房间。
 
 ```sh
-kiln building -style modern -floors 6 -o out/block.glb
+kiln gen mesh building -style modern -floors 6 -o out/block.glb
 kiln interiormap -atlas out/rooms.png -rooms 4 -variants unlit,lit,lit+curtains,lit+occupied \
   -facade out/block.glb -o out/block-interior.glb -lit-ratio 0.35 -preview out/preview.png
 ```
@@ -48,10 +48,10 @@ float2 KilnInteriorUV(float2 uv, float3 dir, float cell, float cols, float rows,
 
 ## 可行走的室内
 
-`kiln floorplan` 为玩家走进去的建筑建模出真正的房间。占地轮廓的每一层沿走廊分成房间，每个房间都有门洞，楼梯间贯穿所有楼层，并在楼板上开洞。窗户位于它所照亮房间的外墙内，所以玻璃后面不会有内墙碰到立面。
+`kiln gen kit floorplan` 为玩家走进去的建筑建模出真正的房间。占地轮廓的每一层沿走廊分成房间，每个房间都有门洞，楼梯间贯穿所有楼层，并在楼板上开洞。窗户位于它所照亮房间的外墙内，所以玻璃后面不会有内墙碰到立面。
 
 ```sh
-kiln floorplan -footprint l -floors 3 -furnish -o out/house.glb
+kiln gen kit floorplan -footprint l -floors 3 -furnish -o out/house.glb
 kiln navmesh out/house.glb -o out/house-nav.json
 ```
 

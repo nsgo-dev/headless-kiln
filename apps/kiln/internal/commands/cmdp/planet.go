@@ -19,7 +19,7 @@ var PlanetCommand = &clikit.Command{
 	Define:  definePlanet,
 }
 
-// PlanetResult is kiln planet's -json document.
+// PlanetResult is kiln gen kit planet's -json document.
 type PlanetResult struct {
 	clikit.Result
 	OutDir   string                  `json:"outDir"`

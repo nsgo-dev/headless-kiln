@@ -22,7 +22,7 @@ func TestSewerCLIJSONAndScene(t *testing.T) {
 
 	run := func(outPath, scOut string) clirestored.SewerResult {
 		args := []string{
-			"sewer",
+			"gen", "kit", "sewer",
 			"-type", "sewer-cistern",
 			"-finish", "brick",
 			"-water", "slime",
@@ -48,7 +48,7 @@ func TestSewerCLIJSONAndScene(t *testing.T) {
 	resA := run(glbA, scenePath)
 	resB := run(glbB, "")
 
-	if !resA.OK || resA.Command != "sewer" || resA.File != glbA || resA.SceneFile != scenePath || resA.Bytes <= 0 {
+	if !resA.OK || resA.Command != "gen" || resA.Generator != "kit/sewer" || resA.File != glbA || resA.SceneFile != scenePath || resA.Bytes <= 0 {
 		t.Fatalf("unexpected sewerResult: %+v", resA)
 	}
 	if resA.Stats == nil || resA.Stats.Type != "sewer-cistern" || resA.Stats.Style != "brick" || resA.Stats.Water != "slime" || resA.Stats.Seed != 11 {
@@ -94,7 +94,7 @@ func TestSewerCLIAllPresets(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := cliassetgraph.Run([]string{
-			"sewer", "-type", preset, "-finish", style, "-water", water, "-o", out,
+			"gen", "kit", "sewer", "-type", preset, "-finish", style, "-water", water, "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != clicore.ExitOK {
 			t.Fatalf("sewer -type %s -finish %s -water %s exited %d: stderr=%s", preset, style, water, code, stderr.String())
@@ -116,15 +116,15 @@ func TestSewerCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_o", []string{"sewer"}},
-		{"positional", []string{"sewer", "-o", out, "extra"}},
-		{"bad_ext", []string{"sewer", "-o", filepath.Join(dir, "sewer.obj")}},
-		{"bad_type", []string{"sewer", "-type", "castle", "-o", out}},
-		{"bad_style", []string{"sewer", "-finish", "wood", "-o", out}},
-		{"bad_water", []string{"sewer", "-water", "acid", "-o", out}},
-		{"neg_width", []string{"sewer", "-width", "-1", "-o", out}},
-		{"neg_depth", []string{"sewer", "-depth", "-1", "-o", out}},
-		{"neg_height", []string{"sewer", "-height", "-1", "-o", out}},
+		{"missing_o", []string{"gen", "kit", "sewer"}},
+		{"positional", []string{"gen", "kit", "sewer", "-o", out, "extra"}},
+		{"bad_ext", []string{"gen", "kit", "sewer", "-o", filepath.Join(dir, "sewer.obj")}},
+		{"bad_type", []string{"gen", "kit", "sewer", "-type", "castle", "-o", out}},
+		{"bad_style", []string{"gen", "kit", "sewer", "-finish", "wood", "-o", out}},
+		{"bad_water", []string{"gen", "kit", "sewer", "-water", "acid", "-o", out}},
+		{"neg_width", []string{"gen", "kit", "sewer", "-width", "-1", "-o", out}},
+		{"neg_depth", []string{"gen", "kit", "sewer", "-depth", "-1", "-o", out}},
+		{"neg_height", []string{"gen", "kit", "sewer", "-height", "-1", "-o", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -138,7 +138,7 @@ func TestSewerCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope.
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"sewer", "-type", "invalid", "-o", out, "-json"}, strings.NewReader(""), &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"gen", "kit", "sewer", "-type", "invalid", "-o", out, "-json"}, strings.NewReader(""), &stdout, &stderr)
 	if code != clicore.ExitUsage {
 		t.Fatalf("json failure exit=%d, want %d", code, clicore.ExitUsage)
 	}
@@ -146,7 +146,7 @@ func TestSewerCLIUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("json failure unmarshal: %v", err)
 	}
-	if env.OK || env.Command != "sewer" || env.Error == "" {
+	if env.OK || env.Command != "gen" || env.Generator != "kit/sewer" || env.Error == "" {
 		t.Fatalf("unexpected error envelope: %+v", env)
 	}
 }

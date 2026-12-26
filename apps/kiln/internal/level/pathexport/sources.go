@@ -116,7 +116,7 @@ func FromRoad(name string, pos [][3]float64, closed bool, width float64) Path {
 	return p
 }
 
-// FromTrack is a kiln track's racing line through its -waypoints, banked with each waypoint's up, with its width, suggested speed (a fraction of the top speed), bank and checkpoints.
+// FromTrack is a kiln gen mesh racetrack's racing line through its -waypoints, banked with each waypoint's up, with its width, suggested speed (a fraction of the top speed), bank and checkpoints.
 func FromTrack(name string, f scenespline.TrackWaypointsFile) Path {
 	pos := make([][3]float64, len(f.Waypoints))
 	for i, w := range f.Waypoints {

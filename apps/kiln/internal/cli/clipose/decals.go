@@ -27,7 +27,7 @@ import (
 var DecalsCommand = &cliassemble2.Command{
 	Name:    "decals",
 	Args:    "<level.scene.yaml|.glb|.gltf|.obj|.stl>",
-	Summary: "Dress a level with projected decals by rules, as Unreal DecalActors, Unity URP DecalProjectors and Godot Decal nodes are placed: grime at wall bases, densest in concave corners, cracks on walls, puddles at low points of near-flat floors, leaks under overhangs and pipes, and scorch, blood or bullet holes at -impact points, keeping clear of keep-out boxes; textures come from kiln decalgen and procedural masks, one PNG per decal, and the decals are written as NSGo Game decal objects, Godot Decal nodes, or Unity and Unreal sidecars with editor scripts",
+	Summary: "Dress a level with projected decals by rules, as Unreal DecalActors, Unity URP DecalProjectors and Godot Decal nodes are placed: grime at wall bases, densest in concave corners, cracks on walls, puddles at low points of near-flat floors, leaks under overhangs and pipes, and scorch, blood or bullet holes at -impact points, keeping clear of keep-out boxes; textures come from kiln gen tex decalgen and procedural masks, one PNG per decal, and the decals are written as NSGo Game decal objects, Godot Decal nodes, or Unity and Unreal sidecars with editor scripts",
 	Define:  defineDecals,
 }
 

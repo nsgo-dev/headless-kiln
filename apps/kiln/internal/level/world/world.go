@@ -88,7 +88,7 @@ func (o Options) Validate() error {
 // Theme is the look of a zone: the plan generator that fills its rooms and the colours the preview draws them in.
 type Theme struct {
 	Name string
-	// Gen is "cave" (kiln cave cut at walking height, in style Cave) or "bsp" (kiln dungeon's rooms and corridors).
+	// Gen is "cave" (kiln gen mesh cave cut at walking height, in style Cave) or "bsp" (kiln gen kit dungeon's rooms and corridors).
 	Gen, Cave   string
 	Floor, Wall color.RGBA
 }

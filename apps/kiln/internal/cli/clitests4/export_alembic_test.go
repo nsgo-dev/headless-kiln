@@ -187,7 +187,7 @@ func TestClothSimAlembicMatchesMorph(t *testing.T) {
 func TestHairCardGroomRoundTrips(t *testing.T) {
 	dir := t.TempDir()
 	glb, abc := filepath.Join(dir, "hair.glb"), filepath.Join(dir, "hair.abc")
-	if code, stdout, stderr := clitest1.RunCapture(t, "haircard", "-style", "long", "-strands", "12", "-segments", "6", "-seed", "3", "-o", glb, "-groom", abc, "-json"); code != clicore.ExitOK {
+	if code, stdout, stderr := clitest1.RunCapture(t, "gen", "mesh", "haircard", "-style", "long", "-strands", "12", "-segments", "6", "-seed", "3", "-o", glb, "-groom", abc, "-json"); code != clicore.ExitOK {
 		t.Fatalf("haircard -groom: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	sc, _, err := scenespline.BuildHairCards(scenescatter.HairCardSpec{Style: "long", Strands: 12, Segments: 6, Seed: 3})
@@ -238,7 +238,7 @@ func TestHairCardGroomRoundTrips(t *testing.T) {
 		}
 	}
 	assertDecodesBack(t, abc)
-	if code, _, _ := clitest1.RunCapture(t, "haircard", "-o", glb, "-groom", filepath.Join(dir, "hair.usd")); code != clicore.ExitUsage {
+	if code, _, _ := clitest1.RunCapture(t, "gen", "mesh", "haircard", "-o", glb, "-groom", filepath.Join(dir, "hair.usd")); code != clicore.ExitUsage {
 		t.Fatalf("-groom without .abc: exit %d, want usage", code)
 	}
 
@@ -247,7 +247,7 @@ func TestHairCardGroomRoundTrips(t *testing.T) {
 	if err := os.WriteFile(guides, []byte("guides:\n  - points: [[0, 0.112, 0.01], [0, 0.2, -0.05], [0, 0.18, -0.15]]\n  - points: [[0.05, 0.1, 0], [0.12, 0.12, -0.05]]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, stdout, stderr := clitest1.RunCapture(t, "haircard", "-guides", guides, "-children", "6", "-segments", "4", "-o", glb, "-groom", abc); code != clicore.ExitOK {
+	if code, stdout, stderr := clitest1.RunCapture(t, "gen", "mesh", "haircard", "-guides", guides, "-children", "6", "-segments", "4", "-o", glb, "-groom", abc); code != clicore.ExitOK {
 		t.Fatalf("haircard -guides -groom: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	if data, err = os.ReadFile(abc); err != nil {

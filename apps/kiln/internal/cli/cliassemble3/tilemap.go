@@ -113,11 +113,11 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		ldtkRules                                       bool
 	)
 	fs.StringVar(&tilesetPath, "tileset", "", "the tileset `file`: the .json kiln tileset writes beside its sheet (top-down or -view iso), a Tiled .tsx with a wangset (kiln tileset -tiled), or .json metadata of layout hex whose tiles' masks name the sides, clockwise from north-east (\"hex\": \"pointy\") or north (\"flat\"), that border the terrain")
-	fs.StringVar(&gen, "gen", "", "terrain `plan`: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height), ascii (-map) or wfc (wave function collapse over the neighbourhoods the tileset draws, so every ground cell has a tile; up to 65536 cells); default bsp, or ascii with -map")
+	fs.StringVar(&gen, "gen", "", "terrain `plan`: bsp (rooms and corridors, as kiln gen kit dungeon), cave (kiln gen mesh cave cut at walking height), ascii (-map) or wfc (wave function collapse over the neighbourhoods the tileset draws, so every ground cell has a tile; up to 65536 cells); default bsp, or ascii with -map")
 	fs.StringVar(&orientation, "orientation", "", "map `grid`: orthogonal (square tiles), isometric or staggered (iso tiles) or hexagonal (hex tiles), in Tiled's terms; default the one the tileset's tiles fit, isometric for iso tiles. A staggered or hexagonal map's plan cell is the map cell of the same column and row")
 	fs.StringVar(&staggerAxis, "stagger-axis", "", "`axis` a staggered or hexagonal map shifts: y shifts every other row sideways, x every other column down (default y, or the axis the hexagons need: y for pointy tops, x for flat)")
 	fs.StringVar(&staggerIndex, "stagger-index", tilemap.Odd, "which rows or columns a staggered or hexagonal map shifts: `odd` or even")
-	fs.StringVar(&mapPath, "map", "", "ASCII map `file` in kiln dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer")
+	fs.StringVar(&mapPath, "map", "", "ASCII map `file` in kiln gen kit dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer")
 	fs.Var(&mapSize, "size", fmt.Sprintf("map `N|WxH` in tiles, up to %d a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size", maxTilemapEdge))
 	fs.Int64Var(&seed, "seed", 1, "random `seed` for the plan and for picking among tiles that fit a cell equally well")
 	fs.IntVar(&rooms, "rooms", scenespline.DefaultDungeonRooms, "`N` rooms of a bsp plan, 1-64")

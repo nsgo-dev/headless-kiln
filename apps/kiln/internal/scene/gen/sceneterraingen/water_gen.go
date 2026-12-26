@@ -214,7 +214,7 @@ type WaterMeshStats struct {
 	MaskAttribute   string  `json:"maskAttribute,omitempty"` // custom vertex attribute holding the wave mask (R height, G foam and crest, B slope, A 1), kept out of COLOR_0
 }
 
-// WaveMaskAttribute is the custom vertex attribute (glTF `_WAVE_MASK`, four floats) on the mesh kiln water builds, holding the mask a game's water shader reads: R the height normalized over the mesh, G the Jacobian foam and crest mask, B the slope and A 1.
+// WaveMaskAttribute is the custom vertex attribute (glTF `_WAVE_MASK`, four floats) on the mesh kiln gen mesh water builds, holding the mask a game's water shader reads: R the height normalized over the mesh, G the Jacobian foam and crest mask, B the slope and A 1.
 const WaveMaskAttribute = "_WAVE_MASK"
 
 // WaterMeshResult holds the built water scene and summary statistics.

@@ -23,7 +23,7 @@ func TestVehicleCLISingleAndDeterminismJSON(t *testing.T) {
 	run := func(outPath string) clitexpack.VehicleResult {
 		var out, errBuf bytes.Buffer
 		code := cliassetgraph.Run([]string{
-			"vehicle",
+			"gen", "mesh", "vehicle",
 			"-type", "spaceship",
 			"-scale", "1.2",
 			"-seed", "7",
@@ -45,7 +45,7 @@ func TestVehicleCLISingleAndDeterminismJSON(t *testing.T) {
 
 	resA := run(outA)
 	resB := run(outB)
-	if !resA.OK || resA.Command != "vehicle" || resA.Type != "spaceship" || resA.Seed != 7 {
+	if !resA.OK || resA.Command != "gen" || resA.Generator != "mesh/vehicle" || resA.Type != "spaceship" || resA.Seed != 7 {
 		t.Fatalf("unexpected envelope: %+v", resA)
 	}
 	if resA.Vertices <= 0 || resA.Triangles <= 0 || !resA.HasTangents || resA.Bounds == nil {
@@ -76,7 +76,7 @@ func TestVehicleCLIKitBatchExport(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "vehicle-kit")
 	var out, errBuf bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"vehicle",
+		"gen", "mesh", "vehicle",
 		"-type", "kit",
 		"-out-dir", dir,
 		"-scale", "1",
@@ -94,7 +94,7 @@ func TestVehicleCLIKitBatchExport(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
 		t.Fatalf("decode kit json: %v\n%s", err, out.String())
 	}
-	if !doc.OK || doc.Command != "vehicle" || doc.Type != "kit" || doc.OutDir != dir {
+	if !doc.OK || doc.Command != "gen" || doc.Generator != "mesh/vehicle" || doc.Type != "kit" || doc.OutDir != dir {
 		t.Fatalf("unexpected kit envelope: %+v", doc)
 	}
 
@@ -128,15 +128,15 @@ func TestVehicleCLIKitBatchExport(t *testing.T) {
 func TestVehicleCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	cases := [][]string{
-		{"vehicle"},
-		{"vehicle", "-o", filepath.Join(dir, "bad.obj")},
-		{"vehicle", "extra.yaml", "-o", filepath.Join(dir, "ship.glb")},
-		{"vehicle", "-type", "kit"},
-		{"vehicle", "-type", "kit", "-o", filepath.Join(dir, "kit.glb"), "-out-dir", dir},
-		{"vehicle", "-type", "rover", "-out-dir", dir},
-		{"vehicle", "-type", "unknown", "-o", filepath.Join(dir, "x.glb")},
-		{"vehicle", "-type", "rover", "-scale", "-1", "-o", filepath.Join(dir, "x.glb")},
-		{"vehicle", "-type", "rover", "-primary-color", "bad", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "vehicle"},
+		{"gen", "mesh", "vehicle", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "vehicle", "extra.yaml", "-o", filepath.Join(dir, "ship.glb")},
+		{"gen", "mesh", "vehicle", "-type", "kit"},
+		{"gen", "mesh", "vehicle", "-type", "kit", "-o", filepath.Join(dir, "kit.glb"), "-out-dir", dir},
+		{"gen", "mesh", "vehicle", "-type", "rover", "-out-dir", dir},
+		{"gen", "mesh", "vehicle", "-type", "unknown", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "vehicle", "-type", "rover", "-scale", "-1", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "vehicle", "-type", "rover", "-primary-color", "bad", "-o", filepath.Join(dir, "x.glb")},
 	}
 	for _, args := range cases {
 		var out, errBuf bytes.Buffer

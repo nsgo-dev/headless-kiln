@@ -37,7 +37,7 @@ func TestUVCheckerCLIAllTypesAndJSON(t *testing.T) {
 		out := filepath.Join(dir, typ+".png")
 		var stdout, stderr bytes.Buffer
 		code := cliassetgraph.Run([]string{
-			"uvchecker",
+			"gen", "tex", "uvchecker",
 			"-type", typ,
 			"-size", "256",
 			"-tiles", "8",
@@ -54,7 +54,7 @@ func TestUVCheckerCLIAllTypesAndJSON(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("unmarshal json (%s): %v\n%s", typ, err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "uvchecker" || string(doc.Type) != typ ||
+		if !doc.OK || doc.Command != "gen" || doc.Generator != "tex/uvchecker" || string(doc.Type) != typ ||
 			doc.Size != 256 || doc.Tiles != 8 || doc.Subtiles != 4 || !doc.Labels || doc.Output != out {
 			t.Fatalf("unexpected JSON result for %s: %+v", typ, doc)
 		}
@@ -71,7 +71,7 @@ func TestUVCheckerCLITextOutputAndNoLabels(t *testing.T) {
 	out := filepath.Join(dir, "nolabels.png")
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"uvchecker",
+		"gen", "tex", "uvchecker",
 		"-size", "128",
 		"-tiles", "4",
 		"-subtiles", "2",
@@ -98,16 +98,16 @@ func TestUVCheckerCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"uvchecker"}},
-		{"non-png -o", []string{"uvchecker", "-o", filepath.Join(dir, "bad.jpg")}},
-		{"invalid type", []string{"uvchecker", "-type", "invalid-grid", "-o", out}},
-		{"size too small", []string{"uvchecker", "-size", "32", "-o", out}},
-		{"size too large", []string{"uvchecker", "-size", "8192", "-o", out}},
-		{"tiles too small", []string{"uvchecker", "-tiles", "1", "-o", out}},
-		{"tiles too large", []string{"uvchecker", "-tiles", "64", "-o", out}},
-		{"subtiles too small", []string{"uvchecker", "-subtiles", "0", "-o", out}},
-		{"subtiles too large", []string{"uvchecker", "-subtiles", "16", "-o", out}},
-		{"extra positional arg", []string{"uvchecker", "-o", out, "extra"}},
+		{"missing -o", []string{"gen", "tex", "uvchecker"}},
+		{"non-png -o", []string{"gen", "tex", "uvchecker", "-o", filepath.Join(dir, "bad.jpg")}},
+		{"invalid type", []string{"gen", "tex", "uvchecker", "-type", "invalid-grid", "-o", out}},
+		{"size too small", []string{"gen", "tex", "uvchecker", "-size", "32", "-o", out}},
+		{"size too large", []string{"gen", "tex", "uvchecker", "-size", "8192", "-o", out}},
+		{"tiles too small", []string{"gen", "tex", "uvchecker", "-tiles", "1", "-o", out}},
+		{"tiles too large", []string{"gen", "tex", "uvchecker", "-tiles", "64", "-o", out}},
+		{"subtiles too small", []string{"gen", "tex", "uvchecker", "-subtiles", "0", "-o", out}},
+		{"subtiles too large", []string{"gen", "tex", "uvchecker", "-subtiles", "16", "-o", out}},
+		{"extra positional arg", []string{"gen", "tex", "uvchecker", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {
@@ -122,7 +122,7 @@ func TestUVCheckerCLIErrors(t *testing.T) {
 
 	// Verify -json failure envelope on invalid type.
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"uvchecker", "-type", "nope", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"gen", "tex", "uvchecker", "-type", "nope", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != clicore.ExitUsage {
 		t.Fatalf("json invalid type exit = %d, want %d", code, clicore.ExitUsage)
 	}
@@ -130,7 +130,7 @@ func TestUVCheckerCLIErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if env.OK || env.Command != "uvchecker" || env.Error == "" {
+	if env.OK || env.Command != "gen" || env.Generator != "tex/uvchecker" || env.Error == "" {
 		t.Fatalf("unexpected failure json envelope: %+v", env)
 	}
 }

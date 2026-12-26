@@ -23,7 +23,7 @@ var presets = []string{
 	scenespline.TrackLayoutKart,
 }
 
-// presetTrack is kiln track's centreline for a layout, as its -waypoints file holds it.
+// presetTrack is kiln gen mesh racetrack's centreline for a layout, as its -waypoints file holds it.
 func presetTrack(t *testing.T, spec scenespline.TrackSpec) (Track, scenespline.TrackWaypointsFile) {
 	t.Helper()
 	res, err := scenespline.BuildTrack(spec)
@@ -71,7 +71,7 @@ func bendingEnergy(k, w []float64) (energy, peak float64) {
 	return energy, peak
 }
 
-// TestLineStaysInsideTrackWithLessCurvature is the issue's first acceptance check: on every kiln track layout the line keeps the margin from both edges and bends less than the centreline, measured here from the points alone.
+// TestLineStaysInsideTrackWithLessCurvature is the issue's first acceptance check: on every kiln gen mesh racetrack layout the line keeps the margin from both edges and bends less than the centreline, measured here from the points alone.
 func TestLineStaysInsideTrackWithLessCurvature(t *testing.T) {
 	for _, layout := range presets {
 		l, wp := solvePreset(t, layout)

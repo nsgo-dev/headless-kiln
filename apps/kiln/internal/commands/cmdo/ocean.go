@@ -19,7 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 )
 
-// oceanCommand bakes a Blender Ocean modifier style Tessendorf FFT ocean into tileable, optionally looping map sequences and a displaced grid. kiln water sums a few Gerstner waves and kiln caustic draws stylised flipbooks; this simulates a full wave spectrum.
+// oceanCommand bakes a Blender Ocean modifier style Tessendorf FFT ocean into tileable, optionally looping map sequences and a displaced grid. kiln gen mesh water sums a few Gerstner waves and kiln gen tex causticloop draws stylised flipbooks; this simulates a full wave spectrum.
 var OceanCommand = &clikit.Command{
 	Name:    "ocean",
 	Summary: "Bake a Blender Ocean-style Tessendorf FFT ocean into tileable, loopable displacement, normal and foam map sequences and a displaced grid .glb",

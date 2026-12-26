@@ -76,7 +76,7 @@ type Atmosphere struct {
 	Height float64 `json:"height"`
 }
 
-// DefaultOptions returns the defaults kiln planet uses.
+// DefaultOptions returns the defaults kiln gen kit planet uses.
 func DefaultOptions() Options {
 	return Options{
 		Radius:       DefaultRadius,
@@ -100,7 +100,7 @@ func (o Options) faceCells() int { return o.tilesPerEdge() * o.TileRes }
 
 func finite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 
-// Validate reports the first option out of range, naming its kiln planet flag.
+// Validate reports the first option out of range, naming its kiln gen kit planet flag.
 func (o Options) Validate() error {
 	switch {
 	case !finite(o.Radius) || o.Radius < 1 || o.Radius > 1e7:

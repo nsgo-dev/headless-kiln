@@ -1,6 +1,6 @@
 package scenescatter
 
-// scatterLayerRule is one placement layer's limits, shared by kiln ecosystem's and kiln biome's preset layers and the user-written layers of kiln scatter -rules. Each placer reads the fields that apply to it: ecosystem sizes layers by per100M2 and biome by baseCount, both bound elevation by normalized height, and scatter -rules by count or density and absolute heights.
+// scatterLayerRule is one placement layer's limits, shared by kiln ecosystem's and kiln gen kit biome's preset layers and the user-written layers of kiln scatter -rules. Each placer reads the fields that apply to it: ecosystem sizes layers by per100M2 and biome by baseCount, both bound elevation by normalized height, and scatter -rules by count or density and absolute heights.
 type ScatterLayerRule struct {
 	Per100M2       float64 `json:"-" yaml:"-" xml:"-"` // base target instances per 100 m^2 at density 1.0
 	BaseCount      int     `json:"-" yaml:"-" xml:"-"` // base instance count at density 1.0

@@ -35,7 +35,7 @@ func TestShaderCLIToonRamp1DAnd2D(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"shader",
+		"gen", "tex", "shader",
 		"-type", "toon-ramp",
 		"-o", out1D,
 		"-size", "128x16",
@@ -55,7 +55,7 @@ func TestShaderCLIToonRamp1DAnd2D(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v", err)
 	}
-	if !doc.OK || doc.Command != "shader" || doc.Type != "toon-ramp" || doc.Width != 128 || doc.Height != 16 || doc.Bands != 4 || doc.TwoD {
+	if !doc.OK || doc.Command != "gen" || doc.Generator != "tex/shader" || doc.Type != "toon-ramp" || doc.Width != 128 || doc.Height != 16 || doc.Bands != 4 || doc.TwoD {
 		t.Fatalf("unexpected 1D toon-ramp JSON: %+v", doc)
 	}
 	img1D := decodeShaderPNG(t, out1D)
@@ -67,7 +67,7 @@ func TestShaderCLIToonRamp1DAnd2D(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = cliassetgraph.Run([]string{
-		"shader",
+		"gen", "tex", "shader",
 		"-type", "toon-ramp",
 		"-2d",
 		"-size", "64",
@@ -97,7 +97,7 @@ func TestShaderCLIMatCapAndRimLUT(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"shader",
+		"gen", "tex", "shader",
 		"-type", "matcap",
 		"-finish", "rim-cyber",
 		"-size", "64",
@@ -122,7 +122,7 @@ func TestShaderCLIMatCapAndRimLUT(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = cliassetgraph.Run([]string{
-		"shader",
+		"gen", "tex", "shader",
 		"-type", "rim-lut",
 		"-size", "64",
 		"-power", "2.5",
@@ -154,7 +154,7 @@ func TestShaderCLIHatchSingleAndSplitDir(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"shader",
+		"gen", "tex", "shader",
 		"-type", "hatch",
 		"-pattern", "halftone",
 		"-size", "64",
@@ -173,7 +173,7 @@ func TestShaderCLIHatchSingleAndSplitDir(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = cliassetgraph.Run([]string{
-		"shader",
+		"gen", "tex", "shader",
 		"-type", "hatch",
 		"-pattern", "crosshatch",
 		"-size", "64",
@@ -200,7 +200,7 @@ func TestShaderCLIPackAndDeterminism(t *testing.T) {
 	runPack := func(outDir string) clirestored.ShaderResult {
 		var stdout, stderr bytes.Buffer
 		code := cliassetgraph.Run([]string{
-			"shader",
+			"gen", "tex", "shader",
 			"-type", "pack",
 			"-out-dir", outDir,
 			"-size", "64",
@@ -260,14 +260,14 @@ func TestShaderCLIPackAndDeterminism(t *testing.T) {
 
 func TestShaderCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
-		{"shader", "-type", "pack"},                     // missing -out-dir
-		{"shader", "-type", "toon-ramp"},                // missing -o
-		{"shader", "-type", "matcap", "-o", "out.jpg"},  // non-png
-		{"shader", "-type", "unknown", "-o", "out.png"}, // invalid type
-		{"shader", "-type", "matcap", "-finish", "bogus", "-o", "out.png"},
-		{"shader", "-type", "hatch", "-pattern", "bogus", "-o", "out.png"},
-		{"shader", "-type", "matcap", "-size", "64x32", "-o", "out.png"},
-		{"shader", "extra-positional", "-out-dir", t.TempDir()},
+		{"gen", "tex", "shader", "-type", "pack"},                     // missing -out-dir
+		{"gen", "tex", "shader", "-type", "toon-ramp"},                // missing -o
+		{"gen", "tex", "shader", "-type", "matcap", "-o", "out.jpg"},  // non-png
+		{"gen", "tex", "shader", "-type", "unknown", "-o", "out.png"}, // invalid type
+		{"gen", "tex", "shader", "-type", "matcap", "-finish", "bogus", "-o", "out.png"},
+		{"gen", "tex", "shader", "-type", "hatch", "-pattern", "bogus", "-o", "out.png"},
+		{"gen", "tex", "shader", "-type", "matcap", "-size", "64x32", "-o", "out.png"},
+		{"gen", "tex", "shader", "extra-positional", "-out-dir", t.TempDir()},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

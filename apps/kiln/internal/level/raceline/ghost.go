@@ -82,7 +82,7 @@ func (l *Line) pose(t float64) (vec, [3]vec) {
 	return pos, [3]vec{right, up, fwd.scale(-1)}
 }
 
-// Waypoints writes the line in kiln track -waypoints' format, so kiln pathexport turns it into an engine spline: each station's point, direction, the road's right and up, the line's curvature, the track's banking, the width of road centred on the point, the speed as a fraction of the top speed, and the stations the gates pass through as checkpoints, counting those stations rather than the gates, since gates the line crosses on one segment share its first station.
+// Waypoints writes the line in kiln gen mesh racetrack -waypoints' format, so kiln pathexport turns it into an engine spline: each station's point, direction, the road's right and up, the line's curvature, the track's banking, the width of road centred on the point, the speed as a fraction of the top speed, and the stations the gates pass through as checkpoints, counting those stations rather than the gates, since gates the line crosses on one segment share its first station.
 func (l *Line) Waypoints() scenespline.TrackWaypointsFile {
 	cp := map[int]bool{}
 	for _, c := range l.Checkpoints {
@@ -124,7 +124,7 @@ func (l *Line) Waypoints() scenespline.TrackWaypointsFile {
 	return out
 }
 
-// FromWaypoints reads a closed track's centreline from kiln track -waypoints' file; a waypoint without a width takes the file's track width.
+// FromWaypoints reads a closed track's centreline from kiln gen mesh racetrack -waypoints' file; a waypoint without a width takes the file's track width.
 func FromWaypoints(f scenespline.TrackWaypointsFile) (Track, error) {
 	if !f.Closed {
 		return Track{}, fmt.Errorf("the waypoints are not a closed circuit")

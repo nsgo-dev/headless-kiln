@@ -63,7 +63,7 @@ type Text3DOptions struct {
 	SideColor string
 }
 
-// DefaultText3DOptions returns the defaults of kiln text3d.
+// DefaultText3DOptions returns the defaults of kiln gen mesh text3d.
 func DefaultText3DOptions() Text3DOptions {
 	return Text3DOptions{
 		Size:            1,

@@ -632,7 +632,7 @@ func TestTilemapUsage(t *testing.T) {
 	}
 }
 
-// ledgeMap is a side-view room of kiln dungeon's characters with floating ledges one tile thick and a light.
+// ledgeMap is a side-view room of kiln gen kit dungeon's characters with floating ledges one tile thick and a light.
 const ledgeMap = `##############
 #............#
 #..L.........#

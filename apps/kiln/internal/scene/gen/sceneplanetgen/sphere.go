@@ -1,4 +1,4 @@
-// Package sceneplanetgen builds the planets of kiln planet: a spherified cube split into quadtree tiles, seeded fBm or ridged relief with an ocean covering a requested share of the surface, latitude, altitude and slope biome weights in kiln splat's rule grammar, per-tile LOD chains whose skirts hide the cracks between neighbours at different LODs, and the NSGo Game scene and manifest that tie them together.
+// Package sceneplanetgen builds the planets of kiln gen kit planet: a spherified cube split into quadtree tiles, seeded fBm or ridged relief with an ocean covering a requested share of the surface, latitude, altitude and slope biome weights in kiln splat's rule grammar, per-tile LOD chains whose skirts hide the cracks between neighbours at different LODs, and the NSGo Game scene and manifest that tie them together.
 package sceneplanetgen
 
 import (

@@ -1,20 +1,23 @@
 package clitests7
 
 import (
+	"cmp"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
-// TestGenCatalog holds the catalog to its shape: both families have generators, every kind is unique and named after its command, and no generator is still a command of kiln's table or shares its old name with one.
+// TestGenCatalog holds the catalog to its shape: every family has generators, every kind is unique, and no generator is still a command of kiln's table or shares its old name with one.
 func TestGenCatalog(t *testing.T) {
 	for _, f := range cligen.Families {
 		if cligen.Count(f) == 0 {
@@ -27,7 +30,7 @@ func TestGenCatalog(t *testing.T) {
 			t.Errorf("%s is in the catalog twice", g.ID())
 		}
 		seen[g.ID()] = true
-		if g.Command.Name != g.OldName() || g.Kind == "" || strings.ContainsAny(g.Kind, " -/") {
+		if g.OldName() == "" || g.Kind == "" || strings.ContainsAny(g.Kind, " -/") {
 			t.Errorf("%s: command %q, kind %q", g.ID(), g.Command.Name, g.Kind)
 		}
 		if cliassetgraph.Lookup(g.OldName()) != nil {
@@ -41,7 +44,7 @@ func TestGenCatalog(t *testing.T) {
 		}
 	}
 	if !slices.IsSortedFunc(cligen.Catalog, func(a, b cligen.Generator) int {
-		return strings.Compare(a.Family+"/"+a.Kind, b.Family+"/"+b.Kind)
+		return cmp.Or(cmp.Compare(slices.Index(cligen.Families, a.Family), slices.Index(cligen.Families, b.Family)), strings.Compare(a.Kind, b.Kind))
 	}) {
 		t.Error("the catalog is not sorted by family and kind")
 	}
@@ -101,6 +104,8 @@ func TestGenSearch(t *testing.T) {
 		{"tree", "mesh", "mesh/tree"},
 		{"rug", "", "tex/carpet"},
 		{"carpet", "", "tex/carpet"},
+		{"dentist chair", "", "kit/dentist"},
+		{"dungeon kit", "", "kit/dungeon"},
 	}
 	for _, c := range cases {
 		args := []string{"gen", "-search", c.query, "-json"}
@@ -172,6 +177,7 @@ func TestGenRun(t *testing.T) {
 		out  string
 	}{
 		{[]string{"gen", "mesh", "crate", "-o", filepath.Join(dir, "crate.glb"), "-json"}, "mesh/crate", filepath.Join(dir, "crate.glb")},
+		{[]string{"gen", "kit", "tavern", "-o", filepath.Join(dir, "tavern.glb"), "-json"}, "kit/tavern", filepath.Join(dir, "tavern.glb")},
 		{[]string{"gen", "tex", "redclay", "-o", filepath.Join(dir, "clay"), "-size", "32", "-json"}, "tex/redclay", filepath.Join(dir, "clay")},
 	}
 	for _, r := range runs {
@@ -217,11 +223,18 @@ func TestGenMoved(t *testing.T) {
 		{[]string{"meshbackhoe", "-o", "x.glb"}, "kiln meshbackhoe moved to kiln gen mesh backhoe"},
 		{[]string{"help", "meshbackhoe"}, "kiln meshbackhoe moved to kiln gen mesh backhoe"},
 		{[]string{"texredclay"}, "kiln texredclay moved to kiln gen tex redclay"},
+		{[]string{"tavern", "-o", "t.glb"}, "kiln tavern moved to kiln gen kit tavern"},
+		{[]string{"weapon"}, "kiln weapon moved to kiln gen mesh weapon"},
+		{[]string{"track"}, "kiln track moved to kiln gen mesh racetrack"},
+		{[]string{"caustic"}, "kiln caustic moved to kiln gen tex causticloop"},
 		{[]string{"gen", "mesh"}, "kiln gen mesh takes a kind"},
+		{[]string{"gen", "mesh", "dentist"}, `kiln gen has no mesh generator "dentist"; did you mean kiln gen kit dentist?`},
+		{[]string{"gen", "tex", "tavern"}, "did you mean kiln gen mesh tavern or kiln gen kit tavern?"},
+		{[]string{"gen", "kit", "harbor"}, `kiln gen has no kit generator "harbor"; kiln harbor was merged into kiln gen kit lighthouse: `},
 		{[]string{"gen", "mesh", "backho"}, `kiln gen has no mesh generator "backho"; did you mean kiln gen mesh backhoe`},
-		{[]string{"gen", "mesh", "wall"}, `kiln gen has no mesh generator "wall"; kiln meshwall was merged into kiln arch: `},
+		{[]string{"gen", "mesh", "wall"}, `kiln gen has no mesh generator "wall"; kiln meshwall was merged into kiln gen kit arch: `},
 		{[]string{"gen", "mesh", "meshbackhoe"}, "did you mean kiln gen mesh backhoe?"},
-		{[]string{"gen", "tex", "backhoe"}, `kiln gen has no tex generator "backhoe"`},
+		{[]string{"gen", "tex", "backhoe"}, `kiln gen has no tex generator "backhoe"; did you mean kiln gen mesh backhoe?`},
 		{[]string{"gen", "-json", "mesh", "backhoe"}, "put the generator's flags after its kind"},
 		{[]string{"help", "gen", "mesh", "nosuch"}, `kiln gen has no mesh generator "nosuch"`},
 	}
@@ -251,6 +264,10 @@ func TestGenPipelineAndPlan(t *testing.T) {
     command: gen
     args: [mesh, barrel, -o, out/barrel.glb]
     outputs: [out/barrel.glb]
+  tavern:
+    command: gen kit tavern
+    args: [-o, out/tavern.glb]
+    outputs: [out/tavern.glb]
 `)
 	t.Chdir(dir)
 	code, stdout, stderr := clitest1.RunApp(t, nil, "pipeline", "build", "assets.pipeline.yaml", "-json")
@@ -259,9 +276,45 @@ func TestGenPipelineAndPlan(t *testing.T) {
 	if code != clicore.ExitOK || !doc.OK {
 		t.Fatalf("pipeline build: exit %d, %+v\n%s", code, doc, stderr)
 	}
-	for _, f := range []string{"out/crate.glb", "out/barrel.glb"} {
+	for _, f := range []string{"out/crate.glb", "out/barrel.glb", "out/tavern.glb"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Errorf("the pipeline wrote no %s: %v", f, err)
+		}
+	}
+}
+
+// notCatalog are the commands that can make an asset from flags alone yet are not kiln gen generators, by why.
+var notCatalog = map[string][]string{
+	"it works on inputs its flags name":                                   {"interiormap", "orm", "road", "settle", "splat", "terraintile", "texheightblend", "texmetal2spec", "texspec2metal", "vectorfield", "wfc"},
+	"it lays out a level or world, or lights one, for a game engine":      {"daylight", "fantasymap", "sky", "terrain", "tilemap", "world"},
+	"it simulates or bakes":                                               {"boids", "ocean", "smokesim"},
+	"it makes 2D or UI art or sound, which the catalog has no family for": {"cropset", "enginesound", "matchset", "mergeset", "music", "prompts", "uikit", "uiscreens"},
+	"it is a tool that also has presets":                                  {"emitter", "extrude", "lens", "matlib", "modular"},
+	"a kiln gen kind has its name, and the two are yet to be merged":      {"fence", "flipbook", "mech", "noise", "rock", "sign", "stairs", "train", "tree", "turret"},
+}
+
+// TestGeneratorsAreInCatalog holds every command that writes an output, takes no argument and has no -in to notCatalog: any other makes an asset from its flags alone, so it belongs in the catalog.
+func TestGeneratorsAreInCatalog(t *testing.T) {
+	reviewed := map[string]bool{}
+	for _, names := range notCatalog {
+		for _, name := range names {
+			reviewed[name] = false
+		}
+	}
+	for _, c := range cliassetgraph.Commands {
+		fs := cliassemble2.NewFlagSet(c, io.Discard)
+		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		if c.Args != "" || fs.Lookup("in") != nil || fs.Lookup("o") == nil && fs.Lookup("out-dir") == nil {
+			continue
+		}
+		if _, ok := reviewed[c.Name]; !ok {
+			t.Errorf("kiln %s makes an asset from its flags alone: %s; list it in cligen as a generator, or in notCatalog with why not", c.Name, c.Summary)
+		}
+		reviewed[c.Name] = true
+	}
+	for name, found := range reviewed {
+		if !found {
+			t.Errorf("notCatalog lists %s, which is no such command", name)
 		}
 	}
 }

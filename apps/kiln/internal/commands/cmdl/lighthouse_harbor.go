@@ -36,7 +36,7 @@ type hrbrResult struct {
 	HasEmissive bool           `json:"hasEmissive"`
 }
 
-// hrbrTypes are the -type values of kiln lighthouse that build the coastal assets kiln harbor built before it was merged into lighthouse, each naming the harbor type it builds.
+// hrbrTypes are the -type values of kiln gen kit lighthouse that build the coastal assets kiln harbor built before it was merged into lighthouse, each naming the harbor type it builds.
 var hrbrTypes = map[string]string{
 	"lighthouse-tower":     sceneprop.HarborTypeLighthouseTower,
 	"granite-foghorn-shed": sceneprop.HarborTypeFoghornShed,

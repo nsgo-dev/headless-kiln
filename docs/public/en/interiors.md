@@ -8,7 +8,7 @@ order: 47
 `kiln interiormap` gives city buildings rooms behind their windows without modelling them. `-atlas` renders furnished box rooms from just outside their open front, so each room is one image in one-point perspective: the back wall in the middle, the side walls, floor and ceiling around it. This is the 2D room atlas that Unreal's and Unity's fake-interior materials and games such as Spider-Man use in place of cubemaps. Rooms run across the atlas and variants down it. `-facade` finds the windows of a building and moves them into an `interior` material that tells a shader which room each window shows.
 
 ```sh
-kiln building -style modern -floors 6 -o out/block.glb
+kiln gen mesh building -style modern -floors 6 -o out/block.glb
 kiln interiormap -atlas out/rooms.png -rooms 4 -variants unlit,lit,lit+curtains,lit+occupied \
   -facade out/block.glb -o out/block-interior.glb -lit-ratio 0.35 -preview out/preview.png
 ```
@@ -48,10 +48,10 @@ Import the atlas as sRGB without mipmaps, which would blend neighbouring rooms. 
 
 ## Walkable interiors
 
-`kiln floorplan` models the rooms themselves, for buildings a player walks through. Every floor of the footprint is split into rooms along a corridor, every room gets a doorway, and a stair core climbs through all floors with openings cut in the slabs. Windows sit inside the outside wall of the room they light, so no interior wall meets the facade behind glass.
+`kiln gen kit floorplan` models the rooms themselves, for buildings a player walks through. Every floor of the footprint is split into rooms along a corridor, every room gets a doorway, and a stair core climbs through all floors with openings cut in the slabs. Windows sit inside the outside wall of the room they light, so no interior wall meets the facade behind glass.
 
 ```sh
-kiln floorplan -footprint l -floors 3 -furnish -o out/house.glb
+kiln gen kit floorplan -footprint l -floors 3 -furnish -o out/house.glb
 kiln navmesh out/house.glb -o out/house-nav.json
 ```
 

@@ -30,7 +30,7 @@ func runRaceline(t *testing.T, args ...string) (RacelineResult, int, string) {
 	return doc, code, errBuf.String()
 }
 
-// TestRacelineFromLayoutWritesEveryOutput runs kiln raceline on a kiln track layout and reads back each file it writes.
+// TestRacelineFromLayoutWritesEveryOutput runs kiln raceline on a kiln gen mesh racetrack layout and reads back each file it writes.
 func TestRacelineFromLayoutWritesEveryOutput(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "gp.raceline.json")
@@ -112,7 +112,7 @@ func TestRacelineFromLayoutWritesEveryOutput(t *testing.T) {
 	}
 }
 
-// TestRacelineFromWaypointsAndCar reads kiln track -waypoints and a vehicle3d car, whose limits set the defaults the flags leave.
+// TestRacelineFromWaypointsAndCar reads kiln gen mesh racetrack -waypoints and a vehicle3d car, whose limits set the defaults the flags leave.
 func TestRacelineFromWaypointsAndCar(t *testing.T) {
 	dir := t.TempDir()
 	res, err := scenespline.BuildTrack(scenespline.TrackSpec{Layout: "kart"})
@@ -173,7 +173,7 @@ func TestRacelineErrors(t *testing.T) {
 		code int
 		want string
 	}{
-		{[]string{"-o", o}, ExitUsage, "needs a kiln track"},
+		{[]string{"-o", o}, ExitUsage, "needs a kiln gen mesh racetrack"},
 		{[]string{"-layout", "oval"}, ExitUsage, "needs -o"},
 		{[]string{"-layout", "oval", bad, "-o", o}, ExitUsage, "not both"},
 		{[]string{"-layout", "oval", "-o", filepath.Join(dir, "o.yaml")}, ExitUsage, "-o must end in .json"},

@@ -42,7 +42,7 @@ func mlthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "lighthouse `style`: coastal, stone, harbor, pharos, or scifi; kiln dock -type lighthouse makes a lighthouse on a waterline foundation, and kiln lighthouse makes coastal lighthouse kit props")
+	fs.StringVar(&preset, "style", defaults.Preset, "lighthouse `style`: coastal, stone, harbor, pharos, or scifi; kiln gen kit dock -type lighthouse makes a lighthouse on a waterline foundation, and kiln gen kit lighthouse makes coastal lighthouse kit props")
 	fs.Float64Var(&height, "height", defaults.Height, "overall lighthouse `height` in meters (> 0)")
 	fs.Float64Var(&baseRadius, "base-radius", defaults.BaseRadius, "tower base `radius` in meters (> 0)")
 	fs.Float64Var(&topRadius, "top-radius", defaults.TopRadius, "tower top `radius` in meters (> 0)")

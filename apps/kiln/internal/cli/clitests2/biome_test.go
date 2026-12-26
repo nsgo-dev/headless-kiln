@@ -22,7 +22,7 @@ func TestBiomeCLIAlpineJSONDeterminismAndRender(t *testing.T) {
 	runBiome := func(outDir string) cliassemble2.BiomeResult {
 		var out, errBuf bytes.Buffer
 		code := cliassetgraph.Run([]string{
-			"biome",
+			"gen", "kit", "biome",
 			"-biome", "alpine",
 			"-size", "40",
 			"-density", "0.8",
@@ -43,7 +43,7 @@ func TestBiomeCLIAlpineJSONDeterminismAndRender(t *testing.T) {
 	resA := runBiome(dirA)
 	resB := runBiome(dirB)
 
-	if !resA.OK || resA.Command != "biome" || resA.Summary.Biome != "alpine" {
+	if !resA.OK || resA.Command != "gen" || resA.Generator != "kit/biome" || resA.Summary.Biome != "alpine" {
 		t.Fatalf("unexpected result envelope: %+v", resA)
 	}
 	if !resA.Summary.HasWater || resA.Summary.WaterLevel == nil {
@@ -132,7 +132,7 @@ func TestBiomeCLIAllSixPresets(t *testing.T) {
 			outDir := filepath.Join(root, preset)
 			var out, errBuf bytes.Buffer
 			code := cliassetgraph.Run([]string{
-				"biome",
+				"gen", "kit", "biome",
 				"-biome", preset,
 				"-size", "32",
 				"-density", "0.6",
@@ -156,10 +156,10 @@ func TestBiomeCLIAllSixPresets(t *testing.T) {
 
 func TestBiomeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
-		{"biome", "-biome", "invalid", "-out-dir", t.TempDir()},
-		{"biome", "-size", "5", "-out-dir", t.TempDir()},
-		{"biome", "-density", "0", "-out-dir", t.TempDir()},
-		{"biome", "extra-arg", "-out-dir", t.TempDir()},
+		{"gen", "kit", "biome", "-biome", "invalid", "-out-dir", t.TempDir()},
+		{"gen", "kit", "biome", "-size", "5", "-out-dir", t.TempDir()},
+		{"gen", "kit", "biome", "-density", "0", "-out-dir", t.TempDir()},
+		{"gen", "kit", "biome", "extra-arg", "-out-dir", t.TempDir()},
 	}
 	for _, args := range cases {
 		var out, errBuf bytes.Buffer
@@ -171,7 +171,7 @@ func TestBiomeCLIUsageErrors(t *testing.T) {
 		if err := json.Unmarshal(out.Bytes(), &env); err != nil {
 			t.Fatalf("args %v: expected JSON failure envelope, got %q: %v", args, out.String(), err)
 		}
-		if env.OK || env.Command != "biome" || env.Error == "" {
+		if env.OK || env.Command != "gen" || env.Generator != "kit/biome" || env.Error == "" {
 			t.Fatalf("args %v: unexpected JSON envelope %+v", args, env)
 		}
 	}

@@ -36,7 +36,7 @@ type vehiclerigDoc struct {
 func genVehicle(t *testing.T, dir, typ string, seed int) string {
 	t.Helper()
 	out := filepath.Join(dir, typ+strconv.Itoa(seed)+".glb")
-	if code, _, stderr := clitest1.RunCapture(t, "vehicle", "-type", typ, "-seed", strconv.Itoa(seed), "-o", out); code != 0 {
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "vehicle", "-type", typ, "-seed", strconv.Itoa(seed), "-o", out); code != 0 {
 		t.Fatalf("vehicle -type %s: exit %d: %s", typ, code, stderr)
 	}
 	return out

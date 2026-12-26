@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
-// HairGuidesFormat describes the kiln haircard -guides file, reflected from the Go types ParseHairGuides decodes, for kiln spec hairguides.
+// HairGuidesFormat describes the kiln gen mesh haircard -guides file, reflected from the Go types ParseHairGuides decodes, for kiln spec hairguides.
 func HairGuidesFormat() (*formspec.Format, error) {
 	point, _, err := formspec.FromStruct(reflect.TypeFor[CurveControlPoint](), formspec.StructOptions{
 		Name: func(string) string { return "Point" },
@@ -35,7 +35,7 @@ func HairGuidesFormat() (*formspec.Format, error) {
 	}
 	return &formspec.Format{
 		Name:  "hairguides",
-		Title: "kiln hairguides: *.guides.yaml, guide curves hair cards grow along, with child strands between them; build with kiln haircard -guides <file> -o out.glb",
+		Title: "kiln hairguides: *.guides.yaml, guide curves hair cards grow along, with child strands between them; build with kiln gen mesh haircard -guides <file> -o out.glb",
 		Notes: []string{
 			"Types: s string, b bool, i integer, n number, vN N numbers, [t] list. ! required, =default. Metres, +Y up.",
 			"A guide is a *.curve.yaml document (kiln spec curve) of which only the centre line drawn root to tip matters; its profile and material keys are accepted and unused.",

@@ -115,7 +115,7 @@ kiln lineup -backdrop level-dusk.png hero.assembly.yaml enemy.glb -report sarif 
 
 ### Duplicate mesh commands
 
-Some mesh, texture and animation operations used to have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`, a short and a long `tex…` name such as `texquant` and `texquantize`, or two `anim…` names such as `animtrim` and `animcrop`. Each was merged into the command in the left column, which does the job of the commands beside it; a mesh command there, unlike most of the ones it replaced, reads any model or scene and writes every mesh format. A removed command fails, as a command, a `kiln help` topic or a pipeline or plan step, with the flags that do its job on the command that replaced it. Commands of one name and different subjects, such as the interior props of `bakery` and the shopfronts of `gen mesh bakery`, were never duplicates. Two generators of one subject are duplicates when they build the same kind of thing with styles of the same or synonymous names, or the styles of one are a subset of the other's; the one is merged into the other as values of its style selector that write the same bytes. Generators of one subject that build different things are not duplicates. The procedural generators, once commands of their own such as `meshbackhoe` and `texredclay`, run as `kiln gen mesh backhoe` and `kiln gen tex redclay`, and their old names fail the same way, naming the generator to run.
+Some mesh, texture and animation operations used to have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`, a short and a long `tex…` name such as `texquant` and `texquantize`, or two `anim…` names such as `animtrim` and `animcrop`. Each was merged into the command in the left column, which does the job of the commands beside it; a mesh command there, unlike most of the ones it replaced, reads any model or scene and writes every mesh format. A removed command fails, as a command, a `kiln help` topic or a pipeline or plan step, with the flags that do its job on the command that replaced it. Commands of one name and different subjects, such as the interior props of `gen kit bakery` and the shopfronts of `gen mesh bakery`, were never duplicates. Two generators of one subject are duplicates when they build the same kind of thing with styles of the same or synonymous names, or the styles of one are a subset of the other's; the one is merged into the other as values of its style selector that write the same bytes. Generators of one subject that build different things are not duplicates. The procedural generators, once commands of their own such as `meshbackhoe`, `texredclay` and `tavern`, run as `kiln gen mesh backhoe`, `kiln gen tex redclay` and `kiln gen kit tavern`, and their old names fail the same way, naming the generator to run.
 
 | Run | Instead of |
 | --- | --- |
@@ -134,7 +134,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `lattice` | `meshlattice` |
 | `solidify` | `meshsolidify` |
 | `array` | `mesharray` |
-| `screw` | `meshscrew` |
+| `gen mesh screw` | `meshscrew` |
 | `shrinkwrap` | `meshshrinkwrap` |
 | `bevel` | `meshbevel` |
 | `decal` | `meshdecal` |
@@ -167,7 +167,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh grid` | `heightmap` |
 | `gen mesh soccer` | `meshgoalpost` |
 | `uv` | `meshuvpack` |
-| `arch` | `meshwall` |
+| `gen kit arch` | `meshwall` |
 | `texquantize` | `texquant`, `texposter` and `texdither` |
 | `splat` | `texsplat` and `texsplatmap` |
 | `texseamless` | `texseam` and `texwrap` |
@@ -210,7 +210,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh airlock` | `meshairlockdoor` |
 | `gen mesh atm` | `meshatmkiosk` |
 | `gen mesh helipad` | `meshhelipadprop` |
-| `lighthouse` | `harbor` |
+| `gen kit lighthouse` | `harbor` |
 | `gen tex acoustic` | `texacousticfoam` and `texacoustictile` |
 | `gen tex denimtwill` | `texdenimfabric` |
 | `gen tex quilt` | `texleatherquilt` and `texquiltedleather` |
@@ -222,7 +222,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen tex scale` | `texscales` and `texscalesarmor` |
 | `gen tex wood` | `texwoodgrain` and `texwoodplank` |
 | `gen tex warning` | `texstripes` |
-| `trimpack` | `trimtex` |
+| `gen tex trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |
 | `texcurvature` | `texcurv` |
@@ -288,7 +288,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `destruct` | `fracture` |
 | `clothsim` | `clothbake` |
 | `check` | `preflight` and `glbbudget` |
-| `vfx` | `vfxtrail` |
+| `gen mesh vfx` | `vfxtrail` |
 
 ## Scene files
 
@@ -684,7 +684,7 @@ Every object with `mesh:` or a CSG shape is its own drawable; booleans are only 
 - An object is a CSG node, a `mesh:` primitive or a model, never two of them: the scene format refuses `csg` together with `mesh`, `model`, `gridMap` or `terrain` (`parse`).
 - A polygon must be a simple outline, and one revolved with `mode: spin` needs every point at x ≥ 0; the scene format refuses others with the point's line (`parse`). A clockwise polygon is reversed for you (`polygon-winding`).
 - Round shapes take `segments` and `rings`; a boolean over many triangles can exceed the CSG complexity limit (`csg-failed`), so keep segment counts modest.
-- Nest combiners to keep cuts local. `kiln floorplan -engine nsgo` writes each storey as a root combiner with `collision: true` whose first child combines the wall boxes and then subtracts the doorway and window boxes, followed by its slab and trim combiners, so the cuts never reach the floor or the window frames (see [Walkable interiors](interiors.md#walkable-interiors)).
+- Nest combiners to keep cuts local. `kiln gen kit floorplan -engine nsgo` writes each storey as a root combiner with `collision: true` whose first child combines the wall boxes and then subtracts the doorway and window boxes, followed by its slab and trim combiners, so the cuts never reach the floor or the window frames (see [Walkable interiors](interiors.md#walkable-interiors)).
 
 ### Extruding and insetting face regions
 
@@ -705,7 +705,7 @@ kiln inset boss.glb -region -faces "normal:0,1,0&box:-0.75,0.5,-0.75,0.75,0.7,0.
 - The first objective takes the middle of the floor's longest walk and more spread over its central half, preferring vantage points; none stands in a doorway or corridor neck when the room beside it will do. Each team gets a base far out at the same walking distance from the objectives as the others, and its spawns go where that distance matches, in cover and off choke points, at least `-min-spacing` from every other marker and out of sight of the other teams' spawns at `-eye-height`. Respawns sit a fifth nearer the objectives. Pickups go on the walks from every spawn to every objective and between the bases, away from the spawns and then from each other.
 - A spawn out of sight wins only within half of `-tolerance` of the balanced distance. Where no such candidate is left, as across an open arena, a spawn still goes down, each sightline costing as much as 2 m off the balanced distance; the report counts `enemySightlines` and its notes name each spawn that is in view. A team whose share of the floor runs out of spaced candidates gets fewer markers, also in the notes.
 - `checks.balanceSpread` is the spread of the teams' mean spawn walking distance to the objectives, held to `-tolerance`.
-- A rerun, or a level from `kiln arena`, has its spawn, respawn, pickup and objective sockets replaced rather than added to; other sockets, such as `socket_boss`, stay. The same level, flags and `-seed` always give the same markers.
+- A rerun, or a level from `kiln gen kit arena`, has its spawn, respawn, pickup and objective sockets replaced rather than added to; other sockets, such as `socket_boss`, stay. The same level, flags and `-seed` always give the same markers.
 - `-engine nsgo` writes `<input>.spawns.scene.yaml` beside the input, the input scene or a new Y-up scene of the model, with one object per marker at its floor point facing along `rotY`, named after its socket without `socket_` (`spawn_t0_00`). Its groups are `kiln_spawns`, its kind, `team_<n>` and `<kind>_team_<n>` (`spawn_team_0`, `respawn_team_1`) and for pickups `pickup_<kind>` (`pickup_health`), so a game finds them with `InGroup` or `FindByTag`. Pickups carry a `trigger3d` cylinder 0.75 m in radius and 1.5 m tall, objectives one 2 m by 3 m, standing on the floor and emitting `enter` when a body walks in. NSGo Game has no spawn point, pickup or objective component, so spawns and respawns are empty objects and the kinds live only in the groups; the JSON lists this in `nsgoNotes`. Enemy waves stay in `kiln spawnwaves`' `*.spawn.yaml`.
 - `-write-scene` adds the objects to the input scene itself, replacing those in `kiln_spawns` from an earlier run, and `-preview top.png` draws the floor from above with spawns as discs and respawns as rings in team colours, each with its facing, and the pickup and objective trigger cylinders.
 
@@ -1163,7 +1163,7 @@ edges:
 
 `kiln pathexport out/town.lanes.json -out-dir out/engine` turns a path Kiln made into the spline each engine edits, a Godot 4 `Path3D`, a Unity Splines container, an Unreal `SplineComponent` and an NSGo Game `path3d`, so rails, ziplines, racing lines, camera rails and patrol routes go on being edited in the engine.
 
-- It reads a `*.curve.yaml` or `-points` as `kiln curve` does (`kiln spec curve` lists a curve file's keys), `-from road -points` as `kiln road` does, `kiln roadnet -lane-graph` (each lane and junction connection a path), `kiln track -waypoints` or `kiln raceline -waypoints`, `kiln patrol -o` (each route), a `kiln camtrack` cutscene (each camera track's positions) or the nodes of a scene or model that `-markers` names, a list in order or a pattern such as `rail_*` in natural name order.
+- It reads a `*.curve.yaml` or `-points` as `kiln curve` does (`kiln spec curve` lists a curve file's keys), `-from road -points` as `kiln road` does, `kiln roadnet -lane-graph` (each lane and junction connection a path), `kiln gen mesh racetrack -waypoints` or `kiln raceline -waypoints`, `kiln patrol -o` (each route), a `kiln camtrack` cutscene (each camera track's positions) or the nodes of a scene or model that `-markers` names, a list in order or a pattern such as `rail_*` in natural name order.
 - Shapes are exact where the source is cubic: Catmull-Rom spans, centripetal as `kiln curve` and `kiln road` draw them, become Bezier handles, Bezier curves keep theirs, and polylines and patrol routes are straight. A NURBS curve or one with `sag` becomes a Catmull-Rom spline through its samples; more `segments` follow it closer.
 - Roll comes from each point's up: a curve's tilt and twist as `kiln curve` sweeps it, a track's banking, a marker's +Y. Each engine measures roll its own way, so Godot's tilts are taken from the parallel transport frame it bakes, NSGo Game's from world up at each segment's start, Unity gets a knot rotation and Unreal an up vector.
 - Godot and NSGo Game share Kiln's axes; Unity mirrors X, and Unreal swaps Y and Z and counts centimetres, as their glTF importers place models, so a path lines up with a model exported beside it.
@@ -1182,13 +1182,13 @@ kiln raceline out/circuit.waypoints.json -car kart.car.yaml -margin 1.2 -o out/c
 kiln pathexport out/circuit.line.json -engine godot,nsgo -out-dir out/engine
 ```
 
-- The track is a `kiln track -waypoints` file, or a `kiln track` layout built from the same `-layout`, `-points`, `-scale`, `-width` and `-bank`, so the line matches the track mesh made with those flags. The centreline is resampled every `-spacing` metres.
+- The track is a `kiln gen mesh racetrack -waypoints` file, or a `kiln gen mesh racetrack` layout built from the same `-layout`, `-points`, `-scale`, `-width` and `-bank`, so the line matches the track mesh made with those flags. The centreline is resampled every `-spacing` metres.
 - The line keeps `-margin` from both edges and has the least bending energy, the integral of its squared curvature across the road surface: it swings wide into a corner, clips the apex and runs out wide again. It is solved exactly on the discrete line, by Levenberg-Marquardt steps that are each a box-constrained quadratic program, then solved again with stations laid along the line itself, so a corner tighter than the track is wide does not bunch them at its apex. `-json` compares the line's peak and bending energy with the centreline's. Where the track is no wider than twice the margin the line keeps to the centreline, and `raceline-narrow` says how much of the lap that is.
 - Each station's speed limit is the fastest its tyres hold the car through the line's curve with `-friction`, with banking toward the turn adding grip and a crest taking it away, capped at `-max-speed`. The profile then runs forward at up to `-accel` and backward at up to `-brake`, each shrunk by the grip cornering is using at the slower end of each stretch (a friction ellipse), so no station is faster than its limit and no stretch accelerates or brakes harder than the limits. The lap time follows.
 - `-car` reads an NSGo Game `vehicle3d` car file: its wheels' mean friction, engine and brake force over its mass, its top speed, its half width as the margin and its centre of mass above the ground at rest as the ghost's ride height. Flags given beside it win. Without it, the defaults are `vehicle3d.ReferenceConfig`'s.
 - `-checkpoints` gates are evenly spaced along the centreline, the first on the start/finish line, each across the full track width, `-gate-height` high and `-gate-depth` deep. Each carries the box centre, half extents and rotation `vehicle3d.AddCheckpointAt` needs, its local +X across the track and -Z in the direction of travel as `vehicle3d` cars face, with where and when the line passes through it. The line must cross the gates in order, each at least `-gate-depth` after the one before; gates packed so close that the line cutting a corner meets them out of order fail with what to lower. `-track` writes the gates and the racing line, each station a waypoint at its speed, as a `vehicle3d` track file, which `vehicle3d.NewRaceFromTrack` turns into the turned box triggers and a race; a game that builds its own takes each gate to `vehicle3d.AddCheckpointAt` and passes the gates to `vehicle3d.NewRace` in order.
 - `-ghost` writes the lap with `vehicle3d.EncodeGhost`, kept only when `vehicle3d.ParseGhost` reads it back: the chassis pose every `-interval` steps at `-rate` steps a second, raised `-ride-height` above the road, ending on the finish line at the lap time in whole steps, in at most `vehicle3d.MaxGhostFrames` frames.
-- `-waypoints` writes the line in `kiln track -waypoints`' format, each point's width the road centred on it (twice its distance to the nearer edge, so a track read back from the file stays on the real road), its speed as a fraction of the top speed and the gates' points as checkpoints (gates the line crosses between the same two points share one, and `checkpointCount` counts the points), so `kiln pathexport` turns it into an engine spline. `-preview` draws the track from above with the line coloured from blue where slow to red where fast, the gates in white and the start/finish line in green.
+- `-waypoints` writes the line in `kiln gen mesh racetrack -waypoints`' format, each point's width the road centred on it (twice its distance to the nearer edge, so a track read back from the file stays on the real road), its speed as a fraction of the top speed and the gates' points as checkpoints (gates the line crosses between the same two points share one, and `checkpointCount` counts the points), so `kiln pathexport` turns it into an engine spline. `-preview` draws the track from above with the line coloured from blue where slow to red where fast, the gates in white and the start/finish line in green.
 
 ### Cities from OpenStreetMap
 
@@ -1252,7 +1252,7 @@ kiln decals level.scene.yaml -rules grime,puddles -keep-out -1,0,-1,1,2,1 -impac
 - `grime` lies on a wall's base, its bottom on the floor and its top under 1.5 times `-base-height`; its chance grows with the vertex AO `kiln vcolor` bakes, so a concave corner gathers the most, and the report counts the grime in corners. `cracks` land on walls 0.4 to 2.6 m above their floor at any roll. `puddles` lie where the floor is within `-max-slope` of level under their whole footprint and not above the floor around them, likelier at low points. `leaks` stain the floor under an overhang up to `-overhang` above it and streak a wall down from an overhang up to 1.5 m above.
 - Each rule estimates the area it accepts and asks for its density per square metre of it: `-density` multiplies the defaults (grime 0.5, cracks 0.08, puddles 0.06, leaks 0.6) or sets rules by name, `-size` sets a rule's width range, and `-max` caps each rule. Decals of a rule keep apart, sampled decals keep out of `-keep-out` boxes and the boxes of scene objects in `-keep-out-groups`, and each `-impact` point gets an `-impact-type` mark on the surface nearest it whatever the keep-outs. The same level, flags and `-seed` place the same decals.
 - Every decal is a box centred on its surface point, facing along the surface normal, and lands only where the first surface its projection meets is the one under its centre, so nothing hides it.
-- Textures go in `<input>_decals/` beside the output, one PNG per decal variant, as Godot's Decal node takes a whole texture and no atlas rectangle: cracks, scorches and bullet holes are cells of a `kiln decalgen` sheet with their normal maps, and grime, puddles, drips, streaks and blood are procedural masks.
+- Textures go in `<input>_decals/` beside the output, one PNG per decal variant, as Godot's Decal node takes a whole texture and no atlas rectangle: cracks, scorches and bullet holes are cells of a `kiln gen tex decalgen` sheet with their normal maps, and grime, puddles, drips, streaks and blood are procedural masks.
 - `-engine nsgo` writes the input scene, or a new scene of the model, with the decals under an empty `kiln_decals` object tagged `kiln-decals` and replaced on a rerun, at `-o` (default `<input>.decals.scene.yaml`); each is a `decal` object of its texture, normal map, size and `-layers`, and the written scene is built by NSGo Game, so `kiln render` shows them. Each fades on turned surfaces from 60 to 85 degrees, as Unity's projectors do. `godot` writes a `.tscn` of Decal nodes with normal, upper and lower fades, `unity` a sidecar and `KilnDecalsImporter.cs`, which places URP DecalProjectors with angle fades under Tools > Kiln > Place Decals, and `unreal` a sidecar and `kiln_decals_unreal.py`, which imports the textures, makes deferred decal materials and spawns DecalActors.
 - `decal-rule-empty` notes a rule that found too little surface for a decal, and `decal-impact-no-surface` warns of an impact point with no surface within `-impact-reach`.
 
@@ -1338,7 +1338,7 @@ kiln render out/valley/terrain.scene.yaml -cam-pos 60,40,60 -o out/valley.png
 ```
 
 - `-foliage` takes a preset (`temperate`, `desert` or `alpine`, five layers each) or a rules file whose keys `kiln spec foliagerules` lists. Each layer names its mesh, its density in instances per m² or its spacing, its slope and altitude limits, its scale range and its draw distance.
-- A mesh `tree:<preset>`, `grass:<preset>` or `rock:<preset>` is built with `kiln tree`, `kiln grass` or `kiln rock` and written beside the terrain once, however many layers use it. Any other mesh is a model path from `-out-dir`, the project root that the terrain file's paths are relative to, or an NSGo Game primitive.
+- A mesh `tree:<preset>`, `grass:<preset>` or `rock:<preset>` is built with `kiln tree`, `kiln gen mesh grass` or `kiln rock` and written beside the terrain once, however many layers use it. Any other mesh is a model path from `-out-dir`, the project root that the terrain file's paths are relative to, or an NSGo Game primitive.
 - A layer's density map, `<name>.<layer>.density.png` on the heightmap's grid, is the summed weight of the export layers its `splat` names, times its `maps` conditions on the erosion maps (`flow<0.4`, softened like a `-layer-rules` condition). NSGo Game keeps a candidate where a uniform draw falls below the map, then drops it outside the layer's slope and height limits. Altitude is the fraction of `-height`, which the terrain file holds in metres. Presets name the splat layers of both the terrain's own splatmap and the `-layer-biome` of the same climate.
 - `instances` lists hand-placed landmarks at world X and Z, which stand on the terrain whatever the seed. A layer without `seed` takes one from `-seed` and its name.
 - The export also writes `<name>.scene.yaml`, which places the terrain. With `-json`, `foliage` reports each layer's mesh, density map, mean density and the instances NSGo Game's own scatter places at full density.
@@ -1346,11 +1346,11 @@ kiln render out/valley/terrain.scene.yaml -cam-pos 60,40,60 -o out/valley.png
 
 ### Planets
 
-`kiln planet` builds a whole planet as Blender's planet add-ons, Houdini's planet HDAs and Unity's or Godot's planetary terrain plugins do: a cube whose six faces are split into quadtree tiles and bent onto a sphere, each tile a chain of LOD meshes, with an ocean shell, biome splatmaps and a scene that places it all.
+`kiln gen kit planet` builds a whole planet as Blender's planet add-ons, Houdini's planet HDAs and Unity's or Godot's planetary terrain plugins do: a cube whose six faces are split into quadtree tiles and bent onto a sphere, each tile a chain of LOD meshes, with an ocean shell, biome splatmaps and a scene that places it all.
 
 ```sh
-kiln planet -seed 3 -noise ridged -ocean 0.6 -out-dir out/planet -json
-kiln planet -radius 5000 -max-elevation 250 -level 2 -lods 4 -atmosphere golden-hour -out-dir out/moon
+kiln gen kit planet -seed 3 -noise ridged -ocean 0.6 -out-dir out/planet -json
+kiln gen kit planet -radius 5000 -max-elevation 250 -level 2 -lods 4 -atmosphere golden-hour -out-dir out/moon
 kiln render out/planet/planet.scene.yaml -device cpu -o out/planet.png
 ```
 
@@ -3797,7 +3797,7 @@ Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a
 
 ### Toon shaders in engines
 
-`kiln import -look toon` previews NSGo Game's cel shading; `kiln shader -type pack -out-dir toon/ -engine godot,unity-urp,unreal,nsgo` writes shaders that draw it in those engines from the pack's `toon_ramp.png` and `rim_lut.png`, one directory per engine. N·L is remapped so the band edges fall where NSGo Game puts them and read from the ramp, a shadow map's edge is softened as NSGo Game softens it, and the highlight is stepped the same way. The rim comes from the rim LUT rather than NSGo Game's fixed white rim, and the outline is NSGo Game's inverted hull, `-outline-width` pixels wide at the render target's height. Every engine names the material parameters as `shader_pack.json`'s `parameters` does (`kiln_bands`, `kiln_threshold`, `kiln_outline_width`, ...), so values carry across engines unchanged.
+`kiln import -look toon` previews NSGo Game's cel shading; `kiln gen tex shader -type pack -out-dir toon/ -engine godot,unity-urp,unreal,nsgo` writes shaders that draw it in those engines from the pack's `toon_ramp.png` and `rim_lut.png`, one directory per engine. N·L is remapped so the band edges fall where NSGo Game puts them and read from the ramp, a shadow map's edge is softened as NSGo Game softens it, and the highlight is stepped the same way. The rim comes from the rim LUT rather than NSGo Game's fixed white rim, and the outline is NSGo Game's inverted hull, `-outline-width` pixels wide at the render target's height. Every engine names the material parameters as `shader_pack.json`'s `parameters` does (`kiln_bands`, `kiln_threshold`, `kiln_outline_width`, ...), so values carry across engines unchanged.
 
 - Godot 4: `kiln_toon.gdshader` bands each light in `light()`, every directional light as the key light, and `kiln_toon.tres` is a ready material with `kiln_toon_outline.gdshader` as its next pass.
 - Unity URP 14 and later: `KilnToon.shader` (`Kiln/Toon`) bands the main light and adds the additional lights above the ramp's shadow colour, with the outline, shadow caster and depth passes in the same shader; create the material in the editor and assign the two textures.
@@ -3810,10 +3810,10 @@ Kiln writes NSGo Game's import sidecar (`<file>.import.yaml`) beside the files a
 
 glTF viewers and engines multiply `COLOR_0` into the base colour, so generators that bake a mask for a game shader write it to an underscore-prefixed four-float vertex attribute instead, which loaders that do not know it ignore; `-json` names it in `stats.maskAttribute`. LODs and subdivided copies of these meshes keep the mask.
 
-- `kiln waterbody` writes `_WATER_MASK` on every part: R foam, G depth from 0 shallow to 1 deep, B flow speed and A edge fade on the water, and R 0, G depth below the surface, B wetness and A 1 on the riverbed or basin. The flow direction stays in `TEXCOORD_1`.
-- `kiln water` writes `_WAVE_MASK`: R the height across the mesh from 0 to 1, G the Jacobian foam and crest mask, B the slope and A 1.
-- `kiln cloud` writes `_CLOUD_MASK`: R the sun-lit height from 0 at the underside to 1 at the top, G the core-to-rim thickness, B the per-lobe phase and A the soft edge fade. Alpha-blended parts, cirrus ribbons and the storm glow, also keep a white `COLOR_0` whose alpha is that fade, so their edges stay soft in any viewer.
-- Wind and cloth-pin weights stay in `COLOR_0`, where `kiln tree`, `grass`, `bush`, `foliage` and `vcolor -r height -g radial -b random` write wind weights and `kiln clothsim -pin vcolor` reads pins. `kiln cable` writes R sway, 0 at the anchors to 1 mid-span, G the position along the span and B the phase; `kiln armor -piece cape` writes the pin weight, 0 at the shoulders to 1 at the hem, in R, G and B.
+- `kiln gen mesh waterbody` writes `_WATER_MASK` on every part: R foam, G depth from 0 shallow to 1 deep, B flow speed and A edge fade on the water, and R 0, G depth below the surface, B wetness and A 1 on the riverbed or basin. The flow direction stays in `TEXCOORD_1`.
+- `kiln gen mesh water` writes `_WAVE_MASK`: R the height across the mesh from 0 to 1, G the Jacobian foam and crest mask, B the slope and A 1.
+- `kiln gen mesh cloud` writes `_CLOUD_MASK`: R the sun-lit height from 0 at the underside to 1 at the top, G the core-to-rim thickness, B the per-lobe phase and A the soft edge fade. Alpha-blended parts, cirrus ribbons and the storm glow, also keep a white `COLOR_0` whose alpha is that fade, so their edges stay soft in any viewer.
+- Wind and cloth-pin weights stay in `COLOR_0`, where `kiln tree`, `kiln gen mesh grass`, `kiln gen mesh bush`, `kiln foliage` and `kiln vcolor -r height -g radial -b random` write wind weights and `kiln clothsim -pin vcolor` reads pins. `kiln gen mesh cable` writes R sway, 0 at the anchors to 1 mid-span, G the position along the span and B the phase; `kiln gen mesh armor -piece cape` writes the pin weight, 0 at the shoulders to 1 at the hem, in R, G and B.
 
 ### Game fur
 
@@ -5122,7 +5122,7 @@ kiln tilemap -tileset tiles/ground.json -map maps/rooms.txt -navmesh maps/rooms.
 kiln tilemap -tileset tiles/ground.json -gen cave -size 512x512 -layers ground,walls -chunks 32 -o caves.scene.yaml -tmx maps/caves.tmx
 ```
 
-- `-gen bsp` and `-gen ascii` (`-map`) are `kiln dungeon`'s room-and-corridor layout and ASCII map; `-gen cave` is `kiln cave` cut at walking height and scaled to fit, so stalagmites show as rock. The map's border counts as more of the same terrain, so ground running off the edge gets no rim.
+- `-gen bsp` and `-gen ascii` (`-map`) are `kiln gen kit dungeon`'s room-and-corridor layout and ASCII map; `-gen cave` is `kiln gen mesh cave` cut at walking height and scaled to fit, so stalagmites show as rock. The map's border counts as more of the same terrain, so ground running off the edge gets no rim.
 - `-gen wfc` collapses a plan with `kiln wfc`'s solver from the neighbourhoods the tileset draws: neighbouring cells only where what their tiles show of the terrain agrees, so every ground cell has a tile even when the tileset leaves some neighbourhoods out. Its terrain stays inside a solid rim one cell wide, and the plan holds at most 65536 cells.
 - `-rules ground.rules.yaml` writes that adjacency as an NSGo Game WFC rule set, which `procgen.ParseRules` reads, so a game lays out new ground layers with `procgen.WFC`, whatever `-gen` laid out this map. Each tile is named as the `-o` scene's tile layer rows place it, the local ID in its YAML tileset followed by any flips (`12`, `3hd`), and `.` is an empty cell, so a game writes the solved grid's tile names into a tile layer's rows. Tiles that fit the same neighbourhood share its weight, and every tile but `.` is walkable, so `procgen.WFC` keeps the ground in one piece unless the game sets `AllowDisconnected`. Only orthogonal maps qualify, since the rules pair cells left and right or up and down, and `procgen.WFC` takes no pins ([nsgo-game#4246](https://github.com/nsgo-dev/nsgo-game/issues/4246)), so the solid rim is the game's to keep.
 - Square tiles lay out orthogonal maps, iso tiles (`kiln tileset -view iso`) isometric maps, by default, or staggered ones, and hexagons hexagonal maps, each named as Tiled names them. `-stagger-axis y` shifts every other row and suits pointy-topped hexagons, `x` every other column and flat-topped ones; `-stagger-index` picks the odd or even rows. On a staggered or hexagonal map a plan cell is the map cell of the same column and row, and a tile follows the neighbours its sides and corners touch there. Wang corner tilesets sit on orthogonal and isometric maps only.
@@ -5353,7 +5353,7 @@ kiln cropset -crops tomato,corn,pumpkin -growing 4 -days 2 -style flat -size 64 
 - `-style pixel` draws hard-edged pixel art at `-size` (32) pixels with banded shading and a dark outline, enlarged `-scale` (1) times without smoothing; `flat` draws antialiased shapes at the full size. The leaves' jitter and the soil's speckles come from `-seed`; it draws in pure Go, the same bytes for the same flags and seed on one architecture.
 - `-o` (`cropset`) gets `cropset.png`, one crop a row by default (`-cols`), and `cropset.json`, a TexturePacker atlas `sprite.LoadAtlas` reads with frames `<crop>_<stage>` and `soil_<state>`, crop frames pivoted where the plant meets the ground.
 - `cropset.crops.yaml` is NSGo Game's crops document, which `farming.LoadCropsFS` reads and `game check` validates: each crop's `id`, `stages`, `daysPerStage`, its `frames` by `farming.Crop.Stage` and its `witheredFrame`. `crops.json` adds what that document has no field for, the atlas, its image, the soil frames and each crop's `produce` colour, beside each crop written with `CropKind`'s own field names `ID`, `Stages` and `DaysPerStage`, its `frames` and its `withered` frame. `Stages` is the frame count from seed to ripe, ripe being the last stage `Crop.WateredDay` reaches; `DaysPerStage` is each crop's own (wheat, carrot and strawberry 1, tomato and corn 2, pumpkin 3) or `-days`. `crops.go`, in package `-package` (`crops`), declares the same as `farming.CropKind` values with `Frames`, `Withered`, the soil frames and `Frame(farming.Crop)`.
-- 3D crop models are not drawn: the sprites are 2D shapes, not renders of `kiln farm`'s meshes.
+- 3D crop models are not drawn: the sprites are 2D shapes, not renders of `kiln gen kit farm`'s meshes.
 
 ### Match-3 tile art
 

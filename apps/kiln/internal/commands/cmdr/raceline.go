@@ -22,7 +22,7 @@ import (
 var RacelineCommand = &clikit.Command{
 	Name:    "raceline",
 	Args:    "[waypoints.json]",
-	Summary: "Compute a closed track's minimum-curvature racing line within its width, the speed profile a car with friction, acceleration and braking limits drives along it, the lap time and checkpoint gates square across the track, from kiln track -waypoints or a kiln track layout, and write the lap as an NSGo Game vehicle3d ghost, as waypoints kiln pathexport reads and as a top-down preview",
+	Summary: "Compute a closed track's minimum-curvature racing line within its width, the speed profile a car with friction, acceleration and braking limits drives along it, the lap time and checkpoint gates square across the track, from kiln gen mesh racetrack -waypoints or a kiln gen mesh racetrack layout, and write the lap as an NSGo Game vehicle3d ghost, as waypoints kiln pathexport reads and as a top-down preview",
 	Define:  racelineDefine,
 }
 
@@ -67,11 +67,11 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON                                                                         bool
 	)
 	fs.StringVar(&out, "o", "", "output raceline `file` (.json): the line's stations with their speeds and times, the checkpoint gates and the lap's summary (required)")
-	fs.StringVar(&layout, "layout", "", fmt.Sprintf("instead of a waypoints file, the kiln track `layout` whose centreline to drive: %s", strings.Join(scenespline.TrackLayouts(), ", ")))
-	fs.StringVar(&points, "points", "", "with -layout custom, semicolon-separated `x,y,z` control points of the closed centreline, as kiln track takes them")
-	fs.Float64Var(&scale, "scale", scenespline.DefaultTrackScale, "with -layout, the circuit's `scale` as kiln track takes it")
-	fs.Float64Var(&width, "width", scenespline.DefaultTrackWidth, "with -layout, the track's width in `metres` as kiln track takes it")
-	fs.Float64Var(&bankDeg, "bank", scenespline.DefaultTrackBankDeg, "with -layout, the corners' largest banking in `degrees` as kiln track takes it")
+	fs.StringVar(&layout, "layout", "", fmt.Sprintf("instead of a waypoints file, the kiln gen mesh racetrack `layout` whose centreline to drive: %s", strings.Join(scenespline.TrackLayouts(), ", ")))
+	fs.StringVar(&points, "points", "", "with -layout custom, semicolon-separated `x,y,z` control points of the closed centreline, as kiln gen mesh racetrack takes them")
+	fs.Float64Var(&scale, "scale", scenespline.DefaultTrackScale, "with -layout, the circuit's `scale` as kiln gen mesh racetrack takes it")
+	fs.Float64Var(&width, "width", scenespline.DefaultTrackWidth, "with -layout, the track's width in `metres` as kiln gen mesh racetrack takes it")
+	fs.Float64Var(&bankDeg, "bank", scenespline.DefaultTrackBankDeg, "with -layout, the corners' largest banking in `degrees` as kiln gen mesh racetrack takes it")
 	fs.StringVar(&carPath, "car", "", "NSGo Game vehicle3d car `file` (*.yaml) whose wheel friction, engine and brake force over mass, top speed, half width and ride height set the defaults below (default the vehicle3d reference car)")
 	fs.Float64Var(&friction, "friction", def.Friction, "tyre friction `coefficient` (> 0)")
 	fs.Float64Var(&accel, "accel", def.Accel, "largest forward acceleration in `m/s²` (> 0), shared with cornering in a friction ellipse")
@@ -87,7 +87,7 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&interval, "interval", 2, "with -ghost, the `steps` between the ghost's frames")
 	fs.Float64Var(&rideHeight, "ride-height", raceline.CarRideHeight(vehicle3d.ReferenceConfig()), "with -ghost, the chassis' centre of mass above the road in `metres`")
 	fs.StringVar(&trackPath, "track", "", "also write the gates and the racing line as an NSGo Game vehicle3d track `file` (*.yaml), which vehicle3d.NewRaceFromTrack builds a race from")
-	fs.StringVar(&waypointsPath, "waypoints", "", "also write the line in kiln track -waypoints' format, a `file` (.json) kiln pathexport turns into engine splines")
+	fs.StringVar(&waypointsPath, "waypoints", "", "also write the line in kiln gen mesh racetrack -waypoints' format, a `file` (.json) kiln pathexport turns into engine splines")
 	fs.StringVar(&previewPath, "preview", "", "also draw the track from above with the line coloured by speed and the gates as a PNG `file`")
 	fs.IntVar(&previewSize, "preview-size", 640, "with -preview, the image's width and height in `pixels` (64-4096)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -105,11 +105,11 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		layoutNorm := strings.ToLower(strings.TrimSpace(layout))
 		switch {
 		case input == "" && layoutNorm == "":
-			return clikit.Usagef("raceline needs a kiln track -waypoints file or -layout")
+			return clikit.Usagef("raceline needs a kiln gen mesh racetrack -waypoints file or -layout")
 		case input != "" && layoutNorm != "":
 			return clikit.Usagef("raceline takes a waypoints file or -layout, not both")
 		case input != "" && !strings.EqualFold(filepath.Ext(input), ".json"):
-			return clikit.Usagef("%q must be a kiln track -waypoints .json file", input)
+			return clikit.Usagef("%q must be a kiln gen mesh racetrack -waypoints .json file", input)
 		case out == "":
 			return clikit.Usagef("raceline needs -o <out.raceline.json>")
 		case !strings.EqualFold(filepath.Ext(out), ".json"):
@@ -218,7 +218,7 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			}
 			var wp scenespline.TrackWaypointsFile
 			if err := json.Unmarshal(data, &wp); err != nil {
-				return fail(fmt.Errorf("%s is not a kiln track -waypoints file: %w", input, err), input, data)
+				return fail(fmt.Errorf("%s is not a kiln gen mesh racetrack -waypoints file: %w", input, err), input, data)
 			}
 			if track, err = raceline.FromWaypoints(wp); err != nil {
 				return fail(err, input, data)

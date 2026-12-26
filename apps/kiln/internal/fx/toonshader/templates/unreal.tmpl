@@ -208,7 +208,7 @@ def kiln_instance(dest, name, parent, textures, scalars, vectors):
 {{end}}
 
 {{define "unreal_pack" -}}
-# Kiln toon material from a shader pack, written by kiln shader -engine unreal.
+# Kiln toon material from a shader pack, written by kiln gen tex shader -engine unreal.
 # Run in the Unreal Editor (Tools > Execute Python Script): it imports toon_ramp.png and rim_lut.png from the pack, builds M_KilnToon and M_KilnToonOutline in DEST and creates MI_KilnToon and MI_KilnToonOutline with the pack's parameters. Assign MI_KilnToon to a mesh's material slots and MI_KilnToonOutline as its Overlay Material.
 import os
 

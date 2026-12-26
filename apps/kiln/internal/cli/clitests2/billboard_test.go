@@ -30,7 +30,7 @@ func countAlpha(img *image.NRGBA) (opaque, transparent int) {
 func TestBillboardOctahedralHemiAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	modelPath := filepath.Join(dir, "sword.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "weapon", "-type", "sword", "-o", modelPath); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "weapon", "-type", "sword", "-o", modelPath); code != clicore.ExitOK {
 		t.Fatalf("weapon sword failed (%d): %s", code, stderr)
 	}
 
@@ -147,7 +147,7 @@ func TestBillboardOctahedralHemiAndDeterminism(t *testing.T) {
 func TestBillboardOctahedralFullSphereWorldNormals(t *testing.T) {
 	dir := t.TempDir()
 	modelPath := filepath.Join(dir, "sword.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "weapon", "-type", "sword", "-o", modelPath); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "weapon", "-type", "sword", "-o", modelPath); code != clicore.ExitOK {
 		t.Fatalf("weapon sword failed (%d): %s", code, stderr)
 	}
 
@@ -196,7 +196,7 @@ func TestBillboardOctahedralFullSphereWorldNormals(t *testing.T) {
 func TestBillboardCrossCardModes(t *testing.T) {
 	dir := t.TempDir()
 	modelPath := filepath.Join(dir, "sword.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "weapon", "-type", "sword", "-o", modelPath); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "weapon", "-type", "sword", "-o", modelPath); code != clicore.ExitOK {
 		t.Fatalf("weapon sword failed (%d): %s", code, stderr)
 	}
 
