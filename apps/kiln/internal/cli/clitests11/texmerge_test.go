@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -125,7 +126,12 @@ func TestTextureMerges(t *testing.T) {
 						most, count = max(most, d), count+1
 					}
 				}
-				if most > mergeTolerance[name] {
+				// The pixels were recorded on arm64, which rounds a product and its sum once.
+				within := mergeTolerance[name]
+				if runtime.GOARCH != "arm64" {
+					within++
+				}
+				if most > within {
 					t.Errorf("%s: %d of %d values differ, by up to %d", f, count, len(old), most)
 				}
 			}
@@ -137,6 +143,9 @@ func TestTextureMerges(t *testing.T) {
 var mergeTolerance = map[string]int{
 	// A constant 0.5 was rounded before it was inverted.
 	"pack-mask-default": 1,
+	// The blend's ramp and the horizon's falloff have other curves.
+	"filter-seamless": 2,
+	"filter-ao":       8,
 }
 
 // textureMerges are the cases, each a name, the calls and, unless it is out.png, the files they write.
@@ -173,4 +182,31 @@ un-custom | texunpack -in packed.png -skip-opaque-alpha=false -out-dir OUT | OUT
 unpack-orm | texunpack -in packed.png -preset orm -invert-channels g -skip-opaque-alpha=false -out-dir OUT | OUT/packed_ao.png OUT/packed_roughness.png OUT/packed_metallic.png OUT/packed_alpha.png
 unpack-mra | texunpack -in packed.png -preset mra -skip-opaque-alpha=false -out-dir OUT | OUT/packed_ao.png OUT/packed_roughness.png OUT/packed_metallic.png OUT/packed_alpha.png
 unpack-mask | texunpack -in packed.png -preset unity-mask -emit-roughness -out-dir OUT | OUT/packed_ao.png OUT/packed_roughness.png OUT/packed_metallic.png OUT/packed_detail.png OUT/packed_smoothness.png
+gamma-linear | texsrgb -in color.png -o out.png
+gamma-srgb | texsrgb -mode to-srgb -in color.png -o out.png
+gamma-pow | texsrgb -mode gamma -exponent 0.6 -in color.png -o out.png
+gamma-exposure | texsrgb -mode exposure -exposure 1.5 -in color.png -o out.png
+gamma-exposure-down | texsrgb -mode exposure -exposure -7 -in color.png -o out.png
+gamma-rec709 | texsrgb -mode rec709-to-srgb -preserve-alpha=false -in color.png -o out.png
+hald-strip | texlut -mode gen -size 5 -o out.png
+hald-level | texlut -mode gen -layout hald -size 4 -o out.png
+hald-apply-strip | texlut -mode gen -preset teal-orange -size 8 -o lut.png ; texlut -lut lut.png -mix 0.7 -o out.png color.png
+hald-apply-hald | texlut -lut hald.png -o out.png color.png
+hald-apply-hald-mix | texlut -lut hald.png -mix 0.3 -o out.png color.png
+detail-rnm | texnormalblend -preserve-alpha -detail-tile 4 -o out.png base.png micro.png
+detail-whiteout | texnormalblend -preserve-alpha -method whiteout -detail-strength 1.7 -detail-tile 2 -o out.png base.png micro.png
+detail-udn | texnormalblend -preserve-alpha -method udn -detail-tile-x 3 -detail-tile-y 1.5 -detail-offset-x 0.3 -detail-offset-y -0.2 -o out.png base.png micro.png
+detail-linear | texnormalblend -preserve-alpha -method additive -detail-strength 0.8 -detail-tile 4 -mask height.png -o out.png base.png micro.png
+detail-strong | texnormalblend -preserve-alpha -detail-strength 6 -base-directx -detail-directx -directx -o out.png base.png micro.png
+detail-mask | texnormalblend -preserve-alpha -detail-tile 4 -mask small.png -o out.png base.png micro.png
+filter-invert-y | texchannel -flip-y -o out.png base.png
+filter-rough-invert | texchannel -invert-channels rgb -o out.png color.png
+filter-desaturate | texgrayscale -in color.png -o out.png
+filter-desaturate-half | texcolorgrade -saturation 0.5 -in color.png -o out.png
+filter-blur | texblur -preserve-alpha=false -o out.png color.png
+filter-sharpen | texblur -mode unsharp -radius 1 -o out.png color.png
+filter-seamless | texseamless -overlap 0.2 -o out.png color.png
+filter-normal | texheight2normal -filter scharr -wrap=false -in height.png -o out.png
+filter-ao | texao -radius 8 -dirs 8 -bias 0 -height-scale 4 -wrap=false -o out.png height.png
+filter-curv | texcurvature -input normal -radius 1 -strength 2 -wrap=false -o out.png micro.png
 `

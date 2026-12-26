@@ -82,8 +82,9 @@ func TestTexSRGBCLIUsageAndRuntimeErrors(t *testing.T) {
 		{"texsrgb", "-in", inPath, "-o", outPath, "-mode", "invalid"},
 		{"texsrgb", "-in", inPath, "-o", outPath, "-exponent", "0"},
 		{"texsrgb", "-in", inPath, "-o", outPath, "-exponent", "-2.2"},
-		{"texsrgb", "-in", inPath, "-o", outPath, "-exposure", "-7"},
-		{"texsrgb", "-in", inPath, "-o", outPath, "-exposure", "7"},
+		{"texsrgb", "-in", inPath, "-o", outPath, "-exposure", "-11"},
+		{"texsrgb", "-in", inPath, "-o", outPath, "-exposure", "11"},
+		{"texsrgb", "-in", inPath, "-o", outPath, "-affect-alpha", "-preserve-alpha=false"},
 	}
 
 	for _, args := range cases {
@@ -96,7 +97,7 @@ func TestTexSRGBCLIUsageAndRuntimeErrors(t *testing.T) {
 	// Non-PNG output extension returns ExitFailed with JSON error envelope.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsrgb", "-in", inPath, "-o", filepath.Join(dir, "out.jpg"), "-json",
+		"texsrgb", "-in", inPath, "-o", filepath.Join(dir, "out.tga"), "-json",
 	}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad extension: got exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}

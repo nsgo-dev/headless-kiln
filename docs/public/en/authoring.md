@@ -285,7 +285,10 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen tex asphalt` | `texasphaltstripe` |
 | `gen tex agedconcrete` | `texconcreteform` |
 | `texpack` | `orm` and `texormpack` |
-| `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
+| `texblur` | `texblur2d`, `texbilateral`, `texsharpen` and `texfilter` |
+| `texsrgb` | `texgamma` |
+| `texlut` | `texhald` |
+| `texnormalblend` | `normdetail` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
 | `glbopt` | `texresize` |

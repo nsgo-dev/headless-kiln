@@ -61,10 +61,19 @@ func ParseTexLUTPreset(s string) (TexLUTPreset, error) {
 	}
 }
 
-// TexLUTGenOptions configures GenerateStripLUT and GenerateStripLUTFile.
+// Image layouts of a 3D LUT: the N*N x N strip game engines read and the square Hald CLUT photo tools read, whose side is N to the power 1.5.
+const (
+	TexLUTLayoutStrip = "strip"
+	TexLUTLayoutHald  = "hald"
+)
+
+// TexLUTGenOptions configures GenerateStripLUT and GenerateLUTFile.
 type TexLUTGenOptions struct {
 	Preset TexLUTPreset
-	Size   int
+	// Layout is strip, the default, or hald.
+	Layout string
+	// Size is the number of colours along each axis of the cube: 4 to 64 for a strip, 16 when 0, and a square number from 4 to 256 for a Hald CLUT, 64 when 0.
+	Size int
 }
 
 // DefaultTexLUTGenOptions returns LUT generation options with defaults explicitly set.
@@ -100,6 +109,7 @@ func DefaultTexLUTApplyOptions() TexLUTApplyOptions {
 // TexLUTReport summarizes a LUT generation or application pass.
 type TexLUTReport struct {
 	Mode     string  `json:"mode"`
+	Layout   string  `json:"layout,omitempty"`
 	Input    string  `json:"input,omitempty"`
 	LUT      string  `json:"lut,omitempty"`
 	Output   string  `json:"output,omitempty"`
@@ -113,11 +123,25 @@ type TexLUTReport struct {
 // GenerateStripLUT generates an Unreal/Unity/Godot-compatible horizontal strip 3D LUT
 // of dimensions (N*N x N), where blue slice b occupies x = b*N + r and y = g.
 func GenerateStripLUT(opts TexLUTGenOptions) (*image.NRGBA, TexLUTReport, error) {
+	opts.Layout = TexLUTLayoutStrip
 	preset, size, err := tlutResolveGenOptions(opts)
 	if err != nil {
 		return nil, TexLUTReport{}, err
 	}
+	img := tlutStrip(preset, size)
+	return img, TexLUTReport{
+		Mode:     "gen",
+		Layout:   TexLUTLayoutStrip,
+		Preset:   string(preset),
+		LUTSize:  size,
+		Width:    size * size,
+		Height:   size,
+		Strength: 1.0,
+	}, nil
+}
 
+// tlutStrip renders preset as a strip of size slices.
+func tlutStrip(preset TexLUTPreset, size int) *image.NRGBA {
 	w := size * size
 	h := size
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -140,31 +164,83 @@ func GenerateStripLUT(opts TexLUTGenOptions) (*image.NRGBA, TexLUTReport, error)
 			}
 		}
 	}
-
-	report := TexLUTReport{
-		Mode:     "gen",
-		Preset:   string(preset),
-		LUTSize:  size,
-		Width:    w,
-		Height:   h,
-		Strength: 1.0,
-	}
-	return img, report, nil
+	return img
 }
 
-// GenerateStripLUTFile generates a horizontal strip 3D LUT and atomically writes it as a PNG to outPath.
-func GenerateStripLUTFile(outPath string, opts TexLUTGenOptions) (TexLUTReport, error) {
+// tlutHaldLevel returns the level of a Hald CLUT whose cube has size colours along each axis, its square root, and whether size has one of at least 2.
+func tlutHaldLevel(size int) (int, bool) {
+	level := int(math.Round(math.Sqrt(float64(size))))
+	return level, level >= 2 && level*level == size
+}
+
+// tlutStripToHald lays the rows of a strip of size slices out as a square Hald CLUT, whose pixels run through red, then green, then blue.
+func tlutStripToHald(strip *image.NRGBA, size, level int) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, level*size, level*size))
+	tlutEachRow(size, level, func(sx, sy, hx, hy int) {
+		copy(out.Pix[out.PixOffset(hx, hy):][:size*4], strip.Pix[strip.PixOffset(sx, sy):])
+	})
+	return out
+}
+
+// tlutHaldToStrip is the inverse of tlutStripToHald.
+func tlutHaldToStrip(hald *image.NRGBA, size, level int) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, size*size, size))
+	tlutEachRow(size, level, func(sx, sy, hx, hy int) {
+		copy(out.Pix[out.PixOffset(sx, sy):][:size*4], hald.Pix[hald.PixOffset(hx, hy):])
+	})
+	return out
+}
+
+// tlutEachRow calls f with where each run of size reds starts in a strip and in a Hald CLUT.
+func tlutEachRow(size, level int, f func(stripX, stripY, haldX, haldY int)) {
+	for b := range size {
+		for g := range size {
+			f(b*size, g, g%level*size, b*level+g/level)
+		}
+	}
+}
+
+// tlutAsStrip returns lut, a strip or a Hald CLUT, as a strip.
+func tlutAsStrip(lut *image.NRGBA) (strip *image.NRGBA, layout string, err error) {
+	w, h := lut.Bounds().Dx(), lut.Bounds().Dy()
+	if w == h && w >= 8 {
+		if level := int(math.Round(math.Cbrt(float64(w)))); level*level*level == w {
+			return tlutHaldToStrip(lut, level*level, level), TexLUTLayoutHald, nil
+		}
+	}
+	if _, err := tlutValidateStripDimensions(lut); err != nil {
+		return nil, "", err
+	}
+	return lut, TexLUTLayoutStrip, nil
+}
+
+// GenerateLUTFile generates a 3D LUT in either layout and atomically writes it as a PNG to outPath.
+func GenerateLUTFile(outPath string, opts TexLUTGenOptions) (TexLUTReport, error) {
 	if strings.TrimSpace(outPath) == "" {
 		return TexLUTReport{}, fmt.Errorf("media: output path is empty")
 	}
 	ext := strings.ToLower(filepath.Ext(outPath))
 	if ext != ".png" {
-		return TexLUTReport{}, fmt.Errorf("media: LUT strip output must be .png, got %q", ext)
+		return TexLUTReport{}, fmt.Errorf("media: LUT output must be .png, got %q", ext)
 	}
 
-	img, report, err := GenerateStripLUT(opts)
+	preset, size, err := tlutResolveGenOptions(opts)
 	if err != nil {
 		return TexLUTReport{}, err
+	}
+	layout := TexLUTLayoutStrip
+	img := tlutStrip(preset, size)
+	if level, ok := tlutHaldLevel(size); ok && opts.Layout == TexLUTLayoutHald {
+		layout, img = TexLUTLayoutHald, tlutStripToHald(img, size, level)
+	}
+	report := TexLUTReport{
+		Mode:     "gen",
+		Layout:   layout,
+		Preset:   string(preset),
+		LUTSize:  size,
+		Width:    img.Bounds().Dx(),
+		Height:   img.Bounds().Dy(),
+		Strength: 1.0,
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return TexLUTReport{}, fmt.Errorf("media: mkdir %s: %w", filepath.Dir(outPath), err)
@@ -244,8 +320,7 @@ func ApplyStripLUT(src image.Image, lut image.Image, strength float64, preserveA
 	return out, nil
 }
 
-// ApplyLUTFile reads a PNG or JPEG image from inPath, applies either a horizontal strip LUT PNG
-// (opts.LUTPath) or a built-in preset (opts.Preset), and atomically writes the result to outPath.
+// ApplyLUTFile reads a PNG or JPEG image from inPath, applies either a strip or Hald CLUT image (opts.LUTPath), told apart by its shape, or a built-in preset (opts.Preset), and atomically writes the result to outPath.
 func ApplyLUTFile(inPath, outPath string, opts TexLUTApplyOptions) (TexLUTReport, error) {
 	if strings.TrimSpace(inPath) == "" {
 		return TexLUTReport{}, fmt.Errorf("media: input path is empty")
@@ -304,6 +379,7 @@ func ApplyLUTFile(inPath, outPath string, opts TexLUTApplyOptions) (TexLUTReport
 
 	var lutImg image.Image
 	var lutSize int
+	var layout string
 	if lutPath != "" {
 		lf, err := os.Open(lutPath)
 		if err != nil {
@@ -315,13 +391,11 @@ func ApplyLUTFile(inPath, outPath string, opts TexLUTApplyOptions) (TexLUTReport
 		if err != nil {
 			return TexLUTReport{}, fmt.Errorf("media: decode LUT %s: %w", lutPath, err)
 		}
-		lutNRGBA := mediatexpack.InternalToNRGBA(decodedLUT)
-		n, err := tlutValidateStripDimensions(lutNRGBA)
+		strip, l, err := tlutAsStrip(mediatexpack.InternalToNRGBA(decodedLUT))
 		if err != nil {
 			return TexLUTReport{}, err
 		}
-		lutImg = lutNRGBA
-		lutSize = n
+		lutImg, lutSize, layout = strip, strip.Bounds().Dy(), l
 	} else {
 		lutSize = 32
 		if preset == TexLUTPresetIdentity {
@@ -356,6 +430,7 @@ func ApplyLUTFile(inPath, outPath string, opts TexLUTApplyOptions) (TexLUTReport
 
 	return TexLUTReport{
 		Mode:     "apply",
+		Layout:   layout,
 		Input:    inPath,
 		LUT:      lutPath,
 		Output:   outPath,
@@ -380,13 +455,23 @@ func tlutResolveGenOptions(opts TexLUTGenOptions) (TexLUTPreset, int, error) {
 	}
 
 	size := opts.Size
-	if size == 0 {
-		size = 16
-	}
-	switch size {
-	case 8, 16, 32:
+	switch opts.Layout {
+	case "", TexLUTLayoutStrip:
+		if size == 0 {
+			size = 16
+		}
+		if size < 4 || size > 64 {
+			return "", 0, fmt.Errorf("media: strip LUT size must be between 4 and 64, got %d", size)
+		}
+	case TexLUTLayoutHald:
+		if size == 0 {
+			size = 64
+		}
+		if _, ok := tlutHaldLevel(size); !ok || size > 256 {
+			return "", 0, fmt.Errorf("media: Hald CLUT size must be a square number from 4 to 256, such as 16, 25, 36 or 64, got %d", size)
+		}
 	default:
-		return "", 0, fmt.Errorf("media: LUT size must be 8, 16 or 32, got %d", size)
+		return "", 0, fmt.Errorf("media: LUT layout must be strip or hald, got %q", opts.Layout)
 	}
 
 	return preset, size, nil
@@ -396,7 +481,7 @@ func tlutValidateStripDimensions(lut *image.NRGBA) (int, error) {
 	w := lut.Bounds().Dx()
 	h := lut.Bounds().Dy()
 	if h < 2 || w != h*h {
-		return 0, fmt.Errorf("media: invalid strip LUT dimensions %dx%d (want N*N x N with N >= 2)", w, h)
+		return 0, fmt.Errorf("media: invalid LUT dimensions %dx%d (want an N*N x N strip with N >= 2 or a square Hald CLUT whose side is a cube number, such as 64 or 512)", w, h)
 	}
 	return h, nil
 }

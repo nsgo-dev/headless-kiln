@@ -522,8 +522,6 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"texdelight":             {"tile": "wrap"},
 	"texemboss":              {"tile": "wrap", "angle": "light-angle", "elevation": "light-elevation"},
 	"texflip":                {"swap-normal-y": "flip-y"},
-	"texgamma":               {"gamma": "exponent"},
-	"texhald":                {"strength": "mix"},
 	"texheight2normal":       {"flip-y": "directx"},
 	"texheightbake":          {"tile": "wrap"},
 	"texlut":                 {"strength": "mix"},

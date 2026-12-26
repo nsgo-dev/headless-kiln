@@ -13,7 +13,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdj"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdl"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdm"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdn"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdp"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdr"
@@ -53,7 +52,6 @@ var (
 	ModularCommand      = cliassemble2.FromKit(cmdm.ModularCommand)
 	MovelistCommand     = cliassemble2.FromKit(cmdm.MovelistCommand)
 	MusicCommand        = cliassemble2.FromKit(cmdm.MusicCommand)
-	NormdetailCommand   = cliassemble2.FromKit(cmdn.NormdetailCommand)
 	OceanCommand        = cliassemble2.FromKit(cmdo.OceanCommand)
 	OsmCommand          = cliassemble2.FromKit(cmdo.OsmCommand)
 	PalettecheckCommand = cliassemble2.FromKit(cmdp.PalettecheckCommand)

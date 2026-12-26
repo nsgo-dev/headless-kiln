@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
@@ -12,7 +13,7 @@ import (
 
 var TexsrgbCommand = &clikit.Command{
 	Name:    "texsrgb",
-	Summary: "Convert a texture between IEC sRGB and linear light, apply custom gamma, or apply ACES Filmic or Reinhard tone mapping",
+	Summary: "Convert a texture between sRGB, linear light and Rec.709, apply a gamma curve or an exposure change, or tone map it with ACES Filmic or Reinhard",
 	Define:  tsrgDefine,
 }
 
@@ -29,15 +30,17 @@ func tsrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		gamma       float64
 		exposure    float64
 		affectAlpha bool
+		keepAlpha   bool
 		asJSON      bool
 	)
 
 	fs.StringVar(&inPath, "in", "", "input texture image `file` (required)")
-	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
-	fs.StringVar(&mode, "mode", mediatexthatch.TexSRGBModeToLinear, "conversion `mode` (to-linear, to-srgb, gamma, aces or reinhard)")
+	fs.StringVar(&outPath, "o", "", "output PNG or JPEG `file` (required)")
+	fs.StringVar(&mode, "mode", mediatexthatch.TexSRGBModeToLinear, "conversion `mode`: to-linear, to-srgb, gamma (-exponent), exposure (-exposure stops on an sRGB image, in linear light), rec709-to-srgb, aces or reinhard")
 	fs.Float64Var(&gamma, "exponent", 2.2, "power-curve `exponent` (> 0, out = c^exponent) for gamma mode")
-	fs.Float64Var(&exposure, "exposure", 0, "linear exposure `stops` in [-6, 6] (scaled by 2^exposure) for aces and reinhard modes")
+	fs.Float64Var(&exposure, "exposure", 0, "exposure `stops` in [-10, 10] (light scaled by 2^exposure) for exposure, aces and reinhard modes")
 	fs.BoolVar(&affectAlpha, "affect-alpha", false, "also transform the alpha channel instead of preserving it untouched")
+	fs.BoolVar(&keepAlpha, "preserve-alpha", true, "keep the alpha channel; false writes an opaque image")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -52,16 +55,17 @@ func tsrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
-		switch modeNorm {
-		case mediatexthatch.TexSRGBModeToLinear, mediatexthatch.TexSRGBModeToSRGB, mediatexthatch.TexSRGBModeGamma, mediatexthatch.TexSRGBModeACES, mediatexthatch.TexSRGBModeReinhard:
-		default:
-			return clikit.Usagef("-mode must be to-linear, to-srgb, gamma, aces or reinhard, got %q", mode)
+		if !slices.Contains(mediatexthatch.TexSRGBModes(), modeNorm) {
+			return clikit.Usagef("-mode must be one of %s, got %q", strings.Join(mediatexthatch.TexSRGBModes(), ", "), mode)
+		}
+		if affectAlpha && !keepAlpha {
+			return clikit.Usagef("-affect-alpha transforms the alpha channel that -preserve-alpha=false drops; give one of them")
 		}
 		if math.IsNaN(gamma) || math.IsInf(gamma, 0) || gamma <= 0 {
 			return clikit.Usagef("-exponent must be > 0, got %v", gamma)
 		}
-		if math.IsNaN(exposure) || math.IsInf(exposure, 0) || exposure < -6 || exposure > 6 {
-			return clikit.Usagef("-exposure must be in [-6, 6], got %v", exposure)
+		if math.IsNaN(exposure) || math.IsInf(exposure, 0) || exposure < -10 || exposure > 10 {
+			return clikit.Usagef("-exposure must be in [-10, 10], got %v", exposure)
 		}
 
 		opts := mediatexthatch.DefaultTexSRGBOptions()
@@ -69,6 +73,7 @@ func tsrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Gamma = gamma
 		opts.Exposure = exposure
 		opts.AffectAlpha = affectAlpha
+		opts.OpaqueAlpha = !keepAlpha
 
 		report, err := mediatexthatch.TexSRGBFile(inPath, outPath, opts)
 		if err != nil {
