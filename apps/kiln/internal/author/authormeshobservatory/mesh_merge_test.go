@@ -208,6 +208,36 @@ func TestMeshMergeTextureDedup(t *testing.T) {
 	}
 }
 
+// Finishes of one paint that differ only in an extension's setting or map stay materials of their own, and one that spells out an extension's defaults joins the plain paint.
+func TestMeshMergeKeepsFinishesApart(t *testing.T) {
+	white := math3d.Vec3{X: 1, Y: 1, Z: 1}
+	var cubes []*scenemodel.Built
+	for _, change := range []func(*scenemodel.Material){
+		func(*scenemodel.Material) {},
+		func(m *scenemodel.Material) {
+			m.Iridescence = scenemodel.MaterialIridescence{Factor: 1, IOR: 1.3, ThicknessMinimum: 100, ThicknessMaximum: 400}
+		},
+		func(m *scenemodel.Material) { m.ClearcoatTexture = mmergeSolidTex(90, 0, 0, 255) },
+		func(m *scenemodel.Material) {
+			m.Specular = scenemodel.MaterialSpecular{Enabled: true, Factor: 0.2, Color: white}
+		},
+		func(m *scenemodel.Material) {
+			m.Specular = scenemodel.MaterialSpecular{Enabled: true, Factor: 1, Color: white}
+		},
+	} {
+		m := scenemodel.Material{BaseColor: math3d.Vec4{X: 0.7, Y: 0.1, Z: 0.1, W: 1}, Roughness: 0.4, Clearcoat: 1}
+		change(&m)
+		cubes = append(cubes, mmergeTestUnitCube("paint", m, math3d.Vec3{}, white))
+	}
+	_, rep, err := MergeBuiltMeshes(cubes, DefaultMeshMergeOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.MaterialsBefore != 5 || rep.MaterialsAfter != 4 {
+		t.Errorf("materials = %d -> %d, want 5 -> 4", rep.MaterialsBefore, rep.MaterialsAfter)
+	}
+}
+
 func TestMeshMergeLayoutRow(t *testing.T) {
 	matA := scenemodel.Material{Name: "a", BaseColor: math3d.Vec4{X: 0.8, Y: 0.2, Z: 0.2, W: 1}, Roughness: 0.5}
 	matB := scenemodel.Material{Name: "b", BaseColor: math3d.Vec4{X: 0.2, Y: 0.8, Z: 0.2, W: 1}, Roughness: 0.5}

@@ -1,13 +1,12 @@
 package authormeshobservatory
 
 import (
-	"crypto/sha256"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -15,7 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -380,7 +379,7 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 	}
 	var nextMatID uint32 = 1
 	texCache := make(map[*scenemodel.Texture][32]byte)
-	byHash := make(map[[32]byte]canonicalMat)
+	var distinct []canonicalMat
 	type inputMatKey struct {
 		inputIdx  int
 		origMatID uint32
@@ -390,13 +389,15 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 	for i := range allEntries {
 		e := &allEntries[i]
 		if opts.DedupMaterials {
-			h := mmergeMaterialHash(e.part.Material, texCache)
-			cm, ok := byHash[h]
-			if !ok {
-				cm = canonicalMat{id: nextMatID, mat: e.part.Material}
+			k := slices.IndexFunc(distinct, func(c canonicalMat) bool {
+				return scenelod.MaterialsApproxEqual(c.mat, e.part.Material, scenelod.MaterialRounding, texCache)
+			})
+			if k < 0 {
+				k = len(distinct)
+				distinct = append(distinct, canonicalMat{id: nextMatID, mat: e.part.Material})
 				nextMatID++
-				byHash[h] = cm
 			}
+			cm := distinct[k]
 			e.part.MaterialID = cm.id
 			e.part.Material = cm.mat
 		} else {
@@ -898,215 +899,4 @@ func mmergeConcatParts(parts []scenemodel.Part) scenemodel.Part {
 		},
 	}
 	return out
-}
-
-func mmergeMaterialHash(m scenemodel.Material, texCache map[*scenemodel.Texture][32]byte) [32]byte {
-	h := sha256.New()
-	var buf [8]byte
-
-	writeF32 := func(v float32) {
-		q := int64(math.Round(float64(v) * 1e6))
-		binary.LittleEndian.PutUint64(buf[:], uint64(q))
-		_, _ = h.Write(buf[:])
-	}
-	writeBool := func(b bool) {
-		if b {
-			_, _ = h.Write([]byte{1})
-		} else {
-			_, _ = h.Write([]byte{0})
-		}
-	}
-	writeI32 := func(v int32) {
-		binary.LittleEndian.PutUint32(buf[:4], uint32(v))
-		_, _ = h.Write(buf[:4])
-	}
-	writeStr := func(s string) {
-		binary.LittleEndian.PutUint32(buf[:4], uint32(len(s)))
-		_, _ = h.Write(buf[:4])
-		_, _ = h.Write([]byte(s))
-	}
-	writeTex := func(slot string, t *scenemodel.Texture) {
-		writeStr(slot)
-		if t == nil {
-			writeBool(false)
-			return
-		}
-		writeBool(true)
-		th := mmergeTextureHash(t, texCache)
-		_, _ = h.Write(th[:])
-	}
-
-	// Core PBR factors.
-	writeF32(m.BaseColor.X)
-	writeF32(m.BaseColor.Y)
-	writeF32(m.BaseColor.Z)
-	writeF32(m.BaseColor.W)
-	writeF32(m.Metallic)
-	writeF32(m.Roughness)
-	writeF32(m.Emissive.X)
-	writeF32(m.Emissive.Y)
-	writeF32(m.Emissive.Z)
-
-	// Alpha, culling, and shading flags.
-	writeI32(int32(m.AlphaMode))
-	writeF32(m.AlphaCutoff)
-	writeBool(m.AlphaHash)
-	writeBool(m.DoubleSided)
-	writeBool(m.Unlit)
-	writeBool(m.CullFront)
-	writeI32(int32(m.DepthWrite))
-	writeI32(int32(m.Blend))
-	writeBool(m.NoDepthTest)
-	writeBool(m.Triplanar)
-	writeI32(int32(m.Shading))
-
-	// Extended PBR optics and scales.
-	writeF32(m.NormalScale)
-	writeF32(m.OcclusionStrength)
-	writeF32(m.Clearcoat)
-	writeF32(m.ClearcoatRoughness)
-	writeF32(m.Transmission)
-	writeF32(m.EffectiveIOR())
-
-	// UV transform and custom shader identity.
-	at := sceneuvsets.CoordinatesOf(&m)
-	for _, uv := range append(at.Maps[:], at.Rest) {
-		writeI32(int32(uv.UVSet))
-		for _, v := range []float32{uv.Transform.Offset[0], uv.Transform.Offset[1], uv.Transform.Scale[0], uv.Transform.Scale[1], uv.Transform.Rotation, uv.Transform.Center.X, uv.Transform.Center.Y} {
-			writeF32(v)
-		}
-	}
-	if m.Shader != nil {
-		writeBool(true)
-		writeStr(m.Shader.Path)
-		writeI32(int32(m.Shader.Language))
-		writeStr(m.Shader.Source)
-		writeBool(m.Shader.ManualBindings)
-	} else {
-		writeBool(false)
-	}
-
-	// Outline & stylized features.
-	writeF32(m.OutlineColor.X)
-	writeF32(m.OutlineColor.Y)
-	writeF32(m.OutlineColor.Z)
-	writeF32(m.OutlineColor.W)
-	writeF32(m.OutlineWidth)
-	writeBool(m.OutlineScreen)
-	writeI32(int32(m.OutlineWidthSource.VertexChannel))
-	writeI32(int32(m.OutlineWidthSource.TextureChannel))
-	writeTex("outlineWidth", m.OutlineWidthSource.Texture)
-	if m.Toon.Threshold != nil {
-		writeBool(true)
-		writeF32(*m.Toon.Threshold)
-	} else {
-		writeBool(false)
-	}
-	writeI32(int32(m.Toon.Bands))
-	writeF32(m.Toon.Rim)
-	writeF32(m.Toon.Smoothness)
-	writeF32(m.Toon.ShadowColor.X)
-	writeF32(m.Toon.ShadowColor.Y)
-	writeF32(m.Toon.ShadowColor.Z)
-	writeBool(m.Toon.ShadowColorKeyOnly)
-	writeF32(m.Toon.Specular.X)
-	writeF32(m.Toon.Specular.Y)
-	writeF32(m.Toon.Specular.Z)
-	writeF32(m.Toon.SpecularSize)
-	writeF32(m.Toon.SpecularSmoothness)
-	writeBool(m.Toon.SpecularStrands)
-	writeF32(m.Rim.Amount)
-	writeF32(m.Rim.Tint)
-	writeF32(m.Backlight.Color[0])
-	writeF32(m.Backlight.Color[1])
-	writeF32(m.Backlight.Color[2])
-	writeF32(m.Anisotropy.Strength)
-	writeF32(m.Anisotropy.Rotation)
-	writeF32(m.Sheen.Color[0])
-	writeF32(m.Sheen.Color[1])
-	writeF32(m.Sheen.Color[2])
-	writeF32(m.Sheen.Roughness)
-	writeF32(m.Subsurface.Amount)
-	writeF32(m.Subsurface.Radius)
-	writeF32(m.Subsurface.Color[0])
-	writeF32(m.Subsurface.Color[1])
-	writeF32(m.Subsurface.Color[2])
-	writeF32(m.Volume.ThicknessFactor)
-	if math.IsInf(float64(m.Volume.AttenuationDistance), 1) {
-		writeBool(true)
-	} else {
-		writeBool(false)
-		writeF32(m.Volume.AttenuationDistance)
-	}
-	writeF32(m.Volume.AttenuationColor.X)
-	writeF32(m.Volume.AttenuationColor.Y)
-	writeF32(m.Volume.AttenuationColor.Z)
-	writeF32(m.Height.Scale)
-	writeI32(int32(m.Height.MinLayers))
-	writeI32(int32(m.Height.MaxLayers))
-
-	// Texture slots.
-	writeTex("baseColor", m.BaseColorTexture)
-	writeTex("metallicRoughness", m.MetallicRoughnessTexture)
-	writeTex("roughness", m.RoughnessTexture)
-	writeTex("normal", m.NormalTexture)
-	writeTex("occlusion", m.OcclusionTexture)
-	writeTex("emissive", m.EmissiveTexture)
-	writeTex("transmission", m.TransmissionTexture)
-	writeTex("height", m.HeightTexture)
-	writeTex("sheenColor", m.SheenColorTexture)
-	writeTex("sheenRoughness", m.SheenRoughnessTexture)
-	writeTex("subsurface", m.SubsurfaceTexture)
-	writeTex("subsurfaceColor", m.SubsurfaceColorTexture)
-	writeTex("thickness", m.ThicknessTexture)
-
-	var sum [32]byte
-	copy(sum[:], h.Sum(nil))
-	return sum
-}
-
-func mmergeTextureHash(t *scenemodel.Texture, cache map[*scenemodel.Texture][32]byte) [32]byte {
-	if h, ok := cache[t]; ok {
-		return h
-	}
-	h := sha256.New()
-	var hdr [16]byte
-	binary.LittleEndian.PutUint32(hdr[0:4], uint32(t.Sampler.MinFilter))
-	binary.LittleEndian.PutUint32(hdr[4:8], uint32(t.Sampler.MagFilter))
-	binary.LittleEndian.PutUint32(hdr[8:12], uint32(t.Sampler.AddressU))
-	binary.LittleEndian.PutUint32(hdr[12:16], uint32(t.Sampler.AddressV))
-	_, _ = h.Write(hdr[:])
-	if t.Mipmaps {
-		_, _ = h.Write([]byte{1})
-	} else {
-		_, _ = h.Write([]byte{0})
-	}
-
-	if t.KTX2 != nil {
-		_, _ = h.Write([]byte("ktx2:"))
-		_, _ = h.Write(t.KTX2.Bytes)
-	} else if t.Image != nil {
-		bounds := t.Image.Bounds()
-		binary.LittleEndian.PutUint32(hdr[0:4], uint32(bounds.Dx()))
-		binary.LittleEndian.PutUint32(hdr[4:8], uint32(bounds.Dy()))
-		_, _ = h.Write([]byte("img:"))
-		_, _ = h.Write(hdr[:8])
-		row := make([]byte, bounds.Dx()*4)
-		for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-			for x := bounds.Min.X; x < bounds.Max.X; x++ {
-				r, g, b, a := t.Image.At(x, y).RGBA()
-				off := (x - bounds.Min.X) * 4
-				row[off] = byte(r >> 8)
-				row[off+1] = byte(g >> 8)
-				row[off+2] = byte(b >> 8)
-				row[off+3] = byte(a >> 8)
-			}
-			_, _ = h.Write(row)
-		}
-	}
-
-	var sum [32]byte
-	copy(sum[:], h.Sum(nil))
-	cache[t] = sum
-	return sum
 }

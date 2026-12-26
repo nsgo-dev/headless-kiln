@@ -18,7 +18,6 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -692,85 +691,6 @@ func TextureContentHash(t *scenemodel.Texture, cache map[*scenemodel.Texture][32
 	copy(sum[:], h.Sum(nil))
 	cache[t] = sum
 	return sum
-}
-
-func texturesEqual(a, b *scenemodel.Texture, cache map[*scenemodel.Texture][32]byte) bool {
-	if a == b {
-		return true
-	}
-	if a == nil || b == nil {
-		return false
-	}
-	if a.Sampler != b.Sampler || a.Mipmaps != b.Mipmaps {
-		return false
-	}
-	return TextureContentHash(a, cache) == TextureContentHash(b, cache)
-}
-
-func approxF32(a, b float32, tol float64) bool {
-	return math.Abs(float64(a)-float64(b)) <= tol
-}
-
-func approxVec3(a, b math3d.Vec3, tol float64) bool {
-	return approxF32(a.X, b.X, tol) && approxF32(a.Y, b.Y, tol) && approxF32(a.Z, b.Z, tol)
-}
-
-func approxVec4(a, b math3d.Vec4, tol float64) bool {
-	return approxF32(a.X, b.X, tol) && approxF32(a.Y, b.Y, tol) && approxF32(a.Z, b.Z, tol) && approxF32(a.W, b.W, tol)
-}
-
-func toonEqual(a, b scenemodel.ToonShading) bool {
-	if (a.Threshold == nil) != (b.Threshold == nil) {
-		return false
-	}
-	if a.Threshold != nil && *a.Threshold != *b.Threshold {
-		return false
-	}
-	a.Threshold, b.Threshold = nil, nil
-	return a == b
-}
-
-func MaterialsApproxEqual(a, b scenemodel.Material, tol float64, texCache map[*scenemodel.Texture][32]byte) bool {
-	if a.AlphaMode != b.AlphaMode || a.AlphaHash != b.AlphaHash ||
-		a.DoubleSided != b.DoubleSided || a.Unlit != b.Unlit ||
-		a.CullFront != b.CullFront || a.DepthWrite != b.DepthWrite ||
-		a.Blend != b.Blend || a.NoDepthTest != b.NoDepthTest || a.Triplanar != b.Triplanar ||
-		a.Shading != b.Shading || !sceneuvsets.Same(&a, &b) ||
-		a.Shader != b.Shader || a.OutlineScreen != b.OutlineScreen ||
-		a.OutlineWidthSource != b.OutlineWidthSource ||
-		!toonEqual(a.Toon, b.Toon) || a.Rim != b.Rim || a.Backlight != b.Backlight ||
-		a.Anisotropy != b.Anisotropy || a.Sheen != b.Sheen ||
-		a.Subsurface != b.Subsurface || a.Volume != b.Volume || a.Height != b.Height {
-		return false
-	}
-	if !approxVec4(a.BaseColor, b.BaseColor, tol) ||
-		!approxF32(a.Metallic, b.Metallic, tol) ||
-		!approxF32(a.Roughness, b.Roughness, tol) ||
-		!approxF32(a.Clearcoat, b.Clearcoat, tol) ||
-		!approxF32(a.ClearcoatRoughness, b.ClearcoatRoughness, tol) ||
-		!approxF32(a.Transmission, b.Transmission, tol) ||
-		!approxF32(a.EffectiveIOR(), b.EffectiveIOR(), tol) ||
-		!approxVec3(a.Emissive, b.Emissive, tol) ||
-		!approxF32(a.NormalScale, b.NormalScale, tol) ||
-		!approxF32(a.OcclusionStrength, b.OcclusionStrength, tol) ||
-		!approxF32(a.AlphaCutoff, b.AlphaCutoff, tol) ||
-		!approxVec4(a.OutlineColor, b.OutlineColor, tol) ||
-		!approxF32(a.OutlineWidth, b.OutlineWidth, tol) {
-		return false
-	}
-	return texturesEqual(a.BaseColorTexture, b.BaseColorTexture, texCache) &&
-		texturesEqual(a.MetallicRoughnessTexture, b.MetallicRoughnessTexture, texCache) &&
-		texturesEqual(a.RoughnessTexture, b.RoughnessTexture, texCache) &&
-		texturesEqual(a.NormalTexture, b.NormalTexture, texCache) &&
-		texturesEqual(a.OcclusionTexture, b.OcclusionTexture, texCache) &&
-		texturesEqual(a.EmissiveTexture, b.EmissiveTexture, texCache) &&
-		texturesEqual(a.TransmissionTexture, b.TransmissionTexture, texCache) &&
-		texturesEqual(a.HeightTexture, b.HeightTexture, texCache) &&
-		texturesEqual(a.SheenColorTexture, b.SheenColorTexture, texCache) &&
-		texturesEqual(a.SheenRoughnessTexture, b.SheenRoughnessTexture, texCache) &&
-		texturesEqual(a.SubsurfaceTexture, b.SubsurfaceTexture, texCache) &&
-		texturesEqual(a.SubsurfaceColorTexture, b.SubsurfaceColorTexture, texCache) &&
-		texturesEqual(a.ThicknessTexture, b.ThicknessTexture, texCache)
 }
 
 // MergeMaterials deduplicates identical or near-identical material slots within opts.Tolerance
