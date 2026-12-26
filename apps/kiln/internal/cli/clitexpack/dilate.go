@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexfoam"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 )
@@ -19,7 +20,7 @@ var DilateCommand = &cliassemble2.Command{
 	Name:    "dilate",
 	Args:    "<input.png>",
 	Summary: "Extend UV island colors into empty margins (Blender bake padding and alpha bleed)",
-	Define:  defineDilate,
+	Define:  clikit.OneInput(defineDilate),
 }
 
 type DilateResult struct {

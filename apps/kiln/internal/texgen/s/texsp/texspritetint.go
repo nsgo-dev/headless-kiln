@@ -12,8 +12,9 @@ import (
 
 var TexspritetintCommand = &clikit.Command{
 	Name:    "texspritetint",
+	Args:    "<input.png>",
 	Summary: "Generate hit-flash, status-effect and silhouette sprite variants while preserving alpha",
-	Define:  tsptDefine,
+	Define:  clikit.OneInput(tsptDefine),
 }
 
 type tsptResult struct {
@@ -34,7 +35,7 @@ func tsptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input transparent PNG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input transparent PNG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output PNG `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "status-effect `preset`: custom, hit-flash, poison, frozen, burn, petrified, ghost, gold, shadow, or silhouette")
 	fs.StringVar(&blend, "blend", defaults.Blend, "blend `mode`: tint, flash, multiply, screen, or silhouette")
@@ -43,13 +44,7 @@ func tsptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&alphaScale, "alpha-scale", defaults.AlphaScale, "output alpha `multiplier` in [0..1] for ghost/fading variants")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texspritetint takes flags only, got %d positional arguments", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texspritetint needs -in <input.png>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texspritetint needs -o <output.png>")
 		}

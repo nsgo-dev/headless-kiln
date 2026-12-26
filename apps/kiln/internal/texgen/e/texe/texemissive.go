@@ -12,8 +12,9 @@ import (
 
 var TexemissiveCommand = &clikit.Command{
 	Name:    "texemissive",
+	Args:    "<albedo.png>",
 	Summary: "Extract a PBR emissive map and optional Gaussian glow halo from an albedo texture using luminance, chroma, or color keying",
-	Define:  temsDefine,
+	Define:  clikit.OneInput(temsDefine),
 }
 
 type temsResult struct {
@@ -39,7 +40,7 @@ func temsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input albedo image `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input albedo image `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output opaque RGBA PNG emissive map `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexfoam.TexEmissiveModeLuma, "extraction `mode` (luma, chroma or color)")
 	fs.Float64Var(&threshold, "threshold", 0.75, "Rec.709 luminance `threshold` in [0, 1] for luma and chroma modes")
@@ -54,13 +55,7 @@ func temsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&wrap, "wrap", true, "wrap glow blur seamlessly across image borders for tileable textures")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texemissive takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texemissive requires -in for the input file")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texemissive requires -o for the output file")
 		}

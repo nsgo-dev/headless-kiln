@@ -14,7 +14,7 @@ var TexheightbakeCommand = &clikit.Command{
 	Name:    "texheightbake",
 	Args:    "<heightmap-image>",
 	Summary: "Bake tangent-space normal, horizon AO and curvature maps from a heightmap image",
-	Define:  thbkDefine,
+	Define:  clikit.OneInput(thbkDefine),
 }
 
 type thbkResult struct {

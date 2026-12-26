@@ -13,8 +13,9 @@ import (
 
 var TexsynthCommand = &clikit.Command{
 	Name:    "texsynth",
+	Args:    "<sample.png>",
 	Summary: "Grow textures from a sample: quilt a seamless tile of any size with aligned companion maps, or write histogram-preserving stochastic tiling data and shaders",
-	Define:  tsynDefine,
+	Define:  clikit.OneInput(tsynDefine),
 }
 
 const (
@@ -86,7 +87,7 @@ func tsynDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 	fs.StringVar(&mode, "mode", tsynModeQuilt, "synthesis `mode`: quilt (image quilting into a tile that wraps on both axes) or stochastic (Gaussianized texture, inverse histogram LUT, stochastic.json and shaders for histogram-preserving stochastic tiling of a tileable texture)")
-	fs.StringVar(&inPath, "in", "", "sample or base colour image `file` (required)")
+	fs.StringVar(&inPath, "in", "", "sample or base colour image `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "quilt: output PNG `file`; each companion is written beside it as <name>_<companion>.png (required)")
 	fs.StringVar(&outDir, "out-dir", "", "stochastic: output `directory` for <map>_gauss.png, <map>_lut.png, stochastic.json and shaders/ (required)")
 	fs.Var(&companions, "companion", "companion map `name=file` the size of -in (normal, roughness, height...), repeatable: quilt cuts it along the same patches and seams, stochastic Gaussianizes it as linear data for the same grid")
@@ -105,16 +106,10 @@ func tsynDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preview, "preview", "", "PNG `file` showing the result over 2x2 repetitions: the quilted tile repeated, or the stochastic tiling drawn by the shaders' Go reference")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texsynth takes flags only, got unexpected positional argument %q", args[0])
-		}
+	return func([]string) error {
 		mode = strings.ToLower(strings.TrimSpace(mode))
 		if mode != tsynModeQuilt && mode != tsynModeStochastic {
 			return clikit.Usagef("-mode must be quilt or stochastic, got %q", mode)
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texsynth needs -in for the sample image")
 		}
 		foreign := tsynStochasticFlags
 		if mode == tsynModeStochastic {

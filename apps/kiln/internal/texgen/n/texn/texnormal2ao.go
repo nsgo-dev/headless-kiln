@@ -12,8 +12,9 @@ import (
 
 var Texnormal2aoCommand = &clikit.Command{
 	Name:    "texnormal2ao",
+	Args:    "<normal.png>",
 	Summary: "Bake multi-directional horizon ambient occlusion maps directly from tangent-space normal maps",
-	Define:  tn2aoDefine,
+	Define:  clikit.OneInput(tn2aoDefine),
 }
 
 type tn2aoResult struct {
@@ -35,7 +36,7 @@ func tn2aoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		wrap       bool
 		asJSON     bool
 	)
-	fs.StringVar(&inPath, "in", "", "input tangent-space normal map `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input tangent-space normal map `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output opaque grayscale RGBA PNG or JPEG `file` (required)")
 	fs.IntVar(&radius, "radius", defaults.Radius, "horizon ray-march `radius` in pixels (1..64)")
 	fs.IntVar(&directions, "directions", defaults.Directions, "number of evenly spaced 2D ray `directions` (4..64)")
@@ -46,13 +47,7 @@ func tn2aoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&wrap, "wrap", defaults.Wrap, "wrap border sampling toroidally for seamless tiling")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texnormal2ao takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texnormal2ao needs -in for the input normal map")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texnormal2ao needs -o for the output file")
 		}

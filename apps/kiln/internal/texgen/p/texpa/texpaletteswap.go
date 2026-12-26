@@ -12,8 +12,9 @@ import (
 
 var TexpaletteswapCommand = &clikit.Command{
 	Name:    "texpaletteswap",
+	Args:    "<input.png>",
 	Summary: "Swap sprite or texture color palettes using explicit pairs, nearest-palette remapping, or luminance-preserving recoloring",
-	Define:  tpswDefine,
+	Define:  clikit.OneInput(tpswDefine),
 }
 
 type tpswResult struct {
@@ -36,7 +37,7 @@ func tpswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mapSpec, "map", "", "comma-separated `src=dst` hex color pairs (e.g. #ff0000=#0066ff,#880000=#002288)")
 	fs.StringVar(&fromPalette, "from-palette", "", "comma-separated source `#RRGGBB` hex colors (paired with -to-palette)")
@@ -47,13 +48,7 @@ func tpswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&strength, "mix", defaults.Strength, "blend `weight` in [0..1] between original and swapped color")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texpaletteswap takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texpaletteswap requires -in <input-image>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texpaletteswap requires -o <output.png>")
 		}

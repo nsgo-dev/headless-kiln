@@ -14,7 +14,7 @@ var TexmetallicCommand = &clikit.Command{
 	Name:    "texmetallic",
 	Args:    "<albedo-image>",
 	Summary: "Synthesize a PBR metallic and bare-metal edge-wear mask from an albedo texture",
-	Define:  tmetDefine,
+	Define:  clikit.OneInput(tmetDefine),
 }
 
 type tmetResult struct {

@@ -11,8 +11,9 @@ import (
 
 var TexborderCommand = &clikit.Command{
 	Name:    "texborder",
+	Args:    "<input.png>",
 	Summary: "Add RPG rarity frames, beveled borders, rounded corners, and vignette backing to 2D icons and sprites",
-	Define:  tbrdDefine,
+	Define:  clikit.OneInput(tbrdDefine),
 }
 
 type tbrdResult struct {
@@ -34,7 +35,7 @@ func tbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&styleStr, "style", mediatexpack.TexBorderStyleBevel, "border `style`: solid, bevel, double, or glow")
 	fs.StringVar(&rarityStr, "rarity", mediatexpack.TexBorderRarityCustom, "rarity color `preset`: custom, common, uncommon, rare, epic, legendary, or mythic")
@@ -45,13 +46,7 @@ func tbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&bgColor, "bg-color", "", "optional radial-vignette backing `#RRGGBB` color behind transparent pixels")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texborder takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texborder requires -in <input-image>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texborder requires -o <output.png>")
 		}

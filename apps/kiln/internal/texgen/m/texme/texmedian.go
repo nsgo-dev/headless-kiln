@@ -12,8 +12,9 @@ import (
 
 var TexmedianCommand = &clikit.Command{
 	Name:    "texmedian",
+	Args:    "<input.png>",
 	Summary: "Apply an edge-preserving 2D median/rank filter and Cycles firefly despeckler to a texture",
-	Define:  tmedDefine,
+	Define:  clikit.OneInput(tmedDefine),
 }
 
 type tmedResult struct {
@@ -34,7 +35,7 @@ func tmedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input image `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input image `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.IntVar(&radius, "radius", 1, "neighborhood half-size `radius` in pixels (1..16)")
 	fs.Float64Var(&percentile, "percentile", 0.5, "rank order `percentile` in [0, 1] (0=erosion, 0.5=median, 1=dilation)")
@@ -44,13 +45,7 @@ func tmedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&filterAlpha, "filter-alpha", false, "also median-filter the alpha channel instead of preserving it")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texmedian takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texmedian requires -in for the input file")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texmedian requires -o for the output file")
 		}

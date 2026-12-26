@@ -12,8 +12,9 @@ import (
 
 var TexnormalfixCommand = &clikit.Command{
 	Name:    "texnormalfix",
+	Args:    "<normal.png>",
 	Summary: "Repair, renormalize, scale strength, flip OpenGL/DirectX axes, reconstruct BC5 Z, and unpack DXT5nm normal maps",
-	Define:  tnfxDefine,
+	Define:  clikit.OneInput(tnfxDefine),
 }
 
 type tnfxResult struct {
@@ -36,7 +37,7 @@ func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input tangent-space normal map PNG or JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input tangent-space normal map PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output repaired normal map PNG or JPEG `file` (required)")
 	fs.Float64Var(&strength, "strength", defaults.Strength, "normal slope `multiplier` (>=0; 0 flattens to neutral 128,128,255)")
 	fs.BoolVar(&flipX, "flip-x", defaults.FlipX, "negate normal X (red) channel")
@@ -47,13 +48,7 @@ func tnfxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&renormalize, "renormalize", defaults.Renormalize, "normalize (nx, ny, nz) to unit length")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texnormalfix takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texnormalfix requires -in <normal.png>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texnormalfix requires -o <fixed.png>")
 		}

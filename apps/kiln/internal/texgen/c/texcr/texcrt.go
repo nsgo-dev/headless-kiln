@@ -12,8 +12,9 @@ import (
 
 var TexcrtCommand = &clikit.Command{
 	Name:    "texcrt",
+	Args:    "<input.png>",
 	Summary: "Apply retro CRT barrel curvature, scanlines, RGB phosphor grille, chromatic aberration, and vignette to a screen texture",
-	Define:  tcrtDefine,
+	Define:  clikit.OneInput(tcrtDefine),
 }
 
 type tcrtResult struct {
@@ -36,7 +37,7 @@ func tcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input screen or monitor texture `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input screen or monitor texture `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output opaque 8-bit RGBA PNG `file` (required)")
 	fs.Float64Var(&curvature, "curvature", defaults.Curvature, "CRT barrel distortion `strength` in [0, 1] (0 for flat screen)")
 	fs.Float64Var(&scanlines, "scanlines", defaults.Scanlines, "horizontal scanline darkening `depth` in [0, 1]")
@@ -47,13 +48,7 @@ func tcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&brightness, "brightness", defaults.Brightness, "gain `multiplier` in (0, 4] to compensate for scanline/phosphor attenuation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texcrt takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texcrt requires -in <input-file>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texcrt requires -o <output-file>")
 		}

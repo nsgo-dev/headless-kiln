@@ -12,8 +12,9 @@ import (
 
 var TexminimapCommand = &clikit.Command{
 	Name:    "texminimap",
+	Args:    "<heightmap.png>",
 	Summary: "Render a top-down 2D game minimap and topographic contour map from a grayscale heightmap",
-	Define:  tmmpDefine,
+	Define:  clikit.OneInput(tmmpDefine),
 }
 
 type tmmpResult struct {
@@ -35,7 +36,7 @@ func tmmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		gridLines   int
 		asJSON      bool
 	)
-	fs.StringVar(&inPath, "in", "", "input grayscale heightmap PNG/JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input grayscale heightmap PNG/JPEG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit opaque RGBA PNG minimap `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "cartography `style` (topo, parchment, tactical or satellite)")
 	fs.Float64Var(&waterLevel, "water-level", defaults.WaterLevel, "sea-level elevation `threshold` in [0..1]")
@@ -46,13 +47,7 @@ func tmmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&gridLines, "grid", defaults.GridLines, "tactical map grid `divisions` in [0..32] (0 disables)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texminimap takes flags only, got %d positional arguments", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texminimap needs -in for the input heightmap file")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texminimap needs -o for the output minimap file")
 		}

@@ -12,8 +12,9 @@ import (
 
 var TexgradientmapCommand = &clikit.Command{
 	Name:    "texgradientmap",
+	Args:    "<input.png>",
 	Summary: "Remap a grayscale, luminance, or channel texture through a multi-stop color ramp or game-art preset",
-	Define:  tgrmpDefine,
+	Define:  clikit.OneInput(tgrmpDefine),
 }
 
 type tgrmpResult struct {
@@ -35,7 +36,7 @@ func tgrmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input grayscale or color image `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input grayscale or color image `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&preset, "preset", mediatrimsheet.TexGradientMapPresetCustom, "built-in ramp `preset` (custom, fire, ice, thermal, terrain, gold, toxic or sunset)")
 	fs.StringVar(&stops, "stops", "", "custom ramp `stops` as pos:#RRGGBB,... or evenly spaced #RRGGBB,... (at least 2)")
@@ -46,13 +47,7 @@ func tgrmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&linearLight, "linear", false, "interpolate stops and mix in linear RGB instead of sRGB")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texgradientmap takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texgradientmap requires -in for the input file")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texgradientmap requires -o for the output file")
 		}

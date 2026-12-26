@@ -312,7 +312,7 @@ func TestGenPipelineAndPlan(t *testing.T) {
 
 // notCatalog are the commands that can make an asset from flags alone yet are not kiln gen generators, by why.
 var notCatalog = map[string][]string{
-	"it works on inputs its flags name":                                   {"interiormap", "road", "settle", "splat", "terraintile", "texheightblend", "texmetal2spec", "texspec2metal", "vectorfield", "wfc"},
+	"it works on inputs its flags name":                                   {"interiormap", "road", "settle", "splat", "terraintile", "vectorfield", "wfc"},
 	"it lays out a level or world, or lights one, for a game engine":      {"daylight", "fantasymap", "sky", "terrain", "tilemap", "world"},
 	"it simulates or bakes":                                               {"boids", "ocean", "smokesim"},
 	"it makes 2D or UI art or sound, which the catalog has no family for": {"cropset", "enginesound", "matchset", "mergeset", "music", "prompts", "uikit", "uiscreens"},

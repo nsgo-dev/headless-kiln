@@ -15,7 +15,7 @@ var TexpixelateCommand = &clikit.Command{
 	Name:    "texpixelate",
 	Args:    "<input.png>",
 	Summary: "Pixelate or downscale a texture into crisp pixel art with optional binary alpha, silhouette outline, and pixel grid",
-	Define:  tpxlDefine,
+	Define:  clikit.OneInput(tpxlDefine),
 }
 
 type tpxlResult struct {

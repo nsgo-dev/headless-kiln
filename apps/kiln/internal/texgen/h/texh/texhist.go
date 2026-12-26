@@ -13,7 +13,7 @@ var TexhistCommand = &clikit.Command{
 	Name:    "texhist",
 	Args:    "<input-image>",
 	Summary: "Compute texture histograms, audit PBR albedo limits and normalize levels",
-	Define:  thstDefine,
+	Define:  clikit.OneInput(thstDefine),
 }
 
 type thstResult struct {

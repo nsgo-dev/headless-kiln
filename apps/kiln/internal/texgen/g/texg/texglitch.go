@@ -14,7 +14,7 @@ var TexglitchCommand = &clikit.Command{
 	Name:    "texglitch",
 	Args:    "<input.png>",
 	Summary: "Apply deterministic cyberpunk, VHS, datamosh, or CRT glitch post-processing to a PNG image",
-	Define:  tgltDefine,
+	Define:  clikit.OneInput(tgltDefine),
 }
 
 type tgltResult struct {

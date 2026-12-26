@@ -15,7 +15,7 @@ var TexgradeCommand = &clikit.Command{
 	Name:    "texgrade",
 	Args:    "<input-image>",
 	Summary: "Color-grade PBR textures with HSV, levels, brightness/contrast, gamma, temperature, tint and invert",
-	Define:  tgrdDefine,
+	Define:  clikit.OneInput(tgrdDefine),
 }
 
 type tgrdResult struct {

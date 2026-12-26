@@ -14,7 +14,7 @@ var TexchromaCommand = &clikit.Command{
 	Name:    "texchroma",
 	Args:    "<input-image>",
 	Summary: "Remove a chroma-key or solid-color backdrop from a sprite or texture with edge feathering and despill",
-	Define:  tchrDefine,
+	Define:  clikit.OneInput(tchrDefine),
 }
 
 type tchrResult struct {

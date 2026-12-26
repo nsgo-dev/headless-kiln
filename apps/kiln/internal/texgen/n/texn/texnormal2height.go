@@ -12,8 +12,9 @@ import (
 
 var Texnormal2heightCommand = &clikit.Command{
 	Name:    "texnormal2height",
+	Args:    "<normal.png>",
 	Summary: "Reconstruct a grayscale height or displacement map from a tangent-space normal map via multi-scale Poisson integration",
-	Define:  tn2hDefine,
+	Define:  clikit.OneInput(tn2hDefine),
 }
 
 type tn2hResult struct {
@@ -35,7 +36,7 @@ func tn2hDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input tangent-space normal map PNG or JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input tangent-space normal map PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output grayscale heightmap PNG or JPEG `file` (required)")
 	fs.IntVar(&iterations, "iterations", defaults.Iterations, "Gauss-Seidel relaxation `iterations` per pyramid level (1..1024)")
 	fs.BoolVar(&flipY, "directx", defaults.FlipY, "read the input as a DirectX (-Y, green down) normal map instead of an OpenGL (+Y) one")
@@ -45,13 +46,7 @@ func tn2hDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&invert, "invert", defaults.Invert, "invert final grayscale heightmap")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texnormal2height takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texnormal2height requires -in <normal.png>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texnormal2height requires -o <height.png>")
 		}

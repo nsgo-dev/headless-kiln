@@ -11,8 +11,9 @@ import (
 
 var TexpremulCommand = &clikit.Command{
 	Name:    "texpremul",
+	Args:    "<input.png>",
 	Summary: "Convert textures between straight and premultiplied alpha, bleed RGB into transparent pixels, or flatten onto a solid matte",
-	Define:  tprmDefine,
+	Define:  clikit.OneInput(tprmDefine),
 }
 
 type tprmResult struct {
@@ -31,7 +32,7 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&modeStr, "mode", mediatexsandstone.TexPremulModePremultiply, "alpha `mode`: premultiply, unpremultiply, bleed, or flatten")
 	fs.BoolVar(&linear, "linear", false, "perform premultiply, unpremultiply, and flatten in linear light (sRGB <-> linear)")
@@ -39,13 +40,7 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&bgColor, "bg-color", "#000000", "matte background `#RRGGBB` color for flatten mode")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texpremul takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texpremul requires -in <input-image>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texpremul requires -o <output.png>")
 		}

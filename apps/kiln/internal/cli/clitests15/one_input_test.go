@@ -23,10 +23,11 @@ import (
 // oneInputFlags are the flags besides the input that a command reading one image needs, for those that -o out.png alone does not run.
 var oneInputFlags = map[string][]string{
 	"cardfit":        {"-o", "out.json"},
-	"rig2d":          {"-o", "out"},
+	"rig2d":          {"-skeleton", "bones.yaml", "-o", "out"},
 	"spritephysics":  {"-o", "out.json"},
 	"spriteslice":    {"-o", "out.json"},
 	"tex9slice":      {"-o", "out.png", "-width", "96", "-height", "48"},
+	"texgradientmap": {"-preset", "fire", "-o", "out.png"},
 	"texhalftone":    {"-o", "out.png", "-cell-size", "6"},
 	"texheightbake":  {"-out-dir", "out"},
 	"texlut":         {"-mode", "apply", "-preset", "teal-orange", "-o", "out.png"},
@@ -49,11 +50,14 @@ func definedFlags(c *cliassemble2.Command) *flag.FlagSet {
 	return set
 }
 
-// oneInputRun runs kiln in a new directory holding in.png and returns its exit code, its output and a hash of every file it left.
+// oneInputRun runs kiln in a new directory holding in.png and bones.yaml, a skeleton of it for rig2d, which can guess none from a disc, and returns its exit code, its output and a hash of every file it left.
 func oneInputRun(t *testing.T, args ...string) (code int, stderr, result string) {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	clikittest.WriteNRGBA(t, "in.png", clikittest.Sprite(64, 32, true))
+	if err := os.WriteFile("bones.yaml", []byte("bones:\n- {name: root, head: [22, 17], tail: [34, 17]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	code, stdout, stderr := clitest1.RunCapture(t, args...)
 	var b strings.Builder
 	b.WriteString(stdout)

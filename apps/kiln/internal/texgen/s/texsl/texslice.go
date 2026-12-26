@@ -11,8 +11,9 @@ import (
 
 var TexsliceCommand = &clikit.Command{
 	Name:    "texslice",
+	Args:    "<sheet.png>",
 	Summary: "Slice a sprite sheet or flipbook grid into numbered PNG frames",
-	Define:  tslcDefine,
+	Define:  clikit.OneInput(tslcDefine),
 }
 
 type tslcResult struct {
@@ -37,7 +38,7 @@ func tslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input sprite sheet image `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input sprite sheet image `file` (the same as the argument)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for numbered PNG frames (required)")
 	fs.IntVar(&cols, "cols", defaults.Cols, "grid `columns` (>=1)")
 	fs.IntVar(&rows, "rows", defaults.Rows, "grid `rows` (>=1)")
@@ -50,13 +51,7 @@ func tslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&maxFrames, "max-frames", defaults.MaxFrames, "maximum `frames` to write (0 = all cols*rows cells)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texslice takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texslice requires -in <sprite-sheet.png>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outDir) == "" {
 			return clikit.Usagef("texslice requires -out-dir <directory>")
 		}
