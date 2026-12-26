@@ -9,6 +9,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
@@ -101,6 +102,10 @@ func ParseCubeLUT(r io.Reader) (*LUT3D, error) {
 		case "LUT_3D_INPUT_RANGE", "LUT_1D_INPUT_RANGE":
 			// Optional Resolve/IRIDAS range keyword; ignore if header-level.
 			continue
+		}
+		// A comment or title may be in another encoding, but numbers are ASCII.
+		if !utf8.ValidString(line) || strings.ContainsFunc(line, func(r rune) bool { return r < ' ' && r != '\t' }) {
+			return nil, fmt.Errorf("line %d is not text, so this is no .cube LUT", lineNo)
 		}
 		if len(fields) != 3 {
 			return nil, fmt.Errorf("line %d: expected 3 RGB floats or keyword, got %q", lineNo, line)

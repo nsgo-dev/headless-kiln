@@ -240,6 +240,17 @@ func TestAnimRenameCLIErrors(t *testing.T) {
 		t.Fatalf("bad -clip-map: code=%d stderr=%s", code, stderr)
 	}
 
+	// A name the model does not have -> usage error, and no file.
+	for _, flag := range []string{"-clip-map", "-node-map"} {
+		code, _, stderr = clitest1.RunCapture(t, "animrename", inPath, flag, "nope=x", "-o", outPath)
+		if code != clicore.ExitUsage || !strings.Contains(stderr, flag+": no ") || !strings.Contains(stderr, `"nope"`) {
+			t.Fatalf("%s with an unknown name: code=%d stderr=%s", flag, code, stderr)
+		}
+		if _, err := os.Stat(outPath); err == nil {
+			t.Fatalf("%s with an unknown name wrote a file", flag)
+		}
+	}
+
 	// Duplicate clip name with -dedup=false -> ExitFailed with JSON envelope.
 	code, stdout, _ := clitest1.RunCapture(t,
 		"animrename", inPath,

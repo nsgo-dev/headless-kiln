@@ -104,3 +104,18 @@ func TestLUTParseErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestParseCubeLUTRejectsBinary(t *testing.T) {
+	for name, data := range map[string]string{
+		"png":     "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR",
+		"control": "LUT_3D_SIZE 2\n\x01\x02\x03 1 2\n",
+	} {
+		_, err := ParseCubeLUT(strings.NewReader(data))
+		if err == nil || !strings.Contains(err.Error(), "is not text") {
+			t.Errorf("%s: error %v, want one that says it is not text", name, err)
+		}
+	}
+	if _, err := ParseCubeLUT(strings.NewReader("# \xa9 studio\nTITLE \"caf\xe9\"\n" + buildIdentityCube(2))); err != nil {
+		t.Errorf("a Latin-1 comment and title: %v", err)
+	}
+}
