@@ -273,7 +273,7 @@ func ExportModelGLB(glb, out string) ([]string, []diag.Diagnostic, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	ds := MeshDropDiagnostics(sc.Built, format, out)
+	ds := MeshDropDiagnostics(sc.Built, format, "", out)
 	data, _, files, eds, err := EncodeMeshFile(sc.Built, format, out, out, sceneexportsolid.SolidOptions{Name: stem})
 	if err != nil {
 		return nil, nil, err

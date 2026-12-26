@@ -51,20 +51,13 @@ func ToFirst(b *scenemodel.Built, only func(*scenemodel.Drawable, *scenemodel.Pa
 	return unique(mv.left)
 }
 
-// OneSet returns b with every map read at the first UV set as it is, for a format that knows only that one; the maps it leaves out because they are read elsewhere than the base colour are those Misfits lists. b is not changed, and returned itself when it needs nothing. With scale a part whose maps share one scale and offset of the first set keeps them in Material.UVTransform, for a format that has those.
+// OneSet returns b with every map read at the first UV set as it is, for a format that knows only that one; the maps read elsewhere than the base colour are left out of it. b is not changed, and returned itself when it needs nothing. With scale a part whose maps share one scale and offset of the first set keeps them in Material.UVTransform, for a format that has those.
 func OneSet(b *scenemodel.Built, scale bool) *scenemodel.Built {
-	return oneSet(b, b, scale)
+	return oneSet(b, b, scale, nil)
 }
 
-// OneSetLike is OneSet for a scene whose materials are drawn on the geometry of like, which has the same parts: OneSet(like, scale) says where the first UV set is.
-func OneSetLike(b, like *scenemodel.Built, scale bool) *scenemodel.Built {
-	if b == nil || like == nil || len(b.Drawables) != len(like.Drawables) {
-		return b
-	}
-	return oneSet(b, like, scale)
-}
-
-func oneSet(b, like *scenemodel.Built, scale bool) *scenemodel.Built {
+// oneSet is OneSet for a scene whose materials are drawn on the geometry of like, which has the same parts and says where the first UV set is. The parts keep has, by the indices of their drawable and of the part, keep both UV sets and the coordinates of each map.
+func oneSet(b, like *scenemodel.Built, scale bool, keep map[[2]int]bool) *scenemodel.Built {
 	if b == nil {
 		return nil
 	}
@@ -78,6 +71,10 @@ func oneSet(b, like *scenemodel.Built, scale bool) *scenemodel.Built {
 	fits := true
 	for i, d := range b.Drawables {
 		for pi := 0; d != nil && pi < len(d.Parts); pi++ {
+			if keep[[2]int{i, pi}] {
+				fits = fits && hasSecond(&d.Parts[pi])
+				continue
+			}
 			fits = fits && partOneSet(&d.Parts[pi], scale) && partOneSet(likePart(i, pi), scale)
 		}
 	}
@@ -87,6 +84,11 @@ func oneSet(b, like *scenemodel.Built, scale bool) *scenemodel.Built {
 	out := *b
 	out.Drawables = slices.Clone(b.Drawables)
 	mv := newMover(b)
+	for at, kept := range keep {
+		if d := b.Drawables[at[0]]; kept && d != nil && at[1] < len(d.Parts) {
+			mv.reserve(&d.Parts[at[1]])
+		}
+	}
 	for i, d := range out.Drawables {
 		if d == nil {
 			continue
@@ -95,6 +97,12 @@ func oneSet(b, like *scenemodel.Built, scale bool) *scenemodel.Built {
 		nd.Parts = slices.Clone(d.Parts)
 		out.Drawables[i] = &nd
 		for pi := range nd.Parts {
+			if keep[[2]int{i, pi}] {
+				if !hasSecond(&nd.Parts[pi]) {
+					fillSecond(&nd.Parts[pi])
+				}
+				continue
+			}
 			if partOneSet(likePart(i, pi), scale) && partOneSet(&nd.Parts[pi], scale) {
 				continue
 			}
@@ -108,33 +116,6 @@ func oneSet(b, like *scenemodel.Built, scale bool) *scenemodel.Built {
 		}
 	}
 	return &out
-}
-
-// Misfits lists the maps OneSet leaves out of b's visible parts: those read at another UV set or transform than the base colour.
-func Misfits(b *scenemodel.Built) []Left {
-	var out []Left
-	for _, d := range b.Drawables {
-		if d == nil {
-			continue
-		}
-		for pi := range d.Parts {
-			lead := partLead(&d.Parts[pi])
-			for _, m := range partSurfaces(&d.Parts[pi]) {
-				if m.own {
-					lead = nil
-				}
-				if l, ok := leading(m.Material); lead == nil && ok {
-					lead = &l
-				}
-				for s := range numMaps {
-					if !fixed(m.Material) && s.used(m.Material) && Resolve(m.Material, s) != *lead {
-						out = append(out, Left{d.Object, m.name, s})
-					}
-				}
-			}
-		}
-	}
-	return unique(out)
 }
 
 // leaveOthers takes the maps out of p's materials that are not read at the first UV set as it is, or with scale at one scale and offset of it.
@@ -300,11 +281,16 @@ func (mv *mover) keep(b *scenemodel.Built, only func(*scenemodel.Drawable, *scen
 			if partOneSet(p, false) || only(d, p) {
 				continue
 			}
-			for _, m := range partSurfaces(p) {
-				if m.id != nil {
-					mv.matFirst[*m.id] = "kept"
-				}
-			}
+			mv.reserve(p)
+		}
+	}
+}
+
+// reserve keeps the material ids of p for the materials it has, so that what others become when they move takes other ids.
+func (mv *mover) reserve(p *scenemodel.Part) {
+	for _, m := range partSurfaces(p) {
+		if m.id != nil {
+			mv.matFirst[*m.id] = "kept"
 		}
 	}
 }

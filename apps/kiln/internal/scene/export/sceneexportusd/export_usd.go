@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/gpu"
@@ -148,10 +149,11 @@ func (sk *UsdSkel) LocalMatrices() []math3d.Mat4 {
 	return out
 }
 
-// usdTexMap is one UsdUVTexture a material samples.
+// usdTexMap is one UsdUVTexture a material samples, at the coordinates UV.
 type UsdTexMap struct {
 	Slot, ColorSpace string `json:"-" yaml:"-" xml:"-"`
 	Tex              *scenemodel.Texture
+	UV               render3d.TextureUV
 	Scale, Bias      [4]float32 `json:"-" yaml:"-" xml:"-"`
 }
 

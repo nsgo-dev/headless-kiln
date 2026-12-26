@@ -2,6 +2,7 @@ package collada
 
 import (
 	"bytes"
+	"maps"
 	"math"
 	"strings"
 	"testing"
@@ -248,5 +249,46 @@ func TestWriteRefuses(t *testing.T) {
 	sc.Roots[0].Instances[0].Materials = []int{0, 7}
 	if _, err := Write(sc); err == nil || !strings.Contains(err.Error(), "binds material 7") {
 		t.Errorf("unbound material: %v", err)
+	}
+}
+
+// TestWriteUVSets writes a mesh of two UV sets whose maps read one each, the second repeated, turned and moved, and reads the sets, their numbers and the placement back.
+func TestWriteUVSets(t *testing.T) {
+	src := writeScene()
+	want := src.Roots[0].Instances[0]
+	want.Mesh.MoreUVs = []UVSet{{Set: 1, UVs: [][2]float64{{0.5, 0.5}, {0.75, 0.5}, {0.75, 0.75}, {0.5, 0.75}, {0.1, 0.2}, {0.3, 0.4}}}}
+	want.UVSets = []map[string]int{{"UVMap": 0, "Lightmap": 1}, {"UVMap": 0}}
+	place := &Placement{Scale: [2]float64{2, 3}, Rotation: 30, Offset: [2]float64{0.25, -0.5}}
+	src.Materials[0].NormalMap = &Texture{File: "tex/bump.png", UVSet: "Lightmap", Placement: place}
+	data, err := Write(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := Read(data, ".")
+	if err != nil {
+		t.Fatalf("Read: %v\n%s", err, data)
+	}
+	if len(got.Warnings) > 0 {
+		t.Errorf("warnings %+v", got.Warnings)
+	}
+	in := got.Roots[0].Instances[0]
+	approxRows(t, "first set", in.Mesh.UVs, want.Mesh.UVs)
+	if in.Mesh.UVSet != 0 || len(in.Mesh.MoreUVs) != 1 || in.Mesh.MoreUVs[0].Set != 1 {
+		t.Fatalf("sets %d and %+v, want 0 and 1", in.Mesh.UVSet, in.Mesh.MoreUVs)
+	}
+	approxRows(t, "second set", in.Mesh.MoreUVs[0].UVs, want.Mesh.MoreUVs[0].UVs)
+	if len(in.UVSets) != 2 || !maps.Equal(in.UVSets[0], want.UVSets[0]) || !maps.Equal(in.UVSets[1], want.UVSets[1]) {
+		t.Errorf("bound sets %v, want %v", in.UVSets, want.UVSets)
+	}
+	base, normal := got.Materials[0].BaseColorMap, got.Materials[0].NormalMap
+	if base == nil || base.UVSet != "UVMap" || base.Placement != nil {
+		t.Errorf("base colour map %+v", base)
+	}
+	if normal == nil || normal.UVSet != "Lightmap" || normal.Placement == nil {
+		t.Fatalf("normal map %+v", normal)
+	}
+	p := normal.Placement
+	if p.Scale != place.Scale || p.Rotation != place.Rotation || !approx(p.Offset[0], place.Offset[0], 1e-5) || !approx(p.Offset[1], place.Offset[1], 1e-5) {
+		t.Errorf("placement %+v, want %+v", *p, *place)
 	}
 }

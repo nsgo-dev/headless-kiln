@@ -4,11 +4,15 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/collada"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -37,12 +41,19 @@ func ReadCollada(data []byte, fsys fs.FS, dir string) (*scenemodel.Built, []scen
 	tex := &textures{fsys: fsys, dir: dir, cache: map[string]*scenemodel.Texture{}, report: &rep, drop: bd.drop}
 	sc := &ixScene{up: strings.ToLower(cs.UpAxis), unit: cs.Meter}
 	allMats := map[int]bool{}
+	placer := &sceneuvsets.Placer{}
 	for i, m := range cs.Materials {
-		sc.mats = append(sc.mats, colladaMaterial(m, tex))
+		placer.Materials = append(placer.Materials, colladaMaterial(m, tex))
+		placer.At = append(placer.At, colladaPlaced(m))
 		allMats[i] = true
 	}
 	nodes := map[*collada.Node]*ixNode{}
-	meshes := map[*collada.Mesh]*ixMesh{}
+	// A mesh of more than two UV sets keeps those its materials read, which may be others in each instance.
+	type meshKey struct {
+		mesh *collada.Mesh
+		sets string
+	}
+	meshes := map[meshKey]*ixMesh{}
 	morphs := map[*collada.Morph]*ixMorph{}
 	morphOf := func(m *collada.Morph) *ixMorph {
 		if m == nil {
@@ -66,10 +77,28 @@ func ReadCollada(data []byte, fsys fs.FS, dir string) (*scenemodel.Built, []scen
 		out := &ixNode{name: n.Name, m: n.Matrix}
 		nodes[n] = out
 		for _, in := range n.Instances {
-			im := meshes[in.Mesh]
+			m := in.Mesh
+			keep, left := colladaSets(in, placer.At)
+			if len(left) > 0 {
+				bd.drop("uv_set", m.Name, fmt.Sprintf("%d UV sets; %s are kept", len(keep)+len(left), strings.Join(keep, " and ")))
+			}
+			key := meshKey{m, strings.Join(keep, " ")}
+			im := meshes[key]
 			if im == nil || in.Skin != nil {
-				m := in.Mesh
-				im = &ixMesh{name: m.Name, pos: m.Positions, nrm: m.Normals, uv: m.UVs, col: m.Colors, points: m.Points}
+				im = &ixMesh{name: m.Name, pos: m.Positions, nrm: m.Normals, col: m.Colors, points: m.Points}
+				for i, set := range keep {
+					uvs := m.UVs
+					for _, more := range m.MoreUVs {
+						if strconv.Itoa(more.Set) == set {
+							uvs = more.UVs
+						}
+					}
+					if i == 0 {
+						im.uv = uvs
+					} else {
+						im.uvSets = append(im.uvSets, uvs)
+					}
+				}
 				for _, g := range m.Groups {
 					im.groups = append(im.groups, g.Indices)
 				}
@@ -77,10 +106,22 @@ func ReadCollada(data []byte, fsys fs.FS, dir string) (*scenemodel.Built, []scen
 					im.targets = append(im.targets, ixTarget{pos: t.Positions, nrm: t.Normals})
 				}
 				if in.Skin == nil {
-					meshes[in.Mesh] = im
+					meshes[key] = im
 				}
 			}
-			out.draws = append(out.draws, ixDraw{mesh: im, mats: in.Materials, colorMats: allMats, morph: morphOf(in.Morph)})
+			number := sceneuvsets.SetNumber(keep, left)
+			mats := slices.Clone(in.Materials)
+			for gi, mi := range mats {
+				var lost []sceneuvsets.Map
+				mats[gi], lost = placer.Use(mi, func(name string) int { return number(colladaSet(in, gi, name)) })
+				if mi >= 0 {
+					allMats[mats[gi]] = true
+				}
+				for _, s := range lost {
+					bd.drop("uv_set", cs.Materials[mi].Name, fmt.Sprintf("the %s map is read at a UV set that %s does not keep and is left out", s, m.Name))
+				}
+			}
+			out.draws = append(out.draws, ixDraw{mesh: im, mats: mats, colorMats: allMats, morph: morphOf(in.Morph)})
 			if in.Skin != nil {
 				skins = append(skins, pendingSkin{node: out, draw: len(out.draws) - 1, skin: in.Skin})
 			}
@@ -131,8 +172,63 @@ func ReadCollada(data []byte, fsys fs.FS, dir string) (*scenemodel.Built, []scen
 		}
 		sc.clips = append(sc.clips, ic)
 	}
+	sc.mats = placer.Materials
 	b, anims, err := bd.build(sc)
 	return b, anims, rep, err
+}
+
+// colladaSet returns the number of the UV set that the texcoord semantic name reads in group gi of in's mesh.
+func colladaSet(in *collada.Instance, gi int, name string) string {
+	if gi < len(in.UVSets) {
+		if n, ok := in.UVSets[gi][name]; ok {
+			return strconv.Itoa(n)
+		}
+	}
+	return strconv.Itoa(in.Mesh.UVSet)
+}
+
+// colladaSets returns the numbers of the UV sets of in's mesh that a glTF mesh keeps, those its materials' maps read first, whose places are at, and of those left out.
+func colladaSets(in *collada.Instance, at [][]sceneuvsets.Placed) (keep, left []string) {
+	if in.Mesh.UVs == nil {
+		return nil, nil
+	}
+	have := []string{strconv.Itoa(in.Mesh.UVSet)}
+	for _, s := range in.Mesh.MoreUVs {
+		have = append(have, strconv.Itoa(s.Set))
+	}
+	var named []string
+	for _, s := range []sceneuvsets.Map{sceneuvsets.BaseColor, sceneuvsets.Normal, sceneuvsets.Emissive} {
+		for gi, mi := range in.Materials {
+			if mi < 0 {
+				continue
+			}
+			for _, p := range at[mi] {
+				if p.Map == s {
+					named = append(named, colladaSet(in, gi, p.Set))
+				}
+			}
+		}
+	}
+	return polymesh.PickSets(have, named)
+}
+
+// colladaPlaced returns where m reads its maps, their UV sets by texcoord semantic.
+func colladaPlaced(m *collada.Material) []sceneuvsets.Placed {
+	var out []sceneuvsets.Placed
+	for _, mp := range []struct {
+		s sceneuvsets.Map
+		t *collada.Texture
+	}{{sceneuvsets.BaseColor, m.BaseColorMap}, {sceneuvsets.Normal, m.NormalMap}, {sceneuvsets.Emissive, m.EmissiveMap}} {
+		if mp.t == nil {
+			continue
+		}
+		p := sceneuvsets.Placed{Map: mp.s, Set: mp.t.UVSet, Placement: sceneuvsets.Placement{Scale: [2]float64{1, 1}}}
+		if mp.t.Placement != nil {
+			p.Placement = sceneuvsets.Placement(*mp.t.Placement)
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // colladaMaterial turns what collada mapped from an effect into a material.

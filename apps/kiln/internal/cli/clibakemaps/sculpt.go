@@ -120,7 +120,7 @@ func SculptFormatDrops(sc *sceneclothedit1.Scene, field *sceneclothedit2.SculptF
 			Fix:      "write .glb to keep the sculpt's colours, materials, baked maps and bones",
 		})
 	}
-	for _, dr := range sceneexportmesh.MeshFormatDrops(sc.Built, format) {
+	for _, dr := range sceneexportmesh.MeshFormatDrops(sc.Built, format, "") {
 		add(dr.Object, dr.What)
 	}
 	if len(paint.Materials) > 1 && (!sceneexportmesh.FormatKeepsMaterials(format) || SculptMaterialNames(sc, paint) == nil) {

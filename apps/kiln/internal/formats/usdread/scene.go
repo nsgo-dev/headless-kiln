@@ -3,6 +3,7 @@ package usdread
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
@@ -49,6 +50,10 @@ type Mesh struct {
 	Normals [][3]float64
 	UVs     [][2]float64
 	Colors  [][4]float64
+	// UV2s are the second set of texture coordinates, nil without one. UVSets names the primvars UVs and UV2s come from, without primvars:, and LeftUVSets the further ones the prim has.
+	UV2s       [][2]float64
+	UVSets     []string
+	LeftUVSets []string
 	// Groups are the triangles of each material binding, the mesh's own and its GeomSubsets', in the order first used.
 	Groups      []Group
 	DoubleSided bool
@@ -454,29 +459,36 @@ func (f *flattener) readPrimvar(p *Prim, path, name string, width int, fallback 
 	return pv
 }
 
-// uvPrimvar picks the texture coordinates: the primvar the mesh's materials read, else st, else the first texCoord2 primvar.
-func (f *flattener) uvPrimvar(p *Prim, mats []int) string {
-	for _, mi := range mats {
-		if mi < 0 {
-			continue
-		}
-		m := f.sc.Materials[mi]
-		for _, t := range []*Texture{m.DiffuseMap, m.NormalMap, m.RoughnessMap, m.MetallicMap, m.EmissiveMap, m.OcclusionMap, m.OpacityMap} {
-			if t != nil && t.UVSet != "" && p.Attr("primvars:"+t.UVSet) != nil {
-				return "primvars:" + t.UVSet
+// uvPrimvars returns the primvars of p that hold texture coordinates, without primvars:, in the order the prim has them, and of those the ones the materials mats read: st, and what a map names or has a texCoord2 type.
+func (f *flattener) uvPrimvars(p *Prim, mats []int) (have, named []string) {
+	for _, tex := range []func(m *Material) *Texture{
+		func(m *Material) *Texture { return m.DiffuseMap },
+		func(m *Material) *Texture { return m.NormalMap },
+		func(m *Material) *Texture { return m.RoughnessMap },
+		func(m *Material) *Texture { return m.MetallicMap },
+		func(m *Material) *Texture { return m.EmissiveMap },
+		func(m *Material) *Texture { return m.OcclusionMap },
+		func(m *Material) *Texture { return m.OpacityMap },
+	} {
+		for _, mi := range mats {
+			if mi < 0 {
+				continue
+			}
+			if t := tex(f.sc.Materials[mi]); t != nil && t.UVSet != "" && p.Attr("primvars:"+t.UVSet) != nil {
+				named = append(named, t.UVSet)
 			}
 		}
 	}
-	if p.Attr("primvars:st") != nil {
-		return "primvars:st"
-	}
-	for _, name := range p.AttrOrder {
-		a := p.Attrs[name]
-		if strings.HasPrefix(name, "primvars:") && !strings.HasSuffix(name, ":indices") && strings.HasPrefix(a.Type, "texCoord2") {
-			return name
+	for _, attr := range p.AttrOrder {
+		name, ok := strings.CutPrefix(attr, "primvars:")
+		if !ok || strings.HasSuffix(name, ":indices") {
+			continue
+		}
+		if name == "st" || slices.Contains(named, name) || strings.HasPrefix(p.Attrs[attr].Type, "texCoord2") {
+			have = append(have, name)
 		}
 	}
-	return ""
+	return have, named
 }
 
 // mesh reads Mesh prim p, bound to material bound unless its subsets bind their own, and skinned to the skeleton skel inherits unless it binds its own.
@@ -558,9 +570,27 @@ func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 	} else {
 		nrm = f.readPrimvar(p, path, "normals", 3, "vertex", nFaces, corners, nPts)
 	}
-	var uv *primvar
-	if name := f.uvPrimvar(p, mats); name != "" {
-		uv = f.readPrimvar(p, path, name, 2, "faceVarying", nFaces, corners, nPts)
+	have, named := f.uvPrimvars(p, mats)
+	var uv [2]*primvar
+	var uvSets, left []string
+	for {
+		uvSets, left = polymesh.PickSets(have, named)
+		bad := ""
+		for i, name := range uvSets {
+			if uv[i] = f.readPrimvar(p, path, "primvars:"+name, 2, "faceVarying", nFaces, corners, nPts); uv[i] == nil {
+				bad = name
+				break
+			}
+		}
+		if bad == "" {
+			break
+		}
+		// Another set takes the place of one that does not fit the mesh.
+		uv = [2]*primvar{}
+		have = slices.DeleteFunc(have, func(name string) bool { return name == bad })
+	}
+	if len(left) > 0 {
+		f.warn("uv_set", path, fmt.Sprintf("%d UV sets; %s are kept", len(uvSets)+len(left), strings.Join(uvSets, " and ")))
 	}
 	col := f.readPrimvar(p, path, "primvars:displayColor", 3, "constant", nFaces, corners, nPts)
 	opa := f.readPrimvar(p, path, "primvars:displayOpacity", 1, "constant", nFaces, corners, nPts)
@@ -578,12 +608,12 @@ func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 	if v := p.Attr("orientation").Value(); v != nil && v.Text() == "leftHanded" {
 		leftHanded = true
 	}
-	m := &Mesh{}
+	m := &Mesh{UVSets: uvSets, LeftUVSets: left}
 	if v := p.Attr("doubleSided").Value(); v != nil && v.Kind == KindNumber && v.Num != 0 || v != nil && v.Text() == "true" {
 		m.DoubleSided = true
 	}
 
-	type key struct{ pt, n, uv, c, o int }
+	type key struct{ pt, n, uv, uv2, c, o int }
 	var w polymesh.Welder[key]
 	groupOf := map[int]int{}
 	corner := 0
@@ -600,7 +630,7 @@ func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 			ci := first + k
 			pt := indices[ci]
 			poly[k] = [3]float64{pts[pt*3], pts[pt*3+1], pts[pt*3+2]}
-			verts[k] = w.Vertex(key{pt, nrm.at(fi, ci, pt), uv.at(fi, ci, pt), col.at(fi, ci, pt), opa.at(fi, ci, pt)})
+			verts[k] = w.Vertex(key{pt, nrm.at(fi, ci, pt), uv[0].at(fi, ci, pt), uv[1].at(fi, ci, pt), col.at(fi, ci, pt), opa.at(fi, ci, pt)})
 		}
 		gi, ok := groupOf[faceMat[fi]]
 		if !ok {
@@ -627,8 +657,11 @@ func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 	if nrm != nil {
 		m.Normals = make([][3]float64, len(w.Keys))
 	}
-	if uv != nil {
+	if uv[0] != nil {
 		m.UVs = make([][2]float64, len(w.Keys))
+	}
+	if uv[1] != nil {
+		m.UV2s = make([][2]float64, len(w.Keys))
 	}
 	if col != nil || opa != nil {
 		m.Colors = make([][4]float64, len(w.Keys))
@@ -640,9 +673,13 @@ func (f *flattener) mesh(p *Prim, path, bound string, skel skelInherit) *Mesh {
 			v := nrm.get(k.n)
 			m.Normals[i] = [3]float64{v[0], v[1], v[2]}
 		}
-		if uv != nil && k.uv >= 0 {
-			v := uv.get(k.uv)
+		if uv[0] != nil && k.uv >= 0 {
+			v := uv[0].get(k.uv)
 			m.UVs[i] = [2]float64{v[0], v[1]}
+		}
+		if uv[1] != nil && k.uv2 >= 0 {
+			v := uv[1].get(k.uv2)
+			m.UV2s[i] = [2]float64{v[0], v[1]}
 		}
 		if m.Colors != nil {
 			c := [4]float64{1, 1, 1, 1}

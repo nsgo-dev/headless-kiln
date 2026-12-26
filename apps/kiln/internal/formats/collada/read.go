@@ -57,6 +57,8 @@ type Instance struct {
 	Mesh *Mesh
 	// Materials gives, per group of Mesh, the index of its bound material in Scene.Materials, -1 when the instance binds none.
 	Materials []int
+	// UVSets gives, per group of Mesh, the UV set each texcoord semantic of its material reads (Texture.UVSet), by set number; a semantic it does not name reads Mesh.UVs.
+	UVSets []map[string]int
 	// Skin, when set, deforms the mesh; the mesh's points are then in the skin's bind shape, bind_shape_matrix applied.
 	Skin *Skin
 	// Morph, when set, names the targets of Mesh.Targets and their weights.
@@ -71,11 +73,20 @@ type Mesh struct {
 	Normals   [][3]float64
 	UVs       [][2]float64
 	Colors    [][4]float64
+	// UVSet is the number of the UV set UVs holds, the lowest of the geometry's, and MoreUVs are the others in the order of their numbers. A group without one of them has its lowest there.
+	UVSet   int
+	MoreUVs []UVSet
 	// Points is, per vertex, the index of its position in the geometry's POSITION source, which a skin's weights index.
 	Points []int
 	Groups []Group
 	// Targets are the morph targets of an instance's Morph, nil for a geometry drawn as it is.
 	Targets []Target
+}
+
+// UVSet is one set of texture coordinates per vertex, v up, and its number.
+type UVSet struct {
+	Set int
+	UVs [][2]float64
 }
 
 // Group is the triangles of one primitive element's material symbol.
@@ -329,13 +340,22 @@ func norm(a [3]float64) [3]float64 {
 	return [3]float64{a[0] * l, a[1] * l, a[2] * l}
 }
 
-// bindMaterials returns the material bound to each group of m by the instance's bind_material, the instance_material whose symbol is the group's.
-func (r *reader) bindMaterials(inst *elem, m *Mesh, label string) []int {
+// bindMaterials returns the material bound to each group of m by the instance's bind_material, the instance_material whose symbol is the group's, and the UV sets its bind_vertex_input elements give the material's texcoord semantics.
+func (r *reader) bindMaterials(inst *elem, m *Mesh, label string) ([]int, []map[string]int) {
 	bound := map[string]string{}
+	uvs := map[string]map[string]int{}
 	for _, im := range inst.path("bind_material", "technique_common").all("instance_material") {
 		bound[im.attr("symbol")] = urlID(im.attr("target"))
+		sets := map[string]int{}
+		for _, in := range im.all("bind_vertex_input") {
+			if in.attr("input_semantic") == "TEXCOORD" {
+				sets[in.attr("semantic")] = in.intAttr("input_set", 0)
+			}
+		}
+		uvs[im.attr("symbol")] = sets
 	}
 	out := make([]int, len(m.Groups))
+	sets := make([]map[string]int, len(m.Groups))
 	for i, g := range m.Groups {
 		out[i] = -1
 		target, ok := bound[g.Symbol]
@@ -352,8 +372,9 @@ func (r *reader) bindMaterials(inst *elem, m *Mesh, label string) []int {
 			continue
 		}
 		out[i] = r.material(target, label)
+		sets[i] = uvs[g.Symbol]
 	}
-	return out
+	return out, sets
 }
 
 func (r *reader) geometryInstance(k *elem, label string) *Instance {
@@ -361,7 +382,9 @@ func (r *reader) geometryInstance(k *elem, label string) *Instance {
 	if m == nil {
 		return nil
 	}
-	return &Instance{Mesh: m, Materials: r.bindMaterials(k, m, label)}
+	in := &Instance{Mesh: m}
+	in.Materials, in.UVSets = r.bindMaterials(k, m, label)
+	return in
 }
 
 // resolveImage turns an image's init_from URI into a path in the file system relative to its root: file URLs and percent escapes are decoded, and a path relative to the document is joined to its directory.

@@ -74,7 +74,9 @@ func (r *reader) controllerInstance(n *Node, k *elem, label string) {
 			cp.Targets = targets
 			m = &cp
 		}
-		n.Instances = append(n.Instances, &Instance{Mesh: m, Materials: r.bindMaterials(k, m, label), Morph: mo})
+		in := &Instance{Mesh: m, Morph: mo}
+		in.Materials, in.UVSets = r.bindMaterials(k, m, label)
+		n.Instances = append(n.Instances, in)
 		return
 	}
 	skin := skinCtrl.child("skin")
@@ -83,7 +85,7 @@ func (r *reader) controllerInstance(n *Node, k *elem, label string) {
 		bsm = polymesh.FromRows([16]float64(v))
 	}
 	// The bind shape matrix is baked into a copy of the mesh, so its points are in the skin's bind space.
-	m := &Mesh{Name: src.Name, Positions: make([][3]float64, len(src.Positions)), Normals: nil, UVs: src.UVs, Colors: src.Colors, Points: src.Points, Groups: src.Groups}
+	m := &Mesh{Name: src.Name, Positions: make([][3]float64, len(src.Positions)), Normals: nil, UVs: src.UVs, UVSet: src.UVSet, MoreUVs: src.MoreUVs, Colors: src.Colors, Points: src.Points, Groups: src.Groups}
 	for i, p := range src.Positions {
 		m.Positions[i] = bsm.Point(p)
 	}
@@ -107,7 +109,8 @@ func (r *reader) controllerInstance(n *Node, k *elem, label string) {
 		}
 		m.Targets = append(m.Targets, bt)
 	}
-	in := &Instance{Mesh: m, Materials: r.bindMaterials(k, m, label), Morph: mo}
+	in := &Instance{Mesh: m, Morph: mo}
+	in.Materials, in.UVSets = r.bindMaterials(k, m, label)
 	n.Instances = append(n.Instances, in)
 	var roots []string
 	for _, s := range k.all("skeleton") {

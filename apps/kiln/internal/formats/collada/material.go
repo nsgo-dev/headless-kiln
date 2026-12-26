@@ -33,6 +33,57 @@ type Texture struct {
 	File string
 	// UVSet is the texcoord semantic the effect names.
 	UVSet string
+	// Placement moves the coordinates of that set to where the image is read; nil leaves them as they are.
+	Placement *Placement
+}
+
+// Placement is a transform of texture coordinates, v up: they are scaled, turned by Rotation degrees counter-clockwise about the origin, and then moved by Offset.
+type Placement struct {
+	Scale    [2]float64
+	Rotation float64
+	Offset   [2]float64
+}
+
+// pivot returns how far a turn by p.Rotation about the middle of the image moves coordinates beyond one about the origin.
+func (p *Placement) pivot() [2]float64 {
+	s, c := math.Sincos(p.Rotation * math.Pi / 180)
+	return [2]float64{0.5 - (c*0.5 - s*0.5), 0.5 - (s*0.5 + c*0.5)}
+}
+
+// placement reads the 2D texture placement Maya writes in an extra technique of texture element t: the coordinates times repeatU and repeatV, turned by rotateUV degrees about the middle of the image and moved by offsetU and offsetV.
+func (r *reader) placement(t *elem, label string) *Placement {
+	p := &Placement{Scale: [2]float64{1, 1}}
+	for _, x := range t.all("extra") {
+		for _, tech := range x.all("technique") {
+			p.Scale[0] = tech.child("repeatU").float(p.Scale[0])
+			p.Scale[1] = tech.child("repeatV").float(p.Scale[1])
+			p.Offset[0] = tech.child("offsetU").float(p.Offset[0])
+			p.Offset[1] = tech.child("offsetV").float(p.Offset[1])
+			p.Rotation = tech.child("rotateUV").float(p.Rotation)
+			for _, k := range []string{"coverageU", "coverageV", "translateFrameU", "translateFrameV", "rotateFrame"} {
+				def := 0.0
+				if strings.HasPrefix(k, "coverage") {
+					def = 1
+				}
+				if tech.child(k).float(def) != def {
+					r.warn("uv_transform", label, "the texture placement's "+k+" is left out")
+				}
+			}
+		}
+	}
+	if p.Scale[0] == 0 || p.Scale[1] == 0 {
+		r.warn("uv_transform", label, "the texture placement repeats the image 0 times; it is left out")
+		return nil
+	}
+	if p.Rotation != 0 {
+		by := p.pivot()
+		p.Offset[0] += by[0]
+		p.Offset[1] += by[1]
+	}
+	if *p == (Placement{Scale: [2]float64{1, 1}}) {
+		return nil
+	}
+	return p
 }
 
 // material returns the index of material id, reading it the first time; -1 when id names no material.
@@ -108,7 +159,7 @@ func (r *reader) effect(fx *elem, m *Material) {
 		if file == "" {
 			return nil
 		}
-		return &Texture{File: file, UVSet: t.attr("texcoord")}
+		return &Texture{File: file, UVSet: t.attr("texcoord"), Placement: r.placement(t, m.Name)}
 	}
 	color := func(name string) ([4]float64, *Texture, bool) {
 		e := model.child(name)

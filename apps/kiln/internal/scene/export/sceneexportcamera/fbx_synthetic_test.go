@@ -3,6 +3,8 @@ package sceneexportcamera
 import (
 	"bytes"
 	"errors"
+	"image"
+	"image/png"
 	"math"
 	"math/rand/v2"
 	"strings"
@@ -11,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbximport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -439,4 +442,53 @@ func FuzzDecodeFBXBinary(f *testing.F) {
 		}
 		_, _, _, _ = scenefbx.ReadFBX(data, nil, "")
 	})
+}
+
+// Of three UV sets a mesh keeps the two its material's maps name, each read through its texture's transform.
+func TestReadFBXTextureUVSets(t *testing.T) {
+	var img bytes.Buffer
+	if err := png.Encode(&img, image.NewNRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	d := newFBXTestDoc(1, 1, 2, 1, 0, 1, 100)
+	m := d.model("quad", 0, nil)
+	g := d.geometry(m, []float64{0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0}, []int32{0, 1, 2, ^3})
+	for i, name := range []string{"a", "b", "c"} {
+		k := float64(i + 1)
+		layer(g, "LayerElementUV", "ByPolygonVertex", "Direct", "UV", []float64{0, 0, k, 0, k, k, 0, k}, "", nil)
+		g.All("LayerElementUV")[i].Add("Name", name)
+	}
+	d.Material(m, "skin", [3]float64{1, 1, 1})
+	mat := d.next
+	for slot, set := range map[string]string{"DiffuseColor": "c", "NormalMap": "b"} {
+		tex, vid := d.Id(), d.Id()
+		p := scenefbx.NewProps70(d.objects.Add("Texture", tex, scenefbx.FbxName(slot, "Texture"), ""))
+		p.Str("UVSet", set)
+		if set == "c" {
+			p.Set("Translation", "Vector", "", "A", 0.5, 0.25, 0.0)
+			p.Set("Rotation", "Vector", "", "A", 0.0, 0.0, 90.0)
+			p.Set("Scaling", "Vector", "", "A", 2.0, 3.0, 1.0)
+		}
+		d.objects.Add("Video", vid, scenefbx.FbxName(slot, "Video"), "Clip").Add("Content", img.Bytes())
+		d.conns.Add("C", "OO", vid, tex)
+		d.conns.Add("C", "OP", tex, mat, slot)
+	}
+	b, _, rep := readTestFBX(t, d.Encode(t, 7400))
+	if len(rep.Dropped) != 1 || rep.Dropped[0].Kind != "uv_set" || !strings.Contains(rep.Dropped[0].Detail, `"b" and "c" are kept`) {
+		t.Errorf("reported %+v", rep.Dropped)
+	}
+	p := &b.Drawables[0].Parts[0]
+	if base, norm := sceneuvsets.Resolve(&p.Material, sceneuvsets.BaseColor), sceneuvsets.Resolve(&p.Material, sceneuvsets.Normal); base.UVSet != 1 || norm.UVSet != 0 || !norm.Transform.IsIdentity() {
+		t.Errorf("base colour at %+v, normal map at %+v", base, norm)
+	}
+	for v, pos := range p.Mesh.Positions {
+		// Scaled, turned a quarter counter-clockwise and moved, with V up.
+		want := math3d.Vec2{X: -9*pos.Y + 0.5, Y: 1 - (6*pos.X + 0.25)}
+		if got := sceneuvsets.Of(&p.Mesh, &p.Material, sceneuvsets.BaseColor)[v]; got.Sub(want).Len() > 1e-5 {
+			t.Errorf("vertex %v reads the base colour at %v, want %v", pos, got, want)
+		}
+		if got, want := sceneuvsets.Of(&p.Mesh, &p.Material, sceneuvsets.Normal)[v], (math3d.Vec2{X: 2 * pos.X, Y: 1 - 2*pos.Y}); got.Sub(want).Len() > 1e-5 {
+			t.Errorf("vertex %v reads the normal map at %v, want %v", pos, got, want)
+		}
+	}
 }

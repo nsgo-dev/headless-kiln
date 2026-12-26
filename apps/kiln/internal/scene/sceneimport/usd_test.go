@@ -12,11 +12,14 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/collada"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/usdread"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportcamera"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportusd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -567,4 +570,131 @@ func FuzzReadUSDA(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, _, _, _ = ReadUSD(fstest.MapFS{"a.usda": {Data: data}, "props/crate.usda": {Data: []byte(crateLayer)}}, "a.usda")
 	})
+}
+
+// checkUVSets holds got, a unit square whose UV set k is k times its place, to a material that reads its base colour at base times the place and its normal map at norm times it.
+func checkUVSets(t *testing.T, what string, d *scenemodel.Drawable, base, norm float32) {
+	t.Helper()
+	p := &d.Parts[0]
+	if p.Material.BaseColorTexture == nil || p.Material.NormalTexture == nil {
+		t.Fatalf("%s: base colour map %v, normal map %v", what, p.Material.BaseColorTexture, p.Material.NormalTexture)
+	}
+	for v, pos := range p.Mesh.Positions {
+		for s, k := range map[sceneuvsets.Map]float32{sceneuvsets.BaseColor: base, sceneuvsets.Normal: norm} {
+			if got, want := sceneuvsets.Of(&p.Mesh, &p.Material, s)[v], (math3d.Vec2{X: k * pos.X, Y: 1 - k*pos.Y}); got.Sub(want).Len() > 1e-5 {
+				t.Errorf("%s: vertex %v reads the %s map at %v, want %v", what, pos, s, got, want)
+			}
+		}
+	}
+}
+
+// A mesh keeps the UV primvars its material's maps name, up to two, and a material drawn on a mesh that has them in another order becomes another.
+func TestReadUSDUVSets(t *testing.T) {
+	mesh := func(name string, sets ...string) string {
+		out := `
+    def Mesh "` + name + `" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 1, 2, 3]
+        point3f[] points = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
+        uniform token subdivisionScheme = "none"
+        rel material:binding = </Root/Skin>
+`
+		for _, s := range sets {
+			k := map[string]string{"st": "1", "st1": "2", "st2": "3"}[s]
+			out += "        texCoord2f[] primvars:" + s + " = [(0, 0), (" + k + ", 0), (" + k + ", " + k + "), (0, " + k + ")] (\n            interpolation = \"vertex\"\n        )\n"
+		}
+		return out + "    }\n"
+	}
+	texture := func(name, set string) string {
+		return `
+        def Shader "` + name + `Reader"
+        {
+            uniform token info:id = "UsdPrimvarReader_float2"
+            string inputs:varname = "` + set + `"
+            float2 outputs:result
+        }
+        def Shader "` + name + `"
+        {
+            uniform token info:id = "UsdUVTexture"
+            asset inputs:file = @m.png@
+            float2 inputs:st.connect = </Root/Skin/` + name + `Reader.outputs:result>
+            float3 outputs:rgb
+        }
+`
+	}
+	layer := `#usda 1.0
+(
+    defaultPrim = "Root"
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+def Xform "Root"
+{` + mesh("Two", "st", "st1") + mesh("Swapped", "st1", "st") + mesh("Three", "st2", "st", "st1") + `
+    def Material "Skin"
+    {
+        token outputs:surface.connect = </Root/Skin/Surface.outputs:surface>
+        def Shader "Surface"
+        {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor.connect = </Root/Skin/Color.outputs:rgb>
+            normal3f inputs:normal.connect = </Root/Skin/Bump.outputs:rgb>
+            token outputs:surface
+        }` + texture("Color", "st") + texture("Bump", "st1") + `    }
+}
+`
+	b, _, rep, err := ReadUSD(fstest.MapFS{"m.usda": {Data: []byte(layer)}, "m.png": {Data: pngBytes(t, color.NRGBA{200, 100, 50, 255})}}, "m.usda")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, name := range []string{"Two", "Swapped", "Three"} {
+		checkUVSets(t, name, b.Drawables[i], 1, 2)
+	}
+	if a, c := b.Drawables[0].Parts[0].MaterialID, b.Drawables[2].Parts[0].MaterialID; a != c || a == b.Drawables[1].Parts[0].MaterialID {
+		t.Errorf("materials %d, %d and %d", a, b.Drawables[1].Parts[0].MaterialID, c)
+	}
+	if got := dropKinds(rep); !slices.Equal(got, []string{"uv_set"}) {
+		t.Errorf("reported %+v", rep.Dropped)
+	}
+}
+
+// A Collada mesh keeps the TEXCOORD sets that its instance binds the semantics of its material's maps to, up to two.
+func TestReadColladaUVSets(t *testing.T) {
+	square := &collada.Mesh{Name: "square", UVSet: 0, Points: []int{0, 1, 2, 3}, Groups: []collada.Group{{Indices: []uint32{0, 1, 2, 0, 2, 3}}}}
+	square.Positions = [][3]float64{{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}}
+	uvs := func(k float64) (out [][2]float64) {
+		for _, p := range square.Positions {
+			out = append(out, [2]float64{k * p[0], k * p[1]})
+		}
+		return out
+	}
+	square.UVs, square.MoreUVs = uvs(1), []collada.UVSet{{Set: 1, UVs: uvs(2)}, {Set: 4, UVs: uvs(3)}}
+	skin := &collada.Material{Name: "Skin", BaseColor: [4]float64{1, 1, 1, 1}, Roughness: 1, BaseColorMap: &collada.Texture{File: "m.png", UVSet: "colour"}, NormalMap: &collada.Texture{File: "n.png", UVSet: "bump"}}
+	turned := &collada.Material{Name: "Turned", BaseColor: [4]float64{1, 1, 1, 1}, Roughness: 1, BaseColorMap: &collada.Texture{File: "m.png", UVSet: "colour"},
+		NormalMap: &collada.Texture{File: "n.png", UVSet: "bump", Placement: &collada.Placement{Scale: [2]float64{1, -1}, Rotation: 180, Offset: [2]float64{2, 0.5}}}}
+	node := func(name string, mat, colour, bump int) *collada.Node {
+		return &collada.Node{Name: name, Matrix: polymesh.Identity(), Instances: []*collada.Instance{{Mesh: square, Materials: []int{mat}, UVSets: []map[string]int{{"colour": colour, "bump": bump}}}}}
+	}
+	data, err := collada.Write(&collada.Scene{Meter: 1, UpAxis: "Y", Materials: []*collada.Material{skin, turned}, Roots: []*collada.Node{node("a", 0, 0, 1), node("b", 0, 4, 1), node("c", 1, 1, 0)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	png := pngBytes(t, color.NRGBA{200, 100, 50, 255})
+	b, _, rep, err := ReadCollada(data, fstest.MapFS{"m.png": {Data: png}, "n.png": {Data: png}}, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkUVSets(t, "a", b.Drawables[0], 1, 2)
+	checkUVSets(t, "b", b.Drawables[1], 3, 2)
+	p := &b.Drawables[2].Parts[0]
+	for v, pos := range p.Mesh.Positions {
+		if got, want := sceneuvsets.Of(&p.Mesh, &p.Material, sceneuvsets.Normal)[v], (math3d.Vec2{X: 2 - pos.X, Y: 1 - (0.5 + pos.Y)}); got.Sub(want).Len() > 1e-5 {
+			t.Errorf("vertex %v reads the turned normal map at %v, want %v", pos, got, want)
+		}
+	}
+	if len(b.Drawables[0].Parts[0].Mesh.UV2s) != 4 || !slices.Contains(dropKinds(rep), "uv_set") {
+		t.Errorf("second set %v, reported %+v", b.Drawables[0].Parts[0].Mesh.UV2s, rep.Dropped)
+	}
 }

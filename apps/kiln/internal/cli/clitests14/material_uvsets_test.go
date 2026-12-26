@@ -321,9 +321,9 @@ func TestToolsReadMaterialUVSets(t *testing.T) {
 		mixed bool // whether maps read in different places all fit
 	}{
 		{args: "export LEVEL -o OUT/o.obj", out: "o.obj"},
-		{args: "export LEVEL -o OUT/o.fbx", out: "o.fbx", bump: true},
-		{args: "export LEVEL -o OUT/o.usda", out: "o.usda", bump: true},
-		{args: "export LEVEL -o OUT/o.dae", out: "o.dae", bump: true},
+		{args: "export LEVEL -o OUT/o.fbx", out: "o.fbx", bump: true, mixed: true},
+		{args: "export LEVEL -o OUT/o.usda", out: "o.usda", bump: true, mixed: true},
+		{args: "export LEVEL -o OUT/o.dae", out: "o.dae", bump: true, mixed: true},
 		{args: "export LEVEL -decompose -o OUT/o.map", out: "o.map", plain: true},
 		{args: "export LEVEL -o OUT/o.geo.json", out: "o.png", plain: true},
 		{args: "project IN -view front=VIEW -size 128 -fill texture -o OUT/o.glb", out: "o.glb", plain: true, bump: true, tol: 2},
@@ -436,25 +436,11 @@ func differingPixels(t *testing.T, a, b string) (n float64) {
 	return n / float64(x.Bounds().Dx()*x.Bounds().Dy())
 }
 
-// An exporter with one UV set carries the base colour's and says which maps it leaves out; a tool that needs the second set says why it cannot have it.
+// A tool that writes one UV set keeps the base colour's and says which maps it leaves out; a tool that needs the second set says why it cannot have it.
 func TestMaterialUVSetsThatDoNotFit(t *testing.T) {
 	dir := t.TempDir()
-	in, level := filepath.Join(dir, "in.gltf"), filepath.Join(dir, "level.scene.yaml")
+	in := filepath.Join(dir, "in.gltf")
 	writeUVSetCube(t, in, uvsetKinds[0], uvsetMixed, false)
-	if err := os.WriteFile(level, scenecore8.WrapModelYAML("level", "cube", "in.gltf"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	for _, ext := range []string{"fbx", "dae", "usda"} {
-		out := filepath.Join(dir, "o."+ext)
-		said := runUVSets(t, "export", level, "-o", out)
-		if !strings.Contains(said, `normal map of material "Skin"`) {
-			t.Errorf("%s: does not name the normal map: %s", ext, said)
-		}
-		got := drawnUVSets(t, out)
-		if colour, _ := uvsetErrors(drawnUVSets(t, in), got); colour > 1 || got[0].bump != (math3d.Vec3{}) {
-			t.Errorf("%s: the colour is off by %.1f, normal map %v", ext, colour, got[0].bump != (math3d.Vec3{}))
-		}
-	}
 	out := filepath.Join(dir, "atlas.glb")
 	if log := runUVSets(t, "atlas", in, "-size", "256", "-o", out); !strings.Contains(log, "normal map of material") {
 		t.Errorf("atlas does not say that the normal map is left out: %s", log)
@@ -496,13 +482,18 @@ func TestMaterialUVSetsThatDoNotFit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{
-		{"export", sheenLevel, "-o", filepath.Join(dir, "sheen.usda")},
-		{"atlas", sheen, "-size", "256", "-o", filepath.Join(dir, "sheen-atlas.glb")},
-	} {
-		if said := runUVSets(t, args...); !strings.Contains(said, `sheen colour map of material "Skin"`) {
-			t.Errorf("%s does not say that the sheen map is left out: %s", args[0], said)
-		}
+	if said := runUVSets(t, "atlas", sheen, "-size", "256", "-o", filepath.Join(dir, "sheen-atlas.glb")); !strings.Contains(said, `sheen colour map of material "Skin"`) {
+		t.Errorf("atlas does not say that the sheen map is left out: %s", said)
+	}
+	usda := filepath.Join(dir, "sheen.usda")
+	if said := runUVSets(t, "export", sheenLevel, "-usd-material", "both", "-o", usda); strings.Contains(said, "sheen colour map") {
+		t.Errorf("export names the sheen map: %s", said)
+	}
+	if data, err = os.ReadFile(usda); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(data), `string inputs:geomprop = "st1"`); n != 1 || !strings.Contains(string(data), "sheen_color_image") {
+		t.Errorf("the MaterialX network reads %d sets of coordinates besides the first", n)
 	}
 	delete(skin, "extensions")
 	skin["normalTexture"] = normal

@@ -2,7 +2,9 @@ package collada
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
@@ -208,7 +210,12 @@ func (r *reader) geometry(id, label string) *Mesh {
 			c.nrm, c.nrmOff = in.src, in.offset
 		}
 		if in := pick("TEXCOORD"); in != nil {
-			c.uv, c.uvOff = in.src, in.offset
+			c.uv, c.uvOff, c.uvSet = in.src, in.offset, in.set
+			for _, it := range ins {
+				if it.semantic == "TEXCOORD" && it.src != nil && it.set != in.set && !slices.ContainsFunc(c.more, func(o input) bool { return o.set == it.set }) {
+					c.more = append(c.more, it)
+				}
+			}
 		}
 		if in := pick("COLOR"); in != nil {
 			c.col, c.colOff = in.src, in.offset
@@ -231,6 +238,15 @@ func (r *reader) geometry(id, label string) *Mesh {
 type corners struct {
 	pos, nrm, uv, col             *source
 	posOff, nrmOff, uvOff, colOff int
+	// uvSet is the number of the UV set uv is, the lowest, and more are the inputs of the others.
+	uvSet int
+	more  []input
+}
+
+// uvRef is where a vertex finds its texture coordinates in UV set set.
+type uvRef struct {
+	set, i int
+	src    string
 }
 
 type vkey struct {
@@ -239,6 +255,8 @@ type vkey struct {
 	col        int
 	nSrc, uSrc string
 	cSrc       string
+	// more names the UV sets after the first in meshBuilder.more.
+	more string
 }
 
 type meshBuilder struct {
@@ -248,6 +266,9 @@ type meshBuilder struct {
 	pos      *source
 	groups   map[string]int
 	polygons int
+	// more holds what vkey.more names, and sets the numbers of the UV sets the primitives have.
+	more map[string][]uvRef
+	sets map[int]bool
 }
 
 func (b *meshBuilder) primitive(r *reader, p *elem, stride int, c corners) error {
@@ -342,8 +363,16 @@ func (b *meshBuilder) primitive(r *reader, p *elem, stride int, c corners) error
 	}
 	if b.srcs == nil {
 		b.srcs = map[string]*source{}
+		b.more = map[string][]uvRef{}
+		b.sets = map[int]bool{}
 	}
 	b.pos = c.pos
+	if c.uv != nil {
+		b.sets[c.uvSet] = true
+	}
+	for _, in := range c.more {
+		b.sets[in.set] = true
+	}
 	var tris []uint32
 	ref := func(s *source, i int) (int, string) {
 		if s == nil {
@@ -376,7 +405,18 @@ func (b *meshBuilder) primitive(r *reader, p *elem, stride int, c corners) error
 			key.nrm, key.nSrc = ref(c.nrm, at(cn, c.nrmOff))
 			key.uv, key.uSrc = ref(c.uv, at(cn, c.uvOff))
 			key.col, key.cSrc = ref(c.col, at(cn, c.colOff))
-			if key.nrm == -2 || key.uv == -2 || key.col == -2 {
+			past := false
+			if len(c.more) > 0 {
+				refs := make([]uvRef, len(c.more))
+				for j, in := range c.more {
+					refs[j].set = in.set
+					refs[j].i, refs[j].src = ref(in.src, at(cn, in.offset))
+					past = past || refs[j].i == -2
+				}
+				key.more = fmt.Sprint(refs)
+				b.more[key.more] = refs
+			}
+			if past || key.nrm == -2 || key.uv == -2 || key.col == -2 {
 				return fmt.Errorf("a corner names a normal, texture coordinate or colour past its source")
 			}
 			verts[k] = b.w.Vertex(key)
@@ -446,6 +486,9 @@ func (b *meshBuilder) finish() *Mesh {
 			m.Colors[i] = c
 		}
 	}
+	if anyUV {
+		b.moreUVs()
+	}
 	for i := range m.Normals {
 		v := m.Normals[i]
 		if l := math.Sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]); l > 0 {
@@ -453,4 +496,24 @@ func (b *meshBuilder) finish() *Mesh {
 		}
 	}
 	return m
+}
+
+// moreUVs gives b's mesh its UV sets after the first. A vertex of a primitive without one of them has its first there.
+func (b *meshBuilder) moreUVs() {
+	sets := slices.Sorted(maps.Keys(b.sets))
+	b.m.UVSet = sets[0]
+	for _, set := range sets[1:] {
+		uvs := slices.Clone(b.m.UVs)
+		for i, k := range b.w.Keys {
+			for _, r := range b.more[k.more] {
+				if r.set != set {
+					continue
+				}
+				if v := b.srcs[r.src].at(r.i); len(v) >= 2 {
+					uvs[i] = [2]float64{v[0], v[1]}
+				}
+			}
+		}
+		b.m.MoreUVs = append(b.m.MoreUVs, UVSet{Set: set, UVs: uvs})
+	}
 }

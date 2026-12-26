@@ -561,7 +561,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 					}
 					materials = nil
 				}
-				doc.Diagnostics = append(doc.Diagnostics, clibakemaps.MeshDropDiagnostics(built, format, scenePath)...)
+				doc.Diagnostics = append(doc.Diagnostics, clibakemaps.MeshDropDiagnostics(built, format, usdMat, scenePath)...)
 				for _, a := range anims {
 					for _, ch := range a.Channels {
 						if ch.Node == nil && !(camerasWritten && ch.NodeName == cutscene.CutsceneCameraNodeName) {
@@ -720,7 +720,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				}
 			}
 			opts.MaterialNames = materials
-			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.MeshDropDiagnostics(built, format, scenePath)...)
+			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.MeshDropDiagnostics(built, format, usdMat, scenePath)...)
 			var eds []diag.Diagnostic
 			outBytes, doc.Triangles, sidecars, eds, err = clibakemaps.EncodeStillMeshFile(built, format, scenePath, out, opts)
 			if err != nil {

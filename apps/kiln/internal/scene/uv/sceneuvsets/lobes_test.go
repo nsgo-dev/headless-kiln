@@ -86,16 +86,16 @@ func TestExtensionMapsKeepTheirCoordinates(t *testing.T) {
 				t.Error("the coordinates other parts may share changed")
 			}
 
-			// One set carries what is read where the base colour is, and names the rest.
+			// One set carries what is read where the base colour is.
 			b = built(part)
-			p, misfits := &OneSet(b, false).Drawables[0].Parts[0], Misfits(b)
+			p := &OneSet(b, false).Drawables[0].Parts[0]
 			for s := Clearcoat; s < numMaps; s++ {
 				if !s.used(&part.Material) {
 					continue
 				}
 				fits := Resolve(&part.Material, s) == Resolve(&part.Material, BaseColor)
-				if s.used(&p.Material) != fits || slices.Contains(misfits, Left{"object0", "skin", s}) == fits {
-					t.Errorf("the %s map: kept %v, fits %v, left out %v", s, s.used(&p.Material), fits, misfits)
+				if s.used(&p.Material) != fits {
+					t.Errorf("the %s map: kept %v, fits %v", s, s.used(&p.Material), fits)
 				}
 			}
 			if p.Material.LobeUVs != nil {

@@ -5,8 +5,12 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
+	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -33,6 +37,7 @@ type fbxGeometry struct {
 // fbxLayerElem is one LayerElement of a geometry: per-corner, per-control-point, per-polygon or single data, direct or through an index.
 type fbxLayerElem struct {
 	kind    string
+	name    string
 	mapping string
 	direct  bool
 	data    []float64
@@ -115,7 +120,7 @@ func (g *fbxGraph) readGeometry(id int64) (*fbxGeometry, error) {
 			return cmp.Compare(ia, ib)
 		})
 		for _, r := range recs {
-			e := &fbxLayerElem{kind: spec.kind, comps: spec.comps}
+			e := &fbxLayerElem{kind: spec.kind, name: fbxString(r.first("Name").prop(0)), comps: spec.comps}
 			e.mapping = fbxString(r.first("MappingInformationType").prop(0))
 			ref := fbxString(r.first("ReferenceInformationType").prop(0))
 			e.direct = ref == "Direct" || spec.index == ""
@@ -132,9 +137,6 @@ func (g *fbxGraph) readGeometry(id int64) (*fbxGeometry, error) {
 	}
 	if es := geo.elems["LayerElementColor"]; len(es) > 1 {
 		g.Drop("color_set", geo.name, fmt.Sprintf("%d vertex colour sets; only the first is kept", len(es)))
-	}
-	if es := geo.elems["LayerElementUV"]; len(es) > 2 {
-		g.Drop("uv_set", geo.name, fmt.Sprintf("%d UV sets; the first two are kept", len(es)))
 	}
 	return geo, nil
 }
@@ -172,8 +174,7 @@ type fbxPartBuilder struct {
 
 // buildMeshes turns each Mesh Geometry, on every Model it is connected to, into a drawable with one part per material, its skin and its morph targets.
 func (g *fbxGraph) buildMeshes(b *scenemodel.Built) error {
-	mats := map[int64]uint32{}
-	matDefs := map[uint32]scenemodel.Material{}
+	mats := &fbxMaterials{read: map[int64]*fbxMaterial{}, ids: map[string]uint32{}, defs: map[uint32]scenemodel.Material{}}
 	for _, id := range g.order {
 		o := g.objects[id]
 		if o.Name != "Geometry" {
@@ -216,13 +217,14 @@ func (g *fbxGraph) buildMeshes(b *scenemodel.Built) error {
 				g.Drop("geometric_transform", m.name, "a skinned mesh's geometric transform is left out")
 				geoXf = nil
 			}
-			parts := g.BuildParts(geo, geoXf, len(matIDs), m.name)
+			uvs, set := g.uvSets(geo, matIDs, mats)
+			parts := g.BuildParts(geo, geoXf, len(matIDs), m.name, uvs)
 			d := &scenemodel.Drawable{Node: m.node, Object: m.name}
 			for mi, pb := range parts {
 				if pb == nil {
 					continue
 				}
-				mat, matID := g.partMaterial(mi, matIDs, mats, matDefs)
+				mat, matID := g.partMaterial(mi, matIDs, mats, geo.name, set)
 				p := scenemodel.Part{Mesh: pb.mesh, MeshID: g.Id(), Material: mat, MaterialID: matID}
 				if len(pb.colors) == len(pb.mesh.Positions) {
 					p.VertexColors = pb.colors
@@ -246,20 +248,59 @@ func (g *fbxGraph) buildMeshes(b *scenemodel.Built) error {
 			b.Drawables = append(b.Drawables, d)
 		}
 	}
-	g.rep.Materials = len(matDefs)
-	b.Materials = len(matDefs)
+	g.rep.Materials = len(mats.defs)
+	b.Materials = len(mats.defs)
 	for _, d := range b.Drawables {
 		b.Meshes += len(d.Parts)
 	}
 	return nil
 }
 
-// buildParts triangulates geo, its points moved by the model's geometric transform geoXf, into one part per material index (of nMats, any index past them drawing the first); parts without triangles are nil.
-func (g *fbxGraph) BuildParts(geo *fbxGeometry, geoXf *fbxAffine, nMats int, model string) []*fbxPartBuilder {
+// uvSets returns the UV sets of geo that a mesh drawn with the materials matIDs keeps, in the order the file has them, and which of them the name a texture gives is, -1 for a set left out. Of more than two sets those the materials' maps name come first.
+func (g *fbxGraph) uvSets(geo *fbxGeometry, matIDs []int64, mats *fbxMaterials) ([]*fbxLayerElem, func(name string) int) {
+	all := geo.elems["LayerElementUV"]
+	// A set goes by its place, as names may repeat or be missing.
+	id := func(name string) string {
+		return strconv.Itoa(max(0, slices.IndexFunc(all, func(e *fbxLayerElem) bool { return e.name == name })))
+	}
+	if len(all) <= 2 {
+		return all, func(name string) int { at, _ := strconv.Atoi(id(name)); return at }
+	}
+	var have, named []string
+	for i := range all {
+		have = append(have, strconv.Itoa(i))
+	}
+	for _, s := range []sceneuvsets.Map{sceneuvsets.BaseColor, sceneuvsets.Normal, sceneuvsets.Emissive, sceneuvsets.MetallicRoughness} {
+		for _, mid := range matIDs {
+			for _, p := range g.materialOf(mid, mats).at {
+				if p.Map == s {
+					named = append(named, id(p.Set))
+				}
+			}
+		}
+	}
+	keep, left := polymesh.PickSets(have, named)
+	var uvs []*fbxLayerElem
+	var names []string
+	for _, k := range keep {
+		i, _ := strconv.Atoi(k)
+		uvs = append(uvs, all[i])
+		names = append(names, strconv.Quote(all[i].name))
+	}
+	kept := "the first two"
+	if keep[0] != "0" || keep[1] != "1" {
+		kept = strings.Join(names, " and ")
+	}
+	g.Drop("uv_set", geo.name, fmt.Sprintf("%d UV sets; %s are kept", len(all), kept))
+	set := sceneuvsets.SetNumber(keep, left)
+	return uvs, func(name string) int { return set(id(name)) }
+}
+
+// buildParts triangulates geo, its points moved by the model's geometric transform geoXf, with the UV sets uvs, into one part per material index (of nMats, any index past them drawing the first); parts without triangles are nil.
+func (g *fbxGraph) BuildParts(geo *fbxGeometry, geoXf *fbxAffine, nMats int, model string, uvs []*fbxLayerElem) []*fbxPartBuilder {
 	normals := fbxFirst(geo.elems["LayerElementNormal"])
 	colors := fbxFirst(geo.elems["LayerElementColor"])
 	matEl := fbxFirst(geo.elems["LayerElementMaterial"])
-	uvs := geo.elems["LayerElementUV"]
 	var uv0, uv1 *fbxLayerElem
 	if len(uvs) > 0 {
 		uv0 = uvs[0]
@@ -452,24 +493,52 @@ func triangulatePolygon(pts [][3]float64) [][3]int {
 	return append(out, [3]int{idx[0], idx[1], idx[2]})
 }
 
-// partMaterial returns the material of material index mi of a model connected to matIDs, converting each FBX material once; a model without materials draws a default grey.
-func (g *fbxGraph) partMaterial(mi int, matIDs []int64, mats map[int64]uint32, defs map[uint32]scenemodel.Material) (scenemodel.Material, uint32) {
-	key := int64(-1)
-	if mi < len(matIDs) {
-		key = matIDs[mi]
+// fbxMaterial is a Material record as read, and where it reads each map.
+type fbxMaterial struct {
+	m  scenemodel.Material
+	at []sceneuvsets.Placed
+}
+
+// fbxMaterials are the materials of a file: the records read so far, and the materials the parts draw with, one per record and numbering of the UV sets its maps name.
+type fbxMaterials struct {
+	read map[int64]*fbxMaterial
+	ids  map[string]uint32
+	defs map[uint32]scenemodel.Material
+}
+
+// materialOf returns Material id, reading it once.
+func (g *fbxGraph) materialOf(id int64, mats *fbxMaterials) *fbxMaterial {
+	if mats.read[id] == nil {
+		m, at := g.Material(id)
+		mats.read[id] = &fbxMaterial{m, at}
 	}
-	if id, ok := mats[key]; ok {
-		return defs[id], id
+	return mats.read[id]
+}
+
+// partMaterial returns the material of material index mi of a model connected to matIDs on geometry geo, whose UV sets set numbers; a model without materials draws a default grey.
+func (g *fbxGraph) partMaterial(mi int, matIDs []int64, mats *fbxMaterials, geo string, set func(name string) int) (scenemodel.Material, uint32) {
+	key := "default"
+	var from *fbxMaterial
+	if mi < len(matIDs) {
+		from = g.materialOf(matIDs[mi], mats)
+		key = strconv.FormatInt(matIDs[mi], 10)
+		for _, p := range from.at {
+			key += "," + strconv.Itoa(set(p.Set))
+		}
+	}
+	if id, ok := mats.ids[key]; ok {
+		return mats.defs[id], id
 	}
 	id := g.Id()
-	mats[key] = id
-	var m scenemodel.Material
-	if key < 0 {
-		m = scenemodel.Material{Name: "default", BaseColor: math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1}, Roughness: 0.5}
-	} else {
-		m = g.Material(key)
+	mats.ids[key] = id
+	m := scenemodel.Material{Name: "default", BaseColor: math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1}, Roughness: 0.5}
+	if from != nil {
+		m = from.m
+		for _, s := range sceneuvsets.Place(&m, from.at, set) {
+			g.Drop("uv_set", m.Name, fmt.Sprintf("the %s map is read at a UV set that %s does not keep and is left out", s, geo))
+		}
 	}
-	defs[id] = m
+	mats.defs[id] = m
 	return m, id
 }
 
