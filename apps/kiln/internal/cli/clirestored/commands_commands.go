@@ -23,7 +23,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsk"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsn"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsp"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdst"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsu"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdw"
@@ -55,7 +54,6 @@ var (
 	masksplitCommand    = cliassemble2.FromKit(cmdm.MasksplitCommand)
 	matauditCommand     = cliassemble2.FromKit(cmdm.MatauditCommand)
 	MatchsetCommand     = cliassemble2.FromKit(cmdm.MatchsetCommand)
-	MechCommand         = cliassemble2.FromKit(cmdm.MechCommand)
 	MergesetCommand     = cliassemble2.FromKit(cmdm.MergesetCommand)
 	ModularCommand      = cliassemble2.FromKit(cmdm.ModularCommand)
 	MovelistCommand     = cliassemble2.FromKit(cmdm.MovelistCommand)
@@ -77,7 +75,6 @@ var (
 	SkinmeshCommand     = cliassemble2.FromKit(cmdsk.SkinmeshCommand)
 	snapCommand         = cliassemble2.FromKit(cmdsn.SnapCommand)
 	SnowCommand         = cliassemble2.FromKit(cmdsn.SnowCommand)
-	StairsCommand       = cliassemble2.FromKit(cmdst.StairsCommand)
 	SurfacetypeCommand  = cliassemble2.FromKit(cmdsu.SurfacetypeCommand)
 	Tilemap3dCommand    = cliassemble2.FromKit(cmdt.Tilemap3dCommand)
 	TouchkitCommand     = cliassemble2.FromKit(cmdt.TouchkitCommand)

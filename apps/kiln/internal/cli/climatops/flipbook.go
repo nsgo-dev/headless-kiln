@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 )
 
-// flipbookCommand synthesizes procedural animated game VFX flipbook sprite sheets and optional companion normal maps.
+// FlipbookCommand, kiln gen tex flipbook, synthesizes procedural animated game VFX flipbook sprite sheets and optional companion normal maps.
 var FlipbookCommand = &cliassemble2.Command{
 	Name:    "flipbook",
 	Summary: "Generate procedural animated game VFX flipbook sprite sheets and companion normal maps",
@@ -35,6 +35,9 @@ type FlipbookResult struct {
 	Loop         bool   `json:"loop"`
 	Output       string `json:"output"`
 	NormalOutput string `json:"normalOutput,omitempty"`
+	Seed         int64  `json:"seed"`
+	// NonEmptyFrames is how many frames have a visible pixel.
+	NonEmptyFrames int `json:"nonEmptyFrames"`
 }
 
 func defineFlipbook(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
@@ -62,15 +65,15 @@ func defineFlipbook(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.IntVar(&fps, "fps", mediatrimsheet.DefaultFlipbookFPS, "playback frame rate `N` recorded in metadata (1-240)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for procedural turbulence and particles")
 	fs.StringVar(&colorHex, "color", "", "optional sRGB hex tint `#rrggbb` or #rgb (defaults to effect palette, e.g. #ff6622 for fire)")
-	fs.BoolVar(&loop, "loop", false, "seamlessly loop animation across frames (defaults to true for fire/smoke/ripple/magic-ring/caustics, false for explosion/sparks)")
+	fs.BoolVar(&loop, "loop", false, "seamlessly loop animation across frames (defaults to false for explosion, sparks and shockwave, true for the others)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clicore.Usagef("flipbook takes no positional arguments, got %d", len(args))
+			return clicore.Usagef("gen tex flipbook takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clicore.Usagef("flipbook needs -o <flipbook.png>")
+			return clicore.Usagef("gen tex flipbook needs -o <flipbook.png>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".png") {
 			return clicore.Usagef("-o must end in .png, got %q", out)
@@ -83,6 +86,10 @@ func defineFlipbook(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 		if math.IsNaN(normalStrength) || math.IsInf(normalStrength, 0) || normalStrength <= 0 {
 			return clicore.Usagef("-normal-strength must be > 0, got %v", normalStrength)
+		}
+
+		if cellSize < mediatrimsheet.MinFlipbookCellSize || cellSize > mediatrimsheet.MaxFlipbookCellSize {
+			return clicore.Usagef("-cell-size must be between %d and %d, got %d", mediatrimsheet.MinFlipbookCellSize, mediatrimsheet.MaxFlipbookCellSize, cellSize)
 		}
 
 		cols, rows, err := mediatrimsheet.ParseFlipbookGrid(gridStr)
@@ -144,6 +151,9 @@ func defineFlipbook(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			Loop:         res.Loop,
 			Output:       out,
 			NormalOutput: normalOut,
+			Seed:         seed,
+
+			NonEmptyFrames: res.VisibleFrames,
 		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			if normalOut != "" {

@@ -1,10 +1,12 @@
 package mediatrimsheet
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
@@ -19,6 +21,7 @@ const (
 	NoiseRidged         NoiseType = "ridged"
 	NoiseVoronoi        NoiseType = "voronoi"
 	NoiseVoronoiEdge    NoiseType = "voronoi-edge"
+	NoiseVoronoiColor   NoiseType = "voronoi-color"
 	NoiseWorleyFBM      NoiseType = "worley-fbm"
 	NoiseCurl           NoiseType = "curl"
 	NoiseBlueNoise      NoiseType = "blue-noise"
@@ -38,15 +41,26 @@ const (
 	DefaultNoiseSeed     = int64(1)
 	DefaultNoiseContrast = 1.0
 	DefaultNoiseBitDepth = 8
-	MinNoiseSize         = 8
-	MaxNoiseSize         = 4096
-	MinNoiseScale        = 1
-	MaxNoiseScale        = 256
-	MinNoiseOctaves      = 1
-	MaxNoiseOctaves      = 8
+	// DefaultNoiseLacunarity and DefaultNoiseGain make each octave twice as fine and half as strong as the one before.
+	DefaultNoiseLacunarity = 2
+	DefaultNoiseGain       = 0.5
+	DefaultNoiseColorLow   = "#000000"
+	DefaultNoiseColorHigh  = "#ffffff"
+	MinNoiseSize           = 8
+	MaxNoiseSize           = 4096
+	MinNoiseScale          = 1
+	MaxNoiseScale          = 256
+	MinNoiseOctaves        = 1
+	MaxNoiseOctaves        = 8
+	MinNoiseLacunarity     = 2
+	MaxNoiseLacunarity     = 4
+	MinNoiseGain           = 0.1
+	MaxNoiseGain           = 0.9
+	// minBlueNoiseTile is the smallest square blue noise repeats over.
+	minBlueNoiseTile = 8
 )
 
-// NoiseTypes returns all 14 supported seamless procedural noise pattern names in stable order.
+// NoiseTypes returns all 15 supported seamless procedural noise pattern names in stable order.
 func NoiseTypes() []string {
 	return []string{
 		string(NoisePerlin),
@@ -54,6 +68,7 @@ func NoiseTypes() []string {
 		string(NoiseRidged),
 		string(NoiseVoronoi),
 		string(NoiseVoronoiEdge),
+		string(NoiseVoronoiColor),
 		string(NoiseWorleyFBM),
 		string(NoiseCurl),
 		string(NoiseBlueNoise),
@@ -70,10 +85,12 @@ func NoiseTypes() []string {
 func ParseNoiseType(raw string) (NoiseType, error) {
 	t := NoiseType(strings.ToLower(strings.TrimSpace(raw)))
 	switch t {
-	case NoisePerlin, NoiseFBM, NoiseRidged, NoiseVoronoi, NoiseVoronoiEdge,
+	case NoisePerlin, NoiseFBM, NoiseRidged, NoiseVoronoi, NoiseVoronoiEdge, NoiseVoronoiColor,
 		NoiseWorleyFBM, NoiseCurl, NoiseBlueNoise, NoiseChecker,
 		NoiseRadialGradient, NoiseVignette, NoiseCaustics, NoiseMarble, NoiseWoodRings:
 		return t, nil
+	case "voronoi-f1":
+		return "", fmt.Errorf("noise type voronoi-f1 is now voronoi")
 	default:
 		return "", fmt.Errorf("unknown noise type %q (want %s)", raw, strings.Join(NoiseTypes(), ", "))
 	}
@@ -100,39 +117,61 @@ func ParsePackRGBA(raw string) ([]NoiseType, error) {
 type NoiseOptions struct {
 	Type     NoiseType   // pattern type when PackRGBA is empty (empty defaults to DefaultNoiseType)
 	PackRGBA []NoiseType // optional 4 patterns packed into R, G, B, A of one RGBA texture
-	Size     int         // square output resolution in pixels (0 defaults to DefaultNoiseSize)
+	Width    int         // output width in pixels (0 defaults to DefaultNoiseSize)
+	Height   int         // output height in pixels (0 defaults to DefaultNoiseSize)
 	Scale    int         // integer tiling frequency on [0,1)^2 (0 defaults to DefaultNoiseScale)
 	Octaves  int         // octave count 1..8 (0 defaults to DefaultNoiseOctaves)
 	Seed     int64       // deterministic integer seed
 	Invert   bool        // invert output values (1 - v)
 	Contrast float64     // contrast multiplier around 0.5 (0 defaults to DefaultNoiseContrast)
 	BitDepth int         // output PNG bit depth: 8 or 16 (0 defaults to DefaultNoiseBitDepth)
+
+	Lacunarity int     // frequency multiplier per octave 2..4 (0 defaults to DefaultNoiseLacunarity)
+	Gain       float64 // amplitude multiplier per octave 0.1..0.9 (0 defaults to DefaultNoiseGain)
+
+	// ColorLow and ColorHigh are the #RRGGBB colors of the values 0 and 1. A pattern with either set is written in color; empty, the ends are black and white. They do not apply to PackRGBA or to curl, whose channels are data.
+	ColorLow, ColorHigh string
 }
 
 // NoiseResult holds the generated seamless noise image and resolved metadata.
 type NoiseResult struct {
 	Type     NoiseType
 	PackRGBA []NoiseType
-	Size     int
+	Width    int
+	Height   int
 	Scale    int
 	Octaves  int
 	Seed     int64
 	Invert   bool
 	Contrast float64
 	BitDepth int
-	Channels int         // 1 (grayscale) or 4 (RGBA for standalone curl or pack-rgba)
+	Channels int         // 1 (grayscale) or 4 (RGBA for color, standalone curl or pack-rgba)
 	Image    image.Image // *image.Gray, *image.Gray16, *image.NRGBA, or *image.NRGBA64
+
+	Lacunarity          int
+	Gain                float64
+	ColorLow, ColorHigh string // the colors of 0 and 1, empty when the image is not in color
+
+	// MeanLuma is the image's mean brightness in 0..1, and HorizSeamMAE and VertSeamMAE are the mean differences between its left and right and its top and bottom edges, which a seamless texture keeps as small as those between any two neighboring rows.
+	MeanLuma, HorizSeamMAE, VertSeamMAE float64
+}
+
+// noiseField is the grid a pattern is sampled on and how its values are shaped.
+type noiseField struct {
+	w, h                       int
+	scale, octaves, lacunarity int
+	gain, contrast             float64
+	invert                     bool
 }
 
 // GenerateNoise synthesizes a deterministic, seamless tileable procedural noise texture
 // or 4-channel RGBA shader mask atlas on [0,1)^2.
 func GenerateNoise(opts NoiseOptions) (*NoiseResult, error) {
-	size := opts.Size
-	if size == 0 {
-		size = DefaultNoiseSize
-	}
-	if size < MinNoiseSize || size > MaxNoiseSize {
-		return nil, fmt.Errorf("size must be between %d and %d, got %d", MinNoiseSize, MaxNoiseSize, size)
+	width, height := cmp.Or(opts.Width, DefaultNoiseSize), cmp.Or(opts.Height, DefaultNoiseSize)
+	for _, side := range []int{width, height} {
+		if side < MinNoiseSize || side > MaxNoiseSize {
+			return nil, fmt.Errorf("size must be between %d and %d, got %d", MinNoiseSize, MaxNoiseSize, side)
+		}
 	}
 
 	scale := opts.Scale
@@ -167,9 +206,43 @@ func GenerateNoise(opts NoiseOptions) (*NoiseResult, error) {
 		return nil, fmt.Errorf("bit-depth must be 8 or 16, got %d", bitDepth)
 	}
 
+	lacunarity := cmp.Or(opts.Lacunarity, DefaultNoiseLacunarity)
+	if lacunarity < MinNoiseLacunarity || lacunarity > MaxNoiseLacunarity {
+		return nil, fmt.Errorf("lacunarity must be between %d and %d, got %d", MinNoiseLacunarity, MaxNoiseLacunarity, lacunarity)
+	}
+	gain := cmp.Or(opts.Gain, DefaultNoiseGain)
+	if !(gain >= MinNoiseGain && gain <= MaxNoiseGain) {
+		return nil, fmt.Errorf("gain must be between %g and %g, got %v", MinNoiseGain, MaxNoiseGain, gain)
+	}
+
 	baseSeed := uint64(opts.Seed) ^ 0x9e3779b97f4a7c15
+	f := noiseField{w: width, h: height, scale: scale, octaves: octaves, lacunarity: lacunarity, gain: gain, contrast: contrast, invert: opts.Invert}
+	result := func(nt NoiseType, pack []NoiseType, channels int, img image.Image, fields ...[]float64) *NoiseResult {
+		res := &NoiseResult{
+			Type:       nt,
+			PackRGBA:   pack,
+			Width:      width,
+			Height:     height,
+			Scale:      scale,
+			Octaves:    octaves,
+			Seed:       opts.Seed,
+			Invert:     opts.Invert,
+			Contrast:   contrast,
+			BitDepth:   bitDepth,
+			Channels:   channels,
+			Image:      img,
+			Lacunarity: lacunarity,
+			Gain:       gain,
+		}
+		res.MeanLuma, res.HorizSeamMAE, res.VertSeamMAE = noiseStats(width, height, fields)
+		return res
+	}
+	inColor := opts.ColorLow != "" || opts.ColorHigh != ""
 
 	if len(opts.PackRGBA) > 0 {
+		if inColor {
+			return nil, fmt.Errorf("a color applies to one pattern, not to the channels of pack-rgba")
+		}
 		if len(opts.PackRGBA) != 4 {
 			return nil, fmt.Errorf("pack-rgba requires exactly 4 noise types, got %d", len(opts.PackRGBA))
 		}
@@ -183,22 +256,15 @@ func GenerateNoise(opts NoiseOptions) (*NoiseResult, error) {
 			pack[ch] = nt
 			// Decorrelate per-channel seeds so identical patterns across channels remain independent.
 			chSeed := HashUint64(baseSeed, uint64(ch+1), 0x517cc1b727220a95)
-			fields[ch] = evalScalarField(nt, size, scale, octaves, chSeed, contrast, opts.Invert)
+			field, err := evalScalarField(nt, f, chSeed)
+			if err != nil {
+				return nil, err
+			}
+			fields[ch] = field
 		}
 
-		img := encodeRGBAImage(size, bitDepth, fields[0], fields[1], fields[2], fields[3])
-		return &NoiseResult{
-			PackRGBA: pack,
-			Size:     size,
-			Scale:    scale,
-			Octaves:  octaves,
-			Seed:     opts.Seed,
-			Invert:   opts.Invert,
-			Contrast: contrast,
-			BitDepth: bitDepth,
-			Channels: 4,
-			Image:    img,
-		}, nil
+		img := encodeRGBAImage(width, height, bitDepth, fields[0], fields[1], fields[2], fields[3])
+		return result("", pack, 4, img, fields[:]...), nil
 	}
 
 	nt := opts.Type
@@ -213,70 +279,117 @@ func GenerateNoise(opts NoiseOptions) (*NoiseResult, error) {
 	}
 
 	if nt == NoiseCurl {
-		rField, gField, bField := evalCurlRGField(size, scale, octaves, baseSeed, contrast, opts.Invert)
-		aField := make([]float64, size*size)
-		for i := range aField {
-			aField[i] = 1.0
+		if inColor {
+			return nil, fmt.Errorf("curl writes a vector field, which takes no color")
 		}
-		img := encodeRGBAImage(size, bitDepth, rField, gField, bField, aField)
-		return &NoiseResult{
-			Type:     nt,
-			Size:     size,
-			Scale:    scale,
-			Octaves:  octaves,
-			Seed:     opts.Seed,
-			Invert:   opts.Invert,
-			Contrast: contrast,
-			BitDepth: bitDepth,
-			Channels: 4,
-			Image:    img,
-		}, nil
+		rField, gField, bField := evalCurlRGField(f, baseSeed)
+		img := encodeRGBAImage(width, height, bitDepth, rField, gField, bField, opaque(width*height))
+		return result(nt, nil, 4, img, rField, gField, bField), nil
 	}
 
-	field := evalScalarField(nt, size, scale, octaves, baseSeed, contrast, opts.Invert)
-	img := encodeGrayImage(size, bitDepth, field)
-	return &NoiseResult{
-		Type:     nt,
-		Size:     size,
-		Scale:    scale,
-		Octaves:  octaves,
-		Seed:     opts.Seed,
-		Invert:   opts.Invert,
-		Contrast: contrast,
-		BitDepth: bitDepth,
-		Channels: 1,
-		Image:    img,
-	}, nil
+	var channels [3][]float64
+	if nt == NoiseVoronoiColor {
+		channels = evalVoronoiColorField(f, opts.Seed)
+	} else {
+		field, err := evalScalarField(nt, f, baseSeed)
+		if err != nil {
+			return nil, err
+		}
+		if !inColor {
+			return result(nt, nil, 1, encodeGrayImage(width, height, bitDepth, field), field), nil
+		}
+		channels = [3][]float64{field, slices.Clone(field), slices.Clone(field)}
+	}
+	low, high := cmp.Or(opts.ColorLow, DefaultNoiseColorLow), cmp.Or(opts.ColorHigh, DefaultNoiseColorHigh)
+	if err := colorize(&channels, low, high); err != nil {
+		return nil, err
+	}
+	img := encodeRGBAImage(width, height, bitDepth, channels[0], channels[1], channels[2], opaque(width*height))
+	res := result(nt, nil, 4, img, channels[:]...)
+	res.ColorLow, res.ColorHigh = low, high
+	return res, nil
 }
 
-func encodeGrayImage(size, bitDepth int, field []float64) image.Image {
+// opaque is an alpha channel of n pixels, all 1.
+func opaque(n int) []float64 {
+	a := make([]float64, n)
+	for i := range a {
+		a[i] = 1.0
+	}
+	return a
+}
+
+// colorize replaces the values of each channel, 0..1, with that channel of the color between the hex colors low and high.
+func colorize(channels *[3][]float64, low, high string) error {
+	lr, lg, lb, err := ParseHexColor(low)
+	if err != nil {
+		return err
+	}
+	hr, hg, hb, err := ParseHexColor(high)
+	if err != nil {
+		return err
+	}
+	lo, hi := [3]float64{lr, lg, lb}, [3]float64{hr, hg, hb}
+	for c, field := range channels {
+		for i, v := range field {
+			field[i] = Lerp(lo[c], hi[c], v)
+		}
+	}
+	return nil
+}
+
+// noiseStats measures an image given as one gray, three color or four packed channels of values 0..1.
+func noiseStats(w, h int, fields [][]float64) (meanLuma, horizSeam, vertSeam float64) {
+	weights := []float64{1}
+	if len(fields) >= 3 {
+		weights = []float64{0.2126, 0.7152, 0.0722}
+	}
+	for c, weight := range weights {
+		sum := 0.0
+		for _, v := range fields[c] {
+			sum += v
+		}
+		meanLuma += weight * sum / float64(w*h)
+	}
+	for _, field := range fields {
+		for y := range h {
+			horizSeam += math.Abs(field[y*w] - field[y*w+w-1])
+		}
+		for x := range w {
+			vertSeam += math.Abs(field[x] - field[(h-1)*w+x])
+		}
+	}
+	return meanLuma, horizSeam / float64(h*len(fields)), vertSeam / float64(w*len(fields))
+}
+
+func encodeGrayImage(w, h, bitDepth int, field []float64) image.Image {
 	if bitDepth == 16 {
-		img := image.NewGray16(image.Rect(0, 0, size, size))
-		for y := range size {
-			row := y * size
-			for x := range size {
+		img := image.NewGray16(image.Rect(0, 0, w, h))
+		for y := range h {
+			row := y * w
+			for x := range w {
 				img.SetGray16(x, y, color.Gray16{Y: quantizeU16(field[row+x])})
 			}
 		}
 		return img
 	}
-	img := image.NewGray(image.Rect(0, 0, size, size))
-	for y := range size {
-		row := y * size
+	img := image.NewGray(image.Rect(0, 0, w, h))
+	for y := range h {
+		row := y * w
 		dstRow := y * img.Stride
-		for x := range size {
+		for x := range w {
 			img.Pix[dstRow+x] = mediatexpack.QuantizeU8(field[row+x])
 		}
 	}
 	return img
 }
 
-func encodeRGBAImage(size, bitDepth int, rf, gf, bf, af []float64) image.Image {
+func encodeRGBAImage(w, h, bitDepth int, rf, gf, bf, af []float64) image.Image {
 	if bitDepth == 16 {
-		img := image.NewNRGBA64(image.Rect(0, 0, size, size))
-		for y := range size {
-			row := y * size
-			for x := range size {
+		img := image.NewNRGBA64(image.Rect(0, 0, w, h))
+		for y := range h {
+			row := y * w
+			for x := range w {
 				idx := row + x
 				img.SetNRGBA64(x, y, color.NRGBA64{
 					R: quantizeU16(rf[idx]),
@@ -288,11 +401,11 @@ func encodeRGBAImage(size, bitDepth int, rf, gf, bf, af []float64) image.Image {
 		}
 		return img
 	}
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	for y := range size {
-		row := y * size
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		row := y * w
 		dstRow := y * img.Stride
-		for x := range size {
+		for x := range w {
 			idx := row + x
 			off := dstRow + x*4
 			img.Pix[off+0] = mediatexpack.QuantizeU8(rf[idx])
@@ -316,53 +429,117 @@ func postProcessNoise(v, contrast float64, invert bool) float64 {
 	return v
 }
 
-func evalScalarField(nt NoiseType, size, scale, octaves int, seed uint64, contrast float64, invert bool) []float64 {
-	out := make([]float64, size*size)
+func evalScalarField(nt NoiseType, f noiseField, seed uint64) ([]float64, error) {
+	switch nt {
+	case NoiseCurl:
+		_, _, mag := evalCurlRGField(f, seed)
+		return mag, nil
+	case NoiseVoronoiColor:
+		// One channel holds one value per cell.
+		return evalVoronoiColorField(f, int64(seed))[0], nil
+	}
 
+	out := make([]float64, f.w*f.h)
 	if nt == NoiseBlueNoise {
-		tile, tileSize := generateBlueNoiseTile(size, seed)
-		for y := range size {
+		// The tile is square, so it repeats over the largest square that fits both sides a whole number of times.
+		side := f.w
+		for b := f.h; b != 0; {
+			side, b = b, side%b
+		}
+		if side < minBlueNoiseTile {
+			return nil, fmt.Errorf("blue-noise repeats a square tile, so its width and height need a common divisor of at least %d, got %dx%d", minBlueNoiseTile, f.w, f.h)
+		}
+		tile, tileSize := generateBlueNoiseTile(side, seed)
+		for y := range f.h {
 			ty := y % tileSize
-			row := y * size
+			row := y * f.w
 			tRow := ty * tileSize
-			for x := range size {
+			for x := range f.w {
 				v := tile[tRow+(x%tileSize)]
-				out[row+x] = postProcessNoise(v, contrast, invert)
+				out[row+x] = postProcessNoise(v, f.contrast, f.invert)
 			}
 		}
-		return out
+		return out, nil
 	}
 
-	if nt == NoiseCurl {
-		_, _, mag := evalCurlRGField(size, scale, octaves, seed, contrast, invert)
-		return mag
-	}
-
-	invSize := 1.0 / float64(size)
-	for y := range size {
-		vCoord := (float64(y) + 0.5) * invSize
-		row := y * size
-		for x := range size {
-			uCoord := (float64(x) + 0.5) * invSize
-			val := evalNoiseSample(nt, uCoord, vCoord, scale, octaves, seed)
-			out[row+x] = postProcessNoise(val, contrast, invert)
+	invW, invH := 1.0/float64(f.w), 1.0/float64(f.h)
+	for y := range f.h {
+		vCoord := (float64(y) + 0.5) * invH
+		row := y * f.w
+		for x := range f.w {
+			uCoord := (float64(x) + 0.5) * invW
+			val := evalNoiseSample(nt, uCoord, vCoord, f, seed)
+			out[row+x] = postProcessNoise(val, f.contrast, f.invert)
 		}
 	}
-	return out
+	return out, nil
+}
+
+// evalVoronoiColorField gives every Voronoi cell a color of its own, one random value per channel.
+func evalVoronoiColorField(f noiseField, seed int64) (rgb [3][]float64) {
+	for c := range rgb {
+		rgb[c] = make([]float64, f.w*f.h)
+	}
+	invW, invH := 1.0/float64(f.w), 1.0/float64(f.h)
+	for y := range f.h {
+		v := float64(y) * invH
+		for x := range f.w {
+			cx, cy := voronoiCell(float64(x)*invW, v, f.scale, seed)
+			for c, salt := range [3]int64{101, 211, 307} {
+				rgb[c][y*f.w+x] = postProcessNoise(cellHash(cx, cy, seed+salt), f.contrast, f.invert)
+			}
+		}
+	}
+	return rgb
+}
+
+// voronoiCell returns the wrapped grid cell whose point is nearest to (u, v) on a period x period grid over [0,1)^2.
+func voronoiCell(u, v float64, period int, seed int64) (int, int) {
+	fx := u * float64(period)
+	fy := v * float64(period)
+	ix := int(math.Floor(fx))
+	iy := int(math.Floor(fy))
+	best := 1e9
+	bestX, bestY := 0, 0
+	for dy := -1; dy <= 1; dy++ {
+		for dx := -1; dx <= 1; dx++ {
+			cx := ModPos(ix+dx, period)
+			cy := ModPos(iy+dy, period)
+			ox := 0.1 + 0.8*cellHash(cx, cy, seed+37)
+			oy := 0.1 + 0.8*cellHash(cx, cy, seed+7919)
+			rx := float64(ix+dx) + ox - fx
+			ry := float64(iy+dy) + oy - fy
+			if d := rx*rx + ry*ry; d < best {
+				best, bestX, bestY = d, cx, cy
+			}
+		}
+	}
+	return bestX, bestY
+}
+
+// cellHash is a deterministic pseudo-random value in [0, 1) of a grid cell.
+func cellHash(x, y int, seed int64) float64 {
+	h := uint64(seed)*0x9e3779b97f4a7c15 ^ uint64(int64(x))*0xbf58476d1ce4e5b9 ^ uint64(int64(y))*0x94d049bb133111eb
+	h ^= h >> 30
+	h *= 0xbf58476d1ce4e5b9
+	h ^= h >> 27
+	h *= 0x94d049bb133111eb
+	h ^= h >> 31
+	return float64(h>>11) * (1.0 / (1 << 53))
 }
 
 // evalCurlRGField computes a 2D divergence-free curl vector field (R=vx, G=vy, B=magnitude)
 // from a seamless periodic FBM scalar potential on [0,1)^2.
-func evalCurlRGField(size, scale, octaves int, seed uint64, contrast float64, invert bool) (rField, gField, bField []float64) {
-	n := size * size
+func evalCurlRGField(f noiseField, seed uint64) (rField, gField, bField []float64) {
+	n := f.w * f.h
 	psi := make([]float64, n)
-	invSize := 1.0 / float64(size)
-	for y := range size {
-		vc := (float64(y) + 0.5) * invSize
-		row := y * size
-		for x := range size {
-			uc := (float64(x) + 0.5) * invSize
-			psi[row+x] = EvalFBM2D(uc, vc, scale, octaves, seed)
+	invW, invH := 1.0/float64(f.w), 1.0/float64(f.h)
+	for y := range f.h {
+		vc := (float64(y) + 0.5) * invH
+		row := y * f.w
+		for x := range f.w {
+			uc := (float64(x) + 0.5) * invW
+			psi[row+x] = fbm2D(uc, vc, f.scale, f.octaves, f.lacunarity, f.gain, seed)
 		}
 	}
 
@@ -371,16 +548,17 @@ func evalCurlRGField(size, scale, octaves int, seed uint64, contrast float64, in
 	bField = make([]float64, n)
 
 	// Normalize finite-difference derivatives by resolution and frequency so curl fills [-1,1].
-	gain := float64(size) / (float64(scale) * 3.2)
-	for y := range size {
-		ym := (y - 1 + size) % size
-		yp := (y + 1) % size
-		row := y * size
-		for x := range size {
-			xm := (x - 1 + size) % size
-			xp := (x + 1) % size
-			dPsiDx := (psi[row+xp] - psi[row+xm]) * 0.5 * gain
-			dPsiDy := (psi[yp*size+x] - psi[ym*size+x]) * 0.5 * gain
+	gainX := float64(f.w) / (float64(f.scale) * 3.2)
+	gainY := float64(f.h) / (float64(f.scale) * 3.2)
+	for y := range f.h {
+		ym := (y - 1 + f.h) % f.h
+		yp := (y + 1) % f.h
+		row := y * f.w
+		for x := range f.w {
+			xm := (x - 1 + f.w) % f.w
+			xp := (x + 1) % f.w
+			dPsiDx := (psi[row+xp] - psi[row+xm]) * 0.5 * gainX
+			dPsiDy := (psi[yp*f.w+x] - psi[ym*f.w+x]) * 0.5 * gainY
 
 			// 2D curl of scalar potential: (dPsi/dy, -dPsi/dx)
 			vx := dPsiDy
@@ -388,41 +566,41 @@ func evalCurlRGField(size, scale, octaves int, seed uint64, contrast float64, in
 			mag := mediatexpack.Clamp01(math.Hypot(vx, vy))
 
 			idx := row + x
-			rField[idx] = postProcessNoise(mediatexpack.Clamp01(vx*0.5+0.5), contrast, invert)
-			gField[idx] = postProcessNoise(mediatexpack.Clamp01(vy*0.5+0.5), contrast, invert)
-			bField[idx] = postProcessNoise(mag, contrast, invert)
+			rField[idx] = postProcessNoise(mediatexpack.Clamp01(vx*0.5+0.5), f.contrast, f.invert)
+			gField[idx] = postProcessNoise(mediatexpack.Clamp01(vy*0.5+0.5), f.contrast, f.invert)
+			bField[idx] = postProcessNoise(mag, f.contrast, f.invert)
 		}
 	}
 	return rField, gField, bField
 }
 
 // evalNoiseSample evaluates a single seamless scalar pattern at (u, v) in [0, 1)^2.
-func evalNoiseSample(nt NoiseType, u, v float64, scale, octaves int, seed uint64) float64 {
+func evalNoiseSample(nt NoiseType, u, v float64, f noiseField, seed uint64) float64 {
 	switch nt {
 	case NoisePerlin:
-		return mediatexpack.Clamp01(periodicPerlin2D(u, v, scale, seed)*0.5 + 0.5)
+		return mediatexpack.Clamp01(periodicPerlin2D(u, v, f.scale, seed)*0.5 + 0.5)
 	case NoiseFBM:
-		return EvalFBM2D(u, v, scale, octaves, seed)
+		return fbm2D(u, v, f.scale, f.octaves, f.lacunarity, f.gain, seed)
 	case NoiseRidged:
-		return EvalRidged2D(u, v, scale, octaves, seed)
+		return ridged2D(u, v, f.scale, f.octaves, f.lacunarity, f.gain, seed)
 	case NoiseVoronoi:
-		return EvalVoronoi2D(u, v, scale, seed)
+		return EvalVoronoi2D(u, v, f.scale, seed)
 	case NoiseVoronoiEdge:
-		return EvalVoronoiEdge2D(u, v, scale, seed)
+		return EvalVoronoiEdge2D(u, v, f.scale, seed)
 	case NoiseWorleyFBM:
-		return evalWorleyFBM2D(u, v, scale, octaves, seed)
+		return worleyFBM2D(u, v, f.scale, f.octaves, f.lacunarity, f.gain, seed)
 	case NoiseChecker:
-		return evalChecker2D(u, v, scale)
+		return evalChecker2D(u, v, f.scale)
 	case NoiseRadialGradient:
 		return evalRadialGradient2D(u, v)
 	case NoiseVignette:
 		return evalVignette2D(u, v)
 	case NoiseCaustics:
-		return evalCaustics2D(u, v, scale, seed)
+		return evalCaustics2D(u, v, f.scale, seed)
 	case NoiseMarble:
-		return evalMarble2D(u, v, scale, octaves, seed)
+		return evalMarble2D(u, v, f, seed)
 	case NoiseWoodRings:
-		return evalWoodRings2D(u, v, scale, octaves, seed)
+		return evalWoodRings2D(u, v, f, seed)
 	default:
 		return 0
 	}
@@ -487,6 +665,10 @@ func periodicPerlin2D(u, v float64, period int, seed uint64) float64 {
 }
 
 func EvalFBM2D(u, v float64, scale, octaves int, seed uint64) float64 {
+	return fbm2D(u, v, scale, octaves, DefaultNoiseLacunarity, DefaultNoiseGain, seed)
+}
+
+func fbm2D(u, v float64, scale, octaves, lacunarity int, gain float64, seed uint64) float64 {
 	sum := 0.0
 	amp := 0.5
 	norm := 0.0
@@ -495,8 +677,8 @@ func EvalFBM2D(u, v float64, scale, octaves int, seed uint64) float64 {
 		n := periodicPerlin2D(u, v, p, seed+uint64(i)*0x9e3779b97f4a7c15)
 		sum += amp * (n*0.5 + 0.5)
 		norm += amp
-		amp *= 0.5
-		p *= 2
+		amp *= gain
+		p *= lacunarity
 	}
 	if norm == 0 {
 		return 0
@@ -505,6 +687,10 @@ func EvalFBM2D(u, v float64, scale, octaves int, seed uint64) float64 {
 }
 
 func EvalRidged2D(u, v float64, scale, octaves int, seed uint64) float64 {
+	return ridged2D(u, v, scale, octaves, DefaultNoiseLacunarity, DefaultNoiseGain, seed)
+}
+
+func ridged2D(u, v float64, scale, octaves, lacunarity int, gain float64, seed uint64) float64 {
 	sum := 0.0
 	amp := 0.5
 	norm := 0.0
@@ -516,8 +702,8 @@ func EvalRidged2D(u, v float64, scale, octaves int, seed uint64) float64 {
 		weight = mediatexpack.Clamp01(n * 2.0)
 		sum += n * amp
 		norm += amp
-		amp *= 0.5
-		p *= 2
+		amp *= gain
+		p *= lacunarity
 	}
 	if norm == 0 {
 		return 0
@@ -608,6 +794,10 @@ func EvalVoronoiEdge2D(u, v float64, period int, seed uint64) float64 {
 }
 
 func evalWorleyFBM2D(u, v float64, scale, octaves int, seed uint64) float64 {
+	return worleyFBM2D(u, v, scale, octaves, DefaultNoiseLacunarity, DefaultNoiseGain, seed)
+}
+
+func worleyFBM2D(u, v float64, scale, octaves, lacunarity int, gain float64, seed uint64) float64 {
 	sum := 0.0
 	amp := 0.5
 	norm := 0.0
@@ -616,8 +806,8 @@ func evalWorleyFBM2D(u, v float64, scale, octaves int, seed uint64) float64 {
 		cell := 1.0 - EvalVoronoi2D(u, v, p, seed+uint64(i)*0x94d049bb133111eb)
 		sum += amp * cell
 		norm += amp
-		amp *= 0.5
-		p *= 2
+		amp *= gain
+		p *= lacunarity
 	}
 	if norm == 0 {
 		return 0
@@ -655,19 +845,19 @@ func evalCaustics2D(u, v float64, scale int, seed uint64) float64 {
 	return mediatexpack.Clamp01(c1*0.72 + c2*0.48)
 }
 
-func evalMarble2D(u, v float64, scale, octaves int, seed uint64) float64 {
-	warp := EvalFBM2D(u, v, scale, octaves, seed)
-	phase := 2.0*math.Pi*(u*float64(scale)+v*float64(scale)) + (warp-0.5)*7.5
+func evalMarble2D(u, v float64, f noiseField, seed uint64) float64 {
+	warp := fbm2D(u, v, f.scale, f.octaves, f.lacunarity, f.gain, seed)
+	phase := 2.0*math.Pi*(u*float64(f.scale)+v*float64(f.scale)) + (warp-0.5)*7.5
 	return mediatexpack.Clamp01(math.Pow(0.5+0.5*math.Sin(phase), 0.75))
 }
 
-func evalWoodRings2D(u, v float64, scale, octaves int, seed uint64) float64 {
+func evalWoodRings2D(u, v float64, f noiseField, seed uint64) float64 {
 	r := math.Hypot(u-0.5, v-0.5)
-	warpScale := max(1, scale/2)
-	warp := EvalFBM2D(u, v, warpScale, octaves, seed)
-	grainOcts := min(octaves, 3)
-	grain := EvalFBM2D(u, v, scale*2, grainOcts, seed^0x7777777777777777)
-	ring := 0.5 + 0.5*math.Sin(2.0*math.Pi*(r*float64(scale)+(warp-0.5)*1.2))
+	warpScale := max(1, f.scale/2)
+	warp := fbm2D(u, v, warpScale, f.octaves, f.lacunarity, f.gain, seed)
+	grainOcts := min(f.octaves, 3)
+	grain := fbm2D(u, v, f.scale*2, grainOcts, f.lacunarity, f.gain, seed^0x7777777777777777)
+	ring := 0.5 + 0.5*math.Sin(2.0*math.Pi*(r*float64(f.scale)+(warp-0.5)*1.2))
 	return mediatexpack.Clamp01(math.Pow(ring, 0.65)*0.85 + grain*0.15)
 }
 
