@@ -55,6 +55,23 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 		return nil, fmt.Errorf("lodgen: model has no visible triangles")
 	}
 
+	// A level counts the parts of every drawable, and the hidden ones among them keep all their triangles.
+	baseTriangles := 0
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			if m := &d.Parts[pi].Mesh; len(m.Indices) > 0 {
+				baseTriangles += len(m.Indices) / 3
+			} else {
+				baseTriangles += len(m.Positions) / 3
+			}
+		}
+	}
+
+	hiddenTriangles := baseTriangles - baseSurface.Triangles()
+
 	levels := make([]scenelod.LODGenLevel, len(ratios))
 	reports := make([]scenelod.LODGenLevelReport, len(ratios))
 
@@ -98,14 +115,16 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 		}
 
 		rep := scenelod.LODGenLevelReport{
-			Level:     i,
-			Ratio:     ratio,
-			Triangles: optRep.After.Triangles,
-			Vertices:  optRep.After.Vertices,
-			ACMR:      scenelod.RoundTo(optRep.After.ACMR, 4),
-			ATVR:      scenelod.RoundTo(optRep.After.ATVR, 4),
-			MaxError:  scenelod.RoundTo(maxErr, 6),
-			MeanError: scenelod.RoundTo(meanErr, 6),
+			Level:           i,
+			Ratio:           ratio,
+			TargetTriangles: hiddenTriangles + int(math.Round(min(keep, 1)*float64(baseSurface.Triangles()))),
+			RatioReached:    scenelod.RoundTo(float64(optRep.After.Triangles)/float64(baseTriangles), 4),
+			Triangles:       optRep.After.Triangles,
+			Vertices:        optRep.After.Vertices,
+			ACMR:            scenelod.RoundTo(optRep.After.ACMR, 4),
+			ATVR:            scenelod.RoundTo(optRep.After.ATVR, 4),
+			MaxError:        scenelod.RoundTo(maxErr, 6),
+			MeanError:       scenelod.RoundTo(meanErr, 6),
 		}
 		reports[i] = rep
 		levels[i] = scenelod.LODGenLevel{

@@ -11,6 +11,8 @@ import (
 type LodLevelResult struct {
 	Level int     `json:"level"`
 	Ratio float64 `json:"ratio"`
+	// RatioReached is the level's share of the triangles of the model the chain was decimated from, above Ratio when decimation could not reach it.
+	RatioReached float64 `json:"ratioReached,omitempty"`
 	// File is the file holding the level: the one .glb of the whole chain, or a file of its own in the other formats.
 	File string `json:"file"`
 	// MinScreenRatio is the import sidecar's threshold for the level in a .glb chain: the smallest share of the viewport height at which the engine draws it.

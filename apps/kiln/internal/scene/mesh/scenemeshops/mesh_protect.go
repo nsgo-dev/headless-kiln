@@ -34,7 +34,7 @@ func ApplyMeshModifiersProtected(ctx context.Context, b *scenemodel.Built, opts 
 	for p := range warped {
 		needTangents[p] = len(p.Mesh.Tangents) > 0 || p.Material.NormalTexture != nil
 	}
-	_, err = ApplyMeshModifiersCtx(ctx, b, mid)
+	midRep, err := ApplyMeshModifiersCtx(ctx, b, mid)
 	// A part the decimation left alone still holds the warped slice: give it back its original positions exactly. Every other part gets new vertices, which go back through the inverse warp.
 	for p, s := range warped {
 		if len(s[1]) > 0 && len(p.Mesh.Positions) == len(s[1]) && &p.Mesh.Positions[0] == &s[1][0] {
@@ -72,5 +72,6 @@ func ApplyMeshModifiersProtected(ctx context.Context, b *scenemodel.Built, opts 
 	postRep.BeforeTriangles, postRep.BeforeVertices = rep.BeforeTriangles, rep.BeforeVertices
 	postRep.Repair, postRep.Cleanup = rep.Repair, rep.Cleanup
 	postRep.Protected = resolved
+	postRep.Decimation = midRep.Decimation
 	return postRep, nil
 }

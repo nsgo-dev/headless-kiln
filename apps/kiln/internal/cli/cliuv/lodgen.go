@@ -388,6 +388,11 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 
 		scenelod.MeasureLODMaterials(sc.Built, chain)
+		for _, lv := range chain.Levels {
+			if d := lodgenMissed(inPath, lv.Report, maxError); d != nil {
+				doc.Diagnostics = append(doc.Diagnostics, *d)
+			}
+		}
 
 		var modelAnims []scenemodel.GLBAnimation
 		clips, _ := scenefbx.ModelClips(sc.Built, 30)
@@ -495,8 +500,12 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				if lv.AOMean != nil {
 					aoText = fmt.Sprintf(", ao %.3f", *lv.AOMean)
 				}
-				fmt.Fprintf(a.Stdout, "LOD%d (ratio %.2f): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f%s%s%s\n",
-					lv.Level, lv.Ratio, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize, lodPopText(lv), aoText, lodMaterialText(lv))
+				reached := ""
+				if climesh.MissedTarget(lv.Triangles, lv.TargetTriangles) {
+					reached = fmt.Sprintf(", reached %.2f", lv.RatioReached)
+				}
+				fmt.Fprintf(a.Stdout, "LOD%d (ratio %.2f%s): %d tris, %d verts%s, acmr %.4f, maxErr %.6f, meanErr %.6f, screenSize %.4f%s%s%s\n",
+					lv.Level, lv.Ratio, reached, lv.Triangles, lv.Vertices, joints, lv.ACMR, lv.MaxError, lv.MeanError, lv.ScreenSize, lodPopText(lv), aoText, lodMaterialText(lv))
 			}
 			if r := doc.VertexAO; r != nil {
 				how := "written as a VEC4 attribute, COLOR_0 kept"
@@ -599,6 +608,19 @@ func parseBoneLOD(spec string, levels int) (func(level int, name string) bool, e
 		}
 		return false
 	}, nil
+}
+
+// lodgenMissed is climesh.DecimationMissed for a level of the chain, with the ways around it kiln lodgen has.
+func lodgenMissed(file string, lv scenelod.LODGenLevelReport, maxError float64) *diag.Diagnostic {
+	d := climesh.DecimationMissed(file, fmt.Sprintf("LOD%d", lv.Level), lv.Triangles, lv.TargetTriangles, false, 0)
+	if d == nil {
+		return nil
+	}
+	d.Fix = fmt.Sprintf("make the level with kiln meshdecimate -target-tris %d, which collapses across UV seams and hard edges, or end the chain at a finer ratio and draw what lies beyond it as cards with -far-lod cross", lv.TargetTriangles)
+	if maxError > 0 {
+		d.Fix = fmt.Sprintf("raise -max-error %g if it is what stopped the decimation; else ", maxError) + d.Fix
+	}
+	return d
 }
 
 // lodPopText is the text report of what -pixel-pop measured for lv against the screen size its surface deviation gives.

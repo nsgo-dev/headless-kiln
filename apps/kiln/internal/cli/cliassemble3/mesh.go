@@ -848,7 +848,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				return err
 			}
 			doc.Protected = protect
-			measure, err := climesh.NewLODMeasure(sc.Built, inPath, lodTargets, reportPath, baseRep.AfterTriangles, freeSeams)
+			measure, err := climesh.NewLODMeasure(sc.Built, inPath, lodTargets, reportPath, baseRep.AfterTriangles, freeSeams, maxError)
 			if err != nil {
 				return err
 			}
@@ -959,6 +959,11 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return err
 		}
 		doc.MeshProcessReport = procRep
+		if r := procRep.Decimation; r != nil {
+			if d := climesh.DecimationMissed(inPath, "the model", r.Triangles, r.TargetTriangles, freeSeams, maxError); d != nil {
+				doc.Diagnostics = append(doc.Diagnostics, *d)
+			}
+		}
 		if procRep.Cleanup != nil {
 			doc.Diagnostics = append(doc.Diagnostics, climesh.VisibleDiagnostics(inPath, "the model", procRep.Cleanup.Visible)...)
 		}
