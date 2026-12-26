@@ -6,6 +6,8 @@ import (
 	"image/color"
 	"math"
 	"math/rand/v2"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -194,5 +196,113 @@ func TestProjectBakeFlatten(t *testing.T) {
 	}
 	if !(half > flat && half < raw) {
 		t.Errorf("-flatten=0.5 spread %.2f, not between %.2f and %.2f", half, flat, raw)
+	}
+}
+
+// eachTexture calls visit with every texture field of the struct v, those of the structs in it included.
+func eachTexture(path string, v reflect.Value, visit func(path string, v reflect.Value)) {
+	for i := range v.NumField() {
+		f, name := v.Field(i), path+v.Type().Field(i).Name
+		if f.Type() == reflect.TypeFor[*scenemodel.Texture]() {
+			visit(name, f)
+		} else if f.Kind() == reflect.Struct {
+			eachTexture(name+".", f, visit)
+		}
+	}
+}
+
+// droppedMaps returns the maps ds names as dropped.
+func droppedMaps(ds []diag.Diagnostic) []string {
+	var out []string
+	for _, d := range ds {
+		if _, list, ok := strings.Cut(d.Message, "dropped: "); ok && d.Code == diag.CodeBakeInputIgnored {
+			out = append(out, strings.Split(list, ", ")...)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestProjectBakeDropsMapsOfOldUVs unwraps a box whose material has every map there is, one of them on the second UV set, which the unwrap replaces too: the new atlas carries the maps it can, and the others leave the material, each named in the diagnostics. It walks the textures a material has, so a slot NSGo Game adds is not forgotten.
+func TestProjectBakeDropsMapsOfOldUVs(t *testing.T) {
+	carried := []string{"BaseColorTexture", "MetallicRoughnessTexture", "RoughnessTexture", "NormalTexture", "OcclusionTexture", "EmissiveTexture"}
+	// These are looked up by the light or the view, not at the surface's UVs.
+	kept := []string{"Toon.Ramp", "Toon.MatcapTexture"}
+	dropped := map[string]string{
+		"ClearcoatTexture": "clear coat", "ClearcoatRoughnessTexture": "clear coat roughness", "ClearcoatNormalTexture": "clear coat normal",
+		"TransmissionTexture": "transmission", "ThicknessTexture": "thickness", "SheenColorTexture": "sheen colour", "SheenRoughnessTexture": "sheen roughness",
+		"SubsurfaceTexture": "subsurface", "SubsurfaceColorTexture": "subsurface colour", "SpecularTexture": "specular", "SpecularColorTexture": "specular colour",
+		"IridescenceTexture": "iridescence", "IridescenceThicknessTexture": "iridescence thickness", "AnisotropyTexture": "anisotropy", "AnisotropyFlowMap": "anisotropy flow",
+		"AlphaMap": "alpha", "BumpMap": "bump", "HeightTexture": "height", "DisplacementMap": "displacement", "DisplacementTexture": "displacement",
+		"DetailAlbedoTexture": "detail", "DetailNormalTexture": "detail", "DetailMaskTexture": "detail mask", "TintMaskTexture": "tint mask",
+		"OutlineWidthSource.Texture": "outline width", "Toon.ShadeMultiplyTexture": "toon shade", "Toon.ShadingShiftTexture": "toon shading shift",
+		"Toon.RimMultiplyTexture": "toon rim", "Toon.FaceShadow.Map": "toon face shadow", "Toon.UVAnimationMaskTexture": "toon UV animation mask",
+	}
+	built := testBuilt(testBox([3]float32{-0.5, 0, -0.5}, [3]float32{0.5, 1, 0.5}, [2]float32{0, 0}, 1.0/3))
+	p := &built.Drawables[0].Parts[0]
+	p.Mesh.UV2s = slices.Clone(p.Mesh.UVs)
+	p.Material.LobeUVs = &scenemodel.MaterialLobeUVs{Clearcoat: render3d.TextureUV{UVSet: 1}}
+	old := map[string]*scenemodel.Texture{}
+	eachTexture("", reflect.ValueOf(&p.Material).Elem(), func(path string, v reflect.Value) {
+		old[path] = flatTexture(color.NRGBA{128, 128, 255, 255})
+		v.Set(reflect.ValueOf(old[path]))
+	})
+	front := testView(scenecore4.ViewFront, 120, 120, image.Rect(20, 20, 100, 100), solid(testRed))
+	res, err := ProjectBake(context.Background(), built, []sceneproject.ProjectView{front}, sceneproject.ProjectOptions{Size: 128, UV: sceneproject.ProjectUVUnwrap, Register: sceneproject.ProjectRegisterNone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	eachTexture("", reflect.ValueOf(&built.Drawables[0].Parts[0].Material).Elem(), func(path string, v reflect.Value) {
+		now := v.Interface().(*scenemodel.Texture)
+		if stays := slices.Contains(kept, path); (now == old[path]) != stays {
+			t.Errorf("%s: the material still has the map: %v, want %v", path, !stays, stays)
+		}
+		name, lost := dropped[path]
+		if lost && !slices.Contains(want, name) {
+			want = append(want, name)
+		}
+		if !lost && !slices.Contains(kept, path) && !slices.Contains(carried, path) {
+			t.Errorf("%s: this test does not say what an unwrap does with it", path)
+		}
+	})
+	slices.Sort(want)
+	if got := droppedMaps(res.Diagnostics); !slices.Equal(got, want) {
+		t.Errorf("the diagnostics name %q as dropped, want %q", got, want)
+	}
+}
+
+// TestProjectBakeFaceTextureDropsMapsOfOldUVs paints over a character's own UVs with a face texture, which unwraps the face alone: the face loses its clear coat map, which is named, and the rest keeps it.
+func TestProjectBakeFaceTextureDropsMapsOfOldUVs(t *testing.T) {
+	view, _, _ := faceStripesView()
+	b := testCharacter()
+	bake := func(uv sceneproject.ProjectUV, face bool) sceneproject.ProjectResult {
+		res, err := ProjectBake(context.Background(), b, []sceneproject.ProjectView{view}, sceneproject.ProjectOptions{Size: 256, UV: uv, Register: sceneproject.ProjectRegisterNone, FaceTexture: face})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	bake(sceneproject.ProjectUVUnwrap, false)
+	coat := flatTexture(color.NRGBA{200, 0, 0, 255})
+	for _, pp := range sceneproject.CollectProjectParts(b) {
+		pp.P.Material.Clearcoat, pp.P.Material.ClearcoatTexture = 1, coat
+	}
+	res := bake(sceneproject.ProjectUVKeep, true)
+	faces := 0
+	for _, pp := range sceneproject.CollectProjectParts(b) {
+		face := pp.P.Material.BaseColorTexture.Image == res.FaceColor
+		if face {
+			faces++
+		}
+		if has := pp.P.Material.ClearcoatTexture != nil; has == face {
+			t.Errorf("part %s: samples the face texture %v, has the clear coat map %v", pp.P.Material.Name, face, has)
+		}
+	}
+	if faces == 0 {
+		t.Fatal("no face texture")
+	}
+	if got := droppedMaps(res.Diagnostics); !slices.Equal(got, []string{"clear coat"}) {
+		t.Errorf("the diagnostics name %q as dropped, want the clear coat", got)
 	}
 }

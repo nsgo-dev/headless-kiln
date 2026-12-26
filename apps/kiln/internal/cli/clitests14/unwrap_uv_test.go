@@ -2,16 +2,22 @@ package clitests14
 
 import (
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // pinCAD is a cylinder of radius r and height 4r in units u.
@@ -67,6 +73,40 @@ func TestUnwrapUVFillsSquareAtAnyScale(t *testing.T) {
 		if code, _, _ := clitest1.RunApp(t, nil, append(append([]string{"cad", src, "-o", filepath.Join(dir, tc.out)}, tc.args...), "-json")...); code != clicore.ExitUsage {
 			t.Errorf("kiln cad -o %s %v: exit %d, want %d", tc.out, tc.args, code, clicore.ExitUsage)
 		}
+	}
+}
+
+// TestUnwrapUVRefusesClearCoatMap checks that kiln mesh -unwrap-uv refuses a model whose only map is a clear coat one, which the new UVs would put on the wrong places, and writes nothing.
+func TestUnwrapUVRefusesClearCoatMap(t *testing.T) {
+	dir := t.TempDir()
+	src, plain, coated, out := filepath.Join(dir, "pin.cad.yaml"), filepath.Join(dir, "pin.glb"), filepath.Join(dir, "coated.glb"), filepath.Join(dir, "out.glb")
+	clitest2.WriteFile(t, src, fmt.Sprintf(pinCAD, "mm", "10", "40"))
+	if code, stdout, stderr := clitest1.RunApp(t, nil, "cad", src, "-o", plain, "-json"); code != clicore.ExitOK {
+		t.Fatalf("kiln cad: exit %d: %s\n%s", code, stdout, stderr)
+	}
+	sc, ds, _, err := clibakemaps.LoadBakeInput(plain)
+	if err != nil || diag.HasErrors(ds) {
+		t.Fatalf("load %s: %v %+v", plain, err, ds)
+	}
+	m := &sc.Built.Drawables[0].Parts[0].Material
+	m.Clearcoat, m.ClearcoatTexture = 1, &scenemodel.Texture{Name: "coat", Image: image.NewRGBA(image.Rect(0, 0, 4, 4))}
+	glb, err := sceneexportglb.EncodeGLBFull(sc.Built, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clitest2.WriteFile(t, coated, string(glb))
+
+	code, stdout, stderr := clitest1.RunApp(t, nil, "mesh", coated, "-unwrap-uv", "-o", out, "-json")
+	if code != clicore.ExitFailed {
+		t.Fatalf("kiln mesh -unwrap-uv: exit %d, want %d: %s\n%s", code, clicore.ExitFailed, stdout, stderr)
+	}
+	var mr climesh.MeshResult
+	clitest1.DecodeOne(t, stdout, &mr)
+	if len(mr.Diagnostics) != 1 || mr.Diagnostics[0].Code != diag.CodeMeshModifierUnsupported || !strings.Contains(mr.Diagnostics[0].Fix, "-unwrap-uv") {
+		t.Errorf("diagnostics = %+v, want one %s naming -unwrap-uv", mr.Diagnostics, diag.CodeMeshModifierUnsupported)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Errorf("a refused run wrote its output: %v", err)
 	}
 }
 

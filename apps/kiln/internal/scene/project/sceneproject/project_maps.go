@@ -5,6 +5,7 @@ import (
 	"image"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -27,6 +28,7 @@ type projectMapSource struct {
 	tan                         []math3d.Vec4
 	normal, mr, rough, occ, em  *scenecore4.BakeTex
 	normalUV, mrUV, occUV, emUV projectMapUVs
+	names                       []string // what the maps are called
 }
 
 // projectMapUVs is where a map was sampled: over uvs, moved by a scale and offset.
@@ -59,14 +61,15 @@ type ProjectMaps struct {
 	normal, mr, occ, em bool
 }
 
-// captureProjectMaps keeps, before an unwrap, every part's normal, metallic-roughness, roughness, occlusion and emissive maps with the UVs and tangent frames they are sampled through, so transferProjectMaps can resample them into the new atlas. A triplanar material samples no UVs and a transmission map is rare enough to drop; both are reported as dropped.
+// captureProjectMaps keeps, before an unwrap, every part's normal, metallic-roughness, roughness, occlusion and emissive maps with the UVs and tangent frames they are sampled through, so transferProjectMaps can resample them into the new atlas. It reports by name the maps StripTextureMaps then drops for good: those of a triplanar material, which samples no UVs, and every other map read through the UVs, such as a clear coat or transmission map. An unwrap replaces both UV sets (scenemesh.ApplyUnwrappedUV), so none can stay.
 func CaptureProjectMaps(parts []ProjectPart) (*ProjectMaps, []diag.Diagnostic) {
 	pm := &ProjectMaps{src: map[*scenemodel.Part]*projectMapSource{}}
 	var ds []diag.Diagnostic
 	warned := map[string]bool{}
-	drop := func(obj, msg string) {
-		if !warned[obj] {
-			warned[obj] = true
+	drop := func(obj, why string, lost []string) {
+		msg := droppedMaps(why, lost)
+		if len(lost) > 0 && !warned[obj+msg] {
+			warned[obj+msg] = true
 			ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeBakeInputIgnored, Stage: diag.StageBake, Object: obj, Message: msg,
 				Fix: "paint over the model's own UVs with -uv keep when they do not overlap"})
 		}
@@ -74,17 +77,15 @@ func CaptureProjectMaps(parts []ProjectPart) (*ProjectMaps, []diag.Diagnostic) {
 	for _, pp := range parts {
 		m := pp.P.Material
 		if m.Triplanar {
-			if m.NormalTexture != nil || m.MetallicRoughnessTexture != nil || m.RoughnessTexture != nil || m.OcclusionTexture != nil || m.EmissiveTexture != nil {
-				drop(pp.D.Object, "the material's triplanar texture maps follow no UVs the new atlas can carry, so they are dropped")
-			}
+			_, lost := splitProjectMaps(&m, &projectMapSource{})
+			drop(pp.D.Object, "the material's triplanar maps follow no UVs the new atlas can carry", lost)
 			continue
-		}
-		if m.TransmissionTexture != nil {
-			drop(pp.D.Object, "the material's transmission map is not carried into the new atlas, so it is dropped")
 		}
 		mesh := &pp.P.Mesh
 		n := len(mesh.Positions)
 		if len(mesh.UVs) != n || (m.NormalTexture == nil && m.MetallicRoughnessTexture == nil && m.RoughnessTexture == nil && m.OcclusionTexture == nil && m.EmissiveTexture == nil) {
+			_, lost := splitProjectMaps(&m, &projectMapSource{})
+			drop(pp.D.Object, notCarried, lost)
 			continue
 		}
 		s := &projectMapSource{tris: ProjectTriCount(mesh), idx: mesh.Indices, nrm: mesh.Normals, tan: mesh.Tangents,
@@ -100,7 +101,8 @@ func CaptureProjectMaps(parts []ProjectPart) (*ProjectMaps, []diag.Diagnostic) {
 		}
 		s.normal, s.mr, s.rough, s.occ, s.em = load(m.NormalTexture), load(m.MetallicRoughnessTexture), load(m.RoughnessTexture), load(m.OcclusionTexture), load(m.EmissiveTexture)
 		if err != nil {
-			drop(pp.D.Object, "a texture map of the material cannot be decoded, so its maps are dropped")
+			_, lost := splitProjectMaps(&m, &projectMapSource{})
+			drop(pp.D.Object, "a texture map of the material cannot be decoded", lost)
 			continue
 		}
 		if s.normal != nil && len(s.tan) != n {
@@ -126,6 +128,9 @@ func CaptureProjectMaps(parts []ProjectPart) (*ProjectMaps, []diag.Diagnostic) {
 				s.tan[i] = t
 			}
 		}
+		var lost []string
+		s.names, lost = splitProjectMaps(&m, s)
+		drop(pp.D.Object, notCarried, lost)
 		pm.src[pp.P] = s
 		pm.normal = pm.normal || s.normal != nil
 		pm.mr = pm.mr || s.mr != nil || s.rough != nil
@@ -133,6 +138,28 @@ func CaptureProjectMaps(parts []ProjectPart) (*ProjectMaps, []diag.Diagnostic) {
 		pm.em = pm.em || s.em != nil
 	}
 	return pm, ds
+}
+
+const notCarried = "the new atlas does not carry every map of the material"
+
+// droppedMaps says that the maps lost are dropped, and why.
+func droppedMaps(why string, lost []string) string {
+	return why + ", so these are dropped: " + strings.Join(lost, ", ")
+}
+
+// splitProjectMaps names the maps m reads through its UVs, those s holds apart from the others. The base colour's, which a projection paints anew, is in neither.
+func splitProjectMaps(m *scenemodel.Material, s *projectMapSource) (carried, lost []string) {
+	held := map[**scenemodel.Texture]bool{&m.NormalTexture: s.normal != nil, &m.MetallicRoughnessTexture: s.mr != nil, &m.RoughnessTexture: s.rough != nil, &m.OcclusionTexture: s.occ != nil, &m.EmissiveTexture: s.em != nil}
+	for _, t := range sceneuvsets.Textures(m) {
+		list := &lost
+		if held[t.Field] {
+			list = &carried
+		}
+		if t.Field != &m.BaseColorTexture && !slices.Contains(*list, t.Name) {
+			*list = append(*list, t.Name)
+		}
+	}
+	return carried, lost
 }
 
 // transferProjectMaps resamples the maps pm captured into size x size atlases over the parts' new UVs, which keep each triangle and its corners in order through the unwrap: each texel reads the old maps at its triangle's old UVs, a normal map re-expressed from the old tangent frame into the new one, and the texels of parts without a map take the value that leaves their material as it was (a flat normal, white occlusion, metalness, roughness and emission, which the material's factors scale). The occlusion, roughness and metalness share one ORM atlas, as glTF packs them. The parts' materials then sample the new atlases.
@@ -153,7 +180,7 @@ func TransferProjectMaps(ctx context.Context, pm *ProjectMaps, parts []ProjectPa
 		m := &pp.P.Mesh
 		if ProjectTriCount(m) != s.tris {
 			ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeBakeInputIgnored, Stage: diag.StageBake, Object: pp.D.Object,
-				Message: "the unwrap changed the part's triangles, so its texture maps cannot be carried into the new atlas and are dropped",
+				Message: droppedMaps("the unwrap changed the part's triangles, which its maps are carried into the new atlas by", s.names),
 				Fix:     "paint over the model's own UVs with -uv keep when they do not overlap"})
 			continue
 		}
