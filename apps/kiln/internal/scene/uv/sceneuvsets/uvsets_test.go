@@ -328,7 +328,7 @@ func TestSame(t *testing.T) {
 		}), true},
 	}
 	for _, c := range cases {
-		if got := Same(c.a, c.b); got != c.want {
+		if got := CoordinatesOf(c.a) == CoordinatesOf(c.b); got != c.want {
 			t.Errorf("%s: %v", c.name, got)
 		}
 	}

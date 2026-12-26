@@ -270,7 +270,7 @@ func NormalTurn(mesh *render3d.Mesh, m *scenemodel.Material, tri [3]int) [4]floa
 	return [4]float64{su * float64(t1.Dot(t0)), sv * float64(b1.Dot(t0)), su * float64(t1.Dot(b0)), sv * float64(b1.Dot(b0))}
 }
 
-// Coordinates is what Same compares: where each map of a material is read, and what the maps without coordinates of their own follow.
+// Coordinates is where each map of a material is read, and what the maps without coordinates of their own follow.
 type Coordinates struct {
 	Maps [numMaps]render3d.TextureUV
 	Rest render3d.TextureUV
@@ -290,9 +290,6 @@ func CoordinatesOf(m *scenemodel.Material) Coordinates {
 	}
 	return c
 }
-
-// Same reports whether every map of a is read where b's is.
-func Same(a, b *scenemodel.Material) bool { return CoordinatesOf(a) == CoordinatesOf(b) }
 
 // Lead returns the coordinates a tool that knows one place per vertex reads m's maps at: the base colour's, or without one those most of its maps share, and the first UV set as it is for a material without maps.
 func Lead(m *scenemodel.Material) render3d.TextureUV {
