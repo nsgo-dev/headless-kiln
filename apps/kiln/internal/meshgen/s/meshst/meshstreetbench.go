@@ -130,7 +130,7 @@ func mstrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mstrbDefaultStyle, "street bench `style`: park, plaza, or transit")
+	fs.StringVar(&style, "style", mstrbDefaultStyle, "street bench `style`: park, plaza, or transit; kiln gen mesh bench makes simpler park, tavern, stone, picnic and modern benches in any colors")
 	fs.Float64Var(&length, "length", mstrbDefaultLength, "overall bench `length` along X in meters (1.0..4.0; auto-adjusted per style when unset)")
 	fs.Float64Var(&depth, "depth", mstrbDefaultDepth, "overall bench `depth` along Z in meters (0.40..1.20; auto-adjusted per style when unset)")
 	fs.Float64Var(&height, "height", mstrbDefaultHeight, "overall bench `height` along Y in meters (0.42..1.30; auto-adjusted per style when unset)")

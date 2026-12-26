@@ -38,7 +38,7 @@ func mpgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "pagoda `style`: japanese, chinese, castle, stone, or belltower")
+	fs.StringVar(&style, "style", defaults.Style, "pagoda `style`: japanese, chinese, castle, stone, or belltower; kiln gen kit pagoda makes a tiered pagoda in the same finishes as its lanterns, pavilions, bridges and gardens, with an optional scene")
 	fs.IntVar(&tiers, "tiers", 0, "stacked roof `tiers` (2..7; 0 uses style default: 5 japanese/chinese, 3 castle/stone, 2 belltower)")
 	fs.Float64Var(&width, "width", 0, "base footprint `width` in meters (0.5..40.0; 0 uses style default: 6.0, or 1.6 for stone)")
 	fs.Float64Var(&height, "height", 0, "total spire `height` in meters (1.0..80.0; 0 uses style default: 16.0, or 3.6 for stone)")

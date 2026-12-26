@@ -38,7 +38,7 @@ func mbncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "bench `style`: park, tavern, stone, picnic, or modern")
+	fs.StringVar(&style, "style", defaults.Style, "bench `style`: park, tavern, stone, picnic, or modern; kiln gen mesh streetbench is the full version of park, with plaza and transit benches")
 	fs.Float64Var(&length, "length", defaults.Length, "overall bench `length` in meters (0.6..6.0)")
 	fs.Float64Var(&seatHeight, "seat-height", defaults.SeatHeight, "seat `height` in meters (0.25..0.85)")
 	fs.BoolVar(&backrest, "backrest", true, "include backrest (defaults to true for park, false for other styles unless set)")

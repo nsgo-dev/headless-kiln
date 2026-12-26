@@ -63,7 +63,7 @@ func pgdaDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&pagodaType, "type", scenepagoda.DefaultPagodaType,
-		fmt.Sprintf("pagoda or zen garden `preset`: %s", strings.Join(scenepagoda.PagodaTypes(), ", ")))
+		fmt.Sprintf("pagoda or zen garden `preset`: %s; kiln gen mesh pagoda makes one tower with its tiers and colors to set, Japanese, Chinese, castle, stone or belltower", strings.Join(scenepagoda.PagodaTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenepagoda.DefaultPagodaStyle,
 		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenepagoda.PagodaStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override asset width in `metres` (0 uses preset default)")

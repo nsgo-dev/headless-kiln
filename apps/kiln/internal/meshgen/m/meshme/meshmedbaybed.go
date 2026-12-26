@@ -133,7 +133,7 @@ func mmdbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mmdbbDefaultStyle, "medbay bed `style`: biobed, icu, or field")
+	fs.StringVar(&style, "style", mmdbbDefaultStyle, "medbay bed `style`: biobed, icu, or field; kiln gen mesh gurney makes wheeled gurneys: emergency room, ambulance, morgue and abandoned")
 	fs.Float64Var(&length, "length", mmdbbDefaultLength, "bed overall `length` in meters (1.5..3.2)")
 	fs.Float64Var(&width, "width", mmdbbDefaultWidth, "bed overall `width` in meters (0.55..1.8)")
 	fs.Float64Var(&height, "height", mmdbbDefaultHeight, "bed deck `height` in meters (0.35..1.4)")

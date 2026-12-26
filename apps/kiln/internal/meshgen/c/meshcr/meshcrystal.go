@@ -38,7 +38,7 @@ func mcryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "crystal `style`: cluster, spire, geode, ore or floating")
+	fs.StringVar(&style, "style", defaults.Style, "crystal `style`: cluster, spire, geode, ore or floating; kiln gen kit crystal makes a cluster and a hollow geode in named mineral colors, and runestones, portals and lanterns, with an optional cavern scene")
 	fs.Float64Var(&height, "height", defaults.Height, "overall height in `metres` (> 0)")
 	fs.IntVar(&shards, "shards", defaults.Shards, "number of crystal `prisms` or ore nuggets (1..24)")
 	fs.IntVar(&sides, "sides", defaults.Sides, "prism cross-section `sides` (4..8)")

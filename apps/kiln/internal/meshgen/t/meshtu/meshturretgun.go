@@ -87,7 +87,7 @@ func mtgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mtgnDefaultStyle, "turret `style`: sentry, autocannon, or plasma")
+	fs.StringVar(&style, "style", mtgnDefaultStyle, "turret `style`: sentry, autocannon, or plasma; kiln gen mesh laserturret makes laser turrets, on a tripod, a ceiling mount and an orbital base")
 	fs.Float64Var(&width, "width", mtgnDefaultWidth, "overall footprint `width` in meters (0.25..20)")
 	fs.Float64Var(&depth, "depth", mtgnDefaultDepth, "overall footprint `depth` in meters (0.25..20)")
 	fs.Float64Var(&height, "height", mtgnDefaultHeight, "overall turret `height` in meters (0.25..20)")
