@@ -84,7 +84,7 @@ func mdprcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mdprcDefaultStyle, "drop crate `style`: orbital, airdrop, or medical")
+	fs.StringVar(&style, "style", mdprcDefaultStyle, "drop crate `style`: orbital, airdrop, or medical; kiln gen mesh supplydrop makes a military pallet, a battle-royale care package and a tall orbital drop pod, in seven materials")
 	fs.Float64Var(&width, "width", mdprcDefaultWidth, "crate body `width` along X in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mdprcDefaultDepth, "crate body `depth` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", mdprcDefaultHeight, "crate body `height` along Y in meters (> 0)")

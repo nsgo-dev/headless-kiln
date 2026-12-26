@@ -83,7 +83,7 @@ func mgalnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgalnDefaultStyle, "galleon `style`: pirate, royal, or treasure")
+	fs.StringVar(&style, "style", mgalnDefaultStyle, "galleon `style`: pirate, royal, or treasure; kiln gen mesh pirateship makes a weathered galleon, a brigantine and a ghost ship, and kiln gen mesh ship a simple low-poly galleon")
 	fs.Float64Var(&width, "width", 0, "overall ship beam and yardarm width in `metres` (0 = style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall ship length in `metres` (0 = style default)")
 	fs.Float64Var(&height, "height", 0, "overall ship mast height in `metres` (0 = style default)")

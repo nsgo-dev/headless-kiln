@@ -38,7 +38,7 @@ func marnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "arena `style`: colosseum, bossring, tournament, pit, or scifi")
+	fs.StringVar(&style, "style", string(defaults.Style), "arena `style`: colosseum, bossring, tournament, pit, or scifi; kiln gen kit arena makes arenas ready to play in, with spawn sockets, cover and an optional lit scene")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "inner combat floor radius in `metres` (> 0)")
 	fs.IntVar(&tiers, "tiers", defaults.Tiers, "number of stepped spectator seating rows (2..10)")
 	fs.IntVar(&gates, "gates", defaults.Gates, "number of arena entry archways around the perimeter (1..4)")

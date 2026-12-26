@@ -132,7 +132,7 @@ func mlsrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mlsrtDefaultStyle, "laser turret `style`: sentry, ceiling, or orbital")
+	fs.StringVar(&style, "style", mlsrtDefaultStyle, "laser turret `style`: sentry, ceiling, or orbital; kiln gen mesh turretgun makes turrets with guns: a gatling sentry, twin autocannons and a plasma cannon")
 	fs.Float64Var(&width, "width", 0, "overall footprint `width` in meters (0.30..25; 0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall footprint `depth` in meters (0.30..25; 0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall turret `height` in meters (0.30..25; 0 uses style default)")

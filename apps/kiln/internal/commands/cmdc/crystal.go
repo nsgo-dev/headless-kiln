@@ -59,7 +59,7 @@ func defineCrystal(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&crystalType, "type", scenebiome.DefaultCrystalType,
-		fmt.Sprintf("crystal or arcane prop `preset`: %s", strings.Join(scenebiome.CrystalTypes(), ", ")))
+		fmt.Sprintf("crystal or arcane prop `preset`: %s; kiln gen mesh crystal makes clusters, spires, geodes and ore nodes of any color and number of sides, with or without a rock base", strings.Join(scenebiome.CrystalTypes(), ", ")))
 	fs.StringVar(&color, "color", scenebiome.DefaultCrystalColor,
 		fmt.Sprintf("mineral and arcane `color`: %s", strings.Join(scenebiome.CrystalColors(), ", ")))
 	fs.Float64Var(&glow, "glow", scenebiome.DefaultCrystalGlow,

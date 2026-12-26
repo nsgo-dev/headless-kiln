@@ -61,7 +61,7 @@ func defineArena(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&arenaType, "type", scenebiome.DefaultArenaType,
-		fmt.Sprintf("arena `layout`: %s", strings.Join(scenebiome.ArenaTypes(), ", ")))
+		fmt.Sprintf("arena `layout`: %s; kiln gen mesh arena makes empty stands around a floor, with their seating tiers, gates and colors to set", strings.Join(scenebiome.ArenaTypes(), ", ")))
 	fs.Float64Var(&radius, "radius", scenebiome.DefaultArenaRadius,
 		fmt.Sprintf("arena playable radius in `metres` (%.0f-%.0f)", scenebiome.MinArenaRadius, scenebiome.MaxArenaRadius))
 	fs.Float64Var(&cover, "cover", scenebiome.DefaultArenaCover, "tactical cover density `0..1`")

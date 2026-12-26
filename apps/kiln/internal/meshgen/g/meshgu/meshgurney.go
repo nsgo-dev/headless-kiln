@@ -74,7 +74,7 @@ func mgnyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mgnyDefaultPreset, "gurney `style`: er, ambulance, icu, morgue, abandoned, or scifi")
+	fs.StringVar(&preset, "style", mgnyDefaultPreset, "gurney `style`: er, ambulance, icu, morgue, abandoned, or scifi; kiln gen mesh medbaybed is the full version of icu and scifi, with a field cot and its size in meters")
 	fs.Float64Var(&scale, "scale", mgnyDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.BoolVar(&rails, "rails", mgnyDefaultRails, "raise chrome or molded side safety guardrails")
 	fs.BoolVar(&iv, "iv", mgnyDefaultIV, "include attached corner IV drip pole and hanging saline bag")
