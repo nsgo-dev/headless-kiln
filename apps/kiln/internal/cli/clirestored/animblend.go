@@ -16,7 +16,7 @@ import (
 var animblendCommand = &cliassemble2.Command{
 	Name:    "animblend",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Blend two animation clips via smooth crossfade transition or masked pose-layer mix",
+	Summary: "Mix two animation clips playing together by a weight, over the whole body or a masked pose layer",
 	Define:  ablnDefine,
 }
 
@@ -27,11 +27,9 @@ type ablnResult struct {
 
 func ablnDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
-		modeStr    string
 		clipA      string
 		clipB      string
 		outName    string
-		blendSec   float64
 		weight     float64
 		maskPrefix string
 		fps        float64
@@ -39,13 +37,11 @@ func ablnDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&modeStr, "mode", string(animimport.AnimBlendCrossfade), "blend `mode`: crossfade or mix")
-	fs.StringVar(&clipA, "clip-a", "", "first animation clip `name` (defaults to animation 0)")
-	fs.StringVar(&clipB, "clip-b", "", "second animation clip `name` (defaults to animation 1)")
-	fs.StringVar(&outName, "name", "", "output clip `name` (defaults to <clipA>_to_<clipB> for crossfade or <clipA>_mix_<clipB> for mix)")
-	fs.Float64Var(&blendSec, "blend-sec", 0.3, "crossfade overlap duration in `seconds` (crossfade mode)")
-	fs.Float64Var(&weight, "weight", 0.5, "clip B blend `weight` in 0..1 (mix mode)")
-	fs.StringVar(&maskPrefix, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes that receive clip B in mix mode (non-matching nodes keep 100% clip A)")
+	fs.StringVar(&clipA, "clip-a", "", "first animation clip `name` or 0-based index (defaults to animation 0)")
+	fs.StringVar(&clipB, "clip-b", "", "second animation clip `name` or 0-based index (defaults to animation 1)")
+	fs.StringVar(&outName, "name", "", "output clip `name` (defaults to <clipA>_mix_<clipB>)")
+	fs.Float64Var(&weight, "weight", 0, "clip B blend `weight` in 0..1, required: 0.5 is halfway between the clips")
+	fs.StringVar(&maskPrefix, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes that receive clip B (non-matching nodes keep 100% clip A)")
 	fs.Float64Var(&fps, "fps", 30.0, "uniform sample `rate` in frames per second for the baked output clip")
 	fs.BoolVar(&replace, "replace", false, "replace an existing animation clip with the same output name if present")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
@@ -68,12 +64,8 @@ func ablnDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("-o %q must end with .glb", out)
 		}
 
-		mode, err := animimport.ParseAnimBlendMode(modeStr)
-		if err != nil {
-			return clicore.Usagef("-mode: %v", err)
-		}
-		if math.IsNaN(blendSec) || math.IsInf(blendSec, 0) || blendSec < 0 {
-			return clicore.Usagef("-blend-sec must be finite and >= 0, got %v", blendSec)
+		if !clicore.FlagSet(fs, "weight") {
+			return clicore.Usagef("animblend needs -weight, how much of clip B to mix into clip A, 0..1; for a crossfade from one clip into the next run kiln animconcat %s -clips <a>,<b> -blend-sec 0.3 -o %s", in, out)
 		}
 		if math.IsNaN(weight) || math.IsInf(weight, 0) || weight < 0 || weight > 1 {
 			return clicore.Usagef("-weight must be between 0 and 1, got %v", weight)
@@ -91,11 +83,9 @@ func ablnDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 
 		rep, err := animimport.BlendAnimGLB(src, out, animimport.AnimBlendOptions{
-			Mode:         mode,
 			ClipA:        clipA,
 			ClipB:        clipB,
 			OutName:      outName,
-			BlendSec:     blendSec,
 			Weight:       weight,
 			MaskPrefixes: ablnParseMaskPrefixes(maskPrefix),
 			FPS:          fps,
@@ -108,8 +98,8 @@ func ablnDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 
 		doc.AnimBlendReport = &rep
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "animblend: mode=%s %q + %q -> %q duration=%.3fs channels=%d keyframes=%d total=%d\n",
-				rep.Mode, rep.ClipA, rep.ClipB, rep.OutName, rep.Duration, rep.Channels, rep.Keyframes, rep.TotalAnimations)
+			fmt.Fprintf(a.Stdout, "animblend: %q + %q -> %q duration=%.3fs channels=%d keyframes=%d total=%d\n",
+				rep.ClipA, rep.ClipB, rep.OutName, rep.Duration, rep.Channels, rep.Keyframes, rep.TotalAnimations)
 			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)

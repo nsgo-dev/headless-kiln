@@ -121,7 +121,7 @@ func ShiftAnimGLB(inPath, outPath string, opts AnimShiftOptions) (AnimShiftRepor
 
 	targetIdx := -1
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
-		targetIdx = animcore.FindAnimationIndex(doc, clipName)
+		targetIdx = animcore.FindClipIndex(doc, clipName)
 		if targetIdx < 0 {
 			return rep, fmt.Errorf("animshift: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}

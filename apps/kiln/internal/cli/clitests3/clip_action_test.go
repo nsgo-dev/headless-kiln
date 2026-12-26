@@ -269,19 +269,30 @@ func TestClipEditEvents(t *testing.T) {
 	clitest3.ClipRun(t, dir, "attack")
 	clitest3.ClipRun(t, dir, "jump")
 	for _, c := range []struct {
-		args []string
-		want []anim3d.ClipEvent
+		args              []string
+		speed, start, end float64
+		want              []anim3d.ClipEvent
 	}{
-		{[]string{"mirror", "-clip", "attack", "-name", "attack_m"}, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "left"}}},
-		{[]string{"reverse", "-clip", "jump", "-name", "jump_r"}, []anim3d.ClipEvent{{Time: 0.466667, Name: "land"}, {Time: 0.933333, Name: "takeoff"}}},
-		{[]string{"retime", "-clip", "attack", "-speed", "2", "-trim", "0.2,0.8", "-name", "attack_t"}, []anim3d.ClipEvent{{Time: 0.15, Name: "hit", Payload: "right"}}},
-		{[]string{"retime", "-clip", "attack", "-trim", "0.6,0.9", "-name", "attack_tail"}, nil},
-		{[]string{"loop", "-clip", "attack", "-name", "attack_loop"}, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "right"}}},
+		{[]string{"mirror", "-clip", "attack", "-name", "attack_m"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "left"}}},
+		{[]string{"reverse", "jump_r"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.466667, Name: "land"}, {Time: 0.933333, Name: "takeoff"}}},
+		{[]string{"retime", "attack_t"}, 2, 0.2, 0.8, []anim3d.ClipEvent{{Time: 0.15, Name: "hit", Payload: "right"}}},
+		{[]string{"retime", "attack_tail"}, 1, 0.6, 0.9, nil},
+		{[]string{"loop", "-clip", "attack", "-name", "attack_loop"}, 0, 0, 0, []anim3d.ClipEvent{{Time: 0.5, Name: "hit", Payload: "right"}}},
 	} {
-		r := clitest3.ClipRun(t, dir, c.args...)
-		got := clitest1.ClipEvents(t, dir, r.Clip)
-		if len(got) != len(c.want) || len(r.Edit.Events) != len(c.want) {
-			t.Errorf("clip %v: events %+v, report %+v, want %+v", c.args, got, r.Edit.Events, c.want)
+		clip := c.args[len(c.args)-1]
+		switch c.args[0] {
+		case "reverse":
+			clitest3.ClipReverse(t, dir, "jump", clip)
+		case "retime":
+			clitest3.ClipRetime(t, dir, "attack", clip, c.speed, c.start, c.end)
+		default:
+			if r := clitest3.ClipRun(t, dir, c.args...); r.Clip != clip || len(r.Edit.Events) != len(c.want) {
+				t.Errorf("clip %v: report %+v, want %+v", c.args, r.Edit.Events, c.want)
+			}
+		}
+		got := clitest1.ClipEvents(t, dir, clip)
+		if len(got) != len(c.want) {
+			t.Errorf("clip %v: events %+v, want %+v", c.args, got, c.want)
 			continue
 		}
 		for i, w := range c.want {

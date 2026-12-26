@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
@@ -206,13 +205,8 @@ func aqfxFindClipIndex(doc *gltf.Document, clip string) (int, error) {
 	if trimmed == "" {
 		return -1, nil
 	}
-	if idx := animcore.FindAnimationIndex(doc, trimmed); idx >= 0 {
+	if idx := animcore.FindClipIndex(doc, trimmed); idx >= 0 {
 		return idx, nil
-	}
-	if idx, err := strconv.Atoi(trimmed); err == nil {
-		if idx >= 0 && idx < len(doc.Animations) {
-			return idx, nil
-		}
 	}
 	return -1, fmt.Errorf("animquatfix: clip %q not found (available: %v, count: %d)", trimmed, animcore.AvailableClipNames(doc), len(doc.Animations))
 }

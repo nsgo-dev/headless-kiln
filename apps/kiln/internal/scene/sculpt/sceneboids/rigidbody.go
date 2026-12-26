@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -879,16 +880,12 @@ func rigidNodeNames(nodes []*rigidNode) string {
 	return strings.Join(names, ", ")
 }
 
-// sourceClip returns the model clip named name, or the first one, resampled at fps.
+// sourceClip returns the model clip name picks, by name or 0-based index, or the only one when it is empty, resampled at fps.
 func sourceClip(b *scenemodel.Built, fps int, name string) (*scenemodel.GLBAnimation, error) {
 	clips, _ := scenefbx.ModelClips(b, fps)
 	var names []string
 	for i := range clips {
-		a := &clips[i].Animation
-		if name != "" && a.Name == name {
-			return a, nil
-		}
-		names = append(names, a.Name)
+		names = append(names, clips[i].Animation.Name)
 	}
 	if name == "" {
 		switch len(clips) {
@@ -898,6 +895,9 @@ func sourceClip(b *scenemodel.Built, fps int, name string) (*scenemodel.GLBAnima
 			return &clips[0].Animation, nil
 		}
 		return nil, fmt.Errorf("scene: rigidbody: the input has %d clips (%s); name the one animated passive bodies follow with -source-clip", len(clips), strings.Join(names, ", "))
+	}
+	if i := animclipsel.Find(names, name); i >= 0 {
+		return &clips[i].Animation, nil
 	}
 	return nil, fmt.Errorf("scene: rigidbody source clip %q not found (clips: %s)", name, strings.Join(names, ", "))
 }

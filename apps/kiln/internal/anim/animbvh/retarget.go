@@ -32,6 +32,10 @@ func Retarget(src, dst *gltf.Document, o animcore.RetargetOptions) ([]scenecore4
 			local[i] = player.LocalTransform(i)
 		}
 	})
+	o.Clips = slices.Clone(o.Clips)
+	for i, c := range o.Clips {
+		o.Clips[i] = animcore.ClipSelectorName(src, c)
+	}
 	s := animcore.RetargetSource{Rig: sr, Doc: src}
 	found := map[string]bool{}
 	for ai, a := range src.Animations {

@@ -158,7 +158,7 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 
 	idxBase := 0
 	if baseClip := strings.TrimSpace(opts.BaseClip); baseClip != "" {
-		idxBase = animcore.FindAnimationIndex(doc, baseClip)
+		idxBase = animcore.FindClipIndex(doc, baseClip)
 		if idxBase < 0 {
 			return rep, fmt.Errorf("animadd: base clip %q not found (available: %v)", opts.BaseClip, animcore.AvailableClipNames(doc))
 		}
@@ -175,7 +175,7 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 	if mode == AnimAddExtract {
 		idxRef := idxBase
 		if refClip := strings.TrimSpace(opts.RefClip); refClip != "" {
-			idxRef = animcore.FindAnimationIndex(doc, refClip)
+			idxRef = animcore.FindClipIndex(doc, refClip)
 			if idxRef < 0 {
 				return rep, fmt.Errorf("animadd: ref clip %q not found (available: %v)", opts.RefClip, animcore.AvailableClipNames(doc))
 			}
@@ -190,7 +190,7 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 	} else {
 		var idxAdd int
 		if addClip := strings.TrimSpace(opts.AddClip); addClip != "" {
-			idxAdd = animcore.FindAnimationIndex(doc, addClip)
+			idxAdd = animcore.FindClipIndex(doc, addClip)
 			if idxAdd < 0 {
 				return rep, fmt.Errorf("animadd: additive clip %q not found (available: %v)", opts.AddClip, animcore.AvailableClipNames(doc))
 			}

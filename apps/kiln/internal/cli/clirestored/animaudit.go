@@ -7,6 +7,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -32,13 +33,17 @@ func aaudDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		maxKeys     int
 		constantTol float64
 		checkLoop   bool
+		loopPosTol  float64
+		loopRotTol  float64
 		strict      bool
 		asJSON      bool
 	)
-	fs.StringVar(&clipName, "clip", "", "target animation clip `name` to audit (default all clips)")
+	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index to audit (default all clips)")
 	fs.IntVar(&maxKeys, "max-keys", animimport.DefaultAnimAuditMaxKeys, "per-channel keyframe budget `threshold` before warning")
 	fs.Float64Var(&constantTol, "constant-tol", animimport.DefaultAnimAuditConstantTol, "value `tolerance` for detecting constant/redundant channels")
-	fs.BoolVar(&checkLoop, "check-loop", false, "warn when start/end loop seam exceeds 0.01 m or 2.0 deg")
+	fs.BoolVar(&checkLoop, "check-loop", false, "warn when a clip's start and end poses differ by more than -loop-pos-tol or -loop-rot-tol, as kiln animstat -require-loop does")
+	fs.Float64Var(&loopPosTol, "loop-pos-tol", animcore.DefaultLoopPosTol, "-check-loop: maximum translation loop-closure error in `metres`")
+	fs.Float64Var(&loopRotTol, "loop-rot-tol", animcore.DefaultLoopRotTolDeg, "-check-loop: maximum rotation loop-closure error in `degrees`")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero when the audit fails (for CI gating)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	report := clireport.Define(fs)
@@ -62,6 +67,14 @@ func aaudDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if math.IsNaN(constantTol) || math.IsInf(constantTol, 0) || constantTol < 0 {
 			return clicore.Usagef("-constant-tol must be finite and >= 0, got %g", constantTol)
 		}
+		for name, v := range map[string]float64{"loop-pos-tol": loopPosTol, "loop-rot-tol": loopRotTol} {
+			if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+				return clicore.Usagef("-%s must be finite and > 0, got %g", name, v)
+			}
+			if clicore.FlagSet(fs, name) && !checkLoop {
+				return clicore.Usagef("-%s needs -check-loop", name)
+			}
+		}
 
 		doc := aaudResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animaudit"},
@@ -76,6 +89,8 @@ func aaudDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			MaxKeysPerChannel: maxKeys,
 			ConstantTol:       constantTol,
 			CheckLoop:         checkLoop,
+			LoopPosTol:        loopPosTol,
+			LoopRotTolDeg:     loopRotTol,
 		})
 		if err != nil {
 			return fail(err)

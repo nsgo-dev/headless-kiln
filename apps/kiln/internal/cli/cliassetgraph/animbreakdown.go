@@ -38,7 +38,7 @@ func abkdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&clip, "clip", "", "animation clip `name` to edit (required when the GLB has more than one clip)")
+	fs.StringVar(&clip, "clip", "", "animation clip `name` or 0-based index to edit (required when the GLB has more than one clip)")
 	fs.StringVar(&mode, "mode", animclipedit.AnimBreakdownModeBreakdown, "`mode`: breakdown (insert or replace the key at -time), push, relax, neighbor or ease")
 	fs.Float64Var(&factor, "factor", 0.5, "slider `value`: breakdown [0,1] from previous to next key; push [0,1) and relax [0,1], where push undoes relax by the same factor; neighbor and ease [-1,1], negative leans left or eases out")
 	fs.Float64Var(&at, "time", 0, "edit the key at this time in `seconds` (excludes -from/-to; required by breakdown)")

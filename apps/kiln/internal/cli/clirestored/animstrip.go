@@ -37,8 +37,8 @@ func astrDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		out              string
 		asJSON           bool
 	)
-	fs.StringVar(&keepClips, "keep-clips", "", "comma-separated allowlist of animation clip `names` to keep; excludes -drop-clips")
-	fs.StringVar(&dropClips, "drop-clips", "", "comma-separated blocklist of animation clip `names` to remove; excludes -keep-clips")
+	fs.StringVar(&keepClips, "keep-clips", "", "comma-separated allowlist of animation clip `names` or 0-based indices to keep; excludes -drop-clips")
+	fs.StringVar(&dropClips, "drop-clips", "", "comma-separated blocklist of animation clip `names` or 0-based indices to remove; excludes -keep-clips")
 	fs.BoolVar(&dropScale, "drop-scale", false, "strip all scale channels from kept clips")
 	fs.BoolVar(&dropTranslation, "drop-translation", false, "strip all translation channels from kept clips")
 	fs.BoolVar(&collapseConstant, "collapse-constant", true, "collapse channels whose keyframes stay within -constant-tol of key 0 to two endpoint keyframes")

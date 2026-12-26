@@ -47,7 +47,7 @@ func defineFramedata(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		radius, hitActive, scale, knockbackX, knockbackY                   float64
 		jsonOut                                                            bool
 	)
-	fs.StringVar(&clip, "clip", "", "the clip `name` to read (default: every clip with hit_start/hit_end, hit or iframe_start/iframe_end events)")
+	fs.StringVar(&clip, "clip", "", "the clip `name` or 0-based index to read (default: every clip with hit_start/hit_end, hit or iframe_start/iframe_end events)")
 	fs.IntVar(&fps, "fps", 60, "frame `rate` frames are counted at, 1 to 240")
 	fs.StringVar(&hitboxes, "hitboxes", "", "kiln hitbox manifest `file` (hitboxes.json) whose volumes the moves sweep (default: the model's humanoid volumes, as kiln hitbox makes them)")
 	fs.StringVar(&volumes, "volume", "", "comma-separated hitbox volume `names` to sweep (default: the hitbox-role volumes, or else the hand, forearm or upper arm on the side the hit event's payload names, right unless left)")

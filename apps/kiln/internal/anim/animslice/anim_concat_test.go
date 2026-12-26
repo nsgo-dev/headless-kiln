@@ -307,17 +307,17 @@ func TestAnimConcatThreeClipsCrossfade(t *testing.T) {
 	acncAssertNear(t, "recover weapS.X", float64(animcore.SampleOrigChannelFlat(weapS, 2.4)[0]), 1.0, 1e-5)
 }
 
-func TestAnimConcatRepeatClipsHardCutAndReplace(t *testing.T) {
+func TestAnimConcatRepeatClipsHardCutAndOnly(t *testing.T) {
 	dir := t.TempDir()
 	inPath := acncWriteTempGLB(t, dir, "char.glb", acncMakeThreeClipGLB(t))
 	outPath := filepath.Join(dir, "hardcut.glb")
 
-	// Repeat "idle" twice then "attack" with BlendSec=0 (hard cut) and Replace=true.
+	// Repeat "idle" twice then "attack" with BlendSec=0 (hard cut), keeping only the montage.
 	rep, err := ConcatAnimGLB(inPath, outPath, AnimConcatOptions{
 		Clips:    []string{"idle", "idle", "attack"},
 		BlendSec: 0,
 		FPS:      10.0,
-		Replace:  true,
+		Only:     true,
 	})
 	if err != nil {
 		t.Fatalf("ConcatAnimGLB hard cut: %v", err)

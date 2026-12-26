@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
@@ -215,7 +216,7 @@ func animations(clips []scenefbx.ModelClip) []scenemodel.GLBAnimation {
 	return out
 }
 
-// pickClip resolves name among the model's clips, or the only clip when name is empty.
+// pickClip resolves name, a name or 0-based index, among the model's clips, or the only clip when name is empty.
 func pickClip(clips []scenefbx.ModelClip, name string) (string, error) {
 	var names []string
 	for _, mc := range clips {
@@ -226,9 +227,10 @@ func pickClip(clips []scenefbx.ModelClip, name string) (string, error) {
 	switch {
 	case len(names) == 0:
 		return "", errors.New("smear: the model has no clips")
-	case name != "" && slices.Contains(names, name):
-		return name, nil
 	case name != "":
+		if i := animclipsel.Find(names, name); i >= 0 {
+			return names[i], nil
+		}
 		return "", fmt.Errorf("smear: the model has no clip %q (it has %q)", name, names)
 	case len(names) > 1:
 		return "", fmt.Errorf("smear: the model has %d clips %q; pick one with -clip", len(names), names)

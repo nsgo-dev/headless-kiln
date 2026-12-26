@@ -61,6 +61,24 @@ type AnimStripReport struct {
 	BytesAfter                int    `json:"bytesAfter"`
 }
 
+// astrSelectClips returns the indices of the clips selectors pick, each by 0-based index or by name, which takes every clip of that name; it fails on a selector that picks none.
+func astrSelectClips(doc *gltf.Document, what string, selectors []string) (map[int]bool, error) {
+	set := make(map[int]bool, len(selectors))
+	for _, s := range selectors {
+		first := animcore.FindClipIndex(doc, s)
+		if first < 0 {
+			return nil, fmt.Errorf("animstrip: %s clip %q not found (available: %v)", what, s, animcore.AvailableClipNames(doc))
+		}
+		set[first] = true
+		for i, a := range doc.Animations {
+			if a.Name == s {
+				set[i] = true
+			}
+		}
+	}
+	return set, nil
+}
+
 // StripAnimGLB filters animation clips, strips scale/translation tracks, collapses constant
 // channels to endpoint keyframes, and normalizes rotation quaternions in a binary glTF (.glb)
 // file, writing the deterministic result atomically to outPath while preserving meshes, skins,
@@ -100,16 +118,13 @@ func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripRepor
 		return rep, errors.New("animstrip: input GLB contains no animations")
 	}
 
-	keepSet := make(map[string]bool, len(keepList))
-	for _, name := range keepList {
-		if animcore.FindAnimationIndex(doc, name) < 0 {
-			return rep, fmt.Errorf("animstrip: keep clip %q not found (available: %v)", name, animcore.AvailableClipNames(doc))
-		}
-		keepSet[name] = true
+	keepSet, err := astrSelectClips(doc, "keep", keepList)
+	if err != nil {
+		return rep, err
 	}
-	dropSet := make(map[string]bool, len(dropList))
-	for _, name := range dropList {
-		dropSet[name] = true
+	dropSet, err := astrSelectClips(doc, "drop", dropList)
+	if err != nil {
+		return rep, err
 	}
 
 	var (
@@ -133,10 +148,7 @@ func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripRepor
 
 	entries := make([]animcore.AsliceAnimEntry, 0, len(doc.Animations))
 	for ai, srcAnim := range doc.Animations {
-		if len(keepSet) > 0 && !keepSet[srcAnim.Name] {
-			continue
-		}
-		if len(dropSet) > 0 && dropSet[srcAnim.Name] {
+		if len(keepSet) > 0 && !keepSet[ai] || dropSet[ai] {
 			continue
 		}
 

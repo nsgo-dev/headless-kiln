@@ -55,8 +55,6 @@ var ClipFlags = map[string][]string{
 	ClipQuadruped:            {"map", "gait", "cycles", "stride", "travel-speed", "step-height", "bounce", "in-place", "duration", "side"},
 	ClipCreature:             {"map", "gait", "cycles", "stride", "travel-speed", "step-height", "bounce", "in-place", "duration"},
 	animclipedit.EditMirror:  {"clip", "map"},
-	animclipedit.EditReverse: {"clip"},
-	animclipedit.EditRetime:  {"clip", "speed", "trim"},
 	animclipedit.EditLoop:    {"clip", "map", "blend", "anchor"},
 	animclipedit.EditJoin:    {"clip", "next", "map", "blend", "anchor", "match"},
 	animcore.EditLayer:       {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
@@ -87,6 +85,8 @@ const (
 // ClipRemoved maps each removed clip operation to the message running it fails with: what to run instead.
 var ClipRemoved = map[string]string{
 	"mix":        "clip mix was merged into clip layer: run kiln clip layer with the same flags",
+	"reverse":    "clip reverse was removed: run kiln animreverse <model.glb> -clip <clip> -name <new clip> -append -replace -o <out.glb>, which keeps the clip's own keys; -append=false reverses the clip itself, and kiln clip springs -clip <new clip> bakes a rig's springs into the result",
+	"retime":     "clip retime was removed: run kiln animspeed <model.glb> -clip <clip> -speed <factor> -name <new clip> -append -replace -o <out.glb>, and for -trim start,end then kiln animtrim <out.glb> -clip <new clip> -start <start/factor> -end <end/factor> -o <out.glb>; they keep the clip's own keys, so use kiln animresample -fps to sample it at a rate, and kiln clip springs -clip <new clip> to bake a rig's springs into the result",
 	"rootmotion": "clip rootmotion was merged into kiln rootmotion: run kiln rootmotion <model.glb> -clip <clip> -fps 30 -o <out.glb>, with -mode inplace for -mode in-place, -mode extract -target-root <bone> for -mode extract -root-bone <bone> (kiln rootmotion's -root-bone names the hips, which -map found), -lock-yaw for -bake-yaw and no flag for -fix-flips, as it always unwraps quaternion flips; it rewrites the clip instead of writing a -name copy, so clone the clip first with kiln animcopy -clone <clip>=<copy> to keep it, and bake a rig's springs into the result with kiln clip springs -clip <clip>",
 }
 

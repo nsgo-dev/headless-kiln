@@ -36,7 +36,7 @@ func astgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&clip, "clip", "", "target animation clip `name` (all clips when omitted)")
+	fs.StringVar(&clip, "clip", "", "target animation clip `name` or 0-based index (all clips when omitted)")
 	fs.Float64Var(&step, "step", 0.05, "time delay increment per depth/order step in `seconds` (positive or negative)")
 	fs.StringVar(&order, "order", "hierarchy", "node ordering `mode`: hierarchy, name, or index")
 	fs.BoolVar(&reverse, "reverse", false, "reverse the selected node ordering (e.g. tip-to-base wave)")

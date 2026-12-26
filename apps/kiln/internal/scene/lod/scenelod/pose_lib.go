@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -260,7 +261,11 @@ func ExtractPose(glb []byte, opts PoseExtractOptions) (*PoseAsset, error) {
 	locals := make([]math3d.Transform, n)
 	var sampleTime float64
 	if opts.Clip != "" {
-		ai := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == opts.Clip })
+		names := make([]string, len(doc.Animations))
+		for i, a := range doc.Animations {
+			names[i] = a.Name
+		}
+		ai := animclipsel.Find(names, opts.Clip)
 		if ai < 0 {
 			var have []string
 			for _, a := range doc.Animations {

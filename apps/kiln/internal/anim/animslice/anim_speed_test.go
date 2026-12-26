@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
@@ -288,52 +289,6 @@ func TestAnimSpeedTargetDuration(t *testing.T) {
 	}
 }
 
-func TestAnimSpeedReverse(t *testing.T) {
-	inPath := aspdWriteTempGLB(t, aspdBuildTestGLB(t, 0.5, false), "in.glb")
-	outPath := filepath.Join(t.TempDir(), "rev.glb")
-
-	rep, err := RetimeAnimGLB(inPath, outPath, AnimSpeedOptions{
-		Clip:      "walk",
-		Reverse:   true,
-		ZeroStart: true,
-	})
-	if err != nil {
-		t.Fatalf("reverse failed: %v", err)
-	}
-	if !rep.Reversed {
-		t.Fatalf("expected Reversed=true in report")
-	}
-
-	raw, err := os.ReadFile(outPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := gltf.Load(raw, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ch := doc.Animations[0].Channels[0]
-	// Original keys were at [0.5, 1.0, 2.5] (span 2.0).
-	// Reversed: t' = 2.5 - (t - 0.5) => [0.5, 2.0, 2.5], then ZeroStart => [0.0, 1.5, 2.0].
-	wantTimes := []float32{0.0, 1.5, 2.0}
-	for i, wt := range wantTimes {
-		if !aspdNear(float64(ch.Times[i]), float64(wt), 1e-5) {
-			t.Fatalf("rev key[%d] time = %v, want %v", i, ch.Times[i], wt)
-		}
-		if i > 0 && !(ch.Times[i] > ch.Times[i-1]) {
-			t.Fatalf("timestamps not strictly ascending: %v", ch.Times)
-		}
-	}
-	// First and last values must have swapped: (1,2,3) <-> (5,3.5,7).
-	if !aspdNear(float64(ch.Values[0]), 5.0, 1e-5) || !aspdNear(float64(ch.Values[1]), 3.5, 1e-5) || !aspdNear(float64(ch.Values[2]), 7.0, 1e-5) {
-		t.Fatalf("first reversed key = %v, want [5 3.5 7]", ch.Values[:3])
-	}
-	lastOff := (len(ch.Times) - 1) * 3
-	if !aspdNear(float64(ch.Values[lastOff]), 1.0, 1e-5) || !aspdNear(float64(ch.Values[lastOff+1]), 2.0, 1e-5) || !aspdNear(float64(ch.Values[lastOff+2]), 3.0, 1e-5) {
-		t.Fatalf("last reversed key = %v, want [1 2 3]", ch.Values[lastOff:lastOff+3])
-	}
-}
-
 func TestAnimSpeedZeroStartToggle(t *testing.T) {
 	inPath := aspdWriteTempGLB(t, aspdBuildTestGLB(t, 0.5, false), "in.glb")
 	outZero := filepath.Join(t.TempDir(), "zero.glb")
@@ -444,7 +399,6 @@ func TestAnimSpeedCubicSplineTangents(t *testing.T) {
 	_, err := RetimeAnimGLB(inPath, outPath, AnimSpeedOptions{
 		Clip:      "walk",
 		Speed:     2.0,
-		Reverse:   true,
 		ZeroStart: true,
 	})
 	if err != nil {
@@ -459,13 +413,10 @@ func TestAnimSpeedCubicSplineTangents(t *testing.T) {
 	if ch.Interpolation != gltf.InterpolationCubicSpline {
 		t.Fatalf("interpolation = %q, want CUBICSPLINE", ch.Interpolation)
 	}
-	// Key 0 in output comes from original key 2: in=(1.3,1.4,1.5), val=(5,3.5,7), out=(1.6,1.7,1.8).
-	// After reverse: in = -origOut = (-1.6,-1.7,-1.8), val = (5,3.5,7), out = -origIn = (-1.3,-1.4,-1.5).
-	// After speed=2.0: tangents scale by speed (2.0) => in=(-3.2,-3.4,-3.6), out=(-2.6,-2.8,-3.0).
-	if !aspdNear(float64(ch.Values[0]), -3.2, 1e-4) ||
-		!aspdNear(float64(ch.Values[3]), 5.0, 1e-4) ||
-		!aspdNear(float64(ch.Values[6]), -2.6, 1e-4) {
-		t.Fatalf("unexpected cubic key 0: %v", ch.Values[:9])
+	// The last key is in=(1.3,1.4,1.5), val=(5,3.5,7), out=(1.6,1.7,1.8), and its tangents, slopes per second, double with the speed.
+	last := ch.Values[len(ch.Values)-9:]
+	if !aspdNear(float64(last[0]), 2.6, 1e-4) || !aspdNear(float64(last[3]), 5.0, 1e-4) || !aspdNear(float64(last[6]), 3.2, 1e-4) {
+		t.Fatalf("unexpected last cubic key: %v", last)
 	}
 }
 
@@ -477,7 +428,6 @@ func TestAnimSpeedDeterminism(t *testing.T) {
 
 	opts := AnimSpeedOptions{
 		Speed:      1.5,
-		Reverse:    true,
 		ZeroStart:  true,
 		LockRootXZ: true,
 	}
@@ -538,5 +488,45 @@ func TestAnimSpeedClipByIndex(t *testing.T) {
 
 	if _, err := RetimeAnimGLB(inPath, out, AnimSpeedOptions{Clip: "2", Speed: 2}); err == nil {
 		t.Fatal("out-of-range index 2 accepted")
+	}
+}
+
+// TestAnimSpeedAppend keeps the source clip and adds the retimed copy, which replaces a clip of its name only with Replace.
+func TestAnimSpeedAppend(t *testing.T) {
+	inPath := aspdWriteTempGLB(t, aspdBuildTestGLB(t, 0, false), "in.glb")
+	out := filepath.Join(t.TempDir(), "out.glb")
+	for _, tc := range []struct {
+		opts AnimSpeedOptions
+		want []string
+	}{
+		{AnimSpeedOptions{Clip: "walk", Speed: 2, Append: true}, []string{"walk", "idle", "walk_retimed"}},
+		{AnimSpeedOptions{Clip: "walk", Speed: 2, Append: true, Name: "fast"}, []string{"walk", "idle", "fast"}},
+		{AnimSpeedOptions{Clip: "walk", Speed: 2, Append: true, Name: "idle", Replace: true}, []string{"walk", "idle"}},
+		{AnimSpeedOptions{Clip: "walk", Speed: 2, Name: "fast"}, []string{"fast", "idle"}},
+	} {
+		if _, err := RetimeAnimGLB(inPath, out, tc.opts); err != nil {
+			t.Fatalf("%+v: %v", tc.opts, err)
+		}
+		raw, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := gltf.Load(raw, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, a := range doc.Animations {
+			got = append(got, a.Name)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%+v: clips %q, want %q", tc.opts, got, tc.want)
+		}
+		if last := doc.Animations[len(doc.Animations)-1]; tc.opts.Append && !aspdNear(float64(last.Duration), 1, 1e-5) {
+			t.Errorf("%+v: the copy is %v s, want 1", tc.opts, last.Duration)
+		}
+	}
+	if _, err := RetimeAnimGLB(inPath, out, AnimSpeedOptions{Speed: 2, Name: "both"}); err == nil {
+		t.Error("one name accepted for two clips")
 	}
 }

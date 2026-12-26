@@ -37,7 +37,7 @@ func asnpDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&clip, "clip", "", "target animation clip `name` (all clips when omitted)")
+	fs.StringVar(&clip, "clip", "", "target animation clip `name` or 0-based index (all clips when omitted)")
 	fs.Float64Var(&fps, "fps", 30, "target frame-grid `rate` in Hz (1..240)")
 	fs.IntVar(&step, "step", 1, "snap to every N-th `frame` (1..12; 1=on 1s, 2=on 2s, 3=on 3s)")
 	fs.StringVar(&mode, "mode", "nearest", "timestamp rounding `mode`: nearest, floor, or ceil")
