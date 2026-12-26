@@ -6,6 +6,7 @@ import (
 	"io"
 	iofs "io/fs"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -41,6 +42,58 @@ func TestFlagUsagePlaceholders(t *testing.T) {
 				t.Errorf("kiln %s -%s quotes %d backquotes in its usage, want one quoted placeholder at most: %q", c.Name, f.Name, n, f.Usage)
 			}
 		})
+	}
+}
+
+// TestDefaultsPrintedOnce holds every flag's help to one print of its default: what kiln help adds at the end of a flag's usage, such as (default 12), stands nowhere before it, and a -1, 0x0 or 0s that only marks a flag not given is not shown beside the default the usage states.
+func TestDefaultsPrintedOnce(t *testing.T) {
+	cmds := cliassetgraph.Commands[:len(cliassetgraph.Commands):len(cliassetgraph.Commands)]
+	for _, g := range cligen.Catalog {
+		cmds = append(cmds, g.Named())
+	}
+	for _, c := range cmds {
+		var help strings.Builder
+		fs := cliassemble2.NewFlagSet(c, &help)
+		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		fs.Usage()
+		fs.VisitAll(func(f *flag.Flag) {
+			_, usage := flag.UnquoteUsage(f)
+			usage = strings.ReplaceAll(usage, "\n", "\n    \t")
+			at := regexp.MustCompile(`\n  -` + regexp.QuoteMeta(f.Name) + `[ \t\n]`).FindStringIndex(help.String())
+			if at == nil {
+				t.Errorf("kiln help %s shows no -%s", c.Name, f.Name)
+				return
+			}
+			_, printed, found := strings.Cut(help.String()[at[1]-1:], usage)
+			if !found {
+				t.Errorf("kiln help %s shows no -%s with its usage", c.Name, f.Name)
+				return
+			}
+			printed, _, _ = strings.Cut(printed, "\n")
+			if printed == "" {
+				return
+			}
+			def := strings.Trim(strings.TrimSuffix(strings.TrimPrefix(printed, " (default "), ")"), `"`)
+			if regexp.MustCompile(`defaults?( to)? ` + regexp.QuoteMeta(def) + `($|[ ,;)])`).MatchString(usage) {
+				t.Errorf("kiln help %s: -%s prints the default its usage states, %s: %s", c.Name, f.Name, printed, usage)
+			}
+			if (def == "-1" || def == "0x0" || def == "0s") && strings.Contains(usage, "(default ") {
+				t.Errorf("kiln help %s: -%s prints the marker %s beside the default its usage states: %s", c.Name, f.Name, def, usage)
+			}
+		})
+	}
+	for _, c := range []struct{ command, flag, usage string }{
+		{"camera", "aspect", "viewport ratio width/height (default 16/9)\n"},
+		{"ibl", "sky-size", "(default 256x128)\n"},
+		{"sky", "sun-size", "(default 0.545)\n"},
+		{"spawnwaves", "ramp", "(default the preset's)\n"},
+	} {
+		_, help, _ := clitest1.RunCapture(t, "help", c.command)
+		_, usage, _ := strings.Cut(help, "\n  -"+c.flag+" ")
+		usage, _, _ = strings.Cut(usage, "\n  -")
+		if !strings.HasSuffix(usage+"\n", c.usage) || strings.Count(usage, "(default") != 1 {
+			t.Errorf("kiln help %s: -%s ends in %q, want %q once", c.command, c.flag, usage, c.usage)
+		}
 	}
 }
 

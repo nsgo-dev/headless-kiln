@@ -912,7 +912,7 @@ func NewFlagSet(c *Command, w io.Writer) *flag.FlagSet {
 		fs.VisitAll(func(*flag.Flag) { hasFlags = true })
 		if hasFlags {
 			fmt.Fprint(w, "\nFlags:\n")
-			fs.PrintDefaults()
+			printFlags(fs)
 		}
 	}
 	return fs
