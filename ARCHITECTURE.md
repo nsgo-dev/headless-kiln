@@ -13,7 +13,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 | `apps/kiln/pkg/kiln` | Public library facade: check, describe, build, animate and render assets in-process. |
 | `apps/kiln/pkg/modelview` | Public embeddable NSGo UI 3D model component and windowless still renderer. |
 | `apps/kiln/pkg/previewipc` | Standard-library-only protocol and per-user endpoint shared by `kiln preview` and `kiln-preview`. |
-| `apps/kiln/internal/cli` | Command table, the duplicate commands and the one to prefer (`clicore.Duplicates`), shared flags, the `-json` contract, `compare`/`fit`, `kiln mcp`, `kiln gen`'s catalog of procedural generators (`cligen`) and documentation tests. |
+| `apps/kiln/internal/cli` | Command table, the removed commands and what replaced them (`clicore.MergedCommands`), shared flags, the `-json` contract, `compare`/`fit`, `kiln mcp`, `kiln gen`'s catalog of procedural generators (`cligen`) and documentation tests. |
 | `apps/kiln/internal/clikit` | What a command outside `internal/cli` needs: streams, the `-json` envelope, usage errors and exit codes; `clireport` writes the checking commands' `-report` JUnit and SARIF files. |
 | `apps/kiln/internal/meshgen/<letter>/mesh<prefix>` | The self-contained `mesh*` commands, split so no package compiles all of them: each package's `Generators`, which `kiln gen mesh <kind>` runs, and its `Tools`, which the command table lists. |
 | `apps/kiln/internal/animcmd`, `texgen`, `commands` | Other self-contained commands: animation edits, `tex*` texture generators and tools, split as in `meshgen`, and the rest, among them the `kiln gen kit` generators of themed sets and places. |
