@@ -18,8 +18,6 @@ import (
 const (
 	TexColorizeModeHSV      = "hsv"
 	TexColorizeModeColorize = "colorize"
-	TexColorizeModeDuotone  = "duotone"
-	TexColorizeModeTritone  = "tritone"
 )
 
 const (
@@ -31,9 +29,6 @@ const (
 	tclrDefaultSatScale   = 1.0
 	tclrDefaultValScale   = 1.0
 	tclrDefaultSaturation = 0.7
-	tclrDefaultShadow     = "#1a1033"
-	tclrDefaultMidtone    = "#cc4466"
-	tclrDefaultHighlight  = "#ffdd88"
 	tclrDefaultMix        = 1.0
 )
 
@@ -41,35 +36,29 @@ const (
 // Use DefaultTexColorizeOptions to start from standard defaults before
 // overriding individual fields.
 type TexColorizeOptions struct {
-	Mode           string
-	HueShift       float64
-	TargetHue      float64
-	HueRange       float64
-	MinSat         float64
-	SatScale       float64
-	ValScale       float64
-	Saturation     float64
-	ShadowColor    string
-	MidtoneColor   string
-	HighlightColor string
-	Mix            float64
+	Mode       string
+	HueShift   float64
+	TargetHue  float64
+	HueRange   float64
+	MinSat     float64
+	SatScale   float64
+	ValScale   float64
+	Saturation float64
+	Mix        float64
 }
 
 // DefaultTexColorizeOptions returns TexColorizeOptions populated with default parameters.
 func DefaultTexColorizeOptions() TexColorizeOptions {
 	return TexColorizeOptions{
-		Mode:           tclrDefaultMode,
-		HueShift:       tclrDefaultHueShift,
-		TargetHue:      tclrDefaultTargetHue,
-		HueRange:       tclrDefaultHueRange,
-		MinSat:         tclrDefaultMinSat,
-		SatScale:       tclrDefaultSatScale,
-		ValScale:       tclrDefaultValScale,
-		Saturation:     tclrDefaultSaturation,
-		ShadowColor:    tclrDefaultShadow,
-		MidtoneColor:   tclrDefaultMidtone,
-		HighlightColor: tclrDefaultHighlight,
-		Mix:            tclrDefaultMix,
+		Mode:       tclrDefaultMode,
+		HueShift:   tclrDefaultHueShift,
+		TargetHue:  tclrDefaultTargetHue,
+		HueRange:   tclrDefaultHueRange,
+		MinSat:     tclrDefaultMinSat,
+		SatScale:   tclrDefaultSatScale,
+		ValScale:   tclrDefaultValScale,
+		Saturation: tclrDefaultSaturation,
+		Mix:        tclrDefaultMix,
 	}
 }
 
@@ -94,14 +83,10 @@ type tclrResolved struct {
 	satScale   float64
 	valScale   float64
 	saturation float64
-	shadow     [3]float64
-	midtone    [3]float64
-	highlight  [3]float64
 	mix        float64
 }
 
-// TexColorize recolors img in HSV/HSL space or via duotone/tritone luminance
-// remapping while preserving the input alpha channel.
+// TexColorize recolors img in HSV/HSL space while preserving the input alpha channel.
 func TexColorize(img image.Image, opts TexColorizeOptions) (*image.NRGBA, TexColorizeReport, error) {
 	if img == nil {
 		return nil, TexColorizeReport{}, fmt.Errorf("media: input image is nil")
@@ -257,9 +242,9 @@ func tclrResolveOptions(opts TexColorizeOptions) (tclrResolved, error) {
 		mode = tclrDefaultMode
 	}
 	switch mode {
-	case TexColorizeModeHSV, TexColorizeModeColorize, TexColorizeModeDuotone, TexColorizeModeTritone:
+	case TexColorizeModeHSV, TexColorizeModeColorize:
 	default:
-		return tclrResolved{}, fmt.Errorf("media: unknown texcolorize mode %q (want hsv, colorize, duotone, or tritone)", opts.Mode)
+		return tclrResolved{}, fmt.Errorf("media: unknown texcolorize mode %q (want hsv or colorize)", opts.Mode)
 	}
 
 	if err := tclrCheckRange("hue-shift", opts.HueShift, -360, 360); err != nil {
@@ -287,33 +272,6 @@ func tclrResolveOptions(opts TexColorizeOptions) (tclrResolved, error) {
 		return tclrResolved{}, err
 	}
 
-	shadowRaw := strings.TrimSpace(opts.ShadowColor)
-	if shadowRaw == "" {
-		shadowRaw = tclrDefaultShadow
-	}
-	shadow, err := tclrParseHexRGB("shadow", shadowRaw)
-	if err != nil {
-		return tclrResolved{}, err
-	}
-
-	midtoneRaw := strings.TrimSpace(opts.MidtoneColor)
-	if midtoneRaw == "" {
-		midtoneRaw = tclrDefaultMidtone
-	}
-	midtone, err := tclrParseHexRGB("midtone", midtoneRaw)
-	if err != nil {
-		return tclrResolved{}, err
-	}
-
-	highlightRaw := strings.TrimSpace(opts.HighlightColor)
-	if highlightRaw == "" {
-		highlightRaw = tclrDefaultHighlight
-	}
-	highlight, err := tclrParseHexRGB("highlight", highlightRaw)
-	if err != nil {
-		return tclrResolved{}, err
-	}
-
 	return tclrResolved{
 		mode:       mode,
 		hueShift:   opts.HueShift,
@@ -323,9 +281,6 @@ func tclrResolveOptions(opts TexColorizeOptions) (tclrResolved, error) {
 		satScale:   opts.SatScale,
 		valScale:   opts.ValScale,
 		saturation: opts.Saturation,
-		shadow:     shadow,
-		midtone:    midtone,
-		highlight:  highlight,
 		mix:        opts.Mix,
 	}, nil
 }
@@ -397,28 +352,6 @@ func tclrProcessPixel(r, g, b float64, cfg tclrResolved) (nr, ng, nb, effMix flo
 		minC := math.Min(r, math.Min(g, b))
 		l := 0.5 * (maxC + minC)
 		nr, ng, nb = tclrHSLToRGB(cfg.targetHue, cfg.saturation, l)
-		return nr, ng, nb, cfg.mix
-
-	case TexColorizeModeDuotone:
-		l := tclrClamp01(0.2126*r + 0.7152*g + 0.0722*b)
-		nr = cfg.shadow[0] + (cfg.highlight[0]-cfg.shadow[0])*l
-		ng = cfg.shadow[1] + (cfg.highlight[1]-cfg.shadow[1])*l
-		nb = cfg.shadow[2] + (cfg.highlight[2]-cfg.shadow[2])*l
-		return nr, ng, nb, cfg.mix
-
-	case TexColorizeModeTritone:
-		l := tclrClamp01(0.2126*r + 0.7152*g + 0.0722*b)
-		if l <= 0.5 {
-			t := l * 2.0
-			nr = cfg.shadow[0] + (cfg.midtone[0]-cfg.shadow[0])*t
-			ng = cfg.shadow[1] + (cfg.midtone[1]-cfg.shadow[1])*t
-			nb = cfg.shadow[2] + (cfg.midtone[2]-cfg.shadow[2])*t
-		} else {
-			t := (l - 0.5) * 2.0
-			nr = cfg.midtone[0] + (cfg.highlight[0]-cfg.midtone[0])*t
-			ng = cfg.midtone[1] + (cfg.highlight[1]-cfg.midtone[1])*t
-			nb = cfg.midtone[2] + (cfg.highlight[2]-cfg.midtone[2])*t
-		}
 		return nr, ng, nb, cfg.mix
 	}
 	return r, g, b, 0

@@ -82,25 +82,7 @@ func TestTexPremulCLIOperations(t *testing.T) {
 		t.Fatalf("expected bled transparent pixel (255,0,0,0), got %+v", p)
 	}
 
-	// 3. Bleed mode with plain text output.
-	bleedOut := filepath.Join(dir, "bleed.png")
-	stdout.Reset()
-	stderr.Reset()
-	if code := Run([]string{
-		"texpremul",
-		"-in", inPath,
-		"-o", bleedOut,
-		"-mode", "bleed",
-	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texpremul bleed exit %d, stderr=%s", code, stderr.String())
-	}
-	if !strings.Contains(stdout.String(), bleedOut) ||
-		!strings.Contains(stdout.String(), "mode=bleed") ||
-		!strings.Contains(stdout.String(), "bled=12") {
-		t.Fatalf("unexpected bleed text output: %q", stdout.String())
-	}
-
-	// 4. Flatten mode over white matte.
+	// 3. Flatten mode over white matte.
 	flatOut := filepath.Join(dir, "flat.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -155,8 +137,14 @@ func TestTexPremulCLIUsageErrors(t *testing.T) {
 	for _, mode := range []string{"premultiply", "flatten"} {
 		var stdout, stderr bytes.Buffer
 		args := []string{"texpremul", "-in", inPath, "-o", outPath, "-mode", mode, "-bleed", "4"}
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage || !strings.Contains(stderr.String(), "-bleed applies to -mode bleed and unpremultiply only") {
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage || !strings.Contains(stderr.String(), "-bleed applies to -mode unpremultiply only") {
 			t.Fatalf("args %v: exit %d, stderr %q, want a usage error about -bleed", args, code, stderr.String())
 		}
+	}
+
+	// The bleed mode is kiln dilate.
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"texpremul", "-in", inPath, "-o", outPath, "-mode", "bleed"}, nil, &stdout, &stderr); code != ExitUsage || !strings.Contains(stderr.String(), "kiln dilate") {
+		t.Fatalf("-mode bleed: exit %d, stderr %q, want a usage error naming kiln dilate", code, stderr.String())
 	}
 }

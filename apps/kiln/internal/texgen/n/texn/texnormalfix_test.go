@@ -93,6 +93,24 @@ func TestTexNormalFixCLIEndToEnd(t *testing.T) {
 	}
 }
 
+func TestTexNormalFixKeepAlpha(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.png"), filepath.Join(dir, "out.png")
+	clikittest.WriteNRGBA(t, in, clikittest.SolidNRGBA(4, 4, color.NRGBA{R: 128, G: 128, B: 255, A: 77}))
+	for _, c := range []struct {
+		args []string
+		want uint8
+	}{{nil, 255}, {[]string{"-keep-alpha"}, 77}} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texnormalfix", "-in", in, "-o", out}, c.args...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%v: exit %d, stderr=%s", c.args, code, stderr.String())
+		}
+		if got := clikittest.ReadNRGBA(t, out).NRGBAAt(1, 1).A; got != c.want {
+			t.Errorf("%v: alpha %d, want %d", c.args, got, c.want)
+		}
+	}
+}
+
 func TestTexNormalFixCLIErrors(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "in.png")
@@ -107,6 +125,7 @@ func TestTexNormalFixCLIErrors(t *testing.T) {
 		{"texnormalfix", "-in", inPath, "-o", outPath, "-strength", "-0.5"},
 		{"texnormalfix", "-in", inPath, "-o", outPath, "-clamp-z", "-0.1"},
 		{"texnormalfix", "-in", inPath, "-o", outPath, "-clamp-z", "1.5"},
+		{"texnormalfix", "-in", inPath, "-o", outPath, "-keep-alpha", "-unpack-dxt5nm"},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer

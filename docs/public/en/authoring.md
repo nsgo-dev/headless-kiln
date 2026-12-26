@@ -180,7 +180,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `texcrop` | `textrim` and `texbounds` |
 | `texsheet` | `texcontactsheet` |
 | `textransform` | `texflip` |
-| `texoutline` | `texoutline2d` |
+| `texoutline` | `texoutline2d` and `texshadow` |
 | `gen tex voronoi` | `texworley` |
 | `gen tex brickwall` | `texbrick` |
 | `gen tex cobblestone` | `texcobble` |
@@ -294,7 +294,9 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `texpack` | `orm` and `texormpack` |
 | `texblur` | `texblur2d`, `texbilateral`, `texsharpen` and `texfilter` |
 | `texsrgb` | `texgamma` |
-| `texlut` | `texhald` |
+| `texlut` | `texhald` and `lens` |
+| `texcolorgrade` | `texgrade` |
+| `texwarp` | `texswirl` |
 | `texnormalblend` | `normdetail` |
 | `texture` | `pbrtex` |
 | `gen tex uvgrid` | `uvchecker` |

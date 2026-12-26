@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 	"image"
 	"image/color"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -100,10 +102,12 @@ func TestTexLUTCLIUsageErrors(t *testing.T) {
 		{"texlut", inPath},
 		{"texlut", "-mode", "invalid", "-o", outPath},
 		{"texlut", "-mode", "gen", inPath, "-o", outPath},
-		{"texlut", "-mode", "gen", "-size", "3", "-o", outPath},
-		{"texlut", "-mode", "gen", "-size", "65", "-o", outPath},
-		{"texlut", "-mode", "gen", "-layout", "hald", "-size", "15", "-o", outPath},
-		{"texlut", "-mode", "gen", "-layout", "cube", "-o", outPath},
+		{"texlut", "-mode", "gen", "-size", "1", "-o", outPath},
+		{"texlut", "-mode", "gen", "-size", "66", "-o", outPath},
+		{"texlut", "-mode", "gen", "-format", "hald", "-size", "15", "-o", outPath},
+		{"texlut", "-mode", "gen", "-format", "cube", "-o", outPath},
+		{"texlut", "-mode", "gen", "-o", filepath.Join(dir, "out.cube")},
+		{"texlut", "-mode", "gen", "-format", "all", "-o", outPath},
 		{"texlut", "-mode", "gen", "-preset", "nope", "-o", outPath},
 		{"texlut", "-mode", "gen", "-lut", inPath, "-o", outPath},
 		{"texlut", "-mode", "apply", "-preset", "noir-bw", "-o", outPath},
@@ -112,11 +116,80 @@ func TestTexLUTCLIUsageErrors(t *testing.T) {
 		{"texlut", inPath, "-mode", "apply", "-preset", "noir-bw", "-mix", "1.5", "-o", outPath},
 		{"texlut", inPath, "-mode", "apply", "-preset", "noir-bw", "-mix", "-0.1", "-o", outPath},
 	}
+	for _, args := range [][]string{
+		{"-title", "Night"}, {"-lift", "1,2"}, {"-gamma", "0,1,1"}, {"-gain", "-1,1,1"}, {"-exposure", "11"}, {"-temperature", "2"}, {"-contrast", "-1"},
+	} {
+		cases = append(cases, append([]string{"texlut", "-mode", "gen", "-o", outPath}, args...))
+	}
+	for _, args := range [][]string{
+		{"-preset", "noir", "-format", "strip"}, {"-preset", "noir", "-title", "Night"}, {"-preset", "noir", "-size", "66"},
+		{"-lut", inPath, "-contrast", "1.2"}, {"-lut", inPath, "-size", "16"}, {"-lut", filepath.Join(dir, "look.cube")},
+	} {
+		cases = append(cases, append([]string{"texlut", inPath, "-o", outPath}, args...))
+	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
+	}
+}
+
+func TestTexLUTCLIList(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"texlut", "-list", "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texlut -list -json exit %d, stderr=%s", code, stderr.String())
+	}
+	var doc tlutListResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal list json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Command != "texlut" || len(doc.Presets) != len(mediatrimsheet.ColorLUTPresets()) {
+		t.Fatalf("unexpected list doc: %+v", doc)
+	}
+	stdout.Reset()
+	if code := Run([]string{"texlut", "-list"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texlut -list exit %d, stderr=%s", code, stderr.String())
+	}
+	for _, name := range mediatrimsheet.ColorLUTPresetNames() {
+		if !strings.Contains(stdout.String(), name) {
+			t.Errorf("texlut -list does not name %q", name)
+		}
+	}
+}
+
+// TestTexLUTCLICube checks the text of a .cube file against the one kiln lens wrote for the same look before it was merged into texlut.
+func TestTexLUTCLICube(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "night.cube")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"texlut", "-mode", "gen", "-format", "cube", "-preset", "filmic", "-size", "2", "-title", "Night City", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texlut -format cube exit %d, stderr=%s", code, stderr.String())
+	}
+	var doc tlutResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal cube json: %v\n%s", err, stdout.String())
+	}
+	if doc.Format != mediatrimsheet.LUTFormatCube || doc.LUTSize != 2 || doc.Output != out {
+		t.Fatalf("unexpected cube doc: %+v", doc)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `TITLE "Night City"
+DOMAIN_MIN 0.000000 0.000000 0.000000
+DOMAIN_MAX 1.000000 1.000000 1.000000
+LUT_3D_SIZE 2
+0.000000 0.015061 0.046861
+1.000000 0.000000 0.014357
+0.000000 1.000000 0.000000
+1.000000 1.000000 0.000000
+0.000000 0.008907 1.000000
+1.000000 0.000000 1.000000
+0.000000 1.000000 0.985035
+1.000000 1.000000 0.952495`
+	if strings.TrimSpace(string(got)) != want {
+		t.Fatalf("cube file:\n%s\nwant:\n%s", got, want)
 	}
 }

@@ -23,7 +23,7 @@ func TestTexRampCLIOperations(t *testing.T) {
 		"-height", "16",
 		"-stops", "#ff0000:0,#00ff00:0.5,#0000ff:1",
 		"-angle", "90",
-		"-gamma", "1.5",
+		"-exponent", "1.5",
 		"-smooth",
 		"-json",
 		"-o", linOut,
@@ -56,7 +56,7 @@ func TestTexRampCLIOperations(t *testing.T) {
 		"-width", "33",
 		"-height", "33",
 		"-stops", "#ffffffff,#ffffff00",
-		"-gamma", "2.0",
+		"-exponent", "2.0",
 		"-o", radOut,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
@@ -106,8 +106,8 @@ func TestTexRampCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "ramp", "-width", "0", "-o", outPath},
 		{"gen", "tex", "ramp", "-width", "5000", "-o", outPath},
 		{"gen", "tex", "ramp", "-height", "0", "-o", outPath},
-		{"gen", "tex", "ramp", "-gamma", "0.05", "-o", outPath},
-		{"gen", "tex", "ramp", "-gamma", "9.0", "-o", outPath},
+		{"gen", "tex", "ramp", "-exponent", "0.05", "-o", outPath},
+		{"gen", "tex", "ramp", "-exponent", "9.0", "-o", outPath},
 		{"gen", "tex", "ramp", "-cells", "1", "-o", outPath},
 		{"gen", "tex", "ramp", "-cells", "256", "-o", outPath},
 		{"gen", "tex", "ramp", "-line-width", "0", "-o", outPath},

@@ -13,7 +13,8 @@ import (
 var TexoutlineCommand = &clikit.Command{
 	Name:    "texoutline",
 	Args:    "<input-image>",
-	Summary: "Outline a transparent sprite or icon, smooth, pixel-perfect or as an inner rim, with an outer glow and a blurred drop shadow",
+	Summary: "Outline a transparent sprite or icon, smooth, pixel-perfect or as an inner rim, with an outer glow and a blurred drop shadow, or write the shadow alone",
+	Note:    "For a drop shadow without an outline, give -outline-width 0 with the -shadow flags; for the shadow as a layer of its own, -shadow-only.",
 	Define:  clikit.OneInput(toutDefine),
 }
 
@@ -38,6 +39,8 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		shadowBlur    float64
 		shadowColor   string
 		shadowOpacity float64
+		shadowSpread  int
+		shadowOnly    bool
 		expand        bool
 		out           string
 		asJSON        bool
@@ -53,9 +56,11 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&glowIntensity, "glow-intensity", 0.8, "outer glow `intensity` multiplier (0..2)")
 	fs.IntVar(&shadowDX, "shadow-dx", 0, "drop shadow horizontal offset in `pixels`")
 	fs.IntVar(&shadowDY, "shadow-dy", 0, "drop shadow vertical offset in `pixels`")
-	fs.Float64Var(&shadowBlur, "shadow-blur", 0.0, "drop shadow Gaussian blur radius in `pixels` (0..32)")
+	fs.Float64Var(&shadowBlur, "shadow-blur", 0.0, "drop shadow Gaussian blur radius in `pixels`, 2.5 times its standard deviation (0..256)")
 	fs.StringVar(&shadowColor, "shadow-color", "#000000", "drop shadow hex `color` (#RRGGBB or #RRGGBBAA)")
 	fs.Float64Var(&shadowOpacity, "shadow-opacity", 0.5, "drop shadow `opacity` (0..1)")
+	fs.IntVar(&shadowSpread, "shadow-spread", 0, "grow the drop shadow by this many `pixels` before the blur (0..128)")
+	fs.BoolVar(&shadowOnly, "shadow-only", false, "write the drop shadow without the sprite and its outline, such as for a separate layer; takes no glow")
 	fs.BoolVar(&expand, "expand", false, "auto-pad the canvas so outline, glow and shadow never clip")
 	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -79,7 +84,14 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := toutCheckFlagRange("feather", feather, 0.0, 16.0); err != nil {
 			return err
 		}
-		if outlineOnly && (glowRadius > 0 || shadowDX != 0 || shadowDY != 0 || shadowBlur > 0) {
+		if shadowOnly {
+			outlineSet := false
+			fs.Visit(func(f *flag.Flag) { outlineSet = outlineSet || f.Name == "outline-width" && outlineWidth > 0 })
+			if outlineSet || outlineOnly || glowRadius > 0 {
+				return clikit.Usagef("-shadow-only draws the drop shadow alone: drop the outline and glow flags")
+			}
+		}
+		if outlineOnly && (glowRadius > 0 || shadowDX != 0 || shadowDY != 0 || shadowBlur > 0 || shadowSpread > 0) {
 			return clikit.Usagef("-outline-only draws the outline alone: drop the glow and shadow flags")
 		}
 		if _, err := mediatexpixelscale.ParseTexOutlineColor(outlineColor); err != nil {
@@ -94,7 +106,10 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := toutCheckFlagRange("glow-intensity", glowIntensity, 0.0, 2.0); err != nil {
 			return err
 		}
-		if err := toutCheckFlagRange("shadow-blur", shadowBlur, 0.0, 32.0); err != nil {
+		if err := toutCheckFlagRange("shadow-blur", shadowBlur, 0.0, mediatexpixelscale.TexOutlineMaxShadowBlur); err != nil {
+			return err
+		}
+		if err := toutCheckFlagRange("shadow-spread", float64(shadowSpread), 0, mediatexpixelscale.TexOutlineMaxShadowSpread); err != nil {
 			return err
 		}
 		if _, err := mediatexpixelscale.ParseTexOutlineColor(shadowColor); err != nil {
@@ -119,6 +134,8 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.ShadowBlur = shadowBlur
 		opts.ShadowColor = shadowColor
 		opts.ShadowOpacity = shadowOpacity
+		opts.ShadowSpread = shadowSpread
+		opts.ShadowOnly = shadowOnly
 		opts.Expand = expand
 
 		report, err := mediatexpixelscale.ApplyTextureOutlineFile(args[0], out, opts)

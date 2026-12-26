@@ -31,6 +31,8 @@ type TexNormalFixOptions struct {
 	UnpackDXT5nm bool
 	ClampZ       float64
 	Renormalize  bool
+	// KeepAlpha writes the input's alpha channel instead of an opaque one.
+	KeepAlpha bool
 }
 
 // DefaultTexNormalFixOptions returns the default tangent-space normal map
@@ -69,7 +71,7 @@ type TexNormalFixReport struct {
 
 // TexNormalFix repairs, renormalizes, scales bump strength, flips axes,
 // reconstructs BC5 Z channels, and unpacks DXT5nm swizzled tangent-space normal
-// maps, returning an opaque RGB normal map (A=255) and diagnostics.
+// maps, returning an RGB normal map, opaque unless KeepAlpha is set, and diagnostics.
 func TexNormalFix(img image.Image, opts TexNormalFixOptions) (*image.NRGBA, TexNormalFixReport, error) {
 	if img == nil {
 		return nil, TexNormalFixReport{}, fmt.Errorf("media: input image is nil")
@@ -168,6 +170,9 @@ func TexNormalFix(img image.Image, opts TexNormalFixOptions) (*image.NRGBA, TexN
 			out.Pix[dOff+1] = outG
 			out.Pix[dOff+2] = outB
 			out.Pix[dOff+3] = 255
+			if opts.KeepAlpha {
+				out.Pix[dOff+3] = in.Pix[sOff+3]
+			}
 
 			dnx := tnfxDecodeChannel(outR)
 			dny := tnfxDecodeChannel(outG)
@@ -198,7 +203,7 @@ func TexNormalFix(img image.Image, opts TexNormalFixOptions) (*image.NRGBA, TexN
 }
 
 // TexNormalFixFile reads a normal map from inPath, repairs it with
-// TexNormalFix, and atomically writes the opaque RGB result to outPath.
+// TexNormalFix, and atomically writes the result to outPath.
 func TexNormalFixFile(inPath, outPath string, opts TexNormalFixOptions) (TexNormalFixReport, error) {
 	if strings.TrimSpace(inPath) == "" {
 		return TexNormalFixReport{}, fmt.Errorf("media: input path is empty")

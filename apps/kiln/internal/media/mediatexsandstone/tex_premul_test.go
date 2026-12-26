@@ -79,42 +79,6 @@ func TestTexPremulPremultiplyAndUnpremultiply(t *testing.T) {
 	}
 }
 
-func TestTexPremulBleed(t *testing.T) {
-	// 8x8 transparent canvas with a 2x2 opaque red square at [3..4, 3..4].
-	src := image.NewNRGBA(image.Rect(0, 0, 8, 8))
-	for y := 3; y <= 4; y++ {
-		for x := 3; x <= 4; x++ {
-			src.SetNRGBA(x, y, color.NRGBA{R: 255, G: 0, B: 0, A: 255})
-		}
-	}
-
-	opts := DefaultTexPremulOptions()
-	opts.Mode = TexPremulModeBleed
-	// Bleed == 0 in bleed mode defaults to 8.
-	out, rep, err := TexPremul(src, opts)
-	if err != nil {
-		t.Fatalf("TexPremul bleed failed: %v", err)
-	}
-
-	if rep.Mode != TexPremulModeBleed || rep.Bleed != 8 {
-		t.Fatalf("expected mode=bleed bleed=8, got %+v", rep)
-	}
-	if rep.OpaquePixels != 4 || rep.TransparentPixels != 60 || rep.BledPixels != 60 {
-		t.Fatalf("unexpected bleed counts: %+v", rep)
-	}
-
-	// Adjacent transparent pixel should have red RGB and alpha == 0.
-	adj := out.NRGBAAt(2, 3)
-	if adj != (color.NRGBA{R: 255, G: 0, B: 0, A: 0}) {
-		t.Fatalf("expected adjacent transparent pixel (255,0,0,0), got %+v", adj)
-	}
-	// Interior opaque pixel must remain untouched.
-	center := out.NRGBAAt(3, 3)
-	if center != (color.NRGBA{R: 255, G: 0, B: 0, A: 255}) {
-		t.Fatalf("expected opaque pixel unchanged, got %+v", center)
-	}
-}
-
 func TestTexPremulFlatten(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 3, 1))
 	src.SetNRGBA(0, 0, color.NRGBA{R: 255, G: 0, B: 0, A: 128})

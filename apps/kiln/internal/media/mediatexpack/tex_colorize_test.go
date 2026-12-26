@@ -106,58 +106,6 @@ func TestTexColorizeFixedHueColorize(t *testing.T) {
 	}
 }
 
-func TestTexColorizeDuotoneAndTritone(t *testing.T) {
-	src := image.NewNRGBA(image.Rect(0, 0, 3, 1))
-	src.SetNRGBA(0, 0, color.NRGBA{R: 0, G: 0, B: 0, A: 255})
-	src.SetNRGBA(1, 0, color.NRGBA{R: 128, G: 128, B: 128, A: 255})
-	src.SetNRGBA(2, 0, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
-
-	// Duotone: black -> shadow, white -> highlight.
-	duoOpts := DefaultTexColorizeOptions()
-	duoOpts.Mode = TexColorizeModeDuotone
-	duoOpts.ShadowColor = "#1a1033"
-	duoOpts.HighlightColor = "#ffdd88"
-
-	duoOut, duoRep, err := TexColorize(src, duoOpts)
-	if err != nil {
-		t.Fatalf("duotone: %v", err)
-	}
-	if duoRep.Mode != "duotone" {
-		t.Fatalf("unexpected mode: %s", duoRep.Mode)
-	}
-	if got := duoOut.NRGBAAt(0, 0); got != (color.NRGBA{R: 0x1a, G: 0x10, B: 0x33, A: 255}) {
-		t.Fatalf("duotone black = %+v, want #1a1033", got)
-	}
-	if got := duoOut.NRGBAAt(2, 0); got != (color.NRGBA{R: 0xff, G: 0xdd, B: 0x88, A: 255}) {
-		t.Fatalf("duotone white = %+v, want #ffdd88", got)
-	}
-
-	// Tritone: black -> shadow, mid-gray -> midtone, white -> highlight.
-	triOpts := DefaultTexColorizeOptions()
-	triOpts.Mode = TexColorizeModeTritone
-	triOpts.ShadowColor = "#102030"
-	triOpts.MidtoneColor = "#cc4466"
-	triOpts.HighlightColor = "#f0e0d0"
-
-	triOut, triRep, err := TexColorize(src, triOpts)
-	if err != nil {
-		t.Fatalf("tritone: %v", err)
-	}
-	if triRep.Mode != "tritone" {
-		t.Fatalf("unexpected mode: %s", triRep.Mode)
-	}
-	if got := triOut.NRGBAAt(0, 0); got != (color.NRGBA{R: 0x10, G: 0x20, B: 0x30, A: 255}) {
-		t.Fatalf("tritone black = %+v, want #102030", got)
-	}
-	if got := triOut.NRGBAAt(2, 0); got != (color.NRGBA{R: 0xf0, G: 0xe0, B: 0xd0, A: 255}) {
-		t.Fatalf("tritone white = %+v, want #f0e0d0", got)
-	}
-	mid := triOut.NRGBAAt(1, 0)
-	if tclrAbsDiff(mid.R, 0xcc) > 2 || tclrAbsDiff(mid.G, 0x44) > 2 || tclrAbsDiff(mid.B, 0x66) > 2 {
-		t.Fatalf("tritone mid-gray = %+v, want close to #cc4466", mid)
-	}
-}
-
 func TestTexColorizeMixAlphaDeterminismAndFileRoundTrip(t *testing.T) {
 	src := image.NewNRGBA(image.Rect(0, 0, 4, 2))
 	src.SetNRGBA(0, 0, color.NRGBA{R: 200, G: 0, B: 0, A: 255})
@@ -248,9 +196,6 @@ func TestTexColorizeInvalidOptions(t *testing.T) {
 		func(o *TexColorizeOptions) { o.Saturation = 1.5 },
 		func(o *TexColorizeOptions) { o.Mix = -0.1 },
 		func(o *TexColorizeOptions) { o.Mix = 1.2 },
-		func(o *TexColorizeOptions) { o.ShadowColor = "1a1033" },
-		func(o *TexColorizeOptions) { o.MidtoneColor = "#gggggg" },
-		func(o *TexColorizeOptions) { o.HighlightColor = "#fff" },
 	}
 
 	for i, mutate := range badOpts {

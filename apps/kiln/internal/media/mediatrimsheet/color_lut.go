@@ -15,36 +15,38 @@ import (
 type ColorLUTPreset string
 
 const (
-	LUTPresetNeutral      ColorLUTPreset = "neutral"
-	LUTPresetFilmic       ColorLUTPreset = "filmic"
-	LUTPresetCyberpunk    ColorLUTPreset = "cyberpunk"
-	LUTPresetHorror       ColorLUTPreset = "horror"
-	LUTPresetNoir         ColorLUTPreset = "noir"
-	LUTPresetWarmSunset   ColorLUTPreset = "warm-sunset"
-	LUTPresetColdArctic   ColorLUTPreset = "cold-arctic"
-	LUTPresetVibrantAnime ColorLUTPreset = "vibrant-anime"
-	LUTPresetSepiaRetro   ColorLUTPreset = "sepia-retro"
-	LUTPresetNightVision  ColorLUTPreset = "night-vision"
+	LUTPresetIdentity      ColorLUTPreset = "identity"
+	LUTPresetTealOrange    ColorLUTPreset = "teal-orange"
+	LUTPresetNoirBW        ColorLUTPreset = "noir-bw"
+	LUTPresetVintageWarm   ColorLUTPreset = "vintage-warm"
+	LUTPresetCyberMagenta  ColorLUTPreset = "cyber-magenta"
+	LUTPresetBleachBypass  ColorLUTPreset = "bleach-bypass"
+	LUTPresetForestEmerald ColorLUTPreset = "forest-emerald"
+	LUTPresetHorrorDesat   ColorLUTPreset = "horror-desat"
+	LUTPresetFilmic        ColorLUTPreset = "filmic"
+	LUTPresetCyberpunk     ColorLUTPreset = "cyberpunk"
+	LUTPresetHorror        ColorLUTPreset = "horror"
+	LUTPresetNoir          ColorLUTPreset = "noir"
+	LUTPresetWarmSunset    ColorLUTPreset = "warm-sunset"
+	LUTPresetColdArctic    ColorLUTPreset = "cold-arctic"
+	LUTPresetVibrantAnime  ColorLUTPreset = "vibrant-anime"
+	LUTPresetSepiaRetro    ColorLUTPreset = "sepia-retro"
+	LUTPresetNightVision   ColorLUTPreset = "night-vision"
 )
 
-// ColorLUTFormat identifies an output format for 3D color-grading LUTs.
-type ColorLUTFormat string
-
+// Formats of a 3D LUT: the N*N x N strip game engines read, the square Hald CLUT photo tools read, whose side is N to the power 1.5, and the .cube text file grading tools read.
 const (
-	LUTFormatStrip ColorLUTFormat = "strip"
-	LUTFormatCube  ColorLUTFormat = "cube"
-	LUTFormatHald  ColorLUTFormat = "hald"
-	LUTFormatAll   ColorLUTFormat = "all"
+	LUTFormatStrip = "strip"
+	LUTFormatHald  = "hald"
+	LUTFormatCube  = "cube"
 )
 
 // Limits and defaults for 3D color-grading LUT generation.
 const (
-	DefaultColorLUTPreset = LUTPresetNeutral
-	DefaultColorLUTFormat = LUTFormatStrip
+	DefaultColorLUTPreset = LUTPresetIdentity
 	DefaultColorLUTSize   = 32
 	MinColorLUTSize       = 2
 	MaxColorLUTSize       = 65
-	DefaultHaldLevel      = 8
 	MinHaldLevel          = 2
 	MaxHaldLevel          = 16
 )
@@ -56,7 +58,14 @@ type ColorLUTPresetInfo struct {
 }
 
 var colorLUTPresetCatalog = []ColorLUTPresetInfo{
-	{Name: LUTPresetNeutral, Description: "Identity baseline with no color shift"},
+	{Name: LUTPresetIdentity, Description: "Identity baseline with no color shift"},
+	{Name: LUTPresetTealOrange, Description: "Split-tone cinema look with teal shadows and orange highlights"},
+	{Name: LUTPresetNoirBW, Description: "High-contrast neutral black and white"},
+	{Name: LUTPresetVintageWarm, Description: "Faded warm film stock with lifted blacks and golden highlights"},
+	{Name: LUTPresetCyberMagenta, Description: "Electric blue shadows and magenta-pink highlights"},
+	{Name: LUTPresetBleachBypass, Description: "Silver-retention look, desaturated and contrasty with a cool steel sheen"},
+	{Name: LUTPresetForestEmerald, Description: "Emerald greens, deep teal shadows and warm sunlit highlights"},
+	{Name: LUTPresetHorrorDesat, Description: "Desaturated, darkened midtones with a sickly green-blue cast"},
 	{Name: LUTPresetFilmic, Description: "Cinematic S-curve contrast, subtle teal shadows and warm skin highlights"},
 	{Name: LUTPresetCyberpunk, Description: "Deep indigo shadows, electric cyan midtones and neon magenta highlights"},
 	{Name: LUTPresetHorror, Description: "Desaturated olive-cold shadows, crushed blacks and pale highlights"},
@@ -98,36 +107,10 @@ func ParseColorLUTPreset(raw string) (ColorLUTPreset, error) {
 	return "", fmt.Errorf("unknown preset %q (want one of: %s)", raw, strings.Join(ColorLUTPresetNames(), ", "))
 }
 
-// ColorLUTFormats returns all supported LUT output format names.
-func ColorLUTFormats() []string {
-	return []string{
-		string(LUTFormatStrip),
-		string(LUTFormatCube),
-		string(LUTFormatHald),
-		string(LUTFormatAll),
-	}
-}
-
-// ParseColorLUTFormat parses and validates a LUT output format name.
-func ParseColorLUTFormat(raw string) (ColorLUTFormat, error) {
-	switch ColorLUTFormat(strings.ToLower(strings.TrimSpace(raw))) {
-	case "", LUTFormatStrip:
-		return LUTFormatStrip, nil
-	case LUTFormatCube:
-		return LUTFormatCube, nil
-	case LUTFormatHald:
-		return LUTFormatHald, nil
-	case LUTFormatAll:
-		return LUTFormatAll, nil
-	default:
-		return "", fmt.Errorf("unknown format %q (want one of: %s)", raw, strings.Join(ColorLUTFormats(), ", "))
-	}
-}
-
 // ColorGradeOptions configures a 3D color-grading transform: a base preset followed by composable ASC CDL / Blender Color Balance controls.
 type ColorGradeOptions struct {
 	Preset      ColorLUTPreset
-	Size        int        // 3D lattice dimension N per axis (for strip/cube/ApplyImage)
+	Size        int        // 3D lattice dimension N per axis (for a strip, a .cube file and ApplyImage)
 	Title       string     // optional .cube TITLE header
 	Exposure    float64    // EV stops (0 = neutral, multiplier 2^EV in linear light)
 	Contrast    float64    // contrast multiplier around 0.5 pivot (1 = neutral)
@@ -364,9 +347,6 @@ func (l *ColorLUT3D) StripImage() *image.NRGBA {
 // evaluating the full color-grading transform directly at all (level^2)^3 lattice points
 // (for example, level 4 produces 64x64 with 16^3 entries; level 8 produces 512x512 with 64^3 entries).
 func GenerateHaldImage(opts ColorGradeOptions, level int) (*image.NRGBA, error) {
-	if level == 0 {
-		level = DefaultHaldLevel
-	}
 	if level < MinHaldLevel || level > MaxHaldLevel {
 		return nil, fmt.Errorf("hald level must be between %d and %d, got %d", MinHaldLevel, MaxHaldLevel, level)
 	}
@@ -399,22 +379,55 @@ func GenerateHaldImage(opts ColorGradeOptions, level int) (*image.NRGBA, error) 
 	return img, nil
 }
 
-// ApplyImage grades every pixel of src through the 3D LUT using trilinear interpolation,
-// preserving each pixel's original alpha channel.
-func (l *ColorLUT3D) ApplyImage(src image.Image) *image.NRGBA {
-	bounds := src.Bounds()
-	w, h := bounds.Dx(), bounds.Dy()
+// ColorLUTFromImage reads a strip or a Hald CLUT, told apart by its shape, and returns which of the two it is.
+func ColorLUTFromImage(src image.Image) (*ColorLUT3D, string, error) {
+	img := mediatexpack.InternalToNRGBA(src)
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	at := func(x, y int) [3]float64 {
+		p := img.Pix[img.PixOffset(x, y):]
+		return [3]float64{float64(p[0]) / 255.0, float64(p[1]) / 255.0, float64(p[2]) / 255.0}
+	}
+	if level := int(math.Round(math.Cbrt(float64(w)))); w == h && level >= MinHaldLevel && level*level*level == w {
+		// The pixels of a Hald CLUT run through red, then green, then blue, as Data does.
+		data := make([][3]float64, 0, w*h)
+		for y := range h {
+			for x := range w {
+				data = append(data, at(x, y))
+			}
+		}
+		return &ColorLUT3D{Size: level * level, Data: data}, LUTFormatHald, nil
+	}
+	if h < 2 || w != h*h {
+		return nil, "", fmt.Errorf("media: invalid LUT dimensions %dx%d (want an N*N x N strip with N >= 2 or a square Hald CLUT whose side is a cube number, such as 64 or 512)", w, h)
+	}
+	data := make([][3]float64, 0, w*h)
+	for b := range h {
+		for g := range h {
+			for r := range h {
+				data = append(data, at(b*h+r, g))
+			}
+		}
+	}
+	return &ColorLUT3D{Size: h, Data: data}, LUTFormatStrip, nil
+}
+
+// ApplyImage grades every pixel of src through the 3D LUT with trilinear interpolation, blended with the original by mix in [0, 1], and keeps the alpha channel or, without preserveAlpha, makes it opaque.
+func (l *ColorLUT3D) ApplyImage(src image.Image, mix float64, preserveAlpha bool) *image.NRGBA {
+	in := mediatexpack.InternalToNRGBA(src)
+	w, h := in.Bounds().Dx(), in.Bounds().Dy()
 	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			c := color.NRGBAModel.Convert(src.At(bounds.Min.X+x, bounds.Min.Y+y)).(color.NRGBA)
-			or, og, ob := l.Sample(float64(c.R)/255.0, float64(c.G)/255.0, float64(c.B)/255.0)
-			dst.SetNRGBA(x, y, color.NRGBA{
-				R: mediatexpack.QuantizeU8(or),
-				G: mediatexpack.QuantizeU8(og),
-				B: mediatexpack.QuantizeU8(ob),
-				A: c.A,
-			})
+	for y := range h {
+		for x := range w {
+			p, q := in.Pix[y*in.Stride+x*4:], dst.Pix[y*dst.Stride+x*4:]
+			r, g, b := float64(p[0])/255.0, float64(p[1])/255.0, float64(p[2])/255.0
+			lr, lg, lb := l.Sample(r, g, b)
+			q[0] = mediatexpack.QuantizeU8(r + (lr-r)*mix)
+			q[1] = mediatexpack.QuantizeU8(g + (lg-g)*mix)
+			q[2] = mediatexpack.QuantizeU8(b + (lb-b)*mix)
+			q[3] = 255
+			if preserveAlpha {
+				q[3] = p[3]
+			}
 		}
 	}
 	return dst
@@ -482,7 +495,71 @@ func evalColorGrade(o ColorGradeOptions, r, g, b float64) (float64, float64, flo
 
 func applyLUTPreset(preset ColorLUTPreset, r, g, b float64) (float64, float64, float64) {
 	switch preset {
-	case LUTPresetNeutral:
+	case LUTPresetIdentity:
+		return r, g, b
+
+	case LUTPresetTealOrange:
+		// Split-tone cinematic look: cool teal shadows, warm orange highlights, mild S-curve.
+		r, g, b = sCurve(r, 0.22), sCurve(g, 0.22), sCurve(b, 0.22)
+		l := rec709Luma(r, g, b)
+		sh := (1.0 - l) * (1.0 - l)
+		hi := l * l
+		r = mediatexpack.Clamp01(r - 0.16*sh + 0.18*hi)
+		g = mediatexpack.Clamp01(g + 0.05*sh + 0.05*hi)
+		b = mediatexpack.Clamp01(b + 0.18*sh - 0.18*hi)
+		return applySat(r, g, b, 1.12)
+
+	case LUTPresetNoirBW:
+		// High-contrast monochrome film noir.
+		v := lutContrast(sCurve(rec709Luma(r, g, b), 0.40), 1.28)
+		return v, v, v
+
+	case LUTPresetVintageWarm:
+		// Faded warm film stock with lifted blacks and golden highlights.
+		r, g, b = applySat(r, g, b, 0.82)
+		r = mediatexpack.Clamp01(0.06 + r*0.92 + 0.08*r)
+		g = mediatexpack.Clamp01(0.05 + g*0.90 + 0.02*g)
+		b = mediatexpack.Clamp01(0.04 + b*0.80 - 0.05*b)
+		return sCurve(r, 0.15), sCurve(g, 0.15), sCurve(b, 0.15)
+
+	case LUTPresetCyberMagenta:
+		// Cyberpunk neon grade: deep electric blue shadows, vibrant magenta-pink highlights.
+		r = lutContrast(sCurve(r, 0.25), 1.18)
+		g = lutContrast(sCurve(g, 0.25), 1.15)
+		b = lutContrast(sCurve(b, 0.25), 1.18)
+		l := rec709Luma(r, g, b)
+		mid := 4.0 * l * (1.0 - l)
+		sh := (1.0 - l) * (1.0 - l)
+		r = mediatexpack.Clamp01(r + 0.16*mid + 0.12*l - 0.08*sh)
+		g = mediatexpack.Clamp01(g - 0.14*mid + 0.04*sh)
+		b = mediatexpack.Clamp01(b + 0.16*sh + 0.14*mid)
+		return applySat(r, g, b, 1.25)
+
+	case LUTPresetBleachBypass:
+		// Silver-retention cinema look: heavily desaturated, high contrast, cool steel sheen.
+		r, g, b = applySat(r, g, b, 0.42)
+		r = lutContrast(sCurve(r, 0.45), 1.32)
+		g = lutContrast(sCurve(g, 0.45), 1.32)
+		b = lutContrast(sCurve(b, 0.45), 1.32)
+		sh := 1.0 - rec709Luma(r, g, b)
+		return mediatexpack.Clamp01(r - 0.04*sh), mediatexpack.Clamp01(g + 0.01*sh), mediatexpack.Clamp01(b + 0.06*sh)
+
+	case LUTPresetForestEmerald:
+		// Lush woodland emerald grade: rich emerald greens, deep teal shadows, warm sunlit highlights.
+		l := rec709Luma(r, g, b)
+		sh := (1.0 - l) * (1.0 - l)
+		hi := l * l
+		r = mediatexpack.Clamp01(r - 0.10*sh + 0.06*hi)
+		g = mediatexpack.Clamp01(g + 0.10*sh + 0.12*(1.0-sh)*0.8 + 0.04*hi)
+		b = mediatexpack.Clamp01(b + 0.06*sh - 0.12*hi)
+		return applySat(sCurve(r, 0.20), sCurve(g, 0.20), sCurve(b, 0.20), 1.10)
+
+	case LUTPresetHorrorDesat:
+		// Gritty survival-horror grade: desaturated, darkened midtones, cold sickly green-blue cast.
+		r, g, b = applySat(r, g, b, 0.35)
+		r = lutContrast(math.Pow(r, 1.25), 1.15) * 0.90
+		g = lutContrast(math.Pow(g, 1.18), 1.15) * 0.98
+		b = lutContrast(math.Pow(b, 1.15), 1.15) * 0.96
 		return r, g, b
 
 	case LUTPresetFilmic:
@@ -604,6 +681,10 @@ func rec709Luma(r, g, b float64) float64 {
 func applySat(r, g, b, sat float64) (float64, float64, float64) {
 	y := rec709Luma(r, g, b)
 	return mediatexpack.Clamp01(y + (r-y)*sat), mediatexpack.Clamp01(y + (g-y)*sat), mediatexpack.Clamp01(y + (b-y)*sat)
+}
+
+func lutContrast(v, factor float64) float64 {
+	return mediatexpack.Clamp01((v-0.5)*factor + 0.5)
 }
 
 func sCurve(v, strength float64) float64 {

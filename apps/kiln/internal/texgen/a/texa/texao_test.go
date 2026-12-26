@@ -41,7 +41,7 @@ func TestTexAOCLIOperations(t *testing.T) {
 		"-height-scale", "10",
 		"-strength", "1.2",
 		"-bias", "0.05",
-		"-gamma", "1.1",
+		"-exponent", "1.1",
 		"-wrap=true",
 		"-o", outPath,
 		"-json",
@@ -109,7 +109,7 @@ func TestTexAOCLIUsageErrors(t *testing.T) {
 		{"texao", inPath, "-strength", "-0.1", "-o", outPath},
 		{"texao", inPath, "-bias", "-0.1", "-o", outPath},
 		{"texao", inPath, "-bias", "0.95", "-o", outPath},
-		{"texao", inPath, "-gamma", "0", "-o", outPath},
+		{"texao", inPath, "-exponent", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

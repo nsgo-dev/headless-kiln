@@ -19,12 +19,10 @@ import (
 const (
 	TexPremulModePremultiply   = "premultiply"
 	TexPremulModeUnpremultiply = "unpremultiply"
-	TexPremulModeBleed         = "bleed"
 	TexPremulModeFlatten       = "flatten"
 )
 
 const (
-	tprmDefaultBleed   = 8
 	tprmDefaultBgColor = "#000000"
 )
 
@@ -85,17 +83,15 @@ func ParseTexPremulMode(raw string) (string, error) {
 		return TexPremulModePremultiply, nil
 	}
 	switch m {
-	case TexPremulModePremultiply, TexPremulModeUnpremultiply, TexPremulModeBleed, TexPremulModeFlatten:
+	case TexPremulModePremultiply, TexPremulModeUnpremultiply, TexPremulModeFlatten:
 		return m, nil
 	default:
-		return "", fmt.Errorf("media: mode must be %q, %q, %q, or %q, got %q",
-			TexPremulModePremultiply, TexPremulModeUnpremultiply, TexPremulModeBleed, TexPremulModeFlatten, raw)
+		return "", fmt.Errorf("media: mode must be %q, %q, or %q, got %q",
+			TexPremulModePremultiply, TexPremulModeUnpremultiply, TexPremulModeFlatten, raw)
 	}
 }
 
-// TexPremul converts img between straight and premultiplied alpha, bleeds
-// foreground RGB into transparent pixels to prevent dark halos, or flattens
-// transparency onto a solid matte color.
+// TexPremul converts img between straight and premultiplied alpha, bleeding the recovered RGB into transparent pixels when asked to, or flattens transparency onto a solid matte color.
 //
 // The returned *image.NRGBA stores exact output RGBA bytes so png.Encode writes
 // premultiplied RGB values verbatim when Mode is "premultiply".
@@ -201,13 +197,6 @@ func TexPremul(img image.Image, opts TexPremulOptions) (*image.NRGBA, TexPremulR
 			}
 		}
 
-	case TexPremulModeBleed:
-		for y := range h {
-			so := y * in.Stride
-			do := y * out.Stride
-			copy(out.Pix[do:do+w*4], in.Pix[so:so+w*4])
-		}
-
 	case TexPremulModeFlatten:
 		for y := range h {
 			so := y * in.Stride
@@ -246,7 +235,7 @@ func TexPremul(img image.Image, opts TexPremulOptions) (*image.NRGBA, TexPremulR
 	}
 
 	bled := 0
-	if (cfg.mode == TexPremulModeBleed || cfg.mode == TexPremulModeUnpremultiply) && cfg.bleed > 0 {
+	if cfg.mode == TexPremulModeUnpremultiply && cfg.bleed > 0 {
 		bled = tprmBleedRGB(out, w, h, cfg.bleed)
 	}
 
@@ -340,11 +329,7 @@ func tprmResolveOptions(opts TexPremulOptions) (tprmResolved, error) {
 		return tprmResolved{}, fmt.Errorf("media: bleed must be >= 0, got %d", opts.Bleed)
 	}
 	if opts.Bleed > 0 && (mode == TexPremulModePremultiply || mode == TexPremulModeFlatten) {
-		return tprmResolved{}, fmt.Errorf("media: bleed applies to the bleed and unpremultiply modes only, not %s: %s", mode, TexPremulBleedReason(mode))
-	}
-	bleed := opts.Bleed
-	if mode == TexPremulModeBleed && bleed == 0 {
-		bleed = tprmDefaultBleed
+		return tprmResolved{}, fmt.Errorf("media: bleed applies to the unpremultiply mode only, not %s: %s", mode, TexPremulBleedReason(mode))
 	}
 	bgStr := strings.TrimSpace(opts.BgColor)
 	if bgStr == "" {
@@ -357,7 +342,7 @@ func tprmResolveOptions(opts TexPremulOptions) (tprmResolved, error) {
 	return tprmResolved{
 		mode:   mode,
 		linear: opts.Linear,
-		bleed:  bleed,
+		bleed:  opts.Bleed,
 		bgR:    bgR,
 		bgG:    bgG,
 		bgB:    bgB,

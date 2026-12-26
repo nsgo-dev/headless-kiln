@@ -2,6 +2,7 @@ package mediatrimsheet
 
 import (
 	"bytes"
+	"image"
 	"image/color"
 	"math"
 	"strconv"
@@ -9,10 +10,10 @@ import (
 	"testing"
 )
 
-func TestColorLUTAllTenPresetsDistinct(t *testing.T) {
+func TestColorLUTPresetsDistinct(t *testing.T) {
 	presets := ColorLUTPresets()
-	if len(presets) != 10 {
-		t.Fatalf("preset count = %d, want 10", len(presets))
+	if len(presets) != 17 {
+		t.Fatalf("preset count = %d, want 17", len(presets))
 	}
 
 	luts := make([]*ColorLUT3D, len(presets))
@@ -45,7 +46,7 @@ func TestColorLUTAllTenPresetsDistinct(t *testing.T) {
 
 func TestColorLUTEncodeCubeSyntaxAndOrder(t *testing.T) {
 	opts := DefaultColorGradeOptions()
-	opts.Preset = LUTPresetNeutral
+	opts.Preset = LUTPresetIdentity
 	opts.Size = 16
 	opts.Title = "Kiln Test"
 
@@ -89,7 +90,7 @@ func TestColorLUTEncodeCubeSyntaxAndOrder(t *testing.T) {
 		}
 	}
 
-	// Verify red-fastest, green-middle, blue-slowest ordering on neutral corners.
+	// Verify red-fastest, green-middle, blue-slowest ordering on identity corners.
 	if dataLines[0] != "0.000000 0.000000 0.000000" {
 		t.Fatalf("origin = %q, want 0 0 0", dataLines[0])
 	}
@@ -110,7 +111,7 @@ func TestColorLUTEncodeCubeSyntaxAndOrder(t *testing.T) {
 func TestColorLUTStripAndHaldDimensions(t *testing.T) {
 	for _, n := range []int{16, 32} {
 		opts := DefaultColorGradeOptions()
-		opts.Preset = LUTPresetNeutral
+		opts.Preset = LUTPresetIdentity
 		opts.Size = n
 		lut, err := GenerateColorLUT(opts)
 		if err != nil {
@@ -144,7 +145,7 @@ func TestColorLUTStripAndHaldDimensions(t *testing.T) {
 		side  int
 	}{{4, 64}, {8, 512}} {
 		opts := DefaultColorGradeOptions()
-		opts.Preset = LUTPresetNeutral
+		opts.Preset = LUTPresetIdentity
 		hald, err := GenerateHaldImage(opts, tc.level)
 		if err != nil {
 			t.Fatalf("GenerateHaldImage(level=%d): %v", tc.level, err)
@@ -262,8 +263,8 @@ func TestColorLUTValidationErrors(t *testing.T) {
 	if _, err := ParseColorLUTPreset("unknown"); err == nil {
 		t.Fatal("expected error for unknown preset")
 	}
-	if _, err := ParseColorLUTFormat("tiff"); err == nil {
-		t.Fatal("expected error for unknown format")
+	if got, err := ParseColorLUTPreset("  Teal-Orange "); err != nil || got != LUTPresetTealOrange {
+		t.Fatalf("ParseColorLUTPreset = %q, %v, want teal-orange", got, err)
 	}
 	opts := DefaultColorGradeOptions()
 	opts.Size = 1
@@ -282,5 +283,32 @@ func TestColorLUTValidationErrors(t *testing.T) {
 	}
 	if _, err := GenerateHaldImage(DefaultColorGradeOptions(), 1); err == nil {
 		t.Fatal("expected error for hald level < 2")
+	}
+}
+
+// TestColorLUTFromImage reads back the strips and Hald CLUTs the same package writes.
+func TestColorLUTFromImage(t *testing.T) {
+	opts := DefaultColorGradeOptions()
+	opts.Preset, opts.Size = LUTPresetCyberpunk, 16
+	lut, err := GenerateColorLUT(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hald, err := GenerateHaldImage(opts, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for format, img := range map[string]*image.NRGBA{LUTFormatStrip: lut.StripImage(), LUTFormatHald: hald} {
+		got, gotFormat, err := ColorLUTFromImage(img)
+		if err != nil || gotFormat != format || got.Size != 16 {
+			t.Fatalf("%s: format %q, %v", format, gotFormat, err)
+		}
+		for i := range lut.Data {
+			for ch := range 3 {
+				if math.Abs(got.Data[i][ch]-lut.Data[i][ch]) > 0.5/255+1e-9 {
+					t.Fatalf("%s: entry %d = %v, want %v within a rounding", format, i, got.Data[i], lut.Data[i])
+				}
+			}
+		}
 	}
 }

@@ -372,7 +372,7 @@ func TestTexturePbrtex(t *testing.T) {
 		}
 		return color.NRGBAModel.Convert(img.At(9, 5)).(color.NRGBA)
 	}
-	run("texgrade", "-tint-strength", "1", "-tint", "#ff8040", "-o", filepath.Join(dir, "tinted.png"), filepath.Join(dir, "hex-scifi_basecolor.png"))
+	run("texcolorgrade", "-tint-strength", "1", "-tint-color", "#ff8040", "-o", filepath.Join(dir, "tinted.png"), filepath.Join(dir, "hex-scifi_basecolor.png"))
 	if a, b := at("hex-scifi_basecolor.png"), at("tinted.png"); b.R != a.R || math.Abs(float64(b.G)-float64(a.G)*128/255) > 1 || math.Abs(float64(b.B)-float64(a.B)*64/255) > 1 {
 		t.Errorf("tinted %v is %v", a, b)
 	}

@@ -14,6 +14,7 @@ var TexgradientmapCommand = &clikit.Command{
 	Name:    "texgradientmap",
 	Args:    "<input.png>",
 	Summary: "Remap a grayscale, luminance, or channel texture through a multi-stop color ramp or game-art preset",
+	Note:    "It replaces every color by a new one; to shift the hue of a texture or tint it with a single hue and keep the rest, use kiln texcolorize.",
 	Define:  clikit.OneInput(tgrmpDefine),
 }
 

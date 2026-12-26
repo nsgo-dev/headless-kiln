@@ -6,7 +6,6 @@ import (
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,23 +19,21 @@ import (
 
 var TexpackCommand = &cliassemble2.Command{
 	Name:    "texpack",
-	Summary: "Pack PBR texture channels (ORM, RMA, MRA, Unity mask or metallic-smoothness, albedo and alpha), convert DirectX/OpenGL normal maps and dilate alpha seams",
+	Summary: "Pack PBR texture channels (ORM, RMA, MRA, Unity mask or metallic-smoothness, albedo and alpha) into one PNG, or resize an image",
+	Note:    "Use kiln texnormalfix to flip, strengthen or renormalize a normal map, kiln texchannel to change the channels of one image, and kiln dilate to bleed colors into its transparent pixels.",
 	Define:  defineTexpack,
 }
 
 type TexpackResult struct {
 	clicore.JSONResult
-	Mode           string            `json:"mode"`
-	Preset         string            `json:"preset,omitempty"`
-	File           string            `json:"file"`
-	Width          int               `json:"width"`
-	Height         int               `json:"height"`
-	POT            bool              `json:"pot,omitempty"`
-	Dilate         int               `json:"dilate,omitempty"`
-	FlipY          bool              `json:"flipY,omitempty"`
-	NormalStrength *float64          `json:"normalStrength,omitempty"`
-	Renormalize    bool              `json:"renormalize,omitempty"`
-	Channels       map[string]string `json:"channels,omitempty"`
+	Mode     string            `json:"mode"`
+	Preset   string            `json:"preset,omitempty"`
+	File     string            `json:"file"`
+	Width    int               `json:"width"`
+	Height   int               `json:"height"`
+	POT      bool              `json:"pot,omitempty"`
+	Dilate   int               `json:"dilate,omitempty"`
+	Channels map[string]string `json:"channels,omitempty"`
 }
 
 func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -55,9 +52,6 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		albedoSpec     string
 		alphaSpec      string
 		normalPath     string
-		flipY          bool
-		normalStrength float64
-		renormalize    bool
 		inPath         string
 		targetSize     clicore.Size
 		pot            bool
@@ -77,14 +71,11 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&detailSpec, "detail", "", "detail mask `source` for -preset unity-mask (defaults to 1.0)")
 	fs.StringVar(&albedoSpec, "albedo", "", "albedo image `file` for -preset albedo-alpha or hdrp-detail")
 	fs.StringVar(&alphaSpec, "alpha", "", "alpha/opacity `source` for -preset albedo-alpha (defaults to 1.0)")
-	fs.StringVar(&normalPath, "normal", "", "input normal map `file` to convert (excludes channel packing flags and -preset), or the detail normal map of -preset hdrp-detail")
-	fs.BoolVar(&flipY, "flip-y", false, "invert green channel to convert between DirectX (-Y) and OpenGL/glTF (+Y) normal maps")
-	fs.Float64Var(&normalStrength, "normal-strength", 1.0, "scale normal XY tangent slope by `factor` (>= 0) and re-normalize; 0 flattens to (0,0,1)")
-	fs.BoolVar(&renormalize, "renormalize", false, "re-normalize every normal pixel to unit length 1.0")
-	fs.StringVar(&inPath, "in", "", "input image `file` for standalone -dilate, -size or -pow2 processing")
+	fs.StringVar(&normalPath, "normal", "", "detail normal map `file` for -preset hdrp-detail")
+	fs.StringVar(&inPath, "in", "", "image `file` to resize alone with -size or -pow2, without packing")
 	fs.Var(&targetSize, "size", "output size `N|WxH` (defaults to the largest input image size)")
 	fs.BoolVar(&pot, "pow2", false, "round output width and height up to the next power of two")
-	fs.IntVar(&dilate, "dilate", 0, "extend non-transparent island RGB outward by `N` pixels into transparent background to prevent mipmap seams")
+	fs.IntVar(&dilate, "dilate", 0, "extend the RGB of the packed image's non-transparent islands outward by `N` pixels into the transparent background to prevent mipmap seams")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -101,19 +92,8 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return clicore.Usagef("-dilate must be >= 0, got %d", dilate)
 		}
 
-		strengthSet := false
 		sizeSet := false
-		fs.Visit(func(f *flag.Flag) {
-			switch f.Name {
-			case "normal-strength":
-				strengthSet = true
-			case "size":
-				sizeSet = true
-			}
-		})
-		if strengthSet && (math.IsNaN(normalStrength) || math.IsInf(normalStrength, 0) || normalStrength < 0) {
-			return clicore.Usagef("-normal-strength must be >= 0, got %v", normalStrength)
-		}
+		fs.Visit(func(f *flag.Flag) { sizeSet = sizeSet || f.Name == "size" })
 
 		hasPackFlags := preset != "" || rSpec != "" || gSpec != "" || bSpec != "" || aSpec != "" ||
 			aoSpec != "" || roughnessSpec != "" || smoothnessSpec != "" || metallicSpec != "" || detailSpec != "" || albedoSpec != "" || alphaSpec != ""
@@ -123,28 +103,17 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			roughnessSpec = invertSpecString(smoothnessSpec)
 		}
-		detail := strings.EqualFold(strings.TrimSpace(preset), mediatexpack.TexPackPresetHDRPDetail)
-		hasNormal := normalPath != "" && !detail
+		if normalPath != "" && !strings.EqualFold(strings.TrimSpace(preset), mediatexpack.TexPackPresetHDRPDetail) {
+			return clicore.Usagef("-normal is the detail normal map of -preset hdrp-detail; to convert a normal map run kiln texnormalfix <normal.png> with -flip-y or -strength, or kiln texchannel <normal.png> -flip-y for the flip alone")
+		}
 		hasIn := inPath != ""
-
-		modeCount := 0
-		if hasPackFlags {
-			modeCount++
-		}
-		if hasNormal {
-			modeCount++
-		}
-		if hasIn {
-			modeCount++
-		}
-		if modeCount == 0 {
-			return clicore.Usagef("texpack needs channel sources (-r/-g/-b/-a or -preset), -normal, or -in")
-		}
-		if modeCount > 1 {
-			return clicore.Usagef("-normal, -in, and channel packing flags (-r/-g/-b/-a/-preset) are mutually exclusive")
-		}
-		if !hasNormal && (flipY || strengthSet || renormalize) {
-			return clicore.Usagef("-flip-y, -normal-strength and -renormalize require -normal <in.png>")
+		switch {
+		case !hasPackFlags && !hasIn:
+			return clicore.Usagef("texpack needs channel sources (-r/-g/-b/-a or -preset) or -in")
+		case hasPackFlags && hasIn:
+			return clicore.Usagef("-in resizes one image, so it takes no channel packing flags (-r/-g/-b/-a/-preset)")
+		case hasIn && dilate > 0:
+			return clicore.Usagef("-in takes no -dilate: run kiln dilate %s -margin %d -o <out.png>", inPath, dilate)
 		}
 
 		var w, h int
@@ -163,33 +132,6 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		var err error
 
 		switch {
-		case hasNormal:
-			img, derr := DecodeTextureImage(normalPath)
-			if derr != nil {
-				return derr
-			}
-			opts := mediatexpack.NormalMapOptions{
-				FlipY:       flipY,
-				Strength:    normalStrength,
-				StrengthSet: strengthSet,
-				Renormalize: renormalize,
-				Width:       w,
-				Height:      h,
-				POT:         pot,
-				Dilate:      dilate,
-			}
-			resultImg, err = mediatexpack.ConvertNormalMap(img, opts)
-			if err != nil {
-				return err
-			}
-			doc.Mode = "normal"
-			doc.FlipY = flipY
-			doc.Renormalize = renormalize
-			if strengthSet {
-				v := normalStrength
-				doc.NormalStrength = &v
-			}
-
 		case hasIn:
 			img, derr := DecodeTextureImage(inPath)
 			if derr != nil {
@@ -207,9 +149,6 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				th = mediatexpack.NextPowerOfTwo(th)
 			}
 			resultImg = mediatexpack.ResizeBilinearNRGBA(img, tw, th)
-			if dilate > 0 {
-				resultImg = mediatexpack.DilateAlpha(resultImg, dilate, 0)
-			}
 			doc.Mode = "process"
 
 		default:

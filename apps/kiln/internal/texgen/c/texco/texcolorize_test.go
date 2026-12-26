@@ -72,21 +72,14 @@ func TestTexColorizeCLIOperations(t *testing.T) {
 		t.Fatalf("expected alpha preserved, got %d", got.NRGBAAt(3, 0).A)
 	}
 
-	// Duotone plain-text output.
-	outDuo := filepath.Join(dir, "duotone.png")
+	// Plain-text output.
+	outTint := filepath.Join(dir, "tint.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{
-		"texcolorize",
-		"-in", inPath,
-		"-o", outDuo,
-		"-mode", "duotone",
-		"-shadow", "#101020",
-		"-highlight", "#ffe080",
-	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcolorize duotone exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"texcolorize", "-in", inPath, "-o", outTint, "-mode", "colorize", "-target-hue", "210"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texcolorize colorize exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outDuo) || !strings.Contains(stdout.String(), "mode=duotone") {
+	if !strings.Contains(stdout.String(), outTint) || !strings.Contains(stdout.String(), "mode=colorize") {
 		t.Fatalf("unexpected plain output: %q", stdout.String())
 	}
 }
@@ -112,9 +105,6 @@ func TestTexColorizeCLIUsageAndRuntimeErrors(t *testing.T) {
 		{"texcolorize", "-in", inPath, "-o", outPath, "-target-saturation", "-0.5"},
 		{"texcolorize", "-in", inPath, "-o", outPath, "-mode", "colorize", "-saturation", "0.5"},
 		{"texcolorize", "-in", inPath, "-o", outPath, "-mix", "1.5"},
-		{"texcolorize", "-in", inPath, "-o", outPath, "-shadow", "bad"},
-		{"texcolorize", "-in", inPath, "-o", outPath, "-midtone", "#12345"},
-		{"texcolorize", "-in", inPath, "-o", outPath, "-highlight", "#zzzzzz"},
 	}
 
 	for _, args := range cases {
@@ -140,5 +130,18 @@ func TestTexColorizeCLIUsageAndRuntimeErrors(t *testing.T) {
 	}
 	if errDoc.OK || errDoc.Command != "texcolorize" || errDoc.Error == "" {
 		t.Fatalf("unexpected error json doc: %+v", errDoc)
+	}
+}
+
+// TestTexColorizeGradientModes checks that the duotone and tritone modes, which are kiln texgradientmap now, say so.
+func TestTexColorizeGradientModes(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in.png")
+	clikittest.WriteNRGBA(t, in, clikittest.SolidNRGBA(4, 4, color.NRGBA{R: 255, A: 255}))
+	for _, args := range [][]string{{"-mode", "duotone"}, {"-mode", "tritone"}, {"-shadow", "#101020"}, {"-midtone", "#808080"}, {"-highlight", "#ffe080"}} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texcolorize", "-in", in, "-o", filepath.Join(dir, "out.png")}, args...), nil, &stdout, &stderr); code != ExitUsage || !strings.Contains(stderr.String(), "texgradientmap") {
+			t.Errorf("%v: exit %d, stderr %q, want a usage error naming texgradientmap", args, code, stderr.String())
+		}
 	}
 }

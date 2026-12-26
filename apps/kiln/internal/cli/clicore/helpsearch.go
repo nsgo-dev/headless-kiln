@@ -153,7 +153,7 @@ func addSynonym(s, o string) {
 var helpTasks = []struct{ words, name string }{
 	{"recolor", "matswap"},
 	{"change color", "matswap"},
-	{"drop shadow", "texshadow"},
+	{"drop shadow", "texoutline"},
 	{"human body", "gen mesh mannequin"},
 	{"human base", "gen mesh mannequin"},
 	{"base mesh", "gen mesh mannequin"},

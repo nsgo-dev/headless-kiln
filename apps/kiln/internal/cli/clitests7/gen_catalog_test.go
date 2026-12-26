@@ -354,7 +354,7 @@ var notCatalog = map[string][]string{
 	"it lays out a level or world, or lights one, for a game engine":      {"daylight", "fantasymap", "sky", "terrain", "tilemap", "world"},
 	"it simulates or bakes":                                               {"boids", "ocean", "smokesim"},
 	"it makes 2D or UI art or sound, which the catalog has no family for": {"cropset", "enginesound", "matchset", "mergeset", "music", "prompts", "uikit", "uiscreens"},
-	"it is a tool that also has presets":                                  {"emitter", "extrude", "lens", "matlib", "modular"},
+	"it is a tool that also has presets":                                  {"emitter", "extrude", "matlib", "modular"},
 }
 
 // TestGeneratorsAreInCatalog holds every command that writes an output, takes no argument and has no -in to notCatalog: any other makes an asset from its flags alone, so it belongs in the catalog.

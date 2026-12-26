@@ -57,9 +57,36 @@ func mergeInputs(t *testing.T, dir string) {
 		r, g, b := i%4, i/4%4, i/16
 		hald.SetNRGBA(i%8, i/8, color.NRGBA{R: uint8(255 - r*70), G: uint8(20 + b*60), B: uint8(g * 85), A: 255})
 	}
+	ramp := func(w, h int, at func(x, y int) color.NRGBA) *image.NRGBA {
+		img := image.NewNRGBA(image.Rect(0, 0, w, h))
+		for y := range h {
+			for x := range w {
+				img.SetNRGBA(x, y, at(x, y))
+			}
+		}
+		return img
+	}
+	wide := ramp(14, 8, func(x, y int) color.NRGBA {
+		return color.NRGBA{R: uint8(x * 18), G: uint8(y * 36), B: uint8(255 - x*9 - y*15), A: 255}
+	})
+	square := ramp(9, 9, func(x, y int) color.NRGBA {
+		return color.NRGBA{R: uint8(x * 31), G: uint8(y * 31), B: uint8(255 - (x+y)*15), A: 255}
+	})
+	// A disc with a bar that touches the left edge of the canvas.
+	sprite := ramp(16, 12, func(x, y int) color.NRGBA {
+		if (x-4)*(x-4)+(y-5)*(y-5) > 12 && (y != 5 || x >= 9) {
+			return color.NRGBA{}
+		}
+		a := uint8(255)
+		if x >= 6 {
+			a = 130
+		}
+		return color.NRGBA{R: uint8(200 - x*9), G: uint8(60 + y*14), B: 90, A: a}
+	})
 	for name, img := range map[string]*image.NRGBA{
 		"ao.png": gray(8, 8, 1, 1), "rough.png": gray(8, 8, 2, 1), "metal.png": gray(8, 8, 3, 1), "smooth.png": gray(8, 8, 4, 1), "detail.png": gray(8, 8, 5, 1), "height.png": gray(8, 8, 6, 1),
 		"small.png": gray(4, 4, 7, 16), "color.png": rgb(8, 8, 3), "base.png": normal(8, 8, 7, true), "micro.png": normal(4, 4, 11, false), "hald.png": hald, "packed.png": rgb(8, 8, 90),
+		"wide.png": wide, "square.png": square, "sprite.png": sprite,
 	} {
 		clitest3.WriteTestNRGBA(t, filepath.Join(dir, name), img)
 	}
@@ -83,7 +110,7 @@ func runMerge(t *testing.T, dir, line string) {
 	}
 }
 
-// TestTextureMerges checks that the call the note of a merged texture command maps an old call to gives the old command's pixels, which clitests11/testdata/texmerge.txt holds as they were before the command was removed.
+// TestTextureMerges checks that the call the note of a merged texture command or removed flag maps an old call to gives the old command's pixels, which clitests11/testdata/texmerge.txt holds as they were before the command was removed.
 func TestTextureMerges(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("clitests11", "testdata", "texmerge.txt"))
 	if err != nil {
@@ -146,6 +173,16 @@ var mergeTolerance = map[string]int{
 	// The blend's ramp and the horizon's falloff have other curves.
 	"filter-seamless": 2,
 	"filter-ao":       8,
+	// The blur ends at 2.5 standard deviations instead of 3.
+	"shadow":        2,
+	"shadow-spread": 2,
+	"shadow-only":   2,
+	// Diagonal neighbours weigh less in the colours bled into transparent pixels.
+	"premul-bleed":   1,
+	"texpack-dilate": 1,
+	// texnormalfix reads 128 as 0, which texpack read as 1/255.
+	"texpack-renormalize": 1,
+	"texpack-strength":    2,
 }
 
 // textureMerges are the cases, each a name, the calls and, unless it is out.png, the files they write.
@@ -189,7 +226,7 @@ gamma-exposure | texsrgb -mode exposure -exposure 1.5 -in color.png -o out.png
 gamma-exposure-down | texsrgb -mode exposure -exposure -7 -in color.png -o out.png
 gamma-rec709 | texsrgb -mode rec709-to-srgb -preserve-alpha=false -in color.png -o out.png
 hald-strip | texlut -mode gen -size 5 -o out.png
-hald-level | texlut -mode gen -layout hald -size 4 -o out.png
+hald-level | texlut -mode gen -format hald -size 4 -o out.png
 hald-apply-strip | texlut -mode gen -preset teal-orange -size 8 -o lut.png ; texlut -lut lut.png -mix 0.7 -o out.png color.png
 hald-apply-hald | texlut -lut hald.png -o out.png color.png
 hald-apply-hald-mix | texlut -lut hald.png -mix 0.3 -o out.png color.png
@@ -209,4 +246,46 @@ filter-seamless | texseamless -overlap 0.2 -o out.png color.png
 filter-normal | texheight2normal -filter scharr -wrap=false -in height.png -o out.png
 filter-ao | texao -radius 8 -dirs 8 -bias 0 -height-scale 4 -wrap=false -o out.png height.png
 filter-curv | texcurvature -input normal -radius 1 -strength 2 -wrap=false -o out.png micro.png
+grade-value | texcolorgrade -value 0.8 -o out.png color.png
+grade-saturation | texcolorgrade -hsv-saturation 1.6 -o out.png color.png
+grade-hue | texcolorize -hue-shift 40 -saturation 1.3 -val-scale 0.9 -o out.png color.png
+grade-brightness | texcolorgrade -brightness 0.12 -contrast 1.3 -o out.png color.png
+grade-tint | texcolorgrade -tint-color #ff8040 -o out.png color.png
+grade-together | texcolorgrade -brightness 0.05 -contrast 1.2 -hsv-saturation 0.7 -value 1.1 -tint-color #ffd0a0 -tint-strength 0.4 -o out.png color.png
+grade-gamma | texcolorgrade -gamma 0.5,0.5,0.5 -o out.png color.png
+grade-temp | texcolorgrade -temperature 0.5 -o out.png color.png
+grade-levels | texlevels -in-black 0.1 -in-white 0.9 -o out.png color.png
+grade-invert | texchannel -invert-channels rgb -o out.png color.png
+lens-neutral | texlut -mode gen -size 4 -o out.png
+lens-filmic | texlut -mode gen -preset filmic -size 4 -o out.png
+lens-cyberpunk | texlut -mode gen -preset cyberpunk -size 4 -o out.png
+lens-horror | texlut -mode gen -preset horror -size 4 -o out.png
+lens-noir | texlut -mode gen -preset noir -size 4 -o out.png
+lens-warm-sunset | texlut -mode gen -preset warm-sunset -size 4 -o out.png
+lens-cold-arctic | texlut -mode gen -preset cold-arctic -size 4 -o out.png
+lens-vibrant-anime | texlut -mode gen -preset vibrant-anime -size 4 -o out.png
+lens-sepia-retro | texlut -mode gen -preset sepia-retro -size 4 -o out.png
+lens-night-vision | texlut -mode gen -preset night-vision -size 4 -o out.png
+lens-hald | texlut -mode gen -preset filmic -format hald -size 4 -exposure 0.5 -o out.png
+lens-graded | texlut -mode gen -preset noir -size 3 -exposure 0.25 -contrast 1.15 -saturation 0.8 -temperature 0.15 -tint -0.05 -lift 0.02,0.01,0.03 -gamma 1.05,1.0,0.98 -gain 1.0,1.0,0.95 -o out.png
+lens-apply | texlut -preset cyberpunk -o out.png color.png
+lens-apply-graded | texlut -contrast 1.4 -temperature 0.3 -gamma 1.2,1,0.9 -size 9 -o out.png color.png
+swirl | texwarp -mode swirl -border clamp -o out.png wide.png
+swirl-options | texwarp -mode swirl -angle -90 -radius 0.8 -border wrap -mix 0.6 -o out.png wide.png
+swirl-barrel | texwarp -mode barrel -strength 0.5 -border clamp -o out.png wide.png
+swirl-pincushion | texwarp -mode barrel -strength -0.4 -border wrap -o out.png wide.png
+swirl-bulge | texwarp -mode bulge -circular -strength 1 -radius 0.6 -border clamp -o out.png wide.png
+swirl-pinch | texwarp -mode bulge -circular -strength -1 -border clamp -o out.png wide.png
+swirl-ripple | texwarp -mode wave -circular -strength 0.05 -frequency 2 -phase 0.8726646259971648 -border clamp -o out.png square.png
+shadow | texoutline -outline-width 0 -shadow-dx 4 -shadow-dy 4 -shadow-blur 10 -shadow-opacity 0.65 -o out.png sprite.png
+shadow-spread | texoutline -outline-width 0 -shadow-dx -2 -shadow-dy 1 -shadow-blur 2.5 -shadow-spread 2 -shadow-color #3050ff -shadow-opacity 0.9 -o out.png sprite.png
+shadow-only | texoutline -shadow-blur 5 -shadow-spread 1 -shadow-color #00ffff -shadow-opacity 0.65 -shadow-only -o out.png sprite.png
+shadow-hard | texoutline -outline-width 0 -shadow-dx 3 -shadow-dy 2 -shadow-opacity 1 -expand -o out.png sprite.png
+colorize-duotone | texgradientmap -stops #1a1033,#ffdd88 -o out.png color.png
+colorize-tritone | texgradientmap -stops #102030,#cc4466,#ffffee -mix 0.6 -o out.png color.png
+premul-bleed | dilate -margin 8 -o out.png sprite.png
+texpack-dilate | dilate -margin 3 -o out.png sprite.png
+texpack-flip-y | texchannel -flip-y -o out.png base.png
+texpack-renormalize | texnormalfix -keep-alpha -o out.png base.png
+texpack-strength | texnormalfix -flip-y -strength 2 -keep-alpha -o out.png base.png
 `

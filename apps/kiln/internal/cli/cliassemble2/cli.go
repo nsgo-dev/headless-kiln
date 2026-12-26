@@ -2,6 +2,7 @@
 package cliassemble2
 
 import (
+	"cmp"
 	"context"
 	"flag"
 	"io"
@@ -56,6 +57,8 @@ type Command struct {
 	Args string `json:"-" yaml:"-" xml:"-"`
 	// summary is the one line kiln help shows for it.
 	Summary string `json:"-" yaml:"-" xml:"-"`
+	// Note is a paragraph kiln help shows after the summary, such as when to use another command instead; see clikit.Command.
+	Note string `json:"-" yaml:"-" xml:"-"`
 	// define adds the command's flags to fs and returns what runs once they are parsed; args are the positional arguments, which may come before, between or after the flags.
 	Define func(a *App, fs *flag.FlagSet) func(args []string) error `json:"-" yaml:"-" xml:"-"`
 	// noStep is why kiln pipeline cannot run the command as a step, such as a server that never returns; empty when it can, in its own process or, outside the pipeline's directory, as a kiln process started there.
@@ -68,7 +71,7 @@ type Command struct {
 
 // kit returns c as a clikit command running against a's streams; the copy of a the command gets carries the streams Exec hands it.
 func (c *Command) Kit(a *App) *clikit.Command {
-	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: clicore.PreferenceNote(c.Name), NoStep: c.NoStep, OutExts: c.OutExts, Out: c.Out,
+	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: c.HelpNote(), NoStep: c.NoStep, OutExts: c.OutExts, Out: c.Out,
 		Define: func(io *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			ca := *a
 			ca.Stdin, ca.Stdout, ca.Stderr, ca.Generator = io.Stdin, io.Stdout, io.Stderr, io.Generator
@@ -83,7 +86,7 @@ func (a *App) KitIO() *clikit.IO {
 
 // fromKit returns a command a generator package defines with clikit as a command of the table.
 func FromKit(k *clikit.Command) *Command {
-	return &Command{Name: k.Name, Args: k.Args, Summary: k.Summary, NoStep: k.NoStep, OutExts: k.OutExts, Out: k.Out,
+	return &Command{Name: k.Name, Args: k.Args, Summary: k.Summary, Note: k.Note, NoStep: k.NoStep, OutExts: k.OutExts, Out: k.Out,
 		Define: func(a *App, fs *flag.FlagSet) func([]string) error {
 			return k.Define(a.KitIO(), fs)
 		}}
@@ -114,9 +117,12 @@ func (o outDirAlias) String() string {
 	return o.fs.Lookup("out-dir").Value.String()
 }
 
+// HelpNote returns the paragraph kiln help shows after c's summary: the command to prefer when it duplicates another, or its Note.
+func (c *Command) HelpNote() string { return cmp.Or(clicore.PreferenceNote(c.Name), c.Note) }
+
 // newFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary, the command to prefer when it duplicates another and its flags.
 func NewFlagSet(c *Command, w io.Writer) *flag.FlagSet {
-	return clikit.NewFlagSet(&clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: clicore.PreferenceNote(c.Name)}, w)
+	return clikit.NewFlagSet(&clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: c.HelpNote()}, w)
 }
 
 // usage returns how c is called, its usage line without the "usage: " in front; fs holds the command's flags.

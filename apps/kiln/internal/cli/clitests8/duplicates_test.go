@@ -219,3 +219,19 @@ func TestMergedCommands(t *testing.T) {
 		}
 	}
 }
+
+// TestHelpNamesTheCommandForTheRest checks that image commands which share a part of their work name each other in their help, as text and as JSON.
+func TestHelpNamesTheCommandForTheRest(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"texlut", "texcolorgrade"}, {"texlevels", "texcolorgrade"}, {"texcolorize", "texcolorgrade"}, {"texcolorize", "texgradientmap"},
+		{"texchannel", "texnormalfix"}, {"texchannel", "texpack"}, {"dilate", "texpremul"},
+	} {
+		for _, p := range [][2]string{pair, {pair[1], pair[0]}} {
+			for _, args := range [][]string{{"help", p[0]}, {"help", "-json", p[0]}} {
+				if _, stdout, stderr := clitest1.RunCapture(t, args...); !strings.Contains(stdout, "kiln "+p[1]) {
+					t.Errorf("kiln %s does not name kiln %s; stderr %q", strings.Join(args, " "), p[1], stderr)
+				}
+			}
+		}
+	}
+}

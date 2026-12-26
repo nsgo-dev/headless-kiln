@@ -188,7 +188,7 @@ func TestHelpSearchTasks(t *testing.T) {
 		{"change the car's paint color", []string{"matswap"}},
 		{"human body", []string{"gen mesh mannequin"}},
 		{"a base mesh to sculpt", []string{"gen mesh mannequin"}},
-		{"drop shadow", []string{"texshadow"}},
+		{"drop shadow", []string{"texoutline"}},
 		{"unwrap", []string{"uv"}},
 		{"make a sword", []string{"gen mesh sword"}},
 		{"make a wooden crate prop with beveled edges", []string{"gen mesh crate"}},
@@ -317,7 +317,7 @@ func TestHelpGroups(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]string{
-		"texmip": "material", "texshadow": "material", "meshoutline": "mesh", "matchset": "art2d", "score": "reference", "rig2d": "art2d", "vehiclerig": "rig", "settle": "scene", "occluder": "scene",
+		"texmip": "material", "meshoutline": "mesh", "matchset": "art2d", "score": "reference", "rig2d": "art2d", "vehiclerig": "rig", "settle": "scene", "occluder": "scene",
 		"pathexport": "scene", "interact": "game", "physprop": "game", "spawnwaves": "game", "maskextract": "mesh", "camtrack": "animate", "triplanar": "uv", "help": "automate", "skinbind": "rig",
 		"budgetfit": "game", "clothproxy": "rig", "clothmask": "rig", "colorcycle": "art2d", "sprite": "art2d", "uikit": "art2d", "uiscreens": "art2d", "prompts": "art2d", "touchkit": "art2d", "cursor": "art2d", "cropset": "art2d", "mergeset": "art2d",
 		"abilityicons": "art2d", "aseprite": "art2d", "rotsprite": "art2d", "sfx": "audio", "music": "audio", "enginesound": "audio", "babble": "audio", "audiopack": "audio", "rumble": "audio", "movelist": "game", "loottable": "game",

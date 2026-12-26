@@ -1,7 +1,6 @@
 package mediatexpack
 
 import (
-	"bytes"
 	"image"
 	"image/color"
 	"math"
@@ -123,76 +122,6 @@ func TestTexPackChannels(t *testing.T) {
 	p := potImg.NRGBAAt(2, 4)
 	if p.R != 120 || p.G != 128 || p.B != 0 || p.A != 0 {
 		t.Fatalf("POT pixel = %+v, want {120 128 0 0}", p)
-	}
-}
-
-func TestNormalMapConversion(t *testing.T) {
-	src := image.NewNRGBA(image.Rect(0, 0, 2, 2))
-	src.SetNRGBA(0, 0, color.NRGBA{R: 200, G: 60, B: 220, A: 255})
-	src.SetNRGBA(1, 0, color.NRGBA{R: 128, G: 128, B: 255, A: 128})
-	// Non-unit length normal (shortened vector)
-	src.SetNRGBA(0, 1, color.NRGBA{R: 192, G: 128, B: 192, A: 255})
-	// Degenerate zero vector
-	src.SetNRGBA(1, 1, color.NRGBA{R: 128, G: 128, B: 128, A: 255})
-
-	// 1. Flip-Y only: exact green inversion, R/B/A untouched, involution holds.
-	flipped, err := ConvertNormalMap(src, NormalMapOptions{FlipY: true})
-	if err != nil {
-		t.Fatalf("ConvertNormalMap FlipY: %v", err)
-	}
-	p00 := flipped.NRGBAAt(0, 0)
-	if p00 != (color.NRGBA{R: 200, G: 195, B: 220, A: 255}) {
-		t.Fatalf("FlipY (0,0) = %+v, want {200 195 220 255}", p00)
-	}
-	roundTrip, err := ConvertNormalMap(flipped, NormalMapOptions{FlipY: true})
-	if err != nil {
-		t.Fatalf("ConvertNormalMap FlipY round-trip: %v", err)
-	}
-	if !bytes.Equal(roundTrip.Pix, src.Pix) {
-		t.Fatalf("FlipY round-trip did not match source exactly")
-	}
-
-	// 2. Strength=0 flattens every normal to (0, 0, 1) -> (128, 128, 255) while preserving alpha.
-	flat, err := ConvertNormalMap(src, NormalMapOptions{Strength: 0, StrengthSet: true})
-	if err != nil {
-		t.Fatalf("ConvertNormalMap Strength=0: %v", err)
-	}
-	if got := flat.NRGBAAt(0, 0); got != (color.NRGBA{R: 128, G: 128, B: 255, A: 255}) {
-		t.Fatalf("Strength=0 (0,0) = %+v, want {128 128 255 255}", got)
-	}
-	if got := flat.NRGBAAt(1, 0); got != (color.NRGBA{R: 128, G: 128, B: 255, A: 128}) {
-		t.Fatalf("Strength=0 (1,0) = %+v, want {128 128 255 128}", got)
-	}
-
-	// 3. Renormalize ensures unit length ~1.0 for every pixel.
-	renorm, err := ConvertNormalMap(src, NormalMapOptions{Renormalize: true})
-	if err != nil {
-		t.Fatalf("ConvertNormalMap Renormalize: %v", err)
-	}
-	for y := range 2 {
-		for x := range 2 {
-			c := renorm.NRGBAAt(x, y)
-			nx := (float64(c.R)/255.0)*2 - 1
-			ny := (float64(c.G)/255.0)*2 - 1
-			nz := (float64(c.B)/255.0)*2 - 1
-			length := math.Sqrt(nx*nx + ny*ny + nz*nz)
-			if math.Abs(length-1.0) > 0.02 {
-				t.Errorf("Renormalize (%d,%d) = %+v has length %.4f, want ~1.0", x, y, c, length)
-			}
-		}
-	}
-
-	// 4. Strength=2.0 increases XY tilt relative to Strength=0.5.
-	strong, err := ConvertNormalMap(src, NormalMapOptions{Strength: 2.0, StrengthSet: true})
-	if err != nil {
-		t.Fatalf("ConvertNormalMap Strength=2.0: %v", err)
-	}
-	weak, err := ConvertNormalMap(src, NormalMapOptions{Strength: 0.5, StrengthSet: true})
-	if err != nil {
-		t.Fatalf("ConvertNormalMap Strength=0.5: %v", err)
-	}
-	if strong.NRGBAAt(0, 0).B >= weak.NRGBAAt(0, 0).B {
-		t.Fatalf("expected higher strength to reduce Z (strong B=%d, weak B=%d)", strong.NRGBAAt(0, 0).B, weak.NRGBAAt(0, 0).B)
 	}
 }
 

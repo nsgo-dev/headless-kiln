@@ -8,14 +8,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 )
 
-func TestColorLUTNeutralIdentityRoundTrip(t *testing.T) {
+func TestColorLUTIdentityRoundTrip(t *testing.T) {
 	opts := mediatrimsheet.DefaultColorGradeOptions()
-	opts.Preset = mediatrimsheet.LUTPresetNeutral
+	opts.Preset = mediatrimsheet.LUTPresetIdentity
 	opts.Size = 16
 
 	lut, err := mediatrimsheet.GenerateColorLUT(opts)
 	if err != nil {
-		t.Fatalf("GenerateColorLUT neutral: %v", err)
+		t.Fatalf("GenerateColorLUT identity: %v", err)
 	}
 
 	// Build a diverse test image covering corners, midtones, gradients and varying alpha.
@@ -31,7 +31,7 @@ func TestColorLUTNeutralIdentityRoundTrip(t *testing.T) {
 		}
 	}
 
-	dst := lut.ApplyImage(src)
+	dst := lut.ApplyImage(src, 1, true)
 	if dst.Bounds() != src.Bounds() {
 		t.Fatalf("bounds mismatch: got %v, want %v", dst.Bounds(), src.Bounds())
 	}
@@ -40,7 +40,7 @@ func TestColorLUTNeutralIdentityRoundTrip(t *testing.T) {
 			sc := src.NRGBAAt(x, y)
 			dc := dst.NRGBAAt(x, y)
 			if absDiffU8(sc.R, dc.R) > 1 || absDiffU8(sc.G, dc.G) > 1 || absDiffU8(sc.B, dc.B) > 1 {
-				t.Fatalf("pixel (%d,%d) neutral round-trip drift > 1/255: src=%v dst=%v", x, y, sc, dc)
+				t.Fatalf("pixel (%d,%d) identity round-trip drift > 1/255: src=%v dst=%v", x, y, sc, dc)
 			}
 			if sc.A != dc.A {
 				t.Fatalf("pixel (%d,%d) alpha not preserved: src=%d dst=%d", x, y, sc.A, dc.A)

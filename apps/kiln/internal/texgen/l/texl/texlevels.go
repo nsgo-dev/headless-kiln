@@ -14,6 +14,7 @@ var TexlevelsCommand = &clikit.Command{
 	Name:    "texlevels",
 	Args:    "<input-image>",
 	Summary: "Remap PBR texture histogram levels, gamma, auto-contrast and output range",
+	Note:    "To grade a color texture, with exposure, white balance, contrast or saturation, use kiln texcolorgrade.",
 	Define:  clikit.OneInput(tlvlDefine),
 }
 

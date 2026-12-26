@@ -21,6 +21,7 @@ var DilateCommand = &cliassemble2.Command{
 	Name:    "dilate",
 	Args:    "<input.png>",
 	Summary: "Extend UV island colors into empty margins (Blender bake padding and alpha bleed)",
+	Note:    "It takes straight alpha, the usual kind; for an image with premultiplied alpha, kiln texpremul -mode unpremultiply -bleed recovers its colors and bleeds them in one step.",
 	Define:  clikit.OneInput(defineDilate),
 }
 
