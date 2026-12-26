@@ -19,11 +19,8 @@ import (
 type TexMaskMode string
 
 const (
-	TexMaskThreshold TexMaskMode = "threshold"
-	TexMaskSobel     TexMaskMode = "sobel"
-	TexMaskSDF       TexMaskMode = "sdf"
-	TexMaskErode     TexMaskMode = "erode"
-	TexMaskDilate    TexMaskMode = "dilate"
+	TexMaskErode  TexMaskMode = "erode"
+	TexMaskDilate TexMaskMode = "dilate"
 )
 
 const tmskInf = 1e20
@@ -31,9 +28,6 @@ const tmskInf = 1e20
 // ListTexMaskModes returns all supported texture mask modes in deterministic order.
 func ListTexMaskModes() []TexMaskMode {
 	return []TexMaskMode{
-		TexMaskThreshold,
-		TexMaskSobel,
-		TexMaskSDF,
 		TexMaskErode,
 		TexMaskDilate,
 	}
@@ -43,14 +37,10 @@ func ListTexMaskModes() []TexMaskMode {
 func ParseTexMaskMode(s string) (TexMaskMode, error) {
 	mode := TexMaskMode(strings.ToLower(strings.TrimSpace(s)))
 	switch mode {
-	case TexMaskThreshold,
-		TexMaskSobel,
-		TexMaskSDF,
-		TexMaskErode,
-		TexMaskDilate:
+	case TexMaskErode, TexMaskDilate:
 		return mode, nil
 	default:
-		return "", fmt.Errorf("unknown mode %q (want threshold, sobel, sdf, erode or dilate)", s)
+		return "", fmt.Errorf("unknown mode %q (want erode or dilate)", s)
 	}
 }
 
@@ -69,32 +59,24 @@ func ParseTexMaskSource(s string) (string, error) {
 }
 
 // TexMaskOptions configures GenerateTextureMask and GenerateTextureMaskFile.
-// Use DefaultTexMaskOptions when overriding fields to zero (such as Threshold: 0);
-// a bare zero-value TexMaskOptions{} generates an SDF mask from luma with
-// Threshold=0.5, Spread=16.0 and Radius=2.
+// Mode is required. Use DefaultTexMaskOptions when overriding Threshold to 0; the
+// other zero values mean luma, Threshold=0.5 and Radius=2.
 type TexMaskOptions struct {
 	Mode         TexMaskMode
 	Source       string
 	Threshold    float64
 	ThresholdSet bool
-	Softness     float64
-	Spread       float64
-	SpreadSet    bool
 	Radius       int
 	RadiusSet    bool
 	Invert       bool
 }
 
-// DefaultTexMaskOptions returns texture mask options with all defaults explicitly set.
+// DefaultTexMaskOptions returns texture mask options with all defaults explicitly set and no Mode.
 func DefaultTexMaskOptions() TexMaskOptions {
 	return TexMaskOptions{
-		Mode:         TexMaskSDF,
 		Source:       "luma",
 		Threshold:    0.5,
 		ThresholdSet: true,
-		Softness:     0.0,
-		Spread:       16.0,
-		SpreadSet:    true,
 		Radius:       2,
 		RadiusSet:    true,
 		Invert:       false,
@@ -117,15 +99,12 @@ type tmskResolved struct {
 	mode      TexMaskMode
 	source    string
 	threshold float64
-	softness  float64
-	spread    float64
 	radius    int
 	invert    bool
 }
 
-// GenerateTextureMask generates a deterministic grayscale NRGBA mask (threshold,
-// Sobel edge magnitude, exact Euclidean SDF, or morphological disk erode/dilate)
-// from src and returns the mask image together with coverage statistics.
+// GenerateTextureMask generates a deterministic grayscale NRGBA mask, the pixels at or
+// over the threshold shrunk or grown by a disk, from src and returns the mask image together with coverage statistics.
 func GenerateTextureMask(src image.Image, opts TexMaskOptions) (*image.NRGBA, TexMaskReport, error) {
 	if src == nil {
 		return nil, TexMaskReport{}, fmt.Errorf("media: input image is nil")
@@ -143,21 +122,7 @@ func GenerateTextureMask(src image.Image, opts TexMaskOptions) (*image.NRGBA, Te
 
 	ch := tmskExtractChannel(in, w, h, cfg.source)
 
-	var mask []float64
-	switch cfg.mode {
-	case TexMaskThreshold:
-		mask = tmskThreshold(ch, cfg.threshold, cfg.softness)
-	case TexMaskSobel:
-		mask = tmskSobel(ch, w, h)
-	case TexMaskSDF:
-		mask = tmskSDF(ch, w, h, cfg.threshold, cfg.spread)
-	case TexMaskErode:
-		mask = tmskMorph(ch, w, h, cfg.threshold, cfg.radius, true)
-	case TexMaskDilate:
-		mask = tmskMorph(ch, w, h, cfg.threshold, cfg.radius, false)
-	default:
-		return nil, TexMaskReport{}, fmt.Errorf("media: unsupported mask mode %q", cfg.mode)
-	}
+	mask := tmskMorph(ch, w, h, cfg.threshold, cfg.radius, cfg.mode == TexMaskErode)
 
 	out := image.NewNRGBA(image.Rect(0, 0, w, h))
 	var sumVal float64
@@ -253,15 +218,9 @@ func GenerateTextureMaskFile(inPath, outPath string, opts TexMaskOptions) (TexMa
 }
 
 func tmskResolveOptions(opts TexMaskOptions) (tmskResolved, error) {
-	mode := opts.Mode
-	if strings.TrimSpace(string(mode)) == "" {
-		mode = TexMaskSDF
-	} else {
-		var err error
-		mode, err = ParseTexMaskMode(string(mode))
-		if err != nil {
-			return tmskResolved{}, fmt.Errorf("media: %w", err)
-		}
+	mode, err := ParseTexMaskMode(string(opts.Mode))
+	if err != nil {
+		return tmskResolved{}, fmt.Errorf("media: %w", err)
 	}
 
 	source, err := ParseTexMaskSource(opts.Source)
@@ -277,18 +236,6 @@ func tmskResolveOptions(opts TexMaskOptions) (tmskResolved, error) {
 		return tmskResolved{}, err
 	}
 
-	if err := tmskCheckRange("softness", opts.Softness, 0.0, 0.5); err != nil {
-		return tmskResolved{}, err
-	}
-
-	spread := opts.Spread
-	if !opts.SpreadSet && spread == 0 {
-		spread = 16.0
-	}
-	if err := tmskCheckRange("spread", spread, 1.0, 128.0); err != nil {
-		return tmskResolved{}, err
-	}
-
 	radius := opts.Radius
 	if !opts.RadiusSet && radius == 0 {
 		radius = 2
@@ -301,8 +248,6 @@ func tmskResolveOptions(opts TexMaskOptions) (tmskResolved, error) {
 		mode:      mode,
 		source:    source,
 		threshold: threshold,
-		softness:  opts.Softness,
-		spread:    spread,
 		radius:    radius,
 		invert:    opts.Invert,
 	}, nil
@@ -340,63 +285,6 @@ func tmskExtractChannel(in *image.NRGBA, w, h int, source string) []float64 {
 		}
 	}
 	return ch
-}
-
-func tmskThreshold(ch []float64, threshold, softness float64) []float64 {
-	out := make([]float64, len(ch))
-	if softness <= 0 {
-		for i, v := range ch {
-			if v >= threshold {
-				out[i] = 1.0
-			}
-		}
-		return out
-	}
-	lo := threshold - softness
-	hi := threshold + softness
-	invSpan := 1.0 / (hi - lo)
-	for i, v := range ch {
-		t := mediatexpack.Clamp01((v - lo) * invSpan)
-		out[i] = t * t * (3.0 - 2.0*t)
-	}
-	return out
-}
-
-func tmskClampInt(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}
-
-func tmskSobel(ch []float64, w, h int) []float64 {
-	out := make([]float64, w*h)
-	for y := range h {
-		ym := tmskClampInt(y-1, 0, h-1) * w
-		y0 := y * w
-		yp := tmskClampInt(y+1, 0, h-1) * w
-		for x := range w {
-			xm := tmskClampInt(x-1, 0, w-1)
-			xp := tmskClampInt(x+1, 0, w-1)
-
-			tl := ch[ym+xm]
-			tc := ch[ym+x]
-			tr := ch[ym+xp]
-			ml := ch[y0+xm]
-			mr := ch[y0+xp]
-			bl := ch[yp+xm]
-			bc := ch[yp+x]
-			br := ch[yp+xp]
-
-			gx := -tl + tr - 2.0*ml + 2.0*mr - bl + br
-			gy := -tl - 2.0*tc - tr + bl + 2.0*bc + br
-			out[y0+x] = mediatexpack.Clamp01(math.Hypot(gx, gy) / 4.0)
-		}
-	}
-	return out
 }
 
 // tmskEDT1D computes the exact 1D squared Euclidean distance transform in O(n)
@@ -484,47 +372,6 @@ func tmskEDT2D(grid []float64, w, h int) []float64 {
 		for y := range h {
 			out[y*w+x] = dBuf[y]
 		}
-	}
-	return out
-}
-
-func tmskSDF(ch []float64, w, h int, threshold, spread float64) []float64 {
-	n := w * h
-	inside := make([]bool, n)
-	gridOut := make([]float64, n)
-	gridIn := make([]float64, n)
-	for i, v := range ch {
-		if v >= threshold {
-			inside[i] = true
-			gridOut[i] = 0
-			gridIn[i] = tmskInf
-		} else {
-			gridOut[i] = tmskInf
-			gridIn[i] = 0
-		}
-	}
-
-	distOut := tmskEDT2D(gridOut, w, h)
-	distIn := tmskEDT2D(gridIn, w, h)
-
-	out := make([]float64, n)
-	invTwoSpread := 1.0 / (2.0 * spread)
-	for i := range n {
-		var sd float64
-		if inside[i] {
-			if distIn[i] >= tmskInf {
-				sd = spread
-			} else {
-				sd = math.Sqrt(distIn[i]) - 0.5
-			}
-		} else {
-			if distOut[i] >= tmskInf {
-				sd = -spread
-			} else {
-				sd = -(math.Sqrt(distOut[i]) - 0.5)
-			}
-		}
-		out[i] = mediatexpack.Clamp01(0.5 + sd*invTwoSpread)
 	}
 	return out
 }

@@ -13,7 +13,7 @@ import (
 var TextransformCommand = &clikit.Command{
 	Name:    "textransform",
 	Args:    "<input-image>",
-	Summary: "Crop, pad, tile, rotate, flip or toroidally offset PNG or JPEG textures",
+	Summary: "Crop, offset, transpose, flip, rotate, tile or pad a PNG or JPEG texture, in that order, turning the vectors of a normal map with it",
 	Define:  txfmDefine,
 }
 
@@ -26,9 +26,13 @@ func txfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		cropStr   string
 		offsetStr string
+		transpose bool
 		flipH     bool
 		flipV     bool
 		rotateDeg int
+		normalMap bool
+		directX   bool
+		flipY     bool
 		tileStr   string
 		padStr    string
 		padMode   string
@@ -38,9 +42,13 @@ func txfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&cropStr, "crop", "", "crop rectangle `x,y,w,h` in pixels")
 	fs.StringVar(&offsetStr, "offset", "", "toroidal offset roll `dx,dy` in pixels (negative allowed)")
-	fs.BoolVar(&flipH, "flip-h", false, "flip image horizontally")
-	fs.BoolVar(&flipV, "flip-v", false, "flip image vertically")
-	fs.IntVar(&rotateDeg, "rotate", 0, "clockwise rotation `degrees` (0, 90, 180 or 270)")
+	fs.BoolVar(&transpose, "transpose", false, "swap the X and Y axes, before the flips and the rotation")
+	fs.BoolVar(&flipH, "flip-h", false, "flip image horizontally, before the rotation")
+	fs.BoolVar(&flipV, "flip-v", false, "flip image vertically, before the rotation")
+	fs.IntVar(&rotateDeg, "rotate", 0, "clockwise rotation `degrees`, a multiple of 90")
+	fs.BoolVar(&normalMap, "normal-map", false, "the image is a tangent-space normal map: turn its vectors as -transpose, -flip-h, -flip-v and -rotate turn the image")
+	fs.BoolVar(&directX, "directx", false, "with -normal-map, read green as DirectX's -Y instead of OpenGL's +Y")
+	fs.BoolVar(&flipY, "flip-y", false, "invert green, converting a normal map between OpenGL and DirectX")
 	fs.StringVar(&tileStr, "tile", "1x1", "tile repeat `NxM` (each 1..16)")
 	fs.StringVar(&padStr, "pad", "", "canvas padding `l,t,r,b` or uniform N in pixels (>= 0)")
 	fs.StringVar(&padMode, "pad-mode", "transparent", "pad fill `mode` (transparent, clamp, #RRGGBB or #RRGGBBAA)")
@@ -56,6 +64,10 @@ func txfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		opts := mediatexwear.DefaultTexTransformOptions()
+		opts.Transpose = transpose
+		opts.NormalMap = normalMap
+		opts.DirectX = directX
+		opts.FlipY = flipY
 		opts.FlipH = flipH
 		opts.FlipV = flipV
 
@@ -77,11 +89,12 @@ func txfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			opts.OffsetY = dy
 		}
 
-		switch rotateDeg {
-		case 0, 90, 180, 270:
-			opts.RotateDeg = rotateDeg
-		default:
-			return clikit.Usagef("-rotate must be 0, 90, 180 or 270, got %d", rotateDeg)
+		if rotateDeg%90 != 0 {
+			return clikit.Usagef("-rotate must be a multiple of 90, got %d", rotateDeg)
+		}
+		opts.RotateDeg = rotateDeg
+		if directX && !normalMap {
+			return clikit.Usagef("-directx says how to read a normal map: add -normal-map, or use -flip-y to convert one between OpenGL and DirectX")
 		}
 
 		if strings.TrimSpace(tileStr) != "" {
@@ -117,9 +130,9 @@ func txfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TexTransformReport: report,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d -> %dx%d, rotate=%d, flipH=%t, flipV=%t, tile=%dx%d)\n",
+			fmt.Fprintf(a.Stdout, "%s (%dx%d -> %dx%d, transpose=%t, flipH=%t, flipV=%t, rotate=%d, normalMap=%t, flipY=%t, tile=%dx%d)\n",
 				report.Output, report.WidthBefore, report.HeightBefore, report.WidthAfter, report.HeightAfter,
-				report.RotateDeg, report.FlipH, report.FlipV, report.TileX, report.TileY)
+				report.Transpose, report.FlipH, report.FlipV, report.RotateDeg, report.NormalMap, report.FlipY, report.TileX, report.TileY)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}

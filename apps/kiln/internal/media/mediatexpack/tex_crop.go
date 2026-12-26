@@ -30,7 +30,7 @@ const (
 	tcrpDefaultBG        = "transparent"
 )
 
-// TexCropOptions configures CropTex and CropTexFile.
+// TexCropOptions configures CropTex and CropTexFile. TrimBy is one of the TexCropTrimBy modes or the #RRGGBB or #RGB color of the background to trim. Even rounds the canvas up to even sizes after Square and before POT.
 // A zero-value TexCropOptions{} enables auto-trim by alpha (threshold 0.01)
 // unless an explicit crop rectangle (Width/Height/X/Y/HasRect) is specified.
 // Use DefaultTexCropOptions when overriding Auto to false without a crop rect.
@@ -48,6 +48,7 @@ type TexCropOptions struct {
 	Pad          int
 	POT          bool
 	Square       bool
+	Even         bool
 	Align        string
 	BG           string
 }
@@ -66,7 +67,7 @@ func DefaultTexCropOptions() TexCropOptions {
 	}
 }
 
-// TexCropReport summarizes a completed sprite auto-trim, crop, and canvas padding pass.
+// TexCropReport summarizes a completed sprite auto-trim, crop, and canvas padding pass, with what the input's alpha channel holds.
 type TexCropReport struct {
 	Input         string  `json:"input,omitempty"`
 	Output        string  `json:"output,omitempty"`
@@ -88,14 +89,30 @@ type TexCropReport struct {
 	Pad           int     `json:"pad"`
 	POT           bool    `json:"pot"`
 	Square        bool    `json:"square"`
+	Even          bool    `json:"even"`
 	Align         string  `json:"align"`
 	BG            string  `json:"bg"`
+	// HasContent is whether the trim rule keeps any pixel; without one the crop and output sizes are 0 and nothing is written.
+	HasContent bool `json:"hasContent"`
+	// OccupiedPct is the share of the input's pixels the trim rule keeps.
+	OccupiedPct float64 `json:"occupiedPct"`
+	// PixelSavingsPct is how many fewer pixels the output has than the input, negative when padding makes it larger.
+	PixelSavingsPct float64 `json:"pixelSavingsPct"`
+	// PivotX and PivotY are where the input's centre lies in the output, as fractions of its size from the top left, so a trimmed sprite can be drawn where the untrimmed one was.
+	PivotX            float64 `json:"pivotX"`
+	PivotY            float64 `json:"pivotY"`
+	OpaquePixels      int     `json:"opaquePixels"`
+	SemiTransPixels   int     `json:"semiTransPixels"`
+	TransparentPixels int     `json:"transparentPixels"`
+	// RecommendedAlphaMode is the glTF alpha mode the input's alpha channel needs: OPAQUE, MASK or BLEND.
+	RecommendedAlphaMode string `json:"recommendedAlphaMode"`
 }
 
 type tcrpResolved struct {
 	auto      bool
 	hasRect   bool
 	trimBy    string
+	trimColor color.NRGBA
 	threshold float64
 	x         int
 	y         int
@@ -104,6 +121,7 @@ type tcrpResolved struct {
 	pad       int
 	pot       bool
 	square    bool
+	even      bool
 	align     string
 	bgColor   color.NRGBA
 	bgCanon   string
@@ -112,6 +130,15 @@ type tcrpResolved struct {
 // CropTex auto-trims or explicitly crops src, then optionally pads the result
 // with safety margins, square framing, and power-of-two canvas alignment.
 func CropTex(src image.Image, opts TexCropOptions) (*image.NRGBA, TexCropReport, error) {
+	out, report, err := tcrpCrop(src, opts)
+	if err == nil && out == nil {
+		return nil, TexCropReport{}, fmt.Errorf("media: auto-trim (%s, threshold=%g) found no content pixels", report.TrimBy, report.Threshold)
+	}
+	return out, report, err
+}
+
+// tcrpCrop is CropTex, except that an image auto-trim finds nothing in gives a nil image and a report without content.
+func tcrpCrop(src image.Image, opts TexCropOptions) (*image.NRGBA, TexCropReport, error) {
 	if src == nil {
 		return nil, TexCropReport{}, fmt.Errorf("media: input image is nil")
 	}
@@ -126,6 +153,29 @@ func CropTex(src image.Image, opts TexCropOptions) (*image.NRGBA, TexCropReport,
 		return nil, TexCropReport{}, err
 	}
 
+	scan := tcrpScanContent(in, inW, inH, cfg)
+	report := TexCropReport{
+		InputWidth:           inW,
+		InputHeight:          inH,
+		Auto:                 cfg.auto,
+		Pad:                  cfg.pad,
+		POT:                  cfg.pot,
+		Square:               cfg.square,
+		Even:                 cfg.even,
+		Align:                cfg.align,
+		BG:                   cfg.bgCanon,
+		HasContent:           scan.pixels > 0,
+		OccupiedPct:          tcrpRound6(100 * float64(scan.pixels) / float64(inW*inH)),
+		OpaquePixels:         scan.opaque,
+		SemiTransPixels:      scan.semi,
+		TransparentPixels:    scan.transparent,
+		RecommendedAlphaMode: tcrpAlphaMode(scan),
+	}
+	if cfg.auto {
+		report.TrimBy = cfg.trimBy
+		report.Threshold = cfg.threshold
+	}
+
 	var cropX, cropY, cropW, cropH int
 	switch {
 	case cfg.hasRect:
@@ -137,11 +187,13 @@ func CropTex(src image.Image, opts TexCropOptions) (*image.NRGBA, TexCropReport,
 		}
 		cropX, cropY, cropW, cropH = cfg.x, cfg.y, cfg.width, cfg.height
 	case cfg.auto:
-		var ok bool
-		cropX, cropY, cropW, cropH, ok = tcrpAutoBounds(in, inW, inH, cfg.trimBy, cfg.threshold)
-		if !ok {
-			return nil, TexCropReport{}, fmt.Errorf("media: auto-trim (%s, threshold=%g) found no content pixels", cfg.trimBy, cfg.threshold)
+		if scan.pixels == 0 {
+			report.TrimmedPixels = inW * inH
+			report.PixelSavingsPct = 100
+			return nil, report, nil
 		}
+		b := scan.bounds
+		cropX, cropY, cropW, cropH = b.Min.X, b.Min.Y, b.Dx(), b.Dy()
 	default:
 		cropX, cropY, cropW, cropH = 0, 0, inW, inH
 	}
@@ -155,6 +207,10 @@ func CropTex(src image.Image, opts TexCropOptions) (*image.NRGBA, TexCropReport,
 			side = outH
 		}
 		outW, outH = side, side
+	}
+	if cfg.even {
+		outW += outW % 2
+		outH += outH % 2
 	}
 	if cfg.pot {
 		outW = tcrpNextPow2(outW)
@@ -188,46 +244,29 @@ func CropTex(src image.Image, opts TexCropOptions) (*image.NRGBA, TexCropReport,
 
 	inArea := inW * inH
 	cropArea := cropW * cropH
-	report := TexCropReport{
-		InputWidth:    inW,
-		InputHeight:   inH,
-		CropX:         cropX,
-		CropY:         cropY,
-		CropWidth:     cropW,
-		CropHeight:    cropH,
-		OutputWidth:   outW,
-		OutputHeight:  outH,
-		OffsetX:       dstX,
-		OffsetY:       dstY,
-		TrimmedPixels: inArea - cropArea,
-		AreaRatio:     tcrpRound6(float64(cropArea) / float64(inArea)),
-		Auto:          cfg.auto,
-		Pad:           cfg.pad,
-		POT:           cfg.pot,
-		Square:        cfg.square,
-		Align:         cfg.align,
-		BG:            cfg.bgCanon,
-	}
-	if cfg.auto {
-		report.TrimBy = cfg.trimBy
-		report.Threshold = cfg.threshold
-	}
+	report.CropX, report.CropY = cropX, cropY
+	report.CropWidth, report.CropHeight = cropW, cropH
+	report.OutputWidth, report.OutputHeight = outW, outH
+	report.OffsetX, report.OffsetY = dstX, dstY
+	report.TrimmedPixels = inArea - cropArea
+	report.AreaRatio = tcrpRound6(float64(cropArea) / float64(inArea))
+	report.PixelSavingsPct = tcrpRound6(100 * (1 - float64(outW*outH)/float64(inArea)))
+	report.PivotX = tcrpRound6((0.5*float64(inW) - float64(cropX) + float64(dstX)) / float64(outW))
+	report.PivotY = tcrpRound6((0.5*float64(inH) - float64(cropY) + float64(dstY)) / float64(outH))
 	return out, report, nil
 }
 
 // CropTexFile reads an input image from inPath, applies CropTex, and atomically
-// writes the 8-bit RGBA PNG result to outPath.
+// writes the 8-bit RGBA PNG result to outPath. With an empty outPath it only reports, also on an image auto-trim finds nothing in.
 func CropTexFile(inPath, outPath string, opts TexCropOptions) (TexCropReport, error) {
 	if strings.TrimSpace(inPath) == "" {
 		return TexCropReport{}, fmt.Errorf("media: input path is empty")
 	}
-	if strings.TrimSpace(outPath) == "" {
-		return TexCropReport{}, fmt.Errorf("media: output path is empty")
-	}
 	if _, err := tcrpResolveOptions(opts); err != nil {
 		return TexCropReport{}, err
 	}
-	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
+	outPath = strings.TrimSpace(outPath)
+	if ext := strings.ToLower(filepath.Ext(outPath)); outPath != "" && ext != ".png" {
 		return TexCropReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
 	}
 
@@ -242,6 +281,11 @@ func CropTexFile(inPath, outPath string, opts TexCropOptions) (TexCropReport, er
 		return TexCropReport{}, fmt.Errorf("media: decode %s: %w", inPath, err)
 	}
 
+	if outPath == "" {
+		_, report, err := tcrpCrop(src, opts)
+		report.Input = inPath
+		return report, err
+	}
 	outImg, report, err := CropTex(src, opts)
 	if err != nil {
 		return TexCropReport{}, err
@@ -259,7 +303,7 @@ func CropTexFile(inPath, outPath string, opts TexCropOptions) (TexCropReport, er
 	return report, nil
 }
 
-// ParseTexCropTrimBy validates and normalizes a -trim-by mode.
+// ParseTexCropTrimBy validates and normalizes a -trim-by mode: alpha, corner, or the #RRGGBB or #RGB color of the background, which it returns as #rrggbb.
 func ParseTexCropTrimBy(raw string) (string, error) {
 	m := strings.ToLower(strings.TrimSpace(raw))
 	if m == "" {
@@ -268,9 +312,16 @@ func ParseTexCropTrimBy(raw string) (string, error) {
 	switch m {
 	case TexCropTrimByAlpha, TexCropTrimByCorner:
 		return m, nil
-	default:
-		return "", fmt.Errorf("media: trim-by must be %q or %q, got %q", TexCropTrimByAlpha, TexCropTrimByCorner, raw)
 	}
+	if len(m) == 4 && m[0] == '#' {
+		m = string([]byte{'#', m[1], m[1], m[2], m[2], m[3], m[3]})
+	}
+	if len(m) == 7 && m[0] == '#' {
+		if _, err := strconv.ParseUint(m[1:], 16, 32); err == nil {
+			return m, nil
+		}
+	}
+	return "", fmt.Errorf("media: trim-by must be %q, %q, #RRGGBB or #RGB, got %q", TexCropTrimByAlpha, TexCropTrimByCorner, raw)
 }
 
 // ParseTexCropAlign validates and normalizes an -align mode.
@@ -352,6 +403,13 @@ func tcrpResolveOptions(opts TexCropOptions) (tcrpResolved, error) {
 		return tcrpResolved{}, err
 	}
 
+	var trimColor color.NRGBA
+	if strings.HasPrefix(trimBy, "#") {
+		if trimColor, _, err = ParseTexCropBG(trimBy); err != nil {
+			return tcrpResolved{}, err
+		}
+	}
+
 	threshold := opts.Threshold
 	if !opts.ThresholdSet && threshold == 0 {
 		threshold = tcrpDefaultThreshold
@@ -378,6 +436,7 @@ func tcrpResolveOptions(opts TexCropOptions) (tcrpResolved, error) {
 		auto:      auto,
 		hasRect:   hasRect,
 		trimBy:    trimBy,
+		trimColor: trimColor,
 		threshold: threshold,
 		x:         opts.X,
 		y:         opts.Y,
@@ -386,71 +445,75 @@ func tcrpResolveOptions(opts TexCropOptions) (tcrpResolved, error) {
 		pad:       opts.Pad,
 		pot:       opts.POT,
 		square:    opts.Square,
+		even:      opts.Even,
 		align:     align,
 		bgColor:   bgColor,
 		bgCanon:   bgCanon,
 	}, nil
 }
 
-func tcrpAutoBounds(in *image.NRGBA, w, h int, trimBy string, threshold float64) (x, y, cw, ch int, ok bool) {
-	minX, minY := w, h
-	maxX, maxY := -1, -1
+// tcrpContent is what tcrpScanContent finds in an image: the bounds and the number of the pixels the trim rule keeps, and how many pixels of the whole image are opaque, partly transparent and fully transparent.
+type tcrpContent struct {
+	bounds                    image.Rectangle
+	pixels                    int
+	opaque, semi, transparent int
+}
 
-	if trimBy == TexCropTrimByCorner {
-		refR := float64(in.Pix[0]) / 255.0
-		refG := float64(in.Pix[1]) / 255.0
-		refB := float64(in.Pix[2]) / 255.0
-		threshSq := 3.0 * threshold * threshold
-		for py := range h {
-			row := py * in.Stride
-			for px := range w {
-				off := row + px*4
-				dr := float64(in.Pix[off+0])/255.0 - refR
-				dg := float64(in.Pix[off+1])/255.0 - refG
-				db := float64(in.Pix[off+2])/255.0 - refB
-				if dr*dr+dg*dg+db*db > threshSq {
-					if px < minX {
-						minX = px
-					}
-					if px > maxX {
-						maxX = px
-					}
-					if py < minY {
-						minY = py
-					}
-					if py > maxY {
-						maxY = py
-					}
+func tcrpScanContent(in *image.NRGBA, w, h int, cfg tcrpResolved) tcrpContent {
+	byAlpha := cfg.trimBy == TexCropTrimByAlpha
+	ref := cfg.trimColor
+	if cfg.trimBy == TexCropTrimByCorner {
+		ref = color.NRGBA{R: in.Pix[0], G: in.Pix[1], B: in.Pix[2]}
+	}
+	refR, refG, refB := float64(ref.R)/255.0, float64(ref.G)/255.0, float64(ref.B)/255.0
+	threshSq := 3.0 * cfg.threshold * cfg.threshold
+
+	var c tcrpContent
+	minX, minY, maxX, maxY := w, h, -1, -1
+	for py := range h {
+		row := py * in.Stride
+		for px := range w {
+			p := in.Pix[row+px*4 : row+px*4+4]
+			switch p[3] {
+			case 255:
+				c.opaque++
+			case 0:
+				c.transparent++
+			default:
+				c.semi++
+			}
+			if byAlpha {
+				if float64(p[3])/255.0 <= cfg.threshold {
+					continue
+				}
+			} else {
+				dr := float64(p[0])/255.0 - refR
+				dg := float64(p[1])/255.0 - refG
+				db := float64(p[2])/255.0 - refB
+				if dr*dr+dg*dg+db*db <= threshSq {
+					continue
 				}
 			}
-		}
-	} else {
-		for py := range h {
-			row := py * in.Stride
-			for px := range w {
-				a := float64(in.Pix[row+px*4+3]) / 255.0
-				if a > threshold {
-					if px < minX {
-						minX = px
-					}
-					if px > maxX {
-						maxX = px
-					}
-					if py < minY {
-						minY = py
-					}
-					if py > maxY {
-						maxY = py
-					}
-				}
-			}
+			c.pixels++
+			minX, maxX = min(minX, px), max(maxX, px)
+			minY, maxY = min(minY, py), max(maxY, py)
 		}
 	}
+	if c.pixels > 0 {
+		c.bounds = image.Rect(minX, minY, maxX+1, maxY+1)
+	}
+	return c
+}
 
-	if maxX < minX || maxY < minY {
-		return 0, 0, 0, 0, false
+func tcrpAlphaMode(c tcrpContent) string {
+	switch {
+	case c.semi > 0:
+		return "BLEND"
+	case c.transparent > 0:
+		return "MASK"
+	default:
+		return "OPAQUE"
 	}
-	return minX, minY, maxX - minX + 1, maxY - minY + 1, true
 }
 
 func tcrpNextPow2(n int) int {

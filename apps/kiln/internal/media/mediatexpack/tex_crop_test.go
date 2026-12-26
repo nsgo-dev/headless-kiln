@@ -253,8 +253,8 @@ func TestTexCropFileAndValidation(t *testing.T) {
 	if _, err := CropTexFile("", outPath, DefaultTexCropOptions()); err == nil {
 		t.Fatalf("expected error for empty input path")
 	}
-	if _, err := CropTexFile(inPath, "", DefaultTexCropOptions()); err == nil {
-		t.Fatalf("expected error for empty output path")
+	if report, err := CropTexFile(inPath, "", DefaultTexCropOptions()); err != nil || !report.HasContent || report.Output != "" {
+		t.Fatalf("without an output path: %+v, %v; want a report only", report, err)
 	}
 	if _, err := CropTexFile(inPath, filepath.Join(dir, "out.jpg"), DefaultTexCropOptions()); err == nil {
 		t.Fatalf("expected error for non-png output extension")

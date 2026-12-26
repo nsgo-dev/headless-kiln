@@ -21,5 +21,4 @@ var Tools = []*clikit.Command{
 	TexcolorgradeCommand,
 	TexcolorizeCommand,
 	TexcomicCommand,
-	TexcontactsheetCommand,
 }

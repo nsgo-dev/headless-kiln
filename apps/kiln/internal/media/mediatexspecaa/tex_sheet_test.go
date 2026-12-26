@@ -30,7 +30,7 @@ func tshReadNRGBA(t *testing.T, path string) *image.NRGBA {
 	return tshToNRGBA(img)
 }
 
-func TestTexSheetPackUnpackAndDeterminism(t *testing.T) {
+func TestTexSheetPackSliceAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	colors := []color.NRGBA{
 		{R: 220, G: 30, B: 30, A: 255},
@@ -145,57 +145,28 @@ func TestTexSheetPackUnpackAndDeterminism(t *testing.T) {
 		t.Fatalf("padded cell 4 pixel = %v, want %v", got, colors[4])
 	}
 
-	// 3. Unpack 48x32 sheet back into 6 individual 16x16 PNGs matching exact original colors.
-	unpackDir := filepath.Join(dir, "unpacked")
-	unpackRep, err := UnpackFlipbookFile(sheetPath, unpackDir, FlipbookUnpackOptions{
-		Cols: 3,
-		Rows: 2,
-	})
-	if err != nil {
-		t.Fatalf("UnpackFlipbookFile: %v", err)
-	}
-	if unpackRep.CellWidth != 16 || unpackRep.CellHeight != 16 || unpackRep.FrameCount != 6 || len(unpackRep.Files) != 6 {
-		t.Fatalf("unexpected unpack report: %+v", unpackRep)
-	}
-	for i, want := range colors {
-		wantName := filepath.Join(unpackDir, fmt.Sprintf("frame_%03d.png", i))
-		if unpackRep.Files[i] != wantName {
-			t.Fatalf("file[%d] = %q, want %q", i, unpackRep.Files[i], wantName)
+	// 3. Slicing the sheets gives the frames back.
+	for _, c := range []struct {
+		sheet            string
+		size, gap, count int
+	}{{sheetPath, 16, 0, 6}, {paddedPath, 8, 2, 4}} {
+		dir := filepath.Join(dir, fmt.Sprint(c.size))
+		rep, err := TexSliceFile(c.sheet, dir, TexSliceOptions{Cols: 3, Rows: 2, Spacing: c.gap, MaxFrames: c.count})
+		if err != nil {
+			t.Fatalf("TexSliceFile: %v", err)
 		}
-		fr := tshReadNRGBA(t, unpackRep.Files[i])
-		if fr.Bounds().Dx() != 16 || fr.Bounds().Dy() != 16 {
-			t.Fatalf("unpacked frame %d bounds = %v, want 16x16", i, fr.Bounds())
+		if rep.CellWidth != c.size || rep.CellHeight != c.size || rep.WrittenFrames != c.count || rep.LeftoverWidth != 0 || rep.LeftoverHeight != 0 {
+			t.Fatalf("unexpected slice report: %+v", rep)
 		}
-		if got := fr.NRGBAAt(0, 0); got != want {
-			t.Fatalf("unpacked frame %d pixel(0,0) = %v, want %v", i, got, want)
-		}
-		if got := fr.NRGBAAt(15, 15); got != want {
-			t.Fatalf("unpacked frame %d pixel(15,15) = %v, want %v", i, got, want)
+		for i := range c.count {
+			fr := tshReadNRGBA(t, filepath.Join(dir, fmt.Sprintf("frame_%03d.png", i)))
+			if got := fr.NRGBAAt(c.size/2, c.size/2); got != colors[i] {
+				t.Fatalf("frame %d of %s = %v, want %v", i, c.sheet, got, colors[i])
+			}
 		}
 	}
 
-	// 4. Unpack padded sheet with max-frames=4.
-	unpackPadDir := filepath.Join(dir, "unpacked_padded")
-	unpackPadRep, err := UnpackFlipbookFile(paddedPath, unpackPadDir, FlipbookUnpackOptions{
-		Cols:      3,
-		Rows:      2,
-		Padding:   2,
-		MaxFrames: 4,
-	})
-	if err != nil {
-		t.Fatalf("UnpackFlipbookFile padded: %v", err)
-	}
-	if unpackPadRep.CellWidth != 8 || unpackPadRep.CellHeight != 8 || unpackPadRep.FrameCount != 4 || len(unpackPadRep.Files) != 4 {
-		t.Fatalf("unexpected padded unpack report: %+v", unpackPadRep)
-	}
-	for i := range 4 {
-		fr := tshReadNRGBA(t, unpackPadRep.Files[i])
-		if got := fr.NRGBAAt(3, 3); got != colors[i] {
-			t.Fatalf("unpacked padded frame %d pixel = %v, want %v", i, got, colors[i])
-		}
-	}
-
-	// 5. Byte determinism: second pack and second unpack produce identical bytes.
+	// 4. A second pack writes the same bytes.
 	sheetPath2 := filepath.Join(dir, "sheet2.png")
 	metaPath2 := filepath.Join(dir, "flipbook2.json")
 	if _, err := PackFlipbookFiles(framePaths, sheetPath2, FlipbookPackOptions{
@@ -208,18 +179,6 @@ func TestTexSheetPackUnpackAndDeterminism(t *testing.T) {
 	b2, _ := os.ReadFile(sheetPath2)
 	if !bytes.Equal(b1, b2) {
 		t.Fatalf("pack PNG bytes not deterministic")
-	}
-	unpackDir2 := filepath.Join(dir, "unpacked2")
-	unpackRep2, err := UnpackFlipbookFile(sheetPath, unpackDir2, FlipbookUnpackOptions{Cols: 3, Rows: 2})
-	if err != nil {
-		t.Fatalf("UnpackFlipbookFile second run: %v", err)
-	}
-	for i := range unpackRep.Files {
-		u1, _ := os.ReadFile(unpackRep.Files[i])
-		u2, _ := os.ReadFile(unpackRep2.Files[i])
-		if !bytes.Equal(u1, u2) {
-			t.Fatalf("unpack frame %d bytes not deterministic", i)
-		}
 	}
 }
 
@@ -267,11 +226,61 @@ func TestTexSheetValidationErrors(t *testing.T) {
 	if _, err := PackFlipbookFiles([]string{framePath}, filepath.Join(dir, "o.png"), FlipbookPackOptions{Padding: -1}); err == nil {
 		t.Fatalf("expected error for negative padding")
 	}
+	for _, o := range []FlipbookPackOptions{{Margin: -1}, {CellWidth: -1}, {Fit: "crop"}, {Align: "right"}} {
+		if _, err := PackFlipbookFiles([]string{framePath}, filepath.Join(dir, "o.png"), o); err == nil {
+			t.Fatalf("expected error for %+v", o)
+		}
+	}
+}
 
-	if _, err := UnpackFlipbookFile(framePath, filepath.Join(dir, "u"), FlipbookUnpackOptions{Cols: 0, Rows: 1}); err == nil {
-		t.Fatalf("expected error for cols=0")
+// TestTexSheetFitsFramesOfOtherSizes packs a wide, a small and a cell-sized frame: contain keeps their shape and places them by Align, stretch fills the cell.
+func TestTexSheetFitsFramesOfOtherSizes(t *testing.T) {
+	dir := t.TempDir()
+	teal, coral := color.NRGBA{R: 20, G: 190, B: 180, A: 255}, color.NRGBA{R: 255, G: 80, B: 0, A: 255}
+	write := func(name string, w, h int, c color.NRGBA) string {
+		p := filepath.Join(dir, name)
+		if err := mediaexr.WritePNG(p, tshMakeSolidNRGBA(w, h, c)); err != nil {
+			t.Fatal(err)
+		}
+		return p
 	}
-	if _, err := UnpackFlipbookFile(framePath, filepath.Join(dir, "u"), FlipbookUnpackOptions{Cols: 3, Rows: 1}); err == nil {
-		t.Fatalf("expected error for non-divisible 8x8 sheet by 3 cols")
+	wide, small := write("wide.png", 12, 4, teal), write("small.png", 4, 8, coral)
+	pack := func(o FlipbookPackOptions) (*image.NRGBA, FlipbookPackReport) {
+		t.Helper()
+		out := filepath.Join(dir, "sheet.png")
+		o.Cols = 2
+		rep, err := PackFlipbookFiles([]string{wide, small}, out, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tshReadNRGBA(t, out), rep
 	}
+	check := func(img *image.NRGBA, what string, want map[image.Point]color.NRGBA) {
+		t.Helper()
+		for p, c := range want {
+			if got := img.NRGBAAt(p.X, p.Y); got != c {
+				t.Errorf("%s: pixel %v = %v, want %v", what, p, got, c)
+			}
+		}
+	}
+	none := color.NRGBA{}
+
+	img, rep := pack(FlipbookPackOptions{Align: FlipbookAlignBottomCenter})
+	if rep.CellWidth != 12 || rep.CellHeight != 8 || rep.Width != 24 || rep.Height != 8 {
+		t.Fatalf("contain without a cell size: %+v", rep)
+	}
+	check(img, "contain", map[image.Point]color.NRGBA{{X: 0, Y: 3}: none, {X: 0, Y: 4}: teal, {X: 15, Y: 7}: none, {X: 16, Y: 7}: coral, {X: 19, Y: 0}: coral, {X: 20, Y: 0}: none})
+
+	img, rep = pack(FlipbookPackOptions{CellWidth: 24, CellHeight: 24, Align: FlipbookAlignTopLeft, Margin: 3, Padding: 2, Pow2: true, BgColor: "#102030"})
+	bg := color.NRGBA{R: 0x10, G: 0x20, B: 0x30, A: 255}
+	if rep.Width != 64 || rep.Height != 32 || rep.Frames[1].X != 29 || rep.Frames[1].Y != 3 || rep.Frames[1].U0 != 29.0/64 {
+		t.Fatalf("contain in a given cell: %+v", rep)
+	}
+	check(img, "contain scaled", map[image.Point]color.NRGBA{{X: 2, Y: 3}: bg, {X: 3, Y: 3}: teal, {X: 26, Y: 10}: teal, {X: 26, Y: 11}: bg, {X: 27, Y: 3}: bg, {X: 29, Y: 26}: coral, {X: 40, Y: 26}: coral, {X: 41, Y: 26}: bg, {X: 63, Y: 31}: bg})
+
+	img, rep = pack(FlipbookPackOptions{Fit: FlipbookFitStretch})
+	if rep.CellWidth != 12 || rep.CellHeight != 4 {
+		t.Fatalf("stretch: %+v", rep)
+	}
+	check(img, "stretch", map[image.Point]color.NRGBA{{X: 0, Y: 0}: teal, {X: 12, Y: 0}: coral, {X: 23, Y: 3}: coral})
 }

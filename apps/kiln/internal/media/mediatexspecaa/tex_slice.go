@@ -69,19 +69,22 @@ type TexSliceFrame struct {
 
 // TexSliceReport summarizes a sprite-sheet or flipbook grid slicing pass.
 type TexSliceReport struct {
-	Input         string          `json:"input,omitempty"`
-	OutDir        string          `json:"outDir,omitempty"`
-	SrcWidth      int             `json:"srcWidth"`
-	SrcHeight     int             `json:"srcHeight"`
-	Cols          int             `json:"cols"`
-	Rows          int             `json:"rows"`
-	CellWidth     int             `json:"cellWidth"`
-	CellHeight    int             `json:"cellHeight"`
-	TotalCells    int             `json:"totalCells"`
-	WrittenFrames int             `json:"writtenFrames"`
-	SkippedEmpty  int             `json:"skippedEmpty"`
-	Order         string          `json:"order"`
-	Frames        []TexSliceFrame `json:"frames"`
+	Input      string `json:"input,omitempty"`
+	OutDir     string `json:"outDir,omitempty"`
+	SrcWidth   int    `json:"srcWidth"`
+	SrcHeight  int    `json:"srcHeight"`
+	Cols       int    `json:"cols"`
+	Rows       int    `json:"rows"`
+	CellWidth  int    `json:"cellWidth"`
+	CellHeight int    `json:"cellHeight"`
+	// LeftoverWidth and LeftoverHeight are the pixels right of and below the last cell that the grid does not reach, 0 when it divides the sheet evenly; anything else usually means wrong Cols, Rows, Margin or Spacing.
+	LeftoverWidth  int             `json:"leftoverWidth"`
+	LeftoverHeight int             `json:"leftoverHeight"`
+	TotalCells     int             `json:"totalCells"`
+	WrittenFrames  int             `json:"writtenFrames"`
+	SkippedEmpty   int             `json:"skippedEmpty"`
+	Order          string          `json:"order"`
+	Frames         []TexSliceFrame `json:"frames"`
 }
 
 type tslcResolved struct {
@@ -209,17 +212,19 @@ func TexSlice(img image.Image, opts TexSliceOptions) ([]*image.NRGBA, TexSliceRe
 	}
 
 	report := TexSliceReport{
-		SrcWidth:      srcW,
-		SrcHeight:     srcH,
-		Cols:          cfg.cols,
-		Rows:          cfg.rows,
-		CellWidth:     cellW,
-		CellHeight:    cellH,
-		TotalCells:    totalCells,
-		WrittenFrames: len(frames),
-		SkippedEmpty:  skippedEmpty,
-		Order:         cfg.order,
-		Frames:        meta,
+		SrcWidth:       srcW,
+		SrcHeight:      srcH,
+		Cols:           cfg.cols,
+		Rows:           cfg.rows,
+		CellWidth:      cellW,
+		CellHeight:     cellH,
+		LeftoverWidth:  usableW % cfg.cols,
+		LeftoverHeight: usableH % cfg.rows,
+		TotalCells:     totalCells,
+		WrittenFrames:  len(frames),
+		SkippedEmpty:   skippedEmpty,
+		Order:          cfg.order,
+		Frames:         meta,
 	}
 	return frames, report, nil
 }

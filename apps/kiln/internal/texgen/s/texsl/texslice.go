@@ -105,10 +105,14 @@ func tslcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TexSliceReport: report,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d -> %dx%d grid, cell %dx%d, written=%d, skipped=%d, order=%s)\n",
+			leftover := ""
+			if report.LeftoverWidth > 0 || report.LeftoverHeight > 0 {
+				leftover = fmt.Sprintf(", uneven grid leaves %d px right and %d px below", report.LeftoverWidth, report.LeftoverHeight)
+			}
+			fmt.Fprintf(a.Stdout, "%s (%dx%d -> %dx%d grid, cell %dx%d, written=%d, skipped=%d, order=%s%s)\n",
 				report.OutDir, report.SrcWidth, report.SrcHeight,
 				report.Cols, report.Rows, report.CellWidth, report.CellHeight,
-				report.WrittenFrames, report.SkippedEmpty, report.Order)
+				report.WrittenFrames, report.SkippedEmpty, report.Order, leftover)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
