@@ -19,6 +19,7 @@ var MeshflipCommand = &clikit.Command{
 
 type mflpResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshglobe.MeshFlipReport
 }
 
@@ -36,7 +37,7 @@ func mflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&weldTol, "weld-tol", authormeshglobe.DefaultMeshFlipWeldTol, "spatial weld tolerance in `metres` for connected-shell adjacency (> 0)")
 	fs.BoolVar(&recomputeNormals, "recalc-normals", false, "recalculate angle-weighted smooth/creased vertex normals after winding orientation")
 	fs.Float64Var(&creaseDeg, "crease-deg", authormeshglobe.DefaultMeshFlipCreaseDeg, "crease angle threshold in `degrees` [0..180] for normal recomputation")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -65,15 +66,25 @@ func mflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.CreaseDeg = creaseDeg
 		opts.CreaseDegSet = true
 
-		rep, err := authormeshglobe.FlipMeshGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshglobe.FlipMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mflpResult{
 			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "meshflip"},
 			MeshFlipReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (mode=%s, shells=%d flipped=%d, tris=%d flipped=%d, vol=%.4g -> %.4g, recomputeNormals=%t)\n",
 				rep.Output, rep.Mode, rep.TotalShells, rep.ShellsFlipped,

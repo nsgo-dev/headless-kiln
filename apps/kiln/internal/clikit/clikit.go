@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -31,6 +32,8 @@ type IO struct {
 	Generator string
 	// ImportModel converts a model file other than a .glb, such as an .fbx or a .blend, to .glb bytes as kiln import reads it; ok is false for a file it does not convert. The command table sets it, so a command outside internal/cli reads every model format (ModelGLB) without compiling the importers.
 	ImportModel func(path string) (glb []byte, ok bool, err error)
+	// ExportModel writes the .glb file glb to out in the mesh format out's extension names, any but .glb, and returns the files it wrote beside out and what the format leaves out. The command table sets it, so a command outside internal/cli writes every mesh format (ModelOut) without compiling the exporters.
+	ExportModel func(glb, out string) (sidecars []string, ds []diag.Diagnostic, err error)
 }
 
 // Command is one subcommand of kiln.
@@ -49,6 +52,8 @@ type Command struct {
 	NoStep string
 	// Generator is the catalog entry, family/kind such as mesh/backhoe, of a generator Exec runs as kiln gen <family> <kind>, which AsGenerator sets; empty for a command of kiln's table.
 	Generator string
+	// OutExts lists the extensions the -o of a mesh generator takes, such as .glb; empty means .glb alone. Exec refuses any other before the generator runs.
+	OutExts []string
 }
 
 // GenCommand is the command kiln's generators run under: every JSON document a generator writes says command gen and names the generator.
@@ -135,7 +140,11 @@ func Exec(c *Command, rest []string, streams IO) int {
 		shortUsage(c, fs, rest, false, err, streams.Stderr)
 		return ExitUsage
 	}
-	if err := exec(positional); err != nil {
+	err = checkGeneratorOut(c, fs)
+	if err == nil {
+		err = exec(positional)
+	}
+	if err != nil {
 		// An input that is an unfetched Git LFS pointer is what went wrong, whatever error its decoder gave.
 		pointer := lfsguard.Find(err, inputFiles(fs, positional))
 		if errors.Is(err, ErrReported) {
@@ -157,6 +166,26 @@ func Exec(c *Command, rest []string, streams IO) int {
 		return ExitFailed
 	}
 	return ExitOK
+}
+
+// checkGeneratorOut is a usage error when c is a mesh generator and its -o names a file of a format c does not write, so no generator can put .glb bytes in an .obj or a .png. An empty -o is left to the generator, which knows whether it needs one.
+func checkGeneratorOut(c *Command, fs *flag.FlagSet) error {
+	f := fs.Lookup("o")
+	if f == nil || !strings.HasPrefix(c.Generator, "mesh/") {
+		return nil
+	}
+	out := strings.TrimSpace(f.Value.String())
+	exts := c.OutExts
+	if len(exts) == 0 {
+		exts = []string{".glb"}
+	}
+	if out == "" || slices.Contains(exts, strings.ToLower(filepath.Ext(out))) {
+		return nil
+	}
+	if format, ok := MeshFormat(out); ok {
+		return Usagef("-o %q must end with %s; kiln mesh model.glb -o model.%s converts the .glb", out, strings.Join(exts, " or "), format)
+	}
+	return Usagef("-o %q must end with %s", out, strings.Join(exts, " or "))
 }
 
 // inputFiles lists what a failed command may have read: its positional arguments and the values of the flags that were set, except outputs (-o and flags whose name ends in out or output), each comma-separated part of a value too. They are only candidates; lfsguard.Find stats each and reads none larger than a pointer.

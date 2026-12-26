@@ -19,6 +19,7 @@ var MeshflattenCommand = &clikit.Command{
 
 type mfltResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshglobe.MeshFlattenReport
 }
 
@@ -45,7 +46,7 @@ func mfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&falloff, "falloff", defaults.Falloff, "smoothstep transition `thickness` (>= 0) outside the plane")
 	fs.BoolVar(&ground, "ground", defaults.Ground, "shift mesh vertically so the flattened plane rests at y = 0 when -axis y and -side min")
 	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute smooth vertex normals after flattening")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -97,15 +98,25 @@ func mfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := authormeshglobe.FlattenMeshGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshglobe.FlattenMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mfltResult{
 			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshflatten"},
 			MeshFlattenReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d prims, %d/%d verts flattened, axis=%s, side=%s, plane=%.4g, maxDisp=%.4g)\n",
 				rep.Output, rep.PrimitivesProcessed, rep.VerticesFlattened, rep.VerticesProcessed,

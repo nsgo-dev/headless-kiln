@@ -15,6 +15,7 @@ var MeshtentCommand = &clikit.Command{
 	Name:    "meshtent",
 	Summary: "Generate procedural camp tents, tournament pavilions, yurts, market stalls, and survival tarp shelters",
 	Define:  mtntDefine,
+	OutExts: []string{".glb", ".json"},
 }
 
 type mtntResult struct {

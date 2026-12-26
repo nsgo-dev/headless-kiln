@@ -27,8 +27,11 @@ func WritePNG(path string, img image.Image) error {
 	return WriteFileAtomic(path, func(w io.Writer) error { return EncodePNG(w, img) })
 }
 
-// writeFileAtomic writes path through write into a temporary sibling file and renames it into place, so a reader or a crashed run never leaves a truncated output under the final name. The temporary file is removed on any failure.
+// writeFileAtomic writes path through write into a temporary sibling file and renames it into place, so a reader or a crashed run never leaves a truncated output under the final name. The temporary file is removed on any failure. A missing folder of path is created.
 func WriteFileAtomic(path string, write func(w io.Writer) error) (err error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("media: write %s: %w", path, err)
+	}
 	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp*")
 	if err != nil {
 		return fmt.Errorf("media: write %s: %w", path, err)

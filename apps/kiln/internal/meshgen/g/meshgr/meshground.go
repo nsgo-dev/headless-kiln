@@ -19,6 +19,7 @@ var MeshgroundCommand = &clikit.Command{
 
 type mgndResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authorcore.MeshGroundReport
 }
 
@@ -36,7 +37,7 @@ func mgndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.StringVar(&terrainPath, "terrain", "", "optional target terrain GLB `file` (flat plane at -y when empty)")
 	fs.Float64Var(&groundY, "y", defaults.GroundY, "target flat ground `elevation` in metres (fallback height outside terrain)")
 	fs.StringVar(&modeStr, "mode", defaults.Mode, "grounding `mode`: drop or conform")
@@ -80,15 +81,25 @@ func mgndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			CenterXZ:     centerXZ,
 		}
 
-		rep, err := authorcore.GroundMeshGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authorcore.GroundMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mgndResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshground"},
 			MeshGroundReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (mode=%s, components=%d, verts=%d, tris=%d, deltaY=[%.4g..%.4g], hits=%d)\n",
 				rep.Output, rep.Mode, rep.ComponentsGrounded, rep.Vertices, rep.Triangles,

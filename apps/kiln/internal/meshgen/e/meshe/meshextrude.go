@@ -20,12 +20,14 @@ var MeshextrudeCommand = &clikit.Command{
 
 type mextResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshfiretruck.MeshExtrudeReport
 }
 
 type mextRegionResult struct {
 	clikit.Result
-	Faces string `json:"faces"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Faces    string   `json:"faces"`
 	authormorph.RegionEditReport
 }
 
@@ -54,7 +56,7 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic RNG `seed` for -select random and -jitter")
 	fs.StringVar(&faces, "faces", "", "face `selector` (all, normal:x,y,z[,angle], material:N, joint:<name>[@min], color:r|g|b|a[@min], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z[,angle]; join with | for union and & for intersection, prefix ! to invert); replaces -select, -min-dot, -ratio, -inset, -jitter and -seed, which it refuses")
 	fs.BoolVar(&region, "region", false, "extrude each connected patch of selected faces as one region along its average normal, with walls only along its outline (implies -faces all when -faces is not set)")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -98,15 +100,25 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Seed:     seed,
 		}
 
-		rep, err := authormeshfiretruck.ExtrudeMeshGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshfiretruck.ExtrudeMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mextResult{
 			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshextrude"},
 			MeshExtrudeReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d prims, %d->%d tris, %d extruded, %d unchanged, distance=%.4g, inset=%.4g, select=%s)\n",
 				rep.Output, rep.PrimitivesProcessed, rep.TrianglesBefore, rep.TrianglesAfter,
@@ -135,7 +147,12 @@ func mextRunRegion(a *clikit.IO, fs *flag.FlagSet, in, out, faces string, region
 	if err != nil {
 		return clikit.Usagef("-faces: %v", err)
 	}
-	rep, err := authormorph.RegionEditGLB(in, out, authormorph.RegionEditOptions{
+	model, err := a.ModelOut(out)
+	if err != nil {
+		return err
+	}
+	defer model.Close()
+	rep, err := authormorph.RegionEditGLB(in, model.GLB, authormorph.RegionEditOptions{
 		Operation:  authormorph.RegionExtrude,
 		Faces:      sel,
 		Individual: !region,
@@ -144,11 +161,16 @@ func mextRunRegion(a *clikit.IO, fs *flag.FlagSet, in, out, faces string, region
 	if err != nil {
 		return err
 	}
+	rep.Output = model.Path
 	doc := mextRegionResult{
 		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshextrude", Diagnostics: rep.Warnings},
 		Faces:            faces,
 		RegionEditReport: rep,
 	}
+	if err := model.Save(&doc.Result); err != nil {
+		return err
+	}
+	doc.Sidecars = model.Sidecars
 	if !asJSON {
 		fmt.Fprintf(a.Stdout, "%s (%d prims, %d->%d tris, %d faces in %d regions, mode=%s, %d outline edges, distance=%.4g)\n",
 			rep.Output, rep.Primitives, rep.TrianglesBefore, rep.TrianglesAfter, rep.FacesSelected, rep.Regions, rep.Mode, rep.BoundaryEdges, rep.Depth)

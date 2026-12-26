@@ -19,6 +19,7 @@ var MeshsubmeshCommand = &clikit.Command{
 
 type msbmResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshtelevision.MeshSubmeshReport
 }
 
@@ -33,7 +34,7 @@ func msbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (omit for inspect-only mode)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (omit for inspect-only mode)")
 	fs.StringVar(&keepStr, "keep", "", "comma-separated submesh indices, material names, or glob `patterns` to keep (mutually exclusive with -drop)")
 	fs.StringVar(&dropStr, "drop", "", "comma-separated submesh indices, material names, or glob `patterns` to drop (mutually exclusive with -keep)")
 	fs.StringVar(&sortStr, "sort", defaults.Sort, "submesh sort `order`: none, draw-order, tris-desc, or material")
@@ -64,15 +65,25 @@ func msbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MinTris: minTris,
 		}
 
-		rep, err := authormeshtelevision.FilterMeshSubmeshesGLB(args[0], strings.TrimSpace(outPath), opts)
+		model, err := a.ModelOut(strings.TrimSpace(outPath))
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshtelevision.FilterMeshSubmeshesGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := msbmResult{
 			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshsubmesh"},
 			MeshSubmeshReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			msbmPrintReport(a, rep)
 		}

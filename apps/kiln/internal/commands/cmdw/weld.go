@@ -20,6 +20,7 @@ var WeldCommand = &clikit.Command{
 
 type mwldResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshweld.WeldReport
 }
 
@@ -45,7 +46,7 @@ func mwldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after welding")
 	fs.StringVar(&mode, "mode", authormeshweld.WeldModeAll, "Blender Weld `mode`: all merges every vertex pair within -weld-tol, connected merges only the ends of edges shorter than -weld-tol so touching shells stay apart")
 	fs.BoolVar(&keepDegen, "keep-degenerates", false, "keep the triangles welding collapses instead of dropping them, so the triangle count and order stay as they were")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -80,15 +81,25 @@ func mwldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			KeepDegenerates: keepDegen,
 		}
 
-		rep, err := authormeshweld.WeldMeshGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshweld.WeldMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mwldResult{
 			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "weld"},
 			WeldReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "weld %s -> %s: verts %d->%d (merged %d, %.1f%%), tris %d->%d (degen %d)\n",
 				rep.Input, rep.Output,

@@ -19,6 +19,7 @@ var MeshexplodeCommand = &clikit.Command{
 
 type mexpModResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authorbuild.MeshExplodeReport
 }
 
@@ -36,7 +37,7 @@ func mexpModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.StringVar(&groupStr, "group", defaults.Group, "part grouping `mode`: loose, submesh, or face")
 	fs.StringVar(&modeStr, "mode", defaults.Mode, "displacement `mode`: radial or axis")
 	fs.StringVar(&axisStr, "axis", defaults.Axis, "world `axis` for -mode axis: x, y, or z")
@@ -83,15 +84,25 @@ func mexpModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			WeldTol:      weldTol,
 		}
 
-		rep, err := authorbuild.MeshExplodeGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authorbuild.MeshExplodeGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mexpModResult{
 			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshexplode"},
 			MeshExplodeReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d/%d parts moved, %d tris, group=%s, mode=%s, distance=%.4g)\n",
 				rep.Output, rep.MovedParts, rep.PartCount, rep.Triangles, rep.Group, rep.Mode, rep.Distance)

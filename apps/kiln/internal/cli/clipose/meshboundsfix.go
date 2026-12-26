@@ -76,6 +76,11 @@ func mbfxDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if !checkOnly && strings.TrimSpace(outPath) == "" {
 			return clicore.Usagef("-o is required unless -check-only is set")
 		}
+		if !checkOnly {
+			if err := clikit.NeedGLB(outPath, "it repairs the accessors of a .glb file"); err != nil {
+				return err
+			}
+		}
 		if math.IsNaN(pad) || math.IsInf(pad, 0) || pad < 0 {
 			return clicore.Usagef("-pad must be finite and >= 0, got %v", pad)
 		}

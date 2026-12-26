@@ -22,6 +22,7 @@ var MeshtransformCommand = &clikit.Command{
 
 type mtrnResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshuvcopy.MeshTransformReport
 }
 
@@ -45,7 +46,7 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&unitsStr, "units", "none", "physical unit `preset`: "+authorcore.UnitPresetNames())
 	fs.StringVar(&pivotStr, "pivot", authormeshuvcopy.MeshTransformPivotOrigin, "`point` the units, axis conversion, scale and rotation keep fixed: origin, or the center or bottom-center of the bounding box before the transform")
 	fs.BoolVar(&ground, "ground", false, "shift Y after transforming so the minimum Y bound sits at 0")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -103,15 +104,25 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 
-		rep, err := authormeshuvcopy.TransformMeshGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshuvcopy.TransformMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mtrnResult{
 			Result:              clikit.Result{Version: clikit.JSONVersion, Command: "meshtransform"},
 			MeshTransformReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			pivotNote := ""
 			if rep.Pivot != "" {

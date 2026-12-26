@@ -19,6 +19,7 @@ var MeshdirtskirtCommand = &clikit.Command{
 
 type mdirtResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authorcore.DirtSkirtReport
 }
 
@@ -37,7 +38,7 @@ func mdirtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		only     bool
 		asJSON   bool
 	)
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.StringVar(&ground, "ground", "", "ground model `file`, or for a scene the id of its ground object (a mesh or heightmap terrain); a flat plane at -y when empty")
 	fs.Float64Var(&groundY, "y", defaults.GroundY, "flat ground `height` in metres when there is no -ground")
 	fs.Float64Var(&width, "width", defaults.Width, "how far the skirt reaches out from the contact line, in `metres`")
@@ -84,7 +85,12 @@ func mdirtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-color must be #RRGGBB, got %q", color)
 		}
 
-		rep, ds, err := authorcore.DirtSkirtFile(args[0], outPath, authorcore.DirtSkirtOptions{
+		model, err := a.ModelOut(outPath)
+		if err != nil {
+			return err
+		}
+		defer model.Close()
+		rep, ds, err := authorcore.DirtSkirtFile(args[0], model.GLB, authorcore.DirtSkirtOptions{
 			Width:    width,
 			Segments: segments,
 			Contact:  contact,
@@ -102,9 +108,17 @@ func mdirtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "meshdirtskirt", Diagnostics: ds},
 			DirtSkirtReport: rep,
 		}
-		if !asJSON && rep.Output != "" {
+		if rep.Output == "" {
+			return a.Finish(asJSON, &doc, &doc.Result)
+		}
+		doc.Output = model.Path
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
+		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (contours=%d, strips=%d, contact=%.3gm, verts=%d, tris=%d)\n",
-				rep.Output, rep.Contours, rep.Strips, rep.ContactLength, rep.Vertices, rep.Triangles)
+				doc.Output, rep.Contours, rep.Strips, rep.ContactLength, rep.Vertices, rep.Triangles)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}

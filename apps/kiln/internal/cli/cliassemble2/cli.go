@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
@@ -59,11 +60,13 @@ type Command struct {
 	Define func(a *App, fs *flag.FlagSet) func(args []string) error `json:"-" yaml:"-" xml:"-"`
 	// noStep is why kiln pipeline cannot run the command as a step, such as a server that never returns; empty when it can, in its own process or, outside the pipeline's directory, as a kiln process started there.
 	NoStep string `json:"-" yaml:"-" xml:"-"`
+	// OutExts lists the extensions a mesh generator's -o takes; see clikit.Command.
+	OutExts []string `json:"-" yaml:"-" xml:"-"`
 }
 
 // kit returns c as a clikit command running against a's streams; the copy of a the command gets carries the streams Exec hands it.
 func (c *Command) Kit(a *App) *clikit.Command {
-	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: clicore.PreferenceNote(c.Name), NoStep: c.NoStep,
+	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: clicore.PreferenceNote(c.Name), NoStep: c.NoStep, OutExts: c.OutExts,
 		Define: func(io *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			ca := *a
 			ca.Stdin, ca.Stdout, ca.Stderr, ca.Generator = io.Stdin, io.Stdout, io.Stderr, io.Generator
@@ -73,12 +76,12 @@ func (c *Command) Kit(a *App) *clikit.Command {
 
 // kitIO returns a's streams.
 func (a *App) KitIO() *clikit.IO {
-	return &clikit.IO{Stdin: a.Stdin, Stdout: a.Stdout, Stderr: a.Stderr, Generator: a.Generator, ImportModel: climesh.ImportModelGLB}
+	return &clikit.IO{Stdin: a.Stdin, Stdout: a.Stdout, Stderr: a.Stderr, Generator: a.Generator, ImportModel: climesh.ImportModelGLB, ExportModel: clibakemaps.ExportModelGLB}
 }
 
 // fromKit returns a command a generator package defines with clikit as a command of the table.
 func FromKit(k *clikit.Command) *Command {
-	return &Command{Name: k.Name, Args: k.Args, Summary: k.Summary, NoStep: k.NoStep,
+	return &Command{Name: k.Name, Args: k.Args, Summary: k.Summary, NoStep: k.NoStep, OutExts: k.OutExts,
 		Define: func(a *App, fs *flag.FlagSet) func([]string) error {
 			return k.Define(a.KitIO(), fs)
 		}}

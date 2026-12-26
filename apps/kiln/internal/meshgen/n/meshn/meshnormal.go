@@ -19,6 +19,7 @@ var MeshnormalCommand = &clikit.Command{
 
 type mnrmModResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshobservatory.MeshNormalReport
 }
 
@@ -39,7 +40,7 @@ func mnrmModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&weightPower, "weight-power", defaults.WeightPower, "face-area weight exponent (0..10) for weighted and autosmooth")
 	fs.BoolVar(&recalcOutside, "recalc-outside", defaults.RecalcOutside, "flip closed connected components with negative signed volume so normals point outward")
 	fs.BoolVar(&flip, "flip", defaults.Flip, "reverse triangle winding and negate normals")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -71,15 +72,25 @@ func mnrmModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Flip:          flip,
 		}
 
-		rep, err := authormeshobservatory.EditMeshNormalsGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshobservatory.EditMeshNormalsGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mnrmModResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshnormal"},
 			MeshNormalReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (mode=%s, %d->%d verts, %d tris, flipped=%d/%d, split=%d)\n",
 				rep.Output, rep.Mode, rep.InputVertices, rep.OutputVertices, rep.Triangles,

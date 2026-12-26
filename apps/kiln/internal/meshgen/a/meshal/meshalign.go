@@ -20,6 +20,7 @@ var MeshalignCommand = &clikit.Command{
 
 type malnResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authorcore.MeshAlignReport
 }
 
@@ -44,7 +45,7 @@ func malnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&texelSize, "texel-size", 0, "texture pixel `resolution` for UV snapping (sets UV step to 1/N; mutually exclusive with -uv-grid)")
 	fs.BoolVar(&ground, "ground", false, "shift the snapped mesh vertically so its minimum Y rests on y=0")
 	fs.BoolVar(&recomputeNormals, "recalc-normals", false, "recompute smooth vertex normals after quantization")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -93,15 +94,25 @@ func malnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			RecomputeNormals: recomputeNormals,
 		}
 
-		rep, err := authorcore.AlignMeshGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authorcore.AlignMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := malnResult{
 			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "meshalign"},
 			MeshAlignReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d prims, %d verts snapped, %d uvs snapped, grid=%.4g, axes=%s, mode=%s, maxDisp=%.4g)\n",
 				rep.Output, rep.PrimitivesProcessed, rep.VerticesSnapped, rep.UVsSnapped,

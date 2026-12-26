@@ -20,6 +20,7 @@ var MeshdecimateCommand = &clikit.Command{
 
 type mdcmResult struct {
 	clikit.Result
+	Sidecars []string `json:"sidecars,omitempty"`
 	authormeshdecimate.MeshDecimateReport
 }
 
@@ -52,7 +53,7 @@ func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&invertVGroup, "invert-vgroup", false, "use 1 - w for the -vgroup weights")
 	fs.Float64Var(&attrWeight, "attr-weight", defaults.AttrWeight, "weight `w` (>= 0) of UV, normal and vertex colour error in the collapse cost; > 0 also locks UV seams and part borders")
 	fs.BoolVar(&allowSeams, "allow-seams", false, "with -attr-weight, let collapses cross UV seams and part (material) borders")
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
+	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -109,15 +110,25 @@ func mdcmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AllowSeams:       allowSeams,
 		}
 
-		rep, err := authormeshdecimate.DecimateMeshGLB(args[0], outPath, opts)
+		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
+		defer model.Close()
+		rep, err := authormeshdecimate.DecimateMeshGLB(args[0], model.GLB, opts)
+		if err != nil {
+			return err
+		}
+		rep.Output = model.Path
 
 		doc := mdcmResult{
 			Result:             clikit.Result{Version: clikit.JSONVersion, Command: "meshdecimate"},
 			MeshDecimateReport: rep,
 		}
+		if err := model.Save(&doc.Result); err != nil {
+			return err
+		}
+		doc.Sidecars = model.Sidecars
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d prims, verts=%d->%d, tris=%d->%d, ratio=%.3f, collapsed=%d)\n",
 				rep.Output, rep.PrimitivesProcessed,

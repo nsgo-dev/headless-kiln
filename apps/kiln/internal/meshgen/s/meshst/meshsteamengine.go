@@ -1475,6 +1475,9 @@ func mstmSRGBToLinear(c float64) float64 {
 
 func mstmWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(dir, ".kiln-meshsteamengine-*.tmp")
 	if err != nil {
 		return err
