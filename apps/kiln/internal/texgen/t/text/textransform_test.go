@@ -3,6 +3,7 @@ package text
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
 	"image"
 	"image/color"
@@ -120,5 +121,66 @@ func TestTexTransformCLIUsageAndRuntimeErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{"textransform", inPath, "-crop", "4,4,8,8", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("out-of-bounds crop exit %d, want ExitFailed; stderr=%s", code, stderr.String())
+	}
+}
+
+// TestTextransformTurnsAsTexflip holds textransform to the images the merged texflip wrote for every transpose, rotation and flip, as color and as OpenGL and DirectX normal maps. texflip flipped after the rotation and textransform flips before it, so a quarter turn swaps the flips.
+func TestTextransformTurnsAsTexflip(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.png"), filepath.Join(dir, "out.png")
+	clikittest.WriteNRGBA(t, in, clikittest.Sprite(37, 29, true))
+	for _, c := range []struct{ args, want string }{
+		{"", "2f0b69d65edc5ef5"},
+		{"-normal-map", "4922e15630a0d215"},
+		{"-normal-map -directx", "52f245fd20fa13b5"},
+		{"-flip-y", "73eb85ddfb9c1885"},
+	} {
+		var imgs []*image.NRGBA
+		for i := range 32 {
+			quarters, h, v := i%4, i&4 != 0, i&8 != 0
+			if quarters%2 == 1 {
+				h, v = v, h
+			}
+			args := append([]string{"textransform", in, "-o", out, fmt.Sprintf("-rotate=%d", quarters*90-360), fmt.Sprintf("-flip-h=%t", h), fmt.Sprintf("-flip-v=%t", v), fmt.Sprintf("-transpose=%t", i&16 != 0)}, strings.Fields(c.args)...)
+			var stdout, stderr bytes.Buffer
+			if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
+				t.Fatalf("%v: exit %d, %s", args, code, stderr.String())
+			}
+			imgs = append(imgs, clikittest.ReadNRGBA(t, out))
+		}
+		if got := clikittest.Hash(imgs...); got != c.want {
+			t.Errorf("textransform %s: hash %s, want %s", c.args, got, c.want)
+		}
+	}
+}
+
+// TestTextransformNormalMap turns two normals clockwise: the one leaning right leans down, whose green is low in OpenGL and high in DirectX.
+func TestTextransformNormalMap(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.png"), filepath.Join(dir, "out.png")
+	src := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	src.SetNRGBA(0, 0, color.NRGBA{R: 200, G: 128, B: 200, A: 255})
+	src.SetNRGBA(1, 0, color.NRGBA{R: 128, G: 200, B: 200, A: 255})
+	clikittest.WriteNRGBA(t, in, src)
+	for _, c := range []struct {
+		args  []string
+		first color.NRGBA
+		next  color.NRGBA
+	}{
+		{nil, color.NRGBA{R: 128, G: 55, B: 200, A: 255}, color.NRGBA{R: 200, G: 127, B: 200, A: 255}},
+		{[]string{"-directx"}, color.NRGBA{R: 127, G: 200, B: 200, A: 255}, color.NRGBA{R: 55, G: 128, B: 200, A: 255}},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"textransform", in, "-o", out, "-rotate", "90", "-normal-map"}, c.args...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%v: exit %d, %s", c.args, code, stderr.String())
+		}
+		got := clikittest.ReadNRGBA(t, out)
+		if got.NRGBAAt(0, 0) != c.first || got.NRGBAAt(0, 1) != c.next {
+			t.Errorf("%v: %v and %v, want %v and %v", c.args, got.NRGBAAt(0, 0), got.NRGBAAt(0, 1), c.first, c.next)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"textransform", in, "-o", out, "-directx"}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Errorf("-directx without -normal-map: exit %d, want %d", code, ExitUsage)
 	}
 }

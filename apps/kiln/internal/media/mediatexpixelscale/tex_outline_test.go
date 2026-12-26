@@ -251,7 +251,7 @@ func TestTexOutlineTransparentCanvasAndValidation(t *testing.T) {
 
 	badOpts := []TexOutlineOptions{
 		{OutlineWidth: -1, OutlineWidthSet: true},
-		{OutlineWidth: 65, OutlineWidthSet: true},
+		{OutlineWidth: 513, OutlineWidthSet: true},
 		{OutlineColor: "red"},
 		{OutlineColor: "#12345"},
 		{GlowRadius: -1},

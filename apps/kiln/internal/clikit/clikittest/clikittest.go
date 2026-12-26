@@ -2,6 +2,8 @@
 package clikittest
 
 import (
+	"fmt"
+	"hash/fnv"
 	"image"
 	"image/color"
 	"image/png"
@@ -56,4 +58,47 @@ func SolidNRGBA(w, h int, c color.NRGBA) *image.NRGBA {
 		}
 	}
 	return img
+}
+
+// Sprite returns a w by h image of an off-centre disc of many colours on a transparent margin, for tests of sprite tools: its edge fades over a few pixels when soft and is hard otherwise, and two pixels of the margin have alpha 1 and 2 when soft. It is integer arithmetic only, so every architecture builds the same one.
+func Sprite(w, h int, soft bool) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	cx, cy, r := w*9/20, h*11/20, min(w, h)*3/10
+	for y := range h {
+		for x := range w {
+			d := r*r - (x-cx)*(x-cx) - (y-cy)*(y-cy)
+			a := min(max(128+d*8, 0), 255)
+			if !soft {
+				if a < 128 {
+					continue
+				}
+				a = 255
+			}
+			img.SetNRGBA(x, y, color.NRGBA{R: uint8(x * 7), G: uint8(40 + y*5), B: uint8(x*y + 90), A: uint8(a)})
+		}
+	}
+	if soft {
+		img.SetNRGBA(1, 2, color.NRGBA{R: 200, A: 1})
+		img.SetNRGBA(w-2, h-2, color.NRGBA{G: 200, A: 2})
+	}
+	return img
+}
+
+// Hash returns a hash of the sizes and visible pixels of imgs, in order: the colour of a pixel with alpha 0 does not count. Tests hold it to say that a command still draws what another one drew before it was merged.
+func Hash(imgs ...*image.NRGBA) string {
+	h := fnv.New64a()
+	for _, img := range imgs {
+		b := img.Bounds()
+		fmt.Fprintf(h, "%dx%d;", b.Dx(), b.Dy())
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				c := img.NRGBAAt(x, y)
+				if c.A == 0 {
+					c = color.NRGBA{}
+				}
+				h.Write([]byte{c.R, c.G, c.B, c.A})
+			}
+		}
+	}
+	return fmt.Sprintf("%016x", h.Sum64())
 }

@@ -91,7 +91,7 @@ func TestTexOutlineCLIUsageErrors(t *testing.T) {
 		{"texoutline", inPath, "-alpha-threshold", "-1", "-o", outPath},
 		{"texoutline", inPath, "-alpha-threshold", "256", "-o", outPath},
 		{"texoutline", inPath, "-outline-width", "-1", "-o", outPath},
-		{"texoutline", inPath, "-outline-width", "65", "-o", outPath},
+		{"texoutline", inPath, "-outline-width", "513", "-o", outPath},
 		{"texoutline", inPath, "-outline-color", "red", "-o", outPath},
 		{"texoutline", inPath, "-glow-radius", "-1", "-o", outPath},
 		{"texoutline", inPath, "-glow-radius", "65", "-o", outPath},
@@ -109,6 +109,58 @@ func TestTexOutlineCLIUsageErrors(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+}
+
+// TestTexOutlineDrawsAsTexoutline2d holds texoutline to the images the merged texoutline2d wrote.
+func TestTexOutlineDrawsAsTexoutline2d(t *testing.T) {
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out.png")
+	clikittest.WriteNRGBA(t, filepath.Join(dir, "soft.png"), clikittest.Sprite(37, 29, true))
+	clikittest.WriteNRGBA(t, filepath.Join(dir, "hard.png"), clikittest.Sprite(37, 29, false))
+	for _, c := range []struct{ in, args, want string }{
+		{"hard.png", "-outline-width 2.25 -feather 0.5", "364192311a606057"},
+		{"hard.png", "-outline-width 3 -feather 0 -outline-only", "9c98888aae2afd4d"},
+		{"hard.png", "-outline-width 3 -feather 2 -outline-color #ff8000c0 -expand", "70f60f45099482af"},
+		{"soft.png", "-mode pixel4 -outline-width 1.5", "145afdc92f29d802"},
+		{"soft.png", "-mode pixel8 -outline-width 2 -outline-color #ff800080 -alpha-threshold 200", "3ce9569832892071"},
+		{"soft.png", "-mode pixel8 -outline-only", "de133404e29f888d"},
+		{"soft.png", "-mode inner -outline-width 2.25 -feather 0.5 -outline-color #ff8000c0", "8ec03bcbf3d52458"},
+		{"soft.png", "-mode inner -outline-width 3 -feather 0 -outline-only", "829a6f0a9b0a0e4d"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texoutline", filepath.Join(dir, c.in), "-o", out}, strings.Fields(c.args)...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%s: exit %d, %s", c.args, code, stderr.String())
+		}
+		if got := clikittest.Hash(clikittest.ReadNRGBA(t, out)); got != c.want {
+			t.Errorf("texoutline %s %s: hash %s, want %s", c.in, c.args, got, c.want)
+		}
+	}
+}
+
+// TestTexOutlineModes counts the outline pixels of an 8x8 square: 32 beside its sides, 36 with its corners and 28 along the inside of its edge; the sprite's canvas grows only for an outline outside it.
+func TestTexOutlineModes(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.png"), filepath.Join(dir, "out.png")
+	clikittest.WriteNRGBA(t, in, clikittest.SolidNRGBA(8, 8, color.NRGBA{R: 255, A: 255}))
+	for mode, want := range map[string][2]int{"pixel4": {32, 10}, "pixel8": {36, 10}, "inner": {28, 8}} {
+		var stdout, stderr bytes.Buffer
+		if code := Run([]string{"texoutline", in, "-o", out, "-mode", mode, "-outline-width", "1", "-feather", "0", "-expand", "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%s: exit %d, %s", mode, code, stderr.String())
+		}
+		var d toutResult
+		if err := json.Unmarshal(stdout.Bytes(), &d); err != nil {
+			t.Fatal(err)
+		}
+		if d.Mode != mode || d.OutlinePixels != want[0] || d.WidthAfter != want[1] {
+			t.Errorf("%s: %+v, want %d outline pixels and a width of %d", mode, d, want[0], want[1])
+		}
+	}
+	for _, args := range [][]string{{"-mode", "dashed"}, {"-feather", "-1"}, {"-outline-width", "600"}, {"-outline-only", "-glow-radius", "3"}, {"-outline-only", "-shadow-dx", "3"}} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texoutline", in, "-o", out}, args...), nil, &stdout, &stderr); code != ExitUsage {
+			t.Errorf("%v: exit %d, want %d", args, code, ExitUsage)
 		}
 	}
 }

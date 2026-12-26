@@ -13,7 +13,7 @@ import (
 var TexmaskCommand = &clikit.Command{
 	Name:    "texmask",
 	Args:    "<input-image>",
-	Summary: "Generate binary threshold, Sobel edge, morphological erode/dilate or exact Euclidean SDF masks from textures",
+	Summary: "Shrink or grow the bright or opaque area of a texture by a disk, as a black and white mask",
 	Define:  tmskDefine,
 }
 
@@ -22,25 +22,28 @@ type tmskResult struct {
 	mediatexnormal2height.TexMaskReport
 }
 
+// tmskMovedModes maps the modes texmask had that another command does to that command and how to call it.
+var tmskMovedModes = map[string]string{
+	"threshold": "texthreshold: run it with -cutoff for -threshold and -channel for -source, where r is red, g is green and b is blue; -softness S is -softness 2*S, -invert keeps its name and -o must be a .png",
+	"sdf":       "texsdf: run it with -channel for -source, luma being texmask's default; -threshold, -spread and -invert keep their names, and values differ by up to half a pixel of distance, since texsdf measures from pixel centres",
+	"sobel":     "texedge: run it with -strength 1 -color-edges=false; -invert keeps its name, values may differ by one step, transparent pixels stay transparent, -o must be a .png, and for a -source other than luma first copy that channel into the colour, as kiln texchannel -swizzle aaa1 does for alpha",
+}
+
 func tmskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	var (
 		modeStr   string
 		sourceStr string
 		threshold float64
-		softness  float64
-		spread    float64
 		radius    int
 		invert    bool
 		out       string
 		asJSON    bool
 	)
 
-	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.TexMaskSDF), "mask `mode` (sdf, threshold, sobel, erode or dilate)")
+	fs.StringVar(&modeStr, "mode", "", "`mode` (required): erode shrinks the area at or over -threshold, dilate grows it")
 	fs.StringVar(&sourceStr, "source", "luma", "input channel `source` (luma, alpha, r, g or b)")
 	fs.Float64Var(&threshold, "threshold", 0.5, "foreground `threshold` (0..1)")
-	fs.Float64Var(&softness, "softness", 0.0, "smoothstep feather `width` for threshold mode (0..0.5)")
-	fs.Float64Var(&spread, "spread", 16.0, "SDF max distance spread in `pixels` (1..128)")
-	fs.IntVar(&radius, "radius", 2, "morphological disk kernel radius in `pixels` for erode/dilate modes (1..32)")
+	fs.IntVar(&radius, "radius", 2, "radius of the disk in `pixels` (1..32)")
 	fs.BoolVar(&invert, "invert", false, "invert output mask values")
 	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -51,6 +54,12 @@ func tmskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texmask needs -o <output-image>")
+		}
+		if moved := tmskMovedModes[strings.ToLower(strings.TrimSpace(modeStr))]; moved != "" {
+			return clikit.Usagef("-mode %s was merged into kiln %s", modeStr, moved)
+		}
+		if strings.TrimSpace(modeStr) == "" {
+			return clikit.Usagef("texmask needs -mode erode or -mode dilate; the sdf mask it drew without -mode is now kiln %s", tmskMovedModes["sdf"])
 		}
 		mode, err := mediatexnormal2height.ParseTexMaskMode(modeStr)
 		if err != nil {
@@ -63,12 +72,6 @@ func tmskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tmskCheckFlagRange("threshold", threshold, 0.0, 1.0); err != nil {
 			return err
 		}
-		if err := tmskCheckFlagRange("softness", softness, 0.0, 0.5); err != nil {
-			return err
-		}
-		if err := tmskCheckFlagRange("spread", spread, 1.0, 128.0); err != nil {
-			return err
-		}
 		if radius < 1 || radius > 32 {
 			return clikit.Usagef("-radius must be between 1 and 32, got %d", radius)
 		}
@@ -77,8 +80,6 @@ func tmskDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Mode = mode
 		opts.Source = source
 		opts.Threshold = threshold
-		opts.Softness = softness
-		opts.Spread = spread
 		opts.Radius = radius
 		opts.Invert = invert
 

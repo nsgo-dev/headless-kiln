@@ -19,20 +19,28 @@ import (
 const txfmMaxTile = 16
 
 // TexTransformOptions configures TransformTextureImage and TransformTextureFile.
-// Transforms run in deterministic order: Crop -> Offset -> FlipH/FlipV -> Rotate -> Tile -> Pad.
+// Transforms run in deterministic order: Crop -> Offset -> Transpose -> FlipH/FlipV -> Rotate -> FlipY -> Tile -> Pad.
 // A zero-value TexTransformOptions{} is an identity copy with TileX=1, TileY=1 and PadMode="transparent".
 type TexTransformOptions struct {
-	Crop      [4]int
-	HasCrop   bool
-	OffsetX   int
-	OffsetY   int
+	Crop    [4]int
+	HasCrop bool
+	OffsetX int
+	OffsetY int
+	// Transpose swaps the X and Y axes.
+	Transpose bool
 	FlipH     bool
 	FlipV     bool
+	// RotateDeg turns the image clockwise by a multiple of 90 degrees.
 	RotateDeg int
-	TileX     int
-	TileY     int
-	Pad       [4]int
-	PadMode   string
+	// NormalMap turns the tangent-space normals in R and G with the image; DirectX reads G as -Y (green down) instead of OpenGL's +Y.
+	NormalMap bool
+	DirectX   bool
+	// FlipY inverts G, converting a normal map between OpenGL and DirectX.
+	FlipY   bool
+	TileX   int
+	TileY   int
+	Pad     [4]int
+	PadMode string
 }
 
 // DefaultTexTransformOptions returns texture transform options with defaults explicitly set.
@@ -52,9 +60,13 @@ type TexTransformReport struct {
 	HeightBefore int    `json:"heightBefore"`
 	WidthAfter   int    `json:"widthAfter"`
 	HeightAfter  int    `json:"heightAfter"`
+	Transpose    bool   `json:"transpose"`
 	RotateDeg    int    `json:"rotateDeg"`
 	FlipH        bool   `json:"flipH"`
 	FlipV        bool   `json:"flipV"`
+	NormalMap    bool   `json:"normalMap"`
+	DirectX      bool   `json:"directx"`
+	FlipY        bool   `json:"flipY"`
 	TileX        int    `json:"tileX"`
 	TileY        int    `json:"tileY"`
 }
@@ -72,9 +84,13 @@ type txfmResolved struct {
 	hasCrop   bool
 	offsetX   int
 	offsetY   int
+	transpose bool
 	flipH     bool
 	flipV     bool
 	rotateDeg int
+	normalMap bool
+	directX   bool
+	flipY     bool
 	tileX     int
 	tileY     int
 	pad       [4]int
@@ -103,7 +119,7 @@ func ParseTexTransformPadMode(s string) (string, error) {
 }
 
 // TransformTextureImage applies deterministic CPU geometry transforms to src
-// in pipeline order: Crop -> Offset -> FlipH/FlipV -> Rotate -> Tile -> Pad.
+// in pipeline order: Crop -> Offset -> Transpose -> FlipH/FlipV -> Rotate -> FlipY -> Tile -> Pad.
 func TransformTextureImage(src image.Image, opts TexTransformOptions) (*image.NRGBA, TexTransformReport, error) {
 	if src == nil {
 		return nil, TexTransformReport{}, fmt.Errorf("media: input image is nil")
@@ -137,7 +153,11 @@ func TransformTextureImage(src image.Image, opts TexTransformOptions) (*image.NR
 		aliased = false
 	}
 
-	// 3. Horizontal / vertical flip.
+	// 3. Transpose, then horizontal / vertical flip.
+	if cfg.transpose {
+		cur = txfmTranspose(cur)
+		aliased = false
+	}
 	if cfg.flipH || cfg.flipV {
 		cur = txfmFlip(cur, cfg.flipH, cfg.flipV)
 		aliased = false
@@ -147,6 +167,14 @@ func TransformTextureImage(src image.Image, opts TexTransformOptions) (*image.NR
 	if cfg.rotateDeg != 0 {
 		cur = txfmRotate(cur, cfg.rotateDeg)
 		aliased = false
+	}
+
+	if cfg.normalMap || cfg.flipY {
+		if aliased {
+			cur = txfmCloneNRGBA(cur)
+			aliased = false
+		}
+		txfmTurnNormals(cur, cfg)
 	}
 
 	// 5. Tile repeat.
@@ -170,9 +198,13 @@ func TransformTextureImage(src image.Image, opts TexTransformOptions) (*image.NR
 		HeightBefore: hBefore,
 		WidthAfter:   cur.Bounds().Dx(),
 		HeightAfter:  cur.Bounds().Dy(),
+		Transpose:    cfg.transpose,
 		RotateDeg:    cfg.rotateDeg,
 		FlipH:        cfg.flipH,
 		FlipV:        cfg.flipV,
+		NormalMap:    cfg.normalMap,
+		DirectX:      cfg.directX,
+		FlipY:        cfg.flipY,
 		TileX:        cfg.tileX,
 		TileY:        cfg.tileY,
 	}
@@ -244,10 +276,8 @@ func txfmResolveOptions(opts TexTransformOptions) (txfmResolved, error) {
 		}
 	}
 
-	switch opts.RotateDeg {
-	case 0, 90, 180, 270:
-	default:
-		return txfmResolved{}, fmt.Errorf("media: rotate must be 0, 90, 180 or 270, got %d", opts.RotateDeg)
+	if opts.RotateDeg%90 != 0 {
+		return txfmResolved{}, fmt.Errorf("media: rotate must be a multiple of 90, got %d", opts.RotateDeg)
 	}
 
 	tileX := opts.TileX
@@ -282,9 +312,13 @@ func txfmResolveOptions(opts TexTransformOptions) (txfmResolved, error) {
 		hasCrop:   opts.HasCrop,
 		offsetX:   opts.OffsetX,
 		offsetY:   opts.OffsetY,
+		transpose: opts.Transpose,
 		flipH:     opts.FlipH,
 		flipV:     opts.FlipV,
-		rotateDeg: opts.RotateDeg,
+		rotateDeg: (opts.RotateDeg%360 + 360) % 360,
+		normalMap: opts.NormalMap,
+		directX:   opts.DirectX,
+		flipY:     opts.FlipY,
 		tileX:     tileX,
 		tileY:     tileY,
 		pad:       opts.Pad,
@@ -374,6 +408,72 @@ func txfmOffset(src *image.NRGBA, dx, dy int) *image.NRGBA {
 		}
 	}
 	return dst
+}
+
+func txfmTranspose(src *image.NRGBA) *image.NRGBA {
+	w, h := src.Bounds().Dx(), src.Bounds().Dy()
+	dst := image.NewNRGBA(image.Rect(0, 0, h, w))
+	for y := range h {
+		for x := range w {
+			so := y*src.Stride + x*4
+			do := x*dst.Stride + y*4
+			copy(dst.Pix[do:do+4], src.Pix[so:so+4])
+		}
+	}
+	return dst
+}
+
+// txfmTurnNormals turns the normals in R and G of img, whose pixels cfg already moved, the way they moved, and inverts G for flipY.
+func txfmTurnNormals(img *image.NRGBA, cfg txfmResolved) {
+	m := [2][2]int{{1, 0}, {0, 1}}
+	if cfg.normalMap {
+		m = txfmNormalMatrix(cfg)
+	}
+	if cfg.flipY {
+		m[1] = [2]int{-m[1][0], -m[1][1]}
+	}
+	axis := func(row [2]int, r, g uint8) uint8 {
+		v, sign := r, row[0]
+		if sign == 0 {
+			v, sign = g, row[1]
+		}
+		if sign < 0 {
+			return 255 - v
+		}
+		return v
+	}
+	for i := 0; i < len(img.Pix); i += 4 {
+		r, g := img.Pix[i], img.Pix[i+1]
+		img.Pix[i], img.Pix[i+1] = axis(m[0], r, g), axis(m[1], r, g)
+	}
+}
+
+// txfmNormalMatrix is the signed swap of axes that cfg's transpose, flips and rotation, in that order, do to a vector of a normal map.
+func txfmNormalMatrix(cfg txfmResolved) [2][2]int {
+	m := [2][2]int{{1, 0}, {0, 1}}
+	then := func(t [2][2]int) {
+		m = [2][2]int{
+			{t[0][0]*m[0][0] + t[0][1]*m[1][0], t[0][0]*m[0][1] + t[0][1]*m[1][1]},
+			{t[1][0]*m[0][0] + t[1][1]*m[1][0], t[1][0]*m[0][1] + t[1][1]*m[1][1]},
+		}
+	}
+	if cfg.transpose {
+		then([2][2]int{{0, 1}, {1, 0}})
+	}
+	if cfg.flipH {
+		then([2][2]int{{-1, 0}, {0, 1}})
+	}
+	if cfg.flipV {
+		then([2][2]int{{1, 0}, {0, -1}})
+	}
+	for range cfg.rotateDeg / 90 {
+		then([2][2]int{{0, -1}, {1, 0}})
+	}
+	if !cfg.directX {
+		// These are turns of the image's axes, X right and Y down, but OpenGL's green points up.
+		m[0][1], m[1][0] = -m[0][1], -m[1][0]
+	}
+	return m
 }
 
 func txfmFlip(src *image.NRGBA, flipH, flipV bool) *image.NRGBA {

@@ -111,7 +111,7 @@ func TestTexThresholdCLIUsageErrors(t *testing.T) {
 		{"texthreshold", inPath, "-cutoff", "-0.1", "-o", outPath},
 		{"texthreshold", inPath, "-cutoff", "1.5", "-o", outPath},
 		{"texthreshold", inPath, "-low", "0.8", "-high", "0.5", "-o", outPath},
-		{"texthreshold", inPath, "-softness", "0.7", "-o", outPath},
+		{"texthreshold", inPath, "-softness", "1.2", "-o", outPath},
 		{"texthreshold", inPath, "-window", "14", "-o", outPath},
 		{"texthreshold", inPath, "-window", "1", "-o", outPath},
 		{"texthreshold", inPath, "-bias", "0.8", "-o", outPath},
@@ -123,6 +123,26 @@ func TestTexThresholdCLIUsageErrors(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+}
+
+// TestTexthresholdMasksAsTexmask holds texthreshold to the masks texmask -mode threshold wrote.
+func TestTexthresholdMasksAsTexmask(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.png"), filepath.Join(dir, "out.png")
+	clikittest.WriteNRGBA(t, in, clikittest.Sprite(37, 29, true))
+	for _, c := range []struct{ args, want string }{
+		{"-channel red -cutoff 0.3", "e0ef7746010e3660"},
+		{"-cutoff 0.4 -softness 0.2", "a1ff08b698ad5f07"},
+		{"-channel alpha -cutoff 0.5 -softness 0.8 -invert", "342a89078505ace8"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texthreshold", in, "-o", out}, strings.Fields(c.args)...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%s: exit %d, %s", c.args, code, stderr.String())
+		}
+		if got := clikittest.Hash(clikittest.ReadNRGBA(t, out)); got != c.want {
+			t.Errorf("texthreshold %s: hash %s, want %s", c.args, got, c.want)
 		}
 	}
 }

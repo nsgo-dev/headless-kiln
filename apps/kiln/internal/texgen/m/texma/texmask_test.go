@@ -26,49 +26,73 @@ func TestTexMaskCLIOperations(t *testing.T) {
 	}
 	clikittest.WriteNRGBA(t, inPath, src)
 
-	// SDF + -json.
-	sdfOut := filepath.Join(dir, "sdf.png")
+	// Erode + -json, inverted.
+	eroded := filepath.Join(dir, "erode.png")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texmask", inPath, "-mode", "sdf", "-spread", "8", "-json", "-o", sdfOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmask sdf exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	if code := Run([]string{"texmask", inPath, "-mode", "erode", "-invert", "-json", "-o", eroded}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texmask erode exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc tmskResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmask" || doc.Mode != "sdf" || doc.Source != "luma" || doc.Width != 32 || doc.Height != 32 || doc.Output != sdfOut {
+	if !doc.OK || doc.Command != "texmask" || doc.Mode != "erode" || doc.Source != "luma" || doc.Width != 32 || doc.Height != 32 || doc.Output != eroded {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
-	gotSDF := clikittest.ReadNRGBA(t, sdfOut)
-	if gotSDF.NRGBAAt(16, 16).R <= 128 || gotSDF.NRGBAAt(0, 0).R >= 128 {
-		t.Fatalf("unexpected SDF values: center=%d corner=%d", gotSDF.NRGBAAt(16, 16).R, gotSDF.NRGBAAt(0, 0).R)
+	got := clikittest.ReadNRGBA(t, eroded)
+	if got.NRGBAAt(16, 16).R != 0 || got.NRGBAAt(8, 16).R != 255 || got.NRGBAAt(0, 0).R != 255 {
+		t.Fatalf("unexpected inverted erosion: center=%d edge=%d corner=%d", got.NRGBAAt(16, 16).R, got.NRGBAAt(8, 16).R, got.NRGBAAt(0, 0).R)
 	}
 
-	// Threshold with -source alpha and -invert.
-	thrOut := filepath.Join(dir, "thr.png")
+	// Dilate by the alpha.
+	grown := filepath.Join(dir, "dilate.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texmask", inPath, "-mode", "threshold", "-source", "alpha", "-threshold", "0.5", "-softness", "0.0", "-invert", "-o", thrOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texmask threshold exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"texmask", inPath, "-mode", "dilate", "-source", "alpha", "-radius", "3", "-o", grown}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texmask dilate exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), thrOut) {
+	if !strings.Contains(stdout.String(), grown) {
 		t.Fatalf("expected output path in stdout, got %q", stdout.String())
 	}
-	gotThr := clikittest.ReadNRGBA(t, thrOut)
-	if gotThr.NRGBAAt(16, 16).R != 0 || gotThr.NRGBAAt(0, 0).R != 255 {
-		t.Fatalf("expected inverted threshold pixels, center=%d corner=%d", gotThr.NRGBAAt(16, 16).R, gotThr.NRGBAAt(0, 0).R)
+	got = clikittest.ReadNRGBA(t, grown)
+	if got.NRGBAAt(5, 16).R != 255 || got.NRGBAAt(4, 16).R != 0 {
+		t.Fatalf("unexpected dilation by 3 px: %d, %d", got.NRGBAAt(5, 16).R, got.NRGBAAt(4, 16).R)
 	}
+}
 
-	// Sobel, erode, dilate.
-	for _, tc := range [][]string{
-		{"texmask", inPath, "-mode", "sobel", "-o", filepath.Join(dir, "sobel.png")},
-		{"texmask", inPath, "-mode", "erode", "-radius", "2", "-o", filepath.Join(dir, "erode.png")},
-		{"texmask", inPath, "-mode", "dilate", "-radius", "2", "-o", filepath.Join(dir, "dilate.png")},
+// TestTexMaskDrawsWhatItDid holds the erode and dilate masks to what they were when texmask also drew threshold, sdf and sobel masks.
+func TestTexMaskDrawsWhatItDid(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.png"), filepath.Join(dir, "out.png")
+	clikittest.WriteNRGBA(t, in, clikittest.Sprite(37, 29, true))
+	for _, c := range []struct{ args, want string }{
+		{"-mode erode -source alpha", "3a4405f5ae858121"},
+		{"-mode dilate -source alpha -radius 3 -invert", "94b911f0789e0a28"},
 	} {
-		stdout.Reset()
-		stderr.Reset()
-		if code := Run(tc, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("args %v exit %d, stderr=%s", tc, code, stderr.String())
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texmask", in, "-o", out}, strings.Fields(c.args)...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%s: exit %d, %s", c.args, code, stderr.String())
+		}
+		if got := clikittest.Hash(clikittest.ReadNRGBA(t, out)); got != c.want {
+			t.Errorf("texmask %s: hash %s, want %s", c.args, got, c.want)
+		}
+	}
+}
+
+// TestTexMaskMovedModes asks for the modes other commands took over: each exits 2 and names the command.
+func TestTexMaskMovedModes(t *testing.T) {
+	for args, want := range map[string]string{
+		"-mode threshold":              "kiln texthreshold",
+		"-mode SDF":                    "kiln texsdf",
+		"-mode sobel":                  "kiln texedge",
+		"":                             "kiln texsdf",
+		"-mode threshold -softness .1": "kiln texthreshold",
+		"-mode sdf -spread 8":          "kiln texsdf",
+	} {
+		var stdout, stderr bytes.Buffer
+		code := Run(append([]string{"texmask", "in.png", "-o", "out.png"}, strings.Fields(args)...), nil, &stdout, &stderr)
+		if code != ExitUsage || !strings.Contains(stderr.String(), want) {
+			t.Errorf("texmask %s: exit %d, stderr %q lacks %q", args, code, stderr.String(), want)
 		}
 	}
 }
@@ -83,15 +107,11 @@ func TestTexMaskCLIUsageErrors(t *testing.T) {
 		{"texmask"},
 		{"texmask", inPath},
 		{"texmask", inPath, "-mode", "unknown", "-o", outPath},
-		{"texmask", inPath, "-source", "cmyk", "-o", outPath},
-		{"texmask", inPath, "-threshold", "-0.1", "-o", outPath},
-		{"texmask", inPath, "-threshold", "1.5", "-o", outPath},
-		{"texmask", inPath, "-softness", "-0.1", "-o", outPath},
-		{"texmask", inPath, "-softness", "0.8", "-o", outPath},
-		{"texmask", inPath, "-spread", "0.5", "-o", outPath},
-		{"texmask", inPath, "-spread", "200", "-o", outPath},
-		{"texmask", inPath, "-radius", "0", "-o", outPath},
-		{"texmask", inPath, "-radius", "40", "-o", outPath},
+		{"texmask", inPath, "-mode", "erode", "-source", "cmyk", "-o", outPath},
+		{"texmask", inPath, "-mode", "erode", "-threshold", "-0.1", "-o", outPath},
+		{"texmask", inPath, "-mode", "erode", "-threshold", "1.5", "-o", outPath},
+		{"texmask", inPath, "-mode", "erode", "-radius", "0", "-o", outPath},
+		{"texmask", inPath, "-mode", "erode", "-radius", "40", "-o", outPath},
 	}
 
 	for _, args := range cases {

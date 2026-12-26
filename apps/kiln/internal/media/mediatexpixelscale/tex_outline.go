@@ -16,7 +16,35 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
-const toutInf = 1e20
+const (
+	toutInf             = 1e20
+	toutMaxOutlineWidth = 512.0
+	toutMaxFeather      = 16.0
+)
+
+// Where TexOutlineOptions.Mode draws the outline and how it measures its width.
+const (
+	// TexOutlineRound draws around the sprite by Euclidean distance, under its partly transparent edge.
+	TexOutlineRound = "round"
+	// TexOutlinePixel4 draws hard whole pixels around the sprite, stepping sideways and up and down only.
+	TexOutlinePixel4 = "pixel4"
+	// TexOutlinePixel8 draws hard whole pixels around the sprite, stepping diagonally too.
+	TexOutlinePixel8 = "pixel8"
+	// TexOutlineInner draws a rim inside the sprite, over it, by Euclidean distance; the canvas edge counts as outside.
+	TexOutlineInner = "inner"
+)
+
+// ParseTexOutlineMode validates and normalizes an outline mode; empty means round.
+func ParseTexOutlineMode(s string) (string, error) {
+	switch m := strings.ToLower(strings.TrimSpace(s)); m {
+	case "":
+		return TexOutlineRound, nil
+	case TexOutlineRound, TexOutlinePixel4, TexOutlinePixel8, TexOutlineInner:
+		return m, nil
+	default:
+		return "", fmt.Errorf("mode must be %s, %s, %s or %s, got %q", TexOutlineRound, TexOutlinePixel4, TexOutlinePixel8, TexOutlineInner, s)
+	}
+}
 
 // TexOutlineOptions configures ApplyTextureOutline and ApplyTextureOutlineFile.
 // Use DefaultTexOutlineOptions when overriding fields to zero (such as
@@ -24,11 +52,18 @@ const toutInf = 1e20
 // applies a 2px black outline with AlphaCutoff=128 unless glow or shadow
 // parameters are explicitly set.
 type TexOutlineOptions struct {
-	AlphaCutoff      uint8
-	AlphaCutoffSet   bool
-	OutlineWidth     float64
-	OutlineWidthSet  bool
-	OutlineColor     string
+	AlphaCutoff     uint8
+	AlphaCutoffSet  bool
+	OutlineWidth    float64
+	OutlineWidthSet bool
+	OutlineColor    string
+	// Mode is one of the TexOutline modes, round when empty.
+	Mode string
+	// Feather is how many pixels the edge of a round or inner outline fades over, centred on OutlineWidth: 0 is a hard edge, and 1, the default, antialiases it. FeatherSet keeps a 0.
+	Feather    float64
+	FeatherSet bool
+	// OutlineOnly leaves out the sprite, so the output holds the outline alone; glow and shadow cannot be combined with it.
+	OutlineOnly      bool
 	GlowRadius       float64
 	GlowColor        string
 	GlowIntensity    float64
@@ -51,6 +86,9 @@ func DefaultTexOutlineOptions() TexOutlineOptions {
 		OutlineWidth:     2.0,
 		OutlineWidthSet:  true,
 		OutlineColor:     "#000000",
+		Mode:             TexOutlineRound,
+		Feather:          1,
+		FeatherSet:       true,
 		GlowRadius:       0.0,
 		GlowColor:        "#ffdd44",
 		GlowIntensity:    0.8,
@@ -73,16 +111,24 @@ type TexOutlineReport struct {
 	HeightBefore int     `json:"heightBefore"`
 	WidthAfter   int     `json:"widthAfter"`
 	HeightAfter  int     `json:"heightAfter"`
+	Mode         string  `json:"mode"`
 	OutlineWidth float64 `json:"outlineWidth"`
+	Feather      float64 `json:"feather"`
+	OutlineOnly  bool    `json:"outlineOnly"`
 	GlowRadius   float64 `json:"glowRadius"`
 	HasShadow    bool    `json:"hasShadow"`
 	PixelsAdded  int     `json:"pixelsAdded"`
+	// OutlinePixels counts the pixels the outline colors, those behind the sprite's opaque pixels left out.
+	OutlinePixels int `json:"outlinePixels"`
 }
 
 type toutResolved struct {
 	alphaCutoff   uint8
 	outlineWidth  float64
 	outlineColor  color.NRGBA
+	mode          string
+	feather       float64
+	outlineOnly   bool
 	glowRadius    float64
 	glowColor     color.NRGBA
 	glowIntensity float64
@@ -160,7 +206,7 @@ func ApplyTextureOutline(src image.Image, opts TexOutlineOptions) (*image.NRGBA,
 	}
 
 	// Build foreground binary mask and exact Euclidean distance transform when needed.
-	needEDT := cfg.outlineWidth > 0 || (cfg.glowRadius > 0 && cfg.glowIntensity > 0)
+	needEDT := (cfg.outlineWidth > 0 && cfg.mode == TexOutlineRound) || (cfg.glowRadius > 0 && cfg.glowIntensity > 0)
 	var dist []float64
 	if needEDT {
 		grid := make([]float64, n)
@@ -186,6 +232,12 @@ func ApplyTextureOutline(src image.Image, opts TexOutlineOptions) (*image.NRGBA,
 			}
 		}
 	}
+
+	inside := func(x, y int) bool {
+		a := canvas.Pix[y*canvas.Stride+x*4+3]
+		return a > 0 && a >= cfg.alphaCutoff
+	}
+	outlineCov := toutOutlineCoverage(cfg, dist, inside, outW, outH)
 
 	// Build offset + Gaussian-blurred drop shadow alpha field.
 	var shadowAlpha []float64
@@ -227,7 +279,7 @@ func ApplyTextureOutline(src image.Image, opts TexOutlineOptions) (*image.NRGBA,
 	shadColorA := float64(cfg.shadowColor.A) / 255.0
 
 	out := image.NewNRGBA(image.Rect(0, 0, outW, outH))
-	var pixelsAdded int
+	var pixelsAdded, outlinePixels int
 
 	for y := range outH {
 		cRow := y * canvas.Stride
@@ -258,24 +310,34 @@ func ApplyTextureOutline(src image.Image, opts TexOutlineOptions) (*image.NRGBA,
 			}
 
 			// 3. Solid Antialiased Outline
-			if cfg.outlineWidth > 0 {
-				d := dist[idx]
-				cov := mediatexpack.Clamp01(cfg.outlineWidth + 0.5 - d)
-				oa := cov * outColorA
-				if oa > 0 {
+			co := cRow + x*4
+			srcA8 := canvas.Pix[co+3]
+			var oa float64
+			if outlineCov != nil {
+				oa = outlineCov(x, y) * outColorA
+			}
+			if oa > 0 {
+				if cfg.mode == TexOutlineInner || srcA8 < 255 {
+					outlinePixels++
+				}
+				if cfg.mode != TexOutlineInner {
 					pr, pg, pb, pa = toutSourceOverPremul(pr, pg, pb, pa, outR, outG, outB, oa)
 				}
 			}
 
 			// 4. Original Foreground Sprite
-			co := cRow + x*4
-			srcA8 := canvas.Pix[co+3]
-			if srcA8 > 0 {
+			if srcA8 > 0 && !cfg.outlineOnly {
 				sr := float64(canvas.Pix[co+0]) / 255.0
 				sg := float64(canvas.Pix[co+1]) / 255.0
 				sb := float64(canvas.Pix[co+2]) / 255.0
 				sa := float64(srcA8) / 255.0
 				pr, pg, pb, pa = toutSourceOverPremul(pr, pg, pb, pa, sr, sg, sb, sa)
+			}
+
+			// 5. Inner outline, an 8-bit color over the sprite
+			if oa > 0 && cfg.mode == TexOutlineInner {
+				oa = float64(mediatexpack.QuantizeU8(oa)) / 255.0
+				pr, pg, pb, pa = toutSourceOverPremul(pr, pg, pb, pa, outR, outG, outB, oa)
 			}
 
 			qo := dRow + x*4
@@ -296,14 +358,18 @@ func ApplyTextureOutline(src image.Image, opts TexOutlineOptions) (*image.NRGBA,
 	}
 
 	report := TexOutlineReport{
-		WidthBefore:  w,
-		HeightBefore: h,
-		WidthAfter:   outW,
-		HeightAfter:  outH,
-		OutlineWidth: cfg.outlineWidth,
-		GlowRadius:   cfg.glowRadius,
-		HasShadow:    cfg.hasShadow,
-		PixelsAdded:  pixelsAdded,
+		WidthBefore:   w,
+		HeightBefore:  h,
+		WidthAfter:    outW,
+		HeightAfter:   outH,
+		Mode:          cfg.mode,
+		OutlineWidth:  cfg.outlineWidth,
+		Feather:       cfg.feather,
+		OutlineOnly:   cfg.outlineOnly,
+		GlowRadius:    cfg.glowRadius,
+		HasShadow:     cfg.hasShadow,
+		PixelsAdded:   pixelsAdded,
+		OutlinePixels: outlinePixels,
 	}
 	return out, report, nil
 }
@@ -365,7 +431,19 @@ func toutResolveOptions(opts TexOutlineOptions) (toutResolved, error) {
 	if !opts.OutlineWidthSet && outlineWidth == 0 && !hasOtherEffects {
 		outlineWidth = 2.0
 	}
-	if err := toutCheckRange("outline-width", outlineWidth, 0.0, 64.0); err != nil {
+	if err := toutCheckRange("outline-width", outlineWidth, 0.0, toutMaxOutlineWidth); err != nil {
+		return toutResolved{}, err
+	}
+
+	mode, err := ParseTexOutlineMode(opts.Mode)
+	if err != nil {
+		return toutResolved{}, fmt.Errorf("media: %w", err)
+	}
+	feather := opts.Feather
+	if !opts.FeatherSet && feather == 0 {
+		feather = 1
+	}
+	if err := toutCheckRange("feather", feather, 0, toutMaxFeather); err != nil {
 		return toutResolved{}, err
 	}
 
@@ -420,8 +498,15 @@ func toutResolveOptions(opts TexOutlineOptions) (toutResolved, error) {
 
 	hasShadow := shadowOpacity > 0 && shadowColor.A > 0 && (opts.ShadowDX != 0 || opts.ShadowDY != 0 || opts.ShadowBlur > 0)
 
+	if opts.OutlineOnly && (hasShadow || opts.GlowRadius > 0) {
+		return toutResolved{}, fmt.Errorf("media: outline-only draws no glow or shadow")
+	}
+
 	return toutResolved{
 		alphaCutoff:   alphaCutoff,
+		mode:          mode,
+		feather:       feather,
+		outlineOnly:   opts.OutlineOnly,
 		outlineWidth:  outlineWidth,
 		outlineColor:  outlineColor,
 		glowRadius:    opts.GlowRadius,
@@ -448,7 +533,14 @@ func toutComputePadding(cfg toutResolved) (left, right, top, bottom int) {
 	if !cfg.expand {
 		return 0, 0, 0, 0
 	}
-	effectPad := int(math.Ceil(cfg.outlineWidth))
+	var effectPad int
+	switch cfg.mode {
+	case TexOutlineRound:
+		// The outline ends half the feather past its width, and a pixel's distance is measured to its centre.
+		effectPad = int(math.Ceil(cfg.outlineWidth + max(0, cfg.feather-1)/2))
+	case TexOutlinePixel4, TexOutlinePixel8:
+		effectPad = int(math.Ceil(cfg.outlineWidth))
+	}
 	if cfg.glowRadius > 0 && cfg.glowIntensity > 0 {
 		if gPad := int(math.Ceil(cfg.glowRadius)); gPad > effectPad {
 			effectPad = gPad
@@ -471,6 +563,64 @@ func toutComputePadding(cfg toutResolved) (left, right, top, bottom int) {
 		}
 	}
 	return left, right, top, bottom
+}
+
+// toutOutlineCoverage returns how much of the pixel at x, y the outline covers, or nil without an outline. dist holds each pixel's distance to the sprite's pixels, which inside tells, for the round mode.
+func toutOutlineCoverage(cfg toutResolved, dist []float64, inside func(x, y int) bool, w, h int) func(x, y int) float64 {
+	if cfg.outlineWidth <= 0 {
+		return nil
+	}
+	fade := func(d float64) float64 {
+		if cfg.feather == 0 {
+			if d <= cfg.outlineWidth {
+				return 1
+			}
+			return 0
+		}
+		return mediatexpack.Clamp01((cfg.outlineWidth + cfg.feather/2 - d) / cfg.feather)
+	}
+	if cfg.mode == TexOutlineRound {
+		return func(x, y int) float64 {
+			if cfg.outlineOnly && inside(x, y) {
+				return 0
+			}
+			return fade(dist[y*w+x])
+		}
+	}
+
+	mask := make([]bool, w*h)
+	for y := range h {
+		for x := range w {
+			mask[y*w+x] = inside(x, y)
+		}
+	}
+	if cfg.mode == TexOutlineInner {
+		// The distance to the nearest pixel outside, those around the canvas included.
+		pw := w + 2
+		grid := make([]float64, pw*(h+2))
+		for y := range h {
+			for x := range w {
+				if mask[y*w+x] {
+					grid[(y+1)*pw+x+1] = toutInf
+				}
+			}
+		}
+		out2 := toutEDT2D(grid, pw, h+2)
+		return func(x, y int) float64 {
+			if !mask[y*w+x] {
+				return 0
+			}
+			return fade(math.Sqrt(out2[(y+1)*pw+x+1]))
+		}
+	}
+	steps := toutGridDist(mask, w, h, cfg.mode == TexOutlinePixel8)
+	reach := min(int(math.Ceil(cfg.outlineWidth)), w+h) // a pixel is more than w+h steps away only when nothing is inside
+	return func(x, y int) float64 {
+		if d := steps[y*w+x]; d > 0 && d <= reach {
+			return 1
+		}
+		return 0
+	}
 }
 
 // toutSourceOverPremul composites straight-alpha source (sr, sg, sb, sa) over
@@ -631,4 +781,90 @@ func toutGaussianBlur2D(in []float64, w, h int, radius float64) []float64 {
 		}
 	}
 	return out
+}
+
+// toutGridDist computes the exact Manhattan (diag=false) or Chebyshev (diag=true)
+// distance transform to foreground pixels (mask == true) in two linear passes.
+func toutGridDist(mask []bool, w, h int, diag bool) []int {
+	inf := w + h + 1
+	dist := make([]int, w*h)
+	for i, m := range mask {
+		if m {
+			dist[i] = 0
+		} else {
+			dist[i] = inf
+		}
+	}
+
+	// Forward pass: top-left to bottom-right.
+	for y := range h {
+		row := y * w
+		for x := range w {
+			idx := row + x
+			d := dist[idx]
+			if d == 0 {
+				continue
+			}
+			if y > 0 {
+				if v := dist[idx-w] + 1; v < d {
+					d = v
+				}
+				if diag {
+					if x > 0 {
+						if v := dist[idx-w-1] + 1; v < d {
+							d = v
+						}
+					}
+					if x+1 < w {
+						if v := dist[idx-w+1] + 1; v < d {
+							d = v
+						}
+					}
+				}
+			}
+			if x > 0 {
+				if v := dist[idx-1] + 1; v < d {
+					d = v
+				}
+			}
+			dist[idx] = d
+		}
+	}
+
+	// Backward pass: bottom-right to top-left.
+	for y := h - 1; y >= 0; y-- {
+		row := y * w
+		for x := w - 1; x >= 0; x-- {
+			idx := row + x
+			d := dist[idx]
+			if d == 0 {
+				continue
+			}
+			if y+1 < h {
+				if v := dist[idx+w] + 1; v < d {
+					d = v
+				}
+				if diag {
+					if x > 0 {
+						if v := dist[idx+w-1] + 1; v < d {
+							d = v
+						}
+					}
+					if x+1 < w {
+						if v := dist[idx+w+1] + 1; v < d {
+							d = v
+						}
+					}
+				}
+			}
+			if x+1 < w {
+				if v := dist[idx+1] + 1; v < d {
+					d = v
+				}
+			}
+			dist[idx] = d
+		}
+	}
+
+	return dist
 }

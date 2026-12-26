@@ -453,7 +453,6 @@ func TestTexTransformInvalidParameters(t *testing.T) {
 		{HasCrop: true, Crop: [4]int{0, 0, 0, 2}},
 		{HasCrop: true, Crop: [4]int{2, 2, 3, 2}},
 		{RotateDeg: 45},
-		{RotateDeg: -90},
 		{TileX: -1, TileY: 1},
 		{TileX: 17, TileY: 1},
 		{TileX: 1, TileY: 17},

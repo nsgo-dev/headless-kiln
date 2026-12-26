@@ -350,7 +350,7 @@ func TestTexThresholdInvalidOptions(t *testing.T) {
 		{"low < 0", func(o *TexThresholdOptions) { o.Low = -0.1; o.High = 0.5 }},
 		{"high > 1", func(o *TexThresholdOptions) { o.Low = 0.2; o.High = 1.2 }},
 		{"softness < 0", func(o *TexThresholdOptions) { o.Softness = -0.01 }},
-		{"softness > 0.5", func(o *TexThresholdOptions) { o.Softness = 0.6 }},
+		{"softness > 1", func(o *TexThresholdOptions) { o.Softness = 1.1 }},
 		{"window even", func(o *TexThresholdOptions) { o.Window = 14 }},
 		{"window too small", func(o *TexThresholdOptions) { o.Window = 1 }},
 		{"window too large", func(o *TexThresholdOptions) { o.Window = 129 }},

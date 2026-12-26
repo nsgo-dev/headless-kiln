@@ -521,7 +521,6 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"texcurvature":           {"tile": "wrap"},
 	"texdelight":             {"tile": "wrap"},
 	"texemboss":              {"tile": "wrap", "angle": "light-angle", "elevation": "light-elevation"},
-	"texflip":                {"swap-normal-y": "flip-y"},
 	"texheight2normal":       {"flip-y": "directx"},
 	"texheightbake":          {"tile": "wrap"},
 	"texlut":                 {"strength": "mix"},
@@ -735,6 +734,7 @@ var RenamedFlagNotes = map[string]string{
 const (
 	jointsSubstringNote = "it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm"
 	jointsPrefixNote    = "it takes comma-separated case-insensitive globs, so write Spine* to match names starting with Spine"
+	texsheetUnpackNote  = "it was for -mode unpack, which is kiln texslice now"
 	frameNote           = "-frame now counts from 1, as on render, so the old -frame N is -frame N+1"
 )
 
@@ -779,6 +779,16 @@ var RemovedFlags = map[string]map[string]string{
 	},
 	"pivot": {
 		"apply-transforms": "it did nothing, since pivot always bakes node transforms into the vertices, except in a skinned or animated model written as .glb, .fbx, .dae, .usda or .usdz, which keeps its nodes, bones and clips",
+	},
+	"texmask": {
+		"softness": "it was for -mode threshold, which is kiln texthreshold now, where it counts the whole width of the fade, twice as much",
+		"spread":   "it was for -mode sdf, which is kiln texsdf now",
+	},
+	"texsheet": {
+		"max-frames": texsheetUnpackNote,
+		"mode":       "texsheet only packs, so drop -mode pack; for -mode unpack run kiln texslice -in SHEET -out-dir DIR -cols N -rows N, with -spacing for -padding",
+		"out-dir":    texsheetUnpackNote,
+		"rows":       texsheetUnpackNote,
 	},
 }
 

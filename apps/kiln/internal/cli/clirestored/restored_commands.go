@@ -25,7 +25,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	matauditCommand,
 	texbevelCommand,
 	clitexpack.TexblendCommand,
-	texboundsCommand,
 	texchannelCommand,
 	texgradeCommand,
 	texhistCommand,
