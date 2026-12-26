@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -290,8 +291,9 @@ func EnsureNodeCloned(src *scene3d.Node, dstRoot *scene3d.Node, nodeMap map[*sce
 	}
 	for i := len(chain) - 1; i >= 0; i-- {
 		cur := chain[i]
-		// Skip synthetic identity root/layer wrapper if it sits at the very top with no transform.
-		if i == len(chain)-1 && cur.Parent() == nil && (cur.Name == "main" || cur.Name == "root") && cur.Local == math3d.TransformIdentity() {
+		// The scene's root and layer, and the object that draws a model file, are no nodes of the asset: skip each while nothing above it was cloned and it has no transform.
+		if cur != src && parent == dstRoot && cur.Local == math3d.TransformIdentity() &&
+			(cur.Parent() == nil || cur.Parent().Parent() == nil && cur.Name == "main" || cur.HasTag(scenecore8.ModelFileTag)) {
 			nodeMap[cur] = parent
 			continue
 		}
