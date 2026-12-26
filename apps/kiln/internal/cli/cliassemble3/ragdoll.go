@@ -48,7 +48,7 @@ func defineRagdoll(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&rigPath, "rig", "", "ragdoll `file` (*.ragdoll.yaml) from kiln collision -ragdoll; without it one is fitted to the model's skin for a 70 kg character")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the input with the baked clip added (default out/<name>-ragdoll.glb)")
 	fs.StringVar(&clipName, "clip-name", "ragdoll", "`name` of the baked clip")
-	fs.StringVar(&fromClip, "from-clip", "", "start from the pose and velocities of the clip `name` at -from-time (a death fall from a run) instead of standing still in the rest pose")
+	fs.StringVar(&fromClip, "from-clip", "", "start from the pose and velocities of the clip `name` or 0-based index at -from-time (a death fall from a run) instead of standing still in the rest pose")
 	fs.Float64Var(&fromTime, "from-time", 0, "time in `seconds` into -from-clip to start from")
 	fs.Var(&impulses, "impulse", "hit `bone:x,y,z`: an impulse in N*s at the centre of the bone's body at the first frame (repeatable)")
 	fs.StringVar(&groundStr, "ground", "", "add a static floor whose top is at this height `y` in metres")

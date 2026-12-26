@@ -198,7 +198,7 @@ func EditClipEvents(doc *gltf.Document, o ClipEventsOptions) (scenecore4.GLBNode
 	if math.IsNaN(o.Shift) || math.IsInf(o.Shift, 0) {
 		return none, rep, fmt.Errorf("clip events: shift must be finite, got %g", o.Shift)
 	}
-	ai := animcore.FindAnimationIndex(doc, o.Clip)
+	ai := animcore.FindClipIndex(doc, o.Clip)
 	if ai < 0 {
 		return none, rep, fmt.Errorf("clip events: the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
 	}
@@ -533,9 +533,10 @@ func BlendClips2D(doc *gltf.Document, o Blend2DOptions) (scenecore4.GLBNodeAnima
 
 	for i, in := range o.Inputs {
 		weights[i] = in.Weight / wSum
+		in.Clip = animcore.ClipSelectorName(doc, in.Clip)
 		rep.Inputs[i] = Blend2DInput{Clip: in.Clip, Weight: animcore.R6(weights[i])}
 
-		ai := animcore.FindAnimationIndex(doc, in.Clip)
+		ai := animcore.FindClipIndex(doc, in.Clip)
 		if ai < 0 {
 			return none, rep, fmt.Errorf("clip blend2d: the model has no clip %q (it has %v)", in.Clip, animcore.AvailableClipNames(doc))
 		}

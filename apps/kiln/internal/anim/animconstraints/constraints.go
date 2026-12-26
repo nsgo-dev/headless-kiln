@@ -694,7 +694,7 @@ func ApplyConstraints(doc *gltf.Document, o ConstrainOptions) (scenecore4.GLBNod
 	if len(o.Constraints) == 0 {
 		return none, rep, errors.New("clip constrain: specify at least one constraint via -constraints or -rule")
 	}
-	ai := animcore.FindAnimationIndex(doc, o.Clip)
+	ai := animcore.FindClipIndex(doc, o.Clip)
 	if ai < 0 {
 		return none, rep, fmt.Errorf("clip constrain: the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
 	}

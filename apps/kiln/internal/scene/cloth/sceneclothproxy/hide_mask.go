@@ -253,6 +253,7 @@ func ComputeHideMask(body *scenemodel.Built, outfits []*scenemodel.Built, names 
 	case "all":
 		clips = builtClipNames(body)
 	case "clip":
+		spec.Clip = scenecore3.ResolveClip(body, spec.Clip)
 		if !slices.Contains(builtClipNames(body), spec.Clip) {
 			return hm, fmt.Errorf("the body has no clip %q (clips: %s)", spec.Clip, strings.Join(builtClipNames(body), ", "))
 		}

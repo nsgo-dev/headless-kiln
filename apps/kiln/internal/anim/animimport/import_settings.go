@@ -100,7 +100,7 @@ func AnalyzeImportSettings(glb []byte, model string) (ImportSettings, error) {
 				AvgSpeedXZ:      m.AvgSpeedXZ,
 			}
 		} else if rep, err := CheckAnimLoop(glb, AnimLoopOptions{Clip: a.Name}); err == nil {
-			ci.Loop = rep.MaxPosSeamErrBefore <= aaudLoopPosErrTol && rep.MaxRotSeamDegBefore <= aaudLoopRotErrDegTol
+			ci.Loop = rep.MaxPosSeamErrBefore <= animcore.DefaultLoopPosTol && rep.MaxRotSeamDegBefore <= animcore.DefaultLoopRotTolDeg
 		} else {
 			return ImportSettings{}, fmt.Errorf("clip %q: %w", a.Name, err)
 		}

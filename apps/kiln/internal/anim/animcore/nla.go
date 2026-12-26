@@ -311,6 +311,16 @@ func FindClipIndex(doc *gltf.Document, selector string) int {
 	return -1
 }
 
+// ClipSelectorName returns the name of the clip selector picks in doc (FindClipIndex), for code that goes on by name; selector itself when it picks none or the name is empty or another clip's too.
+func ClipSelectorName(doc *gltf.Document, selector string) string {
+	if ai := FindClipIndex(doc, selector); ai >= 0 {
+		if name := doc.Animations[ai].Name; name != "" && FindAnimationIndex(doc, name) == ai && !slices.ContainsFunc(doc.Animations[ai+1:], func(a gltf.Animation) bool { return a.Name == name }) {
+			return name
+		}
+	}
+	return selector
+}
+
 // ClipNames returns the names of doc's clips in file order, empty for an unnamed one, for animclipsel.
 func ClipNames(doc *gltf.Document) []string {
 	names := make([]string, len(doc.Animations))

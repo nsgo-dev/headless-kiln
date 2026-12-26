@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -391,6 +392,9 @@ func mdefFindClip(b *scenemodel.Built, clip string) (*scenemodel.Model, *gltf.An
 			return onlyM, onlyA, available[0], nil
 		}
 		return nil, nil, "", fmt.Errorf("meshdeform: the cage has %d clips (%s); name the one to bake with -clip", len(available), strings.Join(available, ", "))
+	}
+	if m, a, ok := scenecore3.FindModelClip(b, clip); ok {
+		return m, a, scenecore3.ResolveClip(b, clip), nil
 	}
 	return nil, nil, "", fmt.Errorf("meshdeform: cage has no clip %q (available: %s)", clip, strings.Join(available, ", "))
 }

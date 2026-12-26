@@ -14,7 +14,7 @@ import (
 )
 
 // AnimSpeedOptions configures RetimeAnimGLB, the Blender NLA Action retimer,
-// speed scaler, reverse playback, and root-translation lock tool for glTF animations.
+// speed scaler, and root-translation lock tool for glTF animations.
 type AnimSpeedOptions struct {
 	// Clip names the target animation clip in the GLB, or gives its 0-based index; when empty, all clips are processed.
 	Clip string
@@ -24,8 +24,12 @@ type AnimSpeedOptions struct {
 	// Duration optionally sets an exact target duration in seconds (> 0).
 	// Mutually exclusive with a non-1.0 Speed.
 	Duration float64
-	// Reverse reverses keyframe order and maps timestamps t' = t_end - (t - t_start).
-	Reverse bool
+	// Name renames the retimed clip when a single clip is processed, or names its copy with Append.
+	Name string
+	// Append keeps the original clips and adds the retimed ones at the end, named Name or <clip>_retimed.
+	Append bool
+	// Replace drops, with Append, an existing clip that has an added clip's name.
+	Replace bool
 	// ZeroStart shifts the earliest timestamp of each processed clip to 0.0.
 	ZeroStart bool
 	// LockRootXZ locks the root node's translation X and Z across all keyframes to its first keyframe.
@@ -40,6 +44,7 @@ type AnimSpeedOptions struct {
 // AnimSpeedClipReport summarizes one processed animation clip.
 type AnimSpeedClipReport struct {
 	Name           string  `json:"name"`
+	OutputClip     string  `json:"outputClip"`
 	DurationBefore float64 `json:"durationBefore"`
 	DurationAfter  float64 `json:"durationAfter"`
 	Channels       int     `json:"channels"`
@@ -51,13 +56,13 @@ type AnimSpeedReport struct {
 	Output         string                `json:"output"`
 	ClipsProcessed int                   `json:"clipsProcessed"`
 	Speed          float64               `json:"speed"`
-	Reversed       bool                  `json:"reversed"`
+	Append         bool                  `json:"append"`
 	RootLockedXZ   bool                  `json:"rootLockedXZ"`
 	RootLockedY    bool                  `json:"rootLockedY"`
 	ClipReports    []AnimSpeedClipReport `json:"clipReports"`
 }
 
-// RetimeAnimGLB retimes, scales playback speed, reverses, normalizes start time, and/or
+// RetimeAnimGLB retimes, scales playback speed, normalizes start time, and/or
 // locks root translation on animation clips in a binary glTF (.glb) file, writing the
 // resulting GLB atomically to outPath while preserving meshes, skins, materials, node
 // hierarchy, and untouched animation clips.
@@ -112,6 +117,11 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 		}
 	}
 
+	newName := strings.TrimSpace(opts.Name)
+	if newName != "" && len(targetSet) > 1 {
+		return rep, fmt.Errorf("animspeed: -name %q names one clip, but all %d are processed; pick one with -clip", newName, len(targetSet))
+	}
+
 	explicitRootIdx := -1
 	rootName := strings.TrimSpace(opts.RootNode)
 	if (opts.LockRootXZ || opts.LockRootY) && rootName != "" {
@@ -121,7 +131,8 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 		}
 	}
 
-	entries := make([]animcore.AsliceAnimEntry, 0, len(doc.Animations))
+	entries := make([]animcore.AsliceAnimEntry, 0, len(doc.Animations)+len(targetSet))
+	var appended []animcore.AsliceAnimEntry
 	clipReports := make([]AnimSpeedClipReport, 0, len(targetSet))
 	reportSpeed := speed
 	reportedSpeedSet := false
@@ -152,9 +163,6 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 		}
 
 		if hasKeys {
-			if opts.Reverse {
-				aspdReverseClip(&clip, tStart, tEnd)
-			}
 			curStart := tStart
 			if opts.ZeroStart && tStart != 0 {
 				aspdShiftClipTimes(&clip, -tStart)
@@ -181,8 +189,15 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 			spanAfter = tEndAfter - tStartAfter
 		}
 
+		if newName != "" {
+			clip.Name = newName
+		} else if opts.Append {
+			clip.Name = ClipOrIndexName(srcAnim.Name, ai) + "_retimed"
+		}
+
 		clipReports = append(clipReports, AnimSpeedClipReport{
-			Name:           clip.Name,
+			Name:           srcAnim.Name,
+			OutputClip:     clip.Name,
 			DurationBefore: animcore.R6(spanBefore),
 			DurationAfter:  animcore.R6(spanAfter),
 			Channels:       len(clip.Channels),
@@ -192,9 +207,6 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 		retime := func(t float64) (float64, bool) {
 			if !hasKeys {
 				return t, true
-			}
-			if opts.Reverse {
-				t = tEnd - (t - tStart)
 			}
 			origin := tStart
 			if opts.ZeroStart && tStart != 0 {
@@ -206,12 +218,15 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 			}
 			return t, t >= -animcore.CevxTimeEps
 		}
-		from, to := 0.0, math.Inf(1)
-		if hasKeys && opts.Reverse {
-			from, to = tStart, tEnd
+		entry := animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: []animcore.AsliceEventSource{{Anim: ai, Map: retime}}, Pointers: []animcore.PointerSpan{animcore.PointerSpanMap(ai, 0, math.Inf(1), retime)}}
+		if opts.Append {
+			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
+			appended = append(appended, entry)
+			continue
 		}
-		entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: []animcore.AsliceEventSource{{Anim: ai, Map: retime}}, Pointers: []animcore.PointerSpan{animcore.PointerSpanMap(ai, from, to, retime)}})
+		entries = append(entries, entry)
 	}
+	entries = AppendClipEntries(doc, entries, appended, opts.Replace)
 
 	outGLB, err := AsliceRepackGLB(glb, entries)
 	if err != nil {
@@ -229,12 +244,30 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 		Output:         outPath,
 		ClipsProcessed: len(clipReports),
 		Speed:          animcore.R6(reportSpeed),
-		Reversed:       opts.Reverse,
+		Append:         opts.Append,
 		RootLockedXZ:   opts.LockRootXZ,
 		RootLockedY:    opts.LockRootY,
 		ClipReports:    clipReports,
 	}
 	return rep, nil
+}
+
+// ClipOrIndexName is a clip's name, or anim_<index> for an unnamed one, to build a derived clip's name on.
+func ClipOrIndexName(name string, idx int) string {
+	if name == "" {
+		return fmt.Sprintf("anim_%d", idx)
+	}
+	return name
+}
+
+// AppendClipEntries adds the new clips after the entries kept of doc's own; with replace, a kept clip that has a new clip's name is dropped for it.
+func AppendClipEntries(doc *gltf.Document, kept, added []animcore.AsliceAnimEntry, replace bool) []animcore.AsliceAnimEntry {
+	if replace {
+		kept = slices.DeleteFunc(kept, func(e animcore.AsliceAnimEntry) bool {
+			return e.KeepIndex >= 0 && slices.ContainsFunc(added, func(n animcore.AsliceAnimEntry) bool { return n.New.Name == doc.Animations[e.KeepIndex].Name })
+		})
+	}
+	return append(kept, added...)
 }
 
 // aspdExtractClip extracts an animation into mutable channels while preserving
@@ -299,56 +332,6 @@ func aspdClipTimeRange(c *animcore.AsliceClip) (minT, maxT float64, ok bool) {
 		}
 	}
 	return minT, maxT, ok
-}
-
-func aspdReverseClip(c *animcore.AsliceClip, tStart, tEnd float64) {
-	for ci := range c.Channels {
-		ch := &c.Channels[ci]
-		n := len(ch.Times)
-		if n == 0 {
-			continue
-		}
-		stride := ch.Stride
-		revTimes := make([]float32, n)
-		for i := range n {
-			src := n - 1 - i
-			tNew := tEnd - (float64(ch.Times[src]) - tStart)
-			if tNew < 0 && math.Abs(tNew) < 1e-6 {
-				tNew = 0
-			}
-			revTimes[i] = aspdCleanZero(float32(tNew))
-		}
-
-		if ch.Interpolation == "CUBICSPLINE" {
-			keySpan := 3 * stride
-			revVals := make([]float32, n*keySpan)
-			for i := range n {
-				src := n - 1 - i
-				srcOff := src * keySpan
-				dstOff := i * keySpan
-				// Swap inTangent and outTangent and negate both for reversed time direction.
-				for j := range stride {
-					revVals[dstOff+j] = aspdCleanZero(-ch.Values[srcOff+2*stride+j])
-					revVals[dstOff+stride+j] = aspdCleanZero(ch.Values[srcOff+stride+j])
-					revVals[dstOff+2*stride+j] = aspdCleanZero(-ch.Values[srcOff+j])
-				}
-			}
-			ch.Times = revTimes
-			ch.Values = revVals
-			continue
-		}
-
-		revVals := make([]float32, n*stride)
-		for i := range n {
-			src := n - 1 - i
-			copy(revVals[i*stride:(i+1)*stride], ch.Values[src*stride:(src+1)*stride])
-		}
-		if ch.Path == "rotation" {
-			aspdUnwrapQuats(revVals)
-		}
-		ch.Times = revTimes
-		ch.Values = revVals
-	}
 }
 
 func aspdShiftClipTimes(c *animcore.AsliceClip, delta float64) {

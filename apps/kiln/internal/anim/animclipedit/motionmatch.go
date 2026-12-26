@@ -286,7 +286,7 @@ func ResolveSelectedClips(doc *gltf.Document, requested []string) ([]int, []stri
 		names = allNames
 	} else {
 		for _, raw := range requested {
-			name := strings.TrimSpace(raw)
+			name := animcore.ClipSelectorName(doc, strings.TrimSpace(raw))
 			if name == "" {
 				continue
 			}
@@ -300,7 +300,7 @@ func ResolveSelectedClips(doc *gltf.Document, requested []string) ([]int, []stri
 	}
 	indices := make([]int, 0, len(names))
 	for _, name := range names {
-		ai := animcore.FindAnimationIndex(doc, name)
+		ai := animcore.FindClipIndex(doc, name)
 		if ai < 0 {
 			return nil, nil, fmt.Errorf("motionmatch: the model has no clip %q (it has %v)", name, allNames)
 		}

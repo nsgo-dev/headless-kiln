@@ -152,22 +152,21 @@ func ablnWriteTestGLB(t *testing.T, path string) {
 	}
 }
 
-func TestAnimBlendCLICrossfadeAndMix(t *testing.T) {
+func TestAnimBlendCLI(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "char.glb")
-	outCross := filepath.Join(dir, "cross.glb")
+	outHalf := filepath.Join(dir, "half.glb")
 	outMix := filepath.Join(dir, "mix.glb")
 	ablnWriteTestGLB(t, inPath)
 
-	// Crossfade with JSON output.
-	code, stdout, stderr := clitest1.RunCapture(t, "animblend", inPath, "-mode", "crossfade", "-clip-a", "idle", "-clip-b", "walk", "-blend-sec", "0.4", "-fps", "20", "-o", outCross, "-json")
+	// By index, with JSON output.
+	code, stdout, stderr := clitest1.RunCapture(t, "animblend", inPath, "-clip-a", "0", "-clip-b", "1", "-weight", "0.5", "-fps", "20", "-o", outHalf, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("crossfade exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+		t.Fatalf("mix exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
 	var resp struct {
 		OK              bool    `json:"ok"`
 		Command         string  `json:"command"`
-		Mode            string  `json:"mode"`
 		ClipA           string  `json:"clipA"`
 		ClipB           string  `json:"clipB"`
 		OutName         string  `json:"outName"`
@@ -179,15 +178,15 @@ func TestAnimBlendCLICrossfadeAndMix(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
 		t.Fatalf("parse json: %v\nstdout=%s", err, stdout)
 	}
-	if !resp.OK || resp.Command != "animblend" || resp.Mode != "crossfade" || resp.OutName != "idle_to_walk" {
+	if !resp.OK || resp.Command != "animblend" || resp.ClipA != "idle" || resp.ClipB != "walk" || resp.OutName != "idle_mix_walk" {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
-	if math.Abs(resp.Duration-1.6) > 1e-5 || resp.Channels != 4 || resp.TotalAnimations != 3 {
+	if math.Abs(resp.Duration-1) > 1e-5 || resp.Channels != 4 || resp.TotalAnimations != 3 {
 		t.Fatalf("unexpected metrics: %+v", resp)
 	}
 
 	// Mix with mask-prefix and text output.
-	code, stdout, stderr = clitest1.RunCapture(t, "animblend", inPath, "-mode", "mix", "-weight", "0.5", "-joints", "Arm*", "-name", "upper_blend", "-o", outMix)
+	code, stdout, stderr = clitest1.RunCapture(t, "animblend", inPath, "-weight", "0.5", "-joints", "Arm*", "-name", "upper_blend", "-o", outMix)
 	if code != clicore.ExitOK {
 		t.Fatalf("mix exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -220,21 +219,23 @@ func TestAnimBlendCLIErrors(t *testing.T) {
 		t.Fatalf("missing -o: code=%d stderr=%s", code, stderr)
 	}
 
-	// Invalid mode -> usage error.
-	code, _, stderr = clitest1.RunCapture(t, "animblend", inPath, "-mode", "additive", "-o", outPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-mode") {
-		t.Fatalf("invalid mode: code=%d stderr=%s", code, stderr)
+	// The crossfade moved to animconcat: its flags, and a call that relied on it being the default, name it.
+	for _, args := range [][]string{{"-mode", "crossfade"}, {"-blend-sec", "0.4"}, {}} {
+		code, _, stderr = clitest1.RunCapture(t, append([]string{"animblend", inPath, "-o", outPath}, args...)...)
+		if code != clicore.ExitUsage || !strings.Contains(stderr, "kiln animconcat") {
+			t.Fatalf("crossfade %v: code=%d stderr=%s", args, code, stderr)
+		}
 	}
 
 	// Out-of-range weight -> usage error.
-	code, _, stderr = clitest1.RunCapture(t, "animblend", inPath, "-mode", "mix", "-weight", "1.5", "-o", outPath)
+	code, _, stderr = clitest1.RunCapture(t, "animblend", inPath, "-weight", "1.5", "-o", outPath)
 	if code != clicore.ExitUsage || !strings.Contains(stderr, "-weight") {
 		t.Fatalf("invalid weight: code=%d stderr=%s", code, stderr)
 	}
 
 	// Missing input file -> ExitFailed with JSON envelope.
 	missing := filepath.Join(dir, "missing.glb")
-	code, stdout, _ := clitest1.RunCapture(t, "animblend", missing, "-o", outPath, "-json")
+	code, stdout, _ := clitest1.RunCapture(t, "animblend", missing, "-weight", "0.5", "-o", outPath, "-json")
 	if code != clicore.ExitFailed {
 		t.Fatalf("missing input: code=%d want %d", code, clicore.ExitFailed)
 	}

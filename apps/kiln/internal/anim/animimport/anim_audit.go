@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -20,21 +21,21 @@ const (
 	// DefaultAnimAuditConstantTol is the default value tolerance for detecting constant channels.
 	DefaultAnimAuditConstantTol = 1e-5
 
-	aaudUnitQuatTol      = 1e-2
-	aaudLoopPosErrTol    = 0.01
-	aaudLoopRotErrDegTol = 2.0
+	aaudUnitQuatTol = 1e-2
 )
 
 // AnimAuditOptions configures AuditAnimGLB.
 type AnimAuditOptions struct {
-	// Clip optionally restricts the audit to a single animation clip name; empty audits all clips.
+	// Clip optionally restricts the audit to a single animation clip, by name or 0-based index; empty audits all clips.
 	Clip string
 	// MaxKeysPerChannel is the keyframe count budget threshold per channel (<= 0 defaults to 1000).
 	MaxKeysPerChannel int
 	// ConstantTol is the value tolerance for detecting constant/redundant channels (0 defaults to 1e-5).
 	ConstantTol float64
-	// CheckLoop enables loop seam discontinuity warnings when start/end error exceeds 0.01 m or 2.0 deg.
+	// CheckLoop warns about each clip whose start and end poses differ by more than LoopPosTol metres or LoopRotTolDeg degrees; the zero values take animcore's defaults, which animstat uses too.
 	CheckLoop bool
+	// LoopPosTol and LoopRotTolDeg are the tolerances of CheckLoop.
+	LoopPosTol, LoopRotTolDeg float64
 }
 
 // AnimAuditIssue describes a single error, warning, or informational finding from AuditAnimGLB.
@@ -129,6 +130,14 @@ func AuditAnimGLB(inPath string, opts AnimAuditOptions) (AnimAuditReport, error)
 		return rep, fmt.Errorf("animaudit: constant tolerance must be finite and >= 0, got %v", opts.ConstantTol)
 	}
 
+	loop := aaudLoopTol{pos: animcore.DefaultLoopPosTol, rotDeg: animcore.DefaultLoopRotTolDeg, check: opts.CheckLoop}
+	if opts.LoopPosTol != 0 {
+		loop.pos = opts.LoopPosTol
+	}
+	if opts.LoopRotTolDeg != 0 {
+		loop.rotDeg = opts.LoopRotTolDeg
+	}
+
 	raw, err := os.ReadFile(inPath)
 	if err != nil {
 		return rep, fmt.Errorf("animaudit: read input: %w", err)
@@ -151,7 +160,7 @@ func AuditAnimGLB(inPath string, opts AnimAuditOptions) (AnimAuditReport, error)
 	clipFilter := strings.TrimSpace(opts.Clip)
 	targetIndices := make([]int, 0, len(doc.Animations))
 	if clipFilter != "" {
-		idx := aaudFindAnimIndex(doc, clipFilter)
+		idx := animclipsel.Find(aaudAvailableClipNames(doc), clipFilter)
 		if idx < 0 {
 			return rep, fmt.Errorf("animaudit: clip %q not found (available: %v)", opts.Clip, aaudAvailableClipNames(doc))
 		}
@@ -184,7 +193,7 @@ func AuditAnimGLB(inPath string, opts AnimAuditOptions) (AnimAuditReport, error)
 
 	for _, ai := range targetIndices {
 		clip := doc.Animations[ai]
-		summary, clipIssues := aaudAuditClip(doc, clip, jointSet, maxKeys, constTol, opts.CheckLoop)
+		summary, clipIssues := aaudAuditClip(doc, clip, jointSet, maxKeys, constTol, loop)
 		rep.Clips = append(rep.Clips, summary)
 		rep.Issues = append(rep.Issues, clipIssues...)
 		rep.TotalChannels += summary.Channels
@@ -202,7 +211,13 @@ func AuditAnimGLB(inPath string, opts AnimAuditOptions) (AnimAuditReport, error)
 	return rep, nil
 }
 
-func aaudAuditClip(doc *aaudDoc, clip aaudAnim, jointSet map[int]bool, maxKeys int, constTol float64, checkLoop bool) (AnimAuditClipSummary, []AnimAuditIssue) {
+// aaudLoopTol is how far apart a clip's first and last poses may be when check is set.
+type aaudLoopTol struct {
+	check       bool
+	pos, rotDeg float64
+}
+
+func aaudAuditClip(doc *aaudDoc, clip aaudAnim, jointSet map[int]bool, maxKeys int, constTol float64, loop aaudLoopTol) (AnimAuditClipSummary, []AnimAuditIssue) {
 	issues := make([]AnimAuditIssue, 0)
 	clipName := clip.Name
 	if strings.TrimSpace(clipName) == "" {
@@ -395,13 +410,13 @@ func aaudAuditClip(doc *aaudDoc, clip aaudAnim, jointSet map[int]bool, maxKeys i
 		}
 	}
 
-	if checkLoop && duration > 0 && (maxPosErr > aaudLoopPosErrTol || maxRotErrDeg > aaudLoopRotErrDegTol) {
+	if loop.check && duration > 0 && (maxPosErr > loop.pos || maxRotErrDeg > loop.rotDeg) {
 		issues = append(issues, AnimAuditIssue{
 			Severity: "warning",
 			Code:     "loop_seam_error",
 			Clip:     clipName,
 			Channel:  -1,
-			Message:  fmt.Sprintf("clip %q loop seam exceeds tolerance (pos=%.4fm, rot=%.2fdeg)", clipName, maxPosErr, maxRotErrDeg),
+			Message:  fmt.Sprintf("clip %q loop seam exceeds tolerance (pos=%.4gm, rot=%.4gdeg; tol pos=%.4gm, rot=%.4gdeg)", clipName, maxPosErr, maxRotErrDeg, loop.pos, loop.rotDeg),
 		})
 	}
 
@@ -670,15 +685,6 @@ func aaudDetectRootNode(doc *aaudDoc, clip aaudAnim) int {
 		allCands = append(allCands, n)
 	}
 	return pickShallowest(allCands)
-}
-
-func aaudFindAnimIndex(doc *aaudDoc, name string) int {
-	for i, a := range doc.Animations {
-		if a.Name == name {
-			return i
-		}
-	}
-	return -1
 }
 
 func aaudAvailableClipNames(doc *aaudDoc) []string {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animconstraints"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -95,7 +96,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	textures.Define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb, .fbx or .dae, one into a .usda or .usdz, or each into a .geo.json's <stem>.animation.json, drop leaves them out")
 	fs.StringVar(&space, "space", "object", "`space` of an .abc's meshes: object, each mesh in its node's space under an Xform carrying the node's world matrix, or world, every mesh in world space under an identity Xform")
-	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (the only clip when omitted; required when there are several)")
+	fs.StringVar(&clipName, "clip", "", "`name` or 0-based index of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (the only clip when omitted; required when there are several)")
 	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .dae, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
 	fs.BoolVar(&quantize, "quantize", false, "store a .glb's vertex data as KHR_mesh_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16, and morph target deltas within [-1, 1] int16 positions and int8 normals and tangents")
@@ -668,12 +669,11 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				}
 				pick := 0
 				if set["clip"] {
-					pick = slices.IndexFunc(anims, func(a scenemodel.GLBAnimation) bool { return a.Name == clipName })
-					if pick < 0 {
-						names := make([]string, len(anims))
-						for i, a := range anims {
-							names[i] = a.Name
-						}
+					names := make([]string, len(anims))
+					for i, a := range anims {
+						names[i] = a.Name
+					}
+					if pick = animclipsel.Find(names, clipName); pick < 0 {
 						if len(names) == 0 {
 							return clicore.Usagef("-clip %q names no clip: the scene has none and no -anim is given", clipName)
 						}

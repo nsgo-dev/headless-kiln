@@ -234,7 +234,7 @@ func aimOffsetReference(doc *gltf.Document, rp *animclipedit.RigPose, ref string
 	if math.IsNaN(t) || math.IsInf(t, 0) || t < 0 {
 		return nil, fmt.Errorf("aimoffset: the reference time must be finite and nonnegative, got %g", t)
 	}
-	ai := animcore.FindAnimationIndex(doc, ref)
+	ai := animcore.FindClipIndex(doc, ref)
 	if ai < 0 {
 		return nil, fmt.Errorf("aimoffset: the rig has no clip %q for the reference pose (it has %v; or use %s)", ref, animcore.AvailableClipNames(doc), AimOffsetRest)
 	}

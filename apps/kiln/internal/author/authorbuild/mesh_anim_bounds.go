@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
@@ -176,7 +177,7 @@ func ComputeAnimBounds(b *scenemodel.Built, o AnimBoundsOptions) (AnimBoundsRepo
 	if total == 0 {
 		return AnimBoundsReport{}, errors.New("animbounds: model has no mesh vertices")
 	}
-	clips := o.Clips
+	clips := slices.Clone(o.Clips)
 	all := sceneclothproxy.ClipNames(b)
 	if len(clips) == 0 {
 		clips = all
@@ -184,10 +185,12 @@ func ComputeAnimBounds(b *scenemodel.Built, o AnimBoundsOptions) (AnimBoundsRepo
 	if len(clips) == 0 {
 		return AnimBoundsReport{}, errors.New("animbounds: model has no animation clips")
 	}
-	for _, c := range clips {
-		if !slices.Contains(all, c) {
+	for i, c := range clips {
+		j := animclipsel.Find(all, c)
+		if j < 0 {
 			return AnimBoundsReport{}, fmt.Errorf("animbounds: no clip %q (have %s)", c, strings.Join(all, ", "))
 		}
+		clips[i] = all[j]
 	}
 
 	// glTF node index of each scene node, for naming meshes and writing node extras.

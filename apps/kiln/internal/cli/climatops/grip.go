@@ -53,7 +53,7 @@ func defineGrip(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&skin, "skin", animbvh.DefaultGripSkin, "the gap in `metres` the fingers stop at from the prop")
 	fs.Float64Var(&maxCurl, "max-curl", 1, "scale each finger joint's range of curl by `factor` (0-2]")
 	fs.StringVar(&name, "name", "", "the pose's `name` (default the preset, or grip)")
-	fs.StringVar(&clip, "clip", "", "also hold the hand pose over the rig's `clip`, replacing its finger curves, and write the rig to -glb")
+	fs.StringVar(&clip, "clip", "", "also hold the hand pose over the rig's `clip`, a name or 0-based index, replacing its finger curves, and write the rig to -glb")
 	fs.StringVar(&glbOut, "glb", "", "output `file` (.glb) of -clip (default <stem>.grip.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

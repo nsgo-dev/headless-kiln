@@ -361,7 +361,7 @@ func rbfCapture(doc *gltf.Document, r *rbfResolved, p RBFPose) ([]animcore.Quat6
 	pose := animrootmotion.NewDrvPose(doc)
 	pose.Reset()
 	if p.Clip != "" {
-		ai := animcore.FindAnimationIndex(doc, p.Clip)
+		ai := animcore.FindClipIndex(doc, p.Clip)
 		if ai < 0 {
 			return nil, fmt.Errorf("the model has no clip %q (it has %v)", p.Clip, animcore.AvailableClipNames(doc))
 		}

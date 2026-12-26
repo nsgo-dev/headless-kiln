@@ -327,7 +327,7 @@ func ApplySpeedCurve(doc *gltf.Document, o SpeedCurveOptions) (scenecore4.GLBNod
 	if o.Duration < 0 || math.IsNaN(o.Duration) || math.IsInf(o.Duration, 0) {
 		return none, rep, fmt.Errorf("clip speedcurve: duration must be finite and nonnegative, got %g", o.Duration)
 	}
-	ai := animcore.FindAnimationIndex(doc, o.Clip)
+	ai := animcore.FindClipIndex(doc, o.Clip)
 	if ai < 0 {
 		return none, rep, fmt.Errorf("clip speedcurve: the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
 	}

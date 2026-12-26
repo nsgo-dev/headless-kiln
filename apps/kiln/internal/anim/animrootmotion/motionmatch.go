@@ -248,7 +248,7 @@ func ExtractMotionQuery(doc *gltf.Document, clipName string, at float64, fps int
 	if math.IsNaN(at) || math.IsInf(at, 0) || at < 0 {
 		return zero, fmt.Errorf("motionmatch: query time -at must be finite and nonnegative, got %g", at)
 	}
-	ai := animcore.FindAnimationIndex(doc, clipName)
+	ai := animcore.FindClipIndex(doc, clipName)
 	if ai < 0 {
 		return zero, fmt.Errorf("motionmatch: the model has no clip %q (it has %v)", clipName, animcore.AvailableClipNames(doc))
 	}
@@ -328,6 +328,7 @@ func SearchMotionTransitions(doc *gltf.Document, o animclipedit.MotionSearchOpti
 	if o.FromClip == "" {
 		return rep, errors.New("motionmatch: -from clip name is required")
 	}
+	o.FromClip = animcore.ClipSelectorName(doc, o.FromClip)
 	top := o.Top
 	if top == 0 {
 		top = 5

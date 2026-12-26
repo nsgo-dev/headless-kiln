@@ -55,7 +55,7 @@ Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-
 
 ### 7. Animate
 
-- `kiln clip` adds a walk, run, idle, attack or jump to a humanoid rig, a walk, trot, canter, gallop or idle to a quadruped rig (`kiln clip quadruped -gait trot`), an undulation, tripod, tetrapod or wave gait, flap, glide or hop to a serpent, hexapod, spider or bird rig (`kiln clip creature`), or edits its clips (mirror, reverse, retime, loop).
+- `kiln clip` adds a walk, run, idle, attack or jump to a humanoid rig, a walk, trot, canter, gallop or idle to a quadruped rig (`kiln clip quadruped -gait trot`), an undulation, tripod, tetrapod or wave gait, flap, glide or hop to a serpent, hexapod, spider or bird rig (`kiln clip creature`), or edits its clips (mirror, loop, join, layer). `kiln animspeed`, `animreverse`, `animtrim`, `animconcat` (crossfade) and `animblend` (mix) edit any clip by name or 0-based index.
 - `kiln retarget` carries clips from another humanoid or a BVH motion capture onto the rig.
 - Timeline cutscenes (`kiln spec cutscene`) play clips and move objects; check them with `kiln check -anim <file.cutscene.yaml> <scene>` and look at the motion with `kiln frames`, or at its shots with `kiln storyboard`. `kiln frames <model.glb> -clip walk` shows one of a model's own clips without a cutscene; `kiln inspect <model.glb>` lists them.
 

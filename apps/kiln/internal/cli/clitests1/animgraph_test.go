@@ -330,9 +330,9 @@ root:
 		t.Fatalf("retimed graph overwritten by source: %v", got)
 	}
 
-	clitest3.ClipRun(t, dir, "retime", "-clip", "hold", "-speed", "0.5", "-trim", "0.125,0.875", "-fps", "3", "-name", "slow")
-	clitest3.ClipRun(t, dir, "retime", "-clip", "hold", "-speed", "2", "-fps", "3", "-name", "double")
-	clitest3.ClipRun(t, dir, "retime", "-clip", "hold", "-trim", "0.6,0.9", "-fps", "3", "-name", "late")
+	clitest3.ClipRetime(t, dir, "hold", "slow", 0.5, 0.125, 0.875)
+	clitest3.ClipRetime(t, dir, "hold", "double", 2, 0, 0)
+	clitest3.ClipRetime(t, dir, "hold", "late", 1, 0.6, 0.9)
 	p = clitest4.NewGLBPoser(t, path)
 	for _, tc := range []struct {
 		name                 string
@@ -473,8 +473,8 @@ func TestAnimGraphCLIStrictLoopAndSkeletonMismatch(t *testing.T) {
 		t.Fatalf("clip walk failed: %s", errOut)
 	}
 	// Trim walk to [0, 0.35] so its end pose does not match its start pose.
-	if code, _, errOut := clitest1.RunCapture(t, "clip", "retime", walkRawPath, "-clip", "walk", "-trim", "0,0.35", "-name", "walk", "-o", walkBrokenPath); code != clicore.ExitOK {
-		t.Fatalf("clip retime failed: %s", errOut)
+	if code, _, errOut := clitest1.RunCapture(t, "animtrim", walkRawPath, "-clip", "walk", "-start", "0", "-end", "0.35", "-o", walkBrokenPath); code != clicore.ExitOK {
+		t.Fatalf("animtrim failed: %s", errOut)
 	}
 
 	// Without -strict: succeeds (exit 0) while reporting the loop-discontinuity error.

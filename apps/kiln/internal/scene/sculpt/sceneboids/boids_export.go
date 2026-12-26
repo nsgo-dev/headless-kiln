@@ -7,6 +7,7 @@ import (
 	"math"
 	"math/rand/v2"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -139,10 +140,15 @@ func pickBoidAgentClip(doc *gltf.Document, name string) *gltf.Animation {
 	if doc == nil {
 		return nil
 	}
-	for i := range doc.Animations {
-		if name == "" || doc.Animations[i].Name == name {
-			return &doc.Animations[i]
-		}
+	if name == "" && len(doc.Animations) > 0 {
+		return &doc.Animations[0]
+	}
+	names := make([]string, len(doc.Animations))
+	for i, a := range doc.Animations {
+		names[i] = a.Name
+	}
+	if i := animclipsel.Find(names, name); i >= 0 {
+		return &doc.Animations[i]
 	}
 	return nil
 }

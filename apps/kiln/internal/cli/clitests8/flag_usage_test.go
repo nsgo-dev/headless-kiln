@@ -157,7 +157,7 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
 		}
 	}
-	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}, {"texblur", "-tile"}, {"texatlas", "-format", "phaser"}, {"texnormalblend", "-flip-out-y"}, {"texsrgb", "-gamma", "2"}, {"gen", "kit", "observatory", "-style", "polar-research"}, {"gen", "kit", "sewer", "-style", "brick"}} {
+	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}, {"texblur", "-tile"}, {"texatlas", "-format", "phaser"}, {"texnormalblend", "-flip-out-y"}, {"texsrgb", "-gamma", "2"}, {"gen", "kit", "observatory", "-style", "polar-research"}, {"gen", "kit", "sewer", "-style", "brick"}} {
 		_, _, stderr := clitest1.RunCapture(t, args...)
 		flagAt := slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "-") })
 		old, cmd := args[flagAt][1:], strings.Join(args[:flagAt], " ")
@@ -212,8 +212,12 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if _, _, stderr := clitest1.RunCapture(t, "texcolorize", "-sat-scale", "2"); !strings.Contains(stderr, "-sat-scale is now -saturation\n") {
 		t.Errorf("kiln texcolorize -sat-scale: stderr %q lacks the hint", stderr)
 	}
-	if _, _, stderr := clitest1.RunCapture(t, "export", "-replace", "x"); strings.Contains(stderr, "is now") {
-		t.Errorf("export's -only is not animconcat's, yet -replace points at it: %q", stderr)
+	for _, args := range [][]string{{"animblend", "-mode", "crossfade"}, {"animspeed", "-reverse"}, {"clip", "retime", "-speed", "2"}} {
+		code, stdout, stderr := clitest1.RunCapture(t, append(args, "-json")...)
+		old := args[slices.IndexFunc(args, func(s string) bool { return s[0] == '-' })]
+		if want := old + " was removed: " + clikit.RemovedFlags[args[0]][old[1:]]; code != clicore.ExitUsage || !strings.Contains(stderr, want) || !strings.Contains(stdout, old+" was removed: ") {
+			t.Errorf("kiln %s: exit %d, stdout %q, stderr %q lacks %q", strings.Join(args, " "), code, stdout, stderr, want)
+		}
 	}
 	if _, _, stderr := clitest1.RunCapture(t, "inspect", "-out", "x"); strings.Contains(stderr, "is now") {
 		t.Errorf("inspect has no -o, yet -out points at it: %q", stderr)
@@ -338,7 +342,7 @@ var keepsOldName = map[string]map[string]bool{
 	"preset": {"extrude": true},
 }
 
-// TestRenamedFlagsAreUsed holds clikit.RenamedFlags and CommandRenamedFlags to the commands: every new name is a flag of some command, or of the command named, and no command defines both a flag's old and new names unless keepsOldName lists it.
+// TestRenamedFlagsAreUsed holds clikit.RenamedFlags and CommandRenamedFlags to the commands: every new name is a flag of some command, or of the command named, no command still defines a flag in RemovedFlags, and no command defines both a flag's old and new names unless keepsOldName lists it.
 func TestRenamedFlagsAreUsed(t *testing.T) {
 	cmds := cliassetgraph.Commands[:len(cliassetgraph.Commands):len(cliassetgraph.Commands)]
 	for _, g := range cligen.Catalog {
@@ -379,6 +383,21 @@ func TestRenamedFlagsAreUsed(t *testing.T) {
 		for old, name := range renames {
 			if fs.Lookup(name) == nil || fs.Lookup(old) != nil {
 				t.Errorf("kiln %s should define -%s and not -%s, which it replaced", cmd, name, old)
+			}
+		}
+	}
+	for cmd, removed := range clikit.RemovedFlags {
+		c := byName[cmd]
+		if c == nil {
+			t.Errorf("RemovedFlags names %q, which is no command", cmd)
+			continue
+		}
+		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		for old := range removed {
+			if fs.Lookup(old) != nil {
+				t.Errorf("kiln %s still defines -%s, which RemovedFlags lists", cmd, old)
 			}
 		}
 	}

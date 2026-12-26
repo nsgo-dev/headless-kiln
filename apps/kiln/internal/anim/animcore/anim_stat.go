@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	asttDefaultLoopPosTol    = 1e-3
-	asttDefaultLoopRotTolDeg = 1.0
-	asttTimeEps              = 1e-9
+	DefaultLoopPosTol    = 1e-3
+	DefaultLoopRotTolDeg = 1.0
+	asttTimeEps          = 1e-9
 )
 
 // AnimStatOptions configures InspectAnimStatGLB.
@@ -46,8 +46,8 @@ type AnimStatOptions struct {
 // DefaultAnimStatOptions returns the default options for InspectAnimStatGLB.
 func DefaultAnimStatOptions() AnimStatOptions {
 	return AnimStatOptions{
-		LoopPosTol:    asttDefaultLoopPosTol,
-		LoopRotTolDeg: asttDefaultLoopRotTolDeg,
+		LoopPosTol:    DefaultLoopPosTol,
+		LoopRotTolDeg: DefaultLoopRotTolDeg,
 	}
 }
 
@@ -224,7 +224,7 @@ func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, er
 func asttResolveTolerances(opts AnimStatOptions) (asttTolerances, error) {
 	pos := opts.LoopPosTol
 	if !opts.LoopPosTolSet && pos == 0 {
-		pos = asttDefaultLoopPosTol
+		pos = DefaultLoopPosTol
 	}
 	if math.IsNaN(pos) || math.IsInf(pos, 0) || pos < 0 {
 		return asttTolerances{}, fmt.Errorf("animstat: loop-pos-tol must be finite and >= 0, got %v", opts.LoopPosTol)
@@ -232,7 +232,7 @@ func asttResolveTolerances(opts AnimStatOptions) (asttTolerances, error) {
 
 	rot := opts.LoopRotTolDeg
 	if !opts.LoopRotTolSet && rot == 0 {
-		rot = asttDefaultLoopRotTolDeg
+		rot = DefaultLoopRotTolDeg
 	}
 	if math.IsNaN(rot) || math.IsInf(rot, 0) || rot < 0 {
 		return asttTolerances{}, fmt.Errorf("animstat: loop-rot-tol must be finite and >= 0, got %v", opts.LoopRotTolDeg)

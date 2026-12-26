@@ -41,10 +41,10 @@ func aaddDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		asJSON     bool
 	)
 	fs.StringVar(&modeStr, "mode", string(animimport.AnimAddExtract), "additive `mode`: extract or apply")
-	fs.StringVar(&baseClip, "base-clip", "", "target clip in extract mode or base locomotion clip `name` in apply mode (defaults to animation 0)")
-	fs.StringVar(&refClip, "ref-clip", "", "reference pose clip `name` in extract mode (defaults to -base-clip at -ref-time)")
+	fs.StringVar(&baseClip, "base-clip", "", "target clip in extract mode or base locomotion clip `name` or 0-based index in apply mode (defaults to animation 0)")
+	fs.StringVar(&refClip, "ref-clip", "", "reference pose clip `name` or 0-based index in extract mode (defaults to -base-clip at -ref-time)")
 	fs.Float64Var(&refTime, "ref-time", 0.0, "reference pose sample time in `seconds` within -ref-clip (extract mode)")
-	fs.StringVar(&addClip, "add-clip", "", "additive delta clip `name` to layer in apply mode")
+	fs.StringVar(&addClip, "add-clip", "", "additive delta clip `name` or 0-based index to layer in apply mode")
 	fs.StringVar(&outName, "name", "", "output clip `name` (defaults to <base>_additive or <base>_plus_<add>)")
 	fs.Float64Var(&weight, "weight", 1.0, "additive layer `weight` in 0..2 (apply mode)")
 	fs.StringVar(&maskPrefix, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes that receive the additive layer in apply mode")

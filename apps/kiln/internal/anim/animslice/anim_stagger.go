@@ -160,7 +160,7 @@ func StaggerAnimGLB(inPath, outPath string, opts AnimStaggerOptions) (AnimStagge
 
 	targetIdx := -1
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
-		targetIdx = animcore.FindAnimationIndex(doc, clipName)
+		targetIdx = animcore.FindClipIndex(doc, clipName)
 		if targetIdx < 0 {
 			return rep, fmt.Errorf("animstagger: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
 		}

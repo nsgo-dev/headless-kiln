@@ -39,7 +39,7 @@ func asmtDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&clip, "clip", "", "target animation clip `name` (all clips when omitted)")
+	fs.StringVar(&clip, "clip", "", "target animation clip `name` or 0-based index (all clips when omitted)")
 	fs.StringVar(&method, "method", "gaussian", "smoothing `kernel`: gaussian, box, or laplacian")
 	fs.IntVar(&window, "window", 5, "odd smoothing window `size` >= 3 (e.g. 3, 5, 7, 9)")
 	fs.Float64Var(&sigma, "sigma", 1.0, "Gaussian standard deviation `value` > 0 (used with -method gaussian)")

@@ -252,3 +252,45 @@ func TestAnimConcatCLIErrors(t *testing.T) {
 		t.Fatalf("expected error json, got %+v", failDoc)
 	}
 }
+
+// TestAnimConcatCrossfade holds a two-clip montage to the keys kiln animblend's crossfade wrote for the same clips, blend and rate before it moved here, and -replace to one clip of the montage's name.
+func TestAnimConcatCrossfade(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "char.glb")
+	ablnWriteTestGLB(t, path)
+	for range 2 {
+		if code, _, stderr := clitest1.RunCapture(t, "animconcat", path, "-clips", "0,walk", "-blend-sec", "0.4", "-fps", "10", "-name", "idle_to_walk", "-replace", "-o", path); code != clicore.ExitOK {
+			t.Fatal(stderr)
+		}
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Animations) != 3 || doc.Animations[2].Name != "idle_to_walk" {
+		t.Fatalf("got %d clips, want idle, walk and one idle_to_walk", len(doc.Animations))
+	}
+	// Both nodes move by x and turn by angle over the window; the arm's rest height is 1.
+	x := []float64{0, 0, 0, 0, 0, 0, 0, 0.29289314, 1.0000001, 1.7071066, 2, 2, 2, 2, 2, 2, 2}
+	y := []float64{0, 0, 0, 0, 0, 0, 0, 0.114765435, 0.38268346, 0.6212832, 0.70710677, 0.70710677, 0.70710677, 0.70710677, 0.70710677, 0.70710677, 0.70710677}
+	for _, ch := range doc.Animations[2].Channels {
+		if len(ch.Times) != len(x) {
+			t.Fatalf("%s has %d keys, want %d", ch.Path, len(ch.Times), len(x))
+		}
+		for k, at := range ch.Times {
+			got, want := float64(ch.Values[k*ch.Stride+1]), y[k]
+			if ch.Path == gltf.PathTranslation {
+				got, want = float64(ch.Values[k*ch.Stride]), x[k]
+				if ch.TargetNode == 1 {
+					got, want = float64(ch.Values[k*ch.Stride+1]), 1+x[k]
+				}
+			}
+			if math.Abs(got-want) > 1e-6 || math.Abs(float64(at)-float64(k)/10) > 1e-6 {
+				t.Errorf("node %d %s key %d at %g: %g, want %g", ch.TargetNode, ch.Path, k, at, got, want)
+			}
+		}
+	}
+}

@@ -48,7 +48,7 @@ func TestLoopMorphVelocity(t *testing.T) {
 	ch := gltf.AnimationChannel{TargetNode: 0, Path: gltf.PathWeights, Stride: 2, Interpolation: gltf.InterpolationLinear, Times: []float32{0, 1}, Values: []float32{.4, 0, .9, 1}}
 	doc := gltf.Document{Nodes: []gltf.Node{{Mesh: 0}}, Meshes: []gltf.Mesh{{Primitives: []gltf.Primitive{{Targets: make([]gltf.MorphTarget, 2)}}}}, Animations: []gltf.Animation{{Channels: []gltf.AnimationChannel{ch}}}}
 	var out scenecore4.GLBNodeAnimation
-	editMorphs(&out, &doc, 0, EditOptions{Op: EditLoop, Blend: .4}, EditReport{}, animcore.FrameTimes(1, 10), func(t float64) float64 { return t })
+	editMorphs(&out, &doc, 0, EditOptions{Op: EditLoop, Blend: .4}, EditReport{}, animcore.FrameTimes(1, 10))
 	v := out.Channels[0].Values
 	if math.Abs(float64((v[20]-v[18])-(v[2]-v[0]))) > 1e-5 {
 		t.Errorf("morph velocity jumped: %v", v)

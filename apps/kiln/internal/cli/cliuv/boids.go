@@ -74,7 +74,7 @@ func defineBoids(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		fields                                           ForceFieldFlags
 	)
 	fs.StringVar(&agentPath, "agent", "", "boid model `file` (.glb, .gltf, .obj, .stl, *.cad.yaml, *.sculpt.yaml), facing -forward with +Y up; required")
-	fs.StringVar(&agentClip, "agent-clip", "", "agent animation `name` each boid loops from a random phase, such as a flap cycle (default: the agent's first clip)")
+	fs.StringVar(&agentClip, "agent-clip", "", "agent animation `name` or 0-based index each boid loops from a random phase, such as a flap cycle (default: the agent's first clip)")
 	fs.StringVar(&worldPath, "world", "", "optional scene, terrain or collider `file` the boids avoid, cannot fly through and keep -height above")
 	fs.BoolVar(&includeWorld, "include-world", false, "write the -world mesh into the output .glb")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

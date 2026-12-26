@@ -208,106 +208,12 @@ func ablnFindChannel(t *testing.T, a gltf.Animation, node int, path gltf.TargetP
 	return gltf.AnimationChannel{}
 }
 
-func TestAnimBlendModes(t *testing.T) {
-	modes := ListAnimBlendModes()
-	if len(modes) != 2 || modes[0] != AnimBlendCrossfade || modes[1] != AnimBlendMix {
-		t.Fatalf("unexpected ListAnimBlendModes: %v", modes)
-	}
-	for _, tc := range []struct {
-		in   string
-		want AnimBlendMode
-	}{
-		{"crossfade", AnimBlendCrossfade},
-		{"CROSSFADE", AnimBlendCrossfade},
-		{" mix ", AnimBlendMix},
-	} {
-		got, err := ParseAnimBlendMode(tc.in)
-		if err != nil || got != tc.want {
-			t.Fatalf("ParseAnimBlendMode(%q) = (%q, %v), want %q", tc.in, got, err, tc.want)
-		}
-	}
-	if _, err := ParseAnimBlendMode("additive"); err == nil {
-		t.Fatal("ParseAnimBlendMode(additive) unexpectedly succeeded")
-	}
-}
-
-func TestAnimBlendCrossfade(t *testing.T) {
-	dir := t.TempDir()
-	inPath := ablnWriteTempGLB(t, dir, "char.glb", ablnMakeTwoClipGLB(t))
-	outPath := filepath.Join(dir, "crossfade.glb")
-
-	opts := DefaultAnimBlendOptions()
-	opts.Mode = AnimBlendCrossfade
-	opts.ClipA = "idle"
-	opts.ClipB = "walk"
-	opts.BlendSec = 0.4
-	opts.FPS = 20.0
-
-	rep, err := BlendAnimGLB(inPath, outPath, opts)
-	if err != nil {
-		t.Fatalf("BlendAnimGLB crossfade: %v", err)
-	}
-
-	// durA=1.0, durB=1.0, overlap=0.4 -> totalDur = 1.6s.
-	if rep.Mode != AnimBlendCrossfade || rep.ClipA != "idle" || rep.ClipB != "walk" || rep.OutName != "idle_to_walk" {
-		t.Fatalf("unexpected report header: %+v", rep)
-	}
-	ablnAssertNear(t, "crossfade duration", rep.Duration, 1.6, 1e-5)
-	if rep.Channels != 4 || rep.TotalAnimations != 3 {
-		t.Fatalf("unexpected counts: %+v", rep)
-	}
-
-	raw, err := os.ReadFile(outPath)
-	if err != nil {
-		t.Fatalf("read output: %v", err)
-	}
-	doc, err := gltf.Load(raw, nil)
-	if err != nil {
-		t.Fatalf("gltf.Load output: %v", err)
-	}
-	if len(doc.Animations) != 3 {
-		t.Fatalf("len(doc.Animations) = %d, want 3", len(doc.Animations))
-	}
-	if doc.Animations[0].Name != "idle" || doc.Animations[1].Name != "walk" || doc.Animations[2].Name != "idle_to_walk" {
-		t.Fatalf("unexpected animation names: %q, %q, %q", doc.Animations[0].Name, doc.Animations[1].Name, doc.Animations[2].Name)
-	}
-
-	blended := doc.Animations[2]
-	legT := ablnFindChannel(t, blended, 0, gltf.PathTranslation)
-	legR := ablnFindChannel(t, blended, 0, gltf.PathRotation)
-	armT := ablnFindChannel(t, blended, 1, gltf.PathTranslation)
-	armR := ablnFindChannel(t, blended, 1, gltf.PathRotation)
-
-	// Start (t=0) matches clip A ("idle"): Leg_L=(0,0,0), rot=0; Arm_R=(0,1,0), rot=0.
-	ablnAssertNear(t, "start legT.X", float64(animcore.SampleOrigChannelFlat(legT, 0)[0]), 0.0, 1e-5)
-	ablnAssertNear(t, "start armT.Y", float64(animcore.SampleOrigChannelFlat(armT, 0)[1]), 1.0, 1e-5)
-	ablnAssertQuatDegY(t, "start legR", animcore.SampleOrigChannelFlat(legR, 0), 0.0, 0.05)
-	ablnAssertQuatDegY(t, "start armR", animcore.SampleOrigChannelFlat(armR, 0), 0.0, 0.05)
-
-	// Before fadeStart (t=0.5 <= 0.6) still pure A.
-	ablnAssertNear(t, "pre-fade legT.X", float64(animcore.SampleOrigChannelFlat(legT, 0.5)[0]), 0.0, 1e-5)
-
-	// Midpoint of crossfade window [0.6, 1.0] is t=0.8 -> cosine ease alpha=0.5.
-	// Leg_L trans=(1,0,0), rotY=45 deg; Arm_R trans=(0,2,0), rotY=45 deg.
-	ablnAssertNear(t, "mid legT.X", float64(animcore.SampleOrigChannelFlat(legT, 0.8)[0]), 1.0, 1e-4)
-	ablnAssertNear(t, "mid armT.Y", float64(animcore.SampleOrigChannelFlat(armT, 0.8)[1]), 2.0, 1e-4)
-	ablnAssertQuatDegY(t, "mid legR", animcore.SampleOrigChannelFlat(legR, 0.8), 45.0, 0.1)
-	ablnAssertQuatDegY(t, "mid armR", animcore.SampleOrigChannelFlat(armR, 0.8), 45.0, 0.1)
-
-	// End (t=1.6) matches clip B ("walk"): Leg_L=(2,0,0), rot=90; Arm_R=(0,3,0), rot=90.
-	ablnAssertNear(t, "end legT.X", float64(animcore.SampleOrigChannelFlat(legT, 1.6)[0]), 2.0, 1e-5)
-	ablnAssertNear(t, "end armT.Y", float64(animcore.SampleOrigChannelFlat(armT, 1.6)[1]), 3.0, 1e-5)
-	ablnAssertQuatDegY(t, "end legR", animcore.SampleOrigChannelFlat(legR, 1.6), 90.0, 0.05)
-	ablnAssertQuatDegY(t, "end armR", animcore.SampleOrigChannelFlat(armR, 1.6), 90.0, 0.05)
-}
-
 func TestAnimBlendMixWeightHalf(t *testing.T) {
 	dir := t.TempDir()
 	inPath := ablnWriteTempGLB(t, dir, "char.glb", ablnMakeTwoClipGLB(t))
 	outPath := filepath.Join(dir, "mix.glb")
 
 	opts := DefaultAnimBlendOptions()
-	opts.Mode = AnimBlendMix
 	opts.Weight = 0.5
 	opts.FPS = 30.0
 
@@ -315,7 +221,7 @@ func TestAnimBlendMixWeightHalf(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BlendAnimGLB mix: %v", err)
 	}
-	if rep.Mode != AnimBlendMix || rep.OutName != "idle_mix_walk" || rep.TotalAnimations != 3 {
+	if rep.OutName != "idle_mix_walk" || rep.TotalAnimations != 3 {
 		t.Fatalf("unexpected report: %+v", rep)
 	}
 	ablnAssertNear(t, "mix duration", rep.Duration, 1.0, 1e-5)
@@ -349,7 +255,6 @@ func TestAnimBlendMixMaskPrefix(t *testing.T) {
 	outPath := filepath.Join(dir, "masked.glb")
 
 	opts := DefaultAnimBlendOptions()
-	opts.Mode = AnimBlendMix
 	opts.ClipA = "idle"
 	opts.ClipB = "walk"
 	opts.OutName = "upper_walk"
@@ -397,8 +302,6 @@ func TestAnimBlendReplaceAndDeterminism(t *testing.T) {
 	out2 := filepath.Join(dir, "out2.glb")
 
 	opts := DefaultAnimBlendOptions()
-	opts.Mode = AnimBlendCrossfade
-	opts.BlendSec = 0.3
 	opts.FPS = 30.0
 
 	if _, err := BlendAnimGLB(inPath, out1, opts); err != nil {
@@ -444,20 +347,10 @@ func TestAnimBlendErrors(t *testing.T) {
 	if _, err := BlendAnimGLB(inPath, "", DefaultAnimBlendOptions()); err == nil {
 		t.Error("expected error for empty output path")
 	}
-	badMode := DefaultAnimBlendOptions()
-	badMode.Mode = "bogus"
-	if _, err := BlendAnimGLB(inPath, outPath, badMode); err == nil {
-		t.Error("expected error for invalid mode")
-	}
 	badWeight := DefaultAnimBlendOptions()
 	badWeight.Weight = 1.5
 	if _, err := BlendAnimGLB(inPath, outPath, badWeight); err == nil {
 		t.Error("expected error for weight > 1")
-	}
-	badBlend := DefaultAnimBlendOptions()
-	badBlend.BlendSec = -0.1
-	if _, err := BlendAnimGLB(inPath, outPath, badBlend); err == nil {
-		t.Error("expected error for negative blend-sec")
 	}
 	badFPS := DefaultAnimBlendOptions()
 	badFPS.FPS = -10

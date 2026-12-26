@@ -132,7 +132,6 @@ func TestAnimSpeedCLIBasicAndJSON(t *testing.T) {
 	code, stdout, stderr := clitest1.RunCapture(t, "animspeed", inPath,
 		"-clip", "run",
 		"-speed", "2.0",
-		"-reverse",
 		"-lock-root-xz",
 		"-o", outPath,
 		"-json",
@@ -146,7 +145,6 @@ func TestAnimSpeedCLIBasicAndJSON(t *testing.T) {
 		Command        string  `json:"command"`
 		ClipsProcessed int     `json:"clipsProcessed"`
 		Speed          float64 `json:"speed"`
-		Reversed       bool    `json:"reversed"`
 		RootLockedXZ   bool    `json:"rootLockedXZ"`
 		RootLockedY    bool    `json:"rootLockedY"`
 		ClipReports    []struct {
@@ -162,7 +160,7 @@ func TestAnimSpeedCLIBasicAndJSON(t *testing.T) {
 	if !resp.OK || resp.Command != "animspeed" {
 		t.Fatalf("unexpected envelope: %+v", resp)
 	}
-	if resp.ClipsProcessed != 1 || math.Abs(resp.Speed-2.0) > 1e-5 || !resp.Reversed || !resp.RootLockedXZ || resp.RootLockedY {
+	if resp.ClipsProcessed != 1 || math.Abs(resp.Speed-2.0) > 1e-5 || !resp.RootLockedXZ || resp.RootLockedY {
 		t.Fatalf("unexpected report: %+v", resp)
 	}
 	if len(resp.ClipReports) != 1 || resp.ClipReports[0].Name != "run" || math.Abs(resp.ClipReports[0].DurationAfter-1.0) > 1e-5 {
@@ -192,6 +190,12 @@ func TestAnimSpeedCLIErrors(t *testing.T) {
 	code, _, stderr := clitest1.RunCapture(t, "animspeed", inPath)
 	if code != clicore.ExitUsage || !strings.Contains(stderr, "-o") {
 		t.Fatalf("missing -o: code=%d stderr=%s", code, stderr)
+	}
+
+	// Playing backwards is animreverse's.
+	code, _, stderr = clitest1.RunCapture(t, "animspeed", inPath, "-reverse", "-o", outPath)
+	if code != clicore.ExitUsage || !strings.Contains(stderr, "kiln animreverse") {
+		t.Fatalf("-reverse: code=%d stderr=%s", code, stderr)
 	}
 
 	// Mutually exclusive -duration and non-1.0 -speed -> ExitUsage.

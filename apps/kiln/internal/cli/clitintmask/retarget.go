@@ -53,7 +53,7 @@ func defineRetarget(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.StringVar(&from, "from", "", "source model `file` (.glb, .gltf, .fbx, .usda, .usdz, .dae or .blend, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture")
 	fs.StringVar(&to, "to", "", "target rigged model `file` (.glb)")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the target with the retargeted clips added (default <target stem>.retargeted.glb)")
-	fs.StringVar(&clips, "clip", "", "comma-separated source clip `names` (default every named clip); for a .bvh, the name its motion is written as (default the file's stem)")
+	fs.StringVar(&clips, "clip", "", "comma-separated source clip `names` or 0-based indices (default every named clip); for a .bvh, the name its motion is written as (default the file's stem)")
 	fs.StringVar(&mapFile, "map", "auto", "target bone map: auto, or a boneMap YAML `file` mapping the roles of a bone profile (humanoid, quadruped or custom, as kiln rig -map-out writes) to the target's bones; auto guesses the profile -from-map names, else the humanoid")
 	fs.StringVar(&fromMap, "from-map", "auto", "source bone map: auto, or a boneMap YAML `file` of the profile -map names; auto guesses it for that profile, else the humanoid")
 	fs.StringVar(&boneMapSpec, "bone-map", "", "direct source-to-target bone `map` for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -pair-map file")

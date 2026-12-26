@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
@@ -32,14 +33,15 @@ import (
 
 var ClipCommand = &Command{
 	Name:    "clip",
-	Args:    "quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|stagger|knockdown|getup|stun|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|vault|mantle|ledge_hang|shimmy|swim|tread|crawl|prone|carry|push|pull|turn|start|stop|pivot|mirror|reverse|retime|loop|join|layer|curve|tween|constrain|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate|physics <model.glb>, or pair handshake|high_five|hug|takedown|throw|lift -rig-a <a.glb>",
-	Summary: "Bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reactions (a hit, stagger, knockdown, getup and stun, from the front, back, left or right), cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its vault, mantle, ledge_hang or shimmy over an obstacle of a given height and depth with root motion, hands IK-planted on the top edge and hand and foot contact events, one clip per height from kiln navlink's links, its swim (freestyle or breaststroke) and tread at a water height, crawl on hands and knees and prone army crawl with the hands, forearms and knees planted, and carry, push and pull walks holding a box or an object's face, with root motion, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, correct a clip toward physics (ballistic flights, held angular momentum, balance over the support polygon and planted contacts) against a mass model fitted to the skin, play an NSGo Game animation graph with its machine events and morph weights, or generate a paired animation of two characters, a handshake, high five, hug, takedown, throw or lift, as two clips of the same length with their hands held on each other by IK, the shared events on the same frames and the sync offset that aligns B to A, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
+	Args:    "quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|stagger|knockdown|getup|stun|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|vault|mantle|ledge_hang|shimmy|swim|tread|crawl|prone|carry|push|pull|turn|start|stop|pivot|mirror|loop|join|layer|curve|tween|constrain|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate|physics <model.glb>, or pair handshake|high_five|hug|takedown|throw|lift -rig-a <a.glb>",
+	Summary: "Bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle_alt, crouch, sit, talk, sleep or patrol_look with planted feet, its attacks, jump, hit reactions (a hit, stagger, knockdown, getup and stun, from the front, back, left or right), cast, dodge, block, strafe_l, strafe_r, death, interact, climb, wave, cheer, guard_salute or pickup_ground with gameplay clip events, its vault, mantle, ledge_hang or shimmy over an obstacle of a given height and depth with root motion, hands IK-planted on the top edge and hand and foot contact events, one clip per height from kiln navlink's links, its swim (freestyle or breaststroke) and tread at a water height, crawl on hands and knees and prone army crawl with the hands, forearms and knees planted, and carry, push and pull walks holding a box or an object's face, with root motion, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, correct a clip toward physics (ballistic flights, held angular momentum, balance over the support polygon and planted contacts) against a mass model fitted to the skin, play an NSGo Game animation graph with its machine events and morph weights, or generate a paired animation of two characters, a handshake, high five, hug, takedown, throw or lift, as two clips of the same length with their hands held on each other by IK, the shared events on the same frames and the sync offset that aligns B to A, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it",
 	Define:  defineClip,
 }
 
 func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, name, src, mapFile, trim     string
+		trimStart, trimEnd                float64
 		graphFile, state, expressions     string
 		liveLink, shapeMap                string
 		liveLinkFPS                       float64
@@ -75,8 +77,8 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&shapeMap, "shape-map", "", "face: morph targets the -livelink columns drive where the mesh does not use ARKit's names, `column=target,...` or a YAML or JSON file mapping columns to targets")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the rig with the clip added, which may be the input (default <input stem>.clips.glb)")
 	fs.StringVar(&name, "name", "", "`name` of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's)")
-	fs.StringVar(&src, "clip", "", "mirror, reverse, retime, loop, join, layer, curve, constrain, speedcurve: the rig's clip `name` to edit")
-	fs.StringVar(&nla.Overlay, "overlay", "", "layer: overlay clip `name` layered onto -clip")
+	fs.StringVar(&src, "clip", "", "mirror, loop, join, layer, curve, constrain, speedcurve, springs: the rig's clip `name` to edit, or its 0-based index")
+	fs.StringVar(&nla.Overlay, "overlay", "", "layer: overlay clip `name` or 0-based index layered onto -clip")
 	fs.StringVar(&nla.Mode, "mode", animcore.NLAModeReplace, "layer: Blender NLA blend `mode`, replace, add, combine (location adds, scale multiplies, rotation post-multiplies: additive layers), subtract or multiply")
 	fs.StringVar(&nla.AddRef, "add-ref", animcore.NLAAddRefFirst, "layer (-mode add, subtract, combine): reference pose the overlay is measured against, `first` (overlay frame 0) or rest (rig rest pose); combine defaults to rest")
 	fs.StringVar(&mask, "mask", "", "layer, curve: bone mask preset (upper_body, lower_body, arms, head, spine, all) or comma-separated bone `names`")
@@ -109,7 +111,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&ikTarget, "ikrig-target", "", "import-settings -engine unreal: the target IK Rig `asset` the IK Retargeter maps a humanoid or quadruped onto (default "+animimport.UnrealMannequinIKRig+", the UE5 mannequin's, for a humanoid; a quadruped gets no retargeter without one)")
 	fs.StringVar(&e.Anchor, "anchor", "hips", "join or loop: align `hips`, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing")
 	fs.Float64Var(&e.Match, "match", 0, "join: search up to `seconds` into the next clip for the closest pose and motion, trimming earlier keys and events")
-	fs.StringVar(&e.Next, "next", "", "join: second clip `name` on the same rig")
+	fs.StringVar(&e.Next, "next", "", "join: second clip `name` on the same rig, or its 0-based index")
 	fs.StringVar(&mapFile, "map", "auto", "bone map: auto, or a boneMap YAML `file` mapping humanoid roles to the rig's bones (quadruped: NSGo Game's quadruped roles and Tail chain, with profile: quadruped; creature: the bird, serpent, hexapod or spider profile kiln rig -map-out writes)")
 	fs.IntVar(&fps, "fps", 30, "keyframes `N` per second; a cycle or idle is rounded to whole frames of it so it loops on a frame")
 	fs.StringVar(&cyclesStr, "cycles", "", "walk, run, carry, push, pull: `N` cycles of two steps (default 1); swim, crawl, prone: N stroke or crawl cycles (default 1); quadruped: N gait cycles, one footfall of each paw (default 1); creature: N wavelengths, steps of every leg, wingbeats or hops (default 1); curve: F-Curve cycle mode, repeat, repeat-offset or mirrored")
@@ -140,8 +142,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&g.Stroke, "stroke", animbvh.StrokeFreestyle, "swim: `freestyle`, alternate arm strokes rolling the body with a flutter kick and a breath to the right, or breaststroke, a symmetric pull, whip kick and glide")
 	fs.Float64Var(&g.Load, "load", 0.5, "carry, push, pull: how heavy the box or the object is, `0` (weightless) to 1, leaning the body back under a box, into a push or away from a pull, and shortening and slowing the steps")
 	fs.Float64Var(&g.Sway, "sway", 0, "idle, and the idle turn, start, stop and pivot stand in: `metres` the hips shift side to side (default 0.025 leg lengths)")
-	fs.Float64Var(&e.Speed, "speed", 1, "retime: playback rate `factor`; 2 plays twice as fast in half the time")
-	fs.StringVar(&trim, "trim", "", "retime: `start,end` seconds of the clip to keep (default all of it); face: seconds of the -livelink recording to keep, from its first frame")
+	fs.StringVar(&trim, "trim", "", "face: `start,end` seconds of the -livelink recording to keep, from its first frame (default all of it)")
 	fs.Float64Var(&e.Blend, "blend", 0, "loop or join: `seconds` to ease into the first pose or overlap with the next clip (default a quarter of the shorter length); depenetrate: whole frames to ease each correction in and out over (default 3); physics: whole frames each correction eases in and out over (default 6)")
 	fs.Float64Var(&penMargin, "margin", animconstraints.DefaultPenetrationMargin, "depenetrate: clearance in `metres` each forearm, hand and shin keeps from the capsules fitted around the body's rest skin")
 	fs.StringVar(&springs, "springs", animbvh.SpringsBake, "the springs of the rig's VRMC_springBone setup, which kiln rig -chains writes for its hair and skirt chains: `bake` simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them")
@@ -412,8 +413,8 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		if travelSpeedSet && (!(g.TravelSpeed > 0) || math.IsInf(g.TravelSpeed, 0) || g.Stride != 0 || math.IsNaN(g.Cadence) || math.IsInf(g.Cadence, 0)) {
 			return clicore.Usagef("-travel-speed needs a positive finite speed, a finite cadence and no -stride")
 		}
-		if g.Duration <= 0 || e.Speed <= 0 {
-			return clicore.Usagef("-duration and -speed must be positive")
+		if g.Duration <= 0 {
+			return clicore.Usagef("-duration must be positive")
 		}
 		if g.FootRoll >= 80 {
 			return clicore.Usagef("-foot-roll must be under 80 degrees, got %g", g.FootRoll)
@@ -458,11 +459,11 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 			parts := strings.Split(trim, ",")
 			var err error
 			if len(parts) == 2 {
-				if e.Start, err = strconv.ParseFloat(strings.TrimSpace(parts[0]), 64); err == nil {
-					e.End, err = strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
+				if trimStart, err = strconv.ParseFloat(strings.TrimSpace(parts[0]), 64); err == nil {
+					trimEnd, err = strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
 				}
 			}
-			if len(parts) != 2 || err != nil || e.Start < 0 || e.End <= e.Start {
+			if len(parts) != 2 || err != nil || trimStart < 0 || trimEnd <= trimStart {
 				return clicore.Usagef("-trim must be start,end seconds with 0 <= start < end, got %q", trim)
 			}
 		}
@@ -474,25 +475,6 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if slices.Contains(clispatial.ClipLocomotion, op) {
 			return lf.Run(a, fs, op, in, out, name, mapFile, fps, g, mmf.from, mmf.to, springs, springLoop, asJSON)
-		}
-		if name == "" {
-			switch {
-			case quad && lf.gait != animclipedit.QuadAuto:
-				name = lf.gait
-			case gen || op == clispatial.ClipFace:
-				name = op
-			case op == animclipedit.EditJoin:
-				name = src + "_" + e.Next
-			case isLayer:
-				name = src + "_" + nla.Overlay
-			case graph && state != "":
-				name = state
-			case graph:
-				name = op
-			case op == animbvh.EditTween:
-			default:
-				name = src
-			}
 		}
 		doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: op, Input: in}
 		fail := func(err error) error {
@@ -515,6 +497,25 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return fail(fmt.Errorf("load %s: %w", in, err))
 		}
+		if name == "" {
+			switch {
+			case quad && lf.gait != animclipedit.QuadAuto:
+				name = lf.gait
+			case gen || op == clispatial.ClipFace:
+				name = op
+			case op == animclipedit.EditJoin:
+				name = clipLabel(model, src) + "_" + clipLabel(model, e.Next)
+			case isLayer:
+				name = clipLabel(model, src) + "_" + clipLabel(model, nla.Overlay)
+			case graph && state != "":
+				name = state
+			case graph:
+				name = op
+			case op == animbvh.EditTween:
+			default:
+				name = clipLabel(model, src)
+			}
+		}
 		var an scenecore4.GLBNodeAnimation
 		var summary string
 		switch {
@@ -534,7 +535,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 					return fail(fmt.Errorf("-shape-map: %w", err))
 				}
 				var rep animbvh.LiveLinkReport
-				an, rep, err = animbvh.LiveLinkClip(model, take, animbvh.LiveLinkOptions{FPS: fps, Start: e.Start, End: e.End, Smooth: fc.Smooth, SmoothWindow: fc.SmoothWindow, ShapeMap: sm, Map: bm})
+				an, rep, err = animbvh.LiveLinkClip(model, take, animbvh.LiveLinkOptions{FPS: fps, Start: trimStart, End: trimEnd, Smooth: fc.Smooth, SmoothWindow: fc.SmoothWindow, ShapeMap: sm, Map: bm})
 				if err != nil {
 					return fail(fmt.Errorf("%s: %w", liveLink, err))
 				}
@@ -716,8 +717,7 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		default:
 			e.Op, e.Clip, e.Map, e.FPS = op, src, bm, fps
 			if op == clispatial.ClipSprings {
-				// The springs are baked into the clip resampled as it is.
-				e.Op, e.Speed, e.Start, e.End = animclipedit.EditRetime, 1, 0, 0
+				e.Op = animclipedit.EditResample
 			}
 			var rep animclipedit.EditReport
 			an, rep, err = animclipedit.EditClip(model, e)
@@ -787,8 +787,6 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if doc.Graph != nil {
 			doc.Graph.RestoreCurves(&an, model, doc.Springs != nil, expressions != "")
-		} else if op == animclipedit.EditRetime {
-			doc.Edit.RestoreCurves(&an, model, doc.Springs != nil, expressions != "")
 		}
 		outBytes, replaced, err := scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{an})
 		if err != nil {
@@ -803,4 +801,12 @@ func defineClip(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// clipLabel is what a clip made from the one selector picks in doc is named after: its name, or anim_<index> for an unnamed one.
+func clipLabel(doc *gltf.Document, selector string) string {
+	if ai := animcore.FindClipIndex(doc, selector); ai >= 0 {
+		return animslice.ClipOrIndexName(doc.Animations[ai].Name, ai)
+	}
+	return selector
 }

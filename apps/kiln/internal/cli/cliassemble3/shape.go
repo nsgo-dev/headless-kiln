@@ -121,7 +121,7 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&outfits, "to", "", "propagate: comma-separated outfit `models` (.glb, .gltf, .obj, .stl or *.scene.yaml) at the body's rest pose that receive the body's morph targets")
 	fs.StringVar(&oDir, "o-dir", "out", "propagate: `directory` the outfits are written to, each as <name>.glb")
 	fs.Float64Var(&bindMax, "bind-max-dist", 0, "transfer, propagate: leave model vertices farther than this many `metres` from the source unbound and unmoved (0 binds all)")
-	fs.StringVar(&clip, "clip", "", "corrective, from-pose: embedded glTF animation `clip` to pose the rig with")
+	fs.StringVar(&clip, "clip", "", "corrective, from-pose: embedded glTF animation `clip`, a name or 0-based index, to pose the rig with")
 	fs.StringVar(&relTo, "relative-to", "", "from-pose: `[clip@]seconds` of the pose the shape is relative to (default the rest pose; clip defaults to -clip)")
 	fs.StringVar(&poseSrc, "poses", "", "from-poses: pose `source`: a pose library directory of *.pose.yaml files named after their poses, or an embedded clip[@marker,...] whose markers name the poses (without markers, its key times name the set's shapes in order)")
 	fs.BoolVar(&strict, "strict", false, "from-poses: fail when a member of -set gets no shape")

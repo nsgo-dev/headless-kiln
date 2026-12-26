@@ -139,7 +139,7 @@ func SnapAnimGLB(inPath, outPath string, opts AnimSnapOptions) (AnimSnapReport, 
 
 	targetIdx := -1
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
-		targetIdx = animcore.FindAnimationIndex(doc, clipName)
+		targetIdx = animcore.FindClipIndex(doc, clipName)
 		if targetIdx < 0 {
 			return rep, fmt.Errorf("animsnap: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}

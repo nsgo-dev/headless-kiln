@@ -38,7 +38,7 @@ func apropDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&clip, "clip", "", "animation clip `name` to edit (required when the GLB has more than one clip)")
+	fs.StringVar(&clip, "clip", "", "animation clip `name` or 0-based index to edit (required when the GLB has more than one clip)")
 	fs.StringVar(&mode, "mode", animclipedit.AnimPropagateModeHeld, "keys to edit after -time: held (the next key and the keys after it holding its value), next, last, before-end (all but the last), to (up to -to) or keys (the keys at -at)")
 	fs.Float64Var(&at, "time", 0, "source pose time in `seconds`; its key is inserted when missing so the pose holds there too (optional only for -rest -mode keys)")
 	fs.Float64Var(&to, "to", 0, "mode to: last key time in `seconds`, inclusive")

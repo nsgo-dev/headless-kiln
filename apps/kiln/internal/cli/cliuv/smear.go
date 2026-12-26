@@ -40,7 +40,7 @@ func defineSmear(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		threshold, length, opac float64
 		asJSON                  bool
 	)
-	fs.StringVar(&clip, "clip", "", "embedded glTF `clip` to smear (default the model's only clip)")
+	fs.StringVar(&clip, "clip", "", "embedded glTF `clip`, a name or 0-based index, to smear (default the model's only clip)")
 	fs.StringVar(&style, "style", string(smear.StyleStretch), "smear `style`: stretch pulls the trailing side of fast vertices back along their path; ghosts trails fast triangles with fading translucent copies of where they were")
 	fs.Float64Var(&threshold, "threshold", smear.DefaultThreshold, "`speed` in metres per second above which a vertex smears; the smear is full at twice it")
 	fs.Float64Var(&length, "length", smear.DefaultLength, fmt.Sprintf("how far back a full smear reaches, in `frames` of -fps (above 0, at most %g)", smear.MaxLength))

@@ -441,7 +441,6 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"animblend":              {"mask-prefix": "joints"},
 	"animclamp":              {"mask": "joints"},
 	"animclip":               {"keep-source": "append"},
-	"animconcat":             {"replace": "only"},
 	"animfilter":             {"include": "joints", "exclude": "joints-exclude", "include-descendants": "joints-descendants", "exclude-descendants": "joints-exclude-descendants", "paths": "channels"},
 	"animmerge":              {"keep-base-clips": "append"},
 	"animmirror":             {"keep-original": "append"},
@@ -735,6 +734,7 @@ const (
 	jointsSubstringNote = "it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm"
 	jointsPrefixNote    = "it takes comma-separated case-insensitive globs, so write Spine* to match names starting with Spine"
 	texsheetUnpackNote  = "it was for -mode unpack, which is kiln texslice now"
+	crossfadeNote       = "run kiln animconcat <model.glb> -clips <a>,<b> -blend-sec 0.3 -name <a>_to_<b> -o <out.glb>, which takes -fps and -replace as animblend did"
 	frameNote           = "-frame now counts from 1, as on render, so the old -frame N is -frame N+1"
 )
 
@@ -768,6 +768,12 @@ func removedOperation(fs *flag.FlagSet, op string) error {
 
 // RemovedFlags maps a command to the flags it dropped or gave up to another command, each with why or what to run instead: a clause that follows "-<old name> was removed: ".
 var RemovedFlags = map[string]map[string]string{
+	"animblend": {
+		"mode":      "animblend only mixes, so drop -mode mix and give -weight; for -mode crossfade " + crossfadeNote,
+		"blend-sec": "animblend only mixes; for a crossfade " + crossfadeNote,
+	},
+	"animspeed": {"reverse": "run kiln animreverse <model.glb> -clip <clip> -o <out.glb>, before or after kiln animspeed"},
+	"clip":      {"speed": "only clip retime took it, which was merged into kiln animspeed: run kiln animspeed <model.glb> -clip <clip> -speed <factor> -name <name> -append -replace -o <out.glb>"},
 	"morph": {
 		"list":  "run kiln shape list <model>, which prints the same counts, deltas and ratios and each target's default weight",
 		"audit": "run kiln shape check <model>, which adds the same audit to the check against a shape set, or kiln shape check -set none for the audit alone",

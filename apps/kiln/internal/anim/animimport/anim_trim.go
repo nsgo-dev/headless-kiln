@@ -451,6 +451,10 @@ func atrmCropAnimation(src gltf.Animation, start, end float64, keepOffset bool) 
 			continue
 		}
 		stride := ch.Stride
+		if ch.Interpolation == gltf.InterpolationCubicSpline && end > start+atrmTimeEps {
+			channels = append(channels, atrmCropCubic(ch, start, end, offset))
+			continue
+		}
 		interp := "LINEAR"
 		if ch.Interpolation == gltf.InterpolationStep {
 			interp = "STEP"
@@ -503,6 +507,30 @@ func atrmCropAnimation(src gltf.Animation, start, end float64, keepOffset bool) 
 		Name:     src.Name,
 		Channels: channels,
 	}
+}
+
+// atrmBakeFPS is how often atrmCropCubic samples a rotation it cannot cut into keys.
+const atrmBakeFPS = 60
+
+// atrmCropCubic crops a CUBICSPLINE channel with its tangents, so the curve between the keys stays as it was. A rotation cut between keys has no such key (animslice.CropCurve) and becomes LINEAR keys at atrmBakeFPS.
+func atrmCropCubic(ch gltf.AnimationChannel, start, end, offset float64) animcore.AsliceChannel {
+	out := animcore.AsliceChannel{Node: ch.TargetNode, Path: string(ch.Path), Interpolation: "CUBICSPLINE", Stride: ch.Stride}
+	times, values, ok := animslice.CropCurve(ch, float32(start), float32(end))
+	if !ok {
+		out.Interpolation = "LINEAR"
+		for _, t := range animcore.FrameTimes(end-start, atrmBakeFPS) {
+			times = append(times, float32(start+t))
+			values = append(values, animcore.SampleOrigChannelFlat(ch, float32(start+t))...)
+		}
+		if ch.Path == gltf.PathRotation {
+			atrmUnwrapQuats(values)
+		}
+	}
+	for i, t := range times {
+		times[i] = atrmCleanZero(float32(float64(t) - offset))
+	}
+	out.Times, out.Values = times, atrmCleanSlice(values)
+	return out
 }
 
 func atrmCountKeyframes(a gltf.Animation) int {

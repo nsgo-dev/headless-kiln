@@ -44,8 +44,8 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&maxKeyframes, "max-keyframes", 0, "fail if any inspected clip total keyframes exceeds `N` (0 disables)")
 	fs.IntVar(&maxTotalKeys, "max-total-keyframes", 0, "fail if total keyframes across inspected clips exceeds `N` (0 disables)")
 	fs.BoolVar(&requireLoop, "require-loop", false, "fail if any inspected clip is not loop-closed within tolerances")
-	fs.Float64Var(&loopPosTol, "loop-pos-tol", 1e-3, "maximum translation loop-closure error in `metres`")
-	fs.Float64Var(&loopRotTol, "loop-rot-tol", 1.0, "maximum rotation loop-closure error in `degrees`")
+	fs.Float64Var(&loopPosTol, "loop-pos-tol", animcore.DefaultLoopPosTol, "maximum translation loop-closure error in `metres`")
+	fs.Float64Var(&loopRotTol, "loop-rot-tol", animcore.DefaultLoopRotTolDeg, "maximum rotation loop-closure error in `degrees`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
