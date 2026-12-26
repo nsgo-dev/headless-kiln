@@ -180,7 +180,7 @@ func captureAttribute(x *gn.Exec) error {
 
 // removable reports whether attribute name of component c can be removed or renamed: one nodes can see that is not required.
 func removable(c gn.Component, name string) bool {
-	if strings.HasPrefix(name, ".") {
+	if gn.Hidden(name) {
 		return false
 	}
 	b, ok := gn.Builtin(c, name)

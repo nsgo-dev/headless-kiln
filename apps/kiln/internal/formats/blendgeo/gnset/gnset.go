@@ -5,7 +5,6 @@ package gnset
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
@@ -95,7 +94,7 @@ func attributeNames(x *gn.Exec) error {
 	for _, c := range g.Components() {
 		for _, a := range c.Attrs().List {
 			switch {
-			case strings.HasPrefix(a.Name, "."):
+			case gn.Hidden(a.Name):
 			case flags[0].Bool(0) && (int(dt.Int(0)) >= len(menuDataTypes) || a.DataType != menuDataTypes[dt.Int(0)]):
 			case flags[1].Bool(0) && a.Domain != gn.Domain(dom.Int(0)):
 			case !slices.Contains(names, a.Name):

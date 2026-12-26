@@ -3,6 +3,7 @@ package gn
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -252,6 +253,11 @@ func (m *Mesh) ToBlend() *blend.Mesh {
 		out.Colors = setColor(out.Colors, name, a)
 	}
 	return &out
+}
+
+// Hidden reports whether nodes that go through a geometry's attributes by name pass over the one named name: Blender's own, which start with a dot, and kiln's (blend.SkinGroup).
+func Hidden(name string) bool {
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, blend.SkinGroup)
 }
 
 // isGroup reports whether attribute a holds the weights of one of the vertex groups names: Blender keeps a number per vertex of such a name as the group's weights whatever nodes make of the mesh.
