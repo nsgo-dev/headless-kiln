@@ -95,7 +95,7 @@ func TestCubemapDirectionExactEdgeContinuity(t *testing.T) {
 }
 
 func TestSkyboxPixelSeamContinuityPXvsNZ(t *testing.T) {
-	opts := DefaultSkyboxOptions(SkyboxPresetDay)
+	opts := DefaultSkyboxOptions(SkyboxPresetHazyDay)
 	opts.Format = SkyboxFormatCubemap
 	opts.FaceSize = 64
 	res, err := GenerateSkybox(opts)
@@ -216,7 +216,7 @@ func TestSkyboxStarfieldNonUniformity(t *testing.T) {
 }
 
 func TestSkyboxDeterminismAndSeedVariation(t *testing.T) {
-	opts := DefaultSkyboxOptions(SkyboxPresetSunset)
+	opts := DefaultSkyboxOptions(SkyboxPresetDusk)
 	opts.Format = SkyboxFormatBoth
 	opts.FaceSize = 32
 	opts.Seed = 42
@@ -257,6 +257,7 @@ func TestSkyboxValidation(t *testing.T) {
 		{"bad-format", func(o *SkyboxOptions) { o.Format = "dds" }},
 		{"face-size-small", func(o *SkyboxOptions) { o.FaceSize = 8 }},
 		{"face-size-large", func(o *SkyboxOptions) { o.FaceSize = 8192 }},
+		{"width-neg", func(o *SkyboxOptions) { o.Width = -1 }},
 		{"elevation-low", func(o *SkyboxOptions) { o.SunElevation = -95 }},
 		{"elevation-high", func(o *SkyboxOptions) { o.SunElevation = 95 }},
 		{"clouds-neg", func(o *SkyboxOptions) { o.Clouds = -0.1 }},
@@ -267,7 +268,7 @@ func TestSkyboxValidation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			opts := DefaultSkyboxOptions(SkyboxPresetDay)
+			opts := DefaultSkyboxOptions(SkyboxPresetHazyDay)
 			opts.FaceSize = 32
 			tc.mod(&opts)
 			if _, err := GenerateSkybox(opts); err == nil {

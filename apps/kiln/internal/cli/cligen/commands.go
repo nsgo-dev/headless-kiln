@@ -235,7 +235,6 @@ var (
 		climatops.FlipbookCommand,
 		clipose.NoiseCommand,
 		clirestored.ShaderCommand,
-		cliassemble2.FromKit(cmdsk.SkyboxCommand),
 		cliassemble2.FromKit(cmdt.TrimpackCommand),
 	}
 )

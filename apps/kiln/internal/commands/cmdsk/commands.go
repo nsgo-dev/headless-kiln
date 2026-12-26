@@ -8,5 +8,4 @@ var Commands = []*clikit.Command{
 	SkateparkCommand,
 	SkiCommand,
 	SkinmeshCommand,
-	SkyboxCommand,
 }

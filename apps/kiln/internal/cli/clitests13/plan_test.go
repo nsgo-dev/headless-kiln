@@ -128,9 +128,9 @@ func TestPlanTextureFolders(t *testing.T) {
 		ok           bool
 		last         string // the last argument of the line kiln plan -fulfil would run
 	}{
-		{"sky/skybox.png", "kiln gen tex skybox -o sky", true, "sky"},
-		{"sky/skybox.png", "kiln gen tex skybox -o elsewhere", false, ""},
-		{"sky/skybox.png", "kiln gen tex skybox", false, ""},
+		{"sky/skybox.png", "kiln gen tex sky -layout both -o sky", true, "sky"},
+		{"sky/skybox.png", "kiln gen tex sky -layout both -o elsewhere", false, ""},
+		{"fx/caustic/frame_000.png", "kiln gen tex causticloop", false, ""},
 		{"tex/granite/albedo.png", "kiln gen tex granite -o tex/granite", true, "tex/granite"},
 		{"tex/granite/albedo.png", "kiln gen tex granite -o tex", false, ""},
 		{"tex/granite.png", "kiln gen tex granite -o tex/granite.png", true, "tex/granite.png"},

@@ -21,7 +21,7 @@ import (
 // skyCommand generates a Cycles-style Nishita physical atmosphere equirectangular skybox.
 var SkyCommand = &cliassemble2.Command{
 	Name:    "sky",
-	Summary: "Generate a Cycles-style Nishita physical atmosphere equirectangular skybox (.hdr, .exr or .png)",
+	Summary: "Compute a physical HDR sky that lights a scene, a Cycles-style Nishita atmosphere as an equirectangular .hdr, .exr or .png; for a stylised painted sky or a cubemap of one use kiln gen tex sky",
 	Define:  defineSky,
 }
 
