@@ -67,7 +67,7 @@ func CurveFormat() (*formspec.Format, error) {
 		Title: "kiln curve: *.curve.yaml, splines a bevel profile is swept along into a mesh; build with kiln curve <file> -o out.glb",
 		Notes: []string{
 			"Types: s string, b bool, i integer, n number, [t] list. ! required, =default. Metres, +Y up.",
-			"Command-line flags of kiln curve override the file's keys. kiln pathexport, kiln splineik -curve and kiln haircard -guides read the same curves.",
+			"Command-line flags of kiln curve override the file's keys. kiln pathexport, kiln splineik -curve and kiln gen mesh haircard -guides read the same curves.",
 		},
 		Root:    root,
 		Example: curveExample,

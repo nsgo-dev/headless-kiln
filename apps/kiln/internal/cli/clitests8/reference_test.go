@@ -26,14 +26,13 @@ var referenceDir = filepath.Join("..", "..", "..", "..", "docs", "public", "en")
 const referenceHeader = "<!-- Code generated from kiln's command table by `go test ./internal/cli/clitests8 -run TestReference -update` in apps/kiln. DO NOT EDIT. -->\n"
 
 // referenceIntro opens the overview: where each command is, and what holds for every command, which the per-command sections do not repeat.
-const referenceIntro = "The commands of `kiln`, with their usage lines and flags, generated from the command table so they always match `kiln help`. The mesh and texture tools, named `mesh…` and `tex…`, are on [Mesh commands](cli-reference-mesh.md) and [Texture commands](cli-reference-texture.md), and the procedural generators `kiln gen` runs on [Mesh generators](cli-reference-gen-mesh.md) and [Texture generators](cli-reference-gen-texture.md); this page holds the rest.\n\nFor every command, flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes](authoring.md) explains the files these commands read and every diagnostic code they report."
+const referenceIntro = "The commands of `kiln`, with their usage lines and flags, generated from the command table so they always match `kiln help`. The mesh and texture tools, named `mesh…` and `tex…`, are on [Mesh commands](cli-reference-mesh.md) and [Texture commands](cli-reference-texture.md), and the procedural generators `kiln gen` runs on [Mesh generators](cli-reference-gen-mesh.md), [Kit generators](cli-reference-gen-kit.md) and [Texture generators](cli-reference-gen-texture.md); this page holds the rest.\n\nFor every command, flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes](authoring.md) explains the files these commands read and every diagnostic code they report."
 
 // referencePage is one page of the generated command reference. The table has no category field, so a command's page follows from its name: one page per prefix, the overview for the rest, which keeps a command findable from its name alone.
 type referencePage struct {
 	file, title, description string
 	order                    int
-	prefix                   string   // the name prefix of the commands the page holds; "" for the overview, which holds every command no other page does
-	except                   []string // commands that share the prefix but belong to another family, such as text3d beside the tex commands
+	prefix                   string // the name prefix of the commands the page holds; "" for the overview, which holds every command no other page does
 	intro                    string
 }
 
@@ -50,7 +49,7 @@ var referencePages = []referencePage{
 		intro:       "Every `kiln mesh…` command, with its usage line and flags: the tools that edit, inspect and repair meshes. The procedural mesh generators are on [Mesh generators](cli-reference-gen-mesh.md), and the [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command, and lists the rest.",
 	},
 	{
-		file: "cli-reference-texture.md", title: "Texture commands", order: 52, prefix: "tex", except: []string{"text3d"},
+		file: "cli-reference-texture.md", title: "Texture commands", order: 52, prefix: "tex",
 		description: "The kiln tex commands, the tools that filter, pack, bake and audit textures, with their usage lines and flags, generated from the command table.",
 		intro:       "Every `kiln tex…` command, with its usage line and flags: the tools that filter, pack, bake and audit textures. The procedural texture generators are on [Texture generators](cli-reference-gen-texture.md), and the [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command, and lists the rest.",
 	},
@@ -60,7 +59,12 @@ var referencePages = []referencePage{
 		intro:       "Every generator `kiln gen mesh <kind>` runs, with its usage line and flags. `kiln gen -list mesh` lists them and `kiln gen -search <words>` finds one; each writes JSON documents whose `command` is `gen` and whose `generator` is `mesh/<kind>`. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command.",
 	},
 	{
-		file: "cli-reference-gen-texture.md", title: "Texture generators", order: 54, prefix: "gen tex ",
+		file: "cli-reference-gen-kit.md", title: "Kit generators", order: 54, prefix: "gen kit ",
+		description: "The procedural generators of themed sets and whole places kiln gen kit runs, each working from its flags alone, with their usage lines and flags, generated from the gen catalog.",
+		intro:       "Every generator `kiln gen kit <kind>` runs, with its usage line and flags: themed sets, such as a tavern's furniture, and whole places, most with a companion scene. `kiln gen -list kit` lists them and `kiln gen -search <words>` finds one; each writes JSON documents whose `command` is `gen` and whose `generator` is `kit/<kind>`. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command.",
+	},
+	{
+		file: "cli-reference-gen-texture.md", title: "Texture generators", order: 55, prefix: "gen tex ",
 		description: "The procedural texture generators kiln gen tex runs, each making a texture or PBR material from its flags alone, with their usage lines and flags, generated from the gen catalog.",
 		intro:       "Every generator `kiln gen tex <kind>` runs, with its usage line and flags. `kiln gen -list tex` lists them and `kiln gen -search <words>` finds one; each writes JSON documents whose `command` is `gen` and whose `generator` is `tex/<kind>`. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command.",
 	},
@@ -74,7 +78,7 @@ func (p referencePage) frontMatter() string {
 // referencePageOf returns the index in referencePages of the page that documents the command name.
 func referencePageOf(name string) int {
 	for i, p := range referencePages {
-		if p.prefix != "" && strings.HasPrefix(name, p.prefix) && !slices.Contains(p.except, name) {
+		if p.prefix != "" && strings.HasPrefix(name, p.prefix) {
 			return i
 		}
 	}
@@ -376,8 +380,8 @@ func TestReferencePageOf(t *testing.T) {
 		"gen":           "cli-reference.md",
 		"texture":       "cli-reference-texture.md",
 		"texblur":       "cli-reference-texture.md",
+		"gen kit farm":  "cli-reference-gen-kit.md",
 		"gen tex wood":  "cli-reference-gen-texture.md",
-		"text3d":        "cli-reference.md",
 		"bakemaps":      "cli-reference.md",
 		"vertexpack":    "cli-reference.md",
 	}

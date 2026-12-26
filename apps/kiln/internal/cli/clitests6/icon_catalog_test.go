@@ -46,7 +46,7 @@ func writeIconCatalog(t *testing.T, dir string) (catalog, models, modelMap strin
 		if err := os.MkdirAll(filepath.Dir(m.path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if code, _, stderr := clitest1.RunCapture(t, "weapon", "-type", m.kind, "-o", m.path); code != clicore.ExitOK {
+		if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "weapon", "-type", m.kind, "-o", m.path); code != clicore.ExitOK {
 			t.Fatalf("weapon %s failed (%d): %s", m.kind, code, stderr)
 		}
 	}
@@ -193,7 +193,7 @@ func TestIconCatalogErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"b", "c"} {
-		if code, _, stderr := clitest1.RunCapture(t, "weapon", "-type", "sword", "-o", filepath.Join(dir, n+".glb")); code != clicore.ExitOK {
+		if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "weapon", "-type", "sword", "-o", filepath.Join(dir, n+".glb")); code != clicore.ExitOK {
 			t.Fatalf("weapon failed (%d): %s", code, stderr)
 		}
 	}

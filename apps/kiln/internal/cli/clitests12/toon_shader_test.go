@@ -31,10 +31,10 @@ func runToonCLI(t *testing.T, args ...string) (int, string, string) {
 	return code, stdout.String(), stderr.String()
 }
 
-// TestShaderPackEngines checks that kiln shader -type pack -engine writes each engine's toon shaders beside the pack, that shader_pack.json lists every parameter the shaders declare, and that its values are the shaders' defaults.
+// TestShaderPackEngines checks that kiln gen tex shader -type pack -engine writes each engine's toon shaders beside the pack, that shader_pack.json lists every parameter the shaders declare, and that its values are the shaders' defaults.
 func TestShaderPackEngines(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "pack")
-	code, stdout, stderr := runToonCLI(t, "shader", "-type", "pack", "-out-dir", out, "-size", "16", "-bands", "4", "-softness", "0.2", "-engine", "godot,unity-urp,unreal", "-outline-color", "#112233", "-outline-width", "3", "-json")
+	code, stdout, stderr := runToonCLI(t, "gen", "tex", "shader", "-type", "pack", "-out-dir", out, "-size", "16", "-bands", "4", "-softness", "0.2", "-engine", "godot,unity-urp,unreal", "-outline-color", "#112233", "-outline-width", "3", "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit %d\nstderr: %s\nstdout: %s", code, stderr, stdout)
 	}
@@ -112,12 +112,12 @@ func TestShaderPackEngines(t *testing.T) {
 func TestShaderEngineUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	for _, args := range [][]string{
-		{"shader", "-type", "toon-ramp", "-o", filepath.Join(dir, "r.png"), "-engine", "godot"},
-		{"shader", "-type", "rim-lut", "-o", filepath.Join(dir, "r.png"), "-outline-width", "2"},
-		{"shader", "-type", "pack", "-out-dir", dir, "-engine", "unity-hdrp"},
-		{"shader", "-type", "pack", "-out-dir", dir, "-engine", ","},
-		{"shader", "-type", "pack", "-out-dir", dir, "-outline-width", "100"},
-		{"shader", "-type", "pack", "-out-dir", dir, "-outline-color", "black"},
+		{"gen", "tex", "shader", "-type", "toon-ramp", "-o", filepath.Join(dir, "r.png"), "-engine", "godot"},
+		{"gen", "tex", "shader", "-type", "rim-lut", "-o", filepath.Join(dir, "r.png"), "-outline-width", "2"},
+		{"gen", "tex", "shader", "-type", "pack", "-out-dir", dir, "-engine", "unity-hdrp"},
+		{"gen", "tex", "shader", "-type", "pack", "-out-dir", dir, "-engine", ","},
+		{"gen", "tex", "shader", "-type", "pack", "-out-dir", dir, "-outline-width", "100"},
+		{"gen", "tex", "shader", "-type", "pack", "-out-dir", dir, "-outline-color", "black"},
 	} {
 		if code, _, stderr := runToonCLI(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want usage; stderr=%s", args, code, stderr)
@@ -125,12 +125,12 @@ func TestShaderEngineUsageErrors(t *testing.T) {
 	}
 }
 
-// TestMaterialExportToon checks kiln material -engine -toon end to end: toon materials for every toon engine, from the default pack or one kiln shader wrote.
+// TestMaterialExportToon checks kiln material -engine -toon end to end: toon materials for every toon engine, from the default pack or one kiln gen tex shader wrote.
 func TestMaterialExportToon(t *testing.T) {
 	dir := t.TempDir()
 	glb := clitest4.TexsettingsTestGLB(t, dir)
 	pack := filepath.Join(dir, "pack")
-	if code, stdout, stderr := runToonCLI(t, "shader", "-type", "pack", "-out-dir", pack, "-size", "16", "-bands", "2", "-outline-width", "5"); code != clicore.ExitOK {
+	if code, stdout, stderr := runToonCLI(t, "gen", "tex", "shader", "-type", "pack", "-out-dir", pack, "-size", "16", "-bands", "2", "-outline-width", "5"); code != clicore.ExitOK {
 		t.Fatalf("pack: exit %d\n%s%s", code, stdout, stderr)
 	}
 	out := filepath.Join(dir, "out")
@@ -245,7 +245,7 @@ func TestShaderPackNSGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "toon")
-	code, stdout, stderr := runToonCLI(t, "shader", "-type", "pack", "-out-dir", out, "-size", "128", "-bands", "3", "-softness", "0", "-engine", "nsgo", "-json")
+	code, stdout, stderr := runToonCLI(t, "gen", "tex", "shader", "-type", "pack", "-out-dir", out, "-size", "128", "-bands", "3", "-softness", "0", "-engine", "nsgo", "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit %d\nstderr: %s\nstdout: %s", code, stderr, stdout)
 	}

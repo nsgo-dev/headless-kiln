@@ -21,7 +21,7 @@ func TestDungeonCLIProceduralJSONAndSceneRender(t *testing.T) {
 
 	run := func(outPath, scOut string) climatops.DungeonResult {
 		args := []string{
-			"dungeon",
+			"gen", "kit", "dungeon",
 			"-o", outPath,
 			"-rooms", "5",
 			"-size", "18x18",
@@ -50,7 +50,7 @@ func TestDungeonCLIProceduralJSONAndSceneRender(t *testing.T) {
 	resA := run(glbA, scenePath)
 	resB := run(glbB, "")
 
-	if !resA.OK || resA.Command != "dungeon" || resA.Source != "procedural" {
+	if !resA.OK || resA.Command != "gen" || resA.Generator != "kit/dungeon" || resA.Source != "procedural" {
 		t.Fatalf("unexpected envelope: %+v", resA)
 	}
 	if resA.SceneFile != scenePath || !resA.Ceiling || !resA.HasTangents {
@@ -113,7 +113,7 @@ func TestDungeonCLIASCIIMap(t *testing.T) {
 
 	var out, errBuf bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"dungeon",
+		"gen", "kit", "dungeon",
 		"-map", mapPath,
 		"-o", glbPath,
 		"-scene-out", scenePath,
@@ -149,11 +149,11 @@ func TestDungeonCLIUsageErrors(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"missing_o", []string{"dungeon"}, clicore.ExitUsage},
-		{"bad_ext", []string{"dungeon", "-o", filepath.Join(dir, "out.obj")}, clicore.ExitUsage},
-		{"positional", []string{"dungeon", "-o", filepath.Join(dir, "out.glb"), "extra"}, clicore.ExitUsage},
-		{"bad_size", []string{"dungeon", "-o", filepath.Join(dir, "out.glb"), "-size", "big"}, clicore.ExitUsage},
-		{"missing_map", []string{"dungeon", "-o", filepath.Join(dir, "out.glb"), "-map", filepath.Join(dir, "nope.txt")}, clicore.ExitFailed},
+		{"missing_o", []string{"gen", "kit", "dungeon"}, clicore.ExitUsage},
+		{"bad_ext", []string{"gen", "kit", "dungeon", "-o", filepath.Join(dir, "out.obj")}, clicore.ExitUsage},
+		{"positional", []string{"gen", "kit", "dungeon", "-o", filepath.Join(dir, "out.glb"), "extra"}, clicore.ExitUsage},
+		{"bad_size", []string{"gen", "kit", "dungeon", "-o", filepath.Join(dir, "out.glb"), "-size", "big"}, clicore.ExitUsage},
+		{"missing_map", []string{"gen", "kit", "dungeon", "-o", filepath.Join(dir, "out.glb"), "-map", filepath.Join(dir, "nope.txt")}, clicore.ExitFailed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

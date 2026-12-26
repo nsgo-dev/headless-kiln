@@ -30,7 +30,7 @@ func TestFloorplanCLIWritesModelAndRoomGraph(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "house.glb")
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"floorplan", "-footprint", "0,0 14,0 14,8.5 8,8.5 8,14 0,14", "-floors", "2", "-seed", "3", "-furnish", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"gen", "kit", "floorplan", "-footprint", "0,0 14,0 14,8.5 8,8.5 8,14 0,14", "-floors", "2", "-seed", "3", "-furnish", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("floorplan exited %d: %s %s", code, stderr.String(), stdout.String())
 	}
@@ -39,7 +39,7 @@ func TestFloorplanCLIWritesModelAndRoomGraph(t *testing.T) {
 		t.Fatalf("decode: %v\n%s", err, stdout.String())
 	}
 	wantGraph := filepath.Join(dir, "house.rooms.json")
-	if !doc.OK || doc.Command != "floorplan" || doc.Floors != 2 || doc.GraphFile != wantGraph || doc.Triangles == 0 || len(doc.Graph.Stairs) != 1 {
+	if !doc.OK || doc.Command != "gen" || doc.Generator != "kit/floorplan" || doc.Floors != 2 || doc.GraphFile != wantGraph || doc.Triangles == 0 || len(doc.Graph.Stairs) != 1 {
 		t.Fatalf("unexpected result: %+v", doc.JSONResult)
 	}
 	if glb, err := os.ReadFile(out); err != nil || len(glb) != doc.Bytes {
@@ -77,15 +77,15 @@ func hasEntrance(g scenespline.FloorplanGraph) bool {
 func TestFloorplanCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	for _, args := range [][]string{
-		{"floorplan"},
-		{"floorplan", "-o", filepath.Join(dir, "a.obj")},
-		{"floorplan", "extra", "-o", filepath.Join(dir, "a.glb")},
-		{"floorplan", "-footprint", "oval", "-o", filepath.Join(dir, "a.glb")},
-		{"floorplan", "-footprint", "0,0 10,0 10,8 1,9", "-o", filepath.Join(dir, "a.glb")},
-		{"floorplan", "-door-height", "1.2", "-o", filepath.Join(dir, "a.glb")},
-		{"floorplan", "-engine", "godot", "-o", filepath.Join(dir, "a.glb")},
-		{"floorplan", "-engine", "nsgo,godot", "-o", filepath.Join(dir, "a.glb")},
-		{"floorplan", "-engine", "nsgo", "-o", filepath.Join(dir, "a.obj")},
+		{"gen", "kit", "floorplan"},
+		{"gen", "kit", "floorplan", "-o", filepath.Join(dir, "a.obj")},
+		{"gen", "kit", "floorplan", "extra", "-o", filepath.Join(dir, "a.glb")},
+		{"gen", "kit", "floorplan", "-footprint", "oval", "-o", filepath.Join(dir, "a.glb")},
+		{"gen", "kit", "floorplan", "-footprint", "0,0 10,0 10,8 1,9", "-o", filepath.Join(dir, "a.glb")},
+		{"gen", "kit", "floorplan", "-door-height", "1.2", "-o", filepath.Join(dir, "a.glb")},
+		{"gen", "kit", "floorplan", "-engine", "godot", "-o", filepath.Join(dir, "a.glb")},
+		{"gen", "kit", "floorplan", "-engine", "nsgo,godot", "-o", filepath.Join(dir, "a.glb")},
+		{"gen", "kit", "floorplan", "-engine", "nsgo", "-o", filepath.Join(dir, "a.obj")},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, bytes.NewReader(nil), &stdout, &stderr); code != clicore.ExitUsage {
@@ -98,7 +98,7 @@ func TestFloorplanCLIUsageErrors(t *testing.T) {
 func TestFloorplanCLIWritesNSGoCSGScene(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "house.glb")
-	code, stdout, stderr := clitest1.RunCapture(t, "floorplan", "-footprint", "rect", "-width", "8", "-depth", "6", "-floors", "1", "-seed", "2", "-engine", "nsgo", "-o", out, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "gen", "kit", "floorplan", "-footprint", "rect", "-width", "8", "-depth", "6", "-floors", "1", "-seed", "2", "-engine", "nsgo", "-o", out, "-json")
 	var doc climatops.FloorplanResult
 	clitest1.DecodeOne(t, stdout, &doc)
 	if code != clicore.ExitOK || !doc.OK || doc.NSGo == nil {

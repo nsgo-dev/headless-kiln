@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// FFT ocean after Tessendorf's "Simulating Ocean Water" (2001), with the options of Blender's Ocean modifier as its manual describes them: a seeded wave spectrum on a periodic grid of wavenumbers, advanced in time by the depth-aware dispersion relation and turned into height, choppy horizontal displacement, slopes and the displacement Jacobian by inverse FFTs. Unlike kiln water's handful of Gerstner waves, every grid wavenumber carries energy, and the grid's period makes every output tile exactly.
+// FFT ocean after Tessendorf's "Simulating Ocean Water" (2001), with the options of Blender's Ocean modifier as its manual describes them: a seeded wave spectrum on a periodic grid of wavenumbers, advanced in time by the depth-aware dispersion relation and turned into height, choppy horizontal displacement, slopes and the displacement Jacobian by inverse FFTs. Unlike kiln gen mesh water's handful of Gerstner waves, every grid wavenumber carries energy, and the grid's period makes every output tile exactly.
 
 // OceanSpectrum names the wave spectrum the ocean is seeded from.
 type OceanSpectrum string

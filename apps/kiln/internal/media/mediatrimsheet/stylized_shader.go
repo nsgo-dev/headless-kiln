@@ -79,7 +79,7 @@ const (
 	DefaultRimColor     = "#88ddff"
 )
 
-// ShaderTypes returns all supported kiln shader modes in stable order.
+// ShaderTypes returns all supported kiln gen tex shader modes in stable order.
 func ShaderTypes() []string {
 	return []string{
 		string(ShaderToonRamp),

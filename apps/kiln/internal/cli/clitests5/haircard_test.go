@@ -24,7 +24,7 @@ func TestHairCardCLICards(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"haircard",
+		"gen", "mesh", "haircard",
 		"-mode", "cards",
 		"-style", "ponytail",
 		"-strands", "24",
@@ -44,7 +44,7 @@ func TestHairCardCLICards(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("parse json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "haircard" || doc.Mode != scenescatter.HairCardModeCards {
+	if !doc.OK || doc.Command != "gen" || doc.Generator != "mesh/haircard" || doc.Mode != scenescatter.HairCardModeCards {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if doc.CardStats == nil {
@@ -80,7 +80,7 @@ func TestHairCardCLICustomHead(t *testing.T) {
 	cardsOut := filepath.Join(dir, "custom_bob.glb")
 	var out2, err2 bytes.Buffer
 	code = cliassetgraph.Run([]string{
-		"haircard", "-mode", "cards", "-style", "bob", "-head", headPath,
+		"gen", "mesh", "haircard", "-mode", "cards", "-style", "bob", "-head", headPath,
 		"-strands", "16", "-segments", "6", "-o", cardsOut, "-json",
 	}, nil, &out2, &err2)
 	if code != clicore.ExitOK {
@@ -103,10 +103,10 @@ func TestHairCardCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"haircard", "-mode", "cards"}},
-		{"bad ext", []string{"haircard", "-mode", "cards", "-o", filepath.Join(dir, "out.obj")}},
-		{"bad mode", []string{"haircard", "-mode", "braids", "-o", outPath}},
-		{"pos arg in cards", []string{"haircard", "-mode", "cards", "extra.glb", "-o", outPath}},
+		{"missing -o", []string{"gen", "mesh", "haircard", "-mode", "cards"}},
+		{"bad ext", []string{"gen", "mesh", "haircard", "-mode", "cards", "-o", filepath.Join(dir, "out.obj")}},
+		{"bad mode", []string{"gen", "mesh", "haircard", "-mode", "braids", "-o", outPath}},
+		{"pos arg in cards", []string{"gen", "mesh", "haircard", "-mode", "cards", "extra.glb", "-o", outPath}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -121,7 +121,7 @@ func TestHairCardCLIUsageErrors(t *testing.T) {
 
 // TestHairCardFurShellsMovedToFur checks that the removed -mode fur-shells fails with the kiln fur command that took it over.
 func TestHairCardFurShellsMovedToFur(t *testing.T) {
-	code, _, stderr := clitest1.RunCapture(t, "haircard", "-mode", "fur-shells", "in.glb", "-o", filepath.Join(t.TempDir(), "fur.glb"))
+	code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "haircard", "-mode", "fur-shells", "in.glb", "-o", filepath.Join(t.TempDir(), "fur.glb"))
 	if code != clicore.ExitUsage || !strings.Contains(stderr, "was merged into kiln fur: run kiln fur <model> -o <out.glb> -hair-mask") {
 		t.Fatalf("haircard -mode fur-shells: exit %d, stderr %q", code, stderr)
 	}
@@ -132,7 +132,7 @@ func TestHairCardCLIRenderNotTinted(t *testing.T) {
 	dir := t.TempDir()
 	fixed := filepath.Join(dir, "hair.glb")
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"haircard", "-o", fixed}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"gen", "mesh", "haircard", "-o", fixed}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("haircard: exit=%d stderr=%s", code, stderr.String())
 	}
 	sc, _, err := scenespline.BuildHairCards(scenescatter.HairCardSpec{Strands: scenescatter.DefaultHairCardStrands, Segments: scenescatter.DefaultHairCardSegments, Seed: scenescatter.DefaultHairCardSeed})
@@ -197,7 +197,7 @@ func TestHairCardCLIGuides(t *testing.T) {
 		t.Helper()
 		outPath := filepath.Join(dir, "guides.glb")
 		var stdout, stderr bytes.Buffer
-		args := append([]string{"haircard", "-guides", guidesPath, "-o", outPath, "-json"}, extra...)
+		args := append([]string{"gen", "mesh", "haircard", "-guides", guidesPath, "-o", outPath, "-json"}, extra...)
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
 			t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 		}
@@ -232,11 +232,11 @@ func TestHairCardCLIGuides(t *testing.T) {
 	}
 
 	for _, bad := range [][]string{
-		{"haircard", "-guides", guidesPath, "-style", "long", "-o", filepath.Join(dir, "x.glb")},
-		{"haircard", "-guides", guidesPath, "-clump", "0.5", "-o", filepath.Join(dir, "x.glb")},
-		{"haircard", "-guides", guidesPath, "-atlas-tiles", "4", "-o", filepath.Join(dir, "x.glb")},
-		{"haircard", "-children", "8", "-o", filepath.Join(dir, "x.glb")},
-		{"haircard", "-mode", "fur-shells", "-guides", guidesPath, "-o", filepath.Join(dir, "x.glb"), "in.glb"},
+		{"gen", "mesh", "haircard", "-guides", guidesPath, "-style", "long", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "haircard", "-guides", guidesPath, "-clump", "0.5", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "haircard", "-guides", guidesPath, "-atlas-tiles", "4", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "haircard", "-children", "8", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "haircard", "-mode", "fur-shells", "-guides", guidesPath, "-o", filepath.Join(dir, "x.glb"), "in.glb"},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(bad, nil, &stdout, &stderr); code != clicore.ExitUsage {

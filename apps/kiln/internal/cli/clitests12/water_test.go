@@ -24,7 +24,7 @@ func TestWaterCLIMeshAndMapsExport(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"water",
+		"gen", "mesh", "water",
 		"-preset", "choppy",
 		"-seed", "42",
 		"-time", "1.25",
@@ -41,14 +41,14 @@ func TestWaterCLIMeshAndMapsExport(t *testing.T) {
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
-		t.Fatalf("kiln water exited %d; stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("kiln gen mesh water exited %d; stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc clitexpack.WaterResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("invalid JSON: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "water" {
+	if !doc.OK || doc.Command != "gen" || doc.Generator != "mesh/water" {
 		t.Fatalf("unexpected envelope: ok=%v cmd=%q", doc.OK, doc.Command)
 	}
 	if doc.Bytes <= 0 || doc.Meshes != 1 || doc.Materials != 1 {
@@ -95,7 +95,7 @@ func TestWaterCLIMapsOnly(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"water",
+		"gen", "mesh", "water",
 		"-preset", "stylized",
 		"-tex-size", "32",
 		"-flow-mode", "river",
@@ -104,7 +104,7 @@ func TestWaterCLIMapsOnly(t *testing.T) {
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
-		t.Fatalf("kiln water maps-only exited %d; stderr=%s", code, stderr.String())
+		t.Fatalf("kiln gen mesh water maps-only exited %d; stderr=%s", code, stderr.String())
 	}
 	var doc clitexpack.WaterResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -125,16 +125,16 @@ func TestWaterCLIUsageErrors(t *testing.T) {
 		want int
 		sub  string
 	}{
-		{"no outputs", []string{"water"}, clicore.ExitUsage, "at least one output"},
-		{"bad -o ext", []string{"water", "-o", filepath.Join(dir, "w.obj")}, clicore.ExitUsage, ".glb"},
-		{"bad normal ext", []string{"water", "-normal-out", "n.jpg"}, clicore.ExitUsage, ".png"},
-		{"bad caustics ext", []string{"water", "-caustics-out", "c.bmp"}, clicore.ExitUsage, ".png"},
-		{"bad flowmap ext", []string{"water", "-flowmap-out", "f.tga"}, clicore.ExitUsage, ".png"},
-		{"bad res", []string{"water", "-o", glbPath, "-resolution", "abc"}, clicore.ExitUsage, "-resolution"},
-		{"bad size", []string{"water", "-o", glbPath, "-size", "64xabc"}, clicore.ExitUsage, "-size"},
-		{"positional arg", []string{"water", "-o", glbPath, "extra"}, clicore.ExitUsage, "positional"},
-		{"unknown preset", []string{"water", "-o", glbPath, "-preset", "lava"}, clicore.ExitFailed, "unknown water preset"},
-		{"unknown flow mode", []string{"water", "-flowmap-out", filepath.Join(dir, "f.png"), "-flow-mode", "spin"}, clicore.ExitFailed, "unknown flow mode"},
+		{"no outputs", []string{"gen", "mesh", "water"}, clicore.ExitUsage, "at least one output"},
+		{"bad -o ext", []string{"gen", "mesh", "water", "-o", filepath.Join(dir, "w.obj")}, clicore.ExitUsage, ".glb"},
+		{"bad normal ext", []string{"gen", "mesh", "water", "-normal-out", "n.jpg"}, clicore.ExitUsage, ".png"},
+		{"bad caustics ext", []string{"gen", "mesh", "water", "-caustics-out", "c.bmp"}, clicore.ExitUsage, ".png"},
+		{"bad flowmap ext", []string{"gen", "mesh", "water", "-flowmap-out", "f.tga"}, clicore.ExitUsage, ".png"},
+		{"bad res", []string{"gen", "mesh", "water", "-o", glbPath, "-resolution", "abc"}, clicore.ExitUsage, "-resolution"},
+		{"bad size", []string{"gen", "mesh", "water", "-o", glbPath, "-size", "64xabc"}, clicore.ExitUsage, "-size"},
+		{"positional arg", []string{"gen", "mesh", "water", "-o", glbPath, "extra"}, clicore.ExitUsage, "positional"},
+		{"unknown preset", []string{"gen", "mesh", "water", "-o", glbPath, "-preset", "lava"}, clicore.ExitFailed, "unknown water preset"},
+		{"unknown flow mode", []string{"gen", "mesh", "water", "-flowmap-out", filepath.Join(dir, "f.png"), "-flow-mode", "spin"}, clicore.ExitFailed, "unknown flow mode"},
 	}
 
 	for _, tc := range cases {

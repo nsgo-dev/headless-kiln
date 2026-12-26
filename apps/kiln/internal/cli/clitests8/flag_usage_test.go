@@ -6,6 +6,7 @@ import (
 	"io"
 	iofs "io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -101,7 +102,8 @@ func TestOutputFlagIsO(t *testing.T) {
 		texts := []string{n.c.Summary, n.c.Args}
 		fs.VisitAll(func(f *flag.Flag) { texts = append(texts, f.Usage) })
 		for _, s := range texts {
-			if containsWord(s, n.old) {
+			// An old name such as tavern is also a word for what the generator makes.
+			if containsWord(s, n.old) && (strings.HasPrefix(n.old, "mesh") || strings.HasPrefix(n.old, "tex") || strings.Contains(s, "kiln "+n.old)) {
 				t.Errorf("kiln %s calls itself %s in %q; name it kiln %s", n.c.Name, n.old, s, n.c.Name)
 			}
 		}
@@ -145,10 +147,11 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
 		}
 	}
-	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}, {"texblur", "-tile"}, {"texatlas", "-format", "phaser"}, {"texnormalblend", "-flip-out-y"}, {"texgamma", "-gamma", "2"}, {"observatory", "-style", "polar-research"}, {"sewer", "-style", "brick"}} {
+	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}, {"texblur", "-tile"}, {"texatlas", "-format", "phaser"}, {"texnormalblend", "-flip-out-y"}, {"texgamma", "-gamma", "2"}, {"gen", "kit", "observatory", "-style", "polar-research"}, {"gen", "kit", "sewer", "-style", "brick"}} {
 		_, _, stderr := clitest1.RunCapture(t, args...)
-		old := strings.TrimPrefix(args[1], "-")
-		if line := "-" + old + " is now -" + clikit.CommandRenamedFlags[args[0]][old] + "\n"; !strings.Contains(stderr, line) {
+		flagAt := slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "-") })
+		old, cmd := args[flagAt][1:], strings.Join(args[:flagAt], " ")
+		if line := "-" + old + " is now -" + clikit.CommandRenamedFlags[cmd][old] + "\n"; !strings.Contains(stderr, line) {
 			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
 		}
 	}
@@ -184,8 +187,8 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if _, _, stderr := clitest1.RunCapture(t, "touchkit", "-preset", "action"); !strings.Contains(stderr, "-preset is now -layout\n") {
 		t.Errorf("kiln touchkit -preset: stderr %q lacks the hint", stderr)
 	}
-	if _, _, stderr := clitest1.RunCapture(t, "shader", "-preset", "clay"); !strings.Contains(stderr, "-preset is now -finish\n") {
-		t.Errorf("kiln shader -preset: stderr %q lacks the hint", stderr)
+	if _, _, stderr := clitest1.RunCapture(t, "gen", "tex", "shader", "-preset", "clay"); !strings.Contains(stderr, "-preset is now -finish\n") {
+		t.Errorf("kiln gen tex shader -preset: stderr %q lacks the hint", stderr)
 	}
 	if _, _, stderr := clitest1.RunCapture(t, "animshift", "-mask", "arm"); !strings.Contains(stderr, "-mask is now -joints; it takes comma-separated case-insensitive globs, so write *arm* to match names containing arm\n") {
 		t.Errorf("kiln animshift -mask: stderr %q lacks the glob note", stderr)
@@ -216,15 +219,24 @@ func TestWidthPointsAtWxHSize(t *testing.T) {
 			t.Errorf("kiln %s: exit %d, stderr %q; want exit %d with %q and -size's description", strings.Join(args, " "), code, stderr, clicore.ExitUsage, line)
 		}
 	}
-	if _, _, stderr := clitest1.RunCapture(t, "biome", "-width", "3"); strings.Contains(stderr, "takes -size") {
+	if _, _, stderr := clitest1.RunCapture(t, "gen", "kit", "biome", "-width", "3"); strings.Contains(stderr, "takes -size") {
 		t.Errorf("biome's -size is a side in metres, yet -width points at it: %q", stderr)
 	}
+}
+
+// ownSizeFlag names the texture generators whose -size is not the family's shared one, with why.
+var ownSizeFlag = map[string]string{
+	"decalgen":  "the side of one of its sheet's cells, an integer",
+	"pbrtex":    "a square's side, an integer",
+	"shader":    "WxH or N, and whether it must be square depends on -type",
+	"trimpack":  "a square's side, an integer, beside a -width in metres",
+	"uvchecker": "a square's side, an integer",
 }
 
 // TestTextureGeneratorSizeFlag holds every texture generator that takes -width and -height to the same -size N|WxH, and to one answer when both are given: a usage error, never one side quietly winning.
 func TestTextureGeneratorSizeFlag(t *testing.T) {
 	for _, g := range cligen.Catalog {
-		if g.Family != "tex" {
+		if g.Family != "tex" || ownSizeFlag[g.Kind] != "" {
 			continue
 		}
 		c := g.Named()
@@ -252,7 +264,7 @@ func TestTextureGeneratorSizeFlag(t *testing.T) {
 // TestTextureGeneratorWxH renders every texture generator whose -size stands alone at a WxH twice as wide as it is tall, the smallest its range allows, and holds every PNG it writes to that size; a square-only generator must refuse WxH with "square only", and a -size that is not the shared clikit.Size fails.
 func TestTextureGeneratorWxH(t *testing.T) {
 	for _, g := range cligen.Catalog {
-		if g.Family != "tex" {
+		if g.Family != "tex" || ownSizeFlag[g.Kind] != "" {
 			continue
 		}
 		c := g.Named()

@@ -31,7 +31,7 @@ func TestTexHairCardCLIFeedsHairCard(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	glb := filepath.Join(dir, "hair.glb")
-	if code := cliassetgraph.Run([]string{"haircard", "-strands", "16", "-atlas", atlas, "-atlas-tiles", "4", "-o", glb, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"gen", "mesh", "haircard", "-strands", "16", "-atlas", atlas, "-atlas-tiles", "4", "-o", glb, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("haircard exit %d: %s %s", code, stderr.String(), stdout.String())
 	}
 	var hc climatops.HaircardResult
@@ -49,7 +49,7 @@ func TestTexHairCardCLIUsageErrors(t *testing.T) {
 		"no output":      {"gen", "tex", "haircard"},
 		"bad tiles":      {"gen", "tex", "haircard", "-tiles", "0", "-o", filepath.Join(dir, "a.png")},
 		"bad color":      {"gen", "tex", "haircard", "-root-color", "nope", "-o", filepath.Join(dir, "a.png")},
-		"too many tiles": {"haircard", "-atlas-tiles", "17", "-o", filepath.Join(dir, "b.glb")},
+		"too many tiles": {"gen", "mesh", "haircard", "-atlas-tiles", "17", "-o", filepath.Join(dir, "b.glb")},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code == clicore.ExitOK {

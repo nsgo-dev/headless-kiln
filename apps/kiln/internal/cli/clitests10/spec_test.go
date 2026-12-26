@@ -516,7 +516,7 @@ func TestSpecExamplesBuild(t *testing.T) {
 			args = []string{"trim", "guide", file, "-size", "64"} // a sheet alone renders only its guide
 			out = "trim.png"
 		case "hairguides":
-			args = []string{"haircard", "-guides", file}
+			args = []string{"gen", "mesh", "haircard", "-guides", file}
 		}
 		args = append(args, "-o", out)
 		if kf.name == "texlayer" {

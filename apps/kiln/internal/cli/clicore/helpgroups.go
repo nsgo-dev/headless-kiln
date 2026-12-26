@@ -32,8 +32,8 @@ var HelpGroups = []HelpGroup{
 	{ID: "game", Title: "Export and ship to a game", Core: []string{"export", "glbopt", "lodpack", "collision", "hull", "vrm", "sprite", "icon"}},
 	{ID: "scene", Title: "Scenes and levels", Core: []string{"mood", "lighting", "camera", "sky", "terrain", "scatter", "navmesh", "probes"}},
 	{ID: "automate", Title: "Pipelines and agents", Core: []string{"pipeline", "batch", "plan", "mcp", "skill"}},
-	{ID: "generate", Title: "Generators", Core: []string{"gen", "character", "tree", "rock", "building", "prop", "vehicle"},
-		Note: "kiln gen also runs the mesh and texture generators, each making one kind of prop or texture: list them with kiln gen -list, or find one with kiln gen -search."},
+	{ID: "generate", Title: "Generators", Core: []string{"gen", "character", "tree", "rock"},
+		Note: "kiln gen also runs the generators of meshes (building, prop, vehicle), themed kits (tavern, castle) and textures: list them with kiln gen -list, or find one with kiln gen -search."},
 	{ID: "other", Title: "Other"},
 }
 

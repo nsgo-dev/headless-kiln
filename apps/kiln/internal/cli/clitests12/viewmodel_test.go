@@ -260,7 +260,7 @@ func TestViewmodelFromRiggedHumanoid(t *testing.T) {
 func TestViewmodelTemplateWeaponDeterministic(t *testing.T) {
 	dir := t.TempDir()
 	weapon := filepath.Join(dir, "gun.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "weapon", "-type", "dagger", "-o", weapon); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "weapon", "-type", "dagger", "-o", weapon); code != clicore.ExitOK {
 		t.Fatalf("weapon: exit %d\n%s", code, stderr)
 	}
 	if code, _, stderr := clitest1.RunCapture(t, "socket", "-add", "socket_grip::0,0.02,0", "-add", "socket_foregrip::0,-0.01,0.12", "-add", "socket_sight::0,0.09,0.05", "-o", weapon, weapon); code != clicore.ExitOK {

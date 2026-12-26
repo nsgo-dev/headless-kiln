@@ -27,7 +27,7 @@ var HelpCommand *cliassemble2.Command
 func init() {
 	HelpCommand = &cliassemble2.Command{
 		Name:    "help",
-		Args:    "[command | gen mesh|tex <kind>]",
+		Args:    "[command | gen mesh|kit|tex <kind>]",
 		Summary: clicore.HelpSummary,
 		Define: func(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			all := fs.Bool("all", false, "list every command, grouped by purpose")
@@ -233,10 +233,10 @@ func printAll(w io.Writer, groups [][]*cliassemble2.Command) {
 		}
 		_ = tw.Flush()
 	}
-	fmt.Fprintf(w, "\nRun 'kiln help <command>' for a command's flags, or 'kiln help -search \"<task>\"' for the commands that fit a task.\nkiln gen runs %d more mesh and texture generators: kiln gen -list lists them.\n", len(cligen.Catalog))
+	fmt.Fprintf(w, "\nRun 'kiln help <command>' for a command's flags, or 'kiln help -search \"<task>\"' for the commands that fit a task.\nkiln gen runs %d more generators of meshes, kits and textures: kiln gen -list lists them.\n", len(cligen.Catalog))
 }
 
-// helpTopics returns what kiln help -search ranks, with their flags: the commands, then kiln gen's generators. A generator is ranked under its old command name, such as meshbarrel, so its family word weighs as it did before kiln gen held it; names holds the name each topic is listed under, such as gen mesh barrel.
+// helpTopics returns what kiln help -search ranks, with their flags: the commands, then kiln gen's generators. A generator is ranked under its old command name, such as meshbarrel or tavern, so its words weigh as they did before kiln gen held it; names holds the name each topic is listed under, such as gen mesh barrel.
 var helpTopics = sync.OnceValues(func() (topics []clicore.HelpTopic, names []string) {
 	topic := func(c *cliassemble2.Command, name string, generator bool) {
 		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
@@ -303,7 +303,7 @@ func helpCommandUsage(a *cliassemble2.App, name string, asJSON bool) error {
 	if c == nil {
 		if f := strings.Fields(name); len(f) > 1 && f[0] == clikit.GenCommand {
 			if !cligen.IsFamily(f[1]) {
-				return clikit.Usagef("kiln gen has no family %q; its families are %s", f[1], strings.Join(cligen.Families, " and "))
+				return clikit.Usagef("kiln gen has no family %q; its families are %s", f[1], strings.Join(cligen.Families, ", "))
 			}
 			if _, rest, err := cligen.Resolve(f[1:]); err != nil {
 				return clikit.Usagef("%v", err)

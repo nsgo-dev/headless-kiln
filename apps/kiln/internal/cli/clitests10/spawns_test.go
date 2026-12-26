@@ -47,7 +47,7 @@ func TestSpawnsCLIArenaGLB(t *testing.T) {
 	if !doc.OK || doc.Command != "spawns" || doc.Spawns == nil || doc.Markers != len(doc.Spawns.Markers) {
 		t.Fatalf("envelope %+v markers %d", doc.JSONResult, doc.Markers)
 	}
-	// kiln arena's own spawn and pickup sockets are replaced; its boss socket stays.
+	// kiln gen kit arena's own spawn and pickup sockets are replaced; its boss socket stays.
 	if len(doc.Replaced) != len(stats.Spawns)+len(stats.PickupPads) {
 		t.Errorf("replaced %v, want the arena's %d spawns and %d pickups", doc.Replaced, len(stats.Spawns), len(stats.PickupPads))
 	}

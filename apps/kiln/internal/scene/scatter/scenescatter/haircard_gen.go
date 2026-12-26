@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// Supported modes and hairstyle presets for kiln haircard.
+// Supported modes and hairstyle presets for kiln gen mesh haircard.
 const (
 	HairCardModeCards = "cards"
 

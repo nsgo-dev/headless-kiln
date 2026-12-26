@@ -23,7 +23,7 @@ func TestIslandCLIJSONAndDeterminism(t *testing.T) {
 	runIsland := func(outPath string) climatops.IslandResult {
 		var out, errBuf bytes.Buffer
 		code := cliassetgraph.Run([]string{
-			"island",
+			"gen", "kit", "island",
 			"-type", "tropical",
 			"-radius", "35",
 			"-height", "12",
@@ -47,7 +47,7 @@ func TestIslandCLIJSONAndDeterminism(t *testing.T) {
 	resA := runIsland(outA)
 	resB := runIsland(outB)
 
-	if !resA.OK || resA.Command != "island" || resA.Type != "tropical" {
+	if !resA.OK || resA.Command != "gen" || resA.Generator != "kit/island" || resA.Type != "tropical" {
 		t.Fatalf("unexpected result envelope: %+v", resA)
 	}
 	if resA.Vertices <= 0 || resA.Triangles <= 0 || resA.Materials < 2 {
@@ -86,7 +86,7 @@ func TestIslandCLISceneBundleAndRender(t *testing.T) {
 
 	var out, errBuf bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"island",
+		"gen", "kit", "island",
 		"-type", "volcanic",
 		"-radius", "36",
 		"-height", "14",
@@ -148,7 +148,7 @@ func TestIslandCLIAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var out, errBuf bytes.Buffer
 			code := cliassetgraph.Run([]string{
-				"island",
+				"gen", "kit", "island",
 				"-type", preset,
 				"-resolution", "24",
 				"-o", outPath,
@@ -170,15 +170,15 @@ func TestIslandCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	validOut := filepath.Join(dir, "out.glb")
 	cases := [][]string{
-		{"island"},
-		{"island", "-o", filepath.Join(dir, "bad.obj")},
-		{"island", "-o", validOut, "-type", "atlantis"},
-		{"island", "-o", validOut, "-radius", "2"},
-		{"island", "-o", validOut, "-height", "0"},
-		{"island", "-o", validOut, "-islets", "-1"},
-		{"island", "-o", validOut, "-foliage", "1.5"},
-		{"island", "-o", validOut, "-scene", filepath.Join(dir, "bad.txt")},
-		{"island", "-o", validOut, "extra-arg"},
+		{"gen", "kit", "island"},
+		{"gen", "kit", "island", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "kit", "island", "-o", validOut, "-type", "atlantis"},
+		{"gen", "kit", "island", "-o", validOut, "-radius", "2"},
+		{"gen", "kit", "island", "-o", validOut, "-height", "0"},
+		{"gen", "kit", "island", "-o", validOut, "-islets", "-1"},
+		{"gen", "kit", "island", "-o", validOut, "-foliage", "1.5"},
+		{"gen", "kit", "island", "-o", validOut, "-scene", filepath.Join(dir, "bad.txt")},
+		{"gen", "kit", "island", "-o", validOut, "extra-arg"},
 	}
 	for _, args := range cases {
 		var out, errBuf bytes.Buffer
@@ -190,7 +190,7 @@ func TestIslandCLIUsageErrors(t *testing.T) {
 		if err := json.Unmarshal(out.Bytes(), &env); err != nil {
 			t.Fatalf("args %v: expected JSON failure envelope, got %q: %v", args, out.String(), err)
 		}
-		if env.OK || env.Command != "island" || env.Error == "" {
+		if env.OK || env.Command != "gen" || env.Generator != "kit/island" || env.Error == "" {
 			t.Fatalf("args %v: unexpected JSON envelope %+v", args, env)
 		}
 	}

@@ -1,4 +1,4 @@
-// Package cligen is kiln gen's catalog of procedural generators: the mesh and texture commands that make an asset from their flags alone, run as kiln gen <family> <kind> instead of each being a command of kiln's table. A generator lives in the Generators of its internal/meshgen or internal/texgen package; the tools of those packages, which work on an input, stay in the table.
+// Package cligen is kiln gen's catalog of procedural generators: the commands that make an asset from their flags alone, run as kiln gen <family> <kind> instead of each being a command of kiln's table. A mesh or tex generator lives in the Generators of its internal/meshgen or internal/texgen package, whose tools, which work on an input, stay in the table; the kit generators and those not named after their family are listed in commands.go.
 package cligen
 
 import (
@@ -11,26 +11,28 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-// The families of the catalog. A generator's command name is its family followed by its kind, as meshbackhoe is the mesh generator backhoe.
+// The families of the catalog. A generator of the internal/meshgen and internal/texgen packages is named its family followed by its kind, as meshbackhoe is the mesh generator backhoe.
 const (
 	Mesh = "mesh"
+	Kit  = "kit"
 	Tex  = "tex"
 )
 
 // Families are the catalog's families in the order kiln gen lists them.
-var Families = []string{Mesh, Tex}
+var Families = []string{Mesh, Kit, Tex}
 
 // familyNouns say what each family's generators make.
 var familyNouns = map[string]string{
 	Mesh: "game-ready GLB models",
+	Kit:  "themed sets and whole places, most with a companion scene",
 	Tex:  "textures and PBR materials",
 }
 
 // Generator is one entry of the catalog.
 type Generator struct {
-	// Family is mesh or tex.
+	// Family is mesh, kit or tex.
 	Family string
-	// Kind is what the generator makes, its command name without the family: backhoe for meshbackhoe.
+	// Kind is what the generator makes: backhoe for meshbackhoe, tavern for the kit generator tavern.
 	Kind string
 	// Command is the generator as its package defines it, under its command name.
 	Command *cliassemble2.Command
@@ -42,8 +44,8 @@ func (g Generator) ID() string { return g.Family + "/" + g.Kind }
 // Name is the generator as kiln runs it, after kiln: gen mesh backhoe.
 func (g Generator) Name() string { return clikit.GenCommand + " " + g.Family + " " + g.Kind }
 
-// OldName is the command name the generator had in kiln's table before kiln gen held it, such as meshbackhoe.
-func (g Generator) OldName() string { return g.Family + g.Kind }
+// OldName is the command name the generator had in kiln's table before kiln gen held it, such as meshbackhoe or tavern.
+func (g Generator) OldName() string { return g.Command.Name }
 
 // Named returns the generator's command under its kiln gen name, for its usage line, help and flags; its Define is the generator's own.
 func (g Generator) Named() *cliassemble2.Command {
@@ -57,21 +59,32 @@ var Catalog = build()
 
 func build() []Generator {
 	var gens []Generator
-	add := func(family string, c *cliassemble2.Command) {
+	add := func(family, kind string, c *cliassemble2.Command) {
+		gens = append(gens, Generator{Family: family, Kind: kind, Command: c})
+	}
+	prefixed := func(family string, c *cliassemble2.Command) {
 		kind, ok := strings.CutPrefix(c.Name, family)
 		if !ok || kind == "" {
 			panic(fmt.Sprintf("cligen: the %s generator %q is not named %s<kind>", family, c.Name, family))
 		}
-		gens = append(gens, Generator{Family: family, Kind: kind, Command: c})
+		add(family, kind, c)
 	}
 	for _, k := range meshGenerators {
-		add(Mesh, cliassemble2.FromKit(k))
+		prefixed(Mesh, cliassemble2.FromKit(k))
 	}
 	for _, k := range texGenerators {
-		add(Tex, cliassemble2.FromKit(k))
+		prefixed(Tex, cliassemble2.FromKit(k))
 	}
-	for _, c := range texCommands() {
-		add(Tex, c)
+	for _, c := range texPrefixed {
+		prefixed(Tex, c)
+	}
+	for _, l := range []struct {
+		family   string
+		commands []*cliassemble2.Command
+	}{{Mesh, meshCommands}, {Kit, kitGenerators}, {Tex, texCommands}} {
+		for _, c := range l.commands {
+			add(l.family, cmp.Or(renamedKinds[c.Name], c.Name), c)
+		}
 	}
 	slices.SortFunc(gens, func(a, b Generator) int {
 		return cmp.Or(cmp.Compare(slices.Index(Families, a.Family), slices.Index(Families, b.Family)), cmp.Compare(a.Kind, b.Kind))
@@ -104,13 +117,11 @@ func Count(family string) int {
 	return n
 }
 
-// Moved returns the generator that the removed command name, such as meshbackhoe, became, if name is one.
+// Moved returns the generator that the removed command name, such as meshbackhoe or tavern, became, if name is one.
 func Moved(name string) (*Generator, bool) {
-	for _, family := range Families {
-		if kind, ok := strings.CutPrefix(name, family); ok && kind != "" {
-			if g := Lookup(family, kind); g != nil {
-				return g, true
-			}
+	for i := range Catalog {
+		if Catalog[i].OldName() == name {
+			return &Catalog[i], true
 		}
 	}
 	return nil, false

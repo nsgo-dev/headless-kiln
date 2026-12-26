@@ -16,7 +16,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 | `apps/kiln/internal/cli` | Command table, the duplicate commands and the one to prefer (`clicore.Duplicates`), shared flags, the `-json` contract, `compare`/`fit`, `kiln mcp`, `kiln gen`'s catalog of procedural generators (`cligen`) and documentation tests. |
 | `apps/kiln/internal/clikit` | What a command outside `internal/cli` needs: streams, the `-json` envelope, usage errors and exit codes; `clireport` writes the checking commands' `-report` JUnit and SARIF files. |
 | `apps/kiln/internal/meshgen/<letter>/mesh<prefix>` | The self-contained `mesh*` commands, split so no package compiles all of them: each package's `Generators`, which `kiln gen mesh <kind>` runs, and its `Tools`, which the command table lists. |
-| `apps/kiln/internal/animcmd`, `texgen`, `commands` | Other self-contained commands: animation edits, `tex*` texture generators and tools, split as in `meshgen`, and the rest. |
+| `apps/kiln/internal/animcmd`, `texgen`, `commands` | Other self-contained commands: animation edits, `tex*` texture generators and tools, split as in `meshgen`, and the rest, among them the `kiln gen kit` generators of themed sets and places. |
 | `apps/kiln/internal/author` | Checking, spec and schema rendering, cancellable cached builds and `kiln ugc` platform rules, shared by `pkg/kiln` and `cli`. |
 | `apps/kiln/internal/formspec` | Descriptions of Kiln's own file formats, rendered as `kiln schema` and `kiln spec`. |
 | `apps/kiln/internal/diag` | The `Diagnostic` type, stable codes and deterministic sorting. |

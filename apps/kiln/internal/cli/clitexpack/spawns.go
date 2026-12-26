@@ -32,7 +32,7 @@ var SpawnsCommand = &cliassemble2.Command{
 	Define:  defineSpawns,
 }
 
-// spawnMarkerPrefixes are the socket names kiln spawns owns: a rerun, or a level from kiln arena, has them replaced rather than duplicated.
+// spawnMarkerPrefixes are the socket names kiln spawns owns: a rerun, or a level from kiln gen kit arena, has them replaced rather than duplicated.
 var spawnMarkerPrefixes = []string{"socket_spawn_", "socket_respawn_", "socket_pickup_", "socket_objective_"}
 
 type SpawnsResult struct {

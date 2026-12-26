@@ -256,7 +256,7 @@ strips:
 	}
 }
 
-// TestTrimpackSheetMaps runs kiln trim map -sheet on the sheet kiln trimpack writes, for every style: the sheet loads strictly, every face of the wall finds a strip, and the top faces take the top strip when the style has one.
+// TestTrimpackSheetMaps runs kiln trim map -sheet on the sheet kiln gen tex trimpack writes, for every style: the sheet loads strictly, every face of the wall finds a strip, and the top faces take the top strip when the style has one.
 func TestTrimpackSheetMaps(t *testing.T) {
 	dir := t.TempDir()
 	inGLB := writeTrimTestWallGLB(t, dir)
@@ -264,8 +264,8 @@ func TestTrimpackSheetMaps(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
-			if code := cliassetgraph.Run([]string{"trimpack", "-style", style, "-size", "64", "-width", "2", "-out-dir", outDir}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
-				t.Fatalf("kiln trimpack exited %d: %s", code, stderr.String())
+			if code := cliassetgraph.Run([]string{"gen", "tex", "trimpack", "-style", style, "-size", "64", "-width", "2", "-out-dir", outDir}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+				t.Fatalf("kiln gen tex trimpack exited %d: %s", code, stderr.String())
 			}
 			stdout.Reset()
 			stderr.Reset()

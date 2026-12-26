@@ -125,7 +125,7 @@ var (
 	commandWord = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
 	flagWord    = regexp.MustCompile(`^\[?-([a-zA-Z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*)`)
 	proseFlag   = regexp.MustCompile("(?:^|[\\s(`'\"/,<])-([a-zA-Z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*)")
-	kilnCommand = regexp.MustCompile(`\bkiln ((?:gen (?:mesh|tex) )?[a-z][a-z0-9]*)\b`)
+	kilnCommand = regexp.MustCompile(`\bkiln ((?:gen (?:mesh|kit|tex) )?[a-z][a-z0-9]*)\b`)
 	codeSpan    = regexp.MustCompile("`[^`\\n]+`")
 )
 

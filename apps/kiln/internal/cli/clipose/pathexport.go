@@ -70,7 +70,7 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 		width, followSpeed                                                                   float64
 		unity                                                                                clikit.UnityPackage
 	)
-	fs.StringVar(&from, "from", "", "source `kind`: "+strings.Join(pathexport.Sources, ", ")+" (default from the file: *.curve.yaml, kiln track -waypoints, kiln roadnet -lane-graph or kiln patrol -o JSON, *.cutscene.yaml, a scene or model, or a Tiled .tmx or .tmj map; curve with -points alone)")
+	fs.StringVar(&from, "from", "", "source `kind`: "+strings.Join(pathexport.Sources, ", ")+" (default from the file: *.curve.yaml, kiln gen mesh racetrack -waypoints, kiln roadnet -lane-graph or kiln patrol -o JSON, *.cutscene.yaml, a scene or model, or a Tiled .tmx or .tmj map; curve with -points alone)")
 	fs.StringVar(&engines, "engine", strings.Join(pathexport.Engines, ","), "comma-separated `engines`: godot (<name>.paths.tscn of Path3D nodes), unity (<name>.paths.unity.json and .cs building Splines package containers), unreal (<name>.paths.unreal.json and .py placing spline actors) or nsgo (<name>.paths.scene.yaml of path3d objects); with -2d godot (<name>.paths2d.tscn of Path2D nodes) or nsgo (<name>.paths2d.scene.yaml of path2d objects) (default all the mode's engines)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` (required)")
 	fs.StringVar(&name, "name", "", "output file and single-path `name` (default the input's stem, or path)")
@@ -283,7 +283,7 @@ func definePathexport(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 	}
 }
 
-// detectPathSource picks the source kind from a file's name, or for JSON from the keys kiln track, kiln roadnet and kiln patrol write.
+// detectPathSource picks the source kind from a file's name, or for JSON from the keys kiln gen mesh racetrack, kiln roadnet and kiln patrol write.
 func detectPathSource(input string) (string, error) {
 	if input == "" {
 		return "curve", nil

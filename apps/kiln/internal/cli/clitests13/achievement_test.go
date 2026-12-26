@@ -22,7 +22,7 @@ import (
 // achievementFixture writes a sword, a 2D badge and a manifest of four achievements, two of them hidden, and returns the manifest's path.
 func achievementFixture(t *testing.T, dir string) string {
 	t.Helper()
-	if code, _, stderr := clitest1.RunCapture(t, "weapon", "-type", "sword", "-o", filepath.Join(dir, "sword.glb")); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "weapon", "-type", "sword", "-o", filepath.Join(dir, "sword.glb")); code != clicore.ExitOK {
 		t.Fatalf("weapon sword failed (%d): %s", code, stderr)
 	}
 	badge := image.NewNRGBA(image.Rect(0, 0, 40, 40))

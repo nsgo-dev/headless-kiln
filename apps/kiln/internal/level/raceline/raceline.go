@@ -39,7 +39,7 @@ type TrackPoint struct {
 
 // Track is a closed circuit's centreline in driving order; the first point is not repeated at the end.
 type Track struct {
-	// Layout and Theme label the source, such as kiln track's layout and theme.
+	// Layout and Theme label the source, such as kiln gen mesh racetrack's layout and theme.
 	Layout, Theme string
 	Points        []TrackPoint
 }

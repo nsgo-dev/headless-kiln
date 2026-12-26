@@ -16,14 +16,14 @@ import (
 
 // ---- Toon ----
 //
-// The toon mode writes each material as a material of the toon shaders toonshader generates (the ones kiln shader -engine writes for a pack), binding its base colour, base colour texture and alpha cutoff, and, for a material carrying a toon look in its extras (kiln mesh -toon), the look's bands, edge, softness, specular, rim and outline. The band colours come from one toon ramp all materials share.
+// The toon mode writes each material as a material of the toon shaders toonshader generates (the ones kiln gen tex shader -engine writes for a pack), binding its base colour, base colour texture and alpha cutoff, and, for a material carrying a toon look in its extras (kiln mesh -toon), the look's bands, edge, softness, specular, rim and outline. The band colours come from one toon ramp all materials share.
 
 // ToonExportTargets are the targets ExportMaterials writes toon materials for.
 var ToonExportTargets = []string{MatExportUnityURP, MatExportGodot, MatExportUnreal, MatExportNSGo}
 
 // ToonExportOptions configures the toon mode of ExportMaterials.
 type ToonExportOptions struct {
-	// Pack is the directory of a kiln shader -type pack whose toon ramp, rim LUT and shader_pack.json parameters the materials use; empty makes the default pack's.
+	// Pack is the directory of a kiln gen tex shader -type pack whose toon ramp, rim LUT and shader_pack.json parameters the materials use; empty makes the default pack's.
 	Pack string
 }
 

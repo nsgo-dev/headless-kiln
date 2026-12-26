@@ -19,9 +19,10 @@ const searchLimit = 20
 // stopWords carry no meaning in a query.
 var stopWords = map[string]bool{"a": true, "an": true, "and": true, "for": true, "in": true, "of": true, "on": true, "or": true, "the": true, "to": true, "with": true}
 
-// familyWords name a family in a query, such as "a wooden barrel mesh" or "rusty metal texture": they favour that family's generators without having to match a kind.
+// familyWords name a family in a query, such as "a wooden barrel mesh", "a dungeon kit" or "rusty metal texture": they favour that family's generators without having to match a kind.
 var familyWords = map[string]string{
 	"mesh": Mesh, "meshes": Mesh, "model": Mesh, "models": Mesh, "glb": Mesh, "prop": Mesh, "props": Mesh, "3d": Mesh,
+	"kit": Kit, "kits": Kit,
 	"tex": Tex, "texture": Tex, "textures": Tex, "material": Tex, "materials": Tex, "pbr": Tex,
 }
 

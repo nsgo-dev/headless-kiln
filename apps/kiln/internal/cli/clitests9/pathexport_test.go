@@ -82,7 +82,7 @@ func TestPathexportCurveAllEngines(t *testing.T) {
 func TestPathexportTrackWaypoints(t *testing.T) {
 	dir := t.TempDir()
 	wp := filepath.Join(dir, "gp.json")
-	if code, stdout, stderr := clitest1.RunApp(t, nil, "track", "-layout", "oval", "-samples", "64", "-bank", "12", "-waypoints", wp, "-o", filepath.Join(dir, "gp.glb")); code != clicore.ExitOK {
+	if code, stdout, stderr := clitest1.RunApp(t, nil, "gen", "mesh", "racetrack", "-layout", "oval", "-samples", "64", "-bank", "12", "-waypoints", wp, "-o", filepath.Join(dir, "gp.glb")); code != clicore.ExitOK {
 		t.Fatalf("track: exit %d: %s %s", code, stdout, stderr)
 	}
 	out := filepath.Join(dir, "out")
@@ -241,7 +241,7 @@ func TestPathexportUsageErrors(t *testing.T) {
 		{"-points", "0,0,0;1,0,0"},
 		{"-points", "0,0,0;1,0,0", "-out-dir", dir, "-engine", "blender"},
 		{"-points", "0,0,0;1,0,0", "-out-dir", dir, "-markers", "a"},
-		{"-from", "track", "-points", "0,0,0;1,0,0", "-out-dir", dir},
+		{"-from", "racetrack", "-points", "0,0,0;1,0,0", "-out-dir", dir},
 		{"-out-dir", dir},
 		{filepath.Join(dir, "x.txt"), "-out-dir", dir},
 	} {
@@ -323,7 +323,7 @@ func TestPathexport2DUsageErrors(t *testing.T) {
 	}
 }
 
-// TestPathexportRacelineWaypoints: kiln raceline -waypoints writes the racing line in kiln track's format, so pathexport makes an engine spline of it with each point's speed and the gates' checkpoints.
+// TestPathexportRacelineWaypoints: kiln raceline -waypoints writes the racing line in kiln gen mesh racetrack's format, so pathexport makes an engine spline of it with each point's speed and the gates' checkpoints.
 func TestPathexportRacelineWaypoints(t *testing.T) {
 	dir := t.TempDir()
 	wp := filepath.Join(dir, "line.json")

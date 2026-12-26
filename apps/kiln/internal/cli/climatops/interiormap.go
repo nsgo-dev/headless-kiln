@@ -72,7 +72,7 @@ func defineInteriormap(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 	fs.StringVar(&style, "style", interiormap.DefaultStyle, "furniture `style`: "+strings.Join(sceneobject.FurnitureStyles(), ", "))
 	fs.Int64Var(&seed, "seed", 1, "`seed` for the rooms and for which window shows which room")
 	clicore.AddAssetDeviceFlag(fs, &device)
-	fs.StringVar(&facadeIn, "facade", "", "building `model` or scene (such as kiln building output) whose glass faces become interior windows")
+	fs.StringVar(&facadeIn, "facade", "", "building `model` or scene (such as kiln gen mesh building output) whose glass faces become interior windows")
 	fs.StringVar(&out, "o", "", "tagged facade output `.glb`, with the windows in an \"interior\" material")
 	fs.StringVar(&glassRaw, "glass", interiormap.DefaultGlass, "comma-separated glass material `names` whose outward vertical faces are windows")
 	fs.Float64Var(&minWindow, "min-window", interiormap.DefaultMinWindow, "smallest window width and height in `metres`; smaller glass stays glass")

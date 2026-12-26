@@ -8,7 +8,7 @@
 - Add `-mode hemisphere`, `-up-bias` and `-center bounds` to `kiln normaledit` (#2792 by @houko).
 - Add `-smooth`, `-invert`, `-solid-base`, `-albedo` and `-roughness` to `kiln gen mesh grid` (#2792 by @houko).
 - Add `-channel 1` packing and `-keep-scale` to `kiln uv -pack` (#2792 by @houko).
-- Add `-uv-scale` to `kiln arch` (#2792 by @houko).
+- Add `-uv-scale` to `kiln gen kit arch` (#2792 by @houko).
 - Add `-margin`, `-density`, `-repair`, `-fbx-smoothing` and `-format` to `kiln destruct` (#2792 by @houko).
 - Add `-warmup`, `-pin bottom|vcolor|auto`, `-format vat|abc`, `-out-dir`, `-simbones`, `-body`, `-clip` and `-pin-joint` to `kiln clothsim` (#2792 by @houko).
 - Add `-hair-mask` and up to 64 shells to `kiln fur` (#2792 by @houko).
@@ -30,8 +30,8 @@
 - Remove `kiln meshnormalize`, merged into `kiln meshclean` (#2792 by @houko).
 - Remove `kiln heightmap`, merged into `kiln gen mesh grid` (#2792 by @houko).
 - Remove `kiln meshuvpack`, merged into `kiln uv -pack` (#2792 by @houko).
-- Remove `kiln meshwall`, merged into `kiln arch` (#2792 by @houko).
+- Remove `kiln meshwall`, merged into `kiln gen kit arch` (#2792 by @houko).
 - Remove `kiln fracture`, merged into `kiln destruct` (#2792 by @houko).
 - Remove `kiln clothbake`, merged into `kiln clothsim` (#2792 by @houko).
 - Remove `-from-sphere`, `-from-bounds`, `-from-radial`, `-from-hemisphere`, `-center` and `-up-bias` from `kiln transfer`, now done by `kiln normaledit` (#2792 by @houko).
-- Remove `kiln haircard -mode fur-shells`, now done by `kiln fur -hair-mask` (#2792 by @houko).
+- Remove `kiln gen mesh haircard -mode fur-shells`, now done by `kiln fur -hair-mask` (#2792 by @houko).

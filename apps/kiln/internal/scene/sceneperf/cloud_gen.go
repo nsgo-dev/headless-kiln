@@ -114,7 +114,7 @@ type CloudStats struct {
 	MaskAttribute   string         `json:"maskAttribute,omitempty"` // custom vertex attribute holding the cloud mask (R sun-lit height, G thickness, B phase, A edge fade), kept out of COLOR_0
 }
 
-// CloudMaskAttribute is the custom vertex attribute (glTF `_CLOUD_MASK`, four floats) on every part kiln cloud builds, holding the mask a game's cloud shader reads: R the sun-lit height from 0 at the underside to 1 at the top, G the core-to-rim thickness, B the per-lobe phase and A the soft edge fade.
+// CloudMaskAttribute is the custom vertex attribute (glTF `_CLOUD_MASK`, four floats) on every part kiln gen mesh cloud builds, holding the mask a game's cloud shader reads: R the sun-lit height from 0 at the underside to 1 at the top, G the core-to-rim thickness, B the per-lobe phase and A the soft edge fade.
 const CloudMaskAttribute = "_CLOUD_MASK"
 
 type cloudTypeDefaults struct {

@@ -15,7 +15,7 @@ import (
 func TestIconSingleAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	swordPath := filepath.Join(dir, "sword.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "weapon", "-type", "sword", "-o", swordPath); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "weapon", "-type", "sword", "-o", swordPath); code != clicore.ExitOK {
 		t.Fatalf("weapon sword failed (%d): %s", code, stderr)
 	}
 
@@ -117,7 +117,7 @@ func TestIconSingleAndDeterminism(t *testing.T) {
 func TestIconTrimAndRarityTransparency(t *testing.T) {
 	dir := t.TempDir()
 	swordPath := filepath.Join(dir, "sword.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "weapon", "-type", "sword", "-o", swordPath); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "weapon", "-type", "sword", "-o", swordPath); code != clicore.ExitOK {
 		t.Fatalf("weapon sword failed (%d): %s", code, stderr)
 	}
 
@@ -173,7 +173,7 @@ func TestIconBatchDirectory(t *testing.T) {
 
 	for _, w := range []string{"sword", "shield"} {
 		glb := filepath.Join(inDir, w+".glb")
-		if code, _, stderr := clitest1.RunCapture(t, "weapon", "-type", w, "-o", glb); code != clicore.ExitOK {
+		if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "weapon", "-type", w, "-o", glb); code != clicore.ExitOK {
 			t.Fatalf("weapon %s failed (%d): %s", w, code, stderr)
 		}
 	}

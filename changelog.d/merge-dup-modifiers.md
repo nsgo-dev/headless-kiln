@@ -6,7 +6,7 @@
 
 - Add `-pin-boundaries` and `-recalc-normals` to `kiln subdiv` (#2775 by @houko)
 - Add `-mode isotropic` to `kiln remesh` for an even, edge-length-driven remesh that keeps open borders (#2775 by @houko)
-- Add the `vase`, `goblet`, `wine-bottle`, `column`, `spring`, `bolt-thread` and `ribbed-nozzle` presets, `-scale` and reversed sweeps with a negative `-angle` to `kiln screw` (#2775 by @houko)
+- Add the `vase`, `goblet`, `wine-bottle`, `column`, `spring`, `bolt-thread` and `ribbed-nozzle` presets, `-scale` and reversed sweeps with a negative `-angle` to `kiln gen mesh screw` (#2775 by @houko)
 - Add `-flat-normals` to `kiln bevel` (#2775 by @houko)
 - Add `-boundary-only` and `-joint-scale` to `kiln wire` (#2775 by @houko)
 - Add `-flip` to `kiln cap` (#2775 by @houko)

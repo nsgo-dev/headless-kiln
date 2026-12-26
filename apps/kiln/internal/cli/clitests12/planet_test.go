@@ -19,10 +19,10 @@ import (
 
 func runPlanet(t *testing.T, dir string, extra ...string) cmdp.PlanetResult {
 	t.Helper()
-	args := append([]string{"planet", "-level", "0", "-tile-res", "8", "-lods", "2", "-seed", "7", "-preview-size", "64", "-out-dir", dir, "-json"}, extra...)
+	args := append([]string{"gen", "kit", "planet", "-level", "0", "-tile-res", "8", "-lods", "2", "-seed", "7", "-preview-size", "64", "-out-dir", dir, "-json"}, extra...)
 	code, stdout, stderr := clitest1.RunCapture(t, args...)
 	if code != clicore.ExitOK {
-		t.Fatalf("kiln planet: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+		t.Fatalf("kiln gen kit planet: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	var doc cmdp.PlanetResult
 	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
@@ -36,7 +36,7 @@ func TestCLIPlanet(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "planet")
 	doc := runPlanet(t, dir, "-atmosphere", "golden-hour")
 	m := doc.Planet
-	if !doc.OK || doc.Command != "planet" || m.TileCount != 6 || m.LODCount != 2 || len(m.Tiles) != 6 {
+	if !doc.OK || doc.Command != "gen" || doc.Generator != "kit/planet" || m.TileCount != 6 || m.LODCount != 2 || len(m.Tiles) != 6 {
 		t.Fatalf("unexpected result: ok=%v command=%q tiles=%d lods=%d", doc.OK, doc.Command, m.TileCount, m.LODCount)
 	}
 	if m.Atmosphere == nil || m.Atmosphere.Preset != "golden-hour" || m.Atmosphere.Height <= 0 {
@@ -101,12 +101,12 @@ func TestCLIPlanet(t *testing.T) {
 
 func TestCLIPlanetUsageErrors(t *testing.T) {
 	for _, args := range [][]string{
-		{"planet", "extra"},
-		{"planet", "-tile-res", "12"},
-		{"planet", "-ocean", "2"},
-		{"planet", "-noise", "voronoi"},
-		{"planet", "-atmosphere", "dusk"},
-		{"planet", "-rules", "silt=0-0.5:0-0.3:flow>0.2"},
+		{"gen", "kit", "planet", "extra"},
+		{"gen", "kit", "planet", "-tile-res", "12"},
+		{"gen", "kit", "planet", "-ocean", "2"},
+		{"gen", "kit", "planet", "-noise", "voronoi"},
+		{"gen", "kit", "planet", "-atmosphere", "dusk"},
+		{"gen", "kit", "planet", "-rules", "silt=0-0.5:0-0.3:flow>0.2"},
 	} {
 		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want %d (%s)", args, code, clicore.ExitUsage, stderr)
