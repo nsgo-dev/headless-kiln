@@ -650,7 +650,7 @@ func mpltBuildBarbox(cfg mpltNormalizedOpts, rng *mpltRNG, ms *mpltMeshSet) {
 	// Upper cabinet body.
 	bodyW := g.L - g.railW*0.55
 	bodyD := g.W - g.railW*0.55
-	mpltAddBox(ms.frame, 0, g.apronBotY+g.apronH*0.5, 0, bodyW, g.apronH, bodyD)
+	mpltAddUnderBed(ms.frame, g, bodyW, g.apronH, bodyD)
 
 	// Chrome lower trim strip around cabinet.
 	trimH := g.H * 0.028
@@ -753,7 +753,7 @@ func mpltBuildModern(cfg mpltNormalizedOpts, rng *mpltRNG, ms *mpltMeshSet) {
 	// Slim minimalist steel apron with brushed chrome lower edge accent.
 	bodyW := g.L - g.railW*0.35
 	bodyD := g.W - g.railW*0.35
-	mpltAddBox(ms.frame, 0, g.apronBotY+g.apronH*0.5, 0, bodyW, g.apronH, bodyD)
+	mpltAddUnderBed(ms.frame, g, bodyW, g.apronH, bodyD)
 	mpltAddBox(ms.metal, 0, g.apronBotY+0.006, 0, bodyW+0.008, 0.012, bodyD+0.008)
 
 	// Twin architectural matte-black steel X-frame leg assemblies + central stretcher.
@@ -846,19 +846,33 @@ func mpltBuildCarom(cfg mpltNormalizedOpts, rng *mpltRNG, ms *mpltMeshSet) {
 // mpltAddPlayingBed adds the felt playing surface and solid slate/frame support slab.
 func mpltAddPlayingBed(felt, frame *mpltSubmesh, g mpltTableGeom) {
 	slabT := g.railH * 0.55
-	bedL := g.L - g.railW*1.2
-	bedW := g.W - g.railW*1.2
 	// Felt cloth top layer.
-	mpltAddBox(felt, 0, g.bedY-0.005, 0, bedL, 0.010, bedW)
+	mpltAddBox(felt, 0, g.bedY-mpltClothT*0.5, 0, g.L-g.railW*mpltClothInset, mpltClothT, g.W-g.railW*mpltClothInset)
 	// Structural slate backing below cloth.
-	mpltAddBox(frame, 0, g.bedY-0.010-slabT*0.5, 0, g.L-g.railW*0.7, slabT, g.W-g.railW*0.7)
+	mpltAddBox(frame, 0, g.bedY-mpltClothT-slabT*0.5, 0, g.L-g.railW*0.7, slabT, g.W-g.railW*0.7)
+}
+
+const (
+	mpltClothT     = 0.010 // thickness of the cloth in metres
+	mpltClothInset = 1.2   // how much smaller than the table the cloth is, in rail widths
+)
+
+// mpltAddUnderBed adds a box of the cabinet, l by h by w and level with the playing surface, with a recess for the cloth: its top would lie in the plane of the cloth and show through it.
+func mpltAddUnderBed(frame *mpltSubmesh, g mpltTableGeom, l, h, w float64) {
+	mpltAddBox(frame, 0, g.bedY-(h+mpltClothT)*0.5, 0, l, h-mpltClothT, w)
+	clothL, clothW := g.L-g.railW*mpltClothInset, g.W-g.railW*mpltClothInset
+	y := g.bedY - mpltClothT*0.5
+	for _, s := range []float64{-1, 1} {
+		mpltAddBox(frame, 0, y, s*(w+clothW)*0.25, l, mpltClothT, (w-clothW)*0.5)
+		mpltAddBox(frame, s*(l+clothL)*0.25, y, 0, (l-clothL)*0.5, mpltClothT, clothW)
+	}
 }
 
 // mpltAddCabinetApron builds the mahogany/wood cabinet apron with molded trim and optional side panels.
 func mpltAddCabinetApron(frame *mpltSubmesh, g mpltTableGeom, paneled bool) {
 	bodyL := g.L - g.railW*0.65
 	bodyW := g.W - g.railW*0.65
-	mpltAddBox(frame, 0, g.apronBotY+g.apronH*0.5, 0, bodyL, g.apronH, bodyW)
+	mpltAddUnderBed(frame, g, bodyL, g.apronH, bodyW)
 
 	// Lower flared molding skirt.
 	mouldH := g.apronH * 0.16

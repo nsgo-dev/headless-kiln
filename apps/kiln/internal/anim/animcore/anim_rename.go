@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -139,6 +142,10 @@ func RenameAnimGLB(inPath, outPath string, opts AnimRenameOptions) (AnimRenameRe
 	}
 	if _, err := gltf.Load(glb, nil); err != nil {
 		return rep, fmt.Errorf("animrename: load glb: %w", err)
+	}
+
+	if err := arnmCheckMapped(glb, opts); err != nil {
+		return rep, err
 	}
 
 	outGLB, totalClips, totalNodes, clipRenames, nodeRenames, err := arnmRepackGLB(glb, opts, dedup)
@@ -391,6 +398,71 @@ func arnmTransformNodeName(orig string, opts AnimRenameOptions) string {
 		name = strings.ReplaceAll(name, p.Old, p.New)
 	}
 	return name
+}
+
+// arnmCheckMapped is a usage error when glb lacks a clip opts.ClipMap renames, or every node of opts.NodeMap, so a mistyped name does not pass for a rename.
+func arnmCheckMapped(glb []byte, opts AnimRenameOptions) error {
+	if len(opts.ClipMap) == 0 && len(opts.NodeMap) == 0 {
+		return nil
+	}
+	doc, _, err := scenecore3.UnpackGLB(glb)
+	if err != nil {
+		return fmt.Errorf("animrename: %w", err)
+	}
+	names := func(key string) ([]map[string]json.RawMessage, []string, error) {
+		var items []map[string]json.RawMessage
+		if raw, ok := doc[key]; ok {
+			if err := json.Unmarshal(raw, &items); err != nil {
+				return nil, nil, fmt.Errorf("animrename: %s: %w", key, err)
+			}
+		}
+		out := make([]string, len(items))
+		for i := range items {
+			out[i] = arnmReadStringField(items[i], "name")
+		}
+		return items, out, nil
+	}
+	clips, clipNames, err := names("animations")
+	if err != nil {
+		return err
+	}
+	byIndex := arnmClipsByIndex(clips, opts)
+	for _, p := range opts.ClipMap {
+		i, err := strconv.Atoi(p.Old)
+		_, indexed := byIndex[i]
+		if err == nil && indexed || slices.ContainsFunc(clipNames, func(n string) bool {
+			return n == p.Old || strings.TrimPrefix(n, opts.StripClipPrefix) == p.Old
+		}) {
+			continue
+		}
+		return diag.Usagef("-clip-map: no clip %q in the model; it has %s", p.Old, arnmNameList(clipNames))
+	}
+	_, nodeNames, err := names("nodes")
+	if err != nil {
+		return err
+	}
+	// One bone map may serve several rigs, of which this one lacks a few bones.
+	if len(opts.NodeMap) > 0 && !slices.ContainsFunc(opts.NodeMap, func(p AnimRenamePair) bool { return slices.Contains(nodeNames, p.Old) }) {
+		return diag.Usagef("-node-map: no node %q in the model; it has %s", opts.NodeMap[0].Old, arnmNameList(nodeNames))
+	}
+	return nil
+}
+
+// arnmNameList lists up to 12 of names for an error.
+func arnmNameList(names []string) string {
+	if len(names) == 0 {
+		return "none"
+	}
+	const most = 12
+	quoted := make([]string, 0, most)
+	for _, n := range names[:min(most, len(names))] {
+		quoted = append(quoted, strconv.Quote(n))
+	}
+	list := strings.Join(quoted, ", ")
+	if more := len(names) - most; more > 0 {
+		list += fmt.Sprintf(" and %d more", more)
+	}
+	return list
 }
 
 // arnmCheckJointNames fails when two joints of one skin share a name after renaming, since tools that bind clips and bone maps by name could no longer tell them apart.

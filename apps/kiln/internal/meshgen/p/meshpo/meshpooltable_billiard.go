@@ -624,9 +624,9 @@ func mbldrBuildPub(opts mbldrOptions, rng *mbldrRNG, m *mbldrMats) {
 	apronD := sp.d - sp.railW*0.7
 
 	// Main dark mahogany coin-op cabinet body & stepped lower trim.
-	mbldrAddBox(m.wood, 0, apronBottom+sp.apronH*0.5, 0, apronW, sp.apronH, apronD)
+	mbldrAddUnderFelt(m.wood, sp, apronW, sp.apronH, apronD)
 	mbldrAddBox(m.wood, 0, apronBottom+0.015, 0, apronW+0.025, 0.030, apronD+0.025)
-	mbldrAddBox(m.wood, 0, sp.feltY-0.015, 0, apronW+0.03, 0.030, apronD+0.03)
+	mbldrAddUnderFelt(m.wood, sp, apronW+0.03, 0.030, apronD+0.03)
 
 	// Recessed dark side decorative panels on long aprons.
 	for _, sz := range []float64{-1, 1} {
@@ -711,9 +711,9 @@ func mbldrBuildSnooker(opts mbldrOptions, rng *mbldrRNG, m *mbldrMats) {
 	apronD := sp.d - sp.railW*0.75
 
 	// Deep Victorian mahogany apron frame with stepped upper/lower moldings.
-	mbldrAddBox(m.wood, 0, apronBottom+sp.apronH*0.5, 0, apronW, sp.apronH, apronD)
+	mbldrAddUnderFelt(m.wood, sp, apronW, sp.apronH, apronD)
 	mbldrAddBox(m.wood, 0, apronBottom+0.018, 0, apronW+0.036, 0.036, apronD+0.036)
-	mbldrAddBox(m.wood, 0, sp.feltY-0.018, 0, apronW+0.044, 0.036, apronD+0.044)
+	mbldrAddUnderFelt(m.wood, sp, apronW+0.044, 0.036, apronD+0.044)
 
 	// Carved raised-panel moldings along both long aprons (4 panels per side) & short aprons (2 panels).
 	for _, sz := range []float64{-1, 1} {
@@ -796,7 +796,7 @@ func mbldrBuildModern(opts mbldrOptions, rng *mbldrRNG, m *mbldrMats) {
 	apronD := sp.d - sp.railW*0.55
 
 	// Sleek matte-black beveled chassis apron.
-	mbldrAddBox(m.wood, 0, apronBottom+sp.apronH*0.5, 0, apronW, sp.apronH, apronD)
+	mbldrAddUnderFelt(m.wood, sp, apronW, sp.apronH, apronD)
 	// Brushed-steel perimeter trim channel around apron mid-line.
 	mbldrAddBox(m.metal, 0, apronBottom+sp.apronH*0.36, 0, apronW+0.016, 0.022, apronD+0.016)
 	// Subtle cool-white under-apron LED accent strip.
@@ -853,12 +853,28 @@ func mbldrBuildModern(opts mbldrOptions, rng *mbldrRNG, m *mbldrMats) {
 // Playing Surface, Cushioned Rails, Diamond Sights & Six Pockets
 // ---------------------------------------------------------------------------
 
+const (
+	mbldrFeltInset  = 1.6   // how much smaller than the table the felt is, in rail widths
+	mbldrFeltRecess = 0.010 // how far below the felt's surface the wood under it ends, in metres
+)
+
+// mbldrAddUnderFelt adds a box of the cabinet, w by h by d and level with the playing surface, with a recess for the felt: its top would lie in the plane of the felt and show through it.
+func mbldrAddUnderFelt(wood *mbldrSubmesh, sp mbldrTableSpec, w, h, d float64) {
+	mbldrAddBox(wood, 0, sp.feltY-(h+mbldrFeltRecess)*0.5, 0, w, h-mbldrFeltRecess, d)
+	feltW, feltD := sp.w-sp.railW*mbldrFeltInset, sp.d-sp.railW*mbldrFeltInset
+	y := sp.feltY - mbldrFeltRecess*0.5
+	for _, s := range []float64{-1, 1} {
+		mbldrAddBox(wood, 0, y, s*(d+feltD)*0.25, w, mbldrFeltRecess, (d-feltD)*0.5)
+		mbldrAddBox(wood, s*(w+feltW)*0.25, y, 0, (w-feltW)*0.5, mbldrFeltRecess, feltD)
+	}
+}
+
 func mbldrBuildPlayfieldAndRails(sp mbldrTableSpec, m *mbldrMats, withSights bool, withBaulkLine bool) {
 	hw, hd := sp.w*0.5, sp.d*0.5
 	bedThick := 0.032
 
 	// Slate/felt playing surface bed.
-	mbldrAddBox(m.felt, 0, sp.feltY-bedThick*0.5, 0, sp.w-sp.railW*1.6, bedThick, sp.d-sp.railW*1.6)
+	mbldrAddBox(m.felt, 0, sp.feltY-bedThick*0.5, 0, sp.w-sp.railW*mbldrFeltInset, bedThick, sp.d-sp.railW*mbldrFeltInset)
 
 	// Subtle baulk line and "D" arc for snooker tables.
 	if withBaulkLine {
