@@ -150,7 +150,7 @@ type mskfSlot struct {
 	weight  float64
 }
 
-// FixMeshSkinGLB reads a GLB from inPath, cleans and renormalizes per-vertex skin weights
+// FixMeshSkinGLB reads a GLB or a .gltf with the files it names from inPath, cleans and renormalizes per-vertex skin weights
 // and joint indices across all skinned primitives, preserves all other meshes, materials,
 // textures, skins, and animations losslessly, and writes the result atomically to outPath.
 func FixMeshSkinGLB(inPath, outPath string, opts MeshSkinFixOptions) (MeshSkinFixReport, error) {
@@ -171,6 +171,10 @@ func FixMeshSkinGLB(inPath, outPath string, opts MeshSkinFixOptions) (MeshSkinFi
 	inBytes, err := os.ReadFile(absIn)
 	if err != nil {
 		return MeshSkinFixReport{}, fmt.Errorf("meshskinfix: read %s: %w", inPath, err)
+	}
+
+	if inBytes, err = mskfSelfContained(inBytes, filepath.Dir(absIn)); err != nil {
+		return MeshSkinFixReport{}, fmt.Errorf("meshskinfix: %s: %w", inPath, err)
 	}
 
 	outBytes, rep, err := FixMeshSkinGLBBytes(inBytes, opts)

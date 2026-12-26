@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 type rigchkTestSpec struct {
@@ -321,77 +320,6 @@ func TestRigCheckCorrupted(t *testing.T) {
 	}
 }
 
-func TestRigCheckFixMode(t *testing.T) {
-	glb := rigchkBuildTestGLB(t, rigchkTestSpec{
-		jointNames:   []string{"Hips", "Spine"},
-		jointParents: []int{-1, 0},
-		joints0: [][4]uint16{
-			{0, 1, 0, 0},  // v0: unnormalized (0.3 + 0.2 = 0.5)
-			{0, 0, 0, 0},  // v1: zero weight -> root joint 0 with weight 1.0
-			{0, 1, 0, 0},  // v2: negative weight (-0.2, 1.2) -> clamp -0.2 to 0, normalize 1.2 -> 1.0
-			{1, 1, 0, 0},  // v3: duplicate joint slot (0.6 + 0.4 on joint 1) -> merged (1.0 on joint 1)
-			{42, 0, 0, 0}, // v4: out-of-range joint 42 -> clamped to 0, assigned root joint 0 weight 1.0
-			{0, 1, 0, 0},  // v5: NaN weight + 0.5 -> clamped NaN to 0, normalized 0.5 -> 1.0
-		},
-		weights0: [][4]float32{
-			{0.3, 0.2, 0, 0},
-			{0, 0, 0, 0},
-			{-0.2, 1.2, 0, 0},
-			{0.6, 0.4, 0, 0},
-			{1.0, 0, 0, 0},
-			{float32(math.NaN()), 0.5, 0, 0},
-		},
-	})
-
-	before, err := CheckRig(glb, RigCheckOptions{})
-	if err != nil {
-		t.Fatalf("CheckRig before fix failed: %v", err)
-	}
-	if before.Status != RigCheckStatusFail {
-		t.Fatalf("expected fail before fix, got %q", before.Status)
-	}
-
-	fixedGLB, rep, err := FixRigGLB(glb, RigCheckOptions{})
-	if err != nil {
-		t.Fatalf("FixRigGLB failed: %v", err)
-	}
-	if rep.Fixed == nil {
-		t.Fatalf("expected Fixed summary to be populated")
-	}
-	if rep.Fixed.RepairedPrimitives != 1 {
-		t.Errorf("expected RepairedPrimitives=1, got %d", rep.Fixed.RepairedPrimitives)
-	}
-	if rep.Fixed.ClampedWeights != 2 {
-		t.Errorf("expected ClampedWeights=2 (negative + NaN), got %d", rep.Fixed.ClampedWeights)
-	}
-	if rep.Fixed.MergedDuplicateSlots != 1 {
-		t.Errorf("expected MergedDuplicateSlots=1, got %d", rep.Fixed.MergedDuplicateSlots)
-	}
-	if rep.Fixed.ZeroWeightAssigned != 2 {
-		t.Errorf("expected ZeroWeightAssigned=2 (zero vertex + OOR-only vertex), got %d", rep.Fixed.ZeroWeightAssigned)
-	}
-	if rep.Fixed.OutOfRangeClamped != 1 {
-		t.Errorf("expected OutOfRangeClamped=1, got %d", rep.Fixed.OutOfRangeClamped)
-	}
-	if rep.Status != RigCheckStatusOK {
-		t.Fatalf("expected post-fix status ok, got %q (issues: %+v)", rep.Status, rep.Issues)
-	}
-
-	// Re-running CheckRig on the repaired GLB must pass cleanly.
-	recheck, err := CheckRig(fixedGLB, RigCheckOptions{})
-	if err != nil {
-		t.Fatalf("recheck failed: %v", err)
-	}
-	if recheck.Status != RigCheckStatusOK || len(recheck.Issues) != 0 {
-		t.Fatalf("recheck expected ok with 0 issues, got %q (%+v)", recheck.Status, recheck.Issues)
-	}
-
-	// Repaired GLB must also load cleanly via gltf.Load.
-	if _, err := gltf.Load(fixedGLB, nil); err != nil {
-		t.Fatalf("gltf.Load on repaired GLB failed: %v", err)
-	}
-}
-
 func TestRigCheckMaxBonesAndHumanoid(t *testing.T) {
 	fullGLB := buildSyntheticHumanoidGLB(t, syntheticRigOptions{
 		convention: animcore.RigConventionUnity,
@@ -459,23 +387,6 @@ func TestRigCheckDeterminism(t *testing.T) {
 	j2, _ := json.Marshal(rep2)
 	if !bytes.Equal(j1, j2) {
 		t.Fatalf("CheckRig is not deterministic:\n%s\nvs\n%s", j1, j2)
-	}
-
-	out1, fixRep1, err := FixRigGLB(glb, RigCheckOptions{})
-	if err != nil {
-		t.Fatalf("FixRigGLB 1: %v", err)
-	}
-	out2, fixRep2, err := FixRigGLB(glb, RigCheckOptions{})
-	if err != nil {
-		t.Fatalf("FixRigGLB 2: %v", err)
-	}
-	if !bytes.Equal(out1, out2) {
-		t.Fatalf("FixRigGLB output bytes are not deterministic")
-	}
-	fj1, _ := json.Marshal(fixRep1)
-	fj2, _ := json.Marshal(fixRep2)
-	if !bytes.Equal(fj1, fj2) {
-		t.Fatalf("FixRigGLB report is not deterministic")
 	}
 }
 
@@ -554,16 +465,5 @@ func TestRigCheckMissingSkinAndGLTF(t *testing.T) {
 	}
 	if gltfRep.Status != RigCheckStatusFail {
 		t.Fatalf("expected fail on unnormalized gltf, got %q", gltfRep.Status)
-	}
-
-	fixedFromGLTF, fixRep, err := FixRigGLB(gltfBytes, RigCheckOptions{})
-	if err != nil {
-		t.Fatalf("FixRigGLB from gltf: %v", err)
-	}
-	if fixRep.Status != RigCheckStatusOK {
-		t.Fatalf("expected ok after fixing gltf, got %q (%+v)", fixRep.Status, fixRep.Issues)
-	}
-	if _, err := gltf.Load(fixedFromGLTF, nil); err != nil {
-		t.Fatalf("gltf.Load on fixed GLB from gltf failed: %v", err)
 	}
 }

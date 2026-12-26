@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"path/filepath"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshsplit"
@@ -12,8 +13,8 @@ import (
 
 var MeshskinfixCommand = &clikit.Command{
 	Name:    "meshskinfix",
-	Args:    "<input.glb>",
-	Summary: "Clean, prune, limit per-vertex bone influences, repair out-of-range joints, and renormalize skin weights in a rigged GLB",
+	Args:    "<model" + clikit.ModelArgExts + ">",
+	Summary: "Clean, prune, limit per-vertex bone influences, repair out-of-range joints, and renormalize the skin weights of a rigged model, as kiln rigcheck finds them broken",
 	Define:  mskfDefine,
 }
 
@@ -47,7 +48,7 @@ func mskfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clikit.Usagef("meshskinfix takes one input GLB file, got %d arguments", len(args))
+			return clikit.Usagef("meshskinfix takes one model file, got %d arguments", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
@@ -79,16 +80,25 @@ func mskfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Quantize:       quantize,
 			WeightFormat:   weightFormat,
 		}
+		// A .gltf is read as it is, since the importers reject the broken weights this repairs.
+		src, done := args[0], func() {}
+		if !strings.EqualFold(filepath.Ext(src), ".gltf") {
+			var err error
+			if src, done, err = a.ModelGLB("meshskinfix", src); err != nil {
+				return err
+			}
+		}
+		defer done()
 		model, err := a.ModelOut(outPath)
 		if err != nil {
 			return err
 		}
 		defer model.Close()
-		rep, err := authormeshsplit.FixMeshSkinGLB(args[0], model.GLB, opts)
+		rep, err := authormeshsplit.FixMeshSkinGLB(src, model.GLB, opts)
 		if err != nil {
 			return err
 		}
-		rep.Output = model.Path
+		rep.Input, rep.Output = args[0], model.Path
 
 		doc := mskfResult{
 			Result:            clikit.Result{Version: clikit.JSONVersion, Command: "meshskinfix"},

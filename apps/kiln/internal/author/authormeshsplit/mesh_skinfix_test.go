@@ -2,6 +2,7 @@ package authormeshsplit
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"math"
@@ -674,5 +675,99 @@ func TestMeshSkinFixQuantizeAndWeightFormats(t *testing.T) {
 	opts.Quantize = -1
 	if _, _, err := FixMeshSkinGLBBytes(inGLB, opts); err == nil {
 		t.Fatal("negative quantize accepted")
+	}
+}
+
+// TestMeshSkinFixGLTF repairs a .gltf whose vertices, and whose image, are in files or data URIs of their own: the result is the repaired GLB of the same rig, with the image in it.
+func TestMeshSkinFixGLTF(t *testing.T) {
+	glb := mskfBuildTestGLB(t, mskfTestSpec{
+		jointNames: []string{"Root", "Spine"},
+		joints0:    [][4]uint16{{0, 1, 0, 0}, {42, 0, 0, 0}, {0, 1, 0, 0}},
+		weights0:   [][4]float32{{0.3, 0.2, 0, 0}, {1, 0, 0, 0}, {float32(math.NaN()), 0.5, 0, 0}},
+	})
+	want, wantRep, err := FixMeshSkinGLBBytes(glb, DefaultMeshSkinFixOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantJoints, wantWeights := mskfReadBackSkin0(t, want)
+
+	g, _, err := mskfUnpackGLB(glb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	png := []byte("\x89PNG\r\n\x1a\nnot a whole picture")
+	dir := t.TempDir()
+	for name, data := range map[string][]byte{"rig data.bin": g.bin, "skin.png": png} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, uri := range map[string]string{
+		"file": "rig%20data.bin",
+		"data": "data:application/octet-stream;base64," + base64.StdEncoding.EncodeToString(g.bin),
+	} {
+		t.Run(name, func(t *testing.T) {
+			// The rig's buffer comes second, so every offset into it moves.
+			doc := map[string]any{}
+			for k, v := range g.doc {
+				doc[k] = v
+			}
+			var views []map[string]any
+			if err := json.Unmarshal(g.doc["bufferViews"], &views); err != nil {
+				t.Fatal(err)
+			}
+			for _, v := range views {
+				v["buffer"] = 1
+			}
+			doc["bufferViews"] = views
+			doc["buffers"] = []map[string]any{
+				{"byteLength": 5, "uri": "data:application/octet-stream;base64,AAAAAAA="},
+				{"byteLength": len(g.bin), "uri": uri},
+			}
+			doc["images"] = []map[string]any{{"uri": "skin.png"}}
+			raw, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			in, out := filepath.Join(dir, name+".gltf"), filepath.Join(t.TempDir(), "out.glb")
+			if err := os.WriteFile(in, raw, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			rep, err := FixMeshSkinGLB(in, out, DefaultMeshSkinFixOptions())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rep.FixedUnnormalized != wantRep.FixedUnnormalized || rep.FixedOutOfRangeJoint != 1 || rep.FixedZeroWeight != 1 {
+				t.Errorf("report %+v, want the counts of the GLB, %+v", rep, wantRep)
+			}
+			fixed, err := os.ReadFile(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			joints, weights := mskfReadBackSkin0(t, fixed)
+			for v := range wantJoints {
+				if joints[v] != wantJoints[v] || weights[v] != wantWeights[v] {
+					t.Errorf("vertex %d: %v %v, want %v %v", v, joints[v], weights[v], wantJoints[v], wantWeights[v])
+				}
+			}
+			loaded, err := gltf.Load(fixed, nil)
+			if err != nil {
+				t.Fatalf("gltf.Load: %v", err)
+			}
+			if len(loaded.Skins) != 1 {
+				t.Errorf("%d skins, want 1", len(loaded.Skins))
+			}
+			if !bytes.Contains(fixed, png) || bytes.Contains(fixed, []byte("skin.png")) {
+				t.Error("the image is not in the GLB")
+			}
+		})
+	}
+
+	in := filepath.Join(dir, "lost.gltf")
+	if err := os.WriteFile(in, []byte(`{"asset":{"version":"2.0"},"buffers":[{"byteLength":4,"uri":"none.bin"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := FixMeshSkinGLB(in, filepath.Join(dir, "lost.glb"), DefaultMeshSkinFixOptions()); err == nil {
+		t.Error("a .gltf whose buffer file is missing was repaired")
 	}
 }

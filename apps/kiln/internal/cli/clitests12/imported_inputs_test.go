@@ -190,11 +190,19 @@ func TestGLTFCommandsReadImportedModels(t *testing.T) {
 		sameFields(t, "bvh", src, glb, "clip", "joints", "frames")
 		sameFile(t, "bvh", filepath.Join(srcOut, "c.bvh"), filepath.Join(glbOut, "c.bvh"))
 	})
-	forEach(t, "rigcheck -fix", cols, func(t *testing.T, m importedModel, in, out string) map[string]any {
-		return jsonOf(t, kiln(t, "rigcheck", in, "-fix", "-o", filepath.Join(out, "fixed.glb"), "-json"), in, out)
+	forEach(t, "rigcheck", cols, func(t *testing.T, m importedModel, in, out string) map[string]any {
+		return jsonOf(t, kiln(t, "rigcheck", in, "-json"), in)
+	}, func(t *testing.T, m importedModel, src, glb map[string]any, _, _ string) {
+		sameFields(t, "rigcheck", src, glb, "status", "joints", "skins", "issues")
+	})
+	forEach(t, "meshskinfix", cols, func(t *testing.T, m importedModel, in, out string) map[string]any {
+		return jsonOf(t, kiln(t, "meshskinfix", in, "-o", filepath.Join(out, "fixed.glb"), "-json"), in, out)
 	}, func(t *testing.T, m importedModel, src, glb map[string]any, srcOut, glbOut string) {
-		sameFields(t, "rigcheck", src, glb, "status", "joints", "skins")
-		sameFile(t, "rigcheck -fix", filepath.Join(srcOut, "fixed.glb"), filepath.Join(glbOut, "fixed.glb"))
+		if src["input"] != "IN" {
+			t.Errorf("meshskinfix of %s reports input %v, want the file given", m.src, src["input"])
+		}
+		sameFields(t, "meshskinfix", src, glb, "skinnedPrimitives", "skinnedVertices")
+		sameFile(t, "meshskinfix", filepath.Join(srcOut, "fixed.glb"), filepath.Join(glbOut, "fixed.glb"))
 	})
 	forEach(t, "animstat", cols, func(t *testing.T, m importedModel, in, out string) map[string]any {
 		return jsonOf(t, kiln(t, "animstat", in, "-json"), in)

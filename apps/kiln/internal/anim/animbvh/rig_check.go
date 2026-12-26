@@ -10,7 +10,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 
@@ -43,7 +42,7 @@ const (
 	RigCheckStatusFail RigCheckStatus = "fail"
 )
 
-// RigCheckOptions configures CheckRig and FixRigGLB.
+// RigCheckOptions configures CheckRig.
 type RigCheckOptions struct {
 	MaxBones  int     // Maximum bone budget (default 128).
 	Tolerance float64 // Weight sum normalization tolerance (default 1e-3).
@@ -57,6 +56,8 @@ type RigCheckIssue struct {
 	Code     string           `json:"code"`
 	Message  string           `json:"message"`
 	Count    int              `json:"count"`
+	// Fix is the command that repairs the issue, set by kiln rigcheck, which knows the model's path.
+	Fix string `json:"fix,omitempty"`
 }
 
 // RigHumanoidCoverage summarizes detected humanoid bone-name coverage.
@@ -69,17 +70,7 @@ type RigHumanoidCoverage struct {
 	Confidence         float64           `json:"confidence"`
 }
 
-// RigFixSummary records what FixRigGLB repaired.
-type RigFixSummary struct {
-	RepairedPrimitives   int `json:"repairedPrimitives"`
-	ClampedWeights       int `json:"clampedWeights"`
-	MergedDuplicateSlots int `json:"mergedDuplicateSlots"`
-	NormalizedVertices   int `json:"normalizedVertices"`
-	ZeroWeightAssigned   int `json:"zeroWeightAssigned"`
-	OutOfRangeClamped    int `json:"outOfRangeClamped"`
-}
-
-// RigCheckReport is the structured QA output of CheckRig and FixRigGLB.
+// RigCheckReport is the structured QA output of CheckRig.
 type RigCheckReport struct {
 	Status              RigCheckStatus       `json:"status"`
 	Skins               int                  `json:"skins"`
@@ -90,7 +81,6 @@ type RigCheckReport struct {
 	UnusedBones         []string             `json:"unusedBones,omitempty"`
 	Issues              []RigCheckIssue      `json:"issues"`
 	HumanoidCoverage    *RigHumanoidCoverage `json:"humanoidCoverage,omitempty"`
-	Fixed               *RigFixSummary       `json:"fixed,omitempty"`
 }
 
 // Raw glTF JSON structures used to inspect even malformed or cyclic rigs safely.
@@ -153,9 +143,7 @@ type rigchkBuffer struct {
 
 type rigchkParsed struct {
 	doc     rigchkDoc
-	rawJSON []byte
 	buffers [][]byte
-	isGLB   bool
 }
 
 const (
@@ -187,29 +175,6 @@ func CheckRig(data []byte, opts RigCheckOptions) (RigCheckReport, error) {
 		return RigCheckReport{}, err
 	}
 	return rigchkAnalyze(parsed, data, opts), nil
-}
-
-// FixRigGLB repairs vertex skinning weights (clamping negative/NaN weights, merging duplicate
-// joint slots, clamping out-of-range joint indices, normalizing non-zero weights, and assigning
-// zero-weight vertices to root joint 0) and writes a repaired binary .glb along with the post-fix report.
-func FixRigGLB(data []byte, opts RigCheckOptions) ([]byte, RigCheckReport, error) {
-	opts = rigchkNormalizeOptions(opts)
-	parsed, err := rigchkParseGLTF(data, opts.BaseDir)
-	if err != nil {
-		return nil, RigCheckReport{}, err
-	}
-
-	outGLB, fixSummary, err := rigchkRewriteWeightsGLB(parsed, opts)
-	if err != nil {
-		return nil, RigCheckReport{}, err
-	}
-
-	rep, err := CheckRig(outGLB, opts)
-	if err != nil {
-		return nil, RigCheckReport{}, err
-	}
-	rep.Fixed = &fixSummary
-	return outGLB, rep, nil
 }
 
 func rigchkParseGLTF(data []byte, baseDir string) (*rigchkParsed, error) {
@@ -286,9 +251,7 @@ func rigchkParseGLTF(data []byte, baseDir string) (*rigchkParsed, error) {
 
 	return &rigchkParsed{
 		doc:     doc,
-		rawJSON: rawJSON,
 		buffers: buffers,
-		isGLB:   isGLB,
 	}, nil
 }
 
@@ -960,332 +923,4 @@ func rigchkReadWeightsAccessor(parsed *rigchkParsed, accIdx int) ([][4]float64, 
 		}
 	}
 	return out, true
-}
-
-// rigchkRewriteWeightsGLB repairs vertex JOINTS_0 and WEIGHTS_0 data and emits a valid binary .glb.
-func rigchkRewriteWeightsGLB(parsed *rigchkParsed, opts RigCheckOptions) ([]byte, RigFixSummary, error) {
-	var root map[string]json.RawMessage
-	if err := json.Unmarshal(parsed.rawJSON, &root); err != nil {
-		return nil, RigFixSummary{}, fmt.Errorf("rigcheck: decode root JSON: %w", err)
-	}
-
-	// Consolidate all buffers into one BIN chunk for valid GLB output.
-	bin := make([]byte, 0)
-	bufOffsets := make([]int, len(parsed.buffers))
-	for i, b := range parsed.buffers {
-		for len(bin)%4 != 0 {
-			bin = append(bin, 0)
-		}
-		bufOffsets[i] = len(bin)
-		bin = append(bin, b...)
-	}
-
-	var bufferViews []map[string]any
-	if raw, ok := root["bufferViews"]; ok {
-		if err := json.Unmarshal(raw, &bufferViews); err != nil {
-			return nil, RigFixSummary{}, fmt.Errorf("rigcheck: decode bufferViews: %w", err)
-		}
-	}
-	if !parsed.isGLB || len(parsed.buffers) > 1 {
-		for _, bv := range bufferViews {
-			bIdx := 0
-			if v, ok := bv["buffer"].(float64); ok {
-				bIdx = int(v)
-			}
-			oldOff := 0
-			if v, ok := bv["byteOffset"].(float64); ok {
-				oldOff = int(v)
-			}
-			if bIdx >= 0 && bIdx < len(bufOffsets) {
-				bv["byteOffset"] = oldOff + bufOffsets[bIdx]
-			}
-			bv["buffer"] = 0
-		}
-	}
-
-	var accessors []map[string]any
-	if raw, ok := root["accessors"]; ok {
-		if err := json.Unmarshal(raw, &accessors); err != nil {
-			return nil, RigFixSummary{}, fmt.Errorf("rigcheck: decode accessors: %w", err)
-		}
-	}
-
-	var meshes []map[string]any
-	if raw, ok := root["meshes"]; ok {
-		if err := json.Unmarshal(raw, &meshes); err != nil {
-			return nil, RigFixSummary{}, fmt.Errorf("rigcheck: decode meshes: %w", err)
-		}
-	}
-
-	// Map (meshIdx, primIdx) -> skinIdx.
-	type primKey struct {
-		meshIdx int
-		primIdx int
-	}
-	primSkin := make(map[primKey]int)
-	for _, n := range parsed.doc.Nodes {
-		if n.Mesh == nil || *n.Mesh < 0 || *n.Mesh >= len(parsed.doc.Meshes) {
-			continue
-		}
-		if n.Skin == nil || *n.Skin < 0 || *n.Skin >= len(parsed.doc.Skins) {
-			continue
-		}
-		for pIdx := range parsed.doc.Meshes[*n.Mesh].Primitives {
-			k := primKey{meshIdx: *n.Mesh, primIdx: pIdx}
-			if _, exists := primSkin[k]; !exists {
-				primSkin[k] = *n.Skin
-			}
-		}
-	}
-	if len(primSkin) == 0 && len(parsed.doc.Skins) > 0 {
-		for mIdx, mesh := range parsed.doc.Meshes {
-			for pIdx, prim := range mesh.Primitives {
-				if _, hasJ := prim.Attributes["JOINTS_0"]; hasJ {
-					primSkin[primKey{meshIdx: mIdx, primIdx: pIdx}] = 0
-				}
-			}
-		}
-	}
-
-	keys := make([]primKey, 0, len(primSkin))
-	for k := range primSkin {
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].meshIdx != keys[j].meshIdx {
-			return keys[i].meshIdx < keys[j].meshIdx
-		}
-		return keys[i].primIdx < keys[j].primIdx
-	})
-
-	var summary RigFixSummary
-	for _, k := range keys {
-		prim := parsed.doc.Meshes[k.meshIdx].Primitives[k.primIdx]
-		sk := parsed.doc.Skins[primSkin[k]]
-		numJoints := len(sk.Joints)
-		jAcc, hasJ := prim.Attributes["JOINTS_0"]
-		wAcc, hasW := prim.Attributes["WEIGHTS_0"]
-		if !hasJ || !hasW {
-			continue
-		}
-		joints, okJ := rigchkReadJointsAccessor(parsed, jAcc)
-		weights, okW := rigchkReadWeightsAccessor(parsed, wAcc)
-		if !okJ || !okW || len(joints) != len(weights) {
-			continue
-		}
-
-		repairedJoints := make([][4]uint16, len(joints))
-		repairedWeights := make([][4]float32, len(weights))
-		primModified := false
-
-		for v := 0; v < len(joints); v++ {
-			jv := joints[v]
-			wv := weights[v]
-			var outJ [4]uint32
-			var outW [4]float64
-
-			// Step 1: Clamp NaN/Inf/negative weights and out-of-range joints.
-			for s := 0; s < 4; s++ {
-				w := wv[s]
-				ji := jv[s]
-				if math.IsNaN(w) || math.IsInf(w, 0) || w < 0 {
-					w = 0
-					summary.ClampedWeights++
-					primModified = true
-				}
-				if numJoints == 0 || int(ji) >= numJoints {
-					ji = 0
-					if w != 0 {
-						w = 0
-					}
-					summary.OutOfRangeClamped++
-					primModified = true
-				}
-				outJ[s] = ji
-				outW[s] = w
-			}
-
-			// Step 2: Merge duplicate active joint slots.
-			for a := 0; a < 4; a++ {
-				if outW[a] <= 1e-6 {
-					continue
-				}
-				for b := a + 1; b < 4; b++ {
-					if outW[b] <= 1e-6 {
-						continue
-					}
-					if outJ[a] == outJ[b] {
-						outW[a] += outW[b]
-						outW[b] = 0
-						outJ[b] = 0
-						summary.MergedDuplicateSlots++
-						primModified = true
-					}
-				}
-			}
-
-			// Step 3: Normalize non-zero weights or assign zero-weight vertices to root joint 0.
-			sum := outW[0] + outW[1] + outW[2] + outW[3]
-			if sum <= 1e-12 {
-				outJ = [4]uint32{0, 0, 0, 0}
-				outW = [4]float64{1, 0, 0, 0}
-				summary.ZeroWeightAssigned++
-				primModified = true
-			} else if math.Abs(sum-1.0) > opts.Tolerance {
-				inv := 1.0 / sum
-				for s := 0; s < 4; s++ {
-					outW[s] *= inv
-				}
-				summary.NormalizedVertices++
-				primModified = true
-			}
-
-			for s := 0; s < 4; s++ {
-				if outW[s] <= 0 {
-					outJ[s] = 0
-					outW[s] = 0
-				}
-				repairedJoints[v][s] = uint16(outJ[s])
-				repairedWeights[v][s] = float32(outW[s])
-			}
-		}
-
-		if !primModified {
-			continue
-		}
-		summary.RepairedPrimitives++
-
-		// Append new JOINTS_0 bufferView & accessor.
-		for len(bin)%4 != 0 {
-			bin = append(bin, 0)
-		}
-		jOff := len(bin)
-		jBytes := make([]byte, len(repairedJoints)*8)
-		for i, j4 := range repairedJoints {
-			base := i * 8
-			binary.LittleEndian.PutUint16(jBytes[base:base+2], j4[0])
-			binary.LittleEndian.PutUint16(jBytes[base+2:base+4], j4[1])
-			binary.LittleEndian.PutUint16(jBytes[base+4:base+6], j4[2])
-			binary.LittleEndian.PutUint16(jBytes[base+6:base+8], j4[3])
-		}
-		bin = append(bin, jBytes...)
-		jBVIdx := len(bufferViews)
-		bufferViews = append(bufferViews, map[string]any{
-			"buffer":     0,
-			"byteOffset": jOff,
-			"byteLength": len(jBytes),
-		})
-		jAccIdx := len(accessors)
-		accessors = append(accessors, map[string]any{
-			"bufferView":    jBVIdx,
-			"componentType": rigchkCompUShort,
-			"count":         len(repairedJoints),
-			"type":          "VEC4",
-		})
-
-		// Append new WEIGHTS_0 bufferView & accessor.
-		for len(bin)%4 != 0 {
-			bin = append(bin, 0)
-		}
-		wOff := len(bin)
-		wBytes := make([]byte, len(repairedWeights)*16)
-		for i, w4 := range repairedWeights {
-			base := i * 16
-			binary.LittleEndian.PutUint32(wBytes[base:base+4], math.Float32bits(w4[0]))
-			binary.LittleEndian.PutUint32(wBytes[base+4:base+8], math.Float32bits(w4[1]))
-			binary.LittleEndian.PutUint32(wBytes[base+8:base+12], math.Float32bits(w4[2]))
-			binary.LittleEndian.PutUint32(wBytes[base+12:base+16], math.Float32bits(w4[3]))
-		}
-		bin = append(bin, wBytes...)
-		wBVIdx := len(bufferViews)
-		bufferViews = append(bufferViews, map[string]any{
-			"buffer":     0,
-			"byteOffset": wOff,
-			"byteLength": len(wBytes),
-		})
-		wAccIdx := len(accessors)
-		accessors = append(accessors, map[string]any{
-			"bufferView":    wBVIdx,
-			"componentType": rigchkCompFloat,
-			"count":         len(repairedWeights),
-			"type":          "VEC4",
-		})
-
-		// Update primitive attribute references.
-		if k.meshIdx < len(meshes) {
-			if rawPrims, ok := meshes[k.meshIdx]["primitives"].([]any); ok && k.primIdx < len(rawPrims) {
-				if pMap, ok := rawPrims[k.primIdx].(map[string]any); ok {
-					if attrs, ok := pMap["attributes"].(map[string]any); ok {
-						attrs["JOINTS_0"] = jAccIdx
-						attrs["WEIGHTS_0"] = wAccIdx
-					}
-				}
-			}
-		}
-	}
-
-	// Pad BIN to 4-byte boundary.
-	for len(bin)%4 != 0 {
-		bin = append(bin, 0)
-	}
-
-	// Update buffers[0] to match consolidated BIN length.
-	if len(bin) > 0 || len(parsed.doc.Buffers) > 0 {
-		buffersJSON := []map[string]any{{"byteLength": len(bin)}}
-		encBufs, err := json.Marshal(buffersJSON)
-		if err != nil {
-			return nil, RigFixSummary{}, err
-		}
-		root["buffers"] = encBufs
-	}
-
-	if len(bufferViews) > 0 {
-		encBVs, err := json.Marshal(bufferViews)
-		if err != nil {
-			return nil, RigFixSummary{}, err
-		}
-		root["bufferViews"] = encBVs
-	}
-	if len(accessors) > 0 {
-		encAccs, err := json.Marshal(accessors)
-		if err != nil {
-			return nil, RigFixSummary{}, err
-		}
-		root["accessors"] = encAccs
-	}
-	if len(meshes) > 0 {
-		encMeshes, err := json.Marshal(meshes)
-		if err != nil {
-			return nil, RigFixSummary{}, err
-		}
-		root["meshes"] = encMeshes
-	}
-
-	jb, err := json.Marshal(root)
-	if err != nil {
-		return nil, RigFixSummary{}, err
-	}
-	for len(jb)%4 != 0 {
-		jb = append(jb, ' ')
-	}
-
-	hasBin := len(bin) > 0
-	totalLen := 12 + 8 + len(jb)
-	if hasBin {
-		totalLen += 8 + len(bin)
-	}
-	var out bytes.Buffer
-	out.Grow(totalLen)
-	_ = binary.Write(&out, binary.LittleEndian, uint32(rigchkGLBMagic))
-	_ = binary.Write(&out, binary.LittleEndian, uint32(2))
-	_ = binary.Write(&out, binary.LittleEndian, uint32(totalLen))
-	_ = binary.Write(&out, binary.LittleEndian, uint32(len(jb)))
-	_ = binary.Write(&out, binary.LittleEndian, uint32(rigchkChunkJSON))
-	out.Write(jb)
-	if hasBin {
-		_ = binary.Write(&out, binary.LittleEndian, uint32(len(bin)))
-		_ = binary.Write(&out, binary.LittleEndian, uint32(rigchkChunkBIN))
-		out.Write(bin)
-	}
-	return slices.Clone(out.Bytes()), summary, nil
 }
