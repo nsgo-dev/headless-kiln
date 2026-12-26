@@ -76,10 +76,12 @@ type Common struct {
 	FogShadowSamples int                 `json:"-" yaml:"-" xml:"-"`
 	Shadow           int
 	Anim             string
-	Fps              int    `json:"-" yaml:"-" xml:"-"`
-	Loop             bool   `json:"-" yaml:"-" xml:"-"`
-	Camera           string `json:"-" yaml:"-" xml:"-"`
-	Json             bool
+	// ModelClip, when set, plays a model file's own clip in place of Anim: the one it names, by name or 0-based index, or the only one when it is empty.
+	ModelClip *string `json:"-" yaml:"-" xml:"-"`
+	Fps       int     `json:"-" yaml:"-" xml:"-"`
+	Loop      bool    `json:"-" yaml:"-" xml:"-"`
+	Camera    string  `json:"-" yaml:"-" xml:"-"`
+	Json      bool
 	// device is -device as given; pinned is the device the run's first session chose (see pinDevice).
 	Device     string `json:"-" yaml:"-" xml:"-"`
 	Pinned     *rendercore.DeviceInfo
@@ -157,7 +159,7 @@ func (c *Common) Validate(fs *flag.FlagSet) error {
 	if c.Fps < 1 || c.Fps > animcore.MaxFPS {
 		return Usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, c.Fps)
 	}
-	if c.Anim == "" {
+	if c.Anim == "" && c.ModelClip == nil {
 		var flags []string
 		fs.Visit(func(f *flag.Flag) {
 			if f.Name == "fps" || f.Name == "loop" {

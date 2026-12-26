@@ -132,6 +132,11 @@ func Load(file string, sc *sceneclothedit1.Scene, o Options) (*Clip, []diag.Diag
 	return loadBytes(file, data, nil, sc, o)
 }
 
+// LoadBytes is Load for the cutscene in data, whose paths and scene resolve as if it were the file named file.
+func LoadBytes(file string, data []byte, sc *sceneclothedit1.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
+	return loadBytes(file, data, o.FS, sc, o)
+}
+
 // LoadFS reads the timeline cutscene at file from fsys and binds it to the built scene sc. Animation paths inside the cutscene resolve relative to the cutscene's directory (or an ancestor directory in fsys that matches sc.Path).
 func LoadFS(fsys fs.FS, file string, sc *sceneclothedit1.Scene, o Options) (*Clip, []diag.Diagnostic, error) {
 	if fsys == nil {
