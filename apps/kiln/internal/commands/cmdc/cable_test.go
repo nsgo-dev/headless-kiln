@@ -32,6 +32,7 @@ func TestCableCLIAllStylesAndDeterminism(t *testing.T) {
 				"-count", "2",
 				"-wind", "0.25",
 				"-seed", "9",
+				"-wind-colors",
 				"-o", outPath,
 				"-json",
 			}, bytes.NewReader(nil), &out, &errBuf)

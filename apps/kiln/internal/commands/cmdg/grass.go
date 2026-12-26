@@ -17,10 +17,10 @@ import (
 )
 
 // grassCommand generates procedural game grass, wheat, fern, wildflower and moss clumps
-// (or a full 5-clump kit) with blended upward canopy normals, glTF tangents and wind vertex colors.
+// (or a full 5-clump kit) with blended upward canopy normals, glTF tangents and, on request, wind vertex colors.
 var GrassCommand = &clikit.Command{
 	Name:    "grass",
-	Summary: "Generate procedural game grass, wheat, fern, wildflower or moss clumps with wind weights",
+	Summary: "Generate procedural game grass, wheat, fern, wildflower or moss clumps with optional wind weights",
 	Define:  defineGrass,
 }
 
@@ -69,6 +69,7 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		seed        int64
 		color       string
 		flowerColor string
+		windColors  bool
 		out         string
 		outDir      string
 		asJSON      bool
@@ -82,6 +83,7 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Int64Var(&seed, "seed", scenevfx.DefaultGrassSeed, "deterministic RNG `seed`")
 	fs.StringVar(&color, "color", "", "foliage material base sRGB `#rrggbb` color (empty uses style default)")
 	fs.StringVar(&flowerColor, "flower-color", "", "blossom material base sRGB `#rrggbb` color for the flower style (empty uses style default)")
+	fs.BoolVar(&windColors, "wind-colors", false, "write wind weights into COLOR_0 (R=root-to-tip bend, G=per-blade phase, B=root occlusion, A=1), which viewers multiply into the base color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-style export)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -style kit batch export")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -106,6 +108,7 @@ func defineGrass(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Radius:      radius,
 			Color:       color,
 			FlowerColor: flowerColor,
+			WindColors:  windColors,
 		}
 		if set["droop"] {
 			v := droop

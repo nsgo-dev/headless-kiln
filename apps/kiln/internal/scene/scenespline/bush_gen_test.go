@@ -30,9 +30,10 @@ func TestBushGenAllTypesAndGLBRoundTrip(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.kind, func(t *testing.T) {
 			sc, stats, err := BuildBush(BushSpec{
-				Type:   tc.kind,
-				Season: BushSeasonSummer,
-				Seed:   DefaultBushSeed,
+				Type:       tc.kind,
+				Season:     BushSeasonSummer,
+				Seed:       DefaultBushSeed,
+				WindColors: true,
 			})
 			if err != nil {
 				t.Fatalf("BuildBush(%s): %v", tc.kind, err)
@@ -188,10 +189,11 @@ func TestBushGenIvyWallPlaneAlignment(t *testing.T) {
 
 func TestBushGenHangingVineTopPivot(t *testing.T) {
 	sc, stats, err := BuildBush(BushSpec{
-		Type:   BushTypeHangingVine,
-		Width:  1.6,
-		Height: 2.5,
-		Seed:   13,
+		Type:       BushTypeHangingVine,
+		Width:      1.6,
+		Height:     2.5,
+		Seed:       13,
+		WindColors: true,
 	})
 	if err != nil {
 		t.Fatalf("BuildBush(hanging-vine): %v", err)
@@ -224,11 +226,12 @@ func TestBushGenHangingVineTopPivot(t *testing.T) {
 
 func TestBushGenWindWeightsAndCoreAO(t *testing.T) {
 	sc, _, err := BuildBush(BushSpec{
-		Type:    BushTypeShrub,
-		Width:   1.6,
-		Height:  1.2,
-		Density: 1.2,
-		Seed:    21,
+		Type:       BushTypeShrub,
+		Width:      1.6,
+		Height:     1.2,
+		Density:    1.2,
+		Seed:       21,
+		WindColors: true,
 	})
 	if err != nil {
 		t.Fatalf("BuildBush(shrub): %v", err)
@@ -277,6 +280,11 @@ func TestBushGenDeterminismAndValidation(t *testing.T) {
 	sc2, st2, err := BuildBush(specA)
 	if err != nil {
 		t.Fatalf("BuildBush 2: %v", err)
+	}
+	for i, part := range sc1.Built.Drawables[0].Parts {
+		if st1.HasWindColors || len(part.VertexColors) != 0 || len(part.Mesh.LinearColors) != 0 {
+			t.Errorf("part %d has wind colors by default", i)
+		}
 	}
 	if st1.Vertices != st2.Vertices || st1.Triangles != st2.Triangles || st1.Bounds != st2.Bounds {
 		t.Fatalf("non-deterministic stats: %+v vs %+v", st1, st2)

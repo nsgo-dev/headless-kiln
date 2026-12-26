@@ -42,6 +42,7 @@ func defineWeather(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		emissive    float64
 		withTexture bool
 		seed        int64
+		windColors  bool
 		out         string
 		asJSON      bool
 	)
@@ -55,6 +56,7 @@ func defineWeather(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&emissive, "emissive", 0, "emissive intensity `multiplier` (>= 0, defaults per type)")
 	fs.BoolVar(&withTexture, "with-texture", false, "embed procedural alpha streak/flake/ray PNG texture in the GLB")
 	fs.Int64Var(&seed, "seed", scenevfx.DefaultWeatherSeed, "deterministic PRNG `seed`")
+	fs.BoolVar(&windColors, "wind-colors", false, "with -type snow-drift or falling-leaves, write each card's drift phase into COLOR_0 (B, in place of the tint's), which viewers multiply into the base color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -81,6 +83,7 @@ func defineWeather(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Color:       colorHex,
 			WithTexture: withTexture,
 			Seed:        seed,
+			WindColors:  windColors,
 		}
 		if set["radius"] {
 			spec.Radius = radius

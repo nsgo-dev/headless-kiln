@@ -90,6 +90,8 @@ type ArmorSpec struct {
 	Scale    float64 `json:"scale,omitempty"`
 	Ornate   float64 `json:"ornate,omitempty"`
 	Seed     int64   `json:"seed,omitempty"`
+	// WindColors writes the cape's cloth-pin weights to COLOR_0, which glTF viewers multiply into the base colour.
+	WindColors bool `json:"windColors,omitempty"`
 }
 
 // ArmorStats summarizes a generated procedural armor or equipment mesh.
@@ -636,11 +638,14 @@ func (b *armorMeshBuilder) addRivet(pos, normal [3]float64, r, h float64) {
 
 // BuildArmor generates a deterministic, socket-origin-aligned modular RPG armor or equipment piece
 // with clean UVs, unit normals, glTF tangents, named PBR materials ("plate", "trim", "leather", "cloth"),
-// and vertex-color cloth-pin weights on capes (R=0 at shoulders, R=1 at hem).
+// and, with spec.WindColors, vertex-color cloth-pin weights on a cape (R=0 at shoulders, R=1 at hem).
 func BuildArmor(spec ArmorSpec) (*sceneclothedit1.Scene, ArmorStats, error) {
 	norm, err := resolveArmorSpec(spec)
 	if err != nil {
 		return nil, ArmorStats{}, err
+	}
+	if spec.WindColors && norm.piece != ArmorPieceCape {
+		return nil, ArmorStats{}, fmt.Errorf("scene: wind colors are the cloth-pin weights of the %s piece, got piece %q", ArmorPieceCape, norm.piece)
 	}
 
 	rng := NewPropRNG(norm.seed)
@@ -704,7 +709,7 @@ func BuildArmor(spec ArmorSpec) (*sceneclothedit1.Scene, ArmorStats, error) {
 			Indices:   sl.builder.Idx,
 		}
 		var vcols []math3d.Vec4
-		if len(sl.builder.vcol) == len(sl.builder.Pos) {
+		if spec.WindColors && len(sl.builder.vcol) == len(sl.builder.Pos) {
 			vcols = sl.builder.vcol
 			mesh.LinearColors = vcols
 			hasVertexColors = true

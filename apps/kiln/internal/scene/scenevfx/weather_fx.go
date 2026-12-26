@@ -71,6 +71,8 @@ type WeatherFXSpec struct {
 	Emissive    *float64
 	WithTexture bool
 	Seed        int64
+	// WindColors writes each flake or leaf's drift phase to the blue of COLOR_0, in place of the tint's own, which glTF viewers multiply into the base colour.
+	WindColors bool
 }
 
 // WeatherFXStats summarizes a generated weather VFX mesh and its shader metadata.
@@ -111,6 +113,7 @@ type weatherFXNorm struct {
 	srgb        [3]float64
 	emissive    float64
 	withTexture bool
+	windColors  bool
 	seed        int64
 	blendMode   string
 	scrollUV    [2]float64
@@ -278,6 +281,10 @@ func normalizeWeatherFXSpec(spec WeatherFXSpec) (weatherFXNorm, error) {
 		return weatherFXNorm{}, fmt.Errorf("scene: unsupported weather type %q (want rain-sheets, snow-drift, sandstorm-dust, falling-leaves, ash-embers, lightning-bolt, fog-cards or god-rays)", t)
 	}
 
+	if spec.WindColors && t != WeatherTypeSnowDrift && t != WeatherTypeFallingLeaves {
+		return weatherFXNorm{}, fmt.Errorf("scene: wind colors are the drift phase of %s and %s, got weather type %q", WeatherTypeSnowDrift, WeatherTypeFallingLeaves, t)
+	}
+
 	name := strings.TrimSpace(spec.Name)
 	if name == "" {
 		name = "weather_" + strings.ReplaceAll(t, "-", "_")
@@ -416,6 +423,7 @@ func normalizeWeatherFXSpec(spec WeatherFXSpec) (weatherFXNorm, error) {
 		srgb:        [3]float64{cr, cg, cb},
 		emissive:    emissive,
 		withTexture: spec.WithTexture,
+		windColors:  spec.WindColors,
 		seed:        seed,
 		blendMode:   blendMode,
 		scrollUV:    scrollUV,
@@ -504,8 +512,8 @@ func buildWeatherRainSheets(norm weatherFXNorm) weatherGeo {
 	return geo
 }
 
-// buildWeatherSnowDrift generates multi-depth layered drifting snowflake cards with randomized
-// shader phase encoded in COLOR_0.B.
+// buildWeatherSnowDrift generates multi-depth layered drifting snowflake cards, with windColors
+// each with its randomized shader phase in COLOR_0.B.
 func buildWeatherSnowDrift(norm weatherFXNorm) weatherGeo {
 	count := sceneproctex.ClampInt(int(math.Round(120.0*norm.density)), 24, 600)
 	tiltRad := norm.windTiltDeg * math.Pi / 180.0
@@ -540,12 +548,15 @@ func buildWeatherSnowDrift(norm weatherFXNorm) weatherGeo {
 		phase := float32(weatherRNGUnit(rng))
 		lum := float32(0.82 + 0.18*weatherRNGUnit(rng))
 		alpha := float32(vfxClamp01((0.92 - 0.35*layerFrac) * smoothEndFade(y/norm.height, 0.08)))
-		// Encode randomized drift phase in COLOR_0.B for vertex-shader flutter/sway.
 		col := math3d.Vec4{
 			X: norm.linRGB[0] * lum,
 			Y: norm.linRGB[1] * lum,
-			Z: phase,
+			Z: norm.linRGB[2] * lum,
 			W: alpha,
+		}
+		if norm.windColors {
+			// The randomized drift phase, for vertex-shader flutter and sway.
+			col.Z = phase
 		}
 		appendOrientedQuad(&geo, center, right, up, normal, halfSize, halfSize, col)
 	}
@@ -630,7 +641,7 @@ func buildWeatherSandstormDust(norm weatherFXNorm) weatherGeo {
 }
 
 // buildWeatherFallingLeaves generates scattered fluttering leaf cards distributed through a
-// cylindrical volume with per-leaf 3D tumble rotation and randomized phase in COLOR_0.B.
+// cylindrical volume with per-leaf 3D tumble rotation and, with windColors, randomized phase in COLOR_0.B.
 func buildWeatherFallingLeaves(norm weatherFXNorm) weatherGeo {
 	count := sceneproctex.ClampInt(int(math.Round(90.0*norm.density)), 16, 480)
 	tiltRad := norm.windTiltDeg * math.Pi / 180.0
@@ -661,14 +672,17 @@ func buildWeatherFallingLeaves(norm weatherFXNorm) weatherGeo {
 		halfL := halfW * (1.45 + 0.35*weatherRNGUnit(rng))
 		camber := halfW * 0.22 // slight 3D fold along midrib
 
-		// Slight autumn hue shift per leaf + randomized phase in B.
+		// Slight autumn hue shift per leaf and, on request, its randomized phase in B.
 		warmth := float32(0.78 + 0.22*weatherRNGUnit(rng))
 		phase := float32(weatherRNGUnit(rng))
 		col := math3d.Vec4{
 			X: norm.linRGB[0] * warmth,
 			Y: norm.linRGB[1] * (0.7 + 0.3*weatherRNGUnitFloat32(rng)),
-			Z: phase,
+			Z: norm.linRGB[2] * warmth,
 			W: 1.0,
+		}
+		if norm.windColors {
+			col.Z = phase
 		}
 
 		// 6-vertex cambered leaf card (left edge, raised midrib spine, right edge).

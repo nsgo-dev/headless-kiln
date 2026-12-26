@@ -75,20 +75,21 @@ type signResult struct {
 
 func defineSignFace(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
-		signType string
-		text     string
-		icon     string
-		bgColor  string
-		fgColor  string
-		emissive float64
-		width    float64
-		height   float64
-		seed     int64
-		out      string
-		layer    float64
-		engine   string
-		font     string
-		asJSON   bool
+		signType   string
+		text       string
+		icon       string
+		bgColor    string
+		fgColor    string
+		emissive   float64
+		width      float64
+		height     float64
+		seed       int64
+		windColors bool
+		out        string
+		layer      float64
+		engine     string
+		font       string
+		asJSON     bool
 	)
 	fs.StringVar(&signType, "type", sceneprop.SignTypeRoadSign, "sign `type`: road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, or milestone")
 	fs.StringVar(&text, "text", "", "display `text` rendered onto the sign face (with -engine nsgo, drawn over it as a label3d)")
@@ -102,6 +103,7 @@ func defineSignFace(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&layer, "depth-layer", 0, "write the sign_display material's glTF extras.depthLayer, the coplanar draw `layer` (-16 to 16) NSGo Game draws the display face on over the board's 0, beside its few-millimetre lift (0 writes none)")
 	fs.StringVar(&engine, "engine", "", "also write the sign for an `engine`: nsgo writes <stem>.scene.yaml beside -o, an NSGo Game prefab drawing the .glb with a blank display face and the -text as a label3d child on each face, centred on the box the text would be baked in, its size fitted to that box, and in -fg-color through the object's selfModulate, so a game can change or translate it")
 	fs.StringVar(&font, "font", "", "with -engine nsgo, the .ttf, .otf, or SDF .json or .fnt font `file` inside the NSGo Game project that the label3d draws in (default Go Regular)")
+	fs.BoolVar(&windColors, "wind-colors", false, "with -type war-banner, write its cloth's wind weights into COLOR_0 (R=sway, 0 at the rod to 1 at the hem, G=edge flutter, B=phase, A=1), which viewers multiply into the base color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -159,6 +161,7 @@ func defineSignFace(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Width:            width,
 			Height:           height,
 			Seed:             seed,
+			WindColors:       windColors,
 		}
 		if nsgo {
 			// The label3d draws the text, so the face keeps only its place.

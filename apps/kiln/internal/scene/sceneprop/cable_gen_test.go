@@ -19,14 +19,15 @@ func TestBuildCableAllStyles(t *testing.T) {
 				count = 3
 			}
 			sc, stats, err := BuildCable(CableSpec{
-				Style:    style,
-				Anchors:  anchors,
-				Sag:      0.9,
-				Radius:   0.03,
-				Segments: 28,
-				Count:    count,
-				Wind:     0.15,
-				Seed:     7,
+				Style:      style,
+				Anchors:    anchors,
+				Sag:        0.9,
+				Radius:     0.03,
+				Segments:   28,
+				Count:      count,
+				Wind:       0.15,
+				Seed:       7,
+				WindColors: true,
 			})
 			if err != nil {
 				t.Fatalf("BuildCable(%s) failed: %v", style, err)
@@ -135,6 +136,11 @@ func TestCatenaryExactEndpointsAndSagDepth(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildCable failed: %v", err)
 	}
+	for i, part := range sc.Built.Drawables[0].Parts {
+		if stats.HasVertexColors || len(part.VertexColors) != 0 || len(part.Mesh.LinearColors) != 0 {
+			t.Errorf("part %d has wind colors by default", i)
+		}
+	}
 	wantMinY := 5.0 - sag - r
 	if math.Abs(stats.Bounds.Min[1]-wantMinY) > 0.03 {
 		t.Fatalf("mesh min Y = %.4f, want approx %.4f (anchor 5.0 - sag %.2f - r %.3f)", stats.Bounds.Min[1], wantMinY, sag, r)
@@ -169,13 +175,14 @@ func TestCableMultiSpanAndVertexColorSwayWeights(t *testing.T) {
 		{12, 3.8, 3},
 	}
 	sc, stats, err := BuildCable(CableSpec{
-		Style:    CableStyleCable,
-		Anchors:  anchors,
-		Sag:      0.9,
-		Radius:   0.025,
-		Segments: 24,
-		Count:    1,
-		Wind:     0.4,
+		Style:      CableStyleCable,
+		Anchors:    anchors,
+		Sag:        0.9,
+		Radius:     0.025,
+		Segments:   24,
+		Count:      1,
+		Wind:       0.4,
+		WindColors: true,
 	})
 	if err != nil {
 		t.Fatalf("BuildCable multi-span failed: %v", err)

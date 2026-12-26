@@ -26,6 +26,7 @@ func TestBushCLIAllTypesAndDeterminismJSON(t *testing.T) {
 					"-density", "1.1",
 					"-season", "autumn",
 					"-seed", "19",
+					"-wind-colors",
 					"-o", outPath,
 					"-json",
 				}, bytes.NewReader(nil), &out, &errBuf)

@@ -21,7 +21,7 @@ import (
 )
 
 // cableCommand generates procedural hanging catenary cables, powerlines, chains,
-// ropes, industrial pipes, and festival bunting with baked wind-sway vertex colors.
+// ropes, industrial pipes, and festival bunting with optional wind-sway vertex colors.
 var CableCommand = &clikit.Command{
 	Name:    "cable",
 	Summary: "Generate procedural hanging catenary cables, powerlines, chains, ropes, pipes and bunting",
@@ -53,16 +53,17 @@ type cableResult struct {
 
 func defineCable(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
-		style    string
-		anchors  string
-		sag      float64
-		radius   float64
-		segments int
-		count    int
-		wind     float64
-		seed     int64
-		out      string
-		asJSON   bool
+		style      string
+		anchors    string
+		sag        float64
+		radius     float64
+		segments   int
+		count      int
+		wind       float64
+		seed       int64
+		windColors bool
+		out        string
+		asJSON     bool
 	)
 	fs.StringVar(&style, "style", sceneprop.CableStyleCable, "cable `style`: cable, powerline, chain, rope, pipe, or bunting")
 	fs.StringVar(&anchors, "anchors", sceneprop.DefaultCableAnchors, "semicolon-separated `x,y,z` anchor points for one or more spans")
@@ -72,6 +73,7 @@ func defineCable(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&count, "count", sceneprop.DefaultCableCount, "parallel bundled strand count `N` (1-16)")
 	fs.Float64Var(&wind, "wind", sceneprop.DefaultCableWind, "lateral wind sway displacement at mid-span in `metres`")
 	fs.Int64Var(&seed, "seed", sceneprop.DefaultCableSeed, "deterministic RNG `seed` for bundle phase variations")
+	fs.BoolVar(&windColors, "wind-colors", false, "write wind weights into COLOR_0 (R=sway, 0 at the anchors to 1 mid-span, G=position along the span, B=strand phase, A=1), which viewers multiply into the base color")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -101,14 +103,15 @@ func defineCable(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 
 		spec := sceneprop.CableSpec{
-			Style:    style,
-			Anchors:  anchorPts,
-			Sag:      sag,
-			Radius:   radius,
-			Segments: segments,
-			Count:    count,
-			Wind:     wind,
-			Seed:     seed,
+			Style:      style,
+			Anchors:    anchorPts,
+			Sag:        sag,
+			Radius:     radius,
+			Segments:   segments,
+			Count:      count,
+			Wind:       wind,
+			Seed:       seed,
+			WindColors: windColors,
 		}
 		builtScene, stats, err := sceneprop.BuildCable(spec)
 		if err != nil {

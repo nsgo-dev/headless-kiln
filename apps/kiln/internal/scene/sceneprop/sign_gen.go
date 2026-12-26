@@ -70,6 +70,8 @@ type SignSpec struct {
 	Width            float64 `json:"width,omitempty"`
 	Height           float64 `json:"height,omitempty"`
 	Seed             int64   `json:"seed,omitempty"`
+	// WindColors writes the war-banner's cloth wind-sway weights to COLOR_0, which glTF viewers multiply into the base colour.
+	WindColors bool `json:"windColors,omitempty"`
 	// DrawText, when set, draws the display text in place of the built-in bitmap font, as media.SignTextureOptions.DrawText.
 	DrawText func(base, emis *image.NRGBA, rect image.Rectangle, fg, shadow color.NRGBA) `json:"-"`
 }
@@ -357,11 +359,14 @@ func (b *signMeshBuilder) AddTaperedBox(bx0, bx1, bz0, bz1, y0, tx0, tx1, tz0, t
 
 // BuildSign generates a deterministic, bottom-center-pivoted procedural game signage prop
 // with a UV-mapped display face, embedded synthesized bitmap text/icon texture, clean normals,
-// glTF tangents, and (for war-banner) vertex-color wind-sway weights.
+// glTF tangents, and (for war-banner, with spec.WindColors) vertex-color wind-sway weights.
 func BuildSign(spec SignSpec) (*sceneclothedit1.Scene, SignStats, error) {
 	norm, err := resolveSignSpec(spec)
 	if err != nil {
 		return nil, SignStats{}, err
+	}
+	if spec.WindColors && norm.signType != SignTypeWarBanner {
+		return nil, SignStats{}, fmt.Errorf("scene: wind colors are the cloth sway weights of the %s type, got type %q", SignTypeWarBanner, norm.signType)
 	}
 
 	texSet, err := mediatrimsheet.RenderSignTexture(mediatrimsheet.SignTextureOptions{
@@ -544,7 +549,7 @@ func BuildSign(spec SignSpec) (*sceneclothedit1.Scene, SignStats, error) {
 			Indices:   sl.builder.Idx,
 		}
 		var vcols []math3d.Vec4
-		if len(sl.builder.colors) == len(sl.builder.Pos) {
+		if spec.WindColors && len(sl.builder.colors) == len(sl.builder.Pos) {
 			mesh.LinearColors = sl.builder.colors
 			vcols = sl.builder.colors
 			hasWindColors = true

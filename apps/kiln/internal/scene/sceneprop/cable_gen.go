@@ -61,6 +61,8 @@ type CableSpec struct {
 	Count    int          `json:"count,omitempty"`
 	Wind     float64      `json:"wind,omitempty"`
 	Seed     int64        `json:"seed,omitempty"`
+	// WindColors writes the wind sway weights to COLOR_0, which glTF viewers multiply into the base colour.
+	WindColors bool `json:"windColors,omitempty"`
 }
 
 // CableStats summarizes a generated procedural catenary cable mesh.
@@ -892,7 +894,7 @@ func strandOffsets(style string, count int, radius float64) [][2]float64 {
 // BuildCable generates a deterministic procedural catenary cable, powerline,
 // chain, rope, industrial pipe, or bunting mesh across one or more anchor spans,
 // with twist-free parallel-transport frames, continuous arc-length UVs, glTF
-// tangents, and baked vertex-color wind sway weights (R=0 at anchors, R=1 at mid-span).
+// tangents, and, with spec.WindColors, vertex-color wind sway weights (R=0 at anchors, R=1 at mid-span).
 func BuildCable(spec CableSpec) (*sceneclothedit1.Scene, CableStats, error) {
 	norm, err := resolveCableSpec(spec)
 	if err != nil {
@@ -985,6 +987,9 @@ func BuildCable(spec CableSpec) (*sceneclothedit1.Scene, CableStats, error) {
 		}
 	}
 
+	if !spec.WindColors {
+		mainB.col, hwB.col, accentAB.col, accentBB.col = nil, nil, nil, nil
+	}
 	slots := cableStyleSlots(norm.style, &mainB, &hwB, &accentAB, &accentBB)
 
 	var (

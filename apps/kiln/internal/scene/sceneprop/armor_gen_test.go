@@ -53,8 +53,8 @@ func TestArmorGenAllPiecesAndGLBRoundTrip(t *testing.T) {
 			if len(stats.Materials) == 0 {
 				t.Fatalf("expected at least one material on %s", piece)
 			}
-			if piece == ArmorPieceCape && !stats.HasVertexColors {
-				t.Errorf("expected HasVertexColors=true on cape")
+			if stats.HasVertexColors {
+				t.Errorf("%s has vertex colors by default", piece)
 			}
 
 			parts := sc.Built.Drawables[0].Parts
@@ -240,10 +240,11 @@ func TestArmorGenSideMirroringAndPairs(t *testing.T) {
 
 func TestArmorGenCapeVertexColorPinWeights(t *testing.T) {
 	sc, stats, err := BuildArmor(ArmorSpec{
-		Piece:    ArmorPieceCape,
-		Material: ArmorMaterialSteel,
-		Ornate:   0.5,
-		Seed:     2,
+		Piece:      ArmorPieceCape,
+		Material:   ArmorMaterialSteel,
+		Ornate:     0.5,
+		Seed:       2,
+		WindColors: true,
 	})
 	if err != nil {
 		t.Fatalf("BuildArmor(cape): %v", err)
@@ -438,6 +439,7 @@ func TestArmorGenValidation(t *testing.T) {
 		{Piece: ArmorPieceHelmet, Ornate: -0.1},
 		{Piece: ArmorPieceHelmet, Ornate: 1.2},
 		{Piece: ArmorPieceHelmet, Ornate: math.NaN()},
+		{Piece: ArmorPieceHelmet, WindColors: true},
 	}
 	for i, bad := range badCases {
 		if _, _, err := BuildArmor(bad); err == nil {

@@ -16,7 +16,7 @@ import (
 )
 
 // ruinsCommand generates procedural ancient ruins, broken pillars, arches, obelisks,
-// altars, megalith stone circles, collapsed walls, and braziers with weathered COLOR_0 masks.
+// altars, megalith stone circles, collapsed walls, and braziers with optional weathering COLOR_0 masks.
 var RuinsCommand = &clikit.Command{
 	Name:    "ruins",
 	Summary: "Generate procedural ancient ruins, broken pillars, arches, obelisks, altars, stone circles and braziers",
@@ -34,15 +34,16 @@ type ruinsResult struct {
 
 func defineRuins(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
-		ruinType string
-		era      string
-		damage   float64
-		moss     float64
-		height   float64
-		scale    float64
-		seed     int64
-		out      string
-		asJSON   bool
+		ruinType   string
+		era        string
+		damage     float64
+		moss       float64
+		mossVColor bool
+		height     float64
+		scale      float64
+		seed       int64
+		out        string
+		asJSON     bool
 	)
 
 	fs.StringVar(&ruinType, "type", sceneperf.DefaultRuinType,
@@ -52,7 +53,9 @@ func defineRuins(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&damage, "damage", sceneperf.DefaultRuinDamage,
 		"ruin breakage, missing blocks, tilt and rubble `amount` (0..1)")
 	fs.Float64Var(&moss, "moss", sceneperf.DefaultRuinMoss,
-		"baked COLOR_0 upward-facing moss `strength` (0..1; R=moss, G=ground dirt, B=edge wear, A=cavity AO)")
+		"upward-facing moss `strength` in the -moss-vcolor mask (0..1)")
+	fs.BoolVar(&mossVColor, "moss-vcolor", false,
+		"bake a shader mask into COLOR_0 (R=upward moss, G=ground dirt, B=edge wear, A=cavity AO), which viewers multiply into the base color")
 	fs.Float64Var(&height, "height", 0,
 		"monument base height in `metres` (0 uses type default)")
 	fs.Float64Var(&scale, "scale", sceneperf.DefaultRuinScale,
@@ -79,16 +82,23 @@ func defineRuins(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be non-negative, got %v", height)
 		}
 
+		mossSet := false
+		fs.Visit(func(f *flag.Flag) { mossSet = mossSet || f.Name == "moss" })
+		if mossSet && !mossVColor {
+			return clikit.Usagef("-moss is the strength of the moss in the COLOR_0 mask, so it needs -moss-vcolor")
+		}
+
 		dmg := damage
 		ms := moss
 		spec := sceneperf.RuinsSpec{
-			Type:   ruinType,
-			Era:    era,
-			Damage: &dmg,
-			Moss:   &ms,
-			Height: height,
-			Scale:  scale,
-			Seed:   seed,
+			Type:       ruinType,
+			Era:        era,
+			Damage:     &dmg,
+			Moss:       &ms,
+			Height:     height,
+			Scale:      scale,
+			Seed:       seed,
+			MossVColor: mossVColor,
 		}
 
 		builtScene, stats, err := sceneperf.BuildRuins(spec)
