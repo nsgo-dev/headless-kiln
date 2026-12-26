@@ -4345,7 +4345,7 @@ kiln modular [flags]
 
 ## kiln skinbind
 
-Auto-fit a humanoid or spine skeleton (or copy one from -rig) and bind smooth heat-diffusion or distance skin weights into a skinned .glb.
+Auto-fit a humanoid or spine skeleton (or copy one from -rig) and bind smooth heat-diffusion or distance skin weights into a skinned .glb; for a character start with kiln rig, whose joints kiln retarget and gltfClip know.
 
 ```sh
 kiln skinbind [flags] <model.glb|.gltf|.obj|.stl|.usda|.usdz|.dae>
