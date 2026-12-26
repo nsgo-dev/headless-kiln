@@ -20,6 +20,8 @@ const (
 	TexNormalBlendMethodWhiteout = "whiteout"
 	TexNormalBlendMethodUDN      = "udn"
 	TexNormalBlendMethodLinear   = "linear"
+	// TexNormalBlendMethodAdditive adds the detail's offset from the flat normal to the base, where linear averages the two and so flattens both.
+	TexNormalBlendMethodAdditive = "additive"
 )
 
 // TexNormalBlendOptions configures BlendTexNormals and BlendTexNormalsFile.
@@ -33,10 +35,16 @@ type TexNormalBlendOptions struct {
 	DetailStrength    float64
 	DetailStrengthSet bool
 	DetailTile        float64
-	FlipBaseY         bool
-	FlipDetailY       bool
-	FlipOutY          bool
-	MaskPath          string
+	// DetailTileX and DetailTileY replace DetailTile along one axis when they are not 0.
+	DetailTileX, DetailTileY float64
+	// DetailOffsetX and DetailOffsetY move the detail map, as fractions of one repeat.
+	DetailOffsetX, DetailOffsetY float64
+	// PreserveAlpha keeps the base map's alpha instead of writing an opaque image.
+	PreserveAlpha bool
+	FlipBaseY     bool
+	FlipDetailY   bool
+	FlipOutY      bool
+	MaskPath      string
 }
 
 // DefaultTexNormalBlendOptions returns normal blending options with all defaults explicitly set.
@@ -63,6 +71,10 @@ type TexNormalBlendReport struct {
 	BaseStrength   float64 `json:"baseStrength"`
 	DetailStrength float64 `json:"detailStrength"`
 	DetailTile     float64 `json:"detailTile"`
+	DetailTileX    float64 `json:"detailTileX,omitempty"`
+	DetailTileY    float64 `json:"detailTileY,omitempty"`
+	DetailOffsetX  float64 `json:"detailOffsetX,omitempty"`
+	DetailOffsetY  float64 `json:"detailOffsetY,omitempty"`
 	MeanZ          float64 `json:"meanZ"`
 	MeanTiltDeg    float64 `json:"meanTiltDeg"`
 }
@@ -75,7 +87,9 @@ type tnblResolved struct {
 	method         string
 	baseStrength   float64
 	detailStrength float64
-	detailTile     float64
+	detailTile     [2]float64
+	detailOffset   [2]float64
+	preserveAlpha  bool
 	flipBaseY      bool
 	flipDetailY    bool
 	flipOutY       bool
@@ -91,10 +105,11 @@ func ParseTexNormalBlendMethod(raw string) (string, error) {
 	case TexNormalBlendMethodRNM,
 		TexNormalBlendMethodWhiteout,
 		TexNormalBlendMethodUDN,
-		TexNormalBlendMethodLinear:
+		TexNormalBlendMethodLinear,
+		TexNormalBlendMethodAdditive:
 		return m, nil
 	default:
-		return "", fmt.Errorf("unknown normal blend method %q (want rnm, whiteout, udn or linear)", raw)
+		return "", fmt.Errorf("unknown normal blend method %q (want rnm, whiteout, udn, additive or linear)", raw)
 	}
 }
 
@@ -144,13 +159,13 @@ func BlendTexNormals(base, detail, mask image.Image, opts TexNormalBlendOptions)
 
 	for y := range bh {
 		v := (float64(y) + 0.5) * invBH
-		dv := v * cfg.detailTile
+		dv := v*cfg.detailTile[1] + cfg.detailOffset[1]
 		bRow := y * baseImg.Stride
 		oRow := y * out.Stride
 
 		for x := range bw {
 			u := (float64(x) + 0.5) * invBW
-			du := u * cfg.detailTile
+			du := u*cfg.detailTile[0] + cfg.detailOffset[0]
 
 			bOff := bRow + x*4
 			bn := tnblDecodeNormal(baseImg.Pix[bOff+0], baseImg.Pix[bOff+1], baseImg.Pix[bOff+2], cfg.flipBaseY)
@@ -193,6 +208,9 @@ func BlendTexNormals(base, detail, mask image.Image, opts TexNormalBlendOptions)
 			out.Pix[oOff+1] = tnblToU8(outY*0.5 + 0.5)
 			out.Pix[oOff+2] = tnblToU8(combined.z*0.5 + 0.5)
 			out.Pix[oOff+3] = 255
+			if cfg.preserveAlpha {
+				out.Pix[oOff+3] = baseImg.Pix[bOff+3]
+			}
 		}
 	}
 
@@ -203,9 +221,14 @@ func BlendTexNormals(base, detail, mask image.Image, opts TexNormalBlendOptions)
 		Method:         cfg.method,
 		BaseStrength:   cfg.baseStrength,
 		DetailStrength: cfg.detailStrength,
-		DetailTile:     cfg.detailTile,
+		DetailTile:     cfg.detailTile[0],
+		DetailOffsetX:  cfg.detailOffset[0],
+		DetailOffsetY:  cfg.detailOffset[1],
 		MeanZ:          tnblRound6(sumZ / count),
 		MeanTiltDeg:    tnblRound6(sumTiltDeg / count),
+	}
+	if cfg.detailTile[0] != cfg.detailTile[1] {
+		report.DetailTileX, report.DetailTileY = cfg.detailTile[0], cfg.detailTile[1]
 	}
 	return out, report, nil
 }
@@ -284,8 +307,8 @@ func tnblResolveOptions(opts TexNormalBlendOptions) (tnblResolved, error) {
 	if !opts.DetailStrengthSet && detailStrength == 0 {
 		detailStrength = 1.0
 	}
-	if err := tnblCheckRange("detail-strength", detailStrength, 0.0, 4.0); err != nil {
-		return tnblResolved{}, err
+	if math.IsNaN(detailStrength) || math.IsInf(detailStrength, 0) || detailStrength < 0 {
+		return tnblResolved{}, fmt.Errorf("media: detail-strength must be >= 0, got %v", detailStrength)
 	}
 
 	detailTile := opts.DetailTile
@@ -295,12 +318,29 @@ func tnblResolveOptions(opts TexNormalBlendOptions) (tnblResolved, error) {
 	if math.IsNaN(detailTile) || math.IsInf(detailTile, 0) || detailTile <= 0 {
 		return tnblResolved{}, fmt.Errorf("media: detail-tile must be > 0, got %v", detailTile)
 	}
+	tile := [2]float64{detailTile, detailTile}
+	for i, v := range []float64{opts.DetailTileX, opts.DetailTileY} {
+		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+			return tnblResolved{}, fmt.Errorf("media: detail-tile along one axis must be > 0, got %v", v)
+		}
+		if v > 0 {
+			tile[i] = v
+		}
+	}
+	offset := [2]float64{opts.DetailOffsetX, opts.DetailOffsetY}
+	for _, v := range offset {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return tnblResolved{}, fmt.Errorf("media: detail offset must be finite, got %v", v)
+		}
+	}
 
 	return tnblResolved{
 		method:         method,
 		baseStrength:   baseStrength,
 		detailStrength: detailStrength,
-		detailTile:     detailTile,
+		detailTile:     tile,
+		detailOffset:   offset,
+		preserveAlpha:  opts.PreserveAlpha,
 		flipBaseY:      opts.FlipBaseY,
 		flipDetailY:    opts.FlipDetailY,
 		flipOutY:       opts.FlipOutY,
@@ -441,6 +481,8 @@ func tnblBlend(method string, b, d tnblVec3) tnblVec3 {
 		r = tnblVec3{x: b.x + d.x, y: b.y + d.y, z: b.z * d.z}
 	case TexNormalBlendMethodUDN:
 		r = tnblVec3{x: b.x + d.x, y: b.y + d.y, z: b.z}
+	case TexNormalBlendMethodAdditive:
+		r = tnblVec3{x: b.x + d.x, y: b.y + d.y, z: b.z + d.z - 1.0}
 	default: // TexNormalBlendMethodRNM
 		t := tnblVec3{x: b.x, y: b.y, z: b.z + 1.0}
 		u := tnblVec3{x: -d.x, y: -d.y, z: d.z}

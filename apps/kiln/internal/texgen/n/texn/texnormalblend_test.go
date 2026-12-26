@@ -106,7 +106,9 @@ func TestTexNormalBlendCLIUsageErrors(t *testing.T) {
 		{"texnormalblend", basePath, detailPath, "-base-strength", "-0.1", "-o", outPath},
 		{"texnormalblend", basePath, detailPath, "-base-strength", "5.0", "-o", outPath},
 		{"texnormalblend", basePath, detailPath, "-detail-strength", "-0.1", "-o", outPath},
-		{"texnormalblend", basePath, detailPath, "-detail-strength", "4.5", "-o", outPath},
+		{"texnormalblend", basePath, detailPath, "-detail-strength", "Inf", "-o", outPath},
+		{"texnormalblend", basePath, detailPath, "-detail-tile-x", "0", "-o", outPath},
+		{"texnormalblend", basePath, detailPath, "-detail-offset-y", "NaN", "-o", outPath},
 		{"texnormalblend", basePath, detailPath, "-detail-tile", "0", "-o", outPath},
 		{"texnormalblend", basePath, detailPath, "-detail-tile", "-1", "-o", outPath},
 	}

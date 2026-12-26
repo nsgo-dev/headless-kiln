@@ -3,11 +3,13 @@ package mediatexthatch
 import (
 	"fmt"
 	"image"
-	_ "image/jpeg"
+	"image/jpeg"
 	_ "image/png"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -21,13 +23,22 @@ const (
 	TexSRGBModeGamma    = "gamma"
 	TexSRGBModeACES     = "aces"
 	TexSRGBModeReinhard = "reinhard"
+	// TexSRGBModeExposure scales sRGB colours by 2^Exposure in linear light and encodes them as sRGB again.
+	TexSRGBModeExposure = "exposure"
+	// TexSRGBModeRec709 re-encodes colours stored with the Rec.709 camera curve as sRGB.
+	TexSRGBModeRec709 = "rec709-to-srgb"
 )
+
+// TexSRGBModes returns the modes in the order help lists them.
+func TexSRGBModes() []string {
+	return []string{TexSRGBModeToLinear, TexSRGBModeToSRGB, TexSRGBModeGamma, TexSRGBModeExposure, TexSRGBModeRec709, TexSRGBModeACES, TexSRGBModeReinhard}
+}
 
 const (
 	tsrgDefaultGamma    = 2.2
 	tsrgDefaultExposure = 0.0
-	tsrgMinExposure     = -6.0
-	tsrgMaxExposure     = 6.0
+	tsrgMinExposure     = -10.0
+	tsrgMaxExposure     = 10.0
 )
 
 // TexSRGBOptions configures TexSRGB and TexSRGBFile.
@@ -37,6 +48,8 @@ type TexSRGBOptions struct {
 	Gamma       float64
 	Exposure    float64
 	AffectAlpha bool
+	// OpaqueAlpha drops the alpha channel, writing 255 in its place; it excludes AffectAlpha.
+	OpaqueAlpha bool
 }
 
 // DefaultTexSRGBOptions returns sRGB/linear conversion options with defaults set.
@@ -67,12 +80,10 @@ type tsrgResolved struct {
 	gamma       float64
 	exposure    float64
 	affectAlpha bool
+	opaqueAlpha bool
 }
 
-// TexSRGB converts img between IEC 61966-2-1 sRGB and linear light, applies a
-// custom power curve (out = c^Gamma), or applies Narkowicz ACES Filmic or
-// Reinhard tone mapping in linear space (scaled by 2^Exposure) followed by sRGB
-// encoding. Alpha is preserved untouched unless opts.AffectAlpha is true.
+// TexSRGB converts img between IEC 61966-2-1 sRGB and linear light, applies a custom power curve (out = c^Gamma), changes the exposure of an sRGB image in linear light, re-encodes Rec.709 as sRGB, or applies Narkowicz ACES Filmic or Reinhard tone mapping in linear space (scaled by 2^Exposure) followed by sRGB encoding. Alpha is preserved untouched unless opts.AffectAlpha or opts.OpaqueAlpha is true.
 func TexSRGB(img image.Image, opts TexSRGBOptions) (*image.NRGBA, TexSRGBReport, error) {
 	if img == nil {
 		return nil, TexSRGBReport{}, fmt.Errorf("media: input image is nil")
@@ -111,6 +122,8 @@ func TexSRGB(img image.Image, opts TexSRGBOptions) (*image.NRGBA, TexSRGBReport,
 			da := sa
 			if cfg.affectAlpha {
 				da = lut[sa]
+			} else if cfg.opaqueAlpha {
+				da = 255
 			}
 
 			out.Pix[dOff+0] = dr
@@ -136,8 +149,7 @@ func TexSRGB(img image.Image, opts TexSRGBOptions) (*image.NRGBA, TexSRGBReport,
 	return out, report, nil
 }
 
-// TexSRGBFile reads an input image from inPath, applies TexSRGB, and writes
-// the 8-bit RGBA PNG result to outPath.
+// TexSRGBFile reads an input image from inPath, applies TexSRGB, and writes the 8-bit PNG or JPEG result to outPath.
 func TexSRGBFile(inPath, outPath string, opts TexSRGBOptions) (TexSRGBReport, error) {
 	if strings.TrimSpace(inPath) == "" {
 		return TexSRGBReport{}, fmt.Errorf("media: input path is empty")
@@ -148,8 +160,11 @@ func TexSRGBFile(inPath, outPath string, opts TexSRGBOptions) (TexSRGBReport, er
 	if _, err := tsrgResolveOptions(opts); err != nil {
 		return TexSRGBReport{}, err
 	}
-	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexSRGBReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+	ext := strings.ToLower(filepath.Ext(outPath))
+	switch ext {
+	case ".png", ".jpg", ".jpeg":
+	default:
+		return TexSRGBReport{}, fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 	}
 
 	f, err := os.Open(inPath)
@@ -171,7 +186,14 @@ func TexSRGBFile(inPath, outPath string, opts TexSRGBOptions) (TexSRGBReport, er
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return TexSRGBReport{}, fmt.Errorf("media: mkdir %s: %w", filepath.Dir(outPath), err)
 	}
-	if err := mediaexr.WritePNG(outPath, outImg); err != nil {
+	if ext == ".png" {
+		err = mediaexr.WritePNG(outPath, outImg)
+	} else {
+		err = mediaexr.WriteFileAtomic(outPath, func(w io.Writer) error {
+			return jpeg.Encode(w, outImg, &jpeg.Options{Quality: 92})
+		})
+	}
+	if err != nil {
 		return TexSRGBReport{}, err
 	}
 
@@ -185,10 +207,11 @@ func tsrgResolveOptions(opts TexSRGBOptions) (tsrgResolved, error) {
 	if mode == "" {
 		mode = TexSRGBModeToLinear
 	}
-	switch mode {
-	case TexSRGBModeToLinear, TexSRGBModeToSRGB, TexSRGBModeGamma, TexSRGBModeACES, TexSRGBModeReinhard:
-	default:
-		return tsrgResolved{}, fmt.Errorf("media: mode must be to-linear, to-srgb, gamma, aces, or reinhard, got %q", opts.Mode)
+	if !slices.Contains(TexSRGBModes(), mode) {
+		return tsrgResolved{}, fmt.Errorf("media: mode must be one of %s, got %q", strings.Join(TexSRGBModes(), ", "), opts.Mode)
+	}
+	if opts.AffectAlpha && opts.OpaqueAlpha {
+		return tsrgResolved{}, fmt.Errorf("media: the alpha channel is either transformed or dropped, not both")
 	}
 
 	if math.IsNaN(opts.Gamma) || math.IsInf(opts.Gamma, 0) || opts.Gamma <= 0 {
@@ -203,6 +226,7 @@ func tsrgResolveOptions(opts TexSRGBOptions) (tsrgResolved, error) {
 		gamma:       opts.Gamma,
 		exposure:    opts.Exposure,
 		affectAlpha: opts.AffectAlpha,
+		opaqueAlpha: opts.OpaqueAlpha,
 	}, nil
 }
 
@@ -219,6 +243,10 @@ func tsrgBuildLUT(cfg tsrgResolved) [256]uint8 {
 			v = tsrgLinearToSRGB(c)
 		case TexSRGBModeGamma:
 			v = tsrgApplyGamma(c, cfg.gamma)
+		case TexSRGBModeExposure:
+			v = tsrgLinearToSRGB(mediatexpack.Clamp01(tsrgSRGBToLinear(c) * expScale))
+		case TexSRGBModeRec709:
+			v = tsrgLinearToSRGB(tsrgRec709ToLinear(c))
 		case TexSRGBModeACES:
 			v = tsrgLinearToSRGB(tsrgACESFilmic(c * expScale))
 		case TexSRGBModeReinhard:
@@ -243,6 +271,14 @@ func tsrgLinearToSRGB(c float64) float64 {
 		return 12.92 * c
 	}
 	return 1.055*math.Pow(c, 1.0/2.4) - 0.055
+}
+
+// tsrgRec709ToLinear applies the inverse ITU-R BT.709 OETF (Rec.709 -> linear light).
+func tsrgRec709ToLinear(c float64) float64 {
+	if c < 0.081 {
+		return c / 4.5
+	}
+	return math.Pow((c+0.099)/1.099, 1.0/0.45)
 }
 
 // tsrgApplyGamma applies the explicit power curve out = c^gamma.
