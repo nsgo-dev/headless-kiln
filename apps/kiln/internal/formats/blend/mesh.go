@@ -703,6 +703,9 @@ func (m *Mesh) Derive(d Derived) *Mesh {
 	return out
 }
 
+// SkinGroup begins the names of the vertex groups the importer gives a mesh besides the file's: they hold how a skin moves each vertex, where later modifiers read and change the file's own groups. No group of a file has a NUL in its name, so no modifier finds one by name.
+const SkinGroup = "\x00"
+
 // Join returns m with o after it, as Blender joins the operands of a Boolean: o's vertices, edges, faces and corners follow m's, its positions moved by xf and its faces turned over, keeping their first corner, when xf mirrors. UV maps, colour attributes and generic attributes are matched by name, those only o has following m's; an element takes zeros for a layer its mesh lacks or holds on another domain or type. o's weights move from the groups oGroups names to the same-named groups of m's, groups, those m lacks added after them as the result's VertexGroups lists. Material indices, edge and face flags, creases, bevel weights and the result's material slots are m's and o's as they are; shape keys and custom normals are left out.
 func (m *Mesh) Join(o *Mesh, xf Mat4, groups, oGroups []string) *Mesh {
 	out := m.shell()

@@ -124,7 +124,7 @@ func transferAttributes(x *gn.Exec) error {
 		}
 		var nc gn.Component
 		for _, a := range sc.Attrs().List {
-			if strings.HasPrefix(a.Name, ".") || gn.IsAnonymous(a.Name) || match(a.Name) == exclude.B[0] {
+			if gn.Hidden(a.Name) || gn.IsAnonymous(a.Name) || match(a.Name) == exclude.B[0] {
 				continue
 			}
 			l, err := lookup(a.Domain)

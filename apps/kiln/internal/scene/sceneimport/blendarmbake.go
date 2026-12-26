@@ -358,7 +358,7 @@ func (bi *blendImport) rest(arm *blend.Object, frame float64) func() {
 }
 
 // carrierGroup begins the names of the vertex groups by which what a mesh takes from the objects its modifiers read with an armature at rest is weighed besides by their own groups: with a bone's name after it, the vertices of the objects the bone carries (boneAbove), which move with that bone, and alone, those of objects the armature leaves where they are though they have groups named after its bones. No group of a file is named so.
-const carrierGroup = "\x00"
+const carrierGroup = blend.SkinGroup
 
 // carriers returns mesh m of object o, whose modifiers read others with armature arm at rest, with the carrierGroup of each bone of arm that carries an object named after its vertex groups, so the modifiers keep the weights in them.
 func (bi *blendImport) carriers(o *blend.Object, m *blend.Mesh, arm *blend.Object) *blend.Mesh {

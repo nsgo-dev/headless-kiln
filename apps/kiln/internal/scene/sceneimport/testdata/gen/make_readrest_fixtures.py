@@ -1,4 +1,4 @@
-# Builds testdata/nodereads/readrest_b52.blend, meshes the armature Rig deforms whose other modifiers read objects it deforms too, over the scene's frames 1 to 6: Rig moves and its bone Bone moves and turns. What they read are the tetrahedra Worn, which Rig deforms, and Loose, the same without a parent; Foreign, which the armature Other deforms with a bone of its own; Kid, a child of the object Rig; Carried, a child of Rig's bone, and Grandkid, a child of an empty that is one; Hung, a child of Rig's bone Hook, which does not deform, with a vertex group named Bone; Near, another beside the bone; Tagged, which has that group too and nothing that moves it; Followed, which a Child Of constraint has follow the bone, and Both, which is its child and deformed by Rig as well, whose readers are not recorded, nor is the cube that Hung cuts, which another bone than Hook moves; and the readers "Chain", a triangle whose Object Info joins Worn to it, and "Chain After", whose Armature modifier comes before that. "After <kind> <object>" has the Armature modifier before the one that reads the object, "Before <kind> <object>" after it, "Enveloped <kind> <object>" is as the first with the bones' envelopes in place of the vertex groups, and "Plain <kind> <object>" has none, the kind being Boolean, a cube cut by the object, Cap, an array without an offset it ends, Join, a triangle its Object Info's geometry is joined to, or a triangle that a Shrinkwrap puts on the object's nearest vertices (Nearest), a Surface Deform binds to its surface (Surface) or a Mesh Deform to it as a cage (Cage), each bound at frame 2; "Baked Join Loose" has a Displace between the two, which kiln deforms the posed mesh with. All of them but the last and Plain are children of Rig. The file is saved at frame 4. readrest_b52.json records each reader's vertices, in the world, as Blender evaluates them at every frame of the range, leaving out those a Boolean makes at its cut, which are neither the mesh's nor the object's.
+# Builds testdata/nodereads/readrest_b52.blend, meshes the armature Rig deforms whose other modifiers read objects it deforms too, over the scene's frames 1 to 6: Rig moves and its bone Bone moves and turns. What they read are the tetrahedra Worn, which Rig deforms, and Loose, the same without a parent; Foreign, which the armature Other deforms with a bone of its own; Kid, a child of the object Rig; Carried, a child of Rig's bone, and Grandkid, a child of an empty that is one; Hung, a child of Rig's bone Hook, which does not deform, with a vertex group named Bone; Near, another beside the bone; Tagged, which has that group too and nothing that moves it; Followed, which a Child Of constraint has follow the bone, and Both, which is its child and deformed by Rig as well, whose readers are not recorded, nor is the cube that Hung cuts, which another bone than Hook moves; and the readers "Chain", a triangle whose Object Info joins Worn to it, and "Chain After", whose Armature modifier comes before that. "After <kind> <object>" has the Armature modifier before the one that reads the object, "Before <kind> <object>" after it, "Enveloped <kind> <object>" is as the first with the bones' envelopes in place of the vertex groups, and "Plain <kind> <object>" has none, the kind being Boolean, a cube cut by the object, Cap, an array without an offset it ends, Join, a triangle its Object Info's geometry is joined to, Listed, one joined as Join's is where the result lists no more attributes than in Blender, or a triangle that a Shrinkwrap puts on the object's nearest vertices (Nearest), a Surface Deform binds to its surface (Surface) or a Mesh Deform to it as a cage (Cage), each bound at frame 2; "Baked Join Loose" has a Displace between the two, which kiln deforms the posed mesh with. All of them but the last and Plain are children of Rig. The file is saved at frame 4. readrest_b52.json records each reader's vertices, in the world, as Blender evaluates them at every frame of the range, leaving out those a Boolean makes at its cut, which are neither the mesh's nor the object's.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_readrest_fixtures.py -- <testdata dir>/nodereads
 import bpy
@@ -120,10 +120,44 @@ def join(o, source):
     o.modifiers.new("Nodes", "NODES").node_group = t
 
 
+def tree(o):
+    """A Geometry Nodes modifier on o, its node tree and the input's and output's geometry sockets."""
+    t = bpy.data.node_groups.new(o.name, "GeometryNodeTree")
+    t.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    t.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    o.modifiers.new("Nodes", "NODES").node_group = t
+    return t, t.nodes.new("NodeGroupInput").outputs[0], t.nodes.new("NodeGroupOutput").inputs[0]
+
+
+def info(t, source):
+    n = t.nodes.new("GeometryNodeObjectInfo")
+    n.inputs["Object"].default_value = source
+    n.transform_space = "RELATIVE"
+    return n.outputs["Geometry"]
+
+
+def listed(o, source):
+    """Joins source's geometry unless the result has more than the three attributes Blender lists of it."""
+    t, gi, go = tree(o)
+    j, names, n, more, switch = [t.nodes.new(k) for k in ("GeometryNodeJoinGeometry", "GeometryNodeGetAttributeNames", "GeometryNodeListLength", "FunctionNodeCompare", "GeometryNodeSwitch")]
+    n.data_type, more.data_type, more.operation, switch.input_type = "STRING", "INT", "GREATER_THAN", "GEOMETRY"
+    a, b = [s for s in more.inputs if s.enabled]
+    b.default_value = 3
+    t.links.new(info(t, source), j.inputs[0])
+    t.links.new(gi, j.inputs[0])
+    t.links.new(j.outputs[0], names.inputs["Geometry"])
+    t.links.new(names.outputs[0], n.inputs["List"])
+    t.links.new(n.outputs[0], a)
+    t.links.new(more.outputs[0], switch.inputs["Switch"])
+    t.links.new(j.outputs[0], switch.inputs["False"])
+    t.links.new(gi, switch.inputs["True"])
+    t.links.new(switch.outputs[0], go)
+
+
 CUBE = [(x, y, z) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
 INSIDE = [(-0.42, -0.45, 1.2), (-0.3, -0.45, 1.3), (-0.4, -0.3, 1.3)]
 CUBE_FACES = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
-KINDS = {"Boolean": boolean, "Cap": cap, "Join": join, "Nearest": nearest, "Surface": surface, "Cage": cage}
+KINDS = {"Boolean": boolean, "Cap": cap, "Join": join, "Listed": listed, "Nearest": nearest, "Surface": surface, "Cage": cage}
 
 rig = armature("Rig", "Bone", (0.3, 0.4, -0.2), (0.4, 0.3, -0.2))
 armature("Rig", "Hook", (-0.3, 0.2, 0.4), (0.3, -0.2, 0.5), rig)
@@ -193,10 +227,11 @@ join(chained, worn)
 
 scene.frame_set(2)
 readers = [chain, chained]
-readers += [reader("After", kind, worn) for kind in KINDS if kind != "Cage"] + [reader("Before", kind, worn) for kind in KINDS if kind != "Boolean"]
+readers += [reader("After", kind, worn) for kind in KINDS if kind not in ("Cage", "Listed")] + [reader("Before", kind, worn) for kind in KINDS if kind not in ("Boolean", "Listed")]
 readers += [reader("Plain", "Join", worn), reader("Baked", "Join", loose), reader("After", "Join", foreign), reader("After", "Join", kid), reader("After", "Join", chain), reader("After", "Join", chained)]
 readers += [reader("After", "Join", o) for o in (carried, grandkid)] + [reader("After", "Boolean", carried), reader("After", "Cap", carried), reader("Before", "Join", carried)]
 readers += [reader("After", kind, hung) for kind in ("Join", "Cap")] + [reader("After", "Join", tagged), reader("Enveloped", "Join", near)]
+readers.append(reader("After", "Listed", hung))
 for kind, o in (("Join", followed), ("Join", both), ("Boolean", hung)):
     reader("After", kind, o)
 truth = {}
