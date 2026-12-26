@@ -6,12 +6,13 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexwear"
 )
 
 var TexuvgridCommand = &clikit.Command{
 	Name:    "texuvgrid",
-	Summary: "Generate color-coded, monochrome, or texel-density UV calibration grid textures",
+	Summary: "Generate UV calibration grids: color-coded, monochrome or texel-density tiles, Blender's color and UV test grids, a radial grid or a UV gradient",
 	Define:  tuvgDefine,
 }
 
@@ -34,12 +35,12 @@ func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&out, "o", "", "output UV calibration grid PNG `file` (required)")
 	size := clikit.SquareSizeVar(fs, mediatexwear.DefaultTexUVGridSize, mediatexwear.MinTexUVGridSize, mediatexwear.MaxTexUVGridSize)
-	fs.IntVar(&tiles, "tiles", mediatexwear.DefaultTexUVGridTiles, fmt.Sprintf("major grid `divisions` per axis (%d..%d; e.g. 8 gives A1..H8)", mediatexwear.MinTexUVGridTiles, mediatexwear.MaxTexUVGridTiles))
+	fs.IntVar(&tiles, "tiles", mediatexwear.DefaultTexUVGridTiles, fmt.Sprintf("major grid `divisions` per axis (%d..%d, or up to %d for color-grid, uv-grid, radial and gradient; e.g. 8 gives A1..H8)", mediatexwear.MinTexUVGridTiles, mediatexwear.MaxTexUVGridTiles, mediacore.MaxUVCheckerTiles))
 	fs.IntVar(&subDiv, "subdiv", mediatexwear.DefaultTexUVGridSubDiv, fmt.Sprintf("sub-checker `divisions` per major tile (%d..%d)", mediatexwear.MinTexUVGridSubDiv, mediatexwear.MaxTexUVGridSubDiv))
-	fs.StringVar(&styleStr, "style", mediatexwear.DefaultTexUVGridStyle, "grid visual `style` ("+strings.Join(mediatexwear.ListTexUVGridStyles(), ", ")+")")
-	fs.BoolVar(&labels, "labels", true, "draw 5x7 bitmap coordinate labels (A1..H8) in each tile")
-	fs.BoolVar(&circles, "circles", true, "draw anti-aliased stretch-detection circles inside each tile")
-	fs.BoolVar(&arrows, "arrows", true, "draw upward +V orientation chevrons inside each tile")
+	fs.StringVar(&styleStr, "style", mediatexwear.DefaultTexUVGridStyle, "grid visual `style` ("+strings.Join(mediatexwear.ListTexUVGridStyles(), ", ")+"); color-grid and uv-grid are Blender's test grids, and gradient is U in red and V in green")
+	fs.BoolVar(&labels, "labels", true, "draw 5x7 bitmap coordinate labels (A1..H8) in each tile (not radial or gradient)")
+	fs.BoolVar(&circles, "circles", true, "draw anti-aliased stretch-detection circles inside each tile (color, mono and texel)")
+	fs.BoolVar(&arrows, "arrows", true, "draw upward +V orientation chevrons inside each tile (color, mono and texel)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -52,15 +53,26 @@ func tuvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := size.Check(); err != nil {
 			return err
 		}
-		if tiles < mediatexwear.MinTexUVGridTiles || tiles > mediatexwear.MaxTexUVGridTiles {
-			return clikit.Usagef("-tiles must be between %d and %d, got %d", mediatexwear.MinTexUVGridTiles, mediatexwear.MaxTexUVGridTiles, tiles)
-		}
 		if subDiv < mediatexwear.MinTexUVGridSubDiv || subDiv > mediatexwear.MaxTexUVGridSubDiv {
 			return clikit.Usagef("-subdiv must be between %d and %d, got %d", mediatexwear.MinTexUVGridSubDiv, mediatexwear.MaxTexUVGridSubDiv, subDiv)
 		}
 		style, err := mediatexwear.ParseTexUVGridStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)
+		}
+		if most := mediatexwear.MaxTexUVGridStyleTiles(style); tiles < mediatexwear.MinTexUVGridTiles || tiles > most {
+			return clikit.Usagef("-tiles must be between %d and %d for -style %s, got %d", mediatexwear.MinTexUVGridTiles, most, style, tiles)
+		}
+		if mediatexwear.TexUVGridIsChecker(style) {
+			var err error
+			fs.Visit(func(f *flag.Flag) {
+				if (f.Name == "circles" || f.Name == "arrows") && f.Value.String() == "true" {
+					err = clikit.Usagef("-%s applies to -style color, mono and texel, not %s", f.Name, style)
+				}
+			})
+			if err != nil {
+				return err
+			}
 		}
 
 		opts := mediatexwear.TexUVGridOptions{

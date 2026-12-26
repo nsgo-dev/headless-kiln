@@ -3,6 +3,8 @@ package sceneterraingen
 import (
 	"bytes"
 	"fmt"
+	"image"
+	"image/color"
 	"math"
 	"strings"
 	"testing"
@@ -34,6 +36,8 @@ var generatorLayers = []string{
 	"{pattern: tiles, period: 3, offset: 0.25}",
 	"{pattern: planks, jitter: 0.2}",
 	"{pattern: planks, output: cell}",
+	"{pattern: hexes, jitter: 0.3}",
+	"{pattern: hexes, period: [4, 5], output: edge}",
 	"{pattern: stripes, period: [3, 2], wave: triangle}",
 	"{pattern: stripes, period: [0, 5], wave: saw}",
 	"{pattern: stripes, period: 4, wave: square, width: 0.3}",
@@ -259,5 +263,82 @@ func TestTextureSpecExampleSynthesizes(t *testing.T) {
 	st := mustTexture(t, f.Example)
 	if _, err := SynthesizeProcTex(sceneassembly.ProcTexOptions{Stack: st, Size: 64}); err != nil {
 		t.Fatal(fmt.Errorf("example: %w", err))
+	}
+}
+
+// TestTextureHexes checks the hexes pattern: cells of one value across a hexagon and its wrapped other half, a gap along its border, and regular hexagons at 7 columns to 4 rows.
+func TestTextureHexes(t *testing.T) {
+	st := mustTexture(t, `version: 1
+layers:
+  - {pattern: hexes, period: [7, 4], gap: 0.1, output: cell, color: ['#000000', '#ffffff']}
+  - {pattern: hexes, period: [7, 4], gap: 0.1, output: mask, invert: true, height: -1, color: '#ff0000'}
+`)
+	res, err := SynthesizeProcTex(sceneassembly.ProcTexOptions{Stack: st, Size: 256})
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(u, v float64) [3]uint8 {
+		x, y := int(u*256)&255, int(v*256)&255
+		c := res.BaseColor.NRGBAAt(x, y)
+		return [3]uint8{c.R, c.G, c.B}
+	}
+	red := [3]uint8{255, 0, 0}
+	cells := map[[3]uint8]bool{}
+	for j := range 4 {
+		for i := range 7 {
+			for _, h := range []float64{0, 0.5} {
+				u, v := (float64(i)+h)/7, (float64(j)+h)/4
+				c := at(u, v)
+				if c == red || c[0] != c[1] {
+					t.Fatalf("the centre of cell %d,%d+%v is %v", i, j, h, c)
+				}
+				cells[c] = true
+				// 0.4 of a width along U and 0.45 of a width towards the corners stay in the cell, half a width along U is its border.
+				for _, d := range [][2]float64{{0.4, 0}, {-0.4, 0}, {0, 0.45 / 1.75}, {0, -0.45 / 1.75}} {
+					if got := at(u+d[0]/7, v+d[1]/4); got != c {
+						t.Errorf("cell %d,%d+%v is %v at offset %v, want %v", i, j, h, got, d, c)
+					}
+				}
+				if got := at(u+0.5/7, v); got != red {
+					t.Errorf("cell %d,%d+%v has %v at its border, want the gap", i, j, h, got)
+				}
+			}
+		}
+	}
+	if len(cells) < 40 {
+		t.Errorf("56 cells have only %d values", len(cells))
+	}
+}
+
+// TestTextureOwnRelief checks OwnRelief wears the ridges and soils the hollows of the tile's own height, each only as asked, and gives way to a curvature map.
+func TestTextureOwnRelief(t *testing.T) {
+	half, zero := 0.5, 0.0
+	run := func(o sceneassembly.ProcTexOptions) *sceneproctex.ProcTexResult {
+		o.Preset, o.Size = sceneproctex.PresetHexScifi, 128
+		res, err := SynthesizeProcTex(o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	plain := run(sceneassembly.ProcTexOptions{EdgeWear: &half, CreviceGrime: &half})
+	if plain.MeanWear != 0 || plain.MeanGrime != 0 {
+		t.Errorf("without OwnRelief a tile wears %v and soils %v", plain.MeanWear, plain.MeanGrime)
+	}
+	worn := run(sceneassembly.ProcTexOptions{EdgeWear: &half, OwnRelief: true})
+	if worn.MeanWear == 0 || worn.MeanGrime != 0 {
+		t.Errorf("edge wear 0.5 wears %v and soils %v", worn.MeanWear, worn.MeanGrime)
+	}
+	soiled := run(sceneassembly.ProcTexOptions{CreviceGrime: &half, OwnRelief: true})
+	if soiled.MeanWear != 0 || soiled.MeanGrime == 0 {
+		t.Errorf("crevice grime 0.5 wears %v and soils %v", soiled.MeanWear, soiled.MeanGrime)
+	}
+	flat := image.NewGray16(image.Rect(0, 0, 1, 1))
+	flat.SetGray16(0, 0, color.Gray16{Y: 0x8000})
+	if r := run(sceneassembly.ProcTexOptions{EdgeWear: &half, CreviceGrime: &zero, CurvatureMap: flat, OwnRelief: true}); r.MeanWear != 0 {
+		t.Errorf("a flat curvature map wears %v", r.MeanWear)
+	}
+	if none := run(sceneassembly.ProcTexOptions{}); !bytes.Equal(none.BaseColor.Pix, plain.BaseColor.Pix) {
+		t.Error("the wear amounts changed a tile without maps")
 	}
 }

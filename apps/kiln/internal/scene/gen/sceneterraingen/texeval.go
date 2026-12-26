@@ -473,6 +473,9 @@ func (e *texEval) generate(i int, sc *texScratch, x, y int, u, v float64) [6]flo
 	case sceneassembly.PatBricks, sceneassembly.PatTiles, sceneassembly.PatPlanks:
 		b := texBricks(l, u, v, px, py, seed)
 		return [6]float64{b[0], b[1], b[2], b[3]}
+	case sceneassembly.PatHexes:
+		b := texHexes(l, u, v, px, py, float64(px*e.ay)/float64(py*e.ax), seed)
+		return [6]float64{b[0], b[1], b[2], b[3]}
 	case sceneassembly.PatStripes:
 		p := u * float64(px)
 		if py != 0 {
@@ -537,6 +540,37 @@ func texBricks(l *sceneassembly.TexLayer, u, v float64, px, py int, seed uint64)
 	ci := sceneproctex.ModInt(int(col), px)
 	side := min(1/cols, 1/rows)
 	d := min(min(fx, 1-fx)/cols, min(fy, 1-fy)/rows) / side
+	return texCell(l, d, sceneproctex.Hash2D(ci, ri, seed^0xb71c4e5d))
+}
+
+// texHexes evaluates a honeycomb of px columns and py rows of two staggered hexagons each, a row being aspect column widths tall, with the outputs of texBricks; gap and bevel are fractions of a hexagon's width.
+func texHexes(l *sceneassembly.TexLayer, u, v float64, px, py int, aspect float64, seed uint64) [4]float64 {
+	x, y := u*float64(px), v*float64(py)
+	cx, cy := int(math.Floor(x)), int(math.Floor(y))
+	// The centres around the point, offsets from it in column widths; the nearest owns the point.
+	var pts [18][2]float64
+	best, near, bi, bj := 0, math.Inf(1), 0, 0
+	for k := range pts {
+		i, j, half := cx+k%3-1, cy+k/3%3-1, k/9
+		pts[k] = [2]float64{float64(i) + float64(half)*0.5 - x, (float64(j) + float64(half)*0.5 - y) * aspect}
+		if d := pts[k][0]*pts[k][0] + pts[k][1]*pts[k][1]; d < near {
+			best, near, bi, bj = k, d, 2*sceneproctex.ModInt(i, px)+half, sceneproctex.ModInt(j, py)
+		}
+	}
+	// The distance to the nearest bisector between the owner and a neighbour.
+	o, d := pts[best], math.Inf(1)
+	for k, p := range pts {
+		if k == best {
+			continue
+		}
+		nx, ny := p[0]-o[0], p[1]-o[1]
+		d = min(d, ((p[0]+o[0])*nx+(p[1]+o[1])*ny)/(2*math.Hypot(nx, ny)))
+	}
+	return texCell(l, max(d, 0), sceneproctex.Hash2D(bi, bj, seed^0xb71c4e5d))
+}
+
+// texCell returns the height, mask, cell and edge outputs of a cell of random value cell at distance d from its border, in cell widths.
+func texCell(l *sceneassembly.TexLayer, d, cell float64) [4]float64 {
 	half := l.Gap / 2
 	mask := 1.0
 	if half > 0 {
@@ -548,7 +582,6 @@ func texBricks(l *sceneassembly.TexLayer, u, v float64, px, py int, seed uint64)
 	} else if d < half {
 		edge = 0
 	}
-	cell := sceneproctex.Hash2D(ci, ri, seed^0xb71c4e5d)
 	height := sceneproctex.Smoothstep(0, 1, edge) * (1 - l.Jitter*cell)
 	return [4]float64{height, mask, cell, scenesculpt.ClampF64((d-half)/(0.5-half), 0, 1)}
 }

@@ -21,7 +21,7 @@ var (
 	anchorNames       = []string{"min", "center", "max"}
 	patternKinds      = []string{"linear", "radial", "grid", "points"}
 	curvePlanes       = []string{"xy", "xz", "yz"}
-	texturePresets    = []string{"brushed-metal", "painted-metal", "leather", "wood", "fabric", "stone", "brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon"}
+	texturePresets    = []string{"brushed-metal", "painted-metal", "leather", "wood", "fabric", "stone", "brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon", "concrete", "bark", "sand-ripples", "hex-scifi"}
 	// exprFuncs and exprConsts are the functions and constants of numeric expressions (package expr).
 	exprFuncs  = expr.Funcs
 	exprConsts = expr.Consts

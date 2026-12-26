@@ -36,11 +36,16 @@ const (
 	PresetMetalPlate   ProcTexPreset = "metal-plate"
 	PresetStylizedFlat ProcTexPreset = "stylized-flat"
 	PresetStylizedToon ProcTexPreset = "stylized-toon"
+	PresetConcrete     ProcTexPreset = "concrete"
+	PresetBark         ProcTexPreset = "bark"
+	PresetSandRipples  ProcTexPreset = "sand-ripples"
+	PresetHexScifi     ProcTexPreset = "hex-scifi"
 )
 
 var InternalProcTexPresets = []ProcTexPreset{
 	PresetBrushedMetal, PresetPaintedMetal, PresetLeather, PresetWood, PresetFabric, PresetStone,
 	PresetBrick, PresetTiles, PresetPlanks, PresetCobblestone, PresetMetalPlate, PresetStylizedFlat, PresetStylizedToon,
+	PresetConcrete, PresetBark, PresetSandRipples, PresetHexScifi,
 }
 
 // ProcTexPresets returns the canonical ordered list of built-in procedural PBR preset names.
@@ -308,6 +313,54 @@ func DefaultPresetSpec(p ProcTexPreset) (PresetSpec, error) {
 			RoughMax:       0.85,
 			WearRoughness:  0.85,
 			BumpStrength:   0.3,
+		}, nil
+	case PresetConcrete:
+		return PresetSpec{
+			BaseColor:      [3]float64{0.51, 0.505, 0.49},
+			SecondaryColor: [3]float64{0.62, 0.61, 0.58},
+			GrimeColor:     [3]float64{0.28, 0.27, 0.25},
+			RoughMin:       0.72,
+			RoughMax:       0.92,
+			WearRoughness:  0.70,
+			BumpStrength:   4.0,
+			EdgeWear:       0.25,
+			CreviceGrime:   0.45,
+		}, nil
+	case PresetBark:
+		return PresetSpec{
+			BaseColor:      [3]float64{0.34, 0.25, 0.18},
+			SecondaryColor: [3]float64{0.10, 0.07, 0.05},
+			GrimeColor:     [3]float64{0.30, 0.36, 0.24},
+			RoughMin:       0.78,
+			RoughMax:       0.96,
+			WearRoughness:  0.80,
+			BumpStrength:   2.4,
+			CreviceGrime:   0.40,
+		}, nil
+	case PresetSandRipples:
+		return PresetSpec{
+			BaseColor:      [3]float64{0.84, 0.74, 0.54},
+			SecondaryColor: [3]float64{0.63, 0.51, 0.34},
+			GrimeColor:     [3]float64{0.45, 0.36, 0.24},
+			RoughMin:       0.76,
+			RoughMax:       0.90,
+			WearRoughness:  0.80,
+			BumpStrength:   2.2,
+			CreviceGrime:   0.30,
+		}, nil
+	case PresetHexScifi:
+		return PresetSpec{
+			BaseColor:      [3]float64{0.25, 0.27, 0.30},
+			SecondaryColor: [3]float64{0.68, 0.72, 0.78},
+			GrimeColor:     [3]float64{0.08, 0.11, 0.14},
+			RoughMin:       0.30,
+			RoughMax:       0.48,
+			Metallic:       0.84,
+			WearRoughness:  0.18,
+			WearMetallic:   0.95,
+			BumpStrength:   1.8,
+			EdgeWear:       0.45,
+			CreviceGrime:   0.40,
 		}, nil
 	default:
 		return PresetSpec{}, fmt.Errorf("unknown procedural material preset %q", p)

@@ -113,6 +113,7 @@ var textureFormat = sync.OnceValues(func() (*formspec.Format, error) {
 		{Name: "bricks", Params: append(grid("[4,8]", "0.5", "0.05"), outputs(PatBricks, "height")), Doc: "gap, bevel of the shorter side"},
 		{Name: "tiles", Params: append(grid("4", "0", "0.05"), outputs(PatTiles, "height"))},
 		{Name: "planks", Params: append(grid("[2,6]", "", "0.03"), outputs(PatPlanks, "height")), Doc: "rows staggered at random"},
+		{Name: "hexes", Params: append(grid("[7,4]", "", "0.05"), outputs(PatHexes, "height")), Doc: "rows of two staggered hexagons, regular at 1.73 columns a row; gap, bevel of the width"},
 		{Name: "stripes", Params: []formspec.Param{formspec.P("period", "[8,0]"), {Name: "wave", Default: "sine", Type: formspec.Enum(texWaves...)}, formspec.Param{Name: "width", Default: "0.5", Doc: "square"}}},
 		{Name: "wave", Params: []formspec.Param{formspec.P("period", "8"), outputs(PatWave, "bands"), {Name: "wave", Default: "sine", Type: formspec.Enum("sine", "triangle", "saw")}, formspec.P("distortion", "0"), formspec.P("detail", "2"), formspec.P("angle", "0")}},
 		{Name: "checker", Params: []formspec.Param{formspec.P("period", "4"), formspec.P("scale", ""), formspec.P("scaleY", "")}},
