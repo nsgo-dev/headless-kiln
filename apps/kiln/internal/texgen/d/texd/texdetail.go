@@ -12,8 +12,9 @@ import (
 
 var TexdetailCommand = &clikit.Command{
 	Name:    "texdetail",
+	Args:    "<input.png>",
 	Summary: "Extract high-pass albedo and normal micro-detail maps, low-pass macro bases, or detail-enhanced textures",
-	Define:  tdtlDefine,
+	Define:  clikit.OneInput(tdtlDefine),
 }
 
 type tdtlResult struct {
@@ -32,7 +33,7 @@ func tdtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		wrap      bool
 		asJSON    bool
 	)
-	fs.StringVar(&inPath, "in", "", "input texture image `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input texture image `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mode, "mode", mediacore.TexDetailModeOverlay, "extraction `mode`: overlay, enhance, lowpass, or normal")
 	fs.Float64Var(&radius, "radius", 4.0, "Gaussian low-pass blur `radius` in pixels (>0)")
@@ -41,13 +42,7 @@ func tdtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&wrap, "wrap", true, "wrap border sampling toroidally for seamless tiling")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texdetail takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texdetail needs -in for the input image")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texdetail needs -o for the output file")
 		}

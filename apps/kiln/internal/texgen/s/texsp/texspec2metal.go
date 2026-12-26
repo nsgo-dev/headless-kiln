@@ -13,6 +13,7 @@ import (
 
 var Texspec2metalCommand = &clikit.Command{
 	Name:    "texspec2metal",
+	Args:    "-diffuse <diffuse.png> -specular <specular.png>",
 	Summary: "Convert PBR Specular/Glossiness textures into glTF 2.0 Metallic/Roughness maps",
 	Define:  ts2mDefine,
 }

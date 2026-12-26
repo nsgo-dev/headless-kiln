@@ -11,8 +11,9 @@ import (
 
 var Tex9sliceCommand = &clikit.Command{
 	Name:    "tex9slice",
+	Args:    "<input.png>",
 	Summary: "Resize a 9-slice UI panel or button texture while keeping corners pixel-crisp and stretching or tiling edges and center",
-	Define:  t9slDefine,
+	Define:  clikit.OneInput(t9slDefine),
 }
 
 type t9slResult struct {
@@ -37,7 +38,7 @@ func t9slDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON      bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.IntVar(&width, "width", 0, "target output panel `width` in pixels (>0, required)")
 	fs.IntVar(&height, "height", 0, "target output panel `height` in pixels (>0, required)")
@@ -51,13 +52,7 @@ func t9slDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&cornerScale, "corner-scale", 1, "integer pixel-art magnification `factor` for corners and border thickness (1-8)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("tex9slice takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("tex9slice requires -in <input-image>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("tex9slice requires -o <output.png>")
 		}

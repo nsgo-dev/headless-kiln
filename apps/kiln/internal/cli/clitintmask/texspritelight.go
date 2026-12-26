@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritelit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
@@ -22,8 +23,9 @@ import (
 
 var TexspritelightCommand = &cliassemble2.Command{
 	Name:    "texspritelight",
+	Args:    "<sprite.png>",
 	Summary: "Generate normal, specular, roughness, AO and parallax height maps for hand-drawn 2D sprites from their alpha",
-	Define:  tslDefine,
+	Define:  clikit.OneInput(tslDefine),
 }
 
 type TslResult struct {
@@ -95,11 +97,11 @@ func tslDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		occluders                                                   tslRects
 	)
 	po := spritelit.DefaultOptions()
-	fs.StringVar(&inPath, "in", "", "sprite or sprite sheet PNG `file` with alpha (required)")
+	fs.StringVar(&inPath, "in", "", "sprite or sprite sheet PNG `file` with alpha (the same as the argument)")
 	fs.StringVar(&atlasPath, "atlas", "", "atlas JSON `file` of the sheet (kiln sprite's kiln or texturepacker, kiln texatlas's json, phaser or unity); each frame is processed alone")
 	fs.StringVar(&maskPath, "height-mask", "", "optional height mask `file` the size of -in whose luminance embosses the sprite")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for <name>_<map>.png (required)")
-	fs.StringVar(&name, "name", "", "base `name` of the outputs (default: -in's file name without extension)")
+	fs.StringVar(&name, "name", "", "base `name` of the outputs (default: the input's file name without extension)")
 	fs.StringVar(&mapsList, "maps", "normal,specular,roughness,ao", "comma-separated `maps` to write: normal, specular, roughness, ao, height")
 	fs.StringVar(&engine, "engine", "generic", "target `engine`: generic or unity or godot (OpenGL normals, green up), unreal (DirectX, green down) or nsgo (NSGo Game's lights2d, green down)")
 	fs.BoolVar(&opts.FlipY, "directx", false, "write DirectX normals (green down) whatever -engine says")
@@ -123,13 +125,7 @@ func tslDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.Var(&occluders, "occluder", "`x,y,w,h` rectangle in the sprite's pixels that casts shadows in the preview (repeatable)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clicore.Usagef("texspritelight takes flags only, got %d positional arguments", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clicore.Usagef("texspritelight needs -in <sprite.png>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outDir) == "" {
 			return clicore.Usagef("texspritelight needs -out-dir <dir>")
 		}

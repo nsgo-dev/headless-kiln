@@ -14,7 +14,7 @@ var TexroughnessCommand = &clikit.Command{
 	Name:    "texroughness",
 	Args:    "<input-image>",
 	Summary: "Synthesize a physically calibrated PBR roughness or gloss map from an albedo or heightmap texture",
-	Define:  trghDefine,
+	Define:  clikit.OneInput(trghDefine),
 }
 
 type trghResult struct {

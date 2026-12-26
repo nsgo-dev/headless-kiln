@@ -14,7 +14,7 @@ var TexquantizeCommand = &clikit.Command{
 	Name:    "texquantize",
 	Args:    "<input-image>",
 	Summary: "Quantize textures to N colors, retro console or custom palettes or per-channel levels, with ordered or error-diffusion dithering and optional pixelation",
-	Define:  tqntDefine,
+	Define:  clikit.OneInput(tqntDefine),
 }
 
 type tqntResult struct {

@@ -14,7 +14,7 @@ var TextransformCommand = &clikit.Command{
 	Name:    "textransform",
 	Args:    "<input-image>",
 	Summary: "Crop, offset, transpose, flip, rotate, tile or pad a PNG or JPEG texture, in that order, turning the vectors of a normal map with it",
-	Define:  txfmDefine,
+	Define:  clikit.OneInput(txfmDefine),
 }
 
 type txfmResult struct {

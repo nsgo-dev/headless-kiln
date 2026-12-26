@@ -15,7 +15,7 @@ var TexchannelCommand = &clikit.Command{
 	Name:    "texchannel",
 	Args:    "<input-image>",
 	Summary: "Swizzle, invert, extract or combine RGBA texture channels and convert normal map Y polarity",
-	Define:  tchnDefine,
+	Define:  clikit.OneInput(tchnDefine),
 }
 
 type tchnResult struct {

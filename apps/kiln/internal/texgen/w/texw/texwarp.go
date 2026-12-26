@@ -12,8 +12,9 @@ import (
 
 var TexwarpCommand = &clikit.Command{
 	Name:    "texwarp",
+	Args:    "<input.png>",
 	Summary: "Warp a texture with procedural UV distortion (wave, ripple, bulge/pinch, FBM turbulence, polar ring, or cartesian unwrap)",
-	Define:  twarpDefine,
+	Define:  clikit.OneInput(twarpDefine),
 }
 
 type twarpResult struct {
@@ -36,7 +37,7 @@ func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		seed     int64
 		asJSON   bool
 	)
-	fs.StringVar(&inPath, "in", "", "input image `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input image `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexwear.TexWarpModeWave, "warp `mode`: wave, ripple, bulge, turbulence, polar, or cartesian")
 	fs.Float64Var(&strength, "strength", 0.05, "distortion `strength` in [-2..2] (negative pinches in bulge mode)")
@@ -49,13 +50,7 @@ func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", 1, "deterministic RNG `seed` for turbulence mode")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texwarp takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texwarp needs -in for the input file")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texwarp needs -o for the output file")
 		}

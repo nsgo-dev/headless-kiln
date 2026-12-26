@@ -12,8 +12,9 @@ import (
 
 var TexcubemapCommand = &clikit.Command{
 	Name:    "texcubemap",
+	Args:    "<input.png>",
 	Summary: "Convert between 2:1 equirectangular skyboxes and 6-face cubemaps (horizontal cross, vertical cross, strip, or face PNGs)",
-	Define:  tcbmDefine,
+	Define:  clikit.OneInput(tcbmDefine),
 }
 
 type tcbmResult struct {
@@ -35,7 +36,7 @@ func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input equirectangular or cubemap image `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input equirectangular or cubemap image `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output PNG `file` (required for hcross, vcross, strip, equirect)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for 6 face PNGs (required for faces)")
 	fs.StringVar(&layout, "layout", defaults.Layout, "output `layout`: hcross, vcross, strip, faces, or equirect")
@@ -45,13 +46,7 @@ func tcbmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&prefix, "prefix", defaults.Prefix, "filename `prefix` for faces layout (<prefix>_px.png, ...)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texcubemap takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texcubemap requires -in <image.png>")
-		}
+	return func([]string) error {
 		normLayout, err := mediatexdelight.ParseTexCubemapLayout(layout)
 		if err != nil {
 			return clikit.Usagef("-layout: %v", err)

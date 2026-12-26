@@ -14,7 +14,7 @@ var TexvignetteCommand = &clikit.Command{
 	Name:    "texvignette",
 	Args:    "<input-image>",
 	Summary: "Apply a radial, box, or superellipse vignette, alpha border fade, or decal falloff mask to a texture",
-	Define:  tvigDefine,
+	Define:  clikit.OneInput(tvigDefine),
 }
 
 type tvigResult struct {

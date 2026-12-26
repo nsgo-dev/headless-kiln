@@ -14,7 +14,7 @@ var TexcurvesCommand = &clikit.Command{
 	Name:    "texcurves",
 	Args:    "<input.png>",
 	Summary: "Apply RGB tone curves and split-channel color grading to a texture",
-	Define:  tcrvCurvesDefine,
+	Define:  clikit.OneInput(tcrvCurvesDefine),
 }
 
 type tcrvCurvesResult struct {

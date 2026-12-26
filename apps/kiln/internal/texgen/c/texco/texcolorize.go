@@ -13,8 +13,9 @@ import (
 
 var TexcolorizeCommand = &clikit.Command{
 	Name:    "texcolorize",
+	Args:    "<input.png>",
 	Summary: "Recolor a texture via global or selective-hue HSV shifting, fixed-hue colorize, or duotone/tritone remapping",
-	Define:  tclrDefine,
+	Define:  clikit.OneInput(tclrDefine),
 }
 
 type tclrResult struct {
@@ -42,7 +43,7 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input image `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input image `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mode, "mode", defaults.Mode, "recolor `mode` (hsv, colorize, duotone, or tritone)")
 	fs.Float64Var(&hueShift, "hue-shift", defaults.HueShift, "hue rotation in `degrees` [-360..360] for hsv mode")
@@ -58,13 +59,7 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&mix, "mix", defaults.Mix, "blend factor [0..1] between original and recolored texture")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texcolorize takes flags only, got %d positional arguments", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texcolorize needs -in <input.png>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texcolorize needs -o <output.png>")
 		}

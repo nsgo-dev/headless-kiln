@@ -14,7 +14,7 @@ var TexlevelsCommand = &clikit.Command{
 	Name:    "texlevels",
 	Args:    "<input-image>",
 	Summary: "Remap PBR texture histogram levels, gamma, auto-contrast and output range",
-	Define:  tlvlDefine,
+	Define:  clikit.OneInput(tlvlDefine),
 }
 
 type tlvlResult struct {

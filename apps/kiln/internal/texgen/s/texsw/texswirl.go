@@ -14,7 +14,7 @@ var TexswirlCommand = &clikit.Command{
 	Name:    "texswirl",
 	Args:    "<input.png>",
 	Summary: "Apply smooth bilinear UV distortion warps (swirl, bulge/pinch, ripple, or barrel lens) to a PNG image",
-	Define:  tswrDefine,
+	Define:  clikit.OneInput(tswrDefine),
 }
 
 type tswrResult struct {

@@ -14,7 +14,7 @@ var TexsdfCommand = &clikit.Command{
 	Name:    "texsdf",
 	Args:    "<input-image>",
 	Summary: "Bake an exact 2D Signed Distance Field (SDF) texture from an alpha or channel mask",
-	Define:  tsdfDefine,
+	Define:  clikit.OneInput(tsdfDefine),
 }
 
 type tsdfResult struct {

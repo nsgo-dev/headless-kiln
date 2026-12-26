@@ -14,7 +14,7 @@ var TexbloomCommand = &clikit.Command{
 	Name:    "texbloom",
 	Args:    "<input-image>",
 	Summary: "Apply Blender Compositor-style fog-glow, anamorphic streaks, or starburst bloom to a texture",
-	Define:  tblmDefine,
+	Define:  clikit.OneInput(tblmDefine),
 }
 
 type tblmResult struct {

@@ -14,7 +14,7 @@ var TexblurCommand = &clikit.Command{
 	Name:    "texblur",
 	Args:    "<input-image>",
 	Summary: "Blur or sharpen PBR textures with Gaussian, box, bilateral, directional, zoom or spin blurs, or unsharp, high-pass or Laplacian sharpening",
-	Define:  tblrDefine,
+	Define:  clikit.OneInput(tblrDefine),
 }
 
 type tblrResult struct {

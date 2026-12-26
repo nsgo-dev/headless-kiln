@@ -22,8 +22,9 @@ import (
 
 var SpritephysicsCommand = &cliassemble2.Command{
 	Name:    "spritephysics",
+	Args:    "<sprite.png>",
 	Summary: "Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js), Box2D and NSGo Game, and bake a top-down level image's NSGo Game navmesh",
-	Define:  defineSpritephysics,
+	Define:  clikit.OneInput(defineSpritephysics),
 }
 
 type spritephysicsFrame struct {
@@ -74,11 +75,11 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 		convex, asJSON                                             bool
 		unity                                                      clikit.UnityPackage
 	)
-	fs.StringVar(&in, "in", "", "sprite or sprite sheet PNG `file` with alpha (required)")
+	fs.StringVar(&in, "in", "", "sprite or sprite sheet PNG `file` with alpha (the same as the argument)")
 	fs.StringVar(&atlasPath, "atlas", "", "atlas JSON `file` of the sheet (kiln sprite's kiln or texturepacker, kiln spriteslice's, kiln texatlas's json, phaser or unity); each frame is traced alone")
 	fs.StringVar(&out, "o", "", "output shapes JSON `file` (default out/<image>-physics.json); engine files go beside it")
 	fs.StringVar(&engines, "engine", "", "comma-separated engine `files` to write beside -o: godot (.tscn of CollisionPolygon2D), unity (.unity.json and KilnSpritePhysics.cs for the Custom Physics Shape), phaser (PhysicsEditor's Matter.js JSON), box2d (RUBE JSON) and nsgo (an NSGo Game atlas, .nsgo.json, whose frames carry the pieces as shapes, and a .scene.yaml with a body2d and a collider2d of shape sprite per frame)")
-	fs.StringVar(&name, "name", "", "`name` of the Godot scene's body node and the NSGo Game scene (default: -in's file name without extension)")
+	fs.StringVar(&name, "name", "", "`name` of the Godot scene's body node and the NSGo Game scene (default: the input's file name without extension)")
 	fs.Float64Var(&opts.Threshold, "threshold", opts.Threshold, "alpha `fraction` (0-1) a pixel must exceed to be solid")
 	fs.Float64Var(&opts.Dilate, "dilate", 0, "grow the solid pixels by this many `pixels` (0-64) before tracing")
 	fs.Float64Var(&opts.MinArea, "min-area", opts.MinArea, "drop islands and holes smaller than this many square `pixels`")
@@ -95,14 +96,8 @@ func defineSpritephysics(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 	fs.StringVar(&overlay, "overlay", "", "write a PNG `file` of the image with the pieces, outlines, holes and pivots drawn over it")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clicore.Usagef("spritephysics takes its input as -in, got %d arguments", len(args))
-		}
+	return func([]string) error {
 		in = strings.TrimSpace(in)
-		if in == "" {
-			return clicore.Usagef("spritephysics needs -in <sprite.png>")
-		}
 		if err := opts.Validate(); err != nil {
 			return clicore.Usagef("%v", err)
 		}

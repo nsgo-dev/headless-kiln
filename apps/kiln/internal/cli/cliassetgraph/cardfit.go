@@ -22,8 +22,9 @@ import (
 
 var cardfitCommand = &cliassemble2.Command{
 	Name:    "cardfit",
+	Args:    "<sheet.png|cards.glb>",
 	Summary: "Fit tight convex polygons (4, 6 or 8 vertices) around the opaque pixels of sprite and flipbook frames, or re-cut the quad cards of a foliage, hair-card or billboard GLB, to cut alpha overdraw",
-	Define:  defineCardfit,
+	Define:  clikit.OneInput(defineCardfit),
 }
 
 type CardfitResult struct {
@@ -54,7 +55,7 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		perFrame, union, asJSON                      bool
 		unity                                        clikit.UnityPackage
 	)
-	fs.StringVar(&in, "in", "", "input `file`: a sprite sheet or flipbook PNG, or a model .glb/.gltf of quad cards (required)")
+	fs.StringVar(&in, "in", "", "input `file`: a sprite sheet or flipbook PNG, or a model .glb/.gltf of quad cards (the same as the argument)")
 	fs.StringVar(&grid, "grid", "", "sheet grid `CxR` of equal frames, named <image>_<index> row by row as Unity's grid slicing names them (default the whole image as one frame)")
 	fs.StringVar(&framesPath, "frames", "", "sprite atlas JSON `file` listing the frames: TexturePacker JSON Hash or Array, as kiln sprite writes, or Kiln's atlas format")
 	fs.IntVar(&verts, "verts", mediasprite.DefaultCardfitVerts, "most polygon `vertices`: 4, 6 or 8 (Unreal's SubUV cutouts take 4 or 8)")
@@ -67,14 +68,8 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	unity.Define(fs, "-engine unity: also pack the Unity cutout and KilnCardfit.cs into this .unitypackage `file`", "-unitypackage: project `folder` the assets go in (default Assets/Kiln/<-o file name>)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clicore.Usagef("cardfit takes its input as -in, got %d arguments", len(args))
-		}
+	return func([]string) error {
 		in = strings.TrimSpace(in)
-		if in == "" {
-			return clicore.Usagef("cardfit needs -in <sheet.png|cards.glb>")
-		}
 		if !mediasprite.CardfitVertsValid(verts) {
 			return clicore.Usagef("-verts must be 4, 6 or 8, got %d", verts)
 		}

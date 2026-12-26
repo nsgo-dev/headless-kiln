@@ -12,8 +12,9 @@ import (
 
 var TexshadowCommand = &clikit.Command{
 	Name:    "texshadow",
+	Args:    "<input.png>",
 	Summary: "Generate drop shadows, outer glows and sticker outlines behind transparent 2D sprites and UI icons",
-	Define:  tshdDefine,
+	Define:  clikit.OneInput(tshdDefine),
 }
 
 type tshdResult struct {
@@ -37,7 +38,7 @@ func tshdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input transparent PNG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input transparent PNG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output PNG `file` (required)")
 	fs.IntVar(&offsetX, "offset-x", defaults.OffsetX, "shadow horizontal displacement in `pixels` (0 for centered outer glow)")
 	fs.IntVar(&offsetY, "offset-y", defaults.OffsetY, "shadow vertical displacement in `pixels` (0 for centered outer glow)")
@@ -49,13 +50,7 @@ func tshdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&shadowOnly, "shadow-only", defaults.ShadowOnly, "output only the shadow layer without compositing the sprite on top")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texshadow takes flags only, got %d positional arguments", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texshadow needs -in <input.png>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texshadow needs -o <output.png>")
 		}

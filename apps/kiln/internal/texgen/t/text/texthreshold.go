@@ -14,7 +14,7 @@ var TexthresholdCommand = &clikit.Command{
 	Name:    "texthreshold",
 	Args:    "<input.png>",
 	Summary: "Extract binary or soft-feathered masks, alpha cutouts, and duotone ramps from a texture",
-	Define:  tthrDefine,
+	Define:  clikit.OneInput(tthrDefine),
 }
 
 type tthrResult struct {

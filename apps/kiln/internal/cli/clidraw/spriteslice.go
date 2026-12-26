@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritesheet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
@@ -19,8 +20,9 @@ import (
 
 var SpritesliceCommand = &cliassemble2.Command{
 	Name:    "spriteslice",
+	Args:    "<sheet.png>",
 	Summary: "Slice an irregular sprite sheet into frames by its opaque regions, keying out a solid background, and write its atlas",
-	Define:  defineSpriteslice,
+	Define:  clikit.OneInput(defineSpriteslice),
 }
 
 type SpritesliceResult struct {
@@ -47,7 +49,7 @@ func defineSpriteslice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		fps                                             int
 		loop                                            loopFlag
 	)
-	fs.StringVar(&in, "in", "", "sprite sheet image `file`, PNG or JPEG (required)")
+	fs.StringVar(&in, "in", "", "sprite sheet image `file`, PNG or JPEG (the same as the argument)")
 	fs.StringVar(&out, "o", "", "output atlas JSON `file` (required)")
 	fs.StringVar(&sheet, "sheet", "", "write the cleaned sheet, keyed and holding only the frames' pixels, to this PNG `file` and name it in the atlas (default <atlas>.png when the background is keyed by colour, else the atlas names -in)")
 	fs.StringVar(&overlay, "overlay", "", "write a PNG `file` of the sheet with each frame outlined in its row's colour and its anchor marked, to check the slicing")
@@ -64,14 +66,8 @@ func defineSpriteslice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.StringVar(&atlasFormat, "atlas-format", spritesheet.FormatTexturePacker, "atlas JSON `format`: texturepacker (TexturePacker JSON Hash with an Aseprite meta.frameTags tag per clip), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clicore.Usagef("spriteslice takes its sheet as -in, got %d arguments", len(args))
-		}
+	return func([]string) error {
 		in, out = strings.TrimSpace(in), strings.TrimSpace(out)
-		if in == "" {
-			return clicore.Usagef("spriteslice needs -in <sheet.png>")
-		}
 		if out == "" {
 			return clicore.Usagef("spriteslice needs -o <atlas.json>")
 		}

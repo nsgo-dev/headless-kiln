@@ -13,8 +13,9 @@ import (
 
 var TexcolorgradeCommand = &clikit.Command{
 	Name:    "texcolorgrade",
+	Args:    "<input.png>",
 	Summary: "Color-grade textures with ASC-CDL lift/gamma/gain, exposure, white balance, contrast, saturation, vibrance and look presets",
-	Define:  tcgdDefine,
+	Define:  clikit.OneInput(tcgdDefine),
 }
 
 type tcgdResult struct {
@@ -38,7 +39,7 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		vibrance    float64
 		asJSON      bool
 	)
-	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (required)")
+	fs.StringVar(&in, "in", "", "input PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
 	fs.StringVar(&preset, "preset", mediatexpack.TexColorGradePresetNone, "look `preset` (none, cinematic, warm, cold, noir, vintage or cyberpunk)")
 	fs.Float64Var(&exposure, "exposure", 0, "exposure shift in `stops` (-5..5)")
@@ -52,13 +53,7 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&vibrance, "vibrance", 0, "vibrance `boost` (-1..1; boosts muted colors more than vivid colors)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texcolorgrade takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(in) == "" {
-			return clikit.Usagef("texcolorgrade needs -in <input-image>")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texcolorgrade needs -o <output-image>")
 		}

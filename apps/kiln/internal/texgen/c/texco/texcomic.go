@@ -14,7 +14,7 @@ var TexcomicCommand = &clikit.Command{
 	Name:    "texcomic",
 	Args:    "<input-image>",
 	Summary: "Stylize textures with cel-shaded posterization, Sobel ink contours and rotated halftone dots",
-	Define:  tcmcDefine,
+	Define:  clikit.OneInput(tcmcDefine),
 }
 
 type tcmcResult struct {

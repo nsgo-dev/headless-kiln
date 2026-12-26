@@ -15,7 +15,7 @@ var TexembossCommand = &clikit.Command{
 	Name:    "texemboss",
 	Args:    "<input-image>",
 	Summary: "Apply directional emboss, shaded-relief, and baked-lighting stylization to a texture",
-	Define:  tembDefine,
+	Define:  clikit.OneInput(tembDefine),
 }
 
 type tembResult struct {

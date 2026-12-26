@@ -13,8 +13,9 @@ import (
 
 var TexgrayscaleCommand = &clikit.Command{
 	Name:    "texgrayscale",
+	Args:    "<input.png>",
 	Summary: "Convert a color texture into a perceptual grayscale, channel-mixed, auto-normalized, or tinted monochrome map",
-	Define:  tgryDefine,
+	Define:  clikit.OneInput(tgryDefine),
 }
 
 type tgryResult struct {
@@ -35,7 +36,7 @@ func tgryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON        bool
 	)
 
-	fs.StringVar(&inPath, "in", "", "input color image `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input color image `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output PNG grayscale map `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexheight2normal.TexGrayscaleModeLuma709, "conversion `mode` (luma709, luma601, average, lightness, max, min or weights)")
 	fs.StringVar(&weightsStr, "weights", "0.2126,0.7152,0.0722", "comma-separated `r,g,b` channel-mixer weights for weights mode")
@@ -45,13 +46,7 @@ func tgryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&preserveAlpha, "preserve-alpha", true, "preserve input alpha channel instead of forcing opaque alpha")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texgrayscale takes no positional arguments, got %d", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texgrayscale requires -in for the input file")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texgrayscale requires -o for the output file")
 		}

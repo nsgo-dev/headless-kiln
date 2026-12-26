@@ -12,8 +12,9 @@ import (
 
 var TexcolorblindCommand = &clikit.Command{
 	Name:    "texcolorblind",
+	Args:    "<input.png>",
 	Summary: "Simulate color vision deficiency (protanopia, deuteranopia, tritanopia, achromatopsia) or apply Daltonize correction in linear RGB",
-	Define:  tcbdDefine,
+	Define:  clikit.OneInput(tcbdDefine),
 }
 
 type tcbdResult struct {
@@ -30,20 +31,14 @@ func tcbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		severity float64
 		asJSON   bool
 	)
-	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (required)")
+	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` (the same as the argument)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&cvdType, "type", mediatexpack.TexColorBlindTypeDeuteranopia, "deficiency `type`: protanopia, deuteranopia, tritanopia, or achromatopsia")
 	fs.StringVar(&mode, "mode", mediatexpack.TexColorBlindModeSimulate, "processing `mode`: simulate (CVD preview) or daltonize (error-redistribution correction)")
 	fs.Float64Var(&severity, "severity", 1.0, "deficiency or correction `severity` in [0..1]")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("texcolorblind takes no positional arguments, got %d (use -in and -o)", len(args))
-		}
-		if strings.TrimSpace(inPath) == "" {
-			return clikit.Usagef("texcolorblind needs -in for the input image")
-		}
+	return func([]string) error {
 		if strings.TrimSpace(outPath) == "" {
 			return clikit.Usagef("texcolorblind needs -o for the output PNG file")
 		}
