@@ -15,4 +15,7 @@ func init() {
 			Commands = append(Commands, c)
 		}
 	}
+	for _, c := range Commands {
+		c.OutDirShort()
+	}
 }

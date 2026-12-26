@@ -498,7 +498,9 @@ func planGenerator(line, target string) planGen {
 			g.add(diag.Warning, diag.CodePlanGeneratorOutput, "generator %q: kiln %s has no -o flag and the line does not name the target %s, so whether it writes it shows only once it runs", line, name, target)
 		}
 	case planFolderFlag(o):
-		if d := path.Clean(filepath.ToSlash(o.Value.String())); d != path.Dir(want) {
+		d := path.Clean(filepath.ToSlash(o.Value.String()))
+		// An -out-dir may hold the target at any depth, or be the target.
+		if d != path.Dir(want) && (fs.Lookup("out-dir") == nil || d != "." && d != want && !clicore.Within(want, d)) {
 			g.add(diag.Error, diag.CodePlanGeneratorOutput, "generator %q: kiln %s writes into -o %s, not %s, the folder of the target %s", line, name, d, path.Dir(want), target)
 			g.problems[len(g.problems)-1].fix = "set -o " + path.Dir(want)
 		}
