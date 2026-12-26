@@ -5,24 +5,24 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 )
 
-func TestMorphCLIFacialPackListAuditAndReload(t *testing.T) {
+func TestMorphCLIFacialPackAuditAndReload(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "head.glb")
 	out := filepath.Join(dir, "head-facial.glb")
 	clitest2.WriteMorphTestHeadGLB(t, src, true)
 
-	// Generate facial pack with audit and JSON output.
-	code, stdout, stderr := clitest1.RunCapture(t, "morph", "-pack", "facial", "-audit", "-o", out, "-json", src)
+	// Generate facial pack with JSON output.
+	code, stdout, stderr := clitest1.RunCapture(t, "morph", "-pack", "facial", "-o", out, "-json", src)
 	if code != clicore.ExitOK {
 		t.Fatalf("morph -pack facial failed (%d): %s", code, stderr)
 	}
@@ -36,42 +36,23 @@ func TestMorphCLIFacialPackListAuditAndReload(t *testing.T) {
 	if len(genRes.Generated) != len(authormorph.FacialMorphNames) {
 		t.Fatalf("generated %d targets, want %d", len(genRes.Generated), len(authormorph.FacialMorphNames))
 	}
-	if genRes.Audit == nil || !genRes.Audit.Passed {
-		t.Fatalf("expected passing audit, got %+v", genRes.Audit)
-	}
-	// Preexisting target + 8 facial targets = 9 total.
-	if genRes.Audit.TargetCount != len(authormorph.FacialMorphNames)+1 {
-		t.Fatalf("audit target count = %d, want %d", genRes.Audit.TargetCount, len(authormorph.FacialMorphNames)+1)
-	}
 
-	// Reload saved GLB via -list and -audit.
-	code, stdout, stderr = clitest1.RunCapture(t, "morph", "-list", "-audit", "-json", out)
+	// The preexisting target and the facial targets pass the audit in the saved GLB.
+	code, stdout, stderr = clitest1.RunCapture(t, "shape", "check", "-set", "none", "-json", out)
 	if code != clicore.ExitOK {
-		t.Fatalf("morph -list -audit failed (%d): %s", code, stderr)
+		t.Fatalf("shape check -set none failed (%d): %s", code, stderr)
 	}
-	var listRes clipose.MorphResult
-	if err := json.Unmarshal([]byte(stdout), &listRes); err != nil {
-		t.Fatalf("unmarshal list json: %v\n%s", err, stdout)
+	var check climesh.ShapeResult
+	if err := json.Unmarshal([]byte(stdout), &check); err != nil {
+		t.Fatalf("unmarshal check json: %v\n%s", err, stdout)
 	}
-	if !listRes.OK || listRes.Audit == nil || !listRes.Audit.Passed {
-		t.Fatalf("reloaded GLB audit failed: %+v", listRes)
+	if !check.OK || check.Audit == nil || !check.Audit.Passed || len(check.Audit.Targets) != len(authormorph.FacialMorphNames)+1 {
+		t.Fatalf("reloaded GLB audit failed: %+v", check.Audit)
 	}
-	if len(listRes.Targets) != len(authormorph.FacialMorphNames)+1 {
-		t.Fatalf("reloaded GLB has %d targets, want %d", len(listRes.Targets), len(authormorph.FacialMorphNames)+1)
-	}
-	for _, st := range listRes.Targets {
+	for _, st := range check.Audit.Targets {
 		if !st.Finite || st.AffectedVertices == 0 || st.MaxDelta <= 0 {
 			t.Errorf("reloaded target %q has invalid stats: %+v", st.Name, st)
 		}
-	}
-
-	// Text output smoke test for -list -audit.
-	code, stdout, stderr = clitest1.RunCapture(t, "morph", "-list", "-audit", out)
-	if code != clicore.ExitOK {
-		t.Fatalf("morph -list -audit text failed (%d): %s", code, stderr)
-	}
-	if !strings.Contains(stdout, "blink_l") || !strings.Contains(stdout, "blink_r") || !strings.Contains(stdout, "audit: PASS") {
-		t.Fatalf("unexpected text output:\n%s", stdout)
 	}
 }
 

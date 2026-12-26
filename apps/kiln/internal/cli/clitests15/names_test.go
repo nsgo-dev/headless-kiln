@@ -449,6 +449,21 @@ func TestMergedNotesNameFlags(t *testing.T) {
 	}
 }
 
+// TestRemovedFlagsNameFlags checks that what the error of a flag in clikit.RemovedFlags says names commands and flags kiln has, for a flag its command no longer defines.
+func TestRemovedFlagsNameFlags(t *testing.T) {
+	n := newCommandNames()
+	for cmd, flags := range clikit.RemovedFlags {
+		for old, how := range flags {
+			if len(n.existing([]string{cmd})) == 0 || n.has([]string{cmd}, old) {
+				t.Errorf("kiln %s -%s is not a removed flag of a command", cmd, old)
+			}
+			for _, w := range n.commandLines(how) {
+				t.Errorf("the note of kiln %s -%s, %q: %s", cmd, old, how, w)
+			}
+		}
+	}
+}
+
 // TestDocsNameCommands checks the commands and flags in the inline code of the READMEs, the agent skill, the reader docs and the pending changelog fragments, which become the next release's notes. TestDocCommands checks the documents' code blocks.
 func TestDocsNameCommands(t *testing.T) {
 	n := newCommandNames()

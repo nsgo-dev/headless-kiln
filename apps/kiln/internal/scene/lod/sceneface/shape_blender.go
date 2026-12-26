@@ -3,6 +3,7 @@ package sceneface
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
@@ -28,6 +29,10 @@ type JoinShapeOptions struct {
 	Tolerance     float64
 	// Normals also writes NORMAL deltas where both meshes have normals.
 	Normals bool
+	// Scale multiplies the deltas; 0 is 1.
+	Scale float64
+	// DropExisting removes the morph targets b already has.
+	DropExisting bool
 }
 
 // JoinedShape is one morph target JoinMorphShapes added.
@@ -43,6 +48,8 @@ type JoinedShape struct {
 type JoinShapeReport struct {
 	Match  string        `json:"match"`
 	Shapes []JoinedShape `json:"shapes"`
+	// Dropped are the morph targets DropExisting removed.
+	Dropped []string `json:"dropped,omitempty"`
 }
 
 // joinPart is one visible part with its vertices' rest matrices and world positions.
@@ -80,6 +87,16 @@ func JoinMorphShapes(b *scenemodel.Built, sources []*scenemodel.Built, opts Join
 	base := joinParts(b)
 	if len(base) == 0 {
 		return rep, errors.New("the model has no visible vertices")
+	}
+	scale := opts.Scale
+	if scale == 0 {
+		scale = 1
+	}
+	if opts.DropExisting {
+		var err error
+		if rep.Dropped, err = stripMorphTargets(b); err != nil {
+			return rep, err
+		}
 	}
 	for si, src := range sources {
 		name := opts.Names[si]
@@ -153,8 +170,11 @@ func JoinMorphShapes(b *scenemodel.Built, sources []*scenemodel.Built, opts Join
 					}
 					dl = scenesurfacedeform.SdefMulVec(inv, scenecore3.Sub3(sp[k].pos[sv], jp.pos[v]))
 				}
+				if scale != 1 {
+					dl = [3]float64{dl[0] * scale, dl[1] * scale, dl[2] * scale}
+				}
 				t.Positions[v] = scenesurfacedeform.SdefF32(dl)
-				if w := scenesculpt.Norm3(scenecore3.Sub3(sp[k].pos[sv], jp.pos[v])); w > 1e-9 {
+				if w := scenesculpt.Norm3(scenecore3.Sub3(sp[k].pos[sv], jp.pos[v])) * math.Abs(scale); w > 1e-9 {
 					shape.Vertices++
 					shape.MaxDelta = max(shape.MaxDelta, w)
 				}
@@ -162,7 +182,7 @@ func JoinMorphShapes(b *scenemodel.Built, sources []*scenemodel.Built, opts Join
 					if nw, ok := scenecore3.NormalToWorld(sp[k].m[sv], q.Mesh.Normals[sv]); ok {
 						nl := jp.m[v].Mat3().Transpose().MulVec3(nw).Norm()
 						if d := nl.Sub(p.Mesh.Normals[v].Norm()); float64(d.Len()) > 1e-6 {
-							t.Normals[v] = d
+							t.Normals[v] = d.Scale(float32(scale))
 						}
 					}
 				}

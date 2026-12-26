@@ -11,6 +11,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvproject"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // uvfqPipeBend is a quarter bend of a pipe split into triangles, segs around and bends along, without vertex normals so every triangle carries its own corners.
@@ -33,8 +35,10 @@ func uvfqPipeBend(segs, bends int) render3d.Mesh {
 
 func TestUVQuadPairsFollowQuadsPipe(t *testing.T) {
 	const segs, bends = 8, 6
-	b := bshapeTestWrapMesh("pipe", uvfqPipeBend(segs, bends))
-	b.Objects = nil
+	node := scene3d.NewNode("pipe")
+	mesh := uvfqPipeBend(segs, bends)
+	node.LocalBounds = mesh.Bounds()
+	b := &scenemodel.Built{Drawables: []*scenemodel.Drawable{{Node: node, Object: "pipe", Parts: []scenemodel.Part{{Mesh: mesh}}}}}
 	rep, err := sceneuvabf.ProjectBuiltUVs(b, "", sceneuvproject.UVProjectOptions{
 		Mode:       sceneuvproject.UVProjectFollowQuads,
 		EdgeLength: sceneuvfollow.UVEdgeLengthAverage,
