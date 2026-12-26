@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -496,7 +497,7 @@ func QuantizeTextureFile(inPath, outPath string, opts TexQuantOptions) (TexQuant
 	switch ext {
 	case ".png", ".jpg", ".jpeg":
 	default:
-		return TexQuantReport{}, fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
+		return TexQuantReport{}, diag.Usagef("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 	}
 
 	f, err := os.Open(inPath)

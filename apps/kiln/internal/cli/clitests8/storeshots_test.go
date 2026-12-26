@@ -250,20 +250,26 @@ func TestStoreshotsUsage(t *testing.T) {
 		{frames, "-targets", "watch"},
 		{frames, "-targets", ""},
 		{frames, "-captions", caps},
-		{frames, "-captions", filepath.Join(root, "missing.yaml")},
 		{frames, "-locales", "en"},
 		{frames, "-cameras", "cam"},
 		{frames, "-frame-size", "64x64"},
 		{frames, "-orientation", "sideways"},
-		{frames, "-font", filepath.Join(root, "missing.ttf")},
-		{frames, "-strings", filepath.Join(root, "missing.csv")},
 		{frames, scene},
 		{empty},
-		{filepath.Join(root, "missing.png")},
 		{scene, "-frame-size", "0x10"},
 	} {
 		if code, _, stderr := clitest1.RunCapture(t, append([]string{"storeshots", "-o", filepath.Join(root, "out")}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("storeshots %v: exit %d, want usage\n%s", args, code, stderr)
+		}
+	}
+	for _, args := range [][]string{
+		{frames, "-captions", filepath.Join(root, "missing.yaml")},
+		{frames, "-font", filepath.Join(root, "missing.ttf")},
+		{frames, "-strings", filepath.Join(root, "missing.csv")},
+		{filepath.Join(root, "missing.png")},
+	} {
+		if code, _, stderr := clitest1.RunCapture(t, append([]string{"storeshots", "-o", filepath.Join(root, "out")}, args...)...); code != clicore.ExitFailed || !strings.Contains(stderr, "missing.") {
+			t.Errorf("storeshots %v: exit %d, want exit %d naming the missing file\n%s", args, code, clicore.ExitFailed, stderr)
 		}
 	}
 }

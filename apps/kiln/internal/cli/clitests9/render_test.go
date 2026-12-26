@@ -225,8 +225,8 @@ func TestAssetRoot(t *testing.T) {
 		}
 		original = png
 	}
-	for _, bad := range []string{nested, filepath.Join(root, "missing"), filepath.Join(root, "materials")} {
-		if code, _, stderr := clitest1.RunCapture(t, "inspect", nested, "-asset-root", bad); code != clicore.ExitUsage || !strings.Contains(stderr, "-asset-root") {
+	for bad, want := range map[string]int{nested: clicore.ExitUsage, filepath.Join(root, "missing"): clicore.ExitFailed, filepath.Join(root, "materials"): clicore.ExitUsage} {
+		if code, _, stderr := clitest1.RunCapture(t, "inspect", nested, "-asset-root", bad); code != want || !strings.Contains(stderr, "-asset-root") {
 			t.Fatalf("invalid root: %d %s", code, stderr)
 		}
 	}

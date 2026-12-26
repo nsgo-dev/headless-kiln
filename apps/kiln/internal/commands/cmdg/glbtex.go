@@ -52,6 +52,9 @@ func gtexDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		modeNorm := strings.ToLower(strings.TrimSpace(mode))
 		switch modeNorm {
 		case "unpack":
+			if out != "" {
+				return clikit.Usagef("glbtex -mode unpack takes no -o: it writes the textures to -tex-dir; give -mode pack to write a GLB from them")
+			}
 			targetDir := strings.TrimSpace(dir)
 			if targetDir == "" {
 				stem := strings.TrimSuffix(inPath, filepath.Ext(inPath))

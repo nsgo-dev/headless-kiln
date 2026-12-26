@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"path/filepath"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -50,6 +51,9 @@ func defineTexBlend(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("texblend needs -o <output.png>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".png") {
+			return clicore.Usagef("-o %q must end in .png", out)
 		}
 		mode, err := mediasprite.ParseTexBlendMode(modeStr)
 		if err != nil {

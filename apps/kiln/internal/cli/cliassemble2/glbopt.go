@@ -51,7 +51,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		texturesOnly    bool
 		textures        climesh.TextureFlags
 	)
-	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-optimized.glb)")
+	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-glbopt.glb)")
 	fs.BoolVar(&mergeByMaterial, "merge-by-material", true, "deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call")
 	fs.BoolVar(&dedupVerts, "dedup-verts", true, "weld duplicate vertices whose position, normal, UV0, UV1 and color all match within epsilon")
 	fs.Float64Var(&posEps, "pos-eps", authorglb.DefaultGLBOptPosEps, "spatial position epsilon in `metres` for -dedup-verts")
@@ -104,7 +104,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			stem = clicore.SceneBase(inPath)
 		}
 		if out == "" {
-			out = filepath.Join("out", stem+"-optimized.glb")
+			out = filepath.Join("out", stem+"-glbopt.glb")
 		}
 		if strings.ToLower(filepath.Ext(out)) != ".glb" {
 			return clicore.Usagef("-o %q must end with .glb", out)

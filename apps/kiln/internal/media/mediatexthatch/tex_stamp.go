@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -293,7 +294,7 @@ func StampTextureFile(basePath, decalPath, outPath string, opts TexStampOptions)
 	switch ext {
 	case ".png", ".jpg", ".jpeg":
 	default:
-		return TexStampReport{}, fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
+		return TexStampReport{}, diag.Usagef("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 	}
 	if _, err := tstpResolveOptions(opts); err != nil {
 		return TexStampReport{}, err

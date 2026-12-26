@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
@@ -33,7 +34,8 @@ type MeshQuantizeOptions struct {
 	// quantization; ignored when GridStep > 0).
 	PosBits int
 	// GridStep snaps vertex positions to an explicit world-space grid
-	// round(v / GridStep) * GridStep when > 0 (overrides PosBits).
+	// round(v / GridStep) * GridStep when > 0 (overrides PosBits): the positions the
+	// node's transform gives them, except those of a skinned mesh, which ignores it.
 	GridStep float64
 	// UVBits quantizes UV coordinates to 2^UVBits - 1 steps across [0, 1] when > 0
 	// (default 0, range [0, 16]).
@@ -127,25 +129,46 @@ func QuantizeMeshBuilt(b *scenemodel.Built, opts MeshQuantizeOptions) (MeshQuant
 		uniqueAfter:  make(map[mqntPosKey]struct{}),
 	}
 
+	own := newMqntInstances(b)
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
 		var bounds math3d.AABB
 		hasBounds := false
+		world, local := math3d.Mat4Identity(), math3d.Mat4Identity()
+		if d.Node != nil && opts.GridStep > 0 {
+			if m := d.Node.WorldMatrix(); m != world {
+				inv, ok := m.Inverse()
+				if !ok {
+					return MeshQuantizeReport{}, fmt.Errorf("meshquantize: node %q has a zero scale, so its vertices cannot be snapped to a world-space grid", d.Node.Name)
+				}
+				world, local = m, inv
+			}
+		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			if len(p.Mesh.Positions) == 0 {
 				continue
 			}
 			rep.PrimitivesProcessed++
-			mqntQuantizeMesh(&p.Mesh, opts, &rep, &st)
+			toWorld, toLocal := world, local
+			if scenecore2.PartSkinned(d, p) {
+				toWorld, toLocal = math3d.Mat4Identity(), math3d.Mat4Identity()
+			}
+			if opts.GridStep > 0 {
+				p.MeshID = own.mesh(&p.Mesh, p.MeshID, toWorld)
+			}
+			mqntQuantizeMesh(&p.Mesh, toWorld, toLocal, opts, &rep, &st)
 			for li := range p.LODs {
 				lm := &p.LODs[li].Mesh
 				if len(lm.Positions) == 0 {
 					continue
 				}
-				mqntQuantizeMesh(lm, opts, nil, nil)
+				if opts.GridStep > 0 {
+					p.LODs[li].MeshID = own.mesh(lm, p.LODs[li].MeshID, toWorld)
+				}
+				mqntQuantizeMesh(lm, toWorld, toLocal, opts, nil, nil)
 			}
 			pb := p.Mesh.Bounds()
 			if !hasBounds {
@@ -168,6 +191,50 @@ func QuantizeMeshBuilt(b *scenemodel.Built, opts MeshQuantizeOptions) (MeshQuant
 	}
 	rep.MaxUVError = mqntCleanZero64(st.maxUVErr)
 	return rep, nil
+}
+
+// mqntInstances gives each placement of a mesh several nodes draw a mesh of its own, since a world-space grid moves the vertices of each by different amounts. Placements of one transform still share.
+type mqntInstances struct {
+	ids  map[mqntPlacement]uint32
+	used map[uint32]bool
+	next uint32
+}
+
+type mqntPlacement struct {
+	id    uint32
+	world math3d.Mat4
+}
+
+func newMqntInstances(b *scenemodel.Built) *mqntInstances {
+	in := &mqntInstances{ids: map[mqntPlacement]uint32{}, used: map[uint32]bool{}}
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for i := range d.Parts {
+			in.next = max(in.next, d.Parts[i].MeshID+1)
+			for _, l := range d.Parts[i].LODs {
+				in.next = max(in.next, l.MeshID+1)
+			}
+		}
+	}
+	return in
+}
+
+// mesh detaches the vertices quantizing m rewrites from the other drawables of mesh id and returns the ID m is to have.
+func (in *mqntInstances) mesh(m *render3d.Mesh, id uint32, world math3d.Mat4) uint32 {
+	m.Positions, m.Normals, m.Tangents = slices.Clone(m.Positions), slices.Clone(m.Normals), slices.Clone(m.Tangents)
+	key := mqntPlacement{id, world}
+	got, ok := in.ids[key]
+	if !ok {
+		got = id
+		if in.used[id] {
+			got = in.next
+			in.next++
+		}
+		in.used[id], in.ids[key] = true, got
+	}
+	return got
 }
 
 // QuantizeMeshGLB loads inPath, quantizes vertex positions and optional UVs according
@@ -232,7 +299,8 @@ func QuantizeMeshGLB(inPath, outPath string, opts MeshQuantizeOptions) (MeshQuan
 	return rep, nil
 }
 
-func mqntQuantizeMesh(m *render3d.Mesh, opts MeshQuantizeOptions, rep *MeshQuantizeReport, st *mqntStats) {
+// mqntQuantizeMesh quantizes m, whose vertices toWorld places in the scene and toLocal takes back.
+func mqntQuantizeMesh(m *render3d.Mesh, toWorld, toLocal math3d.Mat4, opts MeshQuantizeOptions, rep *MeshQuantizeReport, st *mqntStats) {
 	n := len(m.Positions)
 	if n == 0 {
 		return
@@ -251,7 +319,11 @@ func mqntQuantizeMesh(m *render3d.Mesh, opts MeshQuantizeOptions, rep *MeshQuant
 	// Quantize positions.
 	if opts.GridStep > 0 {
 		invGrid := 1.0 / opts.GridStep
+		moved := toWorld != math3d.Mat4Identity()
 		for i, old := range m.Positions {
+			if moved {
+				old = toWorld.TransformPoint(old)
+			}
 			ox, oy, oz := float64(old.X), float64(old.Y), float64(old.Z)
 			if !mqntIsFiniteFloat(ox) || !mqntIsFiniteFloat(oy) || !mqntIsFiniteFloat(oz) {
 				continue
@@ -265,6 +337,9 @@ func mqntQuantizeMesh(m *render3d.Mesh, opts MeshQuantizeOptions, rep *MeshQuant
 				Z: mqntCleanZero32(float32(qz)),
 			}
 			m.Positions[i] = np
+			if moved {
+				m.Positions[i] = toLocal.TransformPoint(np)
+			}
 			if st != nil {
 				mqntAccumPosError(st, old, np)
 			}

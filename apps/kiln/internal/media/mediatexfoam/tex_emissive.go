@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -259,7 +260,7 @@ func TexEmissiveFile(inPath, outPath string, opts TexEmissiveOptions) (TexEmissi
 		return TexEmissiveReport{}, err
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexEmissiveReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexEmissiveReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

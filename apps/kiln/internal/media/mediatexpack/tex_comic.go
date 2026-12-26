@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -235,7 +236,7 @@ func StylizeComicFile(inPath, outPath string, opts TexComicOptions) (TexComicRep
 	switch ext {
 	case ".png", ".jpg", ".jpeg":
 	default:
-		return TexComicReport{}, fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
+		return TexComicReport{}, diag.Usagef("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 	}
 
 	f, err := os.Open(inPath)

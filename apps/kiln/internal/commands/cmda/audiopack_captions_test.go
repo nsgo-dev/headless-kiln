@@ -313,7 +313,8 @@ func TestAudiopackCaptionsUsage(t *testing.T) {
 		{[]string{wav, "-sprite", filepath.Join(root, "s.wav"), "-captions"}, ExitUsage, "-captions needs -o"},
 		{[]string{wav, "-o", out, "-captions", "-captions-wpm", "0"}, ExitUsage, "-captions-wpm"},
 		{[]string{wav, "-o", out, "-captions", "-captions-merge", filepath.Join(root, "s.po")}, ExitUsage, "-captions-merge takes a .csv"},
-		{[]string{wav, "-o", out, "-captions", "-captions-root", filepath.Join(root, "nowhere")}, ExitUsage, "is not a directory"},
+		{[]string{wav, "-o", out, "-captions", "-captions-root", filepath.Join(root, "nowhere")}, ExitFailed, "-captions-root: "},
+		{[]string{wav, "-o", out, "-captions", "-captions-root", wav}, ExitUsage, "is not a directory"},
 		{[]string{wav, "-o", out, "-captions", "-captions-root", other}, ExitUsage, "outside -captions-root"},
 		{[]string{wav, "-o", out, "-captions", "-captions-table", bad, "-captions-root", root}, ExitFailed, `bad.yaml:2:5: sound "door" needs caption text`},
 	} {

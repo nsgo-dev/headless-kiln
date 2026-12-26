@@ -3,6 +3,7 @@ package diag
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -657,4 +658,14 @@ func FormatRanges(ranges [][2]int) string {
 		}
 	}
 	return b.String()
+}
+
+// UsageError is a mistake in how a command was called, found by the code it calls: the command line exits 2 on it and shows the command's usage.
+type UsageError struct{ Msg string }
+
+func (e *UsageError) Error() string { return e.Msg }
+
+// Usagef returns a UsageError with a formatted message.
+func Usagef(format string, args ...any) error {
+	return &UsageError{Msg: fmt.Sprintf(format, args...)}
 }

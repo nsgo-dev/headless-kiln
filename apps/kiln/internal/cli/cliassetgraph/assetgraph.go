@@ -69,7 +69,9 @@ func defineAssetgraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		if len(args) == 1 {
 			dir = args[0]
 		}
-		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		if info, err := os.Stat(dir); err != nil {
+			return err
+		} else if !info.IsDir() {
 			return clicore.Usagef("%s is not a directory", dir)
 		}
 		if dotPath != "" && !strings.EqualFold(filepath.Ext(dotPath), ".dot") && !strings.EqualFold(filepath.Ext(dotPath), ".gv") {

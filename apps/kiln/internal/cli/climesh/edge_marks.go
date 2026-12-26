@@ -2,15 +2,13 @@ package climesh
 
 import (
 	"encoding/json"
-	"errors"
 	"flag"
+	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
@@ -50,10 +48,7 @@ func LoadEdgeMarks(flagVal, inPath string) (marks []edgemarks.Edge, ok bool, err
 	}
 	f, err := edgemarks.Read(flagVal)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, false, clicore.Usagef("-edge-marks %s: no such file", flagVal)
-		}
-		return nil, false, err
+		return nil, false, fmt.Errorf("-edge-marks: %w", err)
 	}
 	return f.Edges, true, nil
 }

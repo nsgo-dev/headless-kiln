@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
@@ -52,7 +53,6 @@ func TestText3DCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "text3d", "-o", out},
 		{"gen", "mesh", "text3d", "-text", "A", "extra", "-o", out},
 		{"gen", "mesh", "text3d", "-text", "A", "-o", filepath.Join(dir, "out.txt")},
-		{"gen", "mesh", "text3d", "-text", "A", "-font", filepath.Join(dir, "missing.ttf"), "-o", out},
 		{"gen", "mesh", "text3d", "-text", "A", "-size", "0", "-o", out},
 		{"gen", "mesh", "text3d", "-text", "A", "-extrude", "-1", "-o", out},
 		{"gen", "mesh", "text3d", "-text", "A", "-bevel-depth", "NaN", "-o", out},
@@ -71,5 +71,9 @@ func TestText3DCLIUsageErrors(t *testing.T) {
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
 			t.Fatalf("%v: exit %d, want %d; stderr=%s", args, code, clicore.ExitUsage, stderr.String())
 		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"gen", "mesh", "text3d", "-text", "A", "-font", filepath.Join(dir, "missing.ttf"), "-o", out}, nil, &stdout, &stderr); code != clicore.ExitFailed || !strings.Contains(stderr.String(), "-font: ") {
+		t.Errorf("missing -font file: exit %d, want %d; stderr=%s", code, clicore.ExitFailed, stderr.String())
 	}
 }

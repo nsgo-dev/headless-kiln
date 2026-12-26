@@ -211,13 +211,16 @@ func TestSignNSGoUsage(t *testing.T) {
 		{"-engine", "nsgo", "-o", out},
 		{"-engine", "nsgo", "-text", "  ", "-o", out},
 		{"-font", font, "-text", "INN", "-o", out},
-		{"-engine", "nsgo", "-text", "INN", "-font", filepath.Join(dir, "missing.ttf"), "-o", out},
+		{"-engine", "nsgo", "-text", "INN", "-font", dir, "-o", out},
 		{"-engine", "nsgo", "-text", "INN", "-font", font, "-o", out},
 		{"-engine", "nsgo", "-text", "INN", "-font", outside, "-o", out},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"gen", "mesh", "sign"}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("sign %v: exit %d, want usage", args, code)
 		}
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "sign", "-engine", "nsgo", "-text", "INN", "-font", filepath.Join(dir, "missing.ttf"), "-o", out); code != clicore.ExitFailed || !strings.Contains(stderr, "-font: ") {
+		t.Errorf("sign with a missing -font: exit %d, want %d\n%s", code, clicore.ExitFailed, stderr)
 	}
 	if _, err := os.Stat(out); err == nil {
 		t.Error("a failed run wrote the .glb")

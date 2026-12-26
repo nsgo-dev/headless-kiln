@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -287,7 +288,7 @@ func Tex9SliceFile(inPath, outPath string, opts Tex9SliceOptions) (Tex9SliceRepo
 		return Tex9SliceReport{}, err
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return Tex9SliceReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return Tex9SliceReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

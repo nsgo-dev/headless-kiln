@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -270,7 +271,7 @@ func TexShadowFile(inPath, outPath string, opts TexShadowOptions) (TexShadowRepo
 
 	ext := strings.ToLower(filepath.Ext(outPath))
 	if ext != ".png" {
-		return TexShadowReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexShadowReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

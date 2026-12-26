@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -267,7 +268,7 @@ func CropTexFile(inPath, outPath string, opts TexCropOptions) (TexCropReport, er
 	}
 	outPath = strings.TrimSpace(outPath)
 	if ext := strings.ToLower(filepath.Ext(outPath)); outPath != "" && ext != ".png" {
-		return TexCropReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexCropReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

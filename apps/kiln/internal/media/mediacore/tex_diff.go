@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -263,7 +264,7 @@ func DiffTextureFiles(pathA, pathB, outPath string, opts TexDiffOptions) (TexDif
 		switch ext {
 		case ".png", ".jpg", ".jpeg":
 		default:
-			return TexDiffReport{}, fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
+			return TexDiffReport{}, diag.Usagef("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 		}
 	}
 

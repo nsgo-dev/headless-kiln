@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"path/filepath"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -64,6 +65,9 @@ func defineDilate(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("dilate needs -o <out.png>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".png") {
+			return clicore.Usagef("-o %q must end in .png", out)
 		}
 		mode, err := mediatexfoam.ParseDilateMode(modeStr)
 		if err != nil {

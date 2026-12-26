@@ -279,12 +279,25 @@ func TestPixellintSheetsAndDirectories(t *testing.T) {
 		{sheetPath, "-rules", "orphans,typo"},
 		{sheetPath, "-cell", "5x7"},
 		{sheetPath, "-zoom", "4"},
-		{sheetPath, "-palette", filepath.Join(dir, "missing.gpl")},
 		{sheetPath, "-report", "sarif", "-json"},
-		{filepath.Join(dir, "notes.txt")},
 	} {
 		if code, _, stderr := clitest1.RunCapture(t, append([]string{"pixellint"}, bad...)...); code != clicore.ExitUsage {
 			t.Errorf("pixellint %v exited %d, want %d\n%s", bad, code, clicore.ExitUsage, stderr)
+		}
+	}
+	// A file that cannot be read is a failure, not a wrong call.
+	broken := filepath.Join(dir, "broken.png")
+	if err := os.WriteFile(broken, []byte("not a PNG"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, unread := range [][]string{
+		{filepath.Join(dir, "missing.png")},
+		{filepath.Join(dir, "notes.txt")},
+		{broken},
+		{sheetPath, "-palette", filepath.Join(dir, "missing.gpl")},
+	} {
+		if code, _, stderr := clitest1.RunCapture(t, append([]string{"pixellint"}, unread...)...); code != clicore.ExitFailed {
+			t.Errorf("pixellint %v exited %d, want %d\n%s", unread, code, clicore.ExitFailed, stderr)
 		}
 	}
 }

@@ -123,8 +123,11 @@ func TestRenderCustomMatCap(t *testing.T) {
 	}
 	_ = f.Close()
 
-	if code, _, _ := clitest1.RunCapture(t, "render", clitest1.SpinScene, "-shading", "matcap", "-matcap", filepath.Join(dir, "nope.png"), "-o", filepath.Join(dir, "bad.png")); code != clicore.ExitUsage {
-		t.Errorf("missing custom matcap: want exit %d, got %d", clicore.ExitUsage, code)
+	if code, _, _ := clitest1.RunCapture(t, "render", clitest1.SpinScene, "-shading", "matcap", "-matcap", filepath.Join(dir, "nope.png"), "-o", filepath.Join(dir, "bad.png")); code != clicore.ExitFailed {
+		t.Errorf("missing custom matcap: want exit %d, got %d", clicore.ExitFailed, code)
+	}
+	if code, _, _ := clitest1.RunCapture(t, "render", clitest1.SpinScene, "-shading", "matcap", "-matcap", "cley", "-o", filepath.Join(dir, "bad.png")); code != clicore.ExitUsage {
+		t.Errorf("mistyped matcap preset: want exit %d, got %d", clicore.ExitUsage, code)
 	}
 
 	var dClay, dCustom1, dCustom2, dFast climesh.RenderResult

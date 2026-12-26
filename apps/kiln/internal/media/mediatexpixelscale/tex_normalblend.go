@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -246,7 +247,7 @@ func BlendTexNormalsFile(basePath, detailPath, outPath string, opts TexNormalBle
 		return TexNormalBlendReport{}, fmt.Errorf("media: output path is empty")
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexNormalBlendReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexNormalBlendReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 	if _, err := tnblResolveOptions(opts); err != nil {
 		return TexNormalBlendReport{}, err

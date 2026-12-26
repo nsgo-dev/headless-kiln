@@ -98,11 +98,11 @@ func TestTilemap3dEndToEnd(t *testing.T) {
 	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "golden", "tilemap3d.png"), clitest2.DecodePNGFile(t, png), gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005})
 }
 
-// TestTilemap3dRejects checks that a map without its mapping file is a usage error that names the file.
+// TestTilemap3dRejects checks that a map without its mapping file fails with an error that names the file.
 func TestTilemap3dRejects(t *testing.T) {
 	dir := tilemapFixture(t)
 	code, _, stderr := clitest1.RunCapture(t, "tilemap3d", filepath.Join(dir, "dungeon.tmj"), "-mapping", filepath.Join(dir, "missing.tilemap3d.yaml"), "-o", filepath.Join(dir, "x.scene.yaml"))
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "missing.tilemap3d.yaml") {
+	if code != clicore.ExitFailed || !strings.Contains(stderr, "missing.tilemap3d.yaml") {
 		t.Errorf("exit %d, stderr %s", code, stderr)
 	}
 }

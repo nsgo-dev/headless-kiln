@@ -483,7 +483,6 @@ groups:
 		{"-manifest-dir", filepath.Join(dir, "vo")},
 		{"-manifest-root", dir},
 		{"-manifest", "-manifest-dir", filepath.Join(dir, "vo")}, // vo is outside the default root, -o
-		{"-manifest", "-manifest-dir", filepath.Join(dir, "missing")},
 		{"-manifest", "-manifest-base", "sr@latin"},
 		{"-manifest=" + recipe}, // not an asset manifest
 	} {
@@ -491,6 +490,10 @@ groups:
 		if code := cliassetgraph.Run(append([]string{"localize", recipe, "-o", out}, args...), nil, &o, &e); code != clicore.ExitUsage {
 			t.Errorf("%v: exit %d, want usage: %s", args, code, e.String())
 		}
+	}
+	var o, e bytes.Buffer
+	if code := cliassetgraph.Run([]string{"localize", recipe, "-o", out, "-manifest", "-manifest-dir", filepath.Join(dir, "missing")}, nil, &o, &e); code != clicore.ExitFailed || !strings.Contains(e.String(), "-manifest-dir: ") {
+		t.Errorf("missing -manifest-dir: exit %d, want failure: %s", code, e.String())
 	}
 }
 
@@ -602,7 +605,6 @@ texture:
 	}{
 		{[]string{"-font-size", "20"}, "-font-size need -font-sidecar"},
 		{[]string{"-font-sidecar", filepath.Join(dir, "l10n", "shop.csv")}, "must be a .ttf or .otf font"},
-		{[]string{"-font-sidecar", filepath.Join(dir, "fonts", "none.otf")}, "-font-sidecar:"},
 		{[]string{"-font-sidecar", font + "="}, "names no locale"},
 		{[]string{"-font-sidecar", font, "-font-sidecar", font}, "twice"},
 		{[]string{"-font-sidecar", font + "=fr"}, `locale "fr" is in no string table`},
@@ -614,6 +616,10 @@ texture:
 		if code := cliassetgraph.Run(append([]string{"localize", recipe, "-o", out}, tc.args...), nil, &o, &e); code != clicore.ExitUsage || !strings.Contains(e.String(), tc.want) {
 			t.Errorf("%v: exit %d %q, want usage %q", tc.args, code, e.String(), tc.want)
 		}
+	}
+	var o, e bytes.Buffer
+	if code := cliassetgraph.Run([]string{"localize", recipe, "-o", out, "-font-sidecar", filepath.Join(dir, "fonts", "none.otf")}, nil, &o, &e); code != clicore.ExitFailed || !strings.Contains(e.String(), "-font-sidecar: ") {
+		t.Errorf("missing -font-sidecar: exit %d %q, want failure", code, e.String())
 	}
 }
 

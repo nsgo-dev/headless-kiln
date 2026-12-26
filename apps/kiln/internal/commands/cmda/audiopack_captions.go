@@ -99,7 +99,9 @@ func startCaptions(c *captionFlags, fset *flag.FlagSet, outDir string) (*caption
 	if c.wpm <= 0 || c.wpm > 1000 {
 		return nil, clikit.Usagef("-captions-wpm must be above 0 and at most 1000, got %g", c.wpm)
 	}
-	if st, err := os.Stat(c.root); err != nil || !st.IsDir() {
+	if st, err := os.Stat(c.root); err != nil {
+		return nil, clikit.Usagef("-captions-root: %v", err)
+	} else if !st.IsDir() {
 		return nil, clikit.Usagef("-captions-root %s is not a directory", c.root)
 	}
 	r := &captionRun{flags: c, outDir: outDir}

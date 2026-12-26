@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -295,12 +296,12 @@ func TexHeightBlendFile(aPath, bPath, outPath string, opts TexHeightBlendOptions
 		return TexHeightBlendReport{}, fmt.Errorf("media: output path is empty")
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexHeightBlendReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexHeightBlendReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 	maskOutPath := strings.TrimSpace(opts.MaskOut)
 	if maskOutPath != "" {
 		if ext := strings.ToLower(filepath.Ext(maskOutPath)); ext != ".png" {
-			return TexHeightBlendReport{}, fmt.Errorf("media: unsupported mask-out extension %q (want .png)", ext)
+			return TexHeightBlendReport{}, diag.Usagef("media: unsupported mask-out extension %q (want .png)", ext)
 		}
 	}
 	if _, err := thblResolveOptions(opts); err != nil {

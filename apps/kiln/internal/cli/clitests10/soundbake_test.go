@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -99,7 +100,6 @@ func TestSoundbakeCLIErrors(t *testing.T) {
 		{"soundbake", in, "-o", out, "-target", "Head/scale.y"},
 		{"soundbake", in, "-sound", wav, "-o", out},
 		{"soundbake", in, "-sound", bad, "-o", out, "-target", "Head/scale.y"},
-		{"soundbake", in, "-sound", filepath.Join(dir, "none.wav"), "-o", out, "-target", "Head/scale.y"},
 		{"soundbake", in, "-sound", wav, "-o", out, "-target", "Head/scale.y", "-low-freq", "500", "-high-freq", "500"},
 		{"soundbake", in, "-sound", wav, "-o", out, "-target", "Tail/scale.y"},
 		{"soundbake", in, "-sound", wav, "-o", out, "-target", "Head/morph:frown"},
@@ -112,5 +112,8 @@ func TestSoundbakeCLIErrors(t *testing.T) {
 		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v = %d, want ExitUsage; stderr=%s", args, code, stderr)
 		}
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "soundbake", in, "-sound", filepath.Join(dir, "none.wav"), "-o", out, "-target", "Head/scale.y"); code != clicore.ExitFailed || !strings.Contains(stderr, "-sound: ") {
+		t.Errorf("missing -sound file = %d, want ExitFailed; stderr=%s", code, stderr)
 	}
 }
