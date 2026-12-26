@@ -91,9 +91,6 @@ func build(m *Model, o Options) (*geo, error) {
 				tris[ti].P[k] = add(gb.pivot, scale(turn(t.P[k]), UnitsPerMetre))
 			}
 		}
-		if len(tris) > 0 {
-			drawn = true
-		}
 		var rest []Tri
 		for _, comp := range components(tris) {
 			if lo, hi, ok := fitBox(comp); ok {
@@ -135,6 +132,8 @@ func build(m *Model, o Options) (*geo, error) {
 				}
 			}
 		}
+		// Triangles without area may leave nothing to draw.
+		drawn = drawn || len(gb.cubes) > 0 || gb.poly != nil
 		g.report.Cubes += len(gb.cubes)
 		g.bones = append(g.bones, gb)
 	}
