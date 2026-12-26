@@ -18,6 +18,7 @@ var TexlinenweaveCommand = &clikit.Command{
 	Name:    "texlinenweave",
 	Summary: "Synthesize seamless procedural unbleached flax, fine ivory table linen, and coarse medieval homespun linen PBR textures",
 	Define:  tlnnwDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -139,7 +140,7 @@ func tlnnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tlnnwDefaultStyle, "linen fabric `style` ("+strings.Join(tlnnwValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tlnnwDefaultSize, tlnnwMinSize, tlnnwMaxSize)
 	fs.IntVar(&repeat, "repeat", tlnnwDefaultRepeat, fmt.Sprintf("macro weave `repeat` count per tile (%d..%d)", tlnnwMinRepeat, tlnnwMaxRepeat))
@@ -154,7 +155,7 @@ func tlnnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex linenweave requires -o <dir-or-file.png>")
+			return clikit.Usagef("gen tex linenweave requires -o <folder or albedo.png>")
 		}
 
 		spec, err := tlnnwResolveStyle(styleStr)
@@ -334,32 +335,16 @@ func tlnnwResolveStyle(raw string) (tlnnwStyleSpec, error) {
 }
 
 func tlnnwResolvePaths(out string) (tlnnwOutputPaths, error) {
-	if strings.EqualFold(filepath.Ext(out), ".png") {
-		dir := filepath.Dir(out)
-		if dir != "" && dir != "." {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return tlnnwOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
-			}
-		}
-		stem := strings.TrimSuffix(out, filepath.Ext(out))
-		return tlnnwOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}, nil
-	}
-
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return tlnnwOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return tlnnwOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return tlnnwOutputPaths{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}, nil
 }
 

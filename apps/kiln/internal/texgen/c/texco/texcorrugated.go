@@ -38,6 +38,7 @@ var TexcorrugatedCommand = &clikit.Command{
 	Name:    "texcorrugated",
 	Summary: "Synthesize seamless procedural galvanized corrugated metal roofing, ribbed shipping container steel, rusted scrap iron, and painted cladding PBR maps",
 	Define:  txcrDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type txcrOptions struct {
@@ -129,7 +130,7 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary corrugated metal PNG `file`, or the directory or file prefix of a merged style's maps (required)")
+	fs.StringVar(&out, "o", "", "output primary corrugated metal PNG `file`; with a merged style, "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outMetallic, "out-metallic", "", "optional companion grayscale metallic map PNG `file`")
@@ -169,6 +170,9 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		_, tin := txcrTinStyles[merged.style]
 		_, rust := txcrRustStyles[merged.style]
+		if err := clikit.CheckTextureOut(out, tin || rust); err != nil {
+			return err
+		}
 		if tin {
 			return tcrgtRun(a, set, merged)
 		}

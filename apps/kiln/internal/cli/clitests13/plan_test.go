@@ -121,6 +121,41 @@ func TestPlanCheck(t *testing.T) {
 	}
 }
 
+// TestPlanTextureFolders checks the generator lines of texture kinds whose -o is a folder, or a folder or the albedo's .png: the folder that holds the target passes, another is a plan-generator-output error, and only a kind that can write a .png gets -o added.
+func TestPlanTextureFolders(t *testing.T) {
+	for _, tc := range []struct {
+		target, line string
+		ok           bool
+		last         string // the last argument of the line kiln plan -fulfil would run
+	}{
+		{"sky/skybox.png", "kiln gen tex skybox -o sky", true, "sky"},
+		{"sky/skybox.png", "kiln gen tex skybox -o elsewhere", false, ""},
+		{"sky/skybox.png", "kiln gen tex skybox", false, ""},
+		{"tex/granite/albedo.png", "kiln gen tex granite -o tex/granite", true, "tex/granite"},
+		{"tex/granite/albedo.png", "kiln gen tex granite -o tex", false, ""},
+		{"tex/granite.png", "kiln gen tex granite -o tex/granite.png", true, "tex/granite.png"},
+		{"tex/granite.png", "kiln gen tex granite -o tex/other.png", false, ""},
+		{"tex/granite.png", "kiln gen tex granite", true, "tex/granite.png"},
+		{"tex/planks/albedo.png", "kiln gen tex wood -pattern timber -o tex/planks", true, "tex/planks"},
+		{"toon/matcap.png", "kiln gen tex shader -type pack -o toon", true, "toon"},
+		{"toon/godot/x.png", "kiln gen tex shader -type pack -engine godot -o toon", true, "toon"},
+	} {
+		dir := t.TempDir()
+		clitest1.WriteTestFile(t, filepath.Join(dir, project.AssetsPlanFileName), "version: 1\nbatches:\n  - id: art\n    approval: approved-by-ana\n    assets:\n      - {id: a, kind: texture, target: "+tc.target+", priority: low, generator: "+tc.line+"}\n")
+		if !tc.ok {
+			doc := runPlan(t, clicore.ExitFailed, "-check", dir)
+			if got := planDiags(doc.Diagnostics); !slices.Equal(got, []planDiag{{diag.CodePlanGeneratorOutput, "batches[0].assets[0].generator"}}) {
+				t.Errorf("%s for %s: diagnostics %v, want one %s", tc.line, tc.target, got, diag.CodePlanGeneratorOutput)
+			}
+			continue
+		}
+		doc := runPlan(t, clicore.ExitOK, "-fulfil", "-dry-run", dir)
+		if it := doc.Items[0]; it.Action != "would-run" || it.Args[len(it.Args)-1] != tc.last {
+			t.Errorf("%s for %s: %+v, want it to end with %s", tc.line, tc.target, it, tc.last)
+		}
+	}
+}
+
 // planFulfilYAML has kiln generators that run, one that fails, items kiln plan -fulfil leaves alone and a person's comment.
 const planFulfilYAML = `version: 1
 batches:

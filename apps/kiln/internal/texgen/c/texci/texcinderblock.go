@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexcinderblockCommand = &clikit.Command{
 	Name:    "texcinderblock",
 	Summary: "Synthesize seamless procedural concrete masonry CMU cinderblock wall PBR maps (raw, painted, weathered)",
 	Define:  tcndbDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tcndbOptions struct {
@@ -99,7 +99,7 @@ func tcndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for cinderblock PBR PNG maps (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tcndbDefaultStyle, "cinderblock wall `style` ("+strings.Join(tcndbStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tcndbDefaultSize, tcndbMinSize, tcndbMaxSize)
 	fs.IntVar(&repeat, "repeat", tcndbDefaultRepeat, fmt.Sprintf("running-bond block column `repeats` per tile (%d..%d)", tcndbMinRepeat, tcndbMaxRepeat))
@@ -114,7 +114,7 @@ func tcndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex cinderblock requires -o <dir>")
+			return clikit.Usagef("gen tex cinderblock requires -o <folder or albedo.png>")
 		}
 
 		style, err := tcndbParseStyle(styleStr)
@@ -212,17 +212,17 @@ func tcndbGenerateFiles(opts tcndbOptions) (tcndbReport, error) {
 		return tcndbReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tcndbReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tcndbReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
-	rep.Albedo = filepath.Join(opts.OutDir, "albedo.png")
-	rep.Normal = filepath.Join(opts.OutDir, "normal.png")
-	rep.Roughness = filepath.Join(opts.OutDir, "roughness.png")
-	rep.AO = filepath.Join(opts.OutDir, "ao.png")
-	rep.Height = filepath.Join(opts.OutDir, "height.png")
+	rep.OutDir = clikit.MapDir(opts.OutDir)
+	rep.Albedo = clikit.MapPath(opts.OutDir, "albedo")
+	rep.Normal = clikit.MapPath(opts.OutDir, "normal")
+	rep.Roughness = clikit.MapPath(opts.OutDir, "roughness")
+	rep.AO = clikit.MapPath(opts.OutDir, "ao")
+	rep.Height = clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string

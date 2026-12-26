@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -17,6 +16,7 @@ var TexbasaltCommand = &clikit.Command{
 	Name:    "texbasalt",
 	Summary: "Synthesize seamless procedural hexagonal columnar basalt, volcanic vesicular lava rock, and fractured cliff-face basalt PBR textures",
 	Define:  tbsltDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -142,7 +142,7 @@ func tbsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tbsltDefaultStyle, "volcanic basalt terrain `style` ("+strings.Join(tbsltValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tbsltDefaultSize, tbsltMinSize, tbsltMaxSize)
 	fs.IntVar(&repeat, "repeat", tbsltDefaultRepeat, fmt.Sprintf("periodic pattern `repeats` per tile (%d..%d)", tbsltMinRepeat, tbsltMaxRepeat))
@@ -157,7 +157,7 @@ func tbsltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex basalt requires -o <dir-or-file.png>")
+			return clikit.Usagef("gen tex basalt requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -326,32 +326,16 @@ func tbsltResolveTint(raw string) (tbsltTintSpec, error) {
 }
 
 func tbsltResolvePaths(out string) (tbsltOutputPaths, error) {
-	if strings.EqualFold(filepath.Ext(out), ".png") {
-		dir := filepath.Dir(out)
-		if dir != "" && dir != "." {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return tbsltOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
-			}
-		}
-		stem := strings.TrimSuffix(out, filepath.Ext(out))
-		return tbsltOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}, nil
-	}
-
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return tbsltOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return tbsltOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return tbsltOutputPaths{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}, nil
 }
 

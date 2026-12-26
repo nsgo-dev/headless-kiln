@@ -7,7 +7,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -112,7 +111,7 @@ func tsclaRun(a *clikit.IO, set map[string]bool, style string, v txscArgs) error
 	}
 	outDir := strings.TrimSpace(v.out)
 	if outDir == "" {
-		return clikit.Usagef("gen tex scale -style %s requires -o <directory>", v.style)
+		return clikit.Usagef("gen tex scale -style %s requires -o <folder or albedo.png>", v.style)
 	}
 	w, h, err := txscSize(set, v, tsclaDefaultSize, tsclaDefaultSize, tsclaMinSize, tsclaMaxSize)
 	if err != nil {
@@ -204,15 +203,15 @@ func tsclaGenerateFiles(opts tsclaOptions) (tsclaReport, error) {
 		return tsclaReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tsclaReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tsclaReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	outputs := []struct {
 		path string
@@ -231,7 +230,7 @@ func tsclaGenerateFiles(opts tsclaOptions) (tsclaReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughPath

@@ -280,7 +280,7 @@ func TestTexKevlarWeaveOutputPathModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// Prefix output mode with .png suffix stripping.
+	// Prefix output mode with the .png path of the albedo.
 	pngPath := filepath.Join(dir, "vest.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -293,7 +293,7 @@ func TestTexKevlarWeaveOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
+	for _, suffix := range []string{".png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		if _, err := os.Stat(filepath.Join(dir, "vest"+suffix)); err != nil {
 			t.Fatalf("expected vest%s: %v", suffix, err)
 		}

@@ -165,22 +165,22 @@ func TestTexCarbonFiberWeaveSeamlessAndDeterminism(t *testing.T) {
 	tcbwvRunOK(t, []string{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outB, "-style", tcbwvPresetFor("forged"), "-size", "64", "-cells", "4", "-seed", "99"})
 	tcbwvRunOK(t, []string{"gen", "tex", "carbonfiber", "-style", "scuffed-twill", "-o", outC, "-style", tcbwvPresetFor("forged"), "-size", "64", "-cells", "4", "-seed", "100"})
 
-	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
-		aBytes, err := os.ReadFile(outA + suffix)
+	for _, suffix := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		aBytes, err := os.ReadFile(filepath.Join(outA, suffix))
 		if err != nil {
-			t.Fatalf("read %s: %v", outA+suffix, err)
+			t.Fatalf("read %s: %v", filepath.Join(outA, suffix), err)
 		}
-		bBytes, err := os.ReadFile(outB + suffix)
+		bBytes, err := os.ReadFile(filepath.Join(outB, suffix))
 		if err != nil {
-			t.Fatalf("read %s: %v", outB+suffix, err)
+			t.Fatalf("read %s: %v", filepath.Join(outB, suffix), err)
 		}
 		if !bytes.Equal(aBytes, bBytes) {
 			t.Fatalf("expected byte-identical %s for identical seed", suffix)
 		}
 	}
 
-	albedoA, _ := os.ReadFile(outA + "_albedo.png")
-	albedoC, _ := os.ReadFile(outC + "_albedo.png")
+	albedoA, _ := os.ReadFile(filepath.Join(outA, "albedo.png"))
+	albedoC, _ := os.ReadFile(filepath.Join(outC, "albedo.png"))
 	if bytes.Equal(albedoA, albedoC) {
 		t.Fatalf("expected different albedo for different seeds")
 	}

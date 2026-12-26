@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -40,6 +39,7 @@ var TexsilverplateCommand = &clikit.Command{
 	Name:    "texsilverplate",
 	Summary: "Synthesize seamless procedural mirror-polished sterling silver, ornate chased Baroque silverware engraving, and tarnished antique pewter-silver armor plate PBR texture sets",
 	Define:  tslvpDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tslvpOptions struct {
@@ -126,7 +126,7 @@ func tslvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tslvpStyleSterling, "silver plate `style` ("+strings.Join(tslvpStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tslvpDefaultSize, tslvpMinSize, tslvpMaxSize)
 	fs.IntVar(&repeat, "repeat", tslvpDefaultRepeat, fmt.Sprintf("integer periodic motif `repeat` across the tile (%d..%d)", tslvpMinRepeat, tslvpMaxRepeat))
@@ -141,7 +141,7 @@ func tslvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex silverplate requires -o <directory>")
+			return clikit.Usagef("gen tex silverplate requires -o <folder or albedo.png>")
 		}
 
 		style, err := tslvpParseStyle(styleStr)
@@ -234,17 +234,17 @@ func tslvpParseHexColor(s string) (tslvpRGB, string, error) {
 }
 
 func tslvpGenerateDir(opts tslvpOptions) (tslvpReport, error) {
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tslvpReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tslvpReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
 	maps := tslvpSynthesize(opts)
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -263,7 +263,7 @@ func tslvpGenerateDir(opts tslvpOptions) (tslvpReport, error) {
 	}
 
 	report := tslvpReport{
-		OutDir:           opts.OutDir,
+		OutDir:           clikit.MapDir(opts.OutDir),
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughPath,

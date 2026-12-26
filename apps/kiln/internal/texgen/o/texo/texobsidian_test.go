@@ -176,11 +176,11 @@ func TestTexObsidianExactPeriodicityAndSeamlessness(t *testing.T) {
 }
 
 func TestTexObsidianDeterminismAndSeedVariation(t *testing.T) {
-	runOnce := func(prefix, seed string) map[string][]byte {
+	runOnce := func(dir, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
 			"gen", "tex", "obsidian",
-			"-o", prefix,
+			"-o", dir,
 			"-style", "monolith",
 			"-size", "48",
 			"-repeat", "3",
@@ -191,12 +191,12 @@ func TestTexObsidianDeterminismAndSeedVariation(t *testing.T) {
 		if code != ExitOK {
 			t.Fatalf("Run(seed=%s) exit=%d; stderr=%s", seed, code, stderr.String())
 		}
-		suffixes := []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"}
-		out := make(map[string][]byte, len(suffixes))
-		for _, s := range suffixes {
-			b, err := os.ReadFile(prefix + s)
+		names := []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"}
+		out := make(map[string][]byte, len(names))
+		for _, s := range names {
+			b, err := os.ReadFile(filepath.Join(dir, s))
 			if err != nil {
-				t.Fatalf("read %s: %v", prefix+s, err)
+				t.Fatalf("read %s: %v", s, err)
 			}
 			out[s] = b
 		}
@@ -212,10 +212,10 @@ func TestTexObsidianDeterminismAndSeedVariation(t *testing.T) {
 			t.Fatalf("non-deterministic output for %s with identical seed", name)
 		}
 	}
-	if bytes.Equal(a["_albedo.png"], c["_albedo.png"]) {
+	if bytes.Equal(a["albedo.png"], c["albedo.png"]) {
 		t.Fatal("expected different seeds to produce different albedo maps")
 	}
-	if bytes.Equal(a["_height.png"], c["_height.png"]) {
+	if bytes.Equal(a["height.png"], c["height.png"]) {
 		t.Fatal("expected different seeds to produce different height maps")
 	}
 }
@@ -259,7 +259,7 @@ func TestTexObsidianTintsWearAndOutputModes(t *testing.T) {
 		t.Fatalf("expected high wear roughness (%.4f) > low wear roughness (%.4f)", highWear.meanRough, lowWear.meanRough)
 	}
 
-	// Verify .png suffix stripping and plain text output.
+	// Verify the .png path of the albedo and plain text output.
 	dir := t.TempDir()
 	pngOut := filepath.Join(dir, "volcanic.png")
 	var stdout, stderr bytes.Buffer
@@ -278,7 +278,7 @@ func TestTexObsidianTintsWearAndOutputModes(t *testing.T) {
 	if !strings.Contains(stdout.String(), "style=snowflake") || !strings.Contains(stdout.String(), "tint=silver") {
 		t.Fatalf("unexpected text output: %s", stdout.String())
 	}
-	for _, suf := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
+	for _, suf := range []string{".png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		if _, err := os.Stat(filepath.Join(dir, "volcanic"+suf)); err != nil {
 			t.Fatalf("expected volcanic%s: %v", suf, err)
 		}

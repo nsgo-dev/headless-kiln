@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexgranitepolishCommand = &clikit.Command{
 	Name:    "texgranitepolish",
 	Summary: "Synthesize seamless procedural polished grey granite, rose-pink Balmoral granite, and iridescent blue-flash labradorite PBR texture sets",
 	Define:  tgrnpDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tgrnpOptions struct {
@@ -108,7 +108,7 @@ func tgrnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for polished granite PBR PNG maps (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tgrnpDefaultStyle, "polished granite `style` ("+strings.Join(tgrnpValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tgrnpDefaultSize, tgrnpMinSize, tgrnpMaxSize)
 	fs.IntVar(&repeat, "repeat", tgrnpDefaultRepeat, fmt.Sprintf("crystal pattern tile `repeat` frequency (%d..%d)", tgrnpMinRepeat, tgrnpMaxRepeat))
@@ -123,7 +123,7 @@ func tgrnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex granitepolish requires -o <directory>")
+			return clikit.Usagef("gen tex granitepolish requires -o <folder or albedo.png>")
 		}
 
 		parsedStyle, err := tgrnpParseStyle(style)
@@ -206,8 +206,8 @@ func tgrnpGenerateFiles(opts tgrnpOptions) (tgrnpReport, error) {
 	if err != nil {
 		return tgrnpReport{}, err
 	}
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tgrnpReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tgrnpReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
 	paths := struct {
@@ -217,11 +217,11 @@ func tgrnpGenerateFiles(opts tgrnpOptions) (tgrnpReport, error) {
 		ao        string
 		height    string
 	}{
-		albedo:    filepath.Join(opts.OutDir, "albedo.png"),
-		normal:    filepath.Join(opts.OutDir, "normal.png"),
-		roughness: filepath.Join(opts.OutDir, "roughness.png"),
-		ao:        filepath.Join(opts.OutDir, "ao.png"),
-		height:    filepath.Join(opts.OutDir, "height.png"),
+		albedo:    clikit.MapPath(opts.OutDir, "albedo"),
+		normal:    clikit.MapPath(opts.OutDir, "normal"),
+		roughness: clikit.MapPath(opts.OutDir, "roughness"),
+		ao:        clikit.MapPath(opts.OutDir, "ao"),
+		height:    clikit.MapPath(opts.OutDir, "height"),
 	}
 
 	toWrite := []struct {
@@ -241,7 +241,7 @@ func tgrnpGenerateFiles(opts tgrnpOptions) (tgrnpReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = paths.albedo
 	rep.Normal = paths.normal
 	rep.Roughness = paths.roughness

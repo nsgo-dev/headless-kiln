@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexcrystalveinCommand = &clikit.Command{
 	Name:    "texcrystalvein",
 	Summary: "Synthesize seamless procedural fantasy cave crystal ore vein PBR maps (amethyst geode seam, cyan mana-quartz matrix, emerald cavern pockets)",
 	Define:  tcrsvDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tcrsvOptions struct {
@@ -107,7 +107,7 @@ func tcrsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for synthesized PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tcrsvDefaultStyle, "crystal ore vein `style` ("+strings.Join(tcrsvStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tcrsvDefaultSize, tcrsvMinSize, tcrsvMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrsvDefaultRepeat, fmt.Sprintf("periodic vein network `repeat` frequency per tile (%d..%d)", tcrsvMinRepeat, tcrsvMaxRepeat))
@@ -122,7 +122,7 @@ func tcrsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex crystalvein requires -o <directory>")
+			return clikit.Usagef("gen tex crystalvein requires -o <folder or albedo.png>")
 		}
 
 		style, err := tcrsvParseStyle(styleStr)
@@ -220,15 +220,15 @@ func tcrsvGenerateFiles(opts tcrsvOptions) (tcrsvReport, error) {
 		return tcrsvReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tcrsvReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tcrsvReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	outputs := []struct {
 		path string
@@ -247,7 +247,7 @@ func tcrsvGenerateFiles(opts tcrsvOptions) (tcrsvReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughnessPath

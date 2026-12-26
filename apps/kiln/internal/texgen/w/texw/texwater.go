@@ -15,6 +15,7 @@ var TexwaterCommand = &clikit.Command{
 	Name:    "texwater",
 	Summary: "Synthesize seamless tileable water surface textures, wave heightmaps, tangent-space normal maps, and loop-animatable Gerstner-wave and ripple normal maps",
 	Define:  twtrDefine,
+	OutExts: []string{".png", ".jpg", ".jpeg"},
 }
 
 type twtrResult struct {

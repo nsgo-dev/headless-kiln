@@ -38,6 +38,7 @@ var TexgravelroadCommand = &clikit.Command{
 	Name:    "texgravelroad",
 	Summary: "Synthesize seamless procedural crushed-limestone gravel driveway, river-pea shingle path, and railway track ballast PBR texture sets",
 	Define:  tgrvrDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tgrvrOptions struct {
@@ -131,7 +132,7 @@ func tgrvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tgrvrDefaultStyle, "gravel aggregate `style` ("+strings.Join(tgrvrStyleNames, ", ")+")")
 	size := clikit.SizeVar(fs, tgrvrDefaultSize, tgrvrMinSize, tgrvrMaxSize)
 	fs.IntVar(&repeat, "repeat", tgrvrDefaultRepeat, fmt.Sprintf("periodic primary stone cell `repeats` per tile (%d..%d)", tgrvrMinRepeat, tgrvrMaxRepeat))
@@ -146,7 +147,7 @@ func tgrvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex gravelroad requires -o <prefix>")
+			return clikit.Usagef("gen tex gravelroad requires -o <folder or albedo.png>")
 		}
 
 		style, err := tgrvrParseStyle(styleStr)
@@ -265,31 +266,12 @@ func tgrvrParseHexColor(s string) (tgrvrRGB, error) {
 }
 
 func tgrvrResolvePaths(outPrefix string) tgrvrOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tgrvrOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tgrvrOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

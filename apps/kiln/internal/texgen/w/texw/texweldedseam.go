@@ -31,6 +31,7 @@ var TexweldedseamCommand = &clikit.Command{
 	Name:    "texweldedseam",
 	Summary: "Synthesize seamless procedural welded steel hull plates, riveted battleship armor, and heat-blued TIG stainless weld seam PBR textures (albedo, normal, roughness, AO, height)",
 	Define:  twldsDefine,
+	Out:     clikit.OutMaps,
 }
 
 type twldsResult struct {
@@ -99,7 +100,7 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", "hull", "welded steel plate `style` ("+strings.Join(twldsStyles, ", ")+")")
 	size := clikit.SizeVar(fs, twldsDefaultSize, twldsMinSize, twldsMaxSize)
 	fs.IntVar(&repeat, "repeat", twldsDefaultRepeat, fmt.Sprintf("plate pattern `repeats` per tile (%d..%d)", twldsMinRepeat, twldsMaxRepeat))
@@ -114,7 +115,7 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex weldedseam requires -o <dir>")
+			return clikit.Usagef("gen tex weldedseam requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -235,11 +236,11 @@ func twldsParseHexColor(s string) (twldsRGB, string, error) {
 
 func twldsResolvePaths(outDir string) twldsOutputPaths {
 	return twldsOutputPaths{
-		albedo:    filepath.Join(outDir, "albedo.png"),
-		normal:    filepath.Join(outDir, "normal.png"),
-		roughness: filepath.Join(outDir, "roughness.png"),
-		ao:        filepath.Join(outDir, "ao.png"),
-		height:    filepath.Join(outDir, "height.png"),
+		albedo:    clikit.MapPath(outDir, "albedo"),
+		normal:    clikit.MapPath(outDir, "normal"),
+		roughness: clikit.MapPath(outDir, "roughness"),
+		ao:        clikit.MapPath(outDir, "ao"),
+		height:    clikit.MapPath(outDir, "height"),
 	}
 }
 

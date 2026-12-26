@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -18,6 +17,7 @@ var TexwetcobbleCommand = &clikit.Command{
 	Name:    "texwetcobble",
 	Summary: "Synthesize seamless procedural rain-soaked European fan-pattern, granite setts, and medieval puddled cobblestone PBR textures",
 	Define:  twcblDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -145,7 +145,7 @@ func twcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", twcblDefaultStyle, "wet cobblestone pattern `style` ("+strings.Join(twcblValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, twcblDefaultSize, twcblMinSize, twcblMaxSize)
 	fs.IntVar(&repeat, "repeat", twcblDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", twcblMinRepeat, twcblMaxRepeat))
@@ -160,7 +160,7 @@ func twcblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex wetcobble requires -o <dir-or-file.png>")
+			return clikit.Usagef("gen tex wetcobble requires -o <folder or albedo.png>")
 		}
 
 		spec, err := twcblResolveStyle(styleStr)
@@ -345,32 +345,16 @@ func twcblParseHexTint(raw string) (twcblRGB, string, error) {
 }
 
 func twcblResolvePaths(out string) (twcblOutputPaths, error) {
-	if strings.EqualFold(filepath.Ext(out), ".png") {
-		dir := filepath.Dir(out)
-		if dir != "" && dir != "." {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return twcblOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
-			}
-		}
-		stem := strings.TrimSuffix(out, filepath.Ext(out))
-		return twcblOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}, nil
-	}
-
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return twcblOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return twcblOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return twcblOutputPaths{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}, nil
 }
 

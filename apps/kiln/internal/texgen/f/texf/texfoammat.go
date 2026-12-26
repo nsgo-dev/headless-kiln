@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -18,6 +17,7 @@ var TexfoammatCommand = &clikit.Command{
 	Name:    "texfoammat",
 	Summary: "Synthesize seamless procedural interlocking EVA gym puzzle foam mat, martial-arts dojo vinyl tatami, and padded wrestling mat PBR textures",
 	Define:  tfmmtDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -102,7 +102,7 @@ func tfmmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tfmmtDefaultStyle, "mat surface `style` ("+strings.Join(tfmmtValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tfmmtDefaultSize, tfmmtMinSize, tfmmtMaxSize)
 	fs.IntVar(&repeat, "repeat", tfmmtDefaultRepeat, fmt.Sprintf("pattern `repeat` count across the tile (%d..%d)", tfmmtMinRepeat, tfmmtMaxRepeat))
@@ -117,7 +117,7 @@ func tfmmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex foammat requires -o <directory>")
+			return clikit.Usagef("gen tex foammat requires -o <folder or albedo.png>")
 		}
 		style, err := tfmmtParseStyle(styleStr)
 		if err != nil {
@@ -209,8 +209,8 @@ func tfmmtParseHexColor(s string) (tfmmtRGB, error) {
 }
 
 func tfmmtGenerateFiles(outDir string, opts tfmmtOptions) (tfmmtReport, error) {
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return tfmmtReport{}, fmt.Errorf("create output directory %s: %w", outDir, err)
+	if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+		return tfmmtReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 	}
 
 	maps, err := tfmmtSynthesize(opts)
@@ -219,11 +219,11 @@ func tfmmtGenerateFiles(outDir string, opts tfmmtOptions) (tfmmtReport, error) {
 	}
 
 	outputs := tfmmtOutputs{
-		Albedo:    filepath.Join(outDir, "albedo.png"),
-		Normal:    filepath.Join(outDir, "normal.png"),
-		Roughness: filepath.Join(outDir, "roughness.png"),
-		AO:        filepath.Join(outDir, "ao.png"),
-		Height:    filepath.Join(outDir, "height.png"),
+		Albedo:    clikit.MapPath(outDir, "albedo"),
+		Normal:    clikit.MapPath(outDir, "normal"),
+		Roughness: clikit.MapPath(outDir, "roughness"),
+		AO:        clikit.MapPath(outDir, "ao"),
+		Height:    clikit.MapPath(outDir, "height"),
 	}
 
 	if err := tfmmtWritePNG(outputs.Albedo, maps.albedo); err != nil {
@@ -243,7 +243,7 @@ func tfmmtGenerateFiles(outDir string, opts tfmmtOptions) (tfmmtReport, error) {
 	}
 
 	report := tfmmtReport{
-		Out:              outDir,
+		Out:              clikit.MapDir(outDir),
 		Style:            opts.Style,
 		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,

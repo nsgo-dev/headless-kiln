@@ -17,6 +17,7 @@ var TexdiamondCommand = &clikit.Command{
 	Name:    "texdiamond",
 	Summary: "Synthesize seamless procedural industrial diamond-plate steel tread, checker-plate flooring, rusted deck, painted safety tread, and rubber mat PBR textures",
 	Define:  txdmDefine,
+	Out:     clikit.OutMaps,
 }
 
 type txdmPreset string
@@ -146,7 +147,7 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "o", "", "output directory, file prefix, or albedo PNG `path` for synthesized PBR maps (required)")
+	fs.StringVar(&outPath, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao")+" (required)")
 	fs.StringVar(&presetStr, "style", string(txdmPresetAluminum), "diamond-plate material `style` ("+strings.Join(txdmListPresets(), ", ")+"), or a plate with -tint and without -relief: gunmetal-deck (heavy rolled-steel diamond tread), mirror-fivebar (brushed silver five-bar), rusted-catwalk (rust-pooled catwalk), teardrop (raised teardrop tread), fivebar-checker (five-bar checker plate) or studded (round studs with drain rings)")
 	size := clikit.SizeVar(fs, txdmDefaultSize, txdmMinSize, txdmMaxSize)
 	fs.IntVar(&cells, "cells", txdmDefaultCells, fmt.Sprintf("periodic tread cell repeat `count` per tile (%d..%d; with -style gunmetal-deck, mirror-fivebar or rusted-catwalk %d by default and %d..%d, with teardrop, fivebar-checker or studded %d..%d)", txdmMinCells, txdmMaxCells, tchkpxDefaultRepeat, tchkpxMinRepeat, tchkpxMaxRepeat, tchkpMinRepeat, tchkpMaxRepeat))
@@ -162,7 +163,7 @@ func txdmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen tex diamond requires -o <path>")
+			return clikit.Usagef("gen tex diamond requires -o <folder or albedo.png>")
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -244,41 +245,13 @@ func txdmCheckFloatRange(name string, v, lo, hi float64) error {
 }
 
 func txdmResolvePaths(out string) txdmPaths {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		return txdmPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			Metallic:  stem + "_metallic.png",
-			Height:    stem + "_height.png",
-			AO:        stem + "_ao.png",
-		}
-	}
-	isDir := strings.HasSuffix(out, string(filepath.Separator)) || strings.HasSuffix(out, "/")
-	if !isDir {
-		if info, err := os.Stat(out); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return txdmPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			Metallic:  filepath.Join(out, "metallic.png"),
-			Height:    filepath.Join(out, "height.png"),
-			AO:        filepath.Join(out, "ao.png"),
-		}
-	}
 	return txdmPaths{
-		Albedo:    out + "_albedo.png",
-		Normal:    out + "_normal.png",
-		Roughness: out + "_roughness.png",
-		Metallic:  out + "_metallic.png",
-		Height:    out + "_height.png",
-		AO:        out + "_ao.png",
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		Metallic:  clikit.MapPath(out, "metallic"),
+		Height:    clikit.MapPath(out, "height"),
+		AO:        clikit.MapPath(out, "ao"),
 	}
 }
 

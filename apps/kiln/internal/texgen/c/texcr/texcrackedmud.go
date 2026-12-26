@@ -32,6 +32,7 @@ var TexcrackedmudCommand = &clikit.Command{
 	Name:    "texcrackedmud",
 	Summary: "Synthesize seamless procedural sun-baked desert playa, red clay lakebed, and alkali salt-flat cracked mud PBR textures",
 	Define:  tckmdDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tckmdRGB struct {
@@ -135,7 +136,7 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tckmdDefaultStyle, "desiccated terrain `style` ("+strings.Join(tckmdValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tckmdDefaultSize, tckmdMinSize, tckmdMaxSize)
 	fs.IntVar(&repeat, "repeat", tckmdDefaultRepeat, fmt.Sprintf("primary polygonal mud-plate `repeats` per tile (%d..%d)", tckmdMinRepeat, tckmdMaxRepeat))
@@ -150,7 +151,7 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex crackedmud requires -o <prefix>")
+			return clikit.Usagef("gen tex crackedmud requires -o <folder or albedo.png>")
 		}
 
 		spec, err := tckmdResolveStyle(styleStr)
@@ -339,31 +340,12 @@ func tckmdParseHexColor(raw string) (tckmdRGB, string, error) {
 }
 
 func tckmdResolvePaths(outPrefix string) tckmdOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tckmdOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tckmdOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

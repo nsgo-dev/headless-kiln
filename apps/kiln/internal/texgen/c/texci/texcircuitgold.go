@@ -44,6 +44,7 @@ var TexcircuitgoldCommand = &clikit.Command{
 	Name:    "texcircuitgold",
 	Summary: "Synthesize seamless procedural gold-trace emerald PCB, matte-black server motherboard, cyberpunk glowing microcircuit wafer, and solder-mask circuit board PBR textures",
 	Define:  tcrglDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tcrglRGB struct {
@@ -201,8 +202,8 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output `directory` (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or .png file prefix (required)")
-	fs.StringVar(&style, "style", tcrglDefaultStyle, "circuit board `style` ("+strings.Join(slices.Concat(tcrglStyleNames, tcrglBoardStyleNames), ", ")+"); the solder-mask board styles "+strings.Join(tcrglBoardStyleNames, ", ")+" default to -repeat 2 (1..16) and a per-style -wear, and a non-directory -o is a prefix for <prefix>_albedo.png and the other maps")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
+	fs.StringVar(&style, "style", tcrglDefaultStyle, "circuit board `style` ("+strings.Join(slices.Concat(tcrglStyleNames, tcrglBoardStyleNames), ", ")+"); the solder-mask board styles "+strings.Join(tcrglBoardStyleNames, ", ")+" default to -repeat 2 (1..16) and a per-style -wear")
 	size := clikit.SizeVar(fs, tcrglDefaultSize, tcrglMinSize, tcrglMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrglDefaultRepeat, fmt.Sprintf("circuit pattern `repeats` across the tile (%d..%d)", tcrglMinRepeat, tcrglMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for substrate or conduit palette, or a board style's solder mask")
@@ -216,7 +217,7 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex circuitgold requires -o <directory>")
+			return clikit.Usagef("gen tex circuitgold requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -319,23 +320,12 @@ func tcrglParseHexColor(s string) (tcrglRGB, string, error) {
 }
 
 func tcrglResolveOutputs(out string) tcrglOutputs {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		return tcrglOutputs{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}
-	}
 	return tcrglOutputs{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}
 }
 

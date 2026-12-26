@@ -15,6 +15,7 @@ var TexterrazzoCommand = &clikit.Command{
 	Name:    "texterrazzo",
 	Summary: "Synthesize seamless procedural Venetian, modern, dark, pastel, and brass-inlay terrazzo PBR textures",
 	Define:  ttrzDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type ttrzResult struct {
@@ -45,7 +46,7 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexTerrazzoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexTerrazzoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexTerrazzoDim, mediatexthatch.MaxTexTerrazzoDim)
-	fs.StringVar(&styleStr, "style", string(mediatexthatch.DefaultTexTerrazzoStyle), "terrazzo `style` ("+strings.Join(mediatexthatch.ListTexTerrazzoStyles(), ", ")+"), or polished tiles in bays that write five square maps in the -o directory: venetian-tile (warm Venetian marble chips), modern-tile (sparse modern chips) or basalt (dark basalt with brass chips)")
+	fs.StringVar(&styleStr, "style", string(mediatexthatch.DefaultTexTerrazzoStyle), "terrazzo `style` ("+strings.Join(mediatexthatch.ListTexTerrazzoStyles(), ", ")+"), or polished tiles in bays that write five square maps: venetian-tile (warm Venetian marble chips), modern-tile (sparse modern chips) or basalt (dark basalt with brass chips)")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexTerrazzoMode), "primary output `mode` ("+strings.Join(mediatexthatch.ListTexTerrazzoModes(), ", ")+")")
 	fs.Float64Var(&density, "density", mediatexthatch.DefaultTexTerrazzoDensity, fmt.Sprintf("stone chip scatter `density` multiplier (%g..%g)", mediatexthatch.MinTexTerrazzoDensity, mediatexthatch.MaxTexTerrazzoDensity))
 	fs.Float64Var(&chipScale, "chip-scale", mediatexthatch.DefaultTexTerrazzoChipScale, fmt.Sprintf("stone chip size `scale` multiplier (%g..%g)", mediatexthatch.MinTexTerrazzoChipScale, mediatexthatch.MaxTexTerrazzoChipScale))
@@ -54,7 +55,7 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", mediatexthatch.DefaultTexTerrazzoSeed, "deterministic integer `seed`")
 	fs.IntVar(&repeat, "repeat", ttrztDefaultRepeat, fmt.Sprintf("with venetian-tile, modern-tile and basalt, tile bay `repeat` count per axis (%d..%d)", ttrztMinRepeat, ttrztMaxRepeat))
 	fs.Float64Var(&wear, "wear", ttrztDefaultWear, fmt.Sprintf("with venetian-tile, modern-tile and basalt, surface scuffing, micro-pitting, and matte `wear` intensity (%g..%g)", ttrztMinWear, ttrztMaxWear))
-	fs.StringVar(&out, "o", "", "primary output texture PNG `file`, or the directory of the albedo, normal, roughness, AO and height maps with venetian-tile, modern-tile and basalt (required)")
+	fs.StringVar(&out, "o", "", "primary output texture PNG `file`; with venetian-tile, modern-tile and basalt, "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion chip-vs-binder mask PNG `file`")
@@ -72,6 +73,9 @@ func ttrzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if err := clikit.CheckTextureOut(out, ttrzTileStyles[strings.ToLower(strings.TrimSpace(styleStr))] != ""); err != nil {
+			return err
+		}
 		if key := strings.ToLower(strings.TrimSpace(styleStr)); ttrzTileStyles[key] != "" {
 			for _, name := range ttrzOwnOnly {
 				if set[name] {

@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -232,17 +231,17 @@ func tmsrkxResolveStyle(raw string) (tmsrkxStyleSpec, error) {
 }
 
 func tmsrkxGenerateFiles(opts tmsrkxOptions, spec tmsrkxStyleSpec) (tmsrkxReport, error) {
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tmsrkxReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tmsrkxReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
 	maps := tmsrkxSynthesize(opts, spec)
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	if err := tmsrkxWritePNG(albedoPath, maps.albedo); err != nil {
 		return tmsrkxReport{}, err

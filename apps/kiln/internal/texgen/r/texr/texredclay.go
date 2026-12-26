@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TexredclayCommand = &clikit.Command{
 	Name:    "texredclay",
 	Summary: "Synthesize seamless procedural red laterite, terracotta earth, and eroded canyon clay PBR texture maps",
 	Define:  trdclDefine,
+	Out:     clikit.OutMaps,
 }
 
 type trdclOptions struct {
@@ -105,7 +105,7 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", trdclDefaultStyle, "red clay terrain `style` ("+strings.Join(trdclStyles, ", ")+")")
 	size := clikit.SizeVar(fs, trdclDefaultSize, trdclMinSize, trdclMaxSize)
 	fs.IntVar(&repeat, "repeat", trdclDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", trdclMinRepeat, trdclMaxRepeat))
@@ -120,7 +120,7 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex redclay requires -o <dir>")
+			return clikit.Usagef("gen tex redclay requires -o <folder or albedo.png>")
 		}
 
 		style, err := trdclParseStyle(styleStr)
@@ -219,15 +219,15 @@ func trdclGenerateFiles(opts trdclOptions) (trdclReport, error) {
 		return trdclReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return trdclReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return trdclReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -246,7 +246,7 @@ func trdclGenerateFiles(opts trdclOptions) (trdclReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughnessPath

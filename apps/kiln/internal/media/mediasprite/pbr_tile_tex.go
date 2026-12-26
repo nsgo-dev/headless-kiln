@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -277,36 +275,28 @@ func GeneratePBRTileTex(opts PBRTileTexOptions) (*PBRTileTexSet, error) {
 	}, nil
 }
 
-// WritePBRTileTex writes all 7 maps of set into outDir atomically as PNG files
-// and returns a map from logical channel name to output path.
-func WritePBRTileTex(outDir string, set *PBRTileTexSet) (map[string]string, error) {
+// WritePBRTileTex writes each of the 7 maps of set atomically as the PNG file path gives for its name, such as albedo, and returns the paths by name.
+func WritePBRTileTex(path func(name string) string, set *PBRTileTexSet) (map[string]string, error) {
 	if set == nil {
 		return nil, fmt.Errorf("media: pbr texture set is nil")
 	}
-	if strings.TrimSpace(outDir) == "" {
-		return nil, fmt.Errorf("media: output directory is required")
-	}
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return nil, fmt.Errorf("media: create output directory %s: %w", outDir, err)
-	}
 
 	entries := []struct {
-		key  string
-		name string
-		img  *image.NRGBA
+		key string
+		img *image.NRGBA
 	}{
-		{"albedo", "albedo.png", set.Albedo},
-		{"normal", "normal.png", set.Normal},
-		{"roughness", "roughness.png", set.Roughness},
-		{"metallic", "metallic.png", set.Metallic},
-		{"ao", "ao.png", set.AO},
-		{"height", "height.png", set.Height},
-		{"orm", "orm.png", set.ORM},
+		{"albedo", set.Albedo},
+		{"normal", set.Normal},
+		{"roughness", set.Roughness},
+		{"metallic", set.Metallic},
+		{"ao", set.AO},
+		{"height", set.Height},
+		{"orm", set.ORM},
 	}
 
 	files := make(map[string]string, len(entries))
 	for _, e := range entries {
-		dst := filepath.Join(outDir, e.name)
+		dst := path(e.key)
 		if err := mediaexr.WritePNG(dst, e.img); err != nil {
 			return nil, err
 		}

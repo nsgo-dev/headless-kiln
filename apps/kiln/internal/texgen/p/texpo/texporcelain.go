@@ -31,6 +31,7 @@ var TexporcelainCommand = &clikit.Command{
 	Name:    "texporcelain",
 	Summary: "Synthesize seamless procedural glazed porcelain, Ming blue-and-white ceramic, and crackle-glazed jade celadon PBR textures",
 	Define:  tprclDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tprclResult struct {
@@ -106,7 +107,7 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", "bone", "porcelain glaze `style` ("+strings.Join(tprclStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tprclDefaultSize, tprclMinSize, tprclMaxSize)
 	fs.IntVar(&repeat, "repeat", tprclDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tprclMinRepeat, tprclMaxRepeat))
@@ -121,7 +122,7 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex porcelain requires -o <directory>")
+			return clikit.Usagef("gen tex porcelain requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -243,11 +244,11 @@ func tprclParseHexColor(raw string) (tprclRGB, string, error) {
 
 func tprclResolvePaths(outDir string) tprclOutputPaths {
 	return tprclOutputPaths{
-		albedo:    filepath.Join(outDir, "albedo.png"),
-		normal:    filepath.Join(outDir, "normal.png"),
-		roughness: filepath.Join(outDir, "roughness.png"),
-		ao:        filepath.Join(outDir, "ao.png"),
-		height:    filepath.Join(outDir, "height.png"),
+		albedo:    clikit.MapPath(outDir, "albedo"),
+		normal:    clikit.MapPath(outDir, "normal"),
+		roughness: clikit.MapPath(outDir, "roughness"),
+		ao:        clikit.MapPath(outDir, "ao"),
+		height:    clikit.MapPath(outDir, "height"),
 	}
 }
 

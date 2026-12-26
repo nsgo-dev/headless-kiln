@@ -31,6 +31,7 @@ var TexrubbergridCommand = &clikit.Command{
 	Name:    "texrubbergrid",
 	Summary: "Synthesize seamless procedural studded, perforated, and ribbed rubber flooring PBR textures (albedo, normal, roughness, AO, height)",
 	Define:  trbrgDefine,
+	Out:     clikit.OutMaps,
 }
 
 type trbrgResult struct {
@@ -108,7 +109,7 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", "coin", "rubber flooring `style` ("+strings.Join(trbrgStyles, ", ")+")")
 	size := clikit.SizeVar(fs, trbrgDefaultSize, trbrgMinSize, trbrgMaxSize)
 	fs.IntVar(&repeat, "repeat", trbrgDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", trbrgMinRepeat, trbrgMaxRepeat))
@@ -123,7 +124,7 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex rubbergrid requires -o <dir>")
+			return clikit.Usagef("gen tex rubbergrid requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -239,11 +240,11 @@ func trbrgParseHexColor(s string) (trbrgRGB, error) {
 
 func trbrgResolvePaths(outDir string) trbrgOutputPaths {
 	return trbrgOutputPaths{
-		albedo:    filepath.Join(outDir, "albedo.png"),
-		normal:    filepath.Join(outDir, "normal.png"),
-		roughness: filepath.Join(outDir, "roughness.png"),
-		ao:        filepath.Join(outDir, "ao.png"),
-		height:    filepath.Join(outDir, "height.png"),
+		albedo:    clikit.MapPath(outDir, "albedo"),
+		normal:    clikit.MapPath(outDir, "normal"),
+		roughness: clikit.MapPath(outDir, "roughness"),
+		ao:        clikit.MapPath(outDir, "ao"),
+		height:    clikit.MapPath(outDir, "height"),
 	}
 }
 

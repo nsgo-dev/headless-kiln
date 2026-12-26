@@ -236,7 +236,7 @@ func TestTexIceGlacierTintWearAndOutputModes(t *testing.T) {
 		t.Fatalf("unexpected text stdout: %q", text)
 	}
 
-	albedoPath := filepath.Join(dir, "arctic_wall_albedo.png")
+	albedoPath := filepath.Join(dir, "arctic_wall.png")
 	for _, p := range []string{
 		albedoPath,
 		filepath.Join(dir, "arctic_wall_normal.png"),

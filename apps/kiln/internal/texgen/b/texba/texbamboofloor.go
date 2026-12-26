@@ -43,6 +43,7 @@ var TexbamboofloorCommand = &clikit.Command{
 	Name:    "texbamboofloor",
 	Summary: "Synthesize seamless procedural bamboo strip plank flooring, carbonized parquet bamboo tiles, and woven split-bamboo matting PBR textures",
 	Define:  tbmbpDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tbmbpResult struct {
@@ -122,7 +123,7 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix`, PNG path, or directory for PBR maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tbmbpDefaultStyle, "bamboo flooring `style` ("+strings.Join(tbmbpStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tbmbpDefaultSize, tbmbpMinSize, tbmbpMaxSize)
 	fs.IntVar(&repeat, "repeat", tbmbpDefaultRepeat, fmt.Sprintf("bamboo plank, parquet block, or weave `repeats` per tile (%d..%d)", tbmbpMinRepeat, tbmbpMaxRepeat))
@@ -137,7 +138,7 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex bamboofloor requires -o <prefix>")
+			return clikit.Usagef("gen tex bamboofloor requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -259,31 +260,12 @@ func tbmbpParseTint(raw string) (string, tbmbpRGB, bool, error) {
 }
 
 func tbmbpResolvePaths(outPrefix string) tbmbpOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tbmbpOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tbmbpOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

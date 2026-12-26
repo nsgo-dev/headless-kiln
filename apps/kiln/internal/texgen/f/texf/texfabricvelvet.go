@@ -40,6 +40,7 @@ var TexfabricvelvetCommand = &clikit.Command{
 	Name:    "texfabricvelvet",
 	Summary: "Synthesize seamless procedural royal crimson velvet, gold-on-burgundy Baroque damask brocade, and gothic crushed indigo velvet PBR textures",
 	Define:  tfbvlDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tfbvlRGB struct {
@@ -117,7 +118,7 @@ func tfbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tfbvlStyleRoyal, "velvet fabric `style` ("+strings.Join(tfbvlStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tfbvlDefaultSize, tfbvlMinSize, tfbvlMaxSize)
 	fs.IntVar(&repeat, "repeat", tfbvlDefaultRepeat, fmt.Sprintf("pattern tiling `repeat` count per tile (%d..%d)", tfbvlMinRepeat, tfbvlMaxRepeat))
@@ -132,7 +133,7 @@ func tfbvlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex fabricvelvet requires -o <directory>")
+			return clikit.Usagef("gen tex fabricvelvet requires -o <folder or albedo.png>")
 		}
 
 		style, err := tfbvlParseStyle(styleStr)
@@ -225,17 +226,17 @@ func tfbvlParseHexColor(s string) (tfbvlRGB, string, error) {
 }
 
 func tfbvlGenerateDir(outDir string, opts tfbvlOptions) (tfbvlReport, error) {
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return tfbvlReport{}, fmt.Errorf("create output directory %s: %w", outDir, err)
+	if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+		return tfbvlReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 	}
 
 	maps := tfbvlSynthesize(opts)
 
-	albedoPath := filepath.Join(outDir, "albedo.png")
-	normalPath := filepath.Join(outDir, "normal.png")
-	roughPath := filepath.Join(outDir, "roughness.png")
-	aoPath := filepath.Join(outDir, "ao.png")
-	heightPath := filepath.Join(outDir, "height.png")
+	albedoPath := clikit.MapPath(outDir, "albedo")
+	normalPath := clikit.MapPath(outDir, "normal")
+	roughPath := clikit.MapPath(outDir, "roughness")
+	aoPath := clikit.MapPath(outDir, "ao")
+	heightPath := clikit.MapPath(outDir, "height")
 
 	files := []struct {
 		path string
@@ -254,7 +255,7 @@ func tfbvlGenerateDir(outDir string, opts tfbvlOptions) (tfbvlReport, error) {
 	}
 
 	report := tfbvlReport{
-		Out:              outDir,
+		Out:              clikit.MapDir(outDir),
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughPath,

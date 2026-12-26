@@ -33,6 +33,7 @@ var TexslatecliffCommand = &clikit.Command{
 	Name:    "texslatecliff",
 	Summary: "Synthesize seamless procedural stratified slate cliff, sedimentary red-ochre canyon rock layers, and coastal wet-sheen sea-cliff shale PBR textures",
 	Define:  tsltcDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tsltcRGB struct {
@@ -117,7 +118,7 @@ func tsltcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tsltcDefaultStyle, "cliff rockface `style` ("+strings.Join(tsltcStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tsltcDefaultSize, tsltcMinSize, tsltcMaxSize)
 	fs.IntVar(&repeat, "repeat", tsltcDefaultRepeat, fmt.Sprintf("strata pattern `repeats` per edge (%d..%d)", tsltcMinRepeat, tsltcMaxRepeat))
@@ -132,7 +133,7 @@ func tsltcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex slatecliff requires -o <prefix>")
+			return clikit.Usagef("gen tex slatecliff requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -284,31 +285,12 @@ func tsltcLookupPalette(tint string) tsltcPalette {
 }
 
 func tsltcResolvePaths(outPrefix string) tsltcOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tsltcOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tsltcOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

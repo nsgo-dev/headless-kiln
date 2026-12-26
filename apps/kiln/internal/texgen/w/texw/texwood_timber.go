@@ -390,16 +390,7 @@ func txwgRun(a *clikit.IO, set map[string]bool, v twodArgs) error {
 }
 
 func txwgResolvePaths(out string) (albedo, normal, rough, height, ao string) {
-	ext := filepath.Ext(out)
-	if strings.EqualFold(ext, ".png") {
-		albedo = out
-		stem := strings.TrimSuffix(out, ext)
-		if strings.HasSuffix(strings.ToLower(stem), "_albedo") {
-			stem = stem[:len(stem)-len("_albedo")]
-		}
-		return albedo, stem + "_normal.png", stem + "_roughness.png", stem + "_height.png", stem + "_ao.png"
-	}
-	return out + "_albedo.png", out + "_normal.png", out + "_roughness.png", out + "_height.png", out + "_ao.png"
+	return clikit.MapPath(out, "albedo"), clikit.MapPath(out, "normal"), clikit.MapPath(out, "roughness"), clikit.MapPath(out, "height"), clikit.MapPath(out, "ao")
 }
 
 func txwgWritePNG(path string, img image.Image) error {

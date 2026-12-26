@@ -23,7 +23,7 @@ func TestPBRTexCLI(t *testing.T) {
 			"-tint", "#ffeecc",
 			"-directx",
 			"-seed", "99",
-			"-out-dir", outDir,
+			"-o", outDir,
 			"-json",
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
@@ -64,7 +64,7 @@ func TestPBRTexCLI(t *testing.T) {
 		code := Run([]string{
 			"pbrtex",
 			"-size", "64",
-			"-out-dir", outDir,
+			"-o", outDir,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
@@ -85,15 +85,15 @@ func TestPBRTexCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"pbrtex"},
 		{"pbrtex", "-style", "brick"},
-		{"pbrtex", "-style", "unknown-mat", "-out-dir", outDir},
-		{"pbrtex", "-size", "32", "-out-dir", outDir},
-		{"pbrtex", "-size", "4096", "-out-dir", outDir},
-		{"pbrtex", "-scale", "0", "-out-dir", outDir},
-		{"pbrtex", "-scale", "17", "-out-dir", outDir},
-		{"pbrtex", "-wear", "-0.1", "-out-dir", outDir},
-		{"pbrtex", "-wear", "1.5", "-out-dir", outDir},
-		{"pbrtex", "-tint", "not-hex", "-out-dir", outDir},
-		{"pbrtex", "extra-arg", "-out-dir", outDir},
+		{"pbrtex", "-style", "unknown-mat", "-o", outDir},
+		{"pbrtex", "-size", "32", "-o", outDir},
+		{"pbrtex", "-size", "4096", "-o", outDir},
+		{"pbrtex", "-scale", "0", "-o", outDir},
+		{"pbrtex", "-scale", "17", "-o", outDir},
+		{"pbrtex", "-wear", "-0.1", "-o", outDir},
+		{"pbrtex", "-wear", "1.5", "-o", outDir},
+		{"pbrtex", "-tint", "not-hex", "-o", outDir},
+		{"pbrtex", "extra-arg", "-o", outDir},
 	}
 
 	for _, args := range cases {

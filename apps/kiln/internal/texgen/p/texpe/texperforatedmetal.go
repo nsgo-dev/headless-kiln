@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -31,6 +30,7 @@ var TexperforatedmetalCommand = &clikit.Command{
 	Name:    "texperforatedmetal",
 	Summary: "Synthesize seamless procedural perforated steel sheet, slotted ventilation panel, and micro-perforated speaker grille PBR textures (albedo, normal, roughness, AO, height)",
 	Define:  tprfmDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tprfmResult struct {
@@ -95,7 +95,7 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps: albedo.png, normal.png, roughness.png, ao.png, height.png, or a file prefix with staggered-round, louver or hex (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", "round", "perforated metal `style` ("+strings.Join(tprfmStyles, ", ")+"), or a finished sheet tinted by -tint: staggered-round (staggered round-hole grate), louver (slotted louver vent) or hex (hex acoustic grille)")
 	size := clikit.SizeVar(fs, tprfmDefaultSize, tprfmMinSize, tprfmMaxSize)
 	fs.IntVar(&repeat, "repeat", tprfmDefaultRepeat, fmt.Sprintf("perforation grid `repeats` per tile (%d..%d; %d..%d with staggered-round, louver or hex)", tprfmMinRepeat, tprfmMaxRepeat, tprfsMinRepeat, tprfsMaxRepeat))
@@ -110,15 +110,15 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex perforatedmetal requires -o <directory>")
+			return clikit.Usagef("gen tex perforatedmetal requires -o <folder or albedo.png>")
 		}
 		if key := strings.ToLower(strings.TrimSpace(style)); tprfmSteelStyles[key] != "" {
 			set := map[string]bool{}
 			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 			return tprfsRun(a, set, outDir, key, size, repeat, tint, wear, seed, asJSON)
 		}
-		if info, err := os.Stat(outDir); err == nil && !info.IsDir() {
-			return clikit.Usagef("-o %q exists and is not a directory", outDir)
+		if info, err := os.Stat(clikit.MapDir(outDir)); err == nil && !info.IsDir() {
+			return clikit.Usagef("-o %q: %s exists and is not a folder", outDir, clikit.MapDir(outDir))
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -164,15 +164,15 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		maps := tprfmSynthesize(opts)
 
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
+		if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+			return fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 		}
 
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
+		albedoPath := clikit.MapPath(outDir, "albedo")
+		normalPath := clikit.MapPath(outDir, "normal")
+		roughPath := clikit.MapPath(outDir, "roughness")
+		aoPath := clikit.MapPath(outDir, "ao")
+		heightPath := clikit.MapPath(outDir, "height")
 
 		toWrite := []struct {
 			path string
@@ -192,7 +192,7 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := tprfmResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texperforatedmetal"},
-			OutDir:           outDir,
+			OutDir:           clikit.MapDir(outDir),
 			Albedo:           albedoPath,
 			Normal:           normalPath,
 			Roughness:        roughPath,

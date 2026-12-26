@@ -497,10 +497,11 @@ func planGenerator(line, target string) planGen {
 		if !mentions {
 			g.add(diag.Warning, diag.CodePlanGeneratorOutput, "generator %q: kiln %s has no -o flag and the line does not name the target %s, so whether it writes it shows only once it runs", line, name, target)
 		}
-	case planFolderFlag(o):
+	case planFolderOut(c.Out, o):
 		d := path.Clean(filepath.ToSlash(o.Value.String()))
-		// An -out-dir may hold the target at any depth, or be the target.
-		if d != path.Dir(want) && (fs.Lookup("out-dir") == nil || d != "." && d != want && !clicore.Within(want, d)) {
+		// An -out-dir, or the folder given to a texture generator that writes more than maps, may hold the target at any depth, or be the target.
+		deep := fs.Lookup("out-dir") != nil || set["o"] && c.Out != clikit.OutMaps && c.Out != clikit.OutImage
+		if d != path.Dir(want) && (!deep || d != "." && d != want && !clicore.Within(want, d)) {
 			g.add(diag.Error, diag.CodePlanGeneratorOutput, "generator %q: kiln %s writes into -o %s, not %s, the folder of the target %s", line, name, d, path.Dir(want), target)
 			g.problems[len(g.problems)-1].fix = "set -o " + path.Dir(want)
 		}
@@ -515,9 +516,16 @@ func planGenerator(line, target string) planGen {
 	return g
 }
 
-// planFolderFlag reports whether f, an -o flag, names a folder rather than a file, as kiln sfx's and kiln music's do.
-func planFolderFlag(f *flag.Flag) bool {
-	name, _ := flag.UnquoteUsage(f)
+// planFolderOut reports whether o, the -o flag of a command whose Out is out, names a folder rather than a file: as kiln sfx's and kiln music's do, as a texture generator's does that writes only folders, and as one's does that writes a set of maps when its value is no .png.
+func planFolderOut(out clikit.OutKind, o *flag.Flag) bool {
+	switch out {
+	case clikit.OutFolder:
+		return true
+	case clikit.OutMaps, clikit.OutByStyle:
+		v := strings.TrimSpace(o.Value.String())
+		return v != "" && !strings.EqualFold(filepath.Ext(v), ".png")
+	}
+	name, _ := flag.UnquoteUsage(o)
 	return name == "dir"
 }
 

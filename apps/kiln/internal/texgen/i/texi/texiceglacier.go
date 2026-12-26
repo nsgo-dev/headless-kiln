@@ -32,6 +32,7 @@ var TexiceglacierCommand = &clikit.Command{
 	Name:    "texiceglacier",
 	Summary: "Synthesize seamless procedural glacial ice wall, fractured frozen lake, and arctic sastrugi snow-ice crust PBR textures",
 	Define:  ticglDefine,
+	Out:     clikit.OutMaps,
 }
 
 type ticglRGB struct {
@@ -137,7 +138,7 @@ func ticglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output directory or file `prefix` for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", ticglDefaultStyle, "ice/snow terrain `style` ("+strings.Join(ticglValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, ticglDefaultSize, ticglMinSize, ticglMaxSize)
 	fs.IntVar(&repeat, "repeat", ticglDefaultRepeat, fmt.Sprintf("fracture, bubble, or sastrugi repeat `density` per tile (%d..%d)", ticglMinRepeat, ticglMaxRepeat))
@@ -152,7 +153,7 @@ func ticglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex iceglacier requires -o <dir-or-prefix>")
+			return clikit.Usagef("gen tex iceglacier requires -o <folder or albedo.png>")
 		}
 
 		style := strings.ToLower(strings.TrimSpace(styleStr))
@@ -327,31 +328,12 @@ func ticglApplyTint(spec ticglStyleSpec, opts ticglOptions) ticglStyleSpec {
 }
 
 func ticglResolvePaths(outPrefix string) ticglOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return ticglOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return ticglOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

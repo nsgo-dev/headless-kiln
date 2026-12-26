@@ -16,6 +16,7 @@ var TexwoodCommand = &clikit.Command{
 	Name:    "texwood",
 	Summary: "Synthesize seamless procedural wood grain, floorboards, herringbone parquet, end-grain, continuous timber, and staggered, decking, parquet, chevron and shipdeck plank PBR textures",
 	Define:  twodDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type twodResult struct {
@@ -65,7 +66,7 @@ func twodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&seamWidth, "seam", mediatrimsheet.DefaultTexWoodSeamWidth, fmt.Sprintf("plank bevel seam gap `fraction` (%g..%g; %g..%g, default %g, with the plank layouts)", mediatrimsheet.MinTexWoodSeamWidth, mediatrimsheet.MaxTexWoodSeamWidth, mediatrimsheet.MinTexWoodPlankGap, mediatrimsheet.MaxTexWoodPlankGap, mediatrimsheet.DefaultTexWoodPlankGap))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
 	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultTexWoodSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output wood texture PNG `file`, or with -pattern "+txwgPattern+" the albedo PNG or a path prefix for its maps (required)")
+	fs.StringVar(&out, "o", "", "output wood texture PNG `file`; with -pattern "+txwgPattern+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.Float64Var(&varnish, "varnish", txwgDefaultVarnish, fmt.Sprintf("with -pattern %s, clearcoat gloss `smoothness` (%g..%g; the species' default when omitted)", txwgPattern, txwgMinVarnish, txwgMaxVarnish))
 	fs.Float64Var(&knots, "knots", mediatrimsheet.DefaultTexWoodPlankKnots, fmt.Sprintf("with the plank layouts, wood knot density and `intensity` (%g..%g), or with -pattern %s a whole number of knots (%d..%d; the species' default when omitted)", mediatrimsheet.MinTexWoodPlankKnots, mediatrimsheet.MaxTexWoodPlankKnots, txwgPattern, txwgMinKnots, txwgMaxKnots))
@@ -87,6 +88,9 @@ func twodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		key := strings.ToLower(strings.TrimSpace(patternStr))
+		if err := clikit.CheckTextureOut(out, key == txwgPattern); err != nil {
+			return err
+		}
 		merged := twodArgs{
 			pattern: key, out: out, size: fs.Lookup("size").Value.String(), preset: presetStr, mode: mode,
 			width: width, height: height, planksX: planksX, planksY: planksY,

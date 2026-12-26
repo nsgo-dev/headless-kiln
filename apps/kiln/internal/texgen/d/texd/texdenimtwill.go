@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TexdenimtwillCommand = &clikit.Command{
 	Name:    "texdenimtwill",
 	Summary: "Synthesize seamless procedural denim twill fabric PBR textures (raw indigo, stone-washed, heavy charcoal workwear, raw selvedge, faded stonewash, and duck canvas)",
 	Define:  tdnmtDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tdnmtRGB struct {
@@ -176,8 +176,8 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
-	fs.StringVar(&styleStr, "style", tdnmtDefaultStyle, "denim twill fabric `style` ("+strings.Join(tdnmtStyleOrder, ", ")+"), or the dyed fabrics "+strings.Join(tdnmfStyleNames, ", ")+", which write -o as a PNG path, prefix or directory")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
+	fs.StringVar(&styleStr, "style", tdnmtDefaultStyle, "denim twill fabric `style` ("+strings.Join(tdnmtStyleOrder, ", ")+"), or the dyed fabrics "+strings.Join(tdnmfStyleNames, ", "))
 	size := clikit.SizeVar(fs, tdnmtDefaultSize, tdnmtMinSize, tdnmtMaxSize)
 	fs.IntVar(&repeat, "repeat", tdnmtDefaultRepeat, fmt.Sprintf("twill weave pattern `repeat` count per tile (%d..%d)", tdnmtMinRepeat, tdnmtMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex color override for warp yarn dyeing; with "+strings.Join(tdnmfStyleNames, ", ")+", a fabric dye ("+strings.Join(tdnmfTintList, ", ")+", default "+tdnmfDefaultTint+")")
@@ -191,7 +191,7 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex denimtwill requires -o <directory>")
+			return clikit.Usagef("gen tex denimtwill requires -o <folder or albedo.png>")
 		}
 
 		styleKey := strings.ToLower(strings.TrimSpace(styleStr))
@@ -242,15 +242,15 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		maps := tdnmtSynthesize(opts, spec)
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
+		if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+			return fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 		}
 
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
+		albedoPath := clikit.MapPath(outDir, "albedo")
+		normalPath := clikit.MapPath(outDir, "normal")
+		roughPath := clikit.MapPath(outDir, "roughness")
+		aoPath := clikit.MapPath(outDir, "ao")
+		heightPath := clikit.MapPath(outDir, "height")
 
 		if err := tdnmtWritePNG(albedoPath, maps.Albedo); err != nil {
 			return err
@@ -269,7 +269,7 @@ func tdnmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		report := tdnmtReport{
-			OutDir:           outDir,
+			OutDir:           clikit.MapDir(outDir),
 			Albedo:           albedoPath,
 			Normal:           normalPath,
 			Roughness:        roughPath,

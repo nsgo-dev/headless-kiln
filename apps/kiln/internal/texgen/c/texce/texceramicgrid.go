@@ -34,6 +34,7 @@ var TexceramicgridCommand = &clikit.Command{
 	Name:    "texceramicgrid",
 	Summary: "Synthesize seamless procedural glazed subway brick, swimming-pool mosaic, and grimy clinical ceramic grid tile PBR textures",
 	Define:  tcrmgxDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tcrmgxRGB struct {
@@ -122,7 +123,7 @@ func tcrmgxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tcrmgxDefaultStyle, "ceramic tile grid `style` ("+strings.Join(tcrmgxStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tcrmgxDefaultSize, tcrmgxMinSize, tcrmgxMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrmgxDefaultRepeat, fmt.Sprintf("tile grid `repeats` per edge (%d..%d)", tcrmgxMinRepeat, tcrmgxMaxRepeat))
@@ -137,7 +138,7 @@ func tcrmgxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex ceramicgrid requires -o <prefix>")
+			return clikit.Usagef("gen tex ceramicgrid requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -330,31 +331,12 @@ func tcrmgxLookupPalette(style, tint string) tcrmgxPalette {
 }
 
 func tcrmgxResolvePaths(outPrefix string) tcrmgxOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tcrmgxOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tcrmgxOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

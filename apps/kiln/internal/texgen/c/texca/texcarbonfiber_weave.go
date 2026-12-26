@@ -271,31 +271,12 @@ func tcbwvRun(a *clikit.IO, set map[string]bool, v txcfWeaveArgs) error {
 }
 
 func tcbwvResolvePaths(outPath string) tcbwvPaths {
-	isDir := strings.HasSuffix(outPath, string(os.PathSeparator)) || strings.HasSuffix(outPath, "/")
-	if !isDir {
-		if info, err := os.Stat(outPath); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tcbwvPaths{
-			albedo:    filepath.Join(outPath, "albedo.png"),
-			normal:    filepath.Join(outPath, "normal.png"),
-			roughness: filepath.Join(outPath, "roughness.png"),
-			ao:        filepath.Join(outPath, "ao.png"),
-			height:    filepath.Join(outPath, "height.png"),
-		}
-	}
-	stem := outPath
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tcbwvPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPath, "albedo"),
+		normal:    clikit.MapPath(outPath, "normal"),
+		roughness: clikit.MapPath(outPath, "roughness"),
+		ao:        clikit.MapPath(outPath, "ao"),
+		height:    clikit.MapPath(outPath, "height"),
 	}
 }
 

@@ -227,7 +227,7 @@ func TestTexGravelRoadDeterminismTintAndOutputModes(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngOut := filepath.Join(dir, "path.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -240,8 +240,8 @@ func TestTexGravelRoadDeterminismTintAndOutputModes(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, stderr=%s", code, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "path_albedo.png")); err != nil {
-		t.Fatalf("expected path_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "path.png")); err != nil {
+		t.Fatalf("expected path.png: %v", err)
 	}
 }
 

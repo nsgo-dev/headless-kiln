@@ -303,7 +303,7 @@ func TestTexLinenOutputPathModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "banner_albedo.png")
 	stdout.Reset()
 	stderr.Reset()

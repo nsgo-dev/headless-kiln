@@ -31,6 +31,7 @@ var TexceramicglazeCommand = &clikit.Command{
 	Name:    "texceramicglaze",
 	Summary: "Synthesize seamless procedural raku, glazed subway tile, and speckled stoneware ceramic PBR textures (albedo, normal, roughness, AO, height)",
 	Define:  tcrmgDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tcrmgResult struct {
@@ -91,7 +92,7 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", "raku", "ceramic glaze `style` ("+strings.Join(tcrmgStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tcrmgDefaultSize, tcrmgMinSize, tcrmgMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrmgDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tcrmgMinRepeat, tcrmgMaxRepeat))
@@ -106,7 +107,7 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex ceramicglaze requires -o <directory>")
+			return clikit.Usagef("gen tex ceramicglaze requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -146,11 +147,11 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		maps := tcrmgSynthesize(opts)
 
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
+		albedoPath := clikit.MapPath(outDir, "albedo")
+		normalPath := clikit.MapPath(outDir, "normal")
+		roughPath := clikit.MapPath(outDir, "roughness")
+		aoPath := clikit.MapPath(outDir, "ao")
+		heightPath := clikit.MapPath(outDir, "height")
 
 		toWrite := []struct {
 			path string
@@ -170,7 +171,7 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := tcrmgResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texceramicglaze"},
-			OutDir:           outDir,
+			OutDir:           clikit.MapDir(outDir),
 			Albedo:           albedoPath,
 			Normal:           normalPath,
 			Roughness:        roughPath,

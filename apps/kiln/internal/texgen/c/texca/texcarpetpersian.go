@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -40,6 +39,7 @@ var TexcarpetpersianCommand = &clikit.Command{
 	Name:    "texcarpetpersian",
 	Summary: "Synthesize seamless procedural Persian medallion carpet, tribal kilim rug, and royal hall runner PBR textures",
 	Define:  tcrppDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tcrppOptions struct {
@@ -111,7 +111,7 @@ func tcrppDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for albedo, normal, roughness, ao, and height PNG maps (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", string(tcrppDefaultStyle), "carpet weave and motif `style` (medallion, kilim, runner)")
 	size := clikit.SizeVar(fs, tcrppDefaultSize, tcrppMinSize, tcrppMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrppDefaultRepeat, fmt.Sprintf("pattern `repeat` count per tile (%d..%d)", tcrppMinRepeat, tcrppMaxRepeat))
@@ -126,7 +126,7 @@ func tcrppDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex carpetpersian requires -o <directory>")
+			return clikit.Usagef("gen tex carpetpersian requires -o <folder or albedo.png>")
 		}
 
 		style, err := tcrppParseStyle(styleStr)
@@ -218,17 +218,17 @@ func tcrppParseHexColor(s string) (tcrppRGB, string, error) {
 }
 
 func tcrppGenerateDir(outDir string, opts tcrppOptions) (tcrppReport, error) {
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return tcrppReport{}, fmt.Errorf("create output directory %s: %w", outDir, err)
+	if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+		return tcrppReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 	}
 
 	maps, report := tcrppSynthesize(opts)
-	report.OutDir = outDir
-	report.Albedo = filepath.Join(outDir, "albedo.png")
-	report.Normal = filepath.Join(outDir, "normal.png")
-	report.Roughness = filepath.Join(outDir, "roughness.png")
-	report.AO = filepath.Join(outDir, "ao.png")
-	report.Height = filepath.Join(outDir, "height.png")
+	report.OutDir = clikit.MapDir(outDir)
+	report.Albedo = clikit.MapPath(outDir, "albedo")
+	report.Normal = clikit.MapPath(outDir, "normal")
+	report.Roughness = clikit.MapPath(outDir, "roughness")
+	report.AO = clikit.MapPath(outDir, "ao")
+	report.Height = clikit.MapPath(outDir, "height")
 
 	files := []struct {
 		path string

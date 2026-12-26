@@ -32,6 +32,7 @@ var TexlinenCommand = &clikit.Command{
 	Name:    "texlinen",
 	Summary: "Synthesize seamless procedural slubbed natural linen, canvas sailcloth, and woven damask fabric PBR maps",
 	Define:  tlnenDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tlnenResult struct {
@@ -115,7 +116,7 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output directory, prefix, or primary albedo PNG `path` for seamless PBR maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tlnenDefaultStyle, "linen fabric `style` ("+strings.Join(tlnenStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tlnenDefaultSize, tlnenMinSize, tlnenMaxSize)
 	fs.IntVar(&repeat, "repeat", tlnenDefaultRepeat, fmt.Sprintf("weave `repeat` count per tile (%d..%d)", tlnenMinRepeat, tlnenMaxRepeat))
@@ -130,7 +131,7 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex linen requires -o <path>")
+			return clikit.Usagef("gen tex linen requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -292,34 +293,12 @@ func tlnenParseHexColor(s string) (tlnenRGB, string, error) {
 }
 
 func tlnenResolvePaths(outPrefix string) tlnenOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tlnenOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-		if strings.HasSuffix(strings.ToLower(stem), "_albedo") {
-			stem = stem[:len(stem)-len("_albedo")]
-		}
-	}
 	return tlnenOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

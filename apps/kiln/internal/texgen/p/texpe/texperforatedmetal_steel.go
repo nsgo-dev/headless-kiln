@@ -101,7 +101,7 @@ type tprfsSample struct {
 	cavity    float64
 }
 
-// tprfsRun draws the -style values in tprfmSteelStyles, the generator kiln gen tex perforatedsteel ran before it was merged into perforatedmetal: -o is a directory or file prefix, and -repeat, -tint and -wear take its defaults when unset.
+// tprfsRun draws the -style values in tprfmSteelStyles, the generator kiln gen tex perforatedsteel ran before it was merged into perforatedmetal: -o names its maps by clikit.MapPath, and -repeat, -tint and -wear take its defaults when unset.
 func tprfsRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["repeat"] {
 		repeat = tprfsDefaultRepeat
@@ -243,31 +243,12 @@ func tprfsLookupPalette(tint string) tprfsPalette {
 }
 
 func tprfsResolvePaths(outPrefix string) tprfsOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tprfsOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tprfsOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

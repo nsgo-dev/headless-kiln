@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -35,6 +34,7 @@ var TexsnowtrackCommand = &clikit.Command{
 	Name:    "texsnowtrack",
 	Summary: "Synthesize seamless procedural snow track PBR textures (tire ruts, groomed corduroy, and boot-trampled trail)",
 	Define:  tsntkDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tsntkRGB struct {
@@ -129,7 +129,7 @@ func tsntkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output directory or file `prefix` for 5-map PBR PNGs (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tsntkDefaultStyle, "snow track `style` ("+strings.Join(tsntkValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tsntkDefaultSize, tsntkMinSize, tsntkMaxSize)
 	fs.IntVar(&repeat, "repeat", tsntkDefaultRepeat, fmt.Sprintf("periodic track or rib `repeats` per tile (%d..%d)", tsntkMinRepeat, tsntkMaxRepeat))
@@ -144,7 +144,7 @@ func tsntkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex snowtrack requires -o <prefix-or-dir>")
+			return clikit.Usagef("gen tex snowtrack requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -266,41 +266,16 @@ func tsntkCheckFloatRange(name string, v, lo, hi float64) error {
 }
 
 func tsntkResolvePaths(out string) (tsntkOutputPaths, error) {
-	isDir := strings.HasSuffix(out, string(os.PathSeparator)) || strings.HasSuffix(out, "/")
-	if !isDir {
-		if info, err := os.Stat(out); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		if err := os.MkdirAll(out, 0o755); err != nil {
-			return tsntkOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
-		}
-		return tsntkOutputPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			AO:        filepath.Join(out, "ao.png"),
-			Height:    filepath.Join(out, "height.png"),
-		}, nil
-	}
-
-	dir := filepath.Dir(out)
-	if dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return tsntkOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
-		}
-	}
-	stem := out
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return tsntkOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return tsntkOutputPaths{
-		Albedo:    stem + "_albedo.png",
-		Normal:    stem + "_normal.png",
-		Roughness: stem + "_roughness.png",
-		AO:        stem + "_ao.png",
-		Height:    stem + "_height.png",
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}, nil
 }
 

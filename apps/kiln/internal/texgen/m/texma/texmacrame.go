@@ -44,6 +44,7 @@ var TexmacrameCommand = &clikit.Command{
 	Name:    "texmacrame",
 	Summary: "Synthesize seamless procedural knotted macrame, rope lattice, and cargo-netting PBR textures (diamond, cargo, braid)",
 	Define:  tmcrmDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tmcrmResult struct {
@@ -127,7 +128,7 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output `directory` or file prefix for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tmcrmDefaultStyle, "knotted-cord pattern `style` ("+strings.Join(tmcrmStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tmcrmDefaultSize, tmcrmMinSize, tmcrmMaxSize)
 	fs.IntVar(&repeat, "repeat", tmcrmDefaultRepeat, fmt.Sprintf("lattice or column pattern `repeats` per tile (%d..%d)", tmcrmMinRepeat, tmcrmMaxRepeat))
@@ -142,7 +143,7 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex macrame requires -o <prefix>")
+			return clikit.Usagef("gen tex macrame requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -277,31 +278,12 @@ func tmcrmParseTint(raw string) (string, tmcrmRGB, bool, error) {
 }
 
 func tmcrmResolvePaths(outPrefix string) tmcrmOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tmcrmOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tmcrmOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

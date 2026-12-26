@@ -34,6 +34,7 @@ var TexrubbermatCommand = &clikit.Command{
 	Name:    "texrubbermat",
 	Summary: "Synthesize seamless procedural rubber mat PBR textures (gym, drainage, ribbed, puzzle)",
 	Define:  trbmtDefine,
+	Out:     clikit.OutMaps,
 }
 
 type trbmtResult struct {
@@ -100,7 +101,7 @@ func trbmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", trbmtDefaultStyle, "rubber mat `style` ("+strings.Join(trbmtStyles, ", ")+")")
 	size := clikit.SizeVar(fs, trbmtDefaultSize, trbmtMinSize, trbmtMaxSize)
 	fs.IntVar(&repeat, "repeat", trbmtDefaultRepeat, fmt.Sprintf("pattern tile `repeat` count per edge (%d..%d)", trbmtMinRepeat, trbmtMaxRepeat))
@@ -115,7 +116,7 @@ func trbmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex rubbermat requires -o <prefix>")
+			return clikit.Usagef("gen tex rubbermat requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -234,31 +235,12 @@ func trbmtParseTint(tint string) (trbmtRGB, error) {
 }
 
 func trbmtResolvePaths(outPrefix string) trbmtOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return trbmtOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return trbmtOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

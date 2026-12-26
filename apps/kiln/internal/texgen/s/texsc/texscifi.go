@@ -44,6 +44,7 @@ var TexscifiCommand = &clikit.Command{
 	Name:    "texscifi",
 	Summary: "Synthesize seamless procedural sci-fi hull paneling, bulkhead plating, deck grating, cyberpunk conduits, and weathered starship PBR textures",
 	Define:  txsfDefine,
+	Out:     clikit.OutMaps,
 }
 
 type txsfConfig struct {
@@ -175,7 +176,7 @@ func txsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or .png file prefix (required)")
+	fs.StringVar(&out, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao", "emissive")+" (required)")
 	fs.StringVar(&preset, "style", txsfDefaultPreset, "sci-fi paneling material `style` ("+strings.Join(txsfPresetNames, ", ")+"), or one that writes one -mode map to the -o PNG, coloured by -tint: armor-plates (subdivided armour plates), ribbed-bulkhead (ribbed corridor wall bays), greeble (dense mechanical detail) or trim (horizontal trim-sheet bands)")
 	fs.IntVar(&panels, "panels", txsfDefaultPanels, fmt.Sprintf("base panel grid subdivision `density` (%d..%d; %d..%d with the single-map styles)", txsfMinPanels, txsfMaxPanels, mediatexpixelscale.MinTexPanelGrid, mediatexpixelscale.MaxTexPanelGrid))
 	fs.Float64Var(&bevel, "bevel", txsfDefaultBevel, fmt.Sprintf("panel seam bevel `width` (%g..%g; %g by default and %g..%g with the single-map styles)", txsfMinBevel, txsfMaxBevel, mediatexpixelscale.DefaultTexPanelBevel, mediatexpixelscale.MinTexPanelBevel, mediatexpixelscale.MaxTexPanelBevel))
@@ -198,7 +199,7 @@ func txsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex scifi requires -o <dir-or-prefix.png>")
+			return clikit.Usagef("gen tex scifi requires -o <folder or albedo.png>")
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -472,32 +473,16 @@ func txsfLookupPreset(name string) (txsfPresetSpec, error) {
 }
 
 func txsfResolveOutputs(out string, emissive bool) txsfOutputs {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		res := txsfOutputs{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			Metallic:  stem + "_metallic.png",
-			Height:    stem + "_height.png",
-			AO:        stem + "_ao.png",
-		}
-		if emissive {
-			res.Emissive = stem + "_emissive.png"
-		}
-		return res
-	}
 	res := txsfOutputs{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		Metallic:  filepath.Join(out, "metallic.png"),
-		Height:    filepath.Join(out, "height.png"),
-		AO:        filepath.Join(out, "ao.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		Metallic:  clikit.MapPath(out, "metallic"),
+		Height:    clikit.MapPath(out, "height"),
+		AO:        clikit.MapPath(out, "ao"),
 	}
 	if emissive {
-		res.Emissive = filepath.Join(out, "emissive.png")
+		res.Emissive = clikit.MapPath(out, "emissive")
 	}
 	return res
 }

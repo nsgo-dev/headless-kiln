@@ -273,7 +273,7 @@ func TestTexFleeceOutputPathModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "coat.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -287,8 +287,8 @@ func TestTexFleeceOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "coat_albedo.png")); err != nil {
-		t.Fatalf("expected coat_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "coat.png")); err != nil {
+		t.Fatalf("expected coat.png: %v", err)
 	}
 }
 

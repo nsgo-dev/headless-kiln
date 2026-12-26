@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexgraffitiwallCommand = &clikit.Command{
 	Name:    "texgraffitiwall",
 	Summary: "Synthesize seamless procedural urban graffiti concrete wall, street-art alley brick wall, and tagged glossy subway tile PBR texture sets",
 	Define:  tgrfwDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tgrfwOptions struct {
@@ -186,7 +186,7 @@ func tgrfwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tgrfwDefaultStyle, "graffiti wall `style` ("+strings.Join(tgrfwStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tgrfwDefaultSize, tgrfwMinSize, tgrfwMaxSize)
 	fs.IntVar(&repeat, "repeat", tgrfwDefaultRepeat, fmt.Sprintf("integer tile `repeat` count for panels, bricks, or tiles (%d..%d)", tgrfwMinRepeat, tgrfwMaxRepeat))
@@ -201,7 +201,7 @@ func tgrfwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex graffitiwall requires -o <directory>")
+			return clikit.Usagef("gen tex graffitiwall requires -o <folder or albedo.png>")
 		}
 
 		style, err := tgrfwParseStyle(styleStr)
@@ -300,15 +300,15 @@ func tgrfwGenerateDir(opts tgrfwOptions) (tgrfwReport, error) {
 		return tgrfwReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.Out, 0o755); err != nil {
-		return tgrfwReport{}, fmt.Errorf("create output directory %s: %w", opts.Out, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.Out), 0o755); err != nil {
+		return tgrfwReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.Out), err)
 	}
 
-	albedoPath := filepath.Join(opts.Out, "albedo.png")
-	normalPath := filepath.Join(opts.Out, "normal.png")
-	roughnessPath := filepath.Join(opts.Out, "roughness.png")
-	aoPath := filepath.Join(opts.Out, "ao.png")
-	heightPath := filepath.Join(opts.Out, "height.png")
+	albedoPath := clikit.MapPath(opts.Out, "albedo")
+	normalPath := clikit.MapPath(opts.Out, "normal")
+	roughnessPath := clikit.MapPath(opts.Out, "roughness")
+	aoPath := clikit.MapPath(opts.Out, "ao")
+	heightPath := clikit.MapPath(opts.Out, "height")
 
 	files := []struct {
 		path string

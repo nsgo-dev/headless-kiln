@@ -33,6 +33,7 @@ var TexcarbonhoneycombCommand = &clikit.Command{
 	Name:    "texcarbonhoneycomb",
 	Summary: "Synthesize seamless procedural aerospace carbon-fiber honeycomb panel, anodized aluminum honeycomb mesh, and sci-fi metallic hex armor plating PBR textures",
 	Define:  tcrbhDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tcrbhRGB struct {
@@ -130,7 +131,7 @@ func tcrbhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tcrbhDefaultStyle, "honeycomb surface `style` ("+strings.Join(tcrbhStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tcrbhDefaultSize, tcrbhMinSize, tcrbhMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrbhDefaultRepeat, fmt.Sprintf("hexagonal lattice `repeats` per edge (%d..%d)", tcrbhMinRepeat, tcrbhMaxRepeat))
@@ -145,7 +146,7 @@ func tcrbhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex carbonhoneycomb requires -o <prefix>")
+			return clikit.Usagef("gen tex carbonhoneycomb requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -306,31 +307,12 @@ func tcrbhLookupPalette(tint string) tcrbhPalette {
 }
 
 func tcrbhResolvePaths(outPrefix string) tcrbhOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tcrbhOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tcrbhOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

@@ -127,7 +127,7 @@ type ttrctxMaps struct {
 	report    ttrctxReport
 }
 
-// ttrctxRun draws the -style values in ttrctTileStyles with the generator kiln gen tex terracottatile ran before it was merged into terracotta: -o is the directory or .png file prefix of its maps, -tint and -seed take its defaults when unset, so -tint takes only #RRGGBB and is unset unless given, and -wear its style's default.
+// ttrctxRun draws the -style values in ttrctTileStyles with the generator kiln gen tex terracottatile ran before it was merged into terracotta: -o names its maps by clikit.MapPath, -tint and -seed take its defaults when unset, so -tint takes only #RRGGBB and is unset unless given, and -wear its style's default.
 func ttrctxRun(a *clikit.IO, set map[string]bool, out, mergedStyle string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["repeat"] {
 		repeat = ttrctxDefaultRepeat
@@ -265,23 +265,12 @@ func ttrctxParseHexColor(s string) (ttrctxRGB, string, error) {
 }
 
 func ttrctxResolveOutputs(out string) ttrctxOutputs {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		return ttrctxOutputs{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}
-	}
 	return ttrctxOutputs{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}
 }
 

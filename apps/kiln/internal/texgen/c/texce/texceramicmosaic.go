@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexceramicmosaicCommand = &clikit.Command{
 	Name:    "texceramicmosaic",
 	Summary: "Synthesize seamless procedural Moroccan zellige star-and-cross ceramic, Roman stone tesserae, and glossy pool glass mosaic PBR texture sets",
 	Define:  tcrmcDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tcrmcOptions struct {
@@ -111,7 +111,7 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tcrmcDefaultStyle, "ceramic or tesserae mosaic `style` ("+strings.Join(tcrmcStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tcrmcDefaultSize, tcrmcMinSize, tcrmcMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrmcDefaultRepeat, fmt.Sprintf("mosaic pattern `repeat` count per tile axis (%d..%d)", tcrmcMinRepeat, tcrmcMaxRepeat))
@@ -126,7 +126,7 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex ceramicmosaic requires -o <directory>")
+			return clikit.Usagef("gen tex ceramicmosaic requires -o <folder or albedo.png>")
 		}
 
 		style, err := tcrmcParseStyle(styleStr)
@@ -226,15 +226,15 @@ func tcrmcGenerateFiles(opts tcrmcOptions) (tcrmcReport, error) {
 		return tcrmcReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tcrmcReport{}, fmt.Errorf("create output directory %q: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tcrmcReport{}, fmt.Errorf("create output directory %q: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -253,7 +253,7 @@ func tcrmcGenerateFiles(opts tcrmcOptions) (tcrmcReport, error) {
 	}
 
 	report := tcrmcReport{
-		OutDir:           opts.OutDir,
+		OutDir:           clikit.MapDir(opts.OutDir),
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughnessPath,
