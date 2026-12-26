@@ -36,6 +36,21 @@ func SynthesizeProcTexCtx(ctx context.Context, opts sceneassembly.ProcTexOptions
 	if opts.Stack != nil && opts.Stack.Spatial {
 		return nil, fmt.Errorf("proctex: texture graph %q samples position or normal, which a flat tile has not; bake it onto a model with kiln texture -bake-3d, or export it with -mtlx", opts.Stack.Name)
 	}
+	if opts.OwnRelief && opts.AOMap == nil && opts.CurvatureMap == nil {
+		opts.OwnRelief = false
+		plain, err := SynthesizeProcTexCtx(ctx, opts)
+		if err != nil {
+			return nil, err
+		}
+		opts.CurvatureMap = reliefCurvature(plain.HeightMap)
+		zero := 0.0
+		if opts.EdgeWear == nil {
+			opts.EdgeWear = &zero
+		}
+		if opts.CreviceGrime == nil {
+			opts.CreviceGrime = &zero
+		}
+	}
 	var preset sceneproctex.ProcTexPreset
 	var spec sceneproctex.PresetSpec
 	if opts.Stack != nil {
@@ -418,4 +433,20 @@ func SynthesizeProcTexCtx(ctx context.Context, opts sceneassembly.ProcTexOptions
 		MeanWear:      math.Round(sumWear*invTotal*1e4) / 1e4,
 		MeanGrime:     math.Round(sumGrime*invTotal*1e4) / 1e4,
 	}, nil
+}
+
+// reliefCurvature is the curvature map of a tiling height map, mid-grey on flat ground.
+func reliefCurvature(height *image.Gray16) *image.Gray16 {
+	b := height.Bounds()
+	h := make([]float64, b.Dx()*b.Dy())
+	for i := range h {
+		h[i] = float64(uint16(height.Pix[2*i])<<8|uint16(height.Pix[2*i+1])) / 65535
+	}
+	curv, _ := (&texEval{w: b.Dx(), h: b.Dy()}).curvatureMaps(h)
+	out := image.NewGray16(b)
+	for i, c := range curv {
+		v := uint16(math.Round(c * 65535))
+		out.Pix[2*i], out.Pix[2*i+1] = uint8(v>>8), uint8(v)
+	}
+	return out
 }

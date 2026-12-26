@@ -2,6 +2,7 @@ package clitests11
 
 import (
 	"encoding/json"
+	"image/color"
 	"math"
 	"os"
 	"path/filepath"
@@ -276,7 +277,7 @@ layers:
 // TestTextureLevelKitPresets synthesizes each preset added with the layer stack through the CLI.
 func TestTextureLevelKitPresets(t *testing.T) {
 	dir := t.TempDir()
-	for _, p := range []string{"brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon"} {
+	for _, p := range []string{"brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon", "concrete", "bark", "sand-ripples", "hex-scifi"} {
 		if code, out, errOut := clitest3.RunCLIForTest(t, "texture", "-preset", p, "-size", "64", "-o", filepath.Join(dir, p), "-json"); code != clicore.ExitOK {
 			t.Errorf("kiln texture -preset %s: exit %d\n%s\n%s", p, code, out, errOut)
 		}
@@ -341,6 +342,49 @@ func TestTextureTileSize(t *testing.T) {
 	} {
 		if code, _, _ := clitest3.RunCLIForTest(t, args...); code != clicore.ExitUsage {
 			t.Errorf("kiln %v: exit %d, want %d", args, code, clicore.ExitUsage)
+		}
+	}
+}
+
+// TestTexturePbrtex runs kiln pbrtex -style hex-scifi -wear 0.6 -tint '#ff8040' -directx as its merge note says: the texture wears by its own height, and the tools named after it give the tinted colour, the DirectX normal map and the separate maps.
+func TestTexturePbrtex(t *testing.T) {
+	dir := t.TempDir()
+	run := func(args ...string) string {
+		t.Helper()
+		code, out, errOut := clitest3.RunCLIForTest(t, args...)
+		if code != clicore.ExitOK {
+			t.Fatalf("kiln %v: exit %d\n%s\n%s", args, code, out, errOut)
+		}
+		return out
+	}
+	var worn climesh.TextureResult
+	if err := json.Unmarshal([]byte(run("texture", "-preset", "hex-scifi", "-size", "64", "-edge-wear", "0.6", "-crevice-grime", "0.6", "-o", dir, "-json")), &worn); err != nil {
+		t.Fatal(err)
+	}
+	if worn.MeanWear == 0 || worn.MeanGrime == 0 {
+		t.Errorf("the texture wears %v and soils %v", worn.MeanWear, worn.MeanGrime)
+	}
+	at := func(name string) color.NRGBA {
+		t.Helper()
+		img, err := climesh.DecodeImageFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return color.NRGBAModel.Convert(img.At(9, 5)).(color.NRGBA)
+	}
+	run("texgrade", "-tint-strength", "1", "-tint", "#ff8040", "-o", filepath.Join(dir, "tinted.png"), filepath.Join(dir, "hex-scifi_basecolor.png"))
+	if a, b := at("hex-scifi_basecolor.png"), at("tinted.png"); b.R != a.R || math.Abs(float64(b.G)-float64(a.G)*128/255) > 1 || math.Abs(float64(b.B)-float64(a.B)*64/255) > 1 {
+		t.Errorf("tinted %v is %v", a, b)
+	}
+	run("texnormalfix", "-in", filepath.Join(dir, "hex-scifi_normal.png"), "-flip-y", "-o", filepath.Join(dir, "directx.png"))
+	if a, b := at("hex-scifi_normal.png"), at("directx.png"); math.Abs(float64(a.G)+float64(b.G)-255) > 2 || math.Abs(float64(a.R)-float64(b.R)) > 2 {
+		t.Errorf("the DirectX normal of %v is %v", a, b)
+	}
+	run("texunpack", "-preset", "orm", "-in", filepath.Join(dir, "hex-scifi_orm.png"), "-out-dir", dir)
+	orm := at("hex-scifi_orm.png")
+	for i, name := range []string{"ao", "roughness", "metallic"} {
+		if got, want := at("hex-scifi_orm_"+name+".png").R, []uint8{orm.R, orm.G, orm.B}[i]; got != want {
+			t.Errorf("%s is %d, want %d", name, got, want)
 		}
 	}
 }

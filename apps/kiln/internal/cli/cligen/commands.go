@@ -234,11 +234,9 @@ var (
 		cliassemble2.FromKit(cmdd.DecalgenCommand),
 		climatops.FlipbookCommand,
 		clipose.NoiseCommand,
-		cliassemble2.FromKit(cmdp.PbrtexCommand),
 		clirestored.ShaderCommand,
 		cliassemble2.FromKit(cmdsk.SkyboxCommand),
 		cliassemble2.FromKit(cmdt.TrimpackCommand),
-		clitexpack.UvcheckerCommand,
 	}
 )
 

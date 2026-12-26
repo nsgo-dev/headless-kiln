@@ -92,8 +92,8 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&roughStr, "roughness", "", "optional roughness `min,max` range override in [0, 1] for a -preset")
 	fs.Float64Var(&metallic, "metallic", -1, "optional base metallic factor override in [0, 1] for a -preset")
 	fs.Float64Var(&bumpStrength, "bump", -1, "optional micro-normal bump strength override (>= 0)")
-	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional curvature-driven edge wear intensity in [0, 1]")
-	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional AO/cavity crevice grime intensity in [0, 1]")
+	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional edge wear intensity in [0, 1], where -curvature is convex or, without -ao and -curvature, on the ridges of the texture's own height")
+	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional crevice grime intensity in [0, 1], where -ao is dark or -curvature is concave or, without either, in the hollows of the texture's own height")
 	fs.StringVar(&aoPath, "ao", "", "optional input baked AO PNG `file`")
 	fs.StringVar(&curvaturePath, "curvature", "", "optional input baked curvature PNG `file`")
 	fs.StringVar(&normalPath, "normal", "", "optional input baked tangent-space normal PNG `file` (blended via RNM)")
@@ -334,6 +334,7 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			opts.CreviceGrime = &creviceGrime
 		}
+		opts.OwnRelief = set["edge-wear"] || set["crevice-grime"]
 		if palettePath != "" {
 			pds, perr := climesh.TexturePaletteFindings(palettePath, paletteSrcs, map[string]string{"color": colorHex, "wear-color": wearHex, "grime-color": grimeHex})
 			if perr != nil {

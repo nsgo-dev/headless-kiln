@@ -84,8 +84,8 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.Int64Var(&seed, "seed", 0, "procedural texture random `seed` (needs -preset)")
 	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0; needs -preset)")
 	fs.StringVar(&colorHex, "color", "", "optional hex base color override `#rrggbb` (needs -preset)")
-	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional edge wear intensity in [0, 1] (needs -preset)")
-	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional crevice grime intensity in [0, 1] (needs -preset)")
+	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional intensity in [0, 1] of edge wear on the ridges of the texture's height (needs -preset)")
+	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional intensity in [0, 1] of grime in the hollows of the texture's height (needs -preset)")
 	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", clicore.MaxSS))
 	fs.IntVar(&msaa, "msaa", 4, "multisample count `N`, 1 or 4")
 	fs.Float64Var(&exposureEV, "exposure", 0, "color management exposure compensation in stops `EV`")
@@ -212,6 +212,7 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 				}
 				opts.CreviceGrime = &creviceGrime
 			}
+			opts.OwnRelief = set["edge-wear"] || set["crevice-grime"]
 			var serr error
 			procRes, serr = sceneterraingen.SynthesizeProcTex(opts)
 			if serr != nil {

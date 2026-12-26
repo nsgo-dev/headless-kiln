@@ -3,12 +3,15 @@ package mediatexwear
 import (
 	"fmt"
 	"image"
+	"image/draw"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -46,18 +49,29 @@ const (
 
 // ListTexUVGridStyles returns all supported UV calibration grid styles in canonical order.
 func ListTexUVGridStyles() []string {
-	return []string{tuvgStyleColor, tuvgStyleMono, tuvgStyleTexel}
+	return append([]string{tuvgStyleColor, tuvgStyleMono, tuvgStyleTexel}, mediacore.UVCheckerTypes()...)
+}
+
+// MaxTexUVGridStyleTiles is the most major divisions per axis style takes: the checker styles go past the letter Z.
+func MaxTexUVGridStyleTiles(style string) int {
+	if TexUVGridIsChecker(style) {
+		return mediacore.MaxUVCheckerTiles
+	}
+	return MaxTexUVGridTiles
+}
+
+// TexUVGridIsChecker reports whether style is one of mediacore's UV checker patterns, which draw no circles or arrows.
+func TexUVGridIsChecker(style string) bool {
+	return slices.Contains(mediacore.UVCheckerTypes(), style)
 }
 
 // ParseTexUVGridStyle validates and normalizes a UV calibration grid style name.
 func ParseTexUVGridStyle(raw string) (string, error) {
 	s := strings.ToLower(strings.TrimSpace(raw))
-	switch s {
-	case tuvgStyleColor, tuvgStyleMono, tuvgStyleTexel:
+	if slices.Contains(ListTexUVGridStyles(), s) {
 		return s, nil
-	default:
-		return "", fmt.Errorf("unknown gen tex uvgrid style %q (want %s)", raw, strings.Join(ListTexUVGridStyles(), ", "))
 	}
+	return "", fmt.Errorf("unknown gen tex uvgrid style %q (want %s)", raw, strings.Join(ListTexUVGridStyles(), ", "))
 }
 
 // TexUVGridOptions configures UV calibration grid generation.
@@ -107,9 +121,6 @@ func TexUVGrid(opts TexUVGridOptions) (*image.NRGBA, TexUVGridReport, error) {
 	if opts.Size < MinTexUVGridSize || opts.Size > MaxTexUVGridSize {
 		return nil, TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: size must be between %d and %d, got %d", MinTexUVGridSize, MaxTexUVGridSize, opts.Size)
 	}
-	if opts.Tiles < MinTexUVGridTiles || opts.Tiles > MaxTexUVGridTiles {
-		return nil, TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: tiles must be between %d and %d, got %d", MinTexUVGridTiles, MaxTexUVGridTiles, opts.Tiles)
-	}
 	if opts.SubDiv < MinTexUVGridSubDiv || opts.SubDiv > MaxTexUVGridSubDiv {
 		return nil, TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: subdiv must be between %d and %d, got %d", MinTexUVGridSubDiv, MaxTexUVGridSubDiv, opts.SubDiv)
 	}
@@ -123,9 +134,25 @@ func TexUVGrid(opts TexUVGridOptions) (*image.NRGBA, TexUVGridReport, error) {
 		return nil, TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: %w", err)
 	}
 
+	if most := MaxTexUVGridStyleTiles(style); opts.Tiles < MinTexUVGridTiles || opts.Tiles > most {
+		return nil, TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: tiles must be between %d and %d for style %s, got %d", MinTexUVGridTiles, most, style, opts.Tiles)
+	}
+
 	size := opts.Size
 	tiles := opts.Tiles
 	subDiv := opts.SubDiv
+	if TexUVGridIsChecker(style) {
+		res, err := mediacore.GenerateUVChecker(mediacore.UVCheckerOptions{Type: mediacore.UVCheckerType(style), Size: size, Tiles: tiles, Subtiles: subDiv, Labels: opts.Labels})
+		if err != nil {
+			return nil, TexUVGridReport{}, fmt.Errorf("gen tex uvgrid: %w", err)
+		}
+		img := image.NewNRGBA(res.Image.Bounds())
+		draw.Draw(img, img.Bounds(), res.Image, image.Point{}, draw.Src)
+		return img, TexUVGridReport{
+			Size: size, Tiles: tiles, SubDiv: subDiv, Style: style, TilePixels: float64(size) / float64(tiles),
+			Labels: opts.Labels && (res.Type == mediacore.UVCheckerColorGrid || res.Type == mediacore.UVCheckerUVGrid), UniqueColors: tuvgCountUniqueColors(img),
+		}, nil
+	}
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 
 	for ty := range tiles {

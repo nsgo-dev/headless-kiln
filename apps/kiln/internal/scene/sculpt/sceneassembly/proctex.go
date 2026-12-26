@@ -36,6 +36,8 @@ type ProcTexOptions struct {
 	EdgeWear *float64
 	// CreviceGrime optionally overrides AO/cavity-driven crevice grime intensity in [0, 1].
 	CreviceGrime *float64
+	// OwnRelief, without an AOMap or CurvatureMap, wears and soils the tile by the curvature of its own height field; an unset EdgeWear or CreviceGrime is then 0.
+	OwnRelief bool
 	// WearRoughness optionally overrides the exposed wear substrate roughness in [0, 1].
 	WearRoughness *float64
 	// WearMetallic optionally overrides the exposed wear substrate metallic in [0, 1].

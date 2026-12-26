@@ -236,11 +236,9 @@ func TestWidthPointsAtWxHSize(t *testing.T) {
 
 // ownSizeFlag names the texture generators whose -size is not the family's shared one, with why.
 var ownSizeFlag = map[string]string{
-	"decalgen":  "the side of one of its sheet's cells, an integer",
-	"pbrtex":    "a square's side, an integer",
-	"shader":    "WxH or N, and whether it must be square depends on -type",
-	"trimpack":  "a square's side, an integer, beside a -width in metres",
-	"uvchecker": "a square's side, an integer",
+	"decalgen": "the side of one of its sheet's cells, an integer",
+	"shader":   "WxH or N, and whether it must be square depends on -type",
+	"trimpack": "a square's side, an integer, beside a -width in metres",
 }
 
 // TestTextureGeneratorSizeFlag holds every texture generator that takes -width and -height to the same -size N|WxH, and to one answer when both are given: a usage error, never one side quietly winning.
