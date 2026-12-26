@@ -140,9 +140,9 @@ func TestSpringCLIJSONPresetAndBones(t *testing.T) {
 	inPath := filepath.Join(dir, "char.glb")
 	writeSpringCLITestGLB(t, inPath)
 
-	// 1. Preset + -json + -bones
+	// 1. Preset + -json + -joints
 	outPath := filepath.Join(dir, "char.tail.glb")
-	code, stdout, stderr := clitest1.RunCapture(t, "spring", inPath, "-preset", "tail", "-bones", "Tail", "-o", outPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "spring", inPath, "-preset", "tail", "-joints", "Tail", "-o", outPath, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("spring failed (exit %d): stdout=%s stderr=%s", code, stdout, stderr)
 	}

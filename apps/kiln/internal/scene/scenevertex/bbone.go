@@ -114,7 +114,7 @@ func NormalizeBBoneOptions(o *BBoneOptions) error {
 		pats = append(pats, p)
 	}
 	if len(pats) == 0 {
-		return fmt.Errorf("%w: -bones needs at least one bone name or pattern", ErrBBoneInput)
+		return fmt.Errorf("%w: -joints needs at least one bone name or pattern", ErrBBoneInput)
 	}
 	o.Bones = pats
 	if o.Segments < 2 || o.Segments > MaxBBoneSegments {

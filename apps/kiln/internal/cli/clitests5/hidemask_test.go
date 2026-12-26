@@ -428,7 +428,7 @@ func TestHideMaskCLI(t *testing.T) {
 	if code, doc, stderr := runHideMask(t, body, "-outfit", jacket, "-vcolor-channel", "a", "-o", vc, "-json"); code != clicore.ExitOK || !doc.OK {
 		t.Fatalf("vcolor: exit %d %+v %s", code, doc, stderr)
 	}
-	code, vm, stderr := clitest4.RunMask(t, vc, "-group", "color:a", "-threshold", "0.5", "-invert", "-o", filepath.Join(dir, "vcm.glb"), "-json")
+	code, vm, stderr := clitest4.RunMask(t, vc, "-vgroup", "color:a", "-threshold", "0.5", "-invert", "-o", filepath.Join(dir, "vcm.glb"), "-json")
 	if code != clicore.ExitOK || vm.TrianglesAfter != mdoc.TrianglesAfter {
 		t.Fatalf("color mask: exit %d %+v (attribute mask kept %d) %s", code, vm, mdoc.TrianglesAfter, stderr)
 	}
@@ -453,8 +453,8 @@ func TestHideMaskCLI(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{out, "-attr", "HIDE"},
-		{out, "-attr", "_HIDE", "-bones", "Hips"},
-		{out, "-bones", "Hips", "-bit", "1"},
+		{out, "-attr", "_HIDE", "-joints", "Hips"},
+		{out, "-joints", "Hips", "-bit", "1"},
 		{out, "-attr", "_HIDE", "-bit", "24"},
 		{out, "-attr", "_HIDE", "-bit", "one"},
 	} {

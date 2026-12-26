@@ -39,11 +39,11 @@ func apropDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		asJSON   bool
 	)
 	fs.StringVar(&clip, "clip", "", "animation clip `name` or 0-based index to edit (required when the GLB has more than one clip)")
-	fs.StringVar(&mode, "mode", animclipedit.AnimPropagateModeHeld, "keys to edit after -time: held (the next key and the keys after it holding its value), next, last, before-end (all but the last), to (up to -to) or keys (the keys at -at)")
-	fs.Float64Var(&at, "time", 0, "source pose time in `seconds`; its key is inserted when missing so the pose holds there too (optional only for -rest -mode keys)")
+	fs.StringVar(&mode, "mode", animclipedit.AnimPropagateModeHeld, "keys to edit after -t: held (the next key and the keys after it holding its value), next, last, before-end (all but the last), to (up to -to) or keys (the keys at -at)")
+	fs.Float64Var(&at, "t", 0, "source pose time in `seconds`; its key is inserted when missing so the pose holds there too (optional only for -rest -mode keys)")
 	fs.Float64Var(&to, "to", 0, "mode to: last key time in `seconds`, inclusive")
 	fs.StringVar(&keys, "at", "", "mode keys: comma-separated key `times` in seconds, like Blender's selected keyframes or markers")
-	fs.BoolVar(&rest, "rest", false, "write the joints' rest transform and default morph weights instead of the pose at -time, on the key at -time and the selected keys")
+	fs.BoolVar(&rest, "rest", false, "write the joints' rest transform and default morph weights instead of the pose at -t, on the key at -t and the selected keys")
 	fs.StringVar(&joints, "joints", "", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes to edit (all nodes when omitted)")
 	fs.StringVar(&channels, "channels", "all", "comma-separated `paths` to edit: translation, rotation, scale, weights, or all")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
@@ -72,7 +72,7 @@ func apropDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			Clip:     clip,
 			Mode:     strings.ToLower(strings.TrimSpace(mode)),
 			Time:     at,
-			HasTime:  set["time"],
+			HasTime:  set["t"],
 			To:       to,
 			Rest:     rest,
 			Channels: channels,
@@ -91,7 +91,7 @@ func apropDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			opts.At = append(opts.At, v)
 		}
 		if err := animclipedit.ValidateAnimPropagateOptions(opts); err != nil {
-			return clicore.Usagef("-mode/-time/-to/-at: %v", err)
+			return clicore.Usagef("-mode/-t/-to/-at: %v", err)
 		}
 		if _, err := animclipedit.ParseAnimSmoothChannels(channels); err != nil {
 			return clicore.Usagef("-channels: %v", err)

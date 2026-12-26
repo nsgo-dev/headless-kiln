@@ -65,7 +65,7 @@ func TestTexRuneCLIOperations(t *testing.T) {
 		"-style", "holo",
 		"-points", "8",
 		"-transparent=false",
-		"-bg", "#000000",
+		"-bg-color", "#000000",
 		"-o", addOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen tex rune text mode exit %d, stderr=%s", code, stderr.String())

@@ -64,7 +64,7 @@ func defineCursor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&shapesStr, "shapes", "", "comma-separated built-in `cursors` to draw (default all): "+strings.Join(cursorset.Names(), ", "))
 	fs.StringVar(&style, "style", inputprompts.StyleFlat, "built-in cursor `style`: "+strings.Join(inputprompts.Styles, ", ")+" (3d adds a bevel and a shadow; for a model it adds a drop shadow)")
 	fs.StringVar(&fg, "fg", fmt.Sprintf("%02x%02x%02x", cursorset.DefaultFG.R, cursorset.DefaultFG.G, cursorset.DefaultFG.B), "detail `colour`, #rrggbb or #rrggbbaa")
-	fs.StringVar(&bg, "bg", fmt.Sprintf("%02x%02x%02x", cursorset.DefaultBG.R, cursorset.DefaultBG.G, cursorset.DefaultBG.B), "body `colour`, #rrggbb or #rrggbbaa")
+	fs.StringVar(&bg, "bg-color", fmt.Sprintf("%02x%02x%02x", cursorset.DefaultBG.R, cursorset.DefaultBG.G, cursorset.DefaultBG.B), "body `colour`, #rrggbb or #rrggbbaa")
 	fs.StringVar(&outline, "outline", "", "border `colour`, also a model's silhouette outline (default -fg)")
 	fs.IntVar(&size, "size", cursorset.DefaultSize, fmt.Sprintf("cursor edge at 1x in `pixels` (%d-%d)", cursorset.MinSize, cursorset.MaxSize))
 	fs.StringVar(&scalesStr, "scales", "1,2,3", fmt.Sprintf("comma-separated rising integer `scales`, 1 among them, each at most %d pixels", cursorset.MaxPixels))
@@ -106,7 +106,7 @@ func defineCursor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-fg: %v", err)
 		}
 		if opts.BG, err = inputprompts.ParseColor(bg); err != nil {
-			return clicore.Usagef("-bg: %v", err)
+			return clicore.Usagef("-bg-color: %v", err)
 		}
 		if outline != "" {
 			c, err := inputprompts.ParseColor(outline)

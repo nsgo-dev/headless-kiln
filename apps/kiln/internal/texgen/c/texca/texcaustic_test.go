@@ -26,7 +26,7 @@ func TestTexCausticCLIOperations(t *testing.T) {
 		"-dispersion", "0.02",
 		"-brightness", "1.2",
 		"-color", "#B8F2FF",
-		"-bg", "#000000",
+		"-bg-color", "#000000",
 		"-seed", "7",
 		"-o", outPath,
 		"-json",

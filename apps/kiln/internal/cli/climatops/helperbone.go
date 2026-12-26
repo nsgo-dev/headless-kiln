@@ -36,7 +36,7 @@ func defineHelperBone(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		out    string
 		asJSON bool
 	)
-	fs.StringVar(&bones, "bones", "", "comma-separated skin joint `names` or glob patterns whose head is the joint to help, such as the forearm for the elbow (required)")
+	fs.StringVar(&bones, "joints", "", "comma-separated skin joint `names` or glob patterns whose head is the joint to help, such as the forearm for the elbow (required)")
 	fs.Float64Var(&opts.Ratio, "ratio", opts.Ratio, "`share` of the bone's rotation the helper follows, from its parent (0) to the bone (1)")
 	fs.Float64Var(&opts.Weight, "weight", opts.Weight, "largest `share` of a vertex's weight on the bone and its parent that moves to the helper, at the joint")
 	fs.Float64Var(&opts.Radius, "radius", 0, "weight falloff distance from the joint in `metres` (0 is half the bone's length)")

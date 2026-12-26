@@ -52,15 +52,15 @@ func defineVWeight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		out                string
 		asJSON             bool
 	)
-	fs.StringVar(&group, "group", "", "`channel` to modify: joint:<name> (that joint's skin weights), color:r|g|b|a (a COLOR_0 channel); for mix, group A")
-	fs.StringVar(&groupB, "group-b", "", "mix: `channel` B, also group:<name> from -groups")
-	fs.Float64Var(&defA, "default", 0, "edit and mix: `weight` of vertices outside -group")
-	fs.Float64Var(&defB, "default-b", 0, "mix: `weight` of vertices outside -group-b")
+	fs.StringVar(&group, "vgroup", "", "`channel` to modify: joint:<name> (that joint's skin weights), color:r|g|b|a (a COLOR_0 channel); for mix, group A")
+	fs.StringVar(&groupB, "vgroup-b", "", "mix: `channel` B, also group:<name> from -groups")
+	fs.Float64Var(&defA, "default", 0, "edit and mix: `weight` of vertices outside -vgroup")
+	fs.Float64Var(&defB, "default-b", 0, "mix: `weight` of vertices outside -vgroup-b")
 	fs.StringVar(&falloff, "falloff", "", "edit and proximity: `mapping` linear, sharp, smooth, root, sphere, random, step or curve (default linear)")
 	fs.StringVar(&curve, "curve", "", "control `points` x:y,... in [0, 1] for -falloff curve, a monotone cubic as kiln texcurves uses")
 	fs.BoolVar(&invert, "invert", false, "edit and proximity: invert the mapped weight (1 - w)")
 	fs.BoolVar(&normalize, "normalize", false, "remap the affected weights so they span [0, 1]")
-	fs.Float64Var(&addThr, "add-threshold", 0, "edit: add vertices outside -group whose new weight reaches `t`")
+	fs.Float64Var(&addThr, "add-threshold", 0, "edit: add vertices outside -vgroup whose new weight reaches `t`")
 	fs.Float64Var(&remThr, "remove-threshold", 0, "edit: remove members whose new weight falls below `t`")
 	fs.StringVar(&mixMode, "mix-mode", "", "mix: `mode` set, add, subtract, multiply, divide, difference, average, min or max (default set)")
 	fs.StringVar(&mixSet, "mix-set", "", "mix: vertices `set` to affect: all, a, b, or (A or B) or and (A and B) (default and)")
@@ -199,7 +199,7 @@ func defineVWeight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 // vweightFlagNames rewrites the YAML key names in a VWeightSpec validation error to the flags that set them.
 func VweightFlagNames(err error) string {
 	return strings.NewReplacer(
-		"groupB", "-group-b", "defaultWeightB", "-default-b", "defaultWeight", "-default",
+		"groupB", "-vgroup-b", "defaultWeightB", "-default-b", "defaultWeight", "-default",
 		"addThreshold", "-add-threshold", "removeThreshold", "-remove-threshold",
 		"mixMode", "-mix-mode", "mixSet", "-mix-set", "minDist", "-min-dist", "maxDist", "-max-dist",
 		"maskFactor", "-mask-factor", "maxInfluences", "-max-influences",

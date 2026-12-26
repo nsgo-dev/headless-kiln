@@ -20,7 +20,7 @@ func TestHelperBoneCLI(t *testing.T) {
 	clitest1.WriteBBoneChainGLB(t, in)
 
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"helperbone", in, "-bones", "Child", "-push", "0.05", "-json", "-o", out}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"helperbone", in, "-joints", "Child", "-push", "0.05", "-json", "-o", out}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("helperbone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc climatops.HelperboneResult
@@ -47,11 +47,11 @@ func TestHelperBoneCLIUsageErrors(t *testing.T) {
 		{"helperbone"},
 		{"helperbone", in, in},
 		{"helperbone", in, "-o", out},
-		{"helperbone", in, "-bones", "Nope", "-o", out},
-		{"helperbone", in, "-bones", "Root", "-o", out},
-		{"helperbone", in, "-bones", "Child", "-ratio", "2", "-o", out},
-		{"helperbone", in, "-bones", "Child", "-o", filepath.Join(dir, "out.gltf")},
-		{"helperbone", filepath.Join(dir, "chain.obj"), "-bones", "Child", "-o", out},
+		{"helperbone", in, "-joints", "Nope", "-o", out},
+		{"helperbone", in, "-joints", "Root", "-o", out},
+		{"helperbone", in, "-joints", "Child", "-ratio", "2", "-o", out},
+		{"helperbone", in, "-joints", "Child", "-o", filepath.Join(dir, "out.gltf")},
+		{"helperbone", filepath.Join(dir, "chain.obj"), "-joints", "Child", "-o", out},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {

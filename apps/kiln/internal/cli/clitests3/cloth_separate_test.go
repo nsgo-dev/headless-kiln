@@ -32,7 +32,7 @@ func TestClothSeparate(t *testing.T) {
 	dir := t.TempDir()
 	run := func(in, out string, options ...string) clidraw.ClothSeparation {
 		t.Helper()
-		code, stdout, stderr := clitest3.RunCLIForTest(t, append([]string{"cloth-separate", in, "-object", "sheet", "-o", out, "-json"}, options...)...)
+		code, stdout, stderr := clitest3.RunCLIForTest(t, append([]string{"clothseparate", in, "-object", "sheet", "-o", out, "-json"}, options...)...)
 		if code != clicore.ExitOK {
 			t.Fatalf("%d: %s %s", code, stdout, stderr)
 		}
@@ -75,7 +75,7 @@ func TestClothSeparateNested(t *testing.T) {
 `
 	in := clitest1.WriteTestFile(t, filepath.Join(dir, "in.scene.yaml"), src)
 	out := filepath.Join(dir, "clear.scene.yaml")
-	code, stdout, stderr := clitest3.RunCLIForTest(t, "cloth-separate", in, "-object", "sheet", "-o", out, "-along", "-y", "-json")
+	code, stdout, stderr := clitest3.RunCLIForTest(t, "clothseparate", in, "-object", "sheet", "-o", out, "-along", "-y", "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("%s %s", stdout, stderr)
 	}
@@ -93,7 +93,7 @@ func TestClothSeparateRefusals(t *testing.T) {
 	in := clitest1.WriteTestFile(t, filepath.Join(dir, "in.scene.yaml"), stackScene)
 	out := filepath.Join(dir, "out.scene.yaml")
 	for _, args := range [][]string{{"-o", in}, {"-o", out, "-gap", "NaN"}, {"-o", out, "-along", "xy"}} {
-		if code, _, _ := clitest3.RunCLIForTest(t, append([]string{"cloth-separate", in, "-object", "sheet"}, args...)...); code == clicore.ExitOK {
+		if code, _, _ := clitest3.RunCLIForTest(t, append([]string{"clothseparate", in, "-object", "sheet"}, args...)...); code == clicore.ExitOK {
 			t.Fatal(args)
 		}
 	}
@@ -101,7 +101,7 @@ func TestClothSeparateRefusals(t *testing.T) {
 		t.Fatal("overwrote input")
 	}
 	constrained := clitest1.WriteTestFile(t, filepath.Join(dir, "locked.scene.yaml"), strings.Replace(stackScene, "# keep this comment", "\n        limits: {\"y\": {min: 0, max: 0}}", 1))
-	if code, _, _ := clitest3.RunCLIForTest(t, "cloth-separate", constrained, "-object", "sheet", "-along", "y", "-o", out); code != clicore.ExitFailed {
+	if code, _, _ := clitest3.RunCLIForTest(t, "clothseparate", constrained, "-object", "sheet", "-along", "y", "-o", out); code != clicore.ExitFailed {
 		t.Fatal("ignored transform limits")
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {

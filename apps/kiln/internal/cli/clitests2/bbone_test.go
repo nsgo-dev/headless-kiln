@@ -19,7 +19,7 @@ func TestBBoneCLI(t *testing.T) {
 	clitest1.WriteBBoneChainGLB(t, in)
 
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"bbone", in, "-bones", "Bone", "-segments", "3", "-json", "-o", out}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"bbone", in, "-joints", "Bone", "-segments", "3", "-json", "-o", out}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("bbone exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc cliassetgraph.BboneResult
@@ -46,11 +46,11 @@ func TestBBoneCLIUsageErrors(t *testing.T) {
 		{"bbone"},
 		{"bbone", in, in},
 		{"bbone", in, "-o", out},
-		{"bbone", in, "-bones", "Nope", "-o", out},
-		{"bbone", in, "-bones", "Bone", "-segments", "1", "-o", out},
-		{"bbone", in, "-bones", "Bone", "-handle", "free", "-o", out},
-		{"bbone", in, "-bones", "Bone", "-o", filepath.Join(dir, "out.gltf")},
-		{"bbone", filepath.Join(dir, "chain.obj"), "-bones", "Bone", "-o", out},
+		{"bbone", in, "-joints", "Nope", "-o", out},
+		{"bbone", in, "-joints", "Bone", "-segments", "1", "-o", out},
+		{"bbone", in, "-joints", "Bone", "-handle", "free", "-o", out},
+		{"bbone", in, "-joints", "Bone", "-o", filepath.Join(dir, "out.gltf")},
+		{"bbone", filepath.Join(dir, "chain.obj"), "-joints", "Bone", "-o", out},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {

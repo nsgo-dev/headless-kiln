@@ -139,7 +139,7 @@ func TestWeldSmoothSoupBoxTo8Vertices(t *testing.T) {
 }
 
 func TestWeldHardBoxNormalAndUVSeamPreservation(t *testing.T) {
-	// 1. With -normal-deg 30, 90-degree creases must preserve all 24 vertices.
+	// 1. With -normal-angle 30, 90-degree creases must preserve all 24 vertices.
 	bHard := mwldWrapBuilt(mwldMakeHardBox24())
 	repHard, err := WeldMeshBuilt(bHard, DefaultWeldOptions())
 	if err != nil {
@@ -150,7 +150,7 @@ func TestWeldHardBoxNormalAndUVSeamPreservation(t *testing.T) {
 			repHard.VerticesBefore, repHard.VerticesAfter, repHard.VerticesMerged)
 	}
 
-	// 2. With -normal-deg 180 and -ignore-uv, all 24 corner duplicates merge down to 8 vertices.
+	// 2. With -normal-angle 180 and -ignore-uv, all 24 corner duplicates merge down to 8 vertices.
 	bAll := mwldWrapBuilt(mwldMakeHardBox24())
 	optsAll := DefaultWeldOptions()
 	optsAll.NormalDeg = 180.0

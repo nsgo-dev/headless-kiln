@@ -76,7 +76,7 @@ func TestTexThresholdCLIOperations(t *testing.T) {
 		"-cutoff", "0.5",
 		"-output", "duotone",
 		"-fg", "#FF8800",
-		"-bg", "#112233",
+		"-bg-color", "#112233",
 		"-invert",
 		"-o", duoPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -116,7 +116,7 @@ func TestTexThresholdCLIUsageErrors(t *testing.T) {
 		{"texthreshold", inPath, "-window", "1", "-o", outPath},
 		{"texthreshold", inPath, "-bias", "0.8", "-o", outPath},
 		{"texthreshold", inPath, "-fg", "nothex", "-o", outPath},
-		{"texthreshold", inPath, "-bg", "#12345", "-o", outPath},
+		{"texthreshold", inPath, "-bg-color", "#12345", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -64,7 +64,7 @@ func TestSpriteshapeCLI(t *testing.T) {
 	dir := t.TempDir()
 	spec := writeSpriteshape(t, dir)
 	out := filepath.Join(dir, "out")
-	stdout := runUnity(t, "spriteshape", spec, "-o", out, "-engine", "nsgo,godot,unity", "-scale", "2", "-background", "#88bbee", "-show-collider", "-json")
+	stdout := runUnity(t, "spriteshape", spec, "-o", out, "-engine", "nsgo,godot,unity", "-scale", "2", "-bg-color", "#88bbee", "-show-collider", "-json")
 	var doc clidraw.SpriteshapeResult
 	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
 		t.Fatalf("%v\n%s", err, stdout)
@@ -111,7 +111,7 @@ func TestSpriteshapeCLI(t *testing.T) {
 	}
 	// The same file twice writes the same preview.
 	again := filepath.Join(dir, "again.png")
-	runUnity(t, "spriteshape", spec, "-o", out, "-scale", "2", "-background", "#88bbee", "-show-collider", "-preview", again)
+	runUnity(t, "spriteshape", spec, "-o", out, "-scale", "2", "-bg-color", "#88bbee", "-show-collider", "-preview", again)
 	a, _ := os.ReadFile(doc.Preview)
 	b, _ := os.ReadFile(again)
 	if string(a) != string(b) {
@@ -145,7 +145,7 @@ func TestSpriteshapeUsage(t *testing.T) {
 		[]string{"spriteshape", bad, "-o", filepath.Join(dir, "o1")},
 		[]string{"spriteshape", spec, "-engine", "unreal"},
 		[]string{"spriteshape", spec, "-scale", "0"},
-		[]string{"spriteshape", spec, "-background", "blue"},
+		[]string{"spriteshape", spec, "-bg-color", "blue"},
 		[]string{"spriteshape", spec, "-engine", "godot", "-unitypackage", pkg},
 	)
 }

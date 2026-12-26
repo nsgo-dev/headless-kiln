@@ -48,7 +48,7 @@ func tshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&padding, "padding", 0, "gap in `pixels` between adjacent cells (>= 0)")
 	fs.IntVar(&margin, "margin", 0, "border in `pixels` around the grid (>= 0)")
 	fs.BoolVar(&pow2, "pow2", false, "grow the sheet to the right and below to power-of-two dimensions")
-	fs.StringVar(&bg, "bg", "transparent", "background fill `color` (transparent, #RRGGBB or #RRGGBBAA)")
+	fs.StringVar(&bg, "bg-color", "transparent", "background fill `color` (transparent, #RRGGBB or #RRGGBBAA)")
 	fs.StringVar(&metaPath, "meta", "", "optional output JSON manifest `file` with cell coordinates and normalized UV rects")
 	fs.StringVar(&outPath, "o", "", "output sprite sheet `.png` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -86,7 +86,7 @@ func tshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-%v", err)
 		}
 		if _, err := mediatexspecaa.ParseFlipbookBgColor(bg); err != nil {
-			return clikit.Usagef("-bg: %v", err)
+			return clikit.Usagef("-bg-color: %v", err)
 		}
 
 		if strings.TrimSpace(inDir) != "" {

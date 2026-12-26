@@ -45,7 +45,7 @@ func trunDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&lineWidth, "line-width", mediatexsandstone.DefaultTexRuneLineWidth, fmt.Sprintf("primary stroke `thickness` in pixels (%g..%g)", mediatexsandstone.MinTexRuneLineWidth, mediatexsandstone.MaxTexRuneLineWidth))
 	fs.Float64Var(&glow, "glow", mediatexsandstone.DefaultTexRuneGlow, fmt.Sprintf("soft outer emissive glow halo `radius` in pixels (%g..%g)", mediatexsandstone.MinTexRuneGlow, mediatexsandstone.MaxTexRuneGlow))
 	fs.StringVar(&colorHex, "color", mediatexsandstone.DefaultTexRuneColor, "emissive rune `#RRGGBB` hex color (hot white core with tinted glow)")
-	fs.StringVar(&bgHex, "bg", mediatexsandstone.DefaultTexRuneBgColor, "background `#RRGGBB` hex color used when -transparent=false")
+	fs.StringVar(&bgHex, "bg-color", mediatexsandstone.DefaultTexRuneBgColor, "background `#RRGGBB` hex color used when -transparent=false")
 	fs.BoolVar(&transparent, "transparent", mediatexsandstone.DefaultTexRuneTransparent, "transparent alpha background for floor decals (false renders opaque background for additive blending)")
 	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexRuneSeed, "deterministic RNG `seed` for procedural rune glyphs and arc gaps")
 	fs.StringVar(&out, "o", "", "output rune decal PNG `file` (required)")
