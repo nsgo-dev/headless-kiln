@@ -1,6 +1,7 @@
 package authormeshislands
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -75,17 +76,21 @@ type MeshBooleanOptions struct {
 
 // MeshBooleanReport summarizes the inputs, result geometry and cut-face attribution.
 type MeshBooleanReport struct {
-	Op               MeshBooleanOp   `json:"op"`
-	BaseVertices     int             `json:"baseVertices"`
-	BaseTriangles    int             `json:"baseTriangles"`
-	CutterVertices   int             `json:"cutterVertices"`
-	CutterTriangles  int             `json:"cutterTriangles"`
-	ResultVertices   int             `json:"resultVertices"`
-	ResultTriangles  int             `json:"resultTriangles"`
-	CutFaceTriangles int             `json:"cutFaceTriangles"`
-	ResultVolume     float64         `json:"resultVolume"`
-	SurfaceArea      float64         `json:"surfaceArea"`
-	Watertight       bool            `json:"watertight"`
+	Op               MeshBooleanOp `json:"op"`
+	BaseVertices     int           `json:"baseVertices"`
+	BaseTriangles    int           `json:"baseTriangles"`
+	CutterVertices   int           `json:"cutterVertices"`
+	CutterTriangles  int           `json:"cutterTriangles"`
+	ResultVertices   int           `json:"resultVertices"`
+	ResultTriangles  int           `json:"resultTriangles"`
+	CutFaceTriangles int           `json:"cutFaceTriangles"`
+	ResultVolume     float64       `json:"resultVolume"`
+	SurfaceArea      float64       `json:"surfaceArea"`
+	Watertight       bool          `json:"watertight"`
+	// Shells is how many closed parts the result has when an input was no single solid and its parts were cut one by one; ResultVolume then counts what two of them share twice.
+	Shells int `json:"shells,omitempty"`
+	// OpenSurfacesLost counts the base's surfaces without volume, such as flat cards, that met the cutter and were left out.
+	OpenSurfacesLost int             `json:"openSurfacesLost,omitempty"`
 	Materials        []string        `json:"materials,omitempty"`
 	Bounds           *scenecore4.Box `json:"bounds,omitempty"`
 }
@@ -282,7 +287,10 @@ func barycentricUVOnTri(p, a, b, c cadcore.Vec3, uvA, uvB, uvC math3d.Vec2) (mat
 }
 
 type extractedMesh struct {
+	// poly is the input as one closed solid, nil when it is none and open says why.
 	poly      *cadcore.PolyMesh
+	open      error
+	soup      booleanSoup
 	materials map[string]scenemodel.Material
 	uvTris    []uvSourceTri
 	verts     int
@@ -391,41 +399,32 @@ func extractBooleanInput(sc *sceneclothedit1.Scene, tag string, repair bool) (*e
 		}
 	}
 
+	ext := &extractedMesh{materials: mats, uvTris: uvTris, soup: booleanSoup{verts: rawVerts, tris: rawTris, mats: rawMats, diag: diagLen}}
+	solid := func(t cadcore.TopologyReport) bool {
+		return t.Watertight && t.NonManifoldEdges == 0 && t.OrientationErrors == 0 && t.Volume > 0
+	}
 	poly := buildTaggedPolyMesh(rawVerts, rawTris, rawMats, tag)
 	topo := poly.CheckTopology()
 	if topo.Watertight && topo.NonManifoldEdges == 0 && topo.OrientationErrors == 0 && topo.Volume < 0 {
 		poly.FlipWinding()
 		topo = poly.CheckTopology()
 	}
-	if !(topo.Watertight && topo.NonManifoldEdges == 0 && topo.OrientationErrors == 0 && topo.Volume > 0) {
-		if repair {
-			res := meshrepair.Repair(rawVerts, rawTris, meshrepair.Tolerance(diagLen))
-			repTris := make([][3]int32, len(res.Tris))
-			repMats := make([]string, len(res.Tris))
-			for i, t := range res.Tris {
-				repTris[i] = t.V
-				if int(t.Src) >= 0 && int(t.Src) < len(rawMats) {
-					repMats[i] = rawMats[t.Src]
-				} else {
-					repMats[i] = cadcompile.DefaultMaterialName
-				}
-			}
-			poly = buildTaggedPolyMesh(res.Verts, repTris, repMats, tag)
-			topo = poly.CheckTopology()
-		}
-		if !(topo.Watertight && topo.NonManifoldEdges == 0 && topo.OrientationErrors == 0 && topo.Volume > 0) {
-			return nil, fmt.Errorf("boolean: %s is not a closed outward solid (boundary=%d, nonManifold=%d, orientErr=%d, volume=%.6g)",
-				tag, topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors, topo.Volume)
-		}
+	if !solid(topo) && repair {
+		res := meshrepair.Repair(rawVerts, rawTris, meshrepair.Tolerance(diagLen))
+		poly = buildTaggedPolyMesh(res.Verts, repairedTris(res), repairedMats(res, rawMats), tag)
+		topo = poly.CheckTopology()
 	}
-
-	return &extractedMesh{
-		poly:      poly,
-		materials: mats,
-		uvTris:    uvTris,
-		verts:     topo.Vertices,
-		tris:      topo.Triangles,
-	}, nil
+	ext.verts, ext.tris = topo.Vertices, topo.Triangles
+	if solid(topo) {
+		ext.poly = poly
+		return ext, nil
+	}
+	ext.open = fmt.Errorf("boolean: %s is not a closed outward solid (boundary=%d, nonManifold=%d, orientErr=%d, volume=%.6g)",
+		tag, topo.BoundaryEdges, topo.NonManifoldEdges, topo.OrientationErrors, topo.Volume)
+	if !repair {
+		return nil, fmt.Errorf("%w; leave out -repair=false to have it closed", ext.open)
+	}
+	return ext, nil
 }
 
 func buildTaggedPolyMesh(verts [][3]float64, tris [][3]int32, mats []string, tag string) *cadcore.PolyMesh {
@@ -484,7 +483,6 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		Mul(cadcore.Mat4Scale(cadcore.Vec3{X: opts.Scale[0], Y: opts.Scale[1], Z: opts.Scale[2]}))
 
 	if cutterMat != cadcore.Mat4Identity() {
-		cutterExt.poly.Transform(cutterMat)
 		flip := cutterMat.Det3() < 0
 		for i := range cutterExt.uvTris {
 			t := &cutterExt.uvTris[i]
@@ -505,6 +503,7 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		matTable[name] = mat
 	}
 
+	var cutFaceMaterial func(string) string
 	if opts.CutMaterial != "" || hasCutColor {
 		cutName := opts.CutMaterial
 		if cutName == "" {
@@ -523,9 +522,7 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 			cutMat.BaseColor = cutColorVec
 		}
 		matTable[cutName] = cutMat
-		for i := range cutterExt.poly.Faces {
-			cutterExt.poly.Faces[i].Material = cutName
-		}
+		cutFaceMaterial = func(string) string { return cutName }
 	} else {
 		// Transfer cutter materials; disambiguate names that collide with a different base material.
 		rename := make(map[string]string, len(cutterExt.materials))
@@ -544,12 +541,20 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 				matTable[name] = mat
 			}
 		}
-		if len(rename) > 0 {
-			for i := range cutterExt.poly.Faces {
-				if alt, ok := rename[cutterExt.poly.Faces[i].Material]; ok {
-					cutterExt.poly.Faces[i].Material = alt
-				}
+		cutFaceMaterial = func(name string) string {
+			if alt, ok := rename[name]; ok {
+				return alt
 			}
+			return name
+		}
+	}
+	// place puts a cutter mesh where the options say and gives its faces their material in the result.
+	place := func(m *cadcore.PolyMesh) {
+		if cutterMat != cadcore.Mat4Identity() {
+			m.Transform(cutterMat)
+		}
+		for i := range m.Faces {
+			m.Faces[i].Material = cutFaceMaterial(m.Faces[i].Material)
 		}
 	}
 
@@ -563,11 +568,40 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		cadOp = cadcore.BoolIntersect
 	}
 
-	resPoly, err := cadcore.Boolean(baseExt.poly, cutterExt.poly, cadOp)
-	if err != nil {
-		return nil, MeshBooleanReport{}, err
+	var resPoly *cadcore.PolyMesh
+	parts, dropped, closed := 0, 0, false
+	if baseExt.poly != nil && cutterExt.poly != nil {
+		place(cutterExt.poly)
+		resPoly, err = cadcore.Boolean(baseExt.poly, cutterExt.poly, cadOp)
+		if empty := (*cadcore.EmptyBooleanError)(nil); errors.As(err, &empty) || err != nil && !opts.RepairInputs {
+			return nil, MeshBooleanReport{}, err
+		}
 	}
-	resPoly.EnsureOutwardWinding()
+	if resPoly != nil {
+		resPoly.EnsureOutwardWinding()
+	} else {
+		// The parts of such a mesh touch or overlap, so it is no single solid; its shells are.
+		baseShells, sheets := baseExt.soup.split(boolTagBase)
+		cutShells, _ := cutterExt.soup.split(boolTagCutter)
+		for _, in := range []struct {
+			ext    *extractedMesh
+			shells []*cadcore.PolyMesh
+		}{{baseExt, baseShells}, {cutterExt, cutShells}} {
+			if len(in.shells) == 0 {
+				if in.ext.open == nil {
+					return nil, MeshBooleanReport{}, err
+				}
+				return nil, MeshBooleanReport{}, fmt.Errorf("%w; kiln remesh makes a closed copy of a model to use instead", in.ext.open)
+			}
+		}
+		for _, m := range cutShells {
+			place(m)
+		}
+		if resPoly, parts, dropped, err = booleanShells(baseShells, cutShells, sheets, opts.Op); err != nil {
+			return nil, MeshBooleanReport{}, fmt.Errorf("%w; kiln remesh makes a closed copy of a model to use instead", err)
+		}
+		closed = dropped == len(sheets)
+	}
 
 	baseUVIdx := buildUVSourceIndex(baseExt.uvTris)
 	cutterUVIdx := buildUVSourceIndex(cutterExt.uvTris)
@@ -591,7 +625,9 @@ func ApplyMeshBoolean(base, cutter *sceneclothedit1.Scene, opts MeshBooleanOptio
 		CutFaceTriangles: cutTris,
 		ResultVolume:     roundSig6(topo.Volume),
 		SurfaceArea:      roundSig6(topo.SurfaceArea),
-		Watertight:       topo.Watertight,
+		Watertight:       topo.Watertight || parts > 0 && closed,
+		Shells:           parts,
+		OpenSurfacesLost: dropped,
 		Materials:        matNames,
 	}
 	if bb := resPoly.Bounds(); !bb.IsEmpty() {
