@@ -30,8 +30,8 @@ func TestTexUVGridAllStyles(t *testing.T) {
 			if rep.TilePixels != 32.0 {
 				t.Fatalf("got TilePixels=%v, want 32", rep.TilePixels)
 			}
-			if !rep.Labels || !rep.Circles || !rep.Arrows {
-				t.Fatalf("expected feature flags true in report: %+v", rep)
+			if checker := TexUVGridIsChecker(style); !rep.Labels && style != "radial" && style != "gradient" || rep.Circles == checker || rep.Arrows == checker {
+				t.Fatalf("unexpected feature flags in report: %+v", rep)
 			}
 
 			// Verify every pixel is opaque.

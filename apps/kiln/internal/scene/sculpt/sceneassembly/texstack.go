@@ -222,6 +222,7 @@ const (
 	PatLinearGradient
 	PatSphericalGradient
 	PatDiagonalGradient
+	PatHexes
 
 	// The graph-only kinds follow: PatField is a paint step's or the height's read of a node, the rest are the node kinds texGraphKinds names.
 	PatField
@@ -245,7 +246,7 @@ const (
 var (
 	texPatternNames = []string{
 		"noise", "fbm", "voronoi", "bricks", "tiles", "planks", "stripes", "gradient", "scratches", "weave", "sum", "product",
-		"perlin", "musgrave", "ridged", "hetero_terrain", "wave", "checker", "linear_gradient", "spherical_gradient", "diagonal_gradient",
+		"perlin", "musgrave", "ridged", "hetero_terrain", "wave", "checker", "linear_gradient", "spherical_gradient", "diagonal_gradient", "hexes",
 	}
 	texPatternAliases = map[string]texPattern{"cells": PatVoronoi}
 )
@@ -256,6 +257,7 @@ var texOutputs = map[texPattern][]string{
 	PatBricks:  {"height", "mask", "cell", "edge"},
 	PatTiles:   {"height", "mask", "cell", "edge"},
 	PatPlanks:  {"height", "mask", "cell", "edge"},
+	PatHexes:   {"height", "mask", "cell", "edge"},
 	PatWeave:   {"height", "weft"},
 	PatWave:    {"bands", "rings"},
 	// Graph kinds.
@@ -809,7 +811,7 @@ func compileLayer(i int, d *TextureLayer, names map[string]int, sc layerScope) (
 	defPeriod := map[texPattern]scenecore3.TexPair{
 		PatBricks: {4, 8}, PatTiles: {4, 4}, PatPlanks: {2, 6}, PatStripes: {8, 0},
 		PatGradient: {4, 4}, PatScratches: {4, 4}, PatWeave: {32, 32},
-		PatChecker: {4, 4}, PatLinearGradient: {1, 1}, PatSphericalGradient: {1, 1}, PatDiagonalGradient: {1, 1},
+		PatChecker: {4, 4}, PatLinearGradient: {1, 1}, PatSphericalGradient: {1, 1}, PatDiagonalGradient: {1, 1}, PatHexes: {7, 4},
 	}
 	period, ok := defPeriod[l.Kind]
 	if !ok {
@@ -913,7 +915,7 @@ func compileLayer(i int, d *TextureLayer, names map[string]int, sc layerScope) (
 	}
 	gapDef, jitterDef, widthDef := 0.0, 0.0, 0.02
 	switch l.Kind {
-	case PatBricks, PatTiles:
+	case PatBricks, PatTiles, PatHexes:
 		gapDef = 0.05
 	case PatPlanks:
 		gapDef = 0.03

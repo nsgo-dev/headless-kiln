@@ -9,7 +9,6 @@ var Commands = []*clikit.Command{
 	PalettecheckCommand,
 	ParticlebakeCommand,
 	PatisserieCommand,
-	PbrtexCommand,
 	PcacheCommand,
 	PharmacyCommand,
 	PickupCommand,

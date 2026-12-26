@@ -146,6 +146,63 @@ func PresetStack(p sceneproctex.ProcTexPreset, spec sceneproctex.PresetSpec) (*T
 			{Name: "ink", Pattern: "sum", Of: []string{"cavity"}, Levels: &[2]float64{0.45, 0.55}, colorLin: [][3]float64{grime}, Opacity: scenetoyshop.Tf(0.6)},
 		}
 		baseRough = spec.RoughMax
+	case sceneproctex.PresetConcrete:
+		layers = []TextureLayer{
+			{Name: "body", Pattern: "fbm", Period: scenetoyshop.Tp(8, 8), Octaves: 4, Seed: scenetoyshop.Ts(0xc021), Height: 0.18, colorLin: scenetoyshop.Stops(base, 0.70, 1.30)},
+			{Name: "lumps", Pattern: "fbm", Period: scenetoyshop.Tp(24, 24), Octaves: 3, Seed: scenetoyshop.Ts(0xc022), Height: 0.14, colorLin: black, Blend: "multiply", Opacity: scenetoyshop.Tf(0.25)},
+			{Name: "speckle", Pattern: "fbm", Period: scenetoyshop.Tp(64, 64), Octaves: 2, Seed: scenetoyshop.Ts(0xc023), Height: 0.12, colorLin: [][3]float64{sec}, Opacity: scenetoyshop.Tf(0.2)},
+			{Name: "stain", Pattern: "fbm", Period: scenetoyshop.Tp(4, 8), Octaves: 3, Seed: scenetoyshop.Ts(0xc024), Levels: &[2]float64{0.4, 0.75}, colorLin: [][3]float64{grime}, Opacity: scenetoyshop.Tf(0.2)},
+			{Name: "seam", Pattern: "tiles", Period: scenetoyshop.Tp(4, 4), Gap: scenetoyshop.Tf(0.024), Output: "mask", Invert: true, Height: -0.18, colorLin: black, Blend: "multiply", Opacity: scenetoyshop.Tf(0.5)},
+			// Each panel's four tie-rod holes.
+			{Name: "ties", Pattern: "gradient", Period: scenetoyshop.Tp(8, 8), Levels: &[2]float64{0.86, 0.93}, Height: -0.26, colorLin: black, Blend: "multiply", Opacity: scenetoyshop.Tf(0.6)},
+			{Name: "rough", Pattern: "sum", Of: []string{"body"}, Weights: []float64{-1}, Bias: 1, Roughness: rough},
+		}
+		tone, occlusion = "body", 0.6
+	case sceneproctex.PresetBark:
+		layers = []TextureLayer{
+			{Name: "warp", Pattern: "fbm", Period: scenetoyshop.Tp(8, 8), Octaves: 3, Seed: scenetoyshop.Ts(0xba21)},
+			// Furrows run away from where the noise crosses its middle value, whose lines are the ridges.
+			{Name: "furrow", Pattern: "fbm", Period: scenetoyshop.Tp(16, 4), Octaves: 4, Warp: "warp", WarpAmount: scenetoyshop.Tf(0.7), Seed: scenetoyshop.Ts(0xba22)},
+			{Name: "depth", Pattern: "sum", Of: []string{"furrow"}, Weights: []float64{2}, Bias: -1, Math: "abs"},
+			{Name: "ridge", Pattern: "sum", Of: []string{"depth"}, Weights: []float64{-1}, Bias: 1, Pow: 1.8, Height: 0.72},
+			{Name: "fibers", Pattern: "fbm", Period: scenetoyshop.Tp(48, 12), Octaves: 3, Warp: "warp", WarpAmount: scenetoyshop.Tf(0.7), Seed: scenetoyshop.Ts(0xba23), Height: 0.16},
+			{Name: "tone", Pattern: "sum", Of: []string{"ridge", "fibers"}, Weights: []float64{0.72, 0.16}, Bias: 0.1, Levels: &[2]float64{0.18, 0.75}, colorLin: [][3]float64{sec, base}},
+			{Name: "grain", Pattern: "sum", Of: []string{"fibers"}, Weights: []float64{-1}, Bias: 1, colorLin: black, Blend: "multiply", Opacity: scenetoyshop.Tf(0.35)},
+			{Name: "moss", Pattern: "fbm", Period: scenetoyshop.Tp(12, 12), Octaves: 3, Seed: scenetoyshop.Ts(0xba24), Levels: &[2]float64{0.55, 0.82}, colorLin: [][3]float64{grime}, Opacity: scenetoyshop.Tf(0.2)},
+			{Name: "rough", Pattern: "sum", Of: []string{"ridge"}, Weights: []float64{-1}, Bias: 1, Roughness: rough},
+		}
+		tone, occlusion = "tone", 0.8
+	case sceneproctex.PresetSandRipples:
+		layers = []TextureLayer{
+			{Name: "drift", Pattern: "fbm", Period: scenetoyshop.Tp(4, 4), Octaves: 3, Seed: scenetoyshop.Ts(0x5a21)},
+			{Name: "ripple", Pattern: "stripes", Period: scenetoyshop.Tp(0, 12), Warp: "drift", WarpAmount: scenetoyshop.Tf(1.8), Pow: 1.2, Height: 0.68, colorLin: [][3]float64{sec, base}},
+			{Name: "macro", Pattern: "fbm", Period: scenetoyshop.Tp(8, 8), Octaves: 3, Seed: scenetoyshop.Ts(0x5a22), Height: 0.08, colorLin: black, Blend: "multiply", Opacity: scenetoyshop.Tf(0.2)},
+			{Name: "grains", Pattern: "fbm", Period: scenetoyshop.Tp(64, 64), Octaves: 2, Seed: scenetoyshop.Ts(0x5a23), Height: 0.06},
+			{Name: "rough", Pattern: "sum", Of: []string{"ripple"}, Weights: []float64{-1}, Bias: 1, Roughness: rough},
+			{Name: "sparkle", Pattern: "sum", Of: []string{"grains"}, Levels: &[2]float64{0.8, 0.98}, colorLin: scenetoyshop.Stops(base, 1.35), Opacity: scenetoyshop.Tf(0.5), Roughness: TexValues{spec.RoughMin / 2}},
+		}
+		tone, occlusion = "ripple", 0.4
+	case sceneproctex.PresetHexScifi:
+		hexes := func(name, output string) TextureLayer {
+			return TextureLayer{Name: name, Pattern: "hexes", Period: scenetoyshop.Tp(7, 4), Gap: scenetoyshop.Tf(0.084), Bevel: scenetoyshop.Tf(0.073), Seed: scenetoyshop.Ts(0x6e21), Output: output}
+		}
+		plate, cell, pick, seam, accent := hexes("plate", "height"), hexes("cell", "cell"), hexes("pick", "cell"), hexes("seam", "mask"), hexes("accent", "mask")
+		plate.Height = 0.7
+		cell.colorLin, cell.Metallic = scenetoyshop.Stops(base, 0.70, 1.45), TexValues{max(0, spec.Metallic-0.06), min(1, spec.Metallic+0.06)}
+		pick.Seed, pick.Levels = scenetoyshop.Ts(0x6e22), &[2]float64{0.44, 0.46}
+		seam.Invert, seam.colorLin, seam.Roughness, seam.Metallic = true, [][3]float64{grime}, TexValues{0.35}, TexValues{spec.Metallic / 2}
+		accent.Gap, accent.Bevel = scenetoyshop.Tf(0.03), scenetoyshop.Tf(0)
+		accent.Invert, accent.colorLin, accent.Opacity = true, [][3]float64{sceneproctex.SrgbVecToLinear([3]float64{0.18, 0.68, 0.78})}, scenetoyshop.Tf(0.75)
+		layers = []TextureLayer{
+			plate, cell, pick, hexes("rim", "edge"),
+			{Name: "micro", Pattern: "fbm", Period: scenetoyshop.Tp(28, 16), Octaves: 3, Seed: scenetoyshop.Ts(0x6e23), Height: 0.03, Roughness: TexValues{spec.RoughMax, spec.RoughMin}},
+			// A groove runs inside the rim of about half the plates.
+			{Name: "inner", Pattern: "sum", Of: []string{"rim"}, Levels: &[2]float64{0.35, 0.39}},
+			{Name: "outer", Pattern: "sum", Of: []string{"rim"}, Levels: &[2]float64{0.39, 0.43}, Invert: true},
+			{Name: "groove", Pattern: "product", Of: []string{"inner", "outer", "pick"}, Height: -0.09, colorLin: black, Blend: "multiply", Opacity: scenetoyshop.Tf(0.5)},
+			seam, accent,
+		}
+		tone, occlusion = "cell", 0.6
 	default:
 		return nil, fmt.Errorf("unknown procedural material preset %q", p)
 	}

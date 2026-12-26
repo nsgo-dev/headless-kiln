@@ -155,7 +155,8 @@ func unknownKind(family, kind string) error {
 	if m, ok := clicore.MergedInto(family + kind); ok {
 		return UnknownName(m.Into, nil, "%s; %s", msg, clicore.MergedMessage(m.Name))
 	}
-	if m, ok := clicore.MergedInto(kind); ok && strings.HasPrefix(m.Into, clikit.GenCommand+" ") {
+	// kiln texture makes its maps from a preset alone, as a generator does.
+	if m, ok := clicore.MergedInto(kind); ok && (strings.HasPrefix(m.Into, clikit.GenCommand+" ") || m.Into == "texture") {
 		return UnknownName(m.Into, nil, "%s; %s", msg, clicore.MergedMessage(m.Name))
 	}
 	if trimmed, ok := strings.CutPrefix(kind, family); ok {

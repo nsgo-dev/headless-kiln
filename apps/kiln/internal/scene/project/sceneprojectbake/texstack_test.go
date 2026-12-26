@@ -13,10 +13,17 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
-// TestTexturePresetGolden holds a 12x12 crop of every preset's base colour, ORM and height in one 60x36 golden: five presets a row, the maps stacked below each other per row of presets.
+// TestTexturePresetGolden holds a 12x12 crop of every preset's base colour, ORM and height in goldens of at most 60x36: five presets a row and three rows a golden, the maps stacked below each other per row of presets.
 func TestTexturePresetGolden(t *testing.T) {
 	presets := sceneproctex.ProcTexPresets()
-	sheet := image.NewNRGBA(image.Rect(0, 0, 60, 36))
+	const most = 15
+	texturePresetGolden(t, "texture-presets.png", presets[:most])
+	texturePresetGolden(t, "texture-presets-2.png", presets[most:])
+}
+
+func texturePresetGolden(t *testing.T, name string, presets []string) {
+	t.Helper()
+	sheet := image.NewNRGBA(image.Rect(0, 0, 60, (len(presets)+4)/5*12))
 	for i, p := range presets {
 		res, err := sceneterraingen.SynthesizeProcTex(sceneassembly.ProcTexOptions{Preset: sceneproctex.ProcTexPreset(p), Size: 64, Seed: 1})
 		if err != nil {
@@ -40,7 +47,7 @@ func TestTexturePresetGolden(t *testing.T) {
 			}
 		}
 	}
-	path := filepath.Join("testdata", "golden", "texture-presets.png")
+	path := filepath.Join("testdata", "golden", name)
 	if *update {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
