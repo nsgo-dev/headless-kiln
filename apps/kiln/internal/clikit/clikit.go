@@ -169,6 +169,9 @@ func Exec(c *Command, rest []string, streams IO) int {
 	}
 	err = checkGeneratorOut(c, fs)
 	if err == nil {
+		err = checkFolderOuts(fs)
+	}
+	if err == nil {
 		err = exec(positional)
 	}
 	if err != nil {
