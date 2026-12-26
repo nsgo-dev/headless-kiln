@@ -769,7 +769,7 @@ var RemovedFlags = map[string]map[string]string{
 		"center-pivot": "parts split is now kiln split, where it is -recenter",
 	},
 	"pivot": {
-		"apply-transforms": "it did nothing, since pivot always bakes node transforms into the vertices, except in a skinned or animated .glb written as .glb, which keeps its nodes",
+		"apply-transforms": "it did nothing, since pivot always bakes node transforms into the vertices, except in a skinned or animated model written as .glb, .fbx, .dae, .usda or .usdz, which keeps its nodes, bones and clips",
 	},
 }
 

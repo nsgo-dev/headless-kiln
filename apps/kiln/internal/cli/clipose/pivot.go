@@ -24,13 +24,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
-	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var PivotCommand = &cliassemble2.Command{
 	Name:    "pivot",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Set a model's origin, size in metres, units and axes, always baking node transforms into the vertices except in a skinned or animated .glb written as .glb, which keeps its nodes, bones and clips",
+	Summary: "Set a model's origin, size in metres, units and axes, always baking node transforms into the vertices except in a skinned or animated model written as .glb, .fbx, .dae, .usda or .usdz, which keeps its nodes, bones and clips",
 	Define:  definePivot,
 }
 
@@ -76,7 +75,7 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&fitSize, "fit-size", 0, "scale uniformly so the -fit-axis extent equals target `metres` (> 0); cannot be combined with -fit-height")
 	fs.StringVar(&fitAxisStr, "fit-axis", string(authorsolidify.PivotFitAxisMax), "extent `axis` -fit-size matches: max (the longest), x, y or z")
 	fs.StringVar(&fitBoxStr, "fit-box", "", "scale uniformly to the largest size that fits inside a box of `x,y,z` metres (> 0); cannot be combined with -fit-height or -fit-size")
-	fs.BoolVar(&stretch, "stretch", false, "scale each axis on its own so the model fills the -fit-box; a skinned or animated model cannot be stretched into a .glb or .fbx")
+	fs.BoolVar(&stretch, "stretch", false, "scale each axis on its own so the model fills the -fit-box; a skinned or animated model cannot be stretched into a .glb, .fbx, .dae, .usda or .usdz")
 	fs.StringVar(&unitsStr, "units", string(authorsolidify.PivotUnitsNone), "unit conversion `preset`, as kiln meshtransform takes: "+authorcore.UnitPresetNames())
 	fs.Float64Var(&rotateY, "rotate-y", 0, "rotate mesh around the Y axis by `degrees` (e.g. 180 to flip -Z/+Z forward)")
 	fs.StringVar(&axisStr, "axis-convert", "none", "coordinate-system or cardinal-turn `preset` applied before -rotate-y, as kiln meshtransform takes: "+authorcore.AxisConvertNames()+"; z-up-to-y-up turns raw Z-up Blender or CAD coordinates (x, y, z) to glTF Y-up (x, z, -y)")
@@ -195,15 +194,18 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			Format:     format,
 		}
 
-		rig, err := authornormal.LoadRigInput(inPath)
+		rig, err := pivotRig(inPath)
 		if err != nil {
 			return err
 		}
-		if rig != nil && format == "glb" && snapGrid > 0 {
+		// A rig cannot be snapped or mirrored: a .glb made from a .glb refuses that, and any other pair of formats writes a static model with a warning.
+		glbToGLB := format == "glb" && strings.EqualFold(filepath.Ext(inPath), ".glb")
+		keepRig := rig != nil && (glbToGLB || sceneexportmesh.FormatKeepsSkins(format) && snapGrid == 0 && axisName != "flip-z")
+		if keepRig && snapGrid > 0 {
 			return clicore.Usagef("-snap-grid cannot snap %s without breaking it; snap a static copy, or drop -snap-grid", rig.Describe())
 		}
 
-		if rig != nil && stretch && (format == "glb" || format == "fbx") {
+		if rig != nil && stretch && sceneexportmesh.FormatKeepsSkins(format) {
 			return clicore.Usagef("-stretch would break %s; fit it uniformly without -stretch, or rescale the rig with kiln pose rescale", rig.Describe())
 		}
 
@@ -216,6 +218,7 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
+		lost := scenefbx.ModelRig(sc.Built)
 		rep, err := authorsolidify.PivotBuilt(sc.Built, authorsolidify.PivotOptions{
 			Origin:      origin,
 			OriginY:     originY,
@@ -245,15 +248,16 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile
-		keepRig := rig != nil && format == "glb"
 		if !keepRig {
-			if what := pivotDroppedRig(rig, sc.Built); what != "" {
-				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
-					Severity: diag.Warning, Code: diag.CodeModelDroppedContent, Stage: diag.StageExport, File: inPath,
-					Message: fmt.Sprintf("pivot bakes transforms into vertices here, so %s are not written; pivot a .glb into a .glb to keep them", what),
-				})
-				diag.Sort(doc.Diagnostics)
+			// The nodes' transforms are baked into the vertices, which a skin's joints and a clip's keys no longer fit.
+			for _, d := range sc.Built.Drawables {
+				if d != nil {
+					d.Skin = nil
+				}
 			}
+			sc.Built.Skins = nil
+			doc.Diagnostics = append(doc.Diagnostics, lost.Dropped(inPath, "pivot, which bakes the transforms into the vertices here,", "write a .glb, .fbx, .dae or .usdz without -snap-grid and -axis-convert flip-z to keep them")...)
+			diag.Sort(doc.Diagnostics)
 		}
 		switch {
 		case keepRig:
@@ -261,6 +265,20 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				return err
 			}
 			doc.RigKept = true
+			if format == "glb" {
+				break
+			}
+			// The other formats that hold a rig are written from the turned .glb.
+			turned, err := clibakemaps.LoadGLBBytes(outBytes, stem)
+			if err != nil {
+				return err
+			}
+			var eds []diag.Diagnostic
+			if outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(turned.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem}); err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
 		case format == "glb":
 			outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, nil)
 			if err != nil {
@@ -268,7 +286,7 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			}
 		default:
 			var eds []diag.Diagnostic
-			outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
+			outBytes, _, sidecars, eds, err = clibakemaps.EncodeStillMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem})
 			if err != nil {
 				return err
 			}
@@ -322,13 +340,15 @@ func parsePivotVec3(s string) ([3]float64, error) {
 	return vals, nil
 }
 
-// pivotDroppedRig names the skins or clips that the baking path cannot write, or returns "" when there are none.
-func pivotDroppedRig(rig *authornormal.RigInput, b *scenemodel.Built) string {
-	if rig != nil {
-		return fmt.Sprintf("the input's %s and %s", climesh.Plural(rig.Skins, "skin"), climesh.Plural(rig.Animations, "clip"))
+// pivotRig is the rig of the model file path to keep, a .gltf, an .fbx or another format converted to .glb first, or nil when it has none or is a scene.
+func pivotRig(path string) (*authornormal.RigInput, error) {
+	if !clicore.IsMeshModel(path) || strings.EqualFold(filepath.Ext(path), ".glb") {
+		return authornormal.LoadRigInput(path)
 	}
-	if clips, _ := scenefbx.ModelClips(b, 30); len(clips) > 0 {
-		return "the models' " + climesh.Plural(len(clips), "clip")
+	glb, ok, err := climesh.ImportModelGLB(path)
+	if err != nil || !ok {
+		// The loader reports what is wrong with the file with its own context.
+		return nil, nil
 	}
-	return ""
+	return authornormal.RigFromGLB(glb), nil
 }

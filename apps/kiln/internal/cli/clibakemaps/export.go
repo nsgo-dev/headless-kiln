@@ -140,9 +140,9 @@ func MeshDropDiagnostics(b *scenemodel.Built, format, file string) []diag.Diagno
 // camerasFix is the fix for the cutscene camera an .fbx or USD export drops without -cameras.
 const CamerasFix = "pass -cameras to write the cutscene's cameras as animated camera nodes with their lens"
 
-// animDropped is the export-anim-dropped warning for what of clip a .glb leaves out.
+// AnimDropped is the export-anim-dropped warning for what of clip the output leaves out.
 func AnimDropped(file, object, clip, what string) diag.Diagnostic {
-	msg := fmt.Sprintf("the .glb clip %q drops %s", clip, what)
+	msg := fmt.Sprintf("the clip %q drops %s", clip, what)
 	if object != "" {
 		msg = object + ": " + msg
 	}

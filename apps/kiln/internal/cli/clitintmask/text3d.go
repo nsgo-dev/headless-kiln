@@ -24,6 +24,7 @@ var Text3dCommand = &cliassemble2.Command{
 	Name:    "text3d",
 	Summary: "Build extruded, bevelled 3D text from a font as a mesh (Blender Text object)",
 	Define:  defineText3D,
+	OutExts: []string{".glb", ".obj", ".stl", ".ply", ".3mf", ".step", ".stp", ".fbx", ".dae", ".usda", ".usdz"},
 }
 
 type Text3dResult struct {

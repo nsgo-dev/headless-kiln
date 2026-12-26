@@ -119,6 +119,8 @@ func TestRigKeepRefusesNonUniformCLI(t *testing.T) {
 		{"meshtransform sy", "pose rescale", []string{"meshtransform", rig, "-scale", "1,2,1", "-o", out}},
 		{"meshtransform mirror", "pose rescale", []string{"meshtransform", rig, "-scale", "-1", "-o", out}},
 		{"pivot stretch", "pose rescale", []string{"pivot", rig, "-fit-box", "1,2,3", "-stretch", "-o", out}},
+		{"pivot stretch dae", "pose rescale", []string{"pivot", rig, "-fit-box", "1,2,3", "-stretch", "-o", filepath.Join(dir, "out.dae")}},
+		{"pivot stretch usda", "pose rescale", []string{"pivot", rig, "-fit-box", "1,2,3", "-stretch", "-o", filepath.Join(dir, "out.usda")}},
 		{"pivot snap", "-snap-grid", []string{"pivot", rig, "-snap-grid", "0.1", "-o", out}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

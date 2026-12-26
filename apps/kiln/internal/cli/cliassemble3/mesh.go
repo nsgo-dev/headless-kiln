@@ -159,7 +159,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale geometry so its largest dimension equals `metres`")
 	fs.Float64Var(&normHeight, "normalize-height", 0, "uniformly scale geometry so its height (Y extent) equals `metres`, however wide its arms or props reach (excludes -normalize-size)")
 	axes.Define(fs)
-	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out")
+	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the models carry: keep writes them into a .glb, .fbx or .dae and the first into a .usda or .usdz, drop leaves them out")
 	fs.StringVar(&collisionStr, "collision", "", clicore.CollisionUsage)
 	fs.StringVar(&protectStr, "protect", "", climesh.ProtectUsage)
 	fs.StringVar(&lodLayout, "lod-layout", climesh.LodLayoutAuto, climesh.LodLayoutUsage)
@@ -585,19 +585,27 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 
 		// The models' clips key their nodes' local transforms, which -center, -ground, -normalize-size and -normalize-height bake into the vertices, so those leave the clips out.
 		var modelAnims []scenemodel.GLBAnimation
-		if format == "glb" && clipMode == "keep" {
+		if clipMode == "keep" {
 			modelClips, drops := scenefbx.ModelClips(sc.Built, 30)
 			baked := center || ground || normalizeSize > 0 || normHeight > 0
-			for _, dr := range drops {
-				doc.Diagnostics = append(doc.Diagnostics, clibakemaps.AnimDropped(inPath, dr.Object, dr.Clip, dr.What))
+			var lost scenefbx.Rig
+			if sceneexportmesh.FormatKeepsSkins(format) {
+				for _, dr := range drops {
+					doc.Diagnostics = append(doc.Diagnostics, clibakemaps.AnimDropped(inPath, dr.Object, dr.Clip, dr.What))
+				}
 			}
 			for _, mc := range modelClips {
+				if baked && format != "glb" {
+					lost.Clips = append(lost.Clips, mc.Animation.Name)
+					continue
+				}
 				if baked {
 					doc.Diagnostics = append(doc.Diagnostics, clibakemaps.AnimDropped(inPath, mc.Object, mc.Animation.Name, "every channel, since -center, -ground, -normalize-size and -normalize-height bake the nodes it moves into the vertices"))
 					continue
 				}
 				modelAnims = append(modelAnims, mc.Animation)
 			}
+			doc.Diagnostics = append(doc.Diagnostics, lost.Dropped(inPath, "the ."+format+" output", "leave out -center, -ground, -normalize-size and -normalize-height, which bake the nodes the clips move into the vertices")...)
 		}
 
 		// dropped records each export-attribute-dropped warning once, however many LOD files repeat it.
@@ -656,8 +664,17 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				for _, dr := range sceneexportmesh.MeshFormatDrops(sc.Built, format) {
 					warnDropped(dr.Object, dr.What, clibakemaps.MeshDropFix(format))
 				}
-				b, _, files, eds, err := clibakemaps.EncodeMeshFile(sc.Built, format, inPath, encodePath, axes.InternalSet(sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, MaterialNames: sceneobject.MaterialNames(sc)}))
-				doc.Diagnostics = append(doc.Diagnostics, eds...)
+				b, _, files, eds, err := clibakemaps.EncodeClipMeshFile(sc.Built, modelAnims, 30, format, inPath, encodePath, axes.InternalSet(sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, MaterialNames: sceneobject.MaterialNames(sc)}))
+				for _, d := range eds {
+					// Every LOD file loses the same skins and clips.
+					if d.Code == diag.CodeModelDroppedContent {
+						if dropped[d.Message] {
+							continue
+						}
+						dropped[d.Message] = true
+					}
+					doc.Diagnostics = append(doc.Diagnostics, d)
+				}
 				encodedFiles = files
 				return b, err
 			}

@@ -18,6 +18,16 @@ type RigInput struct {
 	Animations int
 }
 
+// RigFromGLB returns the .glb bytes glb as a rig to keep, or nil when they carry neither a skin nor an animation.
+func RigFromGLB(glb []byte) *RigInput {
+	skins, anims, err := scenecore5.GLBRigCounts(glb)
+	if err != nil || skins+anims == 0 {
+		// An unreadable header is left to the loader, which reports it with its own context.
+		return nil
+	}
+	return &RigInput{GLB: glb, Skins: skins, Animations: anims}
+}
+
 // LoadRigInput reads path when it is a .glb that carries a skin or an animation, and returns nil for every other input, which the baking path handles unchanged.
 func LoadRigInput(path string) (*RigInput, error) {
 	if !strings.EqualFold(filepath.Ext(path), ".glb") {
@@ -27,12 +37,7 @@ func LoadRigInput(path string) (*RigInput, error) {
 	if err != nil {
 		return nil, err
 	}
-	skins, anims, err := scenecore5.GLBRigCounts(glb)
-	if err != nil || skins+anims == 0 {
-		// An unreadable header is left to the loader, which reports it with its own context.
-		return nil, nil
-	}
-	return &RigInput{GLB: glb, Skins: skins, Animations: anims}, nil
+	return RigFromGLB(glb), nil
 }
 
 // TransformAxis applies p' = shift + s*R*p to the rig without baking it into vertices, where R is axis, a row-major rotation matrix such as one of authorcore.AxisConvertPresets, followed by yawDeg about Y, the order PivotBuilt uses. It fails on a matrix that mirrors, which a rig's node rotations cannot hold.
