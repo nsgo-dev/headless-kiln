@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -35,7 +36,7 @@ const (
 var ShapeFlags = map[string][]string{
 	ShapeOpList:       {},
 	ShapeOpCheck:      {"set"},
-	ShapeOpMix:        {"weights", "name", "bake", "o"},
+	ShapeOpMix:        {"weights", "name", "bake", "strip-targets", "o"},
 	ShapeOpBlend:      {"target", "blend-from", "factor", "add", "o"},
 	ShapeOpSplit:      {"target", "suffix-l", "suffix-r", "falloff", "mode", "o"},
 	ShapeOpMirror:     {"target", "name", "o"},
@@ -43,7 +44,7 @@ var ShapeFlags = map[string][]string{
 	ShapeOpRename:     {"map", "o"},
 	ShapeOpNormalize:  {"target", "scale", "max-delta", "o"},
 	ShapeOpCorrective: {"sculpt", "name", "anim", "clip", "frame", "t", "fps", "joint", "o"},
-	ShapeOpJoin:       {"from", "names", "match", "tolerance", "normals", "o"},
+	ShapeOpJoin:       {"from", "names", "match", "tolerance", "normals", "scale", "keep-existing", "o"},
 	ShapeOpTransfer:   {"source", "shapes", "bind-max-dist", "o"},
 	ShapeOpPropagate:  {"to", "names", "bind-max-dist", "o-dir"},
 	ShapeOpFromPose:   {"clip", "t", "name", "relative-to", "o"},
@@ -59,6 +60,7 @@ type ShapeResult struct {
 	Bytes      int                              `json:"bytes,omitempty"`
 	Shapes     []sceneface.MorphShapeInfo       `json:"shapes,omitempty"`
 	Check      *sceneface.ShapeSetReport        `json:"check,omitempty"`
+	Audit      *authormorph.MorphAuditReport    `json:"audit,omitempty"`
 	Mix        *sceneface.MixShapeReport        `json:"mix,omitempty"`
 	Blend      *sceneface.BlendShapeReport      `json:"blend,omitempty"`
 	Split      *sceneface.SplitShapeReport      `json:"split,omitempty"`
@@ -181,6 +183,27 @@ func ShapeSetDiagnostics(file string, rep sceneface.ShapeSetReport) []diag.Diagn
 			Message: fmt.Sprintf("%d of the %d %s shapes are missing: %s", len(rep.Missing), rep.Expected, rep.Set, strings.Join(rep.Missing, ", ")),
 			Fix:     "author them, carry them from another face with kiln shape transfer, or start from kiln mesh -add-shapes " + rep.Set,
 		})
+	}
+	return ds
+}
+
+// ShapeAuditDiagnostics reports what kiln shape check found wrong with the deltas of a model's morph targets: a delta that is not finite is an error, one that moves nothing or reaches farther than the model is long a warning.
+func ShapeAuditDiagnostics(file string, rep authormorph.MorphAuditReport) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	add := func(sev, msg, fix string) {
+		ds = append(ds, diag.Diagnostic{Severity: sev, Code: diag.CodeShapeDeltas, Stage: diag.StageInspect, File: file, Message: msg, Fix: fix})
+	}
+	for _, w := range rep.Warnings {
+		add(diag.Warning, w, "add some with kiln morph, kiln shape join or kiln shape transfer")
+	}
+	for _, t := range rep.Targets {
+		sev := diag.Warning
+		if !t.Finite {
+			sev = diag.Error
+		}
+		for _, w := range t.Warnings {
+			add(sev, fmt.Sprintf("morph target %q: %s", t.Name, w), "remove it with kiln shape prune -drop, or author it again")
+		}
 	}
 	return ds
 }

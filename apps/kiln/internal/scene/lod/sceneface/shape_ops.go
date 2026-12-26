@@ -19,13 +19,20 @@ import (
 
 // MorphShapeInfo summarizes one morph target across all visible drawables of a built scene.
 type MorphShapeInfo struct {
-	Name       string     `json:"name"`
-	Vertices   int        `json:"vertices"`
-	MaxDelta   float64    `json:"maxDelta"`
-	DeltaMin   [3]float64 `json:"deltaMin"`
-	DeltaMax   [3]float64 `json:"deltaMax"`
-	HasNormals bool       `json:"hasNormals,omitempty"`
-	Drawables  []string   `json:"drawables,omitempty"`
+	Name string `json:"name"`
+	// Weight is the target's default weight.
+	Weight float64 `json:"weight"`
+	// Vertices counts the vertices the target moves, of the TotalVertices of the parts that have it; MeanDelta is over those it moves.
+	Vertices      int     `json:"vertices"`
+	TotalVertices int     `json:"totalVertices"`
+	MaxDelta      float64 `json:"maxDelta"`
+	MeanDelta     float64 `json:"meanDelta"`
+	// BoundsRatio is MaxDelta over the diagonal of the model's bounds.
+	BoundsRatio float64    `json:"boundsRatio"`
+	DeltaMin    [3]float64 `json:"deltaMin"`
+	DeltaMax    [3]float64 `json:"deltaMax"`
+	HasNormals  bool       `json:"hasNormals,omitempty"`
+	Drawables   []string   `json:"drawables,omitempty"`
 }
 
 // ListMorphShapes inspects all morph targets on visible drawables of b, in first-seen order.
@@ -35,6 +42,7 @@ func ListMorphShapes(b *scenemodel.Built) []MorphShapeInfo {
 	}
 	type accum struct {
 		info      MorphShapeInfo
+		sum       float64
 		hasBound  bool
 		seenDraws map[string]bool
 	}
@@ -45,6 +53,7 @@ func ListMorphShapes(b *scenemodel.Built) []MorphShapeInfo {
 		if len(names) == 0 {
 			continue
 		}
+		weights := d.MorphWeights()
 		for pi := range d.Parts {
 			targets := d.MorphTargets(pi)
 			for ti, name := range names {
@@ -54,6 +63,9 @@ func ListMorphShapes(b *scenemodel.Built) []MorphShapeInfo {
 						info:      MorphShapeInfo{Name: name},
 						seenDraws: map[string]bool{},
 					}
+					if ti < len(weights) {
+						acc.info.Weight = scenescatter.Round6(float64(weights[ti]))
+					}
 					byName[name] = acc
 					order = append(order, name)
 				}
@@ -62,6 +74,7 @@ func ListMorphShapes(b *scenemodel.Built) []MorphShapeInfo {
 					acc.seenDraws[drawName] = true
 					acc.info.Drawables = append(acc.info.Drawables, drawName)
 				}
+				acc.info.TotalVertices += len(d.Parts[pi].Mesh.Positions)
 				if ti >= len(targets) {
 					continue
 				}
@@ -80,6 +93,7 @@ func ListMorphShapes(b *scenemodel.Built) []MorphShapeInfo {
 						continue
 					}
 					acc.info.Vertices++
+					acc.sum += l
 					if l > acc.info.MaxDelta {
 						acc.info.MaxDelta = l
 					}
@@ -98,9 +112,19 @@ func ListMorphShapes(b *scenemodel.Built) []MorphShapeInfo {
 			}
 		}
 	}
+	var diagonal float64
+	if box, ok := scenemesh.RestWorldBounds(b); ok {
+		diagonal = float64(box.Size().Len())
+	}
 	out := make([]MorphShapeInfo, len(order))
 	for i, name := range order {
 		info := byName[name].info
+		if info.Vertices > 0 {
+			info.MeanDelta = scenescatter.Round6(byName[name].sum / float64(info.Vertices))
+		}
+		if diagonal > 1e-9 {
+			info.BoundsRatio = scenescatter.Round6(info.MaxDelta / diagonal)
+		}
 		info.MaxDelta = scenescatter.Round6(info.MaxDelta)
 		for k := range 3 {
 			info.DeltaMin[k] = scenescatter.Round6(info.DeltaMin[k])
@@ -123,6 +147,8 @@ type MixShapeOptions struct {
 	Name string
 	// Bake applies the blended deltas directly to the base mesh instead of appending a new morph target.
 	Bake bool
+	// StripTargets removes every morph target of b after baking.
+	StripTargets bool
 }
 
 // MixShapeReport summarizes the result of MixMorphShapes.
@@ -132,6 +158,8 @@ type MixShapeReport struct {
 	Vertices  int      `json:"vertices"`
 	MaxDelta  float64  `json:"maxDelta"`
 	Drawables []string `json:"drawables,omitempty"`
+	// Stripped are the morph targets StripTargets removed.
+	Stripped []string `json:"stripped,omitempty"`
 }
 
 // MixMorphShapes blends existing morph targets by weights into either a new named morph target or baked into the base mesh.
@@ -147,6 +175,9 @@ func MixMorphShapes(b *scenemodel.Built, weights []ShapeWeight, opts MixShapeOpt
 	}
 	if !opts.Bake && opts.Name == "" {
 		return rep, fmt.Errorf("mix requires a target name unless baking into the base mesh")
+	}
+	if opts.StripTargets && !opts.Bake {
+		return rep, fmt.Errorf("stripping the targets requires baking into the base mesh")
 	}
 	seenW := map[string]bool{}
 	for _, sw := range weights {
@@ -307,9 +338,34 @@ func MixMorphShapes(b *scenemodel.Built, weights []ShapeWeight, opts MixShapeOpt
 		}
 		rep.Drawables = append(rep.Drawables, scenecore3.DrawableLabel(d))
 	}
+	if opts.StripTargets {
+		var err error
+		if rep.Stripped, err = stripMorphTargets(b); err != nil {
+			return rep, err
+		}
+	}
 
 	rep.MaxDelta = scenescatter.Round6(rep.MaxDelta)
 	return rep, nil
+}
+
+// stripMorphTargets removes every morph target of b, hidden drawables' too, and returns their names in first-seen order.
+func stripMorphTargets(b *scenemodel.Built) ([]string, error) {
+	var out []string
+	for _, d := range b.Drawables {
+		if d == nil {
+			continue
+		}
+		for _, n := range d.MorphTargetNames() {
+			if !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+		if err := replaceMorphTargets(d, nil, nil); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }
 
 // SplitShapeOptions configures SplitMorphShape.

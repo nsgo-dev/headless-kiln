@@ -156,6 +156,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `smooth` | `meshrelax` |
 | `edgesplit` | `meshcrease` |
 | `transfer` | `normalxfer` |
+| `shape` | `blendshape` |
 | `meshtangent` | `meshtangents` |
 | `meshskinfix` | `skinprune` |
 | `rigcheck` | `meshskincheck` |
@@ -5760,6 +5761,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `sculpt-shape-self-intersect` | build | warning | A shape at full weight makes triangle pairs of the mesh cross that do not cross at rest, folding the surface where a part is pushed through another; the message counts them and gives a point where two cross. |
 | `sculpt-shape-dropped` | export | warning | A sculpt's shapes are left out: the output, of `kiln sculpt` or of an assembly it is a part of, is not a `.glb`, `.fbx`, `.dae` or USD file, the formats that keep morph targets. |
 | `shape-blend-skipped` | mesh | warning | `kiln shape blend` left the target unchanged on some meshes because they have no shape of the source name; the message names them. |
+| `shape-deltas` | inspect | error or warning | `kiln shape check` found a morph target with a delta that is not finite (an error), or one that moves no vertex or reaches farther than the model's bounds are long, or a model without morph targets. |
 | `shape-set-missing` | inspect | error or warning | `kiln shape check` found shapes of the named set (ARKit or visemes) missing from the file, or `kiln shape from-poses` had no pose that moves the mesh for them, a warning unless `-strict`; the message lists them. |
 | `shape-pose-unused` | mesh | warning | Poses given to `kiln shape from-poses` name no shape of the set even after case, separator and side folding; the fix is to rename them or map them with `-map`. |
 | `shape-no-offsets` | mesh | warning | `kiln shape propagate` found no humanoid skeleton on the body to work out the bone offsets of its `kiln mesh -add-shapes body` length sliders, so the outfits follow those sliders' morph targets alone and drift from the body where the offsets move it. |

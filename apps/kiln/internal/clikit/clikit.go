@@ -757,12 +757,20 @@ func removedOperation(fs *flag.FlagSet, op string) error {
 	return err
 }
 
-// RemovedFlags says, keyed "<command> -<old name>", why a command dropped a flag that no other took over, in a clause that follows "-<old name> was removed: ".
-var RemovedFlags = map[string]string{
-	"parts -by":               "parts split is now kiln split, where -by part and material keep their names and -by island is -by loose",
-	"parts -out-dir":          "parts split is now kiln split, which takes it",
-	"parts -center-pivot":     "parts split is now kiln split, where it is -recenter",
-	"pivot -apply-transforms": "it did nothing, since pivot always bakes node transforms into the vertices, except in a skinned or animated .glb written as .glb, which keeps its nodes",
+// RemovedFlags maps a command to the flags it dropped or gave up to another command, each with why or what to run instead: a clause that follows "-<old name> was removed: ".
+var RemovedFlags = map[string]map[string]string{
+	"morph": {
+		"list":  "run kiln shape list <model>, which prints the same counts, deltas and ratios and each target's default weight",
+		"audit": "run kiln shape check <model>, which adds the same audit to the check against a shape set, or kiln shape check -set none for the audit alone",
+	},
+	"parts": {
+		"by":           "parts split is now kiln split, where -by part and material keep their names and -by island is -by loose",
+		"out-dir":      "parts split is now kiln split, which takes it",
+		"center-pivot": "parts split is now kiln split, where it is -recenter",
+	},
+	"pivot": {
+		"apply-transforms": "it did nothing, since pivot always bakes node transforms into the vertices, except in a skinned or animated .glb written as .glb, which keeps its nodes",
+	},
 }
 
 // RenamedFlagError is an unknown flag the command takes under another name or dropped: one of CommandRenamedFlags or RenamedFlags on a command that defines its new name, one of RemovedFlags, or -width or -height on a command whose -size takes WxH (sizeFlagFor).
@@ -801,7 +809,7 @@ func renamedFlag(fs *flag.FlagSet, err error) error {
 		if note := RenamedFlagNotes[cmd+" -"+old]; note != "" {
 			e.Hint = "-" + old + " is now -" + name + "; " + note
 		}
-	} else if why := RemovedFlags[cmd+" -"+old]; why != "" {
+	} else if why := RemovedFlags[cmd][old]; why != "" {
 		e = &RenamedFlagError{Old: old, Hint: "-" + old + " was removed: " + why}
 	} else if e = sizeFlagFor(fs, old); e == nil {
 		return err

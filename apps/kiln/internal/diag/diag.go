@@ -258,6 +258,7 @@ const (
 	CodeShapeSetMissing   = "shape-set-missing"
 	CodeShapeSetMisnamed  = "shape-set-misnamed"
 	CodeShapeBlendSkipped = "shape-blend-skipped"
+	CodeShapeDeltas       = "shape-deltas"
 	CodeShapePoseUnused   = "shape-pose-unused"
 	CodeShapeNoOffsets    = "shape-no-offsets"
 	CodeShapePaintedFace  = "shape-painted-face"
