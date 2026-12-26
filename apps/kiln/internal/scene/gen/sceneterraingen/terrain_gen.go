@@ -59,6 +59,12 @@ var terrainPresets = []TerrainPreset{
 	TerrainPresetIsland,
 	TerrainPresetDunes,
 	TerrainPresetPlateau,
+	TerrainPresetRollingHills,
+	TerrainPresetRidges,
+	TerrainPresetTerracedValley,
+	TerrainPresetRoundIsland,
+	TerrainPresetLongDunes,
+	TerrainPresetCrater,
 }
 
 // TerrainPresets returns the canonical ordered list of built-in terrain preset names.
@@ -85,7 +91,7 @@ type TerrainOptions struct {
 	Noise TerrainNoiseControls // noise basis, warp, terrace and falloff overrides (zero value keeps the preset)
 
 	Name          string        // mesh and node name (default "terrain")
-	Preset        TerrainPreset // mountains|hills|canyon|island|dunes|plateau (default mountains)
+	Preset        TerrainPreset // one of TerrainPresets (default mountains)
 	Heightmap     image.Image   // optional external heightmap image, or an elevation grid from LoadTerrainHeightmap
 	HeightmapPath string        // optional source path recorded in stats
 	ResX          int           // grid vertices along X (default 128)
@@ -100,7 +106,10 @@ type TerrainOptions struct {
 	ErodeRadius   int           // Gaussian erosion brush radius in grid cells (default 3)
 	SkirtDepth    float64       // vertical border skirt depth in metres (default 0)
 	UVScale       float64       // UV0 repeat factor across the terrain (default 1.0)
+	SkirtFlat     bool          // level the skirt's bottom edge at SkirtDepth below zero height instead of following the border
 	Roughness     float64       // material roughness in [0, 1] (default 0.92)
+
+	VertexColors TerrainVertexColors // what COLOR_0 carries (default splat)
 
 	ThermalIterations int                 // thermal (talus) erosion passes after hydraulic erosion (default 0)
 	TalusAngle        float64             // steepest stable slope in degrees for thermal erosion (default 35)
@@ -186,7 +195,12 @@ func BuildTerrain(opts TerrainOptions) (*TerrainResult, error) {
 		return nil, err
 	}
 
-	normals := computeTerrainNormals(hf, resX, resZ, norm.SizeX, norm.SizeZ, norm.Height)
+	var normals [][3]float64
+	if norm.isChunk() {
+		normals = computeTerrainFaceNormals(norm, hf)
+	} else {
+		normals = computeTerrainNormals(hf, resX, resZ, norm.SizeX, norm.SizeZ, norm.Height)
+	}
 	weights := computeTerrainSplatWeights(hf, normals, resX, resZ, uint64(norm.Seed)^0x517cc1b727220a95)
 
 	splatImg := buildTerrainSplatmapImage(weights, resX, resZ)
@@ -232,7 +246,7 @@ func BuildTerrain(opts TerrainOptions) (*TerrainResult, error) {
 		Triangles:       tris,
 		HasSkirt:        norm.SkirtDepth > 0,
 		HasTangents:     hasTangents,
-		HasVertexColors: true,
+		HasVertexColors: norm.VertexColors != TerrainVertexColorsNone,
 		FlattenPads:     pads,
 	}
 	if norm.ThermalIterations > 0 {
@@ -323,6 +337,14 @@ func normalizeTerrainOptions(opts TerrainOptions) (TerrainOptions, error) {
 	if math.IsNaN(opts.SkirtDepth) || math.IsInf(opts.SkirtDepth, 0) || opts.SkirtDepth < 0 {
 		return opts, fmt.Errorf("terrain: skirt depth must be finite and >= 0, got %v", opts.SkirtDepth)
 	}
+	if opts.SkirtFlat && opts.SkirtDepth == 0 {
+		return opts, errors.New("terrain: a flat skirt needs a skirt depth over 0")
+	}
+	colors, err := parseTerrainVertexColors(string(opts.VertexColors))
+	if err != nil {
+		return opts, fmt.Errorf("terrain: %w", err)
+	}
+	opts.VertexColors = colors
 	if opts.UVScale == 0 {
 		opts.UVScale = DefaultTerrainUVScale
 	}
@@ -339,6 +361,11 @@ func normalizeTerrainOptions(opts TerrainOptions) (TerrainOptions, error) {
 		return opts, err
 	}
 	return opts, nil
+}
+
+// isChunk reports whether the terrain is a chunk preset, not a heightmap or another preset.
+func (o TerrainOptions) isChunk() bool {
+	return o.Heightmap == nil && isTerrainChunkPreset(o.Preset)
 }
 
 func IsFinitePositive(v float64) bool {
@@ -426,6 +453,16 @@ func terrainRidged2(x, z float64, octaves int, lacunarity, gain float64, seed ui
 
 func generateProceduralHeightfield(opts TerrainOptions, hf []float64) {
 	resX, resZ := opts.ResX, opts.ResZ
+	if opts.isChunk() {
+		terrainChunkField{
+			preset:  opts.Preset,
+			freq:    terrainChunkFrequency * opts.Scale,
+			octaves: opts.Octaves,
+			seed:    opts.Seed,
+			noise:   opts.Noise,
+		}.fill(resX, resZ, hf)
+		return
+	}
 	seed := uint64(opts.Seed)
 	oct := opts.Octaves
 	maxSide := math.Max(opts.SizeX, opts.SizeZ)
@@ -976,13 +1013,13 @@ func buildTerrainMeshScene(opts TerrainOptions, hf []float64, normals [][3]float
 	vcolors := make([]math3d.Vec4, 0, topVerts+skirtVerts)
 	indices := make([]uint32, 0, (topTris+skirtTris)*3)
 
+	var biome []math3d.Vec4
+	if opts.VertexColors == TerrainVertexColorsBiome {
+		biome = terrainBiomeColors(hf, normals, opts.Height)
+	}
+
 	posAt := func(ix, iz int) math3d.Vec3 {
-		u := float64(ix) / float64(resX-1)
-		v := float64(iz) / float64(resZ-1)
-		x := (u - 0.5) * opts.SizeX
-		z := (v - 0.5) * opts.SizeZ
-		y := hf[iz*resX+ix] * opts.Height
-		return math3d.Vec3{X: float32(x), Y: float32(y), Z: float32(z)}
+		return terrainVertex(opts, hf, ix, iz)
 	}
 	uvAt := func(ix, iz int) math3d.Vec2 {
 		u := float64(ix) / float64(resX-1) * opts.UVScale
@@ -1006,6 +1043,7 @@ func buildTerrainMeshScene(opts TerrainOptions, hf []float64, normals [][3]float
 	}
 
 	// Top surface triangles (CCW upward-facing +Y).
+	chunk := opts.isChunk()
 	for iz := range resZ - 1 {
 		row0 := uint32(iz * resX)
 		row1 := uint32((iz + 1) * resX)
@@ -1014,7 +1052,11 @@ func buildTerrainMeshScene(opts TerrainOptions, hf []float64, normals [][3]float
 			v10 := v00 + 1
 			v01 := row1 + uint32(ix)
 			v11 := v01 + 1
-			indices = append(indices, v00, v01, v11, v00, v11, v10)
+			if chunk {
+				indices = append(indices, v00, v01, v10, v10, v01, v11)
+			} else {
+				indices = append(indices, v00, v01, v11, v00, v11, v10)
+			}
 		}
 	}
 
@@ -1028,20 +1070,34 @@ func buildTerrainMeshScene(opts TerrainOptions, hf []float64, normals [][3]float
 				pTop := posAt(ix, iz)
 				pBot := math3d.Vec3{X: pTop.X, Y: pTop.Y - depth, Z: pTop.Z}
 				uv := uvAt(ix, iz)
+				uvBot := uv
+				if opts.SkirtFlat {
+					pBot.Y = -depth
+					uvBot.Y -= float32((float64(pTop.Y) + opts.SkirtDepth) / opts.Height)
+				}
 				col := colAt(ix, iz)
 				positions = append(positions, pTop, pBot)
 				meshNormals = append(meshNormals, outNorm, outNorm)
-				uvs = append(uvs, uv, uv)
+				uvs = append(uvs, uv, uvBot)
 				vcolors = append(vcolors, col, col)
+				if biome != nil {
+					rock := terrainBiomeSkirt
+					biome = append(biome, biome[iz*resX+ix], math3d.Vec4{X: rock.X, Y: rock.Y, Z: rock.Z, W: 1})
+				}
 			}
 			for i := range n - 1 {
 				t0 := base + uint32(2*i)
 				b0 := t0 + 1
 				t1 := base + uint32(2*(i+1))
 				b1 := t1 + 1
-				if flipWinding {
+				switch {
+				case opts.SkirtFlat && flipWinding:
+					indices = append(indices, t0, b0, t1, t1, b0, b1)
+				case opts.SkirtFlat:
+					indices = append(indices, t0, t1, b0, t1, b1, b0)
+				case flipWinding:
 					indices = append(indices, t0, b0, b1, t0, b1, t1)
-				} else {
+				default:
 					indices = append(indices, t0, t1, b1, t0, b1, b0)
 				}
 			}
@@ -1058,6 +1114,12 @@ func buildTerrainMeshScene(opts TerrainOptions, hf []float64, normals [][3]float
 	}
 
 	vcolors, splat := terrainSplatVertexData(vcolors)
+	switch opts.VertexColors {
+	case TerrainVertexColorsBiome:
+		vcolors = biome
+	case TerrainVertexColorsNone:
+		vcolors = nil
+	}
 	mesh := render3d.Mesh{
 		Positions:    positions,
 		Normals:      meshNormals,

@@ -14,8 +14,8 @@ func defineTerrainNoiseFlags(fs *flag.FlagSet) func() sceneterraingen.TerrainNoi
 	var basis, falloff string
 	fs.StringVar(&basis, "noise", "", fmt.Sprintf("noise `basis` replacing the preset's primary noise: %s", strings.Join(sceneterraingen.TerrainNoiseBases(), ", ")))
 	fs.Float64Var(&c.Warp, "warp", 0, fmt.Sprintf("domain warp `amount` (0-%g) replacing the preset's (mountains 0.32, hills 0.2, others 0)", sceneterraingen.MaxTerrainWarp))
-	fs.IntVar(&c.Terraces, "terraces", 0, fmt.Sprintf("strata step count `N` (0-%d) replacing the preset's (canyon 6, others 0)", sceneterraingen.MaxTerrainTerraces))
-	fs.StringVar(&falloff, "falloff", "", fmt.Sprintf("edge falloff `shape` to base height replacing the preset's (island has a radial coast): %s", strings.Join(sceneterraingen.TerrainFalloffs(), ", ")))
+	fs.IntVar(&c.Terraces, "terraces", 0, fmt.Sprintf("strata step count `N` (0-%d) replacing the preset's (canyon 6, terraced-valley 5, others 0)", sceneterraingen.MaxTerrainTerraces))
+	fs.StringVar(&falloff, "falloff", "", fmt.Sprintf("edge falloff `shape` to base height replacing the preset's (island and round-island have a radial coast): %s", strings.Join(sceneterraingen.TerrainFalloffs(), ", ")))
 	fs.Float64Var(&c.FalloffWidth, "falloff-width", sceneterraingen.DefaultTerrainFalloffWidth, "-falloff ramp width as a `fraction` (0-1] of the half-extent")
 	return func() sceneterraingen.TerrainNoiseControls {
 		fs.Visit(func(f *flag.Flag) {

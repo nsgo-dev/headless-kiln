@@ -12,5 +12,4 @@ var Generators = []*clikit.Command{
 	MeshtennisCommand,
 	MeshtennisnetCommand,
 	MeshtentCommand,
-	MeshterrainCommand,
 }
