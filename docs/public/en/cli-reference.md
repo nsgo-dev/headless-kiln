@@ -776,7 +776,7 @@ kiln storeshots [flags] <frame.png | dir>... | <scene.yaml | file.glb>
 
 ## kiln sky
 
-Generate a Cycles-style Nishita physical atmosphere equirectangular skybox (.hdr, .exr or .png).
+Compute a physical HDR sky that lights a scene, a Cycles-style Nishita atmosphere as an equirectangular .hdr, .exr or .png; for a stylised painted sky or a cubemap of one use kiln gen tex sky.
 
 ```sh
 kiln sky [flags]
@@ -2227,7 +2227,7 @@ kiln skinmesh [flags] [spec.skin.yaml]
 
 ## kiln terrain
 
-Generate procedural or heightmap terrain with hydraulic erosion and game splatmap export.
+Generate procedural terrain, from mountains to a crater, or terrain from a heightmap, with hydraulic erosion and game splatmap export.
 
 ```sh
 kiln terrain [flags]
@@ -2239,7 +2239,7 @@ kiln terrain [flags]
 | `-engine format` |  | also export the terrain for an engine terrain system into -out-dir: format nsgo, unity, unreal |
 | `-erode N` |  | deterministic hydraulic erosion water droplets N (0-1000000) |
 | `-erode-radius cells` | `3` | Gaussian hydraulic erosion brush radius in cells (1-16) |
-| `-falloff shape` |  | edge falloff shape to base height replacing the preset's (island has a radial coast): none, radial, square |
+| `-falloff shape` |  | edge falloff shape to base height replacing the preset's (island and round-island have a radial coast): none, radial, square |
 | `-falloff-width fraction` | `0.35` | -falloff ramp width as a fraction (0-1\] of the half-extent |
 | `-flatten x,z,radius[,height]` |  | level gameplay pads x,z,radius\[,height\] in metres, separated by ';' (no height = mean elevation inside the pad) |
 | `-flatten-blend metres` | `4` | smoothstep blend ring width in metres (>= 0) around each -flatten pad |
@@ -2264,12 +2264,14 @@ kiln terrain [flags]
 | `-seed seed` |  | deterministic integer seed for noise and hydraulic erosion |
 | `-size W` | `64` | world footprint W or WxD in metres (e.g. 64 or 64x32) |
 | `-skirt metres` |  | vertical border skirt wall depth in metres (>= 0) to hide chunk seams |
+| `-skirt-flat` |  | end the skirt level, -skirt metres below height 0, instead of -skirt metres below the border, with UVs that run down it |
 | `-splatmap .png` |  | optional output RGBA splatmap .png (R=grass, G=rock, B=sand, A=snow) |
-| `-style style` | `mountains` | procedural terrain style: mountains, hills, canyon, island, dunes, plateau |
+| `-style style` | `mountains` | procedural terrain style: mountains, hills, canyon, island, dunes, plateau, rolling-hills, ridges, terraced-valley, round-island, long-dunes, crater |
 | `-talus degrees` | `35` | steepest stable slope in degrees for -thermal (5-85) |
-| `-terraces N` |  | strata step count N (0-64) replacing the preset's (canyon 6, others 0) |
+| `-terraces N` |  | strata step count N (0-64) replacing the preset's (canyon 6, terraced-valley 5, others 0) |
 | `-thermal N` |  | thermal erosion passes N (0-500) that slump slopes steeper than -talus into scree |
 | `-uv-scale factor` | `1` | UV0 scale factor across the terrain (> 0; 1 maps \[0,1\] 1:1 to splatmap) |
+| `-vertex-colors content` | `splat` | COLOR\_0 content: splat (preview colours of the splat layers), biome (sand to snow by height within the terrain's relief, bare rock on slopes) or none; the splat weights are in \_SPLAT either way |
 | `-warp amount` |  | domain warp amount (0-4) replacing the preset's (mountains 0.32, hills 0.2, others 0) |
 | `-weightmaps` |  | with -engine nsgo, write one grayscale weight map per layer instead of RGBA splat maps |
 
@@ -4200,7 +4202,7 @@ kiln terraintile [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-falloff shape` |  | edge falloff shape to base height replacing the preset's (island has a radial coast): none, radial, square |
+| `-falloff shape` |  | edge falloff shape to base height replacing the preset's (island and round-island have a radial coast): none, radial, square |
 | `-falloff-width fraction` | `0.35` | -falloff ramp width as a fraction (0-1\] of the half-extent |
 | `-height metres` | `24` | maximum terrain elevation in metres (> 0) |
 | `-heightmap file` |  | external heightmap file: 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr (overrides procedural generation) |
@@ -4217,8 +4219,8 @@ kiln terraintile [flags]
 | `-seed seed` |  | deterministic integer seed for procedural terrain |
 | `-size W` | `128` | world footprint W or WxD in metres (e.g. 128 or 256x128) |
 | `-skirt metres` | `1.5` | downward boundary skirt depth in metres (>= 0; 0 disables skirts) |
-| `-style style` | `mountains` | procedural terrain style: mountains, hills, canyon, island, dunes, plateau |
-| `-terraces N` |  | strata step count N (0-64) replacing the preset's (canyon 6, others 0) |
+| `-style style` | `mountains` | procedural terrain style: mountains, hills, canyon, island, dunes, plateau, rolling-hills, ridges, terraced-valley, round-island, long-dunes, crater |
+| `-terraces N` |  | strata step count N (0-64) replacing the preset's (canyon 6, terraced-valley 5, others 0) |
 | `-tile-res N` | `32` | grid cells per tile per axis at LOD0 N (2-256) |
 | `-tiles N` | `2x2` | tile grid dimensions N or NxM (1-32 per axis) |
 | `-warp amount` |  | domain warp amount (0-4) replacing the preset's (mountains 0.32, hills 0.2, others 0) |

@@ -4272,7 +4272,7 @@ kiln gen tex skin [flags]
 
 ## kiln gen tex sky
 
-Synthesize seamless 360-degree equirectangular skybox dome textures with Rayleigh/Mie scattering, sun, clouds, stars, and aurora.
+Paint a stylised skybox as one equirectangular picture or six cubemap faces: day, sunset, night, aurora, overcast, alien, dusk, storm, starry, nebula and dungeon skies; for a physical HDR sky that lights a scene use kiln sky.
 
 ```sh
 kiln gen tex sky [flags]
@@ -4280,40 +4280,21 @@ kiln gen tex sky [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clouds fraction` | `0.35` | upper-hemisphere cloud cover fraction (0..1) |
-| `-ground #RRGGBB` |  | lower-hemisphere ground bounce #RRGGBB hex color (defaults to style) |
-| `-height height` | `512` | output skybox height in pixels (32..4096) |
+| `-clouds fraction` | `0.35` | cloud, mist or nebula cover fraction (0..1; defaults per style) |
+| `-face-size pixels` | `512` | cubemap face pixels (16..4096) of the cubemap and both layouts; the image of both is twice as wide as a face and as high |
+| `-ground #RRGGBB` |  | lower-hemisphere ground #RRGGBB hex color of the styles day to alien (defaults to style) |
+| `-height height` | `512` | height of the equirect layout's image in pixels (16..8192) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output equirectangular skybox PNG file (required) |
+| `-layout layout` | `equirect` | output layout: equirect (one 2:1 image), cubemap (the faces px, nx, py, ny, pz and nz) or both (the faces, skybox.png and skybox.json) |
+| `-o file` |  | output PNG file of the equirect layout, or the folder of the others (required) |
 | `-seed seed` | `1` | deterministic integer seed |
-| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
-| `-stars density` | `-1` | starfield density (0..1, or -1 for style default) |
-| `-style style` | `day` | sky dome style (day, sunset, night, aurora, overcast, alien) |
-| `-sun-azimuth degrees` | `180` | sun compass heading degrees (0..360) |
-| `-sun-elevation degrees` |  | sun elevation degrees (-30..90; defaults per style) |
-| `-turbidity turbidity` | `2.5` | atmospheric Mie haze turbidity (1..10) |
-| `-width width` | `1024` | output skybox width in pixels (32..4096) |
-
-## kiln gen tex skybox
-
-Bake seamless 6-face game cubemaps and 2:1 equirectangular procedural skyboxes.
-
-```sh
-kiln gen tex skybox [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clouds amount` | `0.45` | cloud or mist coverage amount in \[0, 1\] (overrides style default) |
-| `-face-size pixels` | `512` | cubemap face resolution in pixels (16-4096); equirectangular output is 2\*N x N |
-| `-format format` | `cubemap` | output format: cubemap, equirect, both |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o folder` |  | output folder for cubemap faces, equirectangular PNG and metadata (required) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-stars amount` |  | starfield or ember intensity amount in \[0, 1\] (overrides style default) |
-| `-style style` | `day` | skybox style: day, sunset, night-stars, nebula, overcast, alien-ring, dungeon-void |
-| `-sun-azimuth degrees` | `45` | sun/moon azimuth angle in degrees (0=+X, 90=+Z; overrides style default) |
-| `-sun-elevation degrees` | `36` | sun/moon elevation angle in degrees (-90..90; overrides style default) |
+| `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..8192, instead of -width and -height |
+| `-stars density` | `-1` | starfield or ember density (0..1, or -1 for style default) |
+| `-style style` | `day` | sky style (day, sunset, night, aurora, overcast, alien, hazy-day, dusk, night-stars, nebula, stormy, alien-ring, dungeon-void) |
+| `-sun-azimuth degrees` |  | sun or moon azimuth degrees as in kiln sky (0=+X, the middle column of the image, 90=+Z; hazy-day and the styles after it have their own default) |
+| `-sun-elevation degrees` |  | sun or moon elevation degrees (-90..90; defaults per style) |
+| `-turbidity turbidity` | `2.5` | atmospheric haze turbidity (1..10) of the styles day to alien |
+| `-width width` | `1024` | width of the equirect layout's image in pixels (16..8192) |
 
 ## kiln gen tex slate
 
