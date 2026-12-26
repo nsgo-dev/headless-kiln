@@ -1,6 +1,9 @@
 package spritesheet
 
-import "image"
+import (
+	"image"
+	"strings"
+)
 
 // SlicedFrame is a frame found on a sheet drawn elsewhere (kiln spriteslice): its rectangle on the sheet, its anchor in pixel-edge coordinates of the sheet, and the index of its clip in SlicedOptions.Clips, -1 for a frame of no clip.
 type SlicedFrame struct {
@@ -92,4 +95,9 @@ func tagClip(i int, clips []ClipInfo) string {
 		return ""
 	}
 	return clips[i].Name
+}
+
+// ClipNameOf returns name as a clip name frames and tags can hold, with a - for every run of other characters, or "" when nothing is left of it.
+func ClipNameOf(name string) string {
+	return strings.Trim(notClipName.ReplaceAllString(name, "-"), "-")
 }

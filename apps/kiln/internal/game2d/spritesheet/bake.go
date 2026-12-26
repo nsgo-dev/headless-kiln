@@ -50,11 +50,12 @@ type Subject struct {
 	Object string
 }
 
-// Clip is one -anim clip: the timeline cutscene File, named Name in frame and tag names ("" for a single unnamed clip), looping when Loop is set.
+// Clip is one clip to play: the timeline cutscene File, named Name in frame and tag names ("" for a single unnamed clip), looping when Loop is set. With Load, which binds a clip to a loaded scene, it is a clip of the model instead, and File is what messages call it.
 type Clip struct {
 	Name string
 	File string
 	Loop bool
+	Load func(sc *sceneclothedit1.Scene, o animimport.Options) (*animimport.Clip, []diag.Diagnostic, error)
 }
 
 // Loader loads and builds the scene or model at path for a w x h cell.
@@ -132,7 +133,10 @@ type Result struct {
 	Empty bool
 }
 
-var clipName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*$`)
+var (
+	clipName    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*$`)
+	notClipName = regexp.MustCompile(`[^A-Za-z0-9]+`)
+)
 
 // validate checks o, naming the kiln sprite flag at fault.
 func (o *Options) validate() error {
@@ -167,7 +171,7 @@ func (o *Options) validate() error {
 		names[c.Name] = true
 	}
 	if len(o.Clips) > 0 && len(scenes) > 1 {
-		return usagef("-anim plays a cutscene bound to one scene; subjects from other scene files cannot share it")
+		return usagef("-anim and -clip play on one scene or model; subjects from other files cannot share them")
 	}
 	if o.ImpostorMode != "" && o.ImpostorMode != ImpostorModeHemi && o.ImpostorMode != ImpostorModeFull {
 		return usagef("-impostor-mode must be %s or %s, got %q", ImpostorModeHemi, ImpostorModeFull, o.ImpostorMode)
@@ -183,7 +187,7 @@ func (o *Options) validate() error {
 			return usagef("-impostor cannot be combined with -mirror")
 		}
 		if len(o.Clips) > 0 {
-			return usagef("-impostor bakes a static octahedral atlas and cannot be combined with -anim")
+			return usagef("-impostor bakes a static octahedral atlas and cannot be combined with -anim or -clip")
 		}
 		if len(o.Subjects) > 1 {
 			return usagef("-impostor bakes one subject per atlas and cannot be combined with multiple -subjects")
@@ -255,7 +259,7 @@ func (o *Options) validate() error {
 		}
 	}
 	if o.Motion && len(o.Clips) == 0 {
-		return usagef("-motion-vectors needs -anim: a static sprite does not move")
+		return usagef("-motion-vectors needs -anim or -clip: a static sprite does not move")
 	}
 	if !finite(o.MotionRange) || o.MotionRange < 0 {
 		return usagef("-motion-range must be auto or a positive fraction of the cell, got %v", o.MotionRange)
@@ -308,7 +312,14 @@ func (o *Options) load(path string) (*world, []diag.Diagnostic, error) {
 	}
 	w := &world{sc: sc, cur: -1}
 	for _, c := range o.Clips {
-		clip, ads, err := animimport.Load(c.File, sc, animimport.Options{FPS: o.FPS, Loop: c.Loop, Aspect: float32(o.W) / float32(o.H)})
+		opts := animimport.Options{FPS: o.FPS, Loop: c.Loop, Aspect: float32(o.W) / float32(o.H)}
+		var clip *animimport.Clip
+		var ads []diag.Diagnostic
+		if c.Load != nil {
+			clip, ads, err = c.Load(sc, opts)
+		} else {
+			clip, ads, err = animimport.Load(c.File, sc, opts)
+		}
 		if err != nil {
 			return nil, ds, err
 		}
