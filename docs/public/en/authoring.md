@@ -162,7 +162,8 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `rigcheck` | `meshskincheck` |
 | `lightmapuv` | `meshlightmap` |
 | `triplanar` | `meshuvproject` |
-| `uvfix` | `uvxform`, `meshuvtransform` and `meshuvcopy` |
+| `uvfix` | `uvxform`, `meshuvtransform`, `meshuvcopy` and `meshuvtile` |
+| `meshquantize` | `meshalign` |
 | `vcolor` | `vcol`, `vtxbake`, `meshcolorbake`, `vtxcolor` and `meshvcolor` |
 | `boolean` | `csg` |
 | `curve` | `meshpipe` |

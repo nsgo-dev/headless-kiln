@@ -301,6 +301,11 @@ func TestMeshQuantizeInvalidOptions(t *testing.T) {
 		{"inf grid", func(o *MeshQuantizeOptions) { o.GridStep = math.Inf(1) }},
 		{"negative uv-bits", func(o *MeshQuantizeOptions) { o.UVBits = -1 }},
 		{"uv-bits too high", func(o *MeshQuantizeOptions) { o.UVBits = 17 }},
+		{"negative uv-grid", func(o *MeshQuantizeOptions) { o.UVGrid = -0.1 }},
+		{"nan uv-grid", func(o *MeshQuantizeOptions) { o.UVGrid = math.NaN() }},
+		{"uv-bits and uv-grid", func(o *MeshQuantizeOptions) { o.UVBits, o.UVGrid = 8, 0.1 }},
+		{"unknown mode", func(o *MeshQuantizeOptions) { o.GridStep, o.Mode = 0.1, "truncate" }},
+		{"unknown axis", func(o *MeshQuantizeOptions) { o.GridStep, o.Axes = 0.1, "xyw" }},
 	}
 
 	for _, tc := range cases {
@@ -321,5 +326,122 @@ func TestMeshQuantizeInvalidOptions(t *testing.T) {
 	}
 	if _, err := QuantizeMeshGLB("in.glb", "", DefaultMeshQuantizeOptions()); err == nil {
 		t.Fatalf("expected error for empty output path")
+	}
+}
+
+// mqntQuad returns a tilted quad of two UV sets off every round grid.
+func mqntQuad() render3d.Mesh {
+	return render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 0.12, Y: 1.07, Z: -0.23}, {X: 0.88, Y: 1.07, Z: -0.23}, {X: 0.88, Y: 1.93, Z: 0.47}, {X: 0.12, Y: 1.93, Z: 0.47}},
+		Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}, {Z: 1}},
+		UVs:       []math3d.Vec2{{X: 0.03, Y: 0.04}, {X: 0.98, Y: 0.04}, {X: 0.98, Y: 0.96}, {X: 0.03, Y: 0.96}},
+		UV2s:      []math3d.Vec2{{X: 0.11, Y: 0.12}, {X: 0.49, Y: 0.12}, {X: 0.49, Y: 0.51}, {X: 0.11, Y: 0.51}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3},
+	}
+}
+
+// mqntPlacedBuilt returns m drawn by one node at each of places, sharing its vertices.
+func mqntPlacedBuilt(m render3d.Mesh, places ...math3d.Vec3) *scenemodel.Built {
+	root := scene3d.NewNode("root")
+	b := &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{}, Meshes: 1, Materials: 1}
+	for _, at := range places {
+		n := scene3d.NewNode("quad")
+		n.SetPosition(at)
+		root.AddChild(n)
+		b.Drawables = append(b.Drawables, &scenemodel.Drawable{Node: n, Object: "quad", Parts: []scenemodel.Part{{Mesh: m, Material: scenemodel.Material{Name: "mat", BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}}}}})
+	}
+	return b
+}
+
+func TestMeshQuantizeModesAndAxes(t *testing.T) {
+	for _, c := range []struct {
+		mode, axes string
+		lo, hi     math3d.Vec3
+	}{
+		{"", "", math3d.Vec3{X: 0.1, Y: 1.1, Z: -0.2}, math3d.Vec3{X: 0.9, Y: 1.9, Z: 0.5}},
+		{"floor", "xyz", math3d.Vec3{X: 0.1, Y: 1, Z: -0.3}, math3d.Vec3{X: 0.8, Y: 1.9, Z: 0.4}},
+		{"CEIL", "xyz", math3d.Vec3{X: 0.2, Y: 1.1, Z: -0.2}, math3d.Vec3{X: 0.9, Y: 2, Z: 0.5}},
+		{"nearest", "ZX", math3d.Vec3{X: 0.1, Y: 1.07, Z: -0.2}, math3d.Vec3{X: 0.9, Y: 1.93, Z: 0.5}},
+	} {
+		b := mqntPlacedBuilt(mqntQuad(), math3d.Vec3{})
+		opts := MeshQuantizeOptions{GridStep: 0.1, Mode: c.mode, Axes: c.axes}
+		// The second pass finds every coordinate on the grid, which floor and ceil leave there.
+		for pass := range 2 {
+			rep, err := QuantizeMeshBuilt(b, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			p := b.Drawables[0].Parts[0].Mesh.Positions
+			if p[0].Sub(c.lo).Len() > 1e-6 || p[2].Sub(c.hi).Len() > 1e-6 {
+				t.Errorf("mode %q axes %q pass %d: %v and %v, want %v and %v", c.mode, c.axes, pass, p[0], p[2], c.lo, c.hi)
+			}
+			if math.Abs(rep.BoundsMin[1]-float64(c.lo.Y)) > 1e-6 || math.Abs(rep.BoundsMax[2]-float64(c.hi.Z)) > 1e-6 {
+				t.Errorf("mode %q axes %q: bounds %v..%v", c.mode, c.axes, rep.BoundsMin, rep.BoundsMax)
+			}
+		}
+	}
+}
+
+func TestMeshQuantizeUVGrid(t *testing.T) {
+	b := mqntPlacedBuilt(mqntQuad(), math3d.Vec3{})
+	if _, err := QuantizeMeshBuilt(b, MeshQuantizeOptions{UVGrid: 1.0 / 16, Mode: "floor"}); err != nil {
+		t.Fatal(err)
+	}
+	m, was := b.Drawables[0].Parts[0].Mesh, mqntQuad()
+	for i := range m.Positions {
+		if m.Positions[i] != was.Positions[i] {
+			t.Errorf("vertex %d moved to %v", i, m.Positions[i])
+		}
+		for _, uv := range [][2]math3d.Vec2{{m.UVs[i], was.UVs[i]}, {m.UV2s[i], was.UV2s[i]}} {
+			want := math3d.Vec2{X: float32(math.Floor(float64(uv[1].X)*16) / 16), Y: float32(math.Floor(float64(uv[1].Y)*16) / 16)}
+			if uv[0] != want {
+				t.Errorf("UV %v snapped to %v, want %v", uv[1], uv[0], want)
+			}
+		}
+	}
+}
+
+// TestMeshQuantizeGround puts the lowest of two nodes that share a mesh on y = 0 and moves the other as far.
+func TestMeshQuantizeGround(t *testing.T) {
+	b := mqntPlacedBuilt(mqntQuad(), math3d.Vec3{Y: 0.5}, math3d.Vec3{Y: -3})
+	rep, err := QuantizeMeshBuilt(b, MeshQuantizeOptions{GridStep: 0.1, Ground: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// In the scene the quads snap to 1.6..2.4 and -1.9..-1.1.
+	for i, want := range [][2]float32{{3.5, 4.3}, {0, 0.8}} {
+		d := b.Drawables[i]
+		p, world := d.Parts[0].Mesh.Positions, d.Node.WorldMatrix()
+		lo, hi := world.TransformPoint(p[0]).Y, world.TransformPoint(p[2]).Y
+		if math.Abs(float64(lo-want[0])) > 1e-5 || math.Abs(float64(hi-want[1])) > 1e-5 {
+			t.Errorf("node %d spans %v..%v, want %v", i, lo, hi, want)
+		}
+	}
+	if math.Abs(rep.BoundsMin[1]) > 1e-5 || math.Abs(rep.BoundsMax[1]-4.3) > 1e-5 {
+		t.Errorf("bounds %v..%v, want y in 0..4.3", rep.BoundsMin, rep.BoundsMax)
+	}
+	if b.Drawables[0].Parts[0].MeshID == b.Drawables[1].Parts[0].MeshID {
+		t.Error("two nodes whose vertices moved apart still share a mesh")
+	}
+}
+
+// TestMeshQuantizeSmoothSeams recomputes the normals of a fold whose crease vertices are split: with SmoothSeams both sides of the crease share one.
+func TestMeshQuantizeSmoothSeams(t *testing.T) {
+	fold := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: -1}, {X: -1, Z: 1}, {Z: 1}, {}, {}, {Z: 1}, {Y: 1, Z: 1}, {Y: 1}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7},
+	}
+	for _, smooth := range []bool{false, true} {
+		b := mqntPlacedBuilt(fold, math3d.Vec3{})
+		if _, err := QuantizeMeshBuilt(b, MeshQuantizeOptions{GridStep: 0.5, RecomputeNormals: true, SmoothSeams: smooth}); err != nil {
+			t.Fatal(err)
+		}
+		n := b.Drawables[0].Parts[0].Mesh.Normals
+		if same := n[2].Sub(n[5]).Len() < 1e-6 && n[3].Sub(n[4]).Len() < 1e-6; same != smooth {
+			t.Errorf("SmoothSeams %v: crease normals %v and %v", smooth, n[2], n[5])
+		}
+		if n[0].Sub(n[1]).Len() > 1e-6 {
+			t.Errorf("SmoothSeams %v: flat side normals %v and %v", smooth, n[0], n[1])
+		}
 	}
 }

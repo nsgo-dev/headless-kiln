@@ -177,7 +177,7 @@ func TestUVFixChannelOps(t *testing.T) {
 		{"uvfix", inPath, "-move-uv", "-1:1", "-o", outPath},
 		{"uvfix", inPath, "-swap-uv=1", "-o", outPath},
 		{"uvfix", inPath, "-only-missing", "-o", outPath},
-		{"uvfix", inPath, "-match", "wall", "-flip-v", "-o", outPath},
+		{"uvfix", inPath, "-match", "wall", "-swap-uv", "-flip-v", "-o", outPath},
 		{"uvfix", inPath, "-copy-uv", "0:2", "-flip-v", "-o", outPath},
 		{"uvfix", inPath, "-copy-uv", "0:2", "-move-uv", "1:3", "-o", outPath},
 		{"uvfix", filepath.Join(dir, "prop.obj"), "-move-uv", "1:2", "-o", outPath},

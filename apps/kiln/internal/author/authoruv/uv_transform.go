@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -44,6 +45,11 @@ type UVTransformOptions struct {
 	// HasMaterial restricts the transform to the primitives whose material index is MaterialIndex; the others keep their UVs.
 	HasMaterial   bool
 	MaterialIndex int
+	// Match restricts the transform to the primitives whose material name contains it, in any case; "" matches all.
+	Match string
+	// TexelDensity, when > 0, first scales the whole layout around the scale pivot by the one factor that gives the selected primitives this area-weighted texel density, in px/m, on a square texture of TexSize pixels. Scale then multiplies it. Not with Normalize.
+	TexelDensity float64
+	TexSize      int
 	// Clamp clamps all UVs in the target channel into [0, 1].
 	Clamp bool
 	// SwapChannels swaps TEXCOORD_0 (UVs) and TEXCOORD_1 (UV2s) on every mesh primitive.
@@ -73,6 +79,10 @@ type UVTransformReport struct {
 	BoundsAfterMax  [2]float64 `json:"boundsAfterMax"`
 	OutOfUnitBefore int        `json:"outOfUnitBefore"`
 	OutOfUnitAfter  int        `json:"outOfUnitAfter"`
+	// TexelDensityBefore and TexelDensityAfter are the area-weighted texel density in px/m around a TexelDensity transform, which scaled the layout by DensityScale.
+	TexelDensityBefore float64 `json:"texelDensityBefore,omitempty"`
+	TexelDensityAfter  float64 `json:"texelDensityAfter,omitempty"`
+	DensityScale       float64 `json:"densityScale,omitempty"`
 }
 
 // ParseUVScale parses either a uniform float ("2") or a "su,sv" pair ("2,3") into [2]float64.
@@ -132,7 +142,7 @@ type uvfxPartWork struct {
 	lod bool
 }
 
-// TransformBuiltUV applies composable UV transforms (flip, scale, rotate, offset, normalize, clamp, channel swap, copy to UV2, and glTF tangent recomputation) to all mesh primitives in b, or those of one material, and to their levels of detail, while preserving positions, normals, materials, vertex colors, skinning, and morph targets.
+// TransformBuiltUV applies composable UV transforms (texel density, flip, scale, rotate, offset, normalize, clamp, channel swap, copy to UV2, and glTF tangent recomputation) to all mesh primitives in b, or those of the materials opts selects, and to their levels of detail, while preserving positions, normals, materials, vertex colors, skinning, and morph targets.
 func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransformReport, error) {
 	if b == nil {
 		return UVTransformReport{}, errors.New("uvfix: nil built scene")
@@ -158,14 +168,33 @@ func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransform
 		rotPivot = opts.Pivot
 	}
 
-	hasScale := scale[0] != 1 || scale[1] != 1
+	match := strings.ToLower(strings.TrimSpace(opts.Match))
+	if match != "" {
+		scenelod.HydrateMaterialNames(b)
+	}
+	pick := func(p *scenemodel.Part) bool {
+		return (!opts.HasMaterial || int(p.MaterialID) == opts.MaterialIndex) && (match == "" || strings.Contains(strings.ToLower(p.Material.Name), match))
+	}
+
+	density, densityBefore := 1.0, 0.0
+	if opts.TexelDensity > 0 {
+		channel := opts.Channel
+		if opts.SwapChannels {
+			channel = 1 - channel // the swap comes first
+		}
+		if densityBefore = uvfxTexelDensity(b, pick, channel, opts.TexSize); densityBefore > 0 {
+			density = opts.TexelDensity / densityBefore
+		}
+	}
+
+	hasScale := scale[0] != 1 || scale[1] != 1 || density != 1
 	hasRot := math.Abs(opts.RotateDeg) > 1e-12
 	rad := opts.RotateDeg * math.Pi / 180.0
 	cosR, sinR := math.Cos(rad), math.Sin(rad)
 	hasOffset := opts.Offset[0] != 0 || opts.Offset[1] != 0
 
 	// Measure before-state on the target channel across the selected mesh parts.
-	beforeMin, beforeMax, outBefore, hasBefore := uvfxMeasureChannel(b, opts)
+	beforeMin, beforeMax, outBefore, hasBefore := uvfxMeasureChannel(b, pick, opts.Channel)
 
 	var (
 		worked      []uvfxPartWork
@@ -182,8 +211,8 @@ func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransform
 		for i, tc := range target {
 			u, v := float64(tc.X), float64(tc.Y)
 			if hasScale {
-				u = (u-scalePivot[0])*scale[0] + scalePivot[0]
-				v = (v-scalePivot[1])*scale[1] + scalePivot[1]
+				u = (u-scalePivot[0])*density*scale[0] + scalePivot[0]
+				v = (v-scalePivot[1])*density*scale[1] + scalePivot[1]
 			}
 			if hasRot {
 				du := u - rotPivot[0]
@@ -212,7 +241,7 @@ func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransform
 		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
-			if opts.HasMaterial && int(p.MaterialID) != opts.MaterialIndex {
+			if !pick(p) {
 				continue
 			}
 			meshes := []*render3d.Mesh{&p.Mesh}
@@ -249,10 +278,17 @@ func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransform
 	}
 
 	if !slices.ContainsFunc(worked, func(w uvfxPartWork) bool { return !w.lod }) && !swappedAny {
+		if match != "" {
+			return UVTransformReport{}, fmt.Errorf("uvfix: no mesh vertices with UV channel %d and a material whose name contains %q found", opts.Channel, opts.Match)
+		}
 		if opts.HasMaterial {
 			return UVTransformReport{}, fmt.Errorf("uvfix: no mesh vertices with UV channel %d and material %d found", opts.Channel, opts.MaterialIndex)
 		}
 		return UVTransformReport{}, fmt.Errorf("uvfix: no mesh vertices with UV channel %d found", opts.Channel)
+	}
+
+	if opts.TexelDensity > 0 && densityBefore == 0 {
+		return UVTransformReport{}, fmt.Errorf("uvfix: UV channel %d has no texel density to scale: no triangle has an area both in the scene and in the UVs", opts.Channel)
 	}
 
 	if opts.Normalize && len(worked) > 0 {
@@ -309,13 +345,17 @@ func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransform
 		}
 	}
 
-	afterMin, afterMax, outAfter, hasAfter := uvfxMeasureChannel(b, opts)
+	afterMin, afterMax, outAfter, hasAfter := uvfxMeasureChannel(b, pick, opts.Channel)
 
 	rep := UVTransformReport{
 		Channel:         opts.Channel,
 		VerticesUpdated: updatedVert,
 		OutOfUnitBefore: outBefore,
 		OutOfUnitAfter:  outAfter,
+	}
+	if opts.TexelDensity > 0 {
+		rep.TexelDensityBefore, rep.DensityScale = densityBefore, density
+		rep.TexelDensityAfter = uvfxTexelDensity(b, pick, opts.Channel, opts.TexSize)
 	}
 	if hasBefore {
 		rep.BoundsBeforeMin = [2]float64{uvfxRound6(beforeMin[0]), uvfxRound6(beforeMin[1])}
@@ -349,6 +389,15 @@ func uvfxValidateOptions(scale [2]float64, opts UVTransformOptions) error {
 	if math.IsNaN(opts.Margin) || math.IsInf(opts.Margin, 0) || opts.Margin < 0 || opts.Margin >= 0.5 {
 		return fmt.Errorf("uvfix: margin must be in [0, 0.5), got %v", opts.Margin)
 	}
+	if !uvfxFinite(opts.TexelDensity) || opts.TexelDensity < 0 {
+		return fmt.Errorf("uvfix: texel density must be finite and >= 0, got %v", opts.TexelDensity)
+	}
+	if opts.TexelDensity > 0 && opts.TexSize < MinUVTexSize {
+		return fmt.Errorf("uvfix: texture size must be >= %d, got %d", MinUVTexSize, opts.TexSize)
+	}
+	if opts.TexelDensity > 0 && opts.Normalize {
+		return errors.New("uvfix: normalizing would undo the texel density")
+	}
 	return nil
 }
 
@@ -359,7 +408,7 @@ func uvfxChannelSlice(m *render3d.Mesh, channel int) []math3d.Vec2 {
 	return m.UVs
 }
 
-func uvfxMeasureChannel(b *scenemodel.Built, opts UVTransformOptions) (minB, maxB [2]float64, outOfUnit int, ok bool) {
+func uvfxMeasureChannel(b *scenemodel.Built, pick func(*scenemodel.Part) bool, channel int) (minB, maxB [2]float64, outOfUnit int, ok bool) {
 	minU, minV := math.Inf(1), math.Inf(1)
 	maxU, maxV := math.Inf(-1), math.Inf(-1)
 	for _, d := range b.Drawables {
@@ -367,7 +416,7 @@ func uvfxMeasureChannel(b *scenemodel.Built, opts UVTransformOptions) (minB, max
 			continue
 		}
 		for pi := range d.Parts {
-			if opts.HasMaterial && int(d.Parts[pi].MaterialID) != opts.MaterialIndex {
+			if !pick(&d.Parts[pi]) {
 				continue
 			}
 			m := &d.Parts[pi].Mesh
@@ -375,7 +424,7 @@ func uvfxMeasureChannel(b *scenemodel.Built, opts UVTransformOptions) (minB, max
 			if nPos == 0 {
 				continue
 			}
-			sl := uvfxChannelSlice(m, opts.Channel)
+			sl := uvfxChannelSlice(m, channel)
 			if len(sl) != nPos {
 				continue
 			}

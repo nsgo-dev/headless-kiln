@@ -21,7 +21,6 @@ import (
 // modelTools are the tools that make .glb bytes and convert them to the format of -o (clikit.IO.ModelOut), with arguments that make each one do its work on a crate.
 var modelTools = map[string][]string{
 	"gridfill":      nil,
-	"meshalign":     nil,
 	"meshbridge":    nil,
 	"meshdecimate":  {"-ratio", "0.5"},
 	"meshdirtskirt": nil,
@@ -33,19 +32,19 @@ var modelTools = map[string][]string{
 	"meshground":    nil,
 	"meshjitter":    nil,
 	"meshoutline":   nil,
+	"meshquantize":  nil,
 	"meshshadow":    nil,
 	"meshskinfix":   nil,
 	"meshskirt":     nil,
 	"meshsubmesh":   nil,
 	"meshtangent":   nil,
 	"meshtransform": {"-scale", "2"},
-	"meshuvtile":    nil,
 	"split":         nil,
 	"weld":          nil,
 }
 
 // glbTools are the tools whose -o takes a .glb alone, since no other format holds what they make.
-var glbTools = []string{"meshclean", "meshboundsfix", "meshinst", "meshquantize", "meshsculpt", "meshstrip", "meshcache"}
+var glbTools = []string{"meshclean", "meshboundsfix", "meshinst", "meshsculpt", "meshstrip", "meshcache"}
 
 // TestModelToolsWriteTheirOutFormat runs every tool of modelTools into folders that do not exist yet: a .glb, an .obj that is one, and an .fbx kiln reads back, while an extension kiln writes no mesh to exits 2 and writes nothing. Every other mesh command with an output model is in glbTools, which refuse any other extension.
 func TestModelToolsWriteTheirOutFormat(t *testing.T) {

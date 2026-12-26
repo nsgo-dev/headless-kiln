@@ -198,6 +198,15 @@ func TestMeshQuantizeCLIErrors(t *testing.T) {
 		{"pos-bits out of range", []string{"meshquantize", inPath, "-pos-bits", "17", "-o", outPath}, ExitUsage},
 		{"negative grid", []string{"meshquantize", inPath, "-grid", "-0.5", "-o", outPath}, ExitUsage},
 		{"uv-bits out of range", []string{"meshquantize", inPath, "-uv-bits", "-1", "-o", outPath}, ExitUsage},
+		{"axes without grid", []string{"meshquantize", inPath, "-axes", "xz", "-o", outPath}, ExitUsage},
+		{"unknown axis", []string{"meshquantize", inPath, "-grid", "0.1", "-axes", "xw", "-o", outPath}, ExitUsage},
+		{"mode without a step", []string{"meshquantize", inPath, "-mode", "floor", "-o", outPath}, ExitUsage},
+		{"unknown mode", []string{"meshquantize", inPath, "-grid", "0.1", "-mode", "up", "-o", outPath}, ExitUsage},
+		{"uv-grid with texel-size", []string{"meshquantize", inPath, "-uv-grid", "0.1", "-texel-size", "64", "-o", outPath}, ExitUsage},
+		{"uv-grid with uv-bits", []string{"meshquantize", inPath, "-uv-grid", "0.1", "-uv-bits", "8", "-o", outPath}, ExitUsage},
+		{"negative texel-size", []string{"meshquantize", inPath, "-texel-size", "-64", "-o", outPath}, ExitUsage},
+		{"smooth-seams without recalc-normals", []string{"meshquantize", inPath, "-smooth-seams", "-o", outPath}, ExitUsage},
+		{"not a mesh format", []string{"meshquantize", inPath, "-o", filepath.Join(dir, "out.png")}, ExitUsage},
 		{"missing file", []string{"meshquantize", filepath.Join(dir, "nope.glb"), "-o", outPath}, ExitFailed},
 	}
 
