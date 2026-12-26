@@ -125,6 +125,10 @@ type PivotOptions struct {
 	FitSize float64
 	// FitAxis is the extent FitSize matches: max (the longest, default), x, y or z.
 	FitAxis PivotFitAxis
+	// FitBox, when set (three sizes > 0), scales the mesh uniformly to the largest size that fits inside a box of X, Y and Z metres; it cannot be combined with FitHeight or FitSize.
+	FitBox [3]float64
+	// Stretch, valid only with FitBox, scales each axis on its own so the mesh fills the box.
+	Stretch bool
 	// Units applies a standard unit conversion of authorcore.UnitPresets.
 	Units PivotUnits
 	// RotateYDeg rotates the mesh around the Y axis in degrees (e.g. 180 to flip -Z/+Z forward).
@@ -184,6 +188,18 @@ func (o *PivotOptions) Normalize() (float64, error) {
 	if o.FitSize > 0 && o.FitHeight > 0 {
 		return 0, errors.New("pivot: fit-size and fit-height cannot be combined")
 	}
+	if o.FitBox != ([3]float64{}) {
+		for i, c := range o.FitBox {
+			if math.IsNaN(c) || math.IsInf(c, 0) || c <= 0 {
+				return 0, fmt.Errorf("pivot: fit-box component %d must be finite and > 0, got %v", i+1, c)
+			}
+		}
+		if o.FitSize > 0 || o.FitHeight > 0 {
+			return 0, errors.New("pivot: fit-box cannot be combined with fit-size or fit-height")
+		}
+	} else if o.Stretch {
+		return 0, errors.New("pivot: stretch requires fit-box")
+	}
 	fitAxis, err := ParsePivotFitAxis(string(o.FitAxis))
 	if err != nil {
 		return 0, fmt.Errorf("pivot: invalid fit-axis: %w", err)
@@ -222,10 +238,13 @@ type PivotBounds struct {
 
 // PivotReport summarizes the transform baking, orientation, scale normalization and origin shift performed by PivotBuilt or PivotMesh.
 type PivotReport struct {
-	Origin          string      `json:"origin"`
-	OriginY         string      `json:"originY,omitempty"`
-	FitAxis         string      `json:"fitAxis,omitempty"`
-	ScaleApplied    float64     `json:"scaleApplied"`
+	Origin  string `json:"origin"`
+	OriginY string `json:"originY,omitempty"`
+	FitAxis string `json:"fitAxis,omitempty"`
+	// ScaleApplied is the uniform scale, left out when Stretch scaled each axis on its own.
+	ScaleApplied float64 `json:"scaleApplied,omitempty"`
+	// ScaleFactor is the scale of each axis when Stretch scaled them on their own.
+	ScaleFactor     *[3]float64 `json:"scaleFactor,omitempty"`
 	RotateYDeg      float64     `json:"rotateYDeg"`
 	AxisConvert     string      `json:"axisConvert,omitempty"`
 	Shift           [3]float64  `json:"shift"`
@@ -269,7 +288,7 @@ func PivotMesh(m render3d.Mesh, opts PivotOptions) (render3d.Mesh, PivotReport, 
 }
 
 // PivotBuilt bakes all node world transforms into mesh vertices, applies axis/facing orientation,
-// uniform scale normalization, origin repositioning and optional offset/grid-snapping in place.
+// scale normalization, origin repositioning and optional offset/grid-snapping in place.
 func PivotBuilt(b *scenemodel.Built, opts PivotOptions) (PivotReport, error) {
 	if b == nil {
 		return PivotReport{}, errors.New("pivot: nil built scene")
@@ -318,7 +337,7 @@ func PivotBuilt(b *scenemodel.Built, opts PivotOptions) (PivotReport, error) {
 		pivApplyRotateY(b, opts.RotateYDeg)
 	}
 
-	// 3. Apply uniform scale normalization (-fit-height, or -units * -scale).
+	// 3. Apply scale normalization (-fit-height, -fit-size, -fit-box, or -units * -scale), uniform unless -stretch.
 	scaleApplied := unitScale * opts.Scale
 	if opts.FitHeight > 0 {
 		curBounds, hasBounds := pivMeasureBounds(b)
@@ -348,9 +367,20 @@ func PivotBuilt(b *scenemodel.Built, opts PivotOptions) (PivotReport, error) {
 		scaleApplied = opts.FitSize / extent
 		rep.FitAxis = string(opts.FitAxis)
 	}
-	rep.ScaleApplied = scaleApplied
-	if scaleApplied != 1.0 {
-		pivApplyScale(b, scaleApplied)
+	scale := [3]float64{scaleApplied, scaleApplied, scaleApplied}
+	if opts.FitBox != ([3]float64{}) {
+		curBounds, _ := pivMeasureBounds(b)
+		if scale, err = pivFitBox(curBounds.Size, opts.FitBox, opts.Stretch); err != nil {
+			return PivotReport{}, err
+		}
+	}
+	if opts.Stretch {
+		rep.ScaleFactor = &scale
+	} else {
+		rep.ScaleApplied = scale[0]
+	}
+	if scale != ([3]float64{1, 1, 1}) {
+		pivApplyScale(b, scale)
 	}
 
 	// 4. Compute origin shift from current bounds/centroid, then add explicit -offset.
@@ -817,36 +847,75 @@ func pivApplyRotateYMesh(m *render3d.Mesh, cosA, sinA float64) {
 	}
 }
 
-func pivApplyScale(b *scenemodel.Built, s float64) {
-	scaleFn := func(v math3d.Vec3) math3d.Vec3 {
+// pivFitBox returns the scale of each axis that fits a mesh of the given size inside box: one factor for all three, or with stretch one each so the mesh fills it.
+func pivFitBox(size, box [3]float64, stretch bool) ([3]float64, error) {
+	var each [3]float64
+	uniform := math.Inf(1)
+	for k := range 3 {
+		if size[k] <= 1e-12 {
+			if stretch {
+				return each, fmt.Errorf("pivot: cannot stretch a mesh that is flat along %s to fill a box", [3]string{"x", "y", "z"}[k])
+			}
+			continue
+		}
+		each[k] = box[k] / size[k]
+		uniform = min(uniform, each[k])
+	}
+	if stretch {
+		return each, nil
+	}
+	if math.IsInf(uniform, 1) {
+		return each, errors.New("pivot: cannot fit-box a mesh without extent")
+	}
+	return [3]float64{uniform, uniform, uniform}, nil
+}
+
+func pivApplyScale(b *scenemodel.Built, s [3]float64) {
+	posFn := func(v math3d.Vec3) math3d.Vec3 {
 		return math3d.Vec3{
-			X: pivCleanZero32(float32(float64(v.X) * s)),
-			Y: pivCleanZero32(float32(float64(v.Y) * s)),
-			Z: pivCleanZero32(float32(float64(v.Z) * s)),
+			X: pivCleanZero32(float32(float64(v.X) * s[0])),
+			Y: pivCleanZero32(float32(float64(v.Y) * s[1])),
+			Z: pivCleanZero32(float32(float64(v.Z) * s[2])),
 		}
 	}
-	idFn := func(v math3d.Vec3) math3d.Vec3 { return v }
+	// A uniform scale turns no normal; one that differs by axis turns them by its inverse, and tangents with the surface.
+	uniform := s[0] == s[1] && s[1] == s[2]
+	normFn := func(v math3d.Vec3) math3d.Vec3 { return v }
+	if !uniform {
+		normFn = func(v math3d.Vec3) math3d.Vec3 {
+			return math3d.Vec3{
+				X: pivCleanZero32(float32(float64(v.X) / s[0])),
+				Y: pivCleanZero32(float32(float64(v.Y) / s[1])),
+				Z: pivCleanZero32(float32(float64(v.Z) / s[2])),
+			}
+		}
+	}
+	scaleMesh := func(m *render3d.Mesh) {
+		for i, pos := range m.Positions {
+			m.Positions[i] = posFn(pos)
+		}
+		if uniform {
+			return
+		}
+		for i, nrm := range m.Normals {
+			m.Normals[i] = pivNormVec3(normFn(nrm))
+		}
+		for i, tan := range m.Tangents {
+			t := pivNormVec3(posFn(math3d.Vec3{X: tan.X, Y: tan.Y, Z: tan.Z}))
+			m.Tangents[i] = math3d.Vec4{X: t.X, Y: t.Y, Z: t.Z, W: tan.W}
+		}
+	}
 	for _, d := range b.Drawables {
 		if d == nil || d.Node == nil || !pivNodeVisible(d.Node) {
 			continue
 		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
-			pivApplyScaleMesh(&p.Mesh, s)
+			scaleMesh(&p.Mesh)
 			for li := range p.LODs {
-				pivApplyScaleMesh(&p.LODs[li].Mesh, s)
+				scaleMesh(&p.LODs[li].Mesh)
 			}
-			pivTransformMorphTargets(d, pi, scaleFn, idFn)
-		}
-	}
-}
-
-func pivApplyScaleMesh(m *render3d.Mesh, s float64) {
-	for i, pos := range m.Positions {
-		m.Positions[i] = math3d.Vec3{
-			X: pivCleanZero32(float32(float64(pos.X) * s)),
-			Y: pivCleanZero32(float32(float64(pos.Y) * s)),
-			Z: pivCleanZero32(float32(float64(pos.Z) * s)),
+			pivTransformMorphTargets(d, pi, posFn, normFn)
 		}
 	}
 }

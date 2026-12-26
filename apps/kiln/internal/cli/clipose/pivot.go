@@ -30,7 +30,7 @@ import (
 var PivotCommand = &cliassemble2.Command{
 	Name:    "pivot",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Set model origin/pivot, bake transforms, normalize scale/units and convert game-engine axes",
+	Summary: "Set a model's origin, size in metres, units and axes, always baking node transforms into the vertices except in a skinned or animated .glb written as .glb, which keeps its nodes, bones and clips",
 	Define:  definePivot,
 }
 
@@ -52,34 +52,36 @@ type PivotResult struct {
 
 func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
-		originStr       string
-		originYStr      string
-		scale           float64
-		fitHeight       float64
-		fitSize         float64
-		fitAxisStr      string
-		unitsStr        string
-		rotateY         float64
-		axisStr         string
-		offsetStr       string
-		cursorStr       string
-		applyTransforms bool
-		snapGrid        float64
-		out             string
-		asJSON          bool
+		originStr  string
+		originYStr string
+		scale      float64
+		fitHeight  float64
+		fitSize    float64
+		fitAxisStr string
+		fitBoxStr  string
+		stretch    bool
+		unitsStr   string
+		rotateY    float64
+		axisStr    string
+		offsetStr  string
+		cursorStr  string
+		snapGrid   float64
+		out        string
+		asJSON     bool
 	)
 	fs.StringVar(&originStr, "origin", string(authorsolidify.PivotOriginBottomCenter), "origin `mode` moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, max-corner, keep or cursor")
 	fs.StringVar(&originYStr, "origin-y", "", "replace the height of the -origin point with the `level` bottom, center or top of the bounds, or keep to leave Y where it is")
-	fs.Float64Var(&scale, "scale", 1.0, "uniform scale multiplier `factor` (> 0)")
+	fs.Float64Var(&scale, "scale", 1.0, "uniform scale multiplier `factor` (> 0); cannot be combined with a -fit flag, which sets the scale")
 	fs.Float64Var(&fitHeight, "fit-height", 0, "scale uniformly so total Y height equals target `metres` (> 0)")
 	fs.Float64Var(&fitSize, "fit-size", 0, "scale uniformly so the -fit-axis extent equals target `metres` (> 0); cannot be combined with -fit-height")
 	fs.StringVar(&fitAxisStr, "fit-axis", string(authorsolidify.PivotFitAxisMax), "extent `axis` -fit-size matches: max (the longest), x, y or z")
+	fs.StringVar(&fitBoxStr, "fit-box", "", "scale uniformly to the largest size that fits inside a box of `x,y,z` metres (> 0); cannot be combined with -fit-height or -fit-size")
+	fs.BoolVar(&stretch, "stretch", false, "scale each axis on its own so the model fills the -fit-box; a skinned or animated model cannot be stretched into a .glb or .fbx")
 	fs.StringVar(&unitsStr, "units", string(authorsolidify.PivotUnitsNone), "unit conversion `preset`, as kiln meshtransform takes: "+authorcore.UnitPresetNames())
 	fs.Float64Var(&rotateY, "rotate-y", 0, "rotate mesh around the Y axis by `degrees` (e.g. 180 to flip -Z/+Z forward)")
 	fs.StringVar(&axisStr, "axis-convert", "none", "coordinate-system or cardinal-turn `preset` applied before -rotate-y, as kiln meshtransform takes: "+authorcore.AxisConvertNames()+"; z-up-to-y-up turns raw Z-up Blender or CAD coordinates (x, y, z) to glTF Y-up (x, z, -y)")
 	fs.StringVar(&offsetStr, "offset", "", "explicit translation `x,y,z` applied after -origin")
 	fs.StringVar(&cursorStr, "cursor", "", "world-space point `x,y,z` moved to (0, 0, 0) when -origin cursor is set")
-	fs.BoolVar(&applyTransforms, "apply-transforms", false, "bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled, except that a skinned or animated .glb written as .glb keeps its nodes, bones and clips)")
 	fs.Float64Var(&snapGrid, "snap-grid", 0, "quantize vertex coordinates to the nearest multiple of `step` (metres, > 0) and recompute normals")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-pivot.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
@@ -125,6 +127,23 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if fitSize > 0 && fitHeight > 0 {
 			return clicore.Usagef("-fit-size and -fit-height cannot be combined; -fit-height H is -fit-size H -fit-axis y")
 		}
+		var fitBox [3]float64
+		if trimmed := strings.TrimSpace(fitBoxStr); trimmed != "" {
+			if fitBox, err = parsePivotVec3(trimmed); err != nil {
+				return clicore.Usagef("-fit-box: %v", err)
+			}
+			if fitBox[0] <= 0 || fitBox[1] <= 0 || fitBox[2] <= 0 {
+				return clicore.Usagef("-fit-box sizes must be > 0, got %q", trimmed)
+			}
+			if fitSize > 0 || fitHeight > 0 {
+				return clicore.Usagef("-fit-box cannot be combined with -fit-height or -fit-size")
+			}
+		} else if stretch {
+			return clicore.Usagef("-stretch requires -fit-box")
+		}
+		if scale != 1 && (fitSize > 0 || fitHeight > 0 || fitBox != [3]float64{}) {
+			return clicore.Usagef("-scale cannot be combined with -fit-height, -fit-size or -fit-box, which set the scale")
+		}
 		if fitSize == 0 && clicore.FlagSet(fs, "fit-axis") {
 			return clicore.Usagef("-fit-axis requires -fit-size")
 		}
@@ -158,8 +177,6 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-snap-grid must be finite and non-negative, got %v", snapGrid)
 		}
 
-		_ = applyTransforms // Transforms are always baked before orientation, scale and origin placement.
-
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		if !clicore.IsMeshModel(inPath) {
 			stem = clicore.SceneBase(inPath)
@@ -186,6 +203,10 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("-snap-grid cannot snap %s without breaking it; snap a static copy, or drop -snap-grid", rig.Describe())
 		}
 
+		if rig != nil && stretch && (format == "glb" || format == "fbx") {
+			return clicore.Usagef("-stretch would break %s; fit it uniformly without -stretch, or rescale the rig with kiln pose rescale", rig.Describe())
+		}
+
 		sc, ds, err := climesh.LoadMeshInput(inPath)
 		if err != nil && sc == nil {
 			return err
@@ -202,6 +223,8 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			FitHeight:   fitHeight,
 			FitSize:     fitSize,
 			FitAxis:     fitAxis,
+			FitBox:      fitBox,
+			Stretch:     stretch,
 			Units:       units,
 			RotateYDeg:  rotateY,
 			AxisConvert: axisName,
@@ -270,8 +293,12 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		doc.Bytes = len(outBytes)
 
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (origin=%s, scale=%.4g, rotate-y=%.4g, shift=[%g, %g, %g], verts=%d, tris=%d, %d bytes)\n",
-				out, rep.Origin, rep.ScaleApplied, rep.RotateYDeg,
+			scaled := fmt.Sprintf("%.4g", rep.ScaleApplied)
+			if f := rep.ScaleFactor; f != nil {
+				scaled = fmt.Sprintf("[%.4g, %.4g, %.4g]", f[0], f[1], f[2])
+			}
+			fmt.Fprintf(a.Stdout, "%s (origin=%s, scale=%s, rotate-y=%.4g, shift=[%g, %g, %g], verts=%d, tris=%d, %d bytes)\n",
+				out, rep.Origin, scaled, rep.RotateYDeg,
 				rep.Shift[0], rep.Shift[1], rep.Shift[2],
 				rep.Vertices, rep.Triangles, doc.Bytes)
 		}

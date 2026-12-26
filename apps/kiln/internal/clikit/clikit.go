@@ -723,10 +723,16 @@ const (
 	frameNote           = "-frame now counts from 1, as on render, so the old -frame N is -frame N+1"
 )
 
-// RenamedFlagError is an unknown flag the command takes under another name: one of CommandRenamedFlags or RenamedFlags on a command that defines its new name, or -width or -height on a command whose -size takes WxH (sizeFlagFor).
+// RemovedFlags says, keyed "<command> -<old name>", why a command dropped a flag that no other took over, in a clause that follows "-<old name> was removed: ".
+var RemovedFlags = map[string]string{
+	"pivot -apply-transforms": "it did nothing, since pivot always bakes node transforms into the vertices, except in a skinned or animated .glb written as .glb, which keeps its nodes",
+}
+
+// RenamedFlagError is an unknown flag the command takes under another name or dropped: one of CommandRenamedFlags or RenamedFlags on a command that defines its new name, one of RemovedFlags, or -width or -height on a command whose -size takes WxH (sizeFlagFor).
 type RenamedFlagError struct {
+	// New is empty for a flag of RemovedFlags.
 	Old, New string
-	// Hint replaces "-Old is now -New" when the old name was never kiln's, such as -width for -size WxH.
+	// Hint replaces "-Old is now -New" when the flag was removed or the old name was never kiln's, such as -width for -size WxH.
 	Hint string
 }
 
@@ -741,7 +747,7 @@ func (e *RenamedFlagError) hint() string {
 	return "-" + e.Old + " is now -" + e.New
 }
 
-// renamedFlag returns err, the flag package's parse error, as a RenamedFlagError when it is about an unknown flag of fs's command in CommandRenamedFlags, or of RenamedFlags, whose new name fs defines, after adding the hint to the error the flag package wrote to fs's output.
+// renamedFlag returns err, the flag package's parse error, as a RenamedFlagError when it is about an unknown flag of fs's command in CommandRenamedFlags, or of RenamedFlags, whose new name fs defines, or in RemovedFlags, after adding the hint to the error the flag package wrote to fs's output.
 func renamedFlag(fs *flag.FlagSet, err error) error {
 	old, ok := strings.CutPrefix(err.Error(), "flag provided but not defined: -")
 	if !ok {
@@ -758,6 +764,8 @@ func renamedFlag(fs *flag.FlagSet, err error) error {
 		if note := RenamedFlagNotes[cmd+" -"+old]; note != "" {
 			e.Hint = "-" + old + " is now -" + name + "; " + note
 		}
+	} else if why := RemovedFlags[cmd+" -"+old]; why != "" {
+		e = &RenamedFlagError{Old: old, Hint: "-" + old + " was removed: " + why}
 	} else if e = sizeFlagFor(fs, old); e == nil {
 		return err
 	}
