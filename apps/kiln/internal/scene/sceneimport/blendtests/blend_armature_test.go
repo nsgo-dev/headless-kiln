@@ -294,13 +294,13 @@ func TestConvertBlendReadsAtRest(t *testing.T) {
 				continue
 			}
 			t.Run(pose+"/"+reader, func(t *testing.T) {
-				// What rests does not change over time, so the skin alone moves a mesh that reads objects of its own armature after it.
+				// What rests does not change over time, so the skin alone moves a mesh that reads objects of its own armature after it, or nothing does where it is baked posed.
 				if after, ok := strings.CutPrefix(reader, "After "); ok && strings.HasSuffix(after, " Worn") {
 					for _, n := range doc.Nodes {
 						if n.Mesh < 0 || !framesOf(reader, n.Name) {
 							continue
 						}
-						if n.Skin < 0 || strings.TrimSuffix(n.Name, "_skin") != reader || len(doc.Meshes[n.Mesh].Primitives[0].Targets) > 0 {
+						if (n.Skin < 0) != baked || strings.TrimSuffix(n.Name, "_skin") != reader || len(doc.Meshes[n.Mesh].Primitives[0].Targets) > 0 {
 							t.Errorf("node %q draws it, skin %d, %d targets", n.Name, n.Skin, len(doc.Meshes[n.Mesh].Primitives[0].Targets))
 						}
 					}
