@@ -7,7 +7,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -17,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 // referenceDir is where the generated command reference is committed, from this package's directory.
@@ -117,7 +117,7 @@ func specOf(c *cliassemble2.Command) commandSpec {
 	s := commandSpec{name: c.Name, usage: c.Usage(fs), summary: c.Summary, note: preferenceNote(c.Name)}
 	fs.VisitAll(func(f *flag.Flag) {
 		valueName, usage := flag.UnquoteUsage(f)
-		s.flags = append(s.flags, flagSpec{name: f.Name, valueName: valueName, usage: usage, def: defaultText(f)})
+		s.flags = append(s.flags, flagSpec{name: f.Name, valueName: valueName, usage: usage, def: clikit.DefaultText(f)})
 	})
 	return s
 }
@@ -131,21 +131,6 @@ func preferenceNote(name string) string {
 		return "Preferred over " + clicore.JoinCommands(names, "`kiln ", "`") + "."
 	}
 	return ""
-}
-
-// defaultText returns f's default, or "" when it is its type's zero value, which kiln help leaves out as flag.PrintDefaults does.
-func defaultText(f *flag.Flag) string {
-	t := reflect.TypeOf(f.Value)
-	var zero reflect.Value
-	if t.Kind() == reflect.Pointer {
-		zero = reflect.New(t.Elem())
-	} else {
-		zero = reflect.Zero(t)
-	}
-	if v, ok := zero.Interface().(flag.Value); ok && v.String() == f.DefValue {
-		return ""
-	}
-	return f.DefValue
 }
 
 // writeReference returns the Markdown command reference for specs, one page per file of referencePages, each command on its page in the table's order.
