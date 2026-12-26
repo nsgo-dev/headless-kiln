@@ -185,7 +185,7 @@ kiln texarray [flags] [layer.png...]
 
 ## kiln texel
 
-Audit, equalize, or scale UV island texel density (px/m) to a target resolution.
+Audit, equalize, or scale UV island texel density (px/m) to a target resolution, each island on its own where kiln uvfix -texel-density scales the whole layout by one factor.
 
 ```sh
 kiln texel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>

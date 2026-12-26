@@ -1794,7 +1794,7 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-origin-y level` |  | replace the height of the -origin point with the level bottom, center or top of the bounds, or keep to leave Y where it is |
 | `-rotate-y degrees` |  | rotate mesh around the Y axis by degrees (e.g. 180 to flip -Z/+Z forward) |
 | `-scale factor` | `1` | uniform scale multiplier factor (> 0); cannot be combined with a -fit flag, which sets the scale |
-| `-snap-grid step` |  | quantize vertex coordinates to the nearest multiple of step (metres, > 0) and recompute normals |
+| `-snap-grid step` |  | quantize vertex coordinates to the nearest multiple of step (metres, > 0) and recompute normals; kiln meshquantize -grid also picks the axes and rounding, sets texel steps and keeps rigs |
 | `-stretch` |  | scale each axis on its own so the model fills the -fit-box; a skinned or animated model cannot be stretched into a .glb, .fbx, .dae, .usda or .usdz |
 | `-units preset` | `none` | unit conversion preset, as kiln meshtransform takes: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, in-to-m, ft-to-m |
 
@@ -5177,7 +5177,7 @@ kiln perf [flags] <scene.yaml|asset.glb|chunks.json>
 
 ## kiln rigcheck
 
-Audit game-engine rig/skinning integrity and optionally auto-repair vertex weights.
+Audit game-engine rig/skinning integrity; kiln meshskinfix repairs the skin weights it finds broken.
 
 ```sh
 kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -5185,11 +5185,9 @@ kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-fix` |  | repair vertex skin weights and write the fixed .glb to -o |
 | `-humanoid` |  | warn when core humanoid bones are missing |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-bones N` | `128` | maximum allowed bone count N (e.g. 64 for mobile, 128 for desktop) |
-| `-o file` |  | output file (.glb) when -fix is set |
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-strict` |  | exit non-zero when rig status is fail (for CI gating) |
@@ -5674,7 +5672,7 @@ kiln animmirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 
 ## kiln uvfix
 
-Transform, flip-V, tile, rotate or unit-square normalize UV coordinates on a mesh, or copy, swap or move its TEXCOORD\_0..3 channels.
+Transform, flip-V, tile, rotate or unit-square normalize a mesh's UV layout, or scale it as a whole to a texel density where kiln texel scales each island, or copy, swap or move its TEXCOORD\_0..3 channels.
 
 ```sh
 kiln uvfix [flags] <input.glb>
@@ -5690,18 +5688,20 @@ kiln uvfix [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-aspect` | `true` | preserve the UV aspect ratio with -normalize (false fills \[margin, 1-margin\] on each axis) |
 | `-margin inset` |  | uniform border inset in \[0, 0.5) used with -normalize |
-| `-match text` |  | with -copy-uv, -swap-uv or -move-uv, only change the primitives whose material name contains this case-insensitive text |
+| `-match text` |  | only change the primitives whose material name contains this case-insensitive text; with -copy-uv, -swap-uv or -move-uv it runs without a transform |
 | `-material index` | `-1` | transform only the primitives with this material index (-1 transforms all) |
 | `-move-uv src:dst` |  | move UV channel src:dst, channels 0..3, removing src, without a transform |
 | `-normalize` |  | uniformly remap UV bounds into \[margin, 1-margin\] preserving aspect ratio |
-| `-o file` |  | output GLB file (required, must end with .glb) |
-| `-offset du,dv` | `0,0` | UV translation as du,dv |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or .glb alone for a channel op without a transform (required) |
+| `-offset du,dv` | `0,0` | UV translation as du,dv, after the scale and rotation: UDIM tile N is (N-1001)%10,(N-1001)/10, so 1,0 for 1002 and 0,1 for 1011 |
 | `-only-missing` |  | with -copy-uv, only fill the primitives that lack the destination channel |
-| `-pivot u,v` |  | u,v pivot for -scale and -rotate (default 0.5,0.5, the UV centre, as kiln uv scales and rotates) |
+| `-pivot u,v` |  | u,v pivot for -scale, -texel-density and -rotate (default 0.5,0.5, the UV centre, as kiln uv scales and rotates) |
 | `-recalc-tangents` | `true` | recompute glTF tangents whenever TEXCOORD\_0 is modified |
 | `-rotate degrees` |  | UV rotation in degrees counter-clockwise around -pivot |
-| `-scale s` | `1,1` | UV scale as s or su,sv around -pivot |
+| `-scale s` | `1,1` | UV scale as s or su,sv around -pivot: 2,2 tiles the texture twice each way; it multiplies a -texel-density scale |
 | `-swap-uv` |  | swap TEXCOORD\_0 and TEXCOORD\_1 on every mesh primitive before the transform (formerly -swap-channels); -swap-uv=a:b swaps channels a and b in 0..3 without a transform |
+| `-tex-size pixels` | `1024` | side of the square texture in pixels -texel-density counts, at least 16 |
+| `-texel-density px/m` |  | scale the whole layout around -pivot by one factor to this area-weighted texel density in px/m (0 keeps it); kiln texel -mode set brings each island to it on its own |
 
 ## kiln swatch
 

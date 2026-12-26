@@ -178,26 +178,6 @@ kiln meshbounds [flags] <input.glb>
 | `-per-primitive` |  | include per-primitive bounds, sphere, surface area, and signed volume |
 | `-require-grounded` |  | fail if \|minY\| exceeds -ground-tol |
 
-## kiln meshalign
-
-Snap GLB mesh vertices to a spatial grid and optionally quantize UVs to texel steps.
-
-```sh
-kiln meshalign [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axes axes` | `xyz` | spatial axes to snap: combination of x, y, z (case-insensitive) |
-| `-grid metres` | `0.05` | spatial vertex snap step in metres (0 disables position snapping when -uv-grid or -texel-size is set) |
-| `-ground` |  | shift the snapped mesh vertically so its minimum Y rests on y=0 |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `nearest` | rounding mode: nearest, floor or ceil |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
-| `-recalc-normals` |  | recompute smooth vertex normals after quantization |
-| `-texel-size resolution` |  | texture pixel resolution for UV snapping (sets UV step to 1/N; mutually exclusive with -uv-grid) |
-| `-uv-grid step` |  | UV coordinate snap step (0 disables UV snapping) |
-
 ## kiln meshjitter
 
 Apply deterministic seam-welded organic vertex jitter to GLB meshes.
@@ -472,7 +452,7 @@ kiln meshground [flags] <input.glb>
 
 ## kiln meshquantize
 
-Quantize GLB vertex positions and UVs to fixed-point bit depths or a world grid.
+Quantize a mesh's vertex positions and UVs to fixed-point bit depths, or snap them to a world grid by axis and rounding mode and to texel steps, and set the model on the ground.
 
 ```sh
 kiln meshquantize [flags] <input.glb>
@@ -480,13 +460,19 @@ kiln meshquantize [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-axes axes` | `xyz` | world axes -grid snaps: one or more of x, y and z |
 | `-drop-degenerate` | `true` | remove triangles collapsed to zero area after quantization |
 | `-grid step` |  | explicit world-space grid step (> 0 overrides -pos-bits) |
+| `-ground` |  | after quantization, move the model up or down until its lowest vertex is at y = 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output .glb file (required) |
+| `-mode mode` | `nearest` | rounding mode of -grid, -uv-grid and -texel-size: nearest, floor or ceil |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-pos-bits depth` | `12` | fixed-point position bit depth in \[0, 16\] across the mesh bounds (0 disables) |
 | `-recalc-normals` |  | recompute vertex normals after quantization |
+| `-smooth-seams` |  | with -recalc-normals, give the vertices at one position one normal, so UV seams and hard edges shade smooth |
+| `-texel-size pixels` |  | snap UVs to the texels of a texture this many pixels wide, as -uv-grid 1/N does (0 disables) |
 | `-uv-bits depth` |  | UV quantization bit depth in \[0, 16\] (0 disables) |
+| `-uv-grid step` |  | snap UVs to multiples of this step (0 disables) |
 
 ## kiln meshshadow
 
@@ -533,10 +519,10 @@ kiln meshstrip [flags] <input.glb>
 
 ## kiln meshskinfix
 
-Clean, prune, limit per-vertex bone influences, repair out-of-range joints, and renormalize skin weights in a rigged GLB.
+Clean, prune, limit per-vertex bone influences, repair out-of-range joints, and renormalize the skin weights of a rigged model, as kiln rigcheck finds them broken.
 
 ```sh
-kiln meshskinfix [flags] <input.glb>
+kiln meshskinfix [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -667,26 +653,6 @@ kiln meshsubmesh [flags] <input.glb>
 | `-min-tris N` |  | drop submeshes with fewer than N triangles (>= 0) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (omit for inspect-only mode) |
 | `-sort order` | `none` | submesh sort order: none, draw-order, tris-desc, or material |
-
-## kiln meshuvtile
-
-Calibrate UV texel density (px/m), apply repeat tiling, or offset UVs into a UDIM tile.
-
-```sh
-kiln meshuvtile [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-channel index` |  | UV channel index: 0 for TEXCOORD\_0 or 1 for TEXCOORD\_1 |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-match substring` |  | optional case-insensitive material name substring filter |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
-| `-repeat-u multiplier` | `1` | horizontal UV tiling multiplier (non-zero) |
-| `-repeat-v multiplier` | `1` | vertical UV tiling multiplier (non-zero) |
-| `-tex-size pixels` | `1024` | reference square texture pixels for texel density (>= 16) |
-| `-texel-density px/m` |  | target area-weighted texel density in px/m (0 disables) |
-| `-udim number` |  | UDIM tile number in 1001..1100 (0 disables) |
 
 ## kiln meshdouble
 
