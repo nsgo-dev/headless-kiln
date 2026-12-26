@@ -10,7 +10,6 @@ var Generators = []*clikit.Command{
 	TexmarbleCommand,
 	TexmarbleslabCommand,
 	TexmarbletileCommand,
-	TexmatcapCommand,
 }
 
 // Tools are the package's commands that work on an input image; kiln's command table lists them.

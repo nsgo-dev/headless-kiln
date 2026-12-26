@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
@@ -49,6 +50,8 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		triplanar        bool
 		seed             int64
 		scale            float64
+		wear             float64
+		list             bool
 		colorHex         string
 		wearHex          string
 		grimeHex         string
@@ -76,22 +79,24 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		mtlxShader       string
 		asJSON           bool
 	)
-	presetsHelp := strings.Join(sceneproctex.ProcTexPresets(), ", ")
+	presetsHelp := strings.Join(texturePresets(), ", ")
 	smartHelp := strings.Join(sceneterraingen.SmartMaterialPresets(), ", ")
-	fs.StringVar(&presetStr, "preset", string(sceneproctex.PresetBrushedMetal), "procedural surface `preset` used without a *.texture.yaml: "+presetsHelp)
+	fs.StringVar(&presetStr, "preset", string(sceneproctex.PresetBrushedMetal), "procedural surface `preset` used without a *.texture.yaml (-list describes some): "+presetsHelp)
 	fs.StringVar(&out, "o", "", "output `dir` for PNG maps + *.material.yaml (default out/<name>), or output .glb file when a model input is given")
 	fs.StringVar(&name, "name", "", "base output `name` for map files and material (default preset name or model stem)")
-	fs.StringVar(&sizeStr, "size", "512", "texture size `N|WxH` in texels, each side a power of two in 64..4096 (a *.texture.yaml's size when not given)")
+	fs.StringVar(&sizeStr, "size", "512", "texture size `N|WxH` in texels, each side a power of two in 64..4096, or any 16..4096 for the presets from clay-brick on (a *.texture.yaml's size when not given)")
 	fs.Float64Var(&tileSize, "tile-size", scenelod.DefaultTileSize, "`metres` one repeat covers across the texture's width: a model gets world-scale box-projected UVs, and with -triplanar the *.material.yaml repeats at that scale; 0 stretches one repeat over the model's UV atlas, as the baked -ao, -curvature, -normal and -basecolor inputs need")
 	fs.BoolVar(&triplanar, "triplanar", false, "write uv: {triplanar: true, scale} into the *.material.yaml so NSGo Game projects the maps in object space at -tile-size instead of reading mesh UVs")
 	fs.Int64Var(&seed, "seed", 0, "deterministic random `seed`")
-	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0)")
+	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `multiplier` (> 0), a whole number 1..16 for the presets from clay-brick on")
 	fs.StringVar(&colorHex, "color", "", "optional hex base color override `#rrggbb` for a -preset")
 	fs.StringVar(&wearHex, "wear-color", "", "optional hex secondary/wear color override `#rrggbb`")
 	fs.StringVar(&grimeHex, "grime-color", "", "optional hex crevice grime color override `#rrggbb`")
 	fs.StringVar(&roughStr, "roughness", "", "optional roughness `min,max` range override in [0, 1] for a -preset")
 	fs.Float64Var(&metallic, "metallic", -1, "optional base metallic factor override in [0, 1] for a -preset")
-	fs.Float64Var(&bumpStrength, "bump", -1, "optional micro-normal bump strength override (>= 0)")
+	fs.Float64Var(&bumpStrength, "bump", -1, "optional micro-normal bump strength override (>= 0; default 2.5 and above 0 for the presets from clay-brick on)")
+	fs.Float64Var(&wear, "wear", 0, "weathering, grime and roughness `amount` in [0, 1] of the presets from clay-brick on; the others take -edge-wear and -crevice-grime")
+	fs.BoolVar(&list, "list", false, "list the presets and exit")
 	fs.Float64Var(&edgeWear, "edge-wear", -1, "optional edge wear intensity in [0, 1], where -curvature is convex or, without -ao and -curvature, on the ridges of the texture's own height")
 	fs.Float64Var(&creviceGrime, "crevice-grime", -1, "optional crevice grime intensity in [0, 1], where -ao is dark or -curvature is concave or, without either, in the hollows of the texture's own height")
 	fs.StringVar(&aoPath, "ao", "", "optional input baked AO PNG `file`")
@@ -116,6 +121,9 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if list {
+			return listTexturePresets(a, set, args, asJSON)
+		}
 		var stackPath, inPath string
 		for _, arg := range args {
 			if climesh.IsTextureFile(arg) && stackPath == "" {
@@ -129,7 +137,14 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if mtlxPath != "" || set["mtlx-shader"] {
 			return runTextureMtlx(a, set, stackPath, inPath, mtlxPath, mtlxShader, asJSON)
 		}
+		library, isLibrary := libraryPreset(presetStr)
+		if set["wear"] && (!isLibrary || stackPath != "" || fromPath != "") {
+			return clicore.Usagef("-wear applies to -preset %s; use -edge-wear and -crevice-grime instead", strings.Join(mediasprite.PBRMaterials(), ", "))
+		}
 		if bake3DPath != "" {
+			if isLibrary && smartMaterialStr == "" && stackPath == "" {
+				return clicore.Usagef("-bake-3d cannot use -preset %s, which is a flat tile; use one of %s", library, strings.Join(sceneproctex.ProcTexPresets(), ", "))
+			}
 			return runTextureBake3D(a, set, climesh.TextureBake3DArgs{
 				Bake3DPath:       bake3DPath,
 				SmartMaterialStr: smartMaterialStr,
@@ -174,10 +189,15 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		var preset sceneproctex.ProcTexPreset
 		if fromPath != "" {
 			presetStr = ""
+		} else if stackPath == "" && isLibrary {
+			if err := checkLibraryFlags(set, library); err != nil {
+				return err
+			}
+			preset = sceneproctex.ProcTexPreset(library)
 		} else if stackPath == "" {
 			var err error
 			if preset, err = sceneproctex.ParseProcTexPreset(presetStr); err != nil {
-				return clicore.Usagef("%v", err)
+				return clicore.Usagef("unknown -preset %q (want %s)", presetStr, presetsHelp)
 			}
 		} else {
 			for _, f := range []string{"preset", "color", "roughness", "metallic"} {
@@ -186,7 +206,12 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				}
 			}
 		}
-		texW, texH, serr := sceneproctex.ParseTextureSize(sizeStr)
+		isLibrary = isLibrary && stackPath == "" && fromPath == ""
+		parseSize := sceneproctex.ParseTextureSize
+		if isLibrary {
+			parseSize = parseLibrarySize
+		}
+		texW, texH, serr := parseSize(sizeStr)
 		if serr != nil {
 			return clicore.Usagef("-%v", serr)
 		}
@@ -402,6 +427,11 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			res = ir.ProcTexResult
 			doc.From, doc.SeamBefore, doc.SeamAfter = fromPath, &ir.SeamBefore, &ir.SeamAfter
 			label = strings.TrimSuffix(filepath.Base(fromPath), filepath.Ext(fromPath))
+		} else if isLibrary {
+			var err error
+			if res, doc.Library, err = bakeLibraryPreset(library, opts, wear); err != nil {
+				return clicore.Usagef("%v", err)
+			}
 		} else {
 			var err error
 			if res, err = sceneterraingen.SynthesizeProcTex(opts); err != nil {

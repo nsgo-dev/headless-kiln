@@ -13,18 +13,21 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
-// TexGradientType names a procedural gradient evaluation mode modeled after Blender's ShaderNodeTexGradient.
+// TexGradientType names the shape of a gradient. The names are those of the ramps of mediatexsandstone and of design tools, so radial is by distance and angular by direction, unlike in Blender's Gradient Texture node.
 type TexGradientType string
 
 const (
-	TexGradientLinear          TexGradientType = "linear"
-	TexGradientQuadratic       TexGradientType = "quadratic"
-	TexGradientEasing          TexGradientType = "easing"
-	TexGradientDiagonal        TexGradientType = "diagonal"
-	TexGradientSpherical       TexGradientType = "spherical"
-	TexGradientQuadraticSphere TexGradientType = "quadratic-sphere"
-	TexGradientRadial          TexGradientType = "radial"
-	TexGradientDiamond         TexGradientType = "diamond"
+	TexGradientLinear    TexGradientType = "linear"
+	TexGradientQuadratic TexGradientType = "quadratic"
+	TexGradientEasing    TexGradientType = "easing"
+	TexGradientDiagonal  TexGradientType = "diagonal"
+	// TexGradientRadial runs from the first stop at the center to the last one half a tile away, as TexGradientDiamond does in a diamond.
+	TexGradientRadial TexGradientType = "radial"
+	// TexGradientQuadraticRadial is TexGradientRadial easing out toward the last stop.
+	TexGradientQuadraticRadial TexGradientType = "quadratic-radial"
+	// TexGradientAngular sweeps once around the center, from +X toward +Y, which points down.
+	TexGradientAngular TexGradientType = "angular"
+	TexGradientDiamond TexGradientType = "diamond"
 )
 
 // TexGradientRepeat names how out-of-range gradient coordinates wrap into [0, 1].
@@ -62,9 +65,9 @@ func ListTexGradientTypes() []string {
 		string(TexGradientQuadratic),
 		string(TexGradientEasing),
 		string(TexGradientDiagonal),
-		string(TexGradientSpherical),
-		string(TexGradientQuadraticSphere),
 		string(TexGradientRadial),
+		string(TexGradientQuadraticRadial),
+		string(TexGradientAngular),
 		string(TexGradientDiamond),
 	}
 }
@@ -77,9 +80,9 @@ func ParseTexGradientType(raw string) (TexGradientType, error) {
 		TexGradientQuadratic,
 		TexGradientEasing,
 		TexGradientDiagonal,
-		TexGradientSpherical,
-		TexGradientQuadraticSphere,
 		TexGradientRadial,
+		TexGradientQuadraticRadial,
+		TexGradientAngular,
 		TexGradientDiamond:
 		return t, nil
 	default:
@@ -248,6 +251,10 @@ func GenerateTexGradient(opts TexGradientOptions) (*image.NRGBA, TexGradientRepo
 	invH := 1.0 / float64(h)
 
 	rad := opts.Angle * math.Pi / 180.0
+	if gradType == TexGradientAngular {
+		// The sweep tgrdEvalFactor evaluates starts at -X.
+		rad = (opts.Angle - 180) * math.Pi / 180.0
+	}
 	cosA := math.Cos(rad)
 	sinA := math.Sin(rad)
 
@@ -269,10 +276,7 @@ func GenerateTexGradient(opts TexGradientOptions) (*image.NRGBA, TexGradientRepo
 			sx := rx * scale
 			sy := ry * scale
 
-			fac := tgrdEvalFactor(gradType, repeatMode, sx, sy, scale)
-			if opts.Invert {
-				fac = 1.0 - fac
-			}
+			fac := tgrdEvalFactor(gradType, repeatMode, sx, sy, scale, opts.Invert)
 
 			sr, sg, sb, sa := tgrdEvalRamp(stops, fac)
 			if opts.AlphaFromFac {
@@ -359,8 +363,23 @@ func GenerateTexGradientFile(outPath string, opts TexGradientOptions) (TexGradie
 	return report, nil
 }
 
-// tgrdEvalFactor evaluates a Blender-style gradient factor in [0, 1].
-func tgrdEvalFactor(gradType TexGradientType, repeatMode TexGradientRepeat, sx, sy, scale float64) float64 {
+// tgrdEvalFactor evaluates a gradient factor in [0, 1], or one minus it with invert.
+func tgrdEvalFactor(gradType TexGradientType, repeatMode TexGradientRepeat, sx, sy, scale float64, invert bool) float64 {
+	if gradType == TexGradientQuadraticRadial {
+		r := 1.0 - tgrdApplyRepeat(2.0*math.Hypot(sx, sy), repeatMode)
+		if invert {
+			return r * r
+		}
+		return 1.0 - r*r
+	}
+	fac := tgrdEvalForward(gradType, repeatMode, sx, sy, scale)
+	if invert {
+		return 1.0 - fac
+	}
+	return fac
+}
+
+func tgrdEvalForward(gradType TexGradientType, repeatMode TexGradientRepeat, sx, sy, scale float64) float64 {
 	switch gradType {
 	case TexGradientLinear:
 		return tgrdApplyRepeat(sx+0.5, repeatMode)
@@ -372,19 +391,14 @@ func tgrdEvalFactor(gradType TexGradientType, repeatMode TexGradientRepeat, sx, 
 		return t * t * (3.0 - 2.0*t)
 	case TexGradientDiagonal:
 		return tgrdApplyRepeat(0.5*(sx+sy)+0.5, repeatMode)
-	case TexGradientSpherical:
-		d := 2.0 * math.Hypot(sx, sy)
-		return 1.0 - tgrdApplyRepeat(d, repeatMode)
-	case TexGradientQuadraticSphere:
-		d := 2.0 * math.Hypot(sx, sy)
-		r := 1.0 - tgrdApplyRepeat(d, repeatMode)
-		return r * r
 	case TexGradientRadial:
+		return tgrdApplyRepeat(2.0*math.Hypot(sx, sy), repeatMode)
+	case TexGradientAngular:
 		ang := math.Atan2(sy, sx)/(2.0*math.Pi) + 0.5
 		return tgrdApplyRepeat(ang*scale, repeatMode)
 	case TexGradientDiamond:
 		d := 2.0 * (math.Abs(sx) + math.Abs(sy))
-		return 1.0 - tgrdApplyRepeat(d, repeatMode)
+		return tgrdApplyRepeat(d, repeatMode)
 	default:
 		return tgrdApplyRepeat(sx+0.5, repeatMode)
 	}
@@ -406,6 +420,12 @@ func tgrdApplyRepeat(v float64, mode TexGradientRepeat) float64 {
 	default:
 		return tgrdClamp01(v)
 	}
+}
+
+// CheckTexGradientStops reports what is wrong with the color stops of a gradient, if anything.
+func CheckTexGradientStops(spec string) error {
+	_, err := tgrdParseStops(spec)
+	return err
 }
 
 // tgrdParseStops parses a comma-separated list of #RRGGBB, #RRGGBBAA, or pos:#RRGGBB(AA) color stops.

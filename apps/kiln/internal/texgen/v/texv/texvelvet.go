@@ -12,8 +12,9 @@ import (
 
 var TexvelvetCommand = &clikit.Command{
 	Name:    "texvelvet",
-	Summary: "Synthesize seamless procedural crushed velvet, tufted Victorian upholstery, embossed Baroque damask, corduroy velveteen, and theater-curtain drape PBR textures",
+	Summary: "Synthesize seamless procedural crushed velvet, tufted Victorian upholstery, embossed Baroque damask, corduroy velveteen, theater-curtain drape, royal crimson velvet, gold-on-burgundy damask brocade and crushed indigo velvet PBR textures",
 	Define:  tvlvDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tvlvResult struct {
@@ -52,14 +53,21 @@ func tvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&crushAmount, "crush-amount", mediatexwear.DefaultTexVelvetCrushAmount, fmt.Sprintf("swirling crushed nap patch `amount` (%g..%g)", mediatexwear.MinTexVelvetCrushAmount, mediatexwear.MaxTexVelvetCrushAmount))
 	fs.IntVar(&tuftCount, "tuft-count", mediatexwear.DefaultTexVelvetTuftCount, fmt.Sprintf("diamond tuft button grid repeat `count` (%d..%d)", mediatexwear.MinTexVelvetTuftCount, mediatexwear.MaxTexVelvetTuftCount))
 	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexVelvetSeed, "deterministic integer `seed` for nap and fiber variation")
-	fs.StringVar(&out, "o", "", "output primary velvet PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output primary velvet PNG `file`; with "+strings.Join(tfbvlStyles, ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale height/displacement PNG `file`")
 	fs.StringVar(&outAO, "out-ao", "", "optional companion grayscale ambient occlusion PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tfbvlVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -72,7 +80,7 @@ func tvlvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset, err := mediatexwear.ParseTexVelvetPreset(presetStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexwear.ListTexVelvetPresets(), tfbvlVariant), ", "), presetStr)
 		}
 		mode, err := mediatexwear.ParseTexVelvetMode(modeStr)
 		if err != nil {

@@ -43,7 +43,7 @@ func ListTexDamageStyles() []string {
 	}
 }
 
-// ParseTexDamageStyle validates and normalizes a texdamage style name.
+// ParseTexDamageStyle validates and normalizes a damage decal style name.
 func ParseTexDamageStyle(raw string) (string, error) {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	switch s {
@@ -54,7 +54,7 @@ func ParseTexDamageStyle(raw string) (string, error) {
 		TexDamageStyleSplatter:
 		return s, nil
 	default:
-		return "", fmt.Errorf("media: unknown gen tex damage style %q (want %s)", raw, strings.Join(ListTexDamageStyles(), ", "))
+		return "", fmt.Errorf("media: unknown damage decal style %q (want %s)", raw, strings.Join(ListTexDamageStyles(), ", "))
 	}
 }
 

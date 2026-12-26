@@ -31,7 +31,7 @@ var tbrkpStyles = []string{"ponderosa", "redwood", "mossy"}
 
 var TexbarkpineCommand = &clikit.Command{
 	Name:    "texbarkpine",
-	Summary: "Synthesize seamless procedural pine, giant redwood, and mossy boreal spruce conifer bark PBR texture maps",
+	Summary: "Synthesize seamless procedural pine, giant redwood, mossy boreal spruce, flaking ponderosa, fibrous redwood and wildfire-charred conifer bark PBR texture maps",
 	Define:  tbrkpDefine,
 	Out:     clikit.OutMaps,
 }
@@ -121,8 +121,12 @@ func tbrkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tbrkpDefaultWear, fmt.Sprintf("bark flaking, weathering, or moss `intensity` (%g..%g)", tbrkpMinWear, tbrkpMaxWear))
 	fs.Int64Var(&seed, "seed", tbrkpDefaultSeed, "deterministic integer `seed` for bark plates, grain, and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tpnbkVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex barkpine takes no positional arguments, got %d", len(args))
 		}
@@ -133,7 +137,7 @@ func tbrkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style, err := tbrkpParseStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(tbrkpStyles, tpnbkVariant), ", "), styleStr)
 		}
 		if err := size.Check(); err != nil {
 			return err

@@ -12,8 +12,9 @@ import (
 
 var TexgravelCommand = &clikit.Command{
 	Name:    "texgravel",
-	Summary: "Synthesize seamless procedural crushed gravel, river pebble, railway ballast, volcanic scree, and beach shingle PBR maps",
+	Summary: "Synthesize seamless procedural crushed gravel, river pebble, railway ballast, volcanic scree, beach shingle, crushed-limestone driveway, pea-shingle path and rail ballast PBR maps",
 	Define:  tgrvDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tgrvResult struct {
@@ -40,7 +41,7 @@ func tgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary gravel PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output primary gravel PNG `file`; with "+strings.Join(tgrvrStyleNames, ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale stone-vs-soil mask PNG `file`")
@@ -56,8 +57,15 @@ func tgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&soilColor, "soil-color", "", "substrate soil or sand `#RRGGBB` hex color (defaults to style palette)")
 	fs.Int64Var(&seed, "seed", mediatexheight2normal.DefaultTexGravelSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tgrvrVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -70,7 +78,7 @@ func tgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style, err := mediatexheight2normal.ParseTexGravelStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexheight2normal.ListTexGravelStyles(), tgrvrVariant), ", "), styleStr)
 		}
 		mode, err := mediatexheight2normal.ParseTexGravelMode(modeStr)
 		if err != nil {

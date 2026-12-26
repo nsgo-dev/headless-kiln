@@ -12,8 +12,9 @@ import (
 
 var TexiceCommand = &clikit.Command{
 	Name:    "texice",
-	Summary: "Synthesize seamless tileable procedural glacial ice, window frost crystals, frozen lake cracks, and sastrugi snow crust PBR/height textures",
+	Summary: "Synthesize seamless tileable procedural glacial ice, window frost crystals, frozen lake cracks and sastrugi snow crust, or five PBR maps of glacier walls, blue ice, crevasses, frozen lakes, black ice, permafrost and sastrugi",
 	Define:  ticeDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type ticeResult struct {
@@ -48,10 +49,17 @@ func ticeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&surfaceColor, "surface-color", "", "bright frost or fracture `#RRGGBB` hex color override (defaults to mode palette)")
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/roughness map instead of albedo RGB")
 	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexIceSeed, "deterministic integer `seed`")
-	fs.StringVar(&out, "o", "", "output ice texture PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output ice texture PNG `file`; with a style other than "+strings.Join(mediatexmagic.ListTexIceModes(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", ticglVariant, ticrkVariant, tglcrVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(out, false); err != nil {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -64,7 +72,7 @@ func ticeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexmagic.ParseTexIceMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexmagic.ListTexIceModes(), ticglVariant, ticrkVariant, tglcrVariant), ", "), modeStr)
 		}
 		if err := ticeCheckIntRange("width", width, mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim); err != nil {
 			return err

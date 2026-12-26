@@ -68,7 +68,7 @@ func TestTexMatcapNormalCenter(t *testing.T) {
 }
 
 func TestTexMatcapBorderExtensionNotBlack(t *testing.T) {
-	for _, preset := range []string{"chrome", "jade", "pearl", "gold", "clay", "toon"} {
+	for _, preset := range []string{"studio-chrome", "studio-jade", "pearl", "studio-gold", "studio-clay", "toon"} {
 		t.Run(preset, func(t *testing.T) {
 			opts := DefaultTexMatcapOptions()
 			opts.Size = 64
@@ -96,7 +96,7 @@ func TestTexMatcapBorderExtensionNotBlack(t *testing.T) {
 func TestTexMatcapOverrides(t *testing.T) {
 	baseOpts := DefaultTexMatcapOptions()
 	baseOpts.Size = 64
-	baseOpts.Preset = "clay"
+	baseOpts.Preset = "studio-clay"
 	baseImg, baseRep, err := TexMatcap(baseOpts)
 	if err != nil {
 		t.Fatalf("base TexMatcap failed: %v", err)

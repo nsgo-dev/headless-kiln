@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
@@ -12,7 +13,7 @@ import (
 
 var TexgradientCommand = &clikit.Command{
 	Name:    "texgradient",
-	Summary: "Generate procedural gradient and multi-stop color ramp textures modeled after Blender's Gradient Texture node",
+	Summary: "Generate gradient and multi-stop color ramp textures: linear, radial, angular, diamond and more as smooth fields, engine lookup ramps with -lut, or a two-color checker or grid",
 	Define:  tgradDefine,
 }
 
@@ -35,23 +36,27 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		alphaFromFac bool
 		width        int
 		height       int
+		lut          bool
+		ramp         tgradRamp
 		out          string
 		asJSON       bool
 	)
 
-	fs.StringVar(&typeStr, "type", string(mediatexheight2normal.DefaultTexGradientType), "gradient `type` ("+strings.Join(mediatexheight2normal.ListTexGradientTypes(), ", ")+")")
-	fs.StringVar(&stops, "stops", mediatexheight2normal.DefaultTexGradientStops, "comma-separated #RRGGBB, #RRGGBBAA, or pos:#RRGGBB color ramp `stops`")
+	fs.StringVar(&typeStr, "type", string(mediatexheight2normal.DefaultTexGradientType), "gradient `type` ("+strings.Join(tgradTypes(), ", ")+"): radial, quadratic-radial and diamond start with the first stop at the center, angular sweeps around it from +X; checker and grid draw the first and last stop")
+	fs.StringVar(&stops, "stops", mediatexheight2normal.DefaultTexGradientStops, "comma-separated #RRGGBB or #RRGGBBAA color `stops`, each with an optional position 0..1 as #RRGGBB:pos or pos:#RRGGBB")
 	fs.BoolVar(&dither, "dither", false, "apply ordered 4x4 Bayer dithering to reduce 8-bit banding")
-	fs.Float64Var(&angle, "angle", mediatexheight2normal.DefaultTexGradientAngle, "rotation `degrees` around gradient center")
+	fs.Float64Var(&angle, "angle", mediatexheight2normal.DefaultTexGradientAngle, "rotation `degrees` around the gradient center, clockwise; with -lut, of linear and angular alone")
 	fs.Float64Var(&centerX, "center-x", mediatexheight2normal.DefaultTexGradientCenterX, fmt.Sprintf("normalized center `x` coordinate (%g..%g)", mediatexheight2normal.MinTexGradientCenter, mediatexheight2normal.MaxTexGradientCenter))
 	fs.Float64Var(&centerY, "center-y", mediatexheight2normal.DefaultTexGradientCenterY, fmt.Sprintf("normalized center `y` coordinate (%g..%g)", mediatexheight2normal.MinTexGradientCenter, mediatexheight2normal.MaxTexGradientCenter))
 	fs.Float64Var(&scale, "scale", mediatexheight2normal.DefaultTexGradientScale, fmt.Sprintf("gradient coordinate `scale` (%g..%g)", mediatexheight2normal.MinTexGradientScale, mediatexheight2normal.MaxTexGradientScale))
 	fs.StringVar(&repeatStr, "repeat", string(mediatexheight2normal.DefaultTexGradientRepeat), "coordinate wrap `mode` ("+strings.Join(mediatexheight2normal.ListTexGradientRepeatModes(), ", ")+")")
-	fs.BoolVar(&invert, "invert", false, "invert gradient factor (1 - fac)")
+	fs.BoolVar(&invert, "invert", false, "run from the last stop to the first, such as a glow that is brightest at the center")
 	fs.BoolVar(&alphaFromFac, "alpha-from-fac", false, "write gradient factor into the alpha channel for transparent particle masks")
 	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGradientSize, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim))
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGradientSize, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim)
+	fs.BoolVar(&lut, "lut", false, "write a lookup ramp for an engine (-type linear, radial, angular or diamond): the first and last texels are exactly the end stops, and the stored sRGB values are mixed, not linear light")
+	ramp.define(fs)
 	fs.StringVar(&out, "o", "", "output gradient PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -65,9 +70,15 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex gradient requires -o <output.png>")
 		}
-		gradType, err := mediatexheight2normal.ParseTexGradientType(typeStr)
-		if err != nil {
-			return clikit.Usagef("-type: %v", err)
+		kind := strings.ToLower(strings.TrimSpace(typeStr))
+		if instead := map[string]string{"spherical": "radial -invert", "quadratic-sphere": "quadratic-radial -invert"}[kind]; instead != "" {
+			return clikit.Usagef("-type %s is -type %s now", kind, instead)
+		}
+		if !slices.Contains(tgradTypes(), kind) {
+			return clikit.Usagef("-type must be one of %s, got %q", strings.Join(tgradTypes(), ", "), typeStr)
+		}
+		if err := tgradCheckFlags(fs, kind, lut); err != nil {
+			return err
 		}
 		repeatMode, err := mediatexheight2normal.ParseTexGradientRepeat(repeatStr)
 		if err != nil {
@@ -80,7 +91,6 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tgradCheckIntRange("height", height, mediatexheight2normal.MinTexGradientDim, mediatexheight2normal.MaxTexGradientDim); err != nil {
 			return err
 		}
-		w, h := width, height
 		if math.IsNaN(angle) || math.IsInf(angle, 0) {
 			return clikit.Usagef("-angle must be finite, got %v", angle)
 		}
@@ -94,11 +104,20 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
+		if lut || slices.Contains(tgradPatterns, kind) {
+			return ramp.run(a, out, asJSON, kind, stops, width, height, angle)
+		}
+
+		stops = tgradStops(stops, false)
+		if err := mediatexheight2normal.CheckTexGradientStops(stops); strings.TrimSpace(stops) != "" && err != nil {
+			return clikit.Usagef("-stops: %v", err)
+		}
+
 		opts := mediatexheight2normal.TexGradientOptions{
-			Type:         gradType,
+			Type:         mediatexheight2normal.TexGradientType(kind),
 			Repeat:       repeatMode,
-			Width:        w,
-			Height:       h,
+			Width:        width,
+			Height:       height,
 			Stops:        stops,
 			Angle:        angle,
 			CenterX:      centerX,

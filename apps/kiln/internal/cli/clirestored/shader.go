@@ -158,8 +158,12 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&outlineColor, "outline-color", toonshader.DefaultOutlineColor, "pack: toon shader outline hex `#rrggbb` (kiln_outline_color in shader_pack.json)")
 	fs.Float64Var(&outlineWidth, "outline-width", toonshader.DefaultOutlineWidth, fmt.Sprintf("pack: toon shader outline width in `pixels` at the render target's height, 0-%g (kiln_outline_width)", toonshader.MaxOutlineWidth))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a.KitIO(), fs, "finish", tmcpVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clicore.Usagef("shader takes no positional arguments, got %d", len(args))
 		}

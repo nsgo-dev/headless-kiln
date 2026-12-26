@@ -37,7 +37,7 @@ var thrrgStyleNames = []string{
 
 var TexherringboneCommand = &clikit.Command{
 	Name:    "texherringbone",
-	Summary: "Synthesize seamless procedural herringbone parquet, paving brick, glazed ceramic tile, and tweed fabric PBR texture sets",
+	Summary: "Synthesize seamless procedural herringbone parquet, paving brick, red-clay, charcoal and terracotta brick pavers, glazed ceramic tile, and tweed fabric PBR texture sets",
 	Define:  thrrgDefine,
 	Out:     clikit.OutMaps,
 }
@@ -138,8 +138,12 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", thrrgDefaultWear, fmt.Sprintf("surface wear, grime, chipping, or abrasion `intensity` (%g..%g; uses style default when omitted)", thrrgMinWear, thrrgMaxWear))
 	fs.Int64Var(&seed, "seed", thrrgDefaultSeed, "deterministic integer `seed` for per-piece variation and surface wear")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tbrkhVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex herringbone takes no positional arguments, got %d", len(args))
 		}
@@ -149,7 +153,7 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		spec, err := thrrgLookupStyle(style)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(thrrgStyleNames, tbrkhVariant), ", "), style)
 		}
 		if err := size.Check(); err != nil {
 			return err

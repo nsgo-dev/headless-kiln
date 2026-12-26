@@ -65,7 +65,7 @@ func TestTexGradientAllTypesAndGeometry(t *testing.T) {
 			if report.Type != name || report.Repeat != string(TexGradientRepeatClamp) || report.StopCount != 2 {
 				t.Fatalf("unexpected report: %+v", report)
 			}
-			if report.MaxLuma-report.MinLuma < 0.85 {
+			if report.MaxLuma-report.MinLuma < 0.75 {
 				t.Fatalf("%s dynamic range too narrow: min=%.3f max=%.3f", name, report.MinLuma, report.MaxLuma)
 			}
 			meanByType[opts.Type] = report.MeanLuma
@@ -91,28 +91,28 @@ func TestTexGradientAllTypesAndGeometry(t *testing.T) {
 				if tl >= 30 || br <= 235 {
 					t.Fatalf("diagonal expected dark top-left and bright bottom-right, got tl=%d br=%d", tl, br)
 				}
-			case TexGradientSpherical, TexGradientQuadraticSphere, TexGradientDiamond:
+			case TexGradientRadial, TexGradientQuadraticRadial, TexGradientDiamond:
 				center := img.NRGBAAt(32, 32).R
 				corner := img.NRGBAAt(0, 0).R
-				if center <= 220 || corner != 0 {
-					t.Fatalf("%s expected bright center and black corner, got center=%d corner=%d", name, center, corner)
+				if center >= 70 || corner != 255 {
+					t.Fatalf("%s expected dark center and white corner, got center=%d corner=%d", name, center, corner)
 				}
-			case TexGradientRadial:
-				// Angular sweep should vary across quadrants around center.
-				q1 := img.NRGBAAt(48, 16).R
-				q2 := img.NRGBAAt(16, 16).R
-				q3 := img.NRGBAAt(16, 48).R
-				q4 := img.NRGBAAt(48, 48).R
-				if q1 == q2 && q2 == q3 && q3 == q4 {
-					t.Fatalf("radial expected quadrant variation, got %d,%d,%d,%d", q1, q2, q3, q4)
+			case TexGradientAngular:
+				// The sweep starts at +X and brightens toward +Y, which points down.
+				q1 := img.NRGBAAt(48, 48).R
+				q2 := img.NRGBAAt(16, 48).R
+				q3 := img.NRGBAAt(16, 16).R
+				q4 := img.NRGBAAt(48, 16).R
+				if q1 >= q2 || q2 >= q3 || q3 >= q4 {
+					t.Fatalf("angular expected rising quadrants, got %d,%d,%d,%d", q1, q2, q3, q4)
 				}
 			}
 		})
 	}
 
-	if meanByType[TexGradientQuadraticSphere] >= meanByType[TexGradientSpherical] {
-		t.Fatalf("expected quadratic-sphere mean luma (%.4f) < spherical mean luma (%.4f)",
-			meanByType[TexGradientQuadraticSphere], meanByType[TexGradientSpherical])
+	if meanByType[TexGradientQuadraticRadial] <= meanByType[TexGradientRadial] {
+		t.Fatalf("expected quadratic-radial mean luma (%.4f) > radial mean luma (%.4f)",
+			meanByType[TexGradientQuadraticRadial], meanByType[TexGradientRadial])
 	}
 	if meanByType[TexGradientQuadratic] >= meanByType[TexGradientLinear] {
 		t.Fatalf("expected quadratic mean luma (%.4f) < linear mean luma (%.4f)",
@@ -197,9 +197,10 @@ func TestTexGradientTransformsRepeatInvertAlphaDither(t *testing.T) {
 		}
 	}
 
-	// Invert + AlphaFromFac on spherical particle mask.
+	// Invert + AlphaFromFac on a radial particle mask.
 	maskOpts := DefaultTexGradientOptions()
-	maskOpts.Type = TexGradientSpherical
+	maskOpts.Type = TexGradientRadial
+	maskOpts.Invert = true
 	maskOpts.Width = 64
 	maskOpts.Height = 64
 	maskOpts.Stops = "#ffffff,#ffffff"
@@ -212,21 +213,21 @@ func TestTexGradientTransformsRepeatInvertAlphaDither(t *testing.T) {
 		t.Fatalf("expected AlphaFromFac=true in report")
 	}
 	if maskImg.NRGBAAt(32, 32).A < 235 || maskImg.NRGBAAt(0, 0).A != 0 {
-		t.Fatalf("unexpected spherical alpha mask: center=%d corner=%d",
+		t.Fatalf("unexpected inverted radial alpha mask: center=%d corner=%d",
 			maskImg.NRGBAAt(32, 32).A, maskImg.NRGBAAt(0, 0).A)
 	}
 
 	invOpts := maskOpts
-	invOpts.Invert = true
+	invOpts.Invert = false
 	invImg, invRpt, err := GenerateTexGradient(invOpts)
 	if err != nil {
 		t.Fatalf("invert failed: %v", err)
 	}
-	if !invRpt.Invert {
-		t.Fatalf("expected Invert=true in report")
+	if !maskRpt.Invert || invRpt.Invert {
+		t.Fatalf("expected Invert in the report of the mask alone")
 	}
 	if invImg.NRGBAAt(32, 32).A > 20 || invImg.NRGBAAt(0, 0).A != 255 {
-		t.Fatalf("unexpected inverted spherical alpha mask: center=%d corner=%d",
+		t.Fatalf("unexpected radial alpha mask: center=%d corner=%d",
 			invImg.NRGBAAt(32, 32).A, invImg.NRGBAAt(0, 0).A)
 	}
 

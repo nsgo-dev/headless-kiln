@@ -1,0 +1,661 @@
+old kiln gen tex pinebark -style ponderosa -size 32 -o {}/d
+new kiln gen tex barkpine -style flaking-ponderosa -size 32 -o {}/d
+file d/albedo.png 32x32 0e1654b11f486870 774b2cff744a2cff6e462aff72482bff
+file d/ao.png 32x32 43189c2dff639cc6 b0b0b0ffaaaaaaffa4a4a4ffaeaeaeff
+file d/height.png 32x32 517a2a334ca10995 848484ff818181ff787878ff7d7d7dff
+file d/normal.png 32x32 38eb14d3a0ad37df 7e80f4ff817ef2ff7c7ff2ff8381f5ff
+file d/roughness.png 32x32 c723808b24324a7e d2d2d2ffd2d2d2ffd4d4d4ffd3d3d3ff
+
+old kiln gen tex pinebark -style redwood -size 32 -o {}/d
+new kiln gen tex barkpine -style fibrous-redwood -size 32 -o {}/d
+file d/albedo.png 32x32 9b1dae1314d3d4e2 753622ff763722ff733521ff753722ff
+file d/ao.png 32x32 5c77fa29352265ff a8a8a8ffa8a8a8ffa5a5a5ffa7a7a7ff
+file d/height.png 32x32 5fa9a5ae0c1c5dcd 747474ff767676ff707070ff727272ff
+file d/normal.png 32x32 492aac4c3c692f97 8080fcff7f7ffcff7f7ffcff8080fcff
+file d/roughness.png 32x32 7c2ab8d64cf9fd7f dededeffdededeffdfdfdfffdededeff
+
+old kiln gen tex pinebark -style charred -size 32 -o {}/d
+new kiln gen tex barkpine -style charred -size 32 -o {}/d
+file d/albedo.png 32x32 f21445a2a03a487d 171718ff171718ff171718ff171718ff
+file d/ao.png 32x32 51550633c8a36c0c b1b1b1ffa7a7a7ffb9b9b9ffb0b0b0ff
+file d/height.png 32x32 2ee7b687d1a7731a 787878ff6f6f6fff808080ff787878ff
+file d/normal.png 32x32 4def29d0d0f1187a 807cf7ff8080f6ff7e83f6ff8180f7ff
+file d/roughness.png 32x32 748c445188a7afc5 c4c4c4ffc7c7c7ffc1c1c1ffc3c3c3ff
+
+old kiln gen tex pinebark -style ponderosa -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #8899aa -o {}/x.png
+new kiln gen tex barkpine -style flaking-ponderosa -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #8899aa -o {}/x.png
+file x.png 48x32 f73e0d15c7259ace 5f412bff5f422aff62422aff68472dff
+file x_ao.png 48x32 603987a07ef087a2 b3b3b3ffaaaaaaffb5b5b5ffc0c0c0ff
+file x_height.png 48x32 69e634275374fd0d 6d6d6dff707070ff737373ff838383ff
+file x_normal.png 48x32 0fe69ae4c7f77877 807bf7ff7f7ff5ff7f83f6ff8080f6ff
+file x_roughness.png 48x32 975c4caf05ebf695 d9d9d9ffdcdcdcffdadadaffd7d7d7ff
+
+old kiln gen tex wovenrattan -style cane -size 32 -o {}/d
+new kiln gen tex rattan -style star-cane -size 32 -o {}/d
+file d/albedo.png 32x32 228a5ea8f4ff0876 79613eff78613eff7a6340ff79623fff
+file d/ao.png 32x32 202fd8edb45f67b1 909090ff909090ff919191ff909090ff
+file d/height.png 32x32 527dfbdb1e92d7c5 666666ff666666ff676767ff676767ff
+file d/normal.png 32x32 a63261b012b1010e 7f7ff4ff7f7ff4ff7f7ff4ff807ff3ff
+file d/roughness.png 32x32 1abf76430b2f10b2 9d9d9dff9d9d9dff9c9c9cff9c9c9cff
+
+old kiln gen tex wovenrattan -style wicker -size 32 -o {}/d
+new kiln gen tex rattan -style open-wicker -size 32 -o {}/d
+file d/albedo.png 32x32 1d20561b36bad57e bb9b68ffbb9b67ffba9a66ffba9a66ff
+file d/ao.png 32x32 21da2a3b9ce4c037 dcdcdcffdcdcdcffdcdcdcffdcdcdcff
+file d/height.png 32x32 fdbe863d86a2d735 adadadffaeaeaeffafafafffaeaeaeff
+file d/normal.png 32x32 57252e7a56045c3a 7f80faff8080faff7f7ffaff7f7ffaff
+file d/roughness.png 32x32 7a74fe08055cb35f 8a8a8aff898989ff838383ff868686ff
+
+old kiln gen tex wovenrattan -style tropical -size 32 -o {}/d
+new kiln gen tex rattan -style tropical -size 32 -o {}/d
+file d/albedo.png 32x32 24c6ba49983ce323 997a4fff997b4fff9a7c50ff997b50ff
+file d/ao.png 32x32 be816bccf38efa26 949494ff949494ff929292ff919191ff
+file d/height.png 32x32 9732e7bcc5bb0486 8f8f8fff919191ff8d8d8dff8d8d8dff
+file d/normal.png 32x32 16db5118a29cc386 7f7ffeff8080feff8080feff8080feff
+file d/roughness.png 32x32 f95eb89704f33a8e cfcfcfffcdcdcdffd2d2d2ffd1d1d1ff
+
+old kiln gen tex wovenrattan -style cane -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint espresso -o {}/x.png
+new kiln gen tex rattan -style star-cane -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint espresso -o {}/x.png
+file x.png 48x32 00db247c77f23201 2c1e15ff2d1f15ff2d1f15ff2e2016ff
+file x_ao.png 48x32 d9d3b0d45a13e7fb 808080ff838383ff818181ff848484ff
+file x_height.png 48x32 cb64f2e908b5af4d 515151ff525252ff515151ff535353ff
+file x_normal.png 48x32 9458b9bdfc43108c 807ff4ff7f80f5ff8080f4ff7f7ff5ff
+file x_roughness.png 48x32 3196305569872a30 c0c0c0ffc0c0c0ffc3c3c3ffc0c0c0ff
+
+old kiln gen tex wovenburlap -style jute -size 32 -o {}/d
+new kiln gen tex burlap -style jute -size 32 -o {}/d
+file d/albedo.png 32x32 5627fcbea84b7542 7b603cff7e623eff7a5f3dff7d613eff
+file d/ao.png 32x32 8abbe8df360f27a8 c9c9c9ffccccccffc8c8c8ffcacacaff
+file d/height.png 32x32 cc22887587ae2291 bbbbbbffbcbcbcffbababaffbebebeff
+file d/normal.png 32x32 95224d06c9a3c887 8080ffff7f80ffff807fffff7f7fffff
+file d/roughness.png 32x32 8dd89be16842a248 e3e3e3ffe2e2e2ffe4e4e4ffe3e3e3ff
+
+old kiln gen tex wovenburlap -style sandbag -size 32 -o {}/d
+new kiln gen tex burlap -style canvas-sandbag -size 32 -o {}/d
+file d/albedo.png 32x32 7a224e39a1b5851f 846742ff846843ff836742ff826641ff
+file d/ao.png 32x32 f21800ddb44dd038 d4d4d4ffd3d3d3ffd3d3d3ffd1d1d1ff
+file d/height.png 32x32 33e0326f5827e114 c9c9c9ffc6c6c6ffc5c5c5ffcacacaff
+file d/normal.png 32x32 7c3f6ca43e4b608e 8080fdff7f80fdff807ffdff7f7ffdff
+file d/roughness.png 32x32 69614fcd41934c14 c7c7c7ffc7c7c7ffc7c7c7ffc7c7c7ff
+
+old kiln gen tex wovenburlap -style hemp -size 32 -o {}/d
+new kiln gen tex burlap -style hemp -size 32 -o {}/d
+file d/albedo.png 32x32 5c98639bae74a51f 806440ff7f6440ff7d623fff7c613eff
+file d/ao.png 32x32 baaa6e2ea1b775e0 cacacaffc9c9c9ffc9c9c9ffc8c8c8ff
+file d/height.png 32x32 9b1eb73d836bfa64 bebebeffbcbcbcffbababaffbdbdbdff
+file d/normal.png 32x32 f962d9fc9514773a 807ffaff7f80faff8080faff7f7ffaff
+file d/roughness.png 32x32 48ab324c009017bf d2d2d2ffd3d3d3ffd3d3d3ffd4d4d4ff
+
+old kiln gen tex wovenburlap -style jute -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint olive -o {}/x.png
+new kiln gen tex burlap -style jute -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint olive -o {}/x.png
+file x.png 48x32 d5d8d2c5f1328456 5b5b41ff56573eff57583fff56563eff
+file x_ao.png 48x32 2c9b8773efd952af b2b2b2ffaeaeaeffadadadffadadadff
+file x_height.png 48x32 e8d844e5f4b6c744 a2a2a2ff9f9f9fff9e9e9eff9d9d9dff
+file x_normal.png 48x32 4bdf6d6f0dd2e168 8080f2ff7f7ff3ff7f7ff1ff7f80f1ff
+file x_roughness.png 48x32 47204afc3b025f46 eeeeeefff0f0f0ffefefefffefefefff
+
+old kiln gen tex fabricvelvet -style royal -size 32 -o {}/d
+new kiln gen tex velvet -style royal -size 32 -o {}/d
+file d/albedo.png 32x32 1c606edc13b631fb 6e0c13ff58090fff650a11ff690b12ff
+file d/ao.png 32x32 732ba19e729db53b e0e0e0ffddddddffdededeffdfdfdfff
+file d/height.png 32x32 5dc3090294c4f9d5 999999ff939393ff9a9a9aff969696ff
+file d/normal.png 32x32 5cffcb258f0d1d04 7982ffff7a7fffff7882ffff7a83ffff
+file d/roughness.png 32x32 e57dde1b5076a000 cdcdcdffd6d6d6ffd1d1d1ffcfcfcfff
+
+old kiln gen tex fabricvelvet -style damask -size 32 -o {}/d
+new kiln gen tex velvet -style burgundy-damask -size 32 -o {}/d
+file d/albedo.png 32x32 b7380af517a14ccf 814526ff804526ff814526ff824626ff
+file d/ao.png 32x32 f59a65640fad1567 acacacffacacacffacacacffadadadff
+file d/height.png 32x32 de88d98084f4e5ff a4a4a4ffa4a4a4ffa4a4a4ffa5a5a5ff
+file d/normal.png 32x32 f86e24f465bc0d9e 807ffbff7f7ffaff7f7ffbff8080fbff
+file d/roughness.png 32x32 2d0a4d8283b862e8 a1a1a1ffa1a1a1ffa0a0a0ffa0a0a0ff
+
+old kiln gen tex fabricvelvet -style crushed -size 32 -o {}/d
+new kiln gen tex velvet -style crushed-indigo -size 32 -o {}/d
+file d/albedo.png 32x32 92731ab7ea873d72 11132cff202347ff1a1c3eff272b54ff
+file d/ao.png 32x32 ce93051c84677149 d1d1d1ffd7d7d7ffdadadaffdadadaff
+file d/height.png 32x32 bb98d5df902edded 8f8f8fff848484ff858585ff7e7e7eff
+file d/normal.png 32x32 d01975e7d04c9f65 7e80feff8580feff8087feff8686feff
+file d/roughness.png 32x32 2025e01877c461b5 d1d1d1ffb4b4b4ffbababaffa6a6a6ff
+
+old kiln gen tex fabricvelvet -style royal -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #1A6B3C -o {}/x.png
+new kiln gen tex velvet -style royal -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #1A6B3C -o {}/x.png
+file x.png 48x32 dcc083430babc3b5 173f28ff153e26ff183d28ff143e26ff
+file x_ao.png 48x32 503590aea762dce9 d6d6d6ffd7d7d7ffd6d6d6ffd8d8d8ff
+file x_height.png 48x32 eb11c072ea60a48a 848484ff878787ff828282ff8c8c8cff
+file x_normal.png 48x32 5368bc8945c913fa 7d7bffff7c7affff7b7affff7b7bffff
+file x_roughness.png 48x32 b01bda7bc3679dfc d4d4d4ffd5d5d5ffd4d4d4ffd6d6d6ff
+
+old kiln gen tex iceglacier -style glacier -size 32 -o {}/d
+new kiln gen tex ice -style bubbled-glacier -size 32 -o {}/d
+file d/albedo.png 32x32 9236e4019d84c359 508ab9ff4881b2ff4f87b6ff528dbdff
+file d/ao.png 32x32 7795ff214e240466 dcdcdcffdededeffd9d9d9ffe0e0e0ff
+file d/height.png 32x32 a566c80749e37fab 848484ff7b7b7bff7c7c7cff8c8c8cff
+file d/normal.png 32x32 00895846014ab577 7e80ffff827fffff7f7fffff8080ffff
+file d/roughness.png 32x32 66d7bf68f6be0bce 4d4d4dff484848ff4f4f4fff4b4b4bff
+
+old kiln gen tex iceglacier -style frozenlake -size 32 -o {}/d
+new kiln gen tex ice -style fractured-lake -size 32 -o {}/d
+file d/albedo.png 32x32 7c06471eab5b43af 4a657cff445f76ff445f75ff526c83ff
+file d/ao.png 32x32 1c9e8d4c55d31d13 e2e2e2ffe4e4e4ffe4e4e4ffd8d8d8ff
+file d/height.png 32x32 d68a46e0833b9eac 797979ff777777ff787878ff717171ff
+file d/normal.png 32x32 b4a805c9d95cfbac 7f80feff7f7fffff807fffff7f80feff
+file d/roughness.png 32x32 c0b62d49271a7768 5e5e5eff585858ff595959ff6e6e6eff
+
+old kiln gen tex iceglacier -style sastrugi -size 32 -o {}/d
+new kiln gen tex ice -style sastrugi -size 32 -o {}/d
+file d/albedo.png 32x32 ceaed2e59387e8ba c9dbecffc7d9ebffc9dbecffcadcedff
+file d/ao.png 32x32 66dc0b7f51d669ca e6e6e6ffe2e2e2ffe2e2e2ffe5e5e5ff
+file d/height.png 32x32 9b5aa2c2fe3a1f68 929292ff909090ff949494ff949494ff
+file d/normal.png 32x32 32bc37dadd1a897d 817ffeff7e80feff7f80fdff807efdff
+file d/roughness.png 32x32 af3b87703e53e956 b0b0b0ffadadadffafafafffb1b1b1ff
+
+old kiln gen tex iceglacier -style glacier -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #88bbcc -o {}/x.png
+new kiln gen tex ice -style bubbled-glacier -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #88bbcc -o {}/x.png
+file x.png 48x32 c38ee9748ebae66d 92b6c6ff98b7c7ff96b9c9ff93b2c2ff
+file x_ao.png 48x32 10f691fc8a63e33f dededeffe0e0e0ffe0e0e0ffdfdfdfff
+file x_height.png 48x32 113d24fe5cb23fa3 909090ff828282ff919191ff797979ff
+file x_normal.png 48x32 26a53f8b049ee07f 8080ffff7f7fffff7e7fffff817fffff
+file x_roughness.png 48x32 49484073feb32d23 747474ff8a8a8aff787878ff8b8b8bff
+
+old kiln gen tex icecrack -style glacier -size 32 -o {}/d
+new kiln gen tex ice -style cracked-glacier -size 32 -o {}/d
+file d/albedo.png 32x32 bf270c792ba5aa8f 3d83afff3d86b2ff4188b4ff3c80acff
+file d/ao.png 32x32 dc4320f65fadc9b0 eeeeeefff2f2f2ffecececffedededff
+file d/height.png 32x32 1434e55b0815820d 999999ff9d9d9dff9a9a9aff959595ff
+file d/normal.png 32x32 4b1e3da8d019d81b 807fe1ff817febff817fe1ff7e7fe4ff
+file d/roughness.png 32x32 dc9ef92bdaff3492 373737ff353535ff383838ff363636ff
+
+old kiln gen tex icecrack -style lake -size 32 -o {}/d
+new kiln gen tex ice -style pressure-lake -size 32 -o {}/d
+file d/albedo.png 32x32 2d68ae660fc12617 1e3042ff1c2f42ff203346ff1e3142ff
+file d/ao.png 32x32 6b7aaf663968bf1e f3f3f3fff7f7f7fff4f4f4fff4f4f4ff
+file d/height.png 32x32 4b928605db549d4e c2c2c2ffc5c5c5ffc4c4c4ffc1c1c1ff
+file d/normal.png 32x32 a1c93f40585b44f7 7f80efff8180f7ff807ff3ff7f7ef2ff
+file d/roughness.png 32x32 62520ddb14ad7f10 1f1f1fff1d1d1dff202020ff1e1e1eff
+
+old kiln gen tex icecrack -style frosted -size 32 -o {}/d
+new kiln gen tex ice -style permafrost -size 32 -o {}/d
+file d/albedo.png 32x32 a4eb3693e3ace0cd 91aac0ff9fb6cbffadc1d4ff8ca5bcff
+file d/ao.png 32x32 b86a46fd3dbab673 e9e9e9ffedededffe7e7e7ffe8e8e8ff
+file d/height.png 32x32 a628601a5bdfaff1 979797ffa3a3a3ffa3a3a3ff8c8c8cff
+file d/normal.png 32x32 6963921105fa052c 7f88d7ff8078d7ff8672d7ff7783d9ff
+file d/roughness.png 32x32 3b922a6e5f3a6f85 8f8f8fffa5a5a5ffb7b7b7ff898989ff
+
+old kiln gen tex icecrack -style glacier -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #88bbcc -o {}/x.png
+new kiln gen tex ice -style cracked-glacier -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #88bbcc -o {}/x.png
+file x.png 48x32 23922d85742a3544 6d99aeff729db1ff719fb4ff709fb4ff
+file x_ao.png 48x32 8b883b5430255fb7 ebebebffe5e5e5ffe9e9e9ffecececff
+file x_height.png 48x32 6749fcf71cbced9a 979797ff959595ff9b9b9bff9c9c9cff
+file x_normal.png 48x32 df1a32878fceac2f 807fe2ff7e7fd8ff827fdeff7c80e3ff
+file x_roughness.png 48x32 1078c45548313628 4a4a4aff4f4f4fff4b4b4bff484848ff
+
+old kiln gen tex glacier -style blueice -size 32 -o {}/d
+new kiln gen tex ice -style blueice -size 32 -o {}/d
+file d/albedo.png 32x32 d9dc956cdb45ba3c 72abceff6aa2c7ff6ca5caff64a1c8ff
+file d/ao.png 32x32 30e4688f4813e1d2 d6d6d6ffd8d8d8ffdcdcdcffe5e5e5ff
+file d/height.png 32x32 ba33214f191b2619 777777ff717171ff757575ff808080ff
+file d/normal.png 32x32 62cd2998b0024359 7e82d4ff8183d8ff8780d9ff797de1ff
+file d/roughness.png 32x32 f798c7fac1beb742 404040ff3f3f3fff434343ff363636ff
+
+old kiln gen tex glacier -style crevasse -size 32 -o {}/d
+new kiln gen tex ice -style crevasse -size 32 -o {}/d
+file d/albedo.png 32x32 50e6ebdf05eba7aa 3b87a6ff4491afff3b83a2ff4690aeff
+file d/ao.png 32x32 dfe4220f009d5b93 a8a8a8ffb4b4b4ff9c9c9cffb1b1b1ff
+file d/height.png 32x32 213de085b8dc62a8 878787ff959595ff7a7a7aff919191ff
+file d/normal.png 32x32 61720ad86cd607f9 866db8ff7680c0ff7e94b3ff7d80b7ff
+file d/roughness.png 32x32 a68d119e6c0b0800 4d4d4dff4e4e4eff525252ff515151ff
+
+old kiln gen tex glacier -style frozenlake -size 32 -o {}/d
+new kiln gen tex ice -style black-ice -size 32 -o {}/d
+file d/albedo.png 32x32 3025e531838a2159 233a51ff284158ff284056ff2b4358ff
+file d/ao.png 32x32 a757cd99efadf624 fafafafff8f8f8fff9f9f9fff6f6f6ff
+file d/height.png 32x32 09667fc8393e06d2 8d8d8dff8c8c8cff8d8d8dff8b8b8bff
+file d/normal.png 32x32 2aff5a4f389364e3 807ffeff7f81fdff7f80fdff807efcff
+file d/roughness.png 32x32 597bf142d7fa0caa 212121ff252525ff252525ff272727ff
+
+old kiln gen tex glacier -style blueice -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint cobalt -o {}/x.png
+new kiln gen tex ice -style blueice -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint cobalt -o {}/x.png
+file x.png 48x32 68e07d1cdd8464c8 60a1f2ff61a0efff64a2f0ff599aecff
+file x_ao.png 48x32 3200ce0e8babe283 e8e8e8ffe8e8e8ffe6e6e6ffecececff
+file x_height.png 48x32 9da82cadc311a2ac 7f7f7fff818181ff898989ff808080ff
+file x_normal.png 48x32 4c0237ce4ac944d2 7d7fe5ff7f7ee3ff7f81e2ff7e81e8ff
+file x_roughness.png 48x32 49a2048add66106d 515151ff565656ff595959ff494949ff
+
+old kiln gen tex mudcrack -style baked -size 32 -o {}/d
+new kiln gen tex crackedmud -style baked -size 32 -o {}/d
+file d/albedo.png 32x32 e59ef21f1e01183c 917456ff896d51ff8e7255ff876b4fff
+file d/ao.png 32x32 8a3e115bf56a63f7 cbcbcbffbfbfbfffbdbdbdffc1c1c1ff
+file d/height.png 32x32 3a79886a0ccfeebf 888888ff7e7e7eff848484ff7c7c7cff
+file d/normal.png 32x32 744fa296e32d5162 7e7ffeff8180fdff7f80fdff807ffeff
+file d/roughness.png 32x32 437bff6ca26d2e6b dcdcdcffddddddffddddddffddddddff
+
+old kiln gen tex mudcrack -style saltflat -size 32 -o {}/d
+new kiln gen tex crackedmud -style saltflat -size 32 -o {}/d
+file d/albedo.png 32x32 db768c5604be6d61 d2c6b3ffd3c8b5ffd4c8b5ffd2c6b3ff
+file d/ao.png 32x32 395d599b0d53a3f7 cdcdcdffcbcbcbffcdcdcdffccccccff
+file d/height.png 32x32 6e061fddb61b70f2 878787ff8d8d8dff8f8f8fff898989ff
+file d/normal.png 32x32 8a053f304dbf5d94 8180ffff7f7ffeff807ffeff7f80ffff
+file d/roughness.png 32x32 8aa3843280c293a7 b6b6b6ffb4b4b4ffb4b4b4ffb4b4b4ff
+
+old kiln gen tex mudcrack -style damp -size 32 -o {}/d
+new kiln gen tex crackedmud -style damp -size 32 -o {}/d
+file d/albedo.png 32x32 42e20e1d2601ef24 403023ff392b20ff3d2e22ff3a2b20ff
+file d/ao.png 32x32 f15955b967c084ea cececeffbcbcbcffbebebeffc3c3c3ff
+file d/height.png 32x32 2757e7ff340726b7 909090ff868686ff8c8c8cff868686ff
+file d/normal.png 32x32 175f45d6599556fe 7f7fffff8080feff7f80feff807fffff
+file d/roughness.png 32x32 1cc0e10c2e293a53 9c9c9cff8c8c8cff909090ff909090ff
+
+old kiln gen tex mudcrack -style baked -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #aa7744 -o {}/x.png
+new kiln gen tex crackedmud -style baked -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #aa7744 -o {}/x.png
+file x.png 48x32 e684016b5531b02c 946b43ff916a42ff8b643eff976e44ff
+file x_ao.png 48x32 ead384b3e6551969 bbbbbbffb0b0b0ffb0b0b0ffb6b6b6ff
+file x_height.png 48x32 8c783c7ab97bb88c 7a7a7aff797979ff737373ff7e7e7eff
+file x_normal.png 48x32 59f0b6ee05f2cdcb 807dfdff7f81fcff8082fcff7f7efcff
+file x_roughness.png 48x32 e160098b13c37775 e2e2e2ffe2e2e2ffe2e2e2ffe1e1e1ff
+
+old kiln gen tex gravelroad -style driveway -size 32 -o {}/d
+new kiln gen tex gravel -style driveway -size 32 -o {}/d
+file d/albedo.png 32x32 b9c40d103a2e862c 97958dff96948aff939188ff929189ff
+file d/ao.png 32x32 928de66aeb5a86c5 e6e6e6ffe5e5e5ffe3e3e3ffe6e6e6ff
+file d/height.png 32x32 8251f81231fc355e a6a6a6ffa0a0a0ff9c9c9cffa1a1a1ff
+file d/normal.png 32x32 c976e32204df9933 8285dbff807eddff7e7adeff8181ddff
+file d/roughness.png 32x32 bc180e0e341c519f d9d9d9ffd9d9d9ffd9d9d9ffd9d9d9ff
+
+old kiln gen tex gravelroad -style pea -size 32 -o {}/d
+new kiln gen tex gravel -style pea -size 32 -o {}/d
+file d/albedo.png 32x32 c9c17f9ec0af6b81 9f8569ff9a856fffa99378ff967f6bff
+file d/ao.png 32x32 3bdeb579f05c6119 ddddddffd7d7d7ffdfdfdfffd6d6d6ff
+file d/height.png 32x32 9a7a18f7aaf94075 979797ff939393ff929292ff8f8f8fff
+file d/normal.png 32x32 8df2d0a4c4ca3489 827ed6ff7e81d3ff837fd7ff7d7fd1ff
+file d/roughness.png 32x32 6d2ba28cb6627aa7 898989ff909090ff898989ff8e8e8eff
+
+old kiln gen tex gravelroad -style ballast -size 32 -o {}/d
+new kiln gen tex gravel -style rail-ballast -size 32 -o {}/d
+file d/albedo.png 32x32 4c4fe07210f815c9 5d5857ff585555ff5a5756ff595555ff
+file d/ao.png 32x32 40b7cfb2964f6cd2 ddddddffdcdcdcffdbdbdbffd4d4d4ff
+file d/height.png 32x32 e446485091ce52bf 757575ff717171ff737373ff6d6d6dff
+file d/normal.png 32x32 4f5930ae4168f5fc 817dc6ff7a7bc5ff7e83c4ff8187bfff
+file d/roughness.png 32x32 4557929967ffbe8a d7d7d7ffd8d8d8ffd5d5d5ffd8d8d8ff
+
+old kiln gen tex gravelroad -style driveway -size 48x32 -repeat 4 -seed 7 -wear 0.8 -tint #aa7744 -o {}/x.png
+new kiln gen tex gravel -style driveway -size 48x32 -repeat 4 -seed 7 -wear 0.8 -tint #aa7744 -o {}/x.png
+file x.png 48x32 9868f39c17d26082 9d8161ffa08364ff9c8061ffa38665ff
+file x_ao.png 48x32 c83a5c4c08861a70 edededffeaeaeaffebebebffeaeaeaff
+file x_height.png 48x32 a3ee41b87a3b4d21 a7a7a7ffa5a5a5ff9e9e9eff909090ff
+file x_normal.png 48x32 55ccbc18a62d97ae 8281e6ff7d7ee0ff7e7fe5ff7f80eaff
+file x_roughness.png 48x32 1c3229b353a17049 ddddddffd8d8d8ffdededeffdbdbdbff
+
+old kiln gen tex brickherringbone -style redclay -size 32 -o {}/d
+new kiln gen tex herringbone -style redclay-brick -size 32 -o {}/d
+file d/albedo.png 32x32 0abac85b7cf48c05 7d4534ff864a37ff814735ff884a37ff
+file d/ao.png 32x32 ed80e974dd2c4fb1 b6b6b6ffb6b6b6ffb6b6b6ffb7b7b7ff
+file d/height.png 32x32 7a07a16619639b73 a2a2a2ffa0a0a0ffa1a1a1ffa1a1a1ff
+file d/normal.png 32x32 96772fc27ae0db39 7f80fcff8080fcff807ffcff7f7ffcff
+file d/roughness.png 32x32 64878d78982831d4 c7c7c7ffc7c7c7ffc7c7c7ffc7c7c7ff
+
+old kiln gen tex brickherringbone -style charcoal -size 32 -o {}/d
+new kiln gen tex herringbone -style charcoal-brick -size 32 -o {}/d
+file d/albedo.png 32x32 d33cd11212202124 353639ff36383bff35373aff36373aff
+file d/ao.png 32x32 8130289c01c39676 b7b7b7ffb7b7b7ffb7b7b7ffb7b7b7ff
+file d/height.png 32x32 4f6166d2e0dce0e4 a2a2a2ffa2a2a2ffa1a1a1ffa2a2a2ff
+file d/normal.png 32x32 72628cfe737628e2 8080fbff7f7ffbff7f7ffbff8080fbff
+file d/roughness.png 32x32 c69c51cd6114c304 a4a4a4ffa4a4a4ffa4a4a4ffa4a4a4ff
+
+old kiln gen tex brickherringbone -style terracotta -size 32 -o {}/d
+new kiln gen tex herringbone -style terracotta-brick -size 32 -o {}/d
+file d/albedo.png 32x32 4ae8e3c3bd8bd060 c58c65ffc58d65ffc38a65ffc58d66ff
+file d/ao.png 32x32 f68f6de07b833925 b6b6b6ffb5b5b5ffb6b6b6ffb6b6b6ff
+file d/height.png 32x32 a658652dc5f3015a a1a1a1ff9e9e9eff9f9f9fff9f9f9fff
+file d/normal.png 32x32 43d3b2ebe90ec487 7f7ffdff807ffdff8080fdff7f80fdff
+file d/roughness.png 32x32 e78317ad11c72573 d6d6d6ffd5d5d5ffd5d5d5ffd5d5d5ff
+
+old kiln gen tex brickherringbone -style redclay -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #aa7744 -o {}/x.png
+new kiln gen tex herringbone -style redclay-brick -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #aa7744 -o {}/x.png
+file x.png 48x32 21d020b206e352fe 855639ff86573aff825538ff8d5c3cff
+file x_ao.png 48x32 2a61e6b1aa2027f4 c8c8c8ffc8c8c8ffcacacaffc7c7c7ff
+file x_height.png 48x32 0574a4479a9a5b50 a6a6a6ffaaaaaaffb0b0b0ffaaaaaaff
+file x_normal.png 48x32 8543a362e5a0ea17 8080fbff7f7ffbff807ffaff7f80fbff
+file x_roughness.png 48x32 91f183acb5c70776 c3c3c3ffc3c3c3ffc3c3c3ffc3c3c3ff
+
+old kiln gen tex wetcobble -style setts -size 32 -o {}/d
+new kiln gen tex cobblestreet -style wet-setts -size 32 -o {}/d
+file d/albedo.png 32x32 8d8995a2ec967682 2a2b2fff2b2c30ff2a2c31ff2a2c30ff
+file d/ao.png 32x32 3c3f316c7e01825f adadadffa9a9a9ffb4b4b4ffabababff
+file d/height.png 32x32 2863aa5c99617cdf 7b7b7bff777777ff797979ff747474ff
+file d/normal.png 32x32 e44acf06571796dd 8181daff7d7ed8ff817fddff7f80d7ff
+file d/roughness.png 32x32 d8f0736602b1a893 272727ff272727ff272727ff272727ff
+
+old kiln gen tex wetcobble -style fan -size 32 -o {}/d
+new kiln gen tex cobblestreet -style wet-fan -size 32 -o {}/d
+file d/albedo.png 32x32 7503699e7331b764 1f1d1fff211e20ff201e1fff211e20ff
+file d/ao.png 32x32 9a21871e7b4eda06 b0b0b0ffa7a7a7ffaaaaaaffa3a3a3ff
+file d/height.png 32x32 cddea0808817e164 555555ff4e4e4eff545454ff4b4b4bff
+file d/normal.png 32x32 5fc1494b01ac2535 8080f8ff7f7ff5ff8081f6ff8081f4ff
+file d/roughness.png 32x32 c6d4d47b72db4e91 111111ff141414ff131313ff151515ff
+
+old kiln gen tex wetcobble -style medieval -size 32 -o {}/d
+new kiln gen tex cobblestreet -style wet-medieval -size 32 -o {}/d
+file d/albedo.png 32x32 1a277a528e6a76e3 2f2d28ff2f2e29ff302f29ff31302aff
+file d/ao.png 32x32 111fdd4d39767119 b4b4b4ffacacacffb1b1b1ffb1b1b1ff
+file d/height.png 32x32 dc35833784309954 858585ff818181ff878787ff868686ff
+file d/normal.png 32x32 fdc9d2ca58971690 8080e8ff7d7ee3ff8180e5ff7e80daff
+file d/roughness.png 32x32 d7365b8b4a735a97 292929ff2a2a2aff292929ff2e2e2eff
+
+old kiln gen tex wetcobble -style setts -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #aa7744 -o {}/x.png
+new kiln gen tex cobblestreet -style wet-setts -size 48x32 -repeat 2 -seed 7 -wear 0.8 -tint #aa7744 -o {}/x.png
+file x.png 48x32 7f095a427a0fa254 3b2f25ff3c3026ff3a2f24ff372d23ff
+file x_ao.png 48x32 e19f7e03de6e26ea ccccccffd0d0d0ffc5c5c5ffd0d0d0ff
+file x_height.png 48x32 e17993aa1a2a0e79 7c7c7cff767676ff7f7f7fff747474ff
+file x_normal.png 48x32 d4e43b1b1bb03165 7f81e9ff8181eaff7d80e3ff8181ebff
+file x_roughness.png 48x32 a66ee1cdaccc81f8 1e1e1eff1d1d1dff212121ff1d1d1dff
+
+old kiln gen tex carbon -style twill -size 32 -o {}/x.png
+new kiln gen tex carbonfiber -style silver-twill -size 32 -o {}/x.png
+file x.png 32x32 b601acb1db747e19 3f454dff3f454dff3e444dff3f444dff
+
+old kiln gen tex carbon -style plain -size 32 -o {}/x.png
+new kiln gen tex carbonfiber -style silver-plain -size 32 -o {}/x.png
+file x.png 32x32 477df9db3e411c53 3e444dff3f454dff3e444dff3e444dff
+
+old kiln gen tex carbon -style kevlar -size 32 -o {}/x.png
+new kiln gen tex carbonfiber -style silver-kevlar -size 32 -o {}/x.png
+file x.png 32x32 93d8312a1e96aa40 7e6e48ff7f6f48ff7e6d48ff7e6e48ff
+
+old kiln gen tex carbon -style forged -size 32 -o {}/x.png
+new kiln gen tex carbonfiber -style silver-forged -size 32 -o {}/x.png
+file x.png 32x32 57321fb1429ffb3f 383d44ff353940ff31353bff32373dff
+
+old kiln gen tex carbon -style hexmesh -size 32 -o {}/x.png
+new kiln gen tex carbonfiber -style hexmesh -size 32 -o {}/x.png
+file x.png 32x32 bc5553bbd62837a5 383e45ff373d44ff383d45ff383d45ff
+
+old kiln gen tex carbon -mode height -width 48 -height 32 -scale 8 -clearcoat 0.3 -color1 #203040 -color2 #a0b0c0 -seed 7 -out-roughness {}/r.png -out-anisotropy {}/a.png -out-height {}/h.png -o {}/x.png
+new kiln gen tex carbonfiber -style silver-twill -mode height -size 48x32 -cells 8 -gloss 0.3 -color1 #203040 -color2 #a0b0c0 -seed 7 -out-roughness {}/r.png -out-anisotropy {}/a.png -out-height {}/h.png -o {}/x.png
+file a.png 48x32 3c200c92e553881f 555555ff555555ff555555ff555555ff
+file h.png 48x32 86fb6ffa06b04a36 bbbbbbffbbbbbbffbbbbbbffbbbbbbff
+file r.png 48x32 39c79ddfcb0e6574 4c4c4cff4c4c4cff4c4c4cff4c4c4cff
+file x.png 48x32 86fb6ffa06b04a36 bbbbbbffbbbbbbffbbbbbbffbbbbbbff
+
+old kiln gen tex damage -style bullet -size 32 -o {}/x.png
+new kiln gen tex decal -type bullet-impact -size 32 -o {}/x.png
+file x.png 32x32 a0e5b89cb43256bc 1817151f1716141d1413121b1514131c
+
+old kiln gen tex damage -style scorch -size 32 -o {}/x.png
+new kiln gen tex decal -type scorch-halo -size 32 -o {}/x.png
+file x.png 32x32 025904356403a390 140f0c1815100c19130f0b17120e0b17
+
+old kiln gen tex damage -style crack -size 32 -o {}/x.png
+new kiln gen tex decal -type crack -size 32 -o {}/x.png
+file x.png 32x32 4545f1737847264f 11111120111111191414142313121219
+
+old kiln gen tex damage -style slash -size 32 -o {}/x.png
+new kiln gen tex decal -type slash -size 32 -o {}/x.png
+file x.png 32x32 fc76fe881c0f8d59 0b0909300a0909130b09091d0c0a0b37
+
+old kiln gen tex damage -style splatter -size 32 -o {}/x.png
+new kiln gen tex decal -type blood-splatter -size 32 -o {}/x.png
+file x.png 32x32 7ff7e233b6e969cd 1f0708262307082b20070826330a0b44
+
+old kiln gen tex damage -size 48 -intensity 1.5 -radius 0.5 -color #33cc44 -seed 7 -o {}/x.png
+new kiln gen tex decal -type bullet-impact -size 48 -intensity 1.5 -radius 0.5 -color #33cc44 -seed 7 -o {}/x.png
+file x.png 48x48 f044bf2f6d794809 04100613040e0511030b040f030d0411
+
+old kiln gen tex matcap -style clay -size 32 -o {}/x.png
+new kiln gen tex shader -type matcap -finish studio-clay -size 32 -o {}/x.png
+file x.png 32x32 bd67e86d9fd76d7a d18364ffc0775fffa15f4bff86564aff
+
+old kiln gen tex matcap -style chrome -size 32 -o {}/x.png
+new kiln gen tex shader -type matcap -finish studio-chrome -size 32 -o {}/x.png
+file x.png 32x32 1f44dec02b77d80c e4e7ebffe3e7ebffa7aeb9ffa9afbbff
+
+old kiln gen tex matcap -style gold -size 32 -o {}/x.png
+new kiln gen tex shader -type matcap -finish studio-gold -size 32 -o {}/x.png
+file x.png 32x32 c1691f5830057629 e2d37affdfd077ffa38c4fffa38d51ff
+
+old kiln gen tex matcap -style toon -size 32 -o {}/x.png
+new kiln gen tex shader -type matcap -finish toon -size 32 -o {}/x.png
+file x.png 32x32 e2e4566671d7631c e0a887ffcf9479ffb77a62ffa66d5bff
+
+old kiln gen tex matcap -style jade -size 32 -o {}/x.png
+new kiln gen tex shader -type matcap -finish studio-jade -size 32 -o {}/x.png
+file x.png 32x32 21d463ac3db8bdf8 66cca6ff65c9a2ff57be94ff5dbc95ff
+
+old kiln gen tex matcap -style pearl -size 32 -o {}/x.png
+new kiln gen tex shader -type matcap -finish pearl -size 32 -o {}/x.png
+file x.png 32x32 2a14463df8be94d3 e0dbdfffd9d5dbffc1bdc5ffb7b5c1ff
+
+old kiln gen tex matcap -style normal -size 32 -o {}/x.png
+new kiln gen tex shader -type matcap -finish normal -size 32 -o {}/x.png
+file x.png 32x32 dcff961029882fbc 42bdc3ffbdbdc3ff4242c3ffbd42c3ff
+
+old kiln gen tex matcap -size 48 -base-color #3366aa -rim-color #ffcc88 -rim-strength 1.2 -roughness 0.3 -metallic 0.6 -key-azimuth 40 -key-elevation 20 -toon-steps 4 -o {}/x.png
+new kiln gen tex shader -type matcap -finish studio-clay -size 48 -base-color #3366aa -rim-color #ffcc88 -rim-strength 1.2 -roughness 0.3 -metallic 0.6 -key-azimuth 40 -key-elevation 20 -toon-steps 4 -o {}/x.png
+file x.png 48x48 c12b084c16c4f6eb 516586ff57759eff4a5266ff4c6080ff
+
+old kiln gen tex perlin -mode fbm -size 32 -o {}/x.png
+new kiln gen tex noise -type perlin-fbm -size 32 -o {}/x.png
+file x.png 32x32 942512421ea105f4 868686ff727272ff878787ff747474ff
+
+old kiln gen tex perlin -mode ridged -size 32 -o {}/x.png
+new kiln gen tex noise -type perlin-ridged -size 32 -o {}/x.png
+file x.png 32x32 944a66811b00759f 797979ff7d7d7dff868686ff898989ff
+
+old kiln gen tex perlin -mode billow -size 32 -o {}/x.png
+new kiln gen tex noise -type billow -size 32 -o {}/x.png
+file x.png 32x32 b9c0851f4ec7ae6d 737373ff6f6f6fff666666ff646464ff
+
+old kiln gen tex perlin -mode warped -size 32 -o {}/x.png
+new kiln gen tex noise -type warped -size 32 -o {}/x.png
+file x.png 32x32 d6395f32a6856ea4 878787ff737373ff898989ff727272ff
+
+old kiln gen tex perlin -mode rgb -size 32 -o {}/x.png
+new kiln gen tex noise -type rgb -size 32 -o {}/x.png
+file x.png 32x32 cdeab761a985d5db 869d7bff72807aff87886eff747c8dff
+
+old kiln gen tex perlin -mode warped -width 48 -height 32 -scale 3 -octaves 2 -persistence 0.95 -lacunarity 3 -warp 1.5 -normalize=false -invert -seed 7 -o {}/x.png
+new kiln gen tex noise -type warped -width 48 -height 32 -scale 3 -octaves 2 -gain 0.95 -lacunarity 3 -warp 1.5 -normalize=false -invert -seed 7 -o {}/x.png
+file x.png 48x32 579f9c7f6caffa15 7d7d7dff7d7d7dff7c7c7cff8c8c8cff
+
+old kiln gen tex ramp -type linear -stops #203040,#ff8000:0.3,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -lut -type linear -stops #203040,#ff8000:0.3,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 60e3bf1f1fb6b4ec b56c22f9ffd2a4adb56c22f9ffd2a4ad
+
+old kiln gen tex ramp -type linear -stops #203040,#ff8000:0.3,#ffffff80 -size 32 -angle 30 -gamma 2.2 -smooth -o {}/x.png
+new kiln gen tex gradient -lut -type linear -stops #203040,#ff8000:0.3,#ffffff80 -size 32 -angle 30 -exponent 2.2 -smooth -o {}/x.png
+file x.png 32x32 88fb17295639153d 3d3a38ffe07a14f99a5c1dffffac58d3
+
+old kiln gen tex ramp -type radial -stops #203040,#ff8000:0.3,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -lut -type radial -stops #203040,#ff8000:0.3,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 17b83d42a582f8e1 fbd3abaaf9d0a7acfbd3abaaf9d0a7ac
+
+old kiln gen tex ramp -type radial -stops #203040,#ff8000:0.3,#ffffff80 -size 32 -angle 30 -gamma 2.2 -smooth -o {}/x.png
+new kiln gen tex gradient -lut -type radial -stops #203040,#ff8000:0.3,#ffffff80 -size 32 -angle 30 -exponent 2.2 -smooth -o {}/x.png
+file x.png 32x32 a05d07f889e2d2aa e2b589bfe2b589bfe2b589bfe2b589bf
+
+old kiln gen tex ramp -type angular -stops #203040,#ff8000:0.3,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -lut -type angular -stops #203040,#ff8000:0.3,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 6fd97d3ea299664e ffba75c5ffe8d097fd8e1ef0805225ff
+
+old kiln gen tex ramp -type angular -stops #203040,#ff8000:0.3,#ffffff80 -size 32 -angle 30 -gamma 2.2 -smooth -o {}/x.png
+new kiln gen tex gradient -lut -type angular -stops #203040,#ff8000:0.3,#ffffff80 -size 32 -angle 30 -exponent 2.2 -smooth -o {}/x.png
+file x.png 32x32 c9b0a1b804e53796 e3770afeffb468cb443d36ff606973dd
+
+old kiln gen tex ramp -type diamond -stops #203040,#ff8000:0.3,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -lut -type diamond -stops #203040,#ff8000:0.3,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 4092708564034075 fde4cb9afbe0c69dfde4cb9afbe0c69d
+
+old kiln gen tex ramp -type diamond -stops #203040,#ff8000:0.3,#ffffff80 -size 32 -angle 30 -gamma 2.2 -smooth -o {}/x.png
+new kiln gen tex gradient -lut -type diamond -stops #203040,#ff8000:0.3,#ffffff80 -size 32 -angle 30 -exponent 2.2 -smooth -o {}/x.png
+file x.png 32x32 531c44562f88e352 edd0b4a8edd0b4a8edd0b4a8edd0b4a8
+
+old kiln gen tex ramp -type checker -size 32 -cells 4 -o {}/x.png
+new kiln gen tex gradient -type checker -size 32 -cells 4 -o {}/x.png
+file x.png 32x32 9df63805d46871d4 808080ff808080ff808080ff808080ff
+
+old kiln gen tex ramp -type grid -size 32 -cells 4 -line-width 3 -o {}/x.png
+new kiln gen tex gradient -type grid -size 32 -cells 4 -line-width 3 -o {}/x.png
+file x.png 32x32 34a635f6bceb1037 9b9b9bff9b9b9bff9b9b9bff9b9b9bff
+
+old kiln gen tex gradient -type linear -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -type linear -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 7c955d9ea1361f6c d07b3ef9ffdccdafd07b3ef9ffdccdaf
+
+old kiln gen tex gradient -type quadratic -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -type quadratic -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 e8f77b7969528d9b 7d4f36fffdbd94cc7d4f36fffdbd94cc
+
+old kiln gen tex gradient -type easing -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -type easing -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 b28634ef6e59274e ad693bfbffe4d9a4ad693bfbffe4d9a4
+
+old kiln gen tex gradient -type diagonal -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -type diagonal -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 24b19d1b43624a52 de7d2ffbffb389dbffb389dbffddcfae
+
+old kiln gen tex gradient -type spherical -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -type radial -invert -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 1382356e7af7b3cb ac7755f0b07a58eeac7755f0b07a58ee
+
+old kiln gen tex gradient -type quadratic-sphere -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -type quadratic-radial -invert -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 ba4f263bee25b04b 7b5743fa7f5945f97b5743fa7f5945f9
+
+old kiln gen tex gradient -type diamond -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+new kiln gen tex gradient -type diamond -invert -stops #203040,0.3:#f80,#ffffff80 -size 33x32 -o {}/x.png
+file x.png 33x32 10f1c68c148f35d3 775c4cf67e604ff4775c4cf67e604ff4
+
+old kiln gen tex gradient -type radial -stops #203040,0.3:#f80,#ffffff80 -size 33 -o {}/x.png
+new kiln gen tex gradient -type angular -angle 180 -stops #203040,0.3:#f80,#ffffff80 -size 33 -o {}/x.png
+file x.png 33x33 a7edcbccd3eb9fda a85f2ffffd994ff2fff0eb95ffcab4c4
+
+old kiln gen tex gradient -type radial -angle 30 -scale 3 -repeat repeat -stops #203040,0.3:#f80,#ffffff80 -size 32 -o {}/x.png
+new kiln gen tex gradient -type angular -angle 210 -scale 3 -repeat repeat -stops #203040,0.3:#f80,#ffffff80 -size 32 -o {}/x.png
+file x.png 32x32 f38d37f684ad7d8e d8996ddde4bba6c1e69763e8ffc7a8c4
+
+old kiln gen tex gradient -type spherical -invert -scale 2 -repeat pingpong -dither -alpha-from-fac -center-x 0.3 -stops #203040,0.3:#f80,#ffffff80 -size 32 -o {}/x.png
+new kiln gen tex gradient -type radial -scale 2 -repeat pingpong -dither -alpha-from-fac -center-x 0.3 -stops #203040,0.3:#f80,#ffffff80 -size 32 -o {}/x.png
+file x.png 32x32 1d33cfbb3c981a2e ebb6968ce4a78078ebb6968ce4a78078
+
+old kiln gen tex gradient -type quadratic-sphere -invert -stops #203040,0.3:#f80,#ffffff80 -size 32 -o {}/x.png
+new kiln gen tex gradient -type quadratic-radial -stops #203040,0.3:#f80,#ffffff80 -size 32 -o {}/x.png
+file x.png 32x32 3e9fc63761251917 feece397feece397feece397feece397
+
+old kiln gen tex bake -material brick -size 32 -o {}/d
+new kiln texture -preset clay-brick -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 148d0f26efe48094 915d49ff925f4cff915f4aff945f4bff
+file d/m_height.png 32x32 1322ffd53063c333 8e8e8eff8c8c8cff868686ff868686ff
+file d/m_normal.png 32x32 107573d99f7daa70 8080feff7f80feff7f7ffeff807ffeff
+file d/m_orm.png 32x32 1edfce6433a413f2 d3d600ffcfd600ffcdd600ffcdd600ff
+
+old kiln gen tex bake -material cobblestone -size 32 -o {}/d
+new kiln texture -preset slate-cobble -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 b11a7f99a4e94079 555350ff585551ff4d4d4bff595856ff
+file d/m_height.png 32x32 ae8088244529dc47 8d8d8dff979797ff939393ff929292ff
+file d/m_normal.png 32x32 30b7542050d05919 807ffeff7f80feff8080feff7f7ffeff
+file d/m_orm.png 32x32 9da1e76e4fb757df cbb900ffd4b500ffd3b600ffcfb800ff
+
+old kiln gen tex bake -material wood-planks -size 32 -o {}/d
+new kiln texture -preset nailed-planks -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 d9b36954793ac23d 5a4222ff5b3e20ff5e3c1fff5f3e20ff
+file d/m_height.png 32x32 f63a92d38a3fd956 acacacffa8a8a8ffa7a7a7ffa8a8a8ff
+file d/m_normal.png 32x32 9a20f87784e9c2f3 7f80ffff7f80ffff7f80ffff7f7fffff
+file d/m_orm.png 32x32 5664c83dd8488ab8 dcb000ffdcb000ffdcb000ffdcb000ff
+
+old kiln gen tex bake -material bark -size 32 -o {}/d
+new kiln texture -preset mossy-bark -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 de58c4d62d081188 4a3928ff4a3a28ff493928ff493728ff
+file d/m_height.png 32x32 3bfdfb916e7442c5 8a8a8aff8c8c8cff898989ff898989ff
+file d/m_normal.png 32x32 45984005ab79f4a2 807fffff7f7fffff8080ffff7f80ffff
+file d/m_orm.png 32x32 3c3f770dc3f56e2d c1e600ffc3e600ffc0e600ffc0e500ff
+
+old kiln gen tex bake -material concrete -size 32 -o {}/d
+new kiln texture -preset formed-concrete -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 241ce36005eb79ee 8d8c87ff8d8b87ff8e8c88ff8d8c88ff
+file d/m_height.png 32x32 110954c8f6bf13cf 8e8e8eff8e8e8eff8f8f8fff8e8e8eff
+file d/m_normal.png 32x32 aada4628054e635b 7f7fffff8080ffff807fffff7f80ffff
+file d/m_orm.png 32x32 9ac1e06963f27eaa f4d400fff4d400fff4d400fff4d400ff
+
+old kiln gen tex bake -material asphalt -size 32 -o {}/d
+new kiln texture -preset asphalt -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 31d32ef1794007c3 28282aff28282aff29292bff29292bff
+file d/m_height.png 32x32 25048ee114bcbcfe 898989ff888888ff888888ff898989ff
+file d/m_normal.png 32x32 37e1d7d09fea8c88 8080ffff7f80ffff807fffff7f7fffff
+file d/m_orm.png 32x32 4660295244087dc8 e2e000ffe2d500ffe2dd00ffe3d800ff
+
+old kiln gen tex bake -material metal-plate -size 32 -o {}/d
+new kiln texture -preset steel-panel -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 1be00099bfadb8db 7f8692ff717782ff7b818dff7a808cff
+file d/m_height.png 32x32 398c947254bc9172 aaaaaaffaaaaaaffaaaaaaffaaaaaaff
+file d/m_normal.png 32x32 81d119256d293a9a 8080ffff7f80ffff7f80ffff7f80ffff
+file d/m_orm.png 32x32 8b6674c9290e555e ee6adcffee6bdcffee6bdcffee6adcff
+
+old kiln gen tex bake -material rust -size 32 -o {}/d
+new kiln texture -preset rust -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 1de53ecd04037087 725c57ff73615eff6d4333ff6f4839ff
+file d/m_height.png 32x32 3ae495496829ee92 8f8f8fff8c8c8cff9b9b9bff9a9a9aff
+file d/m_normal.png 32x32 2faab65ce3955f93 7f7fffff807fffff7f80ffff8080ffff
+file d/m_orm.png 32x32 d487481b561f8062 de9389ffe08c96ffd2b949ffd6b353ff
+
+old kiln gen tex bake -material fabric -size 32 -o {}/d
+new kiln texture -preset linen -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 13016fe94f5e7e16 827663ff847865ff837764ff877a67ff
+file d/m_height.png 32x32 92a3c8ca72e447c6 9b9b9bff9b9b9bff9b9b9bff9b9b9bff
+file d/m_normal.png 32x32 ebf2063589a250de 7f7fffff8080ffff7f80ffff8080ffff
+file d/m_orm.png 32x32 9c285fedbbb6db2a e2e500ffe2e600ffe2e500ffe2e500ff
+
+old kiln gen tex bake -material sand -size 32 -o {}/d
+new kiln texture -preset desert-sand -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 86e5d1c969a2dee8 daba84ffd9ba83ffd9b983ffd9ba83ff
+file d/m_height.png 32x32 b81c34bfacd2ee7d 8b8b8bff898989ff898989ff898989ff
+file d/m_normal.png 32x32 dc9d649260918e8b 8080feff7f7ffeff807ffeff7f80feff
+file d/m_orm.png 32x32 2b13e0fa0f899b29 de6600ffde6600ffde6600ffde6600ff
+
+old kiln gen tex bake -material snow -size 32 -o {}/d
+new kiln texture -preset snow -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 b58a75f45cd5242e e0e9f5ffe0e9f5ffe1eaf5ffe2ebf6ff
+file d/m_height.png 32x32 9e4e2b5fe78c1d89 8a8a8aff8b8b8bff929292ff949494ff
+file d/m_normal.png 32x32 b5dd61644bfcc560 7f7fffff8080ffff8080ffff7f7fffff
+file d/m_orm.png 32x32 0180fab9f39b1e14 e4aa00ffe4a900ffe6a700ffe7a400ff
+
+old kiln gen tex bake -material mud -size 32 -o {}/d
+new kiln texture -preset mud -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 da1a3388a9e2768d 382a1cff35281bff36291dff36291cff
+file d/m_height.png 32x32 e080843e4109679a 7a7a7aff797979ff7a7a7aff7b7b7bff
+file d/m_normal.png 32x32 0b4019bcca6dbabd 7f80ffff807fffff807fffff7f80ffff
+file d/m_orm.png 32x32 14f5b01e136e6cd8 d57a00ffd57300ffd67300ffd57700ff
+
+old kiln gen tex bake -material marble -size 32 -o {}/d
+new kiln texture -preset marble -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 4f46b22d15e69eb7 d6d5d1ffd5d3d0ffd5d4d0ffd4d2cfff
+file d/m_height.png 32x32 cb33f06e8169ea1b 8d8d8dff8d8d8dff8d8d8dff8d8d8dff
+file d/m_normal.png 32x32 8dd18d112261becd 7f80ffff807fffff7f7fffff7f80ffff
+file d/m_orm.png 32x32 1092b9e7c93174bc f02700fff02700fff02700ffef2700ff
+
+old kiln gen tex bake -material ceramic-tile -size 32 -o {}/d
+new kiln texture -preset ceramic-tile -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 fd5e593746e39b14 d6dee0ffd9e0e2ffd7dee0ffd7dfe1ff
+file d/m_height.png 32x32 44c8d69bc3b24655 bfbfbfffbfbfbfffbfbfbfffbfbfbfff
+file d/m_normal.png 32x32 4371e24eeef02a17 7f80ffff7f7fffff807fffff7f80ffff
+file d/m_orm.png 32x32 fffc318ccd45cf4b fa2f00fffa2f00fffa2f00fffa2f00ff
+
+old kiln gen tex bake -material scifi-hull -size 32 -o {}/d
+new kiln texture -preset scifi-hull -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 12be2f4c7c227611 535e6eff4b5563ff525d6cff4d5765ff
+file d/m_height.png 32x32 6847034f64cb6315 aeaeaeffaeaeaeffaeaeaeffaeaeaeff
+file d/m_normal.png 32x32 35f097d96f0d4ad7 7f7fffff8080ffff7f7fffff7f7fffff
+file d/m_orm.png 32x32 93a06788126ccdd3 e26fc1ffe26fc1ffe26fc1ffe26fc1ff
+
+old kiln gen tex bake -material grass-ground -size 32 -o {}/d
+new kiln texture -preset grass-ground -seed 1 -size 32 -name m -o {}/d
+file d/m_basecolor.png 32x32 6b3e856dd2e21886 3a5a1fff3b5c20ff39591fff3b5c20ff
+file d/m_height.png 32x32 cc9ddd3ebe9fa1bf afafafffb1b1b1ffacacacffb1b1b1ff
+file d/m_normal.png 32x32 c9c2581a2fbbaccd 807fffff7f7fffff8080ffff7f80ffff
+file d/m_orm.png 32x32 aeb6c5d64ed314f2 d1d600ffd2d600ffd0d700ffd3d600ff
+
+old kiln gen tex bake -material rust -size 48x32 -scale 2 -wear 0.6 -normal-strength 4 -seed 7 -o {}/d
+new kiln texture -preset rust -size 48x32 -scale 2 -wear 0.6 -bump 4 -seed 7 -name m -o {}/d
+file d/m_basecolor.png 48x32 a31718b09251b7b7 68493dff67483dff68493dff674639ff
+file d/m_height.png 48x32 63ad4eb582e48694 929292ff919191ff929292ff949494ff
+file d/m_normal.png 48x32 18ed2bcb82952e0a 7f80ffff807fffff7f7fffff8080ffff
+file d/m_orm.png 48x32 586f147fd0e11583 c4d059ffc3d158ffc4d059ffc3d650ff

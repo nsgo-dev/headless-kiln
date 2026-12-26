@@ -33,7 +33,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/o/texo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/p/texpa"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/p/texpe"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/p/texpi"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/p/texpl"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/p/texpo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/texgen/q/texq"
@@ -86,7 +85,6 @@ var texGenerators = slices.Concat(
 	texo.Generators,
 	texpa.Generators,
 	texpe.Generators,
-	texpi.Generators,
 	texpl.Generators,
 	texpo.Generators,
 	texq.Generators,

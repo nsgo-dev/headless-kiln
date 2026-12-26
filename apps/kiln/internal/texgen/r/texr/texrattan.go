@@ -29,7 +29,7 @@ var trttnTints = []string{"natural", "honey", "walnut", "bleached", "ebony"}
 
 var TexrattanCommand = &clikit.Command{
 	Name:    "texrattan",
-	Summary: "Synthesize seamless procedural woven rattan, wicker, and Viennese cane PBR textures (albedo, normal, roughness, AO, height)",
+	Summary: "Synthesize seamless procedural woven rattan, wicker, Viennese cane, open star cane and tropical palm-reed PBR textures (albedo, normal, roughness, AO, height)",
 	Define:  trttnDefine,
 	Out:     clikit.OutMaps,
 }
@@ -115,8 +115,12 @@ func trttnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", trttnDefaultWear, "surface `wear`, fiber fray, and patina aging factor (0..1)")
 	fs.Int64Var(&seed, "seed", trttnDefaultSeed, "deterministic integer `seed` for strand and fiber variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", twvrtVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex rattan takes no positional arguments, got %d", len(args))
 		}
@@ -127,7 +131,7 @@ func trttnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if !trttnContains(trttnStyles, style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(trttnStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(trttnStyles, twvrtVariant), ", "), style)
 		}
 
 		tint = strings.ToLower(strings.TrimSpace(tint))

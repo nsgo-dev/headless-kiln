@@ -388,3 +388,61 @@ func TestTexturePbrtex(t *testing.T) {
 		}
 	}
 }
+
+// TestTextureLibraryPresets writes a preset of the material library as the maps every preset gives, applies it to a model and holds the flags it has no use for.
+func TestTextureLibraryPresets(t *testing.T) {
+	dir := t.TempDir()
+	run := func(want int, args ...string) (tr climesh.TextureResult) {
+		t.Helper()
+		code, out, stderr := clitest3.RunCLIForTest(t, append([]string{"texture", "-json"}, args...)...)
+		if code != want {
+			t.Fatalf("kiln texture %v: exit %d, want %d\n%s%s", args, code, want, out, stderr)
+		}
+		if err := json.Unmarshal([]byte(out), &tr); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		return tr
+	}
+
+	tr := run(clicore.ExitOK, "-preset", "rust", "-size", "48x32", "-wear", "0.5", "-scale", "2", "-o", filepath.Join(dir, "rust"))
+	lib := tr.Library
+	if tr.Preset != "rust" || tr.Size != 48 || tr.Height != 32 || lib == nil || lib.Description == "" || lib.Wear != 0.5 || lib.NormalStrength != 2.5 || lib.Metallic.Max <= lib.Metallic.Min || len(tr.MapFiles) != 4 {
+		t.Fatalf("rust: %+v, library %+v", tr, lib)
+	}
+	if yaml, err := os.ReadFile(tr.MaterialFile); err != nil || !strings.Contains(string(yaml), "rust_basecolor.png") {
+		t.Errorf("material file %s: %v\n%s", tr.MaterialFile, err, yaml)
+	}
+
+	cad := filepath.Join(dir, "box.cad.yaml")
+	if err := os.WriteFile(cad, []byte("version: 1\nname: box\nunits: m\nparts:\n  - {name: box, primitive: box, size: [1, 1, 1]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if tr := run(clicore.ExitOK, "-preset", "snow", "-size", "32", cad, "-o", filepath.Join(dir, "box.glb")); tr.Bytes == 0 {
+		t.Errorf("snow on a box: %+v", tr)
+	}
+
+	out := filepath.Join(dir, "x")
+	for _, c := range []struct {
+		flag string
+		args []string
+	}{
+		{"-edge-wear", []string{"-preset", "rust", "-edge-wear", "0.5", "-o", out}},
+		{"-scale", []string{"-preset", "rust", "-scale", "1.5", "-o", out}},
+		{"-bump", []string{"-preset", "rust", "-bump", "0", "-o", out}},
+		{"-wear", []string{"-preset", "rust", "-wear", "2", "-o", out}},
+		{"-size", []string{"-preset", "rust", "-size", "8", "-o", out}},
+		{"-size", []string{"-preset", "brick", "-size", "48", "-o", out}},
+		{"-crevice-grime", []string{"-preset", "brick", "-wear", "0.5", "-o", out}},
+		{"-bake-3d", []string{"-preset", "rust", "-bake-3d", cad, "-o", out}},
+		{"asphalt", []string{"-preset", "lava", "-o", out}},
+		{"-size", []string{"-list", "-size", "64"}},
+	} {
+		if tr := run(clicore.ExitUsage, c.args...); !strings.Contains(tr.Error, c.flag) {
+			t.Errorf("%v: error %q does not name %s", c.args, tr.Error, c.flag)
+		}
+	}
+
+	if _, list, _ := clitest3.RunCLIForTest(t, "texture", "-list"); !strings.Contains(list, "brushed-metal\n") || !strings.Contains(list, "Oxidized flaking iron rust") {
+		t.Errorf("kiln texture -list:\n%s", list)
+	}
+}

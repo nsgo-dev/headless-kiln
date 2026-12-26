@@ -184,7 +184,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen tex voronoi` | `texworley` |
 | `gen tex brickwall` | `texbrick` |
 | `gen tex cobblestone` | `texcobble` |
-| `gen tex cobblestreet` | `texcobblewet` |
+| `gen tex cobblestreet` | `texcobblewet` and `texwetcobble` |
 | `gen tex ceramic` | `textile` |
 | `gen tex water` | `texwaternormal` |
 | `gen tex foliagecard` | `texfoliage` |
@@ -234,7 +234,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen tex trimpack` | `trimtex` |
 | `gen mesh stairs` | `meshstairs` |
 | `gen mesh mech` | `meshmech` |
-| `gen tex noise` | `texnoise` |
+| `gen tex noise` | `texnoise` and `texperlin` |
 | `gen tex flipbook` | `texflipbook` |
 | `gen tex sky` | `skybox` |
 | `terrain` | `meshterrain` |
@@ -274,7 +274,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh turret` | `meshturret` |
 | `gen mesh train` | `meshtrain` |
 | `gen tex diamond` | `texcheckerplate` and `texcheckplate` |
-| `gen tex carbonfiber` | `texcarbonweave` |
+| `gen tex carbonfiber` | `texcarbonweave` and `texcarbon` |
 | `gen tex corrugated` | `texcorrugatedtin` and `texcorrugatedrust` |
 | `gen tex chainlink` | `texchainlinkfence` |
 | `gen tex metalplate` | `texmetal` |
@@ -291,6 +291,17 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen tex copper` | `texcopperpatina` |
 | `gen tex asphalt` | `texasphaltstripe` |
 | `gen tex agedconcrete` | `texconcreteform` |
+| `gen tex barkpine` | `texpinebark` |
+| `gen tex rattan` | `texwovenrattan` |
+| `gen tex burlap` | `texwovenburlap` |
+| `gen tex velvet` | `texfabricvelvet` |
+| `gen tex ice` | `texiceglacier`, `texicecrack` and `texglacier` |
+| `gen tex crackedmud` | `texmudcrack` |
+| `gen tex gravel` | `texgravelroad` |
+| `gen tex herringbone` | `texbrickherringbone` |
+| `gen tex decal` | `texdamage` |
+| `gen tex gradient` | `texramp` |
+| `gen tex shader` | `texmatcap` |
 | `texpack` | `orm` and `texormpack` |
 | `texblur` | `texblur2d`, `texbilateral`, `texsharpen` and `texfilter` |
 | `texsrgb` | `texgamma` |
@@ -298,7 +309,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `texcolorgrade` | `texgrade` |
 | `texwarp` | `texswirl` |
 | `texnormalblend` | `normdetail` |
-| `texture` | `pbrtex` |
+| `texture` | `pbrtex` and `texbake` |
 | `gen tex uvgrid` | `uvchecker` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
@@ -3765,7 +3776,7 @@ kiln patrol level.glb -o out/level.tactical.json
 kiln damage crate.glb -stages 4 -missing 0.25 -engine unity,unreal,godot -out-dir out/crate-damage
 ```
 
-- Every stage keeps the earlier ones' damage and adds to it: dents deepen (`-dent`, metres on the last stage), scorch and crack decals from `kiln gen tex damage` spread (`-decals` on the last stage), and from `-missing-from` (the last two stages by default) pieces of a partial Voronoi fracture, the cells of `kiln destruct`, go missing nearest the `-impact` point first, `-missing` the share gone on the last. The first stage is the input as it was, and a seed gives the same files every run.
+- Every stage keeps the earlier ones' damage and adds to it: dents deepen (`-dent`, metres on the last stage), scorch and crack decals, the `scorch-halo` and `crack` types of `kiln gen tex decal`, spread (`-decals` on the last stage), and from `-missing-from` (the last two stages by default) pieces of a partial Voronoi fracture, the cells of `kiln destruct`, go missing nearest the `-impact` point first, `-missing` the share gone on the last. The first stage is the input as it was, and a seed gives the same files every run.
 - Materials and UVs stay: decals are stamped into a base color texture per material, cuts interpolate every vertex attribute, and holes are closed with the cut faces in a `damage_inner` material (`-holes cap`, coloured by the `-material` preset) or left open (`-holes keep`). A model that is not one closed solid, such as a crate of touching planks, is cut by cells of its bounding box with its holes left open, and the output warns.
 - Decals need UVs that stay in [0, 1] and do not overlap, since a texel stamped once shows wherever the UVs repeat it; a material without such UVs is left without decals and warned about, so unwrap it first with `kiln uv -project smart`. Dents move vertices, so a model of a few large faces needs `kiln subdiv -scheme simple` before they show.
 - Each stage records its dent, decal coverage, the chunks gone by then and the `debris` that goes at it, with mass and centre, where a game spawns falling pieces when it swaps the model in. `-engine` writes `<name>.damage.<engine>.json` with those in the engine's axes and units; for Unreal also a script that imports every stage as a Static Mesh tagged with its stage and health.
@@ -4031,6 +4042,7 @@ kiln bakemaps bracket.cad.yaml -material-preset painted-metal -size 512 -o out/b
 ```
 
 - Presets: realistic `brushed-metal`, `painted-metal`, `leather`, `wood`, `fabric`, `concrete`, `bark`, `sand-ripples` and `stone`; level-kit `brick`, `tiles`, `planks`, `cobblestone`, `metal-plate` and `hex-scifi`; and stylized `stylized-flat` (flat colour shaded by curvature and cavity) and `stylized-toon` (banded colour). `-color`, `-wear-color`, `-grime-color`, `-roughness min,max`, `-metallic`, `-bump`, `-scale`, `-seed`, `-edge-wear` and `-crevice-grime` adjust them, the last two wearing the ridges and soiling the hollows of the tile's own height where no `-ao` or `-curvature` says where; a layer stack takes only the size, seed, scale, wear, grime and bump flags, the rest being written in the file.
+- Material library: `clay-brick`, `slate-cobble`, `nailed-planks`, `mossy-bark`, `formed-concrete`, `asphalt`, `steel-panel`, `rust`, `linen`, `desert-sand`, `snow`, `mud`, `marble`, `ceramic-tile`, `scifi-hull` and `grass-ground` are more `-preset` values, which `-list` describes. They take `-size` (any side from 16 to 4096), a whole `-scale` up to 16, `-bump`, `-wear` and `-seed`, not the colour, mask and `-bake-3d` flags, and only `kiln texture` has them.
 - Baked masks (`-ao`, `-curvature`, `-normal`, `-basecolor`, or one-pass `kiln bakemaps -material-preset`) add curvature-driven edge wear, AO and cavity grime and Reoriented Normal Mapping onto the baked normal map, for presets and stacks alike.
 - `-size` is `N` or `WxH`, each side a power of two up to 4096. On a non-square texture the patterns repeat proportionally more often along the longer side, so cells stay square and the maps still tile on both axes.
 - On a model, `-tile-size` (1 m by default) is the width one repeat covers: every triangle is box-projected onto the axis plane it faces most, in metres, replacing the model's UVs, so a 3 m wall and a 5 cm bolt show the pattern at the same scale and it runs on across parts and edges. `-tile-size 0` stretches one repeat over the model's UVs, packing charts first when it has none, which baked masks need and select by themselves. `-triplanar` writes `uv: {triplanar: true, scale}` into the material, so NSGo Game projects the maps in object space at that scale on any mesh, UVs or not; glTF has no such projection, so a `.glb` always carries projected UVs.
@@ -4992,13 +5004,13 @@ Three commands also write the NSGo Game resource files a game loads directly, as
 
 ```sh
 kiln fcurve -engine nsgo -key 'jump=0:0;0.3:1@bezier;0.6:0.2@back-out;1:0|cycles:mode=mirror' -key 'shake=0:0;1:0|noise:strength=0.2,scale=8' -o game/curves
-kiln gen tex ramp -type radial -gamma 2.2 -smooth -o glow.png -gradient game/glow.gradient.yaml
+kiln gen tex gradient -lut -type radial -gamma 2.2 -smooth -o glow.png -gradient game/glow.gradient.yaml
 kiln fontatlas fonts/Inter.ttf -em-size 32 -out-dir game/fonts -label-style game/hud.labelstyle.yaml -label-color gold
 ```
 
 - `kiln fcurve -engine nsgo` takes no `.glb`: each `-key` is a scalar curve in `matanim`'s `-key` syntax with a file name for its target, written as `<name>.curve.yaml` in `-o`, and `-mod` modifiers follow each curve's own. Linear and constant segments, bezier segments (their auto-clamped handles become NSGo Game Bezier handles a third of the span long, so the two agree exactly) and the easings NSGo Game shares (sine, quad, cubic, quart, quint, expo, circ, back, bounce and elastic, but not `elastic-in-out`) map key for key, and a trailing `cycles` at full influence becomes `extrapolate` `cycle`, `cycleOffset` or `pingPong`, or `extrapolateBefore` and `extrapolateAfter` when its sides differ, with its `count` as `cyclesBefore` and `cyclesAfter`. A side without cycles is `constant` when no other modifier is stacked below it.
 - Anything else is baked at `-fps` (30): an `elastic-in-out` segment on its own, and any other modifier stack (NSGo Game's curve noise is its own, not Blender's noise modifier) over the whole curve from its first key to its last or `-end`, as keys whose Bezier handles follow kiln's slopes on each side, or as step keys under `stepped`. `-json` lists each curve's keys, `extrapolate`, what was baked and `maxError`, the largest difference over 2001 samples, past the ends where extrapolation carries the curve; a baked curve holds its last value after the bake, and a repeat that jumps back is a straight line across the frame it falls in.
-- `kiln gen tex ramp -gradient` writes the ramp's stops as `<name>.gradient.yaml`. Both mix the stored sRGB channels linearly, so a plain ramp maps stop for stop, two stops at one position included; `-gamma` other than 1 or `-smooth` bends the mix, so each span is split into straight pieces within one 8-bit level, and the report gives the stop count and the largest channel difference over 4096 offsets. Checker and grid textures have no ramp to write.
+- `kiln gen tex gradient -lut -gradient` writes the ramp's stops as `<name>.gradient.yaml`. Both mix the stored sRGB channels linearly, so a plain ramp maps stop for stop, two stops at one position included; `-exponent` other than 1 or `-smooth` bends the mix, so each span is split into straight pieces within one 8-bit level, and the report gives the stop count and the largest channel difference over 4096 offsets. Checker and grid textures have no ramp to write.
 - `kiln fontatlas -label-style` writes `<name>.labelstyle.yaml` naming the atlas's family, as its `.fnt` face, at the size it was baked at, so a label draws it one atlas pixel to a point, in `-label-color` (white). kiln then loads the font from the written `.png` and `.fnt` with NSGo Game's `text.LoadBMFontImage`, requires its face and size to be the style's, and reports the line height and base it read, which the style keeps by leaving `lineHeight` and `letterSpacing` unset, and the width NSGo Game lays out the `-preview` text (or the atlas's first glyphs) at. The game registers the font under that family, or draws the bitmap font with the style's `Effects()`; kiln bakes no outline or shadow, so the style sets none.
 - Where the value jumps, the two disagree for one instant, which the measurements skip: on a constant segment's end or a cycle boundary NSGo Game takes the earlier value and kiln the later, and on a gradient's hard edge the other way round.
 
