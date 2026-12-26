@@ -6,9 +6,9 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
@@ -120,9 +120,6 @@ func (f *clipEventsFlags) runEvents(a *App, in, out, name, src, mapFile string, 
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clicore.Usagef("-o %q must end with .glb", out)
 		}
-		if name == "" {
-			name = src
-		}
 	}
 
 	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: animimport.ClipEvents, Input: in}
@@ -147,6 +144,11 @@ func (f *clipEventsFlags) runEvents(a *App, in, out, name, src, mapFile string, 
 	if err != nil {
 		return fail(fmt.Errorf("load %s: %w", in, err))
 	}
+	src = animcore.ClipSelectorName(model, src)
+	inPlace := name == "" || name == src
+	if inPlace {
+		name = clipLabel(model, src)
+	}
 
 	an, rep, err := animimport.EditClipEvents(model, animimport.ClipEventsOptions{
 		Clip:          src,
@@ -160,7 +162,7 @@ func (f *clipEventsFlags) runEvents(a *App, in, out, name, src, mapFile string, 
 		FPS:           fps,
 		ReadOnly:      !mutating,
 		// Editing a clip's events in place only rewrites its extras; a copy under another -name is resampled into a new clip.
-		KeepKeys: name == src,
+		KeepKeys: inPlace,
 	})
 	if err != nil {
 		return fail(err)
@@ -168,9 +170,9 @@ func (f *clipEventsFlags) runEvents(a *App, in, out, name, src, mapFile string, 
 
 	doc.Events = &rep
 	if !mutating {
-		doc.Clip = src
+		doc.Clip = name
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%s: %.4g s, %d events)\n", in, src, rep.Duration, len(rep.Events))
+			fmt.Fprintf(a.Stdout, "%s (%s: %.4g s, %d events)\n", in, name, rep.Duration, len(rep.Events))
 			for _, ev := range rep.Events {
 				if ev.Payload != "" {
 					fmt.Fprintf(a.Stdout, "  %.4fs  %s  (%s)\n", ev.Time, ev.Name, ev.Payload)
@@ -184,8 +186,8 @@ func (f *clipEventsFlags) runEvents(a *App, in, out, name, src, mapFile string, 
 
 	var outBytes []byte
 	var replaced []string
-	if name == src {
-		outBytes, err = animimport.SetClipEventsGLB(glb, slices.IndexFunc(model.Animations, func(c gltf.Animation) bool { return c.Name == src }), an.Events)
+	if inPlace {
+		outBytes, err = animimport.SetClipEventsGLB(glb, animcore.FindClipIndex(model, src), an.Events)
 	} else {
 		an.Name = name
 		outBytes, replaced, err = scenecore6.AppendGLBAnimations(glb, []scenecore4.GLBNodeAnimation{an})
@@ -262,6 +264,14 @@ func (f *clipEventsFlags) runExport(a *App, in, out, src, mapFile string, fps in
 	if err != nil {
 		return fail(err)
 	}
+	// EngineClipsFromGLTF keeps the file's order, so clip i is animation i.
+	only := -1
+	if src != "" {
+		if only = animcore.FindClipIndex(model, src); only < 0 {
+			return fail(fmt.Errorf("the model has no clip %q (it has %v)", src, animcore.AvailableClipNames(model)))
+		}
+		doc.Clip = clips[only].Name
+	}
 	if err := animimport.AttachRootMotionCurves(clips, curves); err != nil {
 		return fail(err)
 	}
@@ -271,9 +281,8 @@ func (f *clipEventsFlags) runExport(a *App, in, out, src, mapFile string, fps in
 	}
 	markers := 0
 	if f.syncMarkers {
-		// EngineClipsFromGLTF keeps the file's order, so clip i is animation i.
 		for i := range clips {
-			if src != "" && clips[i].Name != src {
+			if only >= 0 && i != only {
 				continue
 			}
 			s, err := animimport.DetectSyncMarkers(model, i, int(min(240, max(1, rate))), bm, feet)
@@ -288,12 +297,8 @@ func (f *clipEventsFlags) runExport(a *App, in, out, src, mapFile string, fps in
 		}
 		doc.SyncMarkers = &markers
 	}
-	if src != "" {
-		i := slices.IndexFunc(clips, func(c animimport.EngineClip) bool { return c.Name == src })
-		if i < 0 {
-			return fail(fmt.Errorf("the model has no clip %q", src))
-		}
-		clips = clips[i : i+1]
+	if only >= 0 {
+		clips = clips[only : only+1]
 	}
 	files, err := clicore.WriteEngineEvents(f.export, clips, animimport.EngineEventsOptions{Model: filepath.Base(in), FPS: rate}, out)
 	if err != nil {

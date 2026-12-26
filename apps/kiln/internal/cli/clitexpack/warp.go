@@ -62,7 +62,7 @@ func defineWarp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&group, "group", "", "vertex `group` weighting the warp: joint:<name>, color:r|g|b|a or group:<name> (default every vertex)")
 	fs.StringVar(&groupsPath, "groups", "", "modifier stack `file` (*.modifiers.yaml) whose vertexGroups group:<name> reads")
 	fs.StringVar(&object, "object", "", "warp only the meshes under this `node`")
-	fs.StringVar(&clip, "clip", "", "embedded glTF `clip` moving the from or to node: bake one morph target per frame into it")
+	fs.StringVar(&clip, "clip", "", "embedded glTF `clip`, a name or 0-based index, moving the from or to node: bake one morph target per frame into it")
 	fs.IntVar(&fps, "fps", 30, "-clip sampling `rate` in frames per second, added to the clip's key times")
 	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-warp.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

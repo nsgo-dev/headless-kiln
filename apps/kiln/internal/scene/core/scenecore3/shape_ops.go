@@ -4,14 +4,38 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-func FindModelClip(b *scenemodel.Built, clipName string) (*scenemodel.Model, *gltf.Animation, bool) {
+// FindModelClip returns the embedded clip of b that selector names: the first of that name in model ID order, an unnamed one as animation<N>, else the one at that 0-based index in the same order.
+func FindModelClip(b *scenemodel.Built, selector string) (*scenemodel.Model, *gltf.Animation, bool) {
+	clips, names := modelClips(b)
+	if i := animclipsel.Find(names, selector); i >= 0 {
+		return clips[i].model, clips[i].anim, true
+	}
+	return nil, nil, false
+}
+
+// ResolveClip returns the name of the clip FindModelClip finds for selector, for code that goes on by name; selector itself when it finds none, or one whose name finds another.
+func ResolveClip(b *scenemodel.Built, selector string) string {
+	_, names := modelClips(b)
+	if i := animclipsel.Find(names, selector); i >= 0 && animclipsel.Find(names, names[i]) == i {
+		return names[i]
+	}
+	return selector
+}
+
+type modelClip struct {
+	model *scenemodel.Model
+	anim  *gltf.Animation
+}
+
+func modelClips(b *scenemodel.Built) (clips []modelClip, names []string) {
 	if b == nil {
-		return nil, nil, false
+		return nil, nil
 	}
 	ids := make([]string, 0, len(b.Models))
 	for id := range b.Models {
@@ -29,12 +53,10 @@ func FindModelClip(b *scenemodel.Built, clipName string) (*scenemodel.Model, *gl
 			if name == "" {
 				name = fmt.Sprintf("animation%d", ai)
 			}
-			if name == clipName {
-				return m, a, true
-			}
+			clips, names = append(clips, modelClip{m, a}), append(names, name)
 		}
 	}
-	return nil, nil, false
+	return clips, names
 }
 
 // collectAllNodes returns every unique scene3d.Node reachable from b's objects, layers, drawables, skins and models, in deterministic root-first order.

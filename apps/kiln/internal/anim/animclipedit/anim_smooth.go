@@ -182,7 +182,7 @@ func SmoothAnimGLB(inPath, outPath string, opts AnimSmoothOptions) (AnimSmoothRe
 
 	targetIdx := -1
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
-		targetIdx = animcore.FindAnimationIndex(doc, clipName)
+		targetIdx = animcore.FindClipIndex(doc, clipName)
 		if targetIdx < 0 {
 			return rep, fmt.Errorf("animsmooth: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
 		}

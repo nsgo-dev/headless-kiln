@@ -111,3 +111,26 @@ func (g *GlbPoser) Pose(t *testing.T, clip string, at float64) map[string]math3d
 	}
 	return out
 }
+
+// ClipReverse writes clip played backwards onto rig.glb in dir as the clip name, with the command clip reverse names in its place.
+func ClipReverse(t *testing.T, dir, clip, name string) {
+	t.Helper()
+	runOnRig(t, dir, "animreverse", "-clip", clip, "-name", name, "-append", "-replace")
+}
+
+// ClipRetime writes start to end seconds of clip (end 0: all of it) at speed onto rig.glb in dir as the clip name, with the commands clip retime names in its place.
+func ClipRetime(t *testing.T, dir, clip, name string, speed, start, end float64) {
+	t.Helper()
+	runOnRig(t, dir, "animspeed", "-clip", clip, "-speed", fmt.Sprint(speed), "-name", name, "-append", "-replace")
+	if end > 0 {
+		runOnRig(t, dir, "animtrim", "-clip", name, "-start", fmt.Sprint(start/speed), "-end", fmt.Sprint(end/speed))
+	}
+}
+
+func runOnRig(t *testing.T, dir, command string, args ...string) {
+	t.Helper()
+	rig := filepath.Join(dir, "rig.glb")
+	if code, st, stderr := clitest1.RunCapture(t, append(append([]string{command, rig}, args...), "-o", rig)...); code != clicore.ExitOK {
+		t.Fatalf("%s %v: exit %d %s%s", command, args, code, st, stderr)
+	}
+}

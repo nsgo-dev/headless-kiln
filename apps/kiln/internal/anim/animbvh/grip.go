@@ -700,15 +700,9 @@ func PlaceGripProp(doc *gltf.Document, side int, tris [][3][3]float64, socket ma
 // OverrideClip returns doc's clip named clip with the rotation curves of the pose's bones replaced by a hold of the pose over the whole clip, every other curve and event kept, so a hand pose rides on a body clip as an override layer.
 func OverrideClip(doc *gltf.Document, clip string, pose *scenelod.PoseAsset) (scenecore4.GLBNodeAnimation, []string, error) {
 	var none scenecore4.GLBNodeAnimation
-	ai := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == clip })
+	ai := animcore.FindClipIndex(doc, clip)
 	if ai < 0 {
-		var have []string
-		for _, a := range doc.Animations {
-			if a.Name != "" && !slices.Contains(have, a.Name) {
-				have = append(have, a.Name)
-			}
-		}
-		return none, nil, fmt.Errorf("grip: the model has no clip %q (it has %v)", clip, have)
+		return none, nil, fmt.Errorf("grip: the model has no clip %q (it has %v)", clip, animcore.AvailableClipNames(doc))
 	}
 	a := &doc.Animations[ai]
 	if len(a.Pointers) > 0 {

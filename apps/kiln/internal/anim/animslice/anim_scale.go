@@ -122,7 +122,7 @@ func ScaleAnimGLB(inPath, outPath string, opts AnimScaleOptions) (AnimScaleRepor
 	clipFilter := strings.TrimSpace(opts.Clip)
 	targetClips := make(map[int]bool, len(doc.Animations))
 	if clipFilter != "" {
-		idx := animcore.FindAnimationIndex(doc, clipFilter)
+		idx := animcore.FindClipIndex(doc, clipFilter)
 		if idx < 0 {
 			return rep, fmt.Errorf("animscale: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}

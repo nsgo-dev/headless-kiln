@@ -14,6 +14,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshshrinkwrap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexfoam"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -910,6 +911,9 @@ func dpntNewMeshBrush(b DynPaintBrush) (*dpntMeshBrush, error) {
 			ids = append(ids, id)
 		}
 		slices.Sort(ids)
+		if b.Clip != "" {
+			b.Clip = scenecore3.ResolveClip(b.Built, b.Clip)
+		}
 		var names []string
 	search:
 		for _, id := range ids {

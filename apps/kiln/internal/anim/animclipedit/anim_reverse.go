@@ -18,7 +18,7 @@ const arevTimeEps = 1e-6
 
 // AnimReverseOptions configures ReverseAnimGLB.
 type AnimReverseOptions struct {
-	// Clip names a single animation clip to process; empty processes all clips in the GLB.
+	// Clip names a single animation clip to process, or gives its 0-based index; empty processes all clips in the GLB.
 	Clip string
 	// Name sets the output clip name when targeting a single clip (in place or appended).
 	Name string
@@ -28,6 +28,8 @@ type AnimReverseOptions struct {
 	// Append keeps original clips intact and appends newly created reversed/ping-pong clip(s)
 	// with Name or a <orig>_reverse / <orig>_pingpong suffix.
 	Append bool
+	// Replace drops, with Append, an existing clip that has an added clip's name.
+	Replace bool
 }
 
 // AnimReverseClipReport describes the time-reversal or ping-pong outcome for one animation clip.
@@ -82,7 +84,7 @@ func ReverseAnimGLB(inPath, outPath string, opts AnimReverseOptions) (AnimRevers
 
 	targetSet := make(map[int]bool, len(doc.Animations))
 	if clipFilter := strings.TrimSpace(opts.Clip); clipFilter != "" {
-		idx := animcore.FindAnimationIndex(doc, clipFilter)
+		idx := animcore.FindClipIndex(doc, clipFilter)
 		if idx < 0 {
 			return rep, fmt.Errorf("animreverse: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
@@ -161,7 +163,7 @@ func ReverseAnimGLB(inPath, outPath string, opts AnimReverseOptions) (AnimRevers
 		})
 	}
 
-	entries = append(entries, appendedEntries...)
+	entries = animslice.AppendClipEntries(doc, entries, appendedEntries, opts.Replace)
 
 	outGLB, err := animslice.AsliceRepackGLB(glb, entries)
 	if err != nil {
@@ -194,10 +196,7 @@ func arevResolveOutputName(origName string, idx int, customName string, pingPong
 	if !appendMode {
 		return origName
 	}
-	base := origName
-	if base == "" {
-		base = fmt.Sprintf("anim_%d", idx)
-	}
+	base := animslice.ClipOrIndexName(origName, idx)
 	if pingPong {
 		return base + "_pingpong"
 	}

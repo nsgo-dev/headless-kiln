@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -849,6 +850,7 @@ func vatRigidApply(q math3d.Quat, pos, pivot, r [3]float64) [3]float64 {
 	return [3]float64{pos[0] + float64(d.X), pos[1] + float64(d.Y), pos[2] + float64(d.Z)}
 }
 
+// findVATClip returns the clip clipName names, by name or 0-based index in model ID order, or the only one when it is empty, and the clip's name.
 func findVATClip(b *scenemodel.Built, clipName string) (*scenemodel.Model, *gltf.Animation, string, error) {
 	ids := make([]string, 0, len(b.Models))
 	for id := range b.Models {
@@ -889,6 +891,9 @@ func findVATClip(b *scenemodel.Built, clipName string) (*scenemodel.Model, *gltf
 			return all[0].m, all[0].a, all[0].name, nil
 		}
 		return nil, nil, "", fmt.Errorf("vat bake: the scene has %d embedded glTF animation clips (%s); name the one to use with -clip", len(all), strings.Join(available, ", "))
+	}
+	if i := animclipsel.Find(available, clipName); i >= 0 {
+		return all[i].m, all[i].a, all[i].name, nil
 	}
 	return nil, nil, "", fmt.Errorf("vat bake: embedded glTF animation clip %q not found (available: %s)", clipName, strings.Join(available, ", "))
 }

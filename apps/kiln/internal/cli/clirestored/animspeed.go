@@ -16,7 +16,7 @@ import (
 var animspeedCommand = &cliassemble2.Command{
 	Name:    "animspeed",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Retime, speed-scale, reverse, zero-start, and lock root translation on animation clips in a .glb",
+	Summary: "Retime, speed-scale, zero-start, and lock root translation on animation clips in a .glb",
 	Define:  aspdDefine,
 }
 
@@ -30,7 +30,9 @@ func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		clipName   string
 		speed      float64
 		duration   float64
-		reverse    bool
+		name       string
+		appendCl   bool
+		replace    bool
 		zeroStart  bool
 		lockRootXZ bool
 		lockRootY  bool
@@ -41,7 +43,9 @@ func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index (default all clips)")
 	fs.Float64Var(&speed, "speed", 1.0, "playback speed `multiplier` (> 0; 2.0 halves duration, 0.5 doubles duration; excludes -duration)")
 	fs.Float64Var(&duration, "duration", 0, "exact target clip duration in `seconds` (> 0; excludes non-1.0 -speed)")
-	fs.BoolVar(&reverse, "reverse", false, "reverse keyframe order and mirror timestamps")
+	fs.StringVar(&name, "name", "", "output clip `name` when targeting a single clip (default preserves name or adds _retimed with -append)")
+	fs.BoolVar(&appendCl, "append", false, "keep the original clips and append the retimed clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true")
+	fs.BoolVar(&replace, "replace", false, "with -append, replace an existing animation clip with the same output name if present")
 	fs.BoolVar(&zeroStart, "zero-start", true, "shift the earliest timestamp of each processed clip to 0.0")
 	fs.BoolVar(&lockRootXZ, "lock-root-xz", false, "lock root node X and Z translation across all keyframes to its first keyframe")
 	fs.BoolVar(&lockRootY, "lock-root-y", false, "lock root node Y translation across all keyframes to its first keyframe")
@@ -71,6 +75,9 @@ func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if math.IsNaN(duration) || math.IsInf(duration, 0) || duration < 0 {
 			return clicore.Usagef("-duration must be finite and >= 0, got %g", duration)
 		}
+		if replace && !appendCl {
+			return clicore.Usagef("-replace needs -append")
+		}
 		if duration > 0 && math.Abs(speed-1.0) > 1e-12 {
 			return clicore.Usagef("-duration and non-1.0 -speed are mutually exclusive")
 		}
@@ -87,7 +94,9 @@ func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			Clip:       clipName,
 			Speed:      speed,
 			Duration:   duration,
-			Reverse:    reverse,
+			Name:       name,
+			Append:     appendCl,
+			Replace:    replace,
 			ZeroStart:  zeroStart,
 			LockRootXZ: lockRootXZ,
 			LockRootY:  lockRootY,
@@ -100,11 +109,11 @@ func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 
 		doc.AnimSpeedReport = &rep
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "animspeed: clips=%d speed=%.3gx reversed=%t lockXZ=%t lockY=%t\n",
-				rep.ClipsProcessed, rep.Speed, rep.Reversed, rep.RootLockedXZ, rep.RootLockedY)
+			fmt.Fprintf(a.Stdout, "animspeed: clips=%d speed=%.3gx append=%t lockXZ=%t lockY=%t\n",
+				rep.ClipsProcessed, rep.Speed, rep.Append, rep.RootLockedXZ, rep.RootLockedY)
 			for _, c := range rep.ClipReports {
-				fmt.Fprintf(a.Stdout, "  %q %.3fs -> %.3fs channels=%d\n",
-					c.Name, c.DurationBefore, c.DurationAfter, c.Channels)
+				fmt.Fprintf(a.Stdout, "  %q -> %q %.3fs -> %.3fs channels=%d\n",
+					c.Name, c.OutputClip, c.DurationBefore, c.DurationAfter, c.Channels)
 			}
 			fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 		}

@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
@@ -117,7 +116,7 @@ func ResampleAnimFPSGLBBytes(in []byte, opts AnimResampleFPSOptions) ([]byte, An
 	selected := make([]bool, len(doc.Animations))
 	clipSelector := strings.TrimSpace(opts.Clip)
 	if clipSelector != "" {
-		idx := arsmFindClip(doc, clipSelector)
+		idx := animcore.FindClipIndex(doc, clipSelector)
 		if idx < 0 {
 			return nil, rep, fmt.Errorf("animresample: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
@@ -175,16 +174,6 @@ func arsmValidateOptions(opts AnimResampleFPSOptions) error {
 		return fmt.Errorf("animresample: fps must be finite and in [%g, %g], got %v", arsmMinFPS, arsmMaxFPS, opts.FPS)
 	}
 	return nil
-}
-
-func arsmFindClip(doc *gltf.Document, selector string) int {
-	if idx := animcore.FindAnimationIndex(doc, selector); idx >= 0 {
-		return idx
-	}
-	if idx, err := strconv.Atoi(selector); err == nil && idx >= 0 && idx < len(doc.Animations) {
-		return idx
-	}
-	return -1
 }
 
 func arsmResampleClip(src gltf.Animation, opts AnimResampleFPSOptions) (animcore.AsliceClip, AnimResampleFPSClipReport) {

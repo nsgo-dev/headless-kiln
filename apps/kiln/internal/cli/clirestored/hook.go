@@ -65,7 +65,7 @@ func defineHook(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&scale, "scale", "", "without -clip: scale the controller by `x,y,z` about its origin")
 	fs.StringVar(&groupsPath, "groups", "", "modifier stack `file` (*.modifiers.yaml) whose vertexGroups group:<name> reads")
 	fs.StringVar(&object, "object", "", "deform only the meshes under this `node`")
-	fs.StringVar(&clip, "clip", "", "embedded glTF `clip` moving the controllers: bake one morph target per frame into it")
+	fs.StringVar(&clip, "clip", "", "embedded glTF `clip`, a name or 0-based index, moving the controllers: bake one morph target per frame into it")
 	fs.IntVar(&fps, "fps", 30, "-clip sampling `rate` in frames per second, added to the clip's key times")
 	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-hook.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -50,7 +50,7 @@ func fcurveDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		asJSON bool
 	)
 	fs.Var(&mods, "mod", "modifier `spec` kind[:key=value,...], repeatable and applied top to bottom: stepped:step=2,offset=0; noise:scale=1,strength=1,phase=1,offset=0,depth=0; cycles:mode=repeat|offset|mirror (or before=,after= with none),count=0; generator:c0=0,c1=1,...,c9,additive=false,index (frame-number polynomial; coefficients given replace the default y=frame); every kind also takes influence=1 and a start=,end= frame range with blendin=,blendout=")
-	fs.StringVar(&clip, "clip", "", "animation clip `name` to modify (all clips when omitted)")
+	fs.StringVar(&clip, "clip", "", "animation clip `name` or 0-based index to modify (all clips when omitted)")
 	fs.StringVar(&node, "joints", "*", "comma-separated case-insensitive joint `globs` (* any run, ? one character; an exact name matches itself) naming the nodes whose channels to modify")
 	fs.StringVar(&paths, "channels", "all", "comma-separated channel `paths`: translation, rotation, scale, weights or all")
 	fs.Float64Var(&fps, "fps", 0, "bake `rate` in frames per second, which also sets the frame unit of step, scale and offset (0 infers it from the clip's keys, else 30)")

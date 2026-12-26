@@ -136,7 +136,7 @@ func PropagatePoseGLB(inPath, outPath string, opts AnimPropagateOptions) (AnimPr
 	}
 	clipIdx := 0
 	if name := strings.TrimSpace(opts.Clip); name != "" {
-		if clipIdx = animcore.FindAnimationIndex(doc, name); clipIdx < 0 {
+		if clipIdx = animcore.FindClipIndex(doc, name); clipIdx < 0 {
 			return rep, fmt.Errorf("animpropagate: clip %q not found (available: %v)", name, animcore.AvailableClipNames(doc))
 		}
 	} else if len(doc.Animations) > 1 {

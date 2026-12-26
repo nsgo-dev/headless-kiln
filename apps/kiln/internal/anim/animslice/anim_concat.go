@@ -21,7 +21,7 @@ const (
 
 // AnimConcatOptions configures ConcatAnimGLB.
 type AnimConcatOptions struct {
-	// Clips is the ordered list of 2 or more clip names to concatenate (repeats allowed).
+	// Clips is the ordered list of 2 or more clips to concatenate, each a name or 0-based index (repeats allowed).
 	Clips []string
 	// OutName names the generated montage clip (empty defaults to "montage").
 	OutName string
@@ -29,7 +29,9 @@ type AnimConcatOptions struct {
 	BlendSec float64
 	// FPS is the uniform output frame rate in frames per second (0 defaults to 30.0).
 	FPS float64
-	// Replace replaces existing animations with only the generated montage clip instead of appending.
+	// Only writes only the generated montage clip, dropping the document's other clips.
+	Only bool
+	// Replace puts the montage in the place of an existing clip named OutName instead of appending it beside.
 	Replace bool
 }
 
@@ -135,7 +137,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	segments := make([]acncResolvedSegment, 0, len(clipNames))
 	segAnims := make([]int, 0, len(clipNames))
 	for _, name := range clipNames {
-		idx := animcore.FindAnimationIndex(doc, name)
+		idx := animcore.FindClipIndex(doc, name)
 		if idx < 0 {
 			return rep, fmt.Errorf("animconcat: clip %q not found (available: %v)", name, animcore.AvailableClipNames(doc))
 		}
@@ -163,16 +165,25 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	}
 
 	var entries []animcore.AsliceAnimEntry
-	if opts.Replace {
+	if opts.Only {
 		c := built
 		entries = []animcore.AsliceAnimEntry{{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events, Pointers: pointers}}
 	} else {
 		entries = make([]animcore.AsliceAnimEntry, 0, len(doc.Animations)+1)
-		for ai := range doc.Animations {
+		c := built
+		montage := animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events, Pointers: pointers}
+		replaced := false
+		for ai, existing := range doc.Animations {
+			if opts.Replace && !replaced && existing.Name == outName {
+				entries = append(entries, montage)
+				replaced = true
+				continue
+			}
 			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 		}
-		c := built
-		entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: -1, New: &c, Events: events, Pointers: pointers})
+		if !replaced {
+			entries = append(entries, montage)
+		}
 	}
 
 	outGLB, err := AsliceRepackGLB(glb, entries)

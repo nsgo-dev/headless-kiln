@@ -158,12 +158,7 @@ func warpwinDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		var indices []int
 		if clip != "" {
-			ai := animcore.FindAnimationIndex(model, clip)
-			if ai < 0 {
-				if n, err := strconv.Atoi(clip); err == nil && n >= 0 && n < len(model.Animations) {
-					ai = n
-				}
-			}
+			ai := animcore.FindClipIndex(model, clip)
 			if ai < 0 {
 				return fail(fmt.Errorf("clip %q not found (available: %s)", clip, strings.Join(animcore.AvailableClipNames(model), ", ")))
 			}

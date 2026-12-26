@@ -265,7 +265,7 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 	}
 	targetIdx := -1
 	if name := strings.TrimSpace(opts.Clip); name != "" {
-		if targetIdx = animcore.FindAnimationIndex(doc, name); targetIdx < 0 {
+		if targetIdx = animcore.FindClipIndex(doc, name); targetIdx < 0 {
 			return rep, fmt.Errorf("fcurve: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 	}

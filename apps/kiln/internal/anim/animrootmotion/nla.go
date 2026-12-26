@@ -86,11 +86,11 @@ func LayerClips(doc *gltf.Document, o animcore.NLAOptions) (scenecore4.GLBNodeAn
 		weight = animcore.NlaPeakInfluence(o.Influence)
 	}
 
-	baseIdx := animcore.FindAnimationIndex(doc, o.Base)
+	baseIdx := animcore.FindClipIndex(doc, o.Base)
 	if baseIdx < 0 {
 		return none, rep, fmt.Errorf("clip layer: the model has no base clip %q (it has %v)", o.Base, animcore.AvailableClipNames(doc))
 	}
-	overIdx := animcore.FindAnimationIndex(doc, o.Overlay)
+	overIdx := animcore.FindClipIndex(doc, o.Overlay)
 	if overIdx < 0 {
 		return none, rep, fmt.Errorf("clip layer: the model has no overlay clip %q (it has %v)", o.Overlay, animcore.AvailableClipNames(doc))
 	}

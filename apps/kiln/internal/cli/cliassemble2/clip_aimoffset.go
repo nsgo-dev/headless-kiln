@@ -30,7 +30,7 @@ func (f *aimOffsetFlags) Register(fs *flag.FlagSet) {
 	fs.StringVar(&f.pitch, "pitch", "-60:60:30", "aimoffset: the grid's pitch angles, `min:max:step` degrees or one angle, positive looking up")
 	fs.StringVar(&f.chain, "chain", "", "aimoffset: comma-separated bone `names` that turn, from the torso to the aim bone, then any followers such as an upper arm holding a weapon, which take the whole turn (default the humanoid's spine, chest, upper chest, neck and head)")
 	fs.StringVar(&f.weights, "weights", "", "aimoffset: comma-separated `shares` of the turn for the aim bones, normalised, one per aim bone, the -chain bones after them following (default equal shares for the leading bones each of which descends from the one before)")
-	fs.StringVar(&f.ref, "ref", "idle", "aimoffset: reference pose the grid turns and its clips add to, a clip `name` with an optional @seconds, or rest")
+	fs.StringVar(&f.ref, "ref", "idle", "aimoffset: reference pose the grid turns and its clips add to, a clip `name` or 0-based index with an optional @seconds, or rest")
 }
 
 // run is clip aimoffset: the grid's clips added to the rig at out, and the engine's blend space beside it.

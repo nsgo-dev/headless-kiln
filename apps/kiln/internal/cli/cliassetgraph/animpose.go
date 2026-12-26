@@ -38,7 +38,7 @@ func aposDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&clip, "clip", "", "source animation clip `name` (clip 0 when omitted)")
+	fs.StringVar(&clip, "clip", "", "source animation clip `name` or 0-based index (clip 0 when omitted)")
 	fs.Float64Var(&sampleTime, "time", 0, "sample instant in `seconds` (clamped to [0, duration]; excludes -phase)")
 	fs.Float64Var(&phase, "phase", 0, "normalized sample phase in `[0,1]` (e.g. 0.5 for mid-pose; excludes -time)")
 	fs.StringVar(&modeStr, "mode", string(animslice.AnimPoseModeClip), "output `mode`: clip or rest")

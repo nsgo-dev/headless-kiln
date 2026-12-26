@@ -133,7 +133,7 @@ func BreakdownAnimGLB(inPath, outPath string, opts AnimBreakdownOptions) (AnimBr
 	}
 	clipIdx := 0
 	if name := strings.TrimSpace(opts.Clip); name != "" {
-		if clipIdx = animcore.FindAnimationIndex(doc, name); clipIdx < 0 {
+		if clipIdx = animcore.FindClipIndex(doc, name); clipIdx < 0 {
 			return rep, fmt.Errorf("animbreakdown: clip %q not found (available: %v)", name, animcore.AvailableClipNames(doc))
 		}
 	} else if len(doc.Animations) > 1 {

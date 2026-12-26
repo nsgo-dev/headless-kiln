@@ -91,7 +91,7 @@ func ApplyFCurve(doc *gltf.Document, o animbvh.FCurveOptions) (scenecore4.GLBNod
 		return none, rep, errors.New("clip curve: specify at least one modifier (-step > 1, -noise, -smooth, -simplify, -limit-rot, -fix-flips, -cycles or -envelope)")
 	}
 
-	ai := animcore.FindAnimationIndex(doc, o.Clip)
+	ai := animcore.FindClipIndex(doc, o.Clip)
 	if ai < 0 {
 		return none, rep, fmt.Errorf("clip curve: the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
 	}

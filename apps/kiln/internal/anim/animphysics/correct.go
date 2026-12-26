@@ -129,7 +129,7 @@ func clipIndices(doc *gltf.Document, names []string) ([]int, error) {
 	}
 	var out []int
 	for _, n := range names {
-		ai := animcore.FindAnimationIndex(doc, n)
+		ai := animcore.FindClipIndex(doc, n)
 		if ai < 0 {
 			return nil, fmt.Errorf("the model has no clip %q (it has %v)", n, animcore.AvailableClipNames(doc))
 		}

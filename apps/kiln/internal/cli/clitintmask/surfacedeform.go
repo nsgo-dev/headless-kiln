@@ -58,7 +58,7 @@ func defineSurfaceDeform(a *cliassemble2.App, fs *flag.FlagSet) func(args []stri
 	fs.StringVar(&targetPath, "target", "", "target mesh `file` in its rest state (.glb, .gltf, .obj, .stl or *.scene.yaml), required")
 	fs.StringVar(&deformPath, "target-deformed", "", "deformed target `file` with the rest target's parts and vertex counts; the mesh's geometry follows it")
 	fs.BoolVar(&morphs, "morphs", false, "write a same-named morph target onto the mesh for every morph target of the target")
-	fs.StringVar(&clip, "clip", "", "embedded glTF `clip` of the target to bake into one morph target per frame and a same-named clip playing them")
+	fs.StringVar(&clip, "clip", "", "embedded glTF `clip` of the target, a name or 0-based index, to bake into one morph target per frame and a same-named clip playing them")
 	fs.IntVar(&fps, "fps", 30, "sampling `rate` in frames per second for -clip")
 	fs.Float64Var(&falloff, "falloff", scenesurfacedeform.DefaultSurfaceDeformFalloff, "interpolation falloff `power`: higher binds each vertex more tightly to its nearest faces (> 0)")
 	fs.Float64Var(&strength, "strength", 1, "displacement `factor`: 0 keeps the mesh, 1 follows the target")

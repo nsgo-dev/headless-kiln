@@ -14,57 +14,22 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-// AnimBlendMode selects how two animation clips are combined by BlendAnimGLB.
-type AnimBlendMode string
-
 const (
-	// AnimBlendCrossfade transitions from clip A into clip B over BlendSec using a smooth cosine ease.
-	AnimBlendCrossfade AnimBlendMode = "crossfade"
-	// AnimBlendMix blends clip A and clip B across their duration using Weight and optional MaskPrefixes.
-	AnimBlendMix AnimBlendMode = "mix"
+	ablnDefaultWeight = 0.5
+	ablnDefaultFPS    = 30.0
 )
-
-const (
-	ablnDefaultBlendSec = 0.3
-	ablnDefaultWeight   = 0.5
-	ablnDefaultFPS      = 30.0
-)
-
-// ListAnimBlendModes returns all supported animation blend modes in canonical order.
-func ListAnimBlendModes() []AnimBlendMode {
-	return []AnimBlendMode{
-		AnimBlendCrossfade,
-		AnimBlendMix,
-	}
-}
-
-// ParseAnimBlendMode parses a blend mode name (crossfade or mix).
-func ParseAnimBlendMode(s string) (AnimBlendMode, error) {
-	switch strings.ToLower(strings.TrimSpace(s)) {
-	case string(AnimBlendCrossfade):
-		return AnimBlendCrossfade, nil
-	case string(AnimBlendMix):
-		return AnimBlendMix, nil
-	default:
-		return "", fmt.Errorf("unknown animblend mode %q (want crossfade or mix)", s)
-	}
-}
 
 // AnimBlendOptions configures BlendAnimGLB.
 type AnimBlendOptions struct {
-	// Mode selects crossfade or mix (empty defaults to crossfade).
-	Mode AnimBlendMode
-	// ClipA names the first source clip (empty selects animation 0).
+	// ClipA names the first source clip or gives its 0-based index (empty selects animation 0).
 	ClipA string
-	// ClipB names the second source clip (empty selects animation 1).
+	// ClipB names the second source clip or gives its 0-based index (empty selects animation 1).
 	ClipB string
-	// OutName names the generated clip (empty defaults to "<ClipA>_to_<ClipB>" or "<ClipA>_mix_<ClipB>").
+	// OutName names the generated clip (empty defaults to "<ClipA>_mix_<ClipB>").
 	OutName string
-	// BlendSec is the crossfade overlap duration in seconds (0 defaults to 0.3).
-	BlendSec float64
-	// Weight is the 0..1 blend factor of clip B in mix mode (DefaultAnimBlendOptions sets 0.5).
+	// Weight is the 0..1 blend factor of clip B (DefaultAnimBlendOptions sets 0.5).
 	Weight float64
-	// MaskPrefixes optionally restricts mix blending to nodes whose name matches one of these joint globs (animcore.MatchJoint); non-matching nodes keep 100% clip A.
+	// MaskPrefixes optionally restricts blending to nodes whose name matches one of these joint globs (animcore.MatchJoint); non-matching nodes keep 100% clip A.
 	MaskPrefixes []string
 	// FPS is the uniform sampling rate for the baked output clip (0 defaults to 30.0).
 	FPS float64
@@ -75,25 +40,22 @@ type AnimBlendOptions struct {
 // DefaultAnimBlendOptions returns the default options for BlendAnimGLB.
 func DefaultAnimBlendOptions() AnimBlendOptions {
 	return AnimBlendOptions{
-		Mode:     AnimBlendCrossfade,
-		BlendSec: ablnDefaultBlendSec,
-		Weight:   ablnDefaultWeight,
-		FPS:      ablnDefaultFPS,
+		Weight: ablnDefaultWeight,
+		FPS:    ablnDefaultFPS,
 	}
 }
 
 // AnimBlendReport summarizes the result of BlendAnimGLB.
 type AnimBlendReport struct {
-	Input           string        `json:"input"`
-	Output          string        `json:"output"`
-	Mode            AnimBlendMode `json:"mode"`
-	ClipA           string        `json:"clipA"`
-	ClipB           string        `json:"clipB"`
-	OutName         string        `json:"outName"`
-	Duration        float64       `json:"duration"`
-	Channels        int           `json:"channels"`
-	Keyframes       int           `json:"keyframes"`
-	TotalAnimations int           `json:"totalAnimations"`
+	Input           string  `json:"input"`
+	Output          string  `json:"output"`
+	ClipA           string  `json:"clipA"`
+	ClipB           string  `json:"clipB"`
+	OutName         string  `json:"outName"`
+	Duration        float64 `json:"duration"`
+	Channels        int     `json:"channels"`
+	Keyframes       int     `json:"keyframes"`
+	TotalAnimations int     `json:"totalAnimations"`
 }
 
 type ablnChannelKey struct {
@@ -105,7 +67,7 @@ type ablnQuat struct {
 	X, Y, Z, W float64 `json:"-" yaml:"-" xml:"-"`
 }
 
-// BlendAnimGLB blends two animation clips inside inPath (via crossfade or masked pose-layer mix)
+// BlendAnimGLB mixes two animation clips inside inPath, playing together from 0, by a weight and an optional joint mask,
 // and writes the resulting deterministic GLB atomically to outPath, preserving all meshes, skins,
 // materials, node hierarchy, and existing animation clips.
 func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendReport, error) {
@@ -115,25 +77,6 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 	}
 	if strings.TrimSpace(outPath) == "" {
 		return rep, errors.New("animblend: output path is required")
-	}
-
-	mode := opts.Mode
-	if strings.TrimSpace(string(mode)) == "" {
-		mode = AnimBlendCrossfade
-	} else {
-		parsed, err := ParseAnimBlendMode(string(mode))
-		if err != nil {
-			return rep, fmt.Errorf("animblend: %w", err)
-		}
-		mode = parsed
-	}
-
-	blendSec := opts.BlendSec
-	if blendSec == 0 {
-		blendSec = ablnDefaultBlendSec
-	}
-	if math.IsNaN(blendSec) || math.IsInf(blendSec, 0) || blendSec < 0 {
-		return rep, fmt.Errorf("animblend: blend-sec must be finite and >= 0, got %v", opts.BlendSec)
 	}
 
 	weight := opts.Weight
@@ -163,7 +106,7 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 
 	idxA := 0
 	if clipA := strings.TrimSpace(opts.ClipA); clipA != "" {
-		idxA = animcore.FindAnimationIndex(doc, clipA)
+		idxA = animcore.FindClipIndex(doc, clipA)
 		if idxA < 0 {
 			return rep, fmt.Errorf("animblend: clip A %q not found (available: %v)", opts.ClipA, animcore.AvailableClipNames(doc))
 		}
@@ -171,7 +114,7 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 
 	idxB := 1
 	if clipB := strings.TrimSpace(opts.ClipB); clipB != "" {
-		idxB = animcore.FindAnimationIndex(doc, clipB)
+		idxB = animcore.FindClipIndex(doc, clipB)
 		if idxB < 0 {
 			return rep, fmt.Errorf("animblend: clip B %q not found (available: %v)", opts.ClipB, animcore.AvailableClipNames(doc))
 		}
@@ -192,17 +135,14 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 
 	outName := strings.TrimSpace(opts.OutName)
 	if outName == "" {
-		if mode == AnimBlendCrossfade {
-			outName = nameA + "_to_" + nameB
-		} else {
-			outName = nameA + "_mix_" + nameB
-		}
+		outName = nameA + "_mix_" + nameB
 	}
 
 	masks := ablnCleanPrefixes(opts.MaskPrefixes)
 
-	blended, totalDur := ablnBuildBlendedClip(doc, animA, animB, outName, mode, blendSec, weight, masks, fps)
-	events := ablnBlendEvents(mode, idxA, idxB, animA, animB, blendSec)
+	blended, totalDur := ablnBuildBlendedClip(doc, animA, animB, outName, weight, masks, fps)
+	// The mix keeps A's events, since A is the layer B is weighted onto and a masked mix leaves the rest of the body on A.
+	events := []animcore.AsliceEventSource{{Anim: idxA, Map: animcore.CevxWindow(0, ablnAnimDuration(animA), 0)}}
 
 	entries := make([]animcore.AsliceAnimEntry, 0, len(doc.Animations)+1)
 	replaced := false
@@ -235,7 +175,6 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 	rep = AnimBlendReport{
 		Input:           inPath,
 		Output:          outPath,
-		Mode:            mode,
 		ClipA:           animA.Name,
 		ClipB:           animB.Name,
 		OutName:         outName,
@@ -247,43 +186,15 @@ func BlendAnimGLB(inPath, outPath string, opts AnimBlendOptions) (AnimBlendRepor
 	return rep, nil
 }
 
-// ablnBlendEvents places the source clips' events on the blended timeline, as animconcat does: a crossfade keeps A's events and B's offset to where B starts fading in, and a mix keeps A's, since A is the layer B is weighted onto and a masked mix leaves the rest of the body on A.
-func ablnBlendEvents(mode AnimBlendMode, idxA, idxB int, animA, animB gltf.Animation, blendSec float64) []animcore.AsliceEventSource {
-	durA := ablnAnimDuration(animA)
-	events := []animcore.AsliceEventSource{{Anim: idxA, Map: animcore.CevxWindow(0, durA, 0)}}
-	if mode != AnimBlendCrossfade {
-		return events
-	}
-	durB := ablnAnimDuration(animB)
-	overlap := max(0, math.Min(blendSec, math.Min(durA, durB)))
-	return append(events, animcore.AsliceEventSource{Anim: idxB, Map: animcore.CevxWindow(0, durB, -(durA - overlap))})
-}
-
 func ablnBuildBlendedClip(
 	doc *gltf.Document,
 	animA, animB gltf.Animation,
 	outName string,
-	mode AnimBlendMode,
-	blendSec, weight float64,
+	weight float64,
 	masks []string,
 	fps float64,
 ) (animcore.AsliceClip, float64) {
-	durA := ablnAnimDuration(animA)
-	durB := ablnAnimDuration(animB)
-
-	var totalDur float64
-	var overlap float64
-	var fadeStart float64
-	if mode == AnimBlendCrossfade {
-		overlap = math.Min(blendSec, math.Min(durA, durB))
-		if overlap < 0 {
-			overlap = 0
-		}
-		totalDur = durA + durB - overlap
-		fadeStart = durA - overlap
-	} else {
-		totalDur = math.Max(durA, durB)
-	}
+	totalDur := math.Max(ablnAnimDuration(animA), ablnAnimDuration(animB))
 
 	times := ablnBuildSampleTimes(totalDur, fps)
 
@@ -306,14 +217,14 @@ func ablnBuildBlendedClip(
 			continue
 		}
 
-		// In mix mode with mask prefixes, non-matching nodes keep 100% clip A.
+		// With mask prefixes, non-matching nodes keep 100% clip A.
 		nodeWeight := weight
-		if mode == AnimBlendMix && len(masks) > 0 {
+		if len(masks) > 0 {
 			if !ablnNodeMatchesPrefixes(doc, key.node, masks) {
 				nodeWeight = 0.0
 			}
 		}
-		if mode == AnimBlendMix && !hasA && nodeWeight == 0 {
+		if !hasA && nodeWeight == 0 {
 			continue
 		}
 
@@ -321,57 +232,22 @@ func ablnBuildBlendedClip(
 		vals := make([]float32, 0, len(times)*stride)
 
 		for _, tf32 := range times {
-			t := float64(tf32)
 			var vA, vB []float32
-			var alpha float64
-
-			if mode == AnimBlendCrossfade {
-				switch {
-				case overlap <= 0:
-					if t < durA {
-						alpha = 0
-						vA = ablnSampleOrRest(chA, hasA, tf32, rest)
-					} else {
-						alpha = 1
-						vB = ablnSampleOrRest(chB, hasB, float32(t-durA), rest)
-					}
-				case t <= fadeStart:
-					alpha = 0
-					vA = ablnSampleOrRest(chA, hasA, tf32, rest)
-				case t >= durA:
-					alpha = 1
-					vB = ablnSampleOrRest(chB, hasB, float32(t-fadeStart), rest)
-				default:
-					u := (t - fadeStart) / overlap
-					if u < 0 {
-						u = 0
-					} else if u > 1 {
-						u = 1
-					}
-					alpha = 0.5 * (1.0 - math.Cos(math.Pi*u))
-					vA = ablnSampleOrRest(chA, hasA, tf32, rest)
-					vB = ablnSampleOrRest(chB, hasB, float32(t-fadeStart), rest)
-				}
-			} else {
-				alpha = nodeWeight
-				if alpha <= 0 {
-					vA = ablnSampleOrRest(chA, hasA, tf32, rest)
-				} else if alpha >= 1 {
-					vB = ablnSampleOrRest(chB, hasB, tf32, rest)
-				} else {
-					vA = ablnSampleOrRest(chA, hasA, tf32, rest)
-					vB = ablnSampleOrRest(chB, hasB, tf32, rest)
-				}
+			if nodeWeight < 1 {
+				vA = ablnSampleOrRest(chA, hasA, tf32, rest)
+			}
+			if nodeWeight > 0 {
+				vB = ablnSampleOrRest(chB, hasB, tf32, rest)
 			}
 
 			var sample []float32
 			switch {
-			case alpha <= 0:
+			case nodeWeight <= 0:
 				sample = ablnCleanSlice(vA)
-			case alpha >= 1:
+			case nodeWeight >= 1:
 				sample = ablnCleanSlice(vB)
 			default:
-				sample = ablnBlendValues(key.path, stride, vA, vB, alpha)
+				sample = ablnBlendValues(key.path, stride, vA, vB, nodeWeight)
 			}
 			vals = append(vals, sample...)
 		}

@@ -24,18 +24,18 @@ import (
 
 // Clip edits EditClip makes.
 const (
-	EditMirror  = "mirror"
-	EditReverse = "reverse"
-	EditRetime  = "retime"
-	EditLoop    = "loop"
-	EditJoin    = "join"
+	EditMirror = "mirror"
+	EditLoop   = "loop"
+	EditJoin   = "join"
+	// EditResample only samples the clip at FPS, for a caller that bakes something else into the regular grid.
+	EditResample = "resample"
 )
 
 // EditOptions configures EditClip.
 type EditOptions struct {
-	// Op is EditMirror, EditReverse, EditRetime, EditLoop or EditJoin.
+	// Op is EditMirror, EditLoop, EditJoin or EditResample.
 	Op string
-	// Clip names the document's animation to edit.
+	// Clip names the document's animation to edit, or gives its 0-based index, as Next does.
 	Clip   string
 	Next   string
 	Anchor string
@@ -44,8 +44,6 @@ type EditOptions struct {
 	Map *anim3d.BoneMap
 	// FPS is the key rate of the result.
 	FPS int
-	// Speed scales a retime's playback rate, and Start and End trim it to that span of the source in seconds (End 0: the clip's end).
-	Speed, Start, End float64
 	// Blend is the duration of a loop seam or the overlap with Next. Zero uses a quarter of the shorter duration.
 	Blend float64
 }
@@ -58,7 +56,6 @@ type MirrorPair struct {
 
 // EditReport is what EditClip did.
 type EditReport struct {
-	curvePlayback
 	Op             string  `json:"op"`
 	Source         string  `json:"source"`
 	Next           string  `json:"next,omitempty"`
@@ -74,26 +71,20 @@ type EditReport struct {
 	SeamTurn float64 `json:"seamTurn,omitempty"`
 	SeamMove float64 `json:"seamMove,omitempty"`
 	Travel   float64 `json:"travel,omitempty"`
-	// Events are the source clip's events the edit carries over, at their new times: a mirror swaps the side they name, a reverse plays them backwards, a retime keeps those in the trimmed span and a loop those within the clip.
+	// Events are the source clip's events the edit carries over, at their new times: a mirror swaps the side they name, a loop keeps those within the clip and a join both clips'.
 	Events []animcore.GaitEvent `json:"events,omitempty"`
 }
 
-// EditClip returns the named clip of doc mirrored left to right, reversed, retimed, made to loop or joined to a second clip, sampled at FPS as a LINEAR animation whose channels name the document's nodes. A mirror reflects every bone's model-space turn from its rest pose through the YZ plane onto its counterpart, so it takes a rig standing symmetric about X = 0; a loop eases each joint over the last Blend seconds by the difference between the clip's last and first poses, keeping the hips' travel when they move more than a quarter of their height, so the end pose equals the start pose but for that root motion.
+// EditClip returns the named clip of doc mirrored left to right, made to loop or joined to a second clip, or as it is, sampled at FPS as a LINEAR animation whose channels name the document's nodes. A mirror reflects every bone's model-space turn from its rest pose through the YZ plane onto its counterpart, so it takes a rig standing symmetric about X = 0; a loop eases each joint over the last Blend seconds by the difference between the clip's last and first poses, keeping the hips' travel when they move more than a quarter of their height, so the end pose equals the start pose but for that root motion.
 func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, EditReport, error) {
 	rep := EditReport{Op: o.Op, Source: o.Clip}
 	var none scenecore4.GLBNodeAnimation
 	if o.FPS <= 0 {
 		return none, rep, errors.New("clip: fps must be positive")
 	}
-	ai := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == o.Clip })
+	ai := animcore.FindClipIndex(doc, o.Clip)
 	if ai < 0 {
-		var have []string
-		for _, a := range doc.Animations {
-			if a.Name != "" && !slices.Contains(have, a.Name) {
-				have = append(have, a.Name)
-			}
-		}
-		return none, rep, fmt.Errorf("clip %s: the model has no clip %q (it has %v)", o.Op, o.Clip, have)
+		return none, rep, fmt.Errorf("clip %s: the model has no clip %q (it has %v)", o.Op, o.Clip, animcore.AvailableClipNames(doc))
 	}
 	rig, err := anim3d.NewRigAllSkins(doc)
 	if err != nil {
@@ -119,9 +110,7 @@ func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, E
 		return slices.Clone(player.LocalTransforms())
 	}
 
-	// at maps a time of the result to the source's; event maps a source event's time to the result's, false for an event the edit drops.
-	dur, at := src, func(t float64) float64 { return t }
-	event := func(t float64) (float64, bool) { return t, t >= -1e-6 && t <= src+1e-6 }
+	dur := src
 	var joinedEvents []scenecore2.GLBClipEvent
 	switch o.Op {
 	case EditJoin:
@@ -129,34 +118,16 @@ func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, E
 		if err != nil {
 			return none, rep, err
 		}
-	case EditMirror, EditLoop:
-	case EditReverse:
-		at = func(t float64) float64 { return src - t }
-		event = func(t float64) (float64, bool) { return src - t, t >= -1e-6 && t <= src+1e-6 }
-	case EditRetime:
-		speed, start, end := o.Speed, o.Start, o.End
-		if speed == 0 {
-			speed = 1
-		}
-		if end == 0 {
-			end = src
-		}
-		if speed <= 0 || start < 0 || end > src+1e-6 || end <= start {
-			return none, rep, fmt.Errorf("clip retime: want speed > 0 and 0 <= start < end <= %.6g, the clip's length; got speed %g, start %g, end %g", src, speed, start, end)
-		}
-		rep.curvePlayback = curvePlayback{source: o.Clip, start: float32(start), stop: float32(end), speed: float32(speed)}
-		dur = (end - start) / speed
-		at = func(t float64) float64 { return start + t*speed }
-		event = func(t float64) (float64, bool) { return (t - start) / speed, t >= start-1e-6 && t <= end+1e-6 }
+	case EditMirror, EditLoop, EditResample:
 	default:
-		return none, rep, fmt.Errorf("clip: unknown edit %q (want mirror, reverse, retime, loop or join)", o.Op)
+		return none, rep, fmt.Errorf("clip: unknown edit %q (want mirror, loop, join or resample)", o.Op)
 	}
 	if dur <= 0 {
 		return none, rep, fmt.Errorf("clip %s: %q has no length", o.Op, o.Clip)
 	}
 	c := animcore.SampledClip{Times: animcore.FrameTimes(dur, o.FPS)}
 	for _, t := range c.Times {
-		c.Frames = append(c.Frames, sample(at(t)))
+		c.Frames = append(c.Frames, sample(t))
 	}
 	rep.Duration, rep.Frames = animcore.R6(dur), len(c.Times)
 
@@ -205,10 +176,10 @@ func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, E
 		}
 	}
 	an := rp.Animation("", c)
-	editMorphs(&an, doc, ai, o, rep, c.Times, at)
+	editMorphs(&an, doc, ai, o, rep, c.Times)
 	for _, ev := range srcClip.Events {
-		t, ok := event(float64(ev.Time))
-		if !ok {
+		t := float64(ev.Time)
+		if t < -1e-6 || t > src+1e-6 {
 			continue
 		}
 		e := scenecore2.GLBClipEvent{Time: float32(animcore.R6(min(dur, max(0, t)))), Name: ev.Name, Payload: ev.Payload, Data: ev.Data}
@@ -593,7 +564,7 @@ func (p *RigPose) supportAnchor(m *anim3d.BoneMap, hips int, blend float64, outg
 
 // Align hips at mid-blend, integrate hip velocities or match a foot at the two boundaries. Translating the root preserves the bone lengths.
 func (p *RigPose) join(doc *gltf.Document, o EditOptions, src float64, first func(float64) []math3d.Transform, rep *EditReport) (func(float64) []math3d.Transform, float64, []scenecore2.GLBClipEvent, error) {
-	idx := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == o.Next })
+	idx := animcore.FindClipIndex(doc, o.Next)
 	if idx < 0 || o.Next == "" {
 		return nil, 0, nil, fmt.Errorf("clip join: the model has no clip %q", o.Next)
 	}
@@ -795,11 +766,11 @@ func (p *RigPose) joinHipPath(first, second func(float64) []math3d.Transform, hi
 }
 
 // editMorphs samples facial and other shape keys on the same time grid as the bones. An absent join partner contributes the node's default weights.
-func editMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, ai int, o EditOptions, rep EditReport, times []float64, at func(float64) float64) {
+func editMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, ai int, o EditOptions, rep EditReport, times []float64) {
 	first := &doc.Animations[ai]
 	var next *gltf.Animation
 	if o.Op == EditJoin {
-		idx := slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == o.Next })
+		idx := animcore.FindClipIndex(doc, o.Next)
 		next = &doc.Animations[idx]
 	}
 	var nodes []int
@@ -834,7 +805,7 @@ func editMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, ai int, o 
 		var a, b []float32
 		for _, t := range times {
 			var ok bool
-			a, ok = gltf.SampleMorphWeights(*first, node, float32(at(t)), a)
+			a, ok = gltf.SampleMorphWeights(*first, node, float32(t), a)
 			if !ok {
 				a = append(a[:0], rest...)
 			}

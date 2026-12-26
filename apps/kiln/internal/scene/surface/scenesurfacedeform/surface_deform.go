@@ -619,6 +619,7 @@ func sdefClip(bound, target *scenemodel.Built, tgt *SdefTarget, verts []SdefVert
 	if opts.FPS <= 0 {
 		return fmt.Errorf("fps must be positive, got %d", opts.FPS)
 	}
+	opts.Clip = scenecore3.ResolveClip(target, opts.Clip)
 	dur, ok := scenecore5.GLTFClipDuration(target, opts.Clip)
 	if !ok {
 		return fmt.Errorf("the target has no embedded clip %q", opts.Clip)

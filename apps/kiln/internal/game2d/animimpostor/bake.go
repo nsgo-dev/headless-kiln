@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/spritesheet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
@@ -176,10 +177,20 @@ func Bake(b *scenemodel.Built, o Options) (*Result, error) {
 	if len(available) == 0 {
 		return nil, usagef("the model has no embedded glTF clips to bake")
 	}
-	names := o.Clips
+	byName := func(selectors []string) []string {
+		names := slices.Clone(selectors)
+		for i, s := range names {
+			if j := animclipsel.Find(available, s); j >= 0 {
+				names[i] = available[j]
+			}
+		}
+		return names
+	}
+	names := byName(o.Clips)
 	if len(names) == 0 {
 		names = available
 	}
+	o.LoopClips = byName(o.LoopClips)
 	seen := map[string]bool{}
 	for _, n := range names {
 		if seen[n] {

@@ -216,7 +216,7 @@ func InternalBakeRagdoll(glb []byte, o RagdollBakeOptions) ([]byte, RagdollBakeR
 	var src *gltf.Animation
 	var clipEnd float64
 	if o.FromClip != "" {
-		ai := animcore.FindAnimationIndex(doc, o.FromClip)
+		ai := animcore.FindClipIndex(doc, o.FromClip)
 		if ai < 0 {
 			return nil, rep, nil, fmt.Errorf("the model has no clip %q (it has %v)", o.FromClip, animcore.AvailableClipNames(doc))
 		}

@@ -639,6 +639,7 @@ func bakeClipMorphs(b *scenemodel.Built, parts []*hkPart, clip string, fps int, 
 	if fps <= 0 {
 		return rep, fmt.Errorf("fps must be positive, got %d", fps)
 	}
+	clip = scenecore3.ResolveClip(b, clip)
 	m, a, ok := scenecore3.FindModelClip(b, clip)
 	if !ok {
 		return rep, fmt.Errorf("the model has no embedded clip %q", clip)

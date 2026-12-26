@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
@@ -173,8 +174,13 @@ func Analyze(doc *gltf.Document, o Options) (*Report, error) {
 			hurtVols, hurtNodes = append(hurtVols, FromManifest(v)), append(hurtNodes, n)
 		}
 	}
+	names := make([]string, len(doc.Animations))
+	for i, an := range doc.Animations {
+		names[i] = an.Name
+	}
+	only := animclipsel.Find(names, o.Clip)
 	for ai, an := range doc.Animations {
-		if o.Clip != "" && an.Name != o.Clip {
+		if o.Clip != "" && ai != only {
 			continue
 		}
 		clip, err := anim3d.ClipFromGLTF(doc, ai)
@@ -281,10 +287,6 @@ func Analyze(doc *gltf.Document, o Options) (*Report, error) {
 	}
 	if len(rep.Moves) == 0 {
 		if o.Clip != "" {
-			names := make([]string, len(doc.Animations))
-			for i, an := range doc.Animations {
-				names[i] = an.Name
-			}
 			return nil, fmt.Errorf("framedata: the model has no clip %q (it has %s)", o.Clip, strings.Join(names, ", "))
 		}
 		return nil, fmt.Errorf("framedata: no clip has %s/%s, %s or %s/%s events; add them with kiln clip events -add", EventHitStart, EventHitEnd, EventHit, EventIFrameStart, EventIFrameEnd)
