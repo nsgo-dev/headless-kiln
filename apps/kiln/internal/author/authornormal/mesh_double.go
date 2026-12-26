@@ -22,15 +22,12 @@ import (
 
 const (
 	mdblModeGeometry = "geometry"
-	mdblModeMaterial = "material"
 	mdblEps          = 1e-12
 )
 
 // MeshDoubleOptions configures DoubleSidedMeshBuilt and DoubleSidedMeshGLB.
 type MeshDoubleOptions struct {
-	// Mode selects how single-sided surfaces are made double-sided:
-	// "geometry" (default) duplicates triangles with reversed winding and negated normals,
-	// or "material" keeps geometry untouched and sets glTF doubleSided=true on matched materials.
+	// Mode is how single-sided surfaces are made double-sided: "geometry", the default and the only one, duplicates triangles with reversed winding and negated normals.
 	Mode string
 	// Offset separates back-face vertices along -normal in metres (default 0, must be >= 0)
 	// in "geometry" mode to prevent Z-fighting and shadow-map self-acne.
@@ -73,10 +70,10 @@ func mdblNormalizeOptions(o *MeshDoubleOptions) error {
 		mode = mdblModeGeometry
 	}
 	switch mode {
-	case mdblModeGeometry, mdblModeMaterial:
+	case mdblModeGeometry:
 		o.Mode = mode
 	default:
-		return fmt.Errorf("meshdouble: unknown mode %q (want %q or %q)", o.Mode, mdblModeGeometry, mdblModeMaterial)
+		return fmt.Errorf("meshdouble: unknown mode %q (want %q)", o.Mode, mdblModeGeometry)
 	}
 	if !mdblIsFiniteFloat(o.Offset) || o.Offset < 0 {
 		return fmt.Errorf("meshdouble: offset must be finite and >= 0, got %v", o.Offset)
@@ -87,8 +84,7 @@ func mdblNormalizeOptions(o *MeshDoubleOptions) error {
 }
 
 // DoubleSidedMeshBuilt converts single-sided drawable parts in b in place into
-// double-sided assets using either back-face geometry duplication ("geometry")
-// or glTF material doubleSided flags ("material").
+// double-sided assets by duplicating their faces as back faces.
 func DoubleSidedMeshBuilt(b *scenemodel.Built, opts MeshDoubleOptions) (MeshDoubleReport, error) {
 	if b == nil {
 		return MeshDoubleReport{}, errors.New("meshdouble: nil built scene")
@@ -146,12 +142,6 @@ func DoubleSidedMeshBuilt(b *scenemodel.Built, opts MeshDoubleOptions) (MeshDoub
 			}
 
 			switch opts.Mode {
-			case mdblModeMaterial:
-				p.Material.DoubleSided = true
-				rep.ModifiedSubmeshes++
-				rep.OutputVertices += inVerts
-				rep.OutputTriangles += inTris
-
 			case mdblModeGeometry:
 				outVerts, outTris, modified := mdblDuplicateGeometryInPlace(&p.Mesh, &p.VertexColors, p.Skin, invM3, normalM3, isIdent, opts)
 				p.Material.DoubleSided = false

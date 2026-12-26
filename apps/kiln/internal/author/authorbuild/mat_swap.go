@@ -105,6 +105,9 @@ type MatSwapOptions struct {
 	// AlphaCutoff sets glTF alphaCutoff, the alpha below which mask mode discards, when HasAlphaCutoff.
 	AlphaCutoff    float64
 	HasAlphaCutoff bool
+	// BaseColorTex, NormalTex and ORMTex, when set, are embedded as the picked slots' base colour, tangent-space normal and occlusion-roughness-metallic maps, which the factors multiply.
+	BaseColorTex, NormalTex, ORMTex *MatSwapTexture
+	maps                            matSwapMaps
 }
 
 // HasAnyOverride reports whether at least one preset or direct PBR override is configured.
@@ -122,7 +125,8 @@ func (o MatSwapOptions) HasAnyOverride() bool {
 		strings.TrimSpace(o.AlphaMode) != "" ||
 		o.StripTextures ||
 		strings.TrimSpace(o.Rename) != "" ||
-		o.HasAlphaCutoff
+		o.HasAlphaCutoff ||
+		o.BaseColorTex != nil || o.NormalTex != nil || o.ORMTex != nil
 }
 
 // MatSwapState captures a material slot's PBR parameters for reporting.
@@ -136,6 +140,8 @@ type MatSwapState struct {
 	AlphaMode        string  `json:"alphaMode"`
 	DoubleSided      bool    `json:"doubleSided"`
 	HasBaseColorTex  bool    `json:"hasBaseColorTexture,omitempty"`
+	// Textures names the maps the slot has, such as baseColor, normal and metallicRoughness.
+	Textures []string `json:"textures,omitempty"`
 }
 
 // MatSwapSlotReport describes one material slot before and after SwapGLBMaterials.
@@ -145,6 +151,10 @@ type MatSwapSlotReport struct {
 	Modified bool          `json:"modified"`
 	Before   MatSwapState  `json:"before"`
 	After    *MatSwapState `json:"after,omitempty"`
+	// Parts, Triangles and Unused say how much of the model the slot draws, in the report of kiln matswap -list; a slot only a material variant draws is not unused.
+	Parts     int  `json:"parts,omitempty"`
+	Triangles int  `json:"triangles,omitempty"`
+	Unused    bool `json:"unused,omitempty"`
 }
 
 // MatSwapReport summarizes a ListGLBMaterials or SwapGLBMaterials run.
@@ -296,6 +306,9 @@ func SwapGLBMaterials(glbBytes []byte, opts MatSwapOptions) ([]byte, MatSwapRepo
 		return nil, MatSwapReport{}, fmt.Errorf("matswap: %w", err)
 	}
 
+	if err := mswapEmbedTextures(c, &opts); err != nil {
+		return nil, MatSwapReport{}, fmt.Errorf("matswap: %w", err)
+	}
 	rep, usedEmissiveExt, err := mswapApply(mats, opts)
 	if err != nil {
 		return nil, MatSwapReport{}, err
@@ -749,6 +762,7 @@ func mswapReadMaterialState(mat map[string]json.RawMessage) MatSwapState {
 		AlphaMode:        alphaMode,
 		DoubleSided:      doubleSided,
 		HasBaseColorTex:  hasBaseColorTex,
+		Textures:         mswapTextureSlots(mat),
 	}
 }
 
@@ -962,6 +976,12 @@ func mswapApplyToMaterial(
 			pbrModified = true
 		}
 	}
+	if opts.maps != (matSwapMaps{}) {
+		if err := mswapSetMaps(mat, pbr, opts.maps); err != nil {
+			return false, err
+		}
+		pbrModified = true
+	}
 	if pbrModified {
 		b, err := json.Marshal(pbr)
 		if err != nil {
@@ -1064,7 +1084,7 @@ func mswapEnsureExtensionUsed(doc map[string]json.RawMessage, ext string) error 
 
 // mswapParseHexLinearAlpha parses #RRGGBB or #RRGGBBAA into a linear colour, with the straight alpha of the second form.
 func mswapParseHexLinearAlpha(raw string) (rgb [3]float64, alpha float64, hasAlpha bool, err error) {
-	s := strings.TrimPrefix(strings.TrimSpace(raw), "#")
+	s := mswapLongHex(strings.TrimPrefix(strings.TrimSpace(raw), "#"))
 	if len(s) != 8 {
 		rgb, err = mswapParseHexLinear(raw)
 		return rgb, 1, false, err
@@ -1076,9 +1096,21 @@ func mswapParseHexLinearAlpha(raw string) (rgb [3]float64, alpha float64, hasAlp
 	return rgb, float64(a) / 255.0, true, nil
 }
 
+// mswapLongHex doubles the digits of a short RGB or RGBA hex colour, as CSS reads it.
+func mswapLongHex(s string) string {
+	if len(s) != 3 && len(s) != 4 {
+		return s
+	}
+	long := make([]byte, 0, 8)
+	for i := range len(s) {
+		long = append(long, s[i], s[i])
+	}
+	return string(long)
+}
+
 func mswapParseHexLinear(raw string) ([3]float64, error) {
 	s := strings.TrimSpace(raw)
-	s = strings.TrimPrefix(s, "#")
+	s = mswapLongHex(strings.TrimPrefix(s, "#"))
 	if len(s) != 6 {
 		return [3]float64{}, fmt.Errorf("invalid hex color %q (want #RRGGBB or RRGGBB)", raw)
 	}

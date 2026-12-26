@@ -440,6 +440,13 @@ func TestMergedNotesNameFlags(t *testing.T) {
 			t.Errorf("the note of kiln %s, %q: %s", m.Name, m.How, w)
 		}
 	}
+	for cmd, ops := range clikit.RemovedOperations {
+		for op, r := range ops {
+			for _, w := range n.mergedNote(clicore.Merged{Name: cmd + " " + op, Into: r.Into, How: r.How}) {
+				t.Errorf("the note of kiln %s %s, %q: %s", cmd, op, r.How, w)
+			}
+		}
+	}
 }
 
 // TestDocsNameCommands checks the commands and flags in the inline code of the READMEs, the agent skill, the reader docs and the pending changelog fragments, which become the next release's notes. TestDocCommands checks the documents' code blocks.

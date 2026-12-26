@@ -177,24 +177,6 @@ func TestMeshDoubleFlipBackU(t *testing.T) {
 	}
 }
 
-func TestMeshDoubleMaterialMode(t *testing.T) {
-	built := mdblMakeBuilt(mdblVerticalQuadPart("leaf_card", false))
-
-	opts := MeshDoubleOptions{Mode: "material"}
-	rep, err := DoubleSidedMeshBuilt(built, opts)
-	if err != nil {
-		t.Fatalf("DoubleSidedMeshBuilt: %v", err)
-	}
-
-	if rep.Mode != "material" || rep.InputVertices != 4 || rep.OutputVertices != 4 ||
-		rep.InputTriangles != 2 || rep.OutputTriangles != 2 || rep.ModifiedSubmeshes != 1 {
-		t.Fatalf("unexpected report: %+v", rep)
-	}
-	if !built.Drawables[0].Parts[0].Material.DoubleSided {
-		t.Fatalf("material mode should set DoubleSided=true")
-	}
-}
-
 func TestMeshDoubleMatchFilter(t *testing.T) {
 	// Geometry mode with Match.
 	builtGeom := mdblMakeBuilt(
@@ -217,28 +199,6 @@ func TestMeshDoubleMatchFilter(t *testing.T) {
 	}
 	if len(builtGeom.Drawables[0].Parts[1].Mesh.Positions) != 4 {
 		t.Fatalf("unmatched trunk part verts = %d, want 4", len(builtGeom.Drawables[0].Parts[1].Mesh.Positions))
-	}
-
-	// Material mode with Match.
-	builtMat := mdblMakeBuilt(
-		mdblVerticalQuadPart("Oak_Leaf_Card", false),
-		mdblVerticalQuadPart("Oak_Trunk_Bark", false),
-	)
-	repMat, err := DoubleSidedMeshBuilt(builtMat, MeshDoubleOptions{
-		Mode:  "material",
-		Match: "LEAF",
-	})
-	if err != nil {
-		t.Fatalf("DoubleSidedMeshBuilt material match: %v", err)
-	}
-	if repMat.ModifiedSubmeshes != 1 || repMat.InputTriangles != 4 || repMat.OutputTriangles != 4 {
-		t.Fatalf("unexpected material match report: %+v", repMat)
-	}
-	if !builtMat.Drawables[0].Parts[0].Material.DoubleSided {
-		t.Fatalf("matched leaf part should have DoubleSided=true")
-	}
-	if builtMat.Drawables[0].Parts[1].Material.DoubleSided {
-		t.Fatalf("unmatched trunk part should remain DoubleSided=false")
 	}
 }
 
@@ -296,23 +256,6 @@ func TestMeshDoubleDeterminismAndGLBRoundTrip(t *testing.T) {
 	}
 	if partG.Material.DoubleSided {
 		t.Fatalf("reloaded geometry mode should have DoubleSided=false")
-	}
-
-	// Material mode round-trip.
-	outMat := filepath.Join(dir, "outMat.glb")
-	repMat, err := DoubleSidedMeshGLB(inPath, outMat, MeshDoubleOptions{Mode: "material"})
-	if err != nil {
-		t.Fatalf("DoubleSidedMeshGLB material: %v", err)
-	}
-	if repMat.OutputTriangles != 2 || repMat.ModifiedSubmeshes != 1 {
-		t.Fatalf("unexpected material report: %+v", repMat)
-	}
-	scMat, _, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), "outMat.glb", scenecore2.ImportOptions{})
-	if err != nil {
-		t.Fatalf("reload outMat.glb: %v", err)
-	}
-	if !scMat.Built.Drawables[0].Parts[0].Material.DoubleSided {
-		t.Fatalf("reloaded material mode lost DoubleSided=true")
 	}
 }
 

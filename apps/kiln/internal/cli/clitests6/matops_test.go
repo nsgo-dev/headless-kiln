@@ -8,13 +8,22 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climatops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -87,38 +96,67 @@ func writeMatOpsFixtureGLB(t *testing.T, dir string) string {
 	return glbPath
 }
 
-func TestMatOpsListCLI(t *testing.T) {
+// TestMatSwapListAudit checks what matswap -list took over from the former kiln matops list: each slot's parts, triangles and textures, the draw calls and the warnings.
+func TestMatSwapListAudit(t *testing.T) {
+	glb := writeMatOpsFixtureGLB(t, t.TempDir())
+	code, stdout, stderr := clitest1.RunCapture(t, "matswap", glb, "-list", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr, stdout)
+	}
+	var doc clipose.MatswapResult
+	clitest1.DecodeOne(t, stdout, &doc)
+	if doc.MaterialsTotal != 3 || doc.Audit == nil || doc.Audit.ActiveCount != 3 || doc.Audit.DuplicateCount != 1 || doc.Audit.DrawCalls != 3 || doc.Audit.Triangles != 3 {
+		t.Fatalf("report = %+v, audit = %+v, want 3 materials, 1 duplicate, 3 draw calls and 3 triangles", doc.MatSwapReport, doc.Audit)
+	}
+	if len(doc.Audit.Warnings) != 1 || !strings.Contains(doc.Audit.Warnings[0], "kiln matops merge") {
+		t.Errorf("warnings = %q, want one about the duplicate materials", doc.Audit.Warnings)
+	}
+	for _, s := range doc.Slots {
+		if s.Parts != 1 || s.Triangles != 1 || s.Unused {
+			t.Errorf("slot %+v, want 1 part of 1 triangle", s)
+		}
+	}
+	code, stdout, stderr = clitest1.RunCapture(t, "matswap", glb, "-list")
+	if code != clicore.ExitOK || !strings.Contains(stdout, "Steel_A") || !strings.Contains(stdout, "draw calls: 3") || !strings.Contains(stdout, "warning:") {
+		t.Errorf("list: exit %d, stderr %s, stdout\n%s", code, stderr, stdout)
+	}
+}
+
+// TestMatSwapListUnused checks that -list calls a slot no part draws unused, but not one that only a material variant draws.
+func TestMatSwapListUnused(t *testing.T) {
 	dir := t.TempDir()
-	glb := writeMatOpsFixtureGLB(t, dir)
-
-	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"matops", "list", glb, "-json"}, strings.NewReader(""), &stdout, &stderr)
-	if code != clicore.ExitOK {
-		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	list := func(path string) clipose.MatswapResult {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, "matswap", path, "-list", "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("exit %d, stderr=%s", code, stderr)
+		}
+		var doc clipose.MatswapResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		return doc
 	}
-	var doc climatops.MatopsListResult
-	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
-		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	doc := list(clitest4.WriteVariantTestGLB(t, dir))
+	if doc.Audit.UnusedCount != 0 || len(doc.Slots) != 4 || doc.Slots[3].Unused || doc.Slots[3].Parts != 0 {
+		t.Errorf("a model with variants: audit %+v, slots %+v, want none unused", doc.Audit, doc.Slots)
 	}
-	if !doc.OK || doc.Operation != "list" {
-		t.Fatalf("unexpected result: %+v", doc)
+	spare := filepath.Join(dir, "spare.glb")
+	data, err := os.ReadFile(writeMatOpsFixtureGLB(t, dir))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if doc.MaterialCount != 3 || doc.DuplicateCount != 1 || doc.DrawCalls != 3 {
-		t.Errorf("counts = mat:%d dup:%d draws:%d, want 3, 1, 3", doc.MaterialCount, doc.DuplicateCount, doc.DrawCalls)
+	data, err = clitintmask.EditGLB(data, func(root map[string]any) error {
+		root["materials"] = append(root["materials"].([]any), map[string]any{"name": "Spare"})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(doc.Warnings) == 0 {
-		t.Errorf("expected duplicate material audit warning")
+	if err := os.WriteFile(spare, data, 0o644); err != nil {
+		t.Fatal(err)
 	}
-
-	// Human-readable output.
-	stdout.Reset()
-	stderr.Reset()
-	code = cliassetgraph.Run([]string{"matops", "list", glb}, strings.NewReader(""), &stdout, &stderr)
-	if code != clicore.ExitOK {
-		t.Fatalf("human list exit %d: %s", code, stderr.String())
-	}
-	if !strings.Contains(stdout.String(), "Steel_A") || !strings.Contains(stdout.String(), "warning:") {
-		t.Errorf("unexpected human output:\n%s", stdout.String())
+	doc = list(spare)
+	if doc.Audit.UnusedCount != 1 || !doc.Slots[3].Unused || !strings.Contains(strings.Join(doc.Audit.Warnings, "\n"), `"Spare"`) {
+		t.Errorf("a model with a spare material: audit %+v, slots %+v, want Spare unused", doc.Audit, doc.Slots)
 	}
 }
 
@@ -140,93 +178,157 @@ func TestMatOpsMergeCLI(t *testing.T) {
 		t.Fatalf("unexpected merge result: %+v", doc)
 	}
 
-	// Verify listing the merged GLB shows 2 materials and 2 draw calls.
-	stdout.Reset()
-	stderr.Reset()
-	code = cliassetgraph.Run([]string{"matops", "list", outGLB, "-json"}, strings.NewReader(""), &stdout, &stderr)
+	// Listing the merged GLB shows 2 materials and 2 draw calls.
+	code, list, errs := clitest1.RunCapture(t, "matswap", outGLB, "-list", "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("list merged exit %d: %s", code, stderr.String())
+		t.Fatalf("list merged exit %d: %s", code, errs)
 	}
-	var listDoc climatops.MatopsListResult
-	if err := json.Unmarshal(stdout.Bytes(), &listDoc); err != nil {
-		t.Fatal(err)
-	}
-	if listDoc.MaterialCount != 2 || listDoc.DrawCalls != 2 || listDoc.DuplicateCount != 0 {
-		t.Errorf("merged list = mat:%d draws:%d dup:%d, want 2, 2, 0", listDoc.MaterialCount, listDoc.DrawCalls, listDoc.DuplicateCount)
+	var listDoc clipose.MatswapResult
+	clitest1.DecodeOne(t, list, &listDoc)
+	if listDoc.MaterialsTotal != 2 || listDoc.Audit.DrawCalls != 2 || listDoc.Audit.DuplicateCount != 0 {
+		t.Errorf("merged list = mat:%d audit:%+v, want 2 materials, 2 draw calls, no duplicates", listDoc.MaterialsTotal, listDoc.Audit)
 	}
 }
 
-func TestMatOpsEditCLI(t *testing.T) {
-	dir := t.TempDir()
-	glb := writeMatOpsFixtureGLB(t, dir)
-	outGLB := filepath.Join(dir, "edited.glb")
-
-	texPath := filepath.Join(dir, "orm.png")
+// writeMatTexture writes a 4x4 PNG whose texels are c of their column and row.
+func writeMatTexture(t *testing.T, path string, c func(x, y int) color.NRGBA) string {
+	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, 4, 4))
 	for y := range 4 {
 		for x := range 4 {
-			img.Set(x, y, color.NRGBA{R: 255, G: 128, B: 200, A: 255})
+			img.SetNRGBA(x, y, c(x, y))
 		}
 	}
-	f, err := os.Create(texPath)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// TestMatSwapDrawsAsMatOpsEdit checks that the matswap call the former kiln matops edit points to draws the same pixels: matops edit changed the built scene with scenelod.EditMaterials, which kitbash still uses, and exported it.
+func TestMatSwapDrawsAsMatOpsEdit(t *testing.T) {
+	dir := t.TempDir()
+	glb := writeMatOpsFixtureGLB(t, dir)
+	base := writeMatTexture(t, filepath.Join(dir, "base.png"), func(x, y int) color.NRGBA { return color.NRGBA{uint8(60 * x), uint8(60 * y), 200, 255} })
+	normal := writeMatTexture(t, filepath.Join(dir, "normal.png"), func(x, y int) color.NRGBA { return color.NRGBA{uint8(100 + 18*x), uint8(100 + 18*y), 240, 255} })
+	orm := writeMatTexture(t, filepath.Join(dir, "orm.png"), func(x, y int) color.NRGBA {
+		return color.NRGBA{uint8(255 - 40*y), uint8(60 + 60*x), uint8(80 * y), 255}
+	})
+
+	sc, _, err := climesh.LoadMeshInput(glb)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = png.Encode(f, img)
-	_ = f.Close()
-
-	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{
-		"matops", "edit", glb,
-		"-match", "Cloth",
-		"-color", "#ff336680",
-		"-roughness", "0.4",
-		"-metallic", "0.2",
-		"-emissive", "#00ff88",
-		"-emissive-intensity", "2.5",
-		"-double-sided", "true",
-		"-alpha", "blend",
-		"-rename", "Velvet",
-		"-orm-tex", texPath,
-		"-o", outGLB,
-		"-json",
-	}, strings.NewReader(""), &stdout, &stderr)
-	if code != clicore.ExitOK {
-		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	load := func(path string) *scenemodel.Texture {
+		tex, err := scenelod.LoadTextureFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tex
 	}
-	var doc climatops.MatopsEditResult
-	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+	alpha, rough, metal, intensity, double, blend := 136.0/255, 0.4, 0.2, 2.5, true, render3d.AlphaBlend
+	if _, err := scenelod.EditMaterials(sc.Built, scenelod.MaterialEditOptions{
+		Match: "Cloth", BaseColor: &[3]float64{1, 0.2, 0.4}, BaseAlpha: &alpha, Roughness: &rough, Metallic: &metal,
+		Emissive: &[3]float64{0, 0.2, 0.0666666667}, EmissiveIntensity: &intensity, DoubleSided: &double, AlphaMode: &blend, Rename: "Velvet",
+		BaseColorTex: load(base), NormalTex: load(normal), ORMTex: load(orm),
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if !doc.OK || doc.ModifiedParts != 1 || len(doc.MatchedSlots) != 1 || doc.MatchedSlots[0] != "Cloth" {
-		t.Fatalf("unexpected edit result: %+v", doc)
-	}
-
-	// Re-list edited GLB to verify persisted changes.
-	stdout.Reset()
-	stderr.Reset()
-	code = cliassetgraph.Run([]string{"matops", "list", outGLB, "-json"}, strings.NewReader(""), &stdout, &stderr)
-	if code != clicore.ExitOK {
-		t.Fatalf("list edited exit %d: %s", code, stderr.String())
-	}
-	var listDoc climatops.MatopsListResult
-	if err := json.Unmarshal(stdout.Bytes(), &listDoc); err != nil {
+	data, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	found := false
-	for _, s := range listDoc.Slots {
-		if s.Name == "Velvet" {
-			found = true
-			if s.AlphaMode != "blend" || !s.DoubleSided {
-				t.Errorf("Velvet alpha=%s doubleSided=%v, want blend/true", s.AlphaMode, s.DoubleSided)
-			}
-			if len(s.Textures) == 0 {
-				t.Errorf("expected ORM textures on Velvet, got none")
-			}
+	edited := filepath.Join(dir, "edited.glb")
+	if err := os.WriteFile(edited, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	swapped := filepath.Join(dir, "swapped.glb")
+	code, stdout, stderr := clitest1.RunCapture(t, "matswap", glb, "-slot", "Cloth", "-color", "#f368", "-roughness", "0.4", "-metallic", "0.2",
+		"-emissive", "#003311", "-emissive-strength", "2.5", "-double-sided", "true", "-alpha-mode", "blend", "-rename", "Velvet",
+		"-basecolor-tex", base, "-normal-tex", normal, "-orm-tex", orm, "-o", swapped, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("matswap: exit %d, stderr %s", code, stderr)
+	}
+	var doc clipose.MatswapResult
+	clitest1.DecodeOne(t, stdout, &doc)
+	if doc.MaterialsModified != 1 || doc.Slots[0].After == nil || !slices.Equal(doc.Slots[0].After.Textures, []string{"baseColor", "metallicRoughness", "normal", "occlusion"}) {
+		t.Fatalf("report = %+v", doc.MatSwapReport)
+	}
+	shot := func(path string) string {
+		t.Helper()
+		out := path + ".png"
+		code, stdout, stderr := clitest1.RunCapture(t, "render", path, "-size", "96x54", "-device", "cpu", "-o", out, "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("render %s: exit %d, stderr %s", path, code, stderr)
+		}
+		var doc climesh.RenderResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		return doc.PixelSHA256
+	}
+	if a, b := shot(edited), shot(swapped); a != b {
+		t.Errorf("matswap draws %s, matops edit drew %s", b, a)
+	} else if a == shot(glb) {
+		t.Error("the edit does not change the render, so it proves nothing")
+	}
+}
+
+// TestMatSwapTexturesKeepRig embeds a texture in a skinned, animated model twice, for its base material and for a variant: the image is stored once, as the file is, and the skins, clips and geometry stay.
+func TestMatSwapTexturesKeepRig(t *testing.T) {
+	dir := t.TempDir()
+	rig := clitest4.WriteAnimatedRigGLB(t, dir)
+	tex := writeMatTexture(t, filepath.Join(dir, "base.png"), func(x, y int) color.NRGBA { return color.NRGBA{uint8(60 * x), uint8(60 * y), 200, 255} })
+	out := filepath.Join(dir, "textured.glb")
+	code, _, stderr := clitest1.RunCapture(t, "matswap", rig, "-basecolor-tex", tex, "-variant", "rough", "-orm-tex", tex, "-o", out)
+	if code != clicore.ExitOK {
+		t.Fatalf("matswap: exit %d, stderr %s", code, stderr)
+	}
+	before, after := clitest2.LoadGLBDoc(t, rig), clitest2.LoadGLBDoc(t, out)
+	if len(after.Skins) == 0 || !reflect.DeepEqual(before.Skins, after.Skins) || len(after.Animations) == 0 || !reflect.DeepEqual(before.Animations, after.Animations) {
+		t.Errorf("skins %d -> %d, clips %d -> %d, or their data changed", len(before.Skins), len(after.Skins), len(before.Animations), len(after.Animations))
+	}
+	if len(after.Images) != len(before.Images)+1 {
+		t.Errorf("%d images, want one more than %d", len(after.Images), len(before.Images))
+	}
+	want, err := os.ReadFile(tex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if glb, err := os.ReadFile(out); err != nil || bytes.Count(glb, want) != 1 {
+		t.Errorf("the .glb holds the image file %d times (%v), want once", bytes.Count(glb, want), err)
+	}
+	if code, stdout, stderr := clitest1.RunCapture(t, "gltfcheck", out); code != clicore.ExitOK {
+		t.Errorf("gltfcheck: exit %d\n%s%s", code, stdout, stderr)
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "matswap", rig, "-normal-tex", rig, "-o", out); code != clicore.ExitFailed || !strings.Contains(stderr, "-normal-tex") {
+		t.Errorf("a -normal-tex that is no image: exit %d, stderr %s", code, stderr)
+	}
+}
+
+// TestMatOpsRemovedOperations checks that matops list and edit exit 2 naming the matswap call, whatever flags follow them.
+func TestMatOpsRemovedOperations(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"matops", "list", "a.glb"}, "kiln matops list was merged into kiln matswap: run kiln matswap <model> -list"},
+		{[]string{"matops", "list", "-h"}, "kiln matswap <model> -list"},
+		{[]string{"matops", "edit", "a.glb", "-match", "Cloth", "-alpha", "blend"}, "-match is -slot"},
+		{[]string{"matops", "edit"}, "kiln matops edit was merged into kiln matswap: run kiln matswap <model> -o <out.glb>"},
+	} {
+		if code, _, stderr := clitest1.RunCapture(t, tc.args...); code != clicore.ExitUsage || strings.Count(stderr, tc.want) != 1 {
+			t.Errorf("%v: exit %d, stderr %q, want %q once", tc.args, code, stderr, tc.want)
 		}
 	}
-	if !found {
-		t.Errorf("Velvet slot not found in %+v", listDoc.Slots)
+	code, stdout, _ := clitest1.RunCapture(t, "matops", "edit", "a.glb", "-match", "Cloth", "-json")
+	var doc clicore.JSONResult
+	clitest1.DecodeOne(t, stdout, &doc)
+	if code != clicore.ExitUsage || doc.OK || !strings.Contains(doc.Error, "kiln matswap") {
+		t.Errorf("matops edit -json: exit %d, document %+v", code, doc)
 	}
 }
 
@@ -277,7 +379,7 @@ func TestMatOpsUsageErrors(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := cliassetgraph.Run([]string{"matops", "list", "a.glb", "-roughness", "0.5"}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
-		t.Errorf("wrong flag for list exit = %d, want %d", code, clicore.ExitUsage)
+	if code := cliassetgraph.Run([]string{"matops", "merge", "a.glb", "-part", "Body"}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
+		t.Errorf("wrong flag for merge exit = %d, want %d", code, clicore.ExitUsage)
 	}
 }
