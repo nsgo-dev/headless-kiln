@@ -32,6 +32,20 @@ func (g *voxelGrid) corner(c [3]int) Vec3 {
 	return round4v(Vec3{g.origin[0] + float64(c[0])*g.cell, g.origin[1] + float64(c[1])*g.cell, g.origin[2] + float64(c[2])*g.cell})
 }
 
+// flatness is the extent along an axis, in voxels, up to which a triangle lies flat on it: well above the rounding of a turned face and below what inset moves it by.
+const flatness = 1e-5
+
+// inset returns t's corners moved a little against its normal: a face lying on a lattice plane belongs to the voxels behind it, not to those on both sides.
+func inset(t *Tri, cell float64) [3]Vec3 {
+	nrm := cross(sub(t.P[1], t.P[0]), sub(t.P[2], t.P[0]))
+	l := length(nrm)
+	if l == 0 {
+		return t.P
+	}
+	in := scale(nrm, -cell*1e-4/l)
+	return [3]Vec3{add(t.P[0], in), add(t.P[1], in), add(t.P[2], in)}
+}
+
 // voxelize marks the voxels tris pass through, fills what they enclose and colours the surface.
 func voxelize(tris []Tri, cell float64, tex []*image.NRGBA) *voxelGrid {
 	lo := Vec3{math.Inf(1), math.Inf(1), math.Inf(1)}
@@ -40,6 +54,13 @@ func voxelize(tris []Tri, cell float64, tex []*image.NRGBA) *voxelGrid {
 		for _, p := range t.P {
 			for a := range 3 {
 				lo[a], hi[a] = min(lo[a], p[a]), max(hi[a], p[a])
+			}
+		}
+		// The voxels behind a face flat on an axis may lie past every corner, as those under a floor do.
+		in := inset(&t, cell)
+		for a := range 3 {
+			if max(t.P[0][a], t.P[1][a], t.P[2][a])-min(t.P[0][a], t.P[1][a], t.P[2][a]) <= flatness*cell {
+				lo[a], hi[a] = min(lo[a], in[0][a]), max(hi[a], in[0][a])
 			}
 		}
 	}
@@ -59,17 +80,7 @@ func voxelize(tris []Tri, cell float64, tex []*image.NRGBA) *voxelGrid {
 	half := cell / 2
 	for ti := range tris {
 		t := &tris[ti]
-		// A face lying on a lattice plane belongs to the voxels behind it, not to those on both sides.
-		nrm := cross(sub(t.P[1], t.P[0]), sub(t.P[2], t.P[0]))
-		var p [3]Vec3
-		if l := length(nrm); l > 0 {
-			in := scale(nrm, -cell*1e-4/l)
-			for k := range 3 {
-				p[k] = add(t.P[k], in)
-			}
-		} else {
-			p = t.P
-		}
+		p := inset(t, cell)
 		var c0, c1 [3]int
 		for a := range 3 {
 			mn, mx := min(p[0][a], p[1][a], p[2][a]), max(p[0][a], p[1][a], p[2][a])

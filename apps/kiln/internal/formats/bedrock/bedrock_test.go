@@ -3,6 +3,7 @@ package bedrock
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/draw"
 	"math"
@@ -669,5 +670,54 @@ func TestGeometryStructure(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// discTris is a flat disc at height y about the vertical axis, facing up or down.
+func discTris(y, r float64, up bool) []Tri {
+	const seg = 12
+	pt := func(i int) Vec3 {
+		a := 2 * math.Pi * float64(i%seg) / seg
+		return Vec3{r * math.Cos(a), y, r * math.Sin(a)}
+	}
+	var out []Tri
+	for i := range seg {
+		p := [3]Vec3{{0, y, 0}, pt(i + 1), pt(i)}
+		if !up {
+			p[1], p[2] = p[2], p[1]
+		}
+		out = append(out, Tri{P: p, Color: [3][4]float64{white, white, white}, Tex: -1})
+	}
+	return out
+}
+
+// TestFlatSheetOnLattice holds a sheet that lies on a lattice plane at the edge of a bone to a layer of cubes behind it, whichever way it faces.
+func TestFlatSheetOnLattice(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		y     float64
+		up    bool
+		layer float64
+	}{{"floor facing up", 0, true, -1}, {"floor facing down", 0, false, 0}, {"ceiling facing up", 0.5, true, 7}, {"ceiling facing down", 0.5, false, 8}} {
+		m := &Model{Bones: []Bone{{Name: "disc", Parent: -1, Rot: Quat{0, 0, 0, 1}, Tris: discTris(c.y, 0.25, c.up)}}}
+		r := export(t, m, Options{})
+		var area float64
+		for _, q := range parseGeo(t, r.Geometry).Geometry[0].Bones[0].Cubes {
+			if q.Origin[1] != c.layer || q.Size[1] != 1 {
+				t.Errorf("%s: cube %v size %v, want the layer from %v", c.name, q.Origin, q.Size, c.layer)
+			}
+			area += q.Size[0] * q.Size[2]
+		}
+		if full := math.Pi * 16; area < full || area > 64 {
+			t.Errorf("%s: cubes cover %v, want between the disc's %v and its square's 64", c.name, area, full)
+		}
+	}
+}
+
+func TestNothingToDraw(t *testing.T) {
+	p := Vec3{0.5, 0.5, 0.5}
+	m := &Model{Bones: []Bone{{Name: "dot", Parent: -1, Rot: Quat{0, 0, 0, 1}, Tris: []Tri{{P: [3]Vec3{p, p, p}, Tex: -1}}}}}
+	if _, err := Export(m, Options{Identifier: "geometry.test", CubeSize: 1, Pack: shelfPack}); err != nil && !errors.Is(err, ErrEmpty) {
+		t.Fatal(err)
 	}
 }
