@@ -257,8 +257,9 @@ type (
 		left string
 	}
 	turnKey struct {
-		tex *scenemodel.Texture
-		rot float32
+		tex         *scenemodel.Texture
+		rot         float32
+		first, last [2]float32
 	}
 	mover struct {
 		left     []Left
@@ -388,7 +389,7 @@ func FreeSecond(b *scenemodel.Built, only func(*scenemodel.Drawable, *scenemodel
 			if on[0] == "" && m.DetailMaskTexture != nil {
 				on[0] = fmt.Sprintf("the detail mask of material %q", m.name)
 			}
-			if set := shared(m.Material).UVSet; on[set] == "" && hasFollowers(m.Material) {
+			if set := rest(m.Material).UVSet; on[set] == "" && hasFollowers(m.Material) {
 				on[set] = fmt.Sprintf("a map of material %q", m.name)
 			}
 		}
@@ -437,7 +438,7 @@ func FreeSecond(b *scenemodel.Built, only func(*scenemodel.Drawable, *scenemodel
 				mk := move{lead: render3d.TextureUV{UVSet: 1, Transform: render3d.IdentityUVTransform()}, follow: true, signs: [2]float32{1, 1}}
 				for _, gm := range g.geoms {
 					if len(gm.mesh.UV2s) == len(gm.mesh.Positions) && len(gm.mesh.Positions) > 0 {
-						mv.mesh(d, pi, gm, mk, g.mats[0].NormalTexture != nil)
+						mv.mesh(d, pi, gm, mk, tangentMap(g.mats[0].Material) != numMaps)
 						mv.renumberMesh(gm.id, mk)
 					}
 				}
@@ -446,8 +447,16 @@ func FreeSecond(b *scenemodel.Built, only func(*scenemodel.Drawable, *scenemodel
 						continue
 					}
 					m.UVTexCoord, m.DetailUVSet = 0, 0
+					uvs := slots{core: m.SlotUVs}
+					if m.LobeUVs != nil {
+						uvs.lobes = *m.LobeUVs
+					}
 					for s := range numMaps {
-						s.slot(&m.SlotUVs).UVSet = 0
+						s.slot(&uvs).UVSet = 0
+					}
+					m.SlotUVs = uvs.core
+					if m.LobeUVs != nil {
+						m.LobeUVs = &uvs.lobes
 					}
 					mv.renumber(m.id, "")
 				}
@@ -514,9 +523,11 @@ func (mv *mover) group(d *scenemodel.Drawable, pi int, to *render3d.TextureUV, m
 	}
 	mk := move{lead: lead, keepFirst: need0 && !need1, signs: [2]float32{1, 1}, follow: true}
 	for mi, m := range mats {
-		uvs := render3d.MaterialSlotUVs{}
+		var uvs slots
 		lost := ""
-		follow := m.NormalTexture == nil || Resolve(m.Material, Normal) == lead
+		// The tangents are for the UV set of the normal map, or without one of the clear coat's.
+		framed := tangentMap(m.Material)
+		follow := framed == numMaps || Resolve(m.Material, framed) == lead
 		for _, o := range others {
 			if o.mat != mi {
 				continue
@@ -531,10 +542,10 @@ func (mv *mover) group(d *scenemodel.Drawable, pi int, to *render3d.TextureUV, m
 				o.at.UVSet = 1
 			}
 			*o.s.slot(&uvs) = o.at
-			if mi == 0 && o.s == Normal {
+			if mi == 0 && o.s == framed {
 				// The renderer mirrors a map's tangents by the signs of its scale, which may be others now.
-				was, now := Resolve(m.Material, Normal).Transform.Normalized().Scale, o.at.Transform.Normalized().Scale
-				mk.signs = [2]float32{sign(was[0]) * sign(now[0]), sign(was[1]) * sign(now[1])}
+				was, now := signsOf(Resolve(m.Material, framed)), signsOf(o.at)
+				mk.signs = [2]float32{was[0] * now[0], was[1] * now[1]}
 			}
 		}
 		if m.DetailMaskTexture != nil { // always read at the first set as it is
@@ -545,26 +556,60 @@ func (mv *mover) group(d *scenemodel.Drawable, pi int, to *render3d.TextureUV, m
 		if mi == 0 {
 			mk.follow = follow
 		}
+		if m.ClearcoatNormalTexture != nil {
+			mv.coatNormal(m.Material, lead, &uvs, mk, framed)
+		}
 		if rot := lead.Transform.Rotation; follow && rot != 0 {
-			m.NormalTexture, m.ClearcoatNormalTexture = mv.turned(m.NormalTexture, rot), mv.turned(m.ClearcoatNormalTexture, rot)
+			m.NormalTexture = mv.turned(m.NormalTexture, rot, [2]float32{1, 1}, [2]float32{1, 1})
 			if Resolve(m.Material, Detail) == lead {
-				m.DetailNormalTexture = mv.turned(m.DetailNormalTexture, rot)
+				m.DetailNormalTexture = mv.turned(m.DetailNormalTexture, rot, [2]float32{1, 1}, [2]float32{1, 1})
 			}
 			if m.Anisotropy.Strength != 0 {
 				m.Anisotropy.Rotation += rot
 			}
 		}
 		Clear(m.Material)
-		m.SlotUVs = uvs
+		uvs.set(m.Material)
 		mv.renumber(m.id, lost)
 	}
 	for _, g := range geoms {
 		if len(g.mesh.UVs) == 0 || len(g.mesh.UVs) != len(g.mesh.Positions) {
 			continue
 		}
-		mv.mesh(d, pi, g, mk, main.NormalTexture != nil)
+		mv.mesh(d, pi, g, mk, tangentMap(main) != numMaps)
 		mv.renumberMesh(g.id, mk)
 	}
+}
+
+// tangentMap returns the map whose UV set the tangents of m's meshes are for, or numMaps when m has none in tangent space.
+func tangentMap(m *scenemodel.Material) Map {
+	switch {
+	case m.NormalTexture != nil:
+		return Normal
+	case m.ClearcoatNormalTexture != nil:
+		return ClearcoatNormal
+	}
+	return numMaps
+}
+
+// coatNormal turns and mirrors the directions m's clear coat normal map holds to the frame it is read in once mk has moved the coordinates to lead. That is the mesh's tangents when the map reads the UV set they are for, the one of m's map framed, and otherwise the directions its own coordinates grow in, which turn with them exactly where they are not stretched over the surface. uvs holds where the maps besides those at lead are read then.
+func (mv *mover) coatNormal(m *scenemodel.Material, lead render3d.TextureUV, uvs *slots, mk move, framed Map) {
+	was, now := Resolve(m, ClearcoatNormal), canonical(*ClearcoatNormal.slot(uvs))
+	if now.UVSet != 0 { // its set holds the coordinates it did
+		return
+	}
+	turn, mirror := lead.Transform.Rotation, signsOf(lead)
+	if !mk.follow && Resolve(m, framed).UVSet == was.UVSet {
+		turn, mirror = 0, mk.signs
+	}
+	in := signsOf(was)
+	m.ClearcoatNormalTexture = mv.turned(m.ClearcoatNormalTexture, turn, [2]float32{in[0] * mirror[0], in[1] * mirror[1]}, signsOf(now))
+}
+
+// signsOf returns the signs of uv's scale, by which the renderer mirrors the frame of a map in tangent space.
+func signsOf(uv render3d.TextureUV) [2]float32 {
+	s := uv.Transform.Normalized().Scale
+	return [2]float32{sign(s[0]), sign(s[1])}
 }
 
 // renumberMesh gives a moved mesh an id of its own, the same for the same mesh moved the same way.
@@ -756,12 +801,12 @@ func turnTangent(t math3d.Vec4, n math3d.Vec3, rot float64, signs [2]float32) ma
 	return math3d.Vec4{X: out.X, Y: out.Y, Z: out.Z, W: t.W * signs[0] * signs[1]}
 }
 
-// turned returns the normal map t for coordinates turned by rot: the renderer keeps the tangents of the coordinates before their transform, so with the turn in the coordinates, and in the tangents an importer makes from them, the directions the texels hold have to turn too.
-func (mv *mover) turned(t *scenemodel.Texture, rot float32) *scenemodel.Texture {
-	if t == nil {
-		return nil
+// turned returns the normal map t for coordinates turned by rot, its directions mirrored by the signs first before the turn and by last after it: the renderer keeps the tangents of the coordinates before their transform, so with the turn in the coordinates, and in the tangents an importer makes from them, the directions the texels hold have to turn too.
+func (mv *mover) turned(t *scenemodel.Texture, rot float32, first, last [2]float32) *scenemodel.Texture {
+	if none := [2]float32{1, 1}; t == nil || rot == 0 && first == none && last == none {
+		return t
 	}
-	k := turnKey{t, rot}
+	k := turnKey{t, rot, first, last}
 	if out, ok := mv.turns[k]; ok {
 		return out
 	}
@@ -774,14 +819,14 @@ func (mv *mover) turned(t *scenemodel.Texture, rot float32) *scenemodel.Texture 
 	}
 	if img != nil {
 		nt := *t
-		nt.Image, nt.Encoded, nt.KTX2 = turnNormals(img, float64(rot)), nil, nil
+		nt.Image, nt.Encoded, nt.KTX2 = turnNormals(img, float64(rot), first, last), nil, nil
 		out = &nt
 	}
 	mv.turns[k] = out
 	return out
 }
 
-func turnNormals(img image.Image, rot float64) image.Image {
+func turnNormals(img image.Image, rot float64, first, last [2]float32) image.Image {
 	s, c := math.Sincos(rot)
 	// Quarter turns are exact.
 	if math.Abs(s) < 1e-6 || math.Abs(c) < 1e-6 {
@@ -789,9 +834,9 @@ func turnNormals(img image.Image, rot float64) image.Image {
 	}
 	b := img.Bounds()
 	turn := func(x, y, most float64) (float64, float64) {
-		x, y = 2*x/most-1, 2*y/most-1
+		x, y = (2*x/most-1)*float64(first[0]), (2*y/most-1)*float64(first[1])
 		at := func(v float64) float64 { return math.Round(min(max((v+1)/2*most, 0), most)) }
-		return at(c*x - s*y), at(s*x + c*y)
+		return at((c*x - s*y) * float64(last[0])), at((s*x + c*y) * float64(last[1]))
 	}
 	switch img.(type) {
 	case *image.NRGBA64, *image.RGBA64, *image.Gray16:

@@ -328,15 +328,18 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 					}
 				}
 				glass = &rendercore.PreviewGlass{Factor: p.Material.Transmission, Ior: p.Material.EffectiveIOR(), AlphaBlend: p.Material.AlphaMode == render3d.AlphaBlend}
-				mask, err := linearMap(p.Material.TransmissionTexture)
-				if err != nil {
-					return nil, renderlookdev.Stats{}, fmt.Errorf("render: %s transmission: %w", d.Object, err)
+				if onSet(sceneuvsets.Transmission) {
+					mask, err := linearMap(p.Material.TransmissionTexture)
+					if err != nil {
+						return nil, renderlookdev.Stats{}, fmt.Errorf("render: %s transmission: %w", d.Object, err)
+					}
+					glass.Mask = mask
 				}
-				glass.Mask = mask
 				if v := p.Material.Volume; v != (scenemodel.MaterialVolume{}) {
 					glass.Volume = v
 					glass.WorldTranspose = wm.Transpose()
-					if v.ThicknessFactor > 0 {
+					if v.ThicknessFactor > 0 && onSet(sceneuvsets.Thickness) {
+						var err error
 						glass.Thickness, err = linearMap(p.Material.ThicknessTexture)
 						if err != nil {
 							return nil, renderlookdev.Stats{}, fmt.Errorf("render: %s thickness: %w", d.Object, err)
@@ -397,31 +400,35 @@ func fastRaster(b *scenemodel.Built, cam *scene3d.Camera, opts renderlookdev.Fas
 				tag = render3d.PackAnimeCustomTag(kind, 0)
 			}
 			uvTransform := p.Material.UVTransform.Normalized()
-			mrTransform := uvTransform
+			mrTransform, maskTransform, thickTransform := uvTransform, uvTransform, uvTransform
 			if !triplanar && terrain == nil {
 				uvTransform = sceneuvsets.Resolve(&p.Material, sceneuvsets.BaseColor).Transform
 				mrTransform = sceneuvsets.Resolve(&p.Material, sceneuvsets.MetallicRoughness).Transform
+				maskTransform = sceneuvsets.Resolve(&p.Material, sceneuvsets.Transmission).Transform
+				thickTransform = sceneuvsets.Resolve(&p.Material, sceneuvsets.Thickness).Transform
 			}
 			partIdx := int32(len(parts))
 			parts = append(parts, renderlookdev.FpPartInfo{
-				Terrain:     terrain,
-				Projection:  projection,
-				Anime:       rendercore.AnimeSurface{Tag: tag, Metallic: p.Material.Metallic, Roughness: p.Material.Roughness, Emissive: p.Material.Emissive},
-				Nmap:        nmap,
-				Alpha:       p.Material.BaseColor.W,
-				Glass:       glass,
-				Mr:          mr,
-				RoughOnly:   roughOnly,
-				Blended:     glass != nil || useColor && p.Material.AlphaMode == render3d.AlphaBlend,
-				Blend:       p.Material.Blend,
-				Cutoff:      cutoff,
-				Albedo:      albedo,
-				UvTransform: uvTransform,
-				MrTransform: mrTransform,
-				BaseColor:   bc,
-				HasVCol:     hasVCol,
-				DoubleSided: p.Material.DoubleSided,
-				CullFront:   p.Material.CullFront,
+				Terrain:        terrain,
+				Projection:     projection,
+				Anime:          rendercore.AnimeSurface{Tag: tag, Metallic: p.Material.Metallic, Roughness: p.Material.Roughness, Emissive: p.Material.Emissive},
+				Nmap:           nmap,
+				Alpha:          p.Material.BaseColor.W,
+				Glass:          glass,
+				Mr:             mr,
+				RoughOnly:      roughOnly,
+				Blended:        glass != nil || useColor && p.Material.AlphaMode == render3d.AlphaBlend,
+				Blend:          p.Material.Blend,
+				Cutoff:         cutoff,
+				Albedo:         albedo,
+				UvTransform:    uvTransform,
+				MrTransform:    mrTransform,
+				MaskTransform:  maskTransform,
+				ThickTransform: thickTransform,
+				BaseColor:      bc,
+				HasVCol:        hasVCol,
+				DoubleSided:    p.Material.DoubleSided,
+				CullFront:      p.Material.CullFront,
 			})
 
 			if cap(verts) < nv {

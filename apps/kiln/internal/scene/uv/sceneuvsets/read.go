@@ -117,12 +117,13 @@ func OnFirst(m *scenemodel.Material) {
 // firstSet makes every map of m read the first UV set through the transform it has.
 func firstSet(m *scenemodel.Material) {
 	all := shared(m).Transform
-	var uvs render3d.MaterialSlotUVs
+	var uvs slots
 	for s := range numMaps {
 		if s.used(m) {
 			*s.slot(&uvs) = render3d.TextureUV{Transform: Resolve(m, s).Transform}
 		}
 	}
 	Clear(m)
-	m.SlotUVs, m.UVTransform = uvs, all
+	m.UVTransform = all
+	uvs.set(m)
 }

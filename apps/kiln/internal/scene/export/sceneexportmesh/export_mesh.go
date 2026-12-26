@@ -437,9 +437,13 @@ func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 // misfitDrops lists by object the maps format has a slot for and leaves out because they are read at another UV set or transform than the base colour.
 func misfitDrops(b *scenemodel.Built, format string) map[string][]MeshDrop {
 	keeps := map[string][]sceneuvsets.Map{
-		"fbx":  {sceneuvsets.Normal, sceneuvsets.Emissive},
-		"dae":  {sceneuvsets.Normal, sceneuvsets.Emissive},
-		"usda": {sceneuvsets.MetallicRoughness, sceneuvsets.Normal, sceneuvsets.Occlusion, sceneuvsets.Emissive},
+		"fbx": {sceneuvsets.Normal, sceneuvsets.Emissive},
+		"dae": {sceneuvsets.Normal, sceneuvsets.Emissive},
+		"usda": {
+			sceneuvsets.MetallicRoughness, sceneuvsets.Normal, sceneuvsets.Occlusion, sceneuvsets.Emissive,
+			// The maps only a MaterialX network has an input for. Every USD file reports its transmission maps already.
+			sceneuvsets.Clearcoat, sceneuvsets.ClearcoatRoughness, sceneuvsets.ClearcoatNormal, sceneuvsets.SheenColor, sceneuvsets.SheenRoughness, sceneuvsets.Specular, sceneuvsets.SpecularColor,
+		},
 	}
 	keeps["usdz"] = keeps["usda"]
 	if keeps[format] == nil {

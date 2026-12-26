@@ -57,23 +57,25 @@ func ValidateFastShading(s string) error {
 }
 
 type FpPartInfo struct {
-	Terrain       *PreviewTerrain `json:"-" yaml:"-" xml:"-"`
-	Projection    *MeshProjection
-	Glass         *rendercore.PreviewGlass `json:"-" yaml:"-" xml:"-"`
-	Anime         rendercore.AnimeSurface
-	Mr            *texsample.Sampler `json:"-" yaml:"-" xml:"-"`
-	RoughOnly     bool
-	Alpha, Cutoff float32 `json:"-" yaml:"-" xml:"-"`
-	Blended       bool    `json:"-" yaml:"-" xml:"-"`
-	Blend         scenemodel.MaterialBlend
-	Albedo        *PreviewAlbedo       `json:"-" yaml:"-" xml:"-"`
-	UvTransform   render3d.UVTransform // the base colour's, which the maps without coordinates of their own follow
-	MrTransform   render3d.UVTransform // the metallic-roughness map's
-	Nmap          *LookdevNormalMap    `json:"-" yaml:"-" xml:"-"`
-	BaseColor     [3]float32           `json:"-" yaml:"-" xml:"-"`
-	HasVCol       bool                 `json:"-" yaml:"-" xml:"-"`
-	DoubleSided   bool
-	CullFront     bool
+	Terrain        *PreviewTerrain `json:"-" yaml:"-" xml:"-"`
+	Projection     *MeshProjection
+	Glass          *rendercore.PreviewGlass `json:"-" yaml:"-" xml:"-"`
+	Anime          rendercore.AnimeSurface
+	Mr             *texsample.Sampler `json:"-" yaml:"-" xml:"-"`
+	RoughOnly      bool
+	Alpha, Cutoff  float32 `json:"-" yaml:"-" xml:"-"`
+	Blended        bool    `json:"-" yaml:"-" xml:"-"`
+	Blend          scenemodel.MaterialBlend
+	Albedo         *PreviewAlbedo       `json:"-" yaml:"-" xml:"-"`
+	UvTransform    render3d.UVTransform // the base colour's
+	MrTransform    render3d.UVTransform // the metallic-roughness map's
+	MaskTransform  render3d.UVTransform // the transmission map's
+	ThickTransform render3d.UVTransform // the thickness map's
+	Nmap           *LookdevNormalMap    `json:"-" yaml:"-" xml:"-"`
+	BaseColor      [3]float32           `json:"-" yaml:"-" xml:"-"`
+	HasVCol        bool                 `json:"-" yaml:"-" xml:"-"`
+	DoubleSided    bool
+	CullFront      bool
 }
 
 type FpVertex struct {

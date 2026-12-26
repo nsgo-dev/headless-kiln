@@ -13,7 +13,7 @@ import (
 // Map is a kind of material map with a UV set and transform of its own.
 type Map uint8
 
-// The maps a material gives coordinates of their own. The others, such as sheen or transmission, follow the base colour.
+// The maps a material gives coordinates of their own, those of its extensions from Clearcoat on. The height map follows the normal map, and a tint mask the base colour.
 const (
 	BaseColor Map = iota
 	MetallicRoughness
@@ -25,16 +25,57 @@ const (
 	Displacement
 	Detail
 	Flow
+	Clearcoat
+	ClearcoatRoughness
+	ClearcoatNormal
+	Transmission
+	Thickness
+	SheenColor
+	SheenRoughness
+	Subsurface
+	SubsurfaceColor
+	Specular
+	SpecularColor
+	Iridescence
+	IridescenceThickness
+	Anisotropy
 	numMaps
 )
 
-var mapNames = [numMaps]string{"base colour", "metallic-roughness", "normal", "occlusion", "emissive", "alpha", "bump", "displacement", "detail", "anisotropy flow"}
+var mapNames = [numMaps]string{
+	"base colour", "metallic-roughness", "normal", "occlusion", "emissive", "alpha", "bump", "displacement", "detail", "anisotropy flow",
+	"clear coat", "clear coat roughness", "clear coat normal", "transmission", "thickness", "sheen colour", "sheen roughness",
+	"subsurface", "subsurface colour", "specular", "specular colour", "iridescence", "iridescence thickness", "anisotropy",
+}
 
 func (s Map) String() string { return mapNames[s] }
 
-// slot returns where uvs keeps the coordinates of s.
-func (s Map) slot(uvs *render3d.MaterialSlotUVs) *render3d.TextureUV {
-	return [numMaps]*render3d.TextureUV{&uvs.BaseColor, &uvs.MetallicRoughness, &uvs.Normal, &uvs.Occlusion, &uvs.Emissive, &uvs.Alpha, &uvs.Bump, &uvs.Displacement, &uvs.Detail, &uvs.FlowMap}[s]
+// slots holds the coordinates of each map, as a material does in SlotUVs and LobeUVs.
+type slots struct {
+	core  render3d.MaterialSlotUVs
+	lobes scenemodel.MaterialLobeUVs
+}
+
+// slot returns where u keeps the coordinates of s.
+func (s Map) slot(u *slots) *render3d.TextureUV {
+	c, l := &u.core, &u.lobes
+	return [numMaps]*render3d.TextureUV{
+		&c.BaseColor, &c.MetallicRoughness, &c.Normal, &c.Occlusion, &c.Emissive, &c.Alpha, &c.Bump, &c.Displacement, &c.Detail, &c.FlowMap,
+		&l.Clearcoat, &l.ClearcoatRoughness, &l.ClearcoatNormal, &l.Transmission, &l.Thickness, &l.SheenColor, &l.SheenRoughness,
+		&l.Subsurface, &l.SubsurfaceColor, &l.Specular, &l.SpecularColor, &l.Iridescence, &l.IridescenceThickness, &l.Anisotropy,
+	}[s]
+}
+
+// set gives m's maps the coordinates u holds. The maps of the extensions are read where u says; m keeps coordinates for them only when one is read elsewhere than they follow.
+func (u *slots) set(m *scenemodel.Material) {
+	m.SlotUVs, m.LobeUVs = u.core, nil
+	for s := Clearcoat; s < numMaps; s++ {
+		if s.used(m) && canonical(*s.slot(u)) != Resolve(m, s) {
+			lobes := u.lobes // parts share what LobeUVs points to
+			m.LobeUVs = &lobes
+			return
+		}
+	}
 }
 
 // textures returns the fields of m that hold the images of s.
@@ -58,25 +99,22 @@ func (s Map) textures(m *scenemodel.Material) []**scenemodel.Texture {
 		return []**scenemodel.Texture{&m.DisplacementMap, &m.DisplacementTexture}
 	case Detail:
 		return []**scenemodel.Texture{&m.DetailAlbedoTexture, &m.DetailNormalTexture}
+	case Flow:
+		return []**scenemodel.Texture{&m.AnisotropyFlowMap}
 	}
-	return []**scenemodel.Texture{&m.AnisotropyFlowMap}
+	return []**scenemodel.Texture{[numMaps - Clearcoat]**scenemodel.Texture{
+		&m.ClearcoatTexture, &m.ClearcoatRoughnessTexture, &m.ClearcoatNormalTexture, &m.TransmissionTexture, &m.ThicknessTexture, &m.SheenColorTexture, &m.SheenRoughnessTexture,
+		&m.SubsurfaceTexture, &m.SubsurfaceColorTexture, &m.SpecularTexture, &m.SpecularColorTexture, &m.IridescenceTexture, &m.IridescenceThicknessTexture, &m.AnisotropyTexture,
+	}[s-Clearcoat]}
 }
 
 func (s Map) used(m *scenemodel.Material) bool {
 	return slices.ContainsFunc(s.textures(m), func(t **scenemodel.Texture) bool { return *t != nil })
 }
 
-// followers returns the images of m that have no coordinates of their own.
-func followers(m *scenemodel.Material) []*scenemodel.Texture {
-	return []*scenemodel.Texture{
-		m.ClearcoatTexture, m.ClearcoatRoughnessTexture, m.ClearcoatNormalTexture, m.TransmissionTexture, m.HeightTexture, m.TintMaskTexture,
-		m.SheenColorTexture, m.SheenRoughnessTexture, m.SubsurfaceTexture, m.SubsurfaceColorTexture, m.ThicknessTexture, m.AnisotropyTexture,
-		m.SpecularTexture, m.SpecularColorTexture, m.IridescenceTexture, m.IridescenceThicknessTexture,
-	}
-}
-
+// hasFollowers reports whether m has a map without coordinates of its own.
 func hasFollowers(m *scenemodel.Material) bool {
-	return slices.ContainsFunc(followers(m), func(t *scenemodel.Texture) bool { return t != nil })
+	return m.HeightTexture != nil || m.TintMaskTexture != nil
 }
 
 // HasMaps reports whether m has a map.
@@ -85,7 +123,7 @@ func HasMaps(m *scenemodel.Material) bool {
 	return ok
 }
 
-// canonical writes uv so that coordinates that are the same compare equal.
+// canonical writes uv so that coordinates that are the same compare equal, a turn about a centre as one about the origin.
 func canonical(uv render3d.TextureUV) render3d.TextureUV {
 	uv = uv.Sanitized()
 	if uv.Transform.IsIdentity() {
@@ -93,10 +131,14 @@ func canonical(uv render3d.TextureUV) render3d.TextureUV {
 		return uv
 	}
 	uv.Transform = uv.Transform.Normalized()
+	if uv.Transform.Center != (math3d.Vec2{}) {
+		at := uv.Transform.Affine2x3()
+		uv.Transform.Offset, uv.Transform.Center = [2]float32{at[2], at[5]}, math3d.Vec2{}
+	}
 	return uv
 }
 
-// shared returns the coordinates m gives the maps that have none of their own.
+// shared returns the coordinates m gives the maps that spell out none.
 func shared(m *scenemodel.Material) render3d.TextureUV {
 	uv := render3d.TextureUV{Transform: m.UVTransform.Sanitized()}
 	if uv.Transform.Rotation == 0 {
@@ -110,7 +152,13 @@ func shared(m *scenemodel.Material) render3d.TextureUV {
 
 // Resolve returns the UV set and transform m's map s is read at, as NSGo Game's renderer resolves them: its own, or the material's for what it leaves out.
 func Resolve(m *scenemodel.Material, s Map) render3d.TextureUV {
-	uv, all := canonical(*s.slot(&m.SlotUVs)), shared(m)
+	if s >= Clearcoat {
+		if m.LobeUVs == nil {
+			return rest(m)
+		}
+		return canonical(*s.slot(&slots{lobes: *m.LobeUVs}))
+	}
+	uv, all := canonical(*s.slot(&slots{core: m.SlotUVs})), shared(m)
 	if uv.Transform.IsIdentity() {
 		uv.Transform = all.Transform
 	}
@@ -121,6 +169,19 @@ func Resolve(m *scenemodel.Material, s Map) render3d.TextureUV {
 		uv.UVSet = 1
 	}
 	return uv
+}
+
+// rest returns the coordinates the maps of m that have none are read at: the base colour's, or without one those the metallic-roughness, normal, occlusion and emissive maps share.
+func rest(m *scenemodel.Material) render3d.TextureUV {
+	switch {
+	case fixed(m):
+		return shared(m)
+	case BaseColor.used(m):
+		return Resolve(m, BaseColor)
+	}
+	bare := *m
+	bare.LobeUVs = nil
+	return canonical(bare.LobeTextureUVs().Clearcoat)
 }
 
 // Plain reports whether m's map s reads the first UV set as it is.
@@ -149,24 +210,30 @@ func apply(mesh *render3d.Mesh, uv render3d.TextureUV) []math3d.Vec2 {
 
 // Clear makes every map of m read the first UV set as it is, for a tool that gives the mesh new coordinates and the material new maps.
 func Clear(m *scenemodel.Material) {
-	m.SlotUVs, m.UVTransform, m.UVRotation, m.UVTexCoord, m.DetailUVSet = render3d.MaterialSlotUVs{}, render3d.UVTransform{}, 0, 0, 0
+	m.SlotUVs, m.LobeUVs, m.UVTransform, m.UVRotation, m.UVTexCoord, m.DetailUVSet = render3d.MaterialSlotUVs{}, nil, render3d.UVTransform{}, 0, 0, 0
 }
 
-// UseFirst makes m's maps read the first UV set as it is, for a tool that gives a material new maps on it. The other maps with coordinates of their own stay where they are read; those without, which follow the material's, move with the new ones.
+// UseFirst makes m's maps read the first UV set as it is, for a tool that gives a material new maps on it. The other maps stay where they are read, but for a height map or tint mask, which have no coordinates of their own.
 func UseFirst(m *scenemodel.Material, maps ...Map) {
+	uvs := slots{core: m.SlotUVs}
+	for s := Clearcoat; s < numMaps; s++ {
+		if s.used(m) {
+			*s.slot(&uvs) = Resolve(m, s)
+		}
+	}
 	if shared(m) != canonical(render3d.TextureUV{}) || m.DetailUVSet != 0 {
-		var uvs render3d.MaterialSlotUVs
-		for s := range numMaps {
+		uvs.core = render3d.MaterialSlotUVs{}
+		for s := range Clearcoat {
 			if s.used(m) {
 				*s.slot(&uvs) = Resolve(m, s)
 			}
 		}
 		Clear(m)
-		m.SlotUVs = uvs
 	}
 	for _, s := range maps {
-		*s.slot(&m.SlotUVs) = render3d.TextureUV{}
+		*s.slot(&uvs) = render3d.TextureUV{}
 	}
+	uvs.set(m)
 }
 
 // NormalTurn returns the matrix {xx, xy, yx, yy} that takes the X and Y m's normal map holds on the triangle tri of mesh from the tangent frame it is read in, that of its UV set before the transform, into the frame of the first UV set. It is the identity for a map on the first set, but for the axes a negative scale mirrors.
@@ -219,7 +286,7 @@ func CoordinatesOf(m *scenemodel.Material) Coordinates {
 		}
 	}
 	if !textured || hasFollowers(m) || fixed(m) {
-		c.Rest = shared(m)
+		c.Rest = rest(m)
 	}
 	return c
 }
@@ -235,30 +302,32 @@ func Lead(m *scenemodel.Material) render3d.TextureUV {
 	return canonical(render3d.TextureUV{})
 }
 
-// leading returns the coordinates the first UV set is to hold for m: the base colour's, or without one those most of its maps share, the first of them on a tie. ok is false when m has no map.
+// leading returns the coordinates the first UV set is to hold for m: the base colour's, or without one those most of its maps share, the first of them on a tie. The maps of extensions count only when there are no others. ok is false when m has no map.
 func leading(m *scenemodel.Material) (uv render3d.TextureUV, ok bool) {
 	if BaseColor.used(m) {
 		return Resolve(m, BaseColor), true
 	}
-	best := 0
-	for s := range numMaps {
-		if !s.used(m) {
-			continue
-		}
-		at, n := Resolve(m, s), 0
-		for o := range numMaps {
-			if o.used(m) && Resolve(m, o) == at {
-				n++
+	for _, maps := range [][2]Map{{BaseColor, Clearcoat}, {Clearcoat, numMaps}} {
+		best := 0
+		for s := maps[0]; s < maps[1]; s++ {
+			if !s.used(m) {
+				continue
+			}
+			at, n := Resolve(m, s), 0
+			for o := maps[0]; o < maps[1]; o++ {
+				if o.used(m) && Resolve(m, o) == at {
+					n++
+				}
+			}
+			if n > best {
+				uv, best = at, n
 			}
 		}
-		if n > best {
-			uv, best = at, n
+		if best > 0 {
+			return uv, true
 		}
 	}
-	if best == 0 && hasFollowers(m) {
-		return shared(m), true
-	}
-	return uv, best > 0
+	return rest(m), hasFollowers(m)
 }
 
 // relative returns the transform that reads at t what is already transformed by lead, and false when it needs a shear.
