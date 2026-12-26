@@ -35,6 +35,8 @@ type Manifest struct {
 	Anim        string      `json:"anim,omitempty"`
 	AnimSHA256  string      `json:"animSha256,omitempty"`
 	AnimFiles   []InputFile `json:"animFiles,omitempty"`
+	// Clip is the scene file's own clip the frames play without a cutscene, when it is a model.
+	Clip string `json:"clip,omitempty"`
 	// FPS and Frames are the frame rate (-fps) and the number of frames, round(Length × FPS), so frame n is at t=(n-1)/FPS; Length is the cutscene's length in seconds, and Loop says the clip repeats (-loop), so frame 1 follows the last frame. All are zero for a still.
 	FPS    int     `json:"fps"`
 	Frames int     `json:"frames"`

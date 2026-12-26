@@ -4,12 +4,14 @@ import (
 	"errors"
 	"image"
 	"image/gif"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -181,14 +184,59 @@ func TestFramesJSON(t *testing.T) {
 	}
 }
 
+// TestFramesModelClip renders a model's own clip without a cutscene, named with -clip or as its only one, and refuses a clip it does not have, a scene and a cutscene beside -clip.
+func TestFramesModelClip(t *testing.T) {
+	dir := t.TempDir()
+	walk := filepath.Join(dir, "walk.glb")
+	clitest4.WritePlantedWalkGLB(t, walk)
+	var first map[int]string
+	for i, clip := range [][]string{{"-clip", "walk"}, nil} {
+		out := filepath.Join(dir, "frames"+strconv.Itoa(i))
+		code, stdout, stderr := clitest1.RunCapture(t, slices.Concat([]string{"frames", walk, "-fps", "10", "-only", "1,4", "-device", "cpu", "-size", clitest1.TinySize, "-o", out, "-json"}, clip)...)
+		var doc cliassemble3.FramesResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		if code != clicore.ExitOK || doc.Manifest == nil {
+			t.Fatalf("%v: exit %d, %+v, stderr %s", clip, code, doc, stderr)
+		}
+		if m := doc.Manifest; m.Clip != "walk" || m.Anim != "" || m.AnimSHA256 != "" || m.Frames != 10 || m.Length != 1 {
+			t.Errorf("%v: clip %q, anim %q %q, %d frames, length %v; want walk's 10 frames in 1 s", clip, m.Clip, m.Anim, m.AnimSHA256, m.Frames, m.Length)
+		}
+		if got, want := clitest1.FrameFiles(t, out), []string{"frame-000001.png", "frame-000004.png"}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("%v: frames %v, want %v", clip, got, want)
+		}
+		h := clitest1.Hashes(*doc.Manifest)
+		if h[1] == h[4] {
+			t.Errorf("%v: the clip did not pose the model", clip)
+		}
+		if first == nil {
+			first = h
+		} else if !maps.Equal(first, h) {
+			t.Errorf("the only clip renders other frames than -clip walk: %v, %v", h, first)
+		}
+	}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{walk, "-clip", "run"}, `clip "run" not found; the model's clips are walk`},
+		{[]string{walk, "-clip", "walk", "-anim", clitest1.SpinAnim}, "give one of them"},
+		{[]string{clitest1.SpinScene, "-clip", "walk"}, "is a scene"},
+		{[]string{filepath.Join("testdata", "assets-tiny.glb")}, "has no animation clip to play"},
+	} {
+		if code, _, stderr := clitest1.RunCapture(t, append([]string{"frames", "-o", filepath.Join(dir, "none")}, tc.args...)...); code != clicore.ExitUsage || !strings.Contains(stderr, tc.want) {
+			t.Errorf("frames %v: exit %d, stderr %q; want %q", tc.args, code, stderr, tc.want)
+		}
+	}
+}
+
 func TestFramesUsageErrors(t *testing.T) {
 	tests := []struct {
 		name string
 		args []string
 		want string
 	}{
-		{"no scene", []string{"-anim", clitest1.SpinAnim}, "frames takes one scene file, got 0 arguments"},
-		{"two scenes", []string{clitest1.SpinScene, clitest1.SpinScene, "-anim", clitest1.SpinAnim}, "frames takes one scene file, got 2 arguments"},
+		{"no scene", []string{"-anim", clitest1.SpinAnim}, "frames takes one scene or model file, got 0 arguments"},
+		{"two scenes", []string{clitest1.SpinScene, clitest1.SpinScene, "-anim", clitest1.SpinAnim}, "frames takes one scene or model file, got 2 arguments"},
 		{"no anim", []string{clitest1.SpinScene}, "frames needs -anim"},
 		{"range and only", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-range", "1:2", "-only", "1"}, "-range and -only are mutually exclusive"},
 		{"range syntax", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-range", "1-2"}, "-range wants A:B"},

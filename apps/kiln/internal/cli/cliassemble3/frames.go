@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -42,8 +43,8 @@ const (
 // framesCommand renders an animation frame by frame.
 var FramesCommand = &cliassemble2.Command{
 	Name:    "frames",
-	Args:    "<scene.yaml>",
-	Summary: "Render the frames of -anim, a timeline cutscene at -fps, to frame-%06d.png, with manifest.json, a contact sheet and optionally a GIF and an MP4",
+	Args:    "<scene.yaml|model>",
+	Summary: "Render the frames of -anim, a timeline cutscene of a scene, or of -clip, a model's own animation clip under studio lights, at -fps to frame-%06d.png, with manifest.json, a contact sheet and optionally a GIF and an MP4",
 	Define:  defineFrames,
 }
 
@@ -60,6 +61,7 @@ type FramesResult struct {
 // framesFlags are the flags only kiln frames has.
 type framesFlags struct {
 	out, span, only string
+	clip            string
 	gif, mp4, sheet bool
 	workers         int
 }
@@ -69,6 +71,7 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	o := climesh.AddOutputFlags(fs)
 	var f framesFlags
 	fs.StringVar(&f.out, "o", "", "output `dir` (default out/<scene name>)")
+	fs.StringVar(&f.clip, "clip", "", "a model file's own clip to render in place of -anim, by `name` or 0-based index (the only clip when omitted); kiln inspect lists them")
 	fs.StringVar(&f.span, "range", "", "render frames `A:B` only, 1-based and inclusive")
 	fs.StringVar(&f.only, "only", "", "render only the frames in this comma-separated `list`, such as 1,7,13, under their own numbers")
 	fs.BoolVar(&f.gif, "gif", false, "also write "+GifName+" from the rendered frames")
@@ -76,6 +79,10 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.BoolVar(&f.sheet, "sheet", true, "write "+ContactName+", every rendered frame in a grid labelled with its number")
 	fs.IntVar(&f.workers, "workers", 0, fmt.Sprintf("frames rendered at once `N`, each on its own copy of the scene in memory (0 = GOMAXPROCS, at most %d, for frames of at most %d supersampled pixels; 1 renders them one after another); the frames are the same for every N. Scenes whose frames depend on the ones before (smoke domains), -renderer pathtrace, -fast and -panorama render one after another", clidraw.MaxRenderReplicas, climesh.MaxParallelSubframePixels))
 	return func(args []string) error {
+		isModel := len(args) == 1 && clispatial.IsModelFile(args[0])
+		if isModel && c.Anim == "" {
+			c.ModelClip = &f.clip
+		}
 		if err := c.Validate(fs); err != nil {
 			return err
 		}
@@ -83,10 +90,17 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return err
 		}
 		if len(args) != 1 {
-			return clicore.Usagef("frames takes one scene file, got %d arguments", len(args))
+			return clicore.Usagef("frames takes one scene or model file, got %d arguments", len(args))
 		}
-		if c.Anim == "" {
-			return clicore.Usagef("frames needs -anim, the animation to render")
+		set := map[string]bool{}
+		fs.Visit(func(fl *flag.Flag) { set[fl.Name] = true })
+		switch {
+		case set["clip"] && c.Anim != "":
+			return clicore.Usagef("-clip plays a model's own clip and -anim a cutscene; give one of them")
+		case set["clip"] && !isModel:
+			return clicore.Usagef("-clip plays a clip of a model file, and %s is a scene: give the model, or -anim a cutscene whose animation track plays the clip with gltfClip", args[0])
+		case c.Anim == "" && !isModel:
+			return clicore.Usagef("frames needs -anim, the animation to render, or a model file, whose own clip -clip names")
 		}
 		if f.workers < 0 {
 			return clicore.Usagef("-workers must be 0 (automatic) or more, got %d", f.workers)
@@ -181,7 +195,11 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		m := mediacore.NewManifest()
 		m.Scene, m.SceneSHA256 = scenePath, mediacore.SHA256(in.Sc.Data)
-		m.Anim, m.AnimSHA256 = c.Anim, mediacore.SHA256(clip.Data)
+		if c.Anim != "" {
+			m.Anim, m.AnimSHA256 = c.Anim, mediacore.SHA256(clip.Data)
+		} else {
+			m.Clip = clip.Cutscene.Tracks[0].Clips[0].GLTFClip
+		}
 		for _, af := range clip.Anims {
 			m.AnimFiles = append(m.AnimFiles, mediacore.InputFile{File: af.File, SHA256: mediacore.SHA256(af.Data)})
 		}
