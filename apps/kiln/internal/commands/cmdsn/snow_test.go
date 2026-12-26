@@ -13,7 +13,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -56,7 +59,7 @@ func drawnNodes(sc *sceneclothedit1.Scene) map[string]*scenemodel.Drawable {
 
 func TestSnowCLIModel(t *testing.T) {
 	dir := t.TempDir()
-	in := mstkCLITestBoxGLB(t, dir, "crate.glb", 1, 0.5, 1, math3d.Vec4{X: 0.5, Y: 0.3, Z: 0.2, W: 1})
+	in := snowTestBoxGLB(t, dir, "crate.glb", 1, 0.5, 1, math3d.Vec4{X: 0.5, Y: 0.3, Z: 0.2, W: 1})
 	out := filepath.Join(dir, "crate-snow.glb")
 	doc, _ := runSnow(t, in, "-o", out)
 	if doc.Output != out || doc.Material != "snow" || doc.Triangles == 0 || doc.Edge <= 0 {
@@ -119,8 +122,8 @@ func TestSnowCLIModel(t *testing.T) {
 
 func TestSnowCLIScene(t *testing.T) {
 	dir := t.TempDir()
-	mstkCLITestBoxGLB(t, dir, "crate.glb", 0.5, 0.5, 0.5, math3d.Vec4{X: 0.5, Y: 0.3, Z: 0.2, W: 1})
-	mstkCLITestBoxGLB(t, dir, "roof.glb", 3, 0.1, 3, math3d.Vec4{X: 0.4, Y: 0.4, Z: 0.4, W: 1})
+	snowTestBoxGLB(t, dir, "crate.glb", 0.5, 0.5, 0.5, math3d.Vec4{X: 0.5, Y: 0.3, Z: 0.2, W: 1})
+	snowTestBoxGLB(t, dir, "roof.glb", 3, 0.1, 3, math3d.Vec4{X: 0.4, Y: 0.4, Z: 0.4, W: 1})
 	in := filepath.Join(dir, "yard.scene.yaml")
 	scene := `version: 4
 layers:
@@ -333,4 +336,72 @@ layers:
 	if got := strings.Join(names, " "); got != "yard-snow.scene.yaml yard-snow.table.glb yard.scene.yaml" {
 		t.Fatalf("a failing run left %s", got)
 	}
+}
+
+func snowTestBoxGLB(t *testing.T, dir, name string, w, h, d float32, color math3d.Vec4) string {
+	t.Helper()
+	hx, hy, hz := w*0.5, h*0.5, d*0.5
+	type face struct {
+		n     math3d.Vec3
+		verts [4]math3d.Vec3
+	}
+	faces := []face{
+		{math3d.Vec3{Z: 1}, [4]math3d.Vec3{{X: -hx, Y: -hy, Z: hz}, {X: hx, Y: -hy, Z: hz}, {X: hx, Y: hy, Z: hz}, {X: -hx, Y: hy, Z: hz}}},
+		{math3d.Vec3{Z: -1}, [4]math3d.Vec3{{X: hx, Y: -hy, Z: -hz}, {X: -hx, Y: -hy, Z: -hz}, {X: -hx, Y: hy, Z: -hz}, {X: hx, Y: hy, Z: -hz}}},
+		{math3d.Vec3{X: 1}, [4]math3d.Vec3{{X: hx, Y: -hy, Z: hz}, {X: hx, Y: -hy, Z: -hz}, {X: hx, Y: hy, Z: -hz}, {X: hx, Y: hy, Z: hz}}},
+		{math3d.Vec3{X: -1}, [4]math3d.Vec3{{X: -hx, Y: -hy, Z: -hz}, {X: -hx, Y: -hy, Z: hz}, {X: -hx, Y: hy, Z: hz}, {X: -hx, Y: hy, Z: -hz}}},
+		{math3d.Vec3{Y: 1}, [4]math3d.Vec3{{X: -hx, Y: hy, Z: hz}, {X: hx, Y: hy, Z: hz}, {X: hx, Y: hy, Z: -hz}, {X: -hx, Y: hy, Z: -hz}}},
+		{math3d.Vec3{Y: -1}, [4]math3d.Vec3{{X: -hx, Y: -hy, Z: -hz}, {X: hx, Y: -hy, Z: -hz}, {X: hx, Y: -hy, Z: hz}, {X: -hx, Y: -hy, Z: hz}}},
+	}
+
+	positions := make([]math3d.Vec3, 0, 24)
+	normals := make([]math3d.Vec3, 0, 24)
+	indices := make([]uint32, 0, 36)
+	for _, f := range faces {
+		base := uint32(len(positions))
+		for i := range 4 {
+			positions = append(positions, f.verts[i])
+			normals = append(normals, f.n)
+		}
+		indices = append(indices, base, base+1, base+2, base, base+2, base+3)
+	}
+
+	root := scene3d.NewNode("root")
+	n := scene3d.NewNode("box")
+	n.SetParent(root, false)
+
+	built := &scenemodel.Built{
+		Layers:  map[string]*scene3d.Node{"main": root},
+		Objects: map[string]*scene3d.Node{"box": n},
+		Drawables: []*scenemodel.Drawable{{
+			Node:   n,
+			Object: "box",
+			Parts: []scenemodel.Part{{
+				MeshID:     1,
+				MaterialID: 1,
+				Material: scenemodel.Material{
+					Name:      name,
+					BaseColor: color,
+					Roughness: 0.6,
+				},
+				Mesh: render3d.Mesh{
+					Positions: positions,
+					Normals:   normals,
+					Indices:   indices,
+				},
+			}},
+		}},
+		Meshes:    1,
+		Materials: 1,
+	}
+
+	b, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		t.Fatalf("ExportGLB(%s): %v", name, err)
+	}
+	p := filepath.Join(dir, name)
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		t.Fatalf("WriteFile(%s): %v", p, err)
+	}
+	return p
 }

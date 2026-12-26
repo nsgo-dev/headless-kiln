@@ -79,6 +79,8 @@ type ProxyOptions struct {
 	Resolution   int
 	Prefix       string
 	BaseName     string
+	// Margin grows each collider outward by this many metres.
+	Margin float64
 }
 
 // ProxyAABB is a world-space axis-aligned bounding box.
@@ -128,7 +130,7 @@ type ProxyHull struct {
 	tris  [][3]int
 }
 
-// PhysicsProxyManifest is the deterministic manifest emitted by kiln proxy.
+// PhysicsProxyManifest is the deterministic manifest returned by BakePhysicsProxyTriangles.
 type PhysicsProxyManifest struct {
 	Version                   int         `json:"version"`
 	Mode                      ProxyMode   `json:"mode"`
@@ -300,6 +302,11 @@ func BakePhysicsProxyTriangles(tris [][3]cadcore.Vec3, opts ProxyOptions) (*Phys
 
 	for i, c := range clusters {
 		name := fmt.Sprintf("%s_%s_%02d", opts.Prefix, opts.BaseName, i)
+		if opts.Margin > 0 {
+			if err := growProxyCluster(c, opts.Margin); err != nil {
+				return nil, err
+			}
+		}
 		ph, err := finalizeProxyCluster(c, name, opts)
 		if err != nil {
 			return nil, err

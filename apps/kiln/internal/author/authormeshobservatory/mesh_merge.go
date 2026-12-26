@@ -31,10 +31,16 @@ const (
 	MeshMergeLayoutOrigin MeshMergeLayout = "origin"
 	// MeshMergeLayoutRow places inputs side-by-side along +X with spacing gap, grounded at y=0.
 	MeshMergeLayoutRow MeshMergeLayout = "row"
-	// MeshMergeLayoutGrid arranges inputs in a square ceil(sqrt(N)) XZ grid with spacing gap, grounded at y=0.
+	// MeshMergeLayoutRowZ places inputs side-by-side along +Z with spacing gap, grounded at y=0.
+	MeshMergeLayoutRowZ MeshMergeLayout = "row-z"
+	// MeshMergeLayoutStackY stands each input on the one before it along +Y with spacing gap, the first at y=0.
+	MeshMergeLayoutStackY MeshMergeLayout = "stack-y"
+	// MeshMergeLayoutGrid arranges inputs in an XZ grid of Cols columns with spacing gap, grounded at y=0.
 	MeshMergeLayoutGrid MeshMergeLayout = "grid"
+	// MeshMergeLayoutCircle centres inputs on a ring around the origin in the XZ plane, the first at +X, grounded at y=0.
+	MeshMergeLayoutCircle MeshMergeLayout = "circle"
 
-	// DefaultMeshMergeSpacing is the default gap in metres between bounding boxes for row and grid layouts.
+	// DefaultMeshMergeSpacing is the default gap in metres between bounding boxes for every layout but MeshMergeLayoutStackY, whose inputs touch.
 	DefaultMeshMergeSpacing = 0.5
 )
 
@@ -43,12 +49,34 @@ func ParseMeshMergeLayout(s string) (MeshMergeLayout, error) {
 	switch MeshMergeLayout(strings.ToLower(strings.TrimSpace(s))) {
 	case "", MeshMergeLayoutOrigin:
 		return MeshMergeLayoutOrigin, nil
-	case MeshMergeLayoutRow:
-		return MeshMergeLayoutRow, nil
-	case MeshMergeLayoutGrid:
-		return MeshMergeLayoutGrid, nil
+	case MeshMergeLayoutRow, MeshMergeLayoutRowZ, MeshMergeLayoutStackY, MeshMergeLayoutGrid, MeshMergeLayoutCircle:
+		return MeshMergeLayout(strings.ToLower(strings.TrimSpace(s))), nil
 	default:
-		return "", fmt.Errorf("unknown layout %q (want origin, row or grid)", s)
+		return "", fmt.Errorf("unknown layout %q (want origin, row, row-z, stack-y, grid or circle)", s)
+	}
+}
+
+// MeshMergeAlign selects how the inputs of a row, a stack or a grid line up across it.
+type MeshMergeAlign string
+
+const (
+	// MeshMergeAlignCenter lines up the centres of the inputs' bounding boxes.
+	MeshMergeAlignCenter MeshMergeAlign = "center"
+	// MeshMergeAlignMin lines up the low sides of the inputs' bounding boxes.
+	MeshMergeAlignMin MeshMergeAlign = "min"
+	// MeshMergeAlignMax lines up the high sides of the inputs' bounding boxes.
+	MeshMergeAlignMax MeshMergeAlign = "max"
+)
+
+// ParseMeshMergeAlign parses an -align flag value. Empty defaults to center.
+func ParseMeshMergeAlign(s string) (MeshMergeAlign, error) {
+	switch a := MeshMergeAlign(strings.ToLower(strings.TrimSpace(s))); a {
+	case "":
+		return MeshMergeAlignCenter, nil
+	case MeshMergeAlignCenter, MeshMergeAlignMin, MeshMergeAlignMax:
+		return a, nil
+	default:
+		return "", fmt.Errorf("unknown alignment %q (want center, min or max)", s)
 	}
 }
 
@@ -62,7 +90,13 @@ type MeshMergeBounds struct {
 
 // MeshMergeOptions configures MergeBuiltMeshes and MergeGLBFiles.
 type MeshMergeOptions struct {
-	Layout          MeshMergeLayout
+	Layout MeshMergeLayout
+	// Align lines up the inputs of a row, a stack or a grid across it (default MeshMergeAlignCenter).
+	Align MeshMergeAlign
+	// Cols is the number of columns of MeshMergeLayoutGrid (0 makes the grid square, ceil(sqrt(N)) wide).
+	Cols int
+	// Radius is the radius in metres of MeshMergeLayoutCircle (0 fits the widest input with Spacing between neighbours).
+	Radius          float64
 	Spacing         float64
 	HasSpacing      bool
 	DedupMaterials  bool
@@ -87,6 +121,13 @@ func DefaultMeshMergeOptions() MeshMergeOptions {
 	}
 }
 
+// MeshMergePlacement is how far one input was moved and the size of its world-space bounding box, both in metres.
+type MeshMergePlacement struct {
+	Input  string     `json:"input,omitempty"`
+	Offset [3]float64 `json:"offset"`
+	Size   [3]float64 `json:"size"`
+}
+
 // MeshMergeReport summarizes draw-call, material, geometry and bounds metrics for a mesh merge.
 type MeshMergeReport struct {
 	Inputs           int              `json:"inputs"`
@@ -98,6 +139,8 @@ type MeshMergeReport struct {
 	VerticesTotal    int              `json:"verticesTotal"`
 	TrianglesTotal   int              `json:"trianglesTotal"`
 	Bounds           *MeshMergeBounds `json:"bounds,omitempty"`
+	// Placements holds where each input went, in input order.
+	Placements []MeshMergePlacement `json:"placements,omitempty"`
 }
 
 type mmergeAttrKey struct {
@@ -122,7 +165,16 @@ func mmergeNormalizeOptions(o *MeshMergeOptions) error {
 	}
 	o.Layout = layout
 
-	if !o.HasSpacing && o.Spacing == 0 {
+	if o.Align, err = ParseMeshMergeAlign(string(o.Align)); err != nil {
+		return fmt.Errorf("merge: %w", err)
+	}
+	if o.Cols < 0 {
+		return fmt.Errorf("merge: cols must be >= 0, got %d", o.Cols)
+	}
+	if math.IsNaN(o.Radius) || math.IsInf(o.Radius, 0) || o.Radius < 0 {
+		return fmt.Errorf("merge: radius must be finite and >= 0, got %v", o.Radius)
+	}
+	if !o.HasSpacing && o.Spacing == 0 && o.Layout != MeshMergeLayoutStackY {
 		o.Spacing = DefaultMeshMergeSpacing
 	}
 	if math.IsNaN(o.Spacing) || math.IsInf(o.Spacing, 0) || o.Spacing < 0 {
@@ -153,6 +205,9 @@ func MergeGLBFiles(paths []string, opts MeshMergeOptions) ([]byte, MeshMergeRepo
 	merged, rep, err := MergeBuiltMeshes(builts, opts)
 	if err != nil {
 		return nil, MeshMergeReport{}, err
+	}
+	for i, p := range paths {
+		rep.Placements[i].Input = p
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(merged, nil)
 	if err != nil {
@@ -205,14 +260,7 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 		Layout: opts.Layout,
 	}
 
-	type inputGroup struct {
-		entries []mmergePartEntry
-		bMin    math3d.Vec3
-		bMax    math3d.Vec3
-		hasVert bool
-	}
-
-	groups := make([]inputGroup, len(inputs))
+	groups := make([]mmergeInputGroup, len(inputs))
 	totalParts := 0
 
 	for i, b := range inputs {
@@ -273,80 +321,12 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 		return nil, MeshMergeReport{}, errors.New("merge: inputs contain no renderable triangles")
 	}
 
-	// Compute layout translation offset per input.
-	offsets := make([]math3d.Vec3, len(groups))
-	switch opts.Layout {
-	case MeshMergeLayoutOrigin:
-		// Keep original world-space coordinates.
-	case MeshMergeLayoutRow:
-		cursorX := 0.0
-		for i := range groups {
-			g := &groups[i]
-			if !g.hasVert {
-				continue
-			}
-			w := float64(g.bMax.X) - float64(g.bMin.X)
-			centerZ := (float64(g.bMin.Z) + float64(g.bMax.Z)) * 0.5
-			offsets[i] = math3d.Vec3{
-				X: float32(cursorX - float64(g.bMin.X)),
-				Y: -g.bMin.Y,
-				Z: float32(-centerZ),
-			}
-			cursorX += w + opts.Spacing
-		}
-	case MeshMergeLayoutGrid:
-		cols := int(math.Ceil(math.Sqrt(float64(len(groups)))))
-		if cols < 1 {
-			cols = 1
-		}
-		rows := (len(groups) + cols - 1) / cols
-		colW := make([]float64, cols)
-		rowD := make([]float64, rows)
-		for i := range groups {
-			g := &groups[i]
-			if !g.hasVert {
-				continue
-			}
-			r := i / cols
-			c := i % cols
-			w := float64(g.bMax.X) - float64(g.bMin.X)
-			d := float64(g.bMax.Z) - float64(g.bMin.Z)
-			if w > colW[c] {
-				colW[c] = w
-			}
-			if d > rowD[r] {
-				rowD[r] = d
-			}
-		}
-		colX := make([]float64, cols)
-		for c := 1; c < cols; c++ {
-			colX[c] = colX[c-1] + colW[c-1] + opts.Spacing
-		}
-		rowZ := make([]float64, rows)
-		for r := 1; r < rows; r++ {
-			rowZ[r] = rowZ[r-1] + rowD[r-1] + opts.Spacing
-		}
-		for i := range groups {
-			g := &groups[i]
-			if !g.hasVert {
-				continue
-			}
-			r := i / cols
-			c := i % cols
-			w := float64(g.bMax.X) - float64(g.bMin.X)
-			d := float64(g.bMax.Z) - float64(g.bMin.Z)
-			offsets[i] = math3d.Vec3{
-				X: float32(colX[c] + (colW[c]-w)*0.5 - float64(g.bMin.X)),
-				Y: -g.bMin.Y,
-				Z: float32(rowZ[r] + (rowD[r]-d)*0.5 - float64(g.bMin.Z)),
-			}
-		}
-	}
+	offsets := mmergeOffsets(groups, opts)
 
 	// Flatten entries and apply layout translations.
 	allEntries := make([]mmergePartEntry, 0, totalParts)
 	for i := range groups {
-		off := offsets[i]
+		off := mmergeVec3(offsets[i])
 		for ei := range groups[i].entries {
 			e := groups[i].entries[ei]
 			if off.X != 0 || off.Y != 0 || off.Z != 0 {
@@ -360,19 +340,36 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 	if opts.Ground || opts.Center {
 		cMin, cMax, ok := mmergeEntriesBounds(allEntries)
 		if ok {
-			var shift math3d.Vec3
+			var by [3]float64
 			if opts.Ground {
-				shift.Y = -cMin.Y
+				by[1] = -float64(cMin.Y)
 			}
 			if opts.Center {
-				shift.X = -float32((float64(cMin.X) + float64(cMax.X)) * 0.5)
-				shift.Z = -float32((float64(cMin.Z) + float64(cMax.Z)) * 0.5)
+				by[0] = -(float64(cMin.X) + float64(cMax.X)) * 0.5
+				by[2] = -(float64(cMin.Z) + float64(cMax.Z)) * 0.5
 			}
-			if shift.X != 0 || shift.Y != 0 || shift.Z != 0 {
+			for i := range offsets {
+				for k := range by {
+					offsets[i][k] += by[k]
+				}
+			}
+			if shift := mmergeVec3(by); shift.X != 0 || shift.Y != 0 || shift.Z != 0 {
 				for i := range allEntries {
 					mmergeTranslatePositions(allEntries[i].part.Mesh.Positions, shift)
 				}
 			}
+		}
+	}
+
+	rep.Placements = make([]MeshMergePlacement, len(groups))
+	for i := range groups {
+		g, pl := &groups[i], &rep.Placements[i]
+		if !g.hasVert {
+			continue
+		}
+		size := g.size()
+		for k := range 3 {
+			pl.Offset[k], pl.Size[k] = mmergeRound6(offsets[i][k]), mmergeRound6(size[k])
 		}
 	}
 
@@ -502,6 +499,105 @@ func MergeBuiltMeshes(inputs []*scenemodel.Built, opts MeshMergeOptions) (*scene
 		Materials: rep.MaterialsAfter,
 	}
 	return out, rep, nil
+}
+
+// mmergeInputGroup is one input's parts, baked to world space, and their bounds.
+type mmergeInputGroup struct {
+	entries []mmergePartEntry
+	bMin    math3d.Vec3
+	bMax    math3d.Vec3
+	hasVert bool
+}
+
+func (g *mmergeInputGroup) size() [3]float64 {
+	return [3]float64{float64(g.bMax.X) - float64(g.bMin.X), float64(g.bMax.Y) - float64(g.bMin.Y), float64(g.bMax.Z) - float64(g.bMin.Z)}
+}
+
+func mmergeVec3(v [3]float64) math3d.Vec3 {
+	return math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}
+}
+
+// mmergeOffsets returns how far opts.Layout moves each input.
+func mmergeOffsets(groups []mmergeInputGroup, opts MeshMergeOptions) [][3]float64 {
+	offsets := make([][3]float64, len(groups))
+	if opts.Layout == MeshMergeLayoutOrigin {
+		return offsets
+	}
+	cols, rows := 0, 0
+	var colW, rowD, colX, rowZ []float64
+	if opts.Layout == MeshMergeLayoutGrid {
+		if cols = opts.Cols; cols == 0 {
+			cols = int(math.Ceil(math.Sqrt(float64(len(groups)))))
+		}
+		cols = min(cols, len(groups))
+		rows = (len(groups) + cols - 1) / cols
+		colW, colX, rowD, rowZ = make([]float64, cols), make([]float64, cols), make([]float64, rows), make([]float64, rows)
+	}
+	widest := 0.0
+	for i := range groups {
+		if g := &groups[i]; g.hasVert {
+			size := g.size()
+			widest = max(widest, math.Hypot(size[0], size[2]))
+			if cols > 0 {
+				colW[i%cols] = max(colW[i%cols], size[0])
+				rowD[i/cols] = max(rowD[i/cols], size[2])
+			}
+		}
+	}
+	for c := 1; c < cols; c++ {
+		colX[c] = colX[c-1] + colW[c-1] + opts.Spacing
+	}
+	for r := 1; r < rows; r++ {
+		rowZ[r] = rowZ[r-1] + rowD[r-1] + opts.Spacing
+	}
+	radius := opts.Radius
+	if radius == 0 {
+		// Neighbours stand this far apart, measured straight across the ring; a single input has none.
+		radius = widest + opts.Spacing
+		if len(groups) > 1 {
+			radius /= 2 * math.Sin(math.Pi/float64(len(groups)))
+		}
+	}
+	// across moves the input's box on one axis so its Align side is at 0 in a cell span wide.
+	across := func(lo, hi, span float64) float64 {
+		switch opts.Align {
+		case MeshMergeAlignMin:
+			return -lo
+		case MeshMergeAlignMax:
+			return span - hi
+		default:
+			return 0.5*span - 0.5*(lo+hi)
+		}
+	}
+	cursor := 0.0
+	for i := range groups {
+		g := &groups[i]
+		if !g.hasVert {
+			continue
+		}
+		size := g.size()
+		x0, x1, z0, z1 := float64(g.bMin.X), float64(g.bMax.X), float64(g.bMin.Z), float64(g.bMax.Z)
+		off := [3]float64{across(x0, x1, 0), -float64(g.bMin.Y), across(z0, z1, 0)}
+		switch opts.Layout {
+		case MeshMergeLayoutRow:
+			off[0] = cursor - x0
+			cursor += size[0] + opts.Spacing
+		case MeshMergeLayoutRowZ:
+			off[2] = cursor - z0
+			cursor += size[2] + opts.Spacing
+		case MeshMergeLayoutStackY:
+			off[1] += cursor
+			cursor += size[1] + opts.Spacing
+		case MeshMergeLayoutGrid:
+			off[0] = colX[i%cols] + across(x0, x1, colW[i%cols])
+			off[2] = rowZ[i/cols] + across(z0, z1, rowD[i/cols])
+		case MeshMergeLayoutCircle:
+			sin, cos := math.Sincos(2 * math.Pi * float64(i) / float64(len(groups)))
+			off[0], off[2] = radius*cos-0.5*(x0+x1), radius*sin-0.5*(z0+z1)
+		}
+		offsets[i] = off
+	}
+	return offsets
 }
 
 func mmergeBakePartWorld(p scenemodel.Part, world math3d.Mat4) scenemodel.Part {

@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvproject"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -45,24 +46,27 @@ const (
 	WeightedNormalsFaceArea    WeightedNormalsMode = "face-area"
 	WeightedNormalsCornerAngle WeightedNormalsMode = "corner-angle"
 	WeightedNormalsAreaAngle   WeightedNormalsMode = "area-angle"
+	// WeightedNormalsFlat gives every flat face its own normal, splitting the vertices faces share.
+	WeightedNormalsFlat WeightedNormalsMode = "flat"
+	// WeightedNormalsSmooth averages the corner-angle-weighted normals of every triangle at a position, across all edges.
+	WeightedNormalsSmooth WeightedNormalsMode = "smooth"
 )
 
 // ParseWeightedNormalsMode validates a weighted-normal mode string.
 func ParseWeightedNormalsMode(s string) (WeightedNormalsMode, error) {
-	switch WeightedNormalsMode(strings.ToLower(strings.TrimSpace(s))) {
-	case "", WeightedNormalsFaceArea:
+	switch mode := WeightedNormalsMode(strings.ToLower(strings.TrimSpace(s))); mode {
+	case "":
 		return WeightedNormalsFaceArea, nil
-	case WeightedNormalsCornerAngle:
-		return WeightedNormalsCornerAngle, nil
-	case WeightedNormalsAreaAngle:
-		return WeightedNormalsAreaAngle, nil
+	case WeightedNormalsFaceArea, WeightedNormalsCornerAngle, WeightedNormalsAreaAngle, WeightedNormalsFlat, WeightedNormalsSmooth:
+		return mode, nil
 	default:
-		return "", fmt.Errorf("unknown weighted normals mode %q (want face-area, corner-angle or area-angle)", s)
+		return "", fmt.Errorf("unknown weighted normals mode %q (want face-area, corner-angle, area-angle, flat or smooth)", s)
 	}
 }
 
 // WeightedNormalsOptions configures ApplyWeightedNormalsMesh and ApplyWeightedNormalsBuilt.
 type WeightedNormalsOptions struct {
+	// Mode is the weighting; WeightedNormalsFlat and WeightedNormalsSmooth set the sharp, coplanar and threshold options themselves and ignore Weight.
 	Mode             WeightedNormalsMode
 	Weight           int
 	WeightSet        bool
@@ -99,6 +103,12 @@ func (o *WeightedNormalsOptions) Normalize() error {
 		return fmt.Errorf("wnormals: %w", err)
 	}
 	o.Mode = mode
+	switch mode {
+	case WeightedNormalsFlat:
+		o.KeepSharp, o.SharpAngleDeg, o.SharpAngleSet, o.CoplanarAngleDeg, o.CoplanarAngleSet = true, 0, true, 0, true
+	case WeightedNormalsSmooth:
+		o.KeepSharp, o.CoplanarAngleDeg, o.CoplanarAngleSet, o.Threshold, o.ThresholdSet = false, 0, true, 0, true
+	}
 
 	if !o.WeightSet && o.Weight == 0 {
 		o.Weight = DefaultWeightedNormalsWeight
@@ -180,6 +190,8 @@ type wnormPartStats struct {
 	sharpSplits     int
 	sumAngleDelta   float64
 	maxAngleDelta   float64
+	// origVert is the original index of each final vertex, the split ones included.
+	origVert []int
 }
 
 // ApplyWeightedNormalsMesh computes Blender-style weighted vertex normals for a single mesh.
@@ -250,7 +262,14 @@ func ApplyWeightedNormalsBuilt(b *scenemodel.Built, opts WeightedNormalsOptions)
 			}
 			sm := authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
 			st := wnormProcessSeamMesh(&sm, wm, hasWorld, opts)
+			morphs := d.MorphTargets(pi)
+			n := len(p.Mesh.Positions)
 			p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
+			if len(morphs) > 0 && len(p.Mesh.Positions) != n {
+				if err := d.SetMorphTargets(pi, sceneuvproject.ExpandMorphTargets(morphs, st.origVert, n)); err != nil {
+					return WeightedNormalsReport{}, fmt.Errorf("wnormals: %w", err)
+				}
+			}
 
 			rep.VerticesTotal += st.verticesTotal
 			rep.VerticesUpdated += st.verticesUpdated
@@ -564,6 +583,7 @@ func wnormProcessSeamMesh(sm *authormeshchair.SeamMesh, worldMat math3d.Mat4, ha
 		sharpSplits:     sharpSplits,
 		sumAngleDelta:   sumDelta,
 		maxAngleDelta:   maxDelta,
+		origVert:        origVertOf,
 	}
 }
 
@@ -730,7 +750,7 @@ func wnormComputeGroupNormal(
 		switch mode {
 		case WeightedNormalsFaceArea:
 			w = math.Pow(effAreas[i], power)
-		case WeightedNormalsCornerAngle:
+		case WeightedNormalsCornerAngle, WeightedNormalsSmooth:
 			w = effAngles[i]
 		case WeightedNormalsAreaAngle:
 			w = math.Pow(effAreas[i], power) * effAngles[i]

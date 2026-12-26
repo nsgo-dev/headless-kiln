@@ -25,7 +25,7 @@ import (
 var WnormalsCommand = &cliassemble2.Command{
 	Name:    "wnormals",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Compute Blender-style face-weighted vertex normals for hard-surface mid-poly shading",
+	Summary: "Compute vertex normals: Blender-style face-weighted ones for hard-surface mid-poly shading, flat or smooth",
 	Define:  defineWNormals,
 }
 
@@ -53,7 +53,7 @@ func defineWNormals(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-wnormals.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.StringVar(&modeStr, "mode", string(authorsolidify.WeightedNormalsFaceArea), "weighting `mode`: face-area, corner-angle, or area-angle")
+	fs.StringVar(&modeStr, "mode", string(authorsolidify.WeightedNormalsFaceArea), "weighting `mode`: face-area, corner-angle or area-angle, or flat, which gives every face its own normal, or smooth, which averages the triangles around a point over every edge")
 	fs.IntVar(&weight, "weight", authorsolidify.DefaultWeightedNormalsWeight, fmt.Sprintf("face-area dominance `weight` (%d-%d: 50 strong bias, 100 near-exclusive dominant face)", authorsolidify.MinWeightedNormalsWeight, authorsolidify.MaxWeightedNormalsWeight))
 	fs.BoolVar(&keepSharp, "keep-sharp", true, "split smooth normal fans across sharp edges exceeding -sharp-angle")
 	fs.Float64Var(&sharpAngle, "sharp-angle", authorsolidify.DefaultWeightedNormalsSharpAngleDeg, "dihedral angle threshold in `degrees` (0-180) preserved as sharp when -keep-sharp is set")
@@ -72,6 +72,18 @@ func defineWNormals(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		if weight < authorsolidify.MinWeightedNormalsWeight || weight > authorsolidify.MaxWeightedNormalsWeight {
 			return clicore.Usagef("-weight must be between %d and %d, got %d", authorsolidify.MinWeightedNormalsWeight, authorsolidify.MaxWeightedNormalsWeight, weight)
+		}
+		if mode == authorsolidify.WeightedNormalsFlat || mode == authorsolidify.WeightedNormalsSmooth {
+			var set []string
+			fs.Visit(func(f *flag.Flag) {
+				switch f.Name {
+				case "weight", "keep-sharp", "sharp-angle", "coplanar-angle", "threshold":
+					set = append(set, "-"+f.Name)
+				}
+			})
+			if len(set) > 0 {
+				return clicore.Usagef("-mode %s has no weights or sharp edges to set: drop %s, or use -mode corner-angle", mode, strings.Join(set, ", "))
+			}
 		}
 		if math.IsNaN(sharpAngle) || math.IsInf(sharpAngle, 0) || sharpAngle < 0 || sharpAngle > 180 {
 			return clicore.Usagef("-sharp-angle must be in [0, 180], got %v", sharpAngle)

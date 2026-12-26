@@ -32,7 +32,6 @@ var modelTools = map[string][]string{
 	"meshflip":      nil,
 	"meshground":    nil,
 	"meshjitter":    nil,
-	"meshnormal":    nil,
 	"meshoutline":   nil,
 	"meshshadow":    nil,
 	"meshskinfix":   nil,
@@ -166,7 +165,7 @@ func TestOutputFoldersAreCreated(t *testing.T) {
 	}
 	runs := map[string][]string{
 		"convert":      {"convert", crate},
-		"proxy":        {"proxy", crate},
+		"hull":         {"hull", crate},
 		"vbake":        {"vbake", crate},
 		"meshanalysis": {"meshanalysis", crate},
 	}
