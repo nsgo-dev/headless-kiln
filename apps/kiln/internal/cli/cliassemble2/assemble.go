@@ -311,7 +311,7 @@ func defineAssemble(a *App, fs *flag.FlagSet) func(args []string) error {
 				return err
 			}
 		} else {
-			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.MeshDropDiagnostics(mergedSc.Built, format, inPath)...)
+			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.MeshDropDiagnostics(mergedSc.Built, format, "", inPath)...)
 			var eds []diag.Diagnostic
 			outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(mergedSc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: asmDoc.Name, Surfaces: surfaces})
 			if err != nil {

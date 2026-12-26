@@ -661,7 +661,7 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				}
 				return out, nil
 			default:
-				for _, dr := range sceneexportmesh.MeshFormatDrops(sc.Built, format) {
+				for _, dr := range sceneexportmesh.MeshFormatDrops(sc.Built, format, "") {
 					warnDropped(dr.Object, dr.What, clibakemaps.MeshDropFix(format))
 				}
 				b, _, files, eds, err := clibakemaps.EncodeClipMeshFile(sc.Built, modelAnims, 30, format, inPath, encodePath, axes.InternalSet(sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem, MaterialNames: sceneobject.MaterialNames(sc)}))

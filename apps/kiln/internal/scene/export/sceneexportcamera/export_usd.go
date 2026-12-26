@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportusd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -84,7 +85,7 @@ func encodeUSD(b *scenemodel.Built, opts sceneexportsolid.SolidOptions, texDir s
 	if b == nil {
 		return nil, nil, 0, errors.New("scene: nil built scene")
 	}
-	b, opts = opts.OneUVSet(b, true)
+	b, opts = opts.UVSets(b, sceneuvsets.File{Writes: sceneexportmesh.WrittenMaps("usda", opts.USDMaterial), Scale: true, LODs: opts.USDLODs})
 	if opts.USDMaterial != "" && !slices.Contains(sceneexportmtlx.USDMaterialModes, opts.USDMaterial) {
 		return nil, nil, 0, fmt.Errorf("scene: USD material mode %q must be one of %s", opts.USDMaterial, strings.Join(sceneexportmtlx.USDMaterialModes, ", "))
 	}
@@ -598,7 +599,7 @@ func (s *usdStage) writeMesh(g sceneexportusd.UsdGeom, parent, name string, sk *
 	d := g.D
 	var (
 		points, normals []math3d.Vec3
-		st              []math3d.Vec2
+		st, st1         []math3d.Vec2
 		colors          []math3d.Vec4
 		counts, indices []int
 		faceMat         []int // the binding group of each face
@@ -606,7 +607,8 @@ func (s *usdStage) writeMesh(g sceneexportusd.UsdGeom, parent, name string, sk *
 		jointIdx        []int
 		jointW          []float32
 		allNormals      = true
-		anyUV, anyColor bool
+		anyUV, anyUV2   bool
+		anyColor        bool
 		doubleSided     = true
 	)
 	targetNames := d.MorphTargetNames()
@@ -617,6 +619,7 @@ func (s *usdStage) writeMesh(g sceneexportusd.UsdGeom, parent, name string, sk *
 		p := &d.Parts[pi]
 		if len(p.Mesh.UVs) == len(p.Mesh.Positions) {
 			anyUV = true
+			anyUV2 = anyUV2 || len(p.Mesh.UV2s) == len(p.Mesh.Positions)
 		}
 		if len(p.Mesh.Normals) != len(p.Mesh.Positions) {
 			allNormals = false
@@ -641,6 +644,19 @@ func (s *usdStage) writeMesh(g sceneexportusd.UsdGeom, parent, name string, sk *
 				}
 			} else {
 				st = append(st, make([]math3d.Vec2, n)...)
+			}
+		}
+		if anyUV2 {
+			// A part without the second set reads a map on it at the first.
+			second := m.UV2s
+			if len(second) != n {
+				second = m.UVs
+			}
+			if len(second) != n {
+				second = make([]math3d.Vec2, n)
+			}
+			for _, uv := range second {
+				st1 = append(st1, math3d.Vec2{X: uv.X, Y: 1 - uv.Y})
 			}
 		}
 		if anyColor {
@@ -805,6 +821,11 @@ func (s *usdStage) writeMesh(g sceneexportusd.UsdGeom, parent, name string, sk *
 		s.Line(`    interpolation = "vertex"`)
 		s.Line(")")
 	}
+	if anyUV2 {
+		s.Line("texCoord2f[] primvars:st1 = %s (", sceneexportusd.UsdVec2s(st1))
+		s.Line(`    interpolation = "vertex"`)
+		s.Line(")")
+	}
 	var shapeNames []string
 	if targetNames != nil {
 		used := map[string]bool{}
@@ -904,25 +925,26 @@ func (s *usdStage) writeMaterials() {
 // writePreviewSurface writes the UsdPreviewSurface network of material um, whose prim is path.
 func (s *usdStage) writePreviewSurface(um sceneexportusd.UsdMaterial, path string) {
 	m := um.Mat
+	written := sceneexportmesh.WrittenMaps("usda", s.opts.USDMaterial)(m)
 	var maps []sceneexportusd.UsdTexMap
-	add := func(slot, cs string, t *scenemodel.Texture, scale, bias [4]float32) bool {
-		if t == nil || t.Image == nil {
+	add := func(slot, cs string, uv sceneuvsets.Map, t **scenemodel.Texture, scale, bias [4]float32) bool {
+		if !slices.Contains(written, t) {
 			return false
 		}
-		maps = append(maps, sceneexportusd.UsdTexMap{Slot: slot, ColorSpace: cs, Tex: t, Scale: scale, Bias: bias})
+		maps = append(maps, sceneexportusd.UsdTexMap{Slot: slot, ColorSpace: cs, Tex: *t, UV: sceneuvsets.FileUV(m, uv, true), Scale: scale, Bias: bias})
 		return true
 	}
 	bc := m.BaseColor
-	hasBase := add("baseColor", "sRGB", m.BaseColorTexture, [4]float32{bc.X, bc.Y, bc.Z, bc.W}, [4]float32{})
+	hasBase := add("baseColor", "sRGB", sceneuvsets.BaseColor, &m.BaseColorTexture, [4]float32{bc.X, bc.Y, bc.Z, bc.W}, [4]float32{})
 	vertexColored := !hasBase && um.Vc
-	hasMR := add("metallicRoughness", "raw", m.MetallicRoughnessTexture, [4]float32{1, m.Roughness, m.Metallic, 1}, [4]float32{})
-	hasRough := !hasMR && add("roughness", "raw", m.RoughnessTexture, [4]float32{m.Roughness, m.Roughness, m.Roughness, 1}, [4]float32{})
+	hasMR := add("metallicRoughness", "raw", sceneuvsets.MetallicRoughness, &m.MetallicRoughnessTexture, [4]float32{1, m.Roughness, m.Metallic, 1}, [4]float32{})
+	hasRough := !hasMR && add("roughness", "raw", sceneuvsets.MetallicRoughness, &m.RoughnessTexture, [4]float32{m.Roughness, m.Roughness, m.Roughness, 1}, [4]float32{})
 	ns := m.NormalScale
-	hasNormal := add("normal", "raw", m.NormalTexture, [4]float32{2 * ns, 2 * ns, 2, 1}, [4]float32{-ns, -ns, -1, 0})
+	hasNormal := add("normal", "raw", sceneuvsets.Normal, &m.NormalTexture, [4]float32{2 * ns, 2 * ns, 2, 1}, [4]float32{-ns, -ns, -1, 0})
 	os := m.OcclusionStrength
-	hasOcc := add("occlusion", "raw", m.OcclusionTexture, [4]float32{os, os, os, 1}, [4]float32{1 - os, 1 - os, 1 - os, 0})
+	hasOcc := add("occlusion", "raw", sceneuvsets.Occlusion, &m.OcclusionTexture, [4]float32{os, os, os, 1}, [4]float32{1 - os, 1 - os, 1 - os, 0})
 	e := m.Emissive
-	hasEmit := add("emissive", "sRGB", m.EmissiveTexture, [4]float32{e.X, e.Y, e.Z, 1}, [4]float32{})
+	hasEmit := add("emissive", "sRGB", sceneuvsets.Emissive, &m.EmissiveTexture, [4]float32{e.X, e.Y, e.Z, 1}, [4]float32{})
 	tex := func(slot, out string) string { return path + "/" + slot + "Texture.outputs:" + out }
 
 	s.open("def Shader", "PreviewSurface")
@@ -993,22 +1015,53 @@ func (s *usdStage) writePreviewSurface(um sceneexportusd.UsdMaterial, path strin
 	}
 
 	if len(maps) > 0 {
-		s.open("def Shader", "TexCoordReader")
-		s.Line(`uniform token info:id = "UsdPrimvarReader_float2"`)
-		s.Line(`string inputs:varname = "st"`)
-		s.Line("float2 outputs:result")
-		s.close()
-		st := path + "/TexCoordReader.outputs:result"
-		if uv := m.UVTransform; uv != (render3d.UVTransform{}) && uv != render3d.IdentityUVTransform() {
-			// glTF's uv*scale+offset in the flipped V of st: v' = 1 - (1-v')*sy - oy.
-			s.open("def Shader", "UVTransform")
+		// Maps read at the same coordinates share a primvar reader and, where they are transformed, a UsdTransform2d.
+		at := map[render3d.TextureUV]string{}
+		transforms := 0
+		coords := func(uv render3d.TextureUV) string {
+			if st, ok := at[uv]; ok {
+				return st
+			}
+			raw := render3d.TextureUV{Transform: render3d.IdentityUVTransform(), UVSet: uv.UVSet}
+			st, ok := at[raw]
+			if !ok {
+				name, set := "TexCoordReader", "st"
+				if uv.UVSet == 1 {
+					name, set = "TexCoordReader1", "st1"
+				}
+				s.open("def Shader", name)
+				s.Line(`uniform token info:id = "UsdPrimvarReader_float2"`)
+				s.Line(`string inputs:varname = %q`, set)
+				s.Line("float2 outputs:result")
+				s.close()
+				st = path + "/" + name + ".outputs:result"
+				at[raw] = st
+			}
+			if uv.Transform.IsIdentity() {
+				return st
+			}
+			name := "UVTransform"
+			if transforms > 0 {
+				name += strconv.Itoa(transforms)
+			}
+			transforms++
+			// glTF's transform in the flipped V of st.
+			p := sceneuvsets.PlacementOf(uv.Transform)
+			s.open("def Shader", name)
 			s.Line(`uniform token info:id = "UsdTransform2d"`)
 			s.Line("float2 inputs:in.connect = <%s>", st)
-			s.Line("float2 inputs:scale = (%s, %s)", scenecore.UsdFloat(uv.Scale[0]), scenecore.UsdFloat(uv.Scale[1]))
-			s.Line("float2 inputs:translation = (%s, %s)", scenecore.UsdFloat(uv.Offset[0]), scenecore.UsdFloat(1-uv.Scale[1]-uv.Offset[1]))
+			if p.Rotation != 0 {
+				s.Line("float inputs:rotation = %s", scenecore.UsdFloat(float32(p.Rotation)))
+			}
+			s.Line("float2 inputs:scale = (%s, %s)", scenecore.UsdFloat(float32(p.Scale[0])), scenecore.UsdFloat(float32(p.Scale[1])))
+			s.Line("float2 inputs:translation = (%s, %s)", scenecore.UsdFloat(float32(p.Offset[0])), scenecore.UsdFloat(float32(p.Offset[1])))
 			s.Line("float2 outputs:result")
 			s.close()
-			st = path + "/UVTransform.outputs:result"
+			at[uv] = path + "/" + name + ".outputs:result"
+			return at[uv]
+		}
+		for _, tm := range maps {
+			coords(tm.UV)
 		}
 		for _, tm := range maps {
 			s.open("def Shader", tm.Slot+"Texture")
@@ -1019,7 +1072,7 @@ func (s *usdStage) writePreviewSurface(um sceneexportusd.UsdMaterial, path strin
 			s.Line("asset inputs:file = @%s@", s.Texture(um.Name, tm.Slot, tm.Tex))
 			s.Line("float4 inputs:scale = %s", sceneexportusd.UsdVec4(tm.Scale))
 			s.Line("token inputs:sourceColorSpace = %q", tm.ColorSpace)
-			s.Line("float2 inputs:st.connect = <%s>", st)
+			s.Line("float2 inputs:st.connect = <%s>", coords(tm.UV))
 			s.Line("token inputs:wrapS = %q", sceneexportusd.UsdWrap(tm.Tex.Sampler.AddressU))
 			s.Line("token inputs:wrapT = %q", sceneexportusd.UsdWrap(tm.Tex.Sampler.AddressV))
 			s.Line("float outputs:a")

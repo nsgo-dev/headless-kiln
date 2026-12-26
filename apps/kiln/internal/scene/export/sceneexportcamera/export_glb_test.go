@@ -172,11 +172,11 @@ func TestEncodeGLBFullKeepsTransmission(t *testing.T) {
 // TestMeshFormatDropsBaseColourMap checks that STL reports a base colour map as dropped, since it writes no materials, and OBJ does not, since its .mtl names the map.
 func TestMeshFormatDropsBaseColourMap(t *testing.T) {
 	b := fullGLBTestScene(scenemodel.Material{BaseColor: math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}, BaseColorTexture: solidTexture("albedo")}, nil)
-	drops := sceneexportmesh.MeshFormatDrops(b, "stl")
+	drops := sceneexportmesh.MeshFormatDrops(b, "stl", "")
 	if len(drops) != 1 || !strings.Contains(drops[0].What, "base colour") {
 		t.Fatalf("MeshFormatDrops(stl) = %+v, want the base colour map", drops)
 	}
-	if drops := sceneexportmesh.MeshFormatDrops(b, "obj"); len(drops) != 0 {
+	if drops := sceneexportmesh.MeshFormatDrops(b, "obj", ""); len(drops) != 0 {
 		t.Fatalf("MeshFormatDrops(obj) = %+v, want none", drops)
 	}
 }

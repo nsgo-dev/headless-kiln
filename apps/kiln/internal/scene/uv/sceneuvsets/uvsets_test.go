@@ -145,6 +145,17 @@ func TestToFirstKeepsEveryMap(t *testing.T) {
 	}
 }
 
+// leftOut lists the maps m has that now, the material OneSet made of it, lost.
+func leftOut(m, now *scenemodel.Material) []Map {
+	var out []Map
+	for s := range numMaps {
+		if s.used(m) && !s.used(now) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func TestOneSet(t *testing.T) {
 	for _, c := range slotCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -163,12 +174,8 @@ func TestOneSet(t *testing.T) {
 					t.Errorf("vertex %d: %v, not %v", v, p.Mesh.UVs[v], want)
 				}
 			}
-			var left []string
-			for _, l := range Misfits(b) {
-				left = append(left, l.Map.String())
-			}
-			if c.fits != (len(left) == 0) || c.fits != (p.Material.NormalTexture != nil) || !c.fits && !slices.Equal(left, []string{"normal"}) {
-				t.Errorf("left out %v, normal map %v", left, p.Material.NormalTexture)
+			if left := leftOut(&src.Material, &p.Material); c.fits != (len(left) == 0) || !c.fits && !slices.Equal(left, []Map{Normal}) {
+				t.Errorf("left out %v", left)
 			}
 			if c.fits {
 				if d := bump(t, &p.Mesh, &p.Material, 0).Dot(bump(t, &src.Mesh, &src.Material, 0)); d < 0.9998 {
@@ -201,8 +208,8 @@ func TestOneSetWithoutBaseColour(t *testing.T) {
 	p.Material.SlotUVs.Occlusion.UVSet = 1
 	left := func() string {
 		var out []string
-		for _, l := range Misfits(built(p)) {
-			out = append(out, l.Map.String())
+		for _, m := range leftOut(&p.Material, &OneSet(built(p), false).Drawables[0].Parts[0].Material) {
+			out = append(out, m.String())
 		}
 		return strings.Join(out, ",")
 	}

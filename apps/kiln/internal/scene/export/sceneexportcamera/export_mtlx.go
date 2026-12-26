@@ -1,8 +1,12 @@
 package sceneexportcamera
 
 import (
+	"slices"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportusd"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -52,17 +56,20 @@ func (s *usdStage) writeMtlx(path string, g sceneexportmtlx.MtlxGraph) {
 // mtlxMaterial is material um in the MaterialX writer's terms, its maps written beside the layer as the preview surface writes them.
 func (s *usdStage) mtlxMaterial(um sceneexportusd.UsdMaterial) sceneexportmtlx.MtlxMaterial {
 	m := um.Mat
-	uv := m.UVTransform
-	if uv == (render3d.UVTransform{}) {
-		uv = render3d.IdentityUVTransform()
-	}
-	tex := func(slot string, t *scenemodel.Texture) *sceneexportmtlx.MtlxTexture {
-		if t == nil || t.Image == nil {
+	written := sceneexportmesh.WrittenMaps("usda", s.opts.USDMaterial)(m)
+	tex := func(slot string, at sceneuvsets.Map, field **scenemodel.Texture) *sceneexportmtlx.MtlxTexture {
+		t := *field
+		if !slices.Contains(written, field) {
 			return nil
 		}
+		uv := sceneuvsets.FileUV(m, at, true)
+		primvar := ""
+		if uv.UVSet == 1 {
+			primvar = "st1"
+		}
 		return &sceneexportmtlx.MtlxTexture{
-			File:  s.Texture(um.Name, slot, t),
-			Scale: [2]float64{float64(uv.Scale[0]), float64(uv.Scale[1])}, Offset: [2]float64{float64(uv.Offset[0]), float64(uv.Offset[1])},
+			File: s.Texture(um.Name, slot, t), TexCoord: int(uv.UVSet), Primvar: primvar,
+			Scale: [2]float64{float64(uv.Transform.Scale[0]), float64(uv.Transform.Scale[1])}, Offset: [2]float64{float64(uv.Transform.Offset[0]), float64(uv.Transform.Offset[1])}, Rotation: float64(uv.Transform.Rotation),
 			WrapU: sceneexportmtlx.MtlxWrap(t.Sampler.AddressU), WrapV: sceneexportmtlx.MtlxWrap(t.Sampler.AddressV),
 		}
 	}
@@ -70,12 +77,12 @@ func (s *usdStage) mtlxMaterial(um sceneexportusd.UsdMaterial) sceneexportmtlx.M
 	out := sceneexportmtlx.MtlxMaterial{
 		Name: um.Name, Unlit: m.Unlit,
 		BaseColor: [3]float64{f(m.BaseColor.X), f(m.BaseColor.Y), f(m.BaseColor.Z)}, Alpha: f(m.BaseColor.W),
-		BaseColorTex: tex("baseColor", m.BaseColorTexture),
+		BaseColorTex: tex("baseColor", sceneuvsets.BaseColor, &m.BaseColorTexture),
 		Metallic:     f(m.Metallic), Roughness: f(m.Roughness),
-		MetallicRoughnessTex: tex("metallicRoughness", m.MetallicRoughnessTexture),
-		NormalTex:            tex("normal", m.NormalTexture), NormalScale: f(m.NormalScale),
+		MetallicRoughnessTex: tex("metallicRoughness", sceneuvsets.MetallicRoughness, &m.MetallicRoughnessTexture),
+		NormalTex:            tex("normal", sceneuvsets.Normal, &m.NormalTexture), NormalScale: f(m.NormalScale),
 		Emissive:    [3]float64{f(m.Emissive.X), f(m.Emissive.Y), f(m.Emissive.Z)},
-		EmissiveTex: tex("emissive", m.EmissiveTexture),
+		EmissiveTex: tex("emissive", sceneuvsets.Emissive, &m.EmissiveTexture),
 		AlphaCutoff: f(m.AlphaCutoff),
 		Coat:        f(m.Clearcoat), CoatRoughness: f(m.ClearcoatRoughness),
 		SheenColor: [3]float64{f(m.Sheen.Color[0]), f(m.Sheen.Color[1]), f(m.Sheen.Color[2])}, SheenRoughness: f(m.Sheen.Roughness),
@@ -86,24 +93,24 @@ func (s *usdStage) mtlxMaterial(um sceneexportusd.UsdMaterial) sceneexportmtlx.M
 	}
 	out.VertexColor = out.BaseColorTex == nil && um.Vc
 	if out.MetallicRoughnessTex == nil {
-		out.RoughnessTex = tex("roughness", m.RoughnessTexture)
+		out.RoughnessTex = tex("roughness", sceneuvsets.MetallicRoughness, &m.RoughnessTexture)
 	}
 	if out.Coat > 0 {
-		out.CoatTex = tex("clearcoat", m.ClearcoatTexture)
-		out.CoatRoughnessTex = tex("clearcoatRoughness", m.ClearcoatRoughnessTexture)
-		out.CoatNormalTex, out.CoatNormalScale = tex("clearcoatNormal", m.ClearcoatNormalTexture), f(m.ClearcoatNormalScale)
+		out.CoatTex = tex("clearcoat", sceneuvsets.Clearcoat, &m.ClearcoatTexture)
+		out.CoatRoughnessTex = tex("clearcoatRoughness", sceneuvsets.ClearcoatRoughness, &m.ClearcoatRoughnessTexture)
+		out.CoatNormalTex, out.CoatNormalScale = tex("clearcoatNormal", sceneuvsets.ClearcoatNormal, &m.ClearcoatNormalTexture), f(m.ClearcoatNormalScale)
 	}
 	if sp := m.Specular; sp.Enabled {
 		out.Specular, out.SpecularWeight = true, f(sp.Factor)
 		out.SpecularColor = [3]float64{f(sp.Color.X), f(sp.Color.Y), f(sp.Color.Z)}
-		out.SpecularTex, out.SpecularColorTex = tex("specular", m.SpecularTexture), tex("specularColor", m.SpecularColorTexture)
+		out.SpecularTex, out.SpecularColorTex = tex("specular", sceneuvsets.Specular, &m.SpecularTexture), tex("specularColor", sceneuvsets.SpecularColor, &m.SpecularColorTexture)
 	}
 	if out.SheenColor != [3]float64{} {
-		out.SheenColorTex = tex("sheenColor", m.SheenColorTexture)
-		out.SheenRoughnessTex = tex("sheenRoughness", m.SheenRoughnessTexture)
+		out.SheenColorTex = tex("sheenColor", sceneuvsets.SheenColor, &m.SheenColorTexture)
+		out.SheenRoughnessTex = tex("sheenRoughness", sceneuvsets.SheenRoughness, &m.SheenRoughnessTexture)
 	}
 	if out.Transmission > 0 {
-		out.TransmissionTex = tex("transmission", m.TransmissionTexture)
+		out.TransmissionTex = tex("transmission", sceneuvsets.Transmission, &m.TransmissionTexture)
 	}
 	switch m.AlphaMode {
 	case render3d.AlphaMask:

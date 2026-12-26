@@ -119,11 +119,11 @@ func CutsceneClipBase(path string) string {
 // exportFormatExts lists the extensions export writes, the mesh formats, .abc, .map and .geo.json.
 const ExportFormatExts = ".glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz, .abc, .map or .geo.json"
 
-// meshDropDiagnostics is an export-attribute-dropped warning for each thing scene.MeshFormatDrops says a format output of b leaves out.
-func MeshDropDiagnostics(b *scenemodel.Built, format, file string) []diag.Diagnostic {
+// meshDropDiagnostics is an export-attribute-dropped warning for each thing scene.MeshFormatDrops says a format output of b leaves out, usdMaterial being the material mode of a USD one.
+func MeshDropDiagnostics(b *scenemodel.Built, format, usdMaterial, file string) []diag.Diagnostic {
 	fix := MeshDropFix(format)
 	var ds []diag.Diagnostic
-	for _, dr := range sceneexportmesh.MeshFormatDrops(b, format) {
+	for _, dr := range sceneexportmesh.MeshFormatDrops(b, format, usdMaterial) {
 		ds = append(ds, diag.Diagnostic{
 			Severity: diag.Warning,
 			Code:     diag.CodeExportAttributeDropped,

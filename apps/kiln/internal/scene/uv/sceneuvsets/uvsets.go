@@ -131,6 +131,25 @@ func Textures(m *scenemodel.Material) []NamedTexture {
 	return slices.DeleteFunc(out, func(t NamedTexture) bool { return *t.Field == nil })
 }
 
+// AllTextures returns every map m has, those Textures leaves out for not being read through the UVs of the mesh as well, each with a name that tells it from the others.
+func AllTextures(m *scenemodel.Material) []NamedTexture {
+	out := Textures(m)
+	for i := range out {
+		switch out[i].Field {
+		case &m.RoughnessTexture:
+			out[i].Name = "roughness"
+		case &m.DetailNormalTexture:
+			out[i].Name = "detail normal"
+		}
+	}
+	for _, t := range []NamedTexture{{"toon ramp", &m.Toon.Ramp}, {"matcap", &m.Toon.MatcapTexture}} {
+		if *t.Field != nil {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 func (s Map) used(m *scenemodel.Material) bool {
 	return slices.ContainsFunc(s.textures(m), func(t **scenemodel.Texture) bool { return *t != nil })
 }

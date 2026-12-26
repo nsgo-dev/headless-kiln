@@ -5,10 +5,12 @@ import (
 	"io/fs"
 	"math"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/usdread"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -56,8 +58,10 @@ func ReadUSD(fsys fs.FS, name string) (*scenemodel.Built, []scenemodel.GLBAnimat
 	bd := newBuilder(&rep)
 	tex := &textures{fsys: texFS, dir: texDir, cache: map[string]*scenemodel.Texture{}, report: &rep, drop: bd.drop}
 	colorMats := map[int]bool{}
+	placer := &sceneuvsets.Placer{}
 	for i, m := range us.Materials {
-		sc.mats = append(sc.mats, usdMaterial(m, tex, bd.drop))
+		mat, at := usdMaterial(m, tex, bd.drop)
+		placer.Materials, placer.At = append(placer.Materials, mat), append(placer.At, at)
 		if m.DisplayColor {
 			colorMats[i] = true
 		}
@@ -78,9 +82,26 @@ func ReadUSD(fsys fs.FS, name string) (*scenemodel.Built, []scenemodel.GLBAnimat
 		if m := n.Mesh; m != nil {
 			im := &ixMesh{name: n.Name, pos: m.Positions, nrm: m.Normals, uv: m.UVs, col: m.Colors, points: m.Points}
 			d := ixDraw{mesh: im, colorMats: colorMats}
+			if m.UV2s != nil {
+				im.uvSets = [][][2]float64{m.UV2s}
+			}
+			number := sceneuvsets.SetNumber(m.UVSets, m.LeftUVSets)
+			set := func(name string) int {
+				if !slices.Contains(m.UVSets, name) && !slices.Contains(m.LeftUVSets, name) {
+					name = "st" // the primvar USD names the coordinates by default
+				}
+				return number(name)
+			}
 			for _, g := range m.Groups {
 				im.groups = append(im.groups, g.Indices)
-				d.mats = append(d.mats, g.Material)
+				mi, lost := placer.Use(g.Material, set)
+				d.mats = append(d.mats, mi)
+				if colorMats[g.Material] {
+					colorMats[mi] = true
+				}
+				for _, s := range lost {
+					bd.drop("uv_set", us.Materials[g.Material].Path, fmt.Sprintf("the %s map is read at a UV set that %s does not keep and is left out", s, n.Path))
+				}
 			}
 			out.draws = append(out.draws, d)
 			sk.meshes = append(sk.meshes, usdMeshUse{node: out, mesh: m, parentWorld: parentWorld, path: n.Path})
@@ -104,6 +125,7 @@ func ReadUSD(fsys fs.FS, name string) (*scenemodel.Built, []scenemodel.GLBAnimat
 	if us.Times != nil {
 		sc.clips = append(sc.clips, sk.clip(us.Times))
 	}
+	sc.mats = placer.Materials
 	b, anims, err := bd.build(sc)
 	return b, anims, rep, err
 }
@@ -128,8 +150,10 @@ func usdSampler(t *usdread.Texture) render3d.SamplerOptions {
 //   - each map's factor is its UsdUVTexture scale for the channel it reads, as glTF multiplies a texture by its factor; a bias is left out but for normal and occlusion maps, whose standard scale and bias undo their encoding;
 //   - diffuseColor is the base colour, or white times the vertex colours when it reads displayColor; opacity is its alpha, read from the base colour map's alpha when it connects there, and blends below 1 or, with an opacityThreshold, is alpha-tested;
 //   - a roughness map read from green, with metallic from blue of the same file or a value, is the metallic-roughness map; one read from red is the separate roughness map; a metallic map elsewhere is left out for its factor;
-//   - the normal map's scale is half its UsdUVTexture scale, and occlusion's strength its scale; a UsdTransform2d becomes the UV transform but for its rotation.
-func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, detail string)) scenemodel.Material {
+//   - the normal map's scale is half its UsdUVTexture scale, and occlusion's strength its scale.
+//
+// The second result is where the file reads each map: the primvar its reader names, moved by a UsdTransform2d.
+func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, detail string)) (scenemodel.Material, []sceneuvsets.Placed) {
 	out := scenemodel.Material{Name: m.Name, NormalScale: 1, OcclusionStrength: 1}
 	out.BaseColor = math3d.Vec4{X: float32(m.Diffuse[0]), Y: float32(m.Diffuse[1]), Z: float32(m.Diffuse[2]), W: float32(clamp01(m.Opacity))}
 	out.Metallic, out.Roughness = float32(clamp01(m.Metallic)), float32(clamp01(m.Roughness))
@@ -137,8 +161,8 @@ func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, det
 	if m.IOR > 0 {
 		out.IOR = float32(m.IOR)
 	}
-	uvSet := false
-	load := func(t *usdread.Texture, slot string, channels ...string) *scenemodel.Texture {
+	var at []sceneuvsets.Placed
+	load := func(t *usdread.Texture, uv sceneuvsets.Map, slot string, channels ...string) *scenemodel.Texture {
 		if t == nil || t.File == "" {
 			return nil
 		}
@@ -155,13 +179,7 @@ func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, det
 			return nil
 		}
 		lt.Sampler = usdSampler(t)
-		if !uvSet && (t.UVScale != [2]float64{1, 1} || t.UVTranslation != [2]float64{}) {
-			uvSet = true
-			out.UVTransform = render3d.UVTransform{Scale: [2]float32{float32(t.UVScale[0]), float32(t.UVScale[1])}, Offset: [2]float32{float32(t.UVTranslation[0]), float32(1 - t.UVScale[1] - t.UVTranslation[1])}}
-		}
-		if t.UVRotation != 0 {
-			drop("uv_transform", m.Path, "a UsdTransform2d rotation is left out")
-		}
+		at = append(at, sceneuvsets.Placed{Map: uv, Set: t.UVSet, Placement: sceneuvsets.Placement{Scale: t.UVScale, Rotation: t.UVRotation, Offset: t.UVTranslation}})
 		if slot != "normal" && slot != "occlusion" && t.Bias != [4]float64{} {
 			drop("texture_bias", m.Path, "the "+slot+" map's bias is left out")
 		}
@@ -170,7 +188,7 @@ func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, det
 	if m.DisplayColor {
 		out.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: out.BaseColor.W}
 	}
-	if t := load(m.DiffuseMap, "base colour", "rgb"); t != nil {
+	if t := load(m.DiffuseMap, sceneuvsets.BaseColor, "base colour", "rgb"); t != nil {
 		out.BaseColorTexture = t
 		s := m.DiffuseMap.Scale
 		out.BaseColor.X, out.BaseColor.Y, out.BaseColor.Z = float32(s[0]), float32(s[1]), float32(s[2])
@@ -191,7 +209,7 @@ func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, det
 	if r := m.RoughnessMap; r != nil {
 		switch r.Channel {
 		case "g":
-			if t := load(r, "roughness", "g"); t != nil {
+			if t := load(r, sceneuvsets.MetallicRoughness, "roughness", "g"); t != nil {
 				out.MetallicRoughnessTexture = t
 				out.Roughness = float32(r.Scale[1])
 				if mt := m.MetallicMap; mt != nil && mt.File == r.File && mt.Channel == "b" {
@@ -202,7 +220,7 @@ func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, det
 				}
 			}
 		default:
-			if t := load(r, "roughness", "r"); t != nil {
+			if t := load(r, sceneuvsets.MetallicRoughness, "roughness", "r"); t != nil {
 				out.RoughnessTexture = t
 				out.Roughness = float32(r.Scale[0])
 			}
@@ -213,22 +231,22 @@ func usdMaterial(m *usdread.Material, tex *textures, drop func(kind, target, det
 	} else if m.MetallicMap != nil {
 		drop("texture_slot", m.Path, "a metallic map without a roughness map is left out; its factor is kept")
 	}
-	if t := load(m.NormalMap, "normal", "rgb"); t != nil {
+	if t := load(m.NormalMap, sceneuvsets.Normal, "normal", "rgb"); t != nil {
 		out.NormalTexture = t
 		if s := m.NormalMap.Scale; s[2] != 0 && math.Abs(s[2]-2) < 1e-3 {
 			out.NormalScale = float32(s[0] / 2)
 		}
 	}
-	if t := load(m.OcclusionMap, "occlusion", "r", "g", "b"); t != nil {
+	if t := load(m.OcclusionMap, sceneuvsets.Occlusion, "occlusion", "r", "g", "b"); t != nil {
 		out.OcclusionTexture = t
 		out.OcclusionStrength = float32(clamp01(m.OcclusionMap.Scale[0]))
 	}
-	if t := load(m.EmissiveMap, "emissive", "rgb"); t != nil {
+	if t := load(m.EmissiveMap, sceneuvsets.Emissive, "emissive", "rgb"); t != nil {
 		out.EmissiveTexture = t
 		s := m.EmissiveMap.Scale
 		out.Emissive = math3d.Vec3{X: float32(s[0]), Y: float32(s[1]), Z: float32(s[2])}
 	}
-	return out
+	return out, at
 }
 
 func clamp01(v float64) float64 {

@@ -13,19 +13,20 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportfbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// EncodeDAE serializes b and the clips anims to a Collada 1.4.1 document in metres with Y up, as sceneimport.ReadCollada reads it back. Every scene node that carries a visible rigid mesh, is a joint of a visible skinned mesh or is animated by anims becomes a node under its parent with its local matrix, along with its ancestors; a rigid drawable's parts are one geometry in its node's space with one triangles element per part, bound to its material, with normals, texture coordinates and vertex colours. Skinned parts are a geometry in their bind space under a node of their own at the root, drawn through a skin controller of each vertex's joints and weights; morph targets are a NORMALIZED morph controller at the drawable's default weights, the skin deforming it when both are present. Each material is a common-profile effect: its base colour, opacity, emission, roughness (as a Blinn-Phong shininess), unlit and double-sided flags, and its base colour, emissive and normal maps as the PNG files <MapPrefix>_<material>_<map>.png (with _2, _3 and so on after the map when two material names give the same file name), returned as the files to write beside the document; metallic and the other maps have no common-profile slot and are left out. Each clip of anims is an animation_clip keying the local matrices of the nodes its translation, rotation and scale tracks move and the weights of the morphs its weight tracks key, at its times; tracks on nodes the document has no node for are left out.
+// EncodeDAE serializes b and the clips anims to a Collada 1.4.1 document in metres with Y up, as sceneimport.ReadCollada reads it back. Every scene node that carries a visible rigid mesh, is a joint of a visible skinned mesh or is animated by anims becomes a node under its parent with its local matrix, along with its ancestors; a rigid drawable's parts are one geometry in its node's space with one triangles element per part, bound to its material, with normals, both UV sets and vertex colours. Skinned parts are a geometry in their bind space under a node of their own at the root, drawn through a skin controller of each vertex's joints and weights; morph targets are a NORMALIZED morph controller at the drawable's default weights, the skin deforming it when both are present. Each material is a common-profile effect: its base colour, opacity, emission, roughness (as a Blinn-Phong shininess), unlit and double-sided flags, and its base colour, emissive and normal maps as the PNG files <MapPrefix>_<material>_<map>.png (with _2, _3 and so on after the map when two material names give the same file name), returned as the files to write beside the document, each read at its own UV set and transform (collada.Placement) unless all maps of a part are read at one place of the first set, which the texture coordinates then hold; metallic and the other maps have no common-profile slot and are left out. Each clip of anims is an animation_clip keying the local matrices of the nodes its translation, rotation and scale tracks move and the weights of the morphs its weight tracks key, at its times; tracks on nodes the document has no node for are left out.
 // Returns the document, those files and the exported triangle count.
 func EncodeDAE(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts sceneexportsolid.SolidOptions) ([]byte, []sceneexportmesh.MeshFile, int, error) {
 	if b == nil {
 		return nil, nil, 0, errors.New("scene: nil built scene")
 	}
-	b, opts = opts.OneUVSet(b, false)
+	b, opts = opts.UVSets(b, sceneuvsets.File{Writes: sceneexportmesh.WrittenMaps("dae", "")})
 	if opts.Unit != "" && opts.Unit != "m" {
 		return nil, nil, 0, fmt.Errorf("scene: a Collada file is written in metres, not %s", opts.Unit)
 	}
@@ -69,6 +70,9 @@ func EncodeDAE(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts scenee
 	}
 	return data, e.out, tris, nil
 }
+
+// uvSets are the texcoord semantics the effects read the UV sets of a mesh by.
+var uvSets = [2]string{"UVMap", "UVMap1"}
 
 type encoder struct {
 	opts   sceneexportsolid.SolidOptions
@@ -180,13 +184,18 @@ func (e *encoder) writeGroup(g sceneexportfbx.FbxGroup) (int, error) {
 	m := &collada.Mesh{Name: name}
 	in := &collada.Instance{Mesh: m}
 	// Normals are written only when every part has them, as the FBX, USD and PLY writers do, so a reader generates them for a group where some part lacks them instead of reading zero vectors.
-	hasN, hasUV, hasC := len(g.Parts) > 0, false, false
+	hasN, hasUV, hasUV2, hasC := len(g.Parts) > 0, false, false, false
 	for _, pi := range g.Parts {
 		p := &d.Parts[pi]
 		n := len(p.Mesh.Positions)
 		hasN = hasN && len(p.Mesh.Normals) == n
 		hasUV = hasUV || len(p.Mesh.UVs) == n
+		hasUV2 = hasUV2 || len(p.Mesh.UV2s) == n
 		hasC = hasC || sceneexportfbx.FbxPartColors(p) != nil
+	}
+	hasUV2 = hasUV2 && hasUV
+	if hasUV2 {
+		m.MoreUVs = []collada.UVSet{{Set: 1}}
 	}
 	names := d.MorphTargetNames()
 	var morphed bool
@@ -218,6 +227,17 @@ func (e *encoder) writeGroup(g sceneexportfbx.FbxGroup) (int, error) {
 		base := len(m.Positions)
 		n := len(pm.Positions)
 		colors := sceneexportfbx.FbxPartColors(p)
+		// Collada puts v = 0 at the bottom of the image, glTF at the top.
+		flipped := func(uvs []math3d.Vec2, v int) [2]float64 {
+			if len(uvs) != n {
+				return [2]float64{}
+			}
+			return [2]float64{float64(uvs[v].X), 1 - float64(uvs[v].Y)}
+		}
+		second := pm.UV2s
+		if len(second) != n {
+			second = pm.UVs // where a map on the second set is read then
+		}
 		for v := range n {
 			m.Positions = append(m.Positions, vec3(pm.Positions[v]))
 			m.Points = append(m.Points, base+v)
@@ -225,12 +245,10 @@ func (e *encoder) writeGroup(g sceneexportfbx.FbxGroup) (int, error) {
 				m.Normals = append(m.Normals, vec3(pm.Normals[v]))
 			}
 			if hasUV {
-				var uv [2]float64
-				if len(pm.UVs) == n {
-					// Collada puts v = 0 at the bottom of the image, glTF at the top.
-					uv = [2]float64{float64(pm.UVs[v].X), 1 - float64(pm.UVs[v].Y)}
-				}
-				m.UVs = append(m.UVs, uv)
+				m.UVs = append(m.UVs, flipped(pm.UVs, v))
+			}
+			if hasUV2 {
+				m.MoreUVs[0].UVs = append(m.MoreUVs[0].UVs, flipped(second, v))
 			}
 			if hasC {
 				c := [4]float64{1, 1, 1, 1}
@@ -284,6 +302,9 @@ func (e *encoder) writeGroup(g sceneexportfbx.FbxGroup) (int, error) {
 		}
 		m.Groups = append(m.Groups, collada.Group{Indices: idx})
 		in.Materials = append(in.Materials, mi)
+		if hasUV2 {
+			in.UVSets = append(in.UVSets, map[string]int{uvSets[0]: 0, uvSets[1]: 1})
+		}
 	}
 	if morphed {
 		weights := d.MorphWeights()
@@ -350,14 +371,14 @@ func (e *encoder) material(p *scenemodel.Part) (int, error) {
 	}
 	file := sceneexportfbx.FbxFileName(name)
 	var err error
-	if m.BaseColorMap, err = e.texture(src.BaseColorTexture, file+"_basecolor"); err != nil {
+	if m.BaseColorMap, err = e.texture(&src, sceneuvsets.BaseColor, &src.BaseColorTexture, file+"_basecolor"); err != nil {
 		return 0, err
 	}
 	m.AlphaFromMap = m.BaseColorMap != nil && src.AlphaMode != render3d.AlphaOpaque
-	if m.EmissiveMap, err = e.texture(src.EmissiveTexture, file+"_emissive"); err != nil {
+	if m.EmissiveMap, err = e.texture(&src, sceneuvsets.Emissive, &src.EmissiveTexture, file+"_emissive"); err != nil {
 		return 0, err
 	}
-	if m.NormalMap, err = e.texture(src.NormalTexture, file+"_normal"); err != nil {
+	if m.NormalMap, err = e.texture(&src, sceneuvsets.Normal, &src.NormalTexture, file+"_normal"); err != nil {
 		return 0, err
 	}
 	i := len(e.sc.Materials)
@@ -366,17 +387,31 @@ func (e *encoder) material(p *scenemodel.Part) (int, error) {
 	return i, nil
 }
 
-// texture returns the image of map t, written as the PNG <prefix>_<file>.png the first time, or <prefix>_<file>_2.png and so on when another map took that name (two material names can sanitize to the same file name); nil for no map or one without a decoded image.
-func (e *encoder) texture(t *scenemodel.Texture, file string) (*collada.Texture, error) {
-	if t == nil || t.Image == nil {
+// texture returns map s of m, whose texture is in field, with its image and where it is read; nil for one that is not written.
+func (e *encoder) texture(m *scenemodel.Material, s sceneuvsets.Map, field **scenemodel.Texture, file string) (*collada.Texture, error) {
+	if !slices.Contains(sceneexportmesh.WrittenMaps("dae", "")(m), field) {
 		return nil, nil
 	}
+	name, err := e.image(*field, file)
+	if err != nil {
+		return nil, err
+	}
+	uv := sceneuvsets.FileUV(m, s, false)
+	out := &collada.Texture{File: name, UVSet: uvSets[uv.UVSet]}
+	if p := collada.Placement(sceneuvsets.PlacementOf(uv.Transform)); !uv.Transform.IsIdentity() {
+		out.Placement = &p
+	}
+	return out, nil
+}
+
+// image returns the file of t's image, written as the PNG <prefix>_<file>.png the first time, or <prefix>_<file>_2.png and so on when another map took that name (two material names can sanitize to the same file name).
+func (e *encoder) image(t *scenemodel.Texture, file string) (string, error) {
 	if name, ok := e.files[t]; ok {
-		return &collada.Texture{File: name, UVSet: "UVMap"}, nil
+		return name, nil
 	}
 	var img bytes.Buffer
 	if err := png.Encode(&img, t.Image); err != nil {
-		return nil, fmt.Errorf("scene: encode the %s map: %w", file, err)
+		return "", fmt.Errorf("scene: encode the %s map: %w", file, err)
 	}
 	name := e.prefix + "_" + file + ".png"
 	for n := 2; e.used[name]; n++ {
@@ -385,7 +420,7 @@ func (e *encoder) texture(t *scenemodel.Texture, file string) (*collada.Texture,
 	e.used[name] = true
 	e.files[t] = name
 	e.out = append(e.out, sceneexportmesh.MeshFile{Name: name, Data: img.Bytes()})
-	return &collada.Texture{File: name, UVSet: "UVMap"}, nil
+	return name, nil
 }
 
 // writeClip adds clip a: each node its translation, rotation or scale tracks move keyed by its local matrix at the clip's times, its other components held at the node's own, and each morphed drawable's weights at them.

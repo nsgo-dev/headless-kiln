@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -27,7 +28,9 @@ import (
 //   - roughness is 1 − √ShininessExponent / 10 for Phong (shininess 0 to 100), 1 for Lambert, or the ShininessExponent map read as roughness, as Kiln writes it;
 //   - metallic is ReflectionFactor where ReflectionColor is not black, else 0;
 //   - the NormalMap map is the normal map, BumpFactor its scale; a Bump height map and the remaining slots are reported and left out.
-func (g *fbxGraph) Material(id int64) scenemodel.Material {
+//
+// The second result is where the file reads each map (placed).
+func (g *fbxGraph) Material(id int64) (scenemodel.Material, []sceneuvsets.Placed) {
 	o := g.objects[id]
 	name := fbxObjectName(o)
 	m := scenemodel.Material{Name: name, NormalScale: 1, OcclusionStrength: 1}
@@ -71,6 +74,7 @@ func (g *fbxGraph) Material(id int64) scenemodel.Material {
 	if bf := g.num(o, "BumpFactor", 1); bf > 0 {
 		m.NormalScale = float32(bf)
 	}
+	var at []sceneuvsets.Placed
 	for _, e := range g.children[id] {
 		to := g.objects[e.id]
 		if to == nil || to.Name != "Texture" || e.prop == "" {
@@ -83,22 +87,52 @@ func (g *fbxGraph) Material(id int64) scenemodel.Material {
 		switch e.prop {
 		case "DiffuseColor", "Diffuse":
 			m.BaseColorTexture = tex
+			at = append(at, g.placed(e.id, sceneuvsets.BaseColor))
 		case "NormalMap":
 			m.NormalTexture = tex
+			at = append(at, g.placed(e.id, sceneuvsets.Normal))
 		case "EmissiveColor", "Emissive", "EmissiveFactor":
 			m.EmissiveTexture = tex
+			at = append(at, g.placed(e.id, sceneuvsets.Emissive))
 			if m.Emissive == (math3d.Vec3{}) {
 				m.Emissive = math3d.Vec3{X: 1, Y: 1, Z: 1}
 			}
 		case "ShininessExponent":
 			m.RoughnessTexture = tex
+			at = append(at, g.placed(e.id, sceneuvsets.MetallicRoughness))
 		case "Bump":
 			g.Drop("bump_map", name, "a Bump height map is left out; glTF takes a normal map")
 		default:
 			g.Drop("texture_slot", name, fmt.Sprintf("the %s map is left out", e.prop))
 		}
 	}
-	return m
+	return m, at
+}
+
+// placed returns where Texture id reads map s: the UV set it names, and its Scaling, Rotation about the axis across the image, and Translation, applied to the coordinates in that order.
+func (g *fbxGraph) placed(id int64, s sceneuvsets.Map) sceneuvsets.Placed {
+	o := g.objects[id]
+	name := fbxObjectName(o)
+	zero := [3]float64{}
+	move, turn, scale := g.vec(o, "Translation", zero), g.vec(o, "Rotation", zero), g.vec(o, "Scaling", [3]float64{1, 1, 1})
+	at := sceneuvsets.Placed{Map: s, Placement: sceneuvsets.Placement{Scale: [2]float64{scale[0], scale[1]}, Rotation: turn[2], Offset: [2]float64{move[0], move[1]}}}
+	if v := g.prop70(o, "UVSet"); len(v) > 0 {
+		at.Set = fbxString(v[0])
+	}
+	if scale[0] == 0 || scale[1] == 0 {
+		g.Drop("uv_transform", name, "the texture's UV scaling is 0 and is left out")
+		at.Placement.Scale = [2]float64{1, 1}
+	}
+	if turn[0] != 0 || turn[1] != 0 {
+		g.Drop("uv_transform", name, "the texture's rotation out of its plane is left out")
+	}
+	if g.vec(o, "TextureRotationPivot", zero) != zero || g.vec(o, "TextureScalingPivot", zero) != zero {
+		g.Drop("uv_transform", name, "the pivots of the texture's UV rotation and scaling are left out")
+	}
+	if tr, sc := o.array("ModelUVTranslation"), o.array("ModelUVScaling"); at.Placement.IsIdentity() && ((len(tr) == 2 && (tr[0] != 0 || tr[1] != 0)) || (len(sc) == 2 && (sc[0] != 1 || sc[1] != 1))) {
+		g.Drop("uv_transform", name, "the texture's UV translation and scaling are left out")
+	}
+	return at
 }
 
 // texture returns the image of Texture id, decoded once: embedded in its Video's Content, else the file its RelativeFilename or FileName names, looked up relative to the FBX and then by base name beside it. Nil, reported, when it cannot be read.
@@ -112,9 +146,6 @@ func (g *fbxGraph) Texture(id int64) *scenemodel.Texture {
 	g.textures[id] = nil
 	o := g.objects[id]
 	name := fbxObjectName(o)
-	if tr, sc := o.array("ModelUVTranslation"), o.array("ModelUVScaling"); (len(tr) == 2 && (tr[0] != 0 || tr[1] != 0)) || (len(sc) == 2 && (sc[0] != 1 || sc[1] != 1)) {
-		g.Drop("uv_transform", name, "the texture's UV translation and scaling are left out")
-	}
 	var data []byte
 	var files []string
 	for _, k := range []string{"RelativeFilename", "FileName"} {

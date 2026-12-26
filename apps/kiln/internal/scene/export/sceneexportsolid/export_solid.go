@@ -63,28 +63,40 @@ type SolidOptions struct {
 	USDLayers []string
 }
 
-// OneUVSet returns b, and o for it, with every map read at the first UV set, which is all an encoder writes; MeshFormatDrops names the maps left out for it. With scale materials keep a scale and offset their maps share.
-func (o SolidOptions) OneUVSet(b *scenemodel.Built, scale bool) (*scenemodel.Built, SolidOptions) {
-	one := sceneuvsets.OneSet(b, scale)
-	if len(o.USDVariants) > 0 {
-		o.USDVariants = slices.Clone(o.USDVariants)
-		for i := range o.USDVariants {
-			o.USDVariants[i].Built = sceneuvsets.OneSetLike(o.USDVariants[i].Built, b, scale)
-		}
+// OneUVSet returns b, and o for it, with every map read at the first UV set as it is, for a format that has only that one.
+func (o SolidOptions) OneUVSet(b *scenemodel.Built) (*scenemodel.Built, SolidOptions) {
+	return o.on(b, sceneuvsets.OneSet(b, false))
+}
+
+// UVSets returns b, and o for it, with the texture coordinates of each part as f writes them (sceneuvsets.InFile), for a format that has both UV sets and a place for each map.
+func (o SolidOptions) UVSets(b *scenemodel.Built, f sceneuvsets.File) (*scenemodel.Built, SolidOptions) {
+	variants := make([]*scenemodel.Built, len(o.USDVariants))
+	for i, v := range o.USDVariants {
+		variants[i] = v.Built
 	}
-	if one == b || len(o.Quads) == 0 {
-		return one, o
+	out, variants := sceneuvsets.InFile(b, variants, f)
+	o.USDVariants = slices.Clone(o.USDVariants)
+	for i, v := range variants {
+		o.USDVariants[i].Built = v
+	}
+	return o.on(b, out)
+}
+
+// on returns out, which is b with parts of its own, and o for it.
+func (o SolidOptions) on(b, out *scenemodel.Built) (*scenemodel.Built, SolidOptions) {
+	if out == b || len(o.Quads) == 0 {
+		return out, o
 	}
 	quads := make(map[*scenemodel.Part]int, len(o.Quads))
 	for i, d := range b.Drawables {
 		for pi := 0; d != nil && pi < len(d.Parts); pi++ {
 			if n, ok := o.Quads[&d.Parts[pi]]; ok {
-				quads[&one.Drawables[i].Parts[pi]] = n
+				quads[&out.Drawables[i].Parts[pi]] = n
 			}
 		}
 	}
 	o.Quads = quads
-	return one, o
+	return out, o
 }
 
 // solidMaterial is one base colour an exported solid uses: its name and sRGB colour with alpha.

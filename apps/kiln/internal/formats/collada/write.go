@@ -5,15 +5,17 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
-// Write writes s as a Collada 1.4.1 document that Read reads back to the same scene: s.Meter and s.UpAxis as asset/unit and up_axis, s.Tool as the authoring tool, every node with its local matrix (type JOINT when Node.Joint is set), each instance's mesh as a geometry of one triangles element per group with per-vertex positions, normals, texture coordinates and colours, its materials bound by symbol, a skin as a skin controller of identity bind shape, a morph as a NORMALIZED morph controller of absolute target geometries (the skin deforming the morph when an instance has both), each material as a common-profile effect (see writeEffect) with its maps as images named by Texture.File, and each clip as an animation_clip of the nodes' matrices and the morphs' weights at its times, linearly interpolated. Ids are made from names; the same scene always gives the same bytes.
+// Write writes s as a Collada 1.4.1 document that Read reads back to the same scene: s.Meter and s.UpAxis as asset/unit and up_axis, s.Tool as the authoring tool, every node with its local matrix (type JOINT when Node.Joint is set), each instance's mesh as a geometry of one triangles element per group with per-vertex positions, normals, every set of texture coordinates and colours, its materials bound by symbol, a skin as a skin controller of identity bind shape, a morph as a NORMALIZED morph controller of absolute target geometries (the skin deforming the morph when an instance has both), each material as a common-profile effect (see writeEffect) with its maps as images named by Texture.File, and each clip as an animation_clip of the nodes' matrices and the morphs' weights at its times, linearly interpolated. Ids are made from names; the same scene always gives the same bytes.
 func Write(s *Scene) ([]byte, error) {
 	if s == nil {
 		return nil, errors.New("collada: nil scene")
@@ -355,7 +357,21 @@ func (w *writer) writeEffect(id string, m *Material) {
 		if uv == "" {
 			uv = "UVMap"
 		}
-		return fmt.Sprintf(`<texture texture="%s" texcoord="%s"/>`, samplers[t.File], esc(uv))
+		p := t.Placement
+		if p == nil {
+			return fmt.Sprintf(`<texture texture="%s" texcoord="%s"/>`, samplers[t.File], esc(uv))
+		}
+		// The common profile has no transform of texture coordinates; Maya's, which other tools read too, turns about the middle of the image.
+		off, turn := p.Offset, ""
+		if p.Rotation != 0 {
+			by := p.pivot()
+			for i := range off {
+				off[i] = math.Round((off[i]-by[i])*1e6) / 1e6
+			}
+			turn = fmt.Sprintf("<rotateUV>%s</rotateUV>", num(p.Rotation))
+		}
+		return fmt.Sprintf(`<texture texture="%s" texcoord="%s"><extra><technique profile="MAYA"><wrapU>TRUE</wrapU><wrapV>TRUE</wrapV><repeatU>%s</repeatU><repeatV>%s</repeatV><offsetU>%s</offsetU><offsetV>%s</offsetV>%s</technique></extra></texture>`,
+			samplers[t.File], esc(uv), num(p.Scale[0]), num(p.Scale[1]), num(off[0]), num(off[1]), turn)
 	}
 	has := func(t *Texture) bool { return t != nil && t.File != "" }
 	rgb := func(c [3]float64) string { return fmt.Sprintf(`<color>%s 1</color>`, nums(c[0], c[1], c[2])) }
@@ -537,6 +553,18 @@ func (w *writer) writeMesh(id, name string, m *Mesh, t *Target, full bool) {
 		}
 		w.floatSource(4, partID(id, "map-0"), uv, "S", "T")
 	}
+	var more []UVSet
+	for _, set := range m.MoreUVs {
+		if !hasUV || len(set.UVs) != n {
+			continue
+		}
+		more = append(more, set)
+		uv := make([]float64, 0, 2*n)
+		for _, v := range set.UVs {
+			uv = append(uv, v[:]...)
+		}
+		w.floatSource(4, partID(id, "map-"+strconv.Itoa(len(more))), uv, "S", "T")
+	}
 	hasC := full && len(m.Colors) == n && n > 0
 	if hasC {
 		col := make([]float64, 0, 4*n)
@@ -561,7 +589,10 @@ func (w *writer) writeMesh(id, name string, m *Mesh, t *Target, full bool) {
 			w.line(5, `<input semantic="NORMAL" source="#%s" offset="0"/>`, partID(id, "normals"))
 		}
 		if hasUV {
-			w.line(5, `<input semantic="TEXCOORD" source="#%s" offset="0" set="0"/>`, partID(id, "map-0"))
+			w.line(5, `<input semantic="TEXCOORD" source="#%s" offset="0" set="%d"/>`, partID(id, "map-0"), m.UVSet)
+		}
+		for i, set := range more {
+			w.line(5, `<input semantic="TEXCOORD" source="#%s" offset="0" set="%d"/>`, partID(id, "map-"+strconv.Itoa(i+1)), set.Set)
 		}
 		if hasC {
 			w.line(5, `<input semantic="COLOR" source="#%s" offset="0" set="0"/>`, partID(id, "colors-0"))
@@ -830,7 +861,18 @@ func (w *writer) writeNode(n *Node, depth int) {
 				if len(g.Indices) < 3 || gi >= len(in.Materials) || in.Materials[gi] < 0 {
 					continue
 				}
-				bound = append(bound, fmt.Sprintf(`<instance_material symbol="%s" target="#%s"><bind_vertex_input semantic="UVMap" input_semantic="TEXCOORD" input_set="0"/></instance_material>`, groupSymbol(gi), w.matIDs[in.Materials[gi]]))
+				var sets map[string]int
+				if gi < len(in.UVSets) {
+					sets = in.UVSets[gi]
+				}
+				if len(sets) == 0 {
+					sets = map[string]int{"UVMap": in.Mesh.UVSet}
+				}
+				uvs := ""
+				for _, name := range slices.Sorted(maps.Keys(sets)) {
+					uvs += fmt.Sprintf(`<bind_vertex_input semantic="%s" input_semantic="TEXCOORD" input_set="%d"/>`, esc(name), sets[name])
+				}
+				bound = append(bound, fmt.Sprintf(`<instance_material symbol="%s" target="#%s">%s</instance_material>`, groupSymbol(gi), w.matIDs[in.Materials[gi]], uvs))
 			}
 			if len(bound) == 0 {
 				return

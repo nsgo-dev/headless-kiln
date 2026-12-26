@@ -13,20 +13,21 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvsets"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// EncodeFBX serializes b to binary FBX 7.4 for Unity and Unreal, laid out as Blender's FBX exporter (io_scene_fbx) writes it: Y up, in opts.Unit (metres by default, declared as UnitScaleFactor 100, centimetres per unit, as Blender's default "FBX Units Scale" does). Every scene node that carries a visible mesh, a joint or an animated track becomes a Model under its parent with its local transform, rigid meshes in their node's space with quads where opts.Quads pairs triangles, normals, the smoothing opts.FBXSmoothing derives from them, UVs, vertex colours and one material per part; skinned parts become a Mesh at the root in their bind space with a Skin deformer, one Cluster per joint that weighs on them, LimbNode joints and a BindPose; morph targets become a BlendShape with one channel and Shape per target. Each clip of anims is an AnimationStack whose curves key the T, R (Euler XYZ degrees, kept continuous) and S of its nodes and the DeformPercent of morph channels; tracks on nodes the file has no Model for are left out. opts.Cameras become camera Models at the root (writeCameras), keyed in the stack of their clip.
-// Materials carry the Phong properties Blender writes from a principled material, and with opts.MapPrefix set their base colour, normal, emissive and roughness maps are written as the PNG files <MapPrefix>_<material>_<map>.png, which the FBX names by relative path and which are returned as the files to write beside it; without it the PNGs are embedded in the FBX. The metallic-roughness, occlusion and transmission maps are left out (MeshFormatDrops).
+// EncodeFBX serializes b to binary FBX 7.4 for Unity and Unreal, laid out as Blender's FBX exporter (io_scene_fbx) writes it: Y up, in opts.Unit (metres by default, declared as UnitScaleFactor 100, centimetres per unit, as Blender's default "FBX Units Scale" does). Every scene node that carries a visible mesh, a joint or an animated track becomes a Model under its parent with its local transform, rigid meshes in their node's space with quads where opts.Quads pairs triangles, normals, the smoothing opts.FBXSmoothing derives from them, both UV sets, vertex colours and one material per part; skinned parts become a Mesh at the root in their bind space with a Skin deformer, one Cluster per joint that weighs on them, LimbNode joints and a BindPose; morph targets become a BlendShape with one channel and Shape per target. Each clip of anims is an AnimationStack whose curves key the T, R (Euler XYZ degrees, kept continuous) and S of its nodes and the DeformPercent of morph channels; tracks on nodes the file has no Model for are left out. opts.Cameras become camera Models at the root (writeCameras), keyed in the stack of their clip.
+// Materials carry the Phong properties Blender writes from a principled material, and with opts.MapPrefix set their base colour, normal, emissive and roughness maps are written as the PNG files <MapPrefix>_<material>_<map>.png, which the FBX names by relative path and which are returned as the files to write beside it; without it the PNGs are embedded in the FBX. A map read elsewhere than the first UV set as it is has a texture of its own that names its set in UVSet and moves it by Translation, Rotation and Scaling, unless all maps of a part are read at one place of the first set, which the UVs then hold. The metallic-roughness, occlusion and transmission maps are left out (MeshFormatDrops).
 // Returns the FBX bytes, those files and the exported triangle count.
 func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts sceneexportsolid.SolidOptions) ([]byte, []sceneexportmesh.MeshFile, int, error) {
 	if b == nil {
 		return nil, nil, 0, errors.New("scene: nil built scene")
 	}
-	b, opts = opts.OneUVSet(b, false)
+	b, opts = opts.UVSets(b, sceneuvsets.File{Writes: sceneexportmesh.WrittenMaps("fbx", "")})
 	unit := opts.Unit
 	if unit == "" {
 		unit = "m"
@@ -52,7 +53,8 @@ func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts scenee
 		counts:  map[string]int{},
 		models:  map[*scene3d.Node]int64{},
 		mats:    map[uint32]*sceneexportfbx.FbxMaterial{},
-		texs:    map[*scenemodel.Texture]int64{},
+		texs:    map[fbxTexture]int64{},
+		videos:  map[*scenemodel.Texture]fbxVideo{},
 		shapes:  map[*scene3d.Node][][]int64{},
 		names:   map[string]bool{},
 		nextID:  1_000_000,
@@ -89,6 +91,34 @@ func EncodeFBX(b *scenemodel.Built, anims []scenemodel.GLBAnimation, opts scenee
 	return data, w.files, tris, nil
 }
 
+// fbxUVSets name the UV sets of a geometry, as Blender names those of a new mesh and of a second one.
+var fbxUVSets = [2]string{"UVMap", "UVMap1"}
+
+// fbxMaps are the maps a Material has a property for, and the name of their files.
+var fbxMaps = []struct {
+	slot, file string
+	uv         sceneuvsets.Map
+	tex        func(m *scenemodel.Material) **scenemodel.Texture
+}{
+	{"DiffuseColor", "basecolor", sceneuvsets.BaseColor, func(m *scenemodel.Material) **scenemodel.Texture { return &m.BaseColorTexture }},
+	{"NormalMap", "normal", sceneuvsets.Normal, func(m *scenemodel.Material) **scenemodel.Texture { return &m.NormalTexture }},
+	{"EmissiveColor", "emissive", sceneuvsets.Emissive, func(m *scenemodel.Material) **scenemodel.Texture { return &m.EmissiveTexture }},
+	{"ShininessExponent", "roughness", sceneuvsets.MetallicRoughness, func(m *scenemodel.Material) **scenemodel.Texture { return &m.RoughnessTexture }},
+}
+
+// fbxTexture is what a Texture record says: its image, where it is read, and the UV set it names, empty in a material that reads the first set alone.
+type fbxTexture struct {
+	tex *scenemodel.Texture
+	at  sceneuvsets.Placement
+	set string
+}
+
+// fbxVideo is the Video record of an image and the name of the image's file.
+type fbxVideo struct {
+	id        int64
+	file, rel string
+}
+
 type fbxWriter struct {
 	scale   float64
 	opts    sceneexportsolid.SolidOptions
@@ -101,7 +131,8 @@ type fbxWriter struct {
 	meshModel map[int64]bool
 	mats      map[uint32]*sceneexportfbx.FbxMaterial
 	matCount  int
-	texs      map[*scenemodel.Texture]int64
+	texs      map[fbxTexture]int64
+	videos    map[*scenemodel.Texture]fbxVideo
 	// shapes maps a drawable's node to, per geometry, the BlendShapeChannel of each of its morph targets, which weights tracks key.
 	shapes map[*scene3d.Node][][]int64
 	names  map[string]bool
@@ -266,17 +297,18 @@ func (w *fbxWriter) writeGroup(g sceneexportfbx.FbxGroup) error {
 	w.meshModel[host] = true
 
 	var (
-		pos, normals, uvs, colors []float64
-		pvi, uvIdx, matIdx        []int32
-		partBase                  []int
+		pos, normals, uvs, uv2s, colors []float64
+		pvi, uvIdx, matIdx              []int32
+		partBase                        []int
 		// rawPos and rawNormals are the mesh-space positions of the control points and the normals of the polygon vertices, from which smoothing is derived.
 		rawPos, rawNormals []math3d.Vec3
 	)
-	hasNormals, hasUVs, hasColors := true, false, false
+	hasNormals, hasUVs, hasUV2s, hasColors := true, false, false, false
 	for _, pi := range g.Parts {
 		p := &d.Parts[pi]
 		hasNormals = hasNormals && len(p.Mesh.Normals) == len(p.Mesh.Positions)
 		hasUVs = hasUVs || len(p.Mesh.UVs) == len(p.Mesh.Positions)
+		hasUV2s = hasUV2s || len(p.Mesh.UV2s) == len(p.Mesh.Positions)
 		hasColors = hasColors || len(sceneexportfbx.FbxPartColors(p)) == len(p.Mesh.Positions)
 	}
 	var modelMats []int64
@@ -290,15 +322,27 @@ func (w *fbxWriter) writeGroup(g sceneexportfbx.FbxGroup) error {
 			pos = append(pos, c[:]...)
 		}
 		rawPos = append(rawPos, m.Positions...)
-		if hasUVs {
+		// FBX puts V's origin at the bottom of the image, glTF and kiln at the top.
+		flipped := func(out []float64, set []math3d.Vec2) []float64 {
 			for v := range m.Positions {
 				var uv math3d.Vec2
-				if len(m.UVs) == len(m.Positions) {
-					uv = m.UVs[v]
+				if len(set) == len(m.Positions) {
+					uv = set[v]
 				}
-				// FBX puts V's origin at the bottom of the image, glTF and kiln at the top.
-				uvs = append(uvs, float64(uv.X), 1-float64(uv.Y))
+				out = append(out, float64(uv.X), 1-float64(uv.Y))
 			}
+			return out
+		}
+		if hasUVs {
+			uvs = flipped(uvs, m.UVs)
+		}
+		if hasUV2s {
+			// A part without the second set reads a map on it at the first.
+			second := m.UV2s
+			if len(second) != len(m.Positions) {
+				second = m.UVs
+			}
+			uv2s = flipped(uv2s, second)
 		}
 		if hasColors {
 			cols := sceneexportfbx.FbxPartColors(p)
@@ -357,18 +401,26 @@ func (w *fbxWriter) writeGroup(g sceneexportfbx.FbxGroup) error {
 			smoothing = topo.FaceSmoothing()
 		}
 	}
-	layer := &scenefbx.FbxNode{Name: "Layer", Props: []any{int32(0)}}
-	layer.Add("Version", int32(100))
-	element := func(kind, name string, version int32, mapping, reference string) *scenefbx.FbxNode {
-		e := geo.Add(kind, int32(0))
+	// Each layer lists one element of a kind, so the second UV set is in a layer of its own.
+	var layers []*scenefbx.FbxNode
+	elementAt := func(at int32, kind, name string, version int32, mapping, reference string) *scenefbx.FbxNode {
+		for int(at) >= len(layers) {
+			layer := &scenefbx.FbxNode{Name: "Layer", Props: []any{int32(len(layers))}}
+			layer.Add("Version", int32(100))
+			layers = append(layers, layer)
+		}
+		e := geo.Add(kind, at)
 		e.Add("Version", version)
 		e.Add("Name", name)
 		e.Add("MappingInformationType", mapping)
 		e.Add("ReferenceInformationType", reference)
-		le := layer.Add("LayerElement")
+		le := layers[at].Add("LayerElement")
 		le.Add("Type", kind)
-		le.Add("TypedIndex", int32(0))
+		le.Add("TypedIndex", at)
 		return e
+	}
+	element := func(kind, name string, version int32, mapping, reference string) *scenefbx.FbxNode {
+		return elementAt(0, kind, name, version, mapping, reference)
 	}
 	if hasNormals {
 		element("LayerElementNormal", "", 101, "ByPolygonVertex", "Direct").Add("Normals", normals)
@@ -382,12 +434,17 @@ func (w *fbxWriter) writeGroup(g sceneexportfbx.FbxGroup) error {
 		e.Add("ColorIndex", uvIdx)
 	}
 	if hasUVs {
-		e := element("LayerElementUV", "UVMap", 101, "ByPolygonVertex", "IndexToDirect")
+		e := element("LayerElementUV", fbxUVSets[0], 101, "ByPolygonVertex", "IndexToDirect")
 		e.Add("UV", uvs)
 		e.Add("UVIndex", uvIdx)
+		if hasUV2s {
+			e := elementAt(1, "LayerElementUV", fbxUVSets[1], 101, "ByPolygonVertex", "IndexToDirect")
+			e.Add("UV", uv2s)
+			e.Add("UVIndex", uvIdx)
+		}
 	}
 	element("LayerElementMaterial", "", 101, "ByPolygon", "IndexToDirect").Add("Materials", matIdx)
-	geo.Children = append(geo.Children, layer)
+	geo.Children = append(geo.Children, layers...)
 	w.oo(gid, host)
 	for _, mat := range modelMats {
 		w.oo(mat, host)
@@ -606,20 +663,20 @@ func (w *fbxWriter) Material(p *scenemodel.Part) (int64, error) {
 	pr.Number("ShininessExponent", shininess*shininess)
 	pr.Color("ReflectionColor", base)
 	pr.Number("ReflectionFactor", float64(m.Metallic))
-	maps := []struct {
-		slot, file string
-		tex        *scenemodel.Texture
-	}{
-		{"DiffuseColor", "basecolor", m.BaseColorTexture},
-		{"NormalMap", "normal", m.NormalTexture},
-		{"EmissiveColor", "emissive", m.EmissiveTexture},
-		{"ShininessExponent", "roughness", m.RoughnessTexture},
+	second, written := false, sceneexportmesh.WrittenMaps("fbx", "")(&m)
+	for _, mp := range fbxMaps {
+		second = second || slices.Contains(written, mp.tex(&m)) && sceneuvsets.FileUV(&m, mp.uv, false).UVSet == 1
 	}
-	for _, mp := range maps {
-		if mp.tex == nil || mp.tex.Image == nil {
+	for _, mp := range fbxMaps {
+		if !slices.Contains(written, mp.tex(&m)) {
 			continue
 		}
-		tid, err := w.Texture(mp.tex, sceneexportfbx.FbxFileName(name)+"_"+mp.file, mp.slot == "DiffuseColor")
+		uv := sceneuvsets.FileUV(&m, mp.uv, false)
+		t := fbxTexture{tex: *mp.tex(&m), at: sceneuvsets.PlacementOf(uv.Transform)}
+		if second {
+			t.set = fbxUVSets[uv.UVSet]
+		}
+		tid, err := w.Texture(t, sceneexportfbx.FbxFileName(name)+"_"+mp.file, mp.slot == "DiffuseColor")
 		if err != nil {
 			return 0, err
 		}
@@ -628,14 +685,14 @@ func (w *fbxWriter) Material(p *scenemodel.Part) (int64, error) {
 	return id, nil
 }
 
-// texture returns the FBX Texture of t, writing it, its Video and its PNG, named file, the first time.
-func (w *fbxWriter) Texture(t *scenemodel.Texture, file string, alpha bool) (int64, error) {
-	if id, ok := w.texs[t]; ok {
-		return id, nil
+// video returns the Video of t, writing it and its PNG, named file, the first time.
+func (w *fbxWriter) video(t *scenemodel.Texture, file string) (fbxVideo, error) {
+	if v, ok := w.videos[t]; ok {
+		return v, nil
 	}
 	var img bytes.Buffer
 	if err := png.Encode(&img, t.Image); err != nil {
-		return 0, fmt.Errorf("scene: encode the %s map: %w", file, err)
+		return fbxVideo{}, fmt.Errorf("scene: encode the %s map: %w", file, err)
 	}
 	rel := file + ".png"
 	if w.opts.MapPrefix != "" {
@@ -652,6 +709,19 @@ func (w *fbxWriter) Texture(t *scenemodel.Texture, file string, alpha bool) (int
 	if w.opts.MapPrefix == "" {
 		v.Add("Content", img.Bytes())
 	}
+	w.videos[t] = fbxVideo{vid, file, rel}
+	return w.videos[t], nil
+}
+
+// texture returns the FBX Texture t, writing it, its Video and its PNG, named file, the first time.
+func (w *fbxWriter) Texture(t fbxTexture, file string, alpha bool) (int64, error) {
+	if id, ok := w.texs[t]; ok {
+		return id, nil
+	}
+	vid, err := w.video(t.tex, file)
+	if err != nil {
+		return 0, err
+	}
 	tid := w.Id()
 	tx := w.Object("Texture", tid, scenefbx.FbxName(file, "Texture"), "")
 	tx.Add("Type", "TextureVideoClip")
@@ -666,16 +736,25 @@ func (w *fbxWriter) Texture(t *scenemodel.Texture, file string, alpha bool) (int
 	pr.Enum("CurrentMappingType", 0)
 	pr.Enum("WrapModeU", 0)
 	pr.Enum("WrapModeV", 0)
+	if t.set != "" {
+		pr.Str("UVSet", t.set)
+	}
+	if !t.at.IsIdentity() {
+		vector := func(name string, x, y, z float64) { pr.Set(name, "Vector", "", "A", x, y, z) }
+		vector("Translation", t.at.Offset[0], t.at.Offset[1], 0)
+		vector("Rotation", 0, 0, t.at.Rotation)
+		vector("Scaling", t.at.Scale[0], t.at.Scale[1], 1)
+	}
 	pr.Bool("UseMaterial", true)
 	pr.Bool("UseMipMap", false)
-	tx.Add("Media", scenefbx.FbxName(file, "Video"))
-	tx.Add("FileName", rel)
-	tx.Add("RelativeFilename", rel)
+	tx.Add("Media", scenefbx.FbxName(vid.file, "Video"))
+	tx.Add("FileName", vid.rel)
+	tx.Add("RelativeFilename", vid.rel)
 	tx.Add("ModelUVTranslation", 0.0, 0.0)
 	tx.Add("ModelUVScaling", 1.0, 1.0)
 	tx.Add("Texture_Alpha_Source", "None")
 	tx.Add("Cropping", int32(0), int32(0), int32(0), int32(0))
-	w.oo(vid, tid)
+	w.oo(vid.id, tid)
 	w.texs[t] = tid
 	return tid, nil
 }

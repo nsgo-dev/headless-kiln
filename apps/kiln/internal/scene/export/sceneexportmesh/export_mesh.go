@@ -40,7 +40,7 @@ func EncodeOBJ(b *scenemodel.Built, opts sceneexportsolid.SolidOptions) ([]byte,
 	if b == nil {
 		return nil, nil, 0, errors.New("scene: nil built scene")
 	}
-	b, opts = opts.OneUVSet(b, false)
+	b, opts = opts.OneUVSet(b)
 	frame, err := scenecore7.MeshFrame(".obj", opts.Unit, opts.Up)
 	if err != nil {
 		return nil, nil, 0, err
@@ -366,14 +366,15 @@ type MeshDrop struct {
 	What   string
 }
 
-// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, ply, 3mf, step, fbx, dae, usda or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor, and PLY keeps vertex colours with the base colour factor baked in. An fbx keeps skins and vertex colours and drops only the metallic-roughness, occlusion and transmission maps and maps without a decoded image; a dae drops those and the roughness map as well. USD keeps skins, vertex colours and every decoded map UsdPreviewSurface has an input for, so it drops only transmission maps and maps without a decoded image, such as KTX2 textures. FBX, Collada and USD files are written with one UV set, the base colour's, so they also drop a map read at another set or transform than that (sceneuvsets.Misfits).
-func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
+// MeshFormatDrops lists, per visible object in document order, what the encoder of format (obj, stl, ply, 3mf, step, fbx, dae, usda or usdz) leaves out that a .glb keeps: skins (the parts are written at their rest pose), vertex colours, and every material map but, for obj, a base colour map with a decoded image, which its .mtl names; 3MF and STEP keep only the base colour factor, and PLY keeps vertex colours with the base colour factor baked in. The fbx, dae and USD formats keep skins and vertex colours and drop the maps WrittenMaps does not give for them and usdMaterial, the USD material mode, which are those they have no slot for and those without a decoded image, such as KTX2 textures.
+func MeshFormatDrops(b *scenemodel.Built, format, usdMaterial string) []MeshDrop {
 	if b == nil {
 		return nil
 	}
-	misfits := misfitDrops(b, format)
-	if format == "usda" || format == "usdz" {
-		return usdFormatDrops(b, misfits)
+	var written func(m *scenemodel.Material) []**scenemodel.Texture
+	switch format {
+	case "fbx", "dae", "usda", "usdz":
+		written = WrittenMaps(format, usdMaterial)
 	}
 	var out []MeshDrop
 	for _, d := range b.Drawables {
@@ -389,19 +390,14 @@ func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
-			m := p.Material
-			if format == "fbx" || format == "dae" {
-				for _, mp := range []struct {
-					name string
-					t    *scenemodel.Texture
-				}{{"base colour", m.BaseColorTexture}, {"normal", m.NormalTexture}, {"roughness", m.RoughnessTexture}, {"emissive", m.EmissiveTexture}} {
-					if mp.t != nil && (mp.t.Image == nil || format == "dae" && mp.name == "roughness") {
-						addMap(mp.name, mp.t)
+			m := &p.Material
+			if written != nil {
+				fields := written(m)
+				for _, t := range sceneuvsets.AllTextures(m) {
+					if !slices.Contains(fields, t.Field) {
+						addMap(t.Name, *t.Field)
 					}
 				}
-				addMap("metallic-roughness", m.MetallicRoughnessTexture)
-				addMap("occlusion", m.OcclusionTexture)
-				addMap("transmission", m.TransmissionTexture)
 				continue
 			}
 			skin = skin || (!FormatKeepsSkins(format) && scenecore2.PartSkinned(d, p))
@@ -429,73 +425,6 @@ func MeshFormatDrops(b *scenemodel.Built, format string) []MeshDrop {
 			}
 			out = append(out, MeshDrop{Object: d.Object, What: what})
 		}
-		out = takeDrops(out, misfits, d.Object)
-	}
-	return out
-}
-
-// misfitDrops lists by object the maps format has a slot for and leaves out because they are read at another UV set or transform than the base colour.
-func misfitDrops(b *scenemodel.Built, format string) map[string][]MeshDrop {
-	keeps := map[string][]sceneuvsets.Map{
-		"fbx": {sceneuvsets.Normal, sceneuvsets.Emissive},
-		"dae": {sceneuvsets.Normal, sceneuvsets.Emissive},
-		"usda": {
-			sceneuvsets.MetallicRoughness, sceneuvsets.Normal, sceneuvsets.Occlusion, sceneuvsets.Emissive,
-			// The maps only a MaterialX network has an input for. Every USD file reports its transmission maps already.
-			sceneuvsets.Clearcoat, sceneuvsets.ClearcoatRoughness, sceneuvsets.ClearcoatNormal, sceneuvsets.SheenColor, sceneuvsets.SheenRoughness, sceneuvsets.Specular, sceneuvsets.SpecularColor,
-		},
-	}
-	keeps["usdz"] = keeps["usda"]
-	if keeps[format] == nil {
-		return nil
-	}
-	out := map[string][]MeshDrop{}
-	for _, l := range sceneuvsets.Misfits(b) {
-		if slices.Contains(keeps[format], l.Map) {
-			out[l.Object] = append(out[l.Object], MeshDrop{Object: l.Object, What: fmt.Sprintf("the %s map of material %q, whose texture coordinates are not the ones the file carries", l.Map, l.Material)})
-		}
-	}
-	return out
-}
-
-// takeDrops moves object's entries of from to the end of out, so that an object several drawables belong to gives them once.
-func takeDrops(out []MeshDrop, from map[string][]MeshDrop, object string) []MeshDrop {
-	out = append(out, from[object]...)
-	delete(from, object)
-	return out
-}
-
-// usdFormatDrops is MeshFormatDrops for a USD output.
-func usdFormatDrops(b *scenemodel.Built, misfits map[string][]MeshDrop) []MeshDrop {
-	var out []MeshDrop
-	for _, d := range b.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
-			continue
-		}
-		var maps []string
-		add := func(name string, t *scenemodel.Texture, always bool) {
-			if t != nil && (always || t.Image == nil) && !slices.Contains(maps, name) {
-				maps = append(maps, name)
-			}
-		}
-		for pi := range d.Parts {
-			m := d.Parts[pi].Material
-			add("base colour", m.BaseColorTexture, false)
-			add("normal", m.NormalTexture, false)
-			add("metallic-roughness", m.MetallicRoughnessTexture, false)
-			add("roughness", m.RoughnessTexture, m.MetallicRoughnessTexture != nil && m.MetallicRoughnessTexture.Image != nil)
-			add("occlusion", m.OcclusionTexture, false)
-			add("emissive", m.EmissiveTexture, false)
-			add("transmission", m.TransmissionTexture, true)
-		}
-		if len(maps) > 0 {
-			what := "the " + maps[0] + " map"
-			if len(maps) > 1 {
-				what = "the " + strings.Join(maps, ", ") + " maps"
-			}
-			out = append(out, MeshDrop{Object: d.Object, What: what})
-		}
-		out = takeDrops(out, misfits, d.Object)
 	}
 	return out
 }

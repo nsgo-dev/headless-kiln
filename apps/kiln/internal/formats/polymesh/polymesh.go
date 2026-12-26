@@ -1,7 +1,10 @@
 // Package polymesh holds what the polygon-mesh interchange readers share: column-major 4x4 matrices in double precision, polygon triangulation by ear clipping, and an indexed vertex builder that welds corners whose attributes are the same. It imports only the standard library.
 package polymesh
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // Mat4 is a column-major 4x4 matrix for column vectors, translation in elements 12 to 14.
 type Mat4 [16]float64
@@ -263,4 +266,24 @@ func (w *Welder[K]) Vertex(key K) uint32 {
 	w.index[key] = i
 	w.Keys = append(w.Keys, key)
 	return i
+}
+
+// PickSets returns the UV sets of have, those a mesh in a file has, that the mesh keeps: up to two, those its maps name in named before others, in the order of have. left are the ones without room.
+func PickSets(have, named []string) (keep, left []string) {
+	picked := map[string]bool{}
+	for _, names := range [][]string{named, have} {
+		for _, n := range names {
+			if len(picked) < 2 && slices.Contains(have, n) {
+				picked[n] = true
+			}
+		}
+	}
+	for _, n := range have {
+		if picked[n] {
+			keep = append(keep, n)
+		} else {
+			left = append(left, n)
+		}
+	}
+	return keep, left
 }

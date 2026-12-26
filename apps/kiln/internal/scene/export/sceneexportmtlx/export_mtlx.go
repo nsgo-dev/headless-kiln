@@ -43,8 +43,12 @@ type MtlxTexture struct {
 	File string
 	// TexCoord is the UV set.
 	TexCoord int
+	// Primvar, when set, is the geometry property the UV set is read as. USD needs it for a set after the first: its renderers read a texcoord node at st whatever its index is.
+	Primvar string
 	// Scale and Offset are the glTF texture transform uv*Scale+Offset, with V running down the image; a zero Scale is the identity.
 	Scale, Offset [2]float64
+	// Rotation is the glTF texture rotation in radians, applied between Scale and Offset.
+	Rotation float64
 	// WrapU and WrapV are MaterialX address modes: periodic (or empty), clamp or mirror.
 	WrapU, WrapV string
 }
@@ -157,6 +161,7 @@ var MtlxDefs = map[string]mtlxDef{
 	"ND_image_vector3":         mtlxImageDef("vector3"),
 	"ND_image_vector4":         mtlxImageDef("vector4"),
 	"ND_texcoord_vector2":      {Node: "texcoord", Out: "vector2", ins: mtlxPorts("index integer")},
+	"ND_geompropvalue_vector2": {Node: "geompropvalue", Out: "vector2", ins: mtlxPorts("geomprop string", "default vector2")},
 	"ND_place2d_vector2":       {Node: "place2d", Out: "vector2", ins: mtlxPorts("texcoord vector2", "pivot vector2", "scale vector2", "rotate float", "offset vector2", "operationorder integer")},
 	"ND_normalmap_float":       {Node: "normalmap", Out: "vector3", ins: mtlxPorts("in vector3", "scale float", "normal vector3", "tangent vector3", "bitangent vector3")},
 	"ND_convert_color4_color3": {Node: "convert", Out: "color3", ins: mtlxPorts("in color4")},
@@ -306,20 +311,29 @@ func (b *mtlxBuilder) cached(key string, make func() string) string {
 // uv is the node of t's placed texture coordinates, or "" for the first UV set untransformed.
 func (b *mtlxBuilder) uv(t *MtlxTexture) string {
 	sx, sy, ox, oy := t.Scale[0], t.Scale[1], t.Offset[0], t.Offset[1]
-	placed := sx != 0 && sy != 0 && (sx != 1 || sy != 1 || ox != 0 || oy != 0)
+	placed := sx != 0 && sy != 0 && (sx != 1 || sy != 1 || ox != 0 || oy != 0 || t.Rotation != 0)
 	if t.TexCoord == 0 && !placed {
 		return ""
 	}
 	set := strconv.Itoa(t.TexCoord)
 	tc := b.cached("texcoord"+set, func() string {
+		if t.Primvar != "" {
+			return b.Add(t.Primvar, "ND_geompropvalue_vector2", mtlxStr("geomprop", t.Primvar))
+		}
 		return b.Add("texcoord"+set, "ND_texcoord_vector2", mtlxNum("index", float64(t.TexCoord)))
 	})
 	if !placed {
 		return tc
 	}
-	return b.cached(fmt.Sprint("place", set, t.Scale, t.Offset), func() string {
-		// glTF's uv*s+o, V down, is (u*sx + ox, v*sy + 1 - sy - oy) in MaterialX's V-up texture space; place2d computes uv/scale - offset.
-		return b.Add("place2d", "ND_place2d_vector2", MtlxLink("texcoord", tc), mtlxNum("scale", 1/sx, 1/sy), mtlxNum("offset", -ox, -(1-sy-oy)))
+	return b.cached(fmt.Sprint("place", set, t.Scale, t.Offset, t.Rotation), func() string {
+		// glTF's uv*s+o, V down, is (u*sx + ox, v*sy + 1 - sy - oy) in MaterialX's V-up texture space; place2d computes rotate(uv/scale) - offset.
+		ins := []MtlxIn{MtlxLink("texcoord", tc), mtlxNum("scale", 1/sx, 1/sy), mtlxNum("offset", -ox, -(1 - sy - oy))}
+		if t.Rotation != 0 {
+			// place2d turns clockwise by its degrees.
+			sin, cos := math.Sincos(t.Rotation)
+			ins = []MtlxIn{ins[0], ins[1], mtlxNum("rotate", -t.Rotation*180/math.Pi), mtlxNum("offset", -(ox + sin*sy), -(1 - cos*sy - oy))}
+		}
+		return b.Add("place2d", "ND_place2d_vector2", ins...)
 	})
 }
 
