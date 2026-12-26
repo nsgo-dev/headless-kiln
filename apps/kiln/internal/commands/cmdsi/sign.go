@@ -134,7 +134,9 @@ func defineSignFace(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if !nsgo {
 				return clikit.Usagef("-font needs -engine nsgo")
 			}
-			if st, err := os.Stat(font); err != nil || st.IsDir() {
+			if st, err := os.Stat(font); err != nil {
+				return clikit.Usagef("-font: %v", err)
+			} else if st.IsDir() {
 				return clikit.Usagef("-font %s is not a font file", font)
 			}
 		}

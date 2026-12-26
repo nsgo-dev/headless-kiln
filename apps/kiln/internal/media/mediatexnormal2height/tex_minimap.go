@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -275,7 +276,7 @@ func TexMinimapFile(inPath, outPath string, opts TexMinimapOptions) (TexMinimapR
 		return TexMinimapReport{}, err
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexMinimapReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexMinimapReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

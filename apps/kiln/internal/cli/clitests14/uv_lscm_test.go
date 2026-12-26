@@ -2,6 +2,7 @@ package clitests14
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -88,12 +89,14 @@ func TestUVSeamSourcesCLI(t *testing.T) {
 	for _, args := range [][]string{
 		{"-project", "box", "-seams", "keep"},
 		{"-seams", "material"},
-		{"-project", "lscm", "-seams", "edges:" + filepath.Join(t.TempDir(), "missing.txt")},
 		{"-project", "lscm", "-seams", "auto,symmetry"},
 	} {
 		code, _, _ := clitest1.RunCapture(t, append([]string{"uv", spinScene}, args...)...)
 		if code != clicore.ExitUsage {
 			t.Errorf("kiln uv %v: exit %d, want %d", args, code, clicore.ExitUsage)
 		}
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "uv", spinScene, "-project", "lscm", "-seams", "edges:"+filepath.Join(t.TempDir(), "missing.txt")); code != clicore.ExitFailed || !strings.Contains(stderr, "seams: edges file: ") {
+		t.Errorf("kiln uv with a missing edges file: exit %d, want %d; stderr=%s", code, clicore.ExitFailed, stderr)
 	}
 }

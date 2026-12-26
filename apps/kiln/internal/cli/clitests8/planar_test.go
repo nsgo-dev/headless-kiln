@@ -158,14 +158,18 @@ func TestDissolveCLIErrors(t *testing.T) {
 	cases := [][]string{
 		{"dissolve"},
 		{"dissolve", "a.glb"},
-		{"dissolve", "a.glb", "-edges", "missing.txt"},
-		{"dissolve", "a.glb", "-verts", "missing.txt"},
 		{"dissolve", "a.glb", "-vgroup", "Spine", "-o", "out.png"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
 			t.Fatalf("args=%v: exit=%d, want %d (stderr=%s)", args, code, clicore.ExitUsage, stderr.String())
+		}
+	}
+	for _, flag := range []string{"-edges", "-verts"} {
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run([]string{"dissolve", "a.glb", flag, "missing.txt"}, nil, &stdout, &stderr); code != clicore.ExitFailed || !strings.Contains(stderr.String(), flag+": ") {
+			t.Errorf("missing %s file: exit=%d, want %d (stderr=%s)", flag, code, clicore.ExitFailed, stderr.String())
 		}
 	}
 }

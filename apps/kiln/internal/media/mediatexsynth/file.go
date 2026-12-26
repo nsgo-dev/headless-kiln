@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -244,7 +245,7 @@ func round6x3(v [3]float64) [3]float64 { return [3]float64{round6(v[0]), round6(
 
 func checkPNG(path string) error {
 	if ext := strings.ToLower(filepath.Ext(path)); ext != ".png" {
-		return fmt.Errorf("media: unsupported output extension %q for %s (want .png)", ext, path)
+		return diag.Usagef("media: unsupported output extension %q for %s (want .png)", ext, path)
 	}
 	return nil
 }

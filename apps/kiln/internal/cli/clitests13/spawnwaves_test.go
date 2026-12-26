@@ -150,10 +150,12 @@ func TestSpawnwavesRejectsBadFlags(t *testing.T) {
 		{spawnwavesTD, "-o", filepath.Join(dir, "td.json")},
 		{spawnwavesTD, "-walkable", "nothing"},
 		{spawnwavesTD, "-report", "sarif", "-json"},
-		{filepath.Join(dir, "missing.tmx")},
 	} {
 		if code, _, stderr := clitest1.RunCapture(t, append([]string{"spawnwaves"}, bad...)...); code != clicore.ExitUsage {
 			t.Errorf("spawnwaves %v exited %d, want %d\n%s", bad, code, clicore.ExitUsage, stderr)
 		}
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "spawnwaves", filepath.Join(dir, "missing.tmx")); code != clicore.ExitFailed || !strings.Contains(stderr, "missing.tmx") {
+		t.Errorf("spawnwaves of a missing map exited %d, want %d\n%s", code, clicore.ExitFailed, stderr)
 	}
 }

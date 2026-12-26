@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -213,7 +214,7 @@ func TexPixelScaleFile(inPath, outPath string, opts TexPixelScaleOptions) (TexPi
 		return TexPixelScaleReport{}, err
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexPixelScaleReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexPixelScaleReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

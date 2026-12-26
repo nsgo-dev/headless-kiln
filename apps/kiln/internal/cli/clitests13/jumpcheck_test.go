@@ -217,15 +217,18 @@ func TestJumpcheckRejectsBadFlags(t *testing.T) {
 		{level, "-start", "99,99"},
 		{level, "-exits", "1;2"},
 		{level, "-targets", "1,2;x"},
-		{level, "-controller", filepath.Join(dir, "missing.yaml")},
 		{level, "-controller", badController},
 		{level, "-report", "xml"},
 		{level, "-report", "sarif", "-json"},
 		{level, "-solid", "nothing", "-oneway", "nothing"},
-		{filepath.Join(dir, "missing.tmx")},
 	} {
 		if code, _, stderr := clitest1.RunCapture(t, append([]string{"jumpcheck"}, bad...)...); code != clicore.ExitUsage {
 			t.Errorf("jumpcheck %v exited %d, want %d\n%s", bad, code, clicore.ExitUsage, stderr)
+		}
+	}
+	for _, gone := range [][]string{{level, "-controller", filepath.Join(dir, "missing.yaml")}, {filepath.Join(dir, "missing.tmx")}} {
+		if code, _, stderr := clitest1.RunCapture(t, append([]string{"jumpcheck"}, gone...)...); code != clicore.ExitFailed || !strings.Contains(stderr, "missing.") {
+			t.Errorf("jumpcheck %v exited %d, want %d naming the missing file\n%s", gone, code, clicore.ExitFailed, stderr)
 		}
 	}
 }

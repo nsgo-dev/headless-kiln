@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -185,7 +186,7 @@ func GradeFile(inPath, outPath string, opts GradeOptions) (GradeReport, error) {
 	switch ext {
 	case ".png", ".jpg", ".jpeg":
 	default:
-		return GradeReport{}, fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
+		return GradeReport{}, diag.Usagef("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 	}
 
 	f, err := os.Open(inPath)

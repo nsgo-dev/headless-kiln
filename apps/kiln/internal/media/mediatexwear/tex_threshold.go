@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -251,7 +252,7 @@ func TexThresholdFile(inPath, outPath string, opts TexThresholdOptions) (TexThre
 		return TexThresholdReport{}, err
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexThresholdReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexThresholdReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

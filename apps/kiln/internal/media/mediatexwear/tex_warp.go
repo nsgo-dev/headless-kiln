@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -298,7 +299,7 @@ func TexWarpFile(inPath, outPath string, opts TexWarpOptions) (TexWarpReport, er
 		return TexWarpReport{}, err
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexWarpReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexWarpReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

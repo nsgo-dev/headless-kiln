@@ -155,6 +155,10 @@ func ConvertToGLB(src, dst string) ([]diag.Diagnostic, error) {
 
 // loadAssetScene loads the model at src as the only object of a scene, through the scene loader kiln import uses.
 func LoadAssetScene(src string) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
+	// The loader below would name the probe scene that wraps a missing model.
+	if _, err := os.Stat(src); err != nil {
+		return nil, nil, err
+	}
 	src, err := filepath.Abs(src)
 	if err != nil {
 		return nil, nil, err

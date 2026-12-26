@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -270,7 +271,7 @@ func TexPaletteSwapFile(inPath, outPath string, opts TexPaletteSwapOptions) (Tex
 		return TexPaletteSwapReport{}, err
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexPaletteSwapReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexPaletteSwapReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

@@ -154,7 +154,6 @@ func TestDriverCLIRBFErrors(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"driver", in, "-o", out, "-rbf", bad},
-		{"driver", in, "-o", out, "-rbf", filepath.Join(dir, "missing.yaml")},
 		{"driver", in, "-o", out, "-unreal", filepath.Join(dir, "x.txt"), "-rbf", bad},
 		{"driver", in, "-o", out, "-unreal", filepath.Join(dir, "x.py")},
 		{"driver", in, "-o", out, "-rbf-json", filepath.Join(dir, "x.json"), "-driver", "Body/morph:lift = 1"},
@@ -162,5 +161,8 @@ func TestDriverCLIRBFErrors(t *testing.T) {
 		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v = %d, want ExitUsage; stderr=%s", args, code, stderr)
 		}
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "driver", in, "-o", out, "-rbf", filepath.Join(dir, "missing.yaml")); code != clicore.ExitFailed || !strings.Contains(stderr, "-rbf: ") {
+		t.Errorf("missing -rbf file = %d, want ExitFailed; stderr=%s", code, stderr)
 	}
 }

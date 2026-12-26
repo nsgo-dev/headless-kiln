@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -122,7 +123,7 @@ func PackFlipbookFiles(framePaths []string, outPath string, opts FlipbookPackOpt
 		return FlipbookPackReport{}, fmt.Errorf("media: output path is empty")
 	}
 	if !strings.EqualFold(filepath.Ext(outPath), ".png") {
-		return FlipbookPackReport{}, fmt.Errorf("media: flipbook output must end in .png, got %q", outPath)
+		return FlipbookPackReport{}, diag.Usagef("media: flipbook output must end in .png, got %q", outPath)
 	}
 	if opts.Cols < 0 {
 		return FlipbookPackReport{}, fmt.Errorf("media: cols must be >= 0, got %d", opts.Cols)

@@ -8,6 +8,7 @@ import (
 	_ "image/png"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -92,6 +93,9 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		if strings.TrimSpace(out) == "" {
 			return clicore.Usagef("texpack needs -o <out.png>")
+		}
+		if !strings.EqualFold(filepath.Ext(out), ".png") {
+			return clicore.Usagef("-o %q must end in .png", out)
 		}
 		if dilate < 0 {
 			return clicore.Usagef("-dilate must be >= 0, got %d", dilate)

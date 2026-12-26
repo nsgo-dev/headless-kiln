@@ -121,7 +121,6 @@ func TestBevelCLIUsageErrors(t *testing.T) {
 		{"unknown affect", []string{"bevel", "a.glb", "-affect", "faces"}},
 		{"unknown profile", []string{"bevel", "a.glb", "-profile", "round"}},
 		{"superellipse shape out of range", []string{"bevel", "a.glb", "-profile", "superellipse:2"}},
-		{"missing custom profile", []string{"bevel", "a.glb", "-profile", "custom:missing.txt"}},
 		{"unknown select source", []string{"bevel", "a.glb", "-select", "sharp"}},
 		{"profile with vertex bevel", []string{"bevel", "a.glb", "-affect", "vertices", "-profile", "superellipse"}},
 		{"selection with vertex bevel", []string{"bevel", "a.glb", "-affect", "vertices", "-select", "material"}},
@@ -134,6 +133,14 @@ func TestBevelCLIUsageErrors(t *testing.T) {
 				t.Fatalf("args=%v: exit=%d, want %d (stderr=%s)", tc.args, code, clicore.ExitUsage, stderr.String())
 			}
 		})
+	}
+}
+
+// TestBevelCLIMissingProfile: a custom profile file that is not there fails, since the call was right.
+func TestBevelCLIMissingProfile(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"bevel", "a.glb", "-profile", "custom:missing.txt"}, nil, &stdout, &stderr); code != clicore.ExitFailed || !strings.Contains(stderr.String(), "-profile: ") {
+		t.Errorf("exit=%d, want %d (stderr=%s)", code, clicore.ExitFailed, stderr.String())
 	}
 }
 

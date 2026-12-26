@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
@@ -219,7 +220,7 @@ func TexColorizeFile(inPath, outPath string, opts TexColorizeOptions) (TexColori
 		return TexColorizeReport{}, err
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexColorizeReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexColorizeReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 
 	f, err := os.Open(inPath)

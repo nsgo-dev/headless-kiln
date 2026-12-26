@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -229,7 +230,7 @@ func TexDetailFile(inPath, outPath string, opts TexDetailOptions) (TexDetailRepo
 		return TexDetailReport{}, fmt.Errorf("media: output path is empty")
 	}
 	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexDetailReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+		return TexDetailReport{}, diag.Usagef("media: unsupported output extension %q (want .png)", ext)
 	}
 	if _, err := tdtlResolveOptions(opts); err != nil {
 		return TexDetailReport{}, err

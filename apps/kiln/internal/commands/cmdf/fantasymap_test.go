@@ -173,7 +173,6 @@ func TestFantasymapFlagErrors(t *testing.T) {
 		{[]string{"-kingdoms", "0"}, "kingdoms"},
 		{[]string{"-towns", "-3"}, "towns"},
 		{[]string{"-style", "crayon"}, "style"},
-		{[]string{"-from", filepath.Join(dir, "missing.png")}, "-from"},
 		{[]string{"-o", filepath.Join(dir, "m.jpg")}, ".png"},
 		{[]string{"extra"}, "no arguments"},
 	} {
@@ -185,6 +184,9 @@ func TestFantasymapFlagErrors(t *testing.T) {
 		if code != ExitUsage || doc.OK || !strings.Contains(doc.Error, c.want) {
 			t.Errorf("%v: exit %d, error %q, want usage error naming %q", c.args, code, doc.Error, c.want)
 		}
+	}
+	if code, doc, _ := runFantasymap(t, "-from", filepath.Join(dir, "missing.png"), "-o", out); code != ExitFailed || doc.OK || !strings.Contains(doc.Error, "-from: ") {
+		t.Errorf("missing -from file: exit %d, error %q, want exit %d", code, doc.Error, ExitFailed)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
 		t.Fatal("a refused run wrote the map")

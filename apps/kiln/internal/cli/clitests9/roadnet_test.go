@@ -128,7 +128,7 @@ func TestRoadnetCLIErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"roadnet", "-o", out}, "network file or -points"},
+		{[]string{"roadnet", "-o", out}, "roadnet needs a network file, or roads given with -points"},
 		{[]string{"roadnet", net, "-points", "0,0;10,0", "-o", out}, "not both"},
 		{[]string{"roadnet", net}, "-o"},
 		{[]string{"roadnet", net, "-o", filepath.Join(dir, "o.gltf")}, ".glb"},

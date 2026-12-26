@@ -55,8 +55,8 @@ func defineBisect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		asJSON         bool
 	)
 	fs.StringVar(&planeStr, "plane", string(authorseamrepair.BisectPlaneY), "shorthand cutting plane normal `axis`: x, y, or z")
-	fs.Float64Var(&offset, "offset", 0, "plane `offset` along the plane normal in metres (used when -point is unset and -ratio < 0)")
-	fs.Float64Var(&ratio, "ratio", -1, "normalized cut position in `[0..1]` along the mesh's projected bounds (< 0 disables and uses -offset)")
+	fs.Float64Var(&offset, "offset", 0, "cut at this `offset` from the origin along the plane normal, in metres, instead of -ratio")
+	fs.Float64Var(&ratio, "ratio", 0.5, "cut at this position in `[0..1]` along the mesh's bounds on the plane normal, the middle by default (< 0 uses -offset, as giving -offset alone does)")
 	fs.StringVar(&pointStr, "point", "", "arbitrary 3D `x,y,z` point on the cutting plane in metres")
 	fs.StringVar(&normalStr, "normal", "", "arbitrary 3D `nx,ny,nz` cutting plane normal vector (normalized automatically)")
 	fs.StringVar(&keepStr, "keep", string(authorseamrepair.BisectKeepInner), "kept `side` of the plane: inner (d <= 0), outer (d >= 0), or both")
@@ -88,6 +88,9 @@ func defineBisect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if math.IsNaN(gap) || math.IsInf(gap, 0) || gap < 0 {
 			return clicore.Usagef("-gap must be >= 0, got %v", gap)
+		}
+		if clicore.FlagSet(fs, "offset") && !clicore.FlagSet(fs, "ratio") {
+			ratio = -1
 		}
 		point, pointSet, err := authorseamrepair.ParseBisectVec3(pointStr)
 		if err != nil {
@@ -150,6 +153,9 @@ func defineBisect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return err
 		}
 		doc.BisectReport = rep
+		if rep.TrianglesBefore > 0 && rep.TrianglesAfter == 0 {
+			return fmt.Errorf("nothing of %s is left: the plane through %v with the normal %v misses its bounds, %v to %v, so all of it is on the side -keep %s drops; move the plane with -ratio or -offset, or keep the other side", inPath, rep.PlanePoint, rep.PlaneNormal, rep.BoundsBefore.Min, rep.BoundsBefore.Max, rep.Keep)
+		}
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile

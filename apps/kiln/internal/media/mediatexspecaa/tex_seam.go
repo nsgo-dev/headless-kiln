@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -251,7 +252,7 @@ func MakeSeamlessFile(inPath, outPath string, opts TexSeamOptions) (TexSeamRepor
 		switch ext {
 		case ".png", ".jpg", ".jpeg":
 		default:
-			return TexSeamReport{}, fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
+			return TexSeamReport{}, diag.Usagef("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 		}
 	}
 

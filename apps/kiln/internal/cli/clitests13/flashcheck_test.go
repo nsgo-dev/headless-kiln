@@ -227,13 +227,15 @@ func TestFlashcheckFlagErrors(t *testing.T) {
 		{one, "-grid", "3x1"},
 		{filepath.Join("testdata", "spin.scene.yaml")},
 		{filepath.Join("testdata", "spin.scene.yaml"), "-anim", filepath.Join("testdata", "spin.cutscene.yaml"), "-fps", "2.5"},
-		{filepath.Join(frames, "*.gif")},
 		{frames, "-json", "-report", "sarif"},
 		{frames, "-report", "html"},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"flashcheck"}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("flashcheck %q exited %d, want %d", args, code, clicore.ExitUsage)
 		}
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "flashcheck", filepath.Join(frames, "*.gif")); code != clicore.ExitFailed || !strings.Contains(stderr, "*.gif") {
+		t.Errorf("flashcheck of a pattern without files exited %d, want %d naming it\n%s", code, clicore.ExitFailed, stderr)
 	}
 	gif := filepath.Join(t.TempDir(), "a.gif")
 	if err := os.WriteFile(gif, []byte("GIF89a"), 0o644); err != nil {

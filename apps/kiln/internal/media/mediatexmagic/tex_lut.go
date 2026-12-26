@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
@@ -221,7 +222,7 @@ func GenerateLUTFile(outPath string, opts TexLUTGenOptions) (TexLUTReport, error
 	}
 	ext := strings.ToLower(filepath.Ext(outPath))
 	if ext != ".png" {
-		return TexLUTReport{}, fmt.Errorf("media: LUT output must be .png, got %q", ext)
+		return TexLUTReport{}, diag.Usagef("media: LUT output must be .png, got %q", ext)
 	}
 
 	preset, size, err := tlutResolveGenOptions(opts)
@@ -332,7 +333,7 @@ func ApplyLUTFile(inPath, outPath string, opts TexLUTApplyOptions) (TexLUTReport
 	switch ext {
 	case ".png", ".jpg", ".jpeg":
 	default:
-		return TexLUTReport{}, fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
+		return TexLUTReport{}, diag.Usagef("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 	}
 
 	lutPath := strings.TrimSpace(opts.LUTPath)

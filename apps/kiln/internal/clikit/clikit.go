@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -85,14 +86,19 @@ type Result struct {
 	Diagnostics []diag.Diagnostic `json:"diagnostics"`
 }
 
-// UsageError is a mistake in how a command was called: it exits 2 and shows the command's usage.
-type UsageError struct{ Msg string }
+// UsageError is a mistake in how a command was called: it exits 2 and shows the command's usage. The engine packages return it with diag.Usagef for what they check themselves, such as the extension of an output.
+type UsageError = diag.UsageError
 
-func (e *UsageError) Error() string { return e.Msg }
-
-// Usagef returns a UsageError with a formatted message.
+// Usagef returns a UsageError with a formatted message, or, when an argument is an error of reading or writing a file, a plain error that exits 1: the call was right and the file is what failed.
 func Usagef(format string, args ...any) error {
-	return &UsageError{Msg: fmt.Sprintf(format, args...)}
+	for _, arg := range args {
+		if err, ok := arg.(error); ok {
+			if _, ok := errors.AsType[*fs.PathError](err); ok {
+				return fmt.Errorf(format, args...)
+			}
+		}
+	}
+	return diag.Usagef(format, args...)
 }
 
 // UnknownNameError is the UsageError of a name that is no command or generator of kiln, with what to run instead when kiln knows: the -json failure document holds both fields.

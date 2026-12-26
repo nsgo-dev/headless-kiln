@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
@@ -179,11 +180,16 @@ func TestEdgeMarkUsageErrorsCLI(t *testing.T) {
 		"nothing picked":  {"edgemark", inPath, "-select", "material", "-crease", "1", "-o", out},
 		"weights no mark": {"bevel", inPath, "-weights", "-o", out},
 		"weights vertex":  {"bevel", inPath, "-weights", "-affect", "vertices", "-o", out},
-		"missing marks":   {"subdiv", inPath, "-edge-marks", missing + ".json", "-o", out},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
 			t.Errorf("%s: exit=%d, want usage error; stderr=%s", name, code, stderr.String())
+		}
+	}
+	for _, cmd := range []string{"subdiv", "bevel", "edgesplit"} {
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run([]string{cmd, inPath, "-edge-marks", missing + ".json", "-o", out}, nil, &stdout, &stderr); code != clicore.ExitFailed || !strings.Contains(stderr.String(), "-edge-marks: ") {
+			t.Errorf("%s with missing marks: exit=%d, want %d; stderr=%s", cmd, code, clicore.ExitFailed, stderr.String())
 		}
 	}
 }

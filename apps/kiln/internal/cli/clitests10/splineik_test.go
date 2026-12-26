@@ -97,7 +97,6 @@ func TestSplineIKCLIErrors(t *testing.T) {
 		{"splineik", in, "-o", out, "-chain", "Tip", "-points", "0,0,0"},
 		{"splineik", in, "-o", out, "-chain", "Tip", "-points", pts, "-curve", "c.yaml"},
 		{"splineik", in, "-o", out, "-chain", "Tip", "-points", pts, "-hooks", "H0,H2"},
-		{"splineik", in, "-o", out, "-chain", "Tip", "-curve", filepath.Join(dir, "missing.yaml")},
 		{"splineik", in, "-o", out, "-chain", "Tip", "-points", pts, "-twist", "1,2,3"},
 		{"splineik", in, "-o", out, "-chain", "Tip", "-points", pts, "-radius", "x,1"},
 		{"splineik", in, "-o", out, "-chain", "Tip", "-points", pts, "-fit", "loose"},
@@ -112,6 +111,9 @@ func TestSplineIKCLIErrors(t *testing.T) {
 		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
 			t.Errorf("%v = %d, want ExitUsage; stderr=%s", args, code, stderr)
 		}
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "splineik", in, "-o", out, "-chain", "Tip", "-curve", filepath.Join(dir, "missing.yaml")); code != clicore.ExitFailed || !strings.Contains(stderr, "-curve: ") {
+		t.Errorf("missing -curve file = %d, want ExitFailed; stderr=%s", code, stderr)
 	}
 	code, stdout, _ := clitest1.RunCapture(t, "splineik", in, "-o", out, "-json", "-chain", "Tip", "-points", pts)
 	var doc clicore.JSONResult

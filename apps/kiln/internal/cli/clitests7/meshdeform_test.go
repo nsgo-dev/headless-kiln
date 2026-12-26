@@ -165,13 +165,16 @@ func TestMeshDeformCLIUsageErrors(t *testing.T) {
 		{target, "-cage", rest, "-deformed", rest, "-strength", "1.5", "-o", out},
 		{target, "-cage", rest, "-deformed", rest, "-vgroup", "bone:x", "-o", out},
 		{target, "-cage", rest, "-deformed", rest, "-vgroup", "joint:Spine", "-o", out},
-		{target, "-cage", filepath.Join(dir, "missing.glb"), "-deformed", rest, "-o", out},
 		{target, "-cage", rest, "-deformed", rest, "-o", filepath.Join(dir, "out.txt")},
 	}
 	for _, args := range cases {
 		if code, _, stderr := clitest2.MdefcliRun(t, args...); code != clicore.ExitUsage {
 			t.Fatalf("args %v: exit %d, want ExitUsage; stderr=%s", args, code, stderr)
 		}
+	}
+
+	if code, _, stderr := clitest2.MdefcliRun(t, target, "-cage", filepath.Join(dir, "missing.glb"), "-deformed", rest, "-o", out); code != clicore.ExitFailed || !strings.Contains(stderr, "-cage: ") {
+		t.Errorf("missing -cage file: exit %d, want ExitFailed; stderr=%s", code, stderr)
 	}
 
 	// An open cage binds with a warning.
