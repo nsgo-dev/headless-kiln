@@ -40,7 +40,7 @@ var helpEvalTasks = []struct {
 	{"make a sprite sheet of the character for a 2D game", []string{"sprite"}},
 	{"create collision hulls for physics", []string{"hull", "collision"}},
 	{"bake a navmesh for the level", []string{"navmesh"}},
-	{"pack the occlusion roughness metallic maps into one texture", []string{"texpack", "orm"}},
+	{"pack the occlusion roughness metallic maps into one texture", []string{"texpack"}},
 	{"create a tileable procedural PBR material", []string{"texture"}},
 	{"preview a material on a shader ball", []string{"material"}},
 	{"import an obj file into a scene", []string{"import"}},

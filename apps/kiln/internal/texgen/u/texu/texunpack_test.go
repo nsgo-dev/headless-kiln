@@ -49,7 +49,7 @@ func TestTexUnpackCLIOperations(t *testing.T) {
 		t.Fatalf("metallic pixel = %+v, want 200", got)
 	}
 
-	// Plain text output with maskmap preset, custom prefix, and alpha inversion.
+	// Plain text output with unity-mask preset, custom prefix, and alpha inversion.
 	maskDir := filepath.Join(dir, "out_mask")
 	maskIn := filepath.Join(dir, "metal_mask.png")
 	clikittest.WriteNRGBA(t, maskIn, clikittest.SolidNRGBA(4, 4, color.NRGBA{R: 255, G: 180, B: 60, A: 200}))
@@ -59,14 +59,14 @@ func TestTexUnpackCLIOperations(t *testing.T) {
 		"texunpack",
 		"-in", maskIn,
 		"-out-dir", maskDir,
-		"-preset", "maskmap",
+		"-preset", "unity-mask",
 		"-prefix", "armor",
 		"-invert-channels", "a",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texunpack text exit %d, stderr=%s", code, stderr.String())
 	}
 	outText := stdout.String()
-	if !strings.Contains(outText, "preset=maskmap") ||
+	if !strings.Contains(outText, "preset=unity-mask") ||
 		!strings.Contains(outText, "wrote=4") ||
 		!strings.Contains(outText, "armor_roughness.png") {
 		t.Fatalf("unexpected text output: %q", outText)

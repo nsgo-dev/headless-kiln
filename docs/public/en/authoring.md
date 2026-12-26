@@ -284,6 +284,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen tex copper` | `texcopperpatina` |
 | `gen tex asphalt` | `texasphaltstripe` |
 | `gen tex agedconcrete` | `texconcreteform` |
+| `texpack` | `orm` and `texormpack` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |

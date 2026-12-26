@@ -11,7 +11,7 @@ import (
 
 var TexunpackCommand = &clikit.Command{
 	Name:    "texunpack",
-	Summary: "Unpack a packed ORM, Unity MaskMap, MRA, or RGBA texture into individual grayscale PNG channel maps",
+	Summary: "Unpack a packed ORM, RMA, MRA, Unity mask or metallic-smoothness, albedo-alpha or RGBA texture into one PNG per map",
 	Define:  tunpDefine,
 }
 
@@ -29,16 +29,18 @@ func tunpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		channels        string
 		invert          string
 		skipOpaqueAlpha bool
+		emitRoughness   bool
 		asJSON          bool
 	)
 
 	fs.StringVar(&inPath, "in", "", "input packed RGBA PNG or JPEG `file` (required)")
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for unpacked grayscale PNG files (required)")
-	fs.StringVar(&preset, "preset", mediatexwear.TexUnpackPresetRGBA, "channel naming `preset`: rgba, orm (ao/roughness/metallic), maskmap (metallic/ao/detail/smoothness), or mra (metallic/roughness/ao)")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the unpacked PNG files, each <prefix>_<map>.png (required)")
+	fs.StringVar(&preset, "preset", mediatexwear.TexUnpackPresetRGBA, "channel layout `preset`, named as by texpack: rgba, orm (ao/roughness/metallic), rma (roughness/metallic/ao), mra (metallic/roughness/ao), unity-mask (metallic/ao/detail/smoothness), unity-urp (metallic/smoothness) or albedo-alpha (colour albedo/alpha)")
 	fs.StringVar(&prefix, "prefix", "", "output filename `prefix` (defaults to input filename stem)")
 	fs.StringVar(&channels, "channels", "", "optional channel subset `filter` from r, g, b, a (e.g. rgb or rg)")
 	fs.StringVar(&invert, "invert-channels", "", "optional channels to `invert` as 255-v (e.g. a for Unity smoothness to roughness)")
-	fs.BoolVar(&skipOpaqueAlpha, "skip-opaque-alpha", true, "skip writing alpha PNG when all pixels have A=255 (unless a is in -channels or -preset is maskmap)")
+	fs.BoolVar(&skipOpaqueAlpha, "skip-opaque-alpha", true, "skip writing alpha PNG when all pixels have A=255 (unless a is in -channels or -preset stores a map in it, as unity-mask, unity-urp and albedo-alpha do)")
+	fs.BoolVar(&emitRoughness, "emit-roughness", false, "with -preset unity-mask or unity-urp, also write the roughness, the inverse of the smoothness")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -52,11 +54,17 @@ func tunpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texunpack requires -out-dir <dir>")
 		}
 
-		p := strings.ToLower(strings.TrimSpace(preset))
-		switch p {
-		case mediatexwear.TexUnpackPresetRGBA, mediatexwear.TexUnpackPresetORM, mediatexwear.TexUnpackPresetMaskMap, mediatexwear.TexUnpackPresetMRA:
-		default:
-			return clikit.Usagef("-preset must be rgba, orm, maskmap, or mra, got %q", preset)
+		p, err := mediatexwear.ParseTexUnpackPreset(preset)
+		if err != nil {
+			return clikit.Usagef("-preset: %v", err)
+		}
+		if emitRoughness {
+			if p != mediatexwear.TexUnpackPresetUnityMask && p != mediatexwear.TexUnpackPresetUnityURP {
+				return clikit.Usagef("-emit-roughness needs a preset that stores smoothness, unity-mask or unity-urp, not %s", p)
+			}
+			if strings.ContainsAny(invert, "aA") {
+				return clikit.Usagef("-invert-channels a already writes the roughness in place of the smoothness; drop -emit-roughness")
+			}
 		}
 		if err := tunpCheckChannelSpec("channels", channels); err != nil {
 			return err
@@ -74,6 +82,7 @@ func tunpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Channels = channels
 		opts.Invert = invert
 		opts.SkipOpaqueAlpha = skipOpaqueAlpha
+		opts.EmitRoughness = emitRoughness
 
 		report, err := mediatexwear.TexUnpackFile(inPath, outDir, opts)
 		if err != nil {

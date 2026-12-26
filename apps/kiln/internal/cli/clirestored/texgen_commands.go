@@ -98,7 +98,6 @@ var (
 	Texnormal2heightCommand = cliassemble2.FromKit(texn.Texnormal2heightCommand)
 	TexnormalblendCommand   = cliassemble2.FromKit(texn.TexnormalblendCommand)
 	TexnormalfixCommand     = cliassemble2.FromKit(texn.TexnormalfixCommand)
-	TexormpackCommand       = cliassemble2.FromKit(texo.TexormpackCommand)
 	Texoutline2dCommand     = cliassemble2.FromKit(texo.Texoutline2dCommand)
 	texoutlineCommand       = cliassemble2.FromKit(texo.TexoutlineCommand)
 	TexpaletteswapCommand   = cliassemble2.FromKit(texpa.TexpaletteswapCommand)

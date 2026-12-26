@@ -81,7 +81,7 @@ var helpGroupRules = []helpGroupRule{
 	{group: "animate", prefixes: []string{"anim"}},
 	{group: "uv", prefixes: []string{"uv", "udim"}},
 	{group: "rig", prefixes: []string{"skin", "bone"}},
-	{group: "material", prefixes: []string{"tex", "mat", "pbr", "orm"}},
+	{group: "material", prefixes: []string{"tex", "mat", "pbr"}},
 	{group: "game", prefixes: []string{"sprite", "tile", "ui", "audio", "sfx", "glb"}},
 	{group: "mesh", prefixes: []string{"mesh"}},
 	{group: "author", words: []string{"import", "scaffold", "kitbash", "authoring", "gaussian", "link"}},

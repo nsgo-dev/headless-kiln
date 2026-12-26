@@ -132,23 +132,23 @@ func TestTexUnpackORMPresetAndFileIO(t *testing.T) {
 }
 
 func TestTexUnpackMaskMapInvertAlpha(t *testing.T) {
-	// Even with A=255, maskmap keeps alpha because alpha is smoothness data.
+	// Even with A=255, unity-mask keeps alpha because alpha is smoothness data.
 	src := tunpSolidImage(4, 4, color.NRGBA{R: 200, G: 180, B: 50, A: 200})
 
 	opts := DefaultTexUnpackOptions()
-	opts.Preset = TexUnpackPresetMaskMap
+	opts.Preset = TexUnpackPresetUnityMask
 	opts.Invert = "a"
 
 	maps, report, err := TexUnpack(src, opts)
 	if err != nil {
-		t.Fatalf("TexUnpack maskmap: %v", err)
+		t.Fatalf("TexUnpack unity-mask: %v", err)
 	}
 	if report.WrittenCount != 4 {
-		t.Fatalf("expected 4 channels for maskmap, got %d", report.WrittenCount)
+		t.Fatalf("expected 4 channels for unity-mask, got %d", report.WrittenCount)
 	}
 	rough, ok := maps["roughness"]
 	if !ok {
-		t.Fatalf("expected inverted alpha in maskmap to be named 'roughness', got channels %+v", report.Channels)
+		t.Fatalf("expected inverted alpha in unity-mask to be named 'roughness', got channels %+v", report.Channels)
 	}
 	if got := rough.NRGBAAt(0, 0).R; got != 55 {
 		t.Fatalf("inverted alpha = %d, want 55 (255-200)", got)
@@ -160,13 +160,13 @@ func TestTexUnpackMaskMapInvertAlpha(t *testing.T) {
 	// Without Invert="a", alpha role is "smoothness" and kept even when A=255.
 	opaque := tunpSolidImage(4, 4, color.NRGBA{R: 10, G: 20, B: 30, A: 255})
 	optsNoInv := DefaultTexUnpackOptions()
-	optsNoInv.Preset = TexUnpackPresetMaskMap
+	optsNoInv.Preset = TexUnpackPresetUnityMask
 	maps2, report2, err := TexUnpack(opaque, optsNoInv)
 	if err != nil {
-		t.Fatalf("TexUnpack maskmap opaque: %v", err)
+		t.Fatalf("TexUnpack unity-mask opaque: %v", err)
 	}
 	if report2.WrittenCount != 4 || maps2["smoothness"].NRGBAAt(0, 0).R != 255 {
-		t.Fatalf("expected smoothness channel kept on maskmap, got %+v", report2)
+		t.Fatalf("expected smoothness channel kept on unity-mask, got %+v", report2)
 	}
 }
 
