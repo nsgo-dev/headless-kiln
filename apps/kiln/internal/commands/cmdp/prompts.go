@@ -77,8 +77,8 @@ func promptsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&style, "style", inputprompts.StyleFlat, "`style`: "+strings.Join(inputprompts.Styles, ", ")+" (3d adds a bevel and a shadow)")
 	fs.IntVar(&size, "size", inputprompts.DefaultSize, fmt.Sprintf("height of a key or button in `pixels` (%d-%d); wide keys, bumpers and triggers scale with it", inputprompts.MinSize, inputprompts.MaxSize))
 	fs.StringVar(&fg, "fg", promptsColor(inputprompts.DefaultFG), "glyph and label `colour`, #rrggbb or #rrggbbaa")
-	fs.StringVar(&bg, "bg", promptsColor(inputprompts.DefaultBG), "key and button `colour`, #rrggbb or #rrggbbaa")
-	fs.StringVar(&outline, "outline", "", "border `colour` (default the glyph colour for outline, a darker -bg otherwise)")
+	fs.StringVar(&bg, "bg-color", promptsColor(inputprompts.DefaultBG), "key and button `colour`, #rrggbb or #rrggbbaa")
+	fs.StringVar(&outline, "outline", "", "border `colour` (default the glyph colour for outline, a darker -bg-color otherwise)")
 	fs.StringVar(&fontPath, "font", "", "TrueType or OpenType `file` for the labels (default Go Bold)")
 	fs.BoolVar(&pressed, "pressed", false, "add a pressed variant of every sprite, named <name>"+inputprompts.PressedSuffix)
 	fs.StringVar(&devices, "devices", strings.Join(inputprompts.Devices, ","), "device `groups` to draw: "+strings.Join(inputprompts.Devices, ", "))
@@ -95,7 +95,7 @@ func promptsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-fg: %v", err)
 		}
 		if opts.BG, err = inputprompts.ParseColor(bg); err != nil {
-			return clikit.Usagef("-bg: %v", err)
+			return clikit.Usagef("-bg-color: %v", err)
 		}
 		if outline != "" {
 			c, err := inputprompts.ParseColor(outline)

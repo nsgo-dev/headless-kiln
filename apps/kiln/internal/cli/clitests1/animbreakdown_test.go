@@ -18,7 +18,7 @@ func TestAnimBreakdownCLI(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 	clitest1.AsmtWriteTestGLB(t, in)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animbreakdown", in, "-time", "0.15", "-factor", "0.25", "-joints", "Hips", "-o", out, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animbreakdown", in, "-t", "0.15", "-factor", "0.25", "-joints", "Hips", "-o", out, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -60,22 +60,22 @@ func TestAnimBreakdownCLIUsageErrors(t *testing.T) {
 	for _, args := range [][]string{
 		{in},
 		{in, "-o", out},
-		{in, "-time", "0.2", "-o", filepath.Join(dir, "out.gltf")},
-		{in, "-time", "0.2", "-from", "0.1", "-to", "0.3", "-o", out},
+		{in, "-t", "0.2", "-o", filepath.Join(dir, "out.gltf")},
+		{in, "-t", "0.2", "-from", "0.1", "-to", "0.3", "-o", out},
 		{in, "-mode", "push", "-from", "0.1", "-o", out},
 		{in, "-from", "0.1", "-to", "0.3", "-o", out},
 		{in, "-mode", "relax", "-from", "0.3", "-to", "0.1", "-o", out},
-		{in, "-mode", "push", "-time", "0.2", "-factor", "1", "-o", out},
-		{in, "-mode", "neighbor", "-time", "0.2", "-factor", "1.5", "-o", out},
-		{in, "-mode", "wiggle", "-time", "0.2", "-o", out},
-		{in, "-time", "0.2", "-channels", "colour", "-o", out},
-		{in, in, "-time", "0.2", "-o", out},
+		{in, "-mode", "push", "-t", "0.2", "-factor", "1", "-o", out},
+		{in, "-mode", "neighbor", "-t", "0.2", "-factor", "1.5", "-o", out},
+		{in, "-mode", "wiggle", "-t", "0.2", "-o", out},
+		{in, "-t", "0.2", "-channels", "colour", "-o", out},
+		{in, in, "-t", "0.2", "-o", out},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"animbreakdown"}, args...)...); code != clicore.ExitUsage {
 			t.Fatalf("args=%v exit=%d, want ExitUsage", args, code)
 		}
 	}
-	code, stdout, _ := clitest1.RunCapture(t, "animbreakdown", in, "-time", "0.2", "-joints", "Tail", "-o", out, "-json")
+	code, stdout, _ := clitest1.RunCapture(t, "animbreakdown", in, "-t", "0.2", "-joints", "Tail", "-o", out, "-json")
 	if code != clicore.ExitFailed || !strings.Contains(stdout, "no node matches Tail") {
 		t.Fatalf("unknown joint exit=%d stdout=%s", code, stdout)
 	}

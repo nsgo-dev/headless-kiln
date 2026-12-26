@@ -49,7 +49,7 @@ func tedgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&invert, "invert", false, "invert extracted edge mask intensity")
 	fs.Float64Var(&mix, "mix", 1.0, "edge overlay `opacity` in overlay style (0..1)")
 	fs.StringVar(&edgeColor, "edge-color", "#111111", "edge line `#RRGGBB` hex color for ink, overlay, and alpha styles")
-	fs.StringVar(&bgColor, "bg", "#FFFFFF", "background `#RRGGBB` hex color for ink style")
+	fs.StringVar(&bgColor, "bg-color", "#FFFFFF", "background `#RRGGBB` hex color for ink style")
 	fs.StringVar(&out, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -91,7 +91,7 @@ func tedgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-edge-color must be a #RRGGBB hex color, got %q", edgeColor)
 		}
 		if !tedgValidHexColor(bgColor) {
-			return clikit.Usagef("-bg must be a #RRGGBB hex color, got %q", bgColor)
+			return clikit.Usagef("-bg-color must be a #RRGGBB hex color, got %q", bgColor)
 		}
 
 		opts := mediatexfoam.DefaultTexEdgeOptions()

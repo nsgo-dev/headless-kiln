@@ -52,11 +52,11 @@ func TestTexSheetCLI(t *testing.T) {
 		t.Fatalf("meta json missing: %v", err)
 	}
 
-	// Pack with -cell-size 8x8 -padding 2 -bg #112233 and text output.
+	// Pack with -cell-size 8x8 -padding 2 -bg-color #112233 and text output.
 	paddedPath := filepath.Join(dir, "padded.png")
 	stdout.Reset()
 	stderr.Reset()
-	paddedArgs := append([]string{"texsheet", "-cols", "3", "-cell-size", "8x8", "-padding", "2", "-bg", "#112233", "-o", paddedPath}, framePaths...)
+	paddedArgs := append([]string{"texsheet", "-cols", "3", "-cell-size", "8x8", "-padding", "2", "-bg-color", "#112233", "-o", paddedPath}, framePaths...)
 	if code := Run(paddedArgs, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texsheet pack padded exit %d, stderr=%s", code, stderr.String())
 	}
@@ -97,12 +97,12 @@ func TestTexSheetPacksAsTexcontactsheet(t *testing.T) {
 		frames    []string
 		want      string
 	}{
-		{"texcontactsheet -bg-color #203040", "-cols 3 -padding 2 -margin 4 -bg #203040 -align bottom-center -pow2", sized, "7eb9182c75173381"},
-		{"texcontactsheet -cell-width 20 -cell-height 24", "-in-dir " + frames + " -cell-size 20x24 -bg #20304080", nil, "27097b8628f64095"},
+		{"texcontactsheet -bg-color #203040", "-cols 3 -padding 2 -margin 4 -bg-color #203040 -align bottom-center -pow2", sized, "7eb9182c75173381"},
+		{"texcontactsheet -cell-width 20 -cell-height 24", "-in-dir " + frames + " -cell-size 20x24 -bg-color #20304080", nil, "27097b8628f64095"},
 		{"texcontactsheet -cell-width 16", "-cell-size 16x0 -align top-left", sized, scaled},
 		{"texcontactsheet", "", same, "2d23854a485ca190"},
 		{"texsheet", "-cols 4 -padding 1", same, "b96d7041eb20a638"},
-		{"texsheet -bg", "-bg #102030", same, "90be890ce84824e8"},
+		{"texsheet -bg-color", "-bg-color #102030", same, "90be890ce84824e8"},
 	} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{"texsheet", "-o", out}, strings.Fields(c.args)...), c.frames...)
@@ -132,7 +132,7 @@ func TestTexSheetCLIUsageAndErrors(t *testing.T) {
 		{"texsheet", inPath, "-o", outPath, "-padding", "-2"},
 		{"texsheet", inPath, "-o", outPath, "-cell-size", "bad"},
 		{"texsheet", inPath, "-o", outPath, "-cell-size", "-1x8"},
-		{"texsheet", inPath, "-o", outPath, "-bg", "not-a-color"},
+		{"texsheet", inPath, "-o", outPath, "-bg-color", "not-a-color"},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer

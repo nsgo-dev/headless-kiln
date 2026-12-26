@@ -39,8 +39,8 @@ func aposDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		asJSON     bool
 	)
 	fs.StringVar(&clip, "clip", "", "source animation clip `name` or 0-based index (clip 0 when omitted)")
-	fs.Float64Var(&sampleTime, "time", 0, "sample instant in `seconds` (clamped to [0, duration]; excludes -phase)")
-	fs.Float64Var(&phase, "phase", 0, "normalized sample phase in `[0,1]` (e.g. 0.5 for mid-pose; excludes -time)")
+	fs.Float64Var(&sampleTime, "t", 0, "sample instant in `seconds` (clamped to [0, duration]; excludes -phase)")
+	fs.Float64Var(&phase, "phase", 0, "normalized sample phase in `[0,1]` (e.g. 0.5 for mid-pose; excludes -t)")
 	fs.StringVar(&modeStr, "mode", string(animslice.AnimPoseModeClip), "output `mode`: clip or rest")
 	fs.StringVar(&name, "name", "", "output clip `name` in clip mode (default <clip>_pose)")
 	fs.Float64Var(&duration, "duration", 0.033333, "static pose clip duration in `seconds` in clip mode (1 frame at 30fps)")
@@ -69,7 +69,7 @@ func aposDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		var hasTime, hasPhase bool
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
-			case "time":
+			case "t":
 				hasTime = true
 			case "phase":
 				hasPhase = true
@@ -77,10 +77,10 @@ func aposDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		})
 
 		if hasTime && hasPhase {
-			return clicore.Usagef("-time and -phase are mutually exclusive")
+			return clicore.Usagef("-t and -phase are mutually exclusive")
 		}
 		if math.IsNaN(sampleTime) || math.IsInf(sampleTime, 0) {
-			return clicore.Usagef("-time must be finite, got %v", sampleTime)
+			return clicore.Usagef("-t must be finite, got %v", sampleTime)
 		}
 		if math.IsNaN(phase) || math.IsInf(phase, 0) || (hasPhase && (phase < 0 || phase > 1)) {
 			return clicore.Usagef("-phase must be finite and in [0, 1], got %v", phase)

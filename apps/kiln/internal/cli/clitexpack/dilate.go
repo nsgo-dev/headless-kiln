@@ -52,8 +52,8 @@ func defineDilate(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&modeStr, "mode", string(mediatexfoam.DilateModeAlpha), "foreground detection `mode`: alpha, color or mask")
 	fs.StringVar(&methodStr, "method", string(mediatexfoam.DilateMethodDiffusion), "color propagation `method`: diffusion (8-neighbor weighted) or nearest (Jump Flooding Voronoi)")
 	fs.IntVar(&alphaThreshold, "alpha-threshold", 1, "lowest alpha `1..255` a pixel needs to count as foreground in alpha mode")
-	fs.StringVar(&bgStr, "bg", "#000000", "background gutter hex `color` (#RRGGBB) for color mode")
-	fs.Float64Var(&bgTolerance, "bg-tolerance", mediatexfoam.DefaultDilateBGTolerance, "RGB distance `tolerance` from -bg for color mode")
+	fs.StringVar(&bgStr, "bg-color", "#000000", "background gutter hex `color` (#RRGGBB) for color mode")
+	fs.Float64Var(&bgTolerance, "bg-tolerance", mediatexfoam.DefaultDilateBGTolerance, "RGB distance `tolerance` from -bg-color for color mode")
 	fs.StringVar(&maskPath, "mask", "", "foreground mask PNG `file` for mask mode (luminance > 0.5 is foreground)")
 	fs.BoolVar(&keepAlpha, "keep-alpha", true, "preserve original background alpha on dilated pixels (defaults to true in alpha mode, false in color and mask modes)")
 	fs.BoolVar(&wrap, "wrap", false, "wrap coordinates toroidally across texture edges for seamless tiling")
@@ -89,7 +89,7 @@ func defineDilate(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			switch f.Name {
 			case "keep-alpha":
 				keepAlphaSet = true
-			case "bg":
+			case "bg-color":
 				bgSet = true
 			case "bg-tolerance":
 				bgToleranceSet = true
@@ -104,7 +104,7 @@ func defineDilate(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if mode == mediatexfoam.DilateModeColor || bgSet {
 			r, g, b, perr := mediatrimsheet.ParseHexColor(bgStr)
 			if perr != nil {
-				return clicore.Usagef("-bg: %v", perr)
+				return clicore.Usagef("-bg-color: %v", perr)
 			}
 			bgColor = color.NRGBA{
 				R: uint8(math.Round(r * 255)),

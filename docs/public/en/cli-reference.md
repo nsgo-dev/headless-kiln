@@ -580,7 +580,7 @@ kiln animimpostor [flags] <rig.glb|.gltf|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-alpha-cutoff cutoff` | `0.5` | card material's alpha mask cutoff (0-1) |
-| `-clips names` |  | comma-separated embedded glTF clip names to bake, in atlas order (default every clip) |
+| `-clips names` |  | comma-separated embedded glTF clip names or 0-based indices to bake, in atlas order (default every clip) |
 | `-depth` |  | bake a linear depth atlas (depth.png) through the bounds sphere, for parallax and depth-offset blending |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-elevation degrees` |  | yaw views' elevation in degrees (-85 to 85) |
@@ -589,7 +589,7 @@ kiln animimpostor [flags] <rig.glb|.gltf|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-ktx2` |  | also write every atlas page as a UASTC KTX2 texture with mipmaps |
 | `-layout layout` | `yaw` | view layout: yaw (-views cameras around the vertical axis at -elevation, for upright characters on an axial card), hemi (an N x N upper-hemisphere octahedral grid) or octa (an N x N full-sphere octahedral grid) |
-| `-loop names` | `auto` | which clips loop: auto (those whose last pose, root travel aside, matches the first), all, none, or comma-separated clip names |
+| `-loop names` | `auto` | which clips loop: auto (those whose last pose, root travel aside, matches the first), all, none, or comma-separated clip names or 0-based indices |
 | `-margin N` | `1` | pixels N kept clear around the character in every cell |
 | `-max-atlas pixels` | `4096` | largest atlas page edge in pixels (16-16384); frames that do not fit go on more pages, the layers of a texture array |
 | `-mesh mesh` | `quad` | card mesh written as impostor.glb: quad (one card facing +Z), cross (two crossed cards) or none; the pivot is at the origin |
@@ -891,10 +891,10 @@ kiln material [flags] [file.material.yaml | -engine engines model.glb]
 | `-adaptive float` |  | relative RGB standard error target (0 disables, up to 1, earliest stop at 24 samples, -spp sets the cap, needs -renderer pathtrace) |
 | `-bounces N` | `3` | path tracer indirect bounces N (0-64; needs -renderer pathtrace) |
 | `-color #rrggbb` |  | optional hex base color override #rrggbb (needs -preset) |
-| `-crevice-grime float` | `-1` | optional crevice grime intensity in \[0, 1\] (needs -preset) |
+| `-crevice-grime float` | `-1` | optional intensity in \[0, 1\] of grime in the hollows of the texture's height (needs -preset) |
 | `-denoise` |  | apply edge-stopping denoiser (needs -renderer pathtrace) |
 | `-device device` | `auto` | render device: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; fails where there is none) or cpu (NSGo's software GPU, pixels bit-exact per GOARCH; pass it for reproducible output). Every frame of a run renders on one device |
-| `-edge-wear float` | `-1` | optional edge wear intensity in \[0, 1\] (needs -preset) |
+| `-edge-wear float` | `-1` | optional intensity in \[0, 1\] of edge wear on the ridges of the texture's height (needs -preset) |
 | `-engine engines` |  | export the materials of a .glb as native assets for the engines unity-urp, unity-hdrp, godot, unreal, mtlx, nsgo (comma-separated) instead of rendering a preview |
 | `-exposure EV` |  | color management exposure compensation in stops EV |
 | `-height-depth metres` | `0.02` | -engine nsgo -height-map: relief depth in metres, black to white, which each material's heightMap.scale converts to texture repeats by the material's texel scale on the model |
@@ -904,7 +904,7 @@ kiln material [flags] [file.material.yaml | -engine engines model.glb]
 | `-mtlx-shader shader` | `openpbr` | MaterialX surface shader of -engine mtlx: openpbr or standard\_surface |
 | `-o file` |  | output PNG file (default out/\<material name>-preview.png) |
 | `-out-dir directory` |  | output directory for -engine: textures/, one directory per engine and materials.json (default out/\<model>-materials) |
-| `-preset preset` |  | procedural PBR surface preset to synthesize and preview instead of a \*.material.yaml file (brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon) |
+| `-preset preset` |  | procedural PBR surface preset to synthesize and preview instead of a \*.material.yaml file (brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon, concrete, bark, sand-ripples, hex-scifi) |
 | `-renderer backend` | `raster` | renderer backend: raster or pathtrace (offline path tracer on the cpu, also under -device auto, since its GPU traversal is slower; -device gpu traverses its rays and batches supported direct lighting and shadows on the hardware GPU) |
 | `-root dir` |  | project root dir for resolving textures inside the material file (default auto-detected) |
 | `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -preset) |
@@ -923,51 +923,36 @@ kiln material [flags] [file.material.yaml | -engine engines model.glb]
 
 ## kiln matops
 
-Audit, deduplicate, edit and assign GLB material slots and join rigid parts sharing a material to reduce draw calls.
+Merge duplicate GLB material slots, join rigid parts sharing a material to reduce draw calls, or assign parts another material.
 
 ```sh
-kiln matops [flags] list <model.glb> | merge <model.glb> | edit <model.glb> | assign <model.glb>
+kiln matops [flags] merge <model.glb> | assign <model.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-alpha mode` |  | edit: alpha mode: opaque, mask or blend |
-| `-basecolor-tex file` |  | edit: PNG or JPEG base color texture file to embed |
-| `-color #rrggbb` |  | edit: sRGB base color override #rrggbb or #rrggbbaa |
-| `-double-sided flag` |  | edit: double-sided shading flag: true or false |
-| `-emissive #rrggbb` |  | edit: sRGB emissive color override #rrggbb |
-| `-emissive-intensity multiplier` | `-1` | edit: emissive intensity multiplier (>= 0) |
 | `-join-parts` |  | merge: concatenate compatible static rigid parts sharing a material to reduce draw calls |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-match name` |  | edit: material slot name or glob pattern (such as "\*" or "Steel\_\*") |
 | `-material *.material.yaml` |  | assign: \*.material.yaml file or existing material slot name |
-| `-metallic [0, 1]` | `-1` | edit: metalness override in \[0, 1\] |
-| `-normal-tex file` |  | edit: PNG or JPEG tangent-space normal map file to embed |
-| `-o file` |  | output GLB file for merge, edit or assign |
-| `-orm-tex file` |  | edit: PNG or JPEG ORM (occlusion/roughness/metallic) texture file to embed |
+| `-o file` |  | output GLB file for merge or assign |
 | `-part name` |  | assign: part or node name or glob pattern (such as "Armor\_\*") |
-| `-rename name` |  | edit: new name for matched material slot |
-| `-roughness [0, 1]` | `-1` | edit: perceptual roughness override in \[0, 1\] |
 | `-tolerance tolerance` | `0.01` | merge: per-channel PBR parameter tolerance (>= 0) |
 
 ## kiln parts
 
-List, split by part/material/island, merge and filter GLB model parts.
+List, merge and filter GLB model parts; kiln split separates a model into its parts.
 
 ```sh
-kiln parts [flags] list <model.glb> | split <model.glb> | merge <a.glb> <b.glb> [...] | filter <model.glb>
+kiln parts [flags] list <model.glb> | merge <a.glb> <b.glb> [...] | filter <model.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-by mode` | `part` | split: separation mode: part, material or island |
-| `-center-pivot mode` | `none` | split: recenter each split piece's origin (mode: none, bottom or center) |
 | `-drop globs` |  | filter: comma-separated part name globs to drop (such as "\*\_Collider,\*\_Helper") |
 | `-join-same-material` |  | merge: deduplicate identical materials and join compatible rigid parts sharing a material |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep globs` |  | filter: comma-separated part name globs to keep (such as "Head\*,Torso\*") |
 | `-o file` |  | merge, filter: output GLB file |
-| `-out-dir directory` |  | split: output directory for separated .glb files (default out/\<name>-parts) |
 
 ## kiln atlas
 
@@ -1098,7 +1083,7 @@ kiln bakemaps [flags] [high-poly-file]
 | `-margin-type type` | `extend` | how margin texels are filled: type extend (grow each island from its border) or adjacent (sample the face across a UV seam in 3D, like Blender's Adjacent Faces) |
 | `-match-by-name` |  | match low-poly parts to high-poly parts by base name (stripping \_low/\_high/\_lp/\_hp suffixes) to prevent cross-part ray bleeding |
 | `-material-color #rrggbb` |  | optional hex base color override #rrggbb (needs -material-preset) |
-| `-material-preset preset` |  | optional procedural PBR preset to synthesize onto the baked AO, curvature and normal maps (brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon) |
+| `-material-preset preset` |  | optional procedural PBR preset to synthesize onto the baked AO, curvature and normal maps (brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon, concrete, bark, sand-ripples, hex-scifi) |
 | `-material-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -material-preset) |
 | `-material-seed seed` |  | procedural material random seed (needs -material-preset) |
 | `-max-ray-dist metres` |  | maximum inward ray distance beyond the low-poly surface in metres (0 auto-computes from cage offset and diagonal) |
@@ -1146,8 +1131,8 @@ kiln vat [flags] <rig.glb|.gltf|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bit-depth N` | `16` | VAT PNG channel bit depth N (16 for NRGBA64 or 8 for NRGBA) |
-| `-clip name` |  | embedded glTF animation clip name to bake (default every clip, stacked as -clips would) |
-| `-clips names` |  | comma-separated embedded clip names to stack by rows into one texture, listed in vat.json's clip table (excludes -clip) |
+| `-clip name` |  | embedded glTF animation clip name or 0-based index to bake (default every clip, stacked as -clips would) |
+| `-clips names` |  | comma-separated embedded clip names or 0-based indices to stack by rows into one texture, listed in vat.json's clip table (excludes -clip) |
 | `-delta` |  | encode per-vertex position deltas (posed - rest) instead of absolute posed positions |
 | `-format format` |  | texture format: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8; -nsgo takes png8 or png16; bones mode takes png16, exr-half or exr-float, default exr-float, or png16 with -nsgo) |
 | `-fps fps` | `30` | sampling frame rate in fps (1-240) |
@@ -1514,7 +1499,7 @@ kiln partition [flags] <level.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln collision
 
-Fit physics colliders or a ragdoll rig (per-bone colliders, mass distribution and anatomical joint limits) to a model.
+Fit physics colliders or a ragdoll rig (per-bone colliders, mass distribution and anatomical joint limits) to a model and write them into a copy of it; kiln hull writes colliders without the model.
 
 ```sh
 kiln collision [flags] <model.glb|.gltf|.obj|.stl>
@@ -1523,11 +1508,11 @@ kiln collision [flags] <model.glb|.gltf|.obj|.stl>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-engine engines` |  | write physics assets of the -ragdoll fit for the engines unreal, unity, godot, nsgo (comma-separated): a sidecar and script building the engine's ragdoll for Unreal, Unity and Godot, an NSGo Game scene of bodies and joints for nsgo |
-| `-glb file` |  | optional .glb file to write with fitted ragdoll bone colliders embedded as collision-only nodes |
+| `-glb file` |  | optional .glb file for the model with the fitted ragdoll bone colliders added as collision-only nodes |
 | `-json` |  | write a JSON report to stdout |
 | `-mass kg` | `70` | total character mass in kg for -ragdoll segment mass distribution |
 | `-mode mode` |  | collider mode for .glb export: hull, box, capsule, decompose\[:N\] or bones\[:capsule\|box\] |
-| `-o file` |  | output file (\*.ragdoll.yaml with -ragdoll, or .glb with -mode) |
+| `-o file` |  | output file: \*.ragdoll.yaml with -ragdoll, or with -mode the .glb model with its colliders added as collision-only nodes |
 | `-out-dir directory` |  | output directory for -engine |
 | `-ragdoll` |  | generate per-bone ragdoll colliders, mass distribution and anatomical joint limits for a rigged character |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<model name>) |
@@ -1787,7 +1772,7 @@ kiln stack [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln pivot
 
-Set model origin/pivot, bake transforms, normalize scale/units and convert game-engine axes.
+Set a model's origin, size in metres, units and axes, always baking node transforms into the vertices except in a skinned or animated model written as .glb, .fbx, .dae, .usda or .usdz, which keeps its nodes, bones and clips.
 
 ```sh
 kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1795,11 +1780,11 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-apply-transforms` |  | bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled, except that a skinned or animated .glb written as .glb keeps its nodes, bones and clips) |
 | `-axis-convert preset` | `none` | coordinate-system or cardinal-turn preset applied before -rotate-y, as kiln meshtransform takes: none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front, quarter-y, neg-quarter-y; z-up-to-y-up turns raw Z-up Blender or CAD coordinates (x, y, z) to glTF Y-up (x, z, -y) |
 | `-cursor x,y,z` |  | world-space point x,y,z moved to (0, 0, 0) when -origin cursor is set |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fit-axis axis` | `max` | extent axis -fit-size matches: max (the longest), x, y or z |
+| `-fit-box x,y,z` |  | scale uniformly to the largest size that fits inside a box of x,y,z metres (> 0); cannot be combined with -fit-height or -fit-size |
 | `-fit-height metres` |  | scale uniformly so total Y height equals target metres (> 0) |
 | `-fit-size metres` |  | scale uniformly so the -fit-axis extent equals target metres (> 0); cannot be combined with -fit-height |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1808,8 +1793,9 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-origin mode` | `bottom-center` | origin mode moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, max-corner, keep or cursor |
 | `-origin-y level` |  | replace the height of the -origin point with the level bottom, center or top of the bounds, or keep to leave Y where it is |
 | `-rotate-y degrees` |  | rotate mesh around the Y axis by degrees (e.g. 180 to flip -Z/+Z forward) |
-| `-scale factor` | `1` | uniform scale multiplier factor (> 0) |
+| `-scale factor` | `1` | uniform scale multiplier factor (> 0); cannot be combined with a -fit flag, which sets the scale |
 | `-snap-grid step` |  | quantize vertex coordinates to the nearest multiple of step (metres, > 0) and recompute normals |
+| `-stretch` |  | scale each axis on its own so the model fills the -fit-box; a skinned or animated model cannot be stretched into a .glb, .fbx, .dae, .usda or .usdz |
 | `-units preset` | `none` | unit conversion preset, as kiln meshtransform takes: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, in-to-m, ft-to-m |
 
 ## kiln transfer
@@ -1968,7 +1954,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-bake` |  | mix: bake blended morph deltas into the base mesh instead of adding a new morph target |
 | `-bind-max-dist metres` |  | transfer, propagate: leave model vertices farther than this many metres from the source unbound and unmoved (0 binds all) |
 | `-blend-from name` |  | blend: morph target name blended into -target (Blender's Blend from Shape) |
-| `-clip clip` |  | corrective, from-pose: embedded glTF animation clip to pose the rig with |
+| `-clip clip` |  | corrective, from-pose: embedded glTF animation clip, a name or 0-based index, to pose the rig with |
 | `-drop names` |  | prune: comma-separated morph target names to remove |
 | `-drop-bones` |  | from-poses: remove from the skin the posed joints the shapes fully replace, folding their weights into their parent joint, so morphs alone drive the face |
 | `-factor factor` | `1` | blend: blend factor; how far -target moves toward -blend-from, or with -add how much of it is added (negative pushes away) |
@@ -1978,6 +1964,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-from file` |  | join: deformed copy file of the model to join as a shape; repeatable |
 | `-joint name=rx,ry,rz` |  | corrective: extra local Euler XYZ rotation name=rx,ry,rz in degrees applied to a joint; repeatable |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-existing` | `true` | join: keep the morph targets the model already has |
 | `-map mappings` |  | rename: comma-separated old=new target name mappings; from-poses: YAML file of set name: pose name entries for poses named differently from the set |
 | `-match mode` | `index` | join: vertex correspondence mode: index (same parts and vertex order) or position (nearest source vertex within -tolerance) |
 | `-max-delta metres` |  | normalize: clamp each vertex delta magnitude to at most metres |
@@ -1991,12 +1978,13 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 | `-poses source` |  | from-poses: pose source: a pose library directory of \*.pose.yaml files named after their poses, or an embedded clip\[@marker,...\] whose markers name the poses (without markers, its key times name the set's shapes in order) |
 | `-quantize type` | `float` | compress: smallest type deltas may take: float, int16 or int8 (KHR\_mesh\_quantization normalized integers, used where their rounding stays within the tolerance) |
 | `-relative-to [clip@]seconds` |  | from-pose: \[clip@\]seconds of the pose the shape is relative to (default the rest pose; clip defaults to -clip) |
-| `-scale factor` | `1` | normalize: multiply morph target deltas by factor |
+| `-scale factor` | `1` | normalize: multiply morph target deltas by factor; join: multiply the joined shapes' deltas |
 | `-sculpt file` |  | corrective: sculpted target mesh file (.glb, .gltf, .obj or .stl) in posed world space |
-| `-set set` | `arkit` | check, from-poses: shape set the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme\_ shapes) |
+| `-set set` | `arkit` | check, from-poses: shape set the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme\_ shapes); check also takes none, to audit only the deltas |
 | `-shapes names` |  | transfer: comma-separated source morph target names (default all) |
 | `-source file` |  | transfer: source mesh file whose morph targets are carried onto the model across topologies |
 | `-strict` |  | from-poses: fail when a member of -set gets no shape |
+| `-strip-targets` |  | mix -bake: remove every morph target after baking, leaving a static mesh |
 | `-suffix-l name` | `_L` | split: suffix for the +X (left) morph target name |
 | `-suffix-r name` | `_R` | split: suffix for the -X (right) morph target name |
 | `-t seconds` |  | corrective, from-pose: pose time in seconds on -clip or -anim (corrective: excludes -frame) |
@@ -2008,7 +1996,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 
 ## kiln morph
 
-Generate procedural facial expression and prop/vehicle damage glTF morph targets (blendshapes), inspect or audit morph target deltas, and bake wrinkle maps from the strain each target puts on the skin.
+Generate procedural facial expression and prop/vehicle damage glTF morph targets (blendshapes), and bake wrinkle maps from the strain each target puts on the skin.
 
 ```sh
 kiln morph [flags] <model.glb>
@@ -2016,9 +2004,7 @@ kiln morph [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-audit` |  | audit morph targets for finite deltas, affected vertices and bounding-box delta sanity |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-list` |  | list morph targets with affected vertex counts, max/mean displacement and delta bounds |
 | `-normals` | `true` | compute rotated NORMAL deltas alongside POSITION deltas |
 | `-o file` |  | output GLB file when generating targets (default out/\<name>-morph.glb) |
 | `-pack pack` |  | preset morph target pack: facial (blink\_l,blink\_r,jaw\_open,smile,frown,brow\_up,brow\_down,mouth\_o) or damage (dent,bend,crushed,bulge,twist) |
@@ -2411,56 +2397,6 @@ kiln pathexport [flags] [curve.yaml | waypoints.json | lanes.json | patrol.json 
 | `-unitypackage file` |  | -engine unity: also pack the Unity paths and their editor script into this .unitypackage file |
 | `-width metres` |  | path width in metres at points whose source has none (a road's default is kiln road's) |
 
-## kiln tree
-
-Generate a procedural game tree with bark tubes, canopy-normal leaf cards and optional wind weights.
-
-```sh
-kiln tree [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bark-color #rrggbb` |  | bark material base sRGB #rrggbb color (empty uses style default) |
-| `-branches N` |  | primary child branch count N (1-64; 0 uses style default) |
-| `-gnarl factor` |  | branch curvature and organic jitter factor (>= 0; omit for style default) |
-| `-height metres` |  | target tree height in metres (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-leaf-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses style default) |
-| `-leaf-density multiplier` |  | foliage leaf-card density multiplier (>= 0, 0 strips leaves; omit for style default) |
-| `-leaf-size metres` |  | leaf card size in metres (0 scales with style and height) |
-| `-levels N` |  | branching recursion depth N (1-4; 0 uses style default) |
-| `-o .glb` |  | output .glb file (required) |
-| `-seed seed` | `42` | deterministic RNG seed |
-| `-style style` | `oak` | tree species style: oak, pine, birch, dead or bush |
-| `-trunk-radius metres` |  | base trunk radius in metres (0 scales with style and height) |
-| `-wind-colors` |  | write wind-sway weights into COLOR\_0 (R=height, G=branch bend, B=flutter phase, A=1), which viewers multiply into the base color |
-
-## kiln rock
-
-Generate procedural game boulders, cliffs, crystals, asteroids, pebbles and slabs.
-
-```sh
-kiln rock [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color #rrggbb` |  | material base sRGB #rrggbb color (empty uses style default) |
-| `-count N` | `1` | number of rock variations N to batch-generate into -out-dir (1-256) |
-| `-facets N` |  | Voronoi planar fracture facet count N (0-64; omit for style default) |
-| `-flat-bottom` | `true` | flatten the base so the rock sits solidly on terrain (defaults false for asteroid unless set) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-moss-vcolor` |  | bake a shader mask into COLOR\_0 (R=upward moss/snow slope, G=crevice AO, B=height, A=1), which viewers multiply into the base color |
-| `-o .glb` |  | output .glb file (required unless -out-dir is set) |
-| `-out-dir directory` |  | output directory for batch rock variations (rock\_000.glb, ...) |
-| `-roughness-geo amplitude` |  | FBM/ridged geometric roughness amplitude (0-1.5; omit for style default) |
-| `-scale sx,sy,sz` |  | non-uniform proportions sx,sy,sz or uniform s (omit for style default) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-strata strength` |  | horizontal geological strata ledge strength (0-2.0; omit for style default) |
-| `-style style` | `boulder` | rock style: boulder, cliff, crystal, asteroid, pebble, slab |
-| `-subdiv N` | `3` | geodesic icosphere subdivision level N (2-5) |
-
 ## kiln interiormap
 
 Bake fake-interior room atlases and tag building windows with a room per window for an interior-mapping shader.
@@ -2644,28 +2580,6 @@ kiln particlebake [flags] <emitter.json>
 | `-trails .png` |  | also write a motion trail contact sheet .png of evenly spaced frames |
 | `-vat-width width` | `4096` | VAT texture width a frame's slots wrap at, 1..16384 |
 
-## kiln flipbook
-
-Generate procedural animated game VFX flipbook sprite sheets and companion normal maps.
-
-```sh
-kiln flipbook [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-cell-size pixels` | `128` | square cell resolution in pixels (16-1024) |
-| `-color #rrggbb` |  | optional sRGB hex tint #rrggbb or #rgb (defaults to effect palette, e.g. #ff6622 for fire) |
-| `-effect effect` | `fire` | procedural VFX effect: fire, smoke, explosion, ripple, magic-ring, sparks, caustics |
-| `-fps N` | `24` | playback frame rate N recorded in metadata (1-240) |
-| `-grid CxR` | `4x4` | flipbook frame grid CxR (e.g. 4x4, 8x4) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-loop` |  | seamlessly loop animation across frames (defaults to true for fire/smoke/ripple/magic-ring/caustics, false for explosion/sparks) |
-| `-normal-out .png` |  | optional output companion tangent-space normal-map flipbook .png |
-| `-normal-strength multiplier` | `2.5` | tangent slope multiplier for -normal-out (> 0) |
-| `-o .png` |  | output RGBA sprite sheet .png file (required) |
-| `-seed seed` |  | deterministic integer seed for procedural turbulence and particles |
-
 ## kiln strokes
 
 Render Grease Pencil-style 2D stroke animation (\*.strokes.yaml) into a flipbook sheet, frames, SVG, Lottie, an NSGo Game scene and an onion-skin sheet.
@@ -2697,7 +2611,7 @@ kiln strokes [flags] [<file.strokes.yaml>]
 Fit tight convex polygons (4, 6 or 8 vertices) around the opaque pixels of sprite and flipbook frames, or re-cut the quad cards of a foliage, hair-card or billboard GLB, to cut alpha overdraw.
 
 ```sh
-kiln cardfit [flags]
+kiln cardfit [flags] <sheet.png|cards.glb>
 ```
 
 | Flag | Default | Description |
@@ -2706,7 +2620,7 @@ kiln cardfit [flags]
 | `-engine sidecar` |  | sheet only: also write an engine sidecar beside -o: unreal (Python setting up a SubUV Animation asset; needs -grid), unity (JSON and KilnCardfit.cs for Sprite.OverrideGeometry), godot (a .tscn of Polygon2D), texturepacker (polygon JSON Hash) or nsgo (an NSGo Game .scene.yaml of polygon2d cards in a grid, with the sheet copied beside it) |
 | `-frames file` |  | sprite atlas JSON file listing the frames: TexturePacker JSON Hash or Array, as kiln sprite writes, or Kiln's atlas format |
 | `-grid CxR` |  | sheet grid CxR of equal frames, named \<image>\_\<index> row by row as Unity's grid slicing names them (default the whole image as one frame) |
-| `-in file` |  | input file: a sprite sheet or flipbook PNG, or a model .glb/.gltf of quad cards (required) |
+| `-in file` |  | input file: a sprite sheet or flipbook PNG, or a model .glb/.gltf of quad cards (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output cutout file: JSON for a sheet (default out/\<image>-cutout.json), GLB for a model (default out/\<model>-cardfit.glb) |
 | `-per-frame` |  | fit one polygon per frame (the default) |
@@ -2715,28 +2629,6 @@ kiln cardfit [flags]
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o file name>) |
 | `-unitypackage file` |  | -engine unity: also pack the Unity cutout and KilnCardfit.cs into this .unitypackage file |
 | `-verts vertices` | `8` | most polygon vertices: 4, 6 or 8 (Unreal's SubUV cutouts take 4 or 8) |
-
-## kiln noise
-
-Generate seamless tileable procedural game shader noise textures and 4-channel RGBA masks.
-
-```sh
-kiln noise [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bit-depth N` | `8` | PNG bit depth N: 8 or 16 |
-| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (> 0) |
-| `-invert` |  | invert output values (1 - v) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .png` |  | output .png file (required) |
-| `-octaves N` | `4` | octave count N for multi-octave patterns (1-8) |
-| `-pack-rgba fbm,voronoi,ridged,curl` |  | pack 4 seamless noise patterns into R,G,B,A of one RGBA PNG, e.g. fbm,voronoi,ridged,curl |
-| `-scale N` | `8` | integer tiling frequency N for exact seamless wrap (1-256) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture resolution in pixels (8-4096) |
-| `-type pattern` | `fbm` | seamless tileable noise pattern: perlin, fbm, ridged, voronoi, voronoi-edge, worley-fbm, curl, blue-noise, checker, radial-gradient, vignette, caustics, marble, wood-rings |
 
 ## kiln draw
 
@@ -2772,7 +2664,7 @@ kiln export [flags] <scene.yaml|model>
 | `-box-uv` |  | with a .geo.json output, lay cubes out in Bedrock's box UV, the skin layout, instead of per-face UVs, which leave out faces other cubes cover |
 | `-cameras` |  | write each camera track of the -anim cutscenes into a .fbx, .usda or .usdz as a camera with its animated transform and lens (focal length, film gate, clipping, focus distance, and f-stop in USD), for Unreal Sequencer or Unity Timeline; focus and f-stop come from the cutscene's lens sidecar (\<stem>.lens.yaml, written by camtrack) or the point the camera looks at |
 | `-cell-budget size` |  | -partition: warn of a cell whose models need more than this estimated GPU size, such as 48MiB |
-| `-clip name` |  | name of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (the only clip when omitted; required when there are several) |
+| `-clip name` |  | name or 0-based index of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (the only clip when omitted; required when there are several) |
 | `-cube-size units` | `1` | with a .geo.json output, the edge in Bedrock units (1/16 block) of the cubes a surface that is not an axis-aligned box is approximated with, voxelized in its bone and merged greedily into larger boxes (0.0625-64) |
 | `-data-layers rules` |  | -level nsgo: comma-separated rules layer=matcher:value\[:state\] putting level objects, with their children, into NSGo Game data layers that a game unloads, loads or activates at run time: the matcher group:\<group>, id:\<object ID glob> or layer:\<scene layer>, the state unloaded, loaded, active (the default) or editor (editor-only), as in night=group:night,destroyed=id:ruin\_\*:unloaded |
 | `-decompose` |  | with a .map output, split a mesh that is not one closed convex solid into convex brushes by voxel-guided convex decomposition (kiln collision -mode decompose), which approximates its shape; without it such a mesh is an error |
@@ -2830,7 +2722,7 @@ kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <ri
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bone-map map` |  | direct source-to-target bone map for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -pair-map file |
-| `-clip names` |  | comma-separated source clip names (default every named clip); for a .bvh, the name its motion is written as (default the file's stem) |
+| `-clip names` |  | comma-separated source clip names or 0-based indices (default every named clip); for a .bvh, the name its motion is written as (default the file's stem) |
 | `-fps second` | `30` | keyframes per second of the written clips |
 | `-from file` |  | source model file (.glb, .gltf, .fbx, .usda, .usdz, .dae or .blend, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture |
 | `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file of the profile -map names; auto guesses it for that profile, else the humanoid |
@@ -2845,10 +2737,10 @@ kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <ri
 
 ## kiln clip
 
-Bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle\_alt, crouch, sit, talk, sleep or patrol\_look with planted feet, its attacks, jump, hit reactions (a hit, stagger, knockdown, getup and stun, from the front, back, left or right), cast, dodge, block, strafe\_l, strafe\_r, death, interact, climb, wave, cheer, guard\_salute or pickup\_ground with gameplay clip events, its vault, mantle, ledge\_hang or shimmy over an obstacle of a given height and depth with root motion, hands IK-planted on the top edge and hand and foot contact events, one clip per height from kiln navlink's links, its swim (freestyle or breaststroke) and tread at a water height, crawl on hands and knees and prone army crawl with the hands, forearms and knees planted, and carry, push and pull walks holding a box or an object's face, with root motion, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror, reverse, retime or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, correct a clip toward physics (ballistic flights, held angular momentum, balance over the support polygon and planted contacts) against a mass model fitted to the skin, play an NSGo Game animation graph with its machine events and morph weights, or generate a paired animation of two characters, a handshake, high five, hug, takedown, throw or lift, as two clips of the same length with their hands held on each other by IK, the shared events on the same frames and the sync offset that aligns B to A, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
+Bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle\_alt, crouch, sit, talk, sleep or patrol\_look with planted feet, its attacks, jump, hit reactions (a hit, stagger, knockdown, getup and stun, from the front, back, left or right), cast, dodge, block, strafe\_l, strafe\_r, death, interact, climb, wave, cheer, guard\_salute or pickup\_ground with gameplay clip events, its vault, mantle, ledge\_hang or shimmy over an obstacle of a given height and depth with root motion, hands IK-planted on the top edge and hand and foot contact events, one clip per height from kiln navlink's links, its swim (freestyle or breaststroke) and tread at a water height, crawl on hands and knees and prone army crawl with the hands, forearms and knees planted, and carry, push and pull walks holding a box or an object's face, with root motion, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, correct a clip toward physics (ballistic flights, held angular momentum, balance over the support polygon and planted contacts) against a mass model fitted to the skin, play an NSGo Game animation graph with its machine events and morph weights, or generate a paired animation of two characters, a handshake, high five, hug, takedown, throw or lift, as two clips of the same length with their hands held on each other by IK, the shared events on the same frames and the sync offset that aligns B to A, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
 
 ```sh
-kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|stagger|knockdown|getup|stun|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|vault|mantle|ledge_hang|shimmy|swim|tread|crawl|prone|carry|push|pull|turn|start|stop|pivot|mirror|reverse|retime|loop|join|layer|curve|tween|constrain|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate|physics <model.glb>, or pair handshake|high_five|hug|takedown|throw|lift -rig-a <a.glb>
+kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|stagger|knockdown|getup|stun|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|vault|mantle|ledge_hang|shimmy|swim|tread|crawl|prone|carry|push|pull|turn|start|stop|pivot|mirror|loop|join|layer|curve|tween|constrain|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate|physics <model.glb>, or pair handshake|high_five|hug|takedown|throw|lift -rig-a <a.glb>
 ```
 
 | Flag | Default | Description |
@@ -2865,8 +2757,8 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-cadence steps` |  | walk, run, carry, push, pull, and the gait of start, stop and pivot: steps per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length) |
 | `-chain names` |  | aimoffset: comma-separated bone names that turn, from the torso to the aim bone, then any followers such as an upper arm holding a weapon, which take the whole turn (default the humanoid's spine, chest, upper chest, neck and head) |
 | `-clear` |  | events: remove all existing events before applying -add or -auto-footsteps |
-| `-clip name` |  | mirror, reverse, retime, loop, join, layer, curve, constrain, speedcurve: the rig's clip name to edit |
-| `-clips names` | `all` | database: comma-separated clip names to index, or all; depenetrate, physics: clip names to correct, or all; blend2d: weighted clip:weight pairs (2-4 clips), e.g. walk\_fwd:0.5,walk\_left:0.5 |
+| `-clip name` |  | mirror, loop, join, layer, curve, constrain, speedcurve, springs: the rig's clip name to edit, or its 0-based index |
+| `-clips names` | `all` | database: comma-separated clip names or 0-based indices to index, or all; depenetrate, physics: the clips to correct, or all; blend2d: weighted clip:weight pairs (2-4 clips), e.g. walk\_fwd:0.5,walk\_left:0.5 |
 | `-constraints file` |  | constrain: declarative YAML file listing bone constraints evaluated each frame |
 | `-curve string` |  | speedcurve: time-remapping preset: ease-in, ease-out, ease-in-out, hitstop or custom |
 | `-curves files` |  | events -engine: comma-separated rootmotion -curve files whose velocity, speed and yaw-rate curves go with their clips as float curves |
@@ -2886,7 +2778,7 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-flat-feet` |  | walk, run, and the gait of start, stop and pivot: keep each foot flat for its whole contact instead of rolling it heel to toe |
 | `-foot-roll degrees` |  | walk, run, and the gait of start, stop and pivot: degrees the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 30 walking, 40 running; the heel strike is half of it walking and a quarter running) |
 | `-fps N` | `30` | keyframes N per second; a cycle or idle is rounded to whole frames of it so it loops on a frame |
-| `-from name` |  | search: source clip name to transition out of; turn, start: the standing pose, idle (default) or idle\_alt; stop: the gait it stops from, walk (default) or run |
+| `-from name` |  | search: source clip name or 0-based index to transition out of; turn, start: the standing pose, idle (default) or idle\_alt; stop: the gait it stops from, walk (default) or run |
 | `-from-navlink file` |  | vault, mantle: a links file kiln navlink -o wrote; one clip for each -height-bucket its vault links (vault) or climb-up links (mantle) fall in, named by kind and height in centimetres (vault\_100cm), instead of -obstacle-height |
 | `-gait gait` | `walk` | pivot: the gait it changes direction in, walk or run; quadruped: walk, trot, canter, gallop (transverse, as a horse's), rotary\_gallop (as a dog's), idle, or auto, the gait for -travel-speed; creature: a serpent's undulate, a hexapod's tripod, a spider's tetrapod, either's wave, a bird's flap, glide or hop, or idle (default the first the body has) |
 | `-graph file` |  | graph: the NSGo Game animation graph file (\*.animgraph.yaml) to play on the rig, whose clips, masks and parameters are checked against it |
@@ -2917,7 +2809,7 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-match seconds` |  | join: search up to seconds into the next clip for the closest pose and motion, trimming earlier keys and events |
 | `-mode mode` | `replace` | layer: Blender NLA blend mode, replace, add, combine (location adds, scale multiplies, rotation post-multiplies: additive layers), subtract or multiply |
 | `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's) |
-| `-next name` |  | join: second clip name on the same rig |
+| `-next name` |  | join: second clip name on the same rig, or its 0-based index |
 | `-noise amplitude` |  | curve: deterministic fractal noise amplitude (degrees for rotation, scaled metres for root/translating bones) |
 | `-noise-freq Hz` | `2` | curve: fractal noise frequency in Hz |
 | `-noise-seed seed` |  | curve: deterministic noise seed |
@@ -2927,12 +2819,12 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-obstacle-height metres` |  | vault, mantle, ledge\_hang, shimmy: metres from the ground to the obstacle's top edge (default 1 leg length vaulting, 1.2 mantling, 2.3 hanging, or the least the hanging feet clear the ground at) |
 | `-offset seconds` |  | layer: overlay start time in seconds |
 | `-only corrections` |  | physics: comma-separated corrections to make, of ballistic, momentum, balance, smooth and contacts (default all) |
-| `-overlay name` |  | layer: overlay clip name layered onto -clip |
+| `-overlay name` |  | layer: overlay clip name or 0-based index layered onto -clip |
 | `-pitch min:max:step` | `-60:60:30` | aimoffset: the grid's pitch angles, min:max:step degrees or one angle, positive looking up |
 | `-platform-anim file` |  | walk, run: timeline cutscene file carrying the rig with the rigid motion of -ground |
 | `-points u:s` |  | speedcurve (-curve custom): comma-separated u:s control points from 0 to 1, e.g. 0:0,0.3:0.6,0.5:0.65,1:1 |
 | `-ragdoll file` |  | physics: a \*.ragdoll.yaml file from kiln collision -ragdoll whose bodies and masses are the segments (default fitted to the rest skin) |
-| `-ref name` | `idle` | aimoffset: reference pose the grid turns and its clips add to, a clip name with an optional @seconds, or rest |
+| `-ref name` | `idle` | aimoffset: reference pose the grid turns and its clips add to, a clip name or 0-based index with an optional @seconds, or rest |
 | `-remove names` |  | events: comma-separated event names to remove |
 | `-repeat repeats` | `1` | layer: number of consecutive overlay repeats |
 | `-rig-a file` |  | pair: character A's rig file (.glb), which stands at the origin facing +Z |
@@ -2946,7 +2838,6 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-smooth iterations` |  | curve, face: Gaussian smoothing iterations over sampled channels (face: over every resampled -livelink column) |
 | `-smooth-window frames` | `5` | curve, face: Gaussian smoothing kernel width in frames |
 | `-spec file` |  | tween: declarative keyframe YAML file listing timed poses, inline bone transforms, morph weights, Blender easing curves and clip events |
-| `-speed factor` | `1` | retime: playback rate factor; 2 plays twice as fast in half the time |
 | `-spring-loop auto` | `auto` | -springs bake: auto, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle\_alt, stun, crouch, strafe\_l, strafe\_r, climb, sit, talk, sleep, patrol\_look, swim, tread, crawl, prone, carry, push, pull and loop as cycles, the one-shot actions not, and other clips by whether their last pose is their first |
 | `-springs bake` | `bake` | the springs of the rig's VRMC\_springBone setup, which kiln rig -chains writes for its hair and skirt chains: bake simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them |
 | `-stairs` |  | walk, run: fit footfalls to level treads and clear risers on -ground |
@@ -2960,21 +2851,21 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-sway metres` |  | idle, and the idle turn, start, stop and pivot stand in: metres the hips shift side to side (default 0.025 leg lengths) |
 | `-sync-group name` |  | events -engine -sync-markers: the sync group name the clips blend in phase in, such as locomotion |
 | `-sync-markers` |  | events -engine: detect each clip's foot plants as -auto-footsteps does and write them as foot\_plant\_l and foot\_plant\_r sync markers with their phase in the gait cycle, the left plant at 0: Unreal AnimSequence sync markers, Unity AnimationEvents carrying the phase as the float parameter, Godot Animation metadata |
-| `-to name` | `all` | search: target clip name, comma-separated names, or all; start: the gait it sets off into, walk (default) or run; stop: the standing pose, idle (default) or idle\_alt |
+| `-to name` | `all` | search: target clip name or 0-based index, comma-separated for several, or all; start: the gait it sets off into, walk (default) or run; stop: the standing pose, idle (default) or idle\_alt |
 | `-top frames` | `5` | search: number of lowest-cost transition frames to return |
 | `-travel-speed m/s` |  | walk, run, carry, push, pull, and the gait of start, stop and pivot: target ground speed in m/s before in-place removal, instead of -stride; optionally set -cadence; swim, crawl, prone: the speed, setting the cycle's length for the default stride; quadruped: the speed, which -gait auto picks the gait for; creature: the speed (default from the body length, leg reach or wingspan) |
-| `-trim start,end` |  | retime: start,end seconds of the clip to keep (default all of it); face: seconds of the -livelink recording to keep, from its first frame |
+| `-trim start,end` |  | face: start,end seconds of the -livelink recording to keep, from its first frame (default all of it) |
 | `-water-height metres` |  | swim, tread: metres above the ground of the water's surface, which the swimming body lies just below and the treading chin just above (default 0.9 leg lengths swimming, a little over the standing head treading) |
 | `-weight 0..1` | `1` | layer: layer influence in 0..1 |
 | `-weights shares` |  | aimoffset: comma-separated shares of the turn for the aim bones, normalised, one per aim bone, the -chain bones after them following (default equal shares for the leading bones each of which descends from the one before) |
 | `-yaw min:max:step` | `-90:90:45` | aimoffset: the grid's yaw angles, min:max:step degrees or one angle, positive turning to the character's left |
 
-## kiln cloth-separate
+## kiln clothseparate
 
 Move one cloth grid clear of other sheets at rest and write a new scene.
 
 ```sh
-kiln cloth-separate [flags] <file.scene.yaml>
+kiln clothseparate [flags] <file.scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -2997,7 +2888,7 @@ kiln clothsim [flags] [input]
 | --- | --- | --- |
 | `-animate` |  | bake frames as morph-target keyframe animation with a glTF weights channel |
 | `-body file` |  | skinned body file (.glb, .gltf or scene.yaml) the cloth follows through -clip, turning on -animate: it collides with capsules fitted to the body's bones, kept -thickness clear of them, its pinned vertices follow their joints, and one frame is captured per clip frame at -fps |
-| `-clip name` |  | -body: embedded clip name to play (the only clip when omitted; required when the body has several) |
+| `-clip name` |  | -body: embedded clip name or 0-based index to play (the only clip when omitted; required when the body has several) |
 | `-collide file` |  | optional collision obstacle mesh file (.glb, .gltf, .obj or .stl) |
 | `-color #rrggbb` |  | double-sided PBR base color #rrggbb (empty uses preset default or input material) |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0.01, 0.5\] |
@@ -3144,7 +3035,7 @@ kiln grip [flags] <rig.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip clip` |  | also hold the hand pose over the rig's clip, replacing its finger curves, and write the rig to -glb |
+| `-clip clip` |  | also hold the hand pose over the rig's clip, a name or 0-based index, replacing its finger curves, and write the rig to -glb |
 | `-glb file` |  | output file (.glb) of -clip (default \<stem>.grip.glb) |
 | `-hand hand` | `right` | the hand to pose: left, right, or both (presets only) |
 | `-in-place` |  | keep a prop .glb where it is instead of putting its socket\_grip node in the palm |
@@ -3474,7 +3365,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
 | `-thickness` |  | measure each object's wall thickness by inward ray casts from its surface: minimum, 5th percentile and median |
-| `-topology` |  | audit world-space mesh topology, game-mesh health (quad pairing, poles, slivers, ACMR) and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding, connected shells) |
+| `-topology` |  | audit world-space mesh topology, game-mesh health (quad pairing, poles, slivers, ACMR) and 3D-printability per object (surface area, signed volume, boundary, non-manifold and inconsistently wound edges, duplicate triangles, watertightness, inverted winding, connected shells), and of all visible meshes welded together as modelTopology, with degenerate triangles, non-finite vertices, the Euler characteristic and UVs outside 0..1 |
 | `-track ids` |  | comma-separated object ids whose world position is reported at every frame of -anim |
 | `-view preset` |  | standard viewpoint preset (front, back, right, left, top, bottom, iso, isometric or dimetric) instead of the scene camera; excludes -camera |
 
@@ -3520,6 +3411,8 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-min-gutter-px texels` | `2` | with -lightmap-res, the fewest texels no chart samples bilinearly between two charts |
 | `-min-wall length` |  | fail on objects with a wall thinner than length, in metres or with a unit such as 0.8mm, measured by inward ray casts |
 | `-no-cache` |  | build a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file afresh instead of reusing the .glb an earlier run built from the same files, flags and kiln binary |
+| `-no-degenerate` |  | fail if a triangle has an area under 1e-10 m2 or corners that weld together within 1e-5 m, or if a vertex is not finite |
+| `-no-nonmanifold` |  | fail if more than two triangles share an edge of the visible meshes welded together by position |
 | `-o file` |  | with -fix, the file (.glb) the repaired model is written to |
 | `-palette file` |  | fail on colours a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml writes that are not in this .hex file, in place of the file's own palette key |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
@@ -3535,8 +3428,10 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-require-grounded` |  | fail if asset bottom minY deviates from y=0 by more than 0.01 m |
+| `-require-unit-uv` |  | fail if a vertex has a UV0 outside \[0,1\] |
 | `-require-uv` |  | fail if any visible mesh part lacks UV coordinates |
 | `-require-watertight` |  | fail if any visible mesh is non-watertight or has inverted winding |
+| `-require-whole-watertight` |  | fail unless all visible meshes, welded together by position, close into watertight surfaces with consistent winding, as a body split into parts by material does; -require-watertight judges each object alone |
 | `-seed N` |  | replace a \*.sculpt.yaml or \*.assembly.yaml file's seed, which keys its rand, randint and jitter calls, with N |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-size N\|WxH` | `960x540` | viewport N\|WxH the framing checks measure against, such as the size you will render at; nothing is rendered |
@@ -3569,7 +3464,7 @@ kiln flashcheck [flags] <frames-dir|frame.png...|anim.gif|sheet.png|scene.yaml>
 | --- | --- | --- |
 | `-anim file` |  | timeline cutscene file that animates the scene argument, rendered as kiln frames renders it |
 | `-area share` | `0.25` | area limit: the share of the frame (or of a 10 degree field with -viewing desktop) that may flash more than three times a second, in (0, 1\] |
-| `-bg RRGGBB` | `000000` | RRGGBB colour transparent pixels show over |
+| `-bg-color RRGGBB` | `000000` | RRGGBB colour transparent pixels show over |
 | `-camera id` |  | with -anim, render through the camera with this id |
 | `-device device` |  | with -anim, the render device kiln frames takes: cpu, gpu or auto |
 | `-fps N` |  | frames per second N of PNG frames, a sheet or -anim (default the manifest.json beside kiln frames' output, else 30; a GIF keeps its delays) |
@@ -3727,31 +3622,6 @@ kiln billboard [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 | `-studio-preset preset` | `product` | studio lighting preset when -studio is enabled |
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
 | `-unlit` |  | mark generated billboard/impostor GLB materials as unlit |
-
-## kiln fence
-
-Generate procedural perimeter fences, walls, and railings with corners and gates.
-
-```sh
-kiln fence [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-circle radius` |  | circular closed perimeter radius in metres centered at origin |
-| `-closed` |  | close a -points polyline loop back to the first vertex |
-| `-damage amount` |  | weathering and missing/tilted element amount in \[0, 1\] |
-| `-gate-at fraction` | `-1` | carve a gate opening at normalized perimeter fraction in \[0, 1\] (-1 disables) |
-| `-gate-width metres` | `2` | clear gate opening width in metres (>= 0.4, used with -gate-at) |
-| `-height metres` | `1.8` | fence or wall height in metres (>= 0.3) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-points points` |  | semicolon-separated 2D x,z or 3D x,y,z polyline path points |
-| `-rect W,D` |  | rectangular closed perimeter W,D in metres centered at origin |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-segment-len metres` | `2` | target post/pillar spacing in metres (>= 0.4) |
-| `-style style` | `wooden-fence` | fence style: stone-wall, wooden-fence, iron-railing, chainlink, palisade, scifi-barrier, hedge |
-| `-thickness metres` | `0.25` | wall or post thickness in metres (>= 0.04) |
 
 ## kiln seam
 
@@ -3952,35 +3822,6 @@ kiln fantasymap [flags]
 | `-towns number` | `24` | number of towns and villages besides the capitals (0..400) |
 | `-worldmap file` |  | also write the settlements as an NSGo Game worldmap YAML file: one room and marker per settlement |
 
-## kiln stairs
-
-Generate procedural game stairs, spiral staircases, ramps, ladders and landings.
-
-```sh
-kiln stairs [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bottom-landing metres` |  | optional bottom landing depth in metres |
-| `-collision .glb` |  | optional output .glb path for simplified smooth-slope collision proxy mesh |
-| `-finish finish` | `stone` | material finish: stone, wood, metal, scifi, or concrete |
-| `-height metres` | `3` | total floor-to-floor rise in metres |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | horizontal run length in metres for ramps (0 uses ~12 degree accessible slope) |
-| `-o .glb` |  | output .glb file |
-| `-radius radius` | `1.5` | outer radius in metres for spiral stairs |
-| `-railing-height metres` | `1` | handrail height above tread or landing surface in metres |
-| `-railings mode` | `both` | railing placement mode: both, left, right, or none |
-| `-step-depth metres` | `0.28` | tread run depth in metres |
-| `-step-height metres` | `0.18` | maximum riser height in metres for character-controller step-up compliance |
-| `-tilt degrees` |  | tilt angle from vertical in degrees for ladders (0-25) |
-| `-top-landing metres` |  | optional top landing depth in metres |
-| `-turn direction` | `right` | turn direction for l-shaped, u-shaped, and spiral stairs: left or right |
-| `-turns revolutions` | `1` | number of full 360-degree revolutions for spiral stairs |
-| `-type type` | `straight` | traversal type: straight, l-shaped, u-shaped, spiral, ramp, or ladder |
-| `-width metres` | `1.5` | flight, ramp, or ladder width in metres (0.55m default for ladders unless set) |
-
 ## kiln destruct
 
 Generate a game-ready destructible prop kit (intact.glb, COM-centered Voronoi fractured.glb and destruct.json).
@@ -4170,31 +4011,6 @@ kiln clothmask [flags] <garment.glb|.gltf|.obj|.stl|scene.yaml>
 | `-pack-vcolor channels` |  | also pack masks into COLOR\_0 channels, such as r=maxdist,g=backstop, divided by -max-dist and clamped to \[0, 1\] |
 | `-pin-below metres` | `0.02` | with -backstop, also pin vertices within metres of the body or inside it |
 | `-sidecar .json` |  | write the per-engine mask description to this .json file (and, for Unreal, an editor script beside it) |
-
-## kiln sign
-
-Generate procedural game signage, banners, billboards and wayfinding props.
-
-```sh
-kiln sign [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bg-color #rrggbb` |  | display background sRGB #rrggbb color (default per sign type) |
-| `-depth-layer layer` |  | write the sign\_display material's glTF extras.depthLayer, the coplanar draw layer (-16 to 16) NSGo Game draws the display face on over the board's 0, beside its few-millimetre lift (0 writes none) |
-| `-emissive strength` |  | emissive strength for the sign display face (neon-sign and holo-kiosk default to 2.0 when unset) |
-| `-engine engine` |  | also write the sign for an engine: nsgo writes \<stem>.scene.yaml beside -o, an NSGo Game prefab drawing the .glb with a blank display face and the -text as a label3d child on each face, centred on the box the text would be baked in, its size fitted to that box, and in -fg-color through the object's selfModulate, so a game can change or translate it |
-| `-fg-color #rrggbb` |  | display foreground/text sRGB #rrggbb color (default per sign type) |
-| `-font file` |  | with -engine nsgo, the .ttf, .otf, or SDF .json or .fnt font file inside the NSGo Game project that the label3d draws in (default Go Regular) |
-| `-height height` |  | sign display height in meters (0 uses sign-type default) |
-| `-icon icon` | `none` | emblem icon: none, arrow-left, arrow-right, arrow-up, skull, sword, shield, potion, star, or hazard |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-text text` |  | display text rendered onto the sign face (with -engine nsgo, drawn over it as a label3d) |
-| `-type type` | `road-sign` | sign type: road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, or milestone |
-| `-width width` |  | sign display width in meters (0 uses sign-type default) |
 
 ## kiln localize
 
@@ -4407,26 +4223,6 @@ kiln terraintile [flags]
 | `-tiles N` | `2x2` | tile grid dimensions N or NxM (1-32 per axis) |
 | `-warp amount` |  | domain warp amount (0-4) replacing the preset's (mountains 0.32, hills 0.2, others 0) |
 
-## kiln proxy
-
-Bake multi-convex hull (V-HACD) or compound box/capsule physics colliders for concave meshes.
-
-```sh
-kiln proxy [flags] <model.glb|.gltf|.obj|.stl>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-concavity threshold` | `0.05` | stop splitting a part when (hullVolume - voxelVolume) / hullVolume drops below threshold (0-1) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-manifest file` |  | optional output collider manifest JSON file (e.g. colliders.json) |
-| `-max-hull-verts N` | `64` | maximum vertices per convex hull N (4-256, 64 for PhysX/Jolt/Bullet compliance) |
-| `-max-hulls N` | `8` | maximum number of compound colliders N (1-64) |
-| `-mode mode` | `vhacd` | collider decomposition mode: vhacd (recursive BSP/voxel-PCA convex hulls), boxes (compound oriented boxes) or capsules (compound capsules/spheres) |
-| `-o file` |  | output multi-node collider .glb file (e.g. colliders.glb) |
-| `-prefix prefix` | `UCX` | node name prefix for exported colliders (e.g. UCX -> UCX\_\<base>\_00) |
-| `-resolution N` | `32` | voxel grid resolution N along the longest bounding axis (8-128) |
-
 ## kiln animgraph
 
 Audit animation clip sets for skeleton compatibility, loop continuity and root-motion parity, and export a game animation state machine as Kiln JSON or an NSGo Game animgraph, with an optional Mermaid state diagram.
@@ -4563,25 +4359,6 @@ kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<-o file name>) |
 | `-unitypackage file` |  | -engine unity: also pack the Unity markers and their editor script into this .unitypackage file |
 | `-write-scene` |  | -engine nsgo: add the markers to the input scene itself, replacing the ones an earlier run added (implies -engine nsgo) |
-
-## kiln turret
-
-Generate procedural articulated game turrets and defense emplacements with yaw/pitch/muzzle glTF hierarchy.
-
-```sh
-kiln turret [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-pitch degrees` |  | preview pitch aiming angle in degrees applied to turret\_pitch (positive pitches upward) |
-| `-scale factor` | `1` | uniform scale factor applied to the turret |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-theme theme` | `military` | faction material theme: military, scifi, industrial, alien, stealth |
-| `-type type` | `gun-turret` | turret type: gun-turret, missile-pod, radar-dish, shield-generator, laser-pylon, flak-cannon |
-| `-yaw degrees` |  | preview yaw aiming angle in degrees applied to turret\_yaw around +Y |
 
 ## kiln lodpack
 
@@ -4820,25 +4597,6 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-uv-offset-u offset` |  | add offset to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts) |
 | `-weld-tol eps` | `0.0001` | weld centerline seam vertices within eps metres (negative disables centerline welding) |
 | `-world` |  | mirror across the plane in world space, through each part's node transform, instead of in the part's own space |
-
-## kiln train
-
-Generate procedural rail rolling stock and mining carts with articulated bogies, wheel axles and coupler sockets.
-
-```sh
-kiln train [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-cargo mode` | `ore` | cargo load mode for minecart and flatcar: ore, coal, gems, empty |
-| `-gauge meters` |  | track gauge in meters (0 = auto: 0.6m narrow mining gauge for minecart, 1.435m standard gauge for others) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scale factor` | `1` | uniform scale factor applied to the rail vehicle |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-theme theme` | `industrial` | material theme: industrial, vintage, scifi, rusty |
-| `-type type` | `locomotive` | rail vehicle type: minecart, locomotive, boxcar, flatcar, tram, monorail |
 
 ## kiln array
 
@@ -5107,7 +4865,7 @@ kiln glbopt [flags] <input.glb>
 | `-merge-by-material` | `true` | deduplicate identical PBR materials and merge compatible static primitives sharing a material into one draw call |
 | `-meshopt` |  | compress the output's geometry, skin and animation buffers with EXT\_meshopt\_compression after every other pass, exactly for float data, except a buffer it would not shrink; the file lists the extension as required, so its readers must decode it, unless it has no compressed buffer |
 | `-meshopt-khr` |  | as -meshopt with KHR\_meshopt\_compression, its ratified successor, whose newer attribute codec compresses more but which fewer readers support |
-| `-o file` |  | output GLB file (default out/\<name>-optimized.glb) |
+| `-o file` |  | output GLB file (default out/\<name>-glbopt.glb) |
 | `-pos-eps metres` | `1e-05` | spatial position epsilon in metres for -dedup-verts |
 | `-pow2` |  | round each side of every texture the .glb embeds, after -max-texture, down to a power of two |
 | `-specular-aa` |  | with -texture-format ktx2, raise the roughness of each metallic-roughness image's mips by the variance of its material's normal map (Toksvig), so shiny normal-mapped surfaces stop shimmering at a distance; materials whose two textures use different UVs or share an image with other uses are reported and left alone |
@@ -5363,25 +5121,6 @@ kiln rootmotion [flags] <model.glb>
 | `-velocity x,y,z` |  | bake: world travel x,y,z in m/s added to the clip, turning with -yaw-rate |
 | `-yaw-rate degrees` |  | bake: heading turn in degrees per second added around the hips' starting ground point |
 
-## kiln mech
-
-Generate procedural articulated combat mechs and sci-fi walkers (.glb + articulated joints + optional .scene.yaml).
-
-```sh
-kiln mech [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-height metres` |  | optional overall height override in metres (0 uses class default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `military` | armor/frame/visor palette: military, desert, arctic, hazard, crimson, obsidian |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml file with dramatic hangar lighting and hero low-angle framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type class` | `assault` | mech class: scout, assault, siege, industrial, spider-walker, sentinel |
-| `-weapons loadout` | `standard` | weapon loadout: standard, heavy, melee, unarmed |
-
 ## kiln spring
 
 Bake damped spring-bone secondary motion (hair, tails, capes, chains, ears, antennas) onto an animated .glb.
@@ -5392,11 +5131,11 @@ kiln spring [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bones patterns` |  | comma-separated bone patterns (names, substrings, or globs like Tail,Hair\_\*; default auto-detects secondary-motion chains) |
 | `-clip name` |  | animation clip name or 0-based index to bake (the only clip when omitted; required when the model has several) |
 | `-damping 0..1` | `0.25` | velocity damping drag in 0..1 |
 | `-fps N` | `30` | bake sample rate in frames per second N (1-240) |
 | `-gravity m/s^2` | `-9.81` | vertical gravity acceleration along world Y in m/s^2 |
+| `-joints patterns` |  | comma-separated bone patterns (names, substrings, or globs like Tail,Hair\_\*; default auto-detects secondary-motion chains) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` | `true` | run a 1-cycle warm-up pre-roll and close residual seam so cyclic animations loop cleanly |
 | `-max-angle degrees` | `45` | maximum angular swing deflection from rest direction in degrees (0-180) |
@@ -5574,7 +5313,7 @@ kiln dissolve [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln merge
 
-Join one or more GLB assets into one optimized GLB with optional row/grid layout, PBR material deduplication, and draw-call batching by material.
+Join one or more GLB assets into one optimized GLB, stacked, in a row, grid or circle or where they are, with PBR material deduplication, and draw-call batching by material.
 
 ```sh
 kiln merge [flags] <a.glb> [more.glb...]
@@ -5582,23 +5321,26 @@ kiln merge [flags] <a.glb> [more.glb...]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-align side` | `center` | side of the bounding boxes the row, row-z, stack-y and grid layouts line up across their direction: center, min or max |
 | `-center` |  | center the final combined mesh X and Z around 0 |
+| `-cols columns` |  | columns of the grid layout (0 makes it square) |
 | `-dedup-materials` | `true` | deduplicate identical PBR materials (including embedded texture bytes) across inputs |
 | `-dedup-verts` |  | weld the vertices of each merged primitive within 1e-5 metres whose normals, UVs, tangents and colours also match |
 | `-ground` |  | snap the final combined mesh minY to y=0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` | `origin` | placement layout: origin (keep world coords), row (+X lineup at y=0), or grid (square XZ grid at y=0) |
+| `-layout layout` | `origin` | placement layout: origin (keep world coords), row (+X lineup at y=0), row-z (+Z lineup at y=0), stack-y (each input standing on the one before it, the first at y=0), grid (XZ grid at y=0) or circle (ring around the origin at y=0) |
 | `-merge-by-material` | `true` | merge compatible primitives sharing the same material into one draw call |
 | `-o file` |  | output combined GLB file (required, must end with .glb) |
+| `-radius metres` |  | ring radius in metres of the circle layout (0 fits the widest input, -spacing apart) |
 | `-recalc-normals` |  | recompute smooth area-weighted vertex normals of each merged primitive |
-| `-spacing metres` | `0.5` | gap in metres between bounding boxes for row and grid layouts (>= 0) |
+| `-spacing metres` | `0.5` | gap in metres between bounding boxes for every layout but origin (>= 0; stack-y defaults to 0, so its inputs touch) |
 
 ## kiln matswap
 
-Inspect, override or reskin PBR material slots in a GLB with presets, physically calibrated library materials or direct parameter flags.
+List a model's PBR material slots, or change them with presets, calibrated library materials, parameters and textures.
 
 ```sh
-kiln matswap [flags] <input.glb>
+kiln matswap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -5606,17 +5348,20 @@ kiln matswap [flags] <input.glb>
 | `-alpha [0, 1]` | `1` | base color alpha override in \[0, 1\] |
 | `-alpha-cutoff cutoff` | `0.5` | glTF alpha cutoff in \[0, 1\] below which -alpha-mode mask discards |
 | `-alpha-mode mode` |  | glTF alpha mode: opaque, mask or blend |
+| `-basecolor-tex file` |  | PNG or JPEG base color texture file to embed, which the base color multiplies, so set -color '#ffffff' to show it as it is |
 | `-color #RRGGBB` |  | base color override #RRGGBB or RRGGBB, or #RRGGBBAA to set the alpha too unless -alpha does |
-| `-create` |  | when the GLB has no materials, add one named by -rename (default material) and assign it to every primitive before the overrides apply |
+| `-create` |  | when the model has no materials, add one named by -rename (default material) and assign it to every primitive before the overrides apply |
 | `-double-sided flag` |  | double-sided shading flag: true or false |
 | `-emissive #RRGGBB` |  | emissive color RGB override #RRGGBB or RRGGBB |
 | `-emissive-scale multiplier` | `1` | -library: multiplier (>= 0) of the library material's emission |
 | `-emissive-strength multiplier` | `1` | emissive intensity multiplier (>= 0, default 1.0 when -emissive is set) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-library material` |  | calibrated library material from kiln matlib -list that replaces the targeted slots' materials, textures included, before the other flags apply: gold, silver, copper, bronze, iron, brushed-steel, chrome, titanium, rusted-iron, oak-wood, dark-walnut, stone, granite, marble, clay, leather, cloth, rubber, plastic-gloss, plastic-matte, clear-glass, frosted-glass, neon-cyan, neon-magenta, hologram, lava-glow, skin, eye, hair |
-| `-list` |  | list every material slot's PBR parameters and exit (no -o required) |
+| `-list` |  | list every material slot's PBR parameters, textures, parts and triangles, the draw calls, and warnings about unused and duplicate slots, and exit (no -o required) |
 | `-metallic [0, 1]` |  | metallic factor override in \[0, 1\] |
+| `-normal-tex file` |  | PNG or JPEG tangent-space normal map file to embed, green up |
 | `-o file` |  | output GLB file (required unless -list is set) |
+| `-orm-tex file` |  | PNG or JPEG texture file to embed with occlusion in red, roughness in green and metallic in blue, which -roughness and -metallic multiply, so set both to 1 to use it as it is |
 | `-preset preset` |  | built-in PBR skin preset: gold, chrome, obsidian, hologram, clay, damaged, frozen, molten |
 | `-rename name` |  | new name for the targeted slots, or for the material -create adds |
 | `-roughness [0, 1]` |  | roughness factor override in \[0, 1\] |
@@ -5628,22 +5373,26 @@ kiln matswap [flags] <input.glb>
 
 ## kiln split
 
-Separate a GLB mesh into individual GLB parts by loose shells, material slots, primitives, or face sets grown from normals.
+Separate a model into GLB parts by loose shell, part, material, primitive or face set, or filter small shells out of it, keeping skins and clips.
 
 ```sh
-kiln split [flags] <input.glb>
+kiln split [flags] <model.glb|scene.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-angle degrees` | `30` | largest dihedral angle in degrees (0-180) between faces of one face set, for -by normals |
-| `-by mode` | `loose` | separation mode: loose, material, primitive, or normals (face sets bounded by creases sharper than -angle) |
+| `-by mode` | `loose` | separation mode: loose (connected shells, across parts and materials), part (a node's mesh primitive, as kiln parts list shows, named after the node), material, primitive (as part, but numbered), or normals (face sets bounded by creases sharper than -angle) |
+| `-dry-run` |  | report the parts and the ones the filters leave out, writing no file |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-tris count` | `1` | minimum triangle count to keep a split part |
-| `-o dir` |  | short for -out-dir: the output dir |
-| `-out-dir directory` |  | output directory for split GLB files and manifest.json (default out/\<name>-split) |
+| `-largest-only` |  | keep only the part with the most triangles |
+| `-min-size metres` |  | leave out parts whose bounding-box diagonal is less than metres |
+| `-min-tris count` | `1` | leave out parts of fewer than count triangles |
+| `-o file` |  | write every kept part, where it is in the model, to this one mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, such as the model without its debris; without -out-dir, no other model is written |
+| `-out-dir directory` |  | write each part to its own .glb in this directory, with a manifest.json (default out/\<name>-split without -o) |
 | `-prefix prefix` |  | filename prefix for emitted GLB parts (default input basename) |
-| `-recenter` |  | shift each part pivot to its own bottom-center (X/Z=0, minY=0) and record originalOffset |
+| `-recenter point` | `none` | point of its bounds each part in -out-dir has at the origin: none (it stays where it is in the model), bottom (bottom centre) or center; originalOffset records the move |
+| `-weld-tol metres` | `1e-05` | metres within which vertices count as one, for -by loose and normals, so UV seams, hard edges and small gaps do not separate parts |
 
 ## kiln animclip
 
@@ -5687,7 +5436,7 @@ kiln lightmapuv [flags] <input.glb>
 
 ## kiln wnormals
 
-Compute Blender-style face-weighted vertex normals for hard-surface mid-poly shading.
+Compute vertex normals: Blender-style face-weighted ones for hard-surface mid-poly shading, flat or smooth.
 
 ```sh
 kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -5699,7 +5448,7 @@ kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-sharp` | `true` | split smooth normal fans across sharp edges exceeding -sharp-angle |
-| `-mode mode` | `face-area` | weighting mode: face-area, corner-angle, or area-angle |
+| `-mode mode` | `face-area` | weighting mode: face-area, corner-angle or area-angle, or flat, which gives every face its own normal, or smooth, which averages the triangles around a point over every edge |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-wnormals.glb) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after updating vertex normals |
 | `-sharp-angle degrees` | `60` | dihedral angle threshold in degrees (0-180) preserved as sharp when -keep-sharp is set |
@@ -5923,26 +5672,6 @@ kiln animmirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | `-suffix suffix` |  | suffix appended to each mirrored clip name, such as \_mirrored, when -name is not set |
 | `-swap-lr` | `true` | swap channels between matched left/right bone pairs; false reflects each channel on its own bone |
 
-## kiln blendshape
-
-Pack deformed variant meshes as named glTF morph targets (Blender Join as Shapes), inspect targets, or bake weighted blendshapes into base geometry.
-
-```sh
-kiln blendshape [flags] <base.glb> [shape1.glb...]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-add name=path.glb` |  | pack a deformed variant mesh as a named morph target name=path.glb; repeatable |
-| `-bake name=weight,...` |  | bake weighted morph targets into base mesh geometry (name=weight,..., e.g. damaged=0.75,bent=0.5) |
-| `-include-normals` | `true` | store NORMAL deltas alongside POSITION deltas when packing morph targets |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-existing` | `true` | preserve morph targets already present on the base model when packing |
-| `-list` |  | list every mesh's morph targets, default weights, and max vertex displacements |
-| `-o file` |  | output GLB file ending in .glb (default out/\<name>-blendshape.glb or out/\<name>-baked.glb) |
-| `-scale scale` | `1` | delta amplitude scale multiplier applied when packing morph targets |
-| `-strip-targets` | `true` | remove morph targets from the output mesh after baking with -bake |
-
 ## kiln uvfix
 
 Transform, flip-V, tile, rotate or unit-square normalize UV coordinates on a mesh, or copy, swap or move its TEXCOORD\_0..3 channels.
@@ -6012,25 +5741,6 @@ kiln morphanim [flags] <input.glb>
 | `-replace` |  | replace an existing animation with the same clip name instead of appending |
 | `-target name` |  | morph target name (from mesh.extras.targetNames) or 0-based index (default target 0) |
 
-## kiln islands
-
-Decompose a GLB into connected geometric shells, filter debris, or export loose parts.
-
-```sh
-kiln islands [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-center-each` |  | recenter XZ to 0 and ground minY=0 for each shell exported to -out-dir |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-largest-only` |  | keep only the single largest passing shell by triangle count |
-| `-min-size meters` |  | drop shells whose bounding-box diagonal is less than meters |
-| `-min-tris N` | `1` | drop shells with fewer than N triangles |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, containing all kept shells merged together |
-| `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
-| `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
-
 ## kiln animprop
 
 Attach a looping procedural glTF node animation preset onto a static .glb prop.
@@ -6053,30 +5763,6 @@ kiln animprop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-turns revolutions` | `1` | full revolutions per loop for spin, spin-bob, and orbit |
 | `-type preset` | `spin-bob` | prop animation preset: spin, bob, spin-bob, pulse, pendulum, or orbit |
 
-## kiln normdetail
-
-Tile and blend a tangent-space micro-detail normal map onto a base normal map.
-
-```sh
-kiln normdetail [flags] <base.png> <detail.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-directx-base` |  | flip base normal green channel for DirectX (-Y) |
-| `-directx-detail` |  | flip detail normal green channel for DirectX (-Y) |
-| `-directx-out` |  | flip output normal green channel for DirectX (-Y) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask file` |  | optional grayscale mask image file modulating detail strength |
-| `-mode mode` | `rnm` | normal blend mode (rnm, whiteout, udn or linear) |
-| `-o file` |  | output combined tangent-space normal map PNG file (required) |
-| `-offset-x offset` |  | horizontal detail UV offset |
-| `-offset-y offset` |  | vertical detail UV offset |
-| `-scale scale` | `4` | uniform detail UV tiling scale (> 0) |
-| `-scale-x scale` |  | horizontal detail UV tiling scale (> 0; defaults to -scale) |
-| `-scale-y scale` |  | vertical detail UV tiling scale (> 0; defaults to -scale) |
-| `-strength strength` | `1` | detail normal perturbation strength (>= 0) |
-
 ## kiln animconcat
 
 Chain multiple animation clips into a single montage with smooth crossfade transitions.
@@ -6088,12 +5774,13 @@ kiln animconcat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-blend-sec seconds` | `0.15` | crossfade overlap duration in seconds between consecutive clips (0 for hard cut) |
-| `-clips names` |  | comma-separated ordered names of 2 or more clips to concatenate (repeats allowed), required |
+| `-clips names` |  | comma-separated ordered names or 0-based indices of 2 or more clips to concatenate (repeats allowed), required |
 | `-fps rate` | `30` | uniform output sample rate in frames per second |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` | `montage` | output montage clip name |
 | `-o file` |  | output file (.glb), required |
 | `-only` |  | write only the generated montage clip, dropping the model's other clips |
+| `-replace` |  | replace an existing animation clip with the same output name if present |
 
 ## kiln animtrim
 
@@ -6131,7 +5818,7 @@ kiln animscale [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | --- | --- | --- |
 | `-around-rest` |  | scale translation displacement around each node's rest translation |
 | `-clamp-weights` |  | clamp scaled morph-target weights to \[0, 1\] |
-| `-clip name` |  | target animation clip name (empty processes all clips) |
+| `-clip name` |  | target animation clip name or 0-based index (empty processes all clips) |
 | `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
@@ -6172,11 +5859,12 @@ kiln animreverse [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-append` |  | keep the original clips and append the reversed or ping-pong clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true |
-| `-clip name` |  | target animation clip name (empty processes all clips) |
+| `-clip name` |  | target animation clip name or 0-based index (empty processes all clips) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` |  | output clip name when targeting a single clip (default preserves name or adds \_reverse/\_pingpong with -append) |
 | `-o file` |  | output file (.glb), required |
 | `-pingpong` |  | append the reversed clip onto the forward clip without duplicating the turnaround keyframe for a 2x seamless loop |
+| `-replace` |  | with -append, replace an existing animation clip with the same output name if present |
 
 ## kiln animoffset
 
@@ -6209,15 +5897,15 @@ kiln animpose [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-append` | `true` | keep the existing clips and append the pose clip in clip mode (false keeps only the pose clip); commands that add clips default to true, ones that rewrite clips to false |
-| `-clip name` |  | source animation clip name (clip 0 when omitted) |
+| `-clip name` |  | source animation clip name or 0-based index (clip 0 when omitted) |
 | `-duration seconds` | `0.033333` | static pose clip duration in seconds in clip mode (1 frame at 30fps) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `clip` | output mode: clip or rest |
 | `-name name` |  | output clip name in clip mode (default \<clip>\_pose) |
 | `-o file` |  | output file (.glb), required |
-| `-phase [0,1]` |  | normalized sample phase in \[0,1\] (e.g. 0.5 for mid-pose; excludes -time) |
+| `-phase [0,1]` |  | normalized sample phase in \[0,1\] (e.g. 0.5 for mid-pose; excludes -t) |
 | `-strip-anims` |  | strip all animations when baking rest pose in rest mode |
-| `-time seconds` |  | sample instant in seconds (clamped to \[0, duration\]; excludes -phase) |
+| `-t seconds` |  | sample instant in seconds (clamped to \[0, duration\]; excludes -phase) |
 
 ## kiln animfilter
 
@@ -6295,7 +5983,7 @@ kiln animsmooth [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-channels paths` | `all` | comma-separated paths to smooth: translation, rotation, scale, weights, or all |
-| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
 | `-iterations passes` | `1` | number of smoothing passes (1-20) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lock-ends` | `true` | keep first and last keyframes unmodified |
@@ -6317,7 +6005,7 @@ kiln animsnap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-channels channels` | `all` | comma-separated target channels: all, translation, rotation, scale, weights |
-| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
 | `-fps rate` | `30` | target frame-grid rate in Hz (1..240) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-merge-keys` | `true` | collapse duplicate keyframes that land on the same snapped timestamp |
@@ -6364,7 +6052,7 @@ kiln animstagger [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-channels paths` | `all` | comma-separated paths to stagger: translation, rotation, scale, weights, or all |
-| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
 | `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
@@ -6383,7 +6071,7 @@ kiln animshift [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
 | `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
@@ -6410,7 +6098,7 @@ kiln animclamp [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-clamp-weights` |  | clamp morph target weights to \[0, 1\] |
-| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
 | `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-rot degrees` |  | maximum bone rotation angle from identity in degrees (> 0) |
@@ -6585,7 +6273,7 @@ kiln fcurve [flags] <input.glb> | -engine nsgo -key <curve>...
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-channels paths` | `all` | comma-separated channel paths: translation, rotation, scale, weights or all |
-| `-clip name` |  | animation clip name to modify (all clips when omitted) |
+| `-clip name` |  | animation clip name or 0-based index to modify (all clips when omitted) |
 | `-end seconds` |  | extend the bake to this time in seconds so cycles repeat past the clip's end |
 | `-engine engine` |  | write the -key curves for this engine instead of editing a .glb: nsgo, an NSGo Game curve resource \<name>.curve.yaml in -o per curve, its linear, constant, bezier and shared easing segments and a trailing endless cycles key for key, the rest baked at -fps |
 | `-fps rate` |  | bake rate in frames per second, which also sets the frame unit of step, scale and offset (0 infers it from the clip's keys, else 30) |
@@ -6692,7 +6380,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.blend|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bending stiffness` | `0.5` | bending spring stiffness across neighbouring triangles, in \[0, 1\] |
-| `-clip clip` |  | embedded animation clip the goal follows (the only clip when omitted, required when the model has several; a model without clips keeps a static goal) |
+| `-clip clip` |  | embedded animation clip, a name or 0-based index, the goal follows (the only clip when omitted, required when the model has several; a model without clips keeps a static goal) |
 | `-damping damping` | `0.5` | edge spring damping in \[0, 1\] |
 | `-drop-height height` |  | drop the model from this height in metres onto the ground at frame 0 |
 | `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every free point, divided by -mass; a .blend input given none takes its force fields, weighed by its soft body's effector weights |
@@ -6763,7 +6451,7 @@ kiln rigidbody [flags] <scene.yaml|model.glb|scene.blend>
 | `-o file` |  | output file (.glb): the input with the baked clip added (default out/\<name>-rigidbody.glb) |
 | `-shape shape` | `convex` | default collision shape fitted in each node's frame: box, sphere, capsule, convex, compound (one convex hull per drawing child, as Blender's Compound Parent) or mesh (passive only) |
 | `-solver-iterations N` | `10` | constraint solver iterations N per substep |
-| `-source-clip name` |  | input clip name that animated passive bodies follow (the only clip when omitted; required when the input has several) |
+| `-source-clip name` |  | input clip name or 0-based index that animated passive bodies follow (the only clip when omitted; required when the input has several) |
 | `-substeps N` | `10` | simulation substeps N per frame |
 | `-type type` | `active` | default body type: active (simulated and keyed), passive (a collider, static or animated) or none (left out) |
 | `-velocity x,y,z` | `0,0,0` | default initial velocity x,y,z in m/s |
@@ -6778,13 +6466,11 @@ kiln vweight [flags] <edit|mix|proximity> <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-add-threshold t` |  | edit: add vertices outside -group whose new weight reaches t |
+| `-add-threshold t` |  | edit: add vertices outside -vgroup whose new weight reaches t |
 | `-curve points` |  | control points x:y,... in \[0, 1\] for -falloff curve, a monotone cubic as kiln texcurves uses |
-| `-default weight` |  | edit and mix: weight of vertices outside -group |
-| `-default-b weight` |  | mix: weight of vertices outside -group-b |
+| `-default weight` |  | edit and mix: weight of vertices outside -vgroup |
+| `-default-b weight` |  | mix: weight of vertices outside -vgroup-b |
 | `-falloff mapping` |  | edit and proximity: mapping linear, sharp, smooth, root, sphere, random, step or curve (default linear) |
-| `-group channel` |  | channel to modify: joint:\<name> (that joint's skin weights), color:r\|g\|b\|a (a COLOR\_0 channel); for mix, group A |
-| `-group-b channel` |  | mix: channel B, also group:\<name> from -groups |
 | `-groups file` |  | modifier stack file (\*.modifiers.yaml) whose vertexGroups group:\<name> channels read |
 | `-invert` |  | edit and proximity: invert the mapped weight (1 - w) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -6802,6 +6488,8 @@ kiln vweight [flags] <edit|mix|proximity> <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-remove-threshold t` |  | edit: remove members whose new weight falls below t |
 | `-seed seed` |  | seed of -falloff random |
 | `-target node` |  | proximity: node to measure distance to; its own meshes are left alone |
+| `-vgroup channel` |  | channel to modify: joint:\<name> (that joint's skin weights), color:r\|g\|b\|a (a COLOR\_0 channel); for mix, group A |
+| `-vgroup-b channel` |  | mix: channel B, also group:\<name> from -groups |
 
 ## kiln bbone
 
@@ -6813,11 +6501,11 @@ kiln bbone [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bones names` |  | comma-separated skin joint names or glob patterns to split (required) |
 | `-ease-in factor` | `1` | head handle length factor; 0 gives a straight start |
 | `-ease-out factor` | `1` | tail handle length factor; 0 gives a straight end |
 | `-fps rate` | `30` | clip sample rate between source keys (0 keeps the source key times) |
 | `-handle mode` | `auto` | handle mode: auto (connected parent and child), absolute (parent and child, connected or not) or tangent (their directions) |
+| `-joints names` |  | comma-separated skin joint names or glob patterns to split (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb, default out/\<name>-bbone.glb) |
 | `-roll-in degrees` |  | head twist in degrees, added on top of the rest pose |
@@ -6837,7 +6525,7 @@ kiln boids [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-agent file` |  | boid model file (.glb, .gltf, .obj, .stl, \*.cad.yaml, \*.sculpt.yaml), facing -forward with +Y up; required |
-| `-agent-clip name` |  | agent animation name each boid loops from a random phase, such as a flap cycle (default: the agent's first clip) |
+| `-agent-clip name` |  | agent animation name or 0-based index each boid loops from a random phase, such as a flap cycle (default: the agent's first clip) |
 | `-air-min-speed fraction` |  | minimum flight speed as a fraction of -max-speed |
 | `-avg-speed fraction` | `0.5` | average\_speed rule speed as a fraction of -max-speed |
 | `-avoid points` |  | avoid rule predators: points x,y,z or -world node names, separated by ; |
@@ -6911,7 +6599,7 @@ kiln dynpaint [flags] -canvas <ground.glb> (-brush <brush.glb> | -brush-node <gl
 | `-brush-mode mode` | `proximity` | mode: volume paints inside the brush (a -radius sphere for -path), proximity also within -radius of it |
 | `-brush-node glob` |  | node name glob picking the brush meshes (nodes or their ancestors), from -brush or, without it, out of the canvas file |
 | `-canvas file` |  | canvas model or scene file to paint, taken at its rest pose (required) |
-| `-clip name` |  | glTF animation name that moves the brush (the only clip when omitted; required when the brush has several) |
+| `-clip name` |  | glTF animation name or 0-based index that moves the brush (the only clip when omitted; required when the brush has several) |
 | `-color colour` | `#000000` | paint colour #rrggbb |
 | `-dilate pixels` | `4` | UV gutter pixels the image maps bleed into |
 | `-dissolve seconds` |  | seconds a full value takes to fade away (0 never fades) |
@@ -6955,7 +6643,7 @@ kiln surfacedeform [flags] <mesh.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bind-max-dist metres` |  | leave vertices farther than this many metres from the target unbound and unmoved (0 binds all) |
-| `-clip clip` |  | embedded glTF clip of the target to bake into one morph target per frame and a same-named clip playing them |
+| `-clip clip` |  | embedded glTF clip of the target, a name or 0-based index, to bake into one morph target per frame and a same-named clip playing them |
 | `-falloff power` | `4` | interpolation falloff power: higher binds each vertex more tightly to its nearest faces (> 0) |
 | `-fps rate` | `30` | sampling rate in frames per second for -clip |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -7431,7 +7119,7 @@ kiln corrective [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-all` |  | bake every frame of -clip into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose |
-| `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none) |
+| `-clip name` |  | embedded glTF clip name or 0-based index to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none) |
 | `-factor factor` | `0.5` | smoothing factor in \[0, 1\] |
 | `-fps rate` | `12` | frame rate (1-240) for -frame and for the frames -all samples |
 | `-frame frame` |  | 1-based pose frame n at t=(n-1)/fps within -clip; excludes -t |
@@ -7518,7 +7206,7 @@ kiln hook [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-center x,y,z` |  | falloff center x,y,z in world metres (default the controller's rest origin) |
-| `-clip clip` |  | embedded glTF clip moving the controllers: bake one morph target per frame into it |
+| `-clip clip` |  | embedded glTF clip, a name or 0-based index, moving the controllers: bake one morph target per frame into it |
 | `-falloff shape` | `none` | falloff shape from the center to -radius: none, linear, smooth, sphere, root, inverse-square, sharp or constant |
 | `-fps rate` | `30` | -clip sampling rate in frames per second, added to the clip's key times |
 | `-groups file` |  | modifier stack file (\*.modifiers.yaml) whose vertexGroups group:\<name> reads |
@@ -7549,7 +7237,7 @@ kiln ragdoll [flags] <rigged.glb>
 | `-colliders file` |  | scene or model file whose geometry the ragdoll collides with, held still |
 | `-duration seconds` | `3` | seconds to simulate |
 | `-fps rate` | `30` | key rate of the baked clip, per second |
-| `-from-clip name` |  | start from the pose and velocities of the clip name at -from-time (a death fall from a run) instead of standing still in the rest pose |
+| `-from-clip name` |  | start from the pose and velocities of the clip name or 0-based index at -from-time (a death fall from a run) instead of standing still in the rest pose |
 | `-from-time seconds` |  | time in seconds into -from-clip to start from |
 | `-ground y` |  | add a static floor whose top is at this height y in metres |
 | `-impulse bone:x,y,z` |  | hit bone:x,y,z: an impulse in N\*s at the centre of the bone's body at the first frame (repeatable) |
@@ -7644,7 +7332,7 @@ kiln dqs [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-all` |  | bake each frame of -clip's difference from linear blend skinning into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose |
-| `-clip name` |  | embedded glTF clip name to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none) |
+| `-clip name` |  | embedded glTF clip name or 0-based index to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none) |
 | `-fps rate` | `12` | frame rate (1-240) for -frame and for the frames -all samples |
 | `-frame frame` |  | 1-based pose frame n at t=(n-1)/fps within -clip; excludes -t |
 | `-invert-vgroup` |  | invert the -vgroup weights |
@@ -7667,14 +7355,14 @@ kiln animbreakdown [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-channels paths` | `all` | comma-separated paths to edit: translation, rotation, scale, weights, or all |
-| `-clip name` |  | animation clip name to edit (required when the GLB has more than one clip) |
+| `-clip name` |  | animation clip name or 0-based index to edit (required when the GLB has more than one clip) |
 | `-factor value` | `0.5` | slider value: breakdown \[0,1\] from previous to next key; push \[0,1) and relax \[0,1\], where push undoes relax by the same factor; neighbor and ease \[-1,1\], negative leans left or eases out |
 | `-from seconds` |  | first seconds of the key range to edit, inclusive (with -to) |
 | `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes to edit (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `breakdown` | mode: breakdown (insert or replace the key at -time), push, relax, neighbor or ease |
+| `-mode mode` | `breakdown` | mode: breakdown (insert or replace the key at -t), push, relax, neighbor or ease |
 | `-o file` |  | output file (.glb), required |
-| `-time seconds` |  | edit the key at this time in seconds (excludes -from/-to; required by breakdown) |
+| `-t seconds` |  | edit the key at this time in seconds (excludes -from/-to; required by breakdown) |
 | `-to seconds` |  | last seconds of the key range to edit, inclusive (with -from) |
 
 ## kiln gridfill
@@ -7703,11 +7391,10 @@ kiln warp [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip clip` |  | embedded glTF clip moving the from or to node: bake one morph target per frame into it |
+| `-clip clip` |  | embedded glTF clip, a name or 0-based index, moving the from or to node: bake one morph target per frame into it |
 | `-falloff shape` | `none` | falloff shape from the from origin to -radius: none, linear, smooth, sphere, root, inverse-square, sharp or constant |
 | `-fps rate` | `30` | -clip sampling rate in frames per second, added to the clip's key times |
 | `-from x,y,z` |  | from frame: a world point x,y,z or a node name whose world transform is used |
-| `-group group` |  | vertex group weighting the warp: joint:\<name>, color:r\|g\|b\|a or group:\<name> (default every vertex) |
 | `-groups file` |  | modifier stack file (\*.modifiers.yaml) whose vertexGroups group:\<name> reads |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode blend` | `offset` | blend of partly weighted vertices: offset moves them straight toward the warped position, transform interpolates the transform (Blender's Preserve Volume) |
@@ -7718,6 +7405,7 @@ kiln warp [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-scale x,y,z` |  | scale the to frame by x,y,z |
 | `-strength factor` | `1` | warp factor; negative warps by the inverse rotation and scale |
 | `-to x,y,z` |  | to frame: a world point x,y,z or a node name whose world transform is used |
+| `-vgroup group` |  | vertex group weighting the warp: joint:\<name>, color:r\|g\|b\|a or group:\<name> (default every vertex) |
 
 ## kiln smokesim
 
@@ -7824,13 +7512,13 @@ kiln animpropagate [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc
 | --- | --- | --- |
 | `-at times` |  | mode keys: comma-separated key times in seconds, like Blender's selected keyframes or markers |
 | `-channels paths` | `all` | comma-separated paths to edit: translation, rotation, scale, weights, or all |
-| `-clip name` |  | animation clip name to edit (required when the GLB has more than one clip) |
+| `-clip name` |  | animation clip name or 0-based index to edit (required when the GLB has more than one clip) |
 | `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes to edit (all nodes when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode string` | `held` | keys to edit after -time: held (the next key and the keys after it holding its value), next, last, before-end (all but the last), to (up to -to) or keys (the keys at -at) |
+| `-mode string` | `held` | keys to edit after -t: held (the next key and the keys after it holding its value), next, last, before-end (all but the last), to (up to -to) or keys (the keys at -at) |
 | `-o file` |  | output file (.glb), required |
-| `-rest` |  | write the joints' rest transform and default morph weights instead of the pose at -time, on the key at -time and the selected keys |
-| `-time seconds` |  | source pose time in seconds; its key is inserted when missing so the pose holds there too (optional only for -rest -mode keys) |
+| `-rest` |  | write the joints' rest transform and default morph weights instead of the pose at -t, on the key at -t and the selected keys |
+| `-t seconds` |  | source pose time in seconds; its key is inserted when missing so the pose holds there too (optional only for -rest -mode keys) |
 | `-to seconds` |  | mode to: last key time in seconds, inclusive |
 
 ## kiln maskextract
@@ -7899,13 +7587,13 @@ kiln mask [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-attr attribute` |  | Attribute mode: underscore-prefixed FLOAT bitmask vertex attribute, such as the \_HIDE kiln hidemask writes (.glb input only) |
 | `-bit bits` |  | -attr: comma-separated bits, a vertex belonging when it carries any of them, such as the outfits' bits in the hidemask sidecar (default 0) |
-| `-bones names` |  | Armature mode: comma-separated joint names; a vertex belongs when its weight on any of them passes -threshold |
-| `-children` |  | -bones: also select every joint under a listed bone |
-| `-group channel` |  | Vertex Group mode channel: joint:\<name> (that joint's skin weight) or color:r\|g\|b\|a (a COLOR\_0 channel) |
+| `-children` |  | -joints: also select every joint under a listed bone |
 | `-invert` |  | keep the faces that do not belong instead |
+| `-joints names` |  | Armature mode: comma-separated joint names; a vertex belongs when its weight on any of them passes -threshold |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (default out/\<name>-mask.glb) |
 | `-threshold weight` |  | weight in \[0, 1) a vertex must exceed to belong |
+| `-vgroup channel` |  | Vertex Group mode channel: joint:\<name> (that joint's skin weight) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 
 ## kiln dismember
 
@@ -7984,8 +7672,8 @@ kiln helperbone [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bones names` |  | comma-separated skin joint names or glob patterns whose head is the joint to help, such as the forearm for the elbow (required) |
 | `-fps rate` | `30` | clip sample rate between source keys (0 keeps the source key times) |
+| `-joints names` |  | comma-separated skin joint names or glob patterns whose head is the joint to help, such as the forearm for the elbow (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb, default out/\<name>-helper.glb) |
 | `-push metres` |  | metres the helper moves towards the outside of a 90-degree bend, keeping an elbow or knee's volume |
@@ -8004,7 +7692,7 @@ kiln simbones [flags] <animated.glb|.gltf|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bones N` | `16` | joints N to fit (1-256, at most the vertex count); more follow finer motion |
-| `-clip name` |  | embedded clip name to convert (the only clip when omitted; required when the model has several) |
+| `-clip name` |  | embedded clip name or 0-based index to convert (the only clip when omitted; required when the model has several) |
 | `-fps fps` | `30` | sampling and keyframe rate in fps (1-240) |
 | `-frames N` |  | sampled frame count N spanning the clip (0 derives it from duration \* fps) |
 | `-influences N` | `4` | most joints N moving one vertex (1-4); 1 is rigid pieces, as fracture chunks |
@@ -8196,7 +7884,7 @@ kiln framedata [flags] <rig.glb>
 | --- | --- | --- |
 | `-blockstun frames` |  | -engine nsgo: blockstun frames of every hitbox |
 | `-bone node` |  | sweep a sphere of -radius at this bone's or socket's node origin instead of hitbox volumes |
-| `-clip name` |  | the clip name to read (default: every clip with hit\_start/hit\_end, hit or iframe\_start/iframe\_end events) |
+| `-clip name` |  | the clip name or 0-based index to read (default: every clip with hit\_start/hit\_end, hit or iframe\_start/iframe\_end events) |
 | `-damage N` |  | -engine nsgo: damage N of every hitbox |
 | `-debug .glb` |  | write the swept per-frame hitboxes and each move's reach bounds to this .glb |
 | `-engine engines` |  | comma-separated engines to write tables for: unity (\<o stem>.unity.json, for JsonUtility into a ScriptableObject), unreal (\<o stem>.unreal.csv DataTable and its KilnFrameData.h row struct), godot (\<o stem>.tres Resource) or nsgo (\<o stem less .framedata>.frames.yaml, NSGo Game framedata with side-view hit and hurt boxes) |
@@ -8300,11 +7988,11 @@ kiln smear [flags] <rig.glb|.gltf|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bones names` |  | comma-separated bone or node names whose vertices may smear, with their descendants (default every vertex) |
-| `-clip clip` |  | embedded glTF clip to smear (default the model's only clip) |
+| `-clip clip` |  | embedded glTF clip, a name or 0-based index, to smear (default the model's only clip) |
 | `-fps rate` | `30` | frame rate velocities are measured and smear targets baked at, 1 to 240; match the sprite sheet's or the game's animation rate |
 | `-ghost-opacity opacity` | `0.5` | -style ghosts: opacity of the nearest copy, in (0, 1\]; each further copy fades by 1/-ghosts of it |
 | `-ghosts copies` | `3` | -style ghosts: number of copies, 1 to 8, spread evenly over -length |
+| `-joints names` |  | comma-separated bone or node names whose vertices may smear, with their descendants (default every vertex) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length frames` | `2` | how far back a full smear reaches, in frames of -fps (above 0, at most 16) |
 | `-max-targets n` |  | keep at most n smear morph targets, the strongest, dropping the frames that would play the others (default 0, no limit) |
@@ -8317,7 +8005,7 @@ kiln smear [flags] <rig.glb|.gltf|scene.yaml>
 Slice an irregular sprite sheet into frames by its opaque regions, keying out a solid background, and write its atlas.
 
 ```sh
-kiln spriteslice [flags]
+kiln spriteslice [flags] <sheet.png>
 ```
 
 | Flag | Default | Description |
@@ -8325,7 +8013,7 @@ kiln spriteslice [flags]
 | `-atlas-format format` | `texturepacker` | atlas JSON format: texturepacker (TexturePacker JSON Hash with an Aseprite meta.frameTags tag per clip), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln |
 | `-clips names` |  | comma-separated clip names for the rows, top to bottom (implies -rows-as-clips) |
 | `-fps N` | `12` | frames per second N the clips play at (1-240) |
-| `-in file` |  | sprite sheet image file, PNG or JPEG (required) |
+| `-in file` |  | sprite sheet image file, PNG or JPEG (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-key key` | `auto` | background key: auto (the sheet's alpha when any pixel is not opaque, else the colour of its corners), alpha, green, blue, magenta, black, white or #rrggbb |
 | `-loop` |  | mark every clip as looping, or with -loop=name,... only those clips; the others play once |
@@ -8372,7 +8060,7 @@ kiln spritestack [flags] <model.glb|scene.yaml|model.vox>
 Trace 2D physics collision shapes from a sprite's alpha: outlines with holes, simplified and cut into convex pieces, for Godot, Unity, Phaser (Matter.js), Box2D and NSGo Game, and bake a top-down level image's NSGo Game navmesh.
 
 ```sh
-kiln spritephysics [flags]
+kiln spritephysics [flags] <sprite.png>
 ```
 
 | Flag | Default | Description |
@@ -8382,11 +8070,11 @@ kiln spritephysics [flags]
 | `-convex` |  | give Godot and Unity convex pieces instead of outlines (Phaser and Box2D always take pieces; Godot takes them for islands with holes) |
 | `-dilate pixels` |  | grow the solid pixels by this many pixels (0-64) before tracing |
 | `-engine files` |  | comma-separated engine files to write beside -o: godot (.tscn of CollisionPolygon2D), unity (.unity.json and KilnSpritePhysics.cs for the Custom Physics Shape), phaser (PhysicsEditor's Matter.js JSON), box2d (RUBE JSON) and nsgo (an NSGo Game atlas, .nsgo.json, whose frames carry the pieces as shapes, and a .scene.yaml with a body2d and a collider2d of shape sprite per frame) |
-| `-in file` |  | sprite or sprite sheet PNG file with alpha (required) |
+| `-in file` |  | sprite or sprite sheet PNG file with alpha (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-verts vertices` |  | most vertices per outline, outweighing -tolerance (0 no cap) |
 | `-min-area pixels` | `4` | drop islands and holes smaller than this many square pixels |
-| `-name name` |  | name of the Godot scene's body node and the NSGo Game scene (default: -in's file name without extension) |
+| `-name name` |  | name of the Godot scene's body node and the NSGo Game scene (default: the input's file name without extension) |
 | `-nav-radius pixels` |  | agent radius in pixels (0-4096) -navmesh keeps paths from the walls and the image's edge |
 | `-navmesh file` |  | bake a 2D navigation mesh of a top-down level drawn in -in into an NSGo Game navmesh file (.yaml, as navbake.Parse reads): the image's transparent pixels are walkable and its convex pieces walls, shrunk by -nav-radius and cut into convex polygons; not with -atlas |
 | `-o file` |  | output shapes JSON file (default out/\<image>-physics.json); engine files go beside it |
@@ -8464,7 +8152,7 @@ kiln spriteframes [flags] <frames-dir|frame.png...|'glob'|anim.gif>
 Rig a 2D sprite for mesh deformation: a triangle mesh per part from its alpha, bones from a skeleton file or guessed from the silhouette, and bone-heat weights, as Spine weighted meshes, a Godot Skeleton2D with Polygon2Ds, Unity 2D Animation sprites and NSGo Game skeletal meshes, optionally with procedural idle, walk, run, jump, attack, hit and death clips.
 
 ```sh
-kiln rig2d [flags]
+kiln rig2d [flags] <sprite.png|.aseprite|.psd|.ora>
 ```
 
 | Flag | Default | Description |
@@ -8478,12 +8166,12 @@ kiln rig2d [flags]
 | `-frame frame` |  | Aseprite frame whose layers are the parts |
 | `-groups mode` | `parts` | -in .psd/.ora: what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
 | `-hidden mode` | `skip` | -in .psd/.ora: what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
-| `-in file` |  | character sprite file: a PNG with alpha (one part), an Aseprite file whose visible layers are the parts, bottom to top, or a Photoshop .psd or OpenRaster .ora file whose layers are the parts as kiln psd makes them (required) |
+| `-in file` |  | character sprite file: a PNG with alpha (one part), an Aseprite file whose visible layers are the parts, bottom to top, or a Photoshop .psd or OpenRaster .ora file whose layers are the parts as kiln psd makes them (the same as the argument) |
 | `-influences bones` | `4` | most bones moving a vertex (1-4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-min-area pixels` | `4` | drop islands, with a warning, and holes smaller than this many square pixels |
 | `-min-weight weight` | `0.01` | drop influences under this weight before normalizing |
-| `-name name` |  | name of the files and of the Godot scene's root (default: -in's file name without extension) |
+| `-name name` |  | name of the files and of the Godot scene's root (default: the input's file name without extension) |
 | `-o directory` |  | output directory (default out/\<name>-rig2d) |
 | `-preview file` |  | write a PNG file of the parts with the mesh tinted by bone weights and the bones drawn over it |
 | `-sheet` |  | -clips: also render each clip's keys into a sprite strip \<name>-\<clip>.png with its TexturePacker atlas \<name>-\<clip>.json |
@@ -8506,7 +8194,7 @@ kiln spriteshape [flags] <file.spriteshape.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-background colour` |  | preview background colour, #rrggbb (default transparent) |
+| `-bg-color colour` |  | preview background colour, #rrggbb (default transparent) |
 | `-engine files` | `nsgo,godot` | comma-separated engine files: nsgo (\<name>.scene.yaml, polygon2d objects and chain colliders), godot (\<name>.tscn, Polygon2Ds and a StaticBody2D) and unity (\<name>.spriteshape.json and KilnSpriteShape.cs, which builds the meshes and a PolygonCollider2D or EdgeCollider2D into a prefab) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` |  | name of the files and of the scenes' roots (default: the file's name without .spriteshape.yaml) |
@@ -8784,7 +8472,7 @@ kiln prompts [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bg colour` | `2b303b` | key and button colour, #rrggbb or #rrggbbaa |
+| `-bg-color colour` | `2b303b` | key and button colour, #rrggbb or #rrggbbaa |
 | `-devices groups` | `keyboard,mouse,gamepad` | device groups to draw: keyboard, mouse, gamepad |
 | `-fg colour` | `f5f6f8` | glyph and label colour, #rrggbb or #rrggbbaa |
 | `-font file` |  | TrueType or OpenType file for the labels (default Go Bold) |
@@ -8792,7 +8480,7 @@ kiln prompts [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-meta file` |  | JSON file of every sprite's rectangle (default -o with .json) |
 | `-o file` | `prompts.png` | atlas PNG file |
-| `-outline colour` |  | border colour (default the glyph colour for outline, a darker -bg otherwise) |
+| `-outline colour` |  | border colour (default the glyph colour for outline, a darker -bg-color otherwise) |
 | `-pressed` |  | add a pressed variant of every sprite, named \<name>\_pressed |
 | `-size pixels` | `64` | height of a key or button in pixels (12-256); wide keys, bumpers and triggers scale with it |
 | `-split dir` |  | also write every sprite as its own PNG into this dir |
@@ -8810,7 +8498,7 @@ kiln touchkit [flags] [layout.touch.yaml]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-accent colour` | `#3fa9f5` | pressed colour, #rrggbb or #rrggbbaa |
-| `-bg colour` | `#1b1f27` | body colour, #rrggbb or #rrggbbaa |
+| `-bg-color colour` | `#1b1f27` | body colour, #rrggbb or #rrggbbaa |
 | `-controls controls` |  | comma-separated controls instead of -layout, each stick, dpad, button or pause with :id and, on a button, =glyph (one to three letters or an icon: arrowUp, arrowDown, arrowLeft, arrowRight, pause, attack, dash, fire, shield, interact), such as stick:move,button:jump=A,button:fire=fire,pause |
 | `-fg colour` | `#f5f6f8` | glyph and rim colour, #rrggbb or #rrggbbaa |
 | `-idle-after duration` | `4s` | how long the controls stay opaque after the last touch before fading, the layout's idleAfter; 0 never fades them |
@@ -8842,7 +8530,7 @@ kiln cursor [flags] [image.png | file.glb | scene.yaml | file.cad.yaml | file.sc
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
-| `-bg colour` | `ffffff` | body colour, #rrggbb or #rrggbbaa |
+| `-bg-color colour` | `ffffff` | body colour, #rrggbb or #rrggbbaa |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-fg colour` | `16181d` | detail colour, #rrggbb or #rrggbbaa |
 | `-fov degrees` | `35` | model camera vertical field of view in degrees (10-90) |
@@ -8925,7 +8613,7 @@ kiln portrait [flags] <model.glb | scene.yaml | file.sculpt.yaml | file.assembly
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
-| `-bg #rrggbb` |  | fill the background with this #rrggbb instead of leaving it transparent |
+| `-bg-color #rrggbb` |  | fill the background with this #rrggbb instead of leaving it transparent |
 | `-color colour` |  | cast name plate CSS colour, such as #e06c75 |
 | `-default expression` |  | cast default expression (default the first) |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
@@ -9031,15 +8719,15 @@ kiln animadd [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-add-clip name` |  | additive delta clip name to layer in apply mode |
-| `-base-clip name` |  | target clip in extract mode or base locomotion clip name in apply mode (defaults to animation 0) |
+| `-add-clip name` |  | additive delta clip name or 0-based index to layer in apply mode |
+| `-base-clip name` |  | target clip in extract mode or base locomotion clip name or 0-based index in apply mode (defaults to animation 0) |
 | `-fps rate` | `30` | uniform sample rate in frames per second for the baked output clip |
 | `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes that receive the additive layer in apply mode |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `extract` | additive mode: extract or apply |
 | `-name name` |  | output clip name (defaults to \<base>\_additive or \<base>\_plus\_\<add>) |
 | `-o file` |  | output file (.glb), required |
-| `-ref-clip name` |  | reference pose clip name in extract mode (defaults to -base-clip at -ref-time) |
+| `-ref-clip name` |  | reference pose clip name or 0-based index in extract mode (defaults to -base-clip at -ref-time) |
 | `-ref-time seconds` |  | reference pose sample time in seconds within -ref-clip (extract mode) |
 | `-replace` |  | replace an existing animation clip with the same output name if present |
 | `-weight weight` | `1` | additive layer weight in 0..2 (apply mode) |
@@ -9054,10 +8742,12 @@ kiln animaudit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-check-loop` |  | warn when start/end loop seam exceeds 0.01 m or 2.0 deg |
-| `-clip name` |  | target animation clip name to audit (default all clips) |
+| `-check-loop` |  | warn when a clip's start and end poses differ by more than -loop-pos-tol or -loop-rot-tol, as kiln animstat -require-loop does |
+| `-clip name` |  | target animation clip name or 0-based index to audit (default all clips) |
 | `-constant-tol tolerance` | `1e-05` | value tolerance for detecting constant/redundant channels |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-loop-pos-tol metres` | `0.001` | -check-loop: maximum translation loop-closure error in metres |
+| `-loop-rot-tol degrees` | `1` | -check-loop: maximum rotation loop-closure error in degrees |
 | `-max-keys threshold` | `1000` | per-channel keyframe budget threshold before warning |
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
@@ -9065,7 +8755,7 @@ kiln animaudit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 
 ## kiln animblend
 
-Blend two animation clips via smooth crossfade transition or masked pose-layer mix.
+Mix two animation clips playing together by a weight, over the whole body or a masked pose layer.
 
 ```sh
 kiln animblend [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -9073,17 +8763,15 @@ kiln animblend [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-blend-sec seconds` | `0.3` | crossfade overlap duration in seconds (crossfade mode) |
-| `-clip-a name` |  | first animation clip name (defaults to animation 0) |
-| `-clip-b name` |  | second animation clip name (defaults to animation 1) |
+| `-clip-a name` |  | first animation clip name or 0-based index (defaults to animation 0) |
+| `-clip-b name` |  | second animation clip name or 0-based index (defaults to animation 1) |
 | `-fps rate` | `30` | uniform sample rate in frames per second for the baked output clip |
-| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes that receive clip B in mix mode (non-matching nodes keep 100% clip A) |
+| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes that receive clip B (non-matching nodes keep 100% clip A) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `crossfade` | blend mode: crossfade or mix |
-| `-name name` |  | output clip name (defaults to \<clipA>\_to\_\<clipB> for crossfade or \<clipA>\_mix\_\<clipB> for mix) |
+| `-name name` |  | output clip name (defaults to \<clipA>\_mix\_\<clipB>) |
 | `-o file` |  | output file (.glb), required |
 | `-replace` |  | replace an existing animation clip with the same output name if present |
-| `-weight weight` | `0.5` | clip B blend weight in 0..1 (mix mode) |
+| `-weight weight` |  | clip B blend weight in 0..1, required: 0.5 is halfway between the clips |
 
 ## kiln animloop
 
@@ -9109,7 +8797,7 @@ kiln animloop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 
 ## kiln animspeed
 
-Retime, speed-scale, reverse, zero-start, and lock root translation on animation clips in a .glb.
+Retime, speed-scale, zero-start, and lock root translation on animation clips in a .glb.
 
 ```sh
 kiln animspeed [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -9117,13 +8805,15 @@ kiln animspeed [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-append` |  | keep the original clips and append the retimed clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true |
 | `-clip name` |  | target animation clip name or 0-based index (default all clips) |
 | `-duration seconds` |  | exact target clip duration in seconds (> 0; excludes non-1.0 -speed) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lock-root-xz` |  | lock root node X and Z translation across all keyframes to its first keyframe |
 | `-lock-root-y` |  | lock root node Y translation across all keyframes to its first keyframe |
+| `-name name` |  | output clip name when targeting a single clip (default preserves name or adds \_retimed with -append) |
 | `-o file` |  | output file (.glb), required |
-| `-reverse` |  | reverse keyframe order and mirror timestamps |
+| `-replace` |  | with -append, replace an existing animation clip with the same output name if present |
 | `-root name` |  | explicit root node name for root translation locking (default auto-detect skin root joint or top-most animated translation node) |
 | `-speed multiplier` | `1` | playback speed multiplier (> 0; 2.0 halves duration, 0.5 doubles duration; excludes -duration) |
 | `-zero-start` | `true` | shift the earliest timestamp of each processed clip to 0.0 |
@@ -9161,11 +8851,11 @@ kiln animstrip [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | --- | --- | --- |
 | `-collapse-constant` | `true` | collapse channels whose keyframes stay within -constant-tol of key 0 to two endpoint keyframes |
 | `-constant-tol epsilon` | `1e-05` | per-component tolerance epsilon for -collapse-constant |
-| `-drop-clips names` |  | comma-separated blocklist of animation clip names to remove; excludes -keep-clips |
+| `-drop-clips names` |  | comma-separated blocklist of animation clip names or 0-based indices to remove; excludes -keep-clips |
 | `-drop-scale` |  | strip all scale channels from kept clips |
 | `-drop-translation` |  | strip all translation channels from kept clips |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-clips names` |  | comma-separated allowlist of animation clip names to keep; excludes -drop-clips |
+| `-keep-clips names` |  | comma-separated allowlist of animation clip names or 0-based indices to keep; excludes -drop-clips |
 | `-normalize-quats` | `true` | normalize all rotation quaternion keyframes to unit length 1.0 |
 | `-o file` |  | output file (.glb), required |
 
@@ -9205,10 +8895,10 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-keep side` | `inner` | kept side of the plane: inner (d \<= 0), outer (d >= 0), or both |
 | `-normal nx,ny,nz` |  | arbitrary 3D nx,ny,nz cutting plane normal vector (normalized automatically) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-bisected.glb) |
-| `-offset offset` |  | plane offset along the plane normal in metres (used when -point is unset and -ratio \< 0) |
+| `-offset offset` |  | cut at this offset from the origin along the plane normal, in metres, instead of -ratio |
 | `-plane axis` | `y` | shorthand cutting plane normal axis: x, y, or z |
 | `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
-| `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
+| `-ratio [0..1]` | `0.5` | cut at this position in \[0..1\] along the mesh's bounds on the plane normal, the middle by default (\< 0 uses -offset, as giving -offset alone does) |
 | `-recalc-normals` |  | recompute smooth area-weighted vertex normals after slicing and capping, keeping hard edges, UV seams and the caps split |
 | `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
 
@@ -9241,8 +8931,9 @@ kiln dilate [flags] <input.png>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-alpha-threshold 1..255` | `1` | lowest alpha 1..255 a pixel needs to count as foreground in alpha mode |
-| `-bg color` | `#000000` | background gutter hex color (#RRGGBB) for color mode |
-| `-bg-tolerance tolerance` | `8` | RGB distance tolerance from -bg for color mode |
+| `-bg-color color` | `#000000` | background gutter hex color (#RRGGBB) for color mode |
+| `-bg-tolerance tolerance` | `8` | RGB distance tolerance from -bg-color for color mode |
+| `-in file` |  | input file (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-alpha` | `true` | preserve original background alpha on dilated pixels (defaults to true in alpha mode, false in color and mask modes) |
 | `-margin pixels` | `16` | dilation margin in pixels (0 fills the entire image) |
@@ -9251,31 +8942,6 @@ kiln dilate [flags] <input.png>
 | `-mode mode` | `alpha` | foreground detection mode: alpha, color or mask |
 | `-o file` |  | output PNG file (required) |
 | `-wrap` |  | wrap coordinates toroidally across texture edges for seamless tiling |
-
-## kiln fitscale
-
-Calibrate real-world scale, bounding-box fit, axis orientation, grounding and centering of a GLB asset.
-
-```sh
-kiln fitscale [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-center-xz` | `true` | translate X and Z so centerX and centerZ equal 0 |
-| `-center-y` |  | translate Y so centerY equals 0 (mutually exclusive with -ground) |
-| `-depth metres` |  | uniformly scale so resulting Z depth equals metres (> 0) |
-| `-fit metres` |  | uniformly scale so max(X, Y, Z) extent equals metres (> 0) |
-| `-fit-box W,H,D` |  | fit inside target W,H,D bounding box in metres (uniform unless -stretch is set) |
-| `-ground` | `true` | translate Y so minY equals 0 (mutually exclusive with -center-y) |
-| `-height metres` |  | uniformly scale so resulting Y height equals metres (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
-| `-scale factor` |  | explicit uniform scale factor when no target dimension is set (> 0; 0 defaults to 1.0) |
-| `-stretch` |  | allow non-uniform per-axis scaling with -fit-box |
-| `-width metres` |  | uniformly scale so resulting X width equals metres (> 0) |
-| `-yaw degrees` |  | rotate around the Y axis by degrees before measuring and scaling |
-| `-zup-to-yup` |  | rotate -90 degrees around X to convert Blender/CAD Z-up to glTF Y-up before measuring and scaling |
 
 ## kiln glbtex
 
@@ -9294,7 +8960,7 @@ kiln glbtex [flags] <input.glb>
 
 ## kiln hull
 
-Generate tight low-poly physics collision hulls (convex, multi-box, box, oriented box, capsule, cylinder or sphere) with game-engine naming and manifest.
+Write physics colliders for a model to a GLB of their own, without the model (convex, a convex decomposition, voxel or oriented boxes, capsules, or one box, capsule, cylinder or sphere), with game-engine names and a manifest; kiln collision writes them into the model.
 
 ```sh
 kiln hull [flags] <model.glb|.gltf|.obj|.stl>
@@ -9303,15 +8969,19 @@ kiln hull [flags] <model.glb|.gltf|.obj|.stl>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-axis axis` | `auto` | axis of capsule and cylinder colliders: auto (the tightest of X, Y, Z and the principal axis), x, y or z |
+| `-concavity share` | `0.05` | share of a collider's volume that may lie outside the mesh before decompose, oriented-boxes and capsules modes split it further (0-1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-manifest file` |  | optional output engine-ready collider manifest JSON file (e.g. colliders.json) |
 | `-margin metres` |  | physics skin margin in metres (>= 0) inflating colliders outward |
 | `-max-boxes N` | `16` | maximum number of axis-aligned boxes N for boxes mode (1-256) |
-| `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), obb (box along the principal axes, with its rotation in the manifest), capsule (tight dominant-axis capsule), cylinder (tight capped cylinder, named UCX\_ as a convex mesh) or sphere (tight bounding sphere) |
+| `-max-hull-verts N` | `64` | maximum vertices N of each convex hull for decompose mode (4-256; PhysX, Jolt and Bullet take 64) |
+| `-max-hulls N` | `8` | maximum number of colliders N for decompose, oriented-boxes and capsules modes (1-64), of each part with -per-part |
+| `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), decompose (up to -max-hulls convex hulls that follow a concave mesh), boxes (greedy-merged voxel grid of axis-aligned boxes), oriented-boxes (up to -max-hulls boxes turned to fit the pieces of a concave mesh), capsules (up to -max-hulls capsules and spheres on those pieces), box (single AABB), obb (box along the principal axes, with its rotation in the manifest), capsule (tight dominant-axis capsule), cylinder (tight capped cylinder, named UCX\_ as a convex mesh) or sphere (tight bounding sphere) |
 | `-name name` | `collider` | base name for exported glTF collider nodes (e.g. UCX\_\<name>\_00, UBX\_\<name>\_00, UCP\_\<name>\_00, USP\_\<name>\_00) |
-| `-o file` |  | output multi-node collider .glb file (default out/\<name>-hull.glb) |
+| `-o file` |  | output .glb file, one node per collider and nothing of the model (default out/\<name>-hull.glb) |
 | `-per-part` |  | generate separate colliders per disconnected mesh part |
-| `-resolution N` | `12` | voxel grid resolution N along the longest axis for boxes mode (2-64) |
+| `-prefix prefix` |  | prefix of every collider's node name instead of Unreal's UCX (convex), UBX (box), UCP (capsule) or USP (sphere) |
+| `-resolution N` |  | voxel grid resolution N along the longest axis for boxes mode (2-64, default 12) and for decompose, oriented-boxes and capsules modes (8-128, default 32) |
 | `-segments segments` |  | radial segments of sphere, capsule and cylinder colliders (4-128; 0 keeps an icosphere for spheres and 16 for capsules and cylinders) |
 
 ## kiln inset
@@ -9334,23 +9004,6 @@ kiln inset [flags] <input.glb>
 | `-region` |  | inset each connected patch of selected faces as one region, with the ring only along its outline (implies -faces all when -faces is not set) |
 | `-thickness f` | `0.2` | inset factor f in \[0.02, 0.95\] interpolating each triangle vertex toward its centroid |
 | `-width metres` |  | with -faces or -region, how far in metres the outline moves inward along the surface (required there) |
-
-## kiln manifold
-
-Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
-
-```sh
-kiln manifold [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-area m^2` | `1e-10` | degenerate triangle area threshold in m^2 |
-| `-o file` |  | optional repaired output GLB file |
-| `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
-| `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
-| `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
 
 ## kiln masksplit
 
@@ -9391,56 +9044,6 @@ kiln mataudit [flags] <input.glb>
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-strict` |  | exit non-zero if any warning or error issue is reported |
 
-## kiln orm
-
-Pack or unpack game-engine PBR channel maps (glTF ORM, Unity HDRP/URP, MRAO, albedo-alpha, custom).
-
-```sh
-kiln orm [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-a expr` |  | alpha channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-albedo file` |  | albedo RGB PNG file (albedo-alpha preset) |
-| `-alpha file` |  | alpha grayscale PNG file (albedo-alpha preset) |
-| `-ao file` |  | ambient occlusion grayscale PNG file |
-| `-b expr` |  | blue channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-detail file` |  | detail mask grayscale PNG file (unity-hdrp B channel) |
-| `-emit-roughness` |  | also write roughness.png (inverted smoothness) when unpacking unity-hdrp or unity-urp |
-| `-g expr` |  | green channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-height file` |  | height grayscale PNG file (fallback for unity-hdrp B channel when -detail is unset) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-metallic file` |  | metallic grayscale PNG file |
-| `-o file` |  | output packed RGBA PNG file (pack mode) |
-| `-out-dir directory` |  | output directory for unpacked PNG maps (unpack mode) |
-| `-preset preset` | `gltf` | packing preset: gltf, unity-hdrp, unity-urp, mrao, albedo-alpha or custom |
-| `-r expr` |  | red channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
-| `-roughness file` |  | roughness grayscale PNG file (auto-inverted to smoothness for unity-hdrp/unity-urp) |
-| `-size N\|WxH` |  | target output N\|WxH in pixels (defaults to largest input map) |
-| `-smoothness file` |  | smoothness grayscale PNG file (auto-inverted to roughness for gltf/mrao) |
-| `-unpack file` |  | packed RGBA PNG file to split into individual maps (unpack mode) |
-
-## kiln snap
-
-Snap two or more GLB assets together with exact bounding-box contact along +Y (stack), +X/+Z (row), grid, or radial circle.
-
-```sh
-kiln snap [flags] <a.glb> <b.glb> [c.glb ...]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-align alignment` | `center` | cross-axis alignment: center, min, or max |
-| `-center-xz` | `true` | center the final combined scene XZ around the origin |
-| `-cols columns` |  | grid columns for -layout grid (0 = auto ceil(sqrt(N))) |
-| `-gap metres` |  | spacing in metres between consecutive bounding boxes (>= 0) |
-| `-ground` | `true` | keep the final combined scene grounded at minY = 0 |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` | `stack-y` | arrangement layout: stack-y (+Y vertical stack), row-x (+X lineup), row-z (+Z lineup), grid (XZ catalog sheet), or circle (radial ring) |
-| `-o file` |  | output combined GLB file (required, must end with .glb) |
-| `-radius radius` |  | ring radius in metres for -layout circle (0 = auto from item width and count) |
-
 ## kiln unwrap
 
 Project Blender-style cylindrical, spherical, or planar UVs with automatic seam-crossing unwrapping.
@@ -9476,7 +9079,7 @@ kiln weld [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-degenerates` |  | keep the triangles welding collapses instead of dropping them, so the triangle count and order stay as they were |
 | `-mode mode` | `all` | Blender Weld mode: all merges every vertex pair within -weld-tol, connected merges only the ends of edges shorter than -weld-tol so touching shells stay apart |
-| `-normal-deg degrees` | `30` | maximum normal angle difference in degrees (0-180; 180 ignores normals) |
+| `-normal-angle degrees` | `30` | maximum normal angle difference in degrees (0-180; 180 ignores normals) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-recalc-normals` |  | recompute area-weighted smooth normals after welding |
 | `-recalc-tangents` | `true` | recompute glTF tangents after welding |

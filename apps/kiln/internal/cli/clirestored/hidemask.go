@@ -241,7 +241,7 @@ func hideMaskSidecarFor(model string, outfitPaths []string, hm sceneclothproxy.H
 			Mask: fmt.Sprintf("kiln mask %s -attr %s -bit %d -invert -o %s-%s.glb", model, attr, o.Bit, stem, o.Name),
 		}
 		if vcolor != "" {
-			so.MaskColor = fmt.Sprintf("kiln mask %s -group color:%s -threshold 0.5 -invert -o %s-%s.glb", model, vcolor, stem, o.Name)
+			so.MaskColor = fmt.Sprintf("kiln mask %s -vgroup color:%s -threshold 0.5 -invert -o %s-%s.glb", model, vcolor, stem, o.Name)
 		}
 		for _, p := range hm.Parts {
 			faces := p.Hidden[k]

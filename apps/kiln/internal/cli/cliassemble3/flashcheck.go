@@ -78,7 +78,7 @@ func defineFlashcheck(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 	fs.Float64Var(&f.area, "area", mediaflash.DefaultArea, "area limit: the `share` of the frame (or of a 10 degree field with -viewing desktop) that may flash more than three times a second, in (0, 1]")
 	fs.StringVar(&f.viewing, "viewing", string(mediaflash.ViewingTV), "`preset` -area is a share of: tv, the whole frame as ITU-R BT.1702 measures a screen, or desktop, any 10 degree field, a third of the frame across as WCAG's 341x256 of 1024x768")
 	fs.BoolVar(&f.patterns, "patterns", true, "test for regular high-contrast stripe patterns over -area that do not flow smoothly in one direction (-patterns=false skips)")
-	fs.StringVar(&f.bg, "bg", "000000", "`RRGGBB` colour transparent pixels show over")
+	fs.StringVar(&f.bg, "bg-color", "000000", "`RRGGBB` colour transparent pixels show over")
 	fs.StringVar(&f.plot, "plot", "", "write a PNG `file` strip of each frame's colour, mean luminance, flashing area and failing windows")
 	fs.StringVar(&f.anim, "anim", "", "timeline cutscene `file` that animates the scene argument, rendered as kiln frames renders it")
 	fs.StringVar(&f.size, "size", "", "with -anim, render size `N|WxH` (default "+flashcheckSize+")")
@@ -109,7 +109,7 @@ func defineFlashcheck(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 		}
 		bg, err := mediaflash.ParseBackground(f.bg)
 		if err != nil {
-			return clicore.Usagef("-bg: %v", err)
+			return clicore.Usagef("-bg-color: %v", err)
 		}
 		if f.plot != "" && !strings.EqualFold(filepath.Ext(f.plot), ".png") {
 			return clicore.Usagef("-plot must end in .png, got %q", f.plot)

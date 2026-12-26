@@ -323,7 +323,7 @@ characters:
 func TestPortraitGolden(t *testing.T) {
 	dir := t.TempDir()
 	glb := portraitModel(t, dir)
-	r := runPortrait(t, glb, "-size", "32", "-framing", "head", "-expressions", "neutral,blink", "-bg", "#203040", "-o", filepath.Join(dir, "p"))
+	r := runPortrait(t, glb, "-size", "32", "-framing", "head", "-expressions", "neutral,blink", "-bg-color", "#203040", "-o", filepath.Join(dir, "p"))
 	imgs := atlasPortraits(t, r)
 	strip := image.NewRGBA(image.Rect(0, 0, 64, 32))
 	for i, f := range []string{"bust/neutral", "bust/blink"} {

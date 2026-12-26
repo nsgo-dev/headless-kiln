@@ -42,11 +42,11 @@ func defineMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out    string
 		asJSON bool
 	)
-	fs.StringVar(&spec.Group, "group", "", "Vertex Group mode `channel`: joint:<name> (that joint's skin weight) or color:r|g|b|a (a COLOR_0 channel)")
-	fs.StringVar(&bones, "bones", "", "Armature mode: comma-separated joint `names`; a vertex belongs when its weight on any of them passes -threshold")
+	fs.StringVar(&spec.Group, "vgroup", "", "Vertex Group mode `channel`: joint:<name> (that joint's skin weight) or color:r|g|b|a (a COLOR_0 channel)")
+	fs.StringVar(&bones, "joints", "", "Armature mode: comma-separated joint `names`; a vertex belongs when its weight on any of them passes -threshold")
 	fs.StringVar(&spec.Attr, "attr", "", "Attribute mode: underscore-prefixed FLOAT bitmask vertex `attribute`, such as the _HIDE kiln hidemask writes (.glb input only)")
 	fs.StringVar(&bits, "bit", "", "-attr: comma-separated `bits`, a vertex belonging when it carries any of them, such as the outfits' bits in the hidemask sidecar (default 0)")
-	fs.BoolVar(&spec.Children, "children", false, "-bones: also select every joint under a listed bone")
+	fs.BoolVar(&spec.Children, "children", false, "-joints: also select every joint under a listed bone")
 	fs.Float64Var(&spec.Threshold, "threshold", 0, "`weight` in [0, 1) a vertex must exceed to belong")
 	fs.BoolVar(&spec.Invert, "invert", false, "keep the faces that do not belong instead")
 	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-mask.glb)")
@@ -57,7 +57,7 @@ func defineMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("mask takes one input file, got %d arguments", len(args))
 		}
 		if strings.TrimSpace(bones) != "" {
-			names, err := climesh.ParseListFlag("-bones", bones)
+			names, err := climesh.ParseListFlag("-joints", bones)
 			if err != nil {
 				return clicore.Usagef("%v", err)
 			}
@@ -77,7 +77,7 @@ func defineMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 		}
 		if err := scenemask.ValidateMaskModifierSpec(spec); err != nil {
-			return clicore.Usagef("mask: %s", strings.NewReplacer("attribute", "attribute", "Attribute", "Attribute", "group", "-group", "bones", "-bones", "children", "-children", "threshold", "-threshold", "attr", "-attr", "bit", "-bit").Replace(err.Error()))
+			return clicore.Usagef("mask: %s", strings.NewReplacer("attribute", "attribute", "Attribute", "Attribute", "group", "-vgroup", "bones", "-joints", "children", "-children", "threshold", "-threshold", "attr", "-attr", "bit", "-bit").Replace(err.Error()))
 		}
 
 		inPath := args[0]
@@ -129,7 +129,7 @@ func defineMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 		if rep.TrianglesAfter == 0 {
-			doc.Error = "the mask removed every face; check -group, -bones, -attr, -threshold and -invert"
+			doc.Error = "the mask removed every face; check -vgroup, -joints, -attr, -threshold and -invert"
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 

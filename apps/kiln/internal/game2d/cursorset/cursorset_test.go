@@ -289,7 +289,7 @@ func TestStylesDiffer(t *testing.T) {
 	}
 	// A point inside the arrow's body.
 	if a := art[inputprompts.StyleFlat].NRGBAAt(7, 14); a.A != 0xFF || a.R != 0xFF {
-		t.Errorf("flat body %v, want the -bg white", a)
+		t.Errorf("flat body %v, want the -bg-color white", a)
 	}
 	if a := art[inputprompts.StyleOutline].NRGBAAt(7, 14); a.A != 0 {
 		t.Errorf("outline body %v, want hollow", a)

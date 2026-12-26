@@ -51,7 +51,7 @@ func tcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&square, "square", false, "pad the output canvas into a square (max(w, h) x max(w, h))")
 	fs.BoolVar(&even, "even", false, "pad the output canvas to even width and height, before -pow2")
 	fs.StringVar(&align, "align", mediatexpack.TexCropAlignCenter, "sprite `alignment` inside padded canvas: center, top-left, or bottom-center")
-	fs.StringVar(&bg, "bg", "transparent", "padded margin fill `color`: transparent, #RRGGBB, or #RRGGBBAA")
+	fs.StringVar(&bg, "bg-color", "transparent", "padded margin fill `color`: transparent, #RRGGBB, or #RRGGBBAA")
 	fs.StringVar(&out, "o", "", "output 8-bit RGBA PNG `file`; without it texcrop only reports what it would crop and what the alpha channel holds")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -99,7 +99,7 @@ func tcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-align must be center, top-left, or bottom-center, got %q", align)
 		}
 		if _, _, err := mediatexpack.ParseTexCropBG(bg); err != nil {
-			return clikit.Usagef("-bg must be transparent, #RRGGBB, or #RRGGBBAA, got %q", bg)
+			return clikit.Usagef("-bg-color must be transparent, #RRGGBB, or #RRGGBBAA, got %q", bg)
 		}
 
 		opts := mediatexpack.DefaultTexCropOptions()

@@ -156,11 +156,11 @@ func TestWeldCLI(t *testing.T) {
 		}
 	}
 
-	// 2. Hard 24-vertex box with -normal-deg 180 -ignore-uv -recalc-normals -> 8 vertices.
+	// 2. Hard 24-vertex box with -normal-angle 180 -ignore-uv -recalc-normals -> 8 vertices.
 	{
 		outPath := filepath.Join(dir, "hard_merged.glb")
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"weld", hardIn, "-normal-deg", "180", "-ignore-uv", "-recalc-normals", "-o", outPath}, strings.NewReader(""), &stdout, &stderr)
+		code := Run([]string{"weld", hardIn, "-normal-angle", "180", "-ignore-uv", "-recalc-normals", "-o", outPath}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("weld hard failed (code=%d): stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 		}
@@ -172,7 +172,7 @@ func TestWeldCLI(t *testing.T) {
 	// 2b. Connected mode only merges along edges, so the hard box's split corners, which no edge joins, stay apart.
 	{
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"weld", hardIn, "-mode", "connected", "-normal-deg", "180", "-ignore-uv", "-o", filepath.Join(dir, "hard_connected.glb")}, strings.NewReader(""), &stdout, &stderr)
+		code := Run([]string{"weld", hardIn, "-mode", "connected", "-normal-angle", "180", "-ignore-uv", "-o", filepath.Join(dir, "hard_connected.glb")}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK || !strings.Contains(stdout.String(), "verts 24->24") {
 			t.Fatalf("weld -mode connected (code=%d): stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 		}
@@ -213,7 +213,7 @@ func TestWeldCLIKeepDegenerates(t *testing.T) {
 	m.Indices = []uint32{0, 1, 2, 3, 4, 5}
 	mwldExportMeshGLB(t, in, m)
 	for _, keep := range []bool{false, true} {
-		args := []string{"weld", in, "-weld-tol", "0.01", "-normal-deg", "180", "-ignore-uv", "-recalc-tangents=false", "-o", filepath.Join(dir, "out.glb"), "-json"}
+		args := []string{"weld", in, "-weld-tol", "0.01", "-normal-angle", "180", "-ignore-uv", "-recalc-tangents=false", "-o", filepath.Join(dir, "out.glb"), "-json"}
 		if keep {
 			args = append(args, "-keep-degenerates")
 		}

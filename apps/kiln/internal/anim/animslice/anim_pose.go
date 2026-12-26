@@ -126,7 +126,7 @@ func ExtractAnimPoseGLB(inPath, outPath string, opts AnimPoseOptions) (AnimPoseR
 		return rep, errors.New("animpose: output path is required")
 	}
 	if opts.HasTime && opts.HasPhase {
-		return rep, errors.New("animpose: -time and -phase are mutually exclusive")
+		return rep, errors.New("animpose: -t and -phase are mutually exclusive")
 	}
 	if math.IsNaN(opts.Time) || math.IsInf(opts.Time, 0) {
 		return rep, fmt.Errorf("animpose: time must be finite, got %v", opts.Time)

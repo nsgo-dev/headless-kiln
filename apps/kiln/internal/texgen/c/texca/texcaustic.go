@@ -48,7 +48,7 @@ func tcstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&dispersion, "dispersion", mediaexr.DefaultTexCausticDispersion, fmt.Sprintf("RGB chromatic `offset` used in prism mode (%g..%g)", mediaexr.MinTexCausticDispersion, mediaexr.MaxTexCausticDispersion))
 	fs.Float64Var(&brightness, "brightness", mediaexr.DefaultTexCausticBrightness, fmt.Sprintf("caustic intensity `multiplier` (%g..%g)", mediaexr.MinTexCausticBrightness, mediaexr.MaxTexCausticBrightness))
 	fs.StringVar(&color, "color", mediaexr.DefaultTexCausticColor, "caustic light `#RRGGBB` hex tint")
-	fs.StringVar(&bgColor, "bg", mediaexr.DefaultTexCausticBgColor, "deep water background `#RRGGBB` hex color")
+	fs.StringVar(&bgColor, "bg-color", mediaexr.DefaultTexCausticBgColor, "deep water background `#RRGGBB` hex color")
 	fs.Int64Var(&seed, "seed", mediaexr.DefaultTexCausticSeed, "deterministic integer `seed`")
 	fs.StringVar(&out, "o", "", "output caustic texture PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

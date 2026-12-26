@@ -48,7 +48,7 @@ func defineSmear(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.IntVar(&ghosts, "ghosts", smear.DefaultGhosts, fmt.Sprintf("-style ghosts: number of `copies`, 1 to %d, spread evenly over -length", smear.MaxGhosts))
 	fs.Float64Var(&opac, "ghost-opacity", smear.DefaultGhostOpacity, "-style ghosts: `opacity` of the nearest copy, in (0, 1]; each further copy fades by 1/-ghosts of it")
 	fs.IntVar(&maxTargets, "max-targets", 0, "keep at most `n` smear morph targets, the strongest, dropping the frames that would play the others (default 0, no limit)")
-	fs.StringVar(&bones, "bones", "", "comma-separated bone or node `names` whose vertices may smear, with their descendants (default every vertex)")
+	fs.StringVar(&bones, "joints", "", "comma-separated bone or node `names` whose vertices may smear, with their descendants (default every vertex)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (default out/<name>-smear.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

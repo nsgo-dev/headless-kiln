@@ -523,9 +523,9 @@ func springDiscoverBones(doc *gltf.Document, tree *gltfNodeTree, patterns []stri
 
 	if len(roots) == 0 {
 		if explicit {
-			return nil, nil, fmt.Errorf("spring: no bones matched -bones %q", strings.Join(patterns, ","))
+			return nil, nil, fmt.Errorf("spring: no bones matched -joints %q", strings.Join(patterns, ","))
 		}
-		return nil, nil, errors.New("spring: no secondary-motion bones auto-detected (specify -bones explicitly)")
+		return nil, nil, errors.New("spring: no secondary-motion bones auto-detected (specify -joints explicitly)")
 	}
 
 	// Collect all bones in each chain in topological parent-before-child order.

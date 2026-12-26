@@ -578,9 +578,9 @@ func AnimContactFindings(c *animimport.Clip, sc *sceneclothedit1.Scene, ground, 
 			h.Frames = diag.Ranges(h.InternalFrames)
 			info.ClothPairIntersections = append(info.ClothPairIntersections, *h)
 			ids := h.PeakCrossings[0].Triangles
-			fix := "use cloth-separate to clear any initial overlap and set the same nonempty cloth3d.contactGroup on both to enable mutual contact"
+			fix := "use clothseparate to clear any initial overlap and set the same nonempty cloth3d.contactGroup on both to enable mutual contact"
 			if a.SoftWorld == b.SoftWorld {
-				fix = "use cloth-separate to clear any initial overlap, check collision masks and increase substeps for fast folds"
+				fix = "use clothseparate to clear any initial overlap, check collision masks and increase substeps for fast folds"
 			}
 			ds = append(ds, c.Warning(diag.CodeClothIntersect, h.Object,
 				fmt.Sprintf("cloth %q crosses %q in %d of %d frame intervals, up to %d triangle pairs at %s s (frame %d) near %s (triangles %d and %d)", h.Object, h.Other, len(h.InternalFrames), c.Frames, h.MaxPairs, Num(h.MaxTime), h.MaxFrame, clicore.FmtVec(h.Point), ids[0], ids[1]),

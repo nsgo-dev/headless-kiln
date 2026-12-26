@@ -70,7 +70,7 @@ func TestTexEdgeCLIOperations(t *testing.T) {
 		"-style", "ink",
 		"-sigma", "1.5",
 		"-edge-color", "#1a1a2e",
-		"-bg", "#f5f0e1",
+		"-bg-color", "#f5f0e1",
 		"-o", inkOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texedge dog ink exit %d, stderr=%s", code, stderr.String())
@@ -139,7 +139,7 @@ func TestTexEdgeCLIUsageErrors(t *testing.T) {
 		{"texedge", inPath, "-mix", "-0.1", "-o", outPath},
 		{"texedge", inPath, "-mix", "1.1", "-o", outPath},
 		{"texedge", inPath, "-edge-color", "#12345", "-o", outPath},
-		{"texedge", inPath, "-bg", "nothex", "-o", outPath},
+		{"texedge", inPath, "-bg-color", "nothex", "-o", outPath},
 	}
 
 	for _, args := range cases {

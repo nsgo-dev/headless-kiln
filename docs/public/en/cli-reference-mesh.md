@@ -53,7 +53,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-max-texture pixels` |  | downscale every texture the .glb embeds so its longer side is at most pixels (1-16384), renormalising normal maps (0 keeps sizes) |
 | `-min-island share` | `0.01` | with -cleanup islands, the share of its object's bounding box diagonal, in (0, 1), under which a shell other than the largest is an island |
 | `-mirror axis` |  | mirror across the plane through the origin normal to axis (x, y or z): keeps the side holding most of the geometry, cuts it at the plane, drops faces lying in the plane and welds the seam, interpolating vertex colours, UVs, normals and tangents at the cut; refused on skinned parts, whose joints have no left/right map |
-| `-model-clips mode` | `keep` | mode for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out |
+| `-model-clips mode` | `keep` | mode for the glTF animations the models carry: keep writes them into a .glb, .fbx or .dae and the first into a .usda or .usdz, drop leaves them out |
 | `-normalize-height metres` |  | uniformly scale geometry so its height (Y extent) equals metres, however wide its arms or props reach (excludes -normalize-size) |
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-processed.glb, or out/\<name>-lods/\<name>.glb with -lods); with -lods also a directory for \<name>.glb |
@@ -141,7 +141,7 @@ kiln meshclean [flags] <input.glb>
 | `-remove-duplicates` | `true` | remove exact duplicate triangles sharing an unordered vertex triple, such as the back face of a double-sided sheet (default: as -remove-degenerate) |
 | `-remove-loose` | `true` | remove unreferenced loose vertices and compact vertex buffers |
 | `-strip-unused-materials` | `true` | drop materials not referenced by any remaining primitive and compact material indices |
-| `-uv-eps float` | `0.0001` | UV seam threshold for -weld-tol |
+| `-uv-tol float` | `0.0001` | UV seam threshold for -weld-tol |
 | `-weld-tol metres` | `1e-05` | spatial vertex weld distance in metres (0 disables) |
 
 ## kiln meshflip
@@ -349,24 +349,6 @@ kiln meshdecimate [flags] <input.glb>
 | `-vgroup channel` |  | per-vertex weight channel whose weighted vertices resist collapse: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 | `-vgroup-factor f` | `1` | strength f in \[0..1000\] of -vgroup: a weighted edge's cost is scaled by 1 + f\*(w0+w1) |
 
-## kiln meshinfo
-
-Inspect GLB geometry, topology, watertightness, UV bounds, surface area, volume, and game-asset budget gates.
-
-```sh
-kiln meshinfo [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-tris N` |  | fail if triangle count exceeds N (0 disables) |
-| `-max-verts N` |  | fail if vertex count exceeds N (0 disables) |
-| `-no-nonmanifold` |  | fail if mesh has any non-manifold edges |
-| `-require-unit-uv` |  | fail if any UV vertex lies outside \[0, 1\] x \[0, 1\] |
-| `-require-uvs` |  | fail if mesh has no UV coordinates |
-| `-require-watertight` |  | fail if mesh is not watertight |
-
 ## kiln meshbridge
 
 Bridge open boundary edge loops with smooth multi-segment rings.
@@ -404,24 +386,6 @@ kiln meshtangent [flags] <input.glb>
 | `-overwrite` | `true` | recompute tangents on submeshes that already have them (false keeps the input's tangents) |
 | `-recalc-normals` |  | recompute smooth angle-weighted vertex normals before tangent generation |
 | `-weight mode` | `angle` | triangle tangent weighting mode: angle (MikkTSpace), area, or uniform |
-
-## kiln meshnormal
-
-Edit vertex normals (face-weighted, auto-smooth, flat, smooth, radial) and triangle winding.
-
-```sh
-kiln meshnormal [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` | `35` | dihedral angle threshold in degrees (0..180) for autosmooth |
-| `-flip` |  | reverse triangle winding and negate normals |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode string` | `weighted` | normal mode: weighted, smooth, flat, autosmooth, or radial |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
-| `-recalc-outside` |  | flip closed connected components with negative signed volume so normals point outward |
-| `-weight-power float` | `2` | face-area weight exponent (0..10) for weighted and autosmooth |
 
 ## kiln meshuvcheck
 
@@ -726,7 +690,7 @@ kiln meshuvtile [flags] <input.glb>
 
 ## kiln meshdouble
 
-Convert thin single-sided GLB meshes into double-sided assets via geometry duplication or material flags.
+Convert thin single-sided GLB meshes into double-sided assets by duplicating their faces, flipped, as back faces.
 
 ```sh
 kiln meshdouble [flags] <input.glb>
@@ -734,12 +698,12 @@ kiln meshdouble [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-flip-back-u` |  | mirror back-face U coordinate (1 - u) in geometry mode |
+| `-flip-back-u` |  | mirror back-face U coordinate (1 - u) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-match substring` |  | optional case-insensitive material name substring filter |
-| `-mode mode` | `geometry` | conversion mode: geometry (duplicate flipped back faces) or material (set glTF doubleSided=true) |
+| `-mode mode` | `geometry` | conversion mode: geometry, which duplicates flipped back faces and is the only one, since setting the material's doubleSided flag is kiln matswap -double-sided true |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
-| `-offset offset` |  | back-face separation offset in metres along -normal (>= 0, geometry mode) |
+| `-offset offset` |  | back-face separation offset in metres along -normal (>= 0) |
 
 ## kiln meshdeform
 
@@ -754,7 +718,7 @@ kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-bake-morphs` |  | bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed |
 | `-bind method` | `mvc` | binding method: mvc (mean value coordinates) |
 | `-cage file` |  | closed cage file (model or scene) at rest, the shape the target binds to (required) |
-| `-clip name` |  | cage clip name to bake with -bake-morphs (the only clip when omitted; required when the cage has several) |
+| `-clip name` |  | cage clip name or 0-based index to bake with -bake-morphs (the only clip when omitted; required when the cage has several) |
 | `-deformed file` |  | deformed cage file: the -cage mesh with its vertices moved, same parts, vertex counts and triangles |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fps rate` | `30` | sample rate of the -bake-morphs bake in frames per second (1-240) |
@@ -799,7 +763,7 @@ kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cache .pc2\|.mdd` |  | apply: the .pc2\|.mdd cache file to read |
-| `-clip name` |  | apply: name of the baked clip (default meshcache); export: embedded clip name to sample (the only clip when omitted; required when the model has several) |
+| `-clip name` |  | apply: name of the baked clip (default meshcache); export: embedded clip name or 0-based index to sample (the only clip when omitted; required when the model has several) |
 | `-deform-mode mode` | `overwrite` | apply: mode overwrite moves vertices to the cache, integrate adds the cache's offset from its frame 0 to the mesh |
 | `-eval-frame frame` |  | apply: cache frame custom play mode evaluates, fractional between frames |
 | `-factor factor` | `1` | apply: blend factor from the mesh (0) to the cached result (1) |

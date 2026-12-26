@@ -55,7 +55,7 @@ type SelectMesh struct {
 	Weights  map[string][]float64
 }
 
-// ParseFaceSelector parses a selector spec: terms joined by | (union) and & (intersection, binding tighter), each term optionally prefixed by ! (invert). Terms are all, normal:x,y,z[,angle], material:N, joint:<name>[@min] or color:r|g|b|a[@min] (vertex group channels, as mask -group and hook name them), box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r and connected:x,y,z[,angle].
+// ParseFaceSelector parses a selector spec: terms joined by | (union) and & (intersection, binding tighter), each term optionally prefixed by ! (invert). Terms are all, normal:x,y,z[,angle], material:N, joint:<name>[@min] or color:r|g|b|a[@min] (vertex group channels, as mask -vgroup and hook name them), box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r and connected:x,y,z[,angle].
 func ParseFaceSelector(spec string) (FaceSelector, error) {
 	spec = strings.TrimSpace(spec)
 	if spec == "" {

@@ -6073,7 +6073,7 @@ kiln gen mesh factory [flags]
 
 ## kiln gen mesh fence
 
-Generate modular picket, wrought-iron, ranch-rail, stone-wall, and roadblock barrier GLBs.
+Generate fences, walls and railings: around a path with corners and gates, or a straight run of picket, iron, ranch-rail, stone or roadblock bays.
 
 ```sh
 kiln gen mesh fence [flags]
@@ -6081,15 +6081,25 @@ kiln gen mesh fence [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-height height` | `1.2` | fence height in meters (> 0) |
+| `-circle radius` |  | circular closed perimeter radius in metres centered at origin; for the styles along a path |
+| `-closed` |  | close a -points polyline loop back to the first vertex; for the styles along a path |
+| `-damage amount` |  | weathering and missing/tilted element amount in \[0, 1\]; for the styles along a path |
+| `-gate-at fraction` | `-1` | carve a gate opening at normalized perimeter fraction in \[0, 1\] (-1 disables); for the styles along a path |
+| `-gate-width metres` | `2` | clear gate opening width in metres (>= 0.4, used with -gate-at); for the styles along a path |
+| `-height metres` | `1.8` | fence or wall height in metres (>= 0.3; 1.2 for the straight styles) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` | `3` | segment length along X in meters (> 0) |
-| `-o file` |  | output GLB file (required) |
-| `-panel-color color` | `#9e7b56` | panel or body material color in #RRGGBB hex |
-| `-pickets int` | `10` | pickets or bars per bay for picket/iron styles (2..64) |
-| `-post-color color` | `#5c4632` | post or trim material color in #RRGGBB hex |
-| `-segments bays` | `1` | number of repeated fence bays (1..32) |
-| `-style style` | `picket` | fence style: picket, iron, rail, stone, or barrier |
+| `-length length` | `3` | length of one bay along X in meters (> 0); for the straight styles |
+| `-o .glb` |  | output .glb file (required) |
+| `-panel-color color` | `#9e7b56` | panel or body material color in #RRGGBB hex; for the straight styles |
+| `-pickets int` | `10` | pickets or bars per bay for picket/iron styles (2..64); for the straight styles |
+| `-points points` |  | semicolon-separated 2D x,z or 3D x,y,z polyline path points; for the styles along a path |
+| `-post-color color` | `#5c4632` | post or trim material color in #RRGGBB hex; for the straight styles |
+| `-rect W,D` |  | rectangular closed perimeter W,D in metres centered at origin; for the styles along a path |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations; for the styles along a path |
+| `-segment-len metres` | `2` | target post/pillar spacing in metres (>= 0.4); for the styles along a path |
+| `-segments bays` | `1` | number of repeated fence bays (1..32); for the straight styles |
+| `-style style` |  | fence style: along -points, -rect or -circle stone-wall, wooden-fence, iron-railing, chainlink, palisade, scifi-barrier, hedge; a straight run picket, iron, rail, stone, barrier (default wooden-fence with a path, picket without) |
+| `-thickness metres` | `0.25` | wall or post thickness in metres (>= 0.04); for the styles along a path |
 
 ## kiln gen mesh ferriswheel
 
@@ -10274,7 +10284,7 @@ kiln gen mesh mausoleum [flags]
 
 ## kiln gen mesh mech
 
-Generate procedural battle-mech, scout walker, exo-loader, spider-mech, and siege walker GLBs (assault, scout, loader, spider, siege).
+Generate procedural articulated combat mechs and sci-fi walkers (.glb + articulated joints + optional .scene.yaml).
 
 ```sh
 kiln gen mesh mech [flags]
@@ -10282,21 +10292,24 @@ kiln gen mesh mech [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-accent-color color` |  | hazard and insignia trim color in #RRGGBB hex (empty uses style default) |
-| `-arm-length factor` | `1` | arm and weapon-mount length scale factor (0.4..2.5) |
-| `-armor-color color` |  | painted armored hull color in #RRGGBB hex (empty uses style default) |
-| `-frame-color color` |  | dark gunmetal frame and barrel color in #RRGGBB hex (empty uses style default) |
-| `-height height` |  | overall mech height in meters (0 uses style default) |
+| `-accent-color color` |  | hex color of the trim instead of the palette's |
+| `-arm-length factor` | `1` | arm length factor (0.4-2.5) |
+| `-armor-color color` |  | hex color of the armor plates instead of the palette's |
+| `-frame-color color` |  | hex color of the frame, joints and barrels instead of the palette's |
+| `-height metres` |  | optional overall height override in metres (0 uses class default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-leg-length factor` | `1` | leg length scale factor (0.4..2.5) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle mechanical variation |
-| `-segments segments` | `16` | radial segments for cylindrical joints, barrels, and domes (8..48) |
-| `-style style` | `assault` | mech style: assault, scout, loader, spider, or siege |
-| `-torso-width factor` | `1` | torso width scale factor (0.4..2.5) |
-| `-torso-yaw degrees` |  | upper torso or turret yaw degrees around +Y |
-| `-visor-color color` |  | cockpit canopy and sensor optic color in #RRGGBB hex (empty uses style default) |
-| `-weapon-scale factor` | `1` | weapon size scale factor (0.3..2.5) |
+| `-leg-length factor` | `1` | leg length factor (0.4-2.5); the mech keeps its -height |
+| `-o .glb` |  | output .glb file (required) |
+| `-palette palette` | `military` | armor/frame/visor palette: military, desert, arctic, hazard, crimson, obsidian |
+| `-scene .scene.yaml` |  | optional companion .scene.yaml file with dramatic hangar lighting and hero low-angle framing |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-segments sides` |  | sides of round parts (8-48, 0 = each part's own) |
+| `-torso-width factor` | `1` | torso width factor (0.4-2.5); the mech keeps its -height |
+| `-torso-yaw degrees` |  | turn of the torso, head and arms in degrees around +Y |
+| `-type class` | `assault` | mech class: scout, assault, siege, industrial, spider-walker, sentinel |
+| `-visor-color color` |  | hex color of the glowing visor and lights instead of the palette's |
+| `-weapon-scale factor` | `1` | weapon size factor (0.3-2.5) |
+| `-weapons loadout` | `standard` | weapon loadout: standard, heavy, melee, unarmed |
 
 ## kiln gen mesh mechbay
 
@@ -13198,7 +13211,7 @@ kiln gen mesh robotarm [flags]
 
 ## kiln gen mesh rock
 
-Generate procedural boulders, cliff slabs, crystal clusters, stalagmites, and low-poly rock GLBs.
+Generate rocks: fractured boulders, cliffs, crystals, asteroids, pebbles and slabs with UVs, or plain smooth boulders, layered cliffs, crystal clusters, stalagmites and low-poly rocks.
 
 ```sh
 kiln gen mesh rock [flags]
@@ -13206,18 +13219,25 @@ kiln gen mesh rock [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-base-color color` | `#7a7670` | base rock color in #RRGGBB hex |
-| `-detail level` | `3` | icosphere subdivision level (1..5) |
-| `-flat` |  | use flat per-triangle normals (defaults to true for lowpoly and crystal) |
+| `-base-color #rrggbb` |  | material base sRGB #rrggbb color (empty uses the type's default) |
+| `-count N` | `1` | number of rock variations N to batch-generate into -out-dir (1-256); for the fractured types |
+| `-facets N` |  | Voronoi planar fracture facet count N (0-64; omit for the type's default); for the fractured types |
+| `-flat` |  | use flat per-triangle normals (defaults to true for lowpoly and crystal-cluster); for the plain types |
+| `-flat-bottom` | `true` | flatten the base so the rock sits solidly on terrain (defaults false for asteroid unless set); for the fractured types |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-moss strength` |  | upward-facing moss strength baked into COLOR\_0 (0..1) |
-| `-moss-color color` | `#4a6b3a` | moss tint color in #RRGGBB hex |
-| `-o file` |  | output GLB file (required) |
-| `-radius radius` | `1` | base scale radius in meters (> 0) |
-| `-roughness strength` | `0.35` | surface displacement and angularity strength (0..1) |
-| `-scale-y ratio` | `0.75` | vertical aspect ratio (> 0) |
-| `-seed seed` | `1` | deterministic PRNG seed |
-| `-style style` | `boulder` | rock style: boulder, cliff, crystal, stalagmite, or lowpoly |
+| `-moss strength` |  | upward-facing moss strength baked into COLOR\_0 (0..1); for the plain types |
+| `-moss-color color` | `#4a6b3a` | moss tint color in #RRGGBB hex; for the plain types |
+| `-moss-vcolor` |  | bake a shader mask into COLOR\_0 (R=upward moss/snow slope, G=crevice AO, B=height, A=1), which viewers multiply into the base color; for the fractured types |
+| `-o .glb` |  | output .glb file (required unless -out-dir is set) |
+| `-out-dir directory` |  | output directory for batch rock variations (rock\_000.glb, ...); for the fractured types |
+| `-radius radius` | `1` | base scale radius in meters (> 0); for the plain types |
+| `-roughness-geo amplitude` |  | surface roughness amplitude (0-1.5, omit for the type's default; 0-1 for the plain types) |
+| `-scale sx,sy,sz` |  | non-uniform proportions sx,sy,sz or uniform s (omit for the type's default); for the fractured types |
+| `-scale-y ratio` | `0.75` | vertical aspect ratio (> 0); for the plain types |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-strata strength` |  | horizontal geological strata ledge strength (0-2.0; omit for the type's default); for the fractured types |
+| `-subdiv N` | `3` | icosphere subdivision level N (2-5; 1-5 for the plain types) |
+| `-type type` | `boulder` | rock type: fractured, with UVs and tangents, boulder, cliff, crystal, asteroid, pebble, slab, or plain smooth-boulder, layered-cliff, crystal-cluster, stalagmite, lowpoly |
 
 ## kiln gen mesh rocket
 
@@ -14315,7 +14335,7 @@ kiln gen mesh siegetower [flags]
 
 ## kiln gen mesh sign
 
-Generate grounded game signage props (waypost, tavern, noticeboard, roadsign, billboard) with \[0, 1\] panel UVs.
+Generate signs: road, tavern, neon, banner, notice-board, kiosk and milestone signs that show text and an icon, or a waypost, billboard and blank signs with panels to texture.
 
 ```sh
 kiln gen mesh sign [flags]
@@ -14323,14 +14343,23 @@ kiln gen mesh sign [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-boards boards` | `3` | number of directional arrow boards for waypost style (1..6) |
-| `-height height` |  | total sign height in meters (0 uses style default: 2.4 waypost/tavern/roadsign, 2.2 noticeboard, 4.5 billboard) |
+| `-bg-color #rrggbb` |  | display background sRGB #rrggbb color (default per sign type); for the types that show text |
+| `-boards boards` | `3` | number of directional arrow boards for waypost (1..6); for the blank types |
+| `-depth-layer layer` |  | write the sign\_display material's glTF extras.depthLayer, the coplanar draw layer (-16 to 16) NSGo Game draws the display face on over the board's 0, beside its few-millimetre lift (0 writes none); for the types that show text |
+| `-emissive strength` |  | emissive strength for the sign display face (neon-sign and holo-kiosk default to 2.0 when unset); for the types that show text |
+| `-engine engine` |  | also write the sign for an engine: nsgo writes \<stem>.scene.yaml beside -o, an NSGo Game prefab drawing the .glb with a blank display face and the -text as a label3d child on each face, centred on the box the text would be baked in, its size fitted to that box, and in -fg-color through the object's selfModulate, so a game can change or translate it; for the types that show text |
+| `-fg-color #rrggbb` |  | display foreground/text sRGB #rrggbb color (default per sign type); for the types that show text |
+| `-font file` |  | with -engine nsgo, the .ttf, .otf, or SDF .json or .fnt font file inside the NSGo Game project that the label3d draws in (default Go Regular); for the types that show text |
+| `-height height` |  | height in metres (0 uses the type's default): of the display face, or of the whole sign for the blank types |
+| `-icon icon` | `none` | emblem icon: none, arrow-left, arrow-right, arrow-up, skull, sword, shield, potion, star, or hazard; for the types that show text |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-panel-color color` | `#c4a47c` | sign panel base color in #RRGGBB hex |
-| `-post-color color` | `#5a422e` | post/frame base color in #RRGGBB hex |
-| `-seed seed` | `1` | deterministic PRNG seed for board angle and roadsign shape variation |
-| `-style style` | `waypost` | sign style: waypost, tavern, noticeboard, roadsign, or billboard |
+| `-o .glb` |  | output .glb file (required) |
+| `-panel-color color` | `#c4a47c` | sign panel base color in #RRGGBB hex; for the blank types |
+| `-post-color color` | `#5a422e` | post/frame base color in #RRGGBB hex; for the blank types |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-text text` |  | display text rendered onto the sign face (with -engine nsgo, drawn over it as a label3d); for the types that show text |
+| `-type type` | `road-sign` | sign type: showing -text and -icon road-sign, tavern-sign, neon-sign, war-banner, notice-board, holo-kiosk, milestone; with blank panels, their UVs \[0, 1\], waypost, billboard, blank-road-sign, blank-tavern-sign, blank-notice-board |
+| `-width width` |  | sign display width in meters (0 uses sign-type default); for the types that show text |
 
 ## kiln gen mesh signalsbox
 
@@ -15446,7 +15475,7 @@ kiln gen mesh stagecurtain [flags]
 
 ## kiln gen mesh stairs
 
-Generate procedural modular game staircases (straight, l-turn, u-turn, spiral) with world-space UVs and optional railings.
+Generate procedural game stairs, spiral staircases, ramps, ladders and landings.
 
 ```sh
 kiln gen mesh stairs [flags]
@@ -15454,18 +15483,28 @@ kiln gen mesh stairs [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-base-color #RRGGBB` | `#9a948c` | stairs material sRGB #RRGGBB base color |
-| `-depth depth` | `0.3` | per-step tread depth in metres (> 0) |
-| `-height height` | `3` | total vertical height in metres (> 0) |
+| `-base-color color` |  | hex color of the treads and structure instead of the finish's |
+| `-bottom-landing metres` |  | optional bottom landing depth in metres |
+| `-collision .glb` |  | optional output .glb path for simplified smooth-slope collision proxy mesh |
+| `-finish finish` | `stone` | material finish: stone, wood, metal, scifi, or concrete |
+| `-height metres` | `3` | total floor-to-floor rise in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` | `straight` | staircase layout: straight, l-turn, u-turn, or spiral |
-| `-o file` |  | output GLB file (required) |
-| `-rail-color #RRGGBB` | `#3a3e44` | railing material sRGB #RRGGBB base color |
-| `-railings` |  | add side handrails and vertical support posts in a distinct railing material |
-| `-solid` | `true` | extrude solid underside down to Y=0 (false for floating treads) |
-| `-spiral-deg degrees` | `360` | total sweep degrees around +Y for spiral staircases (non-zero) |
-| `-steps steps` | `12` | number of stair steps in \[2, 128\] |
-| `-width width` | `1.5` | stair tread width in metres (> 0) |
+| `-length length` |  | horizontal run length in metres for ramps (0 uses ~12 degree accessible slope) |
+| `-o .glb` |  | output .glb file |
+| `-radius radius` | `1.5` | outer radius in metres for spiral stairs |
+| `-rail-color color` |  | hex color of the railings instead of the finish's |
+| `-railing-height metres` | `1` | handrail height above tread or landing surface in metres |
+| `-railings mode` | `both` | railing placement mode: both, left, right, or none |
+| `-step-depth metres` | `0.28` | tread run depth in metres |
+| `-step-height metres` | `0.18` | maximum riser height in metres for character-controller step-up compliance |
+| `-steps steps` |  | exact number of steps or rungs up to 128, instead of the fewest that -step-height allows |
+| `-support support` | `frame` | support of the steps: frame (side stringers and risers, or a spiral's struts), solid (filled down to the ground) or none (floating treads) |
+| `-tilt degrees` |  | tilt angle from vertical in degrees for ladders (0-25) |
+| `-top-landing metres` |  | optional top landing depth in metres |
+| `-turn direction` | `right` | turn direction for l-shaped, u-shaped, and spiral stairs: left or right |
+| `-turns revolutions` | `1` | number of full 360-degree revolutions for spiral stairs |
+| `-type type` | `straight` | traversal type: straight, l-shaped, u-shaped, spiral, ramp, or ladder |
+| `-width metres` | `1.5` | flight, ramp, or ladder width in metres (0.55m default for ladders unless set) |
 
 ## kiln gen mesh starfighter
 
@@ -16959,7 +16998,7 @@ kiln gen mesh trafficlight [flags]
 
 ## kiln gen mesh train
 
-Generate procedural rail vehicles (steam, boxcar, metro, bullet, tram) with multi-material PBR carbody, bogies, wheels, and optional glowing lights.
+Generate rail vehicles: a minecart, locomotive, boxcar, flatcar, tram and monorail with bogie and axle nodes and coupler sockets, or a steel boxcar, streetcar, steam, metro and bullet train in one piece.
 
 ```sh
 kiln gen mesh train [flags]
@@ -16967,14 +17006,19 @@ kiln gen mesh train [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-body-color #RRGGBB` |  | primary carbody sRGB #RRGGBB color (empty uses style default) |
+| `-body-color #RRGGBB` |  | primary carbody sRGB #RRGGBB color (empty uses the type's default); for the one-piece types |
+| `-cargo mode` | `ore` | cargo load mode for minecart and flatcar: ore, coal, gems, empty; for the articulated types |
+| `-gauge meters` |  | track gauge in meters (0 = auto: 0.6m narrow mining gauge for minecart, 1.435m standard gauge for others); for the articulated types |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | car length in metres (0 uses style default around 11.0m) |
-| `-lit` | `true` | illuminate front headlamp and passenger cabin windows |
-| `-o file` |  | output GLB file (required) |
-| `-style style` | `steam` | rail vehicle style: steam, boxcar, metro, bullet, or tram; kiln gen mesh tramcar is the full version of tram |
-| `-trim-color #RRGGBB` |  | trim, brass, or livery stripe sRGB #RRGGBB color (empty uses style default) |
-| `-wheel-color #RRGGBB` |  | bogie, wheel, and underframe sRGB #RRGGBB color (empty uses style default) |
+| `-length length` |  | car length in metres (0 uses the type's default, around 11.0m); for the one-piece types |
+| `-lit` | `true` | illuminate front headlamp and passenger cabin windows; for the one-piece types |
+| `-o .glb` |  | output .glb file (required) |
+| `-scale factor` | `1` | uniform scale factor applied to the rail vehicle; for the articulated types |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations; for the articulated types |
+| `-theme theme` | `industrial` | material theme: industrial, vintage, scifi, rusty; for the articulated types |
+| `-trim-color #RRGGBB` |  | trim, brass, or livery stripe sRGB #RRGGBB color (empty uses the type's default); for the one-piece types |
+| `-type type` | `locomotive` | rail vehicle type: articulated minecart, locomotive, boxcar, flatcar, tram, monorail; in one piece steel-boxcar, streetcar, steam, metro, bullet (kiln gen mesh tramcar is a fuller streetcar) |
+| `-wheel-color #RRGGBB` |  | bogie, wheel, and underframe sRGB #RRGGBB color (empty uses the type's default); for the one-piece types |
 
 ## kiln gen mesh trainbuffer
 
@@ -17200,7 +17244,7 @@ kiln gen mesh trebuchet [flags]
 
 ## kiln gen mesh tree
 
-Generate stylized procedural game tree GLBs (pine, oak, palm, birch, deadwood).
+Generate a tree with optional wind weights, its foliage leaf cards on branching bark (oak, pine, birch, dead, bush) or solid low-poly crowns (palm, deadwood, pine, oak, birch).
 
 ```sh
 kiln gen mesh tree [flags]
@@ -17208,16 +17252,22 @@ kiln gen mesh tree [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bark-color color` |  | optional bark color override in #RRGGBB hex |
-| `-crown-radius radius` | `1.6` | foliage crown radius in meters (> 0) |
-| `-height height` | `5` | total tree height in meters (> 0) |
+| `-bark-color #rrggbb` |  | bark material base sRGB #rrggbb color (empty uses style default) |
+| `-branches N` |  | primary child branch count N (1-64; 0 uses style default); for -build cards |
+| `-build build` |  | foliage build: cards, leaf cards on branches, or solid, closed low-poly crowns (default cards where the style has them) |
+| `-crown-radius radius` | `1.6` | foliage crown radius in meters (> 0); for -build solid |
+| `-gnarl factor` |  | branch curvature and organic jitter factor (>= 0; omit for style default); for -build cards |
+| `-height metres` |  | tree height in metres (0 uses the style's default; 5 for -build solid) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-leaf-color color` |  | optional foliage color override in #RRGGBB hex |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed |
-| `-species species` | `pine` | tree species: pine, oak, palm, birch, or deadwood |
-| `-trunk-radius radius` | `0.22` | base trunk radius in meters (> 0) |
-| `-wind-colors` |  | write COLOR\_0 wind-sway weights (R=height, G=radial flutter), which viewers multiply into the base color |
+| `-leaf-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses style default) |
+| `-leaf-density multiplier` |  | foliage leaf-card density multiplier (>= 0, 0 strips leaves; omit for style default); for -build cards |
+| `-leaf-size metres` |  | leaf card size in metres (0 scales with style and height); for -build cards |
+| `-levels N` |  | branching recursion depth N (1-4; 0 uses style default); for -build cards |
+| `-o .glb` |  | output .glb file (required) |
+| `-seed seed` | `42` | deterministic RNG seed |
+| `-style style` | `oak` | tree style: oak, pine, birch, dead, bush, or with solid foliage pine, oak, palm, birch, deadwood |
+| `-trunk-radius metres` |  | base trunk radius in metres (0 scales with style and height; 0.2 for -build solid) |
+| `-wind-colors` |  | write wind-sway weights into COLOR\_0 (R=height, G=branch bend, B=flutter phase; R=height, G=flutter for -build solid), which viewers multiply into the base color |
 
 ## kiln gen mesh trellis
 
@@ -17369,7 +17419,7 @@ kiln gen mesh turnstile [flags]
 
 ## kiln gen mesh turret
 
-Generate procedural automated sentry, gatling minigun, missile launcher, laser beam, and Tesla coil defense turrets.
+Generate turrets: gun, missile, radar, shield, laser and flak emplacements with yaw, pitch and muzzle nodes a game turns, or sentry, gatling, missile, laser and Tesla coil turrets in one piece.
 
 ```sh
 kiln gen mesh turret [flags]
@@ -17377,17 +17427,19 @@ kiln gen mesh turret [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-elev degrees` | `5` | weapon barrel vertical aim degrees (-30..60) |
-| `-glow-color color` |  | emissive sensor and energy core color in #RRGGBB hex (default: style preset) |
-| `-height height` | `1.65` | overall turret height in meters (0.40..12) |
-| `-hull-color color` |  | armored hull color in #RRGGBB hex (default: style preset) |
+| `-elev degrees` |  | aim degrees upward, on the turret\_pitch node of an articulated type (-30..60 for the one-piece types, 5 by default) |
+| `-glow-color color` |  | emissive sensor and energy core color in #RRGGBB hex (default: the type's own); for the one-piece types |
+| `-height height` | `1.65` | overall turret height in meters (0.40..12); for the one-piece types |
+| `-hull-color color` |  | armored hull color in #RRGGBB hex (default: the type's own); for the one-piece types |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | illuminate emissive sensor eye, laser core, and Tesla discharge orb |
-| `-metal-color color` |  | gunmetal barrel and mechanical color in #RRGGBB hex (default: style preset) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle variations |
-| `-style style` | `sentry` | turret style: sentry, gatling, missile, laser, or tesla |
-| `-yaw degrees` |  | turret head horizontal aim degrees (-180..180) |
+| `-lit` | `true` | illuminate emissive sensor eye, laser core, and Tesla discharge orb; for the one-piece types |
+| `-metal-color color` |  | gunmetal barrel and mechanical color in #RRGGBB hex (default: the type's own); for the one-piece types |
+| `-o .glb` |  | output .glb file (required) |
+| `-scale factor` | `1` | uniform scale factor applied to the turret; for the articulated types |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-theme theme` | `military` | faction material theme: military, scifi, industrial, alien, stealth; for the articulated types |
+| `-type type` | `gun-turret` | turret type: articulated gun-turret, missile-pod, radar-dish, shield-generator, laser-pylon, flak-cannon; in one piece sentry, gatling, missile, laser, tesla |
+| `-yaw degrees` |  | aim degrees around +Y, on the turret\_yaw node of an articulated type (-180..180 for the one-piece types) |
 
 ## kiln gen mesh turretgun
 

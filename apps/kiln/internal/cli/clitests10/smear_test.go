@@ -157,9 +157,9 @@ func TestSmearCLIStretchRoundTrip(t *testing.T) {
 		}
 	}
 
-	arm := runSmear(t, rig, "-threshold", clitest2.Ftoa(thr), "-fps", "12", "-bones", "upperarm_r", "-o", filepath.Join(dir, "arm.glb"))
+	arm := runSmear(t, rig, "-threshold", clitest2.Ftoa(thr), "-fps", "12", "-joints", "upperarm_r", "-o", filepath.Join(dir, "arm.glb"))
 	if arm.Vertices == 0 || arm.Vertices >= r.Vertices {
-		t.Fatalf("-bones upperarm_r lets %d of %d vertices smear", arm.Vertices, r.Vertices)
+		t.Fatalf("-joints upperarm_r lets %d of %d vertices smear", arm.Vertices, r.Vertices)
 	}
 }
 

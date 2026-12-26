@@ -47,7 +47,7 @@ func defineSpring(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb) with baked spring-bone rotation keyframes (default <stem>.spring.glb)")
-	fs.StringVar(&bonesCSV, "bones", "", "comma-separated bone `patterns` (names, substrings, or globs like Tail,Hair_*; default auto-detects secondary-motion chains)")
+	fs.StringVar(&bonesCSV, "joints", "", "comma-separated bone `patterns` (names, substrings, or globs like Tail,Hair_*; default auto-detects secondary-motion chains)")
 	fs.StringVar(&preset, "preset", "", "physics `preset`: "+strings.Join(animrootmotion.SpringPresetNames(), ", ")+" (explicit flags override preset values)")
 	fs.StringVar(&clipName, "clip", "", "animation clip `name` or 0-based index to bake (the only clip when omitted; required when the model has several)")
 	fs.Float64Var(&stiffness, "stiffness", 0.35, "spring restoring stiffness in `0..1`")

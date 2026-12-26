@@ -101,7 +101,7 @@ func TestDilateCLI(t *testing.T) {
 
 		outPath := filepath.Join(dir, "bg_out.png")
 		var stdout, stderr bytes.Buffer
-		code := cliassetgraph.Run([]string{"dilate", bgIn, "-mode", "color", "-bg", "#000000", "-margin", "2", "-o", outPath}, nil, &stdout, &stderr)
+		code := cliassetgraph.Run([]string{"dilate", bgIn, "-mode", "color", "-bg-color", "#000000", "-margin", "2", "-o", outPath}, nil, &stdout, &stderr)
 		if code != clicore.ExitOK {
 			t.Fatalf("exit %d, stderr=%s", code, stderr.String())
 		}
@@ -126,7 +126,7 @@ func TestDilateCLIUsageErrors(t *testing.T) {
 		{"dilate", inPath, "-margin", "-1", "-o", outPath},
 		{"dilate", inPath, "-alpha-threshold", "0", "-o", outPath},
 		{"dilate", inPath, "-alpha-threshold", "256", "-o", outPath},
-		{"dilate", inPath, "-mode", "color", "-bg", "not-a-hex", "-o", outPath},
+		{"dilate", inPath, "-mode", "color", "-bg-color", "not-a-hex", "-o", outPath},
 		{"dilate", inPath, "-mode", "color", "-bg-tolerance", "-1", "-o", outPath},
 		{"dilate", inPath, "-mode", "mask", "-o", outPath},
 	}
