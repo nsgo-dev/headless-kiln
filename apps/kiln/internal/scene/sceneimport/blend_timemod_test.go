@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -550,7 +551,7 @@ func TestBlendNodeReadsBake(t *testing.T) {
 	}
 }
 
-// TestBlendMeshReadsBake reads readmesh_b52.blend (generator testdata/gen/make_readmesh_fixtures.py, Blender 5.2, saved at frame 4): meshes whose Geometry Nodes, Boolean, Array, Shrinkwrap and Surface Deform modifiers read an object with a keyed vertex or attribute, directly, through another object's nodes, in a Boolean's collection or at each step of a simulation zone, or an object whose zone steps with its own keyed vertex. Each is drawn as Blender evaluates it at frame 0 and gets a morph target per frame that takes its vertices to where Blender has them, within 1e-4 and in any order for the Booleans, and one that reads only the object's place is not evaluated at every frame. A mesh of loose edges that changes, in its vertices' places or their number, is reported and gets nothing; one that does not is not.
+// TestBlendMeshReadsBake reads readmesh_b52.blend (generator testdata/gen/make_readmesh_fixtures.py, Blender 5.2, saved at frame 4): meshes whose Geometry Nodes, Boolean, Array, Shrinkwrap and Surface Deform modifiers read an object with a keyed vertex or attribute, directly, through another object's nodes, in a Boolean's collection or at each step of a simulation zone, or an object whose zone steps with its own keyed vertex. Each is drawn as Blender evaluates it at frame 0 and gets a morph target per frame that takes its vertices to where Blender has them, within 1e-4, the Booleans a mesh per frame where their surface changes and their vertices held in any order, and one that reads only the object's place is not evaluated at every frame. A mesh of loose edges that changes, in its vertices' places or their number, is reported and gets nothing; one that does not is not.
 func TestBlendMeshReadsBake(t *testing.T) {
 	const dir = "testdata/nodereads"
 	data, err := os.ReadFile(dir + "/readmesh_b52.blend")
@@ -569,7 +570,7 @@ func TestBlendMeshReadsBake(t *testing.T) {
 	if err := json.Unmarshal(js, &want); err != nil {
 		t.Fatal(err)
 	}
-	for name, target := range map[string]string{"Geometry": "Nodes 5", "Attribute": "Nodes 5", "Chained": "Nodes 5", "Cut": "Boolean 5", "Cuts": "Boolean 5", "Capped": "Array 5", "Wrapped": "Shrinkwrap 5", "Bound": "Surface_Deform 5", "Stepped": "Nodes 5", "Grown": "Grown 5", "Follower": "Nodes 5"} {
+	for name, target := range map[string]string{"Geometry": "Nodes 5", "Attribute": "Nodes 5", "Chained": "Nodes 5", "Capped": "Array 5", "Wrapped": "Shrinkwrap 5", "Bound": "Surface_Deform 5", "Stepped": "Nodes 5", "Grown": "Grown 5", "Follower": "Nodes 5"} {
 		_, d := simDraw(t, bi, name)
 		if d.morph == nil || len(d.morph.names) != 6 || len(d.mesh.targets) != 6 || d.morph.names[4] != target {
 			t.Errorf("%s: morph %+v, %d targets", name, d.morph, len(d.mesh.targets))
@@ -584,21 +585,11 @@ func TestBlendMeshReadsBake(t *testing.T) {
 				}
 				return p
 			}
-			what, blender := fmt.Sprintf("%s frame %d", name, f), want[fmt.Sprint(f)][name]
-			if !strings.HasPrefix(name, "Cut") {
-				nearVertices(t, what, at, d.mesh.points, blender)
-				continue
-			}
-			var got, rows [][]float64
-			for i := range d.mesh.pos {
-				p := at(i)
-				got = append(got, p[:])
-			}
-			for _, p := range blender {
-				rows = append(rows, p[:])
-			}
-			nearRows(t, what, got, rows, nil, nil)
+			nearVertices(t, fmt.Sprintf("%s frame %d", name, f), at, d.mesh.points, want[fmt.Sprint(f)][name])
 		}
+	}
+	for _, name := range []string{"Cut", "Cuts"} {
+		cutsMatch(t, name, cutShapes(t, bi, name), want)
 	}
 	for _, name := range []string{"Place", "Still"} {
 		o, d := simDraw(t, bi, name)
@@ -620,6 +611,49 @@ func TestBlendMeshReadsBake(t *testing.T) {
 		if d.Target != "Wire" && d.Target != "Hooked" && d.Target != "Repeated" {
 			t.Errorf("dropped %+v", d)
 		}
+	}
+}
+
+// cutShapes returns where the vertices of what draws mesh object name are when the scene is posed and at each frame after that, by its morph targets or by the node of each frame.
+func cutShapes(t *testing.T, bi *blendImport, name string) [][][3]float64 {
+	t.Helper()
+	for _, fa := range bi.fluids {
+		if fa.outside == nil || fa.outside.name != name+" posed" {
+			continue
+		}
+		out := [][][3]float64{fa.outside.draws[0].mesh.pos}
+		for _, k := range fa.kids {
+			out = append(out, k.draws[0].mesh.pos)
+		}
+		return out
+	}
+	_, d := simDraw(t, bi, name)
+	out := [][][3]float64{d.mesh.pos}
+	for _, tg := range d.mesh.targets {
+		ps := slices.Clone(d.mesh.pos)
+		for i, o := range tg.pos {
+			ps[i] = [3]float64{ps[i][0] + o[0], ps[i][1] + o[1], ps[i][2] + o[2]}
+		}
+		out = append(out, ps)
+	}
+	return out
+}
+
+// cutsMatch holds shapes, those of object name at frame 0 and each after it (cutShapes), one for all when it does not change, to Blender's vertices want has by frame and name, in any order.
+func cutsMatch(t *testing.T, name string, shapes [][][3]float64, want map[string]map[string][][3]float64) {
+	t.Helper()
+	if n := len(shapes); n != 7 && n != 1 {
+		t.Fatalf("%s: drawn at %d frames", name, n)
+	}
+	for f := range 7 {
+		var got, rows [][]float64
+		for _, p := range shapes[min(f, len(shapes)-1)] {
+			got = append(got, p[:])
+		}
+		for _, p := range want[fmt.Sprint(f)][name] {
+			rows = append(rows, p[:])
+		}
+		nearRows(t, fmt.Sprintf("%s frame %d", name, f), got, rows, nil, nil)
 	}
 }
 
@@ -664,7 +698,7 @@ func TestBlendPosedReads(t *testing.T) {
 	}
 }
 
-// TestBlendReadShapes reads readshape_b52.blend (generator testdata/gen/make_readshape_fixtures.py, Blender 5.2, saved at frame 4): Object Info nodes, Booleans and arrays that read tetrahedra shaped by relative, driven, absolute and pinned shape keys and by Armature modifiers, still, animated and with a B-Bone, a bone of one constrained to a mesh that reads what it poses. Each reader is where Blender evaluates it at frame 0 and at every frame of the range, within 1e-4, those that read a changing shape by a morph target per frame, while the tetrahedra's own drawables keep their shape keys and skins.
+// TestBlendReadShapes reads readshape_b52.blend (generator testdata/gen/make_readshape_fixtures.py, Blender 5.2, saved at frame 4): Object Info nodes, Booleans and arrays that read tetrahedra shaped by relative, driven, absolute and pinned shape keys and by Armature modifiers, still, animated and with a B-Bone, a bone of one constrained to a mesh that reads what it poses. Each reader is where Blender evaluates it at frame 0 and at every frame of the range, within 1e-4, those that read a changing shape by a morph target or, where a Boolean's surface changes, a mesh per frame, while the tetrahedra's own drawables keep their shape keys and skins.
 func TestBlendReadShapes(t *testing.T) {
 	const dir = "testdata/nodereads"
 	data, err := os.ReadFile(dir + "/readshape_b52.blend")
@@ -708,28 +742,29 @@ func readersMatch(t *testing.T, bi *blendImport, want map[string]map[string][][3
 	t.Helper()
 	for name := range want["0"] {
 		t.Run(name, func(t *testing.T) {
-			o, d := simDraw(t, bi, name)
 			still := reflect.DeepEqual(want["1"][name], want["6"][name])
+			if strings.HasPrefix(name, "Cut") {
+				shapes := cutShapes(t, bi, name)
+				if still != (len(shapes) == 1) {
+					t.Fatalf("drawn at %d frames", len(shapes))
+				}
+				cutsMatch(t, name, shapes, want)
+				return
+			}
+			o, d := simDraw(t, bi, name)
 			if names, _ := bi.timeVarying(o); still != (d.morph == nil) || still && len(names) > 0 {
 				t.Fatalf("morph %+v, %q evaluated at every frame", d.morph, names)
 			}
 			for f := range 7 {
-				var got, rows [][]float64
+				var got [][3]float64
 				for i, p := range d.mesh.pos {
 					if f > 0 && !still {
 						o := d.mesh.targets[f-1].pos[i]
 						p = [3]float64{p[0] + o[0], p[1] + o[1], p[2] + o[2]}
 					}
-					got = append(got, p[:])
+					got = append(got, p)
 				}
-				for _, p := range want[fmt.Sprint(f)][name] {
-					rows = append(rows, p[:])
-				}
-				if strings.HasPrefix(name, "Cut") {
-					nearRows(t, fmt.Sprintf("frame %d", f), got, rows, nil, nil)
-					continue
-				}
-				nearVertices(t, fmt.Sprintf("frame %d", f), func(i int) [3]float64 { return [3]float64(got[i]) }, d.mesh.points, want[fmt.Sprint(f)][name])
+				nearVertices(t, fmt.Sprintf("frame %d", f), func(i int) [3]float64 { return got[i] }, d.mesh.points, want[fmt.Sprint(f)][name])
 			}
 		})
 	}
@@ -766,6 +801,67 @@ func TestBlendReadTargets(t *testing.T) {
 		t.Fatalf("%d readers", len(want["0"]))
 	}
 	readersMatch(t, bi, want)
+}
+
+// TestSameSurface matches a box of two materials with a loose vertex, and two boxes, one of them moved, to the same with their vertices, faces and first corners in another order, and finds no match once an edge of one runs along the other diagonal or a face takes another material.
+func TestSameSurface(t *testing.T) {
+	box := func(at ...float32) *blend.Mesh {
+		m := &blend.Mesh{FaceOffsets: []int32{0}}
+		for k, dx := range at {
+			for i := range 8 {
+				m.Positions = append(m.Positions, [3]float32{float32(i&1) + dx, float32(i >> 1 & 1), float32(i >> 2)})
+			}
+			for f, vs := range [][]int32{{0, 2, 3}, {0, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}} {
+				for _, v := range vs {
+					m.CornerVerts = append(m.CornerVerts, v+int32(8*k))
+				}
+				m.FaceOffsets = append(m.FaceOffsets, int32(len(m.CornerVerts)))
+				m.MaterialIndex = append(m.MaterialIndex, int32(f/4))
+			}
+		}
+		m.Positions = append(m.Positions, [3]float32{9, 9, 9})
+		return m
+	}
+	// shuffled lists m's vertices and faces backwards, each face from its second corner.
+	shuffled := func(m *blend.Mesh) *blend.Mesh {
+		out := &blend.Mesh{Positions: slices.Clone(m.Positions), FaceOffsets: []int32{0}}
+		slices.Reverse(out.Positions)
+		for f := m.Faces() - 1; f >= 0; f-- {
+			a, b := m.Face(f)
+			for c := a; c < b; c++ {
+				out.CornerVerts = append(out.CornerVerts, int32(len(m.Positions)-1)-m.CornerVerts[a+(c-a+1)%(b-a)])
+			}
+			out.FaceOffsets = append(out.FaceOffsets, int32(len(out.CornerVerts)))
+			out.MaterialIndex = append(out.MaterialIndex, m.MaterialIndex[f])
+		}
+		return out
+	}
+	for _, tc := range []struct{ base, moved *blend.Mesh }{{box(0), box(0)}, {box(0), box(0.25)}, {box(0, 5), box(0, 5.5)}} {
+		m := shuffled(tc.moved)
+		verts, corners, ok := sameSurface(tc.base, m)
+		if !ok {
+			t.Fatal("no match")
+		}
+		for v, w := range verts {
+			if m.Positions[w] != tc.moved.Positions[v] {
+				t.Errorf("vertex %d is matched to the one at %v", v, m.Positions[w])
+			}
+		}
+		for c, d := range corners {
+			if m.CornerVerts[d] != verts[tc.base.CornerVerts[c]] {
+				t.Errorf("corner %d is matched to one of another vertex", c)
+			}
+		}
+	}
+	turned := box(0)
+	copy(turned.CornerVerts, []int32{0, 2, 1, 1, 2, 3})
+	painted := box(0)
+	painted.MaterialIndex[0] = 1
+	for _, m := range []*blend.Mesh{turned, painted} {
+		if _, _, ok := sameSurface(box(0), shuffled(m)); ok {
+			t.Error("a different surface is matched")
+		}
+	}
 }
 
 // datamorphCorner is a corner of datamorph_b52.json: its vertex, position, UV in each map and colour as Blender evaluates them at a frame.

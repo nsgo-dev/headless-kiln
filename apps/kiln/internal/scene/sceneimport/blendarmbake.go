@@ -291,7 +291,7 @@ func (bi *blendImport) readArmature(o *blend.Object, m *blend.Mesh, md blend.Mod
 		return m
 	}
 	differs := func(why string) {
-		bi.bd.drop("modifier", o.Name, fmt.Sprintf("the armature modifier %q, applied to the mesh other objects' modifiers read, %s", md.Name, why))
+		bi.bd.drop("modifier", o.Name, fmt.Sprintf("the armature modifier %q, applied to the mesh rather than as a skin, %s", md.Name, why))
 	}
 	flag := md.Value.Int("deformflag")
 	if flag&armaturePreserveVolume != 0 {
