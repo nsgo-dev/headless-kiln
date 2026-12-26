@@ -22,7 +22,7 @@ func TestNoiseCLISingleAnd16Bit(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"noise",
+		"gen", "tex", "noise",
 		"-type", "fbm",
 		"-o", out8,
 		"-size", "64",
@@ -42,7 +42,7 @@ func TestNoiseCLISingleAnd16Bit(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "noise" || doc.Type != "fbm" || doc.Size != 64 ||
+	if !doc.OK || doc.Command != "gen" || doc.Type != "fbm" || doc.Width != 64 || doc.Height != 64 ||
 		doc.Scale != 4 || doc.Octaves != 5 || doc.Seed != 42 || !doc.Invert ||
 		doc.BitDepth != 8 || doc.Channels != 1 || doc.Output != out8 {
 		t.Fatalf("unexpected 8-bit noise JSON result: %+v", doc)
@@ -60,7 +60,7 @@ func TestNoiseCLISingleAnd16Bit(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = cliassetgraph.Run([]string{
-		"noise",
+		"gen", "tex", "noise",
 		"-type", "ridged",
 		"-o", out16,
 		"-size", "32",
@@ -89,7 +89,7 @@ func TestNoiseCLIPackRGBA(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"noise",
+		"gen", "tex", "noise",
 		"-pack-rgba", "fbm,voronoi,ridged,curl",
 		"-o", out,
 		"-size", "32",
@@ -127,7 +127,7 @@ func TestNoiseCLIAllTypes(t *testing.T) {
 		out := filepath.Join(dir, nt+".png")
 		var stdout, stderr bytes.Buffer
 		code := cliassetgraph.Run([]string{
-			"noise",
+			"gen", "tex", "noise",
 			"-type", nt,
 			"-o", out,
 			"-size", "24",
@@ -144,17 +144,56 @@ func TestNoiseCLIAllTypes(t *testing.T) {
 	}
 }
 
+// TestNoiseCLIColor covers what kiln gen tex noise took over from the catalog's own noise generator: a size per side, colors, and the roughness of the octaves.
+func TestNoiseCLIColor(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "cells.png")
+	var stdout, stderr bytes.Buffer
+	code := cliassetgraph.Run([]string{"gen", "tex", "noise", "-type", "voronoi-color", "-size", "48x32", "-scale", "3", "-gain", "0.7", "-lacunarity", "3", "-color2", "#ff8800", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr)
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	var doc clipose.NoiseResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Width != 48 || doc.Height != 32 || doc.Channels != 4 || doc.Color1 != "#000000" || doc.Color2 != "#ff8800" || doc.Gain != 0.7 || doc.Lacunarity != 3 || doc.MeanLuma <= 0 {
+		t.Fatalf("result %+v", doc)
+	}
+	img := decodeNoisePNG(t, out)
+	if img.Bounds().Dx() != 48 || img.Bounds().Dy() != 32 {
+		t.Fatalf("bounds %v, want 48x32", img.Bounds())
+	}
+	for y := range 32 {
+		for x := range 48 {
+			if _, _, b, _ := img.At(x, y).RGBA(); b != 0 {
+				t.Fatalf("pixel %d,%d has blue between #000000 and #ff8800", x, y)
+			}
+		}
+	}
+}
+
 func TestNoiseCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	cases := [][]string{
-		{"noise"},
-		{"noise", "-o", filepath.Join(dir, "out.jpg")},
-		{"noise", "-type", "unknown", "-o", filepath.Join(dir, "out.png")},
-		{"noise", "-pack-rgba", "fbm,voronoi", "-o", filepath.Join(dir, "out.png")},
-		{"noise", "-bit-depth", "32", "-o", filepath.Join(dir, "out.png")},
-		{"noise", "-contrast", "0", "-o", filepath.Join(dir, "out.png")},
-		{"noise", "-octaves", "9", "-o", filepath.Join(dir, "out.png")},
-		{"noise", "-o", filepath.Join(dir, "out.png"), "extra"},
+		{"gen", "tex", "noise"},
+		{"gen", "tex", "noise", "-o", filepath.Join(dir, "out.jpg")},
+		{"gen", "tex", "noise", "-type", "unknown", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-pack-rgba", "fbm,voronoi", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-bit-depth", "32", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-contrast", "0", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-octaves", "9", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-gain", "1", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-gain", "0", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-lacunarity", "0", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-octaves", "0", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-scale", "0", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-width", "0", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-height", "0", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-lacunarity", "5", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-color1", "red", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-type", "curl", "-color1", "#ff0000", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-type", "blue-noise", "-size", "64x63", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "noise", "-o", filepath.Join(dir, "out.png"), "extra"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

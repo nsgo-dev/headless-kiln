@@ -119,6 +119,21 @@ type MechSpec struct {
 	Palette string  `json:"palette,omitempty"`
 	Weapons string  `json:"weapons,omitempty"`
 	Seed    int64   `json:"seed,omitempty"`
+
+	// TorsoWidth, LegLength, ArmLength and WeaponScale scale those parts, 0 being 1; the mech keeps its Height.
+	TorsoWidth  float64 `json:"torsoWidth,omitempty"`
+	LegLength   float64 `json:"legLength,omitempty"`
+	ArmLength   float64 `json:"armLength,omitempty"`
+	WeaponScale float64 `json:"weaponScale,omitempty"`
+	// TorsoYaw turns the torso, with the head and arms, by degrees around +Y.
+	TorsoYaw float64 `json:"torsoYaw,omitempty"`
+	// Segments is how many sides round parts have, 0 leaving each part its own.
+	Segments int `json:"segments,omitempty"`
+	// ArmorColor, FrameColor, VisorColor and AccentColor are #RRGGBB colors in place of the palette's armor, frame, emissive and trim.
+	ArmorColor  string `json:"armorColor,omitempty"`
+	FrameColor  string `json:"frameColor,omitempty"`
+	VisorColor  string `json:"visorColor,omitempty"`
+	AccentColor string `json:"accentColor,omitempty"`
 }
 
 // MechNodeInfo describes one articulated node in the exported mech hierarchy.
@@ -165,6 +180,8 @@ type mechPaletteSpec struct {
 }
 
 type mechResolvedSpec struct {
+	mechProportions
+
 	mechType string
 	height   float64
 	palette  string
@@ -237,6 +254,9 @@ func mechResolveSpec(spec MechSpec) (mechResolvedSpec, error) {
 	if mType == "" {
 		mType = DefaultMechType
 	}
+	if now, ok := map[string]string{"loader": MechTypeIndustrial, "spider": MechTypeSpiderWalker}[mType]; ok {
+		return mechResolvedSpec{}, fmt.Errorf("scene: mech type %s is now %s", mType, now)
+	}
 	validType := false
 	for _, t := range MechTypes() {
 		if mType == t {
@@ -276,7 +296,22 @@ func mechResolveSpec(spec MechSpec) (mechResolvedSpec, error) {
 		return mechResolvedSpec{}, fmt.Errorf("scene: mech height must be in [0.5, 100] metres, got %v", spec.Height)
 	}
 
+	proportions, err := resolveMechProportions(spec, weapons)
+	if err != nil {
+		return mechResolvedSpec{}, err
+	}
+	for _, c := range []struct {
+		color string
+		hex   *string
+	}{{spec.ArmorColor, &palSpec.armorHex}, {spec.FrameColor, &palSpec.frameHex}, {spec.VisorColor, &palSpec.emissiveHex}, {spec.AccentColor, &palSpec.trimHex}} {
+		if c.color != "" {
+			*c.hex = c.color
+		}
+	}
+
 	return mechResolvedSpec{
+		mechProportions: proportions,
+
 		mechType: mType,
 		height:   height,
 		palette:  palName,
@@ -288,15 +323,18 @@ func mechResolveSpec(spec MechSpec) (mechResolvedSpec, error) {
 
 // mechPartBuilders groups the 5 PBR material mesh builders for one articulated mech node.
 type mechPartBuilders struct {
-	armor    sceneprop.VehicleMeshBuilder
-	frame    sceneprop.VehicleMeshBuilder
-	piston   sceneprop.VehicleMeshBuilder
-	emissive sceneprop.VehicleMeshBuilder
-	trim     sceneprop.VehicleMeshBuilder
+	armor    mechMeshBuilder
+	frame    mechMeshBuilder
+	piston   mechMeshBuilder
+	emissive mechMeshBuilder
+	trim     mechMeshBuilder
+
+	// weapons are the vertices of the node's weapons, for -weapon-scale.
+	weapons []mechWeaponPart
 }
 
-func (p *mechPartBuilders) mechSlots() []*sceneprop.VehicleMeshBuilder {
-	return []*sceneprop.VehicleMeshBuilder{&p.armor, &p.frame, &p.piston, &p.emissive, &p.trim}
+func (p *mechPartBuilders) mechSlots() []*mechMeshBuilder {
+	return []*mechMeshBuilder{&p.armor, &p.frame, &p.piston, &p.emissive, &p.trim}
 }
 
 type mechNodeSpec struct {
@@ -308,6 +346,8 @@ type mechNodeSpec struct {
 
 type mechAssembly struct {
 	nodes []*mechNodeSpec
+	// segments is how many sides round parts have, 0 leaving each part its own.
+	segments int
 }
 
 func (a *mechAssembly) mechAddNode(name, parent string, localPos [3]float64) *mechNodeSpec {
@@ -315,6 +355,9 @@ func (a *mechAssembly) mechAddNode(name, parent string, localPos [3]float64) *me
 		name:     name,
 		parent:   parent,
 		localPos: localPos,
+	}
+	for _, slot := range n.builders.mechSlots() {
+		slot.segments = a.segments
 	}
 	a.nodes = append(a.nodes, n)
 	return n
@@ -384,7 +427,7 @@ func BuildMech(spec MechSpec) (*sceneclothedit1.Scene, MechStats, error) {
 	}
 
 	rng := sceneprop.NewPropRNG(norm.seed)
-	var asm mechAssembly
+	asm := mechAssembly{segments: norm.segments}
 
 	switch norm.mechType {
 	case MechTypeScout:
@@ -401,6 +444,7 @@ func BuildMech(spec MechSpec) (*sceneclothedit1.Scene, MechStats, error) {
 		mechBuildSentinel(&asm, norm.weapons, rng)
 	}
 
+	asm.applyProportions(norm.mechProportions, norm.mechType == MechTypeSpiderWalker)
 	asm.mechNormalizeAndGround(norm.height)
 
 	armorCol, err := scenescatter.ParseCurveColor(norm.palSpec.armorHex)
@@ -505,6 +549,9 @@ func BuildMech(spec MechSpec) (*sceneclothedit1.Scene, MechStats, error) {
 			Y: float32(ns.localPos[1]),
 			Z: float32(ns.localPos[2]),
 		})
+		if ns.name == "mech_torso" && norm.torsoYaw != 0 {
+			sn.SetRotation(math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, float32(norm.torsoYaw*math.Pi/180.0)))
+		}
 		if err := parentNode.AddChild(sn); err != nil {
 			return nil, MechStats{}, err
 		}
@@ -756,7 +803,7 @@ func BuildMechSceneYAML(glbRef string, stats MechStats) ([]byte, error) {
 }
 
 // mechAddSlopedPlate adds an angled armor plate centered at center, tilted by pitchRad around X.
-func mechAddSlopedPlate(b *sceneprop.VehicleMeshBuilder, center [3]float64, sx, sy, sz, pitchRad float64) {
+func mechAddSlopedPlate(b *mechMeshBuilder, center [3]float64, sx, sy, sz, pitchRad float64) {
 	cp, sp := math.Cos(pitchRad), math.Sin(pitchRad)
 	ax := [3]float64{1, 0, 0}
 	ay := [3]float64{0, cp, sp}
@@ -766,6 +813,7 @@ func mechAddSlopedPlate(b *sceneprop.VehicleMeshBuilder, center [3]float64, sx, 
 
 // mechAddMissilePod adds a rectangular shoulder/dorsal missile pod with recessed launch tubes.
 func mechAddMissilePod(p *mechPartBuilders, cx, cy, cz, w, h, d float64, rows, cols int) {
+	defer p.weapon([3]float64{cx, cy - h*0.5, cz})()
 	p.armor.AddBox(cx-w*0.5, cx+w*0.5, cy-h*0.5, cy+h*0.5, cz-d*0.5, cz+d*0.5)
 	p.trim.AddBox(cx-w*0.52, cx+w*0.52, cy+h*0.36, cy+h*0.52, cz-d*0.46, cz+d*0.46)
 	p.frame.AddBox(cx-w*0.44, cx+w*0.44, cy-h*0.42, cy+h*0.42, cz+d*0.46, cz+d*0.53)
@@ -899,6 +947,7 @@ func mechBuildScout(asm *mechAssembly, weapons string, rng *sceneprop.PropRNG) {
 		ab.armor.AddBox(side.sgn*0.08-0.13, side.sgn*0.08+0.13, -0.68, -0.44, -0.08, 0.48)
 
 		ax := side.sgn * 0.08
+		mounted := ab.weapon([3]float64{ax, -0.56, 0.48})
 		switch weapons {
 		case MechWeaponsStandard:
 			// Twin light autocannons.
@@ -913,6 +962,7 @@ func mechBuildScout(asm *mechAssembly, weapons string, rng *sceneprop.PropRNG) {
 			// Streamlined recon sensor pods.
 			ab.emissive.AddUVSphere([3]float64{ax, -0.56, 0.52}, 0.08, 0.08, 0.08, 8, 10)
 		}
+		mounted()
 	}
 
 	// --- mech_leg_l & mech_leg_r (reverse-joint chicken-walker legs) ---
@@ -1017,6 +1067,7 @@ func mechBuildAssault(asm *mechAssembly, weapons string, rng *sceneprop.PropRNG)
 		ab.piston.AddCylinderAxis([3]float64{-0.26, -1.18, 0}, [3]float64{0.26, -1.18, 0}, 0.18, 0.18, 12, true, true)
 		ab.armor.AddBox(-0.28, 0.28, -1.44, -0.96, -0.22, 0.86)
 
+		mounted := ab.weapon([3]float64{0, -1.20, 0.86})
 		switch weapons {
 		case MechWeaponsStandard:
 			if side.sgn > 0 {
@@ -1035,6 +1086,7 @@ func mechBuildAssault(asm *mechAssembly, weapons string, rng *sceneprop.PropRNG)
 		case MechWeaponsUnarmed:
 			ab.frame.AddBox(-0.22, 0.22, -1.36, -1.04, 0.84, 1.18)
 		}
+		mounted()
 	}
 
 	// --- mech_leg_l & mech_leg_r (heavy hydraulic bipedal legs) ---
@@ -1104,6 +1156,7 @@ func mechBuildSiege(asm *mechAssembly, weapons string, rng *sceneprop.PropRNG) {
 		dy := math.Sin(mortarTilt) * mLen
 		dz := math.Cos(mortarTilt) * mLen
 		for _, sx := range []float64{-1.02, 1.02} {
+			mounted := tb.weapon([3]float64{sx, 2.02, -0.96})
 			p0 := [3]float64{sx, 2.18, -0.96}
 			pMid := [3]float64{sx, 2.18 + dy*0.42, -0.96 + dz*0.42}
 			p1 := [3]float64{sx, 2.18 + dy, -0.96 + dz}
@@ -1113,6 +1166,7 @@ func mechBuildSiege(asm *mechAssembly, weapons string, rng *sceneprop.PropRNG) {
 			tb.trim.AddCylinderAxis([3]float64{sx, 2.18 + dy*0.90, -0.96 + dz*0.90}, p1, 0.28, 0.28, 12, true, true)
 			// Recoil hydraulic cylinder underneath mortar.
 			tb.piston.AddCylinderAxis([3]float64{sx, 1.98, -0.82}, [3]float64{sx, 1.98 + dy*0.48, -0.82 + dz*0.48}, 0.08, 0.07, 8, true, true)
+			mounted()
 		}
 	}
 
@@ -1143,6 +1197,7 @@ func mechBuildSiege(asm *mechAssembly, weapons string, rng *sceneprop.PropRNG) {
 		ab.armor.AddBox(side.sgn*0.42-0.12, side.sgn*0.42+0.12, -2.06, -0.74, -0.28, 1.24)
 		ab.trim.AddBox(side.sgn*0.52-0.06, side.sgn*0.52+0.06, -1.96, -0.84, 0.0, 1.18)
 
+		mounted := ab.weapon([3]float64{0, -1.42, 1.14})
 		switch weapons {
 		case MechWeaponsStandard:
 			// Dual heavy siege barrels per arm (quad-barrel total).
@@ -1164,6 +1219,7 @@ func mechBuildSiege(asm *mechAssembly, weapons string, rng *sceneprop.PropRNG) {
 		case MechWeaponsUnarmed:
 			ab.frame.AddBox(-0.34, 0.34, -1.68, -1.16, 1.16, 1.56)
 		}
+		mounted()
 	}
 
 	// --- mech_leg_l & mech_leg_r (massive braced pillar legs + wide stabilizer feet) ---
@@ -1264,6 +1320,7 @@ func mechBuildIndustrial(asm *mechAssembly, weapons string, rng *sceneprop.PropR
 		ab.piston.AddCylinderAxis([3]float64{side.sgn * 0.16, -0.14, -0.16}, [3]float64{side.sgn * 0.16, -0.74, -0.14}, 0.045, 0.040, 8, true, true)
 		ab.armor.AddBox(-0.18, 0.18, -0.92, -0.62, -0.14, 0.58)
 
+		mounted := ab.weapon([3]float64{0, -0.76, 0.56})
 		switch weapons {
 		case MechWeaponsStandard:
 			mechAddHydraulicClaw(ab, 0, -0.76, 0.56, 0.85)
@@ -1282,6 +1339,7 @@ func mechBuildIndustrial(asm *mechAssembly, weapons string, rng *sceneprop.PropR
 			ab.trim.AddBox(-0.14, -0.06, -0.84, -0.78, 0.70, 1.18)
 			ab.trim.AddBox(0.06, 0.14, -0.84, -0.78, 0.70, 1.18)
 		}
+		mounted()
 	}
 
 	// --- mech_leg_l & mech_leg_r (sturdy industrial legs with work boots) ---
@@ -1334,9 +1392,11 @@ func mechBuildSpiderWalker(asm *mechAssembly, weapons string, rng *sceneprop.Pro
 		if weapons == MechWeaponsHeavy {
 			bLen = 2.95
 		}
+		mounted := tb.weapon([3]float64{0, 0.96, 0.13})
 		tb.frame.AddBox(-0.34, 0.34, 0.96, 1.44, -0.46, 0.72)
 		tb.piston.AddCylinderAxis([3]float64{0, 1.20, 0.68}, [3]float64{0, 1.20, 0.68 + bLen}, 0.15, 0.12, 12, true, true)
 		tb.trim.AddCylinderAxis([3]float64{0, 1.20, 0.68 + bLen*0.86}, [3]float64{0, 1.20, 0.68 + bLen}, 0.19, 0.19, 12, true, true)
+		mounted()
 	}
 
 	// --- mech_head (elevated glowing optic visor turret) ---
@@ -1357,6 +1417,7 @@ func mechBuildSpiderWalker(asm *mechAssembly, weapons string, rng *sceneprop.Pro
 		ab.frame.AddCylinderAxis([3]float64{-side.sgn * 0.32, 0, 0}, [3]float64{0, 0, 0}, 0.20, 0.20, 12, true, true)
 		ab.armor.AddBox(-0.28, 0.28, -0.34, 0.36, -0.52, 0.68)
 		ab.trim.AddBox(-0.30, 0.30, 0.22, 0.38, -0.44, 0.58)
+		mounted := ab.weapon([3]float64{0, 0, 0.68})
 		switch weapons {
 		case MechWeaponsStandard:
 			mechAddPlasmaRifle(ab, 0, 0, 0.68, 1.35, 0.34)
@@ -1367,6 +1428,7 @@ func mechBuildSpiderWalker(asm *mechAssembly, weapons string, rng *sceneprop.Pro
 		case MechWeaponsUnarmed:
 			ab.emissive.AddUVSphere([3]float64{0, 0, 0.72}, 0.16, 0.16, 0.16, 8, 12)
 		}
+		mounted()
 	}
 
 	// --- mech_leg_fl, mech_leg_fr, mech_leg_bl, mech_leg_br (4 articulated spider legs) ---
@@ -1466,6 +1528,7 @@ func mechBuildSentinel(asm *mechAssembly, weapons string, rng *sceneprop.PropRNG
 		ab.armor.AddBox(-0.16, 0.16, -1.16, -0.82, -0.16, 0.72)
 		ab.emissive.AddBox(side.sgn*0.14-0.02, side.sgn*0.14+0.02, -1.04, -0.94, 0.02, 0.64)
 
+		mounted := ab.weapon([3]float64{0, -0.98, 0.70})
 		switch weapons {
 		case MechWeaponsStandard:
 			// Twin forearm energy blade + integrated plasma blaster.
@@ -1478,6 +1541,7 @@ func mechBuildSentinel(asm *mechAssembly, weapons string, rng *sceneprop.PropRNG
 		case MechWeaponsUnarmed:
 			ab.frame.AddBox(-0.12, 0.12, -1.10, -0.88, 0.70, 0.96)
 		}
+		mounted()
 	}
 
 	// --- mech_leg_l & mech_leg_r (athletic tapered sci-fi guardian legs) ---

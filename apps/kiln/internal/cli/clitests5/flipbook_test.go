@@ -21,7 +21,7 @@ func TestFlipbookCLIJSONAndNormalMap(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"flipbook",
+		"gen", "tex", "flipbook",
 		"-effect", "fire",
 		"-o", colorPath,
 		"-normal-out", normalPath,
@@ -41,7 +41,7 @@ func TestFlipbookCLIJSONAndNormalMap(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "flipbook" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected envelope: %+v", doc.JSONResult)
 	}
 	if doc.Effect != "fire" || doc.Cols != 4 || doc.Rows != 4 || doc.Frames != 16 ||
@@ -72,7 +72,7 @@ func TestFlipbookCLIAllEffectsAndDefaultLoop(t *testing.T) {
 		out := filepath.Join(dir, eff+".png")
 		var stdout, stderr bytes.Buffer
 		code := cliassetgraph.Run([]string{
-			"flipbook",
+			"gen", "tex", "flipbook",
 			"-effect", eff,
 			"-o", out,
 			"-grid", "2x2",
@@ -99,12 +99,12 @@ func TestFlipbookCLIAllEffectsAndDefaultLoop(t *testing.T) {
 func TestFlipbookCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	cases := [][]string{
-		{"flipbook"},
-		{"flipbook", "-o", filepath.Join(dir, "out.jpg")},
-		{"flipbook", "-effect", "unknown", "-o", filepath.Join(dir, "out.png")},
-		{"flipbook", "-grid", "bad", "-o", filepath.Join(dir, "out.png")},
-		{"flipbook", "-fps", "0", "-o", filepath.Join(dir, "out.png")},
-		{"flipbook", "-o", filepath.Join(dir, "out.png"), "extra"},
+		{"gen", "tex", "flipbook"},
+		{"gen", "tex", "flipbook", "-o", filepath.Join(dir, "out.jpg")},
+		{"gen", "tex", "flipbook", "-effect", "unknown", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "flipbook", "-grid", "bad", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "flipbook", "-fps", "0", "-o", filepath.Join(dir, "out.png")},
+		{"gen", "tex", "flipbook", "-o", filepath.Join(dir, "out.png"), "extra"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

@@ -54,6 +54,12 @@ func defineMech(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		seed     int64
 		out      string
 		asJSON   bool
+
+		torsoWidth, legLength, armLength, weaponScale float64
+		torsoYaw                                      float64
+		segments                                      int
+		armorColor, frameColor                        string
+		visorColor, accentColor                       string
 	)
 
 	fs.StringVar(&mechType, "type", scenewaterbody.DefaultMechType,
@@ -68,18 +74,34 @@ func defineMech(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		"optional companion `.scene.yaml` file with dramatic hangar lighting and hero low-angle framing")
 	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultMechSeed,
 		"deterministic RNG `seed` for procedural variations")
+	fs.Float64Var(&torsoWidth, "torso-width", 1, fmt.Sprintf("torso width `factor` (%g-%g); the mech keeps its -height", scenewaterbody.MinMechScale, scenewaterbody.MaxMechScale))
+	fs.Float64Var(&legLength, "leg-length", 1, fmt.Sprintf("leg length `factor` (%g-%g); the mech keeps its -height", scenewaterbody.MinMechScale, scenewaterbody.MaxMechScale))
+	fs.Float64Var(&armLength, "arm-length", 1, fmt.Sprintf("arm length `factor` (%g-%g)", scenewaterbody.MinMechScale, scenewaterbody.MaxMechScale))
+	fs.Float64Var(&weaponScale, "weapon-scale", 1, fmt.Sprintf("weapon size `factor` (%g-%g)", scenewaterbody.MinMechWeaponScale, scenewaterbody.MaxMechScale))
+	fs.Float64Var(&torsoYaw, "torso-yaw", 0, "turn of the torso, head and arms in `degrees` around +Y")
+	fs.IntVar(&segments, "segments", 0, fmt.Sprintf("`sides` of round parts (%d-%d, 0 = each part's own)", scenewaterbody.MinMechSegments, scenewaterbody.MaxMechSegments))
+	fs.StringVar(&armorColor, "armor-color", "", "hex `color` of the armor plates instead of the palette's")
+	fs.StringVar(&frameColor, "frame-color", "", "hex `color` of the frame, joints and barrels instead of the palette's")
+	fs.StringVar(&visorColor, "visor-color", "", "hex `color` of the glowing visor and lights instead of the palette's")
+	fs.StringVar(&accentColor, "accent-color", "", "hex `color` of the trim instead of the palette's")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("mech takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh mech takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("mech needs -o <mech.glb>")
+			return clikit.Usagef("gen mesh mech needs -o <mech.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
+		}
+
+		for name, v := range map[string]float64{"torso-width": torsoWidth, "leg-length": legLength, "arm-length": armLength, "weapon-scale": weaponScale} {
+			if v == 0 {
+				return clikit.Usagef("-%s must be above 0", name)
+			}
 		}
 
 		spec := scenewaterbody.MechSpec{
@@ -88,6 +110,17 @@ func defineMech(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Palette: palette,
 			Weapons: weapons,
 			Seed:    seed,
+
+			TorsoWidth:  torsoWidth,
+			LegLength:   legLength,
+			ArmLength:   armLength,
+			WeaponScale: weaponScale,
+			TorsoYaw:    torsoYaw,
+			Segments:    segments,
+			ArmorColor:  armorColor,
+			FrameColor:  frameColor,
+			VisorColor:  visorColor,
+			AccentColor: accentColor,
 		}
 		builtScene, stats, err := scenewaterbody.BuildMech(spec)
 		if err != nil {

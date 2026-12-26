@@ -341,3 +341,94 @@ func TestStairsGenValidationErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestStairsSteps holds -steps to the exact count on every type that has steps.
+func TestStairsSteps(t *testing.T) {
+	for _, stType := range StairsTypes() {
+		_, _, stats, err := BuildStairs(StairsSpec{Type: stType, Steps: 9})
+		if stType == StairsTypeRamp {
+			if err == nil {
+				t.Error("a ramp takes steps")
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stats.StepCount != 9 || math.Abs(stats.RiserHeight*9-stats.Height) > 1e-9 {
+			t.Errorf("%s: %d steps of %v m, want 9 up to %v m", stType, stats.StepCount, stats.RiserHeight, stats.Height)
+		}
+	}
+}
+
+// TestStairsSupport holds a solid staircase to one closed body on the ground under its steps and floating treads to nothing but treads.
+func TestStairsSupport(t *testing.T) {
+	for _, stType := range []string{StairsTypeStraight, StairsTypeLShaped, StairsTypeUShaped, StairsTypeSpiral} {
+		visual, _, stats, err := BuildStairs(StairsSpec{Type: stType, Support: StairsSupportSolid, Railings: StairsRailingsNone, TopLanding: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stats.Support != StairsSupportSolid || math.Abs(stats.Bounds.Min[1]) > 1e-6 {
+			t.Errorf("solid %s: support %q from y %v, want solid from 0", stType, stats.Support, stats.Bounds.Min[1])
+		}
+		for _, p := range visual.Built.Drawables[0].Parts {
+			if p.Material.Name != "structure" {
+				continue
+			}
+			// Every edge of a closed surface is shared by two triangles that run along it in opposite directions.
+			edges := map[[6]int]int{}
+			um := func(v float32) int { return int(math.Round(float64(v) * 1e6)) } // the seam of the newel column meets within rounding, which differs by processor
+			for i := 0; i < len(p.Mesh.Indices); i += 3 {
+				for k := range 3 {
+					a, b := p.Mesh.Positions[p.Mesh.Indices[i+k]], p.Mesh.Positions[p.Mesh.Indices[i+(k+1)%3]]
+					edges[[6]int{um(a.X), um(a.Y), um(a.Z), um(b.X), um(b.Y), um(b.Z)}]++
+					edges[[6]int{um(b.X), um(b.Y), um(b.Z), um(a.X), um(a.Y), um(a.Z)}]--
+				}
+			}
+			open := 0
+			for _, n := range edges {
+				if n != 0 {
+					open++
+				}
+			}
+			if open > 0 {
+				t.Errorf("solid %s: %d open edges", stType, open)
+			}
+		}
+	}
+	visual, _, _, err := BuildStairs(StairsSpec{Support: StairsSupportNone, Railings: StairsRailingsNone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range visual.Built.Drawables[0].Parts {
+		if p.Material.Name == "structure" {
+			t.Error("floating treads have a structure")
+		}
+	}
+	for _, bad := range []StairsSpec{{Support: "air"}, {Type: StairsTypeRamp, Support: StairsSupportSolid}, {Type: StairsTypeLadder, Support: StairsSupportNone}, {Type: StairsTypeSpiral, Turns: 1.5, Support: StairsSupportSolid}, {Steps: 129}, {Type: StairsTypeSpiral, Steps: 3}, {Type: "l-turn"}, {BaseColor: "red"}} {
+		if _, _, _, err := BuildStairs(bad); err == nil {
+			t.Errorf("%+v is accepted", bad)
+		}
+	}
+}
+
+// TestStairsColors holds the base color to the treads and structure and the rail color to the railings.
+func TestStairsColors(t *testing.T) {
+	visual, _, _, err := BuildStairs(StairsSpec{BaseColor: "#ff0000", RailColor: "#0000ff"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range visual.Built.Drawables[0].Parts {
+		c := p.Material.BaseColor
+		switch p.Material.Name {
+		case "tread", "structure":
+			if c.X != 1 || c.Z != 0 {
+				t.Errorf("%s is %v, want red", p.Material.Name, c)
+			}
+		case "railing":
+			if c.X != 0 || c.Z != 1 {
+				t.Errorf("the railing is %v, want blue", c)
+			}
+		}
+	}
+}
