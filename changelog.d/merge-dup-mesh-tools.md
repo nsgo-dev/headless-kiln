@@ -21,12 +21,12 @@
 
 ### Fixed
 
-- Keep morph targets when `kiln meshnormal` splits vertices, and flip their normals in `kiln meshflip -mode flip` (#2792 by @houko).
+- Keep morph targets when `kiln wnormals` splits vertices, and flip their normals in `kiln meshflip -mode flip` (#2792 by @houko).
 
 ### Removed
 
 - Remove `kiln deform` and `kiln meshshear`, merged into `kiln bend`, `cast`, `wave`, `displace` and `meshinflate` (#2792 by @houko).
-- Remove `kiln topo`, merged into `kiln subdiv`, `meshnormal` and `meshflip` (#2792 by @houko).
+- Remove `kiln topo`, merged into `kiln subdiv`, `wnormals` and `meshflip` (#2792 by @houko).
 - Remove `kiln meshnormalize`, merged into `kiln meshclean` (#2792 by @houko).
 - Remove `kiln heightmap`, merged into `kiln gen mesh grid` (#2792 by @houko).
 - Remove `kiln meshuvpack`, merged into `kiln uv -pack` (#2792 by @houko).

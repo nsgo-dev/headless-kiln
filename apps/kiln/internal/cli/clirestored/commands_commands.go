@@ -67,7 +67,6 @@ var (
 	RtsmapCommand       = cliassemble2.FromKit(cmdr.RtsmapCommand)
 	RumbleCommand       = cliassemble2.FromKit(cmdr.RumbleCommand)
 	SkinmeshCommand     = cliassemble2.FromKit(cmdsk.SkinmeshCommand)
-	snapCommand         = cliassemble2.FromKit(cmdsn.SnapCommand)
 	SnowCommand         = cliassemble2.FromKit(cmdsn.SnowCommand)
 	SurfacetypeCommand  = cliassemble2.FromKit(cmdsu.SurfacetypeCommand)
 	Tilemap3dCommand    = cliassemble2.FromKit(cmdt.Tilemap3dCommand)

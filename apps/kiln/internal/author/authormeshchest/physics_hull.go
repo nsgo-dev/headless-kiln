@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -51,11 +52,19 @@ const (
 	PhysicsHullModeCylinder PhysicsHullMode = "cylinder"
 	// PhysicsHullModeOBB fits a box oriented along the principal axes of the vertices.
 	PhysicsHullModeOBB PhysicsHullMode = "obb"
+	// PhysicsHullModeDecompose splits a concave mesh into several convex hulls that waste less space than one.
+	PhysicsHullModeDecompose PhysicsHullMode = "decompose"
+	// PhysicsHullModeOrientedBoxes covers the pieces PhysicsHullModeDecompose would split the mesh into with oriented boxes.
+	PhysicsHullModeOrientedBoxes PhysicsHullMode = "oriented-boxes"
+	// PhysicsHullModeCapsules covers those pieces with capsules and spheres.
+	PhysicsHullModeCapsules PhysicsHullMode = "capsules"
 )
 
 // ParsePhysicsHullMode validates and normalizes a -mode flag value.
 func ParsePhysicsHullMode(s string) (PhysicsHullMode, error) {
-	switch PhysicsHullMode(strings.ToLower(strings.TrimSpace(s))) {
+	switch m := PhysicsHullMode(strings.ToLower(strings.TrimSpace(s))); m {
+	case PhysicsHullModeDecompose, PhysicsHullModeOrientedBoxes, PhysicsHullModeCapsules:
+		return m, nil
 	case "", PhysicsHullModeConvex:
 		return PhysicsHullModeConvex, nil
 	case PhysicsHullModeBoxes:
@@ -71,7 +80,7 @@ func ParsePhysicsHullMode(s string) (PhysicsHullMode, error) {
 	case PhysicsHullModeOBB:
 		return PhysicsHullModeOBB, nil
 	default:
-		return "", fmt.Errorf("unknown mode %q (want convex, boxes, box, obb, capsule, cylinder or sphere)", s)
+		return "", fmt.Errorf("unknown mode %q (want convex, decompose, boxes, oriented-boxes, capsules, box, obb, capsule, cylinder or sphere)", s)
 	}
 }
 
@@ -89,12 +98,21 @@ func ParsePhysicsHullAxis(s string) (string, error) {
 
 // PhysicsHullOptions configures GeneratePhysicsHull and GeneratePhysicsHullBuilt.
 type PhysicsHullOptions struct {
-	Mode       PhysicsHullMode
+	Mode PhysicsHullMode
+	// Resolution is the voxels along the longest axis of the modes that voxelize; 0 is DefaultPhysicsHullResolution for boxes and DefaultProxyResolution for decompose, oriented-boxes and capsules.
 	Resolution int
-	MaxBoxes   int
-	Margin     float64
-	PerPart    bool
-	Name       string
+	// MaxHulls bounds the colliders of decompose, oriented-boxes and capsules (0 means DefaultProxyMaxHulls), for each part with PerPart.
+	MaxHulls int
+	// MaxHullVerts bounds the vertices of each convex hull of decompose (0 means DefaultProxyMaxHullVerts).
+	MaxHullVerts int
+	// Concavity is the share of a collider's volume that may be empty before decompose, oriented-boxes and capsules split it.
+	Concavity float64
+	// Prefix starts each collider's name instead of the UCX, UBX, UCP or USP its type has in Unreal.
+	Prefix   string
+	MaxBoxes int
+	Margin   float64
+	PerPart  bool
+	Name     string
 	// Axis is the axis of capsule and cylinder colliders: auto (or empty) picks the tightest of X, Y, Z and the principal axis, x, y or z fixes it.
 	Axis string
 	// Segments is the radial segment count of sphere, capsule and cylinder colliders; 0 keeps the defaults: an icosphere for spheres and 16 segments for capsules and cylinders.
@@ -130,8 +148,10 @@ type PhysicsHullEntry struct {
 	HalfHeight float64    `json:"halfHeight,omitempty"`
 	Height     float64    `json:"height,omitempty"`
 	// Rotation is the xyzw quaternion that turns the collider's local axes into world space, set for obb colliders whose Extents run along those local axes.
-	Rotation  []float64         `json:"rotation,omitempty"`
-	Volume    float64           `json:"volume"`
+	Rotation []float64 `json:"rotation,omitempty"`
+	Volume   float64   `json:"volume"`
+	// Concavity is the share of a decompose, oriented-boxes or capsules collider's volume the mesh does not fill.
+	Concavity float64           `json:"concavity,omitempty"`
 	Vertices  int               `json:"vertices"`
 	Triangles int               `json:"triangles"`
 	Bounds    PhysicsHullBounds `json:"bounds"`
@@ -149,6 +169,8 @@ type PhysicsHullReport struct {
 	InputBounds       PhysicsHullBounds `json:"inputBounds"`
 	ColliderBounds    PhysicsHullBounds `json:"colliderBounds"`
 	ColliderVolume    float64           `json:"colliderVolume"`
+	// SingleHullVolume is the volume of the convex hull, or with PerPart the convex hulls, that decompose, oriented-boxes and capsules split up.
+	SingleHullVolume float64 `json:"singleHullVolume,omitempty"`
 	// MeshVolume estimates the input's enclosed volume, or its bounding-box volume when the mesh is open.
 	MeshVolume float64 `json:"meshVolume"`
 	// Tightness is MeshVolume divided by ColliderVolume: 1 is a perfect fit, lower values waste space.
@@ -168,12 +190,14 @@ func phullNormalizeOptions(opts PhysicsHullOptions) (PhysicsHullOptions, error) 
 		return PhysicsHullOptions{}, err
 	}
 	opts.Mode = mode
+	lo, hi, def := PhysicsHullResolutions(opts.Mode)
 	if opts.Resolution == 0 {
-		opts.Resolution = DefaultPhysicsHullResolution
+		opts.Resolution = def
 	}
-	if opts.Resolution < MinPhysicsHullResolution || opts.Resolution > MaxPhysicsHullResolution {
-		return PhysicsHullOptions{}, fmt.Errorf("physics hull: resolution must be between %d and %d, got %d", MinPhysicsHullResolution, MaxPhysicsHullResolution, opts.Resolution)
+	if opts.Resolution < lo || opts.Resolution > hi {
+		return PhysicsHullOptions{}, fmt.Errorf("physics hull: resolution must be between %d and %d, got %d", lo, hi, opts.Resolution)
 	}
+	opts.Prefix = strings.TrimRight(strings.TrimSpace(opts.Prefix), "_")
 	if opts.MaxBoxes == 0 {
 		opts.MaxBoxes = DefaultPhysicsHullMaxBoxes
 	}
@@ -191,6 +215,14 @@ func phullNormalizeOptions(opts PhysicsHullOptions) (PhysicsHullOptions, error) 
 	}
 	opts.Name = phullSanitizeName(opts.Name)
 	return opts, nil
+}
+
+// PhysicsHullResolutions returns the smallest, largest and default voxel resolution of mode.
+func PhysicsHullResolutions(mode PhysicsHullMode) (lo, hi, def int) {
+	if _, ok := phullProxyMode(mode); ok {
+		return MinProxyResolution, MaxProxyResolution, DefaultProxyResolution
+	}
+	return MinPhysicsHullResolution, MaxPhysicsHullResolution, DefaultPhysicsHullResolution
 }
 
 func phullSanitizeName(s string) string {
@@ -244,6 +276,7 @@ func GeneratePhysicsHullBuilt(built *scenemodel.Built, opts PhysicsHullOptions) 
 	}
 
 	var entries []PhysicsHullEntry
+	singleVol := 0.0
 	for _, group := range groups {
 		verts := phullCollectGroupVerts(group)
 		if len(verts) == 0 {
@@ -271,6 +304,13 @@ func GeneratePhysicsHullBuilt(built *scenemodel.Built, opts PhysicsHullOptions) 
 			entries = append(entries, phullBuildCylinderEntry(verts, opts.Margin, opts.Axis, opts.Segments))
 		case PhysicsHullModeOBB:
 			entries = append(entries, phullBuildOBBEntry(verts, opts.Margin))
+		case PhysicsHullModeDecompose, PhysicsHullModeOrientedBoxes, PhysicsHullModeCapsules:
+			es, vol, err := phullDecompose(group, opts)
+			if err != nil {
+				return nil, err
+			}
+			entries = append(entries, es...)
+			singleVol += vol
 		}
 	}
 
@@ -279,11 +319,14 @@ func GeneratePhysicsHullBuilt(built *scenemodel.Built, opts PhysicsHullOptions) 
 	}
 
 	// Assign Unreal/Unity/Godot-friendly names deterministically.
-	prefix := phullNodePrefix(opts.Mode)
 	colliderBB := phullEmptyBBox()
 	colliderTris := 0
 	colliderVol := 0.0
 	for i := range entries {
+		prefix := opts.Prefix
+		if prefix == "" {
+			prefix = phullNodePrefix(PhysicsHullMode(entries[i].Type))
+		}
 		entries[i].Name = fmt.Sprintf("%s_%s_%02d", prefix, opts.Name, i)
 		for _, v := range entries[i].verts {
 			colliderBB.expand(v)
@@ -310,6 +353,7 @@ func GeneratePhysicsHullBuilt(built *scenemodel.Built, opts PhysicsHullOptions) 
 		InputBounds:       phullToBounds(inputBB),
 		ColliderBounds:    phullToBounds(colliderBB),
 		ColliderVolume:    phullRound6(colliderVol),
+		SingleHullVolume:  phullRound6(singleVol),
 		MeshVolume:        phullRound6(meshVol),
 		Tightness:         phullRound6(tightness),
 		Hulls:             entries,
@@ -511,6 +555,7 @@ func phullNodeVisible(n *scene3d.Node) bool {
 	return true
 }
 
+// phullExtractTriangles returns the visible triangles of built in world space at its current pose, a skinned part placed by its joints, and their bounds.
 func phullExtractTriangles(built *scenemodel.Built) ([]phullTri, phullBBox) {
 	bb := phullEmptyBBox()
 	var tris []phullTri
@@ -519,7 +564,7 @@ func phullExtractTriangles(built *scenemodel.Built) ([]phullTri, phullBBox) {
 		if d == nil || d.Node == nil || !phullNodeVisible(d.Node) {
 			continue
 		}
-		wm := d.Node.WorldMatrix()
+		var jm []math3d.Mat4
 		for pi := range d.Parts {
 			m := &d.Parts[pi].Mesh
 			nVerts := len(m.Positions)
@@ -527,8 +572,7 @@ func phullExtractTriangles(built *scenemodel.Built) ([]phullTri, phullBBox) {
 				continue
 			}
 			wPos := make([]phullVec3, nVerts)
-			for i := range nVerts {
-				wp := wm.TransformPoint(m.Positions[i])
+			for i, wp := range scenecore6.PartWorldPositions(d, pi, &jm) {
 				p := phullVec3{float64(wp.X), float64(wp.Y), float64(wp.Z)}
 				wPos[i] = p
 				bb.expand(p)

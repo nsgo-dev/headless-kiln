@@ -416,3 +416,38 @@ func TestWeightedNormalsUVSeamAndAttributesRoundTrip(t *testing.T) {
 		t.Fatalf("GLB output not deterministic (%d vs %d bytes)", len(glb1), len(glb2))
 	}
 }
+
+// TestWeightedNormalsFlatKeepsMorphTargets checks that flat normals share vertices only within a flat face and carry morph targets over to the split ones.
+func TestWeightedNormalsFlatKeepsMorphTargets(t *testing.T) {
+	d := &scenemodel.Drawable{Node: scene3d.NewNode("cube"), Object: "cube", Parts: []scenemodel.Part{{Mesh: wnormTestWeldedCube(1)}}}
+	orig := append([]math3d.Vec3(nil), d.Parts[0].Mesh.Positions...)
+	deltas, normals := make([]math3d.Vec3, len(orig)), make([]math3d.Vec3, len(orig))
+	for i := range orig {
+		deltas[i], normals[i] = math3d.Vec3{Y: float32(i)}, math3d.Vec3{X: float32(i)}
+	}
+	if err := d.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "lift", Positions: deltas, Normals: normals}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ApplyWeightedNormalsBuilt(&scenemodel.Built{Drawables: []*scenemodel.Drawable{d}}, WeightedNormalsOptions{Mode: WeightedNormalsFlat}); err != nil {
+		t.Fatal(err)
+	}
+	m, targets := d.Parts[0].Mesh, d.MorphTargets(0)
+	if len(m.Positions) != 24 || len(targets) != 1 || targets[0].Name != "lift" || len(targets[0].Positions) != 24 || len(targets[0].Normals) != 24 {
+		t.Fatalf("flat normals gave %d vertices, want 4 for each of the cube's 6 faces, and targets %+v", len(m.Positions), targets)
+	}
+	for i, p := range m.Positions {
+		n := m.Normals[i]
+		if a := math.Abs(float64(n.X)) + math.Abs(float64(n.Y)) + math.Abs(float64(n.Z)); math.Abs(a-1) > 1e-6 || p.Dot(n) < 0.49 {
+			t.Errorf("vertex %d at %v has normal %v, want its face's", i, p, n)
+		}
+		src := -1
+		for k, o := range orig {
+			if o == p {
+				src = k
+			}
+		}
+		if targets[0].Positions[i] != deltas[src] || targets[0].Normals[i] != normals[src] {
+			t.Errorf("vertex %d from corner %d has deltas %v %v, want %v %v", i, src, targets[0].Positions[i], targets[0].Normals[i], deltas[src], normals[src])
+		}
+	}
+}
