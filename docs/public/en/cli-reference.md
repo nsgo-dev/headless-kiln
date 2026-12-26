@@ -4749,7 +4749,7 @@ kiln multires [flags] <cage.glb|.gltf|.obj|.stl|.fbx|scene.yaml|.cad.yaml|.sculp
 
 ## kiln animbake
 
-Compress and optimize skeletal and morph animations in a .glb via uniform resampling, Douglas-Peucker/SLERP keyframe decimation, and static-track pruning.
+Compress the animation clips of a .glb: drop keys within an error tolerance and collapse static tracks, after resampling with -fps; for a key on every frame use kiln animresample.
 
 ```sh
 kiln animbake [flags] <model.glb>
@@ -4762,7 +4762,7 @@ kiln animbake [flags] <model.glb>
 | `-clip names` |  | optional comma-separated clip names or 0-based indices to compress (default all clips) |
 | `-drop-rest` |  | drop constant tracks whose value matches the node's rest pose within tolerance |
 | `-error-space space` | `local` | error space: local bounds each channel by -pos-tol, -rot-tol and -scale-tol; object bounds translation, rotation and scale keys by how far they move virtual vertices around each joint and its descendants, keeps -weight-tol for morph weights and keeps cubic-spline channels, and excludes -fps, -drop-rest and -channels |
-| `-fps Hz` |  | optional target uniform sample rate in Hz (e.g. 30 or 24); 0 keeps original timestamps |
+| `-fps Hz` |  | resample to this uniform rate in Hz (e.g. 30 or 24) before dropping keys; 0 keeps original timestamps, and kiln animresample -fps resamples without dropping keys |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), which may be the input (default \<input stem>.baked.glb) |
 | `-pos-tol metres` | `0.001` | maximum translation error in metres for Douglas-Peucker keyframe decimation |
@@ -5392,28 +5392,6 @@ kiln split [flags] <model.glb|scene.yaml>
 | `-recenter point` | `none` | point of its bounds each part in -out-dir has at the origin: none (it stays where it is in the model), bottom (bottom centre) or center; originalOffset records the move |
 | `-weld-tol metres` | `1e-05` | metres within which vertices count as one, for -by loose and normals, so UV seams, hard edges and small gaps do not separate parts |
 
-## kiln animclip
-
-Inspect, split, trim, retime, reverse, and rename animation clips in a .glb.
-
-```sh
-kiln animclip [flags] <model.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-append` |  | keep the original clip beside the sliced sub-clips instead of replacing it; commands that rewrite clips default to false, ones that add clips to true |
-| `-clip name` |  | target animation clip name or 0-based index to edit (the only clip when omitted; required when the GLB has several) |
-| `-end seconds` |  | trim end time in seconds (default clip end) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-list` |  | list animation clips (index, name, duration, channels, keyframes) without writing output |
-| `-o file` |  | output file (.glb), required unless -list is set |
-| `-rename name` |  | new name for the target animation clip |
-| `-reverse` |  | mirror keyframe timestamps and reverse keyframe order |
-| `-speed multiplier` | `1` | playback speed multiplier (> 0; 2.0 halves duration, 0.5 doubles duration) |
-| `-split name:start-end` |  | comma-separated name:start-end clip ranges in seconds (e.g. idle:0-1.5,walk:1.5-2.5,attack:2.5-3.4) |
-| `-start seconds` |  | trim start time in seconds |
-
 ## kiln lightmapuv
 
 Generate strictly non-overlapping, gutter-padded, texel-proportional TEXCOORD\_1 (UV2) lightmap coordinates while keeping TEXCOORD\_0 untouched.
@@ -5838,7 +5816,7 @@ kiln animrename [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-add-clip-prefix prefix` |  | prepend prefix to all animation clip names |
-| `-clip-map old=new` |  | comma-separated old=new exact clip rename pairs (e.g. 'Take 001=idle,Armature\|Run=run') |
+| `-clip-map old=new` |  | comma-separated old=new exact clip rename pairs, old being a clip's name or 0-based index (e.g. 'Take 001=idle,Armature\|Run=run,2=jump') |
 | `-dedup` | `true` | disambiguate duplicate clip names by appending \_2, \_3, ... (when false, duplicates fail) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lowercase-clips` |  | normalize clip names to lowercase snake/kebab-safe names |
@@ -5934,7 +5912,7 @@ kiln animfilter [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 
 ## kiln animstat
 
-Inspect animation clips, motion range, loop closure, and CI/CD budgets in a GLB.
+Report a model's animation clips: length, keys, constant tracks, motion range, loop closure and bone coverage, and what is wrong with them, with gates for CI.
 
 ```sh
 kiln animstat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -5942,16 +5920,22 @@ kiln animstat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-check-loop` |  | warn about each inspected clip that is not loop-closed within tolerances, where -require-loop fails |
 | `-clip name` |  | inspect a single animation clip by name or 0-based index (all clips when omitted) |
+| `-constant-tol tolerance` | `1e-05` | count a channel as constant when no key differs from its first by more than tolerance |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-loop-pos-tol metres` | `0.001` | maximum translation loop-closure error in metres |
+| `-loop-pos-tol metres` | `0.001` | maximum translation loop-closure error in metres, also the limit for scale and morph weights |
 | `-loop-rot-tol degrees` | `1` | maximum rotation loop-closure error in degrees |
 | `-max-clips N` |  | fail if inspected clip count exceeds N (0 disables) |
 | `-max-duration seconds` |  | fail if any inspected clip duration exceeds seconds (0 disables) |
 | `-max-keyframes N` |  | fail if any inspected clip total keyframes exceeds N (0 disables) |
 | `-max-total-keyframes N` |  | fail if total keyframes across inspected clips exceeds N (0 disables) |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-require-clips` |  | fail if the GLB contains no animation clips |
 | `-require-loop` |  | fail if any inspected clip is not loop-closed within tolerances |
+| `-strict` |  | exit non-zero when an issue in the report is an error, such as key times that do not increase |
+| `-warn-channel-keyframes N` | `1000` | warn about a channel with more than N keyframes |
 
 ## kiln animcopy
 
@@ -6157,7 +6141,7 @@ kiln animquatfix [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 
 ## kiln animresample
 
-Bake and resample glTF animation tracks onto a uniform game framerate.
+Resample glTF animation clips to a key on every frame of a uniform rate; for fewer keys, kiln animbake -fps resamples and then drops the ones it can.
 
 ```sh
 kiln animresample [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -8732,27 +8716,6 @@ kiln animadd [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 | `-replace` |  | replace an existing animation clip with the same output name if present |
 | `-weight weight` | `1` | additive layer weight in 0..2 (apply mode) |
 
-## kiln animaudit
-
-Inspect animation clips, keyframe budgets, constant tracks, quaternion health, loop seams, and bone coverage in a .glb.
-
-```sh
-kiln animaudit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-check-loop` |  | warn when a clip's start and end poses differ by more than -loop-pos-tol or -loop-rot-tol, as kiln animstat -require-loop does |
-| `-clip name` |  | target animation clip name or 0-based index to audit (default all clips) |
-| `-constant-tol tolerance` | `1e-05` | value tolerance for detecting constant/redundant channels |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-loop-pos-tol metres` | `0.001` | -check-loop: maximum translation loop-closure error in metres |
-| `-loop-rot-tol degrees` | `1` | -check-loop: maximum rotation loop-closure error in degrees |
-| `-max-keys threshold` | `1000` | per-channel keyframe budget threshold before warning |
-| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
-| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
-| `-strict` |  | exit non-zero when the audit fails (for CI gating) |
-
 ## kiln animblend
 
 Mix two animation clips playing together by a weight, over the whole body or a masked pose layer.
@@ -8841,7 +8804,7 @@ kiln animsplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 
 ## kiln animstrip
 
-Strip animation tracks, filter clips, collapse constant channels, and normalize rotation quaternions in a .glb.
+Strip the scale or translation tracks of a .glb's animation clips and collapse constant tracks to two keys; kiln animcopy picks clips and kiln animquatfix makes rotation keys unit length.
 
 ```sh
 kiln animstrip [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -8851,12 +8814,9 @@ kiln animstrip [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | --- | --- | --- |
 | `-collapse-constant` | `true` | collapse channels whose keyframes stay within -constant-tol of key 0 to two endpoint keyframes |
 | `-constant-tol epsilon` | `1e-05` | per-component tolerance epsilon for -collapse-constant |
-| `-drop-clips names` |  | comma-separated blocklist of animation clip names or 0-based indices to remove; excludes -keep-clips |
-| `-drop-scale` |  | strip all scale channels from kept clips |
-| `-drop-translation` |  | strip all translation channels from kept clips |
+| `-drop-scale` |  | strip all scale channels |
+| `-drop-translation` |  | strip all translation channels |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-clips names` |  | comma-separated allowlist of animation clip names or 0-based indices to keep; excludes -drop-clips |
-| `-normalize-quats` | `true` | normalize all rotation quaternion keyframes to unit length 1.0 |
 | `-o file` |  | output file (.glb), required |
 
 ## kiln animtraj
