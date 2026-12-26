@@ -60,7 +60,7 @@ var helpEvalTasks = []struct {
 	{"bake lightmaps for the static level geometry", []string{"bake", "lightbake"}},
 	{"give my scene an atmospheric lighting mood", []string{"mood", "lighting"}},
 	{"make a physical sky hdr", []string{"sky"}},
-	{"generate a procedural tree", []string{"tree"}},
+	{"generate a procedural tree", []string{"gen mesh tree"}},
 	{"scatter rocks across the terrain", []string{"scatter", "ecosystem"}},
 	{"make an app icon from my model", []string{"appicon"}},
 	{"make inventory item icons for an rpg", []string{"icon"}},

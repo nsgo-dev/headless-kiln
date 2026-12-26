@@ -33,8 +33,8 @@ func TestGltfcheckSweep(t *testing.T) {
 		// covers names what the step's output must hold, so the sweep keeps reaching the skin, animation and texture writers
 		covers string
 	}{
-		{"tree", func(*testing.T) []string { return []string{"tree", "-o", out("tree")} }, ""},
-		{"rock", func(*testing.T) []string { return []string{"rock", "-o", out("rock")} }, ""},
+		{"tree", func(*testing.T) []string { return []string{"gen", "mesh", "tree", "-o", out("tree")} }, ""},
+		{"rock", func(*testing.T) []string { return []string{"gen", "mesh", "rock", "-o", out("rock")} }, ""},
 		{"terrain", func(*testing.T) []string { return []string{"terrain", "-o", out("terrain")} }, ""},
 		{"building", func(*testing.T) []string { return []string{"gen", "mesh", "building", "-o", out("building")} }, ""},
 		{"planet", func(*testing.T) []string { return []string{"gen", "kit", "planet", "-out-dir", stepDir("planet")} }, ""},
@@ -45,7 +45,9 @@ func TestGltfcheckSweep(t *testing.T) {
 		{"vehicle", func(*testing.T) []string { return []string{"gen", "mesh", "vehicle", "-o", out("vehicle")} }, ""},
 		{"crystal", func(*testing.T) []string { return []string{"gen", "kit", "crystal", "-o", out("crystal")} }, ""},
 		{"dungeon", func(*testing.T) []string { return []string{"gen", "kit", "dungeon", "-o", out("dungeon")} }, ""},
-		{"meshtree", func(*testing.T) []string { return []string{"gen", "mesh", "tree", "-o", out("meshtree")} }, ""},
+		{"meshtree", func(*testing.T) []string {
+			return []string{"gen", "mesh", "tree", "-build", "solid", "-o", out("meshtree")}
+		}, ""},
 		{"meshcrate", func(*testing.T) []string { return []string{"gen", "mesh", "crate", "-o", out("meshcrate")} }, ""},
 		{"meshsword", func(*testing.T) []string { return []string{"gen", "mesh", "sword", "-o", out("meshsword")} }, ""},
 		{"cad", func(t *testing.T) []string {

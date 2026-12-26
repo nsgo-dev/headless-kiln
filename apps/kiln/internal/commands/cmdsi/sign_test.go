@@ -29,7 +29,7 @@ func TestCLISignAllTypesAndJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("kiln sign -type %s failed (exit %d): stderr=%s stdout=%s", st, code, stderr.String(), stdout.String())
+				t.Fatalf("kiln gen mesh sign -type %s failed (exit %d): stderr=%s stdout=%s", st, code, stderr.String(), stdout.String())
 			}
 
 			var doc signResult
@@ -123,7 +123,7 @@ func TestCLISignDepthLayer(t *testing.T) {
 		out := filepath.Join(dir, "sign.glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run(append([]string{"sign", "-o", out}, args...), nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("kiln sign %v: exit %d: %s", args, code, stderr.String())
+			t.Fatalf("kiln gen mesh sign %v: exit %d: %s", args, code, stderr.String())
 		}
 		data, err := os.ReadFile(out)
 		if err != nil {

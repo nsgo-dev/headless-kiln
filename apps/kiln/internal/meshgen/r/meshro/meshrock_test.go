@@ -20,11 +20,11 @@ func TestMeshRockCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "rock",
-		"-style", "boulder",
+		"-type", "smooth-boulder",
 		"-radius", "1.5",
 		"-scale-y", "0.8",
-		"-detail", "2",
-		"-roughness", "0.45",
+		"-subdiv", "2",
+		"-roughness-geo", "0.45",
 		"-moss", "0.8",
 		"-base-color", "#7a7670",
 		"-moss-color", "#4a6b3a",
@@ -40,7 +40,7 @@ func TestMeshRockCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	if !doc.OK || doc.Command != "gen" || doc.Output != outMossy ||
-		doc.Style != "boulder" || doc.Radius != 1.5 || doc.Detail != 2 ||
+		doc.Style != "smooth-boulder" || doc.Radius != 1.5 || doc.Detail != 2 ||
 		doc.Seed != 17 || doc.FlatShade || doc.Triangles != 320 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -66,14 +66,14 @@ func TestMeshRockCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "rock",
-		"-style", "lowpoly",
-		"-detail", "1",
+		"-type", "lowpoly",
+		"-subdiv", "1",
 		"-o", outLowpoly,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh rock lowpoly exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outLowpoly) ||
-		!strings.Contains(stdout.String(), "style=lowpoly") ||
+		!strings.Contains(stdout.String(), "type=lowpoly") ||
 		!strings.Contains(stdout.String(), "flat=true") ||
 		!strings.Contains(stdout.String(), "tris=80") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
@@ -85,8 +85,8 @@ func TestMeshRockCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "rock",
-		"-style", "lowpoly",
-		"-detail", "1",
+		"-type", "lowpoly",
+		"-subdiv", "1",
 		"-flat=false",
 		"-json",
 		"-o", outSmooth,
@@ -109,14 +109,14 @@ func TestMeshRockCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "rock"},
 		{"gen", "mesh", "rock", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "rock", "-style", "volcano", "-o", outPath},
+		{"gen", "mesh", "rock", "-type", "volcano", "-o", outPath},
 		{"gen", "mesh", "rock", "-radius", "0", "-o", outPath},
 		{"gen", "mesh", "rock", "-radius", "-2", "-o", outPath},
 		{"gen", "mesh", "rock", "-scale-y", "0", "-o", outPath},
-		{"gen", "mesh", "rock", "-detail", "0", "-o", outPath},
-		{"gen", "mesh", "rock", "-detail", "6", "-o", outPath},
-		{"gen", "mesh", "rock", "-roughness", "-0.1", "-o", outPath},
-		{"gen", "mesh", "rock", "-roughness", "1.5", "-o", outPath},
+		{"gen", "mesh", "rock", "-subdiv", "0", "-o", outPath},
+		{"gen", "mesh", "rock", "-subdiv", "6", "-o", outPath},
+		{"gen", "mesh", "rock", "-roughness-geo", "-0.1", "-o", outPath},
+		{"gen", "mesh", "rock", "-roughness-geo", "1.5", "-o", outPath},
 		{"gen", "mesh", "rock", "-moss", "-0.2", "-o", outPath},
 		{"gen", "mesh", "rock", "-moss", "1.1", "-o", outPath},
 	}

@@ -20,7 +20,7 @@ func TestMeshTrainCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "train",
-		"-style", "steam",
+		"-type", "steam",
 		"-body-color", "#1a1d22",
 		"-trim-color", "#d4a84f",
 		"-wheel-color", "#30343a",
@@ -62,7 +62,7 @@ func TestMeshTrainCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "train",
-		"-style", "bullet",
+		"-type", "bullet",
 		"-length", "14.5",
 		"-lit=false",
 		"-json",
@@ -78,19 +78,19 @@ func TestMeshTrainCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected bullet report: %+v", bulletDoc)
 	}
 
-	// Plain text output for boxcar, metro, and tram styles.
-	for _, style := range []string{"boxcar", "metro", "tram"} {
+	// Plain text output for the steel boxcar, metro and streetcar types.
+	for _, style := range []string{"steel-boxcar", "metro", "streetcar"} {
 		outPath := filepath.Join(dir, style+".glb")
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "train",
-			"-style", style,
+			"-type", style,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("gen mesh train %s exit %d, stderr=%s", style, code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), "style="+style) {
+		if !strings.Contains(stdout.String(), "type="+style) {
 			t.Fatalf("unexpected plain output for %s: %q", style, stdout.String())
 		}
 	}
@@ -104,9 +104,9 @@ func TestMeshTrainCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"gen", "mesh", "train", "-style", "steam"}},
+		{"missing output", []string{"gen", "mesh", "train", "-type", "steam"}},
 		{"extra positional arg", []string{"gen", "mesh", "train", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"gen", "mesh", "train", "-style", "maglev", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "train", "-type", "maglev", "-o", outPath}},
 		{"negative length", []string{"gen", "mesh", "train", "-length", "-4", "-o", outPath}},
 		{"bad body color", []string{"gen", "mesh", "train", "-body-color", "red", "-o", outPath}},
 		{"bad trim color", []string{"gen", "mesh", "train", "-trim-color", "#123", "-o", outPath}},

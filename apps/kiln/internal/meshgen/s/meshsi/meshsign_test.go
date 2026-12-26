@@ -20,7 +20,7 @@ func TestMeshSignCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "sign",
-		"-style", "waypost",
+		"-type", "waypost",
 		"-height", "3.0",
 		"-boards", "4",
 		"-post-color", "#4b3621",
@@ -61,12 +61,12 @@ func TestMeshSignCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "sign",
-		"-style", "billboard",
+		"-type", "billboard",
 		"-o", outBillboard,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh sign billboard exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outBillboard) || !strings.Contains(stdout.String(), "style=billboard") || !strings.Contains(stdout.String(), "submeshes=2") {
+	if !strings.Contains(stdout.String(), outBillboard) || !strings.Contains(stdout.String(), "type=billboard") || !strings.Contains(stdout.String(), "submeshes=2") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }
@@ -78,7 +78,7 @@ func TestMeshSignCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "sign"},
 		{"gen", "mesh", "sign", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "sign", "-style", "hologram", "-o", outPath},
+		{"gen", "mesh", "sign", "-type", "hologram", "-o", outPath},
 		{"gen", "mesh", "sign", "-height", "-1", "-o", outPath},
 		{"gen", "mesh", "sign", "-boards", "0", "-o", outPath},
 		{"gen", "mesh", "sign", "-boards", "7", "-o", outPath},

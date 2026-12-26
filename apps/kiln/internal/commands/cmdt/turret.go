@@ -6,21 +6,43 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshtu"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 )
 
-// turretCommand generates procedural articulated game turrets and defense emplacements
-// with hierarchical turret_base -> turret_yaw -> turret_pitch -> socket_* glTF nodes.
+// TurretCommand generates a turret with one of two builders: articulated, with nodes a game turns, or in one piece, aimed as it is built.
 var TurretCommand = &clikit.Command{
 	Name:    "turret",
-	Summary: "Generate procedural articulated game turrets and defense emplacements with yaw/pitch/muzzle glTF hierarchy",
+	Summary: "Generate turrets: gun, missile, radar, shield, laser and flak emplacements with yaw, pitch and muzzle nodes a game turns, or sentry, gatling, missile, laser and Tesla coil turrets in one piece",
 	Define:  defineTurret,
+}
+
+// turretJointed builds articulated turrets with hierarchical turret_base -> turret_yaw -> turret_pitch -> socket_* glTF nodes.
+var turretJointed = &clikit.Command{Name: "turret", Define: defineTurretJointed}
+
+func defineTurret(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+	jointed, fixed := strings.Join(scenewaterbody.TurretTypes(), ", "), strings.Join(meshtu.MeshturretTypes, ", ")
+	typ := fs.String("type", scenewaterbody.DefaultTurretType, "turret `type`: articulated "+jointed+"; in one piece "+fixed)
+	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: turretJointed, For: "the articulated types"}, clikit.Builder{Command: meshtu.MeshturretCommand, For: "the one-piece types"})
+	fs.Lookup("yaw").Usage = "aim `degrees` around +Y, on the turret_yaw node of an articulated type (-180..180 for the one-piece types)"
+	fs.Lookup("elev").Usage = "aim `degrees` upward, on the turret_pitch node of an articulated type (-30..60 for the one-piece types, 5 by default)"
+	return func(args []string) error {
+		t := strings.ToLower(strings.TrimSpace(*typ))
+		i := 0
+		if slices.Contains(meshtu.MeshturretTypes, t) {
+			i = 1
+		} else if !slices.Contains(scenewaterbody.TurretTypes(), t) {
+			return clikit.Usagef("-type must be one of %s, %s, got %q", jointed, fixed, *typ)
+		}
+		return builders.Run(i, "-type "+t, map[string]string{"type": t}, args)
+	}
 }
 
 type turretResult struct {
@@ -46,7 +68,7 @@ type turretResult struct {
 	Sockets     []scenewaterbody.TurretSocketInfo `json:"sockets"`
 }
 
-func defineTurret(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+func defineTurretJointed(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		turretType string
 		theme      string
@@ -60,7 +82,7 @@ func defineTurret(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&turretType, "type", scenewaterbody.DefaultTurretType, "turret `type`: "+strings.Join(scenewaterbody.TurretTypes(), ", "))
 	fs.StringVar(&theme, "theme", scenewaterbody.DefaultTurretTheme, "faction material `theme`: "+strings.Join(scenewaterbody.TurretThemes(), ", "))
 	fs.Float64Var(&yawDeg, "yaw", scenewaterbody.DefaultTurretYaw, "preview yaw aiming angle in `degrees` applied to turret_yaw around +Y")
-	fs.Float64Var(&pitchDeg, "pitch", scenewaterbody.DefaultTurretPitch, "preview pitch aiming angle in `degrees` applied to turret_pitch (positive pitches upward)")
+	fs.Float64Var(&pitchDeg, "elev", scenewaterbody.DefaultTurretPitch, "preview pitch aiming angle in `degrees` applied to turret_pitch (positive pitches upward)")
 	fs.Float64Var(&scale, "scale", scenewaterbody.DefaultTurretScale, "uniform scale `factor` applied to the turret")
 	fs.Int64Var(&seed, "seed", scenewaterbody.DefaultTurretSeed, "deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
@@ -68,10 +90,10 @@ func defineTurret(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("turret takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh turret takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("turret needs -o <out.glb>")
+			return clikit.Usagef("gen mesh turret needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)

@@ -7,22 +7,44 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshsi"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
 )
 
-// signCommand generates procedural game signage, banners, billboards and wayfinding props.
+// SignCommand generates a sign with one of two builders: with a face that shows text and an icon, or with blank panels to texture.
 var SignCommand = &clikit.Command{
 	Name:    "sign",
-	Summary: "Generate procedural game signage, banners, billboards and wayfinding props",
+	Summary: "Generate signs: road, tavern, neon, banner, notice-board, kiosk and milestone signs that show text and an icon, or a waypost, billboard and blank signs with panels to texture",
 	Define:  defineSign,
+}
+
+// signFace builds signs whose display face shows text and an icon.
+var signFace = &clikit.Command{Name: "sign", Define: defineSignFace}
+
+func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+	face, blank := strings.Join(sceneprop.SignTypes(), ", "), strings.Join(meshsi.MeshsignTypes, ", ")
+	typ := fs.String("type", sceneprop.SignTypeRoadSign, "sign `type`: showing -text and -icon "+face+"; with blank panels, their UVs [0, 1], "+blank)
+	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: signFace, For: "the types that show text"}, clikit.Builder{Command: meshsi.MeshsignCommand, For: "the blank types"})
+	fs.Lookup("height").Usage = "`height` in metres (0 uses the type's default): of the display face, or of the whole sign for the blank types"
+	return func(args []string) error {
+		t := strings.ToLower(strings.TrimSpace(*typ))
+		i := 0
+		if slices.Contains(meshsi.MeshsignTypes, t) {
+			i = 1
+		} else if !slices.Contains(sceneprop.SignTypes(), t) {
+			return clikit.Usagef("-type must be one of %s, %s, got %q", face, blank, *typ)
+		}
+		return builders.Run(i, "-type "+t, map[string]string{"type": t}, args)
+	}
 }
 
 type signResult struct {
@@ -51,7 +73,7 @@ type signResult struct {
 	LabelSize          float64         `json:"labelSize,omitempty"`
 }
 
-func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+func defineSignFace(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		signType string
 		text     string
@@ -85,10 +107,10 @@ func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("sign takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh sign takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("sign needs -o <out.glb>")
+			return clikit.Usagef("gen mesh sign needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)

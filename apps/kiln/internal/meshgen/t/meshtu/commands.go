@@ -9,6 +9,5 @@ var Generators = []*clikit.Command{
 	MeshtunnelCommand,
 	MeshturbinejetCommand,
 	MeshturnstileCommand,
-	MeshturretCommand,
 	MeshturretgunCommand,
 }
