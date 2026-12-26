@@ -176,6 +176,64 @@ func TestHelpSearchWholeWordsFirst(t *testing.T) {
 	}
 }
 
+// TestHelpSearchTasks holds the tasks worded in none of the words of the right command's summary to rank it in the top three.
+func TestHelpSearchTasks(t *testing.T) {
+	for _, c := range []struct {
+		task string
+		want []string
+	}{
+		{"recolour a material", []string{"matswap"}},
+		{"recolor a material", []string{"matswap"}},
+		{"change the colour of a model", []string{"matswap"}},
+		{"change the car's paint color", []string{"matswap"}},
+		{"human body", []string{"gen mesh mannequin"}},
+		{"a base mesh to sculpt", []string{"gen mesh mannequin"}},
+		{"drop shadow", []string{"texshadow"}},
+		{"unwrap", []string{"uv"}},
+	} {
+		got := helpSearchMatches(t, c.task)
+		if top := got[:min(3, len(got))]; !slices.ContainsFunc(top, func(n string) bool { return slices.Contains(c.want, n) }) {
+			t.Errorf("kiln help -search %q: the top three are %v, want one of %v", c.task, top, c.want)
+		}
+	}
+}
+
+// TestHelpGroups holds kiln help -all to a group for every command: none is left under other, no mesh or tex tool is listed as a generator, and the commands whose summaries misled the word rules are where an agent looks for them. A name another command has since taken over is skipped.
+func TestHelpGroups(t *testing.T) {
+	code, stdout, stderr := clitest1.RunCapture(t, "help", "-all", "-json")
+	var doc struct {
+		Groups []struct {
+			ID       string `json:"id"`
+			Commands []struct {
+				Name string `json:"name"`
+			} `json:"commands"`
+		} `json:"groups"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &doc); code != clicore.ExitOK || err != nil {
+		t.Fatalf("kiln help -all -json: exit %d, %v, stderr %q", code, err, stderr)
+	}
+	group := map[string]string{}
+	for _, g := range doc.Groups {
+		for _, c := range g.Commands {
+			group[c.Name] = g.ID
+			if g.ID == "other" {
+				t.Errorf("%s is in no group; place it in clicore's helpGroupPlaces", c.Name)
+			}
+			if g.ID == "generate" && (strings.HasPrefix(c.Name, "mesh") || strings.HasPrefix(c.Name, "tex")) {
+				t.Errorf("%s works on an input and is listed under the generators", c.Name)
+			}
+		}
+	}
+	for name, want := range map[string]string{
+		"texmip": "material", "texshadow": "material", "meshoutline": "mesh", "matchset": "game", "score": "reference", "rig2d": "game", "vehiclerig": "rig", "settle": "scene", "occluder": "scene",
+		"pathexport": "scene", "interact": "game", "physprop": "game", "spawnwaves": "game", "maskextract": "mesh", "camtrack": "animate", "triplanar": "uv", "help": "automate", "skinbind": "rig",
+	} {
+		if got := group[name]; got != want && (got != "" || cliassetgraph.RemovedMessage(name) == "") {
+			t.Errorf("%s is under %q, want %q", name, got, want)
+		}
+	}
+}
+
 // TestHelpSearchNeverListsMergedCommands searches for every merged command by its old name: the results hold only commands that exist.
 func TestHelpSearchNeverListsMergedCommands(t *testing.T) {
 	for _, m := range clicore.MergedCommands {

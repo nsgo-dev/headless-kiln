@@ -17,7 +17,7 @@ type HelpGroup struct {
 	Note string
 }
 
-// HelpGroups are the groups of kiln help in the order it lists them, chosen from the workflow the agent skill teaches; the last, other, holds the commands no rule of HelpGroupOf places.
+// HelpGroups are the groups of kiln help in the order it lists them, chosen from the workflow the agent skill teaches; the last, other, holds the commands HelpGroupOf cannot place, of which there should be none.
 var HelpGroups = []HelpGroup{
 	{ID: "author", Title: "Author or import", Core: []string{"init", "spec", "sculpt", "cad", "assemble", "import", "convert", "assets"}},
 	{ID: "check", Title: "Check and inspect", Core: []string{"check", "inspect", "gltfcheck", "perf"}},
@@ -27,7 +27,7 @@ var HelpGroups = []HelpGroup{
 	{ID: "uv", Title: "UVs", Core: []string{"uv", "unwrap", "uvfix", "lightmapuv", "texel"}},
 	{ID: "material", Title: "Materials and textures", Core: []string{"texture", "material", "matops", "atlas", "texpack", "texseamless"}},
 	{ID: "bake", Title: "Bake", Core: []string{"bakemaps", "cage", "multires", "bake", "vcolor", "vat"}},
-	{ID: "rig", Title: "Rig and skin", Core: []string{"rig", "skinbind", "rigcheck", "retargetmap", "shape"}},
+	{ID: "rig", Title: "Rig and skin", Core: []string{"rig", "rigcheck", "retargetmap", "shape"}},
 	{ID: "animate", Title: "Animate", Core: []string{"clip", "retarget", "animclip", "animgraph", "rootmotion", "lip", "spring", "pose"}},
 	{ID: "game", Title: "Export and ship to a game", Core: []string{"export", "glbopt", "lodpack", "collision", "hull", "vrm", "sprite", "icon"}},
 	{ID: "scene", Title: "Scenes and levels", Core: []string{"mood", "lighting", "camera", "sky", "terrain", "scatter", "navmesh", "probes"}},
@@ -37,14 +37,46 @@ var HelpGroups = []HelpGroup{
 	{ID: "other", Title: "Other"},
 }
 
-// helpGroupRule places a command no group lists as core: a command whose name starts with one of prefixes, or whose summary's first helpLeadWords words hold one of words in any form helpStem gives the same stem, goes in group.
+// helpGroupPlaces are the commands, by the ID of their group, that helpGroupRules would put in the wrong one or in none, reviewed by what an agent looks for when it needs them: a stray word of a summary, such as the bones of a pose exporter, says little about that. Add a new command here when the rules misplace it.
+var helpGroupPlaces = map[string][]string{
+	"author":    {"garment"},
+	"check":     {"heatmap", "meshanalysis", "meshboundsfix", "meshdiff", "meshlodcheck"},
+	"review":    {"preview", "showcase"},
+	"reference": {"score"},
+	"mesh":      {"chip", "edgemark", "extrude", "fur", "lowpoly", "maskextract", "parts", "skinmesh", "transfer"},
+	"uv":        {"meshuvcheck", "meshuvtile", "triplanar"},
+	"material":  {"decalstamp", "glbtex", "lens", "masksplit", "tintmask"},
+	"bake":      {"animimpostor", "dirtyvc"},
+	"rig":       {"clothmask", "meshskinfix", "morph", "vehiclerig", "vweight"},
+	"animate":   {"audiobake", "buildmod", "camtrack", "matanim", "meshcache", "morphanim", "softbody", "soundbake", "warpwin"},
+	"game":      {"bullets", "emitter", "enginenames", "fontatlas", "hidemask", "hitbox", "interact", "localize", "matchset", "physprop", "portrait", "rig2d", "socket", "spawnwaves", "storeart", "storeshots"},
+	"scene":     {"crowd", "daylight", "footprint", "meshinst", "navlink", "occluder", "pathexport", "portal", "roadnet", "settle", "tilemap", "tilemap3d"},
+	"automate":  {"help"},
+	"generate":  {"tripo"},
+}
+
+// helpPlacedGroup is helpGroupPlaces by command: the index of its group in HelpGroups.
+var helpPlacedGroup = map[string]int{}
+
+func init() {
+	for id, names := range helpGroupPlaces {
+		for _, name := range names {
+			if _, ok := helpPlacedGroup[name]; ok {
+				panic("clicore: helpGroupPlaces places " + name + " twice")
+			}
+			helpPlacedGroup[name] = helpGroupIndex(id)
+		}
+	}
+}
+
+// helpGroupRule places a command neither a group's Core nor helpGroupPlaces names: a command whose name starts with one of prefixes, or whose summary's first helpLeadWords words hold one of words in any form helpStem gives the same stem, goes in group.
 type helpGroupRule struct {
 	group    string
 	prefixes []string
 	words    []string
 }
 
-// helpGroupRules are tried in order after the generator rule; the first that matches places the command.
+// helpGroupRules are tried in order after helpGroupPlaces; the first that matches places the command.
 var helpGroupRules = []helpGroupRule{
 	{group: "animate", prefixes: []string{"anim"}},
 	{group: "uv", prefixes: []string{"uv", "udim"}},
@@ -93,23 +125,16 @@ func HelpCoreGroup(name string) int {
 	return -1
 }
 
-// IsCatalogGenerator reports whether the command name, with its summary, makes one kind of mesh or texture, the mesh… and tex… generators that kiln help -search ranks below the other commands unless the task asks to generate something.
-func IsCatalogGenerator(name, summary string) bool {
-	if !strings.HasPrefix(name, "mesh") && !strings.HasPrefix(name, "tex") {
-		return false
-	}
-	return strings.HasPrefix(summary, "Generate ") || strings.HasPrefix(summary, "Synthesize ")
-}
-
-// HelpGroupOf returns the index in HelpGroups of the group kiln help -all lists the command name in: the group that lists it as core, else the generators for a generator, else the first rule of helpGroupRules that matches, else other.
+// HelpGroupOf returns the index in HelpGroups of the group kiln help -all lists the command name in: the group that lists it as core, else the one of helpGroupPlaces, else the generators for a command that generates something procedural, else the first rule of helpGroupRules that matches, else other. A mesh or tex command is never among the generators: those are in kiln gen's catalog, and what is left in the table works on an input.
 func HelpGroupOf(name, summary string) int {
 	if g := HelpCoreGroup(name); g >= 0 {
 		return g
 	}
-	if name == "help" {
-		return helpGroupIndex("automate")
+	if g, ok := helpPlacedGroup[name]; ok {
+		return g
 	}
-	if IsCatalogGenerator(name, summary) || strings.HasPrefix(summary, "Generate procedural ") || strings.HasPrefix(summary, "Generate a procedural ") {
+	tool := strings.HasPrefix(name, "mesh") || strings.HasPrefix(name, "tex")
+	if !tool && (strings.HasPrefix(summary, "Generate procedural ") || strings.HasPrefix(summary, "Generate a procedural ")) {
 		return helpGroupIndex("generate")
 	}
 	lead := helpWords(firstClause(summary))

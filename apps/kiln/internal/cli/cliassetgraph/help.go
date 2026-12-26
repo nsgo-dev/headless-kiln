@@ -248,7 +248,7 @@ var helpTopics = sync.OnceValues(func() (topics []clicore.HelpTopic, names []str
 		names = append(names, c.Name)
 	}
 	for _, c := range helpCommands() {
-		topic(c, c.Name, clicore.IsCatalogGenerator(c.Name, c.Summary))
+		topic(c, c.Name, false)
 	}
 	for _, g := range cligen.Catalog {
 		topic(g.Named(), g.OldName(), true)

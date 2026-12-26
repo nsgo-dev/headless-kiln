@@ -17,7 +17,7 @@ type HelpTopic struct {
 	Flags []string
 	// Core is whether a group of the kiln help overview lists it.
 	Core bool
-	// Generator is whether it makes one kind of mesh or texture (IsCatalogGenerator).
+	// Generator is whether it is in kiln gen's catalog, each entry of which makes one kind of asset.
 	Generator bool
 }
 
@@ -41,6 +41,7 @@ const (
 	helpNameInner     = 0.5  // the word is only inside a word of the name, such as rug in corrugated, which is no whole word
 	helpCoreBoost     = 1.3  // the overview lists the topic
 	helpGeneratorCut  = 0.55 // a generator, when the query does not ask to generate
+	helpTaskBonus     = 12.0 // helpTasks names the topic for the query
 )
 
 // helpStopWords are query words too common to say what the task is.
@@ -116,6 +117,17 @@ func init() {
 	}
 }
 
+// helpTasks name the command to run for a task whose words its summary lacks, or that other summaries hold more often: a query with every one of words, in any form helpStem gives the same stem, adds helpTaskBonus to the topic name.
+var helpTasks = []struct{ words, name string }{
+	{"recolor", "matswap"},
+	{"change color", "matswap"},
+	{"drop shadow", "texshadow"},
+	{"human body", "meshmannequin"},
+	{"human base", "meshmannequin"},
+	{"base mesh", "meshmannequin"},
+	{"unwrap", "uv"},
+}
+
 // helpWords splits s into lowercase words of letters and digits.
 func helpWords(s string) []string {
 	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
@@ -127,8 +139,10 @@ var helpSuffixes = [][2]string{
 	{"less", ""}, {"ness", ""}, {"ly", ""}, {"ed", ""}, {"es", "e"}, {"s", ""},
 }
 
-// helpStem returns a stem of the lowercase word w good enough to match its other forms: tiles, tiling and tileable all give til, rigged gives rig.
+// helpStem returns a stem of the lowercase word w good enough to match its other forms: tiles, tiling and tileable all give til, rigged gives rig, recolour gives recolor.
 func helpStem(w string) string {
+	// British and American spellings are one word.
+	w = strings.Replace(w, "colour", "color", 1)
 	for range 2 {
 		for _, s := range helpSuffixes {
 			stem, ok := strings.CutSuffix(w, s[0])
@@ -177,7 +191,9 @@ func SearchHelp(topics []HelpTopic, query string, limit int) []HelpMatch {
 		terms = append(terms, term{stem, word, w})
 	}
 	generate := false
+	asked := map[string]bool{}
 	for _, w := range helpWords(query) {
+		asked[helpStem(w)] = true
 		if helpStopWords[w] {
 			continue
 		}
@@ -219,6 +235,13 @@ func SearchHelp(topics []HelpTopic, query string, limit int) []HelpMatch {
 		return math.Log(1 + (n-f+0.5)/(f+0.5))
 	}
 
+	bonus := map[string]float64{}
+	for _, t := range helpTasks {
+		if !slices.ContainsFunc(helpWords(t.words), func(w string) bool { return !asked[helpStem(w)] }) {
+			bonus[t.name] = helpTaskBonus
+		}
+	}
+
 	var matches []HelpMatch
 	for i, d := range docs {
 		score := 0.0
@@ -244,7 +267,7 @@ func SearchHelp(topics []HelpTopic, query string, limit int) []HelpMatch {
 			}
 			score += t.weight * s
 		}
-		if score == 0 {
+		if score == 0 && bonus[topics[i].Name] == 0 {
 			continue
 		}
 		if topics[i].Core {
@@ -253,6 +276,7 @@ func SearchHelp(topics []HelpTopic, query string, limit int) []HelpMatch {
 		if topics[i].Generator && !generate {
 			score *= helpGeneratorCut
 		}
+		score += bonus[topics[i].Name]
 		matches = append(matches, HelpMatch{Topic: i, Score: math.Round(score*1000) / 1000})
 	}
 	slices.SortStableFunc(matches, func(a, b HelpMatch) int {
