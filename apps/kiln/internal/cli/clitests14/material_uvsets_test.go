@@ -471,7 +471,6 @@ func TestMaterialUVSetsThatDoNotFit(t *testing.T) {
 		}
 	}
 
-	// A turned and stretched base colour leaves the second set to one of the other two maps.
 	data, err := os.ReadFile(in)
 	if err != nil {
 		t.Fatal(err)
@@ -480,7 +479,36 @@ func TestMaterialUVSetsThatDoNotFit(t *testing.T) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	pbr := doc["materials"].([]any)[0].(map[string]any)["pbrMetallicRoughness"].(map[string]any)
+
+	// A sheen map on the first set beside a base colour on the second, as every other map is read there.
+	skin := doc["materials"].([]any)[0].(map[string]any)
+	normal := skin["normalTexture"]
+	delete(skin, "normalTexture")
+	skin["extensions"] = map[string]any{"KHR_materials_sheen": map[string]any{"sheenColorFactor": []float64{1, 1, 1}, "sheenColorTexture": map[string]any{"index": 0}}}
+	sheen := filepath.Join(dir, "sheen.gltf")
+	sheenLevel := filepath.Join(dir, "sheen.scene.yaml")
+	if data, err = json.Marshal(doc); err == nil {
+		err = os.WriteFile(sheen, data, 0o644)
+	}
+	if err == nil {
+		err = os.WriteFile(sheenLevel, scenecore8.WrapModelYAML("sheen", "cube", "sheen.gltf"), 0o644)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"export", sheenLevel, "-o", filepath.Join(dir, "sheen.usda")},
+		{"atlas", sheen, "-size", "256", "-o", filepath.Join(dir, "sheen-atlas.glb")},
+	} {
+		if said := runUVSets(t, args...); !strings.Contains(said, `sheen colour map of material "Skin"`) {
+			t.Errorf("%s does not say that the sheen map is left out: %s", args[0], said)
+		}
+	}
+	delete(skin, "extensions")
+	skin["normalTexture"] = normal
+
+	// A turned and stretched base colour leaves the second set to one of the other two maps.
+	pbr := skin["pbrMetallicRoughness"].(map[string]any)
 	pbr["baseColorTexture"].(map[string]any)["extensions"] = map[string]any{"KHR_texture_transform": map[string]any{"scale": []float64{2, 1}, "rotation": 0.5}}
 	pbr["metallicRoughnessTexture"].(map[string]any)["texCoord"] = 1
 	if data, err = json.Marshal(doc); err == nil {

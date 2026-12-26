@@ -319,7 +319,13 @@ func TestSame(t *testing.T) {
 		{"turn", base(func(*scenemodel.Material) {}), base(func(m *scenemodel.Material) { m.UVRotation = 1 }), false},
 		{"transform a sheen map follows", base(func(m *scenemodel.Material) {
 			m.SlotUVs.BaseColor, m.SheenColorTexture = slot, tex("sheen", color.White)
-		}), base(func(m *scenemodel.Material) { m.UVTransform, m.SheenColorTexture = tr, tex("sheen", color.White) }), false},
+		}), base(func(m *scenemodel.Material) { m.UVTransform, m.SheenColorTexture = tr, tex("sheen", color.White) }), true},
+		{"sheen map read elsewhere", global, base(func(m *scenemodel.Material) {
+			m.UVTransform, m.SheenColorTexture, m.LobeUVs = tr, tex("sheen", color.White), &scenemodel.MaterialLobeUVs{}
+		}), false},
+		{"sheen map's own coordinates spelled out", base(func(m *scenemodel.Material) { m.UVTransform, m.SheenColorTexture = tr, tex("sheen", color.White) }), base(func(m *scenemodel.Material) {
+			m.UVTransform, m.SheenColorTexture, m.LobeUVs = tr, tex("sheen", color.White), &scenemodel.MaterialLobeUVs{SheenColor: slot}
+		}), true},
 	}
 	for _, c := range cases {
 		if got := Same(c.a, c.b); got != c.want {

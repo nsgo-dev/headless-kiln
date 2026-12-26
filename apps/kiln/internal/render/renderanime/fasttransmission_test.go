@@ -110,6 +110,19 @@ func TestFastPreviewTransmission(t *testing.T) {
 	if PixelHash(glass) != PixelHash(draw(pane, bg)) {
 		t.Error("transmission ignored red channel")
 	}
+	// A mask that covers the left half, then mirrored to the right half by coordinates of its own.
+	half := image.NewNRGBA(image.Rect(0, 0, 4, 1))
+	for x := range 4 {
+		half.SetNRGBA(x, 0, color.NRGBA{R: uint8(255 * (1 - x/2)), A: 255})
+	}
+	mat.TransmissionTexture = &scenemodel.Texture{Image: half}
+	left := draw(pane, bg)
+	mat.LobeUVs = &scenemodel.MaterialLobeUVs{Transmission: render3d.TextureUV{Transform: render3d.UVTransform{Scale: [2]float32{-1, 1}, Offset: [2]float32{1, 0}}}}
+	right := draw(pane, bg)
+	if l, r := image.Pt(44, 64), image.Pt(84, 64); left.At(l.X, l.Y) != glass.At(l.X, l.Y) || left.At(r.X, r.Y) != solid.At(r.X, r.Y) || right.At(l.X, l.Y) != solid.At(l.X, l.Y) || right.At(r.X, r.Y) != glass.At(r.X, r.Y) {
+		t.Errorf("a mask over one half: %v %v, mirrored to the other half %v %v, glass %v %v, solid %v", left.At(l.X, l.Y), left.At(r.X, r.Y), right.At(l.X, l.Y), right.At(r.X, r.Y), glass.At(l.X, l.Y), glass.At(r.X, r.Y), solid.At(l.X, l.Y))
+	}
+	mat.LobeUVs = nil
 	opts.Shading = rendercore.ShadingAnime
 	mat.Transmission = 0
 	plain := draw(pane, bg)
