@@ -117,8 +117,25 @@ func MeshDropFix(format string) string {
 	return "write .glb to keep skins, vertex colours and every PBR map"
 }
 
-// encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and the material maps of an .fbx, a .dae and a .usda, named after out; a .usdz packs its maps. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
+// EncodeMeshFile is EncodeClipMeshFile with the clips of b's own models, for a command that edits a model and writes it back.
 func EncodeMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
+	return EncodeClipMeshFile(b, modelAnimations(b), modelClipFPS, format, file, out, opts)
+}
+
+// modelClipFPS is the rate at which a model's STEP and CUBICSPLINE channels are sampled for an output.
+const modelClipFPS = 30
+
+func modelAnimations(b *scenemodel.Built) []scenemodel.GLBAnimation {
+	clips, _ := scenefbx.ModelClips(b, modelClipFPS)
+	var anims []scenemodel.GLBAnimation
+	for _, c := range clips {
+		anims = append(anims, c.Animation)
+	}
+	return anims
+}
+
+// EncodeStillMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and the material maps of an .fbx, a .dae and a .usda, named after out; a .usdz packs its maps. It writes no clips and says nothing of those b has. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
+func EncodeStillMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
 	notSolid := func(severity string, is sceneexportsolid.SolidIssue) diag.Diagnostic {
 		fix := "close the mesh, or write .glb, .obj, .stl or .3mf, which take open meshes"
 		if severity == diag.Warning {
@@ -183,7 +200,7 @@ func EncodeMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexp
 	return nil, 0, nil, nil, errors.New("unsupported mesh format " + format)
 }
 
-// encodeClipMeshFile is encodeMeshFile for an output that also carries anims, clips on b's nodes, at fps: an .fbx or a .dae writes every clip, a .usda or .usdz the first, reporting the others as export-anim-dropped, and the other formats none.
+// EncodeClipMeshFile is EncodeStillMeshFile for an output that also carries anims, clips on b's nodes, at fps: an .fbx or a .dae writes every clip, a .usda or .usdz the first, reporting the others as export-anim-dropped, and the other formats neither clips nor skins, which a model-dropped-content warning names.
 func EncodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fps int, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
 	var ds []diag.Diagnostic
 	switch {
@@ -211,8 +228,14 @@ func EncodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fp
 				Fix:      "write .glb, .fbx or .dae to keep every clip",
 			})
 		}
+	case !sceneexportmesh.FormatKeepsSkins(format):
+		lost := scenefbx.Rig{Skins: scenefbx.CountSkins(b)}
+		for _, a := range anims {
+			lost.Clips = append(lost.Clips, a.Name)
+		}
+		ds = lost.Dropped(file, "the ."+format+" output", "write .glb, .fbx or .dae to keep skins and clips")
 	}
-	data, tris, files, eds, err := EncodeMeshFile(b, format, file, out, opts)
+	data, tris, files, eds, err := EncodeStillMeshFile(b, format, file, out, opts)
 	return data, tris, files, append(ds, eds...), err
 }
 
@@ -250,14 +273,8 @@ func ExportModelGLB(glb, out string) ([]string, []diag.Diagnostic, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	const fps = 30
-	clips, _ := scenefbx.ModelClips(sc.Built, fps)
-	var anims []scenemodel.GLBAnimation
-	for _, c := range clips {
-		anims = append(anims, c.Animation)
-	}
 	ds := MeshDropDiagnostics(sc.Built, format, out)
-	data, _, files, eds, err := EncodeClipMeshFile(sc.Built, anims, fps, format, out, out, sceneexportsolid.SolidOptions{Name: stem})
+	data, _, files, eds, err := EncodeMeshFile(sc.Built, format, out, out, sceneexportsolid.SolidOptions{Name: stem})
 	if err != nil {
 		return nil, nil, err
 	}

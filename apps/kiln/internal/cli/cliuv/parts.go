@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -163,6 +164,9 @@ func defineParts(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if err != nil {
 				return err
 			}
+			for i, in := range inputs {
+				doc.Diagnostics = append(doc.Diagnostics, scenefbx.Rig{Clips: scenefbx.ModelRig(in.Built).Clips}.Dropped(modelPaths[i], "parts merge", "")...)
+			}
 			doc.PartsMergeReport = rep
 			doc.File = out
 			doc.Bytes = n
@@ -219,6 +223,7 @@ func defineParts(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if err != nil {
 				return err
 			}
+			doc.Diagnostics = append(doc.Diagnostics, scenefbx.Rig{Clips: scenefbx.ModelRig(sc.Built).Clips}.Dropped(modelPath, "parts filter", "")...)
 			doc.PartsFilterReport = rep
 			doc.File = out
 			doc.Bytes = n
