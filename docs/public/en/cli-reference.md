@@ -7,7 +7,7 @@ order: 50
 
 <!-- Code generated from kiln's command table by `go test ./internal/cli/clitests8 -run TestReference -update` in apps/kiln. DO NOT EDIT. -->
 
-The commands of `kiln`, with their usage lines and flags, generated from the command table so they always match `kiln help`. The mesh and texture tools, named `mesh…` and `tex…`, are on [Mesh commands](cli-reference-mesh.md) and [Texture commands](cli-reference-texture.md), and the procedural generators `kiln gen` runs on [Mesh generators](cli-reference-gen-mesh.md) and [Texture generators](cli-reference-gen-texture.md); this page holds the rest.
+The commands of `kiln`, with their usage lines and flags, generated from the command table so they always match `kiln help`. The mesh and texture tools, named `mesh…` and `tex…`, are on [Mesh commands](cli-reference-mesh.md) and [Texture commands](cli-reference-texture.md), and the procedural generators `kiln gen` runs on [Mesh generators](cli-reference-gen-mesh.md), [Kit generators](cli-reference-gen-kit.md) and [Texture generators](cli-reference-gen-texture.md); this page holds the rest.
 
 For every command, flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes](authoring.md) explains the files these commands read and every diagnostic code they report.
 
@@ -915,8 +915,8 @@ kiln material [flags] [file.material.yaml | -engine engines model.glb]
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-tex-size N\|WxH` | `512` | procedural texture size N\|WxH in texels, each side a power of two in 64..4096 (needs -preset) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor |
-| `-toon` |  | -engine: write toon materials of kiln's engine toon shaders (as kiln shader -engine writes them) for unity-urp, godot, unreal, nsgo, binding each material's base colour, texture and toon look, instead of the engines' lit materials |
-| `-toon-pack dir` |  | -engine -toon: kiln shader -type pack output dir whose toon ramp, rim LUT and parameters the toon materials use (default: the default pack's) |
+| `-toon` |  | -engine: write toon materials of kiln's engine toon shaders (as kiln gen tex shader -engine writes them) for unity-urp, godot, unreal, nsgo, binding each material's base colour, texture and toon look, instead of the engines' lit materials |
+| `-toon-pack dir` |  | -engine -toon: kiln gen tex shader -type pack output dir whose toon ramp, rim LUT and parameters the toon materials use (default: the default pack's) |
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in, keeping their textures/ and unity-\* subfolders (default Assets/Kiln/\<model>) |
 | `-unitypackage file` |  | -engine unity-urp or unity-hdrp: also pack the Unity materials and the textures they sample, each with its .meta, into this .unitypackage file |
 
@@ -1218,10 +1218,10 @@ kiln assets [flags] search <words...> | get <source>:<id> | thumb <source>:<id> 
 
 ## kiln gen
 
-Generate an asset from nothing: a mesh or texture from kiln's catalog of procedural generators (kiln gen -list and kiln gen -search find one, kiln gen mesh \<kind> -h shows its flags), or, from paid services, concept images and character turnarounds with an OpenAI-compatible images API and 3D models with Tencent Hunyuan 3D, cached so a rerun never pays twice, each file with a provenance sidecar.
+Generate an asset from nothing: a mesh, themed kit or texture from kiln's catalog of procedural generators (kiln gen -list and kiln gen -search find one, kiln gen mesh \<kind> -h shows its flags), or, from paid services, concept images and character turnarounds with an OpenAI-compatible images API and 3D models with Tencent Hunyuan 3D, cached so a rerun never pays twice, each file with a provenance sidecar.
 
 ```sh
-kiln gen [flags] mesh|tex <kind> [generator flags] | -list [mesh|tex] | -search <words> [mesh|tex] | image <prompt...|file.character.yaml> | turnaround <file.character.yaml|prompt...> | model <front.png|views dir> | keys set|list|remove|base <provider> [url]
+kiln gen [flags] mesh|kit|tex <kind> [generator flags] | -list [mesh|kit|tex] | -search <words> [mesh|kit|tex] | image <prompt...|file.character.yaml> | turnaround <file.character.yaml|prompt...> | model <front.png|views dir> | keys set|list|remove|base <provider> [url]
 ```
 
 | Flag | Default | Description |
@@ -1234,7 +1234,7 @@ kiln gen [flags] mesh|tex <kind> [generator flags] | -list [mesh|tex] | -search 
 | `-format format` | `GLB` | model: result format the provider exports and kiln downloads; GLB is what kiln import and kiln rig read |
 | `-front file` |  | turnaround: existing front image file to draw the other views from instead of generating one |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-list` |  | list the catalog's generators, or one family's (mesh or tex), with what each makes |
+| `-list` |  | list the catalog's generators, or one family's (mesh, kit or tex), with what each makes |
 | `-model model` |  | provider model: an image model such as gpt-image-2 (the default), or hy-3d-3.1 (the default), hy-3d-3.0 or hy-3d-express for model |
 | `-no-open` |  | keys set: never offer to open the key page |
 | `-o string` |  | image: PNG file (default out/gen/\<prompt hash>.png); turnaround: directory of \<view>.png (default out/\<name>-views); model: .glb file (default \<views dir>.glb or \<front>.glb) |
@@ -1657,7 +1657,7 @@ kiln vcams [flags] <level.scene.yaml|.glb|.gltf|.obj|.stl|.tmx|.tmj|.ldtk>
 
 ## kiln decals
 
-Dress a level with projected decals by rules, as Unreal DecalActors, Unity URP DecalProjectors and Godot Decal nodes are placed: grime at wall bases, densest in concave corners, cracks on walls, puddles at low points of near-flat floors, leaks under overhangs and pipes, and scorch, blood or bullet holes at -impact points, keeping clear of keep-out boxes; textures come from kiln decalgen and procedural masks, one PNG per decal, and the decals are written as NSGo Game decal objects, Godot Decal nodes, or Unity and Unreal sidecars with editor scripts.
+Dress a level with projected decals by rules, as Unreal DecalActors, Unity URP DecalProjectors and Godot Decal nodes are placed: grime at wall bases, densest in concave corners, cracks on walls, puddles at low points of near-flat floors, leaks under overhangs and pipes, and scorch, blood or bullet holes at -impact points, keeping clear of keep-out boxes; textures come from kiln gen tex decalgen and procedural masks, one PNG per decal, and the decals are written as NSGo Game decal objects, Godot Decal nodes, or Unity and Unreal sidecars with editor scripts.
 
 ```sh
 kiln decals [flags] <level.scene.yaml|.glb|.gltf|.obj|.stl>
@@ -2236,42 +2236,6 @@ kiln skinmesh [flags] [spec.skin.yaml]
 | `-smooth N` |  | Taubin volume-preserving smoothing passes N (>= 0) |
 | `-subdivide N` |  | Loop subdivision levels N (0-3) |
 
-## kiln haircard
-
-Generate real-time game hair-card strips from style presets or guide curves.
-
-```sh
-kiln haircard [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-atlas png` |  | hair-card atlas png (from kiln gen tex haircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards) |
-| `-atlas-tiles N` |  | map each strand's U onto one of N equal atlas tiles, matching kiln gen tex haircard -tiles (0-16, -mode cards) |
-| `-child-mode mode` | `interpolated` | child mode: interpolated (blend the nearest guides on the surface) or simple (scatter around each guide) (-children) |
-| `-child-radius metres` |  | root scatter radius in metres for simple children or a single guide (0 scales with head size, -children) |
-| `-children N` |  | child strands N grown from the guides (0-1024; 0 puts one card on each guide, -guides) |
-| `-clump factor` |  | clump factor in \[-1, 1\]: pull child tips toward their nearest guide, or spread them when negative (-children) |
-| `-color #rrggbb` |  | material base sRGB #rrggbb color (defaults to #3b2618) |
-| `-curl factor` |  | helical wave curl amplitude factor (>= 0; omit for style default, -mode cards) |
-| `-gravity factor` |  | gravity droop strength factor (omit for style default, -mode cards) |
-| `-groom file` |  | also write the cards' centrelines as an Alembic groom file .abc for Unreal's groom importer: one linear curve per card with the card's width at each point and a root UV projected about the head's centre, and with -children the guides as guide curves; Y up in metres, so import it at scale 100 (-mode cards) |
-| `-guides file` |  | guide curves YAML file (guides: a list of kiln curve documents, each drawn root to tip) to grow cards along instead of a -style preset (-mode cards) |
-| `-head file` |  | custom head mesh file (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-kink metres` |  | kink curl radius in metres around each child's axis (-children) |
-| `-kink-freq turns` |  | kink curl turns along a child (0 uses 2, -kink) |
-| `-length metres` |  | strand length in metres for -mode cards (0 uses style default) |
-| `-length-random fraction` |  | random child shortening fraction in \[0, 1\] (-children) |
-| `-mode mode` | `cards` | generation mode: cards (the fur shells -mode fur-shells made are kiln fur -hair-mask) |
-| `-o .glb` |  | output .glb file (required), with the shader masks in the \_HAIR\_MASK VEC3 attribute instead of COLOR\_0 |
-| `-roughness metres` |  | seeded per-child waviness at the tip in metres (-children) |
-| `-seed seed` | `42` | deterministic RNG seed (-mode cards) |
-| `-segments N` | `8` | lengthwise subdivisions N per hair-card strand (2-64, -mode cards) |
-| `-strands N` | `32` | number of hair-card strands N (1-1024, -mode cards) |
-| `-style preset` | `bob` | hairstyle preset for -mode cards: bob, long, spiky, ponytail or mohawk |
-| `-width metres` |  | hair-card ribbon width in metres (0 scales with head size and style, -mode cards) |
-
 ## kiln terrain
 
 Generate procedural or heightmap terrain with hydraulic erosion and game splatmap export.
@@ -2431,7 +2395,7 @@ kiln pathexport [flags] [curve.yaml | waypoints.json | lanes.json | patrol.json 
 | `-follow-mode mode` | `loop` | with -follow-speed, the mode the follower runs in: loop, pingpong, once (round and round, back and forth, or once to the end) |
 | `-follow-rotate` |  | with -follow-speed, turn the follower to face along the path |
 | `-follow-speed speed` |  | with -2d, put a follower on each path moving at this speed in pixels per second: an NSGo Game path\_follow2d child, or a Godot PathFollow2D with a built-in script |
-| `-from kind` |  | source kind: curve, road, roadnet, track, patrol, camtrack, scene, tiled (default from the file: \*.curve.yaml, kiln track -waypoints, kiln roadnet -lane-graph or kiln patrol -o JSON, \*.cutscene.yaml, a scene or model, or a Tiled .tmx or .tmj map; curve with -points alone) |
+| `-from kind` |  | source kind: curve, road, roadnet, track, patrol, camtrack, scene, tiled (default from the file: \*.curve.yaml, kiln gen mesh racetrack -waypoints, kiln roadnet -lane-graph or kiln patrol -o JSON, \*.cutscene.yaml, a scene or model, or a Tiled .tmx or .tmj map; curve with -points alone) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-markers names` |  | with -from scene, the comma-separated node names the path runs through in order; a name with \* or ? matches nodes, in natural name order |
 | `-name name` |  | output file and single-path name (default the input's stem, or path) |
@@ -2442,32 +2406,6 @@ kiln pathexport [flags] [curve.yaml | waypoints.json | lanes.json | patrol.json 
 | `-unity-root folder` |  | -unitypackage: project folder the assets go in (default Assets/Kiln/\<name>) |
 | `-unitypackage file` |  | -engine unity: also pack the Unity paths and their editor script into this .unitypackage file |
 | `-width metres` |  | path width in metres at points whose source has none (a road's default is kiln road's) |
-
-## kiln water
-
-Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps.
-
-```sh
-kiln water [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-amplitude metres` |  | wave vertical amplitude in metres (0 uses preset default) |
-| `-caustics-out .png` |  | optional output seamless tileable Voronoi-ridge caustics .png |
-| `-choppiness choppiness` |  | horizontal Gerstner crest choppiness (0 uses preset default) |
-| `-flow-mode mode` | `river` | 2D flow-map mode: river, vortex, radial, turbulent |
-| `-flowmap-out .png` |  | optional output 2D flow-map .png (R=flowX\*0.5+0.5, G=flowY\*0.5+0.5, B=speed) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-normal-out .png` |  | optional output seamless tileable tangent-space wave normal .png |
-| `-o .glb` |  | optional output .glb Gerstner water mesh file, with the wave mask (R height, G foam and crest, B slope) in the \_WAVE\_MASK VEC4 attribute instead of COLOR\_0 |
-| `-preset preset` | `ocean` | wave spectrum preset: calm, ocean, choppy, stylized |
-| `-resolution N` | `128` | mesh grid vertex resolution N or NxN (2-1024 per axis) |
-| `-seed seed` |  | deterministic integer seed for wave directions, phases and maps |
-| `-size W` | `64` | world footprint W or WxD in metres (e.g. 64 or 64x32) |
-| `-tex-size pixels` | `512` | baked texture width and height in pixels (16-4096) |
-| `-time seconds` |  | wave simulation time in seconds |
-| `-uv-scale factor` | `1` | UV0 repeat factor across the water mesh (> 0) |
 
 ## kiln tree
 
@@ -2492,29 +2430,6 @@ kiln tree [flags]
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-style style` | `oak` | tree species style: oak, pine, birch, dead or bush |
 | `-trunk-radius metres` |  | base trunk radius in metres (0 scales with style and height) |
-
-## kiln grass
-
-Generate procedural game grass, wheat, fern, wildflower or moss clumps with wind weights.
-
-```sh
-kiln grass [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blades N` |  | blade, stalk, frond or leaf count N (3-256; 0 uses style default, 18 for tuft) |
-| `-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses style default) |
-| `-droop factor` |  | blade arch and gravity droop factor (>= 0; omit for style default) |
-| `-flower-color #rrggbb` |  | blossom material base sRGB #rrggbb color for the flower style (empty uses style default) |
-| `-height metres` |  | clump height in metres (0 uses style default, 0.45 for tuft) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required for single-style export) |
-| `-out-dir directory` |  | output directory for -style kit batch export |
-| `-radius metres` |  | clump footprint radius in metres (0 uses style default, 0.25 for tuft) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-style style` | `tuft` | groundcover style: tuft, wheat, fern, flower, moss, or kit (all 5 styles) |
-| `-width metres` |  | blade or frond width in metres (0 scales with style and height) |
 
 ## kiln rock
 
@@ -2541,91 +2456,6 @@ kiln rock [flags]
 | `-style style` | `boulder` | rock style: boulder, cliff, crystal, asteroid, pebble, slab |
 | `-subdiv N` | `3` | geodesic icosphere subdivision level N (2-5) |
 
-## kiln arch
-
-Generate grid-snapped modular game architecture pieces or a full 10-piece level kit.
-
-```sh
-kiln arch [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-door-height metres` |  | doorway or archway opening height in metres (0 uses default) |
-| `-door-width metres` |  | doorway or archway opening width in metres (0 uses default) |
-| `-floor-color #rrggbb` | `#9e988e` | floor and roof material base sRGB #rrggbb color |
-| `-grid metres` | `2` | modular grid cell width in metres |
-| `-height metres` | `3` | story wall and stair height in metres |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-no-trim` |  | omit baseboard, crown, frame, stringer and fascia trim moldings |
-| `-o .glb` |  | output .glb file (required for single-piece export) |
-| `-out-dir directory` |  | output directory for -piece kit batch export |
-| `-piece piece` | `wall` | architectural piece: wall, wall-door, wall-window, corner, floor, stairs, pillar, archway, roof-gable, fence, or kit (all 10 pieces) |
-| `-roof-pitch degrees` | `35` | gable roof pitch angle in degrees (5-75) |
-| `-segments N` | `12` | radial segment count N for archway curve and pillar shaft (4-64) |
-| `-sill-height metres` |  | window sill height above floor in metres (0 uses default) |
-| `-steps N` | `12` | stair step count N (2-64) |
-| `-thickness metres` | `0.25` | wall and floor slab thickness in metres |
-| `-trim-color #rrggbb` | `#8c7d6b` | trim material base sRGB #rrggbb color |
-| `-uv-scale metres` | `1` | metres one UV repeat spans on every face (> 0) |
-| `-wall-color #rrggbb` | `#d4cfc5` | wall material base sRGB #rrggbb color |
-| `-window-height metres` |  | window opening height in metres (0 uses default) |
-| `-window-width metres` |  | window opening width in metres (0 uses default) |
-
-## kiln building
-
-Generate procedural multi-story game buildings or street-aligned city blocks.
-
-```sh
-kiln building [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-block NxM` | `0x0` | city block grid NxM (e.g. 3x2) of varied seeded buildings; 0x0 generates a single building |
-| `-depth metres` | `6` | building footprint depth along Z in metres |
-| `-facade-color #rrggbb` |  | facade material base sRGB #rrggbb color (empty uses style default) |
-| `-floor-height metres` | `3.2` | height per story in metres |
-| `-floors N` | `4` | number of stories N (1-12) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (single building or combined city block) |
-| `-out-dir directory` |  | output directory for individual building .glb files in -block mode |
-| `-roof type` |  | roof type: flat, gable, hip, or spire (empty uses the style default) |
-| `-roof-color #rrggbb` |  | roof material base sRGB #rrggbb color (empty uses style default) |
-| `-seed seed` | `1` | deterministic RNG seed for facade, lighting, and block variations |
-| `-spacing metres` | `2` | street/alley spacing between buildings in -block mode in metres |
-| `-style style` | `modern` | building style: medieval, modern, scifi, warehouse, tower, or mixed (with -block) |
-| `-trim-color #rrggbb` |  | trim material base sRGB #rrggbb color (empty uses style default) |
-| `-width metres` | `8` | building footprint width along X in metres |
-
-## kiln floorplan
-
-Generate a walkable multi-storey building interior and its room graph from a footprint.
-
-```sh
-kiln floorplan [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-corridor-width metres` | `1.5` | smallest clear corridor width in metres |
-| `-depth metres` |  | preset footprint depth along Z in metres (0 uses 8 for rect, 14 otherwise) |
-| `-door-height metres` | `2.1` | doorway height in metres |
-| `-door-width metres` | `0.9` | doorway width in metres |
-| `-engine engine` |  | also write the level for this engine beside -o: nsgo, an NSGo Game \<stem>.scene.yaml that keeps it editable as CSG, each storey and the roof a combiner with a collider whose box primitives are the walls, slabs and trim and whose subtract boxes are the doorways and windows, with its \<stem>.\<material>.material.yaml files and the stairs and furniture in \<stem>.props.glb |
-| `-floor-height metres` | `3.2` | floor-to-floor height in metres |
-| `-floors N` | `2` | number of storeys N (1-12) |
-| `-footprint shape` | `rect` | footprint shape (rect, l, u, t) sized by -width and -depth, or corners "x,z x,z ..." in metres with axis-aligned edges on a 0.5 m grid |
-| `-furnish` |  | furnish rooms by type: living, bed, kitchen, office and storage |
-| `-graph JSON` |  | room graph JSON file (empty writes \<out>.rooms.json) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-room metres` | `2.4` | smallest clear room width and depth in metres |
-| `-o .glb` |  | output .glb file |
-| `-seed seed` | `1` | deterministic seed for the room layout, lit windows and furniture |
-| `-style style` | `modern` | facade, stairs and furniture style: medieval, modern, scifi, warehouse, tower |
-| `-wall-thickness metres` | `0.15` | interior wall thickness in metres |
-| `-width metres` |  | preset footprint width along X in metres (0 uses 12 for rect, 16 for l, 18 for u and t) |
-
 ## kiln interiormap
 
 Bake fake-interior room atlases and tag building windows with a room per window for an interior-mapping shader.
@@ -2641,7 +2471,7 @@ kiln interiormap [flags]
 | `-depth float` | `1` | room depth over its width (0.1-4), which the shader's room depth must match; the back wall fills 1/(1+2\*depth) of a cell |
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-engine files` |  | engine files to write beside -o, needing -atlas: nsgo (\<name>.scene.yaml, an NSGo Game scene of \<name>.shell.glb and of \<name>.windows.glb drawn through \<name>.interior.material.yaml and kiln\_interior.wgsl) |
-| `-facade model` |  | building model or scene (such as kiln building output) whose glass faces become interior windows |
+| `-facade model` |  | building model or scene (such as kiln gen mesh building output) whose glass faces become interior windows |
 | `-glass names` | `glass,emissive` | comma-separated glass material names whose outward vertical faces are windows |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit-ratio 0-1` | `0.35` | share of windows given a lit variant, 0-1, for night |
@@ -2653,32 +2483,6 @@ kiln interiormap [flags]
 | `-seed seed` | `1` | seed for the rooms and for which window shows which room |
 | `-style style` | `modern` | furniture style: medieval, modern, scifi, tavern |
 | `-variants modifiers` | `unlit,lit,lit+curtains,lit+occupied` | comma-separated atlas rows, each '+'-joined modifiers: lit or unlit, curtains or blinds, occupied or empty, warm or cool (with lit) |
-
-## kiln dungeon
-
-Generate a procedural BSP or ASCII tilemap-to-3D game dungeon level.
-
-```sh
-kiln dungeon [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-ceiling` |  | generate ceiling slabs over walkable cells |
-| `-ceiling-color #rrggbb` | `#4e4a45` | ceiling material base sRGB #rrggbb color |
-| `-floor-color #rrggbb` | `#6f6a63` | floor material base sRGB #rrggbb color |
-| `-grid metres` | `2` | grid cell size in metres |
-| `-height metres` | `3` | wall height in metres |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-map file` |  | ASCII 2D tilemap file (# wall, . floor, D door, P pillar, S stairs, C chest, L light, @ player); omits procedural BSP generation |
-| `-o .glb` |  | output .glb file (required) |
-| `-rooms N` | `6` | target room count N for procedural BSP generation (1-64) |
-| `-scene-out file` |  | optional .scene.yaml file referencing the exported .glb with point lights at every L marker |
-| `-seed seed` | `1` | deterministic RNG seed for procedural generation |
-| `-size WxD` | `20x20` | procedural dungeon grid dimensions WxD in cells (9x9 to 128x128) |
-| `-trim-color #rrggbb` | `#595047` | trim material base sRGB #rrggbb color |
-| `-wall-color #rrggbb` | `#8d867b` | wall material base sRGB #rrggbb color |
-| `-wall-thickness metres` | `0.3` | wall slab and doorway thickness in metres |
 
 ## kiln world
 
@@ -2729,95 +2533,6 @@ kiln wfc [flags]
 | `-size WxHxD` | `8x1x8` | grid in cells, WxHxD: W along X, H storeys up Y, D along Z; a cell is the kit's grid by its wallHeight |
 | `-weights piece=weight` |  | comma-separated piece=weight draw weights of tiles or pieces relative to the rest (default each tile's kit.json weight, 1 per piece by connectors, or how often the example places it); 0 leaves one out unless pinned; the name empty weighs empty cells |
 
-## kiln bridge
-
-Generate procedural game bridges and elevated walkways or a full 4-style kit.
-
-```sh
-kiln bridge [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-arch-rise metres` |  | arch vault rise in metres for stone-arch bridges (0 uses automatic rise) |
-| `-arches N` | `1` | arch bay count N for stone-arch bridges (1-5) |
-| `-deck-color #rrggbb` |  | deck material base sRGB #rrggbb color override (empty uses style default) |
-| `-height metres` | `2.5` | pier depth below deck (or tower height for suspension) in metres |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length metres` | `10` | bridge span length along Z in metres |
-| `-metal-color #rrggbb` |  | metal material base sRGB #rrggbb color override (empty uses style default) |
-| `-o .glb` |  | output .glb file (required for single-style export) |
-| `-out-dir directory` |  | output directory for -style kit batch export |
-| `-railing-color #rrggbb` |  | railing material base sRGB #rrggbb color override (empty uses style default) |
-| `-sag metres` | `0.6` | mid-span catenary sag in metres for suspension bridges |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-structure-color #rrggbb` |  | structure material base sRGB #rrggbb color override (empty uses style default) |
-| `-style style` | `stone-arch` | bridge style: stone-arch, suspension, timber, catwalk, or kit (all 4 styles) |
-| `-width metres` | `3` | bridge deck width along X in metres |
-
-## kiln prop
-
-Generate procedural game level-dressing props or a full 8-prop kit.
-
-```sh
-kiln prop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-emissive-color #rrggbb` | `#ffaa33` | emissive material base sRGB #rrggbb color |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-metal-color #rrggbb` | `#4a4f55` | metal material base sRGB #rrggbb color |
-| `-o .glb` |  | output .glb file (required for single-prop export) |
-| `-out-dir directory` |  | output directory for -type kit batch export |
-| `-scale factor` | `1` | uniform scale factor applied to the prop |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-stone-color #rrggbb` | `#9a968c` | stone material base sRGB #rrggbb color |
-| `-type type` | `crate` | prop type: crate, barrel, chest, table, bench, lantern, signpost, column-ruin, or kit (all 8 props) |
-| `-wood-color #rrggbb` | `#8b5a2b` | wood material base sRGB #rrggbb color |
-
-## kiln weapon
-
-Generate procedural RPG/action game weapons or a full 8-weapon kit.
-
-```sh
-kiln weapon [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-emissive-color #rrggbb` | `#44ccff` | emissive crystal material base sRGB #rrggbb color |
-| `-grip-color #rrggbb` | `#4a2e1b` | grip and leather material base sRGB #rrggbb color |
-| `-guard-color #rrggbb` | `#c49a45` | guard and trim material base sRGB #rrggbb color |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-metal-color #rrggbb` | `#b8c0c8` | metal material base sRGB #rrggbb color |
-| `-o .glb` |  | output .glb file (required for single-weapon export) |
-| `-out-dir directory` |  | output directory for -type kit batch export |
-| `-scale factor` | `1` | uniform scale factor applied to the weapon |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `sword` | weapon type: sword, axe, spear, shield, staff, bow, hammer, dagger, or kit (all 8 weapons) |
-| `-wood-color #rrggbb` | `#7a4f2a` | wood shaft and limb material base sRGB #rrggbb color |
-
-## kiln vehicle
-
-Generate procedural hard-surface game vehicles or a full 5-vehicle kit.
-
-```sh
-kiln vehicle [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-accent-color #rrggbb` | `#d96b27` | accent material base sRGB #rrggbb color |
-| `-emissive-color #rrggbb` | `#33ddff` | emissive material base sRGB #rrggbb color |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required for single-vehicle export) |
-| `-out-dir directory` |  | output directory for -type kit batch export |
-| `-primary-color #rrggbb` | `#4a6480` | hull material base sRGB #rrggbb color |
-| `-scale factor` | `1` | uniform scale factor applied to the vehicle |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `spaceship` | vehicle type: spaceship, rover, boat, cart, drone, or kit (all 5 vehicles) |
-
 ## kiln decal
 
 Project a surface-conforming mesh decal onto a curved 3D mesh.
@@ -2844,65 +2559,6 @@ kiln decal [flags] <target>
 | `-size w,h` | `0.5,0.5` | decal dimensions w,h in metres (or single s for square) |
 | `-subdiv N` | `16` | grid subdivision N producing an NxN quad grid (1-256) |
 | `-texture file` |  | PNG or JPEG decal sticker texture file (uses alpha blend) |
-
-## kiln decalgen
-
-Generate procedural PBR game decals and packed decal sheets (albedo, normal, ORM).
-
-```sh
-kiln decalgen [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color #rrggbb` |  | optional sRGB hex tint #rrggbb or #rgb (defaults to each decal's palette) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-normal-strength multiplier` | `3` | tangent-space normal slope multiplier (> 0) |
-| `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png (and atlas.json for sheets) (required) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `256` | per-decal square resolution in pixels (32-2048) |
-| `-type type` | `sheet` | decal type: sheet (4x2 atlas of all 8), a single type (crack, bullet-hole, scorch, vent, grate, rivets, warning, rune), or a comma-separated list |
-
-## kiln vfx
-
-Generate real-time game VFX primitive meshes (slash, shockwave, beam, vortex, aura) and weapon-slash, projectile ribbon and shockwave trail meshes.
-
-```sh
-kiln vfx [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-arc-deg degrees` | `160` | slash and trail sweep angle in degrees in (0, 360\] (slash-arc default 150, claw-swipe 135, shockwave-ring 360) |
-| `-blades int` |  | blade count for claw-swipe (default 3) or speed-line fins for thrust-cone (default 4) |
-| `-color #rrggbb` | `#44ddff` | sRGB material base and emissive color #rrggbb or #rrggbbaa |
-| `-crossed` |  | build beam as a classic 2-card crossed X-beam instead of a tube |
-| `-emissive multiplier` | `2` | emissive intensity multiplier (>= 0) |
-| `-head-color #rrggbb` | `#66eeff` | trail types: sRGB leading-edge color #rrggbb (alpha 1) of the head-to-tail gradient |
-| `-height metres` |  | dome lift for shockwave (default 0), funnel height for vortex (default 2.5), or a trail's rise, thrust length, blade spread or skirt height in metres |
-| `-hemi` |  | build aura as a ground hemisphere dome (y >= 0) instead of a full sphere shell |
-| `-inner-radius metres` |  | trail types: inner ribbon or cone radius in metres |
-| `-jagged amplitude` |  | lightning displacement amplitude in metres along the beam spine |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length metres` |  | beam length in metres along +Z (default 3.0) |
-| `-name name` |  | node and material name (defaults to vfx\_\<type>) |
-| `-o .glb` |  | output .glb file (required) |
-| `-outer-radius metres` |  | trail types: outer ribbon or cone radius in metres |
-| `-points x,y,z;...` |  | semicolon-separated x,y,z;... spline waypoints for projectile-ribbon (defaults to a parabolic arc) |
-| `-radius metres` |  | primary radius in metres (slash/shockwave/aura default 1.0, beam default 0.15) |
-| `-radius-bottom metres` |  | vortex bottom radius in metres (default 0.25) |
-| `-radius-top metres` |  | vortex top radius in metres (default 1.0) |
-| `-rings N` |  | secondary rings N (vortex default 24, aura 16, tubular beam radial sides 12) |
-| `-seed seed` | `1` | deterministic PRNG seed for jagged beam lightning displacement |
-| `-segments N` |  | primary subdivisions N (slash/vortex/aura default 32, shockwave 48, beam 24; slash-arc/projectile-ribbon/claw-swipe 32, spin-vortex 64, thrust-cone 24, shockwave-ring 48) |
-| `-tail-color #rrggbb` | `#1144ff` | trail types: sRGB trailing-tail color #rrggbb (alpha 0) of the head-to-tail gradient |
-| `-taper factor` | `1` | slash tip taper factor in \[0, 1\] (1 tapers both ends to sharp points) |
-| `-tilt degrees` |  | trail types: pitch tilt angle around X in degrees |
-| `-turns float` |  | spin-vortex helical turns (default 1.5) |
-| `-twist-deg degrees` | `360` | vortex spiral twist angle in degrees from bottom to top, or the trails' helical ribbon twist along the sweep (default 0) |
-| `-type type` |  | VFX type: the primitives slash, shockwave, beam, vortex or aura, or the trails slash-arc, spin-vortex, thrust-cone, projectile-ribbon, claw-swipe, shockwave-ring (required) |
-| `-width metres` |  | blade or ring radial width in metres (slash default 0.35, shockwave default 0.3) |
-| `-with-texture` |  | trail types: embed procedural streak/alpha-gradient PNG textures in the GLB |
 
 ## kiln vectorfield
 
@@ -4115,28 +3771,6 @@ kiln seam [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-weighted-normals` |  | compute Blender-style face-weighted vertex normals with sharp-edge splitting above -hard-angle |
 | `-weld-tol metres` | `-1` | weld vertices within metres using spatial hashing (0 welds exact duplicates; negative disables unless -all is set) |
 
-## kiln cave
-
-Generate a volumetric SDF Marching Cubes 3D cave, cavern, mineshaft, lava tube or ice grotto.
-
-```sh
-kiln cave [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-branches N` | `1` | number of side branch tunnels N (0-8) |
-| `-height metres` | `4` | nominal passage height in metres (2.2-30) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length metres` | `24` | cave spine length in metres (4-200) |
-| `-o .glb` |  | output .glb file (required) |
-| `-roughness strength` | `0.35` | 3D fBM rock wall displacement strength (0-1.5; omit for style default) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-stalactites N` | `12` | count of ceiling stalactites and floor stalagmites N (0-200) |
-| `-style style` | `tunnel` | cave style: tunnel, cavern, mineshaft, lava-tube, ice-grotto |
-| `-voxel-size metres` | `0.4` | Marching Cubes voxel resolution in metres (0.1-2.0) |
-| `-width metres` | `5` | nominal passage width in metres (2-40) |
-
 ## kiln socket
 
 Inspect, add, remove, auto-place and validate attachment socket empty nodes in a GLB model.
@@ -4237,44 +3871,6 @@ kiln hitbox [flags] <model.glb|.gltf|.obj|.stl>
 | `-padding metres` |  | uniform inflate/deflate margin in metres |
 | `-preset preset` | `humanoid` | combat volume preset: humanoid (rigged bones or anatomical fallback), weapon (blade/head sweep + impact box excluding grip) or prop (tight OBB/capsule) |
 
-## kiln cable
-
-Generate procedural hanging catenary cables, powerlines, chains, ropes, pipes and bunting.
-
-```sh
-kiln cable [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-anchors x,y,z` | `0,4,0;8,4,0` | semicolon-separated x,y,z anchor points for one or more spans |
-| `-count N` | `1` | parallel bundled strand count N (1-16) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-radius metres` | `0.025` | wire, rope, pipe or chain cross-section radius in metres |
-| `-sag metres` | `0.8` | catenary mid-span droop in metres (0 for taut) |
-| `-seed seed` | `1` | deterministic RNG seed for bundle phase variations |
-| `-segments N` | `32` | catenary subdivision segments N per span (2-512) |
-| `-style style` | `cable` | cable style: cable, powerline, chain, rope, pipe, or bunting |
-| `-wind metres` |  | lateral wind sway displacement at mid-span in metres |
-
-## kiln biome
-
-Compose a complete procedural game biome level (.scene.yaml + GLB asset bundle).
-
-```sh
-kiln biome [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-biome preset` | `alpine` | biome preset: alpine, desert, swamp, volcanic, coastal, ruins |
-| `-density multiplier` | `1` | prop and foliage placement density multiplier (0.1-4.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` | `./biome` | output directory for biome.scene.yaml, biome.json and GLB assets |
-| `-seed seed` | `42` | deterministic RNG seed |
-| `-size metres` | `64` | terrain extent in metres (16-512) |
-
 ## kiln minimap
 
 Bake an orthographic top-down game minimap, elevation contour map, walkable mask and world-to-pixel HUD metadata.
@@ -4349,27 +3945,6 @@ kiln fantasymap [flags]
 | `-towns number` | `24` | number of towns and villages besides the capitals (0..400) |
 | `-worldmap file` |  | also write the settlements as an NSGo Game worldmap YAML file: one room and marker per settlement |
 
-## kiln trimpack
-
-Generate horizontally tileable procedural PBR trim-sheet maps, plain or weathered, with a trimsheet.json manifest and the trimsheet.trim.yaml sheet kiln trim map -sheet reads.
-
-```sh
-kiln trimpack [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bit-depth N` | `16` | height.png bit depth N: 8 or 16 |
-| `-directx` |  | flip the normal map's green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-normal-strength multiplier` | `3` | tangent-space normal slope multiplier (> 0); a weathered style defaults to its own |
-| `-out-dir directory` |  | output directory for the PNG maps, trimsheet.json and trimsheet.trim.yaml (required) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `1024` | square texture resolution in pixels (64-4096; at most 2048 for a weathered style) |
-| `-style style` | `scifi` | trim-sheet preset style: scifi, medieval, industrial, wood, or the weathered scifi-panel, medieval-stone, industrial-metal, ornate-wood, cyber-trim |
-| `-wear amount` | `0.3` | weathered styles: edge wear, grime and roughness variation amount (0..1) |
-| `-width meters` | `1` | world-space U=1 width in meters recorded in trimsheet.json and trimsheet.trim.yaml for kiln trim (> 0) |
-
 ## kiln stairs
 
 Generate procedural game stairs, spiral staircases, ramps, ladders and landings.
@@ -4398,48 +3973,6 @@ kiln stairs [flags]
 | `-turns revolutions` | `1` | number of full 360-degree revolutions for spiral stairs |
 | `-type type` | `straight` | traversal type: straight, l-shaped, u-shaped, spiral, ramp, or ladder |
 | `-width metres` | `1.5` | flight, ramp, or ladder width in metres (0.55m default for ladders unless set) |
-
-## kiln armor
-
-Generate socket-aligned modular RPG armor and equipment pieces.
-
-```sh
-kiln armor [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-material style` | `steel` | PBR material style: iron, steel, gold, obsidian, leather, or scifi-composite |
-| `-o .glb` |  | output .glb file (required) |
-| `-ornate level` | `0.5` | ornateness level in \[0, 1\] controlling crests, trim, and rivets |
-| `-piece piece` | `helmet` | armor piece: helmet, pauldron, chestplate, gauntlet, greaves, shield, cape, or backpack |
-| `-scale factor` | `1` | uniform scale factor applied to the armor piece |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-side side` |  | attachment side: left, right, or pair for paired pieces (pauldron, gauntlet, greaves) and left or right for shield; defaults to left for sided pieces |
-
-## kiln spline
-
-Extrude architectural and terrain cross-section profiles along a 3D Catmull-Rom spline.
-
-```sh
-kiln spline [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bank degrees` |  | maximum curvature-based roll banking in degrees |
-| `-cap` | `true` | add flat UV-mapped start and end caps when open |
-| `-closed` |  | close the spline into a seamless loop without end caps |
-| `-height metres` |  | cross-section height in metres (0 uses profile default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-points x,y,z` |  | semicolon-separated 3D x,y,z Catmull-Rom spline control points (required) |
-| `-profile profile` | `curb` | cross-section profile: curb, guardrail, track, pipe, trench, arch-tunnel, molding, custom |
-| `-profile-points x,y` |  | semicolon-separated 2D x,y cross-section points for -profile custom |
-| `-subdiv N` | `16` | Catmull-Rom samples N per control-point span |
-| `-uv-scale scale` | `1` | world-meter arc-length UV tiling scale |
-| `-width metres` |  | cross-section width in metres (0 uses profile default) |
 
 ## kiln destruct
 
@@ -4604,33 +4137,6 @@ kiln occluder [flags] <model.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-o path` |  | for a model, the path of the .glb written with the occluder as a child node; for a scene, the directory of the per-object occluder .glb files of inner-hull and voxel modes |
 | `-shrink metres` | `0.05` | clearance in metres kept between the occluder and the object's surface |
 | `-write-scene` |  | declare each occluder in the scene file: occluder {mode: box} on the object, or a child \<id>\_occluder drawing its -o model with occluder {mode: model} |
-
-## kiln waterbody
-
-Generate procedural game river, waterfall or pond mesh with flow and foam data.
-
-```sh
-kiln waterbody [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bank-width metres` | `1.2` | river bank width per side in metres for -with-bed (>= 0) |
-| `-depth metres` | `1.5` | water channel, pool or pond depth in metres (> 0) |
-| `-drop-curve ratio` | `0.35` | waterfall forward plunge throw ratio ratio in (0, 4\] |
-| `-flowmap .png` |  | optional output top-down 2D RG flowmap + B foam .png texture |
-| `-height metres` | `8` | waterfall drop height in metres (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required unless -flowmap is set), with the shader mask (R foam, G depth, B flow speed, A edge fade) in the \_WATER\_MASK VEC4 attribute instead of COLOR\_0 |
-| `-points points` |  | semicolon-separated 3D x,y,z or 2D x,z spline points for river (optional; defaults to a meandering river) |
-| `-pool-radius metres` |  | waterfall splash pool radius in metres (0 auto-scales from width) |
-| `-radius metres` | `8` | pond radius in metres (> 0) |
-| `-roughness [0,1]` | `0.35` | pond shoreline irregularity in \[0,1\] |
-| `-seed seed` |  | deterministic integer seed for shoreline noise and ripples |
-| `-subdiv N` | `32` | mesh subdivision resolution N (4-256) |
-| `-type type` | `river` | waterbody type: river, waterfall, pond |
-| `-width metres` | `4` | river or waterfall surface width in metres (> 0) |
-| `-with-bed` |  | include sunken riverbed/bank channel or shoreline basin mesh |
 
 ## kiln clothmask
 
@@ -4819,23 +4325,6 @@ kiln fur [flags] <model.glb|scene.yaml>
 | `-tip-width metres` |  | strand tip width in metres, 0 for pointed tips |
 | `-width metres` |  | strand root width in metres (default 0.8 of the distance between strands) |
 
-## kiln furniture
-
-Generate procedural game interior furniture pieces across medieval, modern, scifi, and tavern styles.
-
-```sh
-kiln furniture [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-piece piece` | `table` | furniture piece: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug |
-| `-scale factor` | `1` | uniform scale factor applied to the furniture piece |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `medieval` | visual style: medieval, modern, scifi, or tavern |
-
 ## kiln modular
 
 Generate grid-snapped 8-piece modular level kits with snap manifests or validate existing kits.
@@ -4874,39 +4363,6 @@ kiln skinbind [flags] <model.glb|.gltf|.obj|.stl|.usda|.usdz|.dae>
 | `-skeleton preset` | `humanoid` | skeleton preset to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis) |
 | `-smooth-iters N` | `6` | Laplacian mesh-graph heat-diffusion passes N (>= 0) |
 
-## kiln shader
-
-Generate stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs, rim LUTs) and the engine toon shaders that read them.
-
-```sh
-kiln shader [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-2d` |  | enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift |
-| `-bands N` | `3` | toon-ramp cel band count N (2-8) |
-| `-engine engines` |  | pack: also write toon shaders that read the pack for the engines godot, unity-urp, unreal, nsgo (comma-separated), each in \<out-dir>/\<engine> |
-| `-finish finish` | `clay` | matcap finish: clay, anime-skin, chrome, jade, gold, rim-cyber, velvet, sketch |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit-color #rrggbb` | `#f5efe6` | toon-ramp lit hex #rrggbb |
-| `-mid-color #rrggbb` | `#8a799e` | toon-ramp midtone hex #rrggbb |
-| `-o .png` |  | output .png file for single-texture modes (toon-ramp, matcap, hatch packed tam.png, rim-lut) |
-| `-out-dir directory` |  | output directory for pack (toon\_ramp.png, matcap.png, tam.png, rim\_lut.png, shader\_pack.json) or hatch (hatch\_0..3.png + tam.png) |
-| `-outline-color #rrggbb` | `#1a1426` | pack: toon shader outline hex #rrggbb (kiln\_outline\_color in shader\_pack.json) |
-| `-outline-width pixels` | `2` | pack: toon shader outline width in pixels at the render target's height, 0-64 (kiln\_outline\_width) |
-| `-pattern pattern` | `crosshatch` | seamless TAM hatch pattern: crosshatch, halftone, stipple, woodcut |
-| `-power N` | `3` | Fresnel rim exponent N (> 0) |
-| `-rim-color #rrggbb` | `#88ddff` | rim-lut highlight hex #rrggbb |
-| `-scale N` | `8` | integer tiling frequency N for hatch patterns (1-64) |
-| `-seed seed` | `1` | deterministic integer seed for hatch patterns |
-| `-shadow-color #rrggbb` | `#2d2444` | toon-ramp shadow hex #rrggbb |
-| `-size N\|WxH` |  | optional texture size N\|WxH (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut) |
-| `-softness 0..1` | `0.08` | band / rim transition softness 0..1 (0 = crisp step) |
-| `-specular-color #rrggbb` |  | optional toon-ramp specular highlight hex #rrggbb (defaults to #ffffff for 4+ bands) |
-| `-threshold 0..1` | `0.5` | stylized rim-light cutoff 0..1 (0 = smooth Fresnel) |
-| `-type mode` | `pack` | shader LUT mode: toon-ramp, matcap, hatch, rim-lut, pack |
-
 ## kiln terraintile
 
 Split heightmap or procedural terrain into seamless NxM streaming tiles with stitched boundary normals, LOD chains and skirts.
@@ -4939,48 +4395,6 @@ kiln terraintile [flags]
 | `-tiles N` | `2x2` | tile grid dimensions N or NxM (1-32 per axis) |
 | `-warp amount` |  | domain warp amount (0-4) replacing the preset's (mountains 0.32, hills 0.2, others 0) |
 
-## kiln track
-
-Generate a procedural banked racetrack, speedway or circuit with kerbs, barriers, gantry and AI waypoints.
-
-```sh
-kiln track [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bank degrees` | `12` | maximum corner banking angle in degrees (0-45) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` | `gp` | circuit layout: oval, gp, figure8, rally, kart, custom |
-| `-o .glb` |  | output .glb file (required) |
-| `-points x,y,z` |  | semicolon-separated 3D x,y,z control points for -layout custom (at least 3 points) |
-| `-samples samples` |  | uniform arc-length loop samples (0 chooses automatically) |
-| `-scale scale` | `1` | uniform circuit scale multiplier (> 0) |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-theme theme` | `asphalt` | surface theme: asphalt, dirt, futuristic |
-| `-waypoints .json` |  | optional output .json file for dense AI racing-line and checkpoint waypoints |
-| `-width metres` | `12` | drivable track surface width in metres (default 12.0) |
-
-## kiln pickup
-
-Generate procedural RPG and shooter game pickups, collectibles and loot containers.
-
-```sh
-kiln pickup [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-emissive multiplier` | `2.5` | emissive glow intensity multiplier (>= 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-open fraction` |  | lid opening fraction in \[0, 1\] for treasure-chest |
-| `-pivot mode` | `bottom` | origin mode: bottom (rests flush on Y=0) or center (geometric center at origin for hovering/spinning) |
-| `-rarity tier` | `common` | rarity tier tuning trim metal and emissive glow: common, uncommon, rare, epic, or legendary |
-| `-scale factor` | `1` | uniform scale factor applied to the pickup |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `health-potion` | pickup type: health-potion, mana-potion, coin-stack, gem-crystal, ammo-crate, medkit, keycard, treasure-chest, or orb-relic |
-
 ## kiln proxy
 
 Bake multi-convex hull (V-HACD) or compound box/capsule physics colliders for concave meshes.
@@ -5000,27 +4414,6 @@ kiln proxy [flags] <model.glb|.gltf|.obj|.stl>
 | `-o file` |  | output multi-node collider .glb file (e.g. colliders.glb) |
 | `-prefix prefix` | `UCX` | node name prefix for exported colliders (e.g. UCX -> UCX\_\<base>\_00) |
 | `-resolution N` | `32` | voxel grid resolution N along the longest bounding axis (8-128) |
-
-## kiln skybox
-
-Bake seamless 6-face game cubemaps and 2:1 equirectangular procedural skyboxes.
-
-```sh
-kiln skybox [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clouds amount` | `0.45` | cloud or mist coverage amount in \[0, 1\] (overrides style default) |
-| `-face-size pixels` | `512` | cubemap face resolution in pixels (16-4096); equirectangular output is 2\*N x N |
-| `-format format` | `cubemap` | output format: cubemap, equirect, both |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for cubemap faces, equirectangular PNG and metadata (required) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-stars amount` |  | starfield or ember intensity amount in \[0, 1\] (overrides style default) |
-| `-style style` | `day` | skybox style: day, sunset, night-stars, nebula, overcast, alien-ring, dungeon-void |
-| `-sun-azimuth degrees` | `45` | sun/moon azimuth angle in degrees (0=+X, 90=+Z; overrides style default) |
-| `-sun-elevation degrees` | `36` | sun/moon elevation angle in degrees (-90..90; overrides style default) |
 
 ## kiln animgraph
 
@@ -5159,25 +4552,6 @@ kiln spawns [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-unitypackage file` |  | -engine unity: also pack the Unity markers and their editor script into this .unitypackage file |
 | `-write-scene` |  | -engine nsgo: add the markers to the input scene itself, replacing the ones an earlier run added (implies -engine nsgo) |
 
-## kiln bush
-
-Generate procedural game shrubs, berry bushes, ferns, ivy walls, hanging vines or desert cacti.
-
-```sh
-kiln bush [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-density multiplier` | `1` | foliage and stem density multiplier (0.1-4.0) |
-| `-height metres` |  | target height or vine drop in metres (0 uses type default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-season season` | `summer` | foliage palette season: spring, summer, autumn or winter |
-| `-seed seed` | `42` | deterministic RNG seed |
-| `-type type` | `shrub` | species type: shrub, berry-bush, fern-cluster, ivy-wall, hanging-vine or desert-cactus |
-| `-width metres` |  | target spread width in metres (0 uses type default) |
-
 ## kiln turret
 
 Generate procedural articulated game turrets and defense emplacements with yaw/pitch/muzzle glTF hierarchy.
@@ -5219,26 +4593,6 @@ kiln lodpack [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-repair` | `true` | run mesh hygiene (seam welding, degenerate/duplicate removal, hole filling, outward normals and face-weighted normals) before LOD generation |
 | `-skip-icon` |  | omit rendering icon.png |
 
-## kiln ruins
-
-Generate procedural ancient ruins, broken pillars, arches, obelisks, altars, stone circles and braziers.
-
-```sh
-kiln ruins [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-damage amount` | `0.45` | ruin breakage, missing blocks, tilt and rubble amount (0..1) |
-| `-era theme` | `medieval` | material/era theme: greek, medieval, desert, obsidian, jungle |
-| `-height metres` |  | monument base height in metres (0 uses type default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-moss strength` | `0.5` | baked COLOR\_0 upward-facing moss strength (0..1; R=moss, G=ground dirt, B=edge wear, A=cavity AO) |
-| `-o .glb` |  | output .glb file (required) |
-| `-scale factor` | `1` | uniform scale factor (> 0) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-type type` | `broken-pillar` | ruin type: broken-pillar, ruined-arch, obelisk, altar, stone-circle, collapsed-wall, brazier |
-
 ## kiln camera
 
 Build a calibrated game-genre camera rig, frustum and controller manifest for a GLB asset or scene YAML.
@@ -5260,24 +4614,6 @@ kiln camera [flags] [model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-shoulder metres` |  | override horizontal right-shoulder offset in metres |
 | `-spec file` |  | optional engine-ready camera controller manifest JSON file (position, target, FOV, clamps, damping, frustum corners, screen-fill) |
 | `-yaw degrees` |  | override camera azimuth angle around +Y in degrees |
-
-## kiln creature
-
-Generate procedural stylized game monsters and creature base meshes.
-
-```sh
-kiln creature [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `forest` | elemental color palette: forest, fire, ice, shadow, poison, arcane, or bone |
-| `-scale factor` | `1` | uniform scale factor applied to the creature |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-spikiness level` | `0.4` | spikiness level in \[0, 1\] controlling horns, dorsal spikes, and armored plates |
-| `-type archetype` | `quadruped` | creature archetype: quadruped, spider, slime, golem, wyvern, mimic, skeleton-minion, or floating-eye |
 
 ## kiln surfacetype
 
@@ -5378,24 +4714,6 @@ kiln soundscape [flags] <level.scene.yaml|model.glb>
 | `-rules file` |  | rules YAML file mapping object name globs, material name globs and surface types to sounds with their falloff, volume and spacing, and room sizes to beds, in place of the built-in rules -print-rules prints |
 | `-write-scene` |  | add the emitters to the scene as NSGo Game sound emitters under one object tagged kiln-soundscape, replacing the ones an earlier run added |
 
-## kiln camp
-
-Generate procedural RPG & survival campsite, outpost, and field props across medieval, frontier, military, and nomad styles.
-
-```sh
-kiln camp [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing emissive campfire and ember beds |
-| `-o .glb` |  | output .glb file (required) |
-| `-piece piece` | `tent` | campsite piece: tent, campfire, cooking-pot, bedroll, woodpile, watchtower, barricade, well, or campsite |
-| `-scale factor` | `1` | uniform scale factor applied to the campsite prop |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-style style` | `medieval` | visual style: medieval, frontier, military, or nomad |
-
 ## kiln lip
 
 Bake procedural lip-sync viseme morph-target and jaw animation from dialogue text, timed cues or a voice-over recording into a GLB.
@@ -5460,69 +4778,6 @@ kiln navlink [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-unitypackage file` |  | -engine unity: also pack the Unity links and their editor script into this .unitypackage file |
 | `-write-scene` |  | add the links to the input scene itself as nav\_link objects, replacing the ones an earlier run added |
 
-## kiln caustic
-
-Bake seamless tileable, time-looping caustics and water normal-map flipbook sheets.
-
-```sh
-kiln caustic [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-cols columns` | `4` | flipbook grid columns (1-16) |
-| `-dispersion strength` | `0.2` | RGB chromatic dispersion strength for underwater prism edges (0-1) |
-| `-fps N` | `24` | playback frame rate N recorded in caustics.json (1-240) |
-| `-frame-size pixels` | `128` | square frame resolution in pixels (16-1024) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-normal-strength multiplier` | `2.5` | tangent-space normal slope multiplier for water\_normal.png (> 0) |
-| `-out-dir directory` |  | output directory for caustics.png, water\_normal.png, caustics.json and optional water\_height.png (required) |
-| `-rows rows` | `4` | flipbook grid rows (1-16) |
-| `-scale multiplier` | `1` | integer spatial tiling frequency multiplier (1-16) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-style style` | `pool` | caustic and wave style: pool, ocean, magic, lava |
-| `-with-height` |  | also write grayscale wave height/foam flipbook water\_height.png |
-
-## kiln trap
-
-Generate procedural articulated game dungeon traps and interactive mechanisms.
-
-```sh
-kiln trap [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-armed state` | `0.5` | mechanism preview state in \[0, 1\] driving the movable glTF node transform |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scale factor` | `1` | uniform scale factor applied to the trap |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-theme theme` | `dungeon` | material theme: dungeon, temple, scifi, or industrial |
-| `-type type` | `spike-trap` | trap type: spike-trap, pendulum-axe, pressure-plate, portcullis, lever-switch, dart-wall, flame-grate, or spinning-blade |
-
-## kiln weather
-
-Generate procedural game weather volume and atmospheric VFX meshes.
-
-```sh
-kiln weather [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color #rrggbb` |  | sRGB tint color #rrggbb (defaults per type) |
-| `-density multiplier` | `1` | density multiplier (> 0) |
-| `-emissive multiplier` |  | emissive intensity multiplier (>= 0, defaults per type) |
-| `-height metres` |  | weather volume height in metres (defaults per type) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-radius metres` |  | weather volume radius in metres (defaults per type) |
-| `-seed seed` | `1` | deterministic PRNG seed |
-| `-type type` |  | weather VFX type: rain-sheets, snow-drift, sandstorm-dust, falling-leaves, ash-embers, lightning-bolt, fog-cards or god-rays (required) |
-| `-wind-tilt degrees` |  | wind or shaft tilt angle in degrees in \[-75, 75\] (defaults per type) |
-| `-with-texture` |  | embed procedural alpha streak/flake/ray PNG texture in the GLB |
-
 ## kiln mirror
 
 Mirror and bisect-symmetrize a mesh across an axis plane with centerline seam welding, or audit bilateral vertex symmetry.
@@ -5552,27 +4807,6 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-weld-tol eps` | `0.0001` | weld centerline seam vertices within eps metres (negative disables centerline welding) |
 | `-world` |  | mirror across the plane in world space, through each part's node transform, instead of in the part's own space |
 
-## kiln dock
-
-Generate procedural waterline-aligned piers, docks, lighthouses, harbor cranes, buoys and seawall bollards.
-
-```sh
-kiln dock [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-deck-height metres` | `1.2` | deck elevation above waterline Y=0 in metres |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length metres` | `8` | structure length along Z (or tower/boom reference) in metres |
-| `-o .glb` |  | output .glb file (required) |
-| `-scale factor` | `1` | uniform scale factor applied to the generated asset |
-| `-seed seed` | `1` | deterministic RNG seed for plank and prop variations |
-| `-theme theme` | `wooden` | material theme: wooden, industrial, medieval, coastal |
-| `-type type` | `pier` | waterfront asset type: pier, dock-l, boathouse, lighthouse, crane, buoy, bollard-row; kiln gen mesh lighthouse makes a standalone parametric lighthouse tower |
-| `-water-depth metres` | `2.5` | piling/foundation submersion depth below waterline Y=0 in metres |
-| `-width metres` | `3.2` | structure width along X (or base diameter reference) in metres |
-
 ## kiln train
 
 Generate procedural rail rolling stock and mining carts with articulated bogies, wheel axles and coupler sockets.
@@ -5591,42 +4825,6 @@ kiln train [flags]
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-theme theme` | `industrial` | material theme: industrial, vintage, scifi, rusty |
 | `-type type` | `locomotive` | rail vehicle type: minecart, locomotive, boxcar, flatcar, tram, monorail |
-
-## kiln shrine
-
-Generate procedural fantasy RPG wayshrines, magic portals, healing fountains, runestones and floating islands.
-
-```sh
-kiln shrine [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alignment palette` | `arcane` | magical alignment palette: arcane, holy, nature, fire, void, frost |
-| `-emissive multiplier` | `2.8` | emissive glow intensity multiplier (>= 0; 0 disables rune and crystal glow) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scale factor` | `1` | uniform scale factor (> 0) |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `wayshrine` | shrine type: wayshrine, portal-gate, crystal-pylon, healing-fountain, runestone, summoning-circle, floating-island |
-
-## kiln street
-
-Generate procedural urban street furniture and city props across modern, vintage, cyberpunk, and industrial themes.
-
-```sh
-kiln street [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable emissive lamps, screens, signals, and glowing collars |
-| `-o .glb` |  | output .glb file (required) |
-| `-piece piece` | `streetlight` | street piece: streetlight, traffic-light, fire-hydrant, bench, trash-bin, bus-stop, mailbox, bollard, vending-machine, or phone-booth |
-| `-scale factor` | `1` | uniform scale factor applied to the street prop |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-theme theme` | `modern` | visual theme: modern, vintage, cyberpunk, or industrial |
 
 ## kiln array
 
@@ -5700,28 +4898,6 @@ kiln fontatlas [flags] <font.ttf|.otf> | -image <sheet.png>
 | `-space-width pixels` | `-1` | with -image, the space's advance in pixels (default half the widest glyph, rounded up, plus -letter-spacing; the common advance with -monospace) |
 | `-spacing pixels` |  | with -grid or -cell, pixels between cells |
 | `-type type` | `msdf` | atlas type: alpha (coverage bitmap), sdf, msdf or mtsdf (msdf with the true SDF in alpha); with -image, pixel (hard-edged, the default) or alpha (soft edges kept) |
-
-## kiln cloud
-
-Generate procedural stylized and volumetric game sky cloud meshes.
-
-```sh
-kiln cloud [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-detail level` | `2` | mesh subdivision level (1-4) |
-| `-height metres` |  | target cloud height in metres (0 uses type default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mood mood` |  | lighting palette mood: day, sunset, storm or alien (defaults to storm for storm-anvil, day otherwise) |
-| `-normal-blend weight` | `0.75` | blend weight toward outward spherical canopy normals (0-1) |
-| `-o .glb` |  | output .glb file (required), with the cloud mask (R sun-lit height, G thickness, B phase, A edge fade) in the \_CLOUD\_MASK VEC4 attribute instead of COLOR\_0, which alpha-blended parts keep as white with the edge fade in alpha |
-| `-puff-count int` |  | number of cloud lobes or ribbons (1-96, 0 uses type default) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-storm-glow` |  | add internal emissive lightning glow veins (for storm-anvil thunderheads) |
-| `-type type` | `cumulus` | cloud type: cumulus, cirrus, storm-anvil, stylized-puff, floating-ring or cloud-bank |
-| `-width metres` |  | target cloud width or ring diameter in metres (0 uses type default) |
 
 ## kiln bevel
 
@@ -5797,44 +4973,6 @@ kiln multires [flags] <cage.glb|.gltf|.obj|.stl|.fbx|scene.yaml|.cad.yaml|.sculp
 | `-vdm file` |  | also bake -level as a vector displacement map file (.exr, 32-bit float RGB, alpha marking the UV charts) over the cage's UVs, which must lie within 0 to 1 without overlapping: the offset from the cage subdivided -level times to the level's surface |
 | `-vdm-size size` | `1024` | with -vdm, the map's size in texels, a power of two from 64 |
 | `-vdm-space space` | `tangent` | with -vdm or -from-vdm, the space of the map's vectors: tangent (MikkTSpace tangent, bitangent and normal of the subdivided cage in R, G and B) or object (the part's own axes) |
-
-## kiln fortress
-
-Generate procedural medieval castle keeps, gatehouses, towers, curtain walls, barbicans and walled citadels.
-
-```sh
-kiln fortress [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-piece piece` | `fortress` | fortress piece: keep, gatehouse, corner-tower, curtain-wall, barbican, fortress |
-| `-scale factor` | `1` | uniform scale factor (> 0) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-size metres` |  | primary footprint or citadel span in metres (0 uses piece default) |
-| `-theme theme` | `stone` | material theme: stone, sandstone, obsidian, snow |
-| `-tower-height metres` |  | tower or keep height in metres (0 uses piece default) |
-| `-wall-height metres` |  | curtain wall rampart height in metres (0 uses default) |
-
-## kiln space
-
-Generate procedural sci-fi space stations, orbital props, jump-gates, asteroids and spacecraft interiors.
-
-```sh
-kiln space [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-emissive multiplier` | `1` | emissive intensity multiplier (0 disables glow and asteroid ore veins) |
-| `-faction theme` | `federation` | faction hull theme: federation, industrial, empire, alien |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scale factor` | `1` | uniform scale factor applied to the asset |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `station-ring` | space asset type: station-ring, hangar-bay, satellite, solar-array, asteroid, jump-gate, cryo-pod, command-bridge |
 
 ## kiln animbake
 
@@ -6035,25 +5173,6 @@ kiln udim [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-split-by mode` | `auto` | island grouping mode for -pack: material, island or auto |
 | `-split-meshes` |  | split multi-UDIM geometry into one mesh and material per UDIM tile with UVs normalized to \[0,1\]^2 |
 
-## kiln arena
-
-Generate a procedural boss-fight or symmetric PvP combat arena (.glb + gameplay sockets + optional .scene.yaml).
-
-```sh
-kiln arena [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-cover 0..1` | `0.5` | tactical cover density 0..1 |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-radius metres` | `18` | arena playable radius in metres (8-64) |
-| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with mood lighting and overview camera |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-spawns N` | `4` | symmetric spawn point count N (2-16) |
-| `-type layout` | `colosseum` | arena layout: colosseum, courtyard, temple-ring, scifi-deck, lava-pit, rooftop |
-
 ## kiln ecosystem
 
 Scatter a multi-layer procedural ecosystem onto a terrain mesh (.scene.yaml + GPU manifest).
@@ -6228,150 +5347,6 @@ kiln rootmotion [flags] <model.glb>
 | `-velocity x,y,z` |  | bake: world travel x,y,z in m/s added to the clip, turning with -yaw-rate |
 | `-yaw-rate degrees` |  | bake: heading turn in degrees per second added around the hips' starting ground point |
 
-## kiln scaffold
-
-Generate procedural industrial factory, refinery, scaffolding, pipeline, and machinery props.
-
-```sh
-kiln scaffold [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path showcasing the asset |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-tiers N` | `2` | vertical tier count N for multi-tier presets (1-8) |
-| `-type preset` | `scaffolding` | industrial asset preset: scaffolding, storage-tank, generator, conveyor, pipe-rack, silo, pallet-stack, control-panel |
-| `-weathered factor` | `0.35` | rust/grime weathering factor in \[0, 1\] |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln island
-
-Generate a procedural coastal island or archipelago (.glb + optional .scene.yaml).
-
-```sh
-kiln island [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-foliage density` | `0.5` | dry-land foliage and rock scatter density in \[0, 1\] |
-| `-height metres` | `16` | peak elevation in metres (1-200) |
-| `-islets count` | `2` | satellite islet count around the main island (0-8) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-radius metres` | `45` | main island radius in metres (8-500) |
-| `-resolution N` | `64` | grid cells per axis N (clamped 16-160) |
-| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with scattered foliage, rocks and coastal lighting |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-type preset` | `tropical` | island preset: tropical, volcanic, nordic, atoll, rocky-crag |
-
-## kiln stall
-
-Generate procedural medieval/fantasy marketplace stalls, merchant carts, and bazaar props.
-
-```sh
-kiln stall [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override stall or bazaar depth in metres (0 uses preset default) |
-| `-goods 0..1` | `0.7` | goods fullness 0..1 for crates, bottles, rugs, and props |
-| `-height metres` |  | override stall or bazaar height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `warm` | color palette: warm, royal, desert, rustic, emerald |
-| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with golden-hour market lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `produce-stall` | marketplace preset: produce-stall, weapon-stall, potion-stall, fabric-stall, merchant-cart, barrel-cluster, bazaar-tent, market-square |
-| `-width metres` |  | override stall or bazaar width in metres (0 uses preset default) |
-
-## kiln graveyard
-
-Generate procedural gothic graveyard props, tombstones, crypts, iron fences, dead trees and cemetery plots.
-
-```sh
-kiln graveyard [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with moonlit foggy gothic lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `headstone` | graveyard preset: headstone, obelisk, crypt, iron-fence, cemetery-gate, stone-coffin, dead-tree, cemetery-plot |
-| `-weathered amount` | `0.5` | weathering, moss tint, tilt and stone roughness amount (0..1) |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln mine
-
-Generate procedural underground mine shafts, portals, ore veins and mining machinery props (.glb + optional .scene.yaml).
-
-```sh
-kiln mine [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | depth override in metres (omit for preset default) |
-| `-height metres` |  | height override in metres (omit for preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-ore variant` | `gold` | ore mineral variant: gold, iron, crystal, coal, mithril |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml file with underground lantern lighting and camera framing |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-type preset` | `mine-portal` | mine preset: mine-portal, timber-frame, ore-vein, mine-hoist, ore-cart-dump, rail-switch, explosive-crate, mine-chamber |
-| `-width metres` |  | width override in metres (omit for preset default) |
-
-## kiln ship
-
-Generate procedural ships, boats and naval vessels (.glb + optional open-sea .scene.yaml).
-
-```sh
-kiln ship [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length metres` |  | overall hull length in metres (0 uses the preset default: 24 galleon, 16 longship, 9 fishing-boat, 18 cargo-barge, 15 patrol-gunboat, 4.2 rowboat) |
-| `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `classic` | hull, trim and sail color palette: classic, pirate, royal, nordic, naval |
-| `-sails state` | `full` | sail deployment state on sailing vessels: full, furled, none |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml file with open-sea lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-type type` | `galleon` | vessel type: galleon, longship, fishing-boat, cargo-barge, patrol-gunboat, rowboat |
-| `-waterline` |  | align the hull waterline to Y=0 so the vessel floats on a Y=0 sea plane (false grounds the keel at Y=0) |
-
-## kiln sewer
-
-Generate procedural modular underground sewer tunnels, culverts, sluice gates, grates, pipes and cisterns.
-
-```sh
-kiln sewer [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (0 uses preset default) |
-| `-finish finish` | `brick` | masonry/concrete PBR finish: brick, concrete, ancient-stone |
-| `-height metres` |  | optional height override in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with underground sewer lighting and framing |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-type preset` | `tunnel-straight` | modular sewer preset: tunnel-straight, tunnel-corner, tunnel-junction, sluice-gate, drain-grate, pipe-cluster, manhole-shaft, sewer-cistern |
-| `-water mode` | `murky` | drainage liquid mode: murky, slime, dry |
-| `-width metres` |  | optional width override in metres (0 uses preset default) |
-
 ## kiln mech
 
 Generate procedural articulated combat mechs and sci-fi walkers (.glb + articulated joints + optional .scene.yaml).
@@ -6445,87 +5420,6 @@ kiln perf [flags] <scene.yaml|asset.glb|chunks.json>
 | `-to x,y,z` |  | chunks.json: navmesh path end x,y,z |
 | `-top N` | `5` | number of top offenders to list per category N |
 
-## kiln tavern
-
-Generate procedural medieval tavern and inn interior assets (bar counters, hearths, feast tables, wine racks, chandeliers, booths, keg stands, and tavern hall dioramas).
-
-```sh
-kiln tavern [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clutter density` | `0.7` | prop clutter density in \[0, 1\] (tankards, bottles, candles, plates, casks) |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `rustic` | material and wood finish: rustic, noble, nordic, coastal |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm hearth and candlelight framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `bar-counter` | tavern interior preset: bar-counter, hearth-fireplace, feast-table, wine-rack, wheel-chandelier, tavern-booth, keg-stand, tavern-hall |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln crystal
-
-Generate procedural fantasy crystal clusters, geodes, runestones, magic portals and arcane props.
-
-```sh
-kiln crystal [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color color` | `amethyst` | mineral and arcane color: amethyst, azure, emerald, crimson, amber, frost, void |
-| `-glow intensity` | `1.2` | emissive glow intensity (0..3; 0 disables crystal core, rune, and vortex glow) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with moody arcane cavern lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-shards spires` | `7` | number of crystal spires or orbiting shards (1..64) |
-| `-type preset` | `cluster` | crystal or arcane prop preset: cluster, geode, runestone, magic-portal, floating-obelisk, mana-lantern, ley-pylon |
-
-## kiln siege
-
-Generate procedural medieval/fantasy siege engines and war machines.
-
-```sh
-kiln siege [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `oak` | material palette: oak, ironclad, royal, burnt |
-| `-scale multiplier` | `1` | uniform scale multiplier (> 0) |
-| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with dramatic battlefield lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-state state` | `armed` | mechanical combat state: armed, fired, resting |
-| `-type preset` | `catapult` | siege engine preset: catapult, trebuchet, battering-ram, siege-tower, ballista, mantlet-shield, cannon-battery |
-
-## kiln cyber
-
-Generate procedural cyberpunk neon billboards, vending kiosks, HVAC units, holo terminals, barricades, rooftop dishes, noodle bars and neon alleys.
-
-```sh
-kiln cyber [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-glow multiplier` | `1.8` | emissive strength multiplier for neon tubes and holograms (0..4) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-neon palette` | `duo` | emissive neon accent palette: cyan, magenta, amber, lime, crimson, duo |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with dark neon-night cyber lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `neon-billboard` | cyberpunk asset preset: neon-billboard, vending-kiosk, hvac-unit, holo-terminal, cyber-barricade, rooftop-dish, noodle-bar, neon-alley |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln rigcheck
 
 Audit game-engine rig/skinning integrity and optionally auto-repair vertex weights.
@@ -6545,28 +5439,6 @@ kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-strict` |  | exit non-zero when rig status is fail (for CI gating) |
 | `-tolerance tolerance` | `0.001` | vertex weight sum normalization tolerance |
-
-## kiln temple
-
-Generate procedural ancient temples, step pyramids, colonnades, sanctum altars, torii gates, pagodas and pylon gates.
-
-```sh
-kiln temple [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override temple depth in metres (0 uses preset default) |
-| `-finish finish` | `sandstone` | stone/timber/trim material finish: sandstone, marble, jade-stone, crimson-wood, obsidian |
-| `-height metres` |  | override temple height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with golden-hour sunlit monumental lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-tiers count` | `4` | number of terraces on step-pyramid or stories on pagoda count (1..12) |
-| `-type preset` | `step-pyramid` | temple architecture preset: step-pyramid, colonnade, sanctum-altar, torii-gate, pagoda, pylon-gate, temple-courtyard |
-| `-weathered amount` | `0.3` | moss tint, age darkening and stone roughness variation amount (0..1) |
-| `-width metres` |  | override temple width in metres (0 uses preset default) |
 
 ## kiln solidify
 
@@ -6647,69 +5519,6 @@ kiln displace [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-uv-scale scale` | `1` | UV tiling scale for -texture heightmap sampling (> 0) |
 | `-wrap` | `true` | tile the -texture heightmap across UVs outside \[0, 1\] (false clamps them to its edges) |
 
-## kiln farm
-
-Generate procedural rural farm, barn, windmill, well, scarecrow, haystack, farm cart, crop plot, and farmstead diorama assets.
-
-```sh
-kiln farm [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-crop crop` | `wheat` | crop variety for crop-plot, farm-cart, and farmstead crop: wheat, pumpkin, cabbage |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `classic` | architectural and seasonal material finish: classic, medieval, nordic, autumn |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with sunny golden countryside lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `barn` | rural farm preset: barn, windmill, well, scarecrow, haystack, farm-cart, crop-plot, farmstead |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln lab
-
-Generate procedural sci-fi research lab equipment, cryo-pods, server racks and bio-containment kits.
-
-```sh
-kiln lab [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-glow intensity` | `1.5` | emissive glow intensity (0..3) for bio-fluid, holograms and status LEDs |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml file with cool clinical sci-fi lab lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-theme theme` | `clean-white` | lab material and lighting theme: clean-white, clinical-teal, dark-ops, amber-hazard, bio-green |
-| `-type preset` | `cryo-pod` | sci-fi lab asset preset: cryo-pod, server-rack, bio-tank, holo-table, med-bay, lab-bench, containment-door, research-bay |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
-## kiln loot
-
-Generate procedural RPG dungeon interactive loot props and clutter (chests, mimics, alchemy tables, bookshelves, weapon racks, braziers, cages, and treasure vaults).
-
-```sh
-kiln loot [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with moody torchlit dungeon framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-state state` | `open` | interactive prop state: closed, open, looted |
-| `-tier tier` | `rare` | rarity tier controlling metal trim and arcane glow: common, rare, epic, legendary |
-| `-type preset` | `treasure-chest` | dungeon loot preset: treasure-chest, mimic-chest, alchemy-table, bookshelf, weapon-rack, brazier, iron-cage, treasure-vault |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
 ## kiln planar
 
 Dissolve coplanar interior edges and collinear boundary vertices (Blender Planar Decimate).
@@ -6747,51 +5556,6 @@ kiln dissolve [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-verts file` |  | dissolve the vertices this file lists: per line a vertex index of a part ("i") or a position ("x y z"), or JSON \[i, \[x, y, z\]\] |
 | `-vgroup names` |  | comma-separated vertex group names whose inside edges (both ends weighted 0.5 or more) to dissolve: a joint, joint:\<name>, color:r\|g\|b\|a or a \_CUSTOM attribute |
 
-## kiln uvchecker
-
-Generate Blender-style UV test grid, color grid, radial and coordinate gradient textures.
-
-```sh
-kiln uvchecker [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-labels` | `true` | draw crisp alphanumeric tile coordinate labels (A1, B1, ...) in color-grid and uv-grid |
-| `-o .png` |  | output .png file (required) |
-| `-size pixels` | `1024` | square PNG width and height in pixels (64-4096) |
-| `-subtiles N` | `4` | fine sub-checker divisions per macro tile N (1-8) |
-| `-tiles N` | `8` | macro grid tiles per axis N (2-32) |
-| `-type style` | `color-grid` | UV diagnostic grid style: color-grid, uv-grid, radial, gradient |
-
-## kiln screw
-
-Generate Blender-style lathe rotational surfaces and helical screw coils from 2D profiles or presets.
-
-```sh
-kiln screw [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` | `360` | sweep angle per iteration in degrees (non-zero; supports partial arcs like 180 or 270, and a negative angle sweeps the other way round the axis, coiling a helix the other hand) |
-| `-axis axis` | `y` | revolution axis: y, x, or z |
-| `-cap-ends` | `true` | cap open top/bottom rings at r > 0 and partial-angle or helical end faces |
-| `-color #RRGGBB` |  | optional sRGB hex material tint #RRGGBB overriding the preset material colour |
-| `-hard-angle degrees` | `45` | profile corner crease angle threshold in degrees (0-180) when -smooth-normals is enabled |
-| `-iterations turns` | `1` | number of revolution turns (clamped 1-32; defaults to 4 for spring-coil and spring, 5 for bolt-thread) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-metallic f` |  | optional PBR metallic factor f in \[0, 1\] overriding the preset material |
-| `-o .glb` |  | output .glb file (required) |
-| `-preset preset` | `chalice` | built-in lathe/helical profile preset (ignored when -profile is set): chalice, amphora, pillar, bottle, cannon, chess-pawn, nozzle, lamp-post, spring-coil, vase, goblet, wine-bottle, column, spring, bolt-thread, ribbed-nozzle |
-| `-profile r,y` |  | custom semicolon-separated 2D r,y profile points in metres (e.g. "0.5,0;0.3,0.5;0.4,1.0"; comma-separated r:y points such as "0.5:0,0.3:0.5" also read) |
-| `-roughness f` |  | optional PBR roughness factor f in \[0, 1\] overriding the preset material |
-| `-scale multiplier` | `1` | uniform size multiplier (> 0) applied to the profile and the -screw pitch |
-| `-screw metres` |  | axial translation per turn in metres for helical coils/threads (defaults to 0.35 for spring-coil, 0.14 for spring and 0.08 for bolt-thread) |
-| `-smooth-normals` | `true` | smooth radial and profile normals with crease preservation at sharp profile corners |
-| `-steps N` | `24` | angular segments N per turn (clamped 3-256) |
-
 ## kiln merge
 
 Join one or more GLB assets into one optimized GLB with optional row/grid layout, PBR material deduplication, and draw-call batching by material.
@@ -6812,47 +5576,6 @@ kiln merge [flags] <a.glb> [more.glb...]
 | `-o file` |  | output combined GLB file (required, must end with .glb) |
 | `-recalc-normals` |  | recompute smooth area-weighted vertex normals of each merged primitive |
 | `-spacing metres` | `0.5` | gap in metres between bounding boxes for row and grid layouts (>= 0) |
-
-## kiln desert
-
-Generate procedural desert oasis pool, nomad tent, sandstone arch, date palm, obelisk, caravan camp, cactus cluster, and desert diorama assets.
-
-```sh
-kiln desert [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-biome biome` | `sahara` | desert material biome: sahara, red-rock, dunes-gold, moonlit |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with sun-baked desert lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `oasis-pool` | desert environment preset: oasis-pool, nomad-tent, sandstone-arch, date-palm, desert-obelisk, caravan-camp, cactus-cluster, desert-diorama |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln arctic
-
-Generate procedural arctic outpost, igloo, iceberg, glacier arch, polar cabin, dog sled, snow pine, and ice crystal assets.
-
-```sh
-kiln arctic [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `daylight` | polar lighting and material palette: daylight, aurora, blizzard, twilight |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with crisp polar or aurora lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-snow amount` | `0.7` | snowdrift coverage and thickness amount (0..1) |
-| `-type preset` | `igloo` | arctic environment preset: igloo, iceberg, glacier-arch, polar-cabin, dog-sled, snow-pine, ice-crystal, arctic-outpost |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln matswap
 
@@ -6886,27 +5609,6 @@ kiln matswap [flags] <input.glb>
 | `-strip-textures` |  | remove baseColorTexture from targeted slots so color overrides show cleanly |
 | `-tint #RRGGBB` |  | non-destructive base color tint multiplier #RRGGBB or RRGGBB |
 | `-variant name` |  | add a KHR\_materials\_variants name to the one output GLB, repeatable: the -slot and override flags after it, up to the next -variant, make its materials from copies of the slots they pick, and the flags before the first -variant change the base materials |
-
-## kiln swamp
-
-Generate procedural bayou props, bald cypress trees, stilt shacks, boardwalks, glowing mushrooms and bog dioramas.
-
-```sh
-kiln swamp [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mood mood` | `murky` | atmosphere mood: murky, biolum, misty, toxic |
-| `-moss density` | `0.7` | moss draping and overgrowth density (0..1) |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with foggy bayou lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `cypress-tree` | swamp preset: cypress-tree, stilt-shack, boardwalk, glow-mushroom, mossy-log, swamp-skiff, bog-ruin, bayou-diorama |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln split
 
@@ -6966,27 +5668,6 @@ kiln lightmapuv [flags] <input.glb>
 | `-overwrite` | `true` | overwrite existing lightmap coordinates (set false to skip primitives that already have the -channel) |
 | `-resolution pixels` | `1024` | target lightmap atlas pixels per side (8-16384) |
 
-## kiln volcano
-
-Generate procedural volcanic, lava, basalt column and obsidian biome props.
-
-```sh
-kiln volcano [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-glow intensity` | `2` | emissive glow intensity for molten lava and ember veins (0..4) |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `magma` | volcanic emissive and rock palette: magma, sulfur, blue-fire, ash |
-| `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with dramatic volcanic lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `basalt-columns` | volcanic biome prop preset: basalt-columns, lava-pool, obsidian-spire, magma-fissure, caldera-vent, lava-bridge, volcano-diorama |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
 ## kiln wnormals
 
 Compute Blender-style face-weighted vertex normals for hard-surface mid-poly shading.
@@ -7033,27 +5714,6 @@ kiln cast [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-radius radius` |  | target shape radius or cuboid half-extent in metres (0 = auto mean vertex distance from center) |
 | `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after deformation |
 | `-shape shape` | `sphere` | target cast shape: sphere, cylinder, or cuboid |
-
-## kiln coral
-
-Generate procedural underwater coral reef, kelp forest, anemone, sea arch, sunken anchor, abyssal vent, and reef diorama assets.
-
-```sh
-kiln coral [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-glow intensity` | `1` | bioluminescent anemone and abyssal vent glow intensity (0..3; 0 disables emissive glow) |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with underwater blue-teal lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `staghorn-coral` | underwater reef prop preset: staghorn-coral, brain-coral, kelp-forest, anemone, sea-arch, sunken-anchor, abyssal-vent, reef-diorama |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-| `-zone zone` | `tropical` | underwater biome zone: tropical, kelp-cold, abyssal, bleached |
 
 ## kiln wave
 
@@ -7124,27 +5784,6 @@ kiln animmerge [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
 | `-rename-from-file` |  | name single-clip source files after their filename stem |
-
-## kiln arcade
-
-Generate procedural retro arcade cabinets, pinball tables, jukeboxes, claw machines, vending machines, diner booths, CRT stacks and arcade rooms.
-
-```sh
-kiln arcade [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-glow multiplier` | `1.6` | emissive strength multiplier for marquees, CRT screens and neon tubes (0..3) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with moody neon arcade lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-theme theme` | `synthwave` | cabinet and neon color theme: synthwave, classic-80s, pastel-diner, cyber-gold |
-| `-type preset` | `arcade-cabinet` | retro arcade prop preset: arcade-cabinet, pinball-table, jukebox, claw-machine, vending-machine, diner-booth, crt-stack, arcade-room |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln extrude
 
@@ -7218,45 +5857,6 @@ kiln edgemark [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, written with its edge marks sidecar (default out/\<name>-marked.glb) |
 | `-select sources` |  | comma-separated edge sources: edges:\<file> (vertex index or position pairs, as kiln uv -seams reads), material (where materials meet), vgroup:\<name> (round a vertex group), seam (where UVs are already cut) and angle:\<min>\[-\<max>\] (dihedral degrees, 0 flat) |
 | `-sharp` |  | mark the selected edges sharp, so kiln edgesplit splits their normals (-sharp=false clears it) |
-
-## kiln dojo
-
-Generate procedural East Asian dojo pavilions, arched bridges, stone lanterns, bamboo fences, zen gardens, katana stands and cherry blossom trees.
-
-```sh
-kiln dojo [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with serene seasonal lighting |
-| `-season palette` | `spring` | seasonal palette: spring, autumn, winter, night |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `dojo-hall` | dojo preset: dojo-hall, arched-bridge, stone-lantern, bamboo-fence, zen-garden, katana-stand, cherry-tree, dojo-courtyard |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln starship
-
-Generate procedural sci-fi starships, dropships, drones, landing pads and spaceport hangar bays.
-
-```sh
-kiln starship [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-faction livery` | `vanguard` | faction hull and emissive livery: vanguard, crimson, industrial, stealth, white-ops |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-landed` | `true` | deploy landing gear/skids grounded at y=0 (false retracts gear for in-flight spawns) |
-| `-length metres` |  | optional overall length override in metres (0 uses preset default) |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion NSGo Game v4 .scene.yaml path with orbital/hangar lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `starfighter` | starship preset: starfighter, dropship, freighter, recon-drone, escape-pod, landing-pad, fuel-tug, hangar-bay |
 
 ## kiln bend
 
@@ -7414,95 +6014,6 @@ kiln islands [flags] <input.glb>
 | `-out-dir directory` |  | output directory for individual island\_XX.glb files and islands.json |
 | `-weld-tol meters` | `1e-05` | spatial vertex welding tolerance in meters to keep split UV/normal seams connected |
 
-## kiln planet
-
-Generate a procedural cube-sphere planet of LOD tiles with an ocean, biome splatmaps and a scene.
-
-```sh
-kiln planet [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-atmosphere preset` |  | write Nishita sky parameters from a kiln render -sky-preset preset (noon, golden-hour, sunset, overcast or twilight) into the scene and manifest, the atmosphere scaled to the planet |
-| `-frequency features` | `1.6` | noise features per planet radius; higher makes more, smaller continents |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-level level` | `1` | quadtree level: 2^level tiles along each cube face edge (0-4) |
-| `-lods count` | `3` | LOD count per tile, each half the resolution of the last (1-6) |
-| `-max-elevation metres` | `60` | height of the highest peaks above -radius in metres |
-| `-noise basis` | `fbm` | relief basis: fbm, or ridged for fBm continents with ridged mountain ranges |
-| `-ocean share` | `0.6` | share of the surface under the sea (0-0.95; 0 for no ocean) |
-| `-octaves count` | `6` | noise octave count (1-12) |
-| `-out-dir directory` | `out/planet` | output directory for planet.scene.yaml, planet.json, preview.glb, preview.png, ocean.glb and tiles/ |
-| `-preview-size pixels` | `256` | width in pixels of the equirectangular biome preview map preview.png; its height is half |
-| `-radius metres` | `1000` | distance from the centre to the deepest ocean floor in metres |
-| `-roughness gain` | `0.5` | fBm gain in \[0, 1\]: how much each finer octave adds |
-| `-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:latitude>t\|:latitude<t]` |  | comma-separated overrides of the biome layers seabed, sand, grass, desert, rock, snow and ice in kiln splat -rules grammar, where altitude is the fraction of -max-elevation and the only data map is latitude, 0 at the equator to 1 at the poles: \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\]\[:latitude>t\|:latitude\<t\] |
-| `-sea-level fraction` | `0.4` | sea level as a fraction of -max-elevation above -radius (above 0, at most 0.8) |
-| `-seed seed` |  | deterministic seed of the relief |
-| `-skirt metres` |  | skirt depth in metres hiding cracks between tiles at different LODs (0 sizes it from the widest crack the LOD chain opens) |
-| `-tile-res cells` | `32` | LOD0 cells along each tile edge, a power of two (4-128) |
-
-## kiln planetarium
-
-Generate procedural planetarium, space-museum and rocket-launch prop assets.
-
-```sh
-kiln planetarium [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `apollo-retro` | material and lighting finish: apollo-retro, deep-cosmos, modern-white, brass-orrery |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched observatory lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `star-projector` | planetarium prop preset: star-projector, dome-seating, rocket-gantry, lunar-lander, satellite-dish, mission-desk, planet-mobile, space-exhibit |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln outpost
-
-Generate procedural sci-fi planetary outpost, habitat dome and Mars rover prop assets.
-
-```sh
-kiln outpost [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `nasa-white` | material and lighting finish: nasa-white, mars-ochre, lunar-titanium, cyber-frontier |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched planetary lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `hab-dome` | planetary outpost prop preset: hab-dome, airlock-module, mars-rover, hydro-pod, comms-array, solar-wing, cargo-pod, planetary-base |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln bookstore
-
-Generate procedural vintage bookstore, coffee-roastery and antique shop prop assets (book islands, espresso bars, antique curio cabinets, reading nooks, vinyl racks, cash counters, ladder shelving and cozy bookshop vignettes).
-
-```sh
-kiln bookstore [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `london-walnut` | interior material finish: london-walnut, parisian-cream, nordic-birch, midnight-cafe |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with bookshop window light and brass lamp lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `book-island` | bookstore preset: book-island, espresso-bar, antique-curio, reading-nook, vinyl-rack, cash-counter, ladder-shelving, cozy-bookshop |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
 ## kiln animprop
 
 Attach a looping procedural glTF node animation preset onto a static .glb prop.
@@ -7524,102 +6035,6 @@ kiln animprop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-replace` |  | replace an existing animation with the same clip name instead of appending |
 | `-turns revolutions` | `1` | full revolutions per loop for spin, spin-bob, and orbit |
 | `-type preset` | `spin-bob` | prop animation preset: spin, bob, spin-bob, pulse, pendulum, or orbit |
-
-## kiln shipyard
-
-Generate procedural drydock shipyard, hull-cradle and naval repair yard prop assets (keel cradles, ship rib frames, drydock gates, gantry winches, rope walks, pitch cauldrons, sail loft tables and shipyard bay vignettes).
-
-```sh
-kiln shipyard [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `age-of-sail` | maritime material finish: age-of-sail, victorian-iron, nordic-tar, industrial-dock |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with maritime sky and pitch furnace lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `keel-cradle` | drydock shipyard preset: keel-cradle, ship-rib-frame, drydock-gate, gantry-winch, rope-walk, pitch-cauldron, sail-loft-table, shipyard-bay |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln colosseum
-
-Generate procedural Classical Roman Forum, Aqueduct and Colosseum prop assets (arcade bays, Corinthian columns, triumphal arches, chariots, mosaic plinths, marble rostra, aqueduct bays and Roman forum vignettes).
-
-```sh
-kiln colosseum [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `imperial-marble` | atmospheric material finish: imperial-marble, travertine-sun, bronze-senate, ruined-pompeii |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with Mediterranean sky and Roman brazier lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `roman-arch` | Roman architecture/prop preset: roman-arch, corinthian-column, triumphal-arch, chariot-prop, mosaic-plinth, marble-rostra, aqueduct-bay, roman-forum |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln datacenter
-
-Generate procedural server farm, quantum core and cyber-vault prop assets.
-
-```sh
-kiln datacenter [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `cyber-cyan` | material and lighting finish: cyber-cyan, enterprise-dark, cleanroom-silver, breach-crimson |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched vault lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `server-aisle` | datacenter prop preset: server-aisle, quantum-core, cooling-chiller, cable-bridge, biometric-gate, holo-terminal, battery-bank, datacenter-hall |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln police
-
-Generate procedural police precinct, detective office and evidence room prop assets.
-
-```sh
-kiln police [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `detective-desk` | police precinct prop type: detective-desk, evidence-board, mugshot-wall, holding-bench, dispatch-radio, locker-evidence, barricade-horse, precinct-bullpen |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln worksite
-
-Generate procedural construction site, scaffolding and heavy-machinery prop assets.
-
-```sh
-kiln worksite [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `crane-base` | construction worksite prop type: crane-base, cement-mixer, rebar-pallet, traffic-cones, porta-cabin, pipe-trench, scaffold-frame, worksite-yard |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln normdetail
 
@@ -7663,162 +6078,6 @@ kiln animconcat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | `-o file` |  | output file (.glb), required |
 | `-only` |  | write only the generated montage clip, dropping the model's other clips |
 
-## kiln viking
-
-Generate procedural Norse Viking longhouse, mead hall and runestone prop assets.
-
-```sh
-kiln viking [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `dragon-prow` | Viking prop type: dragon-prow, mead-table, runestone, shield-rack, hearth-pit, timber-gate, war-banner, longhouse-hall |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln skatepark
-
-Generate procedural urban skatepark, half-pipe and street-sport prop assets.
-
-```sh
-kiln skatepark [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses type default) |
-| `-height metres` |  | override prop height in metres (0 uses type default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type type` | `half-pipe` | skatepark prop type: half-pipe, quarter-ramp, grind-rail, funbox-ledge, bowl-corner, graffiti-wall, bleacher-bench, skate-plaza |
-| `-width metres` |  | override prop width in metres (0 uses type default) |
-
-## kiln submarine
-
-Generate procedural submarine control room, torpedo bay and naval bridge prop assets.
-
-```sh
-kiln submarine [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `cold-war-steel` | material and lighting finish: cold-war-steel, diesel-brass, stealth-black, red-alert |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched naval interior lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `periscope-station` | submarine prop preset: periscope-station, helm-console, torpedo-rack, bulkhead-hatch, sonar-desk, bunk-bay, ballast-manifold, sub-bridge |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln magicshop
-
-Generate procedural fantasy magic shop, enchanting table and relic bazaar prop assets.
-
-```sh
-kiln magicshop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `arcane-violet` | material and lighting finish: arcane-violet, gilded-ivory, eldritch-emerald, crimson-occult |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched arcane lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `enchant-altar` | magic shop prop preset: enchant-altar, wand-display, crystal-orb-stand, scroll-counter, floating-candles, rune-portal, spellbook-case, arcane-emporium |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln ranger
-
-Generate procedural national-park fire-lookout tower and wilderness ranger prop assets.
-
-```sh
-kiln ranger [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `cascade-cedar` | material and lighting finish: cascade-cedar, sierra-pine, autumn-ridge, snowy-timber |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched wilderness lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `lookout-tower` | ranger prop preset: lookout-tower, ranger-cabin, trailhead-kiosk, fire-ring, canoe-rack, bear-locker, picnic-shelter, ranger-outpost |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln observatory
-
-Generate procedural astronomical observatory, brass telescope dome and star-chart study prop assets.
-
-```sh
-kiln observatory [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `victorian-brass` | material and lighting finish: victorian-brass, royal-greenwich, modern-titanium, arcane-astral |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched observatory lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `refractor-scope` | observatory prop preset: refractor-scope, orrery-stand, dome-arch, star-chart-desk, celestial-globe, lens-cabinet, astrolabe-pedestal, observatory-rotunda |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln shogun
-
-Generate procedural feudal Japanese castle keep, tenshu and samurai armory prop assets.
-
-```sh
-kiln shogun [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `edo-lacquer` | material and lighting finish: edo-lacquer, kyoto-gold, obsidian-clan, crimson-ashigaru |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched castle lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `armor-display` | shogun prop preset: armor-display, katana-rack, shoji-screen, war-drum, banner-stand, castle-gate, tatami-dais, shogun-hall |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln courtroom
-
-Generate procedural classic courtroom, judge bench and jury box prop assets.
-
-```sh
-kiln courtroom [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `federal-mahogany` | material and lighting finish: federal-mahogany, bailey-oak, modern-walnut, marble-senate |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched courtroom lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `judge-bench` | courtroom prop preset: judge-bench, witness-stand, jury-box, counsel-table, gallery-pew, gavel-lectern, scales-seal, courtroom-hall |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln animtrim
 
 Trim static lead-in/tail dead air or crop animation clips to an exact time range.
@@ -7843,26 +6102,6 @@ kiln animtrim [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-scale-eps threshold` | `0.0001` | scale and morph-weight deviation threshold for auto-trim |
 | `-start seconds` |  | explicit crop start time in seconds |
 
-## kiln sanctuary
-
-Generate procedural ancient jungle ruin sanctuary, idol altar and mossy stele prop assets.
-
-```sh
-kiln sanctuary [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `mayan-jade` | material and lighting finish: mayan-jade, angkor-moss, obsidian-sun, sunken-coral |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched jungle ruin lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `idol-altar` | sanctuary prop preset: idol-altar, mossy-stele, ruined-archway, brazier-plinth, offering-basin, totem-pillar, stepped-dais, jungle-sanctuary |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln animscale
 
 Scale animation translation, rotation amplitude, scale deviation, and morph weights in a GLB.
@@ -7883,66 +6122,6 @@ kiln animscale [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | `-rot-scale factor` | `1` | geodesic rotation amplitude factor around rest pose (>= 0; 0 freezes at rest) |
 | `-scale-amp factor` | `1` | scale-channel deviation factor around rest scale (>= 0) |
 | `-weight-scale factor` | `1` | morph-target weight factor (>= 0) |
-
-## kiln trainstation
-
-Generate procedural vintage train station, departure board, ticket booth and platform prop assets (split-flap departure boards, arched ticket booths, station clocks, oak benches, brass luggage trolleys, canopy bays, signal semaphores and station concourse vignettes).
-
-```sh
-kiln trainstation [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `grand-central` | architectural material finish: grand-central, victorian-iron, nordic-timber, metro-deco |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with concourse skylight and platform globe lantern lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `departure-board` | trainstation preset: departure-board, ticket-booth, station-clock, platform-bench, luggage-trolley, canopy-bay, signal-semaphore, station-concourse |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln lighthouse
-
-Generate procedural coastal lighthouse, Fresnel lens lantern room, foghorn station and maritime navigation assets (bell buoys, sea walls, lifeboat davits, harbor cranes, anchor monuments and coastal headlands).
-
-```sh
-kiln lighthouse [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `maine-striped` | material and lighting finish: maine-striped, atlantic-stone, nordic-red, storm-weathered, or with the coastal kit types new-england, nordic-stone, weathered-iron, storm-beacon (default new-england) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched coastal lighthouse lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `beacon-tower` | lighthouse prop preset: beacon-tower, fresnel-lantern, foghorn-shed, keeper-desk, lifeboat-davit, mooring-bollard, channel-buoy, coastal-station, or one of the coastal kit types lighthouse-tower, granite-foghorn-shed, buoy-bell, sea-wall, gooseneck-davit, harbor-crane, anchor-monument, coastal-headland; kiln gen mesh lighthouse makes a single parametric lighthouse tower |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln pharmacy
-
-Generate procedural vintage apothecary and pharmacy cabinet, counter and glass jar display prop assets.
-
-```sh
-kiln pharmacy [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `victorian-walnut` | material and lighting finish: victorian-walnut, edwardian-cream, emerald-chemist, modern-dispensary |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched apothecary lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `apothecary-chest` | pharmacy prop preset: apothecary-chest, dispensary-counter, mortar-station, tincture-shelf, balance-scale, herb-drying-rack, glass-vitrine, vintage-pharmacy |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln animrename
 
@@ -7965,66 +6144,6 @@ kiln animrename [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | `-strip-clip-prefix prefix` |  | strip prefix from matching animation clip names (e.g. 'Armature\|' or 'mixamo.com\|') |
 | `-strip-node-prefix prefix` |  | strip prefix from matching node/bone names (e.g. 'mixamorig:' or 'ValveBiped.Bip01\_') |
 
-## kiln cyberbar
-
-Generate procedural cyberpunk noodle stall, neon-synth bar and rain-alley kiosk prop assets.
-
-```sh
-kiln cyberbar [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `neo-tokyo` | material and lighting finish: neo-tokyo, magenta-rain, acid-chrome, amber-noir |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched rain-alley neon lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `noodle-kiosk` | cyberbar prop preset: noodle-kiosk, synth-bar-counter, neon-sign-rig, holo-vending, chrome-barstool, steam-vent-unit, alley-booth, cyber-alley-bar |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln hangar
-
-Generate procedural aviation hangar, maintenance bay, tow tractor and runway-support prop assets.
-
-```sh
-kiln hangar [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `airbase-olive` | material and lighting finish: airbase-olive, civil-white, carrier-gray, scifi-alloy |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched hangar lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `truss-bay` | hangar prop preset: truss-bay, boarding-stairs, tow-tug, engine-stand, gpu-cart, tool-chest, fuel-bowser, hangar-bay |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln spaceport
-
-Generate procedural sci-fi spaceport terminal, landing pad, cryo-cargo and customs prop assets.
-
-```sh
-kiln spaceport [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `orbital-white` | material and lighting finish: orbital-white, frontier-rust, syndicate-noir, solaris-gold |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched orbital port lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `landing-beacon` | spaceport prop preset: landing-beacon, cryo-container, customs-gate, boarding-gantry, fuel-pylon, flight-kiosk, cargo-hoverbed, spaceport-pad |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln animreverse
 
 Reverse animation clips in time or build seamless 2x ping-pong loops in a GLB.
@@ -8041,86 +6160,6 @@ kiln animreverse [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 | `-name name` |  | output clip name when targeting a single clip (default preserves name or adds \_reverse/\_pingpong with -append) |
 | `-o file` |  | output file (.glb), required |
 | `-pingpong` |  | append the reversed clip onto the forward clip without duplicating the turnaround keyframe for a 2x seamless loop |
-
-## kiln catacomb
-
-Generate procedural underground catacomb, ossuary alcove, sarcophagus and torch brazier prop assets.
-
-```sh
-kiln catacomb [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `paris-limestone` | material and lighting finish: paris-limestone, gothic-slate, cursed-obsidian, damp-moss |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched subterranean catacomb lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `sarcophagus` | catacomb prop preset: sarcophagus, ossuary-alcove, crypt-gate, iron-brazier, ribbed-vault-bay, reliquary-pedestal, candle-shrine, catacomb-chamber |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln foundry
-
-Generate procedural industrial iron foundry, molten crucible, drop-hammer press and ingot mold prop assets.
-
-```sh
-kiln foundry [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `bessemer-soot` | material and lighting finish: bessemer-soot, rust-mill, dwarven-bronze, modern-arc |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched foundry lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `blast-furnace` | foundry prop preset: blast-furnace, molten-crucible, drop-hammer, ingot-mold-table, slag-cart, quench-tank, overhead-ladle, iron-foundry |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln botanical
-
-Generate procedural Victorian botanical conservatory, palm planter, koi fountain and glass gazebo prop assets.
-
-```sh
-kiln botanical [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `kew-white` | material and lighting finish: kew-white, verdigris-iron, terracotta-sun, twilight-glass |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched conservatory lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `glass-gazebo` | botanical prop preset: glass-gazebo, koi-fountain, palm-planter, iron-trellis, orchid-terrarium, wrought-bench, watering-cart, botanical-pavilion |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln brewery
-
-Generate procedural craft brewery, copper mash-tun, fermenter tank and taproom bar prop assets.
-
-```sh
-kiln brewery [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `copper-heritage` | material and lighting finish: copper-heritage, steel-microbrew, bavarian-oak, industrial-loft |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched brewhouse lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `mash-tun` | brewery prop preset: mash-tun, fermenter-tank, taproom-bar, oak-barrel-rack, keg-pallet, bottling-table, grain-hopper, craft-brewery |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln animoffset
 
@@ -8142,146 +6181,6 @@ kiln animoffset [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | `-phase [0,1)` |  | normalized cyclic phase offset in \[0,1) (wrapped modulo 1; excludes -shift-sec) |
 | `-shift-sec seconds` |  | cyclic time offset in seconds (wrapped modulo clip duration; excludes -phase) |
 
-## kiln postoffice
-
-Generate procedural vintage post office, brass P.O. box wall, sorting desk and mail-drop prop assets.
-
-```sh
-kiln postoffice [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `federal-brass` | material and lighting finish: federal-brass, royal-crimson, parisian-cream, nordic-oak |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched post office lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `pobox-wall` | post office prop preset: pobox-wall, teller-window, sorting-rack, pillar-mailbox, parcel-scale, mail-cart, writing-desk, post-office-hall |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln excavation
-
-Generate procedural archaeological dig site, fossil grid, shade canopy, sifting screen and field tent prop assets.
-
-```sh
-kiln excavation [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `sahara-sand` | material and lighting finish: sahara-sand, badlands-ochre, jungle-clay, tundra-shale |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched dig site lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `grid-trench` | excavation prop preset: grid-trench, sifting-screen, field-tent, artifact-table, shade-canopy, crate-stack, floodlight-tripod, dig-site |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln laundromat
-
-Generate procedural retro coin laundromat, front-load washer, folding table and neon sign prop assets.
-
-```sh
-kiln laundromat [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `retro-mint` | material and lighting finish: retro-mint, brooklyn-chrome, pastel-peach, midnight-neon |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched laundromat lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `washer-bank` | laundromat prop preset: washer-bank, dryer-stack, folding-table, laundry-cart, detergent-vending, change-machine, waiting-bench, coin-laundromat |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln vineyard
-
-Generate procedural Mediterranean vineyard, grape trellis, wine-press courtyard and stone terrace prop assets.
-
-```sh
-kiln vineyard [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `tuscan-sun` | material and lighting finish: tuscan-sun, bordeaux-stone, napa-cedar, autumn-harvest |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched Mediterranean vineyard lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `grape-trellis` | vineyard prop preset: grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table, tuscan-vineyard |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln barbershop
-
-Generate procedural classic barbershop, chrome swivel chair, striped pole and mirror station prop assets.
-
-```sh
-kiln barbershop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `brooklyn-crimson` | material and lighting finish: brooklyn-crimson, vintage-mint, london-walnut, noir-chrome |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched parlor lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `barber-chair` | barbershop prop preset: barber-chair, barber-pole, mirror-station, towel-warmer, waiting-sofa, shampoo-basin, coat-rack, classic-barbershop |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln teahouse
-
-Generate procedural traditional Japanese teahouse, engawa veranda, stone lantern and chashitsu prop assets.
-
-```sh
-kiln teahouse [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `kyoto-cedar` | material and lighting finish: kyoto-cedar, autumn-maple, moss-granite, snow-hinoki |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched teahouse lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `tea-table` | teahouse prop preset: tea-table, stone-lantern, bamboo-fountain, engawa-deck, tokonoma-alcove, tea-hearth, garden-bridge, zen-teahouse |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln broadcast
-
-Generate procedural retro radio and TV broadcast studio, mixing console, boom mic and on-air booth prop assets.
-
-```sh
-kiln broadcast [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `analog-walnut` | material and lighting finish: analog-walnut, newsroom-steel, pirate-radio, neon-synth |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched broadcast studio lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `mixing-console` | broadcast studio prop preset: mixing-console, boom-mic-desk, reel-to-reel, studio-camera, on-air-sign, acoustic-panel, monitor-wall, broadcast-booth |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln animpose
 
 Extract a single animation pose as a static pose clip or baked rest pose.
@@ -8302,226 +6201,6 @@ kiln animpose [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-phase [0,1]` |  | normalized sample phase in \[0,1\] (e.g. 0.5 for mid-pose; excludes -time) |
 | `-strip-anims` |  | strip all animations when baking rest pose in rest mode |
 | `-time seconds` |  | sample instant in seconds (clamped to \[0, duration\]; excludes -phase) |
-
-## kiln bank
-
-Generate procedural grand bank vault, steel vault door, teller cage, safety-deposit wall and gold bullion cart prop assets.
-
-```sh
-kiln bank [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `gilded-marble` | material and lighting finish: gilded-marble, federal-steel, art-deco-brass, modern-obsidian |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched bank vault lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `vault-door` | bank prop preset: vault-door, teller-cage, deposit-box-wall, bullion-cart, check-desk, stanchion-rope, security-console, grand-bank-vault |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln watchmaker
-
-Generate procedural horology, clockwork pendulum, gear lathe and watchmaker workshop prop assets.
-
-```sh
-kiln watchmaker [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `geneva-brass` | material and lighting finish: geneva-brass, blackforest-walnut, steampunk-copper, modern-steel |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched watchmaker lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `horology-bench` | watchmaker prop preset: horology-bench, grandfather-clock, gear-lathe, pendulum-wall, parts-cabinet, watch-display-case, orrery-clock, watchmaker-shop |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln quarry
-
-Generate procedural stone quarry, derrick crane, cut-block cart, rock crusher and cliff prop assets.
-
-```sh
-kiln quarry [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `carrara-marble` | material and lighting finish: carrara-marble, granite-gray, sandstone-red, basalt-dark |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched quarry lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `derrick-crane` | quarry prop preset: derrick-crane, stone-block-stack, rail-ore-cart, rock-crusher, blasting-shed, quarry-ledge, chisel-bench, stone-quarry |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln printshop
-
-Generate procedural vintage printshop, letterpress machine, type-case cabinet and ink bench prop assets.
-
-```sh
-kiln printshop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `gutenberg-iron` | material and lighting finish: gutenberg-iron, victorian-press, fleet-street, artisan-oak |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched vintage printshop lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `letterpress-machine` | printshop prop preset: letterpress-machine, type-cabinet, ink-bench, paper-guillotine, drying-rack, bookbind-press, broadsheet-stack, vintage-printshop |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln glassworks
-
-Generate procedural artisan glassblowing studio, glory-hole furnace, marver bench and stained-glass prop assets.
-
-```sh
-kiln glassworks [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `murano-amber` | material and lighting finish: murano-amber, bohemian-cobalt, venetian-brick, modern-hotshop |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched hotshop lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `glory-furnace` | glassworks prop preset: glory-furnace, marver-table, gaffer-bench, annealing-kiln, blowpipe-rack, stained-glass-frame, vase-pedestal, glassworks-studio |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln auction
-
-Generate procedural fine-art auction house, velvet pedestal, rostrum, bid paddle and spotlight arch prop assets.
-
-```sh
-kiln auction [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `london-crimson` | material and lighting finish: london-crimson, paris-ivory, geneva-noir, gilded-emerald |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched gallery lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `auction-rostrum` | auction prop preset: auction-rostrum, velvet-pedestal, easel-frame, bidder-seating, phone-bid-desk, catalog-stand, spotlight-arch, auction-saleroom |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln chalet
-
-Generate procedural alpine mountain chalet, stone hearth, antler chandelier and ski-lodge prop assets.
-
-```sh
-kiln chalet [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `swiss-pine` | material and lighting finish: swiss-pine, tyrol-oak, nordic-birch, glacier-slate |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched alpine lodge lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `stone-hearth` | chalet prop preset: stone-hearth, timber-dining-table, antler-chandelier, ski-boot-bench, firewood-rack, lodge-sofa, cuckoo-clock-wall, alpine-chalet |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln floristry
-
-Generate procedural boutique flower shop, tiered bloom stand, glass floral cooler and wrapping counter prop assets.
-
-```sh
-kiln floristry [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `parisian-pastel` | material and lighting finish: parisian-pastel, provence-sage, terracotta-bloom, midnight-orchid |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched boutique floral lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `bloom-stand` | floristry prop preset: bloom-stand, floral-cooler, wrapping-counter, flower-cart, potting-bench, ribbon-rack, arch-trellis, florist-boutique |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln pottery
-
-Generate procedural ceramic pottery studio, kick-wheel, drying shelves, ceramic kiln and glaze station prop assets.
-
-```sh
-kiln pottery [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `terracotta-warm` | material and lighting finish: terracotta-warm, kyoto-celadon, cobalt-porcelain, stoneware-ash |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched ceramic pottery studio lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `potter-wheel` | pottery prop preset: potter-wheel, ceramic-kiln, drying-rack, wedging-table, glaze-buckets, amphora-display, slab-roller, pottery-studio |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln boxing
-
-Generate procedural retro boxing gym, canvas ring, heavy bag rack, speed-bag stand and locker bench prop assets.
-
-```sh
-kiln boxing [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `brooklyn-grit` | material and lighting finish: brooklyn-grit, championship-gold, crimson-club, neon-fight |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched boxing arena lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `boxing-ring` | boxing gym prop preset: boxing-ring, heavy-bag-rack, speed-bag-stand, round-bell-desk, corner-stool, glove-shelf, ring-lights-rig, boxing-gym |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln recordshop
-
-Generate procedural vinyl record shop, listening booth, crate bin and turntable counter prop assets.
-
-```sh
-kiln recordshop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `indie-birch` | material and lighting finish: indie-birch, shibuya-vinyl, punk-brick, hifi-walnut |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched record shop lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `vinyl-bin` | recordshop prop preset: vinyl-bin, listening-station, dj-counter, speaker-stack, cassette-wall, turntable-stand, poster-rack, record-shop |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln animfilter
 
@@ -8548,86 +6227,6 @@ kiln animfilter [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | `-strip-meshes` |  | strip meshes, materials, textures and images while keeping nodes, skins and animations |
 | `-zero-start` |  | shift each filtered clip so its earliest keyframe is at t=0 |
 
-## kiln tailor
-
-Generate procedural bespoke tailor shop, dress mannequin, fabric bolt rack and sewing table prop assets.
-
-```sh
-kiln tailor [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `savile-row` | material and lighting finish: savile-row, parisian-couture, milan-velvet, vintage-linen |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched tailor atelier lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `dress-mannequin` | tailor prop preset: dress-mannequin, cutting-table, fabric-bolt-rack, sewing-machine-desk, tri-fold-mirror, fitting-podium, garment-rack, tailor-atelier |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln newsstand
-
-Generate procedural city street newsstand, magazine kiosk, phone booth and metro entrance prop assets.
-
-```sh
-kiln newsstand [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `manhattan-green` | material and lighting finish: manhattan-green, paris-morris, london-red, tokyo-neon |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched city street lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `corner-newsstand` | newsstand prop preset: corner-newsstand, magazine-rack, phone-booth, newspaper-box, metro-kiosk-sign, sidewalk-bench, poster-column, city-street-corner |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln vetclinic
-
-Generate procedural veterinary clinic, exam table, kennel bank, X-ray lightbox and supply cart prop assets.
-
-```sh
-kiln vetclinic [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `clinical-teal` | material and lighting finish: clinical-teal, warm-birch, modern-steel, pastel-mint |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched vetclinic lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `exam-table` | vetclinic prop preset: exam-table, kennel-bank, xray-lightbox, supply-cart, pet-scale, reception-desk, grooming-tub, vet-exam-room |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln carpenter
-
-Generate procedural master carpenter woodshop, joiner's workbench, band saw, lumber rack and hand-plane wall prop assets.
-
-```sh
-kiln carpenter [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `heritage-maple` | material and lighting finish: heritage-maple, walnut-luthier, industrial-teal, nordic-spruce |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched woodshop lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `joiner-workbench` | carpenter prop preset: joiner-workbench, band-saw, lumber-rack, tool-pegboard, wood-lathe, sawhorse-pair, dust-collector, carpenter-shop |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln animstat
 
 Inspect animation clips, motion range, loop closure, and CI/CD budgets in a GLB.
@@ -8649,46 +6248,6 @@ kiln animstat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-require-clips` |  | fail if the GLB contains no animation clips |
 | `-require-loop` |  | fail if any inspected clip is not loop-closed within tolerances |
 
-## kiln jazzclub
-
-Generate procedural underground jazz club, grand piano stage, velvet booths, brass mic and speakeasy bar prop assets.
-
-```sh
-kiln jazzclub [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `blue-note-indigo` | material and lighting finish: blue-note-indigo, harlem-amber, velvet-crimson, noir-brass |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched moody jazz club lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `grand-piano` | jazz club prop preset: grand-piano, upright-bass-stand, drum-kit-riser, vintage-mic-stand, velvet-booth, cocktail-table, speakeasy-bar, jazz-club-stage |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln newsroom
-
-Generate procedural retro newspaper newsroom, typewriter desk, light-table, teletype and corkboard prop assets.
-
-```sh
-kiln newsroom [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `manhattan-oak` | material and lighting finish: manhattan-oak, noir-steel, fleet-brass, midcentury-teal |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched newsroom lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `reporter-desk` | newsroom prop preset: reporter-desk, layout-light-table, teletype-unit, archive-file-bank, story-corkboard, editor-podium, coffee-cart, editorial-newsroom |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln animcopy
 
 Select, reorder, exclude, rename, or clone animation clips in a glTF/GLB library.
@@ -8707,126 +6266,6 @@ kiln animcopy [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
 | `-sort` |  | sort resulting clips alphabetically by output name |
-
-## kiln boathouse
-
-Generate procedural lakeside rowing boathouse, racing scull rack, timber pier, oar wall and mooring hoist prop assets.
-
-```sh
-kiln boathouse [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `oxford-cedar` | material and lighting finish: oxford-cedar, new-england-white, nordic-pine, regatta-navy |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched lakeside boathouse lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `scull-rack` | boathouse prop preset: scull-rack, oar-wall, timber-pier, boat-hoist, rowboat-cradle, life-ring-post, regatta-bench, lake-boathouse |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln toyshop
-
-Generate procedural vintage wooden toyshop, rocking horse, train display table and dollhouse prop assets.
-
-```sh
-kiln toyshop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `nuremberg-oak` | material and lighting finish: nuremberg-oak, pastel-nursery, crimson-holiday, nordic-birch |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched vintage toyshop lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `rocking-horse` | toyshop prop preset: rocking-horse, train-display-table, dollhouse-cabinet, toy-soldier-shelf, toymaker-bench, block-tower-bin, carousel-musicbox, vintage-toyshop |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln clocktower
-
-Generate procedural steampunk clocktower belfry, brass gearworks, bell yoke and clockface prop assets.
-
-```sh
-kiln clocktower [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `westminster-brass` | material and lighting finish: westminster-brass, gothic-iron, steampunk-copper, prague-astronomical |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched clocktower lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `clockface-dial` | clocktower prop preset: clockface-dial, gear-train-frame, belfry-bell-yoke, pendulum-shaft, escapement-wheel, catwalk-bridge, chime-console, clocktower-belfry |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln patisserie
-
-Generate procedural Parisian patisserie, glass pastry vitrine, macaron tower, chocolate fountain and marble cafe counter prop assets.
-
-```sh
-kiln patisserie [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `paris-pistachio` | material and lighting finish: paris-pistachio, rose-macaron, belgian-cocoa, gilded-ivory |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched Parisian patisserie lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `pastry-vitrine` | patisserie prop preset: pastry-vitrine, macaron-tower, chocolate-fountain, marble-cafe-counter, bistro-table-set, cake-pedestal, bread-rack, parisian-patisserie |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln dentist
-
-Generate procedural dental clinic, articulated dental chair, overhead lamp, instrument tray and sterilizer cabinet prop assets.
-
-```sh
-kiln dentist [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `modern-mint` | material and lighting finish: modern-mint, retro-cream, clinical-sky, noir-vintage |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched dental clinic lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `dental-chair` | dentist prop preset: dental-chair, instrument-delivery, overhead-lamp, sterilizer-cabinet, xray-arm, doctor-stool, rinse-sink-unit, dental-operatory |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln caravan
-
-Generate procedural Silk-Road desert caravan camp, silk pavilion tent, spice cart, rug loom and brass brazier prop assets.
-
-```sh
-kiln caravan [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `samarkand-crimson` | material and lighting finish: samarkand-crimson, sahara-indigo, saffron-gold, obsidian-night |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched desert caravan lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `silk-pavilion` | caravan prop preset: silk-pavilion, spice-cart, rug-loom, oasis-well, brass-brazier, camel-saddle-rack, carpet-divan, caravan-camp |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln animsmooth
 
@@ -8850,106 +6289,6 @@ kiln animsmooth [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | `-strength factor` | `1` | blend factor in (0, 1\] between original and smoothed keyframes |
 | `-window size` | `5` | odd smoothing window size >= 3 (e.g. 3, 5, 7, 9) |
 
-## kiln watermill
-
-Generate procedural medieval timber watermill, paddle wheel, millstone hopper, sluice gate, water flume, flour sack pallet, grain hoist, and mill gearbox assets.
-
-```sh
-kiln watermill [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `cotswold-oak` | regional material finish: cotswold-oak, alpine-spruce, mossy-granite, black-forest |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with riverside daylight lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `paddle-wheel` | medieval watermill preset: paddle-wheel, millstone-hopper, sluice-gate, water-flume, flour-sack-pallet, grain-hoist, mill-gearbox, timber-watermill |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln sushi
-
-Generate procedural Japanese Edo/Omakase sushi bar, neta showcase, conveyor belt, sake shelf and izakaya prop assets.
-
-```sh
-kiln sushi [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `edomae-hinoki` | material and lighting finish: edomae-hinoki, kyoto-lacquer, neon-shinjuku, modern-slate |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched izakaya lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `hinoki-counter` | sushi bar prop preset: hinoki-counter, neta-showcase, conveyor-belt, sake-bar-shelf, noren-entry, tatami-booth, lantern-rack, sushi-izakaya |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln tollbooth
-
-Generate procedural highway toll plaza, boom barrier, booth cabin and speed gantry prop assets.
-
-```sh
-kiln tollbooth [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `interstate-concrete` | material and lighting finish: interstate-concrete, european-autoroute, retro-turnpike, border-security |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched highway plaza lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `booth-cabin` | tollbooth prop preset: booth-cabin, boom-barrier, toll-canopy, payment-kiosk, jersey-island, speed-gantry, warning-bollard, toll-plaza |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln armory
-
-Generate procedural medieval royal armory, halberd rack, armor mannequin, shield wall and crossbow bench prop assets.
-
-```sh
-kiln armory [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `royal-steel` | material and lighting finish: royal-steel, gilded-paladin, dark-iron, bronze-legion |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched armory lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `halberd-rack` | armory prop preset: halberd-rack, armor-mannequin, shield-wall, crossbow-bench, sword-stand, banner-pole, munitions-chest, royal-armory |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln butcher
-
-Generate procedural old-world butcher & delicatessen shop, chopping block, deli counter and brass scale prop assets.
-
-```sh
-kiln butcher [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `victorian-tile` | material and lighting finish: victorian-tile, parisian-marble, rustic-timber, modern-steel |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched butcher shop lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `chopping-block` | butcher prop preset: chopping-block, deli-counter, cleaver-rack, brass-scale, sausage-rail, cold-locker, tile-sink, butcher-shop |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln animsnap
 
 Snap animation keyframes onto a frame grid and optionally switch samplers to stepped hold.
@@ -8969,126 +6308,6 @@ kiln animsnap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-o file` |  | output file (.glb), required |
 | `-step frame` | `1` | snap to every N-th frame (1..12; 1=on 1s, 2=on 2s, 3=on 3s) |
 | `-stepped` |  | switch snapped sampler interpolation to glTF STEP (constant hold) |
-
-## kiln oilrig
-
-Generate procedural offshore oil rig derrick tower, pipe manifold, mud pump skid, offshore crane, flare stack, lifeboat davit, steel catwalk, and drilling deck assets.
-
-```sh
-kiln oilrig [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `north-sea-rust` | offshore industrial material finish: north-sea-rust, gulf-yellow, arctic-slate, cyber-offshore |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with marine atmospheric lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `derrick-tower` | offshore oil rig preset: derrick-tower, pipe-manifold, mud-pump-skid, offshore-crane, flare-stack, lifeboat-davit, steel-catwalk, oilrig-deck |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln distillery
-
-Generate procedural craft whisky and moonshine copper-still distillery, mash tun, barrel rick, worm condenser, spirit safe, bottling line, tasting bar, and stillhouse hall assets.
-
-```sh
-kiln distillery [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `highland-copper` | regional material finish: highland-copper, kentucky-bourbon, victorian-gin, backwoods-tin |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with stillhouse lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `copper-still` | craft distillery preset: copper-still, mash-tun, barrel-rick, worm-condenser, spirit-safe, bottling-line, tasting-bar, stillhouse-hall |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln helipad
-
-Generate procedural rooftop and military helipad, windsock, fuel bowser and beacon prop assets.
-
-```sh
-kiln helipad [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `rooftop-civil` | material and lighting finish: rooftop-civil, hospital-medevac, military-olive, offshore-deck |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched rooftop helipad lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `landing-deck` | helipad prop preset: landing-deck, windsock-mast, fuel-bowser, foam-cannon, beacon-array, control-kiosk, safety-net-rail, rooftop-helipad; kiln gen mesh helipad makes parametric landing pads and elevated landing deck platforms |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln tannery
-
-Generate procedural medieval leatherworking & hide tannery craft-yard prop assets.
-
-```sh
-kiln tannery [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `medieval-oak` | material and lighting finish: medieval-oak, nordic-birch, frontier-pine, guild-walnut |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched tannery yard lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `hide-frame` | tannery prop preset: hide-frame, soaking-vat, fleshing-beam, leather-rack, stitching-horse, bark-barrel, drying-line, tannery-yard |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln apiary
-
-Generate procedural pastoral beekeeping & honey-farm beehive, straw skep, honey extractor and stall prop assets.
-
-```sh
-kiln apiary [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `meadow-pastel` | material and lighting finish: meadow-pastel, natural-cedar, cottage-white, alpine-larch |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched pastoral apiary lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `langstroth-hive` | apiary prop preset: langstroth-hive, straw-skep, honey-extractor, comb-frame-rack, smoker-bench, pollinator-bed, honey-stall, meadow-apiary |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln solarfarm
-
-Generate procedural photovoltaic solar-array and battery-storage microgrid prop assets.
-
-```sh
-kiln solarfarm [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `desert-utility` | material and lighting finish: desert-utility, alpine-bifacial, cyber-grid, orbital-gold |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched solar farm lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `solar-tracker` | solarfarm prop preset: solar-tracker, battery-bank, inverter-skid, heliostat-mirror, combiner-box, solar-carport, pyranometer-post, solarfarm-bay |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln snow
 
@@ -9117,46 +6336,6 @@ kiln snow [flags] <model.glb|scene.yaml>
 | `-sky share` | `0.5` | share of sky rays that must escape for a surface to receive, 0-1; the depth scales with the share |
 | `-thickness metres` |  | cover depth in metres where fully exposed (default the material's: snow 0.05, moss 0.015, sand 0.03, ash 0.01) |
 
-## kiln windfarm
-
-Generate procedural wind turbine, substation transformer, met-mast and windfarm prop assets.
-
-```sh
-kiln windfarm [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `nordic-white` | material and lighting finish: nordic-white, offshore-yellow, desert-sand, industrial-slate |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched windfarm lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `wind-turbine` | windfarm prop preset: wind-turbine, transformer-pad, met-mast, blade-cradle, switchgear-box, turbine-base, warning-signpost, windfarm-bay |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln dyehouse
-
-Generate procedural historical textile dyehouse & silk-dyeing courtyard, dye vat, drying rack and indigo cauldron prop assets.
-
-```sh
-kiln dyehouse [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `fez-terracotta` | material and lighting finish: fez-terracotta, kyoto-indigo, venetian-crimson, saffron-bazaar |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched dyehouse courtyard lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `dye-vat` | dyehouse prop preset: dye-vat, drying-rack, indigo-cauldron, fabric-bolt-shelf, pigment-bench, cloth-wringer, dye-jar-rack, dyehouse-yard |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln animstagger
 
 Stagger glTF/GLB bone-chain or node animation tracks by incremental delay or cyclic phase shift.
@@ -9176,26 +6355,6 @@ kiln animstagger [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 | `-reverse` |  | reverse the selected node ordering (e.g. tip-to-base wave) |
 | `-step seconds` | `0.05` | time delay increment per depth/order step in seconds (positive or negative) |
 | `-wrap mode` | `loop` | boundary wrap mode: loop (cyclic within duration) or shift (extend duration) |
-
-## kiln lumberyard
-
-Generate procedural industrial timber and logging lumberyard log crib, plank rack, gantry hoist, sawdust hopper, lumber pallet, sawbuck horse, tally shed, and yard bay assets.
-
-```sh
-kiln lumberyard [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `pacific-cedar` | regional timber and steel material finish: pacific-cedar, nordic-pine, redwood-mill, industrial-steel |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with lumberyard daylight lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `log-crib` | industrial lumberyard preset: log-crib, plank-rack, gantry-hoist, sawdust-hopper, lumber-pallet, sawbuck-horse, tally-shed, lumberyard-bay |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln animshift
 
@@ -9766,36 +6925,6 @@ kiln dynpaint [flags] -canvas <ground.glb> (-brush <brush.glb> | -brush-node <gl
 | `-wave-timescale factor` | `1` | wave time per second of the bake, as a factor (0-3\] |
 | `-wave-type type` | `change` | brush wave type: change (moving brushes push), depth (an obstacle held at the brush depth), force (sets velocity) or reflect (a wall) |
 | `-wrap` |  | link opposite edges of the UV grid so the waves maps tile (waves, -format image) |
-
-## kiln text3d
-
-Build extruded, bevelled 3D text from a font as a mesh (Blender Text object).
-
-```sh
-kiln text3d [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-align string` | `left` | horizontal alignment of each line on X = 0: left, center, right, justify; justify stretches the word gaps of every line but the last to the widest |
-| `-bevel-depth metres` |  | metres the bevel rounds the edges out and the caps forward |
-| `-bevel-resolution segments` | `4` | extra bevel profile segments, 0-32; 0 is a straight chamfer |
-| `-char-spacing factor` | `1` | advance factor of every character |
-| `-color #rrggbb` | `#e8e8e8` | sRGB #rrggbb of the front and back faces |
-| `-extrude depth` | `0.1` | depth in metres the text extends each way along Z, so it is twice this thick |
-| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-fill string` | `both` | which caps to close: both, front, back, none |
-| `-font file` | `regular` | TrueType or OpenType font file, or an embedded Go font: regular, bold, italic, bolditalic, mono, monobold |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-line-spacing factor` | `1` | line height factor |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/text3d.glb) |
-| `-offset metres` |  | metres every outline grows, or shrinks when negative |
-| `-resolution segments` | `12` | straight segments per curve of an outline, 1-64 |
-| `-side-color #rrggbb` | `#8c8c8c` | sRGB #rrggbb of the extruded and bevelled sides |
-| `-size size` | `1` | em size in metres |
-| `-text text` |  | UTF-8 text to build, with \\n for a line break and \\\\ for a backslash (required) |
-| `-valign string` | `baseline` | vertical alignment on Y = 0: baseline (of the first line), top, center or bottom |
-| `-word-spacing factor` | `1` | advance factor of whitespace |
 
 ## kiln surfacedeform
 
@@ -11109,7 +8238,7 @@ kiln loottable [flags] <file.loottable.yaml>
 
 ## kiln raceline
 
-Compute a closed track's minimum-curvature racing line within its width, the speed profile a car with friction, acceleration and braking limits drives along it, the lap time and checkpoint gates square across the track, from kiln track -waypoints or a kiln track layout, and write the lap as an NSGo Game vehicle3d ghost, as waypoints kiln pathexport reads and as a top-down preview.
+Compute a closed track's minimum-curvature racing line within its width, the speed profile a car with friction, acceleration and braking limits drives along it, the lap time and checkpoint gates square across the track, from kiln gen mesh racetrack -waypoints or a kiln gen mesh racetrack layout, and write the lap as an NSGo Game vehicle3d ghost, as waypoints kiln pathexport reads and as a top-down preview.
 
 ```sh
 kiln raceline [flags] [waypoints.json]
@@ -11118,7 +8247,7 @@ kiln raceline [flags] [waypoints.json]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-accel m/s²` | `5` | largest forward acceleration in m/s² (> 0), shared with cornering in a friction ellipse |
-| `-bank degrees` | `12` | with -layout, the corners' largest banking in degrees as kiln track takes it |
+| `-bank degrees` | `12` | with -layout, the corners' largest banking in degrees as kiln gen mesh racetrack takes it |
 | `-brake m/s²` | `10` | largest deceleration in m/s² (> 0), shared with cornering in a friction ellipse |
 | `-car file` |  | NSGo Game vehicle3d car file (\*.yaml) whose wheel friction, engine and brake force over mass, top speed, half width and ride height set the defaults below (default the vehicle3d reference car) |
 | `-checkpoints count` | `8` | checkpoint gates evenly spaced along the centreline, the first on the start/finish line (count >= 2) |
@@ -11128,20 +8257,20 @@ kiln raceline [flags] [waypoints.json]
 | `-ghost file` |  | also write the lap as an NSGo Game vehicle3d ghost file (\*.ghost.yaml) a game plays as a rival |
 | `-interval steps` | `2` | with -ghost, the steps between the ghost's frames |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` |  | instead of a waypoints file, the kiln track layout whose centreline to drive: oval, gp, figure8, rally, kart, custom |
+| `-layout layout` |  | instead of a waypoints file, the kiln gen mesh racetrack layout whose centreline to drive: oval, gp, figure8, rally, kart, custom |
 | `-margin metres` | `0.9` | metres the line keeps from each edge of the track, such as the car's half width |
 | `-max-speed m/s` | `40` | top speed in m/s |
 | `-o file` |  | output raceline file (.json): the line's stations with their speeds and times, the checkpoint gates and the lap's summary (required) |
-| `-points x,y,z` |  | with -layout custom, semicolon-separated x,y,z control points of the closed centreline, as kiln track takes them |
+| `-points x,y,z` |  | with -layout custom, semicolon-separated x,y,z control points of the closed centreline, as kiln gen mesh racetrack takes them |
 | `-preview file` |  | also draw the track from above with the line coloured by speed and the gates as a PNG file |
 | `-preview-size pixels` | `640` | with -preview, the image's width and height in pixels (64-4096) |
 | `-rate rate` | `60` | with -ghost, the game's fixed step rate in steps per second |
 | `-ride-height metres` | `0.6519` | with -ghost, the chassis' centre of mass above the road in metres |
-| `-scale scale` | `1` | with -layout, the circuit's scale as kiln track takes it |
+| `-scale scale` | `1` | with -layout, the circuit's scale as kiln gen mesh racetrack takes it |
 | `-spacing metres` | `2` | metres between the line's stations |
 | `-track file` |  | also write the gates and the racing line as an NSGo Game vehicle3d track file (\*.yaml), which vehicle3d.NewRaceFromTrack builds a race from |
-| `-waypoints file` |  | also write the line in kiln track -waypoints' format, a file (.json) kiln pathexport turns into engine splines |
-| `-width metres` | `12` | with -layout, the track's width in metres as kiln track takes it |
+| `-waypoints file` |  | also write the line in kiln gen mesh racetrack -waypoints' format, a file (.json) kiln pathexport turns into engine splines |
+| `-width metres` | `12` | with -layout, the track's width in metres as kiln gen mesh racetrack takes it |
 
 ## kiln smear
 
@@ -11816,14 +8945,14 @@ kiln tilemap [flags]
 | `-chunks N` |  | split a map into chunks of N tiles a side, a power of two from 2 to 256, for NSGo Game's tilemap chunk streaming, as Tiled's infinite maps and .world files and LDtk's multi-level worlds split a large map: the scene's (-o) grid streams its tiles from \<scene>.chunks/\<layer>/chunk\_\<x>\_\<y>.yaml, one folder of NSGo Game's chunk YAML per tile layer, as the scene loads and unloads them around its view, and keeps its collision and decor layers whole, and the Tiled map (-tmx) of an orthogonal map becomes a .world of the same name placing \<map>.chunks/\<map>\_\<x>\_\<y> per chunk and \<map>\_objects with the object groups whole; the last chunks of a map they do not divide overhang it with empty cells (the scene's) or are cut at its edge (Tiled's), and chunks without a tile are left out, since the stream loads a missing chunk empty; the LDtk project, Godot scene and navmesh stay whole |
 | `-events` |  | make the -o scene's chests, stairs and doors NSGo Game map events (map\_event components) in place of plain decor points: a chest an action page giving -chest-item and setting its self switch opened, then an action page once it is on; stairs a touch page transferring the player to -stairs-to; a door a touch page setting its self switch open, then a touch page once it is on; needs the decor layer |
 | `-flip` |  | also place every tile flipped and turned wherever that fits, for variety or to fill in a tileset that draws only some neighbourhoods; lit tiles then show their light from other sides, and iso and hex tiles only mirror left to right |
-| `-gen plan` |  | terrain plan: bsp (rooms and corridors, as kiln dungeon), cave (kiln cave cut at walking height), ascii (-map) or wfc (wave function collapse over the neighbourhoods the tileset draws, so every ground cell has a tile; up to 65536 cells); default bsp, or ascii with -map |
+| `-gen plan` |  | terrain plan: bsp (rooms and corridors, as kiln gen kit dungeon), cave (kiln gen mesh cave cut at walking height), ascii (-map) or wfc (wave function collapse over the neighbourhoods the tileset draws, so every ground cell has a tile; up to 65536 cells); default bsp, or ascii with -map |
 | `-godot file` |  | write a Godot 4.3+ scene file (.tscn) of TileMapLayer nodes, a StaticBody2D of collision shapes and Marker2D decor |
 | `-godot-tileset file` |  | the Godot TileSet file (.tres) kiln tileset -godot wrote for the sheet (default: the tileset file with .tres, when it exists); a map that is not orthogonal, or has -occluders, instead gets a TileSet of its own grid written beside the scene, with the scene's name and .tres |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layers layers` | `ground,decor` | comma-separated layers: ground (tiles on the open cells), walls (tiles on the solid cells) and decor (the plan's markers) |
 | `-ldtk file` |  | write an LDtk project file (.ldtk) of one level: a Tiles layer per tile layer, a collision IntGrid layer marking the solid cells (on half tiles for a wang-corner tileset) in place of the collision shapes, and a decor Entities layer of the markers, naming the sheet by path from the project; orthogonal maps of square tiles without -flip only, since LDtk has no other grids and does not turn tiles, and without occluders, since it has no polygons |
 | `-ldtk-rules` |  | write -ldtk's tile layers as LDtk auto-layers of the collision IntGrid layer, each with a rule group of one rule per neighbourhood the tileset draws, so painting walls on the IntGrid in LDtk retiles the map, and with the tiles the rules place baked in, so LDtk shows the map at once and NSGo Game, which reads only baked tiles, draws it; open cells are the IntGrid's empty ones, and a cell past the level's edge counts as the terrain beside it, as kiln tilemap tiles the edge; blob and wang-edge tilesets only, since a wang-corner tileset's terrain is at its tiles' corners |
-| `-map file` |  | ASCII map file in kiln dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer |
+| `-map file` |  | ASCII map file in kiln gen kit dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer |
 | `-nav` |  | add a NavigationRegion2D over the open cells to the Godot scene |
 | `-nav-radius pixels` |  | agent radius in pixels (0-4096) -navmesh keeps paths from the walls and the map's edge |
 | `-navmesh file` |  | bake a 2D navigation mesh of the open cells into an NSGo Game navmesh file (.yaml, as navbake.Parse reads), as Godot's NavigationPolygon bake does: shrunk by -nav-radius and cut into convex polygons, the door markers' cells tagged with area door and flags walk and door; on every grid |
@@ -11870,46 +8999,6 @@ kiln skill [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-install dirs` |  | install the skill as a directory named kiln in each of the comma-separated skills dirs, replacing the copy an earlier kiln installed, and print the files it wrote: claude (Claude Code, $CLAUDE\_CONFIG\_DIR/skills or ~/.claude/skills), codex (Codex, $CODEX\_HOME/skills or ~/.codex/skills), agents (~/.agents/skills) or a directory path (./claude for a directory named like a target); re-run it after upgrading kiln |
-
-## kiln airport
-
-Generate procedural airport terminal, hangar, and airfield prop assets.
-
-```sh
-kiln airport [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-finish finish` | `intl-modern` | architectural and lighting finish: intl-modern, regional-retro, military-airbase, night-tarmac |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with airfield lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `control-tower` | airport or airfield prop preset: control-tower, baggage-carousel, check-in-desk, boarding-gate, radar-dish, runway-lights, hangar-bay, terminal-concourse |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
-## kiln alchemist
-
-Generate procedural fantasy alchemist workshop, apothecary and potion-lab props.
-
-```sh
-kiln alchemist [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `arcane-emerald` | alchemist finish: arcane-emerald, crimson-elixir, amber-apothecary, shadow-occult |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with atmospheric arcane workshop lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `alembic-table` | alchemist preset: alembic-table, potion-shelf, herb-rack, mortar-pedestal, crystal-crucible, grimoire-desk, elixir-barrel, alchemist-study |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln animadd
 
@@ -12078,86 +9167,6 @@ kiln animtraj [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | optional output file path for trajectory export (.json or .csv) |
 
-## kiln aquarium
-
-Generate procedural aquarium, marine-lab, and underwater exhibit props (glass tunnel, coral tank, touch pool, jellyfish tank, dive bell, observation deck, filtration unit, and aquarium hall).
-
-```sh
-kiln aquarium [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `deep-ocean` | aquarium material finish: deep-ocean, tropical-reef, bioluminescent, brass-nautilus |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with oceanic gallery lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `glass-tunnel` | aquarium exhibit preset: glass-tunnel, coral-tank, touch-pool, jellyfish-tank, dive-bell, observation-deck, filtration-unit, aquarium-hall |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln bakery
-
-Generate procedural bakery and kitchen interior prop assets (brick ovens, prep counters, bread racks, cauldron hearths, spice shelves, butcher blocks, pastry cases and bakery vignettes).
-
-```sh
-kiln bakery [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `rustic-stone` | material and finish finish: rustic-stone, parisian-cafe, cottage-oak, modern-bistro |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm hearth lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `brick-oven` | bakery interior preset: brick-oven, prep-counter, bread-rack, cauldron-hearth, spice-shelf, butcher-block, pastry-case, bakery-interior |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln bathhouse
-
-Generate procedural hot-spring onsen and traditional bathhouse props (steaming pools, bamboo fences, hinoki tubs, wash stations, lantern posts, stone basins, waterfall rocks and onsen courtyards).
-
-```sh
-kiln bathhouse [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `hinoki-natural` | material and atmosphere finish: hinoki-natural, snow-onsen, roman-marble, twilight-lantern |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with thermal mist lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `steaming-pool` | bathhouse preset: steaming-pool, bamboo-fence, hinoki-tub, wash-station, lantern-post, stone-basin, waterfall-rock, onsen-courtyard |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln bazaar
-
-Generate procedural desert oasis bazaar, souk and caravan market props (spice stalls, carpet looms, brass lamp stands, caravan tents, oasis fountains, amphora clusters, tea lounges and grand bazaars).
-
-```sh
-kiln bazaar [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `marrakech-spice` | material and atmosphere finish: marrakech-spice, persian-cobalt, silk-gold, twilight-souk |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with desert souk lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `spice-stall` | bazaar preset: spice-stall, carpet-loom, brass-lamp-stand, caravan-tent, oasis-fountain, amphora-cluster, tea-lounge, grand-bazaar |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
 ## kiln bisect
 
 Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
@@ -12182,66 +9191,6 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-recalc-normals` |  | recompute smooth area-weighted vertex normals after slicing and capping, keeping hard edges, UV seams and the caps split |
 | `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
 
-## kiln bowling
-
-Generate procedural retro bowling alley and lounge props (bowling lanes, pin racks, ball returns, scoring desks, shoe counters, neon lane signs, lounge sofas and complete bowling alleys).
-
-```sh
-kiln bowling [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `retro-70s` | material and lighting finish: retro-70s, cosmic-neon, classic-wood, dive-alley |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with retro neon alley lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `bowling-lane` | bowling prop preset: bowling-lane, pin-rack, ball-return, scoring-desk, shoe-counter, neon-lane-sign, lounge-sofa, bowling-alley |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln bunker
-
-Generate procedural underground fallout bunker and military command vault prop assets (blast doors, airlock hatches, comms consoles, supply racks, diesel generators, bunk alcoves, vent scrubbers and command bunker vignettes).
-
-```sh
-kiln bunker [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `coldwar-olive` | material and lighting finish: coldwar-olive, vault-cobalt, concrete-rust, red-alert |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with underground vault and warning beacon lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `blast-door` | underground bunker preset: blast-door, airlock-hatch, comms-console, supply-rack, generator-unit, bunk-alcove, vent-duct, command-bunker |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln canyon
-
-Generate procedural red-rock canyon formations, mesas, hoodoos, arches and frontier props.
-
-```sh
-kiln canyon [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-finish finish` | `sedona-red` | rock strata and lighting finish: sedona-red, utah-ochre, mars-rust, moonlit-slate |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with desert canyon lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `mesa-butte` | canyon or frontier prop preset: mesa-butte, hoodoo-spire, canyon-arch, slot-wall, dry-gulch, water-tower, mine-trestle, canyon-diorama |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
 ## kiln cap
 
 Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes).
@@ -12259,106 +9208,6 @@ kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-mode string` | `earclip` | cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-capped.glb) |
 | `-recalc-tangents` |  | regenerate glTF tangents on parts after capping |
-
-## kiln carnival
-
-Generate procedural carnival carousels, ferris wheels, ticket booths, game tents, prize wheels, popcorn carts, string lights and fairground plazas.
-
-```sh
-kiln carnival [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `classic-red` | material finish: classic-red, pastel-summer, neon-night, haunted-faded |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with fairground dusk, summer, neon or haunted lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `carousel` | carnival preset: carousel, ferris-wheel, ticket-booth, game-tent, prize-wheel, popcorn-cart, string-lights, fairground-plaza |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln casino
-
-Generate procedural casino roulette tables, blackjack tables, slot machines, poker tables, chip cages, neon arches, bar stool sets and casino floors.
-
-```sh
-kiln casino [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `vegas-gold` | material and lighting finish: vegas-gold, monte-carlo, cyber-neon, vintage-noir |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with casino lounge lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `roulette-table` | casino prop preset: roulette-table, blackjack-table, slot-machine, poker-table, chip-cage, neon-arch, bar-stool-set, casino-floor |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln castle
-
-Generate procedural castle throne room and banquet hall interior props (royal thrones, banquet tables, heraldic banners, iron chandeliers, armor stands, great hearths, war tables and throne halls).
-
-```sh
-kiln castle [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-finish finish` | `royal-crimson` | castle material finish: royal-crimson, obsidian-dark, golden-sun, frost-citadel |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with torchlit hall lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `royal-throne` | castle interior preset: royal-throne, banquet-table, heraldic-banner, iron-chandelier, armor-stand, great-hearth, war-table, throne-hall |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
-## kiln circus
-
-Generate procedural vintage big-top circus tents, arena rings, trapeze rigs, cannon props, performer wagons, pedestals, spotlights and circus grounds.
-
-```sh
-kiln circus [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `vintage-scarlet` | visual finish: vintage-scarlet, royal-gold, midnight-troupe, faded-creepy |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with carnival arena lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `big-top-tent` | circus preset: big-top-tent, circus-ring, trapeze-rig, cannon-prop, wagon-caravan, performer-pedestal, spotlight-stand, circus-ground |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln clinic
-
-Generate procedural hospital beds, IV stands, vital monitors, medicine cabinets, operating lamps, exam tables, wheelchairs and med-bay vignettes.
-
-```sh
-kiln clinic [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `sterile-white` | clinic material finish: sterile-white, vintage-ward, scifi-medbay, abandoned-clinic |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with clinical lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `hospital-bed` | hospital/clinic prop preset: hospital-bed, iv-stand, vital-monitor, med-cabinet, operating-lamp, exam-table, wheelchair, med-bay |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln dilate
 
@@ -12381,66 +9230,6 @@ kiln dilate [flags] <input.png>
 | `-mode mode` | `alpha` | foreground detection mode: alpha, color or mask |
 | `-o file` |  | output PNG file (required) |
 | `-wrap` |  | wrap coordinates toroidally across texture edges for seamless tiling |
-
-## kiln diner
-
-Generate procedural 1950s retro diner, cafe and roadside eatery props (booths, chrome counters, jukeboxes, neon signs, milkshake bars, menu boards, patio tables and retro diners).
-
-```sh
-kiln diner [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `cherry-50s` | material finish: cherry-50s, mint-pastel, neon-midnight, wasteland-rust |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with retro diner neon lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `diner-booth` | retro diner preset: diner-booth, chrome-counter, jukebox, neon-sign, milkshake-bar, menu-board, patio-table, retro-diner |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln factory
-
-Generate procedural assembly-line factory props: conveyor belts, 6-axis robot arms, stamping presses, pallet jacks, overhead gantries, safety barriers, control booths and assembly lines.
-
-```sh
-kiln factory [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `safety-yellow` | visual finish: safety-yellow, robotics-orange, cleanroom-white, rust-foundry |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with industrial high-bay lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `conveyor-belt` | factory preset: conveyor-belt, robot-arm, stamping-press, pallet-jack, overhead-gantry, safety-barrier, control-booth, assembly-line |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln firestation
-
-Generate procedural fire station, emergency and rescue prop assets (fire hydrants, hose reels, alarm boxes, fire pole bays, gear lockers, rescue racks, dispatch consoles and firehouse bay vignettes).
-
-```sh
-kiln firestation [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `classic-red` | firehouse architectural finish: classic-red, brick-heritage, modern-steel, night-alert |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with firehouse lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `fire-hydrant` | fire station prop preset: fire-hydrant, hose-reel, alarm-box, fire-pole-bay, gear-locker, rescue-rack, dispatch-console, firehouse-bay |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln fitscale
 
@@ -12467,47 +9256,6 @@ kiln fitscale [flags] <input.glb>
 | `-yaw degrees` |  | rotate around the Y axis by degrees before measuring and scaling |
 | `-zup-to-yup` |  | rotate -90 degrees around X to convert Blender/CAD Z-up to glTF Y-up before measuring and scaling |
 
-## kiln forge
-
-Generate procedural medieval blacksmith forge, anvil, and armory workshop assets (stone hearths, anvil blocks, quench troughs, grindstones, bellows, workbenches, armor stands, and smithy dioramas).
-
-```sh
-kiln forge [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `medieval` | masonry and metal finish: medieval, dwarven, nordic, imperial |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | toggle glowing embers and white-hot steel billet (false for cold unlit forge) |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with warm forge-fire lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `stone-hearth` | blacksmith workshop preset: stone-hearth, anvil-block, quench-trough, grindstone, bellows, workbench, armor-stand, smithy-shop |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln gasstation
-
-Generate procedural roadside gas-station fuel pumps, canopy bays, tire stacks, hydraulic lifts, tool chests, price pylons, oil drum racks and service stations.
-
-```sh
-kiln gasstation [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `route66-retro` | visual finish: route66-retro, modern-highway, neon-midnight, wasteland-rust |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with highway forecourt lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `fuel-pump` | gasstation preset: fuel-pump, canopy-bay, tire-stack, hydraulic-lift, tool-chest, price-pylon, oil-drum-rack, service-station |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln glbtex
 
 Unpack embedded GLB textures to image files with manifest.json, or pack modified textures back into a GLB.
@@ -12522,46 +9270,6 @@ kiln glbtex [flags] <input.glb>
 | `-mode mode` | `unpack` | operation mode: unpack or pack |
 | `-o file` |  | output GLB file (required for -mode pack) |
 | `-tex-dir directory` |  | texture directory (output directory for unpack, defaults to \<stem>\_textures; input directory for pack, required) |
-
-## kiln greenhouse
-
-Generate procedural botanical greenhouse and conservatory prop assets (glass-house, potting-bench, terrarium-dome, planter-bed, hanging-baskets, watering-station, trellis-arbor, and conservatory).
-
-```sh
-kiln greenhouse [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `victorian-iron` | botanical material finish: victorian-iron, cottage-cedar, botanical-white, hydro-scifi |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with botanical lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `glass-house` | botanical greenhouse preset: glass-house, potting-bench, terrarium-dome, planter-bed, hanging-baskets, watering-station, trellis-arbor, conservatory |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln gym
-
-Generate procedural boxing rings, squat racks, treadmills, dumbbell racks, punching bags, bench presses, locker banks and fitness studio vignettes.
-
-```sh
-kiln gym [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `oldschool-boxing` | visual finish: oldschool-boxing, modern-chrome, neon-crossfit, underground-iron |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched gym lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `boxing-ring` | gym preset: boxing-ring, squat-rack, treadmill, dumbbell-rack, punching-bag, bench-press, locker-bank, fitness-studio |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln hull
 
@@ -12606,86 +9314,6 @@ kiln inset [flags] <input.glb>
 | `-thickness f` | `0.2` | inset factor f in \[0.02, 0.95\] interpolating each triangle vertex toward its centroid |
 | `-width metres` |  | with -faces or -region, how far in metres the outline moves inward along the surface (required there) |
 
-## kiln izakaya
-
-Generate procedural Japanese izakaya, ramen yatai, sushi counters, noren arches, chochin lantern clusters, sake barrel walls, vending machines and tatami booths.
-
-```sh
-kiln izakaya [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-finish finish` | `shinjuku-night` | material and lighting finish: shinjuku-night, kyoto-cedar, neon-alley, rainy-noir |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with night alleyway lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `ramen-yatai` | izakaya preset: ramen-yatai, sushi-counter, noren-arch, lantern-cluster, sake-wall, vending-machine, tatami-booth, izakaya-alley |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
-## kiln jungle
-
-Generate procedural Mesoamerican jungle temple, overgrown ziggurat and ancient relic prop assets (step ziggurats, jaguar statues, vine pillars, sun altars, rope bridges, stone totems, cenote pools and jungle sanctum vignettes).
-
-```sh
-kiln jungle [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `mossy-mayan` | atmospheric material finish: mossy-mayan, golden-eldorado, obsidian-aztec, twilight-jade |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with jungle canopy sky and temple brazier lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `step-ziggurat` | jungle temple preset: step-ziggurat, jaguar-statue, vine-pillar, sun-altar, rope-bridge, stone-totem, cenote-pool, jungle-sanctum |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln library
-
-Generate procedural fantasy library bookcases, brass orreries, refracting telescopes, scholar desks, grimoire lecterns, globe stands, scroll racks and observatory studies.
-
-```sh
-kiln library [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `mahogany` | material finish: mahogany, arcane, royal-ivory, gothic |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm candlelit/starlit study lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `grand-bookcase` | library preset: grand-bookcase, orrery, telescope, scholar-desk, lectern, globe-stand, scroll-rack, observatory-study |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln mall
-
-Generate procedural shopping mall, atrium and retail storefront prop assets (glass kiosks, mannequin displays, checkout lanes, atrium fountains, directory totems, food-court tables, planter benches and mall concourse vignettes).
-
-```sh
-kiln mall [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `modern-terrazzo` | mall material finish: retro-80s-neon, modern-terrazzo, luxury-brass, abandoned-mall |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with mall atrium skylight and accent lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `glass-kiosk` | shopping mall preset: glass-kiosk, mannequin-display, checkout-lane, atrium-fountain, directory-totem, foodcourt-table, planter-bench, mall-concourse |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
 ## kiln manifold
 
 Audit mesh topology for manifoldness and watertightness, and optionally repair degenerate and duplicate triangles.
@@ -12702,26 +9330,6 @@ kiln manifold [flags] <input.glb>
 | `-repair` |  | strip degenerate and duplicate triangles and NaN/Inf vertices when writing -o |
 | `-strict` |  | exit non-zero if the mesh is not both watertight and manifold |
 | `-weld-tol metres` | `1e-05` | spatial quantization tolerance in metres for stitching split-normal and UV-seam vertices |
-
-## kiln marina
-
-Generate procedural coastal marina, yacht pier and fishing village prop assets (fishing trawlers, wooden piers, fish stalls, lobster traps, net racks, fuel docks, boathouses and marina cove vignettes).
-
-```sh
-kiln marina [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `new-england-cedar` | regional material finish: new-england-cedar, mediterranean-white, nordic-red, foggy-harbor |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with coastal sky and pier lantern lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `fishing-trawler` | coastal marina preset: fishing-trawler, wooden-pier, fish-stall, lobster-traps, net-rack, fuel-dock, boathouse, marina-cove |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln masksplit
 
@@ -12762,86 +9370,6 @@ kiln mataudit [flags] <input.glb>
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-strict` |  | exit non-zero if any warning or error issue is reported |
 
-## kiln monastery
-
-Generate procedural medieval cloister arches, stained windows, pipe organs, nave pews, bell towers, altar shrines, scriptorium desks and cloister courtyards.
-
-```sh
-kiln monastery [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `gothic-limestone` | visual finish: gothic-limestone, abbey-sandstone, candlelit-crypt, ruined-moss |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with cloister and sanctuary lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `cloister-arch` | monastery preset: cloister-arch, stained-window, pipe-organ, pew-row, bell-tower, altar-shrine, scriptorium-desk, cloister-courtyard |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln museum
-
-Generate procedural museum, art gallery, and exhibition hall prop assets (pedestal cases, framed paintings, velvet stanchions, fossil skeletons, marble busts, info plaques, gallery benches and exhibition halls).
-
-```sh
-kiln museum [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `classical-marble` | curatorial material finish: classical-marble, modern-minimal, egyptian-gold, nocturne-heist |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with gallery lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `pedestal-case` | museum prop preset: pedestal-case, framed-painting, velvet-stanchion, fossil-skeleton, marble-bust, info-plaque, gallery-bench, exhibition-hall |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln office
-
-Generate procedural modern office workstations, cubicle pods, conference tables, filing cabinets, water coolers, whiteboards, server cabinets and office floors.
-
-```sh
-kiln office [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `corporate-gray` | office material finish: corporate-gray, startup-wood, minimal-white, night-ops |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with office lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `workstation` | modern office prop preset: workstation, cubicle-pod, conference-table, filing-cabinet, water-cooler, whiteboard, server-cabinet, office-floor |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln orchard
-
-Generate procedural medieval orchard fruit trees, beehive stands, cider presses, harvest crates, stone wells, wicker baskets, wheelbarrows and orchard groves.
-
-```sh
-kiln orchard [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `autumn-apple` | visual finish: autumn-apple, spring-blossom, citrus-mediterranean, golden-harvest |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with pastoral orchard sunlight |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `fruit-tree` | orchard preset: fruit-tree, beehive-stand, cider-press, harvest-crates, stone-well, wicker-baskets, wheelbarrow, orchard-grove |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln orm
 
 Pack or unpack game-engine PBR channel maps (glTF ORM, Unity HDRP/URP, MRAO, albedo-alpha, custom).
@@ -12872,166 +9400,6 @@ kiln orm [flags]
 | `-smoothness file` |  | smoothness grayscale PNG file (auto-inverted to roughness for gltf/mrao) |
 | `-unpack file` |  | packed RGBA PNG file to split into individual maps (unpack mode) |
 
-## kiln pagoda
-
-Generate procedural East-Asian pagodas, stone lanterns, bamboo fountains, tea pavilions, moon bridges, zen gardens and incense censers.
-
-```sh
-kiln pagoda [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override asset depth in metres (0 uses preset default) |
-| `-finish finish` | `vermilion-classic` | material and lighting finish: vermilion-classic, cedar-zen, autumn-gold, mist-jade |
-| `-height metres` |  | override asset height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with tranquil finish-matched lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `tiered-pagoda` | pagoda or zen garden preset: tiered-pagoda, stone-lantern, bamboo-fountain, tea-pavilion, moon-bridge, zen-garden, incense-censer, zen-courtyard |
-| `-width metres` |  | override asset width in metres (0 uses preset default) |
-
-## kiln pbrtex
-
-Generate strictly 2D-seamless procedural PBR texture sets (albedo, normal, roughness, metallic, ao, height, orm).
-
-```sh
-kiln pbrtex [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-directx` |  | use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out-dir directory` |  | output directory for the 7 PNG maps (required) |
-| `-scale count` | `4` | integer pattern repeat count (1-16) preserving exact 2D periodicity |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-size pixels` | `512` | square texture pixels (64-2048) |
-| `-style style` | `brick` | material style: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi |
-| `-tint #RRGGBB` |  | optional hex RGB albedo tint multiplier (#RRGGBB or #RGB) |
-| `-wear amount` | `0.3` | weathering, grime and edge-wear amount (0..1) |
-
-## kiln powerplant
-
-Generate procedural industrial power plant, electrical substation and energy facility props (cooling towers, transformer banks, turbine generators, pylon towers, control panels, pipe manifolds, solar arrays and substation yards).
-
-```sh
-kiln powerplant [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `industrial-steel` | material and atmosphere finish: industrial-steel, soviet-concrete, clean-solar, reactor-alert |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with industrial lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `cooling-tower` | powerplant preset: cooling-tower, transformer-bank, turbine-generator, pylon-tower, control-panel, pipe-manifold, solar-array, substation-yard |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln prison
-
-Generate procedural prison cell bars, bunk cots, guard towers, interrogation tables, security gates, cafeteria benches, searchlight posts and cellblock wings.
-
-```sh
-kiln prison [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `concrete-modern` | material finish: concrete-modern, iron-vintage, scifi-detention, rust-abandoned |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with detention lighting and camera framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `cell-bars` | prison preset: cell-bars, bunk-cot, guard-tower, interrogation-table, security-gate, cafeteria-bench, searchlight-post, cellblock-wing |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln pyramid
-
-Generate procedural Ancient Egyptian pyramids, obelisks, sarcophagi, Anubis statues, lotus pillars, canopic altars, hieroglyph steles and tomb chambers.
-
-```sh
-kiln pyramid [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `sandstone-sun` | visual finish: sandstone-sun, royal-lapis, obsidian-curse, alabaster-temple |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with desert sun or tomb chamber lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `stepped-pyramid` | pyramid preset: stepped-pyramid, granite-obelisk, sarcophagus, anubis-statue, lotus-pillar, canopic-altar, hieroglyph-stele, tomb-chamber |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln sawmill
-
-Generate procedural band sawmill, log pile, lumber cart, timber crane, wood splitter, planks stack, sawdust hopper, and sawmill yard assets.
-
-```sh
-kiln sawmill [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `pacific-pine` | timber and industrial material finish: pacific-pine, redwood-rust, nordic-birch, industrial-steel |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with forest-clearing sunlight and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `band-sawmill` | sawmill and lumberyard preset: band-sawmill, log-pile, lumber-cart, timber-crane, wood-splitter, planks-stack, sawdust-hopper, sawmill-yard |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln school
-
-Generate procedural classroom, lecture hall and campus interior props (student desks, chalkboards, lecterns, lockers, science benches, bookshelves, campus benches and classrooms).
-
-```sh
-kiln school [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `japanese-highschool` | visual finish: japanese-highschool, classic-ivy, modern-campus, abandoned-school |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with classroom and campus lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `student-desk` | school preset: student-desk, chalkboard, teacher-lectern, locker-row, science-bench, bookshelf-unit, campus-bench, classroom-interior |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln ski
-
-Generate procedural ski lift towers, gondola cabins, ski racks, chalet hearths, snow cannons, trail signposts, timber decks and alpine station vignettes.
-
-```sh
-kiln ski [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `swiss-timber` | visual finish: swiss-timber, modern-alpine, retro-80s, night-powder |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched alpine lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `lift-tower` | ski resort preset: lift-tower, gondola-cabin, ski-rack, chalet-hearth, snow-cannon, trail-signpost, timber-deck, alpine-station |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln snap
 
 Snap two or more GLB assets together with exact bounding-box contact along +Y (stack), +X/+Z (row), grid, or radial circle.
@@ -13051,87 +9419,6 @@ kiln snap [flags] <a.glb> <b.glb> [c.glb ...]
 | `-layout layout` | `stack-y` | arrangement layout: stack-y (+Y vertical stack), row-x (+X lineup), row-z (+Z lineup), grid (XZ catalog sheet), or circle (radial ring) |
 | `-o file` |  | output combined GLB file (required, must end with .glb) |
 | `-radius radius` |  | ring radius in metres for -layout circle (0 = auto from item width and count) |
-
-## kiln stable
-
-Generate procedural medieval horse stalls, hay carts, water troughs, saddle racks, hitching posts, corral fences, feed barns and ranch courtyards.
-
-```sh
-kiln stable [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `medieval-oak` | visual finish: medieval-oak, frontier-red, royal-stone, weathered-ranch |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with pastoral ranch lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `horse-stall` | stable preset: horse-stall, hay-cart, water-trough, saddle-rack, hitching-post, corral-fence, feed-barn, ranch-courtyard |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln stadium
-
-Generate procedural sports stadium props: soccer goals, basketball hoops, bleachers, scoreboards, floodlight towers, dugouts, trophy podiums and mini stadiums.
-
-```sh
-kiln stadium [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-palette palette` | `classic` | team color and lighting palette: classic, championship, night-neon, retro |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with stadium floodlight/daylight lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-tiers rows` | `5` | seating rows for bleachers and mini-stadium (2..12) |
-| `-type preset` | `soccer-goal` | sports stadium prop preset: soccer-goal, basketball-hoop, bleachers, scoreboard, floodlight-tower, dugout, trophy-podium, mini-stadium |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln subway
-
-Generate procedural metro / subway station and underground transit prop assets (turnstiles, ticket kiosks, platform benches, tile pillars, route signs, subway cars, escalator banks, and station platform vignettes).
-
-```sh
-kiln subway [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `nyc-tile` | station architectural finish: nyc-tile, tokyo-modern, london-retro, abandoned-rust |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with underground transit lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `turnstile` | metro / subway prop preset: turnstile, ticket-kiosk, platform-bench, tile-pillar, route-sign, subway-car, escalator-bank, station-platform |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln theater
-
-Generate procedural proscenium stages, velvet seats, spotlight rigs, Art Deco ticket marquees, orchestra stands, 35mm film projectors, stage curtains and grand auditoriums.
-
-```sh
-kiln theater [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `opera-crimson` | material finish: opera-crimson, art-deco-gold, indie-noir, concert-neon |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with opera, Art Deco, noir or concert lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `proscenium-stage` | theater preset: proscenium-stage, velvet-seats, spotlight-rig, ticket-marquee, orchestra-stand, projector-booth, velvet-curtain, grand-auditorium |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln unwrap
 
@@ -13175,52 +9462,12 @@ kiln weld [flags] <input.glb>
 | `-uv-tol <0` | `0.0001` | maximum UV distance to allow welding (\<0 ignores UVs) |
 | `-weld-tol meters` | `0.0001` | spatial merge threshold in meters (>0) |
 
-## kiln windmill
-
-Generate procedural windmill, waterwheel mill, grain silo, millstone press, flour wagon, wooden sluice, hay crane, and mill homestead assets.
-
-```sh
-kiln windmill [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | optional depth override in metres (> 0; 0 uses preset default) |
-| `-finish finish` | `dutch-brick` | architectural material finish: dutch-brick, alpine-timber, stone-medieval, weathered-frontier |
-| `-height metres` |  | optional height override in metres (> 0; 0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional companion .scene.yaml path with pastoral golden-hour lighting and hero framing |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `dutch-windmill` | rural grain-mill preset: dutch-windmill, waterwheel-mill, grain-silo, millstone-press, flour-wagon, wooden-sluice, hay-crane, mill-homestead |
-| `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
-
-## kiln winery
-
-Generate procedural vineyard, winery and stone cellar props (cask racks, grape presses, vine rows, tasting bars, bottle vaults, copper stills, cellar arches and complete wine cellars).
-
-```sh
-kiln winery [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | override prop depth in metres (0 uses preset default) |
-| `-finish finish` | `tuscan-stone` | material finish: tuscan-stone, bordeaux-oak, napa-modern, aged-crypt |
-| `-height metres` |  | override prop height in metres (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with warm cellar lantern lighting |
-| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `cask-rack` | winery preset: cask-rack, grape-press, vine-row, tasting-bar, bottle-vault, copper-still, cellar-arch, winery-cellar |
-| `-width metres` |  | override prop width in metres (0 uses preset default) |
-
 ## kiln help
 
 Show the core commands by purpose, every command with -all, the commands that fit a task with -search, or one command's flags.
 
 ```sh
-kiln help [flags] [command | gen mesh|tex <kind>]
+kiln help [flags] [command | gen mesh|kit|tex <kind>]
 ```
 
 | Flag | Default | Description |

@@ -561,6 +561,25 @@ kiln gen mesh armchair [flags]
 | `-style style` | `wingback` | armchair style: wingback, lounge, or castle |
 | `-width width` | `0.9` | armchair overall width in meters (> 0) |
 
+## kiln gen mesh armor
+
+Generate socket-aligned modular RPG armor and equipment pieces.
+
+```sh
+kiln gen mesh armor [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-material style` | `steel` | PBR material style: iron, steel, gold, obsidian, leather, or scifi-composite |
+| `-o .glb` |  | output .glb file (required) |
+| `-ornate level` | `0.5` | ornateness level in \[0, 1\] controlling crests, trim, and rivets |
+| `-piece piece` | `helmet` | armor piece: helmet, pauldron, chestplate, gauntlet, greaves, shield, cape, or backpack |
+| `-scale factor` | `1` | uniform scale factor applied to the armor piece |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-side side` |  | attachment side: left, right, or pair for paired pieces (pauldron, gauntlet, greaves) and left or right for shield; defaults to left for sided pieces |
+
 ## kiln gen mesh armoredcar
 
 Generate procedural armored car GLBs (8x8 recon APC, 4x4 turreted scout car, and urban tactical SWAT carrier).
@@ -2180,6 +2199,32 @@ kiln gen mesh brazier [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for coal and flame variation |
 | `-style style` | `tripod` | brazier style: tripod, temple, hanging, gothic, roman, or wall |
 
+## kiln gen mesh bridge
+
+Generate procedural game bridges and elevated walkways or a full 4-style kit.
+
+```sh
+kiln gen mesh bridge [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arch-rise metres` |  | arch vault rise in metres for stone-arch bridges (0 uses automatic rise) |
+| `-arches N` | `1` | arch bay count N for stone-arch bridges (1-5) |
+| `-deck-color #rrggbb` |  | deck material base sRGB #rrggbb color override (empty uses style default) |
+| `-height metres` | `2.5` | pier depth below deck (or tower height for suspension) in metres |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `10` | bridge span length along Z in metres |
+| `-metal-color #rrggbb` |  | metal material base sRGB #rrggbb color override (empty uses style default) |
+| `-o .glb` |  | output .glb file (required for single-style export) |
+| `-out-dir directory` |  | output directory for -style kit batch export |
+| `-railing-color #rrggbb` |  | railing material base sRGB #rrggbb color override (empty uses style default) |
+| `-sag metres` | `0.6` | mid-span catenary sag in metres for suspension bridges |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-structure-color #rrggbb` |  | structure material base sRGB #rrggbb color override (empty uses style default) |
+| `-style style` | `stone-arch` | bridge style: stone-arch, suspension, timber, catwalk, or kit (all 4 styles) |
+| `-width metres` | `3` | bridge deck width along X in metres |
+
 ## kiln gen mesh bridgearch
 
 Generate procedural modular stone viaduct, riveted steel truss, and Japanese timber taiko-bashi arch bridge GLBs, and medieval, taiko and Venetian footbridges.
@@ -2222,6 +2267,32 @@ kiln gen mesh bridgecrane [flags]
 | `-style style` | `factory` | bridge crane style: factory, foundry, or hangar |
 | `-trolley position` | `0.5` | trolley travel position along bridge span (0.0..1.0) |
 | `-width width` | `4.2` | end-truck carriage width along Z in meters (2.0..12.0) |
+
+## kiln gen mesh building
+
+Generate procedural multi-story game buildings or street-aligned city blocks.
+
+```sh
+kiln gen mesh building [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-block NxM` | `0x0` | city block grid NxM (e.g. 3x2) of varied seeded buildings; 0x0 generates a single building |
+| `-depth metres` | `6` | building footprint depth along Z in metres |
+| `-facade-color #rrggbb` |  | facade material base sRGB #rrggbb color (empty uses style default) |
+| `-floor-height metres` | `3.2` | height per story in metres |
+| `-floors N` | `4` | number of stories N (1-12) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (single building or combined city block) |
+| `-out-dir directory` |  | output directory for individual building .glb files in -block mode |
+| `-roof type` |  | roof type: flat, gable, hip, or spire (empty uses the style default) |
+| `-roof-color #rrggbb` |  | roof material base sRGB #rrggbb color (empty uses style default) |
+| `-seed seed` | `1` | deterministic RNG seed for facade, lighting, and block variations |
+| `-spacing metres` | `2` | street/alley spacing between buildings in -block mode in metres |
+| `-style style` | `modern` | building style: medieval, modern, scifi, warehouse, tower, or mixed (with -block) |
+| `-trim-color #rrggbb` |  | trim material base sRGB #rrggbb color (empty uses style default) |
+| `-width metres` | `8` | building footprint width along X in metres |
 
 ## kiln gen mesh bulldozer
 
@@ -2376,6 +2447,25 @@ kiln gen mesh bus [flags]
 | `-style style` | `city` | bus style: city, doubledecker, school, coach, or shuttle |
 | `-trim-color #RRGGBB` |  | trim/bumper/rub-rail material sRGB #RRGGBB base color (empty = style default) |
 
+## kiln gen mesh bush
+
+Generate procedural game shrubs, berry bushes, ferns, ivy walls, hanging vines or desert cacti.
+
+```sh
+kiln gen mesh bush [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-density multiplier` | `1` | foliage and stem density multiplier (0.1-4.0) |
+| `-height metres` |  | target height or vine drop in metres (0 uses type default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-season season` | `summer` | foliage palette season: spring, summer, autumn or winter |
+| `-seed seed` | `42` | deterministic RNG seed |
+| `-type type` | `shrub` | species type: shrub, berry-bush, fern-cluster, ivy-wall, hanging-vine or desert-cactus |
+| `-width metres` |  | target spread width in metres (0 uses type default) |
+
 ## kiln gen mesh busstop
 
 Generate grounded bus stop shelter and transit signpost GLBs.
@@ -2484,6 +2574,27 @@ kiln gen mesh cabinet [flags]
 | `-style style` | `wardrobe` | cabinet style: wardrobe, locker, filing, apothecary, or cupboard |
 | `-trim-color color` |  | override trim/molding/countertop color in #RRGGBB hex |
 | `-width width` |  | override overall width in meters (0 uses style default, else 0.05..50) |
+
+## kiln gen mesh cable
+
+Generate procedural hanging catenary cables, powerlines, chains, ropes, pipes and bunting.
+
+```sh
+kiln gen mesh cable [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-anchors x,y,z` | `0,4,0;8,4,0` | semicolon-separated x,y,z anchor points for one or more spans |
+| `-count N` | `1` | parallel bundled strand count N (1-16) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-radius metres` | `0.025` | wire, rope, pipe or chain cross-section radius in metres |
+| `-sag metres` | `0.8` | catenary mid-span droop in metres (0 for taut) |
+| `-seed seed` | `1` | deterministic RNG seed for bundle phase variations |
+| `-segments N` | `32` | catenary subdivision segments N per span (2-512) |
+| `-style style` | `cable` | cable style: cable, powerline, chain, rope, pipe, or bunting |
+| `-wind metres` |  | lateral wind sway displacement at mid-span in metres |
 
 ## kiln gen mesh cablecar
 
@@ -3217,6 +3328,28 @@ kiln gen mesh cauldron [flags]
 | `-style style` | `witch` | cauldron style: witch, tripod, alchemy, ritual, kettle |
 | `-trim-color #RRGGBB` |  | optional #RRGGBB sRGB override for handles, rings, bands and tripod hardware |
 
+## kiln gen mesh cave
+
+Generate a volumetric SDF Marching Cubes 3D cave, cavern, mineshaft, lava tube or ice grotto.
+
+```sh
+kiln gen mesh cave [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-branches N` | `1` | number of side branch tunnels N (0-8) |
+| `-height metres` | `4` | nominal passage height in metres (2.2-30) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` | `24` | cave spine length in metres (4-200) |
+| `-o .glb` |  | output .glb file (required) |
+| `-roughness strength` | `0.35` | 3D fBM rock wall displacement strength (0-1.5; omit for style default) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-stalactites N` | `12` | count of ceiling stalactites and floor stalagmites N (0-200) |
+| `-style style` | `tunnel` | cave style: tunnel, cavern, mineshaft, lava-tube, ice-grotto |
+| `-voxel-size metres` | `0.4` | Marching Cubes voxel resolution in metres (0.1-2.0) |
+| `-width metres` | `5` | nominal passage width in metres (2-40) |
+
 ## kiln gen mesh cementmixer
 
 Generate procedural concrete mixer truck, portable construction-site drum mixer, and towable trailer mortar mixer GLBs.
@@ -3838,6 +3971,28 @@ kiln gen mesh clockworkorrery [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for orbital spacing and gear orientation |
 | `-style style` | `grand` | orrery style: grand, armillary, or arcane |
 | `-width width` | `1.2` | overall orrery width in meters (> 0) |
+
+## kiln gen mesh cloud
+
+Generate procedural stylized and volumetric game sky cloud meshes.
+
+```sh
+kiln gen mesh cloud [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-detail level` | `2` | mesh subdivision level (1-4) |
+| `-height metres` |  | target cloud height in metres (0 uses type default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-mood mood` |  | lighting palette mood: day, sunset, storm or alien (defaults to storm for storm-anvil, day otherwise) |
+| `-normal-blend weight` | `0.75` | blend weight toward outward spherical canopy normals (0-1) |
+| `-o .glb` |  | output .glb file (required), with the cloud mask (R sun-lit height, G thickness, B phase, A edge fade) in the \_CLOUD\_MASK VEC4 attribute instead of COLOR\_0, which alpha-blended parts keep as white with the edge fade in alpha |
+| `-puff-count int` |  | number of cloud lobes or ribbons (1-96, 0 uses type default) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-storm-glow` |  | add internal emissive lightning glow veins (for storm-anvil thunderheads) |
+| `-type type` | `cumulus` | cloud type: cumulus, cirrus, storm-anvil, stylized-puff, floating-ring or cloud-bank |
+| `-width metres` |  | target cloud width or ring diameter in metres (0 uses type default) |
 
 ## kiln gen mesh cnclathe
 
@@ -4559,6 +4714,24 @@ kiln gen mesh crater [flags]
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `48` | angular terrain segments (12..128) |
 | `-style style` | `lunar` | crater style: lunar, meteor, bomb, caldera, or alien |
+
+## kiln gen mesh creature
+
+Generate procedural stylized game monsters and creature base meshes.
+
+```sh
+kiln gen mesh creature [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-palette palette` | `forest` | elemental color palette: forest, fire, ice, shadow, poison, arcane, or bone |
+| `-scale factor` | `1` | uniform scale factor applied to the creature |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-spikiness level` | `0.4` | spikiness level in \[0, 1\] controlling horns, dorsal spikes, and armored plates |
+| `-type archetype` | `quadruped` | creature archetype: quadruped, spider, slime, golem, wyvern, mimic, skeleton-minion, or floating-eye |
 
 ## kiln gen mesh crossbow
 
@@ -6711,6 +6884,23 @@ kiln gen mesh furnace [flags]
 | `-seed seed` | `1` | deterministic RNG seed for organic stone, brick, and coal variation |
 | `-style style` | `stone` | furnace style: stone, kiln, blast, crucible, or dwarven |
 
+## kiln gen mesh furniture
+
+Generate procedural game interior furniture pieces across medieval, modern, scifi, and tavern styles.
+
+```sh
+kiln gen mesh furniture [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-piece piece` | `table` | furniture piece: table, chair, bed, bookshelf, desk, cabinet, couch, lamp, or rug |
+| `-scale factor` | `1` | uniform scale factor applied to the furniture piece |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-style style` | `medieval` | visual style: medieval, modern, scifi, or tavern |
+
 ## kiln gen mesh fuseboxwall
 
 Generate procedural wall electrical breaker and fuse box GLBs (industrial, residential, rusty).
@@ -7409,6 +7599,29 @@ kiln gen mesh grapple [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for subtle coil and craft variation |
 | `-style style` | `medieval` | grapple style: medieval, launcher, ninja, steampunk, scifi, or boarding |
 
+## kiln gen mesh grass
+
+Generate procedural game grass, wheat, fern, wildflower or moss clumps with wind weights.
+
+```sh
+kiln gen mesh grass [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-blades N` |  | blade, stalk, frond or leaf count N (3-256; 0 uses style default, 18 for tuft) |
+| `-color #rrggbb` |  | foliage material base sRGB #rrggbb color (empty uses style default) |
+| `-droop factor` |  | blade arch and gravity droop factor (>= 0; omit for style default) |
+| `-flower-color #rrggbb` |  | blossom material base sRGB #rrggbb color for the flower style (empty uses style default) |
+| `-height metres` |  | clump height in metres (0 uses style default, 0.45 for tuft) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required for single-style export) |
+| `-out-dir directory` |  | output directory for -style kit batch export |
+| `-radius metres` |  | clump footprint radius in metres (0 uses style default, 0.25 for tuft) |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-style style` | `tuft` | groundcover style: tuft, wheat, fern, flower, moss, or kit (all 5 styles) |
+| `-width metres` |  | blade or frond width in metres (0 scales with style and height) |
+
 ## kiln gen mesh grave
 
 Generate procedural Gothic cemetery tombstones, Celtic crosses, obelisks, sarcophagi and burial mounds as GLB.
@@ -7825,6 +8038,42 @@ kiln gen mesh gyrocopter [flags]
 | `-spin angle` |  | overhead main rotor and rear pusher propeller phase angle in degrees |
 | `-style style` | `sport` | gyrocopter style: sport, enclosed, or scrap |
 | `-width width` |  | overall lateral width in metres (0 preserves style proportion) |
+
+## kiln gen mesh haircard
+
+Generate real-time game hair-card strips from style presets or guide curves.
+
+```sh
+kiln gen mesh haircard [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-atlas png` |  | hair-card atlas png (from kiln gen tex haircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards) |
+| `-atlas-tiles N` |  | map each strand's U onto one of N equal atlas tiles, matching kiln gen tex haircard -tiles (0-16, -mode cards) |
+| `-child-mode mode` | `interpolated` | child mode: interpolated (blend the nearest guides on the surface) or simple (scatter around each guide) (-children) |
+| `-child-radius metres` |  | root scatter radius in metres for simple children or a single guide (0 scales with head size, -children) |
+| `-children N` |  | child strands N grown from the guides (0-1024; 0 puts one card on each guide, -guides) |
+| `-clump factor` |  | clump factor in \[-1, 1\]: pull child tips toward their nearest guide, or spread them when negative (-children) |
+| `-color #rrggbb` |  | material base sRGB #rrggbb color (defaults to #3b2618) |
+| `-curl factor` |  | helical wave curl amplitude factor (>= 0; omit for style default, -mode cards) |
+| `-gravity factor` |  | gravity droop strength factor (omit for style default, -mode cards) |
+| `-groom file` |  | also write the cards' centrelines as an Alembic groom file .abc for Unreal's groom importer: one linear curve per card with the card's width at each point and a root UV projected about the head's centre, and with -children the guides as guide curves; Y up in metres, so import it at scale 100 (-mode cards) |
+| `-guides file` |  | guide curves YAML file (guides: a list of kiln curve documents, each drawn root to tip) to grow cards along instead of a -style preset (-mode cards) |
+| `-head file` |  | custom head mesh file (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-kink metres` |  | kink curl radius in metres around each child's axis (-children) |
+| `-kink-freq turns` |  | kink curl turns along a child (0 uses 2, -kink) |
+| `-length metres` |  | strand length in metres for -mode cards (0 uses style default) |
+| `-length-random fraction` |  | random child shortening fraction in \[0, 1\] (-children) |
+| `-mode mode` | `cards` | generation mode: cards (the fur shells -mode fur-shells made are kiln fur -hair-mask) |
+| `-o .glb` |  | output .glb file (required), with the shader masks in the \_HAIR\_MASK VEC3 attribute instead of COLOR\_0 |
+| `-roughness metres` |  | seeded per-child waviness at the tip in metres (-children) |
+| `-seed seed` | `42` | deterministic RNG seed (-mode cards) |
+| `-segments N` | `8` | lengthwise subdivisions N per hair-card strand (2-64, -mode cards) |
+| `-strands N` | `32` | number of hair-card strands N (1-1024, -mode cards) |
+| `-style preset` | `bob` | hairstyle preset for -mode cards: bob, long, spiky, ponytail or mohawk |
+| `-width metres` |  | hair-card ribbon width in metres (0 scales with head size and style, -mode cards) |
 
 ## kiln gen mesh halberd
 
@@ -9606,7 +9855,7 @@ kiln gen mesh lighthouse [flags]
 | `-stone-color color` | `#787670` | foundation plinth and stone annex color in #RRGGBB hex |
 | `-stripe-color color` | `#c42820` | stripe and trim band color in #RRGGBB hex |
 | `-stripes count` | `5` | alternating horizontal stripe count (0..24) |
-| `-style style` | `coastal` | lighthouse style: coastal, stone, harbor, pharos, or scifi; kiln dock -type lighthouse makes a lighthouse on a waterline foundation, and kiln lighthouse makes coastal lighthouse kit props |
+| `-style style` | `coastal` | lighthouse style: coastal, stone, harbor, pharos, or scifi; kiln gen kit dock -type lighthouse makes a lighthouse on a waterline foundation, and kiln gen kit lighthouse makes coastal lighthouse kit props |
 | `-top-radius radius` | `1.8` | tower top radius in meters (> 0) |
 | `-tower-color color` | `#e8e6e0` | main tower masonry/metal color in #RRGGBB hex |
 
@@ -11309,6 +11558,26 @@ kiln gen mesh piano [flags]
 | `-white-key-color color` |  | ivory white key color in #RRGGBB hex |
 | `-width width` |  | left-to-right case width in meters (0 uses style default) |
 
+## kiln gen mesh pickup
+
+Generate procedural RPG and shooter game pickups, collectibles and loot containers.
+
+```sh
+kiln gen mesh pickup [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-emissive multiplier` | `2.5` | emissive glow intensity multiplier (>= 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-open fraction` |  | lid opening fraction in \[0, 1\] for treasure-chest |
+| `-pivot mode` | `bottom` | origin mode: bottom (rests flush on Y=0) or center (geometric center at origin for hovering/spinning) |
+| `-rarity tier` | `common` | rarity tier tuning trim metal and emissive glow: common, uncommon, rare, epic, or legendary |
+| `-scale factor` | `1` | uniform scale factor applied to the pickup |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `health-potion` | pickup type: health-potion, mana-potion, coin-stack, gem-crystal, ammo-crate, medkit, keycard, treasure-chest, or orb-relic |
+
 ## kiln gen mesh picnic
 
 Generate procedural park picnic table, patio umbrella table, concrete rest-stop table, octagon beer-garden bench, steel park table, and meadow blanket picnic setpiece GLBs.
@@ -12216,6 +12485,27 @@ kiln gen mesh projector [flags]
 | `-style style` | `cinema` | projector style: cinema, carousel, digital, magiclantern, or holo |
 | `-tilt-angle degrees` |  | head pitch tilt degrees (-45..45, positive pitches upward) |
 
+## kiln gen mesh prop
+
+Generate procedural game level-dressing props or a full 8-prop kit.
+
+```sh
+kiln gen mesh prop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-emissive-color #rrggbb` | `#ffaa33` | emissive material base sRGB #rrggbb color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color #rrggbb` | `#4a4f55` | metal material base sRGB #rrggbb color |
+| `-o .glb` |  | output .glb file (required for single-prop export) |
+| `-out-dir directory` |  | output directory for -type kit batch export |
+| `-scale factor` | `1` | uniform scale factor applied to the prop |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-stone-color #rrggbb` | `#9a968c` | stone material base sRGB #rrggbb color |
+| `-type type` | `crate` | prop type: crate, barrel, chest, table, bench, lantern, signpost, column-ruin, or kit (all 8 props) |
+| `-wood-color #rrggbb` | `#8b5a2b` | wood material base sRGB #rrggbb color |
+
 ## kiln gen mesh pulpit
 
 Generate procedural cathedral oak pulpit, gothic stone lectern pulpit, and mahogany courtroom rostrum GLBs.
@@ -12365,6 +12655,28 @@ kiln gen mesh quadbike [flags]
 | `-tire-color color` |  | rubber tire color in #RRGGBB hex (empty uses style default) |
 | `-wheel-radius radius` | `0.31` | outer wheel radius in meters (> 0) |
 | `-width width` | `1.18` | overall vehicle width in meters (> 0) |
+
+## kiln gen mesh racetrack
+
+Generate a procedural banked racetrack, speedway or circuit with kerbs, barriers, gantry and AI waypoints.
+
+```sh
+kiln gen mesh racetrack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bank degrees` | `12` | maximum corner banking angle in degrees (0-45) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layout layout` | `gp` | circuit layout: oval, gp, figure8, rally, kart, custom |
+| `-o .glb` |  | output .glb file (required) |
+| `-points x,y,z` |  | semicolon-separated 3D x,y,z control points for -layout custom (at least 3 points) |
+| `-samples samples` |  | uniform arc-length loop samples (0 chooses automatically) |
+| `-scale scale` | `1` | uniform circuit scale multiplier (> 0) |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-theme theme` | `asphalt` | surface theme: asphalt, dirt, futuristic |
+| `-waypoints .json` |  | optional output .json file for dense AI racing-line and checkpoint waypoints |
+| `-width metres` | `12` | drivable track surface width in metres (default 12.0) |
 
 ## kiln gen mesh radar
 
@@ -13457,6 +13769,33 @@ kiln gen mesh scoreboard [flags]
 | `-theme theme` | `classic` | color theme: classic, modern, retro, or esports |
 | `-truss` | `true` | include structural steel support truss, pylons, or rigging frame |
 | `-width width` |  | scoreboard cabinet width in meters (0 uses style default) |
+
+## kiln gen mesh screw
+
+Generate Blender-style lathe rotational surfaces and helical screw coils from 2D profiles or presets.
+
+```sh
+kiln gen mesh screw [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-angle degrees` | `360` | sweep angle per iteration in degrees (non-zero; supports partial arcs like 180 or 270, and a negative angle sweeps the other way round the axis, coiling a helix the other hand) |
+| `-axis axis` | `y` | revolution axis: y, x, or z |
+| `-cap-ends` | `true` | cap open top/bottom rings at r > 0 and partial-angle or helical end faces |
+| `-color #RRGGBB` |  | optional sRGB hex material tint #RRGGBB overriding the preset material colour |
+| `-hard-angle degrees` | `45` | profile corner crease angle threshold in degrees (0-180) when -smooth-normals is enabled |
+| `-iterations turns` | `1` | number of revolution turns (clamped 1-32; defaults to 4 for spring-coil and spring, 5 for bolt-thread) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metallic f` |  | optional PBR metallic factor f in \[0, 1\] overriding the preset material |
+| `-o .glb` |  | output .glb file (required) |
+| `-preset preset` | `chalice` | built-in lathe/helical profile preset (ignored when -profile is set): chalice, amphora, pillar, bottle, cannon, chess-pawn, nozzle, lamp-post, spring-coil, vase, goblet, wine-bottle, column, spring, bolt-thread, ribbed-nozzle |
+| `-profile r,y` |  | custom semicolon-separated 2D r,y profile points in metres (e.g. "0.5,0;0.3,0.5;0.4,1.0"; comma-separated r:y points such as "0.5:0,0.3:0.5" also read) |
+| `-roughness f` |  | optional PBR roughness factor f in \[0, 1\] overriding the preset material |
+| `-scale multiplier` | `1` | uniform size multiplier (> 0) applied to the profile and the -screw pitch |
+| `-screw metres` |  | axial translation per turn in metres for helical coils/threads (defaults to 0.35 for spring-coil, 0.14 for spring and 0.08 for bolt-thread) |
+| `-smooth-normals` | `true` | smooth radial and profile normals with crease preservation at sharp profile corners |
+| `-steps N` | `24` | angular segments N per turn (clamped 3-256) |
 
 ## kiln gen mesh scythe
 
@@ -14883,6 +15222,29 @@ kiln gen mesh spinningwheel [flags]
 | `-spokes spokes` | `12` | turned wooden drive wheel spokes (8..16) |
 | `-style style` | `saxony` | spinning wheel style: saxony, castle, greatwheel, fairytale, cottage, or weathered |
 
+## kiln gen mesh spline
+
+Extrude architectural and terrain cross-section profiles along a 3D Catmull-Rom spline.
+
+```sh
+kiln gen mesh spline [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bank degrees` |  | maximum curvature-based roll banking in degrees |
+| `-cap` | `true` | add flat UV-mapped start and end caps when open |
+| `-closed` |  | close the spline into a seamless loop without end caps |
+| `-height metres` |  | cross-section height in metres (0 uses profile default) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-points x,y,z` |  | semicolon-separated 3D x,y,z Catmull-Rom spline control points (required) |
+| `-profile profile` | `curb` | cross-section profile: curb, guardrail, track, pipe, trench, arch-tunnel, molding, custom |
+| `-profile-points x,y` |  | semicolon-separated 2D x,y cross-section points for -profile custom |
+| `-subdiv N` | `16` | Catmull-Rom samples N per control-point span |
+| `-uv-scale scale` | `1` | world-meter arc-length UV tiling scale |
+| `-width metres` |  | cross-section width in metres (0 uses profile default) |
+
 ## kiln gen mesh spotlight
 
 Generate procedural cinema spotlight, DMX moving-head, searchlight, worklight, follow-spot, and PAR-can rig GLBs.
@@ -16119,6 +16481,36 @@ kiln gen mesh terrain [flags]
 | `-uv-tile tiling` | `4` | world-space UV tiling factor (> 0) |
 | `-width width` | `20` | chunk width along X in meters (> 0) |
 
+## kiln gen mesh text3d
+
+Build extruded, bevelled 3D text from a font as a mesh (Blender Text object).
+
+```sh
+kiln gen mesh text3d [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-align string` | `left` | horizontal alignment of each line on X = 0: left, center, right, justify; justify stretches the word gaps of every line but the last to the widest |
+| `-bevel-depth metres` |  | metres the bevel rounds the edges out and the caps forward |
+| `-bevel-resolution segments` | `4` | extra bevel profile segments, 0-32; 0 is a straight chamfer |
+| `-char-spacing factor` | `1` | advance factor of every character |
+| `-color #rrggbb` | `#e8e8e8` | sRGB #rrggbb of the front and back faces |
+| `-extrude depth` | `0.1` | depth in metres the text extends each way along Z, so it is twice this thick |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-fill string` | `both` | which caps to close: both, front, back, none |
+| `-font file` | `regular` | TrueType or OpenType font file, or an embedded Go font: regular, bold, italic, bolditalic, mono, monobold |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-line-spacing factor` | `1` | line height factor |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/text3d.glb) |
+| `-offset metres` |  | metres every outline grows, or shrinks when negative |
+| `-resolution segments` | `12` | straight segments per curve of an outline, 1-64 |
+| `-side-color #rrggbb` | `#8c8c8c` | sRGB #rrggbb of the extruded and bevelled sides |
+| `-size size` | `1` | em size in metres |
+| `-text text` |  | UTF-8 text to build, with \\n for a line break and \\\\ for a backslash (required) |
+| `-valign string` | `baseline` | vertical alignment on Y = 0: baseline (of the first line), top, center or bottom |
+| `-word-spacing factor` | `1` | advance factor of whitespace |
+
 ## kiln gen mesh theater
 
 Generate procedural theater landmark GLBs (opera, globe, proscenium, broadway, concert).
@@ -16644,6 +17036,24 @@ kiln gen mesh trampoline [flags]
 | `-springs springs` |  | visible radial springs count (0 uses style default, valid range 8..120) |
 | `-style style` | `backyard` | trampoline style: backyard, olympic, park, rebounder, water, or octagon |
 
+## kiln gen mesh trap
+
+Generate procedural articulated game dungeon traps and interactive mechanisms.
+
+```sh
+kiln gen mesh trap [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-armed state` | `0.5` | mechanism preview state in \[0, 1\] driving the movable glTF node transform |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-scale factor` | `1` | uniform scale factor applied to the trap |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-theme theme` | `dungeon` | material theme: dungeon, temple, scifi, or industrial |
+| `-type type` | `spike-trap` | trap type: spike-trap, pendulum-axe, pressure-plate, portcullis, lever-switch, dart-wall, flame-grate, or spinning-blade |
+
 ## kiln gen mesh trapdoor
 
 Generate procedural floor trapdoor and escape hatch GLBs (cellar, pit, bunker).
@@ -17085,6 +17495,26 @@ kiln gen mesh vanity [flags]
 | `-style style` | `victorian` | vanity style: victorian, backstage, or artdeco |
 | `-width width` |  | vanity desk width in meters (0 uses style default) |
 
+## kiln gen mesh vehicle
+
+Generate procedural hard-surface game vehicles or a full 5-vehicle kit.
+
+```sh
+kiln gen mesh vehicle [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-accent-color #rrggbb` | `#d96b27` | accent material base sRGB #rrggbb color |
+| `-emissive-color #rrggbb` | `#33ddff` | emissive material base sRGB #rrggbb color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required for single-vehicle export) |
+| `-out-dir directory` |  | output directory for -type kit batch export |
+| `-primary-color #rrggbb` | `#4a6480` | hull material base sRGB #rrggbb color |
+| `-scale factor` | `1` | uniform scale factor applied to the vehicle |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `spaceship` | vehicle type: spaceship, rover, boat, cart, drone, or kit (all 5 vehicles) |
+
 ## kiln gen mesh vending
 
 Generate procedural urban/cyberpunk vending machine and kiosk GLBs (drink, snack, retro, kiosk, scifi).
@@ -17172,6 +17602,47 @@ kiln gen mesh ventduct [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for blade angle and mechanical detail variation |
 | `-style style` | `rect` | ventilation duct style: rect, spiral, or scifi |
 | `-width width` | `0.72` | duct cross-section width in meters (> 0) |
+
+## kiln gen mesh vfx
+
+Generate real-time game VFX primitive meshes (slash, shockwave, beam, vortex, aura) and weapon-slash, projectile ribbon and shockwave trail meshes.
+
+```sh
+kiln gen mesh vfx [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-arc-deg degrees` | `160` | slash and trail sweep angle in degrees in (0, 360\] (slash-arc default 150, claw-swipe 135, shockwave-ring 360) |
+| `-blades int` |  | blade count for claw-swipe (default 3) or speed-line fins for thrust-cone (default 4) |
+| `-color #rrggbb` | `#44ddff` | sRGB material base and emissive color #rrggbb or #rrggbbaa |
+| `-crossed` |  | build beam as a classic 2-card crossed X-beam instead of a tube |
+| `-emissive multiplier` | `2` | emissive intensity multiplier (>= 0) |
+| `-head-color #rrggbb` | `#66eeff` | trail types: sRGB leading-edge color #rrggbb (alpha 1) of the head-to-tail gradient |
+| `-height metres` |  | dome lift for shockwave (default 0), funnel height for vortex (default 2.5), or a trail's rise, thrust length, blade spread or skirt height in metres |
+| `-hemi` |  | build aura as a ground hemisphere dome (y >= 0) instead of a full sphere shell |
+| `-inner-radius metres` |  | trail types: inner ribbon or cone radius in metres |
+| `-jagged amplitude` |  | lightning displacement amplitude in metres along the beam spine |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-length metres` |  | beam length in metres along +Z (default 3.0) |
+| `-name name` |  | node and material name (defaults to vfx\_\<type>) |
+| `-o .glb` |  | output .glb file (required) |
+| `-outer-radius metres` |  | trail types: outer ribbon or cone radius in metres |
+| `-points x,y,z;...` |  | semicolon-separated x,y,z;... spline waypoints for projectile-ribbon (defaults to a parabolic arc) |
+| `-radius metres` |  | primary radius in metres (slash/shockwave/aura default 1.0, beam default 0.15) |
+| `-radius-bottom metres` |  | vortex bottom radius in metres (default 0.25) |
+| `-radius-top metres` |  | vortex top radius in metres (default 1.0) |
+| `-rings N` |  | secondary rings N (vortex default 24, aura 16, tubular beam radial sides 12) |
+| `-seed seed` | `1` | deterministic PRNG seed for jagged beam lightning displacement |
+| `-segments N` |  | primary subdivisions N (slash/vortex/aura default 32, shockwave 48, beam 24; slash-arc/projectile-ribbon/claw-swipe 32, spin-vortex 64, thrust-cone 24, shockwave-ring 48) |
+| `-tail-color #rrggbb` | `#1144ff` | trail types: sRGB trailing-tail color #rrggbb (alpha 0) of the head-to-tail gradient |
+| `-taper factor` | `1` | slash tip taper factor in \[0, 1\] (1 tapers both ends to sharp points) |
+| `-tilt degrees` |  | trail types: pitch tilt angle around X in degrees |
+| `-turns float` |  | spin-vortex helical turns (default 1.5) |
+| `-twist-deg degrees` | `360` | vortex spiral twist angle in degrees from bottom to top, or the trails' helical ribbon twist along the sweep (default 0) |
+| `-type type` |  | VFX type: the primitives slash, shockwave, beam, vortex or aura, or the trails slash-arc, spin-vortex, thrust-cone, projectile-ribbon, claw-swipe, shockwave-ring (required) |
+| `-width metres` |  | blade or ring radial width in metres (slash default 0.35, shockwave default 0.3) |
+| `-with-texture` |  | trail types: embed procedural streak/alpha-gradient PNG textures in the GLB |
 
 ## kiln gen mesh viaduct
 
@@ -17539,6 +18010,59 @@ kiln gen mesh watchtower [flags]
 | `-style style` | `wooden` | watchtower style: wooden, firelookout, military, medieval, prison, or scifi |
 | `-tower-height height` |  | support structure height in meters (0 uses style default) |
 
+## kiln gen mesh water
+
+Generate Gerstner ocean/water mesh and seamless wave normal, caustics and flow maps.
+
+```sh
+kiln gen mesh water [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-amplitude metres` |  | wave vertical amplitude in metres (0 uses preset default) |
+| `-caustics-out .png` |  | optional output seamless tileable Voronoi-ridge caustics .png |
+| `-choppiness choppiness` |  | horizontal Gerstner crest choppiness (0 uses preset default) |
+| `-flow-mode mode` | `river` | 2D flow-map mode: river, vortex, radial, turbulent |
+| `-flowmap-out .png` |  | optional output 2D flow-map .png (R=flowX\*0.5+0.5, G=flowY\*0.5+0.5, B=speed) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-out .png` |  | optional output seamless tileable tangent-space wave normal .png |
+| `-o .glb` |  | optional output .glb Gerstner water mesh file, with the wave mask (R height, G foam and crest, B slope) in the \_WAVE\_MASK VEC4 attribute instead of COLOR\_0 |
+| `-preset preset` | `ocean` | wave spectrum preset: calm, ocean, choppy, stylized |
+| `-resolution N` | `128` | mesh grid vertex resolution N or NxN (2-1024 per axis) |
+| `-seed seed` |  | deterministic integer seed for wave directions, phases and maps |
+| `-size W` | `64` | world footprint W or WxD in metres (e.g. 64 or 64x32) |
+| `-tex-size pixels` | `512` | baked texture width and height in pixels (16-4096) |
+| `-time seconds` |  | wave simulation time in seconds |
+| `-uv-scale factor` | `1` | UV0 repeat factor across the water mesh (> 0) |
+
+## kiln gen mesh waterbody
+
+Generate procedural game river, waterfall or pond mesh with flow and foam data.
+
+```sh
+kiln gen mesh waterbody [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bank-width metres` | `1.2` | river bank width per side in metres for -with-bed (>= 0) |
+| `-depth metres` | `1.5` | water channel, pool or pond depth in metres (> 0) |
+| `-drop-curve ratio` | `0.35` | waterfall forward plunge throw ratio ratio in (0, 4\] |
+| `-flowmap .png` |  | optional output top-down 2D RG flowmap + B foam .png texture |
+| `-height metres` | `8` | waterfall drop height in metres (> 0) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required unless -flowmap is set), with the shader mask (R foam, G depth, B flow speed, A edge fade) in the \_WATER\_MASK VEC4 attribute instead of COLOR\_0 |
+| `-points points` |  | semicolon-separated 3D x,y,z or 2D x,z spline points for river (optional; defaults to a meandering river) |
+| `-pool-radius metres` |  | waterfall splash pool radius in metres (0 auto-scales from width) |
+| `-radius metres` | `8` | pond radius in metres (> 0) |
+| `-roughness [0,1]` | `0.35` | pond shoreline irregularity in \[0,1\] |
+| `-seed seed` |  | deterministic integer seed for shoreline noise and ripples |
+| `-subdiv N` | `32` | mesh subdivision resolution N (4-256) |
+| `-type type` | `river` | waterbody type: river, waterfall, pond |
+| `-width metres` | `4` | river or waterfall surface width in metres (> 0) |
+| `-with-bed` |  | include sunken riverbed/bank channel or shoreline basin mesh |
+
 ## kiln gen mesh watercooler
 
 Generate procedural water cooler, drinking fountain, bottle-filler station, vintage crock, and spare jug rack GLBs (office, fountain, bottlefiller, modern, vintage, rack).
@@ -17733,6 +18257,28 @@ kiln gen mesh waystone [flags]
 | `-style style` | `waystone` | waystone style: waystone, leyline, or celtic |
 | `-width width` | `2.4` | overall footprint width in meters (0.5..10.0) |
 
+## kiln gen mesh weapon
+
+Generate procedural RPG/action game weapons or a full 8-weapon kit.
+
+```sh
+kiln gen mesh weapon [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-emissive-color #rrggbb` | `#44ccff` | emissive crystal material base sRGB #rrggbb color |
+| `-grip-color #rrggbb` | `#4a2e1b` | grip and leather material base sRGB #rrggbb color |
+| `-guard-color #rrggbb` | `#c49a45` | guard and trim material base sRGB #rrggbb color |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-metal-color #rrggbb` | `#b8c0c8` | metal material base sRGB #rrggbb color |
+| `-o .glb` |  | output .glb file (required for single-weapon export) |
+| `-out-dir directory` |  | output directory for -type kit batch export |
+| `-scale factor` | `1` | uniform scale factor applied to the weapon |
+| `-seed seed` | `1` | deterministic RNG seed for procedural variations |
+| `-type type` | `sword` | weapon type: sword, axe, spear, shield, staff, bow, hammer, dagger, or kit (all 8 weapons) |
+| `-wood-color #rrggbb` | `#7a4f2a` | wood shaft and limb material base sRGB #rrggbb color |
+
 ## kiln gen mesh weaponlocker
 
 Generate procedural tactical, sci-fi, and police armory weapon locker GLBs (military, scifi, police).
@@ -17752,6 +18298,28 @@ kiln gen mesh weaponlocker [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for weapon and gear micro-variation |
 | `-style style` | `military` | weapon locker style: military, scifi, or police |
 | `-width width` | `1.2` | cabinet width in meters (0.60..3.00) |
+
+## kiln gen mesh weather
+
+Generate procedural game weather volume and atmospheric VFX meshes.
+
+```sh
+kiln gen mesh weather [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #rrggbb` |  | sRGB tint color #rrggbb (defaults per type) |
+| `-density multiplier` | `1` | density multiplier (> 0) |
+| `-emissive multiplier` |  | emissive intensity multiplier (>= 0, defaults per type) |
+| `-height metres` |  | weather volume height in metres (defaults per type) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o .glb` |  | output .glb file (required) |
+| `-radius metres` |  | weather volume radius in metres (defaults per type) |
+| `-seed seed` | `1` | deterministic PRNG seed |
+| `-type type` |  | weather VFX type: rain-sheets, snow-drift, sandstorm-dust, falling-leaves, ash-embers, lightning-bolt, fog-cards or god-rays (required) |
+| `-wind-tilt degrees` |  | wind or shaft tilt angle in degrees in \[-75, 75\] (defaults per type) |
+| `-with-texture` |  | embed procedural alpha streak/flake/ray PNG texture in the GLB |
 
 ## kiln gen mesh weatherstation
 

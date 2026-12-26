@@ -2,7 +2,7 @@
 title: Texture generators
 description: The procedural texture generators kiln gen tex runs, each making a texture or PBR material from its flags alone, with their usage lines and flags, generated from the gen catalog.
 group: Reference
-order: 54
+order: 55
 ---
 
 <!-- Code generated from kiln's command table by `go test ./internal/cli/clitests8 -run TestReference -update` in apps/kiln. DO NOT EDIT. -->
@@ -752,6 +752,29 @@ kiln gen tex caustic [flags]
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
+## kiln gen tex causticloop
+
+Bake seamless tileable, time-looping caustics and water normal-map flipbook sheets.
+
+```sh
+kiln gen tex causticloop [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cols columns` | `4` | flipbook grid columns (1-16) |
+| `-dispersion strength` | `0.2` | RGB chromatic dispersion strength for underwater prism edges (0-1) |
+| `-fps N` | `24` | playback frame rate N recorded in caustics.json (1-240) |
+| `-frame-size pixels` | `128` | square frame resolution in pixels (16-1024) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-strength multiplier` | `2.5` | tangent-space normal slope multiplier for water\_normal.png (> 0) |
+| `-out-dir directory` |  | output directory for caustics.png, water\_normal.png, caustics.json and optional water\_height.png (required) |
+| `-rows rows` | `4` | flipbook grid rows (1-16) |
+| `-scale multiplier` | `1` | integer spatial tiling frequency multiplier (1-16) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `pool` | caustic and wave style: pool, ocean, magic, lava |
+| `-with-height` |  | also write grayscale wave height/foam flipbook water\_height.png |
+
 ## kiln gen tex ceramic
 
 Synthesize seamless procedural glazed ceramic tile PBR albedo, height, roughness, and mask textures, and subway, square, hex, checkerboard and Moroccan tile layouts from colour presets.
@@ -1461,6 +1484,24 @@ kiln gen tex decal [flags]
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
 | `-type type` | `scorch` | game decal type (scorch, bullet-hole, splatter, puddle, glass-crack) |
 | `-width width` | `512` | output decal width in pixels (32..4096) |
+
+## kiln gen tex decalgen
+
+Generate procedural PBR game decals and packed decal sheets (albedo, normal, ORM).
+
+```sh
+kiln gen tex decalgen [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-color #rrggbb` |  | optional sRGB hex tint #rrggbb or #rgb (defaults to each decal's palette) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-strength multiplier` | `3` | tangent-space normal slope multiplier (> 0) |
+| `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png (and atlas.json for sheets) (required) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size pixels` | `256` | per-decal square resolution in pixels (32-2048) |
+| `-type type` | `sheet` | decal type: sheet (4x2 atlas of all 8), a single type (crack, bullet-hole, scorch, vent, grate, rivets, warning, rune), or a comma-separated list |
 
 ## kiln gen tex denim
 
@@ -3446,6 +3487,26 @@ kiln gen tex pattern [flags]
 | `-variation amount` |  | per-tile tonal variation amount (0..0.5) |
 | `-width width` | `256` | output texture width in pixels (16..2048) |
 
+## kiln gen tex pbrtex
+
+Generate strictly 2D-seamless procedural PBR texture sets (albedo, normal, roughness, metallic, ao, height, orm).
+
+```sh
+kiln gen tex pbrtex [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-directx` |  | use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for the 7 PNG maps (required) |
+| `-scale count` | `4` | integer pattern repeat count (1-16) preserving exact 2D periodicity |
+| `-seed seed` | `1` | deterministic RNG seed |
+| `-size pixels` | `512` | square texture pixels (64-2048) |
+| `-style style` | `brick` | material style: brick, cobblestone, wood-planks, metal-plate, tiles, concrete, bark, sand-ripples, fabric-weave or hex-scifi |
+| `-tint #RRGGBB` |  | optional hex RGB albedo tint multiplier (#RRGGBB or #RGB) |
+| `-wear amount` | `0.3` | weathering, grime and edge-wear amount (0..1) |
+
 ## kiln gen tex pebble
 
 Synthesize seamless procedural river pebbles, zen garden stones, mosaic courtyard paving, beach shingle, and wet stream cobbles PBR textures.
@@ -4101,6 +4162,39 @@ kiln gen tex sequin [flags]
 | `-tint tint` | `gold` | metallic or iridescent tint (gold, silver, rose, emerald, sapphire, obsidian, holo, or #RRGGBB; defaults by style when omitted) |
 | `-wear amount` | `0.12` | surface scuffing, micro-scratches, and edge tarnish amount (0..1) |
 
+## kiln gen tex shader
+
+Generate stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs, rim LUTs) and the engine toon shaders that read them.
+
+```sh
+kiln gen tex shader [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-2d` |  | enable 2D skin/SSS curvature vertical axis on toon-ramp with warm shadow-terminator shift |
+| `-bands N` | `3` | toon-ramp cel band count N (2-8) |
+| `-engine engines` |  | pack: also write toon shaders that read the pack for the engines godot, unity-urp, unreal, nsgo (comma-separated), each in \<out-dir>/\<engine> |
+| `-finish finish` | `clay` | matcap finish: clay, anime-skin, chrome, jade, gold, rim-cyber, velvet, sketch |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit-color #rrggbb` | `#f5efe6` | toon-ramp lit hex #rrggbb |
+| `-mid-color #rrggbb` | `#8a799e` | toon-ramp midtone hex #rrggbb |
+| `-o .png` |  | output .png file for single-texture modes (toon-ramp, matcap, hatch packed tam.png, rim-lut) |
+| `-out-dir directory` |  | output directory for pack (toon\_ramp.png, matcap.png, tam.png, rim\_lut.png, shader\_pack.json) or hatch (hatch\_0..3.png + tam.png) |
+| `-outline-color #rrggbb` | `#1a1426` | pack: toon shader outline hex #rrggbb (kiln\_outline\_color in shader\_pack.json) |
+| `-outline-width pixels` | `2` | pack: toon shader outline width in pixels at the render target's height, 0-64 (kiln\_outline\_width) |
+| `-pattern pattern` | `crosshatch` | seamless TAM hatch pattern: crosshatch, halftone, stipple, woodcut |
+| `-power N` | `3` | Fresnel rim exponent N (> 0) |
+| `-rim-color #rrggbb` | `#88ddff` | rim-lut highlight hex #rrggbb |
+| `-scale N` | `8` | integer tiling frequency N for hatch patterns (1-64) |
+| `-seed seed` | `1` | deterministic integer seed for hatch patterns |
+| `-shadow-color #rrggbb` | `#2d2444` | toon-ramp shadow hex #rrggbb |
+| `-size N\|WxH` |  | optional texture size N\|WxH (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut) |
+| `-softness 0..1` | `0.08` | band / rim transition softness 0..1 (0 = crisp step) |
+| `-specular-color #rrggbb` |  | optional toon-ramp specular highlight hex #rrggbb (defaults to #ffffff for 4+ bands) |
+| `-threshold 0..1` | `0.5` | stylized rim-light cutoff 0..1 (0 = smooth Fresnel) |
+| `-type mode` | `pack` | shader LUT mode: toon-ramp, matcap, hatch, rim-lut, pack |
+
 ## kiln gen tex shingle
 
 Synthesize seamless procedural cedar wood shake, asphalt, mossy cabin, and diamond slate roof shingle PBR textures.
@@ -4215,6 +4309,27 @@ kiln gen tex sky [flags]
 | `-sun-elevation degrees` |  | sun elevation degrees (-30..90; defaults per style) |
 | `-turbidity turbidity` | `2.5` | atmospheric Mie haze turbidity (1..10) |
 | `-width width` | `1024` | output skybox width in pixels (32..4096) |
+
+## kiln gen tex skybox
+
+Bake seamless 6-face game cubemaps and 2:1 equirectangular procedural skyboxes.
+
+```sh
+kiln gen tex skybox [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-clouds amount` | `0.45` | cloud or mist coverage amount in \[0, 1\] (overrides style default) |
+| `-face-size pixels` | `512` | cubemap face resolution in pixels (16-4096); equirectangular output is 2\*N x N |
+| `-format format` | `cubemap` | output format: cubemap, equirect, both |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-out-dir directory` |  | output directory for cubemap faces, equirectangular PNG and metadata (required) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-stars amount` |  | starfield or ember intensity amount in \[0, 1\] (overrides style default) |
+| `-style style` | `day` | skybox style: day, sunset, night-stars, nebula, overcast, alien-ring, dungeon-void |
+| `-sun-azimuth degrees` | `45` | sun/moon azimuth angle in degrees (0=+X, 90=+Z; overrides style default) |
+| `-sun-elevation degrees` | `36` | sun/moon elevation angle in degrees (-90..90; overrides style default) |
 
 ## kiln gen tex slate
 
@@ -4764,6 +4879,27 @@ kiln gen tex travertine [flags]
 | `-tint tint` | `roman` | mineral color tint (roman, ivory, walnut, silver, gold, or #RRGGBB) |
 | `-wear wear` | `0.35` | surface pitting, chipping, and weathering wear (0..1; uses style default when omitted) |
 
+## kiln gen tex trimpack
+
+Generate horizontally tileable procedural PBR trim-sheet maps, plain or weathered, with a trimsheet.json manifest and the trimsheet.trim.yaml sheet kiln trim map -sheet reads.
+
+```sh
+kiln gen tex trimpack [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bit-depth N` | `16` | height.png bit depth N: 8 or 16 |
+| `-directx` |  | flip the normal map's green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-normal-strength multiplier` | `3` | tangent-space normal slope multiplier (> 0); a weathered style defaults to its own |
+| `-out-dir directory` |  | output directory for the PNG maps, trimsheet.json and trimsheet.trim.yaml (required) |
+| `-seed seed` | `1` | deterministic integer seed |
+| `-size pixels` | `1024` | square texture resolution in pixels (64-4096; at most 2048 for a weathered style) |
+| `-style style` | `scifi` | trim-sheet preset style: scifi, medieval, industrial, wood, or the weathered scifi-panel, medieval-stone, industrial-metal, ornate-wood, cyber-trim |
+| `-wear amount` | `0.3` | weathered styles: edge wear, grime and roughness variation amount (0..1) |
+| `-width meters` | `1` | world-space U=1 width in meters recorded in trimsheet.json and trimsheet.trim.yaml for kiln trim (> 0) |
+
 ## kiln gen tex tweedwool
 
 Synthesize seamless procedural Scottish herringbone Harris tweed, houndstooth suiting, and Highland tartan wool PBR textures.
@@ -4782,6 +4918,24 @@ kiln gen tex tweedwool [flags]
 | `-style style` | `herringbone` | wool weave style (herringbone, houndstooth, tartan) |
 | `-tint override` |  | optional hex color override (e.g. #4a6b52 or #7a3b2e) |
 | `-wear intensity` | `0.15` | fabric nap wear, pilling, and fading intensity (0..1) |
+
+## kiln gen tex uvchecker
+
+Generate Blender-style UV test grid, color grid, radial and coordinate gradient textures.
+
+```sh
+kiln gen tex uvchecker [flags]
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-labels` | `true` | draw crisp alphanumeric tile coordinate labels (A1, B1, ...) in color-grid and uv-grid |
+| `-o .png` |  | output .png file (required) |
+| `-size pixels` | `1024` | square PNG width and height in pixels (64-4096) |
+| `-subtiles N` | `4` | fine sub-checker divisions per macro tile N (1-8) |
+| `-tiles N` | `8` | macro grid tiles per axis N (2-32) |
+| `-type style` | `color-grid` | UV diagnostic grid style: color-grid, uv-grid, radial, gradient |
 
 ## kiln gen tex uvgrid
 
