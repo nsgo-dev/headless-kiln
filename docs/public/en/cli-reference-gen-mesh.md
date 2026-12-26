@@ -16501,30 +16501,6 @@ kiln gen mesh tent [flags]
 | `-width metres` | `2.6` | footprint width along X in metres (> 0) |
 | `-wood-color #RRGGBB` | `#6e4b30` | wooden poles and frame #RRGGBB hex color |
 
-## kiln gen mesh terrain
-
-Generate seeded procedural 3D terrain chunk GLBs.
-
-```sh
-kiln gen mesh terrain [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-biome-colors` | `true` | bake elevation and slope biome shading into COLOR\_0 |
-| `-depth depth` | `20` | chunk depth along Z in meters (> 0) |
-| `-frequency frequency` | `2` | base procedural noise frequency (> 0) |
-| `-height relief` | `5` | maximum vertical relief in meters (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-octaves octaves` | `5` | noise octaves (1..8) |
-| `-seed seed` | `1` | deterministic heightfield seed |
-| `-segments N` | `64` | grid resolution N producing N x N quads (4..256) |
-| `-skirt depth` |  | downward perimeter chunk skirt depth in meters (>= 0) |
-| `-style style` | `hills` | terrain style: hills, mountains, canyon, island, crater, or dunes |
-| `-uv-tile tiling` | `4` | world-space UV tiling factor (> 0) |
-| `-width width` | `20` | chunk width along X in meters (> 0) |
-
 ## kiln gen mesh text3d
 
 Build extruded, bevelled 3D text from a font as a mesh (Blender Text object).
