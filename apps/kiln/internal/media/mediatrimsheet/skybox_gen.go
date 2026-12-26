@@ -1,6 +1,7 @@
 package mediatrimsheet
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"image/color"
@@ -12,15 +13,15 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
-// SkyboxPreset selects a procedural skybox shader.
+// SkyboxPreset selects a procedural skybox shader. Its names differ from the mediatexspecaa.TexSkyPreset ones, since kiln gen tex sky offers both sets as one -style.
 type SkyboxPreset string
 
 const (
-	SkyboxPresetDay         SkyboxPreset = "day"
-	SkyboxPresetSunset      SkyboxPreset = "sunset"
+	SkyboxPresetHazyDay     SkyboxPreset = "hazy-day"
+	SkyboxPresetDusk        SkyboxPreset = "dusk"
 	SkyboxPresetNightStars  SkyboxPreset = "night-stars"
 	SkyboxPresetNebula      SkyboxPreset = "nebula"
-	SkyboxPresetOvercast    SkyboxPreset = "overcast"
+	SkyboxPresetStormy      SkyboxPreset = "stormy"
 	SkyboxPresetAlienRing   SkyboxPreset = "alien-ring"
 	SkyboxPresetDungeonVoid SkyboxPreset = "dungeon-void"
 )
@@ -47,7 +48,7 @@ const (
 )
 
 const (
-	DefaultSkyboxPreset   = SkyboxPresetDay
+	DefaultSkyboxPreset   = SkyboxPresetHazyDay
 	DefaultSkyboxFormat   = SkyboxFormatCubemap
 	DefaultSkyboxFaceSize = 512
 	MinSkyboxFaceSize     = 16
@@ -58,11 +59,11 @@ const (
 // SkyboxPresets returns all valid preset names in canonical order.
 func SkyboxPresets() []string {
 	return []string{
-		string(SkyboxPresetDay),
-		string(SkyboxPresetSunset),
+		string(SkyboxPresetHazyDay),
+		string(SkyboxPresetDusk),
 		string(SkyboxPresetNightStars),
 		string(SkyboxPresetNebula),
-		string(SkyboxPresetOvercast),
+		string(SkyboxPresetStormy),
 		string(SkyboxPresetAlienRing),
 		string(SkyboxPresetDungeonVoid),
 	}
@@ -71,16 +72,16 @@ func SkyboxPresets() []string {
 // ParseSkyboxPreset normalizes and validates a preset name.
 func ParseSkyboxPreset(s string) (SkyboxPreset, error) {
 	switch SkyboxPreset(strings.ToLower(strings.TrimSpace(s))) {
-	case SkyboxPresetDay:
-		return SkyboxPresetDay, nil
-	case SkyboxPresetSunset:
-		return SkyboxPresetSunset, nil
+	case SkyboxPresetHazyDay:
+		return SkyboxPresetHazyDay, nil
+	case SkyboxPresetDusk:
+		return SkyboxPresetDusk, nil
 	case SkyboxPresetNightStars:
 		return SkyboxPresetNightStars, nil
 	case SkyboxPresetNebula:
 		return SkyboxPresetNebula, nil
-	case SkyboxPresetOvercast:
-		return SkyboxPresetOvercast, nil
+	case SkyboxPresetStormy:
+		return SkyboxPresetStormy, nil
 	case SkyboxPresetAlienRing:
 		return SkyboxPresetAlienRing, nil
 	case SkyboxPresetDungeonVoid:
@@ -130,6 +131,8 @@ type SkyboxOptions struct {
 	Preset       SkyboxPreset
 	Format       SkyboxFormat
 	FaceSize     int
+	Width        int     // equirectangular width in pixels (0 = 2*FaceSize)
+	Height       int     // equirectangular height in pixels (0 = FaceSize)
 	SunAzimuth   float64 // degrees; 0=+X, 90=+Z
 	SunElevation float64 // degrees; -90..90
 	Clouds       float64 // 0..1
@@ -137,7 +140,7 @@ type SkyboxOptions struct {
 	Seed         int64
 }
 
-// DefaultSkyboxOptions returns preset-tuned defaults for preset (or day if empty).
+// DefaultSkyboxOptions returns preset-tuned defaults for preset (or hazy-day if empty).
 func DefaultSkyboxOptions(preset SkyboxPreset) SkyboxOptions {
 	if preset == "" {
 		preset = DefaultSkyboxPreset
@@ -153,12 +156,12 @@ func DefaultSkyboxOptions(preset SkyboxPreset) SkyboxOptions {
 		Seed:         DefaultSkyboxSeed,
 	}
 	switch preset {
-	case SkyboxPresetDay:
+	case SkyboxPresetHazyDay:
 		opts.SunAzimuth = 45
 		opts.SunElevation = 36
 		opts.Clouds = 0.45
 		opts.Stars = 0.0
-	case SkyboxPresetSunset:
+	case SkyboxPresetDusk:
 		opts.SunAzimuth = 250
 		opts.SunElevation = 6
 		opts.Clouds = 0.55
@@ -173,7 +176,7 @@ func DefaultSkyboxOptions(preset SkyboxPreset) SkyboxOptions {
 		opts.SunElevation = 18
 		opts.Clouds = 0.80
 		opts.Stars = 0.95
-	case SkyboxPresetOvercast:
+	case SkyboxPresetStormy:
 		opts.SunAzimuth = 60
 		opts.SunElevation = 28
 		opts.Clouds = 0.85
@@ -202,6 +205,9 @@ func (o SkyboxOptions) Validate() error {
 	}
 	if o.FaceSize < MinSkyboxFaceSize || o.FaceSize > MaxSkyboxFaceSize {
 		return fmt.Errorf("face-size must be between %d and %d, got %d", MinSkyboxFaceSize, MaxSkyboxFaceSize, o.FaceSize)
+	}
+	if o.Width < 0 || o.Height < 0 {
+		return fmt.Errorf("width and height must not be negative, got %dx%d", o.Width, o.Height)
 	}
 	if math.IsNaN(o.SunAzimuth) || math.IsInf(o.SunAzimuth, 0) {
 		return fmt.Errorf("sun-azimuth must be finite, got %v", o.SunAzimuth)
@@ -296,48 +302,52 @@ func GenerateSkybox(opts SkyboxOptions) (*SkyboxResult, error) {
 	}
 
 	shader := newSkyboxShader(opts)
-	res := &SkyboxResult{
-		Metadata: SkyboxMetadata{
-			Preset:       string(opts.Preset),
-			Format:       string(opts.Format),
-			FaceSize:     opts.FaceSize,
-			Seed:         opts.Seed,
-			SunAzimuth:   opts.SunAzimuth,
-			SunElevation: opts.SunElevation,
-			Clouds:       opts.Clouds,
-			Stars:        opts.Stars,
-			SunDirection: [3]float64{
-				sbRound4(shader.sunDir.x),
-				sbRound4(shader.sunDir.y),
-				sbRound4(shader.sunDir.z),
-			},
-			ZenithColor:  shader.sampleDominantColor(sbVec3{0, 1, 0}),
-			HorizonColor: shader.sampleHorizonColor(),
-			GroundColor:  shader.sampleDominantColor(sbVec3{0, -1, 0}),
-		},
+	sky := func(dx, dy, dz float64) color.NRGBA { return shader.evalSRGB(sbVec3{dx, dy, dz}) }
+	var equirect *image.NRGBA
+	if opts.Format != SkyboxFormatCubemap {
+		equirect = renderEquirect(shader, cmp.Or(opts.Width, opts.FaceSize*2), cmp.Or(opts.Height, opts.FaceSize))
 	}
-
-	if opts.Format == SkyboxFormatCubemap || opts.Format == SkyboxFormatBoth {
-		res.Faces = make(map[CubemapFace]*image.NRGBA, 6)
-		for _, face := range CubemapFaces() {
-			res.Faces[face] = renderCubemapFace(shader, face, opts.FaceSize)
-		}
-		report := VerifyCubemapSeams(res.Faces)
-		res.Metadata.SeamContinuity = &report
-	}
-
-	if opts.Format == SkyboxFormatEquirect || opts.Format == SkyboxFormatBoth {
-		eqW := opts.FaceSize * 2
-		eqH := opts.FaceSize
-		res.Equirect = renderEquirect(shader, eqW, eqH)
-		res.Metadata.EquirectWidth = eqW
-		res.Metadata.EquirectHeight = eqH
-	}
-
-	return res, nil
+	return LayOutSky(sky, equirect, SkyboxMetadata{
+		Preset:       string(opts.Preset),
+		Format:       string(opts.Format),
+		FaceSize:     opts.FaceSize,
+		Seed:         opts.Seed,
+		SunAzimuth:   opts.SunAzimuth,
+		SunElevation: opts.SunElevation,
+		Clouds:       opts.Clouds,
+		Stars:        opts.Stars,
+		SunDirection: [3]float64{shader.sunDir.x, shader.sunDir.y, shader.sunDir.z},
+	}), nil
 }
 
-func renderCubemapFace(shader *skyboxShader, face CubemapFace, size int) *image.NRGBA {
+// SkyColor returns the display colour a sky shows in a unit world direction, with +Y up.
+type SkyColor func(dx, dy, dz float64) color.NRGBA
+
+// LayOutSky lays a sky out as meta.Format says: it renders the six faces of meta.FaceSize from sky unless the format is equirect, keeps equirect, the sky's equirectangular image, which is nil for the cubemap format, and fills the metadata measured from them.
+func LayOutSky(sky SkyColor, equirect *image.NRGBA, meta SkyboxMetadata) *SkyboxResult {
+	for i, v := range meta.SunDirection {
+		meta.SunDirection[i] = sbRound4(v)
+	}
+	meta.ZenithColor = sampleSkyColor(sky, sbVec3{0, 1, 0})
+	meta.HorizonColor = sampleHorizonColor(sky)
+	meta.GroundColor = sampleSkyColor(sky, sbVec3{0, -1, 0})
+	res := &SkyboxResult{Equirect: equirect}
+	if meta.Format != string(SkyboxFormatEquirect) {
+		res.Faces = make(map[CubemapFace]*image.NRGBA, 6)
+		for _, face := range CubemapFaces() {
+			res.Faces[face] = renderCubemapFace(sky, face, meta.FaceSize)
+		}
+		report := VerifyCubemapSeams(res.Faces)
+		meta.SeamContinuity = &report
+	}
+	if equirect != nil {
+		meta.EquirectWidth, meta.EquirectHeight = equirect.Rect.Dx(), equirect.Rect.Dy()
+	}
+	res.Metadata = meta
+	return res
+}
+
+func renderCubemapFace(sky SkyColor, face CubemapFace, size int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	invN := 1.0 / float64(size)
 	parallelRows(size, func(y0, y1 int) {
@@ -347,7 +357,7 @@ func renderCubemapFace(shader *skyboxShader, face CubemapFace, size int) *image.
 			for x := 0; x < size; x++ {
 				u := 2.0*(float64(x)+0.5)*invN - 1.0
 				dx, dy, dz := CubemapDirection(face, u, v)
-				c := shader.evalSRGB(sbVec3{dx, dy, dz})
+				c := sky(dx, dy, dz)
 				off := rowOff + x*4
 				img.Pix[off+0] = c.R
 				img.Pix[off+1] = c.G
@@ -750,8 +760,8 @@ func (s *skyboxShader) evalSRGB(dir sbVec3) color.NRGBA {
 	return color.NRGBA{R: r, G: g, B: b, A: 255}
 }
 
-func (s *skyboxShader) sampleDominantColor(dir sbVec3) [3]float64 {
-	c := s.evalSRGB(dir.norm())
+func sampleSkyColor(sky SkyColor, dir sbVec3) [3]float64 {
+	c := sky(dir.x, dir.y, dir.z)
 	return [3]float64{
 		sbRound4(float64(c.R) / 255.0),
 		sbRound4(float64(c.G) / 255.0),
@@ -759,12 +769,13 @@ func (s *skyboxShader) sampleDominantColor(dir sbVec3) [3]float64 {
 	}
 }
 
-func (s *skyboxShader) sampleHorizonColor() [3]float64 {
+func sampleHorizonColor(sky SkyColor) [3]float64 {
 	var sumR, sumG, sumB float64
 	const samples = 16
 	for i := 0; i < samples; i++ {
 		ang := float64(i) * 2.0 * math.Pi / float64(samples)
-		c := s.evalSRGB(sbVec3{math.Cos(ang), 0.04, math.Sin(ang)}.norm())
+		dir := sbVec3{math.Cos(ang), 0.04, math.Sin(ang)}.norm()
+		c := sky(dir.x, dir.y, dir.z)
 		sumR += float64(c.R) / 255.0
 		sumG += float64(c.G) / 255.0
 		sumB += float64(c.B) / 255.0
@@ -778,15 +789,15 @@ func (s *skyboxShader) sampleHorizonColor() [3]float64 {
 
 func (s *skyboxShader) evalLinear(dir sbVec3) sbVec3 {
 	switch s.opts.Preset {
-	case SkyboxPresetDay:
+	case SkyboxPresetHazyDay:
 		return s.evalDay(dir)
-	case SkyboxPresetSunset:
+	case SkyboxPresetDusk:
 		return s.evalSunset(dir)
 	case SkyboxPresetNightStars:
 		return s.evalNightStars(dir)
 	case SkyboxPresetNebula:
 		return s.evalNebula(dir)
-	case SkyboxPresetOvercast:
+	case SkyboxPresetStormy:
 		return s.evalOvercast(dir)
 	case SkyboxPresetAlienRing:
 		return s.evalAlienRing(dir)

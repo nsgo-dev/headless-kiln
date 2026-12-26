@@ -3,13 +3,10 @@ package mediatexspecaa
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"math"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
 // TexSkyPreset names a built-in equirectangular skybox dome preset.
@@ -28,13 +25,11 @@ const (
 	DefaultTexSkyPreset     = TexSkyDay
 	DefaultTexSkyWidth      = 1024
 	DefaultTexSkyHeight     = 512
-	MinTexSkyDim            = 32
-	MaxTexSkyDim            = 4096
-	MinTexSkySunElevation   = -30.0
+	MinTexSkyDim            = 16
+	MaxTexSkyDim            = 8192
+	MinTexSkySunElevation   = -90.0
 	MaxTexSkySunElevation   = 90.0
-	DefaultTexSkySunAzimuth = 180.0
-	MinTexSkySunAzimuth     = 0.0
-	MaxTexSkySunAzimuth     = 360.0
+	DefaultTexSkySunAzimuth = 0.0 // the middle column of the image
 	DefaultTexSkyClouds     = 0.35
 	MinTexSkyClouds         = 0.0
 	MaxTexSkyClouds         = 1.0
@@ -75,17 +70,16 @@ func ParseTexSkyPreset(raw string) (TexSkyPreset, error) {
 	}
 }
 
-// TexSkyOptions configures GenerateTexSky and GenerateTexSkyFile.
+// TexSkyOptions configures GenerateTexSky and NewTexSky.
 // Zero-value fields use preset defaults; set the corresponding *Set booleans to
-// explicitly pass 0 for SunElevation, SunAzimuth, Clouds, or Stars.
+// explicitly pass 0 for SunElevation, Clouds, or Stars.
 type TexSkyOptions struct {
 	Width           int
 	Height          int
 	Preset          TexSkyPreset
 	SunElevation    float64
 	SunElevationSet bool
-	SunAzimuth      float64
-	SunAzimuthSet   bool
+	SunAzimuth      float64 // degrees; 0=+X, 90=+Z, as kiln sky's
 	Clouds          float64
 	CloudsSet       bool
 	Stars           float64
@@ -111,7 +105,6 @@ func DefaultTexSkyOptions() TexSkyOptions {
 
 // TexSkyReport summarizes a generated 360-degree equirectangular skybox dome texture.
 type TexSkyReport struct {
-	Output             string  `json:"output,omitempty"`
 	Width              int     `json:"width"`
 	Height             int     `json:"height"`
 	Preset             string  `json:"preset"`
@@ -165,26 +158,54 @@ type tskyParams struct {
 // skybox dome texture with Rayleigh/Mie atmospheric scattering, sun disc and corona,
 // 3D spherical procedural clouds, starfield and Milky Way band, and aurora curtains.
 func GenerateTexSky(opts TexSkyOptions) (*image.NRGBA, TexSkyReport, error) {
-	p, err := tskyResolve(opts)
+	sky, err := NewTexSky(opts)
 	if err != nil {
 		return nil, TexSkyReport{}, err
 	}
+	img, report := sky.Equirect()
+	return img, report, nil
+}
 
+// TexSky is a sky whose options are checked and whose style defaults are filled in.
+type TexSky struct{ p tskyParams }
+
+// NewTexSky resolves opts.
+func NewTexSky(opts TexSkyOptions) (*TexSky, error) {
+	p, err := tskyResolve(opts)
+	if err != nil {
+		return nil, err
+	}
+	return &TexSky{p}, nil
+}
+
+// SunElevation returns the sun's elevation in degrees.
+func (s *TexSky) SunElevation() float64 { return s.p.sunElevation }
+
+// Clouds returns the cloud cover in [0, 1].
+func (s *TexSky) Clouds() float64 { return s.p.clouds }
+
+// Stars returns the starfield density in [0, 1].
+func (s *TexSky) Stars() float64 { return s.p.stars }
+
+// SunDirection returns the unit world direction towards the sun, with +Y up.
+func (s *TexSky) SunDirection() [3]float64 {
+	d := s.p.sunDir
+	return [3]float64{-d.z, d.y, -d.x}
+}
+
+// Color returns the display colour of the sky in the unit world direction (dx, dy, dz).
+func (s *TexSky) Color(dx, dy, dz float64) color.NRGBA {
+	// The world's +X and +Z are the panorama frame's -Z and -X.
+	rgb := tskyEvalPixel(tskyVec3{-dz, dy, -dx}, s.p)
+	return color.NRGBA{R: tskyQuantizeU8(rgb[0]), G: tskyQuantizeU8(rgb[1]), B: tskyQuantizeU8(rgb[2]), A: 255}
+}
+
+// Equirect renders the sky as an equirectangular image of the options' size.
+func (s *TexSky) Equirect() (*image.NRGBA, TexSkyReport) {
+	p := s.p
 	img := image.NewNRGBA(image.Rect(0, 0, p.width, p.height))
 	invW := 1.0 / float64(p.width)
 	invH := 1.0 / float64(p.height)
-
-	zenithEnd := max(1, p.height/5)
-	horizonStart := int(math.Floor(0.40 * float64(p.height)))
-	horizonEnd := max(horizonStart+1, int(math.Ceil(0.60*float64(p.height))))
-	if horizonEnd > p.height {
-		horizonEnd = p.height
-	}
-
-	zenithLumaSum := 0.0
-	zenithCount := 0
-	horizonLumaSum := 0.0
-	horizonCount := 0
 
 	for y := range p.height {
 		v := (float64(y) + 0.5) * invH
@@ -192,8 +213,6 @@ func GenerateTexSky(opts TexSkyOptions) (*image.NRGBA, TexSkyReport, error) {
 		cosT := math.Cos(theta)
 		sinT := math.Sin(theta)
 		rowOff := y * img.Stride
-		inZenith := y < zenithEnd
-		inHorizon := y >= horizonStart && y < horizonEnd
 
 		for x := range p.width {
 			u := (float64(x) + 0.5) * invW
@@ -214,55 +233,39 @@ func GenerateTexSky(opts TexSkyOptions) (*image.NRGBA, TexSkyReport, error) {
 			img.Pix[o+1] = g8
 			img.Pix[o+2] = b8
 			img.Pix[o+3] = 255
-
-			if inZenith || inHorizon {
-				luma := (0.2126*float64(r8) + 0.7152*float64(g8) + 0.0722*float64(b8)) / 255.0
-				if inZenith {
-					zenithLumaSum += luma
-					zenithCount++
-				}
-				if inHorizon {
-					horizonLumaSum += luma
-					horizonCount++
-				}
-			}
 		}
 	}
 
-	report := TexSkyReport{
-		Width:              p.width,
-		Height:             p.height,
-		Preset:             string(p.preset),
-		SunElevation:       tskyRound6(p.sunElevation),
-		SunAzimuth:         tskyRound6(p.sunAzimuth),
-		Clouds:             tskyRound6(p.clouds),
-		MeanZenithLuma:     tskyRound6(zenithLumaSum / float64(max(1, zenithCount))),
-		MeanHorizonLuma:    tskyRound6(horizonLumaSum / float64(max(1, horizonCount))),
-		HorizontalSeamDiff: tskyRound6(tskyHorizontalSeamMAE(img)),
-	}
-	return img, report, nil
+	report := MeasureSky(img)
+	report.Preset = string(p.preset)
+	report.SunElevation = tskyRound6(p.sunElevation)
+	report.SunAzimuth = tskyRound6(p.sunAzimuth)
+	report.Clouds = tskyRound6(p.clouds)
+	return img, report
 }
 
-// GenerateTexSkyFile generates an equirectangular skybox texture and writes it atomically as PNG.
-func GenerateTexSkyFile(outPath string, opts TexSkyOptions) (TexSkyReport, error) {
-	if strings.TrimSpace(outPath) == "" {
-		return TexSkyReport{}, fmt.Errorf("media: output path is required")
-	}
-	img, report, err := GenerateTexSky(opts)
-	if err != nil {
-		return TexSkyReport{}, err
-	}
-	dir := filepath.Dir(outPath)
-	if dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return TexSkyReport{}, fmt.Errorf("media: create output directory %s: %w", dir, err)
+// MeasureSky returns the size of an equirectangular sky image, its mean luma near the zenith and the horizon and how well its left and right edges meet.
+func MeasureSky(img *image.NRGBA) TexSkyReport {
+	width, height := img.Rect.Dx(), img.Rect.Dy()
+	zenithEnd := max(1, height/5)
+	horizonStart := int(math.Floor(0.40 * float64(height)))
+	horizonEnd := min(max(horizonStart+1, int(math.Ceil(0.60*float64(height)))), height)
+	mean := func(y0, y1 int) float64 {
+		sum := 0.0
+		for y := y0; y < y1; y++ {
+			for o := y * img.Stride; o < y*img.Stride+4*width; o += 4 {
+				sum += (0.2126*float64(img.Pix[o]) + 0.7152*float64(img.Pix[o+1]) + 0.0722*float64(img.Pix[o+2])) / 255.0
+			}
 		}
+		return sum / float64(max(1, (y1-y0)*width))
 	}
-	if err := mediaexr.WritePNG(outPath, img); err != nil {
-		return TexSkyReport{}, err
+	return TexSkyReport{
+		Width:              width,
+		Height:             height,
+		MeanZenithLuma:     tskyRound6(mean(0, zenithEnd)),
+		MeanHorizonLuma:    tskyRound6(mean(horizonStart, horizonEnd)),
+		HorizontalSeamDiff: tskyRound6(tskyHorizontalSeamMAE(img)),
 	}
-	report.Output = outPath
-	return report, nil
 }
 
 func tskyPresetConfig(preset TexSkyPreset) tskyPresetSpec {
@@ -390,11 +393,8 @@ func tskyResolve(opts TexSkyOptions) (tskyParams, error) {
 	}
 
 	sunAz := opts.SunAzimuth
-	if !opts.SunAzimuthSet && sunAz == 0 {
-		sunAz = DefaultTexSkySunAzimuth
-	}
-	if math.IsNaN(sunAz) || math.IsInf(sunAz, 0) || sunAz < MinTexSkySunAzimuth || sunAz > MaxTexSkySunAzimuth {
-		return tskyParams{}, fmt.Errorf("media: sun azimuth must be between %g and %g, got %v", MinTexSkySunAzimuth, MaxTexSkySunAzimuth, sunAz)
+	if math.IsNaN(sunAz) || math.IsInf(sunAz, 0) {
+		return tskyParams{}, fmt.Errorf("media: sun azimuth must be finite, got %v", sunAz)
 	}
 
 	clouds := opts.Clouds
@@ -442,8 +442,10 @@ func tskyResolve(opts TexSkyOptions) (tskyParams, error) {
 		seed = DefaultTexSkySeed
 	}
 
-	sunDir := tskyDirFromAngles(sunEl, sunAz)
-	sunDir2 := tskyDirFromAngles(math.Max(-10, sunEl-8.0), math.Mod(sunAz+28.0, 360.0))
+	// The panorama's own frame, which its clouds and stars hang in, has heading 0 at the image's left edge, half a turn from the world's +X in the middle column.
+	heading := math.Mod(sunAz+180.0, 360.0)
+	sunDir := tskyDirFromAngles(sunEl, heading)
+	sunDir2 := tskyDirFromAngles(math.Max(-10, sunEl-8.0), math.Mod(heading+28.0, 360.0))
 
 	// Construct a deterministic tilted galactic basis for the Milky Way band.
 	galTilt := 0.58 + 0.18*(tskyHash1F(seed+17)-0.5)

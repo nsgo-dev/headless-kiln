@@ -26,6 +26,7 @@ var mapStyles = map[string][]string{
 	"roof":       {"-mode", "mossy-slate"},
 	"scale":      {"-style", "gilded-dragon"},
 	"shader":     {"-type", "pack"},
+	"sky":        {"-layout", "cubemap", "-face-size", "16"},
 	"stucco":     {"-style", "lime-stucco"},
 	"terrazzo":   {"-style", "modern-tile"},
 	"wood":       {"-pattern", "timber"},
@@ -57,6 +58,10 @@ func TestTextureGeneratorsNameTheirOutputAlike(t *testing.T) {
 					return
 				}
 				checkImageOut(t, g.Kind, nil)
+				if g.Kind == "sky" {
+					checkFolderOut(t, g.Kind, style)
+					return
+				}
 				checkMapsOut(t, g.Kind, style)
 			}
 		})

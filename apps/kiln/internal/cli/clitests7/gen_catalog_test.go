@@ -243,6 +243,8 @@ func TestGenMoved(t *testing.T) {
 		{[]string{"gen", "mesh", "sign", "-style", "roadsign"}, "-style is now -type; "},
 		{[]string{"gen", "mesh", "train", "-style", "tram"}, "-style is now -type; "},
 		{[]string{"gen", "mesh", "turret", "-style", "sentry"}, "-style is now -type"},
+		{[]string{"skybox"}, "kiln skybox was merged into kiln gen tex sky: "},
+		{[]string{"gen", "tex", "skybox", "-o", "x"}, `kiln gen has no tex generator "skybox"; kiln skybox was merged into kiln gen tex sky: `},
 		{[]string{"meshstairs"}, "kiln meshstairs was merged into kiln gen mesh stairs: "},
 		{[]string{"gen", "mesh", "stairs", "-layout", "l-turn"}, "-layout is now -type; l-turn and u-turn are l-shaped and u-shaped with -turn left, and a spiral takes its width W as -radius 1.18*W"},
 		{[]string{"gen", "mesh", "stairs", "-railings", "-o", "x.glb"}, "-railings takes both, left, right or none"},

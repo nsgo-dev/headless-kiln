@@ -478,7 +478,7 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"gen tex bake":           {"out-dir": "o"},
 	"gen tex causticloop":    {"out-dir": "o"},
 	"gen tex decalgen":       {"out-dir": "o"},
-	"gen tex skybox":         {"out-dir": "o"},
+	"gen tex sky":            {"format": "layout", "out-dir": "o"},
 	"gen tex trimpack":       {"out-dir": "o"},
 	"gen tex carpet":         {"preset": "finish"},
 	"gen tex caustic":        {"bg": "bg-color"},

@@ -285,6 +285,7 @@ var MergedCommands = []Merged{
 	{"meshmech", "gen mesh mech", "-style is -type, whose industrial and spider-walker are its loader and spider, and -height, -torso-width, -torso-yaw, -leg-length, -arm-length, -weapon-scale, -segments, -armor-color, -frame-color, -visor-color, -accent-color and -seed keep their names, though the mechs are built differently and their limbs are nodes of their own"},
 	{"texnoise", "gen tex noise", "run it with -size 256 -scale 4 for its defaults; -type voronoi-f1 is -type voronoi, -color-a and -color-b are -color1 and -color2, and -type, -width, -height, -scale, -octaves, -lacunarity, -gain, -contrast, -invert and -seed keep their names, though only voronoi-color gives the same picture"},
 	{"texflipbook", "gen tex flipbook", "run it with -effect explosion -cell-size 64 for its defaults; -effect spark and flame are -effect sparks and fire, -cols C -rows R is -grid CxR, and -effect, -cell-size, -color and -seed keep their names, though only shockwave and portal give the same pictures"},
+	{"skybox", "gen tex sky", "run it with -style hazy-day -layout cubemap for its defaults; -format is -layout, -face-size N with -format equirect is -width 2N -height N and -o names the .png instead of the folder of skybox.png, -style day, sunset and overcast are hazy-day, dusk and stormy, and -face-size, -sun-azimuth, -sun-elevation, -clouds, -stars and -seed keep their names"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

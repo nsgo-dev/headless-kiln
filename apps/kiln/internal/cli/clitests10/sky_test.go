@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -87,6 +89,41 @@ func TestSkyCommandOutputsAndPresets(t *testing.T) {
 	}
 	if im.Bounds().Dx() != 64 || im.Bounds().Dy() != 32 {
 		t.Fatalf("png bounds = %v, want 64x32", im.Bounds())
+	}
+}
+
+// TestSkiesShareOneAzimuth puts the sun of kiln sky and of a style of each engine of kiln gen tex sky at the same azimuth: it stands in the same column, the middle one at 0 (+X) and the one three quarters across at 90 (+Z).
+func TestSkiesShareOneAzimuth(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "sky.png")
+	const w, h = 256, 128
+	for azimuth, want := range map[string]float64{"0": w / 2, "90": 3 * w / 4, "200": w/2 + 200*w/360.0 - w} {
+		for _, sky := range [][]string{
+			{"sky", "-preset", "noon"},
+			{"gen", "tex", "sky", "-style", "day", "-clouds", "0"},
+			{"gen", "tex", "sky", "-style", "hazy-day", "-clouds", "0"},
+		} {
+			args := append(slices.Clone(sky), "-sun-azimuth", azimuth, "-sun-elevation", "40", "-size", "256x128", "-o", out)
+			if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+				t.Fatalf("kiln %v: exit %d, %s", args, code, stderr)
+			}
+			img := clitest1.ReadPNG(t, out)
+			best, sum, count := -1, 0.0, 0.0
+			for y := range h {
+				for x := range w {
+					r, g, b, _ := img.At(x, y).RGBA()
+					switch v := int(r>>8) + int(g>>8) + int(b>>8); {
+					case v > best:
+						best, sum, count = v, float64(x)+0.5, 1
+					case v == best:
+						sum += float64(x) + 0.5
+						count++
+					}
+				}
+			}
+			if got := sum / count; math.Abs(got-want) > 2 {
+				t.Errorf("kiln %v: the sun is in column %.1f, want %.1f", args, got, want)
+			}
+		}
 	}
 }
 

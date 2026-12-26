@@ -236,6 +236,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh mech` | `meshmech` |
 | `gen tex noise` | `texnoise` |
 | `gen tex flipbook` | `texflipbook` |
+| `gen tex sky` | `skybox` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |
 | `texcurvature` | `texcurv` |
