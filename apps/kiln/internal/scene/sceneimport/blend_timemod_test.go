@@ -1,6 +1,7 @@
 package sceneimport
 
 import (
+	"compress/gzip"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -693,6 +694,18 @@ func TestBlendReadShapes(t *testing.T) {
 	if err := json.Unmarshal(js, &want); err != nil {
 		t.Fatal(err)
 	}
+	readersMatch(t, bi, want)
+	for name, keys := range map[string]int{"Mixed": 3, "Keyed": 2, "Absolute": 2, "Rigged": 0, "Dressed": 1} {
+		_, d := simDraw(t, bi, name)
+		if n := len(d.mesh.targets); n != keys || (d.skin != nil) != (name == "Rigged" || name == "Dressed") {
+			t.Errorf("%s: %d targets, want %d; skin %v", name, n, keys, d.skin != nil)
+		}
+	}
+}
+
+// readersMatch holds each mesh want names, by its vertices at each frame from 0 to 6, to what bi draws of it: its own vertices at frame 0, the pose bi reads the file in, and its morph targets at the others, which it has only when want's vertices move.
+func readersMatch(t *testing.T, bi *blendImport, want map[string]map[string][][3]float64) {
+	t.Helper()
 	for name := range want["0"] {
 		t.Run(name, func(t *testing.T) {
 			o, d := simDraw(t, bi, name)
@@ -720,12 +733,39 @@ func TestBlendReadShapes(t *testing.T) {
 			}
 		})
 	}
-	for name, keys := range map[string]int{"Mixed": 3, "Keyed": 2, "Absolute": 2, "Rigged": 0, "Dressed": 1} {
-		_, d := simDraw(t, bi, name)
-		if n := len(d.mesh.targets); n != keys || (d.skin != nil) != (name == "Rigged" || name == "Dressed") {
-			t.Errorf("%s: %d targets, want %d; skin %v", name, n, keys, d.skin != nil)
-		}
+}
+
+// TestBlendReadTargets holds to Blender, at frame 0 and at every frame, meshes whose Shrinkwrap, Mesh Deform, Surface Deform, Data Transfer and Vertex Weight Proximity modifiers read objects that a Mirror, a Subdivision, a keyed shape key, an animated armature or several of them shape (testdata/gen/make_readtarget_fixtures.py), the weights and normals two of them give the mesh by the vertices a Displace moves with them.
+func TestBlendReadTargets(t *testing.T) {
+	const dir = "testdata/nodereads"
+	data, err := os.ReadFile(dir + "/readtarget_b52.blend")
+	if err != nil {
+		t.Fatal(err)
 	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(dir), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		t.Errorf("dropped %+v", d)
+	}
+	f, err := os.Open(dir + "/readtarget_b52.json.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.NewDecoder(z).Decode(&want); err != nil {
+		t.Fatal(err)
+	}
+	if len(want["0"]) != 50 {
+		t.Fatalf("%d readers", len(want["0"]))
+	}
+	readersMatch(t, bi, want)
 }
 
 // datamorphCorner is a corner of datamorph_b52.json: its vertex, position, UV in each map and colour as Blender evaluates them at a frame.

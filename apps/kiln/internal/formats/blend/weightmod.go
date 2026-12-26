@@ -397,13 +397,14 @@ func weightProximityModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		d := len3(sub3([3]float64{o.World[12], o.World[13], o.World[14]}, [3]float64{target.World[12], target.World[13], target.World[14]}))
 		dist = func([3]float64) float64 { return d }
 	case proximityGeometry:
-		if target.Mesh == nil {
+		tm, _ := md.ReadMesh(target)
+		if tm == nil {
 			return nil, fmt.Errorf("the target %s has no mesh", target.Name)
 		}
 		if flags&(proximityVerts|proximityEdges|proximityFaces) == 0 {
 			return m, nil
 		}
-		dist = target.Mesh.nearestDistance(target.World, flags)
+		dist = tm.nearestDistance(target.World, flags)
 	default:
 		return nil, fmt.Errorf("proximity mode %d is not evaluated", mode)
 	}

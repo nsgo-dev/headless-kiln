@@ -1,4 +1,4 @@
-# Builds testdata/nodereads/readrest_b52.blend, meshes the armature Rig deforms whose other modifiers read objects it deforms too, over the scene's frames 1 to 6: Rig moves and its bone Bone moves and turns. What they read are the tetrahedra Worn, which Rig deforms, and Loose, the same without a parent; Foreign, which the armature Other deforms with a bone of its own; Kid, a child of the object Rig; and the readers "Chain", a triangle whose Object Info joins Worn to it, and "Chain After", whose Armature modifier comes before that. "After <kind> <object>" has the Armature modifier before the one that reads the object, "Before <kind> <object>" after it and "Plain <kind> <object>" has none, the kind being Boolean, a cube cut by the object, Cap, an array without an offset it ends, or Join, a triangle its Object Info's geometry is joined to; "Baked Join Loose" has a Displace between the two, which kiln deforms the posed mesh with. All of them but the last and Plain are children of Rig. The file is saved at frame 4. readrest_b52.json records each reader's vertices, in the world, as Blender evaluates them at every frame of the range, leaving out those a Boolean makes at its cut, which have no weights for a skin to move them by.
+# Builds testdata/nodereads/readrest_b52.blend, meshes the armature Rig deforms whose other modifiers read objects it deforms too, over the scene's frames 1 to 6: Rig moves and its bone Bone moves and turns. What they read are the tetrahedra Worn, which Rig deforms, and Loose, the same without a parent; Foreign, which the armature Other deforms with a bone of its own; Kid, a child of the object Rig; and the readers "Chain", a triangle whose Object Info joins Worn to it, and "Chain After", whose Armature modifier comes before that. "After <kind> <object>" has the Armature modifier before the one that reads the object, "Before <kind> <object>" after it and "Plain <kind> <object>" has none, the kind being Boolean, a cube cut by the object, Cap, an array without an offset it ends, Join, a triangle its Object Info's geometry is joined to, or a triangle that a Shrinkwrap puts on the object's nearest vertices (Nearest), a Surface Deform binds to its surface (Surface) or a Mesh Deform to it as a cage (Cage), each bound at frame 2; "Baked Join Loose" has a Displace between the two, which kiln deforms the posed mesh with. All of them but the last and Plain are children of Rig. The file is saved at frame 4. readrest_b52.json records each reader's vertices, in the world, as Blender evaluates them at every frame of the range, leaving out those a Boolean makes at its cut, which have no weights for a skin to move them by.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_readrest_fixtures.py -- <testdata dir>/nodereads
 import bpy
@@ -82,6 +82,29 @@ def cap(o, source):
     md.count, md.end_cap, md.use_relative_offset = 2, source, False
 
 
+def nearest(o, source):
+    md = o.modifiers.new("Shrinkwrap", "SHRINKWRAP")
+    md.target, md.wrap_method = source, "NEAREST_VERTEX"
+
+
+def bind(o, op):
+    bpy.context.view_layer.update()
+    with bpy.context.temp_override(object=o, active_object=o):
+        op(modifier=o.modifiers[-1].name)
+    assert o.modifiers[-1].is_bound, o.name
+
+
+def surface(o, source):
+    o.modifiers.new("Surface Deform", "SURFACE_DEFORM").target = source
+    bind(o, bpy.ops.object.surfacedeform_bind)
+
+
+def cage(o, source):
+    md = o.modifiers.new("Mesh Deform", "MESH_DEFORM")
+    md.object, md.precision = source, 4
+    bind(o, bpy.ops.object.meshdeform_bind)
+
+
 def join(o, source):
     t = bpy.data.node_groups.new(o.name, "GeometryNodeTree")
     t.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
@@ -97,8 +120,9 @@ def join(o, source):
 
 
 CUBE = [(x, y, z) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
+INSIDE = [(-0.42, -0.45, 1.2), (-0.3, -0.45, 1.3), (-0.4, -0.3, 1.3)]
 CUBE_FACES = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
-KINDS = {"Boolean": boolean, "Cap": cap, "Join": join}
+KINDS = {"Boolean": boolean, "Cap": cap, "Join": join, "Nearest": nearest, "Surface": surface, "Cage": cage}
 
 rig = armature("Rig", "Bone", (0.3, 0.4, -0.2), (0.4, 0.3, -0.2))
 rig.location = (0.2, 0.1, 0)
@@ -111,7 +135,11 @@ other = armature("Other", "Foreign Bone", (-0.2, 0.1, 0.3), (0.1, -0.4, 0.2))
 
 def reader(order, kind, source):
     name = "%s %s %s" % (order, kind, source.name)
-    o = mesh(name, CUBE, CUBE_FACES) if kind == "Boolean" else mesh(name, [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
+    if kind == "Boolean":
+        o = mesh(name, CUBE, CUBE_FACES)
+    else:
+        # A Mesh Deform's within the cage.
+        o = mesh(name, INSIDE if kind == "Cage" else [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
     if order not in ("Plain", "Baked"):
         o.parent = rig
     if order in ("After", "Baked"):
@@ -142,8 +170,9 @@ chained.parent = rig
 deform(chained, rig)
 join(chained, worn)
 
+scene.frame_set(2)
 readers = [chain, chained]
-readers += [reader("After", kind, worn) for kind in KINDS] + [reader("Before", kind, worn) for kind in ("Cap", "Join")]
+readers += [reader("After", kind, worn) for kind in KINDS if kind != "Cage"] + [reader("Before", kind, worn) for kind in KINDS if kind != "Boolean"]
 readers += [reader("Plain", "Join", worn), reader("Baked", "Join", loose), reader("After", "Join", foreign), reader("After", "Join", kid), reader("After", "Join", chain), reader("After", "Join", chained)]
 truth = {}
 for f in range(scene.frame_start, scene.frame_end + 1):

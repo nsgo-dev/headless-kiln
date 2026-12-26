@@ -21,21 +21,22 @@ const (
 	surfaceModeCentred = 2
 )
 
-// MeshDeform is the Mesh Deform modifier with its bind data, as Blender's evaluated meshes show it: the harmonic coordinates of Joshi et al. (2007) over the cage, solved on a grid when binding. A static bind stores, for each vertex, weights over the cage's vertices and the cage's vertices as they were; each vertex moves by the weighted mean of how far the cage's vertices have moved since, turned and scaled from the cage's space into the object's by the two objects' current transforms, so moving the cage object alone moves nothing. A dynamic bind stores the grid instead, a cube of cells over the cage's space with weights at each cell's centre (those outside the cage the weights of a point on its surface), and which vertices lay inside the cage; each of those is placed in the cage's space by the objects' current transforms and takes the weights there, trilinear between the eight centres around it, its cell found by dropping the fraction toward zero (so just below the first centre the weights extend past it) and the centres past the grid's edge taken at the edge, divided by their sum. A vertex whose weights sum to zero or less, or that lay outside the cage, stays put. The vertex group weight blends each vertex between where it was and where it goes. An unbound modifier leaves the mesh as it is, as Blender does; a cage with modifiers or shape keys of its own, and a mesh or cage whose vertex count has changed since binding, are errors.
+// MeshDeform is the Mesh Deform modifier with its bind data, as Blender's evaluated meshes show it: the harmonic coordinates of Joshi et al. (2007) over the cage, solved on a grid when binding. A static bind stores, for each vertex, weights over the cage's vertices and the cage's vertices as they were; each vertex moves by the weighted mean of how far the cage's vertices have moved since, turned and scaled from the cage's space into the object's by the two objects' current transforms, so moving the cage object alone moves nothing. A dynamic bind stores the grid instead, a cube of cells over the cage's space with weights at each cell's centre (those outside the cage the weights of a point on its surface), and which vertices lay inside the cage; each of those is placed in the cage's space by the objects' current transforms and takes the weights there, trilinear between the eight centres around it, its cell found by dropping the fraction toward zero (so just below the first centre the weights extend past it) and the centres past the grid's edge taken at the edge, divided by their sum. A vertex whose weights sum to zero or less, or that lay outside the cage, stays put. The vertex group weight blends each vertex between where it was and where it goes. An unbound modifier leaves the mesh as it is, as Blender does; a mesh or cage whose vertex count, the cage's after its own modifiers, has changed since binding is an error, and so is a cage with modifiers or shape keys that are not evaluated for it.
 func MeshDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	cage := md.Objects["object"]
 	bound := v.Float32s("bindcagecos")
-	if cage == nil || cage.Mesh == nil || bound == nil {
+	cm, made := md.ReadMesh(cage)
+	if cm == nil || bound == nil {
 		return m, nil
 	}
 	flag := v.Int("flag")
 	switch {
-	case hasModifiers(cage) || len(cage.Mesh.ShapeKeys) > 0:
+	case !made && (hasModifiers(cage) || len(cm.ShapeKeys) > 0):
 		return nil, errors.New("a cage with modifiers or shape keys of its own is not evaluated")
 	case int(v.Int("totvert")) != len(m.Positions):
 		return nil, errors.New("a mesh whose vertex count changed since it was bound is not evaluated")
-	case int(v.Int("totcagevert")) != len(cage.Mesh.Positions) || len(bound) < 3*len(cage.Mesh.Positions):
+	case int(v.Int("totcagevert")) != len(cm.Positions) || len(bound) < 3*len(cm.Positions):
 		return nil, errors.New("a cage whose vertex count changed since it was bound is not evaluated")
 	}
 	// The bound cage positions are in the space the bind matrix takes the cage's to.
@@ -45,8 +46,8 @@ func MeshDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh,
 	if !ok {
 		return nil, errors.New("the bind matrix is singular")
 	}
-	moves := make([][3]float64, len(cage.Mesh.Positions))
-	for c, p := range cage.Mesh.Positions {
+	moves := make([][3]float64, len(cm.Positions))
+	for c, p := range cm.Positions {
 		rest := unbind.Point([3]float64{float64(bound[3*c]), float64(bound[3*c+1]), float64(bound[3*c+2])})
 		moves[c] = sub(f64(p), rest)
 	}
@@ -168,19 +169,20 @@ func (g *dynamicGrid) move(i int, q [3]float64, moves [][3]float64) ([3]float64,
 	return scale3(d, 1/total), true
 }
 
-// SurfaceDeform is the Surface Deform modifier with its bind data, as Blender's evaluated meshes show it. Binding stores, for each vertex, a set of places on the target's faces, each a weighted sum of a face's vertices (all of a polygon's, three of them, or two and the polygon's centre), its distance along the face's normal and its influence. A vertex goes to the influence-weighted mean of those places on the target as it is now, each off its face along the face's Newell normal by its distance, taken into the object's space by the transform the objects had when it was bound, so moving the target object alone moves nothing; each step is rounded to float32 in the order Blender takes it, which a vertex bound far from the target shows. The strength and the vertex group weight blend each vertex between where it was and where it goes, and a vertex a sparse bind left out stays put. An unbound modifier leaves the mesh as it is, as Blender does; a target with modifiers or shape keys of its own, or whose vertex or face count has changed since binding, is an error.
+// SurfaceDeform is the Surface Deform modifier with its bind data, as Blender's evaluated meshes show it. Binding stores, for each vertex, a set of places on the target's faces, each a weighted sum of a face's vertices (all of a polygon's, three of them, or two and the polygon's centre), its distance along the face's normal and its influence. A vertex goes to the influence-weighted mean of those places on the target as it is now, each off its face along the face's Newell normal by its distance, taken into the object's space by the transform the objects had when it was bound, so moving the target object alone moves nothing; each step is rounded to float32 in the order Blender takes it, which a vertex bound far from the target shows. The strength and the vertex group weight blend each vertex between where it was and where it goes, and a vertex a sparse bind left out stays put. An unbound modifier leaves the mesh as it is, as Blender does; a target whose vertex or face count, after its own modifiers, has changed since binding is an error, and so is one with modifiers or shape keys that are not evaluated for it.
 func SurfaceDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	target := md.Objects["target"]
 	flags := v.Int("flags")
 	verts := v.Elems("verts")
-	if target == nil || target.Mesh == nil || flags&surfaceBound == 0 || verts == nil {
+	tm, made := md.ReadMesh(target)
+	if tm == nil || flags&surfaceBound == 0 || verts == nil {
 		return m, nil
 	}
 	switch {
-	case hasModifiers(target) || len(target.Mesh.ShapeKeys) > 0:
+	case !made && (hasModifiers(target) || len(tm.ShapeKeys) > 0):
 		return nil, errors.New("a target with modifiers or shape keys of its own is not evaluated")
-	case int(v.Int("target_verts_num")) != len(target.Mesh.Positions) || int(v.Int("numpoly")) != target.Mesh.Faces():
+	case int(v.Int("target_verts_num")) != len(tm.Positions) || int(v.Int("numpoly")) != tm.Faces():
 		return nil, errors.New("a target whose vertex or face count changed since it was bound is not evaluated")
 	case int(v.Int("num_mesh_verts")) != len(m.Positions):
 		return nil, errors.New("a mesh whose vertex count changed since it was bound is not evaluated")
@@ -192,8 +194,8 @@ func SurfaceDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Me
 			toObject[i/4][i%4] = float32(x)
 		}
 	}
-	tp := make([][3]float32, len(target.Mesh.Positions))
-	for i, p := range target.Mesh.Positions {
+	tp := make([][3]float32, len(tm.Positions))
+	for i, p := range tm.Positions {
 		for r := range 3 {
 			s := float32(toObject[0][r] * p[0])
 			s += float32(toObject[1][r] * p[1])

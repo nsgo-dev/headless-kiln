@@ -262,6 +262,10 @@ func TestConvertBlendReadsAtRest(t *testing.T) {
 	if err := json.Unmarshal(js, &want); err != nil {
 		t.Fatal(err)
 	}
+	// A deform modifier after the Armature modifier is reported, and makes -pose current bake the mesh at the saved frame.
+	bakesPosed := func(reader string) bool {
+		return strings.HasPrefix(reader, "Baked") || reader == "After Nearest Worn" || reader == "After Surface Worn"
+	}
 	for _, pose := range []string{sceneimport.PoseRest, sceneimport.PoseCurrent} {
 		glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: pose})
 		if err != nil {
@@ -269,7 +273,7 @@ func TestConvertBlendReadsAtRest(t *testing.T) {
 		}
 		for _, d := range rep.Dropped {
 			// The vertices no group weighs are those of the objects without groups and those at the Boolean's cut.
-			if d.Kind != "skin_unweighted" && d.Target != "Baked Join Loose" {
+			if d.Kind != "skin_unweighted" && !bakesPosed(d.Target) {
 				t.Errorf("%s: dropped %+v", pose, d)
 			}
 		}
@@ -278,8 +282,8 @@ func TestConvertBlendReadsAtRest(t *testing.T) {
 			t.Fatal(err)
 		}
 		for reader := range want["1"] {
-			baked := strings.HasPrefix(reader, "Baked")
-			if baked && pose == sceneimport.PoseRest {
+			baked := bakesPosed(reader) && pose == sceneimport.PoseCurrent
+			if strings.HasPrefix(reader, "Baked") && pose == sceneimport.PoseRest {
 				continue
 			}
 			t.Run(pose+"/"+reader, func(t *testing.T) {
