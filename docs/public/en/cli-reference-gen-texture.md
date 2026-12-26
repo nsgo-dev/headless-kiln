@@ -165,6 +165,7 @@ kiln gen tex bake [flags]
 | `-list` |  | list all built-in procedural PBR materials and exit |
 | `-material preset` | `brick` | PBR material preset: brick, cobblestone, wood-planks, bark, concrete, asphalt, metal-plate, rust, fabric, sand, snow, mud, marble, ceramic-tile, scifi-hull, grass-ground |
 | `-normal-strength multiplier` | `2.5` | tangent-space normal slope multiplier (> 0) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png, height.png and material.json (required unless -list) |
 | `-scale count` | `1` | integer tiling repeat count (1-16) |
 | `-seed seed` | `1` | deterministic integer seed |
@@ -768,6 +769,7 @@ kiln gen tex causticloop [flags]
 | `-frame-size pixels` | `128` | square frame resolution in pixels (16-1024) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-strength multiplier` | `2.5` | tangent-space normal slope multiplier for water\_normal.png (> 0) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for caustics.png, water\_normal.png, caustics.json and optional water\_height.png (required) |
 | `-rows rows` | `4` | flipbook grid rows (1-16) |
 | `-scale multiplier` | `1` | integer spatial tiling frequency multiplier (1-16) |
@@ -1498,6 +1500,7 @@ kiln gen tex decalgen [flags]
 | `-color #rrggbb` |  | optional sRGB hex tint #rrggbb or #rgb (defaults to each decal's palette) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-strength multiplier` | `3` | tangent-space normal slope multiplier (> 0) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png (and atlas.json for sheets) (required) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size pixels` | `256` | per-decal square resolution in pixels (32-2048) |
@@ -3499,6 +3502,7 @@ kiln gen tex pbrtex [flags]
 | --- | --- | --- |
 | `-directx` |  | use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for the 7 PNG maps (required) |
 | `-scale count` | `4` | integer pattern repeat count (1-16) preserving exact 2D periodicity |
 | `-seed seed` | `1` | deterministic RNG seed |
@@ -4324,6 +4328,7 @@ kiln gen tex skybox [flags]
 | `-face-size pixels` | `512` | cubemap face resolution in pixels (16-4096); equirectangular output is 2\*N x N |
 | `-format format` | `cubemap` | output format: cubemap, equirect, both |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for cubemap faces, equirectangular PNG and metadata (required) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-stars amount` |  | starfield or ember intensity amount in \[0, 1\] (overrides style default) |
@@ -4893,6 +4898,7 @@ kiln gen tex trimpack [flags]
 | `-directx` |  | flip the normal map's green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-strength multiplier` | `3` | tangent-space normal slope multiplier (> 0); a weathered style defaults to its own |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for the PNG maps, trimsheet.json and trimsheet.trim.yaml (required) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size pixels` | `1024` | square texture resolution in pixels (64-4096; at most 2048 for a weathered style) |

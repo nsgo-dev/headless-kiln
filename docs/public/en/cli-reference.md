@@ -182,10 +182,10 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 
 ## kiln frames
 
-Render the frames of -anim, a timeline cutscene at -fps, to frame-%06d.png, with manifest.json, a contact sheet and optionally a GIF and an MP4.
+Render the frames of -anim, a timeline cutscene of a scene, or of -clip, a model's own animation clip under studio lights, at -fps to frame-%06d.png, with manifest.json, a contact sheet and optionally a GIF and an MP4.
 
 ```sh
-kiln frames [flags] <scene.yaml>
+kiln frames [flags] <scene.yaml|model>
 ```
 
 | Flag | Default | Description |
@@ -207,6 +207,7 @@ kiln frames [flags] <scene.yaml>
 | `-cavity-strength factor` | `1` | screen-space cavity shading intensity factor (positive; needs -cavity) |
 | `-chromatic-aberration px` |  | radial red/blue chromatic aberration shift in px at frame corners (non-negative; 0 disables) |
 | `-clamp-radiance max` |  | clamp linear HDR path-traced pixel luminance to max before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace) |
+| `-clip name` |  | a model file's own clip to render in place of -anim, by name or 0-based index (the only clip when omitted); kiln inspect lists them |
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
 | `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
@@ -1156,6 +1157,7 @@ kiln vat [flags] <rig.glb|.gltf|scene.yaml>
 | `-mode mode` | `soft` | bake mode: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody or destruct output and node animation; bones writes three texels per bone (a bones texture of skinning matrices) and keeps the mesh's joints and weights, for GPU crowds |
 | `-nsgo` |  | also write an NSGo Game player into the bundle's nsgo directory: the mode's shader (kiln\_vat.wgsl, kiln\_vat\_rigid.wgsl or kiln\_vat\_bones.wgsl), a \<name>.material.yaml binding the textures and vat.json's constants, \<name>.glb (the mesh as one primitive, in texel order in soft mode and with each vertex's piece or bones as custom attributes in rigid and bones mode), and beside vat.json a \<name>.scene.yaml drawing it; PNG textures only |
 | `-nsgo-time seconds` |  | playback time in seconds the -nsgo material starts at (its vat\_time param, added to the scene time), so kiln render shows that pose |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-object id` |  | optional object id (and descendants) to bake instead of the whole scene |
 | `-out-dir directory` |  | output directory for the textures, mesh.glb and vat.json (default out/\<name>-vat) |
 
@@ -1506,6 +1508,7 @@ kiln partition [flags] <level.glb|.gltf|.obj|.stl|scene.yaml>
 | `-engine engine` | `kiln` | engine: kiln (chunk\_\*.glb files and chunks.json) or nsgo (the scene as an NSGo Game level, as kiln export -level nsgo -partition writes it, with -chunk-size as the cell size, in -out-dir, default out/\<name>-partition) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `2d` | spatial grid mode: 2d (XZ) or 3d (XYZ) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for chunk\_\*.glb files and chunks.json (default out/\<name>-chunks) |
 | `-stream options` |  | -engine nsgo: comma-separated streaming options after the cell size, as -partition of kiln export -level nsgo takes them: load=N,unload=N,far=\<size>\|0,farload=N,farunload=N,max=N,always=group:\<g>\|id:\<glob>\|layer:\<layer>,source=\<x>:\<z> |
 
@@ -2399,6 +2402,7 @@ kiln pathexport [flags] [curve.yaml | waypoints.json | lanes.json | patrol.json 
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-markers names` |  | with -from scene, the comma-separated node names the path runs through in order; a name with \* or ? matches nodes, in natural name order |
 | `-name name` |  | output file and single-path name (default the input's stem, or path) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-objects names` |  | with -from tiled, the comma-separated object names to export; a name with \* or ? matches objects (default every polyline and polygon object) |
 | `-out-dir directory` |  | output directory (required) |
 | `-points x,y,z` |  | semicolon-separated x,y,z control points of a curve, or x,z or x,y,z of a road, or with -2d x,y in pixels with y down, instead of a file |
@@ -2630,6 +2634,7 @@ kiln particlebake [flags] <emitter.json>
 | `-ground height` |  | collide with a ground plane facing +Y at this height in metres (default no ground) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-kill-on-hit` |  | remove a particle the moment it touches any collider |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for points.json, the VAT (vat.json, vat\_pos.png, vat\_color.png, vat\_mesh.glb) and particles.glb (required) |
 | `-outputs outputs` | `points,vat,glb` | comma-separated outputs: points (points.json cache sequence), vat (particle VAT bundle) and glb (animated instanced particles.glb) |
 | `-seed seed` |  | integer seed replacing the emitter's own (default the emitter's) |
@@ -2753,7 +2758,7 @@ kiln draw [flags] <file.cad.yaml | file.sculpt.yaml | file.assembly.yaml | scene
 
 ## kiln export
 
-Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or one clip of a scene or model to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes.
+Export a 3D scene or a model with its clips (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or one clip of a scene or model to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes.
 
 ```sh
 kiln export [flags] <scene.yaml|model>
@@ -3630,6 +3635,7 @@ kiln budgetfit [flags] <model.glb>
 | `-budget-file file` |  | YAML file mapping profile names to limits (maxTriangles, maxDrawCalls, maxMaterials, maxBones, maxInfluences, maxTextureDim, maxFileMB, maxVramMB) that override a platform profile's, or define a new profile whose other limits are unchecked |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-passes passes` | `4` | most passes through the reduction steps per profile |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | directory for \<stem>.\<profile>.glb and its \<stem>.\<profile>.json report |
 | `-profile profiles` |  | comma-separated platform profiles to fit: mobile, web, vr, nsgo, desktop, console or hero, the per-asset budgets kiln check -budget holds a model to, or a profile the -budget-file defines |
 | `-quality-atlases files` |  | comma-separated full-scale sprite atlas files (.json or .png) whose \<stem>@\<scale>x.png variants set each preset's atlas\_scale by texture memory, as NSGo Game's assets.WithAtlasScale loads them |
@@ -3668,7 +3674,7 @@ No flags.
 Write the JSON Schema of an authoring format to stdout: NSGo Game's scene (the default), material, animation or cutscene files, or kiln's \*.cad.yaml, \*.sculpt.yaml, \*.assembly.yaml, \*.reference.yaml, \*.texture.yaml or kiln batch files.
 
 ```sh
-kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|cuekit|foliagerules|rigremap|scene|material|animation|cutscene|pattern|landmarks]
+kiln schema [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|achievements|captions|statesmap|portrait|skeleton2d|spriteshape|tilemap3d|cardface|palette|cuekit|loottable|movelist|abilityicons|foliagerules|link|rigremap|pipeline|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -3678,7 +3684,7 @@ No flags.
 Print a compact language reference of an authoring format, generated from its parser's tables: every key, type, default and unit, and an example; without a format, list the formats.
 
 ```sh
-kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|captions|statesmap|skeleton2d|spriteshape|tilemap3d|palette|cuekit|foliagerules|rigremap|scene|material|animation|cutscene|pattern|landmarks]
+kiln spec [cad|sculpt|assembly|reference|texture|character|batch|strokes|localize|scatter|soundscape|curve|skin|kitbash|trim|pose|ragdoll|lattice|hooks|rigidbody|joints|soundmap|tween|rbf|ikchain|drivers|matanim|roadnet|hairguides|texlayer|surfacetype|namelint|budgetfit|achievements|captions|statesmap|portrait|skeleton2d|spriteshape|tilemap3d|cardface|palette|cuekit|loottable|movelist|abilityicons|foliagerules|link|rigremap|pipeline|scene|material|animation|cutscene|pattern|landmarks]
 ```
 
 No flags.
@@ -4002,6 +4008,7 @@ kiln destruct [flags] <prop.glb|.gltf|.obj|.stl>
 | `-levels N` |  | fracture hierarchy depth N in \[1, 4\]: each level fractures every chunk of the level above, recording level and parent per chunk |
 | `-margin metres` |  | gap between neighbouring chunks in metres (>= 0), at every level, so rigid bodies do not interpenetrate on spawn |
 | `-material preset` | `wood` | material physics preset: wood, stone, glass, metal, ceramic, concrete |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for intact.glb, fractured.glb and destruct.json (default out/\<name>-destruct) |
 | `-radial-bias float` | `0.7` | clustering strength in \[0, 1\] concentrating finer shards near -impact |
 | `-repair` | `true` | weld, orient and close a non-watertight input before fracturing; with -repair=false such an input fails |
@@ -4031,6 +4038,7 @@ kiln damage [flags] <prop.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.b
 | `-missing share` | `0.25` | share in \[0, 1) of the cells gone on the last stage; 0 keeps every piece |
 | `-missing-from stage` |  | first stage index with missing pieces (default the last two stages) |
 | `-names names` |  | stage names n1,n2,... naming each stage's .glb (default intact,scuffed,damaged,wrecked for 4 stages) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory (default out/\<name>-damage) |
 | `-seed seed` | `1` | deterministic seed for decals, impact point, fracture and noise |
 | `-stages N` | `4` | number of stages N in \[2, 16\], intact first |
@@ -4053,6 +4061,7 @@ kiln crowd [flags] <model.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lock-materials names` |  | comma-separated material names or globs to keep untouched (such as "skin,eyes") |
 | `-metal-jitter delta` | `0.05` | max +/- PBR metallic delta (0-1) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-optional-chance p` | `0.5` | probability p (0-1) that each matched optional node subtree is kept |
 | `-optional-nodes names` |  | comma-separated optional node names or globs to toggle per variant (such as "hat,cape,backpack") |
 | `-out-dir directory` |  | output directory for variant\_000.glb.. and crowd.json (default out/\<name>-crowd) |
@@ -4337,6 +4346,7 @@ kiln modular [flags]
 | --- | --- | --- |
 | `-grid metres` | `4` | modular grid cell size in metres |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for the 8-piece .glb kit and kit.json snap manifest |
 | `-theme theme` | `scifi` | modular kit theme: scifi, dungeon, industrial, castle, office |
 | `-tolerance metres` | `0.01` | maximum allowed grid overhang, pivot offset or height deviation in metres for -validate |
@@ -4381,6 +4391,7 @@ kiln terraintile [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lods N` | `3` | halving-resolution LOD count per tile N (1-6) |
 | `-noise basis` |  | noise basis replacing the preset's primary noise: fbm, ridged, hybrid, hetero, voronoi |
+| `-o dir` | `out/terrain-tiles` | short for -out-dir: the output dir |
 | `-octaves N` | `6` | procedural noise octave count N (1-12) |
 | `-out-dir directory` | `out/terrain-tiles` | output directory for tile\_\*.glb files and tiles.json |
 | `-roughness roughness` | `0.5` | procedural surface roughness (fBm persistence) in \[0, 1\] |
@@ -4588,6 +4599,7 @@ kiln lodpack [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-lods N` | `3` | number of LOD levels N to generate (1-8); ignored when -ratios is set |
 | `-max-hulls N` | `4` | maximum number of compound physics colliders N (1-64) |
 | `-name name` |  | logical asset name recorded in asset.json and collider node prefixes (default input file stem) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output bundle directory for mesh\_lod\*.glb, collider.glb, icon.png and asset.json (default out/\<name>-bundle) |
 | `-ratios ratios` |  | explicit comma-separated decreasing triangle ratios in (0, 1\], such as 1.0,0.5,0.25 |
 | `-repair` | `true` | run mesh hygiene (seam welding, degenerate/duplicate removal, hole filling, outward normals and face-weighted normals) before LOD generation |
@@ -4689,6 +4701,7 @@ kiln acoustics [flags] <level.scene.yaml|model.glb>
 | `-max-error metres` | `0.1` | how far in metres simplifying the acoustic mesh may move a surface |
 | `-max-portal-width metres` | `4` | widest doorway in metres; a wider opening joins two spaces into one room |
 | `-min-portal-width metres` | `0.6` | narrowest doorway in metres |
+| `-o dir` | `out` | short for -out-dir: the output dir |
 | `-out-dir directory` | `out` | output directory for \<level>.acoustics.json, the acoustic mesh \<level>.acoustics.glb, the debug model \<level>.acoustics-debug.glb and the engine files |
 | `-seed seed` | `1` | -ir noise seed; the same seed writes the same bytes |
 | `-send-distance metres` |  | -engine nsgo: the source distance in metres whose diffuse to direct energy ratio each zone's reverbSend reproduces (default the distance at which the most reverberant room's send reaches 1) |
@@ -4889,6 +4902,7 @@ kiln fontatlas [flags] <font.ttf|.otf> | -image <sheet.png>
 | `-max-size pixels` | `2048` | maximum atlas width and height in pixels (16-8192) |
 | `-monospace` |  | with -image, advance every glyph as far as the widest, narrower ones centred |
 | `-name name` |  | base name of the output files (default: the font file's name) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for \<name>.png, \<name>.fnt and \<name>.json (required) |
 | `-padding pixels` | `1` | empty pixels between packed glyphs |
 | `-pow2` |  | round the atlas up to power-of-two sides |
@@ -5186,6 +5200,7 @@ kiln ecosystem [flags] <terrain.glb>
 | `-density multiplier` | `1` | placement density multiplier (0.1-5.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-instances instances` | `500` | maximum total scattered instances across all layers (1-50000) |
+| `-o dir` | `./ecosystem` | short for -out-dir: the output dir |
 | `-out-dir directory` | `./ecosystem` | output directory for ecosystem.scene.yaml, ecosystem.json and prototype GLBs |
 | `-preset preset` | `temperate-forest` | ecological preset: temperate-forest, alpine-meadow, arid-scrub, swamp-marsh, boreal-taiga, tropical-jungle |
 | `-seed seed` | `42` | deterministic RNG seed |
@@ -5624,6 +5639,7 @@ kiln split [flags] <input.glb>
 | `-by mode` | `loose` | separation mode: loose, material, primitive, or normals (face sets bounded by creases sharper than -angle) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-min-tris count` | `1` | minimum triangle count to keep a split part |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for split GLB files and manifest.json (default out/\<name>-split) |
 | `-prefix prefix` |  | filename prefix for emitted GLB parts (default input basename) |
 | `-recenter` |  | shift each part pivot to its own bottom-center (X/Z=0, minY=0) and record originalOffset |
@@ -6649,6 +6665,7 @@ kiln ocean [flags]
 | `-loop-period seconds` |  | -loop repeat period in seconds (default frames/fps, so frame N equals frame 0) |
 | `-maps maps` | `displacement,normal,foam` | comma-separated maps to bake: displacement, normal, foam |
 | `-mesh .glb` |  | optional displaced grid .glb at -time |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for \<map>\_NNNN.png sequences and ocean.json |
 | `-resolution size` | `64` | FFT grid and map size per side, a power of two (8-1024) |
 | `-seed seed` |  | deterministic integer seed |
@@ -8728,6 +8745,7 @@ kiln uikit [flags]
 | `-engine files` | `godot,unity,unreal,nsgo` | comma-separated engine files to write: godot (Theme .tres), unity (sprite .meta), unreal (Slate brushes and import script), nsgo (theme and nine-slice images); empty for none |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` |  | file name of the atlas and theme files (default: the style) |
+| `-o dir` | `out/uikit` | short for -out-dir: the output dir |
 | `-out-dir directory` | `out/uikit` | output directory |
 | `-palette colours` |  | colours for the roles accent, surface, text, trim, in that order: comma-separated #RRGGBB, or a .hex or .png palette file; roles left out take the style's |
 | `-scale scales` | `1` | comma-separated pixel scales from 1 to 8, an atlas each, such as 1,2 |
@@ -8749,6 +8767,7 @@ kiln uiscreens [flags]
 | --- | --- | --- |
 | `-design-width width` |  | design canvas width in points, 240 to 3840; the height is 16:9 or 9:16 of it (default 640 landscape, 360 portrait) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o dir` | `out/uiscreens` | short for -out-dir: the output dir |
 | `-orientation layout` | `landscape` | layout: landscape or portrait |
 | `-out-dir directory` | `out/uiscreens` | output directory |
 | `-screens screens` |  | comma-separated screens (default all): title, pause, settings, hud |
@@ -8800,6 +8819,7 @@ kiln touchkit [flags] [layout.touch.yaml]
 | `-max-scale float` | `1.5` | most the layout grows on a screen larger than -reference, such as a tablet's, the layout's maxScale; 0 leaves it uncapped |
 | `-mirrored` |  | write the layout mirrored, every control swapped between left and right, for left-handed play |
 | `-name name` |  | base name of the files (default the -layout, or the layout file's name) |
+| `-o dir` | `touchkit` | short for -out-dir: the output dir |
 | `-out-dir directory` | `touchkit` | directory to write the layout, atlases and preview into |
 | `-preview-scale pixels` | `2` | preview pixels a point, from 1 to 4 |
 | `-reference WxH` | `844x390` | reference screen WxH in points that the layout's sizes and offsets are written for, a landscape phone's by default |
