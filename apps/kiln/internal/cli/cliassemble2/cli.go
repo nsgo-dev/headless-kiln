@@ -87,6 +87,31 @@ func FromKit(k *clikit.Command) *Command {
 		}}
 }
 
+// OutDirShort makes c answer to -o as every other command does when it writes only a folder: a command that defines -out-dir and no -o takes -o as another name for it.
+func (c *Command) OutDirShort() {
+	define := c.Define
+	c.Define = func(a *App, fs *flag.FlagSet) func([]string) error {
+		run := define(a, fs)
+		if fs.Lookup("out-dir") != nil && fs.Lookup("o") == nil {
+			// The value is called dir, by which kiln plan tells a folder from a file.
+			fs.Var(outDirAlias{fs}, "o", "short for -out-dir: the output `dir`")
+		}
+		return run
+	}
+}
+
+// outDirAlias sets its flag set's -out-dir, so a command sees that flag as given.
+type outDirAlias struct{ fs *flag.FlagSet }
+
+func (o outDirAlias) Set(s string) error { return o.fs.Set("out-dir", s) }
+
+func (o outDirAlias) String() string {
+	if o.fs == nil {
+		return ""
+	}
+	return o.fs.Lookup("out-dir").Value.String()
+}
+
 // newFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary, the command to prefer when it duplicates another and its flags.
 func NewFlagSet(c *Command, w io.Writer) *flag.FlagSet {
 	return clikit.NewFlagSet(&clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: clicore.PreferenceNote(c.Name)}, w)

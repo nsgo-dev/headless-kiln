@@ -59,7 +59,7 @@ func TestUikitWritesAtlasesAndEngineFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	stdout.Reset()
-	if code := cliassetgraph.Run([]string{"uikit", "-style", "fantasy", "-widgets", "button", "-out-dir", out, "-engine", "unity"}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"uikit", "-style", "fantasy", "-widgets", "button", "-o", out, "-engine", "unity"}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("second run exited %d: %s", code, stderr.String())
 	}
 	again, _ := os.ReadFile(meta)

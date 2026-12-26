@@ -35,6 +35,8 @@ batches:
       - {id: wood2, kind: texture, target: tex/wood.png, priority: low, generator: kiln nosuchcommand}
       - {id: bark, kind: texture, target: tex/bark.png, priority: low, generator: kiln gen tex wood -bogus 1}
       - {id: stone, kind: texture, target: tex/stone.png, priority: low, generator: kiln gen tex wood -o tex/other.png}
+      - {id: hud, kind: texture, target: ui/skin/button.png, priority: low, generator: kiln uikit -out-dir ui}
+      - {id: menu, kind: texture, target: ui/menu.png, priority: low, generator: kiln uikit -o elsewhere}
 `
 
 // planDiag is one finding as the tests match it.
@@ -67,8 +69,8 @@ func TestPlanCheck(t *testing.T) {
 	clitest1.WriteTestFile(t, filepath.Join(dir, "yard.scene.yaml"), "version: 4\nname: yard\nlayers:\n  - name: main\n    objects: []\n")
 
 	doc := runPlan(t, clicore.ExitFailed, "-check", dir)
-	if doc.Mode != "check" || len(doc.Items) != 8 {
-		t.Fatalf("mode %q, %d items, want check and 8", doc.Mode, len(doc.Items))
+	if doc.Mode != "check" || len(doc.Items) != 10 {
+		t.Fatalf("mode %q, %d items, want check and 10", doc.Mode, len(doc.Items))
 	}
 	want := []planDiag{
 		{diag.CodePlanTargetMissing, "batches[0].assets[0].target"},
@@ -82,6 +84,7 @@ func TestPlanCheck(t *testing.T) {
 		{diag.CodePlanGeneratorUnknown, "batches[1].assets[2].generator"},
 		{diag.CodePlanGeneratorUnknown, "batches[1].assets[3].generator"},
 		{diag.CodePlanGeneratorOutput, "batches[1].assets[4].generator"},
+		{diag.CodePlanGeneratorOutput, "batches[1].assets[6].generator"},
 	}
 	got := planDiags(doc.Diagnostics)
 	for _, w := range want {

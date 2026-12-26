@@ -76,7 +76,7 @@ func TestSizeFlagsTakeN(t *testing.T) {
 	}
 }
 
-// TestOutputFlagIsO holds every command and generator to one name for its output, -o: none defines -out, and a generator names itself in its summary and flag usages as kiln gen runs it, never by the command name it had before kiln gen held it.
+// TestOutputFlagIsO holds every command and generator to one name for its output, -o: none defines -out, one that writes only a folder with -out-dir takes -o for it too, and a generator names itself in its summary and flag usages as kiln gen runs it, never by the command name it had before kiln gen held it.
 func TestOutputFlagIsO(t *testing.T) {
 	type named struct {
 		c   *cliassemble2.Command
@@ -95,6 +95,16 @@ func TestOutputFlagIsO(t *testing.T) {
 		n.c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
 		if fs.Lookup("out") != nil {
 			t.Errorf("kiln %s defines -out; name its output -o", n.c.Name)
+		}
+		if dir := fs.Lookup("out-dir"); dir != nil {
+			o := fs.Lookup("o")
+			if o == nil {
+				t.Errorf("kiln %s takes -out-dir but not -o", n.c.Name)
+			} else if name, _ := flag.UnquoteUsage(o); name == "dir" && strings.HasPrefix(o.Usage, "short for -out-dir") {
+				if o.DefValue != dir.DefValue || fs.Set("o", "x") != nil || dir.Value.String() != "x" {
+					t.Errorf("kiln %s -o x leaves -out-dir at %q, default %q for %q", n.c.Name, dir.Value, o.DefValue, dir.DefValue)
+				}
+			}
 		}
 		if n.old == "" {
 			continue

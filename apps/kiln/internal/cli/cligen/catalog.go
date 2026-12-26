@@ -60,6 +60,7 @@ var Catalog = build()
 func build() []Generator {
 	var gens []Generator
 	add := func(family, kind string, c *cliassemble2.Command) {
+		c.OutDirShort()
 		gens = append(gens, Generator{Family: family, Kind: kind, Command: c})
 	}
 	prefixed := func(family string, c *cliassemble2.Command) {
