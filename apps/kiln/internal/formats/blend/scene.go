@@ -250,6 +250,19 @@ type Modifier struct {
 	Differs func(detail string)
 }
 
+// ReadMesh returns the mesh of object c as the modifier reads it, and whether that is as c's shape keys, modifiers and armature make it (Evaluate) rather than, without Evaluate or when the objects read each other, the one its data has; nil when c is nil or has no mesh.
+func (md Modifier) ReadMesh(c *Object) (*Mesh, bool) {
+	if c == nil || c.Mesh == nil {
+		return nil, false
+	}
+	if md.Evaluate != nil {
+		if m := md.Evaluate(c); m != nil {
+			return m, true
+		}
+	}
+	return c.Mesh, false
+}
+
 // ForRender reports whether the modifier is evaluated as Blender renders it (Scene.Render), at its render levels, steps and resolutions.
 func (m Modifier) ForRender() bool { return m.Scene != nil && m.Scene.Render }
 

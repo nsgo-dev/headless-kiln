@@ -174,7 +174,7 @@ func armature(e *Eval, md blend.Modifier) error {
 func shrinkwrap(e *Eval, md blend.Modifier) error {
 	v := md.Value
 	set := blendmod.ShrinkwrapSettings{
-		Target: md.Objects["target"], Aux: md.Objects["aux_target"],
+		Target: md.Objects["target"], Aux: md.Objects["aux_target"], Read: md.ReadMesh,
 		Kind: v.Int("shrink_type"), Opts: v.Int("shrink_opts"), Mode: v.Int("shrink_mode"), Axis: v.Int("proj_axis"), Subsurf: v.Int("subsurf_levels"),
 		Offset: v.Float("keep_dist"), Limit: v.Float("proj_limit"),
 	}

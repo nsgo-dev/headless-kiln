@@ -1559,13 +1559,15 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 	if start == nil && report != asRead && o.Type == "mesh" {
 		arm = bi.skinningArmature(mods)
 	}
-	defer func(was *blend.Object) { bi.resting = was }(bi.resting)
+	was := bi.resting
+	defer func() { bi.resting = was }()
+	skinned := was
 	for i, md := range mods {
 		if i == arm {
 			if report == reportAll {
 				bi.afterArmature(o, m, mods[i:])
 			}
-			bi.resting = md.Objects["object"]
+			skinned = md.Objects["object"]
 		}
 		if !md.Viewport || md.Kind == "armature" && report != asRead {
 			continue
@@ -1573,6 +1575,10 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 		if curves && md.Kind != "nodes" && len(m.Positions) == 0 {
 			// The other modifiers change only the mesh the Geometry Nodes before them make of the curves.
 			continue
+		}
+		bi.resting = skinned
+		if report != asRead {
+			bi.resting = readsResting(md, skinned)
 		}
 		m = apply(o, m, md)
 	}

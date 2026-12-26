@@ -29,7 +29,8 @@ type simAnim struct {
 
 // simTargets gives im, the drawable of mesh object o made from the modifiers' mesh at the scene's frame (whose positions before material displacement are base), a morph target for each frame the baked caches of its Cloth and Soft Body modifiers hold, and for each frame of the scene's range when its modifier stack changes over time (timeVarying): the offsets to the mesh its modifiers make at that frame, of positions and the normals of corners, one corner per vertex, and of the UV maps and colour dc picks (drawnCorners) where they change from drawn, those of the scene's frame. It returns morph with the targets added at weight 0, a new morph when morph is nil, and records the object for simClip. An object whose mesh changes vertex count between frames, or whose targets would exceed maxMorphDeltas, is reported and keeps its one frame; a stack that turns out the same at every frame adds nothing.
 func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []int32, im *ixMesh, dc drawnCorners, drawn drawnMesh, morph *ixMorph) *ixMorph {
-	if bi.framed[o] || bi.tooLong[o] {
+	// A mesh baked in its posed shape (bakeArmatures) stays there.
+	if bi.framed[o] || bi.tooLong[o] || bi.unskinned[o] {
 		return morph
 	}
 	var frames []int
@@ -317,10 +318,26 @@ func bakedKind(md blend.Modifier) bool {
 }
 
 // evaluatesObjects are the kinds of modifier that read another mesh object as its own modifiers make it (blend.Modifier.Evaluate), of those that name it in their settings; a Geometry Nodes modifier's tree names its own.
-var evaluatesObjects = map[string]bool{"boolean": true, "array": true}
+var evaluatesObjects = map[string]bool{"boolean": true, "array": true, "shrinkwrap": true, "meshdeform": true, "surfacedeform": true, "datatransfer": true, "weightvgproximity": true}
 
-// readsMesh are the kinds of modifier that read the mesh of the object their settings name as its data has it, without its modifiers.
-var readsMesh = map[string]bool{"shrinkwrap": true, "meshdeform": true, "surfacedeform": true, "datatransfer": true, "weightvgproximity": true}
+// evaluates reports whether modifier md of o reads the mesh of the objects its settings name (evaluatesObjects): a Vertex Weight Proximity by Object Distance, unless its mode is animated, reads only where they are.
+func evaluates(o *blend.Object, md blend.Modifier) bool {
+	if md.Kind == "weightvgproximity" && md.Value.Int("proximity_mode") == proximityObject {
+		return slices.ContainsFunc(animatedModifiers(o)[md.Name], func(path string) bool { return strings.HasSuffix(path, ".proximity_mode") })
+	}
+	return evaluatesObjects[md.Kind]
+}
+
+// proximityObject is the proximity_mode of a Vertex Weight Proximity modifier set to Object Distance.
+const proximityObject = 1
+
+// readsResting returns the armature that modifier md, after the Armature modifier that skins its mesh by arm, reads other objects with in rest pose (blendImport.resting): arm, whose skin moves what md puts where they are, but none for a Mesh Deform, which adds to each vertex how far its cage has moved from where it was bound.
+func readsResting(md blend.Modifier, arm *blend.Object) *blend.Object {
+	if md.Kind == "meshdeform" {
+		return nil
+	}
+	return arm
+}
 
 // reads returns the objects modifier md of o reads itself, with what of each its result depends on: those a Geometry Nodes tree reads (blendgeo.Reads), or those md's settings name, a curve or lattice by its points as its own modifiers move them and an object an evaluatesObjects modifier reads, a Boolean's collection's included, as they make it.
 func (bi *blendImport) reads(o *blend.Object, md blend.Modifier) []blendgeo.Read {
@@ -342,7 +359,7 @@ func (bi *blendImport) reads(o *blend.Object, md blend.Modifier) []blendgeo.Read
 	for _, field := range slices.Sorted(maps.Keys(md.Objects)) {
 		if c := md.Objects[field]; c != nil {
 			// Blender evaluates a lattice parent's deformation again only when it evaluates the object's mesh for another reason, such as the lattice moving, not when the object alone moves, which carries the deformation it has along.
-			out = append(out, blendgeo.Read{Object: c, Place: true, Reader: !md.FromLatticeParent(), Geometry: byPoints(c) || evaluatesObjects[md.Kind]})
+			out = append(out, blendgeo.Read{Object: c, Place: true, Reader: !md.FromLatticeParent(), Geometry: byPoints(c) || evaluates(o, md)})
 		}
 	}
 	if md.Kind == "boolean" {
@@ -460,7 +477,7 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 			return false
 		}
 		return slices.ContainsFunc(bi.reads(on, md), func(r blendgeo.Read) bool {
-			return r.Place && animated(r.Object) || r.Reader && animated(on) || r.Geometry && changes(r.Object, resting) || (r.Geometry || readsMesh[md.Kind]) && meshAnimated(r.Object)
+			return r.Place && animated(r.Object) || r.Reader && animated(on) || r.Geometry && (changes(r.Object, resting) || meshAnimated(r.Object))
 		})
 	}
 	arm := -1
@@ -476,7 +493,7 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 			continue
 		}
 		varies := timeModifiers[md.Kind] || len(props[md.Name]) > 0 || (md.Kind == "nodes" && blendgeo.UsesTime(md))
-		if follows(o, md, resting) {
+		if follows(o, md, readsResting(md, resting)) {
 			varies = true
 			for _, c := range bi.readBy(o, md) {
 				if !slices.Contains(placed, c) {

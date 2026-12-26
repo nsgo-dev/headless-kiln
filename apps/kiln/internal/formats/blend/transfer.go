@@ -858,7 +858,8 @@ func mixValue(mode int64, d, s, f, threshold float64, in bool) (float64, bool) {
 func dataTransferModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	v := md.Value
 	src := md.Objects["ob_source"]
-	if src == nil || src.Mesh == nil || len(src.Mesh.Positions) == 0 {
+	from, _ := md.ReadMesh(src)
+	if from == nil || len(from.Positions) == 0 {
 		return m, nil
 	}
 	flags, types := v.Int("flags"), v.Int("data_types")
@@ -874,7 +875,7 @@ func dataTransferModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		inv, _ := o.World.Inverse()
 		xf = inv.Mul(src.World)
 	}
-	s := newTransferSource(src.Mesh, xf)
+	s := newTransferSource(from, xf)
 	sm := s.m
 	mix, factor := v.Int("mix_mode"), v.Float("mix_factor")
 	if mix != transferMixReplace && mix != transferMixAbove && mix != transferMixBelow && (mix < transferMixMix || mix > transferMixMul) {
@@ -905,7 +906,7 @@ func dataTransferModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 			return nil, err
 		}
 		if types&transferGroupWeights != 0 {
-			pairs, err := layerPairs(v, transferLayerGroups, groupNames(src, src.Mesh), groupNames(o, m))
+			pairs, err := layerPairs(v, transferLayerGroups, groupNames(src, from), groupNames(o, m))
 			if err != nil {
 				return nil, err
 			}

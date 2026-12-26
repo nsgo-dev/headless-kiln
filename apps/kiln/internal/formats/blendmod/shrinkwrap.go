@@ -31,7 +31,7 @@ const (
 func Shrinkwrap(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	return Wrap(o, m, ShrinkwrapSettings{
-		Target: md.Objects["target"], Aux: md.Objects["auxTarget"],
+		Target: md.Objects["target"], Aux: md.Objects["auxTarget"], Read: md.ReadMesh,
 		Kind: v.Int("shrinkType"), Opts: v.Int("shrinkOpts"), Mode: v.Int("shrinkMode"), Axis: v.Int("projAxis"), Subsurf: v.Int("subsurfLevels"),
 		Offset: v.Float("keepDist"), Limit: v.Float("projLimit"), Group: v.String("vgroup_name"),
 	})
@@ -39,7 +39,9 @@ func Shrinkwrap(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh,
 
 // ShrinkwrapSettings are a Shrinkwrap modifier's settings, which a mesh's and a Grease Pencil object's modifiers store under different names.
 type ShrinkwrapSettings struct {
-	Target, Aux            *blend.Object
+	Target, Aux *blend.Object
+	// Read returns the mesh of a target and whether its modifiers made it (blend.Modifier.ReadMesh).
+	Read                   func(o *blend.Object) (*blend.Mesh, bool)
 	Kind, Opts, Mode, Axis int64
 	Subsurf                int64
 	Offset, Limit          float64
@@ -50,7 +52,8 @@ type ShrinkwrapSettings struct {
 // Wrap moves m's vertices as a Shrinkwrap modifier with settings s on object o does.
 func Wrap(o *blend.Object, m *blend.Mesh, s ShrinkwrapSettings) (*blend.Mesh, error) {
 	target := s.Target
-	if target == nil || target.Mesh == nil {
+	tm, made := s.Read(target)
+	if tm == nil {
 		return m, nil
 	}
 	kind, opts, mode := s.Kind, s.Opts, s.Mode
@@ -59,21 +62,21 @@ func Wrap(o *blend.Object, m *blend.Mesh, s ShrinkwrapSettings) (*blend.Mesh, er
 		return nil, errors.New("an unknown wrap method is not evaluated")
 	case kind == shrinkProject && s.Subsurf > 0:
 		return nil, errors.New("subdivision levels on a projection are not evaluated")
-	case hasModifiers(target):
+	case !made && hasModifiers(target):
 		return nil, errors.New("a target with modifiers of its own is not evaluated")
 	}
 	to, from := localTo(o, target)
-	surf := newTriSurface(target.Mesh, blend.Identity())
-	if aux := s.Aux; kind == shrinkProject && aux != nil && aux.Mesh != nil {
-		if hasModifiers(aux) {
+	surf := newTriSurface(tm, blend.Identity())
+	if am, made := s.Read(s.Aux); kind == shrinkProject && am != nil {
+		if !made && hasModifiers(s.Aux) {
 			return nil, errors.New("an auxiliary target with modifiers of its own is not evaluated")
 		}
-		auxTo, _ := localTo(aux, target)
-		surf.add(aux.Mesh, auxTo)
+		auxTo, _ := localTo(s.Aux, target)
+		surf.add(am, auxTo)
 	}
 	surf.build()
 	if kind == shrinkTargetNormal {
-		surf.addOpen(target.Mesh, blend.Identity())
+		surf.addOpen(tm, blend.Identity())
 	}
 	offset := s.Offset
 	weights := groupWeights(o, m, s.Group, opts&shrinkInvertGroup != 0)
