@@ -93,6 +93,25 @@ func Usagef(format string, args ...any) error {
 	return &UsageError{Msg: fmt.Sprintf(format, args...)}
 }
 
+// UnknownNameError is the UsageError of a name that is no command or generator of kiln, with what to run instead when kiln knows: the -json failure document holds both fields.
+type UnknownNameError struct {
+	UsageError
+	// Replacement is the one command to run instead, as kiln help names it, such as remesh or gen mesh barrel; empty when kiln knows none.
+	Replacement string
+	// Suggestions are the names closest to the one given, best first, when none of them is certain.
+	Suggestions []string
+}
+
+// Unwrap returns the UsageError, so every check for one finds it.
+func (e *UnknownNameError) Unwrap() error { return &e.UsageError }
+
+// unknownNameResult is the -json failure document of an UnknownNameError.
+type unknownNameResult struct {
+	Result
+	Replacement string   `json:"replacement,omitempty"`
+	Suggestions []string `json:"suggestions,omitempty"`
+}
+
 // ErrReported is returned by a command that already wrote why it failed (its diagnostics, or a JSON document with ok false): the run exits 1 without adding a message.
 var ErrReported = errors.New("failure already reported")
 
@@ -298,7 +317,29 @@ func failJSON(c *Command, fs *flag.FlagSet, rest []string, parsed bool, out *cou
 	if c.Generator != "" {
 		r.Command, r.Generator = GenCommand, c.Generator
 	}
-	_ = WriteJSON(out, r)
+	writeFailure(out, r, err)
+}
+
+// writeFailure writes r, the document of a run that failed with err, to w, with what to run instead when err knows it.
+func writeFailure(w io.Writer, r Result, err error) {
+	if u, ok := errors.AsType[*UnknownNameError](err); ok {
+		_ = WriteJSON(w, unknownNameResult{Result: r, Replacement: u.Replacement, Suggestions: u.Suggestions})
+		return
+	}
+	_ = WriteJSON(w, r)
+}
+
+// FailUnknown reports that args, the arguments after kiln, name no command or generator, as Exec reports a usage error: the error on stderr and, with -json among args, the failure document. It returns the exit code.
+func FailUnknown(args []string, err error, streams IO) int {
+	prefix := "kiln"
+	if args[0] == GenCommand {
+		prefix += " " + GenCommand
+	}
+	fmt.Fprintf(streams.Stderr, "%s: %v\n", prefix, err)
+	if jsonArgument(args) {
+		writeFailure(streams.Stdout, Result{Version: JSONVersion, Command: args[0], Error: err.Error(), Diagnostics: []diag.Diagnostic{}}, err)
+	}
+	return ExitUsage
 }
 
 // jsonRequested reports whether -json is on: from the parsed flag when parsing succeeded, otherwise by looking for it in the raw arguments, since a failed parse leaves later flags unset.
@@ -311,8 +352,13 @@ func jsonRequested(fs *flag.FlagSet, rest []string, parsed bool) bool {
 		on, _ := strconv.ParseBool(f.Value.String())
 		return on
 	}
+	return jsonArgument(rest)
+}
+
+// jsonArgument reports whether the raw arguments args turn -json on.
+func jsonArgument(args []string) bool {
 	on := false
-	for _, arg := range rest {
+	for _, arg := range args {
 		if arg == "--" {
 			break
 		}

@@ -302,19 +302,19 @@ func helpCommandUsage(a *cliassemble2.App, name string, asJSON bool) error {
 	c := helpLookup(name)
 	if c == nil {
 		if f := strings.Fields(name); len(f) > 1 && f[0] == clikit.GenCommand {
+			if err := cligen.UnknownOperation(f[1]); err != nil {
+				return err
+			}
 			if !cligen.IsFamily(f[1]) {
 				return clikit.Usagef("kiln gen has no family %q; its families are %s", f[1], strings.Join(cligen.Families, ", "))
 			}
 			if _, rest, err := cligen.Resolve(f[1:]); err != nil {
-				return clikit.Usagef("%v", err)
+				return err
 			} else if len(rest) > 0 {
 				return clikit.Usagef("name one generator, not %q after it", strings.Join(rest, " "))
 			}
 		}
-		if msg := RemovedMessage(name); msg != "" {
-			return clikit.Usagef("%s", msg)
-		}
-		return clikit.Usagef("unknown command %q; find one with kiln help -search \"<task>\"", name)
+		return unknownCommand(name)
 	}
 	if !asJSON {
 		fs := cliassemble2.NewFlagSet(c, a.Stdout)

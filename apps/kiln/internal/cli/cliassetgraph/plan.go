@@ -465,12 +465,8 @@ func planGenerator(line, target string) planGen {
 	}
 	g.name = name
 	switch {
-	case c == nil && RemovedMessage(name) != "":
-		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: %s", line, RemovedMessage(name))
-		return g
 	case c == nil:
-		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: kiln has no command %q", line, name)
-		g.problems[len(g.problems)-1].fix = "kiln help lists the commands"
+		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: %v", line, stepUnknown(name))
 		return g
 	case c.NoStep != "":
 		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: kiln %s cannot run from a plan: %s", line, name, c.NoStep)

@@ -18,7 +18,10 @@ import (
 // stepLookup is lookup, reached through a variable because the command table lookup reads holds kiln pipeline itself.
 var stepLookup func(name string) *cliassemble2.Command
 
-func init() { stepLookup = Lookup }
+// stepUnknown is unknownCommand, reached the same way.
+var stepUnknown func(name string) error
+
+func init() { stepLookup, stepUnknown = Lookup, unknownCommand }
 
 // stepCommand returns the command a step runs, given its command and args: a command of the table, or a generator, named gen <family> <kind> by the command alone or by gen and args that start with the family and kind. When there is none, msg says why.
 func stepCommand(command string, args []string) (c *cliassemble2.Command, msg string) {
@@ -37,9 +40,7 @@ func stepCommand(command string, args []string) (c *cliassemble2.Command, msg st
 		if c := stepLookup(command); c != nil {
 			return c, ""
 		}
-		if msg := RemovedMessage(command); msg != "" {
-			return nil, msg
-		}
+		return nil, stepUnknown(command).Error()
 	}
 	return nil, fmt.Sprintf("unknown command %q", command)
 }

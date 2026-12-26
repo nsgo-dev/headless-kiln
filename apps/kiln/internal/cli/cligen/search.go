@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // Match is a generator Search found, with its score: higher matches the query better.
@@ -15,6 +17,66 @@ type Match struct {
 
 // searchLimit is how many matches Search returns at most.
 const searchLimit = 20
+
+// maxSuggestions is how many names an unknown one is answered with at most.
+const maxSuggestions = 3
+
+// OfKind returns the names of the generators of exactly kind, such as gen mesh barrel, one of each family that has it.
+func OfKind(kind string) []string {
+	var names []string
+	for _, family := range Families {
+		if g := Lookup(family, strings.ToLower(kind)); g != nil {
+			names = append(names, g.Name())
+		}
+	}
+	return names
+}
+
+// Near returns the names name is a small typo of, closest first and at most three: those of commands, then the generators of family, or of every family when it is "", by their kind or their old command name. Names as close as each other go by how many letters they start with in common.
+func Near(name, family string, commands []string) []string {
+	type near struct {
+		name          string
+		edits, common int
+	}
+	var found []near
+	add := func(label string, spellings ...string) {
+		best := near{name: label, edits: -1}
+		for _, s := range spellings {
+			if edits, ok := formspec.Typo(name, s); ok && (best.edits < 0 || edits < best.edits) {
+				best.edits, best.common = edits, commonPrefix(name, s)
+			}
+		}
+		if best.edits >= 0 {
+			found = append(found, best)
+		}
+	}
+	for _, c := range commands {
+		add(c, c)
+	}
+	for _, g := range Catalog {
+		if family == "" || g.Family == family {
+			add(g.Name(), g.Kind, g.OldName())
+		}
+	}
+	slices.SortStableFunc(found, func(a, b near) int {
+		return cmp.Or(cmp.Compare(a.edits, b.edits), cmp.Compare(b.common, a.common))
+	})
+	var names []string
+	for _, f := range found[:min(len(found), maxSuggestions)] {
+		names = append(names, f.name)
+	}
+	return names
+}
+
+// commonPrefix returns how many bytes a and b start with in common, ignoring case.
+func commonPrefix(a, b string) int {
+	a, b = strings.ToLower(a), strings.ToLower(b)
+	n := 0
+	for n < min(len(a), len(b)) && a[n] == b[n] {
+		n++
+	}
+	return n
+}
 
 // stopWords carry no meaning in a query.
 var stopWords = map[string]bool{"a": true, "an": true, "and": true, "for": true, "in": true, "of": true, "on": true, "or": true, "the": true, "to": true, "with": true}
