@@ -64,9 +64,9 @@ type TerrainNoiseControls struct {
 	Basis        TerrainNoiseBasis // replaces the preset's primary noise term ("" keeps it)
 	Warp         float64           // domain warp amount, used when WarpSet
 	WarpSet      bool              // mountains warp 0.32 and hills 0.2 by default, the rest not at all
-	Terraces     int               // strata step count, used when TerracesSet (0 removes the canyon's strata)
-	TerracesSet  bool              // only canyon is terraced by default (6 softened steps)
-	Falloff      TerrainFalloff    // edge falloff shape ("" keeps the island's radial coast and no falloff elsewhere)
+	Terraces     int               // strata step count, used when TerracesSet (0 removes a preset's own strata)
+	TerracesSet  bool              // canyon has 6 softened steps and terraced-valley 5 by default, the rest none
+	Falloff      TerrainFalloff    // edge falloff shape ("" keeps the coasts of island and round-island and no falloff elsewhere)
 	FalloffWidth float64           // falloff ramp as a fraction of the half-extent in (0, 1] (default 0.35)
 }
 
@@ -141,8 +141,11 @@ func terrainPresetWarp(p TerrainPreset) float64 {
 }
 
 func terrainPresetTerraces(p TerrainPreset) int {
-	if p == TerrainPresetCanyon {
+	switch p {
+	case TerrainPresetCanyon:
 		return 6
+	case TerrainPresetTerracedValley:
+		return 5
 	}
 	return 0
 }
@@ -203,9 +206,9 @@ func (c TerrainNoiseControls) falloffMask(u, v float64) float64 {
 	return 1 - sceneproctex.Smoothstep(1-c.FalloffWidth, 1, d)
 }
 
-// postShape applies user terraces and edge falloff to one preset sample; canyon terraces itself.
+// postShape applies user terraces and edge falloff to one preset sample; canyon and terraced-valley terrace themselves.
 func (c TerrainNoiseControls) postShape(p TerrainPreset, h, u, v float64) float64 {
-	if c.TerracesSet && p != TerrainPresetCanyon {
+	if c.TerracesSet && terrainPresetTerraces(p) == 0 {
 		h = terrace(h, c.Terraces, 1)
 	}
 	if c.Falloff != "" {

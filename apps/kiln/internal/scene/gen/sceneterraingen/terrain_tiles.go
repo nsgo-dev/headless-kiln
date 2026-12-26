@@ -366,6 +366,17 @@ func generateTiledProceduralHeightfield(opts TerrainTileOptions, resX, resZ int,
 	seed := uint64(opts.Seed)
 	oct := opts.Octaves
 	gain := 0.25 + 0.55*opts.Roughness
+	if isTerrainChunkPreset(opts.Preset) {
+		terrainChunkField{
+			preset:  opts.Preset,
+			freq:    terrainChunkFrequency * opts.Scale,
+			octaves: oct,
+			seed:    opts.Seed,
+			gain:    gain,
+			noise:   opts.Noise,
+		}.fill(resX, resZ, hf)
+		return
+	}
 	maxSide := math.Max(opts.SizeX, opts.SizeZ)
 	aspectX := opts.SizeX / maxSide
 	aspectZ := opts.SizeZ / maxSide

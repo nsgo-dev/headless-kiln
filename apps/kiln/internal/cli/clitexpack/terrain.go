@@ -25,7 +25,7 @@ import (
 // and automatic RGBA splatmap and 16-bit heightmap PNG export.
 var TerrainCommand = &cliassemble2.Command{
 	Name:    "terrain",
-	Summary: "Generate procedural or heightmap terrain with hydraulic erosion and game splatmap export",
+	Summary: "Generate procedural terrain, from mountains to a crater, or terrain from a heightmap, with hydraulic erosion and game splatmap export",
 	Define:  defineTerrain,
 }
 
@@ -66,6 +66,8 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		flattenSpec   string
 		flattenBlend  float64
 		skirt         float64
+		skirtFlat     bool
+		vertexColors  string
 		uvScale       float64
 		splatmapOut   string
 		heightOut     string
@@ -101,6 +103,8 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&flattenSpec, "flatten", "", "level gameplay pads `x,z,radius[,height]` in metres, separated by ';' (no height = mean elevation inside the pad)")
 	fs.Float64Var(&flattenBlend, "flatten-blend", sceneterraingen.DefaultTerrainFlattenBlend, "smoothstep blend ring width in `metres` (>= 0) around each -flatten pad")
 	fs.Float64Var(&skirt, "skirt", 0, "vertical border skirt wall depth in `metres` (>= 0) to hide chunk seams")
+	fs.BoolVar(&skirtFlat, "skirt-flat", false, "end the skirt level, -skirt metres below height 0, instead of -skirt metres below the border, with UVs that run down it")
+	fs.StringVar(&vertexColors, "vertex-colors", string(sceneterraingen.TerrainVertexColorsSplat), fmt.Sprintf("COLOR_0 `content`: splat (preview colours of the splat layers), biome (sand to snow by height within the terrain's relief, bare rock on slopes) or none; the splat weights are in %s either way", sceneterraingen.TerrainSplatAttribute))
 	fs.Float64Var(&uvScale, "uv-scale", sceneterraingen.DefaultTerrainUVScale, "UV0 scale `factor` across the terrain (> 0; 1 maps [0,1] 1:1 to splatmap)")
 	fs.StringVar(&splatmapOut, "splatmap", "", "optional output RGBA splatmap `.png` (R=grass, G=rock, B=sand, A=snow)")
 	fs.StringVar(&heightOut, "height-out", "", "optional output 16-bit grayscale heightmap `.png`")
@@ -170,6 +174,10 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			return clicore.Usagef("-flatten: %v", err)
 		}
 
+		if skirtFlat && skirt == 0 {
+			return clicore.Usagef("-skirt-flat needs -skirt")
+		}
+
 		opts := sceneterraingen.TerrainOptions{
 			Noise:         noiseControls(),
 			Name:          name,
@@ -185,6 +193,8 @@ func defineTerrain(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			ErodeDroplets: erode,
 			ErodeRadius:   erodeRadius,
 			SkirtDepth:    skirt,
+			SkirtFlat:     skirtFlat,
+			VertexColors:  sceneterraingen.TerrainVertexColors(vertexColors),
 			UVScale:       uvScale,
 
 			ThermalIterations: thermal,

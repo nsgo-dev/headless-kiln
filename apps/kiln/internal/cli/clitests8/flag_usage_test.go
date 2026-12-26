@@ -150,7 +150,7 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if code != clicore.ExitUsage || !strings.Contains(stdout, `"error": "flag provided but not defined: -out; -out is now -o"`) {
 		t.Errorf("bake -json -out: exit %d, stdout %q", code, stdout)
 	}
-	for _, args := range [][]string{{"rotsprite", "-columns", "2"}, {"texdiff", "-tol", "3"}, {"gen", "mesh", "terrain", "-segs", "8"}, {"gen", "tex", "noise", "-color-a", "#000000"}, {"sprite", "-pot", "scene.yaml"}} {
+	for _, args := range [][]string{{"rotsprite", "-columns", "2"}, {"texdiff", "-tol", "3"}, {"gen", "mesh", "watertower", "-segs", "8"}, {"gen", "tex", "noise", "-color-a", "#000000"}, {"sprite", "-pot", "scene.yaml"}} {
 		_, _, stderr := clitest1.RunCapture(t, args...)
 		old := args[len(args)-2]
 		if line := old + " is now -" + clikit.RenamedFlags[old[1:]] + "\n"; !strings.Contains(stderr, line) {
