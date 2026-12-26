@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -41,6 +42,8 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		weights   string
 		name      string
 		bake      bool
+		strip     bool
+		keepOld   bool
 		target    string
 		suffixL   string
 		suffixR   string
@@ -84,8 +87,9 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&weights, "weights", "", "mix: comma-separated `name=weight` pairs to blend (e.g. smile=0.6,browUp=0.4)")
 	fs.StringVar(&name, "name", "", "mix, mirror, corrective, from-pose: output morph target `name` (from-pose default <clip>_<t>)")
 	fs.BoolVar(&bake, "bake", false, "mix: bake blended morph deltas into the base mesh instead of adding a new morph target")
+	fs.BoolVar(&strip, "strip-targets", false, "mix -bake: remove every morph target after baking, leaving a static mesh")
 	fs.StringVar(&target, "target", "", "split, mirror: source morph target `name`; blend: morph target to change; normalize: optional comma-separated target names (empty affects all)")
-	fs.StringVar(&shapeSet, "set", "arkit", "check, from-poses: shape `set` the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme_ shapes)")
+	fs.StringVar(&shapeSet, "set", "arkit", "check, from-poses: shape `set` the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme_ shapes); check also takes none, to audit only the deltas")
 	fs.StringVar(&blendFrom, "blend-from", "", "blend: morph target `name` blended into -target (Blender's Blend from Shape)")
 	fs.Float64Var(&factor, "factor", 1, "blend: blend `factor`; how far -target moves toward -blend-from, or with -add how much of it is added (negative pushes away)")
 	fs.BoolVar(&add, "add", false, "blend: add -factor times -blend-from's offset to -target instead of interpolating toward it")
@@ -96,7 +100,7 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&drop, "drop", "", "prune: comma-separated morph target `names` to remove")
 	fs.Float64Var(&threshold, "threshold", 0, "prune: remove morph targets whose max vertex delta is <= `metres`")
 	fs.StringVar(&renameMap, "map", "", "rename: comma-separated old=new target name `mappings`; from-poses: YAML file of set name: pose name entries for poses named differently from the set")
-	fs.Float64Var(&scale, "scale", 1, "normalize: multiply morph target deltas by `factor`")
+	fs.Float64Var(&scale, "scale", 1, "normalize: multiply morph target deltas by `factor`; join: multiply the joined shapes' deltas")
 	fs.Float64Var(&maxDelta, "max-delta", 0, "normalize: clamp each vertex delta magnitude to at most `metres`")
 	fs.StringVar(&sculpt, "sculpt", "", "corrective: sculpted target mesh `file` (.glb, .gltf, .obj or .stl) in posed world space")
 	fs.StringVar(&animSpec, "anim", "", "corrective: animation YAML `file` to pose the rig (an embedded clip is -clip)")
@@ -111,6 +115,7 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&nrmTol, "normal-tolerance", scenecore2.DefaultMorphNormalTolerance, "compress: the same for normal and tangent deltas, in unit `lengths`")
 	fs.StringVar(&quantize, "quantize", scenecore2.MorphDeltaFloat, "compress: smallest `type` deltas may take: float, int16 or int8 (KHR_mesh_quantization normalized integers, used where their rounding stays within the tolerance)")
 	fs.BoolVar(&normals, "normals", false, "join: also write NORMAL deltas")
+	fs.BoolVar(&keepOld, "keep-existing", true, "join: keep the morph targets the model already has")
 	fs.StringVar(&source, "source", "", "transfer: source mesh `file` whose morph targets are carried onto the model across topologies")
 	fs.StringVar(&shapes, "shapes", "", "transfer: comma-separated source morph target `names` (default all)")
 	fs.StringVar(&outfits, "to", "", "propagate: comma-separated outfit `models` (.glb, .gltf, .obj, .stl or *.scene.yaml) at the body's rest pose that receive the body's morph targets")
@@ -189,8 +194,14 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if !bake && name == "" {
 				return clicore.Usagef("shape mix requires -name <new> or -bake")
 			}
+			if strip && !bake {
+				return clicore.Usagef("-strip-targets needs -bake")
+			}
 		case climesh.ShapeOpCheck, climesh.ShapeOpFromPoses:
-			if _, ok := sceneface.ShapeSetNames(shapeSet); !ok {
+			if _, ok := sceneface.ShapeSetNames(shapeSet); !ok && (op != climesh.ShapeOpCheck || shapeSet != "none") {
+				if op == climesh.ShapeOpCheck {
+					return clicore.Usagef("-set must be arkit, visemes or none, got %q", shapeSet)
+				}
 				return clicore.Usagef("-set must be arkit or visemes, got %q", shapeSet)
 			}
 			if op == climesh.ShapeOpFromPoses {
@@ -346,6 +357,9 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if set["tolerance"] && match != "position" {
 				return clicore.Usagef("-tolerance applies only with -match position")
 			}
+			if math.IsNaN(scale) || math.IsInf(scale, 0) || scale == 0 {
+				return clicore.Usagef("-scale must be finite and not 0, got %v", scale)
+			}
 			if math.IsNaN(tolerance) || math.IsInf(tolerance, 0) || tolerance < 0 {
 				return clicore.Usagef("-tolerance must be finite and >= 0, got %v", tolerance)
 			}
@@ -449,10 +463,10 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 					fmt.Fprintln(a.Stdout, "no morph targets")
 				} else {
 					tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
-					fmt.Fprintln(tw, "NAME\tVERTICES\tMAX_DELTA\tDELTA_BOUNDS")
+					fmt.Fprintln(tw, "NAME\tWEIGHT\tVERTICES\tMAX_DELTA\tMEAN_DELTA\tBOUNDS_RATIO\tNORMALS\tDELTA_BOUNDS")
 					for _, s := range shapes {
-						fmt.Fprintf(tw, "%s\t%d\t%.6g\t[%.6g,%.6g,%.6g]..[%.6g,%.6g,%.6g]\n",
-							s.Name, s.Vertices, s.MaxDelta,
+						fmt.Fprintf(tw, "%s\t%g\t%d/%d\t%.6g\t%.6g\t%.4g\t%t\t[%.6g,%.6g,%.6g]..[%.6g,%.6g,%.6g]\n",
+							s.Name, s.Weight, s.Vertices, s.TotalVertices, s.MaxDelta, s.MeanDelta, s.BoundsRatio, s.HasNormals,
 							s.DeltaMin[0], s.DeltaMin[1], s.DeltaMin[2],
 							s.DeltaMax[0], s.DeltaMax[1], s.DeltaMax[2])
 					}
@@ -462,14 +476,26 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 
 		case climesh.ShapeOpCheck:
-			rep, err := sceneface.CheckShapeSet(sc.Built, shapeSet)
-			if err != nil {
-				return err
+			if shapeSet != "none" {
+				rep, err := sceneface.CheckShapeSet(sc.Built, shapeSet)
+				if err != nil {
+					return err
+				}
+				doc.Check = &rep
+				doc.Diagnostics = append(doc.Diagnostics, climesh.ShapeSetDiagnostics(inputPath, rep)...)
+				if !asJSON {
+					fmt.Fprintf(a.Stdout, "%s: %d/%d present, %d misnamed, %d missing, %d extra\n", rep.Set, len(rep.Present), rep.Expected, len(rep.Misnamed), len(rep.Missing), len(rep.Extra))
+				}
 			}
-			doc.Check = &rep
-			doc.Diagnostics = append(doc.Diagnostics, climesh.ShapeSetDiagnostics(inputPath, rep)...)
+			audit := authormorph.AuditMorphTargets(sc.Built)
+			doc.Audit = &audit
+			doc.Diagnostics = append(doc.Diagnostics, climesh.ShapeAuditDiagnostics(inputPath, audit)...)
 			if !asJSON {
-				fmt.Fprintf(a.Stdout, "%s: %d/%d present, %d misnamed, %d missing, %d extra\n", rep.Set, len(rep.Present), rep.Expected, len(rep.Misnamed), len(rep.Missing), len(rep.Extra))
+				status := "PASS"
+				if !audit.Passed {
+					status = "FAIL"
+				}
+				fmt.Fprintf(a.Stdout, "audit: %s (%d targets, mesh diagonal %.6g)\n", status, audit.TargetCount, audit.MeshDiagonal)
 			}
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 
@@ -489,8 +515,9 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 		case climesh.ShapeOpMix:
 			rep, err := sceneface.MixMorphShapes(sc.Built, mixWeights, sceneface.MixShapeOptions{
-				Name: name,
-				Bake: bake,
+				Name:         name,
+				Bake:         bake,
+				StripTargets: strip,
 			})
 			if err != nil {
 				return err
@@ -646,6 +673,8 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				MatchPosition: match == "position",
 				Tolerance:     tolerance,
 				Normals:       normals,
+				Scale:         scale,
+				DropExisting:  !keepOld,
 			})
 			if err != nil {
 				return clicore.Usagef("shape join: %v", err)
@@ -725,6 +754,13 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		if doc.FromPoses != nil {
 			modelAnims = doc.FromPoses.ExportAnims(modelAnims)
+		}
+		if strip || !keepOld {
+			// The clips drove targets that are gone.
+			for i := range modelAnims {
+				modelAnims[i].Channels = slices.DeleteFunc(modelAnims[i].Channels, func(ch scenemodel.GLBChannel) bool { return ch.Path == scenemodel.GLBPathWeights })
+			}
+			modelAnims = slices.DeleteFunc(modelAnims, func(an scenemodel.GLBAnimation) bool { return len(an.Channels) == 0 })
 		}
 		sceneface.PadMorphWeightChannels(sc.Built, modelAnims)
 		outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)

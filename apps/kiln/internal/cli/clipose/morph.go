@@ -26,7 +26,7 @@ import (
 var MorphCommand = &cliassemble2.Command{
 	Name:    "morph",
 	Args:    "<model.glb>",
-	Summary: "Generate procedural facial expression and prop/vehicle damage glTF morph targets (blendshapes), inspect or audit morph target deltas, and bake wrinkle maps from the strain each target puts on the skin",
+	Summary: "Generate procedural facial expression and prop/vehicle damage glTF morph targets (blendshapes), and bake wrinkle maps from the strain each target puts on the skin",
 	Define:  defineMorph,
 }
 
@@ -40,7 +40,6 @@ type MorphResult struct {
 	Seed      int64                         `json:"seed,omitempty"`
 	Generated []string                      `json:"generated,omitempty"`
 	Targets   []authormorph.MorphTargetStat `json:"targets,omitempty"`
-	Audit     *authormorph.MorphAuditReport `json:"audit,omitempty"`
 	Wrinkle   *morphWrinkleResult           `json:"wrinkle,omitempty"`
 }
 
@@ -61,8 +60,6 @@ func defineMorph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		strength   float64
 		seed       int64
 		normals    bool
-		listOnly   bool
-		auditFlag  bool
 		out        string
 		asJSON     bool
 		wrinkle    string
@@ -74,8 +71,6 @@ func defineMorph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&strength, "strength", 1, "displacement strength `multiplier` (> 0)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic random `seed` for procedural damage targets")
 	fs.BoolVar(&normals, "normals", true, "compute rotated NORMAL deltas alongside POSITION deltas")
-	fs.BoolVar(&listOnly, "list", false, "list morph targets with affected vertex counts, max/mean displacement and delta bounds")
-	fs.BoolVar(&auditFlag, "audit", false, "audit morph targets for finite deltas, affected vertices and bounding-box delta sanity")
 	fs.StringVar(&wrinkle, "wrinkle", "", "bake wrinkle maps into this driver table `file` (.json), beside it <name>_mask0.png and <name>_mask1.png (RGBA: forehead, brow, crowsFeet_l, crowsFeet_r; nasolabial_l, nasolabial_r, nose, neck) and <name>_normal.png, with each target's region weights and every clip's region weights per key")
 	fs.IntVar(&wrinkleOpt.Size, "wrinkle-size", 512, "wrinkle texture `size` in texels")
 	fs.StringVar(&wrinkleTgt, "wrinkle-targets", "", "comma-separated glob `patterns` of the morph targets the wrinkle maps follow (default all)")
@@ -101,8 +96,8 @@ func defineMorph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 
 		generating := strings.TrimSpace(pack) != "" || len(explicitTargets) > 0
-		if !generating && !listOnly && !auditFlag && wrinkle == "" {
-			return clicore.Usagef("specify -pack, -targets, -list, -audit or -wrinkle")
+		if !generating && wrinkle == "" {
+			return clicore.Usagef("specify -pack, -targets or -wrinkle; kiln shape list and check inspect the morph targets a model has")
 		}
 		if wrinkle != "" {
 			if strings.ToLower(filepath.Ext(wrinkle)) != ".json" {
@@ -206,33 +201,19 @@ func defineMorph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			doc.Wrinkle = wr
 		}
 
-		if auditFlag {
-			audit := authormorph.AuditMorphTargets(sc.Built)
-			doc.Audit = &audit
-			if !generating {
-				doc.Targets = audit.Targets
-			}
-		} else if listOnly {
-			doc.Targets = authormorph.InspectMorphTargets(sc.Built)
-		}
-
 		if !asJSON {
 			if generating {
 				fmt.Fprintf(a.Stdout, "%s (generated %d targets: %s, %d bytes)\n",
 					out, len(doc.Generated), strings.Join(doc.Generated, ", "), doc.Bytes)
 			}
-			if listOnly || auditFlag || generating {
-				if len(doc.Targets) == 0 {
-					fmt.Fprintln(a.Stdout, "no morph targets")
-				} else {
-					tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
-					fmt.Fprintln(tw, "NAME\tAFFECTED\tMAX_DELTA\tMEAN_DELTA\tBBOX_RATIO\tNORMALS")
-					for _, st := range doc.Targets {
-						fmt.Fprintf(tw, "%s\t%d/%d\t%.6g\t%.6g\t%.4g\t%t\n",
-							st.Name, st.AffectedVertices, st.TotalVertices, st.MaxDelta, st.MeanDelta, st.BBoxRatio, st.HasNormals)
-					}
-					_ = tw.Flush()
+			if generating {
+				tw := tabwriter.NewWriter(a.Stdout, 0, 0, 2, ' ', 0)
+				fmt.Fprintln(tw, "NAME\tAFFECTED\tMAX_DELTA\tMEAN_DELTA\tBBOX_RATIO\tNORMALS")
+				for _, st := range doc.Targets {
+					fmt.Fprintf(tw, "%s\t%d/%d\t%.6g\t%.6g\t%.4g\t%t\n",
+						st.Name, st.AffectedVertices, st.TotalVertices, st.MaxDelta, st.MeanDelta, st.BBoxRatio, st.HasNormals)
 				}
+				_ = tw.Flush()
 			}
 			if w := doc.Wrinkle; w != nil {
 				files := append(slices.Clone(w.Masks), w.File)
@@ -252,21 +233,6 @@ func defineMorph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 					fmt.Fprintf(tw, "%s\t%.4g\t%.4g\t%s\n", t.Name, t.MaxCompression, t.MaxStretch, strings.Join(regs, " "))
 				}
 				_ = tw.Flush()
-			}
-			if doc.Audit != nil {
-				status := "PASS"
-				if !doc.Audit.Passed {
-					status = "FAIL"
-				}
-				fmt.Fprintf(a.Stdout, "audit: %s (%d targets, mesh diagonal %.6g)\n", status, doc.Audit.TargetCount, doc.Audit.MeshDiagonal)
-				for _, w := range doc.Audit.Warnings {
-					fmt.Fprintf(a.Stdout, "  warning: %s\n", w)
-				}
-				for _, st := range doc.Audit.Targets {
-					for _, w := range st.Warnings {
-						fmt.Fprintf(a.Stdout, "  warning [%s]: %s\n", st.Name, w)
-					}
-				}
 			}
 		}
 
