@@ -393,6 +393,17 @@ func SwapGLBMaterialVariants(glbBytes []byte, base *MatSwapOptions, variants []M
 		return nil, MatSwapReport{}, fmt.Errorf("matswap: %w", err)
 	}
 
+	var withMaps []*MatSwapOptions
+	if base != nil {
+		withMaps = append(withMaps, base)
+	}
+	for i := range variants {
+		withMaps = append(withMaps, &variants[i].Options)
+	}
+	if err := mswapEmbedTextures(c, withMaps...); err != nil {
+		return nil, MatSwapReport{}, fmt.Errorf("matswap: %w", err)
+	}
+
 	var rep MatSwapReport
 	usedEmissive := false
 	if base != nil {

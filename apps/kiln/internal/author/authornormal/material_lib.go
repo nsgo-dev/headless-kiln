@@ -522,7 +522,7 @@ func ResolveMaterialPreset(preset MaterialPreset, adj MaterialAdjustOptions) (sc
 }
 
 // hydrateBuiltMaterialNames fills empty Material.Name fields from source glTF materials
-// or a stable material_<id> fallback so slot selection matches kiln matops list.
+// or a stable material_<id> fallback so slot selection matches kiln matswap -list.
 func hydrateBuiltMaterialNames(b *scenemodel.Built) {
 	if b == nil {
 		return

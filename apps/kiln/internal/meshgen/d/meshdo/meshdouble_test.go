@@ -126,21 +126,19 @@ func TestMeshDoubleCLIOperations(t *testing.T) {
 		t.Fatalf("gltf.Load output failed: %v", err)
 	}
 
-	// Material mode in plain text output.
-	outMat := filepath.Join(dir, "plant-mat.glb")
+	// Plain text output, and the mode that kiln matswap took over.
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{
-		"meshdouble", inPath,
-		"-mode", "material",
-		"-o", outMat,
-	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshdouble material exit %d, stderr=%s", code, stderr.String())
+	outPlain := filepath.Join(dir, "plant-plain.glb")
+	if code := Run([]string{"meshdouble", inPath, "-o", outPlain}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshdouble exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outMat) ||
-		!strings.Contains(stdout.String(), "mode=material") ||
-		!strings.Contains(stdout.String(), "4->4 tris") {
+	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "4->8 tris") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
+	}
+	stderr.Reset()
+	if code := Run([]string{"meshdouble", inPath, "-mode", "material", "-o", outPlain}, nil, &stdout, &stderr); code != ExitUsage || !strings.Contains(stderr.String(), "kiln matswap <model> -double-sided true") {
+		t.Fatalf("meshdouble -mode material: exit %d, stderr=%s", code, stderr.String())
 	}
 }
 

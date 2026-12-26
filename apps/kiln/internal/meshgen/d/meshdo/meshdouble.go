@@ -13,7 +13,7 @@ import (
 var MeshdoubleCommand = &clikit.Command{
 	Name:    "meshdouble",
 	Args:    "<input.glb>",
-	Summary: "Convert thin single-sided GLB meshes into double-sided assets via geometry duplication or material flags",
+	Summary: "Convert thin single-sided GLB meshes into double-sided assets by duplicating their faces, flipped, as back faces",
 	Define:  mdblDefine,
 }
 
@@ -34,9 +34,9 @@ func mdblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&mode, "mode", defaults.Mode, "conversion `mode`: geometry (duplicate flipped back faces) or material (set glTF doubleSided=true)")
-	fs.Float64Var(&offset, "offset", defaults.Offset, "back-face separation `offset` in metres along -normal (>= 0, geometry mode)")
-	fs.BoolVar(&flipBackU, "flip-back-u", defaults.FlipBackU, "mirror back-face U coordinate (1 - u) in geometry mode")
+	fs.StringVar(&mode, "mode", defaults.Mode, "conversion `mode`: geometry, which duplicates flipped back faces and is the only one, since setting the material's doubleSided flag is kiln matswap -double-sided true")
+	fs.Float64Var(&offset, "offset", defaults.Offset, "back-face separation `offset` in metres along -normal (>= 0)")
+	fs.BoolVar(&flipBackU, "flip-back-u", defaults.FlipBackU, "mirror back-face U coordinate (1 - u)")
 	fs.StringVar(&match, "match", defaults.Match, "optional case-insensitive material name `substring` filter")
 	fs.StringVar(&outPath, "o", "", "output mesh `file` ending in "+clikit.MeshFormatExts+" (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -50,8 +50,11 @@ func mdblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshdouble needs -o <output.glb>")
 		}
 		normMode := strings.ToLower(strings.TrimSpace(mode))
-		if normMode != "geometry" && normMode != "material" {
-			return clikit.Usagef("-mode must be geometry or material, got %q", mode)
+		if normMode == "material" {
+			return clikit.Usagef("meshdouble -mode material was merged into kiln matswap: run kiln matswap <model> -double-sided true -o <out.glb>, with -slot '*name*' for -match name")
+		}
+		if normMode != "geometry" {
+			return clikit.Usagef("-mode must be geometry, got %q", mode)
 		}
 		if math.IsNaN(offset) || math.IsInf(offset, 0) || offset < 0 {
 			return clikit.Usagef("-offset must be finite and >= 0, got %v", offset)
