@@ -334,6 +334,7 @@ kiln gen kit biome [flags]
 | `-biome preset` | `alpine` | biome preset: alpine, desert, swamp, volcanic, coastal, ruins |
 | `-density multiplier` | `1` | prop and foliage placement density multiplier (0.1-4.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o dir` | `./biome` | short for -out-dir: the output dir |
 | `-out-dir directory` | `./biome` | output directory for biome.scene.yaml, biome.json and GLB assets |
 | `-seed seed` | `42` | deterministic RNG seed |
 | `-size metres` | `64` | terrain extent in metres (16-512) |
@@ -1935,6 +1936,7 @@ kiln gen kit planet [flags]
 | `-lods count` | `3` | LOD count per tile, each half the resolution of the last (1-6) |
 | `-max-elevation metres` | `60` | height of the highest peaks above -radius in metres |
 | `-noise basis` | `fbm` | relief basis: fbm, or ridged for fBm continents with ridged mountain ranges |
+| `-o dir` | `out/planet` | short for -out-dir: the output dir |
 | `-ocean share` | `0.6` | share of the surface under the sea (0-0.95; 0 for no ocean) |
 | `-octaves count` | `6` | noise octave count (1-12) |
 | `-out-dir directory` | `out/planet` | output directory for planet.scene.yaml, planet.json, preview.glb, preview.png, ocean.glb and tiles/ |

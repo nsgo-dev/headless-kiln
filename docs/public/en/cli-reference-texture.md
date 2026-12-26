@@ -102,6 +102,7 @@ kiln texaudit [flags] <dir|image.png|image.jpg|model.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-size pixels` | `2048` | maximum allowed texture width or height in pixels |
 | `-mipmaps` | `true` | include mipmap chain (~1.333x) in VRAM estimates |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for -fix (required with -fix) |
 | `-pow2` |  | snap non-power-of-2 dimensions to the nearest power of two \<= -max-size when -fix is set |
 | `-strict` |  | fail if any texture has non-power-of-2 dimensions or exceeds -max-size |
@@ -147,6 +148,7 @@ kiln texatlas [flags] <dir|png|psd|ora...>
 | `-max-size pixels` | `2048` | maximum atlas width and height in pixels (16-8192) |
 | `-multipack` |  | start a new page \<name>-\<n> whenever sprites no longer fit -max-size, instead of failing; libgdx, spine and godot list every page in one file |
 | `-name name` | `atlas` | base name for output files (\<name>.png and \<name>.json, .tres, .atlas, .xml or .plist) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for the packed atlas PNG and metadata file (required) |
 | `-pad pixels` | `2` | transparent padding gutter in pixels between packed sprites (>= 0) |
 | `-polygon` |  | pack sprites by their outline polygons, which may interlock where their rectangles would overlap, and write each sprite's mesh; keeps the rectangle packing when that is no larger (json, phaser, unity or cocos2d) |
@@ -862,6 +864,7 @@ kiln texheightbake [flags] <heightmap-image>
 | `-curvature-strength multiplier` | `4` | discrete Laplacian curvature multiplier (0.1..16) |
 | `-directx` |  | invert green channel for DirectX -Y normal convention |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
 | `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
 | `-wrap` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
@@ -881,6 +884,7 @@ kiln texslice [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-margin pixels` |  | outer margin in pixels on all four sides (>=0) |
 | `-max-frames frames` |  | maximum frames to write (0 = all cols\*rows cells) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-order order` | `row-major` | grid traversal order: row-major or col-major |
 | `-out-dir directory` |  | output directory for numbered PNG frames (required) |
 | `-prefix prefix` | `frame_` | output filename prefix (\<prefix>000.png, ...) |
@@ -986,6 +990,7 @@ kiln texunpack [flags]
 | `-in file` |  | input packed RGBA PNG or JPEG file (required) |
 | `-invert-channels invert` |  | optional channels to invert as 255-v (e.g. a for Unity smoothness to roughness) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for unpacked grayscale PNG files (required) |
 | `-prefix prefix` |  | output filename prefix (defaults to input filename stem) |
 | `-preset preset` | `rgba` | channel naming preset: rgba, orm (ao/roughness/metallic), maskmap (metallic/ao/detail/smoothness), or mra (metallic/roughness/ao) |
@@ -1265,6 +1270,7 @@ kiln texies [flags] <file.ies>
 | `-light id` |  | id of the spot or point light in -scene |
 | `-linear` |  | write the cookies' transmittance linear instead of sRGB-encoded; the profiles are always linear 16-bit |
 | `-name name` |  | base name of the output files (default: the IES file's name) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for \<name>\_\<output>.png (required) |
 | `-outputs outputs` | `all` | comma-separated outputs: profile (1D, vertical angle), latlong (horizontal by vertical angle), spot (spot cookie), cube (point cubemap cookie), preview (floor and wall lit by the profile), or all |
 | `-preview WxH` | `512x256` | preview WxH in pixels |
@@ -1460,6 +1466,7 @@ kiln texspec2metal [flags]
 | `-gloss file` |  | optional separate glossiness grayscale PNG or JPEG file (overrides specular alpha) |
 | `-gloss-from-spec-alpha` | `true` | read glossiness from specular alpha channel when -gloss is omitted |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for generated Metallic/Roughness PNG files (required) |
 | `-pack-orm` |  | also write a glTF 2.0 packed ORM PNG (R=255 AO, G=roughness, B=metallic) |
 | `-prefix prefix` |  | output filename prefix (defaults to diffuse filename stem) |
@@ -1520,6 +1527,7 @@ kiln texmetal2spec [flags]
 | `-f0 f0` | `0.04` | linear dielectric specular reflectance f0 in \[0, 1\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metallic file` |  | optional linear Metallic PNG/JPEG file (overrides -orm blue channel) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-orm file` |  | optional packed glTF ORM PNG/JPEG file (G=roughness, B=metallic) |
 | `-out-dir directory` |  | output directory for diffuse.png, specular.png, and glossiness.png (required) |
 | `-pack-gloss-alpha` |  | pack glossiness into specular.png alpha channel |
@@ -1741,6 +1749,7 @@ kiln texlayer [flags] <spec.yaml>
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-masks` |  | also write each layer's final mix factor as mask-\<nn>-\<layer>.png |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-out-dir directory` |  | output directory for albedo.png, normal.png, orm.png, height.png, emissive.png (when a layer glows) and \<name>.material.yaml (default out/\<name>-layered) |
 | `-size pixels` |  | square output pixels overriding the spec's size (16-4096) |
 
@@ -1771,6 +1780,7 @@ kiln texspritelight [flags]
 | `-maps maps` | `normal,specular,roughness,ao` | comma-separated maps to write: normal, specular, roughness, ao, height |
 | `-mask-strength pixels` | `4` | pixels of height a white -height-mask pixel adds (negative carves) |
 | `-name name` |  | base name of the outputs (default: -in's file name without extension) |
+| `-o dir` |  | short for -out-dir: the output dir |
 | `-occluder x,y,w,h` |  | x,y,w,h rectangle in the sprite's pixels that casts shadows in the preview (repeatable) |
 | `-out-dir directory` |  | output directory for \<name>\_\<map>.png (required) |
 | `-preview file` |  | write a contact sheet PNG file of the sprite lit as NSGo Game's lights2d shades it: a point light at -preview-frames positions around it, ambient alone and a directional light |
