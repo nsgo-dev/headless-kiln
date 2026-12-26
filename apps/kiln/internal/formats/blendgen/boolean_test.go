@@ -280,7 +280,7 @@ func TestBooleanJoinedCutsThroughFloat32Box(t *testing.T) {
 		joined = joined.Join(c, blend.Identity(), nil, nil)
 	}
 	starts = append(starts, [2]int{len(joined.Positions), joined.Faces()})
-	out, err := BooleanJoined(joined, starts, cadcore.BoolSubtract, BooleanExact)
+	out, err := BooleanJoined(joined, starts, cadcore.BoolSubtract, BooleanExact, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +335,7 @@ func overlappingSpheres(tb testing.TB, segs int) (*blend.Mesh, [][2]int) {
 // TestBooleanLargeOperands joins two spheres of 39,600 triangles each, which took 15 s when each piece was classified against every triangle of the other operand: the result is closed and has the volume of the two less their lens.
 func TestBooleanLargeOperands(t *testing.T) {
 	joined, starts := overlappingSpheres(t, 200)
-	out, err := BooleanJoined(joined, starts, cadcore.BoolUnion, BooleanExact)
+	out, err := BooleanJoined(joined, starts, cadcore.BoolUnion, BooleanExact, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +351,7 @@ func BenchmarkBooleanSpheres(b *testing.B) {
 		joined, starts := overlappingSpheres(b, segs)
 		b.Run(strconv.Itoa(2*segs*(segs/2-1)), func(b *testing.B) {
 			for b.Loop() {
-				if _, err := BooleanJoined(joined, starts, cadcore.BoolUnion, BooleanExact); err != nil {
+				if _, err := BooleanJoined(joined, starts, cadcore.BoolUnion, BooleanExact, nil); err != nil {
 					b.Fatal(err)
 				}
 			}

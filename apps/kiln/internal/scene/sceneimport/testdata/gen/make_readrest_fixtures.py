@@ -1,10 +1,11 @@
-# Builds testdata/nodereads/readrest_b52.blend, meshes the armature Rig deforms whose other modifiers read objects it deforms too, over the scene's frames 1 to 6: Rig moves and its bone Bone moves and turns. What they read are the tetrahedra Worn, which Rig deforms, and Loose, the same without a parent; Foreign, which the armature Other deforms with a bone of its own; Kid, a child of the object Rig; Carried, a child of Rig's bone, and Grandkid, a child of an empty that is one; Hung, a child of Rig's bone Hook, which does not deform, with a vertex group named Bone; Near, another beside the bone; Tagged, which has that group too and nothing that moves it; Followed, which a Child Of constraint has follow the bone, and Both, which is its child and deformed by Rig as well, whose readers are not recorded, nor is the cube that Hung cuts, which another bone than Hook moves; and the readers "Chain", a triangle whose Object Info joins Worn to it, and "Chain After", whose Armature modifier comes before that. "After <kind> <object>" has the Armature modifier before the one that reads the object, "Before <kind> <object>" after it, "Enveloped <kind> <object>" is as the first with the bones' envelopes in place of the vertex groups, and "Plain <kind> <object>" has none, the kind being Boolean, a cube cut by the object, Cap, an array without an offset it ends, Join, a triangle its Object Info's geometry is joined to, Listed, one joined as Join's is where the result lists no more attributes than in Blender, or a triangle that a Shrinkwrap puts on the object's nearest vertices (Nearest), a Surface Deform binds to its surface (Surface) or a Mesh Deform to it as a cage (Cage), each bound at frame 2; "Baked Join Loose" has a Displace between the two, which kiln deforms the posed mesh with. All of them but the last and Plain are children of Rig. The file is saved at frame 4. readrest_b52.json records each reader's vertices, in the world, as Blender evaluates them at every frame of the range, leaving out those a Boolean makes at its cut, which are neither the mesh's nor the object's.
+# Builds testdata/nodereads/readrest_b52.blend, meshes the armature Rig deforms whose other modifiers read objects it deforms too, over the scene's frames 1 to 6: Rig moves and its bone Bone moves and turns. What they read are the tetrahedra Worn, which Rig deforms, and Loose, the same without a parent; Foreign, which the armature Other deforms with a bone of its own; Kid, a child of the object Rig; Carried, a child of Rig's bone, and Grandkid, a child of an empty that is one; Hung, a child of Rig's bone Hook, which does not deform, with a vertex group named Bone; Pin, Hung Pin and Worn Pin, boxes that Rig leaves, that its bone Second carries and that its bone Slight deforms; Near, another beside the bone; Tagged, which has that group too and nothing that moves it; Followed, which a Child Of constraint has follow the bone, and Both, which is its child and deformed by Rig as well, whose readers are not recorded; and the readers "Chain", a triangle whose Object Info joins Worn to it, and "Chain After", whose Armature modifier comes before that. "After <kind> <object>" has the Armature modifier before the one that reads the object, "Before <kind> <object>" after it, "Enveloped <kind> <object>" is as the first with the bones' envelopes in place of the vertex groups, "Between <kind> <object>" with one half of the cube moved by Slight and the other by Second, "Half <kind> <object>" with the other by nothing, and "Plain <kind> <object>" has none, the kind being Boolean, a cube cut by the object, which Slight moves where a pin cuts it, Float and Manifold, one cut by those solvers, Carve, Carve Float and Carve Manifold, one a Mesh Boolean node cuts, Masked, one cut whose cut's vertices a Mask takes away as they are in no vertex group, Kept, one a Mask takes the object's own vertices from by a group of theirs, Stud, one cut with a cone joined to it first whose tip lies on its side, Cap, an array without an offset it ends, Join, a triangle its Object Info's geometry is joined to, Copied, a triangle a Data Transfer copies all of the object's vertex groups to, Listed, one joined as Join's is where the result lists no more attributes than in Blender, or a triangle that a Shrinkwrap puts on the object's nearest vertices (Nearest), a Surface Deform binds to its surface (Surface) or a Mesh Deform to it as a cage (Cage), each bound at frame 2; "Baked Join Loose" has a Displace between the two, which kiln deforms the posed mesh with. All of them but the last and Plain are children of Rig. The file is saved at frame 4. readrest_b52.json records each reader's vertices, in the world, as Blender evaluates them at every frame of the range, leaving out those of no face.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_readrest_fixtures.py -- <testdata dir>/nodereads
 import bpy
 import json
 import os
 import sys
+from mathutils import Matrix
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.abspath(__file__).rsplit("/internal/", 1)[0], "internal/formats/blend/testdata/gen"))
@@ -73,9 +74,83 @@ def deform(o, arm):
     o.modifiers.new("Armature", "ARMATURE").object = arm
 
 
-def boolean(o, source):
+def boolean(o, source, solver="EXACT"):
     md = o.modifiers.new("Boolean", "BOOLEAN")
-    md.object, md.solver = source, "EXACT"
+    md.object, md.solver = source, solver
+
+
+def masked(o, source):
+    boolean(o, source)
+    o.modifiers.new("Mask", "MASK").vertex_group = "Bone"
+
+
+def kept(o, source):
+    carve(o, source, "MANIFOLD")
+    o.vertex_groups.new(name="Tip")
+    md = o.modifiers.new("Mask", "MASK")
+    md.vertex_group, md.invert_vertex_group = "Tip", True
+
+
+def tree(o):
+    """A Geometry Nodes modifier on o, its node tree and the input's and output's geometry sockets."""
+    t = bpy.data.node_groups.new(o.name, "GeometryNodeTree")
+    t.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    t.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    o.modifiers.new("Nodes", "NODES").node_group = t
+    return t, t.nodes.new("NodeGroupInput").outputs[0], t.nodes.new("NodeGroupOutput").inputs[0]
+
+
+def info(t, source):
+    n = t.nodes.new("GeometryNodeObjectInfo")
+    n.inputs["Object"].default_value = source
+    n.transform_space = "RELATIVE"
+    return n.outputs["Geometry"]
+
+
+def carve(o, source, solver="EXACT"):
+    t, gi, go = tree(o)
+    n = t.nodes.new("GeometryNodeMeshBoolean")
+    n.operation, n.solver = "DIFFERENCE", solver
+    t.links.new(gi, n.inputs["Mesh 1"])
+    t.links.new(info(t, source), n.inputs["Mesh 2"])
+    t.links.new(n.outputs["Mesh"], go)
+
+
+def stud(o, source):
+    t, gi, go = tree(o)
+    c, move, j = t.nodes.new("GeometryNodeMeshCone"), t.nodes.new("GeometryNodeTransform"), t.nodes.new("GeometryNodeJoinGeometry")
+    c.inputs["Vertices"].default_value = 4
+    c.inputs["Radius Top"].default_value, c.inputs["Radius Bottom"].default_value, c.inputs["Depth"].default_value = 0.2, 0, 0.3
+    move.inputs["Translation"].default_value, move.inputs["Rotation"].default_value = (-1, 0.4, 0.2), (0, -1.5707963, 0)
+    t.links.new(c.outputs["Mesh"], move.inputs["Geometry"])
+    t.links.new(move.outputs[0], j.inputs[0])
+    t.links.new(gi, j.inputs[0])
+    t.links.new(j.outputs[0], go)
+    boolean(o, source)
+
+
+def listed(o, source):
+    """Joins source's geometry unless the result has more than the three attributes Blender lists of it."""
+    t, gi, go = tree(o)
+    j, names, n, more, switch = [t.nodes.new(k) for k in ("GeometryNodeJoinGeometry", "GeometryNodeGetAttributeNames", "GeometryNodeListLength", "FunctionNodeCompare", "GeometryNodeSwitch")]
+    n.data_type, more.data_type, more.operation, switch.input_type = "STRING", "INT", "GREATER_THAN", "GEOMETRY"
+    a, b = [s for s in more.inputs if s.enabled]
+    b.default_value = 3
+    t.links.new(info(t, source), j.inputs[0])
+    t.links.new(gi, j.inputs[0])
+    t.links.new(j.outputs[0], names.inputs["Geometry"])
+    t.links.new(names.outputs[0], n.inputs["List"])
+    t.links.new(n.outputs[0], a)
+    t.links.new(more.outputs[0], switch.inputs["Switch"])
+    t.links.new(j.outputs[0], switch.inputs["False"])
+    t.links.new(gi, switch.inputs["True"])
+    t.links.new(switch.outputs[0], go)
+
+
+def copied(o, source):
+    md = o.modifiers.new("Data Transfer", "DATA_TRANSFER")
+    md.object, md.use_vert_data, md.data_types_verts, md.vert_mapping = source, True, {"VGROUP_WEIGHTS"}, "NEAREST"
+    md.layers_vgroup_select_src, md.layers_vgroup_select_dst = "ALL", "NAME"
 
 
 def cap(o, source):
@@ -120,47 +195,17 @@ def join(o, source):
     o.modifiers.new("Nodes", "NODES").node_group = t
 
 
-def tree(o):
-    """A Geometry Nodes modifier on o, its node tree and the input's and output's geometry sockets."""
-    t = bpy.data.node_groups.new(o.name, "GeometryNodeTree")
-    t.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
-    t.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
-    o.modifiers.new("Nodes", "NODES").node_group = t
-    return t, t.nodes.new("NodeGroupInput").outputs[0], t.nodes.new("NodeGroupOutput").inputs[0]
-
-
-def info(t, source):
-    n = t.nodes.new("GeometryNodeObjectInfo")
-    n.inputs["Object"].default_value = source
-    n.transform_space = "RELATIVE"
-    return n.outputs["Geometry"]
-
-
-def listed(o, source):
-    """Joins source's geometry unless the result has more than the three attributes Blender lists of it."""
-    t, gi, go = tree(o)
-    j, names, n, more, switch = [t.nodes.new(k) for k in ("GeometryNodeJoinGeometry", "GeometryNodeGetAttributeNames", "GeometryNodeListLength", "FunctionNodeCompare", "GeometryNodeSwitch")]
-    n.data_type, more.data_type, more.operation, switch.input_type = "STRING", "INT", "GREATER_THAN", "GEOMETRY"
-    a, b = [s for s in more.inputs if s.enabled]
-    b.default_value = 3
-    t.links.new(info(t, source), j.inputs[0])
-    t.links.new(gi, j.inputs[0])
-    t.links.new(j.outputs[0], names.inputs["Geometry"])
-    t.links.new(names.outputs[0], n.inputs["List"])
-    t.links.new(n.outputs[0], a)
-    t.links.new(more.outputs[0], switch.inputs["Switch"])
-    t.links.new(j.outputs[0], switch.inputs["False"])
-    t.links.new(gi, switch.inputs["True"])
-    t.links.new(switch.outputs[0], go)
-
-
 CUBE = [(x, y, z) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)]
 INSIDE = [(-0.42, -0.45, 1.2), (-0.3, -0.45, 1.3), (-0.4, -0.3, 1.3)]
 CUBE_FACES = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
-KINDS = {"Boolean": boolean, "Cap": cap, "Join": join, "Listed": listed, "Nearest": nearest, "Surface": surface, "Cage": cage}
+CUTS = {"Float": lambda o, s: boolean(o, s, "FLOAT"), "Manifold": lambda o, s: boolean(o, s, "MANIFOLD"), "Carve": carve, "Carve Float": lambda o, s: carve(o, s, "FLOAT"), "Carve Manifold": lambda o, s: carve(o, s, "MANIFOLD"), "Masked": masked, "Kept": kept, "Stud": stud, "Copied": copied, "Listed": listed}
+KINDS = {"Boolean": boolean, "Cap": cap, "Join": join, "Nearest": nearest, "Surface": surface, "Cage": cage}
 
 rig = armature("Rig", "Bone", (0.3, 0.4, -0.2), (0.4, 0.3, -0.2))
 armature("Rig", "Hook", (-0.3, 0.2, 0.4), (0.3, -0.2, 0.5), rig)
+armature("Rig", "Slight", (0.05, 0.08, -0.05), (0.06, 0.05, -0.08), rig)
+armature("Rig", "Second", (-0.06, 0.05, 0.05), (-0.05, 0.08, 0.05), rig)
+rig.data.bones["Slight"].envelope_weight = rig.data.bones["Second"].envelope_weight = 0
 rig.location = (0.2, 0.1, 0)
 rig.keyframe_insert("location", frame=1)
 rig.location = (0.6, 0.1, 0.3)
@@ -169,23 +214,34 @@ linear(rig)
 other = armature("Other", "Foreign Bone", (-0.2, 0.1, 0.3), (0.1, -0.4, 0.2))
 
 
+def pin(name, group=None):
+    """A box that ends inside a cube and comes out of its top."""
+    return mesh(name, [(0.4 + x * 0.1, y * 0.1, 1.2 + z * 1.8) for x, y, z in CUBE], CUBE_FACES, group)
+
+
 def reader(order, kind, source):
     name = "%s %s %s" % (order, kind, source.name)
-    if kind == "Boolean":
-        o = mesh(name, CUBE, CUBE_FACES)
+    if kind in ("Float", "Manifold", "Masked", "Kept", "Stud") or kind.startswith(("Boolean", "Carve")):
+        o = mesh(name, CUBE, CUBE_FACES, "Slight" if "Pin" in source.name else "Bone")
     else:
         # A Mesh Deform's within the cage.
         o = mesh(name, INSIDE if kind == "Cage" else [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
+    if order == "Between":
+        # Slight moves the side at x = -1 and Second that at x = 1.
+        o.vertex_groups["Slight"].remove([v for v, p in enumerate(CUBE) if p[0] > 0])
+        o.vertex_groups.new(name="Second").add([v for v, p in enumerate(CUBE) if p[0] > 0], 1, "REPLACE")
+    if order == "Half":
+        o.vertex_groups["Slight"].remove([v for v, p in enumerate(CUBE) if p[0] > 0])
     if order not in ("Plain", "Baked"):
         o.parent = rig
-    if order in ("After", "Baked", "Enveloped"):
+    if order in ("After", "Baked", "Enveloped", "Between", "Half"):
         deform(o, rig)
     if order == "Enveloped":
         o.modifiers[-1].use_vertex_groups, o.modifiers[-1].use_bone_envelopes = False, True
     if order == "Baked":
         md = o.modifiers.new("Displace", "DISPLACE")
         md.direction, md.strength, md.mid_level = "X", 0.1, 0
-    KINDS[kind](o, source)
+    {**KINDS, **CUTS}[kind](o, source)
     if order == "Before":
         deform(o, rig)
     return o
@@ -200,7 +256,7 @@ foreign = tetrahedron("Foreign", "Foreign Bone")
 deform(foreign, other)
 kid = tetrahedron("Kid", None)
 kid.parent = rig
-carried = tetrahedron("Carried", None)
+carried = tetrahedron("Carried", "Tip")
 carried.parent, carried.parent_type, carried.parent_bone = rig, "BONE", "Bone"
 holder = add("Holder")
 holder.parent, holder.parent_type, holder.parent_bone, holder.location = rig, "BONE", "Bone", (0.1, -0.2, 0)
@@ -227,12 +283,24 @@ join(chained, worn)
 
 scene.frame_set(2)
 readers = [chain, chained]
-readers += [reader("After", kind, worn) for kind in KINDS if kind not in ("Cage", "Listed")] + [reader("Before", kind, worn) for kind in KINDS if kind not in ("Boolean", "Listed")]
+readers += [reader("After", kind, worn) for kind in KINDS if kind != "Cage"] + [reader("Before", kind, worn) for kind in KINDS if kind != "Boolean"]
 readers += [reader("Plain", "Join", worn), reader("Baked", "Join", loose), reader("After", "Join", foreign), reader("After", "Join", kid), reader("After", "Join", chain), reader("After", "Join", chained)]
 readers += [reader("After", "Join", o) for o in (carried, grandkid)] + [reader("After", "Boolean", carried), reader("After", "Cap", carried), reader("Before", "Join", carried)]
 readers += [reader("After", kind, hung) for kind in ("Join", "Cap")] + [reader("After", "Join", tagged), reader("Enveloped", "Join", near)]
-readers.append(reader("After", "Listed", hung))
-for kind, o in (("Join", followed), ("Join", both), ("Boolean", hung)):
+# The Manifold solver adds a vertex inside a face that Worn cuts at frames 1 and 2 alone.
+readers += [reader("After", kind, o) for kind in CUTS for o in (worn, carried) if kind.startswith(("Float", "Carve", "Manifold")) and (o == carried or "Manifold" not in kind)]
+readers += [reader("After", kind, worn) for kind in ("Masked", "Stud")] + [reader("After", "Kept", carried)] + [reader("After", kind, hung) for kind in ("Copied", "Listed")]
+pinned = pin("Pin")
+pinned.parent = rig
+hung_pin = pin("Hung Pin", "Slight")
+hung_pin.parent, hung_pin.parent_type, hung_pin.parent_bone = rig, "BONE", "Second"
+b = rig.data.bones["Second"]
+hung_pin.matrix_parent_inverse = (b.matrix_local @ Matrix.Translation((0, b.length, 0))).inverted()
+worn_pin = pin("Worn Pin", "Slight")
+worn_pin.parent = rig
+deform(worn_pin, rig)
+readers += [reader("After", kind, o) for kind in ("Boolean", "Carve") for o in (pinned, hung_pin)] + [reader(order, "Boolean", worn_pin) for order in ("After", "Between", "Half")] + [reader("Enveloped", "Boolean", worn)]
+for kind, o in (("Join", followed), ("Join", both)):
     reader("After", kind, o)
 truth = {}
 for f in range(scene.frame_start, scene.frame_end + 1):
@@ -242,12 +310,8 @@ for f in range(scene.frame_start, scene.frame_end + 1):
     for o in readers:
         ev = o.evaluated_get(dg)
         m = ev.to_mesh()
-        ps = [ev.matrix_world @ v.co for v in m.vertices]
-        if "Boolean" in o.name:
-            source = o.modifiers["Boolean"].object.evaluated_get(dg)
-            own = [source.matrix_world @ v.co for v in source.to_mesh().vertices]
-            source.to_mesh_clear()
-            ps = [p for p, v in zip(ps, m.vertices) if v.groups or any((p - q).length < 1e-5 for q in own)]
+        drawn = {v for p in m.polygons for v in p.vertices}
+        ps = [ev.matrix_world @ v.co for v in m.vertices if v.index in drawn]
         frame[o.name] = [[round(c, 6) for c in p] for p in ps]
         ev.to_mesh_clear()
     truth[str(f)] = frame

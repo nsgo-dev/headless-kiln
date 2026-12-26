@@ -93,7 +93,8 @@ func meshBoolean(x *gn.Exec) error {
 		starts := [][2]int{{0, 0}}
 		for k := range meshes[1:] {
 			starts = append(starts, [2]int{len(joined.Positions), joined.Faces()})
-			joined = joined.Join(tagged(k+1), blend.Identity(), joined.VertexGroups, nil)
+			b := tagged(k + 1)
+			joined = joined.Join(b, blend.Identity(), joined.VertexGroups, b.VertexGroups)
 		}
 		starts = append(starts, [2]int{len(joined.Positions), joined.Faces()})
 		solver := blendgen.BooleanExact
@@ -103,7 +104,12 @@ func meshBoolean(x *gn.Exec) error {
 		case boolManifold:
 			solver = blendgen.BooleanManifold
 		}
-		res, err := blendgen.BooleanJoined(joined, starts, cop, solver)
+		differs := func(detail string) {
+			if x.Env.Differs != nil {
+				x.Env.Differs("Mesh Boolean: " + detail)
+			}
+		}
+		res, err := blendgen.BooleanJoined(joined, starts, cop, solver, differs)
 		if err != nil {
 			return err
 		}

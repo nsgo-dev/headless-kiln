@@ -196,6 +196,9 @@ type ixInfluence struct {
 	weight float64
 }
 
+// ownNode is the joint of an influence that leaves a vertex by so much with the mesh's own node.
+const ownNode = math.MinInt
+
 type ixClip struct {
 	name     string
 	times    []float64
@@ -856,6 +859,14 @@ func (bd *builder) bindSkin(n *ixNode, dr *scenemodel.Drawable, sk *ixSkin, cps 
 		}
 	}
 	self := -1
+	own := func() int {
+		if self < 0 {
+			self = len(skin.Joints)
+			skin.Joints = append(skin.Joints, n.node)
+			skin.InverseBind = append(skin.InverseBind, selfBind)
+		}
+		return self
+	}
 	over, unweighted := 0, 0
 	for pi := range dr.Parts {
 		pts := cps[pi]
@@ -865,6 +876,10 @@ func (bd *builder) bindSkin(n *ixNode, dr *scenemodel.Drawable, sk *ixSkin, cps 
 			var inf []ixInfluence
 			if pts != nil && pts[v] >= 0 && pts[v] < len(sk.weights) {
 				for _, x := range sk.weights[pts[v]] {
+					if x.joint == ownNode {
+						inf = append(inf, ixInfluence{joint: own(), weight: x.weight})
+						continue
+					}
 					if x.joint >= 0 && x.joint < len(sk.joints) && x.weight > 0 && !math.IsInf(x.weight, 0) {
 						inf = append(inf, x)
 					}
@@ -890,12 +905,7 @@ func (bd *builder) bindSkin(n *ixNode, dr *scenemodel.Drawable, sk *ixSkin, cps 
 			}
 			if total <= 0 {
 				unweighted++
-				if self < 0 {
-					self = len(skin.Joints)
-					skin.Joints = append(skin.Joints, n.node)
-					skin.InverseBind = append(skin.InverseBind, selfBind)
-				}
-				merged, total = []ixInfluence{{joint: self, weight: 1}}, 1
+				merged, total = []ixInfluence{{joint: own(), weight: 1}}, 1
 			}
 			var w [4]float32
 			for k, x := range merged {

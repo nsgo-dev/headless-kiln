@@ -52,8 +52,16 @@ func FromBlend(m *blend.Mesh) *Mesh {
 		out.Set(&Attribute{Name: "material_index", Domain: Face, DataType: DInt, Data: data})
 	}
 	if len(m.Weights) == len(m.Positions) {
+		used := make([]bool, len(m.VertexGroups))
+		for _, ws := range m.Weights {
+			for _, w := range ws {
+				if w.Group >= 0 && w.Group < len(used) {
+					used[w.Group] = true
+				}
+			}
+		}
 		for g, name := range m.VertexGroups {
-			if out.Get(name) != nil {
+			if out.Get(name) != nil || !used[g] && strings.HasPrefix(name, blend.SkinGroup) {
 				continue
 			}
 			data := NewArray(TFloat, len(m.Positions))

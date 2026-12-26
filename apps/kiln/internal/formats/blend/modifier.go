@@ -1345,10 +1345,17 @@ func (m *Mesh) withCap(c *Mesh, xf Mat4, groups, cGroups []string) *Mesh {
 		out.ShapeKeys[i].Positions = slices.Clone(sk.Positions)
 		out.ShapeKeys[i].Positions = append(out.ShapeKeys[i].Positions, out.Positions[nv:]...)
 	}
-	// The cap's weights in the groups m has by name.
+	// The cap's weights in the groups m has by name, and in the SkinGroups.
+	if len(m.VertexGroups) > 0 {
+		groups = m.VertexGroups
+	}
 	to := make([]int, len(cGroups))
 	for i, g := range cGroups {
-		to[i] = slices.Index(groups, g)
+		if to[i] = slices.Index(groups, g); to[i] < 0 && strings.HasPrefix(g, SkinGroup) {
+			to[i] = len(groups)
+			groups = append(slices.Clip(groups), g)
+			out.VertexGroups = groups
+		}
 	}
 	var capWeights [][]Weight
 	for v := range cv {

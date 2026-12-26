@@ -3,10 +3,12 @@ package sceneimport
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendconstraint"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendmod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
@@ -357,121 +359,125 @@ func (bi *blendImport) rest(arm *blend.Object, frame float64) func() {
 	}
 }
 
-// carrierGroup begins the names of the vertex groups by which what a mesh takes from the objects its modifiers read with an armature at rest is weighed besides by their own groups: with a bone's name after it, the vertices of the objects the bone carries (boneAbove), which move with that bone, and alone, those of objects the armature leaves where they are though they have groups named after its bones. No group of a file is named so.
-const carrierGroup = blend.SkinGroup
-
-// carriers returns mesh m of object o, whose modifiers read others with armature arm at rest, with the carrierGroup of each bone of arm that carries an object named after its vertex groups, so the modifiers keep the weights in them.
-func (bi *blendImport) carriers(o *blend.Object, m *blend.Mesh, arm *blend.Object) *blend.Mesh {
-	names := groupsOf(o, m)
-	n := len(names)
-	for _, c := range bi.sc.Objects {
-		if b := boneAbove(c, arm); b != nil && !slices.Contains(names[n:], carrierGroup+b.Name) {
-			names = append(slices.Clip(names), carrierGroup+b.Name)
-		}
-	}
-	if len(names) == n {
-		return m
-	}
-	out := *m
-	out.VertexGroups = names
-	return &out
+// skinGroups begins the names of the blend.SkinGroups that hold how the skin of armature arm moves each vertex of a mesh, with the number of one of arm's joints after it. A mesh has it by itself, without weights, where they stand for its own groups, which later modifiers may change and lose (weighed). blend.SkinGroup alone holds the vertices of objects no armature moves.
+func (bi *blendImport) skinGroups(arm *blend.Object) string {
+	return blend.SkinGroup + strconv.Itoa(slices.Index(bi.sc.Objects, arm)) + blend.SkinGroup
 }
 
-// carry returns mesh m of object o, which another object reads with armature arm at rest, before o's modifiers, all of it in the carrierGroup o's own vertices belong in (ownCarrier).
-func (bi *blendImport) carry(o *blend.Object, m *blend.Mesh, arm *blend.Object) *blend.Mesh {
-	m = bi.carriers(o, m, arm)
-	own := ownCarrier(o, m, arm)
-	if own == "" {
-		return m
-	}
-	names := groupsOf(o, m)
-	g := slices.Index(names, own)
-	if g < 0 {
-		g = len(names)
-		names = append(slices.Clip(names), own)
-	}
+// withGroups returns mesh m of object o with the vertex groups names besides its own, and what makes the index of each in it.
+func withGroups(o *blend.Object, m *blend.Mesh, names ...string) (*blend.Mesh, func(name string) int) {
 	out := *m
-	out.VertexGroups = names
-	out.Weights = make([][]blend.Weight, len(m.Positions))
-	for v := range out.Weights {
-		if v < len(m.Weights) {
-			out.Weights[v] = slices.Clip(m.Weights[v])
+	out.VertexGroups = slices.Clone(groupsOf(o, m))
+	index := func(name string) int {
+		g := slices.Index(out.VertexGroups, name)
+		if g < 0 {
+			g = len(out.VertexGroups)
+			out.VertexGroups = append(out.VertexGroups, name)
 		}
-		out.Weights[v] = append(out.Weights[v], blend.Weight{Group: g, Weight: 1})
+		return g
 	}
-	return &out
+	for _, name := range names {
+		index(name)
+	}
+	return &out, index
 }
 
-// carried returns mesh m that o's modifiers made of what carry gave: its own vertices, which armature arm does not deform, without weights in the groups named after arm's bones, and those the modifiers made without any weight for arm in o's carrierGroup.
-func (bi *blendImport) carried(o *blend.Object, m *blend.Mesh, arm *blend.Object) *blend.Mesh {
-	own := ownCarrier(o, m, arm)
-	if own == "" || len(m.Positions) == 0 {
+// weighed returns mesh m of object o, at Armature modifier md of armature arm, with the weights the modifier moves it by in arm's skinGroups, each vertex's adding up to one, so that the modifiers after it carry them on to what they make of its surface, the scene standing at frame.
+func (bi *blendImport) weighed(o *blend.Object, m *blend.Mesh, arm *blend.Object, md blend.Modifier, frame float64) *blend.Mesh {
+	prefix := bi.skinGroups(arm)
+	if slices.Contains(m.VertexGroups, prefix) {
 		return m
 	}
-	names := slices.Clip(groupsOf(o, m))
-	g := slices.Index(names, own)
-	if g < 0 {
-		g = len(names)
-		names = append(names, own)
-	}
-	bone := make([]bool, len(names))
-	for i, name := range names {
-		bone[i] = !strings.HasPrefix(name, carrierGroup) && slices.ContainsFunc(arm.Armature.Bones, func(b *blend.Bone) bool { return b.Name == name })
-	}
-	out := *m
-	out.VertexGroups = names
-	out.Weights = make([][]blend.Weight, len(m.Positions))
-	for v := range out.Weights {
-		var ws []blend.Weight
-		if v < len(m.Weights) {
-			ws = m.Weights[v]
+	// The bones' envelopes hold the vertices from where the frame has the armature.
+	defer placeAt([]*blend.Object{arm}, bi.solvedAt(frame).pose)()
+	out, index := withGroups(o, m, prefix)
+	group := map[int]int{}
+	for v, ws := range bi.weigh(o, m, arm, md) {
+		if v == 0 {
+			out.Weights = make([][]blend.Weight, len(m.Positions))
+			copy(out.Weights, m.Weights)
 		}
-		switch {
-		case slices.ContainsFunc(ws, func(w blend.Weight) bool { return w.Group == g && w.Weight > 0 }):
-			for _, w := range ws {
-				if w.Group >= len(bone) || w.Group < 0 || !bone[w.Group] {
-					out.Weights[v] = append(out.Weights[v], w)
-				}
+		total := 0.0
+		for _, x := range ws {
+			total += x.weight
+		}
+		own := slices.Clip(out.Weights[v])
+		for _, x := range ws {
+			g, ok := group[x.joint]
+			if !ok {
+				g = index(prefix + strconv.Itoa(x.joint))
+				group[x.joint] = g
 			}
-		case slices.ContainsFunc(ws, func(w blend.Weight) bool {
-			return w.Weight > 0 && w.Group >= 0 && w.Group < len(names) && (bone[w.Group] || strings.HasPrefix(names[w.Group], carrierGroup))
-		}):
-			out.Weights[v] = ws
-		default:
+			own = append(own, blend.Weight{Group: g, Weight: float32(x.weight / total)})
+		}
+		out.Weights[v] = own
+	}
+	return out
+}
+
+// carry returns mesh m of object o, which another object reads with armature arm at rest, with the vertices nothing in the blend.SkinGroups weighs in the one of the bone of arm that carries o, or of no armature. One arm deforms gets its weights at its Armature modifier (weighed), and stays as it is.
+func (bi *blendImport) carry(o *blend.Object, m *blend.Mesh, arm *blend.Object) *blend.Mesh {
+	if deformedBy(o, arm) || len(m.Positions) == 0 {
+		return m
+	}
+	out, index := withGroups(o, m, bi.skinGroups(arm))
+	g := index(bi.carrier(o, arm))
+	out.Weights = make([][]blend.Weight, len(m.Positions))
+	copy(out.Weights, m.Weights)
+	for v, ws := range out.Weights {
+		if !slices.ContainsFunc(ws, func(w blend.Weight) bool {
+			return w.Weight > 0 && w.Group >= 0 && w.Group < len(out.VertexGroups) && strings.HasPrefix(out.VertexGroups[w.Group], blend.SkinGroup)
+		}) {
 			out.Weights[v] = append(slices.Clip(ws), blend.Weight{Group: g, Weight: 1})
 		}
 	}
-	return &out
+	return out
 }
 
-// ownCarrier returns the carrierGroup the vertices of object o, whose mesh is m, belong in for a mesh armature arm skins: that of the bone that carries o, or the one that is no bone's when o has groups named after bones of arm; "" when it has none, or when o's Armature modifier deforms it by them.
-func ownCarrier(o *blend.Object, m *blend.Mesh, arm *blend.Object) string {
-	if deformedBy(o, arm) {
-		return ""
-	}
+// carrier names the blend.SkinGroup of the bone of armature arm that carries object o, or of no armature.
+func (bi *blendImport) carrier(o, arm *blend.Object) string {
 	if b := boneAbove(o, arm); b != nil {
-		return carrierGroup + b.Name
+		return bi.skinGroups(arm) + strconv.Itoa(slices.Index(arm.Armature.Bones, b))
 	}
-	if slices.ContainsFunc(groupsOf(o, m), func(name string) bool {
-		return slices.ContainsFunc(arm.Armature.Bones, func(b *blend.Bone) bool { return b.Name == name })
-	}) {
-		return carrierGroup
-	}
-	return ""
+	return blend.SkinGroup
 }
 
 // uncarried returns m, the mesh of object c that a modifier reads for its shape alone, wherever c is, without the weights that have it follow the bone of armature arm that carries c.
-func uncarried(c *blend.Object, m *blend.Mesh, arm *blend.Object) *blend.Mesh {
+func (bi *blendImport) uncarried(c *blend.Object, m *blend.Mesh, arm *blend.Object) *blend.Mesh {
 	if m == nil || arm == nil || deformedBy(c, arm) || boneAbove(c, arm) == nil {
 		return m
 	}
-	g := slices.Index(m.VertexGroups, carrierGroup+boneAbove(c, arm).Name)
+	g := slices.Index(m.VertexGroups, bi.carrier(c, arm))
 	out := *m
 	out.Weights = make([][]blend.Weight, len(m.Weights))
 	for v, ws := range m.Weights {
 		out.Weights[v] = slices.DeleteFunc(slices.Clone(ws), func(w blend.Weight) bool { return w.Group == g })
 	}
 	return &out
+}
+
+// takesIn reports whether one of the modifiers mods of object o cuts the mesh or adds what it reads of other objects to it, so that the skin's weights must be told apart from the mesh's vertex groups (weighed): a Boolean, an Array with caps, and Geometry Nodes that read an object or hold a Mesh Boolean node.
+func (bi *blendImport) takesIn(o *blend.Object, mods []blend.Modifier) bool {
+	return slices.ContainsFunc(mods, func(md blend.Modifier) bool {
+		if !md.Viewport {
+			return false
+		}
+		switch md.Kind {
+		case "boolean":
+			return true
+		case "array":
+			return md.Objects["start_cap"] != nil || md.Objects["end_cap"] != nil
+		case "nodes":
+			k := modifierOf{o, md.Name}
+			takes, ok := bi.taking[k]
+			if !ok {
+				takes = len(bi.reads(o, md)) > 0 || blendgeo.Cuts(md)
+				bi.taking[k] = takes
+			}
+			return takes
+		}
+		return false
+	})
 }
 
 // groupsOf names the vertex groups the weights of m, a mesh of object o, index.
@@ -500,20 +506,6 @@ func boneAbove(c, arm *blend.Object) *blend.Bone {
 		}
 	}
 	return nil
-}
-
-// weighedElsewhere reports whether a vertex of m, a mesh of object o, has a weight in a group named after a bone of armature arm other than b.
-func weighedElsewhere(o *blend.Object, m *blend.Mesh, arm *blend.Object, b *blend.Bone) bool {
-	names := groupsOf(o, m)
-	other := make([]bool, len(names))
-	for i, name := range names {
-		other[i] = name != b.Name && slices.ContainsFunc(arm.Armature.Bones, func(x *blend.Bone) bool { return x.Name == name })
-	}
-	return slices.ContainsFunc(m.Weights, func(ws []blend.Weight) bool {
-		return slices.ContainsFunc(ws, func(w blend.Weight) bool {
-			return w.Group >= 0 && w.Group < len(other) && other[w.Group] && w.Weight > 0
-		})
-	})
 }
 
 // movesTwice says why the skin of armature arm moves what a modifier takes from object c, read with arm at rest, otherwise than Blender does: c or one of its parents has a constraint that follows a bone of arm, or arm both carries c by a bone and deforms it; "" when neither holds.
