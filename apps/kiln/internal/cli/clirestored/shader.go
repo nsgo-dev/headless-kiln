@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/fx/toonshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -27,6 +28,7 @@ var ShaderCommand = &cliassemble2.Command{
 	Name:    "shader",
 	Summary: "Generate stylized NPR shader lookup textures (toon ramps, MatCaps, TAM hatch packs, rim LUTs) and the engine toon shaders that read them",
 	Define:  defineShader,
+	Out:     clikit.OutByStyle,
 }
 
 type ShaderResult struct {
@@ -109,7 +111,6 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	var (
 		modeStr       string
 		out           string
-		outDir        string
 		sizeStr       string
 		bands         int
 		softness      float64
@@ -133,8 +134,7 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&modeStr, "type", string(mediatrimsheet.DefaultShaderType),
 		fmt.Sprintf("shader LUT `mode`: %s", strings.Join(mediatrimsheet.ShaderTypes(), ", ")))
-	fs.StringVar(&out, "o", "", "output `.png` file for single-texture modes (toon-ramp, matcap, hatch packed tam.png, rim-lut)")
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for pack (toon_ramp.png, matcap.png, tam.png, rim_lut.png, shader_pack.json) or hatch (hatch_0..3.png + tam.png)")
+	fs.StringVar(&out, "o", "", "output `path`: the .png of a toon-ramp, matcap, rim-lut or packed hatch texture, or the folder of a pack (toon_ramp.png, matcap.png, tam.png, rim_lut.png, shader_pack.json) or of hatch levels (hatch_0..3.png and tam.png) (required)")
 	fs.StringVar(&sizeStr, "size", "", "optional texture size `N|WxH` (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut)")
 	fs.IntVar(&bands, "bands", mediatrimsheet.DefaultToonBands,
 		fmt.Sprintf("toon-ramp cel band count `N` (%d-%d)", mediatrimsheet.MinToonBands, mediatrimsheet.MaxToonBands))
@@ -154,7 +154,7 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&power, "power", mediatrimsheet.DefaultRimPower, "Fresnel rim exponent `N` (> 0)")
 	fs.Float64Var(&threshold, "threshold", mediatrimsheet.DefaultRimThreshold, "stylized rim-light cutoff `0..1` (0 = smooth Fresnel)")
 	fs.StringVar(&rimColor, "rim-color", mediatrimsheet.DefaultRimColor, "rim-lut highlight hex `#rrggbb`")
-	fs.StringVar(&engineStr, "engine", "", "pack: also write toon shaders that read the pack for the `engines` "+strings.Join(toonshader.Targets, ", ")+" (comma-separated), each in <out-dir>/<engine>")
+	fs.StringVar(&engineStr, "engine", "", "pack: also write toon shaders that read the pack for the `engines` "+strings.Join(toonshader.Targets, ", ")+" (comma-separated), each in the folder <engine> of -o")
 	fs.StringVar(&outlineColor, "outline-color", toonshader.DefaultOutlineColor, "pack: toon shader outline hex `#rrggbb` (kiln_outline_color in shader_pack.json)")
 	fs.Float64Var(&outlineWidth, "outline-width", toonshader.DefaultOutlineWidth, fmt.Sprintf("pack: toon shader outline width in `pixels` at the render target's height, 0-%g (kiln_outline_width)", toonshader.MaxOutlineWidth))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -169,6 +169,19 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		}
 		if math.IsNaN(softness) || math.IsInf(softness, 0) || softness < 0 || softness > 1 {
 			return clicore.Usagef("-softness must be between 0 and 1, got %v", softness)
+		}
+
+		// -o is the .png of one texture, or the folder of a pack or of the levels of a hatch.
+		out = strings.TrimSpace(out)
+		var outDir string
+		if mode == mediatrimsheet.ShaderPack || mode == mediatrimsheet.ShaderHatch && !strings.EqualFold(filepath.Ext(out), ".png") {
+			outDir, out = out, ""
+			err = clikit.CheckFolderOut(outDir)
+		} else {
+			err = clikit.CheckTextureOut(out, false)
+		}
+		if err != nil {
+			return err
 		}
 
 		set := map[string]bool{}
@@ -203,11 +216,8 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 
 		switch mode {
 		case mediatrimsheet.ShaderToonRamp:
-			if strings.TrimSpace(out) == "" {
+			if out == "" {
 				return clicore.Usagef("shader -type toon-ramp needs -o <toon_ramp.png>")
-			}
-			if !strings.EqualFold(filepath.Ext(out), ".png") {
-				return clicore.Usagef("-o must end in .png, got %q", out)
 			}
 			w, h := mediatrimsheet.DefaultToonRampWidth, mediatrimsheet.DefaultToonRampHeight
 			if twoD {
@@ -262,11 +272,8 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			})
 
 		case mediatrimsheet.ShaderMatCap:
-			if strings.TrimSpace(out) == "" {
+			if out == "" {
 				return clicore.Usagef("shader -type matcap needs -o <matcap.png>")
-			}
-			if !strings.EqualFold(filepath.Ext(out), ".png") {
-				return clicore.Usagef("-o must end in .png, got %q", out)
 			}
 			preset, err := mediatrimsheet.ParseMatCapPreset(presetStr)
 			if err != nil {
@@ -302,11 +309,8 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			})
 
 		case mediatrimsheet.ShaderHatch:
-			if strings.TrimSpace(out) == "" && strings.TrimSpace(outDir) == "" {
-				return clicore.Usagef("shader -type hatch needs -o <tam.png> or -out-dir <dir>")
-			}
-			if strings.TrimSpace(out) != "" && !strings.EqualFold(filepath.Ext(out), ".png") {
-				return clicore.Usagef("-o must end in .png, got %q", out)
+			if out == "" && outDir == "" {
+				return clicore.Usagef("shader -type hatch needs -o <tam.png or folder>")
 			}
 			pattern, err := mediatrimsheet.ParseHatchPattern(patternStr)
 			if err != nil {
@@ -330,7 +334,7 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 
 			var files []string
-			if strings.TrimSpace(outDir) != "" {
+			if outDir != "" {
 				if err := os.MkdirAll(outDir, 0o755); err != nil {
 					return fmt.Errorf("create output directory %s: %w", outDir, err)
 				}
@@ -347,7 +351,7 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				}
 				files = append(files, tamPath)
 			}
-			if strings.TrimSpace(out) != "" {
+			if out != "" {
 				if err := climesh.WritePNGFile(out, res.Packed); err != nil {
 					return err
 				}
@@ -375,11 +379,8 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			})
 
 		case mediatrimsheet.ShaderRimLUT:
-			if strings.TrimSpace(out) == "" {
+			if out == "" {
 				return clicore.Usagef("shader -type rim-lut needs -o <rim_lut.png>")
-			}
-			if !strings.EqualFold(filepath.Ext(out), ".png") {
-				return clicore.Usagef("-o must end in .png, got %q", out)
 			}
 			w, h := mediatrimsheet.DefaultRimLUTSize, mediatrimsheet.DefaultRimLUTSize
 			if hasSize {
@@ -421,8 +422,8 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			})
 
 		case mediatrimsheet.ShaderPack:
-			if strings.TrimSpace(outDir) == "" {
-				return clicore.Usagef("shader -type pack needs -out-dir <dir>")
+			if outDir == "" {
+				return clicore.Usagef("shader -type pack needs -o <folder>")
 			}
 			preset, err := mediatrimsheet.ParseMatCapPreset(presetStr)
 			if err != nil {

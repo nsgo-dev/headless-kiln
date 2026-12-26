@@ -354,7 +354,7 @@ func TestTexQuiltedLeatherOutputModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "sofa.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -367,8 +367,8 @@ func TestTexQuiltedLeatherOutputModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "sofa_albedo.png")); err != nil {
-		t.Fatalf("expected sofa_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "sofa.png")); err != nil {
+		t.Fatalf("expected sofa.png: %v", err)
 	}
 }
 

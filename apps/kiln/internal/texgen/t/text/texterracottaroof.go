@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexterracottaroofCommand = &clikit.Command{
 	Name:    "texterracottaroof",
 	Summary: "Synthesize seamless procedural terracotta barrel roof tile PBR textures (Spanish clay, weathered Tuscan villa, and glazed imperial ceramic)",
 	Define:  ttrcrDefine,
+	Out:     clikit.OutMaps,
 }
 
 type ttrcrOptions struct {
@@ -97,7 +97,7 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", ttrcrDefaultStyle, "terracotta roof tile `style` ("+strings.Join(ttrcrStyles, ", ")+")")
 	size := clikit.SizeVar(fs, ttrcrDefaultSize, ttrcrMinSize, ttrcrMaxSize)
 	fs.IntVar(&repeat, "repeat", ttrcrDefaultRepeat, fmt.Sprintf("tile course `repeats` per seamless texture (%d..%d)", ttrcrMinRepeat, ttrcrMaxRepeat))
@@ -112,7 +112,7 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex terracottaroof requires -o <directory>")
+			return clikit.Usagef("gen tex terracottaroof requires -o <folder or albedo.png>")
 		}
 
 		style, err := ttrcrParseStyle(styleStr)
@@ -151,15 +151,15 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
+		if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+			return fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 		}
 
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughnessPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
+		albedoPath := clikit.MapPath(outDir, "albedo")
+		normalPath := clikit.MapPath(outDir, "normal")
+		roughnessPath := clikit.MapPath(outDir, "roughness")
+		aoPath := clikit.MapPath(outDir, "ao")
+		heightPath := clikit.MapPath(outDir, "height")
 
 		toWrite := []struct {
 			path string
@@ -179,7 +179,7 @@ func ttrcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := ttrcrResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texterracottaroof"},
-			OutDir:           outDir,
+			OutDir:           clikit.MapDir(outDir),
 			Albedo:           albedoPath,
 			Normal:           normalPath,
 			Roughness:        roughnessPath,

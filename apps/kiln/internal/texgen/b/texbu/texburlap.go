@@ -34,6 +34,7 @@ var TexburlapCommand = &clikit.Command{
 	Name:    "texburlap",
 	Summary: "Synthesize seamless procedural coarse woven jute burlap, coffee grain-sack, and hemp sandbag PBR textures",
 	Define:  tbrlpDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tbrlpResult struct {
@@ -131,7 +132,7 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tbrlpDefaultStyle, "coarse burlap fabric `style` ("+strings.Join(tbrlpStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tbrlpDefaultSize, tbrlpMinSize, tbrlpMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrlpDefaultRepeat, fmt.Sprintf("plain-weave cycle `repeats` per tile (%d..%d)", tbrlpMinRepeat, tbrlpMaxRepeat))
@@ -146,7 +147,7 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex burlap requires -o <prefix>")
+			return clikit.Usagef("gen tex burlap requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -268,31 +269,12 @@ func tbrlpParseHexColor(s string) (tbrlpRGB, string, error) {
 }
 
 func tbrlpResolvePaths(outPrefix string) tbrlpOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tbrlpOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tbrlpOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

@@ -38,6 +38,7 @@ var TexleatherstitchCommand = &clikit.Command{
 	Name:    "texleatherstitch",
 	Summary: "Synthesize seamless procedural stitched leather panel, saddle seam, pebbled contrast-thread jacket, and distressed flight-jacket PBR maps",
 	Define:  tlthsDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tlthsConfig struct {
@@ -126,7 +127,7 @@ func tlthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output `directory` or file prefix for 5-map PBR PNGs (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tlthsDefaultStyle, "stitched leather `style` ("+strings.Join(tlthsStyleNames, ", ")+")")
 	size := clikit.SizeVar(fs, tlthsDefaultSize, tlthsMinSize, tlthsMaxSize)
 	fs.IntVar(&repeat, "repeat", tlthsDefaultRepeat, fmt.Sprintf("leather panel grid tile `repeat` count across U and V (%d..%d)", tlthsMinRepeat, tlthsMaxRepeat))
@@ -141,7 +142,7 @@ func tlthsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex leatherstitch requires -o <dir-or-prefix>")
+			return clikit.Usagef("gen tex leatherstitch requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -274,31 +275,12 @@ func tlthsParseHexColor(s string) (tlthsRGB, string, error) {
 }
 
 func tlthsResolveOutputs(out string) tlthsOutputs {
-	isDir := strings.HasSuffix(out, string(os.PathSeparator)) || strings.HasSuffix(out, "/")
-	if !isDir {
-		if info, err := os.Stat(out); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tlthsOutputs{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			AO:        filepath.Join(out, "ao.png"),
-			Height:    filepath.Join(out, "height.png"),
-		}
-	}
-	stem := out
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tlthsOutputs{
-		Albedo:    stem + "_albedo.png",
-		Normal:    stem + "_normal.png",
-		Roughness: stem + "_roughness.png",
-		AO:        stem + "_ao.png",
-		Height:    stem + "_height.png",
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}
 }
 

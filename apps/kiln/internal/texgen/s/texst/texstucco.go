@@ -14,6 +14,7 @@ var TexstuccoCommand = &clikit.Command{
 	Name:    "texstucco",
 	Summary: "Synthesize seamless procedural Mediterranean lime plaster, Tuscan terracotta stucco, desert adobe clay, weathered render, and Venetian marmorino PBR textures",
 	Define:  tstcDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tstcResult struct {
@@ -43,7 +44,7 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary stucco texture PNG `file`, or the directory of the albedo, normal, roughness, AO and height maps with lime-stucco, sunbaked-adobe and peeling (required)")
+	fs.StringVar(&out, "o", "", "output primary stucco texture PNG `file`; with lime-stucco, sunbaked-adobe and peeling, "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale height/displacement map PNG `file`")
@@ -51,7 +52,7 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexthatch.DefaultTexStuccoWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim))
 	fs.IntVar(&height, "height", mediatexthatch.DefaultTexStuccoHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexthatch.MinTexStuccoDim, mediatexthatch.MaxTexStuccoDim)
-	fs.StringVar(&presetStr, "style", string(mediatexthatch.DefaultTexStuccoPreset), "stucco material `style` ("+strings.Join(mediatexthatch.ListTexStuccoPresets(), ", ")+"), or one that writes five maps in the -o directory: lime-stucco (troweled Mediterranean lime stucco), sunbaked-adobe (sun-baked adobe plaster) or peeling (peeling painted colonial wall)")
+	fs.StringVar(&presetStr, "style", string(mediatexthatch.DefaultTexStuccoPreset), "stucco material `style` ("+strings.Join(mediatexthatch.ListTexStuccoPresets(), ", ")+"), or one that writes five maps: lime-stucco (troweled Mediterranean lime stucco), sunbaked-adobe (sun-baked adobe plaster) or peeling (peeling painted colonial wall)")
 	fs.StringVar(&modeStr, "mode", string(mediatexthatch.DefaultTexStuccoMode), "primary output channel `mode` ("+strings.Join(mediatexthatch.ListTexStuccoModes(), ", ")+")")
 	fs.Float64Var(&scale, "scale", mediatexthatch.DefaultTexStuccoScale, fmt.Sprintf("spatial pattern repeat `scale` (%g..%g)", mediatexthatch.MinTexStuccoScale, mediatexthatch.MaxTexStuccoScale))
 	fs.Float64Var(&trowel, "trowel", mediatexthatch.DefaultTexStuccoTrowelStrength, fmt.Sprintf("hand-trowel sweep relief `strength` (%g..%g)", mediatexthatch.MinTexStuccoTrowelStrength, mediatexthatch.MaxTexStuccoTrowelStrength))
@@ -75,6 +76,9 @@ func tstcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if err := clikit.CheckTextureOut(out, tstcWallPresets[strings.ToLower(strings.TrimSpace(presetStr))] != ""); err != nil {
+			return err
+		}
 		if key := strings.ToLower(strings.TrimSpace(presetStr)); tstcWallPresets[key] != "" {
 			for _, name := range tstcOwnOnly {
 				if set[name] {

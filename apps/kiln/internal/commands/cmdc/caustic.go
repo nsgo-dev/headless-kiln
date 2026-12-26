@@ -22,6 +22,7 @@ var CausticCommand = &clikit.Command{
 	Name:    "caustic",
 	Summary: "Bake seamless tileable, time-looping caustics and water normal-map flipbook sheets",
 	Define:  defineCaustic,
+	Out:     clikit.OutFolder,
 }
 
 type causticResult struct {
@@ -80,7 +81,7 @@ func defineCaustic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		"tangent-space normal slope `multiplier` for water_normal.png (> 0)")
 	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultCausticSeed, "deterministic integer `seed`")
 	fs.BoolVar(&withHeight, "with-height", false, "also write grayscale wave height/foam flipbook water_height.png")
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for caustics.png, water_normal.png, caustics.json and optional water_height.png (required)")
+	fs.StringVar(&outDir, "o", "", "output `folder` for caustics.png, water_normal.png, caustics.json and optional water_height.png (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -88,7 +89,7 @@ func defineCaustic(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("caustic takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(outDir) == "" {
-			return clikit.Usagef("caustic needs -out-dir <dir>")
+			return clikit.Usagef("gen tex causticloop requires -o <folder>")
 		}
 		if cols < mediatrimsheet.MinCausticGrid || cols > mediatrimsheet.MaxCausticGrid {
 			return clikit.Usagef("-cols must be between %d and %d, got %d", mediatrimsheet.MinCausticGrid, mediatrimsheet.MaxCausticGrid, cols)

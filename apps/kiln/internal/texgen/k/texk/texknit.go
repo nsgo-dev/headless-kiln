@@ -14,6 +14,7 @@ var TexknitCommand = &clikit.Command{
 	Name:    "texknit",
 	Summary: "Synthesize seamless procedural wool sweater knit (stockinette, rib, cable, nordic, and five-map aran-cable, fisherman-rib, fair-isle) and wicker basketweave PBR textures",
 	Define:  tkntDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tkntResult struct {
@@ -45,7 +46,7 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexKnitWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexKnitHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexKnitDim, mediatexmagic.MaxTexKnitDim)
-	fs.StringVar(&styleStr, "style", string(mediatexmagic.DefaultTexKnitStyle), "knit or weave `style` ("+strings.Join(mediatexmagic.ListTexKnitStyles(), ", ")+"), or the wool "+strings.Join(tknwlStyleNames, ", ")+", which writes albedo, normal, roughness, ao and height maps into the directory -o")
+	fs.StringVar(&styleStr, "style", string(mediatexmagic.DefaultTexKnitStyle), "knit or weave `style` ("+strings.Join(mediatexmagic.ListTexKnitStyles(), ", ")+"), or the wool "+strings.Join(tknwlStyleNames, ", ")+", which writes albedo, normal, roughness, ao and height maps")
 	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexKnitMode), "primary output channel `mode` ("+strings.Join(mediatexmagic.ListTexKnitModes(), ", ")+")")
 	fs.IntVar(&rows, "rows", mediatexmagic.DefaultTexKnitRows, fmt.Sprintf("vertical stitch repeat `rows` across the tile (%d..%d)", mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid))
 	fs.IntVar(&cols, "cols", mediatexmagic.DefaultTexKnitCols, fmt.Sprintf("horizontal stitch repeat `cols` across the tile (%d..%d)", mediatexmagic.MinTexKnitGrid, mediatexmagic.MaxTexKnitGrid))
@@ -55,7 +56,7 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", mediatexmagic.DefaultTexKnitSeed, fmt.Sprintf("deterministic integer `seed` for yarn fuzz and dye variation (default %d with the wool styles)", tknwlDefaultSeed))
 	fs.IntVar(&repeat, "repeat", tknwlDefaultRepeat, fmt.Sprintf("with the wool styles, pattern `repeat` count per tile (%d..%d)", tknwlMinRepeat, tknwlMaxRepeat))
 	fs.Float64Var(&wear, "wear", tknwlDefaultWear, fmt.Sprintf("with the wool styles, pilling, fuzz, and fade `wear` intensity (%g..%g)", tknwlMinWear, tknwlMaxWear))
-	fs.StringVar(&out, "o", "", "primary output PNG `file`, or with the wool styles the output directory (required)")
+	fs.StringVar(&out, "o", "", "primary output PNG `file`; with the wool styles, "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional companion seamless heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion yarn-loop-vs-gap mask PNG `file`")
@@ -64,12 +65,15 @@ func tkntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if err := clikit.CheckTextureOut(out, tknwlStyleValues[strings.ToLower(strings.TrimSpace(styleStr))] != ""); err != nil {
+			return err
+		}
 		if key := strings.ToLower(strings.TrimSpace(styleStr)); tknwlStyleValues[key] != "" {
 			if len(args) != 0 {
 				return clikit.Usagef("gen tex knit takes no positional arguments, got %d", len(args))
 			}
 			if strings.TrimSpace(out) == "" {
-				return clikit.Usagef("gen tex knit requires -o <directory> with -style %s", key)
+				return clikit.Usagef("gen tex knit requires -o <folder or albedo.png> with -style %s", key)
 			}
 			return tknwlRun(a, set, tknwlStyleValues[key], tknwlArgs{style: key, outDir: strings.TrimSpace(out), size: fs.Lookup("size").Value.String(), tint: color1, repeat: repeat, wear: wear, seed: seed, asJSON: asJSON})
 		}

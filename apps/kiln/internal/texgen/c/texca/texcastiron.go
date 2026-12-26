@@ -31,6 +31,7 @@ var TexcastironCommand = &clikit.Command{
 	Name:    "texcastiron",
 	Summary: "Synthesize seamless procedural seasoned sand-cast iron, Victorian decorative relief, and hammered forged wrought iron PBR textures",
 	Define:  tcstiDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tcstiResult struct {
@@ -99,7 +100,7 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", "seasoned", "cast iron surface `style` ("+strings.Join(tcstiStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tcstiDefaultSize, tcstiMinSize, tcstiMaxSize)
 	fs.IntVar(&repeat, "repeat", tcstiDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tcstiMinRepeat, tcstiMaxRepeat))
@@ -114,7 +115,7 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex castiron requires -o <dir>")
+			return clikit.Usagef("gen tex castiron requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -160,11 +161,11 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		maps := tcstiSynthesize(opts)
 
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
+		albedoPath := clikit.MapPath(outDir, "albedo")
+		normalPath := clikit.MapPath(outDir, "normal")
+		roughPath := clikit.MapPath(outDir, "roughness")
+		aoPath := clikit.MapPath(outDir, "ao")
+		heightPath := clikit.MapPath(outDir, "height")
 
 		toWrite := []struct {
 			path string
@@ -184,7 +185,7 @@ func tcstiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := tcstiResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texcastiron"},
-			OutDir:           outDir,
+			OutDir:           clikit.MapDir(outDir),
 			Albedo:           albedoPath,
 			Normal:           normalPath,
 			Roughness:        roughPath,

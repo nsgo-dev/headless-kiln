@@ -34,6 +34,7 @@ var TexhexmeshCommand = &clikit.Command{
 	Name:    "texhexmesh",
 	Summary: "Synthesize seamless procedural hexagonal expanded-metal grating, honeycomb grille, and sci-fi armor mesh PBR textures",
 	Define:  thxmsDefine,
+	Out:     clikit.OutMaps,
 }
 
 type thxmsOptions struct {
@@ -110,7 +111,7 @@ func thxmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", thxmsDefaultStyle, "hexagonal mesh `style` ("+strings.Join(thxmsStyles, ", ")+")")
 	size := clikit.SizeVar(fs, thxmsDefaultSize, thxmsMinSize, thxmsMaxSize)
 	fs.IntVar(&repeat, "repeat", thxmsDefaultRepeat, fmt.Sprintf("hexagonal cell `repeats` across tile (%d..%d)", thxmsMinRepeat, thxmsMaxRepeat))
@@ -125,7 +126,7 @@ func thxmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex hexmesh requires -o <directory>")
+			return clikit.Usagef("gen tex hexmesh requires -o <folder or albedo.png>")
 		}
 
 		parsedStyle, err := thxmsParseStyle(style)
@@ -209,15 +210,15 @@ func thxmsGenerateFiles(opts thxmsOptions) (thxmsReport, error) {
 		return thxmsReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return thxmsReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return thxmsReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -236,7 +237,7 @@ func thxmsGenerateFiles(opts thxmsOptions) (thxmsReport, error) {
 	}
 
 	report := thxmsReport{
-		OutDir:           opts.OutDir,
+		OutDir:           clikit.MapDir(opts.OutDir),
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughnessPath,

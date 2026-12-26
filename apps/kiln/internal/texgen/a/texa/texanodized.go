@@ -45,6 +45,7 @@ var TexanodizedCommand = &clikit.Command{
 	Name:    "texanodized",
 	Summary: "Synthesize seamless procedural brushed anodized gunmetal aluminum, bead-blasted tactical titanium, and satin cobalt anodized alloy PBR texture sets",
 	Define:  tandzDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tandzRGB struct {
@@ -120,7 +121,7 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` where albedo.png, normal.png, roughness.png, ao.png, and height.png are written (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tandzDefaultStyle, "anodized metal `style` (gunmetal, titanium, cobalt)")
 	size := clikit.SizeVar(fs, tandzDefaultSize, tandzMinSize, tandzMaxSize)
 	fs.IntVar(&repeat, "repeat", tandzDefaultRepeat, fmt.Sprintf("machined panel or rib tiling `repeat` count (%d..%d)", tandzMinRepeat, tandzMaxRepeat))
@@ -135,7 +136,7 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex anodized requires -o <directory>")
+			return clikit.Usagef("gen tex anodized requires -o <folder or albedo.png>")
 		}
 
 		style, err := tandzParseStyle(styleStr)
@@ -240,17 +241,17 @@ func tandzCheckFloatRange(name string, v, lo, hi float64) error {
 
 func tandzGenerateDir(outDir string, opts tandzOptions) (tandzReport, error) {
 	cleanDir := filepath.Clean(outDir)
-	if err := os.MkdirAll(cleanDir, 0o755); err != nil {
-		return tandzReport{}, fmt.Errorf("create output directory %q: %w", cleanDir, err)
+	if err := os.MkdirAll(clikit.MapDir(cleanDir), 0o755); err != nil {
+		return tandzReport{}, fmt.Errorf("create output directory %q: %w", clikit.MapDir(cleanDir), err)
 	}
 
 	maps := tandzSynthesize(opts)
 
-	albedoPath := filepath.Join(cleanDir, "albedo.png")
-	normalPath := filepath.Join(cleanDir, "normal.png")
-	roughPath := filepath.Join(cleanDir, "roughness.png")
-	aoPath := filepath.Join(cleanDir, "ao.png")
-	heightPath := filepath.Join(cleanDir, "height.png")
+	albedoPath := clikit.MapPath(cleanDir, "albedo")
+	normalPath := clikit.MapPath(cleanDir, "normal")
+	roughPath := clikit.MapPath(cleanDir, "roughness")
+	aoPath := clikit.MapPath(cleanDir, "ao")
+	heightPath := clikit.MapPath(cleanDir, "height")
 
 	files := []struct {
 		path string
@@ -269,7 +270,7 @@ func tandzGenerateDir(outDir string, opts tandzOptions) (tandzReport, error) {
 	}
 
 	report := tandzReport{
-		OutDir:           cleanDir,
+		OutDir:           clikit.MapDir(cleanDir),
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughPath,

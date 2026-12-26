@@ -274,8 +274,8 @@ func TestTexLouverOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "grille_albedo.png")); err != nil {
-		t.Fatalf("expected grille_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "grille.png")); err != nil {
+		t.Fatalf("expected grille.png: %v", err)
 	}
 }
 

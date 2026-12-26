@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexclaycourtCommand = &clikit.Command{
 	Name:    "texclaycourt",
 	Summary: "Synthesize seamless procedural tennis clay court (red Roland-Garros, green Har-Tru) and groomed baseball infield dirt PBR maps",
 	Define:  tclycDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tclycOptions struct {
@@ -107,7 +107,7 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tclycDefaultStyle, "surface `style` ("+strings.Join(tclycValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tclycDefaultSize, tclycMinSize, tclycMaxSize)
 	fs.IntVar(&repeat, "repeat", tclycDefaultRepeat, fmt.Sprintf("pattern sweep or rake `repeat` count per tile (%d..%d)", tclycMinRepeat, tclycMaxRepeat))
@@ -122,7 +122,7 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex claycourt requires -o <directory>")
+			return clikit.Usagef("gen tex claycourt requires -o <folder or albedo.png>")
 		}
 
 		style, err := tclycParseStyle(styleStr)
@@ -170,15 +170,15 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		maps := tclycSynthesize(opts)
 
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
+		if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+			return fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 		}
 
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughnessPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
+		albedoPath := clikit.MapPath(outDir, "albedo")
+		normalPath := clikit.MapPath(outDir, "normal")
+		roughnessPath := clikit.MapPath(outDir, "roughness")
+		aoPath := clikit.MapPath(outDir, "ao")
+		heightPath := clikit.MapPath(outDir, "height")
 
 		outputs := []struct {
 			path string
@@ -198,7 +198,7 @@ func tclycDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := tclycResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texclaycourt"},
-			OutDir:           outDir,
+			OutDir:           clikit.MapDir(outDir),
 			Albedo:           albedoPath,
 			Normal:           normalPath,
 			Roughness:        roughnessPath,

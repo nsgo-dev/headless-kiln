@@ -34,6 +34,7 @@ var TexsolarcellCommand = &clikit.Command{
 	Name:    "texsolarcell",
 	Summary: "Synthesize seamless procedural photovoltaic solar panel PBR textures (mono, satellite, thinfilm)",
 	Define:  tslrcDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tslrcRGB struct {
@@ -118,7 +119,7 @@ func tslrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tslrcDefaultStyle, "photovoltaic solar panel `style` ("+strings.Join(tslrcStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tslrcDefaultSize, tslrcMinSize, tslrcMaxSize)
 	fs.IntVar(&repeat, "repeat", tslrcDefaultRepeat, fmt.Sprintf("solar cell grid `repeats` per tile (%d..%d)", tslrcMinRepeat, tslrcMaxRepeat))
@@ -133,7 +134,7 @@ func tslrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex solarcell requires -o <dir>")
+			return clikit.Usagef("gen tex solarcell requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -221,23 +222,12 @@ func tslrcParseHexColor(s string) (tslrcRGB, string, error) {
 }
 
 func tslrcResolveOutputs(out string) tslrcOutputs {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		return tslrcOutputs{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}
-	}
 	return tslrcOutputs{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}
 }
 

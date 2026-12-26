@@ -33,6 +33,7 @@ var TexbrassplateCommand = &clikit.Command{
 	Name:    "texbrassplate",
 	Summary: "Synthesize seamless procedural riveted steampunk brass hull plate, engine-turned perlage guilloche, and aged naval beveled brass panel PBR textures",
 	Define:  tbrspDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tbrspRGB struct {
@@ -116,7 +117,7 @@ func tbrspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tbrspDefaultStyle, "brass plate surface `style` ("+strings.Join(tbrspStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tbrspDefaultSize, tbrspMinSize, tbrspMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrspDefaultRepeat, fmt.Sprintf("pattern tile `repeats` per edge (%d..%d)", tbrspMinRepeat, tbrspMaxRepeat))
@@ -131,7 +132,7 @@ func tbrspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex brassplate requires -o <prefix>")
+			return clikit.Usagef("gen tex brassplate requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -278,31 +279,12 @@ func tbrspLookupPalette(tint string) tbrspPalette {
 }
 
 func tbrspResolvePaths(outPrefix string) tbrspOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tbrspOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tbrspOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

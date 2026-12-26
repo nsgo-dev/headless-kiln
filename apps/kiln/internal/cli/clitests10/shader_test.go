@@ -179,11 +179,11 @@ func TestShaderCLIHatchSingleAndSplitDir(t *testing.T) {
 		"-size", "64",
 		"-scale", "4",
 		"-seed", "5",
-		"-out-dir", splitDir,
+		"-o", splitDir,
 		"-json",
 	}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != clicore.ExitOK {
-		t.Fatalf("hatch -out-dir exit %d; stderr:\n%s", code, stderr.String())
+		t.Fatalf("hatch -o folder: exit %d; stderr:\n%s", code, stderr.String())
 	}
 	for _, name := range []string{"hatch_0.png", "hatch_1.png", "hatch_2.png", "hatch_3.png", "tam.png"} {
 		img := decodeShaderPNG(t, filepath.Join(splitDir, name))
@@ -202,7 +202,7 @@ func TestShaderCLIPackAndDeterminism(t *testing.T) {
 		code := cliassetgraph.Run([]string{
 			"gen", "tex", "shader",
 			"-type", "pack",
-			"-out-dir", outDir,
+			"-o", outDir,
 			"-size", "64",
 			"-finish", "jade",
 			"-pattern", "woodcut",
@@ -260,14 +260,14 @@ func TestShaderCLIPackAndDeterminism(t *testing.T) {
 
 func TestShaderCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
-		{"gen", "tex", "shader", "-type", "pack"},                     // missing -out-dir
+		{"gen", "tex", "shader", "-type", "pack"},                     // missing -o
 		{"gen", "tex", "shader", "-type", "toon-ramp"},                // missing -o
 		{"gen", "tex", "shader", "-type", "matcap", "-o", "out.jpg"},  // non-png
 		{"gen", "tex", "shader", "-type", "unknown", "-o", "out.png"}, // invalid type
 		{"gen", "tex", "shader", "-type", "matcap", "-finish", "bogus", "-o", "out.png"},
 		{"gen", "tex", "shader", "-type", "hatch", "-pattern", "bogus", "-o", "out.png"},
 		{"gen", "tex", "shader", "-type", "matcap", "-size", "64x32", "-o", "out.png"},
-		{"gen", "tex", "shader", "extra-positional", "-out-dir", t.TempDir()},
+		{"gen", "tex", "shader", "extra-positional", "-o", t.TempDir()},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

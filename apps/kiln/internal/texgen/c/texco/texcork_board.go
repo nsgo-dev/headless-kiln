@@ -110,7 +110,7 @@ type tcrkbOutputPaths struct {
 	height    string
 }
 
-// tcrkbRun draws the -style values in tcrkBoardPresets with the generator kiln gen tex corkboard ran before it was merged into cork: -o is the file prefix or directory of its maps, and -wear and -seed take its defaults when unset.
+// tcrkbRun draws the -style values in tcrkBoardPresets with the generator kiln gen tex corkboard ran before it was merged into cork: -o names its maps by clikit.MapPath, and -wear and -seed take its defaults when unset.
 func tcrkbRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["wear"] {
 		wear = tcrkbDefaultWear
@@ -194,31 +194,12 @@ func tcrkbRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string,
 }
 
 func tcrkbResolvePaths(outPrefix string) tcrkbOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tcrkbOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tcrkbOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

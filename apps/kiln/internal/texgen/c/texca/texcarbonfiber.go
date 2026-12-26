@@ -31,6 +31,7 @@ var TexcarbonfiberCommand = &clikit.Command{
 	Name:    "texcarbonfiber",
 	Summary: "Synthesize seamless procedural carbon-fiber composite PBR textures (twill, plain, forged, kevlar, dry, tinted)",
 	Define:  txcfDefine,
+	Out:     clikit.OutMaps,
 }
 
 type txcfResult struct {
@@ -105,7 +106,7 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao")+" (required)")
 	fs.StringVar(&preset, "style", "twill", "carbon-fiber composite `style` ("+strings.Join(txcfPresets, ", ")+"), or scuffed-twill (glossy 2x2 twill), scuffed-kevlar (plain-weave carbon-Kevlar hybrid) or scuffed-forged (marbled chopped tow), which wear their clearcoat with -wear and take no -gloss")
 	size := clikit.SizeVar(fs, txcfDefaultSize, txcfMinSize, txcfMaxSize)
 	fs.IntVar(&cells, "cells", txcfDefaultCells, fmt.Sprintf("weave or flake `repeats` per tile (%d..%d; %d..%d with the scuffed styles)", txcfMinCells, txcfMaxCells, tcbwvMinRepeat, tcbwvMaxRepeat))
@@ -121,7 +122,7 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex carbonfiber requires -o <prefix>")
+			return clikit.Usagef("gen tex carbonfiber requires -o <folder or albedo.png>")
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -241,33 +242,13 @@ type txcfOutputPaths struct {
 }
 
 func txcfResolvePaths(outPrefix string) txcfOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return txcfOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			metallic:  filepath.Join(outPrefix, "metallic.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return txcfOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		metallic:  stem + "_metallic.png",
-		height:    stem + "_height.png",
-		ao:        stem + "_ao.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		metallic:  clikit.MapPath(outPrefix, "metallic"),
+		height:    clikit.MapPath(outPrefix, "height"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
 	}
 }
 

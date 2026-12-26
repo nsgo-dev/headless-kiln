@@ -34,6 +34,7 @@ var TexdryearthCommand = &clikit.Command{
 	Name:    "texdryearth",
 	Summary: "Synthesize seamless procedural sun-parched arid steppe dirt, packed hiking trail earth, and pebbled desert hardpan PBR texture sets",
 	Define:  tdryeDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tdryeOptions struct {
@@ -140,7 +141,7 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tdryeDefaultStyle, "dry earth terrain `style` ("+strings.Join(tdryeStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tdryeDefaultSize, tdryeMinSize, tdryeMaxSize)
 	fs.IntVar(&repeat, "repeat", tdryeDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` multiplier per tile (%d..%d)", tdryeMinRepeat, tdryeMaxRepeat))
@@ -155,7 +156,7 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex dryearth requires -o <prefix>")
+			return clikit.Usagef("gen tex dryearth requires -o <folder or albedo.png>")
 		}
 
 		style, err := tdryeParseStyle(styleStr)
@@ -293,31 +294,12 @@ func tdryeParseHexColor(s string) (tdryeRGB, error) {
 }
 
 func tdryeResolvePaths(outPrefix string) tdryePaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tdryePaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tdryePaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

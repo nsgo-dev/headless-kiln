@@ -17,6 +17,7 @@ var TexleafCommand = &clikit.Command{
 	Name:    "texleaf",
 	Summary: "Synthesize seamless procedural fallen leaves, forest foliage, hedge canopy, tropical leaves, dead litter, and clover bed PBR textures",
 	Define:  txlfDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -133,7 +134,7 @@ func txlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, height, ao) (required)")
+	fs.StringVar(&out, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "height", "ao")+" (required)")
 	fs.StringVar(&preset, "style", txlfDefaultPreset, "foliage surface `style` ("+strings.Join(txlfPresetList, ", ")+")")
 	size := clikit.SizeVar(fs, txlfDefaultSize, txlfMinSize, txlfMaxSize)
 	fs.IntVar(&density, "density", txlfDefaultDensity, fmt.Sprintf("leaf scatter `density` per tile (%d..%d)", txlfMinDensity, txlfMaxDensity))
@@ -148,7 +149,7 @@ func txlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex leaf requires -o <path>")
+			return clikit.Usagef("gen tex leaf requires -o <folder or albedo.png>")
 		}
 
 		spec, err := txlfLookupPreset(preset)
@@ -437,41 +438,12 @@ func txlfLookupPreset(name string) (txlfPresetSpec, error) {
 }
 
 func txlfResolveOutputPaths(out string) txlfOutputPaths {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		return txlfOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			Height:    stem + "_height.png",
-			AO:        stem + "_ao.png",
-		}
-	}
-	if strings.HasSuffix(out, "/") || strings.HasSuffix(out, "\\") {
-		return txlfOutputPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			Height:    filepath.Join(out, "height.png"),
-			AO:        filepath.Join(out, "ao.png"),
-		}
-	}
-	if st, err := os.Stat(out); err == nil && st.IsDir() {
-		return txlfOutputPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			Height:    filepath.Join(out, "height.png"),
-			AO:        filepath.Join(out, "ao.png"),
-		}
-	}
 	return txlfOutputPaths{
-		Albedo:    out + "_albedo.png",
-		Normal:    out + "_normal.png",
-		Roughness: out + "_roughness.png",
-		Height:    out + "_height.png",
-		AO:        out + "_ao.png",
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		Height:    clikit.MapPath(out, "height"),
+		AO:        clikit.MapPath(out, "ao"),
 	}
 }
 

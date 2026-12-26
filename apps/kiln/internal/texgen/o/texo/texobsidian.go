@@ -33,6 +33,7 @@ var TexobsidianCommand = &clikit.Command{
 	Name:    "texobsidian",
 	Summary: "Synthesize seamless procedural volcanic obsidian glass, snowflake obsidian, and carved monolith PBR textures",
 	Define:  tobsnDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tobsnRGB struct {
@@ -119,7 +120,7 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output directory or file `prefix` for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tobsnDefaultStyle, "obsidian volcanic glass `style` ("+strings.Join(tobsnValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tobsnDefaultSize, tobsnMinSize, tobsnMaxSize)
 	fs.IntVar(&repeat, "repeat", tobsnDefaultRepeat, fmt.Sprintf("tileable pattern `repeat` density (%d..%d)", tobsnMinRepeat, tobsnMaxRepeat))
@@ -134,7 +135,7 @@ func tobsnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex obsidian requires -o <dir-or-prefix>")
+			return clikit.Usagef("gen tex obsidian requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -255,31 +256,12 @@ func tobsnCheckFloatRange(name string, v, lo, hi float64) error {
 }
 
 func tobsnResolvePaths(outPrefix string) tobsnOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tobsnOutputPaths{
-			Albedo:    filepath.Join(outPrefix, "albedo.png"),
-			Normal:    filepath.Join(outPrefix, "normal.png"),
-			Roughness: filepath.Join(outPrefix, "roughness.png"),
-			AO:        filepath.Join(outPrefix, "ao.png"),
-			Height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tobsnOutputPaths{
-		Albedo:    stem + "_albedo.png",
-		Normal:    stem + "_normal.png",
-		Roughness: stem + "_roughness.png",
-		AO:        stem + "_ao.png",
-		Height:    stem + "_height.png",
+		Albedo:    clikit.MapPath(outPrefix, "albedo"),
+		Normal:    clikit.MapPath(outPrefix, "normal"),
+		Roughness: clikit.MapPath(outPrefix, "roughness"),
+		AO:        clikit.MapPath(outPrefix, "ao"),
+		Height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

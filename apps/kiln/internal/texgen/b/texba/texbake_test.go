@@ -54,7 +54,7 @@ func TestTexBakeCLIAll16Materials(t *testing.T) {
 				"-wear", "0.15",
 				"-normal-strength", "2.5",
 				"-seed", "5",
-				"-out-dir", outDir,
+				"-o", outDir,
 				"-json",
 			}, bytes.NewReader(nil), &stdout, &stderr)
 			if code != ExitOK {
@@ -104,7 +104,7 @@ func TestTexBakeCLIHumanOutputAndDeterminism(t *testing.T) {
 		"-size", "64",
 		"-scale", "2",
 		"-seed", "11",
-		"-out-dir", dir1,
+		"-o", dir1,
 	}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("gen tex bake exit %d; stderr:\n%s", code, stderr.String())
@@ -121,7 +121,7 @@ func TestTexBakeCLIHumanOutputAndDeterminism(t *testing.T) {
 		"-size", "64",
 		"-scale", "2",
 		"-seed", "11",
-		"-out-dir", dir2,
+		"-o", dir2,
 	}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("gen tex bake second run exit %d; stderr:\n%s", code, stderr.String())
@@ -147,13 +147,13 @@ func TestTexBakeCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out-dir", []string{"gen", "tex", "bake", "-material", "brick"}},
-		{"bad material", []string{"gen", "tex", "bake", "-material", "lava", "-out-dir", t.TempDir()}},
-		{"bad size", []string{"gen", "tex", "bake", "-size", "4", "-out-dir", t.TempDir()}},
-		{"bad scale", []string{"gen", "tex", "bake", "-scale", "0", "-out-dir", t.TempDir()}},
-		{"bad wear", []string{"gen", "tex", "bake", "-wear", "1.5", "-out-dir", t.TempDir()}},
-		{"bad normal-strength", []string{"gen", "tex", "bake", "-normal-strength", "0", "-out-dir", t.TempDir()}},
-		{"positional arg", []string{"gen", "tex", "bake", "extra", "-out-dir", t.TempDir()}},
+		{"missing output", []string{"gen", "tex", "bake", "-material", "brick"}},
+		{"bad material", []string{"gen", "tex", "bake", "-material", "lava", "-o", t.TempDir()}},
+		{"bad size", []string{"gen", "tex", "bake", "-size", "4", "-o", t.TempDir()}},
+		{"bad scale", []string{"gen", "tex", "bake", "-scale", "0", "-o", t.TempDir()}},
+		{"bad wear", []string{"gen", "tex", "bake", "-wear", "1.5", "-o", t.TempDir()}},
+		{"bad normal-strength", []string{"gen", "tex", "bake", "-normal-strength", "0", "-o", t.TempDir()}},
+		{"positional arg", []string{"gen", "tex", "bake", "extra", "-o", t.TempDir()}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

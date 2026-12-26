@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -18,6 +17,7 @@ var TexmossyrockCommand = &clikit.Command{
 	Name:    "texmossyrock",
 	Summary: "Synthesize seamless procedural mossy woodland boulders, wet creek river stones, and overgrown ruin cliff rock PBR textures",
 	Define:  tmsrkDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -144,7 +144,7 @@ func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps, the directory with mossy-granite, lichen and stream (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tmsrkDefaultStyle, "mossy rock surface `style` ("+strings.Join(tmsrkValidStyles, ", ")+"), or mossy-granite (moss-capped granite boulders), lichen (lichen-crusted cliff stone) or stream (wet stream-bed rock)")
 	size := clikit.SizeVar(fs, tmsrkDefaultSize, tmsrkMinSize, tmsrkMaxSize)
 	fs.IntVar(&repeat, "repeat", tmsrkDefaultRepeat, fmt.Sprintf("macro boulder or masonry `repeats` per tile (%d..%d; rock formation cells, %d..%d and %d by default, with mossy-granite, lichen and stream)", tmsrkMinRepeat, tmsrkMaxRepeat, tmsrkxMinRepeat, tmsrkxMaxRepeat, tmsrkxDefaultRepeat))
@@ -159,7 +159,7 @@ func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex mossyrock requires -o <dir-or-file.png>")
+			return clikit.Usagef("gen tex mossyrock requires -o <folder or albedo.png>")
 		}
 		if key := strings.ToLower(strings.TrimSpace(styleStr)); tmsrkRockStyles[key] != "" {
 			set := map[string]bool{}
@@ -340,32 +340,16 @@ func tmsrkResolveStyle(raw string) (tmsrkStyleSpec, error) {
 }
 
 func tmsrkResolvePaths(out string) (tmsrkOutputPaths, error) {
-	if strings.EqualFold(filepath.Ext(out), ".png") {
-		dir := filepath.Dir(out)
-		if dir != "" && dir != "." {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return tmsrkOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
-			}
-		}
-		stem := strings.TrimSuffix(out, filepath.Ext(out))
-		return tmsrkOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}, nil
-	}
-
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return tmsrkOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return tmsrkOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return tmsrkOutputPaths{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}, nil
 }
 

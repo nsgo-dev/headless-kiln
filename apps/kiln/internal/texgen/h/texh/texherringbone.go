@@ -39,6 +39,7 @@ var TexherringboneCommand = &clikit.Command{
 	Name:    "texherringbone",
 	Summary: "Synthesize seamless procedural herringbone parquet, paving brick, glazed ceramic tile, and tweed fabric PBR texture sets",
 	Define:  thrrgDefine,
+	Out:     clikit.OutMaps,
 }
 
 type thrrgConfig struct {
@@ -129,7 +130,7 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", thrrgDefaultStyle, "herringbone material `style` ("+strings.Join(thrrgStyleNames, ", ")+")")
 	size := clikit.SizeVar(fs, thrrgDefaultSize, thrrgMinSize, thrrgMaxSize)
 	fs.IntVar(&repeat, "repeat", thrrgDefaultRepeat, fmt.Sprintf("herringbone pattern `repeats` across the tile (%d..%d)", thrrgMinRepeat, thrrgMaxRepeat))
@@ -144,7 +145,7 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex herringbone requires -o <dir-or-prefix.png>")
+			return clikit.Usagef("gen tex herringbone requires -o <folder or albedo.png>")
 		}
 		spec, err := thrrgLookupStyle(style)
 		if err != nil {
@@ -284,23 +285,12 @@ func thrrgParseHexColor(s string) (thrrgRGB, string, error) {
 }
 
 func thrrgResolveOutputs(out string) thrrgOutputs {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		return thrrgOutputs{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}
-	}
 	return thrrgOutputs{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}
 }
 

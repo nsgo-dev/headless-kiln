@@ -22,6 +22,7 @@ var DecalgenCommand = &clikit.Command{
 	Name:    "decalgen",
 	Summary: "Generate procedural PBR game decals and packed decal sheets (albedo, normal, ORM)",
 	Define:  defineDecalGen,
+	Out:     clikit.OutMaps,
 }
 
 type decalgenResult struct {
@@ -58,7 +59,7 @@ type decalAtlasManifest struct {
 func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		typeSpec       string
-		outDir         string
+		out            string
 		cellSize       int
 		seed           int64
 		colorHex       string
@@ -68,7 +69,7 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&typeSpec, "type", "sheet",
 		fmt.Sprintf("decal `type`: sheet (4x2 atlas of all 8), a single type (%s), or a comma-separated list", strings.Join(mediatrimsheet.DecalTypes(), ", ")))
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for albedo.png, normal.png, orm.png (and atlas.json for sheets) (required)")
+	fs.StringVar(&out, "o", "", clikit.MapsUsage("albedo", "normal", "orm")+"; a sheet adds atlas.json (required)")
 	fs.IntVar(&cellSize, "size", mediatrimsheet.DefaultDecalCellSize,
 		fmt.Sprintf("per-decal square resolution in `pixels` (%d-%d)", mediatrimsheet.MinDecalCellSize, mediatrimsheet.MaxDecalCellSize))
 	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultDecalSeed, "deterministic integer `seed`")
@@ -80,8 +81,8 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if len(args) != 0 {
 			return clikit.Usagef("decalgen takes no positional arguments, got %d", len(args))
 		}
-		if strings.TrimSpace(outDir) == "" {
-			return clikit.Usagef("decalgen needs -out-dir <dir>")
+		if strings.TrimSpace(out) == "" {
+			return clikit.Usagef("gen tex decalgen requires -o <folder or albedo.png>")
 		}
 		if math.IsNaN(normalStrength) || math.IsInf(normalStrength, 0) || normalStrength <= 0 {
 			return clikit.Usagef("-normal-strength must be > 0, got %v", normalStrength)
@@ -103,13 +104,14 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("%v", err)
 		}
 
+		outDir := clikit.MapDir(out)
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return fmt.Errorf("create output directory %s: %w", outDir, err)
 		}
 
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		ormPath := filepath.Join(outDir, "orm.png")
+		albedoPath := clikit.MapPath(out, "albedo")
+		normalPath := clikit.MapPath(out, "normal")
+		ormPath := clikit.MapPath(out, "orm")
 
 		if err := mediaexr.WritePNG(albedoPath, res.Albedo); err != nil {
 			return err
@@ -123,7 +125,7 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		atlasPath := ""
 		if res.IsSheet {
-			atlasPath = filepath.Join(outDir, "atlas.json")
+			atlasPath = clikit.MapFile(out, "atlas.json")
 			manifest := decalAtlasManifest{
 				Cols:     res.Cols,
 				Rows:     res.Rows,
@@ -131,9 +133,9 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 				Width:    res.Width,
 				Height:   res.Height,
 				Seed:     res.Seed,
-				Albedo:   "albedo.png",
-				Normal:   "normal.png",
-				ORM:      "orm.png",
+				Albedo:   filepath.Base(albedoPath),
+				Normal:   filepath.Base(normalPath),
+				ORM:      filepath.Base(ormPath),
 				Decals:   res.Entries,
 			}
 			var buf bytes.Buffer
@@ -176,12 +178,12 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
 			if res.IsSheet {
-				fmt.Fprintf(w, "generated %dx%d decal atlas (%d decals, %dx%d px, seed=%d) -> %s (albedo.png, normal.png, orm.png, atlas.json)\n",
-					res.Cols, res.Rows, len(res.Entries), res.Width, res.Height, res.Seed, outDir)
+				fmt.Fprintf(w, "generated %dx%d decal atlas (%d decals, %dx%d px, seed=%d) -> %s (%s, %s, %s, %s)\n",
+					res.Cols, res.Rows, len(res.Entries), res.Width, res.Height, res.Seed, outDir, filepath.Base(albedoPath), filepath.Base(normalPath), filepath.Base(ormPath), filepath.Base(atlasPath))
 				return
 			}
-			fmt.Fprintf(w, "generated %s decal (%dx%d px, seed=%d) -> %s (albedo.png, normal.png, orm.png)\n",
-				res.Types[0], res.Width, res.Height, res.Seed, outDir)
+			fmt.Fprintf(w, "generated %s decal (%dx%d px, seed=%d) -> %s (%s, %s, %s)\n",
+				res.Types[0], res.Width, res.Height, res.Seed, outDir, filepath.Base(albedoPath), filepath.Base(normalPath), filepath.Base(ormPath))
 		})
 	}
 }

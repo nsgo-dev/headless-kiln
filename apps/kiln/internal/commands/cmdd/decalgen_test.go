@@ -19,7 +19,7 @@ func TestDecalGenCLISingle(t *testing.T) {
 	code := Run([]string{
 		"decalgen",
 		"-type", "bullet-hole",
-		"-out-dir", outDir,
+		"-o", outDir,
 		"-size", "64",
 		"-seed", "3",
 		"-json",
@@ -56,7 +56,7 @@ func TestDecalGenCLISheet(t *testing.T) {
 	code := Run([]string{
 		"decalgen",
 		"-type", "sheet",
-		"-out-dir", outDir,
+		"-o", outDir,
 		"-size", "48",
 		"-seed", "5",
 		"-json",
@@ -107,7 +107,7 @@ func TestDecalGenCLICustomSubset(t *testing.T) {
 	code := Run([]string{
 		"decalgen",
 		"-type", "crack,vent,rivets,warning",
-		"-out-dir", outDir,
+		"-o", outDir,
 		"-size", "48",
 		"-color", "#ff8800",
 	}, bytes.NewReader(nil), &stdout, &stderr)
@@ -130,11 +130,11 @@ func TestDecalGenCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out-dir", []string{"decalgen", "-type", "crack"}},
-		{"unknown type", []string{"decalgen", "-type", "bogus", "-out-dir", dir}},
-		{"extra positional", []string{"decalgen", "-out-dir", dir, "extra"}},
-		{"bad size", []string{"decalgen", "-type", "vent", "-out-dir", dir, "-size", "8"}},
-		{"bad color", []string{"decalgen", "-type", "rune", "-out-dir", dir, "-color", "nope"}},
-		{"bad normal strength", []string{"decalgen", "-type", "grate", "-out-dir", dir, "-normal-strength", "0"}},
+		{"unknown type", []string{"decalgen", "-type", "bogus", "-o", dir}},
+		{"extra positional", []string{"decalgen", "-o", dir, "extra"}},
+		{"bad size", []string{"decalgen", "-type", "vent", "-o", dir, "-size", "8"}},
+		{"bad color", []string{"decalgen", "-type", "rune", "-o", dir, "-color", "nope"}},
+		{"bad normal strength", []string{"decalgen", "-type", "grate", "-o", dir, "-normal-strength", "0"}},
 	}
 
 	for _, tc := range cases {

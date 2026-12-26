@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -17,6 +16,7 @@ var TexstonewallCommand = &clikit.Command{
 	Name:    "texstonewall",
 	Summary: "Synthesize seamless procedural castle ashlar, dry-stone, mossy dungeon, sandstone, basalt, and ruin masonry PBR textures",
 	Define:  txswDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -142,7 +142,7 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "height", "ao")+" (required)")
 	fs.StringVar(&presetStr, "style", txswDefaultPreset, "stone wall material `style` ("+strings.Join(txswValidPresets, ", ")+")")
 	size := clikit.SizeVar(fs, txswDefaultSize, txswMinSize, txswMaxSize)
 	fs.IntVar(&rows, "rows", txswDefaultRows, fmt.Sprintf("masonry `courses` per tile (%d..%d)", txswMinRows, txswMaxRows))
@@ -158,7 +158,7 @@ func txswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex stonewall requires -o <dir-or-file.png>")
+			return clikit.Usagef("gen tex stonewall requires -o <folder or albedo.png>")
 		}
 
 		spec, err := txswResolvePreset(presetStr)
@@ -387,32 +387,16 @@ func txswResolvePreset(raw string) (txswPresetSpec, error) {
 }
 
 func txswResolvePaths(out string) (txswOutputPaths, error) {
-	if strings.EqualFold(filepath.Ext(out), ".png") {
-		dir := filepath.Dir(out)
-		if dir != "" && dir != "." {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return txswOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
-			}
-		}
-		stem := strings.TrimSuffix(out, filepath.Ext(out))
-		return txswOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			Height:    stem + "_height.png",
-			AO:        stem + "_ao.png",
-		}, nil
-	}
-
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return txswOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return txswOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return txswOutputPaths{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		Height:    filepath.Join(out, "height.png"),
-		AO:        filepath.Join(out, "ao.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		Height:    clikit.MapPath(out, "height"),
+		AO:        clikit.MapPath(out, "ao"),
 	}, nil
 }
 

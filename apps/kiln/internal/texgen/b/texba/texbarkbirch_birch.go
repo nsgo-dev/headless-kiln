@@ -122,11 +122,11 @@ type tbrchStyleSpec struct {
 	creviceDarken   float64
 }
 
-// tbrchRun draws a birch style with birch's generator, writing its five maps where its -o put them (a .png albedo path with suffixed companions, a directory, or a prefix); -tint takes its named tints, -wear takes the style's own default when unset, and -size, -repeat, -tint and -seed take its defaults and ranges when unset, so every output birch wrote is written byte for byte.
+// tbrchRun draws a birch style with birch's generator, writing its five maps where clikit.MapPath puts them; -tint takes its named tints, -wear takes the style's own default when unset, and -size, -repeat, -tint and -seed take its defaults and ranges when unset, so every output birch wrote is written byte for byte.
 func tbrchRun(a *clikit.IO, set map[string]bool, styleKey string, v tbrkbArgs) error {
 	out := strings.TrimSpace(v.out)
 	if out == "" {
-		return clikit.Usagef("gen tex barkbirch requires -o <path>")
+		return clikit.Usagef("gen tex barkbirch requires -o <folder or albedo.png>")
 	}
 	w, h := tbrchDefaultSize, tbrchDefaultSize
 	if set["size"] {
@@ -353,41 +353,12 @@ func tbrchApplyTint(c tbrchRGB, tint string) tbrchRGB {
 }
 
 func tbrchResolveOutputPaths(out string) tbrchOutputPaths {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		return tbrchOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}
-	}
-	if strings.HasSuffix(out, "/") || strings.HasSuffix(out, "\\") {
-		return tbrchOutputPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			AO:        filepath.Join(out, "ao.png"),
-			Height:    filepath.Join(out, "height.png"),
-		}
-	}
-	if st, err := os.Stat(out); err == nil && st.IsDir() {
-		return tbrchOutputPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			AO:        filepath.Join(out, "ao.png"),
-			Height:    filepath.Join(out, "height.png"),
-		}
-	}
 	return tbrchOutputPaths{
-		Albedo:    out + "_albedo.png",
-		Normal:    out + "_normal.png",
-		Roughness: out + "_roughness.png",
-		AO:        out + "_ao.png",
-		Height:    out + "_height.png",
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}
 }
 

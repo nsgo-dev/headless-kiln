@@ -243,7 +243,7 @@ func TestTexRibbedRubberOutputPathModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "runner.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -256,8 +256,8 @@ func TestTexRibbedRubberOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "runner_albedo.png")); err != nil {
-		t.Fatalf("expected runner_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "runner.png")); err != nil {
+		t.Fatalf("expected runner.png: %v", err)
 	}
 }
 

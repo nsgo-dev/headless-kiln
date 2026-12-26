@@ -33,6 +33,7 @@ var TexventlouverCommand = &clikit.Command{
 	Name:    "texventlouver",
 	Summary: "Synthesize seamless procedural industrial HVAC, factory storm-shutter, and sci-fi bulkhead exhaust louver PBR textures",
 	Define:  tvntlDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tvntlResult struct {
@@ -123,7 +124,7 @@ func tvntlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output directory or file `prefix` for 5-map PBR PNG output (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", "hvac", "louver vent architectural `style` ("+strings.Join(tvntlStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tvntlDefaultSize, tvntlMinSize, tvntlMaxSize)
 	fs.IntVar(&repeat, "repeat", tvntlDefaultRepeat, fmt.Sprintf("periodic louver bay `repeats` per tile (%d..%d)", tvntlMinRepeat, tvntlMaxRepeat))
@@ -138,7 +139,7 @@ func tvntlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex ventlouver requires -o <dir-or-prefix>")
+			return clikit.Usagef("gen tex ventlouver requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -323,31 +324,12 @@ func tvntlParseHex(s string) (tvntlRGB, bool) {
 }
 
 func tvntlResolvePaths(outPrefix string) tvntlOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tvntlOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tvntlOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

@@ -34,6 +34,7 @@ var TexglacierCommand = &clikit.Command{
 	Name:    "texglacier",
 	Summary: "Synthesize seamless procedural glacial blue ice, crevasse, and frozen lake PBR textures",
 	Define:  tglcrDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tglcrRGB struct {
@@ -114,7 +115,7 @@ func tglcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tglcrDefaultStyle, "glacial ice `style` ("+strings.Join(tglcrValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tglcrDefaultSize, tglcrMinSize, tglcrMaxSize)
 	fs.IntVar(&repeat, "repeat", tglcrDefaultRepeat, fmt.Sprintf("structural fracture and ridge `repeats` per tile (%d..%d)", tglcrMinRepeat, tglcrMaxRepeat))
@@ -129,7 +130,7 @@ func tglcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex glacier requires -o <prefix>")
+			return clikit.Usagef("gen tex glacier requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -262,31 +263,12 @@ func tglcrParseTint(raw string) (string, tglcrRGB, error) {
 }
 
 func tglcrResolvePaths(outPrefix string) tglcrOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tglcrOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tglcrOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexashgroundCommand = &clikit.Command{
 	Name:    "texashground",
 	Summary: "Synthesize seamless procedural volcanic ash, smoldering charcoal embers, and burned wildfire soot ground PBR maps",
 	Define:  tashgDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tashgOptions struct {
@@ -98,7 +98,7 @@ func tashgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tashgDefaultStyle, "ash ground `style` ("+strings.Join(tashgStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tashgDefaultSize, tashgMinSize, tashgMaxSize)
 	fs.IntVar(&repeat, "repeat", tashgDefaultRepeat, fmt.Sprintf("tiling pattern `repeat` frequency per tile (%d..%d)", tashgMinRepeat, tashgMaxRepeat))
@@ -113,7 +113,7 @@ func tashgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex ashground requires -o <directory>")
+			return clikit.Usagef("gen tex ashground requires -o <folder or albedo.png>")
 		}
 
 		style, err := tashgParseStyle(styleStr)
@@ -211,15 +211,15 @@ func tashgGenerateFiles(opts tashgOptions) (tashgReport, error) {
 		return tashgReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tashgReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tashgReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	outputs := []struct {
 		path string
@@ -238,7 +238,7 @@ func tashgGenerateFiles(opts tashgOptions) (tashgReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughnessPath

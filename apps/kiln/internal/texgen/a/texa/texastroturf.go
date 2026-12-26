@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TexastroturfCommand = &clikit.Command{
 	Name:    "texastroturf",
 	Summary: "Synthesize seamless procedural stadium striped artificial football turf, manicured golf putting-green turf, and worn backyard synthetic grass PBR maps",
 	Define:  tatrfDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tatrfOptions struct {
@@ -105,7 +105,7 @@ func tatrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tatrfDefaultStyle, "synthetic turf `style` ("+strings.Join(tatrfStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tatrfDefaultSize, tatrfMinSize, tatrfMaxSize)
 	fs.IntVar(&repeat, "repeat", tatrfDefaultRepeat, fmt.Sprintf("pattern tiling `repeat` count per tile (%d..%d)", tatrfMinRepeat, tatrfMaxRepeat))
@@ -120,7 +120,7 @@ func tatrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex astroturf requires -o <directory>")
+			return clikit.Usagef("gen tex astroturf requires -o <folder or albedo.png>")
 		}
 
 		style, err := tatrfParseStyle(styleStr)
@@ -219,15 +219,15 @@ func tatrfGenerateFiles(opts tatrfOptions) (tatrfReport, error) {
 		return tatrfReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tatrfReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tatrfReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -246,7 +246,7 @@ func tatrfGenerateFiles(opts tatrfOptions) (tatrfReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughPath
@@ -365,7 +365,7 @@ func tatrfSynthesize(opts tatrfOptions) (*tatrfMaps, error) {
 	}
 
 	rep := tatrfReport{
-		OutDir:           opts.OutDir,
+		OutDir:           clikit.MapDir(opts.OutDir),
 		Resolution:       [2]int{w, h},
 		Style:            opts.Style,
 		Repeat:           opts.Repeat,

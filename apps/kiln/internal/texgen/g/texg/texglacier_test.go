@@ -251,7 +251,7 @@ func TestTexGlacierTintsWearAndOutputModes(t *testing.T) {
 			highWear.meanRough, lowWear.meanRough)
 	}
 
-	// Verify hex tint and .png suffix stripping + plain text output.
+	// Verify hex tint and the .png path of the albedo + plain text output.
 	dir := t.TempDir()
 	outPNG := filepath.Join(dir, "ice.png")
 	var stdout, stderr bytes.Buffer
@@ -271,7 +271,7 @@ func TestTexGlacierTintsWearAndOutputModes(t *testing.T) {
 	if !strings.Contains(stdout.String(), "style=crevasse") || !strings.Contains(stdout.String(), "tint=#44bbee") {
 		t.Fatalf("unexpected text output: %s", stdout.String())
 	}
-	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
+	for _, suffix := range []string{".png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		if _, err := os.Stat(filepath.Join(dir, "ice"+suffix)); err != nil {
 			t.Fatalf("expected ice%s: %v", suffix, err)
 		}

@@ -35,6 +35,7 @@ var TexmuddygroundCommand = &clikit.Command{
 	Name:    "texmuddyground",
 	Summary: "Synthesize seamless procedural muddy ground PBR texture sets (ruts, trench, marsh: albedo, normal, roughness, ao, height)",
 	Define:  tmdgdDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tmdgdResult struct {
@@ -145,7 +146,7 @@ func tmdgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for seamless PBR PNG maps (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tmdgdDefaultStyle, "muddy ground `style` ("+strings.Join(tmdgdStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tmdgdDefaultSize, tmdgdMinSize, tmdgdMaxSize)
 	fs.IntVar(&repeat, "repeat", tmdgdDefaultRepeat, fmt.Sprintf("integer tile `repeat` count for ruts, churn, and drainage features (%d..%d)", tmdgdMinRepeat, tmdgdMaxRepeat))
@@ -160,7 +161,7 @@ func tmdgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex muddyground requires -o <prefix>")
+			return clikit.Usagef("gen tex muddyground requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -294,31 +295,12 @@ func tmdgdParseTint(raw string) (string, tmdgdRGB, bool, error) {
 }
 
 func tmdgdResolvePaths(outPrefix string) tmdgdOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tmdgdOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tmdgdOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

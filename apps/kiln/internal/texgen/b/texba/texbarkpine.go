@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TexbarkpineCommand = &clikit.Command{
 	Name:    "texbarkpine",
 	Summary: "Synthesize seamless procedural pine, giant redwood, and mossy boreal spruce conifer bark PBR texture maps",
 	Define:  tbrkpDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tbrkpOptions struct {
@@ -113,7 +113,7 @@ func tbrkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tbrkpDefaultStyle, "conifer bark `style` ("+strings.Join(tbrkpStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tbrkpDefaultSize, tbrkpMinSize, tbrkpMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrkpDefaultRepeat, fmt.Sprintf("pattern tiling `repeats` across tile (%d..%d)", tbrkpMinRepeat, tbrkpMaxRepeat))
@@ -128,7 +128,7 @@ func tbrkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex barkpine requires -o <directory>")
+			return clikit.Usagef("gen tex barkpine requires -o <folder or albedo.png>")
 		}
 
 		style, err := tbrkpParseStyle(styleStr)
@@ -226,15 +226,15 @@ func tbrkpGenerateDir(opts tbrkpOptions) (tbrkpReport, error) {
 		return tbrkpReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tbrkpReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tbrkpReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	outputs := []struct {
 		path string
@@ -253,7 +253,7 @@ func tbrkpGenerateDir(opts tbrkpOptions) (tbrkpReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughPath

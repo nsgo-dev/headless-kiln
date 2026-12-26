@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -18,6 +17,7 @@ var TexcobblestreetCommand = &clikit.Command{
 	Name:    "texcobblestreet",
 	Summary: "Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, rain-slicked Victorian basalt, puddled sett and mossy cobble street PBR textures",
 	Define:  tcbstDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -146,7 +146,7 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tcbstDefaultStyle, "cobblestone street pattern `style` ("+strings.Join(tcbstValidStyles, ", ")+"), or a wet style ("+strings.Join(tcblwValidStyles, ", ")+"): rain-slicked cobbles, reflective puddle setts or mossy medieval cobbles")
 	size := clikit.SizeVar(fs, tcbstDefaultSize, tcbstMinSize, tcbstMaxSize)
 	fs.IntVar(&repeat, "repeat", tcbstDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d; %d..%d for the wet styles)", tcbstMinRepeat, tcbstMaxRepeat, tcblwMinRepeat, tcblwMaxRepeat))
@@ -161,7 +161,7 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex cobblestreet requires -o <dir-or-file.png>")
+			return clikit.Usagef("gen tex cobblestreet requires -o <folder or albedo.png>")
 		}
 
 		if tcblwIsStyle(styleStr) {
@@ -355,32 +355,16 @@ func tcbstParseHexTint(raw string) (tcbstRGB, string, error) {
 }
 
 func tcbstResolvePaths(out string) (tcbstOutputPaths, error) {
-	if strings.EqualFold(filepath.Ext(out), ".png") {
-		dir := filepath.Dir(out)
-		if dir != "" && dir != "." {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return tcbstOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
-			}
-		}
-		stem := strings.TrimSuffix(out, filepath.Ext(out))
-		return tcbstOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}, nil
-	}
-
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return tcbstOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return tcbstOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return tcbstOutputPaths{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}, nil
 }
 

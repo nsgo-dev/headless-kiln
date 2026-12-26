@@ -235,7 +235,7 @@ func TestTexSnowTrackOutputPathModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "winter.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -249,7 +249,7 @@ func TestTexSnowTrackOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
+	for _, suffix := range []string{".png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		p := filepath.Join(dir, "winter"+suffix)
 		if _, err := os.Stat(p); err != nil {
 			t.Fatalf("expected %s: %v", p, err)

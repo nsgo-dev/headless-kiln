@@ -351,7 +351,7 @@ func TestTexMossyBarkOutputModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "trunk.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -364,8 +364,8 @@ func TestTexMossyBarkOutputModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "trunk_albedo.png")); err != nil {
-		t.Fatalf("expected trunk_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "trunk.png")); err != nil {
+		t.Fatalf("expected trunk.png: %v", err)
 	}
 }
 

@@ -62,11 +62,13 @@ type Command struct {
 	NoStep string `json:"-" yaml:"-" xml:"-"`
 	// OutExts lists the extensions a mesh generator's -o takes; see clikit.Command.
 	OutExts []string `json:"-" yaml:"-" xml:"-"`
+	// Out is what a texture generator's -o names; see clikit.Command.
+	Out clikit.OutKind `json:"-" yaml:"-" xml:"-"`
 }
 
 // kit returns c as a clikit command running against a's streams; the copy of a the command gets carries the streams Exec hands it.
 func (c *Command) Kit(a *App) *clikit.Command {
-	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: clicore.PreferenceNote(c.Name), NoStep: c.NoStep, OutExts: c.OutExts,
+	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: clicore.PreferenceNote(c.Name), NoStep: c.NoStep, OutExts: c.OutExts, Out: c.Out,
 		Define: func(io *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			ca := *a
 			ca.Stdin, ca.Stdout, ca.Stderr, ca.Generator = io.Stdin, io.Stdout, io.Stderr, io.Generator
@@ -81,7 +83,7 @@ func (a *App) KitIO() *clikit.IO {
 
 // fromKit returns a command a generator package defines with clikit as a command of the table.
 func FromKit(k *clikit.Command) *Command {
-	return &Command{Name: k.Name, Args: k.Args, Summary: k.Summary, NoStep: k.NoStep, OutExts: k.OutExts,
+	return &Command{Name: k.Name, Args: k.Args, Summary: k.Summary, NoStep: k.NoStep, OutExts: k.OutExts, Out: k.Out,
 		Define: func(a *App, fs *flag.FlagSet) func([]string) error {
 			return k.Define(a.KitIO(), fs)
 		}}

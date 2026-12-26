@@ -24,7 +24,7 @@ func TestTrimPackCLIAllStylesAndTrimCompat(t *testing.T) {
 			code := Run([]string{
 				"trimpack",
 				"-style", style,
-				"-out-dir", outDir,
+				"-o", outDir,
 				"-size", "128",
 				"-seed", "7",
 				"-width", "2.0",
@@ -96,7 +96,7 @@ func TestTrimPackCLIHumanOutputAndBitDepth8(t *testing.T) {
 	code := Run([]string{
 		"trimpack",
 		"-style", "wood",
-		"-out-dir", outDir,
+		"-o", outDir,
 		"-size", "64",
 		"-bit-depth", "8",
 	}, bytes.NewReader(nil), &stdout, &stderr)
@@ -119,14 +119,14 @@ func TestTrimPackCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing out-dir", []string{"trimpack", "-style", "scifi"}},
-		{"bad style", []string{"trimpack", "-style", "neon", "-out-dir", t.TempDir()}},
-		{"bad size", []string{"trimpack", "-size", "16", "-out-dir", t.TempDir()}},
-		{"bad bit-depth", []string{"trimpack", "-bit-depth", "32", "-out-dir", t.TempDir()}},
-		{"bad width", []string{"trimpack", "-width", "0", "-out-dir", t.TempDir()}},
-		{"positional arg", []string{"trimpack", "extra", "-out-dir", t.TempDir()}},
-		{"wear on a plain style", []string{"trimpack", "-style", "wood", "-wear", "0.5", "-out-dir", t.TempDir()}},
-		{"wear out of range", []string{"trimpack", "-style", "cyber-trim", "-wear", "2", "-out-dir", t.TempDir()}},
-		{"weathered size too large", []string{"trimpack", "-style", "ornate-wood", "-size", "4096", "-out-dir", t.TempDir()}},
+		{"bad style", []string{"trimpack", "-style", "neon", "-o", t.TempDir()}},
+		{"bad size", []string{"trimpack", "-size", "16", "-o", t.TempDir()}},
+		{"bad bit-depth", []string{"trimpack", "-bit-depth", "32", "-o", t.TempDir()}},
+		{"bad width", []string{"trimpack", "-width", "0", "-o", t.TempDir()}},
+		{"positional arg", []string{"trimpack", "extra", "-o", t.TempDir()}},
+		{"wear on a plain style", []string{"trimpack", "-style", "wood", "-wear", "0.5", "-o", t.TempDir()}},
+		{"wear out of range", []string{"trimpack", "-style", "cyber-trim", "-wear", "2", "-o", t.TempDir()}},
+		{"weathered size too large", []string{"trimpack", "-style", "ornate-wood", "-size", "4096", "-o", t.TempDir()}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -164,7 +164,7 @@ func decodeTrimPackPNG(t *testing.T, path string) image.Image {
 func TestTrimPackCLIWeatheredWearAndDirectX(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "cyber")
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"trimpack", "-style", "cyber-trim", "-wear", "0.6", "-directx", "-size", "64", "-seed", "9", "-out-dir", outDir, "-json"}, bytes.NewReader(nil), &stdout, &stderr)
+	code := Run([]string{"trimpack", "-style", "cyber-trim", "-wear", "0.6", "-directx", "-size", "64", "-seed", "9", "-o", outDir, "-json"}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("trimpack exit %d; stderr:\n%s", code, stderr.String())
 	}

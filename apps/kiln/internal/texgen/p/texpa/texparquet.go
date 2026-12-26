@@ -14,6 +14,7 @@ var TexparquetCommand = &clikit.Command{
 	Name:    "texparquet",
 	Summary: "Synthesize seamless procedural luxury hardwood parquet (Versailles, herringbone, basketweave, chevron, star-inlay, and five-map oak herringbone, walnut chevron, aged Versailles) PBR textures",
 	Define:  tpqtDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tpqtResult struct {
@@ -42,11 +43,11 @@ func tpqtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output parquet texture PNG `file`, or with the wood floor patterns the output directory (required)")
+	fs.StringVar(&out, "o", "", "output parquet texture PNG `file`; with the wood floor patterns, "+clikit.PBRMapsAlsoUsage)
 	fs.IntVar(&width, "width", mediatexpixelscale.DefaultTexParquetWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim))
 	fs.IntVar(&height, "height", mediatexpixelscale.DefaultTexParquetHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexpixelscale.MinTexParquetDim, mediatexpixelscale.MaxTexParquetDim)
-	fs.StringVar(&patternStr, "pattern", mediatexpixelscale.DefaultTexParquetPattern, "parquet layout `pattern` ("+strings.Join(mediatexpixelscale.ListTexParquetPatterns(), ", ")+"), or the wood floors "+strings.Join(tprqwPatternNames, ", ")+", which write albedo, normal, roughness, ao and height maps into the directory -o")
+	fs.StringVar(&patternStr, "pattern", mediatexpixelscale.DefaultTexParquetPattern, "parquet layout `pattern` ("+strings.Join(mediatexpixelscale.ListTexParquetPatterns(), ", ")+"), or the wood floors "+strings.Join(tprqwPatternNames, ", ")+", which write albedo, normal, roughness, ao and height maps")
 	fs.StringVar(&modeStr, "mode", mediatexpixelscale.DefaultTexParquetMode, "primary output channel `mode` ("+strings.Join(mediatexpixelscale.ListTexParquetModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexpixelscale.DefaultTexParquetScale, fmt.Sprintf("tile repeat `count` across texture (%d..%d; %d..%d, default %d, with the wood floors)", mediatexpixelscale.MinTexParquetScale, mediatexpixelscale.MaxTexParquetScale, tprqwMinRepeat, tprqwMaxRepeat, tprqwDefaultRepeat))
 	fs.Float64Var(&gap, "gap", mediatexpixelscale.DefaultTexParquetGap, fmt.Sprintf("joint seam `width` in tile units (%g..%g)", mediatexpixelscale.MinTexParquetGap, mediatexpixelscale.MaxTexParquetGap))
@@ -64,12 +65,15 @@ func tpqtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	return func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if err := clikit.CheckTextureOut(out, tprqwPatternValues[strings.ToLower(strings.TrimSpace(patternStr))] != ""); err != nil {
+			return err
+		}
 		if key := strings.ToLower(strings.TrimSpace(patternStr)); tprqwPatternValues[key] != "" {
 			if len(args) != 0 {
 				return clikit.Usagef("gen tex parquet takes no positional arguments, got %d", len(args))
 			}
 			if strings.TrimSpace(out) == "" {
-				return clikit.Usagef("gen tex parquet requires -o <directory> with -pattern %s", key)
+				return clikit.Usagef("gen tex parquet requires -o <folder or albedo.png> with -pattern %s", key)
 			}
 			return tprqwRun(a, set, tprqwPatternValues[key], tprqwArgs{pattern: key, outDir: strings.TrimSpace(out), size: fs.Lookup("size").Value.String(), tint: strings.TrimSpace(color1), scale: scale, wear: wear, seed: seed, asJSON: asJSON})
 		}

@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TexwoodshinglesCommand = &clikit.Command{
 	Name:    "texwoodshingles",
 	Summary: "Synthesize seamless procedural split cedar shakes, tapered red-cedar shingles, and moss-crested scalloped wood shingles PBR texture maps",
 	Define:  twdshDefine,
+	Out:     clikit.OutMaps,
 }
 
 type twdshOptions struct {
@@ -105,7 +105,7 @@ func twdshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height; required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", twdshDefaultStyle, "wood shingle roofing `style` ("+strings.Join(twdshStyles, ", ")+")")
 	size := clikit.SizeVar(fs, twdshDefaultSize, twdshMinSize, twdshMaxSize)
 	fs.IntVar(&repeat, "repeat", twdshDefaultRepeat, fmt.Sprintf("periodic course `repeat` count per tile (%d..%d)", twdshMinRepeat, twdshMaxRepeat))
@@ -120,7 +120,7 @@ func twdshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex woodshingles requires -o <dir>")
+			return clikit.Usagef("gen tex woodshingles requires -o <folder or albedo.png>")
 		}
 
 		style, err := twdshParseStyle(styleStr)
@@ -219,15 +219,15 @@ func twdshGenerateFiles(opts twdshOptions) (twdshReport, error) {
 		return twdshReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return twdshReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return twdshReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -246,7 +246,7 @@ func twdshGenerateFiles(opts twdshOptions) (twdshReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughnessPath

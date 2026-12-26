@@ -18,6 +18,7 @@ var TexroofCommand = &clikit.Command{
 	Name:    "texroof",
 	Summary: "Synthesize seamless procedural terracotta, slate, thatch, standing-seam metal, colorable clay barrel, stone slate, scallop, wood shake and straw thatch roofing, five-map Welsh, scalloped and mossy slate shingle, Victorian fish-scale shingle, and overlapping scale shingle PBR textures",
 	Define:  trofDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type trofResult struct {
@@ -61,7 +62,7 @@ func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexsandstone.DefaultTexRoofWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexsandstone.MinTexRoofDim, mediatexsandstone.MaxTexRoofDim))
 	fs.IntVar(&height, "height", mediatexsandstone.DefaultTexRoofHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexsandstone.MinTexRoofDim, mediatexsandstone.MaxTexRoofDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexsandstone.MinTexRoofDim, mediatexsandstone.MaxTexRoofDim)
-	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexRoofMode), "roofing geometry `mode` ("+strings.Join(mediatexsandstone.ListTexRoofModes(), ", ")+"), the colorable roofing "+strings.Join(trfgModeNames, ", ")+", the slate shingles "+strings.Join(tsltrModeNames, ", ")+", which write albedo, normal, roughness, ao and height maps into the directory -o, or the shingles "+strings.Join(slices.Concat(tshgModeNames, tsclModeNames), ", "))
+	fs.StringVar(&modeStr, "mode", string(mediatexsandstone.DefaultTexRoofMode), "roofing geometry `mode` ("+strings.Join(mediatexsandstone.ListTexRoofModes(), ", ")+"), the colorable roofing "+strings.Join(trfgModeNames, ", ")+", the slate shingles "+strings.Join(tsltrModeNames, ", ")+", which write albedo, normal, roughness, ao and height maps, or the shingles "+strings.Join(slices.Concat(tshgModeNames, tsclModeNames), ", "))
 	fs.StringVar(&presetStr, "finish", string(mediatexsandstone.DefaultTexRoofPreset), "material color `finish` ("+strings.Join(mediatexsandstone.ListTexRoofPresets(), ", ")+"), or with -mode "+strings.Join(tsclModeNames, ", ")+" ("+strings.Join(mediasprite.ListTexScalesPresets(), ", ")+"; default "+string(mediasprite.DefaultTexScalesPreset)+")")
 	fs.IntVar(&cols, "cols", mediatexsandstone.DefaultTexRoofCols, fmt.Sprintf("tile or panel `columns` across X (%d..%d; %d..%d with the colorable roofing; default %d with -mode %s)", mediatexsandstone.MinTexRoofCols, mediatexsandstone.MaxTexRoofCols, mediatexsandstone.MinTexRoofingCols, mediatexsandstone.MaxTexRoofingCols, mediatexspecaa.DefaultTexShingleCols, strings.Join(tshgModeNames, ", ")))
 	fs.IntVar(&rows, "rows", mediatexsandstone.DefaultTexRoofRows, fmt.Sprintf("tile or eaves `rows` across Y (%d..%d; %d..%d with the colorable roofing; default %d with -mode %s)", mediatexsandstone.MinTexRoofRows, mediatexsandstone.MaxTexRoofRows, mediatexsandstone.MinTexRoofingRows, mediatexsandstone.MaxTexRoofingRows, mediasprite.DefaultTexScalesRows, strings.Join(tsclModeNames, ", ")))
@@ -69,7 +70,7 @@ func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", mediatexsandstone.DefaultTexRoofWear, fmt.Sprintf("per-tile tonal aging, soot, and edge chipping `wear` (%g..%g; default %g with the slate shingles and %g with -mode %s)", mediatexsandstone.MinTexRoofWear, mediatexsandstone.MaxTexRoofWear, tsltrDefaultWear, mediatexspecaa.DefaultTexShingleWeathering, strings.Join(tshgModeNames, ", ")))
 	fs.BoolVar(&heightMap, "heightmap", false, "output grayscale height/bump map instead of RGB albedo")
 	fs.Int64Var(&seed, "seed", mediatexsandstone.DefaultTexRoofSeed, fmt.Sprintf("deterministic integer `seed` (default %d with the slate shingles)", tsltrDefaultSeed))
-	fs.StringVar(&out, "o", "", "output roof texture PNG `file`, or directory with the slate shingles (required)")
+	fs.StringVar(&out, "o", "", "output roof texture PNG `file`; with the slate shingles, "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fs.StringVar(&channel, "channel", string(mediatexsandstone.DefaultTexRoofingMode), "with the colorable roofing, primary output `channel` ("+strings.Join(mediatexsandstone.ListTexRoofingModes(), ", ")+"), or with -mode "+strings.Join(tshgModeNames, ", ")+" ("+strings.Join(mediatexspecaa.ListTexShingleModes(), ", ")+")")
 	fs.StringVar(&color1, "color1", "", "with the colorable roofing or -mode "+strings.Join(tsclModeNames, ", ")+", primary tile `#RRGGBB` hex color (defaults to style palette)")
@@ -94,6 +95,10 @@ func trofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		key := strings.ToLower(strings.TrimSpace(modeStr))
+		_, maps := tsltrModeValues[key]
+		if err := clikit.CheckTextureOut(out, maps); err != nil {
+			return err
+		}
 		merged := trofArgs{
 			mode: key, out: out, size: fs.Lookup("size").Value.String(), width: width, height: height,
 			rows: rows, cols: cols, moss: moss, wear: wear, heightMap: heightMap, seed: seed, asJSON: asJSON,

@@ -6,7 +6,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -313,15 +312,15 @@ func ttrztStylePreset(style string) ttrztStyleConfig {
 func ttrztGenerateFiles(opts ttrztOptions) (ttrztReport, error) {
 	maps := ttrztSynthesize(opts)
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return ttrztReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return ttrztReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -340,7 +339,7 @@ func ttrztGenerateFiles(opts ttrztOptions) (ttrztReport, error) {
 	}
 
 	return ttrztReport{
-		OutDir:           opts.OutDir,
+		OutDir:           clikit.MapDir(opts.OutDir),
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughnessPath,

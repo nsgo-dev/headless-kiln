@@ -31,6 +31,7 @@ var TextatamiCommand = &clikit.Command{
 	Name:    "textatami",
 	Summary: "Synthesize seamless procedural Japanese woven igusa rush tatami floor mat PBR textures (classic, ryukyu, dojo, and close woven rush weave-fresh, weave-aged, weave-ryukyu)",
 	Define:  tttmiDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tttmiResult struct {
@@ -119,8 +120,8 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
-	fs.StringVar(&style, "style", "classic", "tatami mat `style` ("+strings.Join(tttmiStyles, ", ")+"), or the close woven rush "+strings.Join(tttmwStyleNames, ", ")+", which writes -o as a directory")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
+	fs.StringVar(&style, "style", "classic", "tatami mat `style` ("+strings.Join(tttmiStyles, ", ")+"), or the close woven rush "+strings.Join(tttmwStyleNames, ", "))
 	size := clikit.SizeVar(fs, tttmiDefaultSize, tttmiMinSize, tttmiMaxSize)
 	fs.IntVar(&repeat, "repeat", tttmiDefaultRepeat, fmt.Sprintf("tatami layout `repeats` per tile (%d..%d)", tttmiMinRepeat, tttmiMaxRepeat))
 	fs.StringVar(&tint, "tint", "fresh", "igusa rush and border color `tint` ("+strings.Join(tttmiTints, ", ")+"; with the woven rush, an optional #RRGGBB color blended into the rush)")
@@ -134,7 +135,7 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex tatami requires -o <prefix>")
+			return clikit.Usagef("gen tex tatami requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -222,31 +223,12 @@ func tttmiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 }
 
 func tttmiResolvePaths(outPrefix string) tttmiOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tttmiOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tttmiOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

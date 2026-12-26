@@ -23,6 +23,7 @@ var TexbakeCommand = &clikit.Command{
 	Name:    "texbake",
 	Summary: "Bake seamless tileable procedural PBR material maps (albedo, normal, ORM, height) from the built-in library",
 	Define:  defineTexBake,
+	Out:     clikit.OutMaps,
 }
 
 type texbakeListResult struct {
@@ -60,7 +61,7 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		normalStrength float64
 		seed           int64
 		list           bool
-		outDir         string
+		out            string
 		asJSON         bool
 	)
 
@@ -73,7 +74,7 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&normalStrength, "normal-strength", mediasprite.DefaultPBRNormalStrength, "tangent-space normal slope `multiplier` (> 0)")
 	fs.Int64Var(&seed, "seed", mediasprite.DefaultPBRSeed, "deterministic integer `seed`")
 	fs.BoolVar(&list, "list", false, "list all built-in procedural PBR materials and exit")
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for albedo.png, normal.png, orm.png, height.png and material.json (required unless -list)")
+	fs.StringVar(&out, "o", "", clikit.MapsUsage("albedo", "normal", "orm", "height")+", and material.json (required unless -list)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -100,8 +101,9 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			})
 		}
 
-		if strings.TrimSpace(outDir) == "" {
-			return clikit.Usagef("gen tex bake needs -out-dir <dir> (or -list)")
+		out = strings.TrimSpace(out)
+		if out == "" {
+			return clikit.Usagef("gen tex bake needs -o <folder or albedo.png> (or -list)")
 		}
 		if err := size.Check(); err != nil {
 			return err
@@ -134,15 +136,16 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("%v", err)
 		}
 
+		outDir := clikit.MapDir(out)
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return fmt.Errorf("create output directory %s: %w", outDir, err)
 		}
 
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		ormPath := filepath.Join(outDir, "orm.png")
-		heightPath := filepath.Join(outDir, "height.png")
-		manifestPath := filepath.Join(outDir, "material.json")
+		albedoPath := clikit.MapPath(out, "albedo")
+		normalPath := clikit.MapPath(out, "normal")
+		ormPath := clikit.MapPath(out, "orm")
+		heightPath := clikit.MapPath(out, "height")
+		manifestPath := clikit.MapFile(out, "material.json")
 
 		if err := mediaexr.WritePNG(albedoPath, res.Albedo); err != nil {
 			return err
@@ -164,10 +167,10 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Wear:             res.Wear,
 			NormalStrength:   res.NormalStrength,
 			Seed:             res.Seed,
-			Albedo:           "albedo.png",
-			Normal:           "normal.png",
-			ORM:              "orm.png",
-			Height:           "height.png",
+			Albedo:           filepath.Base(albedoPath),
+			Normal:           filepath.Base(normalPath),
+			ORM:              filepath.Base(ormPath),
+			Height:           filepath.Base(heightPath),
 			TileabilityError: res.TileabilityError,
 			AO:               res.AO,
 			Roughness:        res.Roughness,
@@ -218,8 +221,8 @@ func defineTexBake(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			doc.Size = res.Resolution[0]
 		}
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
-			fmt.Fprintf(w, "baked %s PBR material (%dx%d px, scale=%d, wear=%.2f, seed=%d, seamErr=%.4f, rough=%.2f, metal=%.2f) -> %s (albedo.png, normal.png, orm.png, height.png, material.json)\n",
-				res.Material, res.Resolution[0], res.Resolution[1], res.Scale, res.Wear, res.Seed, res.TileabilityError, res.Roughness.Mean, res.Metallic.Mean, outDir)
+			fmt.Fprintf(w, "baked %s PBR material (%dx%d px, scale=%d, wear=%.2f, seed=%d, seamErr=%.4f, rough=%.2f, metal=%.2f) -> %s\n",
+				res.Material, res.Resolution[0], res.Resolution[1], res.Scale, res.Wear, res.Seed, res.TileabilityError, res.Roughness.Mean, res.Metallic.Mean, albedoPath)
 		})
 	}
 }

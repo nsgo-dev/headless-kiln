@@ -104,7 +104,7 @@ type tsndnStyleSpec struct {
 	troughRough    float64
 }
 
-// tsndnRun draws the -style values in tsndnsDuneStyles with the generator kiln gen tex sanddune ran before it was merged into sanddunes: -o is the file prefix or directory of its maps, -repeat takes its default when unset and -wear its style's default.
+// tsndnRun draws the -style values in tsndnsDuneStyles with the generator kiln gen tex sanddune ran before it was merged into sanddunes: -o names its maps by clikit.MapPath, -repeat takes its default when unset and -wear its style's default.
 func tsndnRun(a *clikit.IO, set map[string]bool, outPrefix, mergedStyle string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	style := tsndnsDuneStyles[mergedStyle]
 	if !set["repeat"] {
@@ -268,31 +268,12 @@ func tsndnParseHexColor(raw string) (tsndnRGB, string, error) {
 }
 
 func tsndnResolvePaths(outPrefix string) tsndnOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tsndnOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tsndnOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

@@ -160,21 +160,21 @@ func TestTexRustySteelDeterminismAndSeamless(t *testing.T) {
 	trstsRunOK(t, []string{"gen", "tex", "rustysteel", "-o", prefB, "-style", "hull", "-size", "64", "-seed", "77"})
 	trstsRunOK(t, []string{"gen", "tex", "rustysteel", "-o", prefC, "-style", "hull", "-size", "64", "-seed", "78"})
 
-	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
-		bytesA, err := os.ReadFile(prefA + suffix)
+	for _, suffix := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		bytesA, err := os.ReadFile(filepath.Join(prefA, suffix))
 		if err != nil {
-			t.Fatalf("read %s: %v", prefA+suffix, err)
+			t.Fatalf("read %s: %v", filepath.Join(prefA, suffix), err)
 		}
-		bytesB, err := os.ReadFile(prefB + suffix)
+		bytesB, err := os.ReadFile(filepath.Join(prefB, suffix))
 		if err != nil {
-			t.Fatalf("read %s: %v", prefB+suffix, err)
+			t.Fatalf("read %s: %v", filepath.Join(prefB, suffix), err)
 		}
 		if !bytes.Equal(bytesA, bytesB) {
 			t.Fatalf("expected byte-identical %s for identical seed", suffix)
 		}
 	}
-	albedoA, _ := os.ReadFile(prefA + "_albedo.png")
-	albedoC, _ := os.ReadFile(prefC + "_albedo.png")
+	albedoA, _ := os.ReadFile(filepath.Join(prefA, "albedo.png"))
+	albedoC, _ := os.ReadFile(filepath.Join(prefC, "albedo.png"))
 	if bytes.Equal(albedoA, albedoC) {
 		t.Fatalf("expected different output for different seeds")
 	}

@@ -38,6 +38,7 @@ var TexmosaicglassCommand = &clikit.Command{
 	Name:    "texmosaicglass",
 	Summary: "Synthesize seamless procedural Gothic cathedral stained glass, Art-Nouveau Tiffany glass mosaic, and architectural glass block PBR texture sets",
 	Define:  tmsglDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tmsglConfig struct {
@@ -123,7 +124,7 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tmsglDefaultStyle, "glass mosaic `style` ("+strings.Join(tmsglStyleNames, ", ")+")")
 	size := clikit.SizeVar(fs, tmsglDefaultSize, tmsglMinSize, tmsglMaxSize)
 	fs.IntVar(&repeat, "repeat", tmsglDefaultRepeat, fmt.Sprintf("pattern `repeats` across the tile (%d..%d)", tmsglMinRepeat, tmsglMaxRepeat))
@@ -138,7 +139,7 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex mosaicglass requires -o <dir-or-prefix.png>")
+			return clikit.Usagef("gen tex mosaicglass requires -o <folder or albedo.png>")
 		}
 		spec, err := tmsglLookupStyle(style)
 		if err != nil {
@@ -267,23 +268,12 @@ func tmsglParseHexColor(s string) (tmsglRGB, string, error) {
 }
 
 func tmsglResolveOutputs(out string) tmsglOutputs {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		return tmsglOutputs{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}
-	}
 	return tmsglOutputs{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}
 }
 

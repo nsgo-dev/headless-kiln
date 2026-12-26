@@ -35,6 +35,7 @@ var TexpegboardCommand = &clikit.Command{
 	Name:    "texpegboard",
 	Summary: "Synthesize seamless procedural pegboard, tool-wall, and perforated grille PBR textures (masonite, metal, hex)",
 	Define:  tpgbdDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tpgbdOptions struct {
@@ -116,7 +117,7 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNGs (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tpgbdDefaultStyle, "perforated board `style` ("+strings.Join(tpgbdStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tpgbdDefaultSize, tpgbdMinSize, tpgbdMaxSize)
 	fs.IntVar(&repeat, "repeat", tpgbdDefaultRepeat, fmt.Sprintf("perforation grid `repeats` per tile (%d..%d)", tpgbdMinRepeat, tpgbdMaxRepeat))
@@ -131,7 +132,7 @@ func tpgbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex pegboard requires -o <prefix>")
+			return clikit.Usagef("gen tex pegboard requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -252,31 +253,12 @@ func tpgbdParseHexColor(raw string) (tpgbdRGB, string, error) {
 }
 
 func tpgbdResolvePaths(outPrefix string) tpgbdOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tpgbdOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tpgbdOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

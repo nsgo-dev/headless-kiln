@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TexbarbedwireCommand = &clikit.Command{
 	Name:    "texbarbedwire",
 	Summary: "Synthesize seamless procedural barbed wire, razor concertina, and rusted perimeter wire PBR textures",
 	Define:  tbrbwDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tbrbwOptions struct {
@@ -112,7 +112,7 @@ func tbrbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tbrbwDefaultStyle, "barbed wire `style` ("+strings.Join(tbrbwStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tbrbwDefaultSize, tbrbwMinSize, tbrbwMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrbwDefaultRepeat, fmt.Sprintf("wire run `repeats` per tile (%d..%d)", tbrbwMinRepeat, tbrbwMaxRepeat))
@@ -127,7 +127,7 @@ func tbrbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex barbedwire requires -o <directory>")
+			return clikit.Usagef("gen tex barbedwire requires -o <folder or albedo.png>")
 		}
 
 		normStyle, err := tbrbwParseStyle(style)
@@ -212,15 +212,15 @@ func tbrbwGenerateFiles(opts tbrbwOptions) (tbrbwReport, error) {
 		return tbrbwReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tbrbwReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tbrbwReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -239,7 +239,7 @@ func tbrbwGenerateFiles(opts tbrbwOptions) (tbrbwReport, error) {
 	}
 
 	rep := tbrbwReport{
-		Out:              opts.OutDir,
+		Out:              clikit.MapDir(opts.OutDir),
 		Style:            opts.Style,
 		Resolution:       [2]int{opts.Width, opts.Height},
 		Repeat:           opts.Repeat,
