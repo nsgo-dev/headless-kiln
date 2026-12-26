@@ -158,7 +158,7 @@ func ImportModelYAML(fsys fs.FS, modelPath string, opts scenecore2.ImportOptions
 	return []byte(b.String()), ds, nil
 }
 
-// LoadModelFS loads a standalone .glb, .gltf, .obj or .stl model from fsys as a built Scene with auto-framed camera and lighting.
+// LoadModelFS loads a standalone .glb, .gltf, .obj or .stl model from fsys as a built Scene with auto-framed camera and lighting. The object drawing the model and the camera, lights and floor around it are tagged as such (scenecore8.ModelFileTag and PreviewTag), so a .glb written from the scene holds the model's own nodes only.
 func LoadModelFS(fsys fs.FS, modelPath string, opts scenecore2.ImportOptions) (*Scene, []diag.Diagnostic, error) {
 	yamlBytes, ds, err := ImportModelYAML(fsys, modelPath, opts)
 	if err != nil {
@@ -176,5 +176,16 @@ func LoadModelFS(fsys fs.FS, modelPath string, opts scenecore2.ImportOptions) (*
 		}
 	}
 	scenePath := path.Join(dir, stem+".scene.yaml")
-	return LoadBytes(scenePath, yamlBytes, scenecore2.LoadOptions{FS: subFS, SkipAutoLightmaps: true})
+	sc, ds, err := LoadBytes(scenePath, yamlBytes, scenecore2.LoadOptions{FS: subFS, SkipAutoLightmaps: true})
+	if sc != nil && sc.Built != nil {
+		model := scenecore2.SanitizeImportID(stem)
+		for _, o := range sc.Doc.Layers[0].Objects {
+			tag := scenecore8.PreviewTag
+			if o.ID == model {
+				tag = scenecore8.ModelFileTag
+			}
+			sc.Built.Objects[o.ID].AddTag(tag)
+		}
+	}
+	return sc, ds, err
 }

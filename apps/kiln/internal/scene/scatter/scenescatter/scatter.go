@@ -8,6 +8,8 @@ import (
 	"sort"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -403,6 +405,16 @@ func CloneSceneLayersInto(b *scenemodel.Built, parent *scene3d.Node, nodeMap map
 		}
 		for _, ch := range layerNode.Children() {
 			if ch == nil || !ch.Visible {
+				continue
+			}
+			if ch.HasTag(scenecore8.ModelFileTag) && ch.Local == math3d.TransformIdentity() {
+				// The object that draws a model file is no node of the model.
+				nodeMap[ch] = parent
+				for _, r := range ch.Children() {
+					if r.Visible {
+						_ = parent.AddChild(cloneNodeSubtree(r, nodeMap))
+					}
+				}
 				continue
 			}
 			_ = parent.AddChild(cloneNodeSubtree(ch, nodeMap))

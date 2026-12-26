@@ -9,13 +9,17 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/toon/scenetoonmaterial"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// NeedsFullGLBExport reports whether b contains glTF skins, non-baseColor PBR maps, unlit materials or KHR_materials_transmission (factor or map), which kiln mesh and sculpt write with EncodeGLBFull rather than flattened, so a skinned or mapped asset keeps its hierarchy, skin and maps.
+// NeedsFullGLBExport reports whether b was loaded from a model file whose nodes need no axis or unit conversion, or contains glTF skins, non-baseColor PBR maps, unlit materials or KHR_materials_transmission (factor or map), which kiln mesh and sculpt write with EncodeGLBFull rather than flattened, so a model, or a skinned or mapped asset, keeps its hierarchy, skin and maps.
 func NeedsFullGLBExport(b *scenemodel.Built) bool {
 	if b == nil {
 		return false
+	}
+	if _, w := modelWrapper(b); w != nil && w.Local == math3d.TransformIdentity() {
+		return true
 	}
 	if len(b.Skins) > 0 {
 		return true
@@ -54,18 +58,26 @@ func ExportGLB(b *scenemodel.Built, anims []scenemodel.GLBAnimation) ([]byte, sc
 	return ExportGLBWith(b, scenemodel.ExportOptions{Animations: anims, Cameras: true})
 }
 
-// ExportGLBWith is ExportGLB with the exporter's options given by the caller, such as KeepSkeleton, NodeExtras or NodeVisibility; ExportGLB is ExportGLBWith with the clips anims and the scene's cameras. opts.Report is replaced by the report it returns.
+// ExportGLBWith is ExportGLB with the exporter's options given by the caller, such as KeepSkeleton, NodeExtras or NodeVisibility; ExportGLB is ExportGLBWith with the clips anims and the scene's cameras. A scene made by loading a model file is written as that model, with its own nodes, cameras and lights and without the object and preview camera of the loader (newModelExport). opts.Report is replaced by the report it returns.
 func ExportGLBWith(b *scenemodel.Built, opts scenemodel.ExportOptions) ([]byte, scenemodel.ExportReport, error) {
 	var report scenemodel.ExportReport
 	if b == nil {
 		return nil, report, errors.New("scene: nil built scene")
+	}
+	var finish func([]byte, *scenemodel.ExportReport) ([]byte, error)
+	if x := newModelExport(b, opts); x != nil {
+		defer x.restore()
+		b, opts, finish = x.built, x.opts, x.finish
 	}
 	opts.Report = &report
 	// The exporter writes no material extras, so EncodeGLBToon writes the looks the parts draw with into what it wrote.
 	out, err := scenetoonmaterial.EncodeGLBToon(b, nil, func() ([]byte, error) {
 		var buf bytes.Buffer
 		err := scenemodel.ExportGLB(b, &buf, opts)
-		return buf.Bytes(), err
+		if err != nil || finish == nil {
+			return buf.Bytes(), err
+		}
+		return finish(buf.Bytes(), &report)
 	})
 	report.Skipped = ExportedSkips(report.Skipped)
 	if err != nil {
