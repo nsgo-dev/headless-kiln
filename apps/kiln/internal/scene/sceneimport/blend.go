@@ -162,6 +162,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		readMeshes:     map[readAs]*blend.Mesh{},
 		stepping:       map[*blend.Object]bool{},
 		failed:         map[modifierOf]bool{},
+		taking:         map[modifierOf]bool{},
 		held:           map[heldKey]*heldMesh{},
 		diverged:       map[*blend.Object]bool{},
 		framed:         map[*blend.Object]bool{},
@@ -353,6 +354,8 @@ type blendImport struct {
 	// stepping holds the objects stepTo is stepping, and failed the Geometry Nodes modifiers that could not be evaluated at some frame.
 	stepping map[*blend.Object]bool
 	failed   map[modifierOf]bool
+	// taking memoizes takesIn of the Geometry Nodes modifiers.
+	taking map[modifierOf]bool
 	// held holds each mesh object's mesh at the last frame it was sound at, and diverged those reported to have none at a later frame (sound).
 	held     map[heldKey]*heldMesh
 	diverged map[*blend.Object]bool
@@ -1477,7 +1480,7 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 			cm := bi.readMesh(c, at, false)
 			if md.Kind == "array" {
 				// A cap's place comes from the array alone.
-				return uncarried(c, cm, bi.resting)
+				return bi.uncarried(c, cm, bi.resting)
 			}
 			return cm
 		}
@@ -1572,13 +1575,18 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 	unrest := func() {}
 	defer func() { unrest() }()
 	skinned := was
+	// weighed names the skinGroups the mesh has been given.
+	var weighed []string
 	for i, md := range mods {
 		if i == arm {
 			if report == reportAll {
 				bi.afterArmature(o, m, mods[i:])
 			}
 			skinned = md.Objects["object"]
-			m = bi.carriers(o, m, skinned)
+		}
+		if a := md.Objects["object"]; md.Viewport && md.Kind == "armature" && (arm >= 0 && bi.skinningArmature(mods[i:i+1]) == 0 && bi.takesIn(o, mods[i+1:]) || carries && a == was) {
+			m = bi.weighed(o, m, a, md, at.Frame)
+			weighed = append(weighed, bi.skinGroups(a))
 		}
 		if !md.Viewport || md.Kind == "armature" && report != asRead {
 			continue
@@ -1599,15 +1607,17 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report sta
 			for _, r := range bi.reads(o, md) {
 				if why := bi.movesTwice(r.Object, rests); r.Place && why != "" {
 					drop("modifier", fmt.Sprintf("the %s modifier %q comes after the Armature modifier and reads the object %q, %s", md.Kind, md.Name, r.Object.Name, why))
-				} else if b := boneAbove(r.Object, rests); md.Kind == "boolean" && b != nil && weighedElsewhere(o, m, rests, b) {
-					drop("modifier", fmt.Sprintf("the boolean modifier %q comes after the Armature modifier and cuts with the object %q, which the bone %q carries; the mesh is cut in rest pose and the cut moves with the skin, where Blender cuts the posed mesh at each frame, so they differ where other bones move the mesh", md.Name, r.Object.Name, b.Name))
 				}
 			}
 		}
 		m = apply(o, m, md)
 	}
 	if carries {
-		m = bi.carried(o, m, was)
+		m = bi.carry(o, m, was)
+	}
+	if len(weighed) > 0 {
+		// Nodes may have put another mesh in its place.
+		m, _ = withGroups(o, m, weighed...)
 	}
 	if o.Curves == nil && lastNodes != "" && m.Curves != nil && len(m.Curves.Offsets) > 1 {
 		// A mesh object's curves are left out, as Blender's glTF exporter leaves them out; a Curves object draws them (blendImport.curves).
@@ -2056,6 +2066,8 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 	}
 	out.weights = make([][]ixInfluence, len(m.Positions))
 	from := make([]int, len(m.Positions))
+	// held is how much of each vertex the skinGroups weigh.
+	held := make([]float64, len(m.Positions))
 	shared := 0
 	for i, p := range parts {
 		first := len(out.joints)
@@ -2068,9 +2080,17 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 			out.ibm = append(out.ibm, inv)
 		}
 		out.ibm = append(out.ibm, bi.bboneIBMs(p.sk)...)
+		grouped := slices.Contains(m.VertexGroups, bi.skinGroups(p.sk))
 		for v, ws := range p.weights {
 			if len(ws) == 0 {
 				continue
+			}
+			for _, x := range ws {
+				if grouped {
+					held[v] += x.weight
+				} else {
+					held[v] = 1
+				}
 			}
 			if len(out.weights[v]) > 0 {
 				if from[v] != i {
@@ -2084,6 +2104,12 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 			}
 		}
 	}
+	for v, w := range held {
+		// What a modifier made between a vertex the skin moves and one it does not is held back by as much as it takes from the latter.
+		if w > 0 && w < 1-1e-3 {
+			out.weights[v] = append(out.weights[v], ixInfluence{joint: ownNode, weight: 1 - w})
+		}
+	}
 	if shared > 0 {
 		bi.bd.drop("skin", o.Name, fmt.Sprintf("%d vertices are weighed by more than one of the armature modifiers, which Blender moves by each in turn and one glTF skin cannot; each follows the first modifier that weighs it", shared))
 	}
@@ -2093,10 +2119,9 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 // multiSkin is the skin key of the meshes several armatures deform, the armatures' names in their modifiers' order.
 type multiSkin string
 
-// armatureWeights weighs each vertex of mesh m by the bones of armature object sk as Armature modifier md does: by the vertex groups of the deforming bones (each times how much the bone's envelope holds the vertex, where the bone multiplies them) when they are on and the vertex is in one, else by the bones' envelopes when those are on, a B-Bone's weight shared between its segment ends (bboneWeights), and what an object parented to a bone gave the mesh by that bone alone (carrierGroup). The influences index sk's joints. It returns nil when the modifier weighs no vertex, and reports the modifier's settings a glTF skin cannot hold (preserving volume, its own vertex group, multi-modifier).
+// armatureWeights returns the weights Armature modifier md has moved mesh m by, by the bones of armature object sk: those in sk's skinGroups where m has them, what other modifiers gave it since included, else as it moves m now (weigh). The influences index sk's joints. It returns nil when the modifier weighs no vertex, and reports the modifier's settings a glTF skin cannot hold (preserving volume, its own vertex group, multi-modifier).
 func (bi *blendImport) armatureWeights(o *blend.Object, m *blend.Mesh, sk *blend.Object, md blend.Modifier) [][]ixInfluence {
 	flag := md.Value.Int("deformflag")
-	groups, envelopes := flag&armatureGroups != 0, flag&armatureEnvelopes != 0
 	if flag&armaturePreserveVolume != 0 {
 		bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q preserves volume, which a glTF skin cannot; the mesh is skinned linearly", md.Name))
 	}
@@ -2106,11 +2131,37 @@ func (bi *blendImport) armatureWeights(o *blend.Object, m *blend.Mesh, sk *blend
 	if g := md.Value.String("defgrp_name"); g != "" && slices.Contains(o.VertexGroups, g) {
 		bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q is limited by the vertex group %q, which a glTF skin cannot be; the whole mesh is skinned", md.Name, g))
 	}
-	if !groups && !envelopes {
+	if flag&armatureGroups != 0 && flag&armatureEnvelopes == 0 && m.Weights == nil {
+		bi.bd.drop("skin", o.Name, "the armature modifier has no vertex groups to weigh the mesh by; the mesh follows its object")
 		return nil
 	}
-	if !envelopes && m.Weights == nil {
-		bi.bd.drop("skin", o.Name, "the armature modifier has no vertex groups to weigh the mesh by; the mesh follows its object")
+	prefix := bi.skinGroups(sk)
+	if !slices.Contains(m.VertexGroups, prefix) || flag&(armatureGroups|armatureEnvelopes) == 0 {
+		return bi.weigh(o, m, sk, md)
+	}
+	joint := make([]int, len(m.VertexGroups))
+	for g, name := range m.VertexGroups {
+		joint[g] = -1
+		if j, ok := strings.CutPrefix(name, prefix); ok && j != "" {
+			joint[g], _ = strconv.Atoi(j)
+		}
+	}
+	out := make([][]ixInfluence, len(m.Positions))
+	for v := range min(len(out), len(m.Weights)) {
+		for _, x := range m.Weights[v] {
+			if x.Group >= 0 && x.Group < len(joint) && joint[x.Group] >= 0 && x.Weight > 0 {
+				out[v] = append(out[v], ixInfluence{joint: joint[x.Group], weight: float64(x.Weight)})
+			}
+		}
+	}
+	return out
+}
+
+// weigh weighs each vertex of mesh m by the bones of armature object sk as Armature modifier md does: by the vertex groups of the deforming bones (each times how much the bone's envelope holds the vertex, where the bone multiplies them) when they are on and the vertex is in one, else by the bones' envelopes when those are on, a B-Bone's weight shared between its segment ends (bboneWeights). The influences index sk's joints. It returns nil when the modifier weighs no vertex.
+func (bi *blendImport) weigh(o *blend.Object, m *blend.Mesh, sk *blend.Object, md blend.Modifier) [][]ixInfluence {
+	flag := md.Value.Int("deformflag")
+	groups, envelopes := flag&armatureGroups != 0, flag&armatureEnvelopes != 0
+	if !groups && !envelopes || !envelopes && m.Weights == nil {
 		return nil
 	}
 	group := make([]int, len(o.VertexGroups))
@@ -2122,20 +2173,6 @@ func (bi *blendImport) armatureWeights(o *blend.Object, m *blend.Mesh, sk *blend
 				break
 			}
 		}
-	}
-	// carrier is the joint of each carrierGroup, -1 for the one of no bone.
-	carrier := map[int]int{}
-	for g, name := range m.VertexGroups {
-		if bone, ok := strings.CutPrefix(name, carrierGroup); ok {
-			carrier[g] = slices.IndexFunc(sk.Armature.Bones, func(b *blend.Bone) bool { return b.Name == bone })
-		}
-	}
-	// The bones' envelopes do not hold what the armature does not deform.
-	carried := func(v int) bool {
-		return len(carrier) > 0 && v < len(m.Weights) && slices.ContainsFunc(m.Weights[v], func(x blend.Weight) bool {
-			_, ok := carrier[x.Group]
-			return ok && x.Weight > 0
-		})
 	}
 	skInv, _ := sk.World.Inverse()
 	toArmature := skInv.Mul(o.World)
@@ -2165,7 +2202,7 @@ func (bi *blendImport) armatureWeights(o *blend.Object, m *blend.Mesh, sk *blend
 				continue
 			}
 		}
-		if envelopes && !carried(v) {
+		if envelopes {
 			for j, b := range sk.Armature.Bones {
 				if !b.Deform {
 					continue
@@ -2180,15 +2217,6 @@ func (bi *blendImport) armatureWeights(o *blend.Object, m *blend.Mesh, sk *blend
 		for v, ws := range out {
 			p := toArmature.Point([3]float64{float64(m.Positions[v][0]), float64(m.Positions[v][1]), float64(m.Positions[v][2])})
 			out[v] = bi.bboneWeights(sk, p, ws)
-		}
-	}
-	if len(carrier) > 0 {
-		for v, ws := range m.Weights {
-			for _, x := range ws {
-				if j, ok := carrier[x.Group]; ok && j >= 0 && x.Weight > 0 {
-					out[v] = append(out[v], ixInfluence{joint: j, weight: float64(x.Weight)})
-				}
-			}
 		}
 	}
 	return out

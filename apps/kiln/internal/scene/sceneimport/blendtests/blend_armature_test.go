@@ -1,7 +1,9 @@
 package blendtests
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"slices"
@@ -254,7 +256,7 @@ func playedWorlds(doc *gltf.Document, clips []string, t float32) []math3d.Mat4 {
 	return out
 }
 
-// TestConvertBlendReadsAtRest plays the clips of meshes an armature skins whose modifiers read objects it deforms too (testdata/gen/make_readrest_fixtures.py), and holds each mesh's vertices in the world, morphed and skinned, to Blender's within 1e-4 at every frame: what a modifier after the Armature modifier reads moves with the armature once, what one before it reads twice, what a bone carries with that bone, and what another armature deforms, or no armature reads, as that has it. In the saved pose, a mesh baked posed reads the others posed.
+// TestConvertBlendReadsAtRest plays the clips of meshes an armature skins whose modifiers read objects it deforms too (testdata/gen/make_readrest_fixtures.py), and holds each mesh's vertices in the world, morphed and skinned, to Blender's within 1e-4 at every frame: what a modifier after the Armature modifier reads moves with the armature once, what one before it reads twice, what a bone carries with that bone, and what another armature deforms, or no armature reads, as that has it, while what a Boolean cuts moves as the surface each vertex lies on. In the saved pose, a mesh baked posed reads the others posed.
 func TestConvertBlendReadsAtRest(t *testing.T) {
 	const name = "../testdata/nodereads/readrest_b52"
 	data, err := os.ReadFile(name + ".blend")
@@ -273,30 +275,44 @@ func TestConvertBlendReadsAtRest(t *testing.T) {
 	bakesPosed := func(reader string) bool {
 		return strings.HasPrefix(reader, "Baked") || reader == "After Nearest Worn" || reader == "After Surface Worn"
 	}
+	// Where more than what one bone moves, or what it leaves, meets at the cut, kiln cuts what Blender does in another pose: the cut's vertices, 4 at most, are off by up to so much, the cube being 2 wide, and are reported.
+	apart := map[string]float64{"After Boolean Pin": 0.2, "After Boolean Hung Pin": 0.33, "After Carve Pin": 0.2, "After Carve Hung Pin": 0.33, "Between Boolean Worn Pin": 0.26, "Half Boolean Worn Pin": 0.15, "Enveloped Boolean Worn": 0.22}
 	for _, pose := range []string{sceneimport.PoseRest, sceneimport.PoseCurrent} {
 		glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: pose})
 		if err != nil {
 			t.Fatal(err)
 		}
+		// The names kiln gives the groups it keeps the skin's weights in stay its own.
+		if bytes.Contains(glb, []byte(`\u0000`)) || strings.Contains(fmt.Sprintf("%+v", rep), "\x00") {
+			t.Errorf("%s: the name of a group of kiln's own is in the file or its report", pose)
+		}
 		reported := 0
+		approximate := map[string]bool{}
 		for _, d := range rep.Dropped {
-			if d.Target == "After Join Followed" && strings.Contains(d.Detail, `whose constraint "Child Of" follows a bone`) || d.Target == "After Join Both" && strings.Contains(d.Detail, "deformed by it as well") || d.Target == "After Boolean Hung" && strings.Contains(d.Detail, `which the bone "Hook" carries`) {
+			if d.Target == "After Join Followed" && strings.Contains(d.Detail, `whose constraint "Child Of" follows a bone`) || d.Target == "After Join Both" && strings.Contains(d.Detail, "deformed by it as well") {
 				reported++
 				continue
 			}
-			// The vertices no group weighs are those of the objects without groups and those at the Boolean's cut.
+			if strings.Contains(d.Detail, "so the cut is approximate") {
+				approximate[d.Target] = true
+				continue
+			}
+			// The vertices no group weighs are those of the objects without groups.
 			if d.Kind != "skin_unweighted" && !bakesPosed(d.Target) && d.Target != "Both" {
 				t.Errorf("%s: dropped %+v", pose, d)
 			}
 		}
-		if reported != 3 {
-			t.Errorf("%s: %d of the readers of what a constraint puts on a bone, what a bone carries and deforms and what cuts a mesh another bone moves are reported", pose, reported)
+		if reported != 2 {
+			t.Errorf("%s: %d of the readers of what a constraint puts on a bone and what a bone carries and deforms are reported", pose, reported)
 		}
 		doc, err := gltf.Load(glb, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for reader := range want["1"] {
+			if _, ok := apart[reader]; ok != approximate[reader] {
+				t.Errorf("%s: %s is reported approximate: %v", pose, reader, approximate[reader])
+			}
 			baked := bakesPosed(reader) && pose == sceneimport.PoseCurrent
 			if strings.HasPrefix(reader, "Baked") && pose == sceneimport.PoseRest {
 				continue
@@ -325,9 +341,22 @@ func TestConvertBlendReadsAtRest(t *testing.T) {
 					if len(got) == 0 {
 						t.Fatal("no vertices")
 					}
-					d := farthest(blender, got)
-					if !strings.Contains(reader, "Boolean") {
-						d = max(d, farthest(got, blender))
+					d := max(farthest(blender, got), farthest(got, blender))
+					if most, ok := apart[reader]; ok {
+						// Its own vertices are where Blender has them, and those of the cut hold together.
+						points, off := map[[3]int]bool{}, map[[3]int]bool{}
+						for _, p := range got {
+							k := [3]int{int(math.Round(float64(p.X) * 1e4)), int(math.Round(float64(p.Y) * 1e4)), int(math.Round(float64(p.Z) * 1e4))}
+							points[k] = true
+							if farthest([]math3d.Vec3{p}, blender) > 1e-4 {
+								off[k] = true
+							}
+						}
+						t.Logf("frame %d: the cut is %.3g from Blender's", f, d)
+						if len(points) != len(want["1"][reader]) || len(off) > 4 || d > most {
+							t.Errorf("frame %d: %d vertices, %d of them not where Blender has one and up to %.3g from it", f, len(points), len(off), d)
+						}
+						continue
 					}
 					if d > 1e-4 {
 						t.Errorf("frame %d: a vertex is %.3g from Blender's", f, d)

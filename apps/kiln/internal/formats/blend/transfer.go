@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 )
 
 // The Data Transfer modifier's stored settings.
@@ -911,7 +912,11 @@ func dataTransferModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 				return nil, err
 			}
 			t := m.weightTable()
+			hidden := func(names []string, g int) bool { return strings.HasPrefix(names[g], SkinGroup) }
 			for _, pr := range pairs {
+				if hidden(groupNames(src, from), pr[0]) || hidden(groupNames(o, m), pr[1]) {
+					continue
+				}
 				for i, ss := range maps {
 					if ss == nil {
 						continue

@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -169,7 +170,7 @@ func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 	case booleanManifold:
 		solver = BooleanManifold
 	}
-	out, err := booleanJoined(joined, starts, op, solver, false)
+	out, err := booleanJoined(joined, starts, op, solver, false, md.Differs)
 	if err != nil {
 		return nil, err
 	}
@@ -177,13 +178,13 @@ func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 	return out, nil
 }
 
-// BooleanJoined is the Boolean of the meshes joined holds one after another, the first vertex and face of each at starts, which ends with joined's vertex and face counts: the first cut by, joined with or intersected with each of the others in turn by op, as Boolean describes, its attributes carried as solver's are.
-func BooleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, solver BooleanSolver) (*blend.Mesh, error) {
-	return booleanJoined(joined, starts, op, solver, solver == BooleanFloat)
+// BooleanJoined is the Boolean of the meshes joined holds one after another, the first vertex and face of each at starts, which ends with joined's vertex and face counts: the first cut by, joined with or intersected with each of the others in turn by op, as Boolean describes, its attributes carried as solver's are. differs, when set, takes what it reports of the cut (skinCut).
+func BooleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, solver BooleanSolver, differs func(detail string)) (*blend.Mesh, error) {
+	return booleanJoined(joined, starts, op, solver, solver == BooleanFloat, differs)
 }
 
 // booleanJoined is BooleanJoined, the corners of the faces it cuts left without values when clearCut is set.
-func booleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, solver BooleanSolver, clearCut bool) (*blend.Mesh, error) {
+func booleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, solver BooleanSolver, clearCut bool, differs func(detail string)) (*blend.Mesh, error) {
 	pos := make([]vec3, len(joined.Positions))
 	for i, p := range joined.Positions {
 		pos[i] = f64(p)
@@ -257,7 +258,7 @@ func booleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, so
 			return nil, err
 		}
 	}
-	return booleanMesh(joined, pos, starts, res, tol, solver, clearCut)
+	return booleanMesh(joined, pos, starts, res, tol, solver, clearCut, differs)
 }
 
 // mergeResult is res, the engine's result, whose faces name their source faces by number, with each source face's parts that share edges merged into faces without holes, less the vertices the engine adds only where its triangles' diagonals cross a flat face: those on none of segs, the edges of the source faces as triangles of no width, which edges finds by position, whose neighbours lie on a straight line in every face around them. Where a diagonal folds a face that is not flat the line bends there, and the vertex stays. The faces come in the order of their source faces.
@@ -325,7 +326,7 @@ func cadVec(p vec3) cadcore.Vec3 { return cadcore.Vec3{X: p[0], Y: p[1], Z: p[2]
 func vec(p cadcore.Vec3) vec3 { return vec3{p.X, p.Y, p.Z} }
 
 // booleanMesh is joined made into the faces of res, mergeResult's mesh, their vertices, edges, faces and corners taking joined's attributes as Boolean describes for solver.
-func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.PolyMesh, tol float64, solver BooleanSolver, clearCut bool) (*blend.Mesh, error) {
+func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.PolyMesh, tol float64, solver BooleanSolver, clearCut bool, differs func(detail string)) (*blend.Mesh, error) {
 	byIndex := solver == BooleanExact
 	rv := func(v int) vec3 { p := res.Verts[v]; return vec3{p.X, p.Y, p.Z} }
 	// Output vertices in the order the faces first use them, each with the joined vertex at its place on its first face's source face, if any.
@@ -431,6 +432,9 @@ func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.P
 	}
 	out := joined.Derive(d)
 	interpolateCorners(out, joined, d.FaceOffsets, faceSrc, weights)
+	if !skinCut(out, joined, d.FaceOffsets, faceSrc, weights, pos, tol) && differs != nil {
+		differs("the armature moves what it cuts by different weights along the cut; kiln cuts in rest pose and the skin moves the cut, where Blender cuts the posed mesh at each frame, so the cut is approximate")
+	}
 	if clearCut {
 		clearCutCorners(out, joined, d.FaceOffsets, faceSrc, d.Verts)
 	}
@@ -661,6 +665,113 @@ func interpolateCorners(out, joined *blend.Mesh, offsets, faceSrc []int32, weigh
 			mix(c, n, func(i, k int) float64 { return float64(src[i*n+k]) }, func(k int, v float64) { a.Values[c*n+k] = float32(v) })
 		}
 	}
+}
+
+// skinCut sets the weights out, joined's derived mesh, has in the blend.SkinGroups by where each vertex comes from: a corner of one of its source faces takes that vertex's, and one the cut makes those of the first of its source faces that has any there, its corners' weighted by weights, the corners' of out. It reports whether each vertex the cut makes moves alike by every face it lies on, so that cutting before the skin moves the meshes is as good as after.
+func skinCut(out, joined *blend.Mesh, offsets, faceSrc []int32, weights [][]float64, pos []vec3, tol float64) bool {
+	n := len(joined.VertexGroups)
+	skins := make([]bool, n)
+	for g, name := range joined.VertexGroups {
+		skins[g] = strings.HasPrefix(name, blend.SkinGroup)
+	}
+	if !slices.Contains(skins, true) || len(joined.Weights) == 0 {
+		return true
+	}
+	// add adds the skin weights of joined's vertex v to row, times by.
+	add := func(row []blend.Weight, v int32, by float64) []blend.Weight {
+		if int(v) >= len(joined.Weights) {
+			return row
+		}
+		for _, w := range joined.Weights[v] {
+			if w.Group < 0 || w.Group >= n || !skins[w.Group] || w.Weight <= 0 {
+				continue
+			}
+			w.Weight = float32(by * float64(w.Weight))
+			if i := slices.IndexFunc(row, func(x blend.Weight) bool { return x.Group == w.Group }); i >= 0 {
+				row[i].Weight += w.Weight
+			} else {
+				row = append(row, w)
+			}
+		}
+		return row
+	}
+	// moves reports whether the skin moves what is weighed by row, the group blend.SkinGroup alone holding what it does not.
+	moves := func(row []blend.Weight) bool {
+		return slices.ContainsFunc(row, func(w blend.Weight) bool { return joined.VertexGroups[w.Group] != blend.SkinGroup })
+	}
+	// within reports whether no group moves what is weighed by a more than what is weighed by b.
+	within := func(a, b []blend.Weight) bool {
+		return !slices.ContainsFunc(a, func(w blend.Weight) bool {
+			other := float32(0)
+			if i := slices.IndexFunc(b, func(x blend.Weight) bool { return x.Group == w.Group }); i >= 0 {
+				other = b[i].Weight
+			}
+			return joined.VertexGroups[w.Group] != blend.SkinGroup && w.Weight-other > 1e-3
+		})
+	}
+	alike := func(a, b []blend.Weight) bool { return within(a, b) && within(b, a) }
+	const (
+		still = iota + 1
+		moved
+		own
+	)
+	type vertex struct {
+		row  []blend.Weight
+		from int
+		even bool
+	}
+	vs := make([]vertex, len(out.Positions))
+	var at []blend.Weight
+	for f := range faceSrc {
+		a, b := joined.Face(int(faceSrc[f]))
+		corners := joined.CornerVerts[a:b]
+		for c := offsets[f]; c < offsets[f+1]; c++ {
+			v := out.CornerVerts[c]
+			x := &vs[v]
+			if x.from == own {
+				continue
+			}
+			p := f64(out.Positions[v])
+			if i := slices.IndexFunc(corners, func(s int32) bool { return len3(sub3(pos[s], p)) <= tol }); i >= 0 {
+				x.row, x.from, x.even = add(nil, corners[i], 1), own, true
+				continue
+			}
+			sum := 0.0
+			for _, w := range weights[c] {
+				sum += max(w, 0)
+			}
+			var row []blend.Weight
+			for i, w := range weights[c] {
+				if w > 0 {
+					row = add(row, corners[i], w/sum)
+				}
+			}
+			even := x.from == 0 || x.even && alike(row, x.row)
+			for i, w := range weights[c] {
+				if even && w > 1e-6 {
+					at = add(at[:0], corners[i], 1)
+					even = alike(at, row)
+				}
+			}
+			from := still
+			if moves(row) {
+				from = moved
+			}
+			if from > x.from {
+				x.row, x.from = row, from
+			}
+			x.even = even
+		}
+	}
+	if out.Weights == nil {
+		out.Weights = make([][]blend.Weight, len(vs))
+	}
+	even := true
+	for v, x := range vs {
+		even = even && (x.from == 0 || x.even)
+		out.Weights[v] = append(slices.DeleteFunc(out.Weights[v], func(w blend.Weight) bool { return w.Group >= 0 && w.Group < n && skins[w.Group] }), x.row...)
+	}
+	return even
 }
 
 // clearCutCorners gives the corners of each face of out that is not its source face of joined whole, the same vertices in the same order, no values in any corner attribute, as the Mesh Boolean node's Float solver does; verts are the joined vertices out's come from.

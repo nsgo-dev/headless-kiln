@@ -49,7 +49,15 @@ var timeNodes = map[string]bool{"GeometryNodeInputSceneTime": true, "GeometryNod
 func NextStep(o *blend.Object, md blend.Modifier) (int, bool) { return gn.NextStep(o, md) }
 
 // UsesTime reports whether Geometry Nodes modifier md's node group, or a group it nests, holds a node whose output changes with the scene's frame (timeNodes), so the modifier can change from frame to frame by itself.
-func UsesTime(md blend.Modifier) bool {
+func UsesTime(md blend.Modifier) bool { return holds(md, timeNodes) }
+
+// Cuts reports whether Geometry Nodes modifier md's node group, or a group it nests, holds a Mesh Boolean node.
+func Cuts(md blend.Modifier) bool {
+	return holds(md, map[string]bool{"GeometryNodeMeshBoolean": true})
+}
+
+// holds reports whether Geometry Nodes modifier md's node group, or a group it nests, holds a node of nodes that is not muted.
+func holds(md blend.Modifier, nodes map[string]bool) bool {
 	group := md.Value.Get("node_group")
 	if !group.Valid() {
 		return false
@@ -66,7 +74,7 @@ func UsesTime(md blend.Modifier) bool {
 		}
 		seen[t] = true
 		for _, n := range t.Nodes {
-			if (!n.Muted && timeNodes[n.Idname]) || uses(n.Group) {
+			if (!n.Muted && nodes[n.Idname]) || uses(n.Group) {
 				return true
 			}
 		}
