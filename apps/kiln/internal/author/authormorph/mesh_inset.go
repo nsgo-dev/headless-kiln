@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
@@ -160,20 +159,12 @@ func InsetGLB(inPath, outPath string, opts InsetOptions) (InsetReport, error) {
 	mDir := filepath.Dir(absIn)
 	mStem := minsSanitizeStem(strings.TrimSuffix(filepath.Base(absIn), filepath.Ext(absIn)))
 	wrapper := filepath.Join(mDir, "_kiln_inset_wrapper.scene.yaml")
-	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absIn)), scenecore2.LoadOptions{
+	sc, _, err := sceneclothedit1.LoadWrappedModel(wrapper, inPath, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absIn)), scenecore2.LoadOptions{
 		FS:                os.DirFS(mDir),
 		SkipAutoLightmaps: true,
 	})
-	if err != nil && sc == nil {
+	if err != nil {
 		return InsetReport{}, fmt.Errorf("inset: load %s: %w", inPath, err)
-	}
-	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-		for _, d := range ds {
-			if d.Severity == diag.Error {
-				return InsetReport{}, fmt.Errorf("inset: load %s: %s", inPath, d.Message)
-			}
-		}
-		return InsetReport{}, fmt.Errorf("inset: failed to load %s", inPath)
 	}
 
 	var modelAnims []scenemodel.GLBAnimation

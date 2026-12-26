@@ -27,6 +27,7 @@ const (
 // daylightCommand generates 24-hour solar ephemeris, lighting and sky keyframe curves and optional scene snapshots.
 var DaylightCommand = &cliassemble2.Command{
 	Name:    "daylight",
+	OutExts: []string{".json", ".yaml"},
 	Summary: "Generate 24-hour solar ephemeris, sky, fog and exposure keyframe curves and optional time-of-day scene snapshots",
 	Define:  defineDaylight,
 }
@@ -118,7 +119,7 @@ func defineDaylight(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 
 		resolvedBiome, err := scenelighting.LookupDaylightBiome(biome)
 		if err != nil {
-			return clicore.Usagef("-%v", err)
+			return clicore.Usagef("-biome: %v", err)
 		}
 		if math.IsNaN(lat) || math.IsInf(lat, 0) || lat < -90 || lat > 90 {
 			return clicore.Usagef("-lat must be finite and between -90 and 90 degrees, got %v", lat)

@@ -72,7 +72,7 @@ func defineMood(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		resolvedPreset, err := scenelighting.LookupMoodPreset(preset)
 		if err != nil {
-			return clicore.Usagef("-%v", err)
+			return clicore.Usagef("-preset: %v", err)
 		}
 		if math.IsNaN(intensity) || math.IsInf(intensity, 0) || intensity < 0 {
 			return clicore.Usagef("-intensity must be finite and >= 0, got %v", intensity)

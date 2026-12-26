@@ -5,10 +5,15 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
-// ErrNotBuilt is returned by Load when the scene could not be built at all; the diagnostics say why.
+// ErrNotBuilt is the error of a scene or model that could not be built at all; the diagnostics say why. Load returns it wrapped with them, see NotBuilt.
 var ErrNotBuilt = errors.New("scene: nothing could be built")
+
+// NotBuilt returns ErrNotBuilt with the diagnostics that say why, so the error alone names the cause and its fix.
+func NotBuilt(ds []diag.Diagnostic) error { return diag.Failed(ErrNotBuilt, ds) }
 
 // LoadOptions configures Load.
 type LoadOptions struct {

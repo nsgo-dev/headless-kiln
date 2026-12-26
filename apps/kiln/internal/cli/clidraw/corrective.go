@@ -126,8 +126,7 @@ func defineCorrective(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 
 		doc := CorrectiveResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "corrective"}, Input: in}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		var pose sceneclothproxy.CorrectivePose
 		if poseFile != "" {

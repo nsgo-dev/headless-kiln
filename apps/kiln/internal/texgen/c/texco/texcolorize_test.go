@@ -119,6 +119,7 @@ func TestTexColorizeCLIUsageAndRuntimeErrors(t *testing.T) {
 	if code := Run([]string{
 		"texcolorize",
 		"-in", filepath.Join(dir, "missing.png"),
+		"-hue-shift", "30",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitFailed {

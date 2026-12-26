@@ -22,15 +22,22 @@ func checkFolderOuts(fs *flag.FlagSet) error {
 		}
 		out := strings.TrimSpace(f.Value.String())
 		ext := strings.ToLower(filepath.Ext(out))
-		if _, model := MeshFormat(out); !model && !slices.Contains(imageExts, ext) && !slices.Contains(dataExts, ext) || takesFile(usage, ext) {
-			return
+		if fileExt(out) && !takesFile(usage, ext) {
+			err = CheckFolderFlag(f.Name, out)
 		}
-		if info, serr := os.Stat(out); serr == nil && info.IsDir() {
-			return
-		}
-		err = Usagef("-%s %q must be a folder", f.Name, out)
 	})
 	return err
+}
+
+// CheckFolderFlag is a usage error when out, the folder the flag name gives, is named like a file. A command whose output is a folder in one of its modes only calls it itself.
+func CheckFolderFlag(name, out string) error {
+	if !fileExt(out) {
+		return nil
+	}
+	if info, err := os.Stat(out); err == nil && info.IsDir() {
+		return nil
+	}
+	return Usagef("-%s %q must be a folder", name, out)
 }
 
 // dataExts are the extensions, besides those of models and images, that no output folder has.

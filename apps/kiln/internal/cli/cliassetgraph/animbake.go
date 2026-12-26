@@ -144,8 +144,7 @@ func defineAnimBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			Input:      in,
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
 		glb, err := os.ReadFile(src)
@@ -230,8 +229,7 @@ func defineAnimBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 // animbakeFinish quantizes outGLB when asked, writes it to out, lets report fill doc and print its lines, and finishes the command.
 func animbakeFinish(a *cliassemble2.App, asJSON bool, doc *AnimbakeResult, out string, outGLB []byte, quantize bool, report func()) error {
 	fail := func(err error) error {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, doc, &doc.JSONResult)
+		return a.Fail(asJSON, doc, &doc.JSONResult, err)
 	}
 	if quantize {
 		qrep, qerr := scenecore2.AnimQuantizeReport{}, error(nil)

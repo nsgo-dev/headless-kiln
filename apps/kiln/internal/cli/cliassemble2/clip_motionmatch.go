@@ -63,8 +63,7 @@ func (f *motionMatchFlags) Run(a *App, op, in, out, mapFile string, fps int, asJ
 
 	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: op, Input: in}
 	fail := func(err error) error {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 
 	bm, d, err := clispatial.LoadBoneMap(mapFile)

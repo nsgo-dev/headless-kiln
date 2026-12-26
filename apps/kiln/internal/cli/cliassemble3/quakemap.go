@@ -63,8 +63,7 @@ func runExportMap(a *cliassemble2.App, o climesh.ExportMapOptions) error {
 		if errors.As(err, &me) && !o.Decompose && (errors.Is(err, quakemap.ErrNotConvex) || errors.Is(err, quakemap.ErrOpenBrush)) {
 			err = fmt.Errorf("%w: a brush is one closed convex solid; split the object into convex pieces, or pass -decompose to split it by voxel-guided convex decomposition, which approximates its shape", err)
 		}
-		doc.Error = err.Error()
-		return a.Finish(o.AsJSON, &doc, &doc.JSONResult)
+		return a.Fail(o.AsJSON, &doc, &doc.JSONResult, err)
 	}
 	if err := mediaexr.WriteFile(o.Out, data); err != nil {
 		return err

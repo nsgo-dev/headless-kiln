@@ -203,8 +203,8 @@ func TestAnimReverseCLIErrors(t *testing.T) {
 
 	// Missing clip -> ExitFailed with JSON envelope.
 	code, stdout, _ := clitest1.RunCapture(t, "animreverse", inPath, "-clip", "missing", "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("missing clip: code=%d want %d", code, clicore.ExitFailed)
+	if code != clicore.ExitUsage {
+		t.Fatalf("missing clip: code=%d want %d", code, clicore.ExitUsage)
 	}
 	var failDoc struct {
 		OK    bool   `json:"ok"`

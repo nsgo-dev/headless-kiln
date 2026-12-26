@@ -167,8 +167,8 @@ func TestEmitterCLIUsageAndFailureErrors(t *testing.T) {
 
 	// Unknown preset returns clean -json failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"emitter", "-style", "laser-disco", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr); code != ExitFailed {
-		t.Fatalf("expected ExitFailed, got %d", code)
+	if code := Run([]string{"emitter", "-style", "laser-disco", "-o", out, "-json"}, bytes.NewReader(nil), &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("expected ExitUsage, got %d", code)
 	}
 	var env clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {

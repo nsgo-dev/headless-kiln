@@ -165,7 +165,7 @@ func TestAudiopackBusesUsage(t *testing.T) {
 		{[]string{wav, "-o", root, "-acoustics", report}, "-acoustics needs -buses"},
 		{[]string{wav, "-o", root, "-acoustics-room", "hall"}, "-acoustics-room needs -buses"},
 		{[]string{wav, "-buses", buses, "-acoustics-room", "hall"}, "-acoustics-room needs -acoustics"},
-		{[]string{wav, "-buses", filepath.Join(root, "audio.json")}, "-buses must end in .yaml"},
+		{[]string{wav, "-buses", filepath.Join(root, "audio.json")}, "must end with .yaml"},
 		{[]string{wav, "-buses", buses, "-acoustics", notReport}, "not a kiln acoustics report"},
 		{[]string{wav, "-buses", buses, "-acoustics", report, "-acoustics-room", "attic"}, "its rooms are hall, booth"},
 	} {

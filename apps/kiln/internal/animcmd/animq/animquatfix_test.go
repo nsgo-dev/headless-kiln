@@ -247,7 +247,7 @@ func TestAnimQuatFixCLIErrors(t *testing.T) {
 		{
 			name:     "missing clip with json",
 			args:     []string{"animquatfix", "-clip", "missing", "-o", out, "-json", in},
-			wantCode: ExitFailed,
+			wantCode: ExitUsage,
 		},
 	}
 

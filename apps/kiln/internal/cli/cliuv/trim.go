@@ -22,6 +22,7 @@ import (
 
 var TrimCommand = &cliassemble2.Command{
 	Name:    "trim",
+	OutExts: []string{".glb", ".png"},
 	Args:    "map|hotspot <model.glb|scene.yaml> -sheet <file.trim.yaml> | guide <file.trim.yaml>",
 	Summary: "Map modular mesh faces onto named trim-sheet UV bands with world-scale U tiling, hotspot face islands onto the trim-sheet rects that best fit their aspect and texel density, and render labeled trim-sheet layout guides",
 	Define:  defineTrim,

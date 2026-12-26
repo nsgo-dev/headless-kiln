@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
@@ -702,7 +703,7 @@ func OverrideClip(doc *gltf.Document, clip string, pose *scenelod.PoseAsset) (sc
 	var none scenecore4.GLBNodeAnimation
 	ai := animcore.FindClipIndex(doc, clip)
 	if ai < 0 {
-		return none, nil, fmt.Errorf("grip: the model has no clip %q (it has %v)", clip, animcore.AvailableClipNames(doc))
+		return none, nil, diag.Usagef("grip: the model has no clip %q (it has %v)", clip, animcore.AvailableClipNames(doc))
 	}
 	a := &doc.Animations[ai]
 	if len(a.Pointers) > 0 {

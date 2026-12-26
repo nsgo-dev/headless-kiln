@@ -317,14 +317,13 @@ func damageLoadBuilt(path string, open func(string) (fs.FS, string, error)) (*sc
 		if fsys, name, err = open(abs); err != nil {
 			return nil, fmt.Errorf("damage: load %s: %w", path, err)
 		}
-	}
-	wrapper := filepath.Join(dir, "_kiln_damage_wrapper.scene.yaml")
-	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, name), scenecore2.LoadOptions{FS: fsys})
-	if err != nil {
+	} else if _, err := os.Stat(abs); err != nil {
 		return nil, fmt.Errorf("damage: load %s: %w", path, err)
 	}
-	if sc == nil || sc.Built == nil {
-		return nil, fmt.Errorf("damage: failed to load %s", path)
+	wrapper := filepath.Join(dir, "_kiln_damage_wrapper.scene.yaml")
+	sc, _, err := sceneclothedit1.LoadWrappedModel(wrapper, path, scenecore8.WrapModelYAML(stem, stem, name), scenecore2.LoadOptions{FS: fsys})
+	if err != nil {
+		return nil, fmt.Errorf("damage: load %s: %w", path, err)
 	}
 	return sc, nil
 }

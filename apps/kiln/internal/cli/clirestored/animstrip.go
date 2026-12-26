@@ -65,8 +65,7 @@ func astrDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animstrip"},
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
 		rep, err := animslice.StripAnimGLB(src, out, animslice.AnimStripOptions{

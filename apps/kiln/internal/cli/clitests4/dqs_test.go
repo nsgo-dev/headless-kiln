@@ -146,7 +146,7 @@ func TestDQSCLIErrors(t *testing.T) {
 		want string
 	}{
 		{[]string{rigid, "-o", o, "-json"}, clicore.ExitFailed, "no skinned"},
-		{[]string{in, "-clip", "nope", "-o", o, "-json"}, clicore.ExitFailed, "nope"},
+		{[]string{in, "-clip", "nope", "-o", o, "-json"}, clicore.ExitUsage, "nope"},
 		{[]string{in, "-mix", "1.5", "-o", o}, clicore.ExitUsage, "mix"},
 		{[]string{in, "-mix", "-0.1", "-o", o}, clicore.ExitUsage, "mix"},
 		{[]string{in, "-t", "1", "-frame", "3", "-o", o}, clicore.ExitUsage, "exclusive"},

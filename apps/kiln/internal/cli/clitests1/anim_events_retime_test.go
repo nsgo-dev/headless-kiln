@@ -136,7 +136,7 @@ func TestAnimEditsKeepClipEventsWhenTimingHolds(t *testing.T) {
 		{"animstagger", "-clip", "walk"},
 		{"animloop", "-clip", "walk"},
 		{"animquatfix", "-clip", "walk"},
-		{"animscale", "-clip", "walk"},
+		{"animscale", "-clip", "walk", "-pos-scale", "1"},
 		{"animmirror", "-clip", "walk"},
 		{"rootmotion", "-clip", "walk"},
 		{"animfilter", "-clip", "walk"},

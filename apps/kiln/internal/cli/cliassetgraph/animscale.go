@@ -65,6 +65,9 @@ func asclDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clicore.Usagef("-o %q must end with .glb", out)
 		}
+		if err := clikit.NeedEdit(fs, "pos-scale", "rot-scale", "scale-amp", "weight-scale", "clamp-weights"); err != nil {
+			return err
+		}
 		for _, chk := range []struct {
 			flag string
 			val  float64
@@ -83,8 +86,7 @@ func asclDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animscale"},
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
 		rep, err := animslice.ScaleAnimGLB(src, out, animslice.AnimScaleOptions{

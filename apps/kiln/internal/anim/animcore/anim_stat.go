@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -166,7 +167,7 @@ func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, er
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
 		idx := FindClipIndex(doc, clipName)
 		if idx < 0 {
-			return rep, fmt.Errorf("animstat: clip %q not found (available: %v)", clipName, AvailableClipNames(doc))
+			return rep, diag.Usagef("animstat: clip %q not found (available: %v)", clipName, AvailableClipNames(doc))
 		}
 		indices = append(indices, idx)
 	} else {

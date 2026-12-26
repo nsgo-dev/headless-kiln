@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -83,6 +84,9 @@ func defineLattice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("lattice takes one model or scene file, got %d arguments", len(args))
+		}
+		if err := clikit.NeedEdit(fs, "preset", "points", "points-file", "lattice", "top-scale-x", "top-scale-z", "bottom-scale-x", "bottom-scale-z", "top-shift-x", "top-shift-z", "front-scale-y", "back-scale-y"); err != nil {
+			return err
 		}
 		var spec *scenemesh.LatticeSpec
 		if gridFile != "" {

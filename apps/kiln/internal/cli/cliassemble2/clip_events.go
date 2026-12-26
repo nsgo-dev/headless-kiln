@@ -124,8 +124,7 @@ func (f *clipEventsFlags) runEvents(a *App, in, out, name, src, mapFile string, 
 
 	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: animimport.ClipEvents, Input: in}
 	fail := func(err error) error {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 
 	bm, d, err := clispatial.LoadBoneMap(mapFile)
@@ -234,8 +233,7 @@ func (f *clipEventsFlags) runExport(a *App, in, out, src, mapFile string, fps in
 
 	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: animimport.ClipEvents, Input: in, Clip: src}
 	fail := func(err error) error {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	curves, err := clispatial.LoadRootMotionCurves("curves", f.curves)
 	if err != nil {
@@ -268,7 +266,7 @@ func (f *clipEventsFlags) runExport(a *App, in, out, src, mapFile string, fps in
 	only := -1
 	if src != "" {
 		if only = animcore.FindClipIndex(model, src); only < 0 {
-			return fail(fmt.Errorf("the model has no clip %q (it has %v)", src, animcore.AvailableClipNames(model)))
+			return fail(diag.Usagef("the model has no clip %q (it has %v)", src, animcore.AvailableClipNames(model)))
 		}
 		doc.Clip = clips[only].Name
 	}
@@ -348,8 +346,7 @@ func (f *clipEventsFlags) runBlend2D(a *App, in, out, name, clips string, clipsS
 
 	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: animimport.ClipBlend2D, Input: in}
 	fail := func(err error) error {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 
 	glb, err := os.ReadFile(in)

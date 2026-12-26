@@ -18,6 +18,7 @@ import (
 // SpawnwavesCommand writes an NSGo Game enemy wave schedule from a 2D level's entrances, corridors and goal, and simulates it.
 var SpawnwavesCommand = &clikit.Command{
 	Name:    "spawnwaves",
+	OutExts: []string{".yaml"},
 	Args:    "<level.tmx|.tmj|.ldtk>",
 	Summary: "Write a starter enemy wave schedule for a tower defence, survivors-like or arena level as an NSGo Game spawn file (*.spawn.yaml), as wave editors in tower defence kits do: spawn points at the map's entrances, door objects or open border, paths along its corridors from each entrance to the goal, waves that ramp up and unlock the enemies in turn with clear modes and rewards, and endless difficulty curves, then a headless run of NSGo Game's spawn director reporting spawns per wave and second, peak live enemies against maxLive and unused entrances, with a preview of the map",
 	Define:  spawnwavesDefine,

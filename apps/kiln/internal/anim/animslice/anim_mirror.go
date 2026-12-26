@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -77,7 +78,7 @@ func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorR
 	if clipFilter != "" {
 		idx := animcore.FindClipIndex(doc, clipFilter)
 		if idx < 0 {
-			return nil, rep, fmt.Errorf("animmirror: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
+			return nil, rep, diag.Usagef("animmirror: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 		targetSet[idx] = true
 	} else {

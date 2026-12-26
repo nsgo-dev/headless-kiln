@@ -24,6 +24,7 @@ import (
 
 var PoseCommand = &cliassemble2.Command{
 	Name:    "pose",
+	OutExts: []string{".glb", ".yaml"},
 	Args:    "[bake]|save|apply|bones|add-bone|delete-bone|reparent|symmetrize|align-roll|rescale <rig.glb>",
 	Summary: "Bake an animated/rigged pose snapshot to a static .glb, save and apply *.pose.yaml pose library assets, inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll, rescale with clips)",
 	Define:  definePose,
@@ -219,12 +220,10 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				RecalcNormals:  recalcNormals,
 			})
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := mediaexr.WriteFile(out, outGLB); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Output = out
 			doc.Bake = &rep
@@ -284,17 +283,14 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				FPS:    fps,
 			})
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			encoded, err := scenelod.MarshalPoseYAML(asset)
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := mediaexr.WriteFile(out, encoded); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Output = out
 			doc.Bones = len(asset.Bones)
@@ -330,8 +326,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 			asset, err := scenelod.UnmarshalPoseYAML(poseRaw)
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			var maskList []string
 			if mask != "" {
@@ -350,12 +345,10 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				BakeRest:     bakeRest,
 			})
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := mediaexr.WriteFile(out, outGLB); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Output = out
 			doc.Bones = len(rep.AppliedBones)
@@ -375,8 +368,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		case poseOpBones:
 			rep, err := scenelod.InspectBones(raw)
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Bones = rep.Total
 			doc.Skeleton = rep
@@ -417,12 +409,10 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				Rot:    rot,
 			})
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := mediaexr.WriteFile(out, outGLB); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Output = out
 			doc.Bones = rep.TotalBones
@@ -444,12 +434,10 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 			outGLB, rep, err := scenecore8.DeleteBone(raw, scenecore1.DeleteBoneOptions{Name: name})
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := mediaexr.WriteFile(out, outGLB); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Output = out
 			doc.Bones = rep.TotalBones
@@ -478,12 +466,10 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				Parent: parentName,
 			})
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := mediaexr.WriteFile(out, outGLB); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Output = out
 			doc.Reparent = &rep
@@ -504,12 +490,10 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 			outGLB, rep, err := scenelod.SymmetrizeRig(raw, scenecore1.SymmetrizeRigOptions{Dir: dir})
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := mediaexr.WriteFile(out, outGLB); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Output = out
 			doc.Bones = rep.TotalBones
@@ -531,12 +515,10 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 			outGLB, rep, err := scenecore8.AlignBoneRoll(raw, scenecore1.AlignBoneRollOptions{Axis: axis})
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := mediaexr.WriteFile(out, outGLB); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Output = out
 			doc.Bones = len(rep.AlignedBones)
@@ -558,15 +540,13 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			}
 			outGLB, rep, err := scenecore8.RescaleRig(raw, scenecore1.RescaleRigOptions{Scale: rescale})
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			for _, ext := range rep.UnscaledExtensions {
 				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: inPath, Message: fmt.Sprintf("%s stores lengths that pose rescale leaves unscaled", ext)})
 			}
 			if err := mediaexr.WriteFile(out, outGLB); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Output = out
 			doc.Rescale = &rep

@@ -191,8 +191,7 @@ func (a *App) assetsSearch(ctx context.Context, x *climesh.AssetsEnv, srcs []ass
 		a.printNeedsKey(doc.NeedsKey, asJSON)
 	}
 	if err != nil {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	doc.Assets = append(doc.Assets, found.Assets...)
 	if !asJSON {
@@ -241,8 +240,7 @@ func (a *App) assetsGet(ctx context.Context, x *climesh.AssetsEnv, src assets.So
 	}
 	st, err := assets.Stage(ctx, x.Client, src, id, dir, r, restricted, maxBytes)
 	if err != nil {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	if assets.Restricted(st.Asset.License) {
 		doc.Warnings = append(doc.Warnings, st.Asset.License+": no commercial use or no modified copies, see "+st.Asset.Page)
@@ -268,8 +266,7 @@ func (a *App) assetsGet(ctx context.Context, x *climesh.AssetsEnv, src assets.So
 	}
 	sc, err = st.Commit(dir, a.now())
 	if err != nil {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	return a.finishAssetGet(&doc, sc, asJSON)
 }
@@ -345,14 +342,12 @@ func (a *App) assetsThumb(ctx context.Context, x *climesh.AssetsEnv, src assets.
 	}
 	as, err := src.Info(ctx, x.Client, id)
 	if err != nil {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	doc.Asset = as
 	data, err := x.Client.Thumbnail(ctx, as)
 	if err != nil {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {

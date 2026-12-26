@@ -30,6 +30,7 @@ var ScatterCommand = &cliassemble2.Command{
 	Args:    "<surface>",
 	Summary: "Distribute instanced meshes across a surface with Poisson-disk sampling",
 	Define:  defineScatter,
+	OutExts: []string{".glb", ".yaml"},
 }
 
 func defineScatter(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
@@ -62,7 +63,7 @@ func defineScatter(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	)
 	fs.Var(&instances, "instance", "instance mesh `file`s (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml, *.sculpt.yaml), comma-separated or repeatable")
 	fs.StringVar(&weightsStr, "weights", "", "comma-separated non-negative selection `weights` matching -instance (default: uniform)")
-	fs.StringVar(&out, "o", "", "output `.glb` file (required unless -points-only)")
+	fs.StringVar(&out, "o", "", "output `.glb` file, or .placement.yaml file with -engine nsgo (required unless -points-only)")
 	fs.IntVar(&count, "count", 0, "target number `N` of placed instances (defaults to 100 when neither -count nor -density is set)")
 	fs.Float64Var(&density, "density", 0, "target instance density in `pts/m^2` of eligible surface area (excludes -count)")
 	fs.Float64Var(&minDist, "min-dist", 0, "Poisson-disk minimum spacing in `metres` between placed instances")

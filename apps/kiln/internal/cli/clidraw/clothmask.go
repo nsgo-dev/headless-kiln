@@ -221,8 +221,7 @@ func defineClothMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		cm, err := sceneclothproxy.ComputeClothMask(garment.Built, body, spec)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.ClothMask = cm
 
@@ -233,12 +232,10 @@ func defineClothMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		data, _, err := sceneclothproxy.ExportClothMaskGLB(garment.Built, anims, cm, outAttr, packs)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if err := mediaexr.WriteFile(out, data); err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.File, doc.Bytes, doc.Attribute = out, len(data), outAttr
 		if body != nil {
@@ -252,19 +249,16 @@ func defineClothMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				sc.Unreal.Script = filepath.Base(script)
 				py := fmt.Sprintf(clothMaskUnrealScript, filepath.Base(sidecar), filepath.Base(out))
 				if err := mediaexr.WriteFile(script, []byte(py)); err != nil {
-					doc.Error = err.Error()
-					return a.Finish(asJSON, &doc, &doc.JSONResult)
+					return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 				}
 				doc.Script = script
 			}
 			buf, err := json.MarshalIndent(sc, "", "  ")
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := mediaexr.WriteFile(sidecar, append(buf, '\n')); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Sidecar, doc.Engines = sidecar, engines
 		}

@@ -82,8 +82,7 @@ func defineBVH(a *App, fs *flag.FlagSet) func(args []string) error {
 
 		doc := BvhResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "bvh"}, Input: in}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		var model *gltf.Document
 		glb, converted, err := climesh.ImportGLB(in)

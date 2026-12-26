@@ -40,6 +40,7 @@ import (
 
 var BakemapsCommand = &cliassemble2.Command{
 	Name:    "bakemaps",
+	OutExts: []string{".glb", ""},
 	Args:    "[high-poly-file]",
 	Summary: "Bake high-poly geometry and materials (or a -low mesh's own surface, with bevelled edges) onto a low-poly mesh as tangent-space/object/world/bent normal, AO, cavity, curvature, thickness, height, position, material-id, basecolor, packed ORM, emissive, opacity, combined, diffuse-light and shadow PBR maps embedded in .glb",
 	Define:  defineBakemaps,

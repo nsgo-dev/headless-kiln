@@ -74,6 +74,9 @@ func aaddDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if err != nil {
 			return clicore.Usagef("-mode: %v", err)
 		}
+		if err := clikit.OnlyWith(fs, mode == animimport.AnimAddApply, "-mode apply", "add-clip"); err != nil {
+			return err
+		}
 		if math.IsNaN(refTime) || math.IsInf(refTime, 0) || refTime < 0 {
 			return clicore.Usagef("-ref-time must be finite and >= 0, got %v", refTime)
 		}
@@ -88,8 +91,7 @@ func aaddDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animadd"},
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
 		rep, err := animimport.ProcessAnimAddGLB(src, out, animimport.AnimAddOptions{

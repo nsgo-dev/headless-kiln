@@ -106,8 +106,7 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			Check:      check,
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
 		glb, err := os.ReadFile(src)

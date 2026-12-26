@@ -38,8 +38,7 @@ func runClipImportSettings(a *App, fs *flag.FlagSet, in, engineList, ikTarget st
 	}
 	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: clibakemaps.ClipImportSettings, Input: in}
 	fail := func(err error) error {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	glb, err := os.ReadFile(in)
 	if err != nil {

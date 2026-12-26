@@ -105,7 +105,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return clicore.Usagef("views takes one scene file, got %d arguments", len(args))
 		}
 		if c.TSet && c.Anim == "" {
-			return clicore.Usagef("-t needs -anim: without an animation nothing moves")
+			return cliassemble2.NoAnimError(args[0])
 		}
 		if cols < 1 {
 			return clicore.Usagef("-cols must be positive, got %d", cols)

@@ -53,7 +53,7 @@ type Command struct {
 	NoStep string
 	// Generator is the catalog entry, family/kind such as mesh/backhoe, of a generator Exec runs as kiln gen <family> <kind>, which AsGenerator sets; empty for a command of kiln's table.
 	Generator string
-	// OutExts lists the extensions the -o of a generator takes, such as .glb; empty means .glb alone for a mesh and .png alone for a texture. Exec refuses any other before the generator runs.
+	// OutExts lists the extensions the -o file may end with, such as .glb, an empty one standing for a folder some mode of the command writes instead. Exec refuses any other name before the command runs. When OutExts is empty, a texture generator takes .png alone and every other command the extensions the usage of -o names, see OutExtsOf.
 	OutExts []string
 	// Out is what the -o of a texture generator names, one image unless it says otherwise.
 	Out OutKind
@@ -99,6 +99,12 @@ func Usagef(format string, args ...any) error {
 		}
 	}
 	return diag.Usagef(format, args...)
+}
+
+// IsUsage reports whether err is a UsageError or wraps one.
+func IsUsage(err error) bool {
+	_, ok := errors.AsType[*UsageError](err)
+	return ok
 }
 
 // UnknownNameError is the UsageError of a name that is no command or generator of kiln, with what to run instead when kiln knows: the -json failure document holds both fields.
@@ -163,33 +169,39 @@ func Exec(c *Command, rest []string, streams IO) int {
 			fullUsage()
 			return ExitOK
 		}
-		failJSON(c, fs, rest, false, out, err)
+		failJSON(c, fs, rest, false, nil, out, err)
 		shortUsage(c, fs, rest, false, err, streams.Stderr)
 		return ExitUsage
 	}
-	err = checkGeneratorOut(c, fs)
+	if strings.HasPrefix(c.Generator, "tex/") {
+		err = checkTextureOuts(c, fs)
+	}
 	if err == nil {
 		err = checkFolderOuts(fs)
+	}
+	if err == nil {
+		err = checkFileOuts(c, fs, positional)
 	}
 	if err == nil {
 		err = exec(positional)
 	}
 	if err != nil {
 		// An input that is an unfetched Git LFS pointer is what went wrong, whatever error its decoder gave.
-		pointer := lfsguard.Find(err, inputFiles(fs, positional))
+		inputs := inputFiles(fs, positional)
+		pointer := lfsguard.Find(err, inputs)
 		if errors.Is(err, ErrReported) {
 			if pointer != nil {
 				fmt.Fprintf(streams.Stderr, "kiln %s: %v\n", c.Name, pointer)
 			}
-			failJSON(c, fs, rest, true, out, err)
+			failJSON(c, fs, rest, true, inputs, out, err)
 			return ExitFailed
 		}
 		if pointer != nil {
 			err = pointer
 		}
 		fmt.Fprintf(streams.Stderr, "kiln %s: %v\n", c.Name, err)
-		failJSON(c, fs, rest, true, out, err)
-		if _, ok := errors.AsType[*UsageError](err); ok {
+		failJSON(c, fs, rest, true, inputs, out, err)
+		if IsUsage(err) {
 			shortUsage(c, fs, rest, true, err, streams.Stderr)
 			return ExitUsage
 		}
@@ -198,35 +210,12 @@ func Exec(c *Command, rest []string, streams IO) int {
 	return ExitOK
 }
 
-// checkGeneratorOut is a usage error when c is a generator and its -o names a file of a format c does not write, so no generator can put .glb bytes in an .obj, or PNG bytes in a file without an extension or a folder in place of an image. An empty -o is left to the generator, which knows whether it needs one.
-func checkGeneratorOut(c *Command, fs *flag.FlagSet) error {
-	if strings.HasPrefix(c.Generator, "tex/") {
-		return checkTextureOuts(c, fs)
-	}
-	f := fs.Lookup("o")
-	if f == nil || !strings.HasPrefix(c.Generator, "mesh/") {
-		return nil
-	}
-	out := strings.TrimSpace(f.Value.String())
-	exts := c.OutExts
-	if len(exts) == 0 {
-		exts = []string{".glb"}
-	}
-	if out == "" || slices.Contains(exts, strings.ToLower(filepath.Ext(out))) {
-		return nil
-	}
-	if format, ok := MeshFormat(out); ok {
-		return Usagef("-o %q must end with %s; kiln mesh model.glb -o model.%s converts the .glb", out, strings.Join(exts, " or "), format)
-	}
-	return Usagef("-o %q must end with %s", out, strings.Join(exts, " or "))
-}
-
-// inputFiles lists what a failed command may have read: its positional arguments and the values of the flags that were set, except outputs (-o and flags whose name ends in out or output), each comma-separated part of a value too. They are only candidates; lfsguard.Find stats each and reads none larger than a pointer.
+// inputFiles lists what a failed command may have read: its positional arguments and the values of the flags that were set, except outputs (-o, flags whose name ends in out or output and those that write a file), each comma-separated part of a value too. They are only candidates; lfsguard.Find stats each and reads none larger than a pointer.
 func inputFiles(fs *flag.FlagSet, positional []string) []string {
 	out := slices.Clone(positional)
 	fs.Visit(func(f *flag.Flag) {
 		name := strings.ToLower(f.Name)
-		if name == "o" || strings.HasSuffix(name, "out") || strings.HasSuffix(name, "output") {
+		if name == "o" || strings.HasSuffix(name, "out") || strings.HasSuffix(name, "output") || WritesFile(f) {
 			return
 		}
 		v := f.Value.String()
@@ -286,6 +275,9 @@ func lookup(cmds []*Command, name string) *Command {
 	return nil
 }
 
+// flagNameChars are the characters of a flag's name.
+const flagNameChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
+
 // shortUsage follows a usage error on stderr: the usage line, the description of the flag the error names, if any, and where the full flag list is. With -json the error is already in the JSON document, so it writes nothing.
 func shortUsage(c *Command, fs *flag.FlagSet, rest []string, parsed bool, err error, w io.Writer) {
 	if jsonRequested(fs, rest, parsed) {
@@ -307,8 +299,11 @@ func shortUsage(c *Command, fs *flag.FlagSet, rest []string, parsed bool, err er
 	fmt.Fprintf(w, "Run 'kiln help %s' for all its flags.\n", c.Name)
 }
 
-// flagNamed returns the name of the flag an error message from the flag package is about, such as size in `invalid value "big" for flag -size: ...`, or "" when it names none.
+// flagNamed returns the name of the flag an error message is about, such as size in the flag package's `invalid value "big" for flag -size: ...` or a command's `-size "big" ...`, or "" when it names none.
 func flagNamed(msg string) string {
+	if after, ok := strings.CutPrefix(msg, "-"); ok {
+		return after[:len(after)-len(strings.TrimLeft(after, flagNameChars))]
+	}
 	for _, marker := range []string{" for flag -", " for -", "flag needs an argument: -"} {
 		if _, after, ok := strings.Cut(msg, marker); ok {
 			name, _, _ := strings.Cut(after, ":")
@@ -318,8 +313,8 @@ func flagNamed(msg string) string {
 	return ""
 }
 
-// failJSON keeps the -json promise that stdout carries exactly one JSON document, also on failure: when the command has a -json flag that was asked for and the command wrote nothing to stdout, it writes a document with ok false and the error.
-func failJSON(c *Command, fs *flag.FlagSet, rest []string, parsed bool, out *countingWriter, err error) {
+// failJSON keeps the -json promise that stdout carries exactly one JSON document, also on failure: when the command has a -json flag that was asked for and the command wrote nothing to stdout, it writes a document with ok false, the error and the diagnostics of a diag.FailedError. inputs are the files the command may have read.
+func failJSON(c *Command, fs *flag.FlagSet, rest []string, parsed bool, inputs []string, out *countingWriter, err error) {
 	if out.n > 0 || !jsonRequested(fs, rest, parsed) {
 		return
 	}
@@ -328,10 +323,27 @@ func failJSON(c *Command, fs *flag.FlagSet, rest []string, parsed bool, out *cou
 		msg = ErrSeeStderr
 	}
 	r := Result{Version: JSONVersion, Command: c.Name, OK: false, Error: msg, Diagnostics: []diag.Diagnostic{}}
+	if failed, ok := errors.AsType[*diag.FailedError](err); ok {
+		r.Diagnostics = nameInputs(failed.Diagnostics, inputs)
+	}
 	if c.Generator != "" {
 		r.Command, r.Generator = GenCommand, c.Generator
 	}
 	writeFailure(out, r, err)
+}
+
+// nameInputs returns ds with every file that is the bare name of one of inputs, as a loader reading from the input's folder reports it, as the path the caller gave.
+func nameInputs(ds []diag.Diagnostic, inputs []string) []diag.Diagnostic {
+	named := slices.Clone(ds)
+	for i := range named {
+		for _, in := range inputs {
+			if named[i].File != "" && named[i].File == filepath.Base(in) {
+				named[i].File = in
+				break
+			}
+		}
+	}
+	return named
 }
 
 // writeFailure writes r, the document of a run that failed with err, to w, with what to run instead when err knows it.
@@ -967,6 +979,18 @@ func (s *IO) Finish(asJSON bool, doc any, r *Result) error {
 		return ErrReported
 	}
 	return nil
+}
+
+// Fail ends a command that failed with err, whose document doc embeds the result r: it writes doc with the error as Finish does, with -json also the diagnostics of a diag.FailedError, or returns a usage error, which Exec reports and exits 2 on.
+func (s *IO) Fail(asJSON bool, doc any, r *Result, err error) error {
+	if IsUsage(err) {
+		return err
+	}
+	r.Error = err.Error()
+	if failed, ok := errors.AsType[*diag.FailedError](err); ok && asJSON && len(r.Diagnostics) == 0 {
+		r.Diagnostics = failed.Diagnostics
+	}
+	return s.Finish(asJSON, doc, r)
 }
 
 // FinishReport ends a command whose findings are its output, such as inspect and check: with -json it writes doc, whose embedded result is r, as Finish does; without it, it writes summary (when set) and then every diagnostic, one line each, to stdout. r.Error goes to stderr either way. It returns ErrReported when any diagnostic is an error or r.Error is set.

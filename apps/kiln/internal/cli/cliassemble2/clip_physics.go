@@ -75,8 +75,7 @@ func (f *physicsFlags) run(a *App, fs *flag.FlagSet, in, out, mapFile, clips, gr
 	}
 	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: clispatial.ClipPhysics, Input: in}
 	fail := func(err error) error {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	bm, d, err := clispatial.LoadBoneMap(mapFile)
 	if d != nil {

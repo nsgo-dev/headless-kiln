@@ -35,7 +35,7 @@ type audiobakeGridFlags struct {
 }
 
 func (f *audiobakeGridFlags) define(fs *flag.FlagSet) {
-	fs.StringVar(&f.out, "beatmap", "", "write the tempo map to `file`: an NSGo Game rhythm beat map (YAML) with beat 0 on the first downbeat, a tempo per segment and the meter, or with -format osu the [TimingPoints] section of an osu! beatmap")
+	fs.StringVar(&f.out, "beatmap", "", "write the tempo map to `file`: an NSGo Game rhythm beat map (.yaml) with beat 0 on the first downbeat, a tempo per segment and the meter, or with -format osu the [TimingPoints] section of an osu! beatmap (.osu or .txt)")
 	fs.StringVar(&f.format, "format", beatmapFormatNSGo, "`format` of -beatmap: beatmap (NSGo Game pkg/rhythm) or osu")
 	fs.BoolVar(&f.tempoChanges, "tempo-changes", false, "measure the tempo in 6 s windows and start a new tempo segment where it changes and holds for two windows; by default the track has one tempo")
 	fs.Float64Var(&f.minBPM, "min-bpm", mediabeatmap.DefaultMinBPM, "slowest tempo in `bpm` the beat grid searches for")

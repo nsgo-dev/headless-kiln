@@ -21,7 +21,7 @@ func mskfSelfContained(data []byte, dir string) ([]byte, error) {
 			return nil, err
 		}
 	} else if err := json.Unmarshal(data, &g.doc); err != nil {
-		return nil, fmt.Errorf("neither a .glb nor .gltf JSON: %w", err)
+		return nil, fmt.Errorf("neither a .glb nor .gltf JSON: %w; fix: re-export or re-download the model as glTF (.glb or .gltf)", err)
 	}
 
 	var buffers []mskfBuffer

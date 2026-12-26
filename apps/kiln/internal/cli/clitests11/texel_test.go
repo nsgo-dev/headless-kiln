@@ -150,7 +150,7 @@ func TestTexelCLIUsageErrors(t *testing.T) {
 		{"strict_non_check", []string{"texel", inPath, "-mode", "equalize", "-target", "512", "-strict"}, "-strict is only valid with -mode check"},
 		{"repack_in_check", []string{"texel", inPath, "-repack"}, "-repack requires -mode equalize or -mode set"},
 		{"out_in_check", []string{"texel", inPath, "-o", filepath.Join(dir, "x.glb")}, "-o requires -mode equalize or -mode set"},
-		{"bad_out_ext", []string{"texel", inPath, "-mode", "equalize", "-o", filepath.Join(dir, "x.obj")}, "-o must end in .glb"},
+		{"bad_out_ext", []string{"texel", inPath, "-mode", "equalize", "-o", filepath.Join(dir, "x.obj")}, "must end with .glb"},
 		{"bad_tolerance", []string{"texel", inPath, "-tolerance", "1.5"}, "-tolerance must be in [0, 1)"},
 	}
 	for _, tc := range cases {

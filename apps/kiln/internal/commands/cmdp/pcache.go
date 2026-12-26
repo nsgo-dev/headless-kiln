@@ -20,6 +20,7 @@ import (
 // PcacheCommand bakes VFX point caches from a model's surface, volume or vertices.
 var PcacheCommand = &clikit.Command{
 	Name:    "pcache",
+	OutExts: []string{".pcache", ".exr", ".png"},
 	Args:    "<model|scene>",
 	Summary: "Bake a VFX point cache from a model's surface, volume or vertices, with normals, vertex colours, UVs and base colour, as a Unity VFX Graph .pcache or as EXR/PNG point textures with a JSON sidecar",
 	Define:  pcacheDefine,

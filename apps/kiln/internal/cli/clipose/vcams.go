@@ -24,6 +24,7 @@ import (
 
 var VcamsCommand = &cliassemble2.Command{
 	Name:    "vcams",
+	OutExts: []string{".scene.yaml"},
 	Args:    "<level.scene.yaml|.glb|.gltf|.obj|.stl|.tmx|.tmj|.ldtk>",
 	Summary: "Place NSGo Game virtual cameras over a level as Cinemachine's per-room virtual cameras, confiners and trigger zones and Unreal's camera volumes do: split it into zones (zone objects, walkable regions or a grid), give each a vcam whose view fits the zone's walkable bounds, a confiner box keeping it there and a vcam_trigger volume activating it with a blend, warn of zones the camera cannot fit, tied triggers and zones no trigger reaches, and walk a target through NSGo Game's vcam system",
 	Define:  defineVcams,
@@ -47,7 +48,7 @@ func defineVcams(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		outPath, previewPath, zoneGroups, cellStr, offsetStr, viewStr, level, solid, walkable, assetRoot string
 		writeScene, jsonOut                                                                              bool
 	)
-	fs.StringVar(&outPath, "o", "", "the scene `file` to write: the input scene with the cameras added, or for a model or map a new scene of it with them (default <input>.vcams.scene.yaml)")
+	fs.StringVar(&outPath, "o", "", "the scene `file` to write: the input scene with the cameras added, or for a model or map a new scene of it with them (default <input>.vcams.scene.yaml); it may be the input scene, which is then rewritten")
 	fs.BoolVar(&writeScene, "write-scene", false, "add the cameras to the input scene itself, replacing the ones an earlier run added")
 	fs.StringVar(&previewPath, "preview", "", "write a top-down PNG `file` of the floor with each zone, its trigger dashed, its confiner and the walk's target and camera paths")
 	fs.StringVar(&o.Split, "split", d.Split, "how the level becomes `zones`: auto (zone objects, else walkable regions when there are several, else a grid), zones, regions or grid")

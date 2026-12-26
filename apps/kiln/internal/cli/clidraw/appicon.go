@@ -75,7 +75,7 @@ func defineAppicon(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		jsonOut         bool
 	)
 	fs.StringVar(&outDir, "o", "", "output `directory` (default out/<name>-appicon)")
-	fs.StringVar(&yamlOut, "yaml", "", "write the nsgo.yaml icon section to `file`, with paths relative to its directory, instead of printing it")
+	fs.StringVar(&yamlOut, "yaml", "", "write the nsgo.yaml icon section to a .yaml `file`, with paths relative to its directory, instead of printing it")
 	fs.StringVar(&preview, "preview", "", "also write a PNG contact `sheet` of every output, the Android safe zone and the circle, squircle, rounded square and teardrop masks")
 	fs.StringVar(&bgSpec, "bg", "#f4f6f8,#d5dbe3", "background `spec`: none, a #rrggbb colour, #top,#bottom for a vertical gradient, or a PNG or JPEG image cropped to cover; layers a platform needs opaque take white under none")
 	fs.Float64Var(&pad, "pad", 0, "fractional margin on each side between the subject and every output's safe area (0 to 0.45)")

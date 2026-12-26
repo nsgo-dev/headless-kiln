@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -287,7 +288,7 @@ func Analyze(doc *gltf.Document, o Options) (*Report, error) {
 	}
 	if len(rep.Moves) == 0 {
 		if o.Clip != "" {
-			return nil, fmt.Errorf("framedata: the model has no clip %q (it has %s)", o.Clip, strings.Join(names, ", "))
+			return nil, diag.Usagef("framedata: the model has no clip %q (it has %s)", o.Clip, strings.Join(names, ", "))
 		}
 		return nil, fmt.Errorf("framedata: no clip has %s/%s, %s or %s/%s events; add them with kiln clip events -add", EventHitStart, EventHitEnd, EventHit, EventIFrameStart, EventIFrameEnd)
 	}

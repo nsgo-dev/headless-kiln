@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -21,6 +22,7 @@ import (
 
 var NamelintCommand = &cliassemble2.Command{
 	Name:    "namelint",
+	OutExts: []string{".glb", ""},
 	Args:    "<model.glb | directory>...",
 	Summary: "Lint the asset names in .glb files against a game engine's naming convention (Unreal's SM_, SK_, SKEL_, AS_, M_ and T_ prefixes with texture suffixes, Unity PascalCase, Godot snake_case, or NSGo Game's addressable node names), including texture suffixes against how the materials sample each texture, and with -fix write renamed copies; exit 1 on any error",
 	Define:  defineNamelint,
@@ -221,6 +223,8 @@ func namelintInputs(args []string, out string) ([]namelintInput, error) {
 			return nil, clicore.Usagef("-o %q names one file, but there are %d inputs; give a directory", out, len(inputs))
 		}
 		inputs[0].out = out
+	} else if err := clikit.CheckFolderFlag("o", out); err != nil {
+		return nil, err
 	}
 	seen := map[string]string{}
 	for _, in := range inputs {

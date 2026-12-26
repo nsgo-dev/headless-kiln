@@ -3,6 +3,7 @@ package diag
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -210,6 +211,12 @@ const (
 	CodeExportAttributeDropped  = "export-attribute-dropped"
 	CodeExportNotSolid          = "export-not-solid"
 	CodeExportAnimDropped       = "export-anim-dropped"
+	// kiln boolean of a base with surfaces that enclose nothing
+	CodeBooleanSurfaceDropped = "boolean-surface-dropped"
+	// kiln chip found no edge to chip
+	CodeChipNone = "chip-none"
+	// kiln sprite of a model whose clips no flag plays
+	CodeSpriteClipUnplayed = "sprite-clip-unplayed"
 	// -meshopt and -meshopt-khr on kiln glbopt and kiln export
 	CodeMeshoptUnused = "meshopt-unused"
 	// kiln mirror, meshmirror, symmetrize and meshsymmetry on a skinned mesh
@@ -669,3 +676,35 @@ func (e *UsageError) Error() string { return e.Msg }
 func Usagef(format string, args ...any) error {
 	return &UsageError{Msg: fmt.Sprintf(format, args...)}
 }
+
+// FailedError is an error whose cause a stage reported as diagnostics: it reads as the first error among them with its fix, so a caller that passes on the error alone still says why, and the -json failure document of a command that returns it holds the diagnostics.
+type FailedError struct {
+	// Err is what failed, such as scenecore2.ErrNotBuilt, which errors.Is finds.
+	Err         error
+	Diagnostics []Diagnostic
+}
+
+// Failed returns err with the diagnostics that say why: a FailedError, or err itself when none of them is an error.
+func Failed(err error, ds []Diagnostic) error {
+	if !HasErrors(ds) {
+		return err
+	}
+	return &FailedError{Err: err, Diagnostics: ds}
+}
+
+func (e *FailedError) Error() string {
+	d := e.Diagnostics[slices.IndexFunc(e.Diagnostics, func(d Diagnostic) bool { return d.Severity == Error })]
+	msg := d.Message
+	if d.Line > 0 {
+		msg = "line " + strconv.Itoa(d.Line) + ": " + msg
+	}
+	if d.Fix != "" {
+		msg += "; fix: " + d.Fix
+	}
+	return msg
+}
+
+func (e *FailedError) Unwrap() error { return e.Err }
+
+// ErrNotGLB is the error of a command that reads the chunks of a .glb itself and was given a file that holds none.
+var ErrNotGLB = errors.New("not a binary glTF (.glb) file; fix: re-export or re-download the model as binary glTF (.glb)")

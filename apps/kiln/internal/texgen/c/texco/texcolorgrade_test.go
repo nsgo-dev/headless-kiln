@@ -120,7 +120,7 @@ func TestTexColorGradeCLIUsageAndFailureErrors(t *testing.T) {
 
 	// Missing input file returns ExitFailed with valid -json error envelope.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texcolorgrade", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"texcolorgrade", "-in", filepath.Join(dir, "missing.png"), "-exposure", "1", "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}

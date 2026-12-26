@@ -113,7 +113,7 @@ func TestWarpwinErrors(t *testing.T) {
 		{[]string{"-auto", "jump"}, ExitUsage, "-auto must be contact or lunge"},
 		{[]string{"-engine", "unity"}, ExitUsage, "beside -sidecar or -o"},
 		{[]string{"-o", filepath.Join(dir, "x.glb")}, ExitUsage, "give -window or -auto"},
-		{[]string{"-clip", "walk", "-auto", "lunge"}, ExitFailed, `clip "walk" not found`},
+		{[]string{"-clip", "walk", "-auto", "lunge"}, ExitUsage, `clip "walk" not found`},
 	} {
 		doc, stderr := runWarpwin(t, tc.code, append([]string{in}, tc.args...)...)
 		if doc.OK || !strings.Contains(doc.Error+stderr, tc.want) {

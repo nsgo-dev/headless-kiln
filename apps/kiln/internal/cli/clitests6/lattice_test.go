@@ -130,7 +130,7 @@ func TestLatticeCLICage(t *testing.T) {
 		t.Fatalf("cage flags: %+v", doc)
 	}
 	stdout.Reset()
-	if code := cliassetgraph.Run([]string{"lattice", inPath, "-json", "-o", filepath.Join(dir, "cube-id.glb")}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"lattice", inPath, "-preset", "none", "-json", "-o", filepath.Join(dir, "cube-id.glb")}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("lattice exit %d, stderr=%s", code, stderr.String())
 	}
 	if bytes.Contains(stdout.Bytes(), []byte(`"cage"`)) {

@@ -778,12 +778,9 @@ func SplitGLBFile(inPath, outDir string, opts MeshSplitOptions) (MeshSplitReport
 		mStem = "model"
 	}
 	wrapper := filepath.Join(mDir, "_kiln_split_wrapper.scene.yaml")
-	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scenecore2.LoadOptions{FS: os.DirFS(mDir)})
-	if err != nil || sc == nil || sc.Built == nil {
-		if err != nil {
-			return MeshSplitReport{}, fmt.Errorf("meshsplit: load %s: %w", inPath, err)
-		}
-		return MeshSplitReport{}, fmt.Errorf("meshsplit: failed to load %s", inPath)
+	sc, _, err := sceneclothedit1.LoadWrappedModel(wrapper, inPath, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scenecore2.LoadOptions{FS: os.DirFS(mDir)})
+	if err != nil {
+		return MeshSplitReport{}, fmt.Errorf("meshsplit: load %s: %w", inPath, err)
 	}
 	if opts.Input == "" {
 		opts.Input = inPath

@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 const (
@@ -964,7 +966,7 @@ func mskfReadWeights(doc *mskfDocView, bin []byte, accIdx int) ([][4]float64, bo
 
 func mskfUnpackGLB(data []byte) (*mskfGLB, []byte, error) {
 	if len(data) < 20 {
-		return nil, nil, errors.New("input is too short to be a valid GLB")
+		return nil, nil, diag.ErrNotGLB
 	}
 	if binary.LittleEndian.Uint32(data[0:4]) != mskfGLBMagic {
 		return nil, nil, errors.New("invalid GLB magic header")

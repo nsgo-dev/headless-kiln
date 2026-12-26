@@ -111,12 +111,12 @@ func defineSky(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		if strings.TrimSpace(preset) != "" {
 			p, err := renderpasses.ParseNishitaPreset(preset)
 			if err != nil {
-				return clicore.Usagef("-%v", err)
+				return clicore.Usagef("-preset: %v", err)
 			}
 			normPreset = p
 			opts, err = renderpasses.NishitaPresetOptions(p)
 			if err != nil {
-				return clicore.Usagef("-%v", err)
+				return clicore.Usagef("-preset: %v", err)
 			}
 		}
 		if set["sun-elevation"] {

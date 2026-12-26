@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -250,7 +251,7 @@ func ExtractMotionQuery(doc *gltf.Document, clipName string, at float64, fps int
 	}
 	ai := animcore.FindClipIndex(doc, clipName)
 	if ai < 0 {
-		return zero, fmt.Errorf("motionmatch: the model has no clip %q (it has %v)", clipName, animcore.AvailableClipNames(doc))
+		return zero, diag.Usagef("motionmatch: the model has no clip %q (it has %v)", clipName, animcore.AvailableClipNames(doc))
 	}
 	mj, err := ResolveMotionRigJoints(doc, bm)
 	if err != nil {

@@ -37,7 +37,7 @@ func defineCatalogFlags(fs *flag.FlagSet, f *catalogFlags) {
 	fs.StringVar(&f.catalog, "catalog", "", "NSGo Game inventory item catalog `file`: bake one icon per item into -out-dir, the directory the game's asset: URIs name, at its icon's asset: path or icons/<id>.png")
 	fs.StringVar(&f.models, "models", "", "`directory` of the catalog's models, each named <id>.glb, .gltf, .obj, .fbx, .blend, .vox, .sculpt.yaml, .cad.yaml, .assembly.yaml or .scene.yaml, the first found in that order (default the catalog's directory)")
 	fs.StringVar(&f.modelMap, "model-map", "", "YAML `file` mapping item ids to model or scene paths, relative to the file, that replace -models' lookup for those items")
-	fs.StringVar(&f.rewrite, "rewrite", "", "also write the catalog to `file`, which may be the catalog itself, with each baked item's empty icon set to its asset: URI")
+	fs.StringVar(&f.rewrite, "rewrite", "", "also write the catalog to a .yaml `file`, which may be the catalog itself, with each baked item's empty icon set to its asset: URI")
 }
 
 // checkUnused refuses the catalog flags without -catalog.

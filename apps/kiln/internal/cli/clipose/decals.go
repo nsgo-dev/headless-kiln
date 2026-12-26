@@ -26,6 +26,7 @@ import (
 
 var DecalsCommand = &cliassemble2.Command{
 	Name:    "decals",
+	OutExts: []string{".scene.yaml"},
 	Args:    "<level.scene.yaml|.glb|.gltf|.obj|.stl>",
 	Summary: "Dress a level with projected decals by rules, as Unreal DecalActors, Unity URP DecalProjectors and Godot Decal nodes are placed: grime at wall bases, densest in concave corners, cracks on walls, puddles at low points of near-flat floors, leaks under overhangs and pipes, and scorch, blood or bullet holes at -impact points, keeping clear of keep-out boxes; textures come from kiln gen tex decalgen and procedural masks, one PNG per decal, and the decals are written as NSGo Game decal objects, Godot Decal nodes, or Unity and Unreal sidecars with editor scripts",
 	Define:  defineDecals,
@@ -51,7 +52,7 @@ func defineDecals(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		seed                                                                             uint64
 		jsonOut                                                                          bool
 	)
-	fs.StringVar(&outPath, "o", "", "the NSGo Game scene `file` to write: the input scene with the decals added, or for a model a new scene of it with them (default <input>.decals.scene.yaml); the textures go in <input>_decals/ beside it and the other engines' files take its name")
+	fs.StringVar(&outPath, "o", "", "the NSGo Game scene `file` to write: the input scene with the decals added, or for a model a new scene of it with them (default <input>.decals.scene.yaml), which may be the input scene; the textures go in <input>_decals/ beside it and the other engines' files take its name")
 	fs.StringVar(&engines, "engine", "nsgo", "comma-separated `engines` to write: nsgo (the scene), godot (a .tscn of Decal nodes), unity (a DecalProjector sidecar and editor script), unreal (a DecalActor sidecar and Python script), or all")
 	fs.StringVar(&rules, "rules", strings.Join(d.Rules, ","), "comma-separated sampling `rules`: "+strings.Join(decalset.Rules, ", "))
 	fs.StringVar(&density, "density", "1", "a `multiplier` of every rule's decals per square metre of the surface it accepts, or rule=n,... decals per square metre for each rule named")

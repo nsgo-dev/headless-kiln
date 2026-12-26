@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -890,12 +891,22 @@ func findVATClip(b *scenemodel.Built, clipName string) (*scenemodel.Model, *gltf
 		if len(all) == 1 {
 			return all[0].m, all[0].a, all[0].name, nil
 		}
-		return nil, nil, "", fmt.Errorf("vat bake: the scene has %d embedded glTF animation clips (%s); name the one to use with -clip", len(all), strings.Join(available, ", "))
+		return nil, nil, "", diag.Usagef("vat bake: the scene has %d embedded glTF animation clips (%s); name the one to use with -clip", len(all), strings.Join(available, ", "))
 	}
 	if i := animclipsel.Find(available, clipName); i >= 0 {
 		return all[i].m, all[i].a, all[i].name, nil
 	}
-	return nil, nil, "", fmt.Errorf("vat bake: embedded glTF animation clip %q not found (available: %s)", clipName, strings.Join(available, ", "))
+	return nil, nil, "", diag.Usagef("vat bake: embedded glTF animation clip %q not found (available: %s)", clipName, strings.Join(available, ", "))
+}
+
+// clipError is an error of findVATClip under prefix instead of its own, still a usage error if it was one.
+func clipError(prefix string, err error) error {
+	msg := prefix + strings.TrimPrefix(err.Error(), "vat bake: ")
+	var usage *diag.UsageError
+	if errors.As(err, &usage) {
+		return diag.Usagef("%s", msg)
+	}
+	return errors.New(msg)
 }
 
 // vatClipNames lists the embedded clips findVATClip resolves, in its order.

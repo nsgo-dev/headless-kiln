@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -139,7 +140,7 @@ func ConcatAnimGLB(inPath, outPath string, opts AnimConcatOptions) (AnimConcatRe
 	for _, name := range clipNames {
 		idx := animcore.FindClipIndex(doc, name)
 		if idx < 0 {
-			return rep, fmt.Errorf("animconcat: clip %q not found (available: %v)", name, animcore.AvailableClipNames(doc))
+			return rep, diag.Usagef("animconcat: clip %q not found (available: %v)", name, animcore.AvailableClipNames(doc))
 		}
 		a := doc.Animations[idx]
 		dispName := a.Name

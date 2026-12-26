@@ -111,6 +111,13 @@ func defineEmitter(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-mesh must end in .glb, got %q", meshOut)
 		}
 
+		if v := strings.ToLower(strings.TrimSpace(preset)); v != "" && !slices.Contains(scenevfx.EmitterPresets(), v) {
+			return clikit.Usagef("-style %q: want %s", preset, strings.Join(scenevfx.EmitterPresets(), ", "))
+		}
+		if v := strings.ToLower(strings.TrimSpace(shape)); v != "" && !slices.Contains(scenevfx.EmitterShapes(), v) {
+			return clikit.Usagef("-shape %q: want %s", shape, strings.Join(scenevfx.EmitterShapes(), ", "))
+		}
+
 		var engineList []string
 		for _, e := range strings.Split(engines, ",") {
 			e = strings.ToLower(strings.TrimSpace(e))

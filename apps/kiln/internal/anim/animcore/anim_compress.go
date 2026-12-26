@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -456,7 +457,7 @@ func CompressSelectClips(doc *gltf.Document, clips []string) ([]bool, error) {
 		for _, a := range doc.Animations {
 			have = append(have, a.Name)
 		}
-		return nil, fmt.Errorf("animbake: clip %q not found (available: %v)", want, have)
+		return nil, diag.Usagef("animbake: clip %q not found (available: %v)", want, have)
 	}
 	return selected, nil
 }
@@ -476,7 +477,7 @@ func compressChannelSet(channels []string) (map[string]bool, error) {
 		case slices.Contains(all, c):
 			set[c] = true
 		default:
-			return nil, fmt.Errorf("animbake: invalid channel %q (want all, translation, rotation, scale or weights)", c)
+			return nil, diag.Usagef("-channels: invalid channel %q (want all, translation, rotation, scale or weights)", c)
 		}
 	}
 	if len(set) == 0 {

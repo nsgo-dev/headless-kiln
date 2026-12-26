@@ -5004,7 +5004,7 @@ Three commands also write the NSGo Game resource files a game loads directly, as
 
 ```sh
 kiln fcurve -engine nsgo -key 'jump=0:0;0.3:1@bezier;0.6:0.2@back-out;1:0|cycles:mode=mirror' -key 'shake=0:0;1:0|noise:strength=0.2,scale=8' -o game/curves
-kiln gen tex gradient -lut -type radial -gamma 2.2 -smooth -o glow.png -gradient game/glow.gradient.yaml
+kiln gen tex gradient -lut -type radial -exponent 2.2 -smooth -o glow.png -gradient game/glow.gradient.yaml
 kiln fontatlas fonts/Inter.ttf -em-size 32 -out-dir game/fonts -label-style game/hud.labelstyle.yaml -label-color gold
 ```
 

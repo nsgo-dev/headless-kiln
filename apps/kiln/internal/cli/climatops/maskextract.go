@@ -118,8 +118,7 @@ func defineMaskExtract(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			Format:     format,
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		sc, ds, err := climesh.LoadMeshInput(inPath)
 		if err != nil && sc == nil {

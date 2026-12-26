@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -165,7 +166,7 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
 		targetIdx = animcore.FindClipIndex(doc, clipName)
 		if targetIdx < 0 {
-			return rep, fmt.Errorf("animtrim: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
+			return rep, diag.Usagef("animtrim: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
 		}
 	}
 

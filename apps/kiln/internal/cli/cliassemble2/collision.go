@@ -195,7 +195,7 @@ func runCollisionRagdoll(a *App, inPath, outPath, glbOutPath string, mass float6
 }
 
 func runCollisionMode(a *App, inPath, modeStr, outPath string, jsonOut bool) error {
-	mode, err := clicore.ParseCollisionFlag(modeStr)
+	mode, err := clicore.ParseCollisionFlag("mode", modeStr)
 	if err != nil {
 		return err
 	}

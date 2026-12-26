@@ -8,10 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
@@ -37,23 +35,12 @@ func LoadDeformMesh(modelPath string) (*sceneclothedit1.Scene, error) {
 	base := filepath.Base(absModel)
 	stem := scenecore2.SanitizeImportID(strings.TrimSuffix(base, filepath.Ext(base)))
 	wrapper := filepath.Join(mDir, "_kiln_curve_deform_wrapper.scene.yaml")
-	sc, ds, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(stem, stem, base), scenecore2.LoadOptions{
+	sc, _, err := sceneclothedit1.LoadWrappedModel(wrapper, modelPath, scenecore8.WrapModelYAML(stem, stem, base), scenecore2.LoadOptions{
 		FS:                os.DirFS(mDir),
 		SkipAutoLightmaps: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("scene: load deform mesh %q: %w", modelPath, err)
-	}
-	ds = scenecore4.WrappedModelDiagnostics(wrapper, modelPath, ds)
-	if diag.HasErrors(ds) {
-		for _, d := range ds {
-			if d.Severity == diag.Error {
-				return nil, fmt.Errorf("scene: load deform mesh %q: %s", modelPath, d.Message)
-			}
-		}
-	}
-	if sc == nil || sc.Built == nil {
-		return nil, fmt.Errorf("scene: deform mesh %q produced an empty scene", modelPath)
 	}
 	return sc, nil
 }

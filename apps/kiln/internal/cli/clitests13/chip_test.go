@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
@@ -87,6 +88,17 @@ func TestChipEndToEnd(t *testing.T) {
 		t.Fatalf("render: exit %d\n%s", code, stderr)
 	}
 	gametest.AssertGoldenTolerant(t, filepath.Join("testdata", "golden", "chip-cube.png"), clitest2.DecodePNGFile(t, png), gametest.GoldenTolerance{Channel: 3, MaxRatio: 0.005})
+}
+
+// TestChipNothingWarns chips an open quad, whose edges bound no solid: the copy is written with a warning that says why nothing changed.
+func TestChipNothingWarns(t *testing.T) {
+	dir := t.TempDir()
+	quad := filepath.Join(dir, "quad.glb")
+	clitest3.WriteTestGLB(t, quad, "sheet", clitest1.MakeCLIFlatQuad(), nil)
+	doc := runChip(t, quad, filepath.Join(dir, "out.glb"))
+	if doc.Chips != 0 || len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodeChipNone || doc.Diagnostics[0].Severity != diag.Warning || !strings.Contains(doc.Diagnostics[0].Message, "was skipped") {
+		t.Errorf("%d chips, %+v; want one chip-none warning", doc.Chips, doc.Diagnostics)
+	}
 }
 
 // TestChipUsage rejects bad flags as usage errors and an over-tight budget as a failure that names it.

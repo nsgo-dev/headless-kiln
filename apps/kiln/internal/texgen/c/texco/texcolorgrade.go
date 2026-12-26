@@ -68,6 +68,9 @@ func tcgdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texcolorgrade needs -o <output-image>")
 		}
+		if err := clikit.NeedEdit(fs, "preset", "exposure", "temperature", "tint", "lift", "gamma", "gain", "contrast", "saturation", "vibrance", "brightness", "hsv-saturation", "value", "tint-color"); err != nil {
+			return err
+		}
 
 		opts, err := mediatexpack.TexColorGradePresetOptions(preset)
 		if err != nil {

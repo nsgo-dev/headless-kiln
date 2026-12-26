@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -118,7 +119,7 @@ func ResampleAnimFPSGLBBytes(in []byte, opts AnimResampleFPSOptions) ([]byte, An
 	if clipSelector != "" {
 		idx := animcore.FindClipIndex(doc, clipSelector)
 		if idx < 0 {
-			return nil, rep, fmt.Errorf("animresample: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
+			return nil, rep, diag.Usagef("animresample: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 		selected[idx] = true
 	} else {

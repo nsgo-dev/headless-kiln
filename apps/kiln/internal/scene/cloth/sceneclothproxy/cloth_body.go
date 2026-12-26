@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -118,7 +117,7 @@ func SampleClothBody(b *scenemodel.Built, clipName string, fps int) (*ClothBody,
 	}
 	model, anim, name, err := findVATClip(b, clipName)
 	if err != nil {
-		return nil, errors.New("cloth body: " + strings.TrimPrefix(err.Error(), "vat bake: "))
+		return nil, clipError("cloth body: ", err)
 	}
 	body := &ClothBody{Clip: name, Duration: vatClipDuration(anim), FPS: fps}
 	if body.Duration <= 0 {

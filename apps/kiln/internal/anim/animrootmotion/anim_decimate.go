@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -190,7 +191,7 @@ func DecimateAnimGLBBytes(glb []byte, opts AnimDecimateOptions) ([]byte, AnimDec
 		}
 		idx := animcore.FindClipIndex(doc, clipName)
 		if idx < 0 {
-			return nil, rep, fmt.Errorf("decimate: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
+			return nil, rep, diag.Usagef("decimate: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
 		}
 		if targets == nil {
 			targets = map[int]bool{}

@@ -94,8 +94,7 @@ func matanimDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		rep, err := animrootmotion.ApplyMatAnimFile(in, out, animrootmotion.MatAnimOptions{Clip: clip, FPS: fps, End: end, Seed: seed, Curves: spec.Curves})
 		doc.MatAnimReport = &rep
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if !asJSON {
 			verb := "updated"

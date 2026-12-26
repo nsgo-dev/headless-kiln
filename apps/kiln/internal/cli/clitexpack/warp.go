@@ -166,13 +166,11 @@ func defineWarp(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		rep, err := sceneclothproxy.Warp(sc.Built, sceneclothproxy.WarpOptions{Warp: spec, Group: group, Groups: groups, Object: object, Clip: clip, FPS: fps})
 		doc.WarpReport = rep
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		data, _, err := sceneexportglb.ExportGLB(sc.Built, rep.Animations)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -82,7 +83,7 @@ func ParseTerrainPreset(name string) (TerrainPreset, error) {
 	if slices.Contains(terrainPresets, p) {
 		return p, nil
 	}
-	return "", fmt.Errorf("unknown terrain preset %q (valid: %s)", name, strings.Join(TerrainPresets(), ", "))
+	return "", diag.Usagef("-style: unknown terrain style %q (want one of %s)", name, strings.Join(TerrainPresets(), ", "))
 }
 
 // TerrainOptions configures procedural or heightmap-driven terrain generation,

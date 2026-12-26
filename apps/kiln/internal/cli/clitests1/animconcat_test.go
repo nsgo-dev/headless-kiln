@@ -236,10 +236,10 @@ func TestAnimConcatCLIErrors(t *testing.T) {
 		t.Fatalf("negative blend-sec: code=%d stderr=%s", code, stderr)
 	}
 
-	// Missing clip in GLB -> ExitFailed with JSON envelope.
+	// Missing clip in GLB -> ExitUsage with JSON envelope.
 	code, stdout, _ := clitest1.RunCapture(t, "animconcat", inPath, "-clips", "idle,nope", "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("missing clip: code=%d want %d", code, clicore.ExitFailed)
+	if code != clicore.ExitUsage {
+		t.Fatalf("missing clip: code=%d want %d", code, clicore.ExitUsage)
 	}
 	var failDoc struct {
 		OK    bool   `json:"ok"`

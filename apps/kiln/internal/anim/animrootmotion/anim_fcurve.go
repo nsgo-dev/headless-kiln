@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -266,7 +267,7 @@ func ApplyFCurveStackGLB(inPath, outPath string, opts FCurveStackOptions) (FCurv
 	targetIdx := -1
 	if name := strings.TrimSpace(opts.Clip); name != "" {
 		if targetIdx = animcore.FindClipIndex(doc, name); targetIdx < 0 {
-			return rep, fmt.Errorf("fcurve: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
+			return rep, diag.Usagef("fcurve: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 	}
 	matches := func(ch gltf.AnimationChannel) bool {

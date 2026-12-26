@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -86,7 +87,7 @@ func ReverseAnimGLB(inPath, outPath string, opts AnimReverseOptions) (AnimRevers
 	if clipFilter := strings.TrimSpace(opts.Clip); clipFilter != "" {
 		idx := animcore.FindClipIndex(doc, clipFilter)
 		if idx < 0 {
-			return rep, fmt.Errorf("animreverse: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
+			return rep, diag.Usagef("animreverse: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
 		targetSet[idx] = true
 	} else {

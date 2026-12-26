@@ -8,6 +8,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 const (
@@ -654,7 +656,7 @@ func mbfxMarshalBoundSlice(vals []float64, compType int) (json.RawMessage, error
 
 func mbfxUnpackGLB(glb []byte) (*mbfxGLBContainer, error) {
 	if len(glb) < 20 {
-		return nil, errors.New("input is too short to be a valid GLB")
+		return nil, diag.ErrNotGLB
 	}
 	magic := binary.LittleEndian.Uint32(glb[0:4])
 	version := binary.LittleEndian.Uint32(glb[4:8])

@@ -54,7 +54,7 @@ func palettecheckDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&visions, "visions", "", "comma-separated `visions` to check: normal, protanopia, deuteranopia, tritanopia, achromatopsia, or all (default all but achromatopsia)")
 	fs.Float64Var(&severity, "severity", 1, "`strength` of each simulated deficiency, in (0, 1]: 1 is dichromacy, less an anomalous trichromacy")
 	fs.StringVar(&swatch, "swatch", "", "write a PNG `file` of each set's swatches under each vision, failing ones outlined in red, the suggested fixes beside them")
-	fs.StringVar(&fixOut, "fix", "", "write the palette with every suggested colour in place to this .palette.yaml `file`")
+	fs.StringVar(&fixOut, "fix", "", "write the palette with every suggested colour in place to this .palette.yaml `file`, which may be the input")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	report := clireport.Define(fs)
 

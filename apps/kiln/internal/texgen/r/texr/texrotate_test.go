@@ -113,7 +113,7 @@ func TestTexRotateCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure output.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texrotate", "-in", filepath.Join(dir, "missing.png"), "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"texrotate", "-in", filepath.Join(dir, "missing.png"), "-angle", "90", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("missing input: got exit %d, want %d", code, ExitFailed)
 	}
 	var errDoc clikit.Result

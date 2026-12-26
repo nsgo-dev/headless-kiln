@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
@@ -571,6 +572,13 @@ func BakeRigidBodies(sc *sceneclothedit1.Scene, opts RigidBodyOptions) (*RigidBo
 	}
 
 	var clip *scenemodel.GLBAnimation
+	if opts.SourceClip != "" { // a wrong name fails even when no body follows the clip
+		c, err := sourceClip(sc.Built, opts.FPS, opts.SourceClip)
+		if err != nil {
+			return nil, err
+		}
+		clip = c
+	}
 	for _, s := range sims {
 		if !s.set.Animated {
 			continue
@@ -894,12 +902,12 @@ func sourceClip(b *scenemodel.Built, fps int, name string) (*scenemodel.GLBAnima
 		case 1:
 			return &clips[0].Animation, nil
 		}
-		return nil, fmt.Errorf("scene: rigidbody: the input has %d clips (%s); name the one animated passive bodies follow with -source-clip", len(clips), strings.Join(names, ", "))
+		return nil, diag.Usagef("scene: rigidbody: the input has %d clips (%s); name the one animated passive bodies follow with -source-clip", len(clips), strings.Join(names, ", "))
 	}
 	if i := animclipsel.Find(names, name); i >= 0 {
 		return &clips[i].Animation, nil
 	}
-	return nil, fmt.Errorf("scene: rigidbody source clip %q not found (clips: %s)", name, strings.Join(names, ", "))
+	return nil, diag.Usagef("scene: rigidbody source clip %q not found (clips: %s)", name, strings.Join(names, ", "))
 }
 
 // nodeTrack samples one node's keyed translation and rotation in a clip, holding its rest values where the clip keys neither.

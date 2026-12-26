@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
 // ListSockets inspects a binary glTF (GLB) and returns all empty/socket nodes
@@ -195,7 +196,7 @@ type GlbSocketDoc struct {
 
 func DecodeGLBSocketDoc(glb []byte) (*GlbSocketDoc, error) {
 	if len(glb) < 20 || binary.LittleEndian.Uint32(glb[0:4]) != 0x46546C67 || binary.LittleEndian.Uint32(glb[16:20]) != 0x4E4F534A {
-		return nil, errors.New("not a binary glTF (.glb) with a JSON chunk")
+		return nil, diag.ErrNotGLB
 	}
 	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
 	if 20+jLen > len(glb) {

@@ -199,8 +199,7 @@ func defineVRM(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			}
 		}
 		if err := mediaexr.WriteFile(out, data); err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.Output = out
 		if !asJSON {

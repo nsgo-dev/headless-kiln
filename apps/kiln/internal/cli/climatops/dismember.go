@@ -175,8 +175,7 @@ func defineDismember(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 
 		res, err := dismember.Apply(b, opts)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.Diagnostics = append(doc.Diagnostics, res.Diagnostics...)
 		doc.Triangles = res.Triangles
@@ -189,13 +188,11 @@ func defineDismember(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			for i, c := range res.Manifest.Cuts {
 				data, err := res.PieceGLB(c.Joint)
 				if err != nil {
-					doc.Error = err.Error()
-					return a.Finish(asJSON, &doc, &doc.JSONResult)
+					return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 				}
 				path := filepath.Join(pieces, pieceFileName(c.Joint)+".glb")
 				if err := writeOutput(path, data); err != nil {
-					doc.Error = err.Error()
-					return a.Finish(asJSON, &doc, &doc.JSONResult)
+					return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 				}
 				doc.Pieces = append(doc.Pieces, path)
 				rel, err := filepath.Rel(filepath.Dir(manifest), path)
@@ -208,12 +205,10 @@ func defineDismember(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 
 		data, err := dismember.Annotate(b, anims, res)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if err := writeOutput(out, data); err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.File, doc.Bytes = out, len(data)
 		mj, err := json.MarshalIndent(res.Manifest, "", "  ")
@@ -221,8 +216,7 @@ func defineDismember(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return err
 		}
 		if err := writeOutput(manifest, append(mj, '\n')); err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.Manifest = manifest
 		doc.Cuts = res.Manifest.Cuts
@@ -230,12 +224,10 @@ func defineDismember(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if preview != "" {
 			img, info, err := dismember.Preview(b, res, dismember.PreviewOptions{W: size.W, H: size.H, Device: dev, Severed: severed, Focus: strings.TrimSpace(focus), Spread: spread})
 			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			if err := writePreview(preview, img); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
+				return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 			}
 			doc.Preview = preview
 			doc.DeviceDoc = clicore.DeviceDocOf(info)

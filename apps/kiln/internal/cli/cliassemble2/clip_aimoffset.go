@@ -84,8 +84,7 @@ func (f *aimOffsetFlags) Run(a *App, fs *flag.FlagSet, in, out, mapFile, engine 
 
 	doc := clispatial.ClipResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "clip"}, Op: clispatial.ClipAimOffset, Input: in}
 	fail := func(err error) error {
-		doc.Error = err.Error()
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+		return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 	}
 	glb, err := os.ReadFile(in)
 	if err != nil {

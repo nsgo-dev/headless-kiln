@@ -519,12 +519,9 @@ func FilterMeshSubmeshesGLB(inPath, outPath string, opts MeshSubmeshOptions) (Me
 		mStem = "model"
 	}
 	wrapper := filepath.Join(mDir, "_kiln_meshsubmesh_wrapper.scene.yaml")
-	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scenecore2.LoadOptions{FS: os.DirFS(mDir)})
-	if err != nil || sc == nil || sc.Built == nil {
-		if err != nil {
-			return MeshSubmeshReport{}, fmt.Errorf("meshsubmesh: load %s: %w", inPath, err)
-		}
-		return MeshSubmeshReport{}, fmt.Errorf("meshsubmesh: failed to load %s", inPath)
+	sc, _, err := sceneclothedit1.LoadWrappedModel(wrapper, inPath, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scenecore2.LoadOptions{FS: os.DirFS(mDir)})
+	if err != nil {
+		return MeshSubmeshReport{}, fmt.Errorf("meshsubmesh: load %s: %w", inPath, err)
 	}
 
 	kept, report, err := msbmAnalyzeBuilt(sc.Built, opts)

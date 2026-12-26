@@ -73,6 +73,20 @@ func tclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if set["saturation"] && mode != mediatexpack.TexColorizeModeHSV {
 			return clikit.Usagef("-saturation multiplies saturation in -mode hsv; -mode %s takes -target-saturation", mode)
 		}
+		hsv := mode == mediatexpack.TexColorizeModeHSV
+		for _, only := range []error{
+			clikit.OnlyWith(fs, hsv, "-mode hsv", "hue-shift", "hue-range", "min-sat", "val-scale"),
+			clikit.OnlyWith(fs, !hsv, "-mode colorize", "target-saturation"),
+		} {
+			if only != nil {
+				return only
+			}
+		}
+		if hsv {
+			if err := clikit.NeedEdit(fs, "hue-shift", "saturation", "val-scale"); err != nil {
+				return fmt.Errorf("%w; or -mode colorize", err)
+			}
+		}
 		if err := tclrCheckFlagRange("hue-shift", hueShift, -360, 360); err != nil {
 			return err
 		}

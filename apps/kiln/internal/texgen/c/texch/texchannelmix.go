@@ -54,6 +54,9 @@ func tcmxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texchannelmix needs -o <output-image>")
 		}
+		if err := clikit.NeedEdit(fs, "preset", "red", "green", "blue", "offset"); err != nil {
+			return err
+		}
 
 		opts, err := mediatexpack.TexChannelMixPresetOptions(preset)
 		if err != nil {

@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
@@ -236,7 +237,7 @@ func aimOffsetReference(doc *gltf.Document, rp *animclipedit.RigPose, ref string
 	}
 	ai := animcore.FindClipIndex(doc, ref)
 	if ai < 0 {
-		return nil, fmt.Errorf("aimoffset: the rig has no clip %q for the reference pose (it has %v; or use %s)", ref, animcore.AvailableClipNames(doc), AimOffsetRest)
+		return nil, diag.Usagef("aimoffset: the rig has no clip %q for the reference pose (it has %v; or use %s)", ref, animcore.AvailableClipNames(doc), AimOffsetRest)
 	}
 	player, err := anim3d.NewPlayer(doc)
 	if err == nil {

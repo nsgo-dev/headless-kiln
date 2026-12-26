@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -255,7 +256,7 @@ func ComputeHideMask(body *scenemodel.Built, outfits []*scenemodel.Built, names 
 	case "clip":
 		spec.Clip = scenecore3.ResolveClip(body, spec.Clip)
 		if !slices.Contains(builtClipNames(body), spec.Clip) {
-			return hm, fmt.Errorf("the body has no clip %q (clips: %s)", spec.Clip, strings.Join(builtClipNames(body), ", "))
+			return hm, diag.Usagef("the body has no clip %q (clips: %s)", spec.Clip, strings.Join(builtClipNames(body), ", "))
 		}
 		clips = []string{spec.Clip}
 	}

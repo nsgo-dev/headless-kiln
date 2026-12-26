@@ -125,8 +125,7 @@ func defineMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		rep, err := scenemask.ApplyMaskModifier(inScene.Built, spec)
 		doc.MaskModifierReport = rep
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if rep.TrianglesAfter == 0 {
 			doc.Error = "the mask removed every face; check -vgroup, -joints, -attr, -threshold and -invert"
@@ -135,12 +134,10 @@ func defineMask(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 
 		data, _, err := sceneexportglb.ExportGLB(inScene.Built, anims)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		if err := mediaexr.WriteFile(out, data); err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		doc.File = out
 		doc.Bytes = len(data)

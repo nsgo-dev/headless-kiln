@@ -130,8 +130,7 @@ func defineFramedata(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 
 		rep := FramedataResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "framedata", Diagnostics: []diag.Diagnostic{}}, Input: in, Output: out, Written: []string{}}
 		fail := func(err error) error {
-			rep.Error = err.Error()
-			return a.Finish(jsonOut, &rep, &rep.JSONResult)
+			return a.Fail(jsonOut, &rep, &rep.JSONResult, err)
 		}
 
 		data, err := os.ReadFile(in)

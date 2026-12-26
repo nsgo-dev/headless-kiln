@@ -207,8 +207,7 @@ func defineBudgetFit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		doc := budgetfitResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "budgetfit"}, Input: inPath, Profiles: []BudgetfitProfileReport{}}
 		data, err := os.ReadFile(inPath)
 		if err != nil {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		var failed []string

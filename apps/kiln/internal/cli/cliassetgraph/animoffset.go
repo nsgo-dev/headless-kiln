@@ -63,6 +63,9 @@ func aofsDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clicore.Usagef("-o %q must end with .glb", out)
 		}
+		if err := clikit.NeedEdit(fs, "phase", "shift-sec", "count"); err != nil {
+			return err
+		}
 
 		var hasPhase, hasShiftSec bool
 		fs.Visit(func(f *flag.Flag) {
@@ -94,8 +97,7 @@ func aofsDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animoffset"},
 		}
 		fail := func(err error) error {
-			doc.Error = err.Error()
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
+			return a.Fail(asJSON, &doc, &doc.JSONResult, err)
 		}
 
 		rep, err := animslice.OffsetAnimGLB(src, out, animslice.AnimOffsetOptions{

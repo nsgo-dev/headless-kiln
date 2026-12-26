@@ -133,7 +133,7 @@ func TestSmokesimUsageErrors(t *testing.T) {
 		want string
 	}{
 		{[]string{"smokesim"}, "needs -o"},
-		{[]string{"smokesim", "-o", filepath.Join(dir, "s.jpg")}, "must end in .png"},
+		{[]string{"smokesim", "-o", filepath.Join(dir, "s.jpg")}, "must end with .png"},
 		{[]string{"smokesim", "-o", out, "extra"}, "no positional arguments"},
 		{[]string{"smokesim", "-o", out, "-frames", "0"}, "-frames"},
 		{[]string{"smokesim", "-o", out, "-fps", "60", "-substeps", "8"}, "fps*substeps"},

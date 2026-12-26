@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -160,7 +161,7 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 	if baseClip := strings.TrimSpace(opts.BaseClip); baseClip != "" {
 		idxBase = animcore.FindClipIndex(doc, baseClip)
 		if idxBase < 0 {
-			return rep, fmt.Errorf("animadd: base clip %q not found (available: %v)", opts.BaseClip, animcore.AvailableClipNames(doc))
+			return rep, diag.Usagef("animadd: base clip %q not found (available: %v)", opts.BaseClip, animcore.AvailableClipNames(doc))
 		}
 	}
 	baseAnim := doc.Animations[idxBase]
@@ -177,7 +178,7 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 		if refClip := strings.TrimSpace(opts.RefClip); refClip != "" {
 			idxRef = animcore.FindClipIndex(doc, refClip)
 			if idxRef < 0 {
-				return rep, fmt.Errorf("animadd: ref clip %q not found (available: %v)", opts.RefClip, animcore.AvailableClipNames(doc))
+				return rep, diag.Usagef("animadd: ref clip %q not found (available: %v)", opts.RefClip, animcore.AvailableClipNames(doc))
 			}
 		}
 		refAnim := doc.Animations[idxRef]
@@ -192,7 +193,7 @@ func ProcessAnimAddGLB(inPath, outPath string, opts AnimAddOptions) (AnimAddRepo
 		if addClip := strings.TrimSpace(opts.AddClip); addClip != "" {
 			idxAdd = animcore.FindClipIndex(doc, addClip)
 			if idxAdd < 0 {
-				return rep, fmt.Errorf("animadd: additive clip %q not found (available: %v)", opts.AddClip, animcore.AvailableClipNames(doc))
+				return rep, diag.Usagef("animadd: additive clip %q not found (available: %v)", opts.AddClip, animcore.AvailableClipNames(doc))
 			}
 		} else if len(doc.Animations) >= 2 && idxBase != 1 {
 			idxAdd = 1

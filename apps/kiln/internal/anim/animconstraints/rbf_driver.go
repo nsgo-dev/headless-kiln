@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"go.yaml.in/yaml/v3"
 )
@@ -363,7 +364,7 @@ func rbfCapture(doc *gltf.Document, r *rbfResolved, p RBFPose) ([]animcore.Quat6
 	if p.Clip != "" {
 		ai := animcore.FindClipIndex(doc, p.Clip)
 		if ai < 0 {
-			return nil, fmt.Errorf("the model has no clip %q (it has %v)", p.Clip, animcore.AvailableClipNames(doc))
+			return nil, diag.Usagef("the model has no clip %q (it has %v)", p.Clip, animcore.AvailableClipNames(doc))
 		}
 		a := doc.Animations[ai]
 		if dur := animcore.AsliceAnimDuration(a); p.Time < 0 || p.Time > dur+1e-6 {

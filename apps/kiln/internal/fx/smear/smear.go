@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipsel"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
@@ -231,9 +232,9 @@ func pickClip(clips []scenefbx.ModelClip, name string) (string, error) {
 		if i := animclipsel.Find(names, name); i >= 0 {
 			return names[i], nil
 		}
-		return "", fmt.Errorf("smear: the model has no clip %q (it has %q)", name, names)
+		return "", diag.Usagef("smear: the model has no clip %q (it has %q)", name, names)
 	case len(names) > 1:
-		return "", fmt.Errorf("smear: the model has %d clips %q; pick one with -clip", len(names), names)
+		return "", diag.Usagef("smear: the model has %d clips %q; pick one with -clip", len(names), names)
 	}
 	return names[0], nil
 }

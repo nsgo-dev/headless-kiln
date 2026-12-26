@@ -163,7 +163,7 @@ func TestTexChanCLIExpressionsInvertAndLinear(t *testing.T) {
 		t.Fatalf("linear pixel = %+v, want G about 172 and A 135", lin)
 	}
 	plainOut := filepath.Join(dir, "plain.png")
-	if code, stdout, _ := run("-o", plainOut); code != ExitOK || strings.Contains(stdout, "channels=") || strings.Contains(stdout, ", linear") {
+	if code, stdout, _ := run("-flip-y", "-o", plainOut); code != ExitOK || strings.Contains(stdout, "channels=") || strings.Contains(stdout, ", linear") {
 		t.Fatalf("plain run: exit %d, stdout %q", code, stdout)
 	}
 

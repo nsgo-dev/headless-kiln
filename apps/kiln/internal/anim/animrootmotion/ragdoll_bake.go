@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animslice"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
 )
@@ -218,7 +219,7 @@ func InternalBakeRagdoll(glb []byte, o RagdollBakeOptions) ([]byte, RagdollBakeR
 	if o.FromClip != "" {
 		ai := animcore.FindClipIndex(doc, o.FromClip)
 		if ai < 0 {
-			return nil, rep, nil, fmt.Errorf("the model has no clip %q (it has %v)", o.FromClip, animcore.AvailableClipNames(doc))
+			return nil, rep, nil, diag.Usagef("the model has no clip %q (it has %v)", o.FromClip, animcore.AvailableClipNames(doc))
 		}
 		src = &doc.Animations[ai]
 		clipEnd = animcore.AsliceAnimDuration(*src)

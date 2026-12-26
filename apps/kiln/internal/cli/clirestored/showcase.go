@@ -156,7 +156,7 @@ func defineShowcase(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("showcase takes one scene or model file, got %d arguments", len(args))
 		}
 		if c.TSet && c.Anim == "" {
-			return clicore.Usagef("-t needs -anim: without an animation nothing moves")
+			return cliassemble2.NoAnimError(args[0])
 		}
 		if c.Size.W < showcaseMinW || c.Size.H < showcaseMinH {
 			return clicore.Usagef("-size must be at least %dx%d for showcase layout, got %s", showcaseMinW, showcaseMinH, c.Size.String())
