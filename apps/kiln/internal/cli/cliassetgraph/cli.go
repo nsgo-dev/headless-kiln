@@ -71,9 +71,9 @@ func unknownCommand(name string) error {
 	}
 	names := cligen.Near(name, "", commands)
 	if len(names) == 0 {
-		topics, topicNames := helpTopics()
-		for _, m := range clicore.SearchHelp(topics, name, 3) {
-			names = append(names, topicNames[m.Topic])
+		index := helpIndex()
+		for _, m := range index.Search(name, 3) {
+			names = append(names, index.Topics[m.Topic].Name)
 		}
 	}
 	if len(names) > 0 {

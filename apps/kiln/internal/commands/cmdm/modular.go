@@ -20,7 +20,7 @@ import (
 // modularCommand generates grid-snapped 8-piece modular level kits with snap manifests or validates existing kits.
 var ModularCommand = &clikit.Command{
 	Name:    "modular",
-	Summary: "Generate grid-snapped 8-piece modular level kits with snap manifests or validate existing kits",
+	Summary: "Generate grid-snapped 8-piece modular level kits with the kit.json manifest kiln wfc lays out levels from, or validate existing kits; for more pieces, such as stairs, an archway and a gable, without a manifest, use kiln gen kit arch",
 	Define:  defineModular,
 }
 

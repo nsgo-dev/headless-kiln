@@ -14,7 +14,7 @@ import (
 var MeshdecimateCommand = &clikit.Command{
 	Name:    "meshdecimate",
 	Args:    "<input.glb>",
-	Summary: "Decimate GLB meshes with Garland-Heckbert QEM edge collapses for LOD generation (Blender Decimate modifier)",
+	Summary: "Decimate GLB meshes, reducing the triangle count to a share or a number, with Garland-Heckbert QEM edge collapses (Blender Decimate modifier)",
 	Define:  mdcmDefine,
 }
 

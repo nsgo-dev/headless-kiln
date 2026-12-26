@@ -20,7 +20,7 @@ import (
 // archCommand generates grid-snapped modular game architecture pieces or a full 10-piece level kit.
 var ArchCommand = &clikit.Command{
 	Name:    "arch",
-	Summary: "Generate grid-snapped modular game architecture pieces or a full 10-piece level kit",
+	Summary: "Generate grid-snapped modular game architecture pieces or a full 10-piece level kit; for a kit with the manifest kiln wfc lays out levels from, use kiln modular",
 	Define:  defineArch,
 }
 

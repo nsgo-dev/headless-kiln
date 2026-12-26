@@ -26,7 +26,7 @@ import (
 var GlboptCommand = &Command{
 	Name:    "glbopt",
 	Args:    "<input.glb>",
-	Summary: "Optimize a GLB for game production: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures",
+	Summary: "Compress and optimize a GLB for games and the web: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures",
 	Define:  defineGLBOpt,
 }
 

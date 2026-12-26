@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
@@ -79,7 +80,7 @@ func commonPrefix(a, b string) int {
 }
 
 // stopWords carry no meaning in a query.
-var stopWords = map[string]bool{"a": true, "an": true, "and": true, "for": true, "in": true, "of": true, "on": true, "or": true, "the": true, "to": true, "with": true}
+var stopWords = map[string]bool{"a": true, "an": true, "and": true, "for": true, "in": true, "of": true, "on": true, "or": true, "the": true, "to": true, "with": true, "make": true, "create": true, "generate": true, "some": true, "my": true}
 
 // familyWords name a family in a query, such as "a wooden barrel mesh", "a dungeon kit" or "rusty metal texture": they favour that family's generators without having to match a kind.
 var familyWords = map[string]string{
@@ -106,28 +107,42 @@ func stem(w string) string {
 	return w
 }
 
-// Search ranks the generators of family, or of every family when it is "", by how well their kind and summary match query, best first, and returns at most 20 that match at all. A word that is the kind scores most, one the kind starts or ends with next, a whole word of the summary next, and a word found only inside the kind or a summary word, or holding the kind, least; a match of every word scores more. Ties go to the shorter kind, then to catalog order, so the ranking is the same on every run.
+// Search ranks the generators of family, or of every family and Makers when it is "", by how well their kind and summary match query, best first, and returns at most 20 that match at all. A word that is the kind, or two words in a row that are it together, scores most, one the kind starts or ends with next, a whole word of the summary next, and a word found only inside the kind or a summary word, or holding the kind, least; a match of every word scores more, and so does a command clicore's helpTasks names for the query. The query is read by clicore.ReadSearchQuery, so Chinese terms count as their English. Ties go to the shorter kind, then to catalog order, so the ranking is the same on every run.
 func Search(query, family string) []Match {
-	var terms []string
+	var terms, families []string
 	favour := ""
-	for _, w := range words(query) {
+	read := clicore.ReadSearchQuery(query).Words
+	pairs := map[string]bool{}
+	for i, w := range read {
+		if i > 0 {
+			pairs[stem(read[i-1]+w)] = true
+		}
 		if f, ok := familyWords[w]; ok {
 			favour = f
+			families = append(families, stem(w))
 			continue
 		}
 		if !stopWords[w] {
 			terms = append(terms, stem(w))
 		}
 	}
-	if len(terms) == 0 && favour != "" && family == "" {
-		family = favour
+	if len(terms) == 0 {
+		// A query of nothing but such words, such as prop or texture, is about them.
+		terms = families
 	}
+	tasks := clicore.HelpTaskNames(read)
 	var matches []Match
-	for _, g := range Catalog {
+	for _, g := range slices.Concat(Catalog, Makers) {
 		if family != "" && g.Family != family {
 			continue
 		}
 		score := scoreGenerator(g, terms)
+		if pairs[stem(g.Kind)] {
+			score += 100
+		}
+		if slices.Contains(tasks, g.Name()) {
+			score += 60
+		}
 		if score == 0 {
 			continue
 		}
@@ -152,7 +167,7 @@ func scoreGenerator(g Generator, terms []string) int {
 	for _, t := range terms {
 		s := 0
 		switch {
-		case g.Kind == t:
+		case stem(g.Kind) == t:
 			s = 100
 		case len(t) >= 3 && (strings.HasPrefix(g.Kind, t) || strings.HasSuffix(g.Kind, t)):
 			// A kind joins words, so a word it starts or ends with is one of them, such as barrel in barrelstack.
