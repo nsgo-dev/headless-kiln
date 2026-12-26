@@ -63,7 +63,7 @@ func defineBoolean(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&uvScale, "uv-scale", authormeshislands.DefaultBooleanUVScale, "world-scale triplanar UV tiling factor in `units/metre` for -auto-uv")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute creased outward normals and glTF tangents on the result")
 	fs.Float64Var(&hardAngleDeg, "hard-angle", authormeshislands.DefaultBooleanHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
-	fs.BoolVar(&repair, "repair", true, "automatically weld, orient and close non-watertight input meshes before boolean")
+	fs.BoolVar(&repair, "repair", true, "weld, orient and close an input that is not watertight, and take one whose parts touch or overlap, such as the planks of a crate, apart into its closed shells to compute them one by one; a surface without volume that meets the cutter is left out")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<base>-<op>.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -165,6 +165,13 @@ func defineBoolean(a *App, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.MeshBooleanReport = rep
+		if rep.OpenSurfacesLost > 0 {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{
+				Severity: diag.Warning, Code: diag.CodeBooleanSurfaceDropped, Stage: diag.StageMesh, File: basePath,
+				Message: fmt.Sprintf("%d open surfaces of the base have no volume to cut and were left out", rep.OpenSurfacesLost),
+				Fix:     "give them a thickness with kiln solidify, or make the model one closed mesh with kiln remesh",
+			})
+		}
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile

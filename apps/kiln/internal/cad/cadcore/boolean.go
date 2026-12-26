@@ -16,6 +16,11 @@ const (
 	BoolIntersect BooleanOp = "intersect"
 )
 
+// EmptyBooleanError is the error of a boolean whose result holds no geometry, such as a subtraction that takes all of its target away.
+type EmptyBooleanError struct{ msg string }
+
+func (e *EmptyBooleanError) Error() string { return e.msg }
+
 // Boolean performs a BVH-accelerated watertight manifold CSG boolean between a and b.
 func Boolean(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 	return normalizedBoolean(a, []*PolyMesh{b}, op, booleanPair)
@@ -404,7 +409,7 @@ func booleanCore(a, b *PolyMesh, op BooleanOp) (*PolyMesh, error) {
 	}
 
 	if len(kept) == 0 {
-		return nil, fmt.Errorf("boolean %s produced empty geometry", op)
+		return nil, &EmptyBooleanError{fmt.Sprintf("boolean %s produced empty geometry", op)}
 	}
 
 	// 6. Assemble output PolyMesh with compact vertex indices and sharp seam detection.
@@ -604,7 +609,7 @@ func booleanDisjoint(a, b *PolyMesh, bvhA, bvhB *TriBVH, op BooleanOp) (*PolyMes
 		return out, nil
 	case BoolSubtract:
 		if aInB {
-			return nil, fmt.Errorf("boolean subtract removed entire target solid")
+			return nil, &EmptyBooleanError{"boolean subtract removed entire target solid"}
 		}
 		if bInA {
 			// B is an internal cavity inside A.
@@ -625,7 +630,7 @@ func booleanDisjoint(a, b *PolyMesh, bvhA, bvhB *TriBVH, op BooleanOp) (*PolyMes
 		if bInA {
 			return b.Clone(), nil
 		}
-		return nil, fmt.Errorf("boolean intersect produced empty geometry (solids are disjoint)")
+		return nil, &EmptyBooleanError{"boolean intersect produced empty geometry (solids are disjoint)"}
 	default:
 		return nil, fmt.Errorf("unknown boolean op %q", op)
 	}
