@@ -35,17 +35,7 @@ func LoadRigInput(path string) (*RigInput, error) {
 	return &RigInput{GLB: glb, Skins: skins, Animations: anims}, nil
 }
 
-// Transform applies p' = shift + s*R*p to the rig without baking it into vertices, where R is the Z-up to Y-up turn (when zUp) followed by yawDeg about Y, the same order PivotBuilt and FitScaleBuilt use.
-func (r *RigInput) Transform(s float64, zUp bool, yawDeg float64, shift [3]float64) ([]byte, error) {
-	q := [4]float64{0, 0, 0, 1}
-	if zUp {
-		h := math.Sqrt(0.5)
-		q = [4]float64{-h, 0, 0, h}
-	}
-	return r.TransformQuat(s, rigYaw(q, yawDeg), shift)
-}
-
-// TransformAxis is Transform with the turn before the yaw given as a row-major rotation matrix, such as one of authorcore.AxisConvertPresets. It fails on a matrix that mirrors, which a rig's node rotations cannot hold.
+// TransformAxis applies p' = shift + s*R*p to the rig without baking it into vertices, where R is axis, a row-major rotation matrix such as one of authorcore.AxisConvertPresets, followed by yawDeg about Y, the order PivotBuilt uses. It fails on a matrix that mirrors, which a rig's node rotations cannot hold.
 func (r *RigInput) TransformAxis(s float64, axis [3][3]float64, yawDeg float64, shift [3]float64) ([]byte, error) {
 	q, ok := rigMatrixQuat(axis)
 	if !ok {

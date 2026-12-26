@@ -5,5 +5,5 @@
 
 ### Fixed
 
-- `weld`, `islands`, `fitscale`, `gridfill` and 20 `mesh*` tools such as `meshdecimate` write the format the `-o` extension names, instead of GLB bytes into a `.obj` or `.stl` (#3431 by @houko)
+- `weld`, `islands`, `gridfill` and 20 `mesh*` tools such as `meshdecimate` write the format the `-o` extension names, instead of GLB bytes into a `.obj` or `.stl` (#3431 by @houko)
 - `convert`, `pose`, `skinbind`, `proxy`, `vbake`, `meshanalysis` and six `gen mesh` kinds create the folder of `-o` when it does not exist (#3431 by @houko)

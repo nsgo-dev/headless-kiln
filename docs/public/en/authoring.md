@@ -147,7 +147,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `hull` | `meshcollider` and `collider` |
 | `optimize` | `meshoptimize` |
 | `lodgen` | `meshlod` |
-| `pivot` | `meshpivot` and `meshcenter` |
+| `pivot` | `meshpivot`, `meshcenter` and `fitscale` |
 | `meshtransform` | `meshscale` and `meshrot` |
 | `navmesh` | `meshnavmesh` |
 | `smooth` | `meshrelax` |

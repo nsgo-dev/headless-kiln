@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
@@ -76,7 +79,7 @@ func TestPivotCLIApplyTransformsAndSnapGrid(t *testing.T) {
 	)
 
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"pivot", inPath, "-apply-transforms", "-origin", "bottom-center", "-snap-grid", "0.25", "-o", outPath, "-json"}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"pivot", inPath, "-origin", "bottom-center", "-snap-grid", "0.25", "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln pivot exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -238,6 +241,78 @@ func TestPivotCLIMaxCornerOriginYFitSize(t *testing.T) {
 	for k := range 3 {
 		if math.Abs(doc.NewBounds.Min[k]-wantMin[k]) > 1e-4 || math.Abs(doc.NewBounds.Max[k]-wantMax[k]) > 1e-4 {
 			t.Fatalf("new bounds %v..%v, want %v..%v", doc.NewBounds.Min, doc.NewBounds.Max, wantMin, wantMax)
+		}
+	}
+}
+
+// TestPivotTakesOverFitscale holds each flag kiln fitscale had to the pivot flags that replaced it: want is the bounds and the summed absolute normals fitscale wrote for the same irregular tetrahedron.
+func TestPivotTakesOverFitscale(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "tetra.obj")
+	obj := "v 1.5 0.5 -3\nv 2.75 0.75 -2.5\nv 1.75 2.5 -4.5\nv 2.25 1 -1\nvn -0.6 -0.8 0\nvn 0.8 0 0.6\nvn 0 0.6 -0.8\nvn 0.48 0.6 0.64\nf 1//1 3//3 2//2\nf 1//1 2//2 4//4\nf 2//2 3//3 4//4\nf 3//3 1//1 4//4\n"
+	if err := os.WriteFile(in, []byte(obj), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		old, now string
+		want     [9]float64
+	}{
+		{"-height 1.8 -yaw 30", "-fit-height 1.8 -rotate-y 30", [9]float64{-0.982356, 0, -1.25149, 0.982356, 1.8, 1.25149, 2.64813, 2, 1.42669}},
+		{"-width 2 -zup-to-yup", "-fit-size 2 -fit-axis x -axis-convert z-up-to-y-up", [9]float64{-1, 0, -1.6, 1, 5.6, 1.6, 1.88, 2.04, 2}},
+		{"-depth 3 -center-y", "-fit-size 3 -fit-axis z -origin center", [9]float64{-0.535714, -0.857143, -1.5, 0.535714, 0.857143, 1.5, 1.88, 2, 2.04}},
+		{"-fit 2 -ground=false", "-fit-size 2 -origin-y keep", [9]float64{-0.357143, 0.285714, -1, 0.357143, 1.42857, 1, 1.88, 2, 2.04}},
+		{"-fit-box 1,2,1", "-fit-box 1,2,1", [9]float64{-0.178571, 0, -0.5, 0.178571, 0.571429, 0.5, 1.88, 2, 2.04}},
+		{"-fit-box 1,2,1 -stretch -center-xz=false", "-fit-box 1,2,1 -stretch -origin keep -origin-y bottom", [9]float64{1.2, 0, -1.28571, 2.2, 2, -0.285714, 1.36436, 1.18955, 2.81582}},
+		{"-scale 3 -center-xz=false -ground=false", "-scale 3 -origin keep", [9]float64{4.5, 1.5, -13.5, 8.25, 7.5, -3, 1.88, 2, 2.04}},
+	} {
+		t.Run(tc.old, func(t *testing.T) {
+			out := filepath.Join(dir, "out.glb")
+			args := append([]string{"pivot", in, "-o", out, "-json"}, strings.Fields(tc.now)...)
+			if code, stdout, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+				t.Fatalf("kiln %s: exit %d\n%s\n%s", strings.Join(args, " "), code, stdout, stderr)
+			}
+			sc, _, err := climesh.LoadMeshInput(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			inf := math.Inf(1)
+			got := [9]float64{inf, inf, inf, -inf, -inf, -inf}
+			m := sc.Built.Drawables[0].Parts[0].Mesh
+			for i, p := range m.Positions {
+				n := m.Normals[i]
+				for k, v := range [3]float32{p.X, p.Y, p.Z} {
+					got[k], got[3+k] = min(got[k], float64(v)), max(got[3+k], float64(v))
+				}
+				for k, v := range [3]float32{n.X, n.Y, n.Z} {
+					got[6+k] += math.Abs(float64(v))
+				}
+			}
+			for k := range got {
+				if math.Abs(got[k]-tc.want[k]) > 1e-4 {
+					t.Fatalf("pivot %s gives %v, fitscale %s gave %v", tc.now, got, tc.old, tc.want)
+				}
+			}
+		})
+	}
+}
+
+// TestPivotFitUsage checks the flags pivot took over from fitscale refuse the combinations that would drop one, and that -apply-transforms says why it is gone.
+func TestPivotFitUsage(t *testing.T) {
+	in := filepath.Join(t.TempDir(), "in.obj")
+	if err := os.WriteFile(in, []byte("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ flags, want string }{
+		{"-stretch", "-fit-box"},
+		{"-fit-box 1,2", "-fit-box"},
+		{"-fit-box 1,0,2", "-fit-box"},
+		{"-fit-box 1,2,3 -fit-height 1", "-fit-box"},
+		{"-fit-size 2 -scale 3", "-scale"},
+		{"-apply-transforms=false", "-apply-transforms was removed"},
+	} {
+		code, _, stderr := clitest1.RunCapture(t, append([]string{"pivot", in}, strings.Fields(tc.flags)...)...)
+		if code != clicore.ExitUsage || !strings.Contains(stderr, tc.want) {
+			t.Errorf("pivot %s: exit %d, want a usage error naming %q:\n%s", tc.flags, code, tc.want, stderr)
 		}
 	}
 }

@@ -9,7 +9,6 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
@@ -86,21 +85,21 @@ func TestPivotKeepsWalkCLI(t *testing.T) {
 	})
 }
 
-// TestFitScaleKeepsWalkCLI fits a Z-up reading of the walk to one metre and grounds it without dropping the clip.
-func TestFitScaleKeepsWalkCLI(t *testing.T) {
+// TestPivotFitKeepsWalkCLI fits a Z-up reading of the walk to one metre and grounds it without dropping the clip.
+func TestPivotFitKeepsWalkCLI(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	clitest3.ClipRun(t, dir, "walk")
 	rig := filepath.Join(dir, "rig.glb")
 	out := filepath.Join(dir, "rig.fit.glb")
-	code, stdout, stderr := clitest1.RunCapture(t, "fitscale", rig, "-height", "1", "-zup-to-yup", "-yaw", "30", "-o", out, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "pivot", rig, "-fit-height", "1", "-axis-convert", "z-up-to-y-up", "-rotate-y", "30", "-o", out, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("fitscale: exit %d\n%s\n%s", code, stdout, stderr)
+		t.Fatalf("pivot: exit %d\n%s\n%s", code, stdout, stderr)
 	}
-	var res clirestored.FscaResult
+	var res clipose.PivotResult
 	if err := json.Unmarshal([]byte(stdout), &res); err != nil || !res.RigKept {
-		t.Fatalf("unexpected fitscale result %v: %s", err, stdout)
+		t.Fatalf("unexpected pivot result %v: %s", err, stdout)
 	}
-	s, tr := res.ScaleFactor[0], res.Translation
+	s, tr := res.ScaleApplied, res.Shift
 	rigKeepCheck(t, dir, rig, out, s, func(p [3]float64) [3]float64 {
 		r := rotY([3]float64{p[0], p[2], -p[1]}, 30)
 		return [3]float64{tr[0] + s*r[0], tr[1] + s*r[1], tr[2] + s*r[2]}
@@ -119,7 +118,7 @@ func TestRigKeepRefusesNonUniformCLI(t *testing.T) {
 	}{
 		{"meshtransform sy", "pose rescale", []string{"meshtransform", rig, "-scale", "1,2,1", "-o", out}},
 		{"meshtransform mirror", "pose rescale", []string{"meshtransform", rig, "-scale", "-1", "-o", out}},
-		{"fitscale stretch", "pose rescale", []string{"fitscale", rig, "-fit-box", "1,2,3", "-stretch", "-o", out}},
+		{"pivot stretch", "pose rescale", []string{"pivot", rig, "-fit-box", "1,2,3", "-stretch", "-o", out}},
 		{"pivot snap", "-snap-grid", []string{"pivot", rig, "-snap-grid", "0.1", "-o", out}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
