@@ -190,6 +190,33 @@ func TestStoreshotsDiagnostics(t *testing.T) {
 	}
 }
 
+// TestStoreshotsOneShot gives storeshots one frame and no -targets: the App Store takes one shot and gets its sets, Google Play takes two or more and is left out with a warning. A set no default target takes still fails.
+func TestStoreshotsOneShot(t *testing.T) {
+	root := t.TempDir()
+	frames := filepath.Join(root, "frames")
+	writeStoreshotFrames(t, frames, 1, 90, 160)
+	out := filepath.Join(root, "out")
+	code, doc, stderr := runStoreshots(t, frames, "-o", out)
+	if code != clicore.ExitOK || !doc.OK || len(doc.Sets) == 0 || len(doc.Diagnostics) == 0 {
+		t.Fatalf("exit %d %+v\n%s", code, doc, stderr)
+	}
+	for _, s := range doc.Sets {
+		if s.Store != mediastoreshots.AppStore || len(s.Files) != 1 {
+			t.Errorf("set %+v; want the App Store's only", s)
+		}
+	}
+	for _, d := range doc.Diagnostics {
+		if d.Severity != diag.Warning || d.Code != diag.CodeStoreShotsRule || !strings.HasPrefix(d.Field, "play-") || !strings.Contains(d.Message, "not written") {
+			t.Errorf("diagnostic %+v; want a warning that a Google Play set was not written", d)
+		}
+	}
+	many := filepath.Join(root, "many")
+	writeStoreshotFrames(t, many, 11, 9, 16)
+	if code, doc, _ := runStoreshots(t, many, "-o", filepath.Join(root, "none")); code != clicore.ExitFailed || len(doc.Sets) != 0 {
+		t.Errorf("11 frames, more than any store takes: exit %d, %+v", code, doc)
+	}
+}
+
 // TestStoreshotsScene renders a scene's cameras as the frames, and rejects a camera it does not have.
 func TestStoreshotsScene(t *testing.T) {
 	root := t.TempDir()

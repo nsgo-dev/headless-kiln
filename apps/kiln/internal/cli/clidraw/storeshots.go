@@ -75,7 +75,7 @@ func defineStoreshots(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 	)
 	fs.StringVar(&outDir, "o", "", "output `directory` (default out/storeshots)")
 	fs.StringVar(&captions, "captions", "", "captions `file`: YAML with background, device, color and subtitleColor defaults and a shots list, one entry per frame in order, each with an optional id, caption, subtitle and its own background, device and colours (default no captions, the default background and a device bezel)")
-	fs.StringVar(&targets, "targets", mediastoreshots.AppStore+","+mediastoreshots.Play, "comma-separated device `classes`: "+strings.Join(mediastoreshots.ClassNames(), ", ")+", or appstore or play for all of a store's")
+	fs.StringVar(&targets, "targets", mediastoreshots.AppStore+","+mediastoreshots.Play, "comma-separated device `classes`: "+strings.Join(mediastoreshots.ClassNames(), ", ")+", or appstore or play for all of a store's; without the flag, a store that does not take this many shots is left out with a warning")
 	fs.StringVar(&orientation, "orientation", mediastoreshots.OrientAuto, "screenshot `orientation`: auto (the first frame's), portrait, landscape or both")
 	fs.Var(&tables, "strings", "string table `file` (.csv, .po, .xlf or .xliff, as kiln localize reads) with <id>.caption and <id>.subtitle per shot, writing one set per locale; repeatable")
 	fs.StringVar(&locales, "locales", "", "comma-separated `locales` of -strings to write (default every locale of the tables)")
@@ -172,9 +172,52 @@ func defineStoreshots(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return a.Finish(jsonOut, &doc, &doc.JSONResult)
 		}
 
+		// Everything that can refuse the set is checked before a scene's cameras render.
 		var frames []*image.RGBA
+		n, frameW, frameH := max(len(camIDs), 1), frameSize.W, frameSize.H
 		if scenePath != "" {
 			doc.Inputs = []string{filepath.ToSlash(scenePath)}
+		} else {
+			for _, p := range frameFiles {
+				img, err := storeshotsFrame(p)
+				if err != nil {
+					return err
+				}
+				frames = append(frames, img)
+				doc.Inputs = append(doc.Inputs, filepath.ToSlash(p))
+			}
+			n, frameW, frameH = len(frames), frames[0].Rect.Dx(), frames[0].Rect.Dy()
+		}
+		shots, err := storeshotsCaptions(captions, n)
+		if err != nil {
+			return err
+		}
+		orients, err := mediastoreshots.Orientations(orientation, frameW, frameH)
+		if err != nil {
+			return clicore.Usagef("-orientation: %v", err)
+		}
+		tgs := mediastoreshots.Targets(classes, orients)
+		if ds := mediastoreshots.CheckCounts(tgs, n); len(ds) > 0 {
+			kept := tgs
+			if !clicore.FlagSet(fs, "targets") {
+				kept = slices.DeleteFunc(slices.Clone(tgs), func(t mediastoreshots.Target) bool {
+					return slices.ContainsFunc(ds, func(d diag.Diagnostic) bool { return d.Field == t.Name })
+				})
+			}
+			if len(kept) == 0 || len(kept) == len(tgs) {
+				doc.Diagnostics = append(doc.Diagnostics, ds...)
+				return finish()
+			}
+			// The default targets are every store's, so one that does not take this many shots is left out instead of failing the others.
+			for _, d := range ds {
+				d.Severity = diag.Warning
+				d.Message += "; its set was not written"
+				doc.Diagnostics = append(doc.Diagnostics, d)
+			}
+			tgs = kept
+		}
+
+		if scenePath != "" {
 			c := &clicore.Common{AssetRoot: assetRoot, Size: frameSize, Ss: 1, Fxaa: "auto", FxaaMode: rendercore.FXAAAuto, Device: parsedDevice, Json: jsonOut, Renders: true}
 			var ds []diag.Diagnostic
 			frames, ds, err = renderStoreshots(a, scenePath, c, camIDs)
@@ -186,29 +229,6 @@ func defineStoreshots(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			if diag.HasErrors(ds) {
 				return finish()
 			}
-		} else {
-			for _, p := range frameFiles {
-				img, err := storeshotsFrame(p)
-				if err != nil {
-					return err
-				}
-				frames = append(frames, img)
-				doc.Inputs = append(doc.Inputs, filepath.ToSlash(p))
-			}
-		}
-
-		shots, err := storeshotsCaptions(captions, len(frames))
-		if err != nil {
-			return err
-		}
-		orients, err := mediastoreshots.Orientations(orientation, frames[0].Rect.Dx(), frames[0].Rect.Dy())
-		if err != nil {
-			return clicore.Usagef("-orientation: %v", err)
-		}
-		tgs := mediastoreshots.Targets(classes, orients)
-		if ds := mediastoreshots.CheckCounts(tgs, len(frames)); len(ds) > 0 {
-			doc.Diagnostics = append(doc.Diagnostics, ds...)
-			return finish()
 		}
 
 		opts := mediastoreshots.Options{Targets: tgs, Shots: shots, Frames: frames, Chain: chain, Table: table, Locales: locs}
