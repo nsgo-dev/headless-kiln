@@ -84,7 +84,7 @@ type MeshProcessReport struct {
 	Protected []ProtectRegion `json:"protected,omitempty"`
 }
 
-// DecimationReport compares the visible triangles a decimation left with those it was asked for. It can leave more: the simplifier keeps the corners of UV charts, hard edges and open borders.
+// DecimationReport compares the visible triangles a decimation left with those it was asked for. It can leave more: the simplifier leaves every separate piece a few triangles and keeps the sharp turns of open borders.
 type DecimationReport struct {
 	// SourceTriangles are the triangles decimation started from, after the modifiers that run before it.
 	SourceTriangles int `json:"sourceTriangles"`

@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
@@ -467,5 +468,28 @@ func TestLODGenCLIMinTrisAndPrefix(t *testing.T) {
 		if want := filepath.Join(dir, "floored", fmt.Sprintf("rock_LOD%d.glb", i)); lv.File != want {
 			t.Fatalf("level %d file = %q, want %q", i, lv.File, want)
 		}
+	}
+}
+
+// TestLodgenFarCardFollowsCoarsestLevel holds the far card to taking over below the coarsest level when that level switches in under the default -far-screen, and a -far-screen given there to being refused.
+func TestLodgenFarCardFollowsCoarsestLevel(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "orb.glb")
+	clitest2.WriteTransformedTestGLB(t, in, "orb", clitest2.MakeCLILODSphereMesh(14, 20, 0.75), math3d.TransformIdentity())
+	args := []string{"lodgen", in, "-ratios", "1,0.2", "-pixel-error", "0.02", "-far-lod", "cross", "-far-size", "16", "-out-dir", filepath.Join(dir, "lods"), "-json"}
+	code, stdout, stderr := clitest1.RunCapture(t, args...)
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d\n%s\n%s", code, stdout, stderr)
+	}
+	var doc cliuv.LodgenResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	last, card := doc.Levels[1].ScreenSize, doc.Levels[2].ScreenSize
+	if last > 0.02 || card != last/2 {
+		t.Errorf("LOD1 switches in at %g and the card at %g, want LOD1 at 0.02 or less and the card at half of it", last, card)
+	}
+	if code, _, stderr := clitest1.RunCapture(t, append(args, "-far-screen", "0.02")...); code != clicore.ExitUsage || !strings.Contains(stderr, "-far-screen") {
+		t.Errorf("-far-screen 0.02: exit %d, want a usage error naming the flag\n%s", code, stderr)
 	}
 }

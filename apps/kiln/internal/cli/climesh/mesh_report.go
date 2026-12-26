@@ -215,16 +215,16 @@ func MissedTarget(triangles, target int) bool {
 	return target > 0 && float64(triangles) > float64(target)*(1+clicore.LodSlack)
 }
 
-// DecimationMissed warns that what, the model or a LOD level of file, kept more than LodSlack past the target triangles asked, or returns nil. QEM keeps the corners of UV charts, hard edges and open borders, so a model cut into many charts, as generators unwrap it, or one with small hard-edged details stops well above a small budget; with freeSeams the charts no longer hold it. maxError is the -max-error bound, which can stop it as well.
+// DecimationMissed warns that what, the model or a LOD level of file, kept more than LodSlack past the target triangles asked, or returns nil. QEM leaves every separate piece a few triangles and keeps the sharp turns of open borders, and cannot close a UV seam that ends inside a chart, so a model of many small pieces, or one whose charts are full of such cuts, stops well above a small budget; with freeSeams the seams no longer hold it. maxError is the -max-error bound, which can stop it as well.
 func DecimationMissed(file, what string, triangles, target int, freeSeams bool, maxError float64) *diag.Diagnostic {
 	if !MissedTarget(triangles, target) {
 		return nil
 	}
-	msg := fmt.Sprintf("%s kept %d triangles of the %d asked: decimation keeps the corners of the model's UV charts, its hard edges and its open borders", what, triangles, target)
-	fix := fmt.Sprintf("pass -free-seams to decimate across the UV seams, run kiln meshdecimate -target-tris %d, which also collapses across hard edges, or bake a level of its own with kiln bakemaps -target-tris %d, which unwraps the decimated mesh anew and bakes the textures onto it", target, target)
+	msg := fmt.Sprintf("%s kept %d triangles of the %d asked: decimation leaves every separate piece at least 4 triangles, keeps the sharp turns of open borders and cannot close UV seams that end inside a chart", what, triangles, target)
+	fix := fmt.Sprintf("merge or drop small pieces, pass -free-seams to decimate across the UV seams, try kiln meshdecimate -target-tris %d, which takes some models of hard-edged pieces further, or bake a level of its own with kiln bakemaps -target-tris %d, which unwraps the decimated mesh anew and bakes the textures onto it", target, target)
 	if freeSeams {
-		msg = fmt.Sprintf("%s kept %d triangles of the %d asked: decimation keeps the model's hard edges and open borders, weights protected regions and leaves every part a few triangles", what, triangles, target)
-		fix = fmt.Sprintf("close or remove open borders (kiln mesh -cleanup), lower the -protect weights, run kiln meshdecimate -target-tris %d, which collapses across hard edges, or bake a level of its own with kiln bakemaps -target-tris %d", target, target)
+		msg = fmt.Sprintf("%s kept %d triangles of the %d asked: decimation leaves every separate piece at least 4 triangles, keeps the sharp turns of open borders and weights protected regions", what, triangles, target)
+		fix = fmt.Sprintf("merge or drop small pieces, close open borders, lower the -protect weights, try kiln meshdecimate -target-tris %d, which takes some models of hard-edged pieces further, or bake a level of its own with kiln bakemaps -target-tris %d", target, target)
 	}
 	if maxError > 0 {
 		fix = fmt.Sprintf("raise -max-error %g if it is what stopped the decimation; else ", maxError) + fix
