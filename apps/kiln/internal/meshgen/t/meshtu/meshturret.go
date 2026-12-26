@@ -4,12 +4,17 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
+// MeshturretTypes are the types of kiln gen mesh turret that MeshturretCommand builds.
+var MeshturretTypes = []string{authormeshuvcopy.MeshTurretStyleSentry, authormeshuvcopy.MeshTurretStyleGatling, authormeshuvcopy.MeshTurretStyleMissile, authormeshuvcopy.MeshTurretStyleLaser, authormeshuvcopy.MeshTurretStyleTesla}
+
+// MeshturretCommand is the builder of MeshturretTypes: one model aimed by -yaw and -elev as it is built.
 var MeshturretCommand = &clikit.Command{
 	Name:    "meshturret",
 	Summary: "Generate procedural automated sentry, gatling minigun, missile launcher, laser beam, and Tesla coil defense turrets",
@@ -18,6 +23,8 @@ var MeshturretCommand = &clikit.Command{
 
 type mtrtResult struct {
 	clikit.Result
+	Type string `json:"type"`
+	File string `json:"file"`
 	authormeshuvcopy.MeshTurretReport
 }
 
@@ -38,14 +45,14 @@ func mtrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "turret `style`: sentry, gatling, missile, laser, or tesla")
+	fs.StringVar(&style, "type", defaults.Style, "turret `type`: "+strings.Join(MeshturretTypes, ", "))
 	fs.Float64Var(&height, "height", defaults.Height, "overall turret `height` in meters (0.40..12)")
 	fs.Float64Var(&yaw, "yaw", defaults.Yaw, "turret head horizontal aim `degrees` (-180..180)")
 	fs.Float64Var(&pitch, "elev", defaults.Pitch, "weapon barrel vertical aim `degrees` (-30..60)")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "illuminate emissive sensor eye, laser core, and Tesla discharge orb")
-	fs.StringVar(&hullColor, "hull-color", "", "armored hull `color` in #RRGGBB hex (default: style preset)")
-	fs.StringVar(&metalColor, "metal-color", "", "gunmetal barrel and mechanical `color` in #RRGGBB hex (default: style preset)")
-	fs.StringVar(&glowColor, "glow-color", "", "emissive sensor and energy core `color` in #RRGGBB hex (default: style preset)")
+	fs.StringVar(&hullColor, "hull-color", "", "armored hull `color` in #RRGGBB hex (default: the type's own)")
+	fs.StringVar(&metalColor, "metal-color", "", "gunmetal barrel and mechanical `color` in #RRGGBB hex (default: the type's own)")
+	fs.StringVar(&glowColor, "glow-color", "", "emissive sensor and energy core `color` in #RRGGBB hex (default: the type's own)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle variations")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -59,10 +66,8 @@ func mtrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case authormeshuvcopy.MeshTurretStyleSentry, authormeshuvcopy.MeshTurretStyleGatling, authormeshuvcopy.MeshTurretStyleMissile, authormeshuvcopy.MeshTurretStyleLaser, authormeshuvcopy.MeshTurretStyleTesla:
-		default:
-			return clikit.Usagef("-style must be sentry, gatling, missile, laser, or tesla, got %q", style)
+		if !slices.Contains(MeshturretTypes, style) {
+			return clikit.Usagef("-type must be one of %s, got %q", strings.Join(MeshturretTypes, ", "), style)
 		}
 
 		if math.IsNaN(height) || math.IsInf(height, 0) || height < authormeshuvcopy.MinMeshTurretHeight || height > authormeshuvcopy.MaxMeshTurretHeight {
@@ -94,10 +99,12 @@ func mtrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := mtrtResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshturret"},
+			Type:             rep.Style,
+			File:             rep.Output,
 			MeshTurretReport: rep,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, height=%.2fm, yaw=%.1f, pitch=%.1f, glow=%t, verts=%d, tris=%d, mats=%s)\n",
+			fmt.Fprintf(a.Stdout, "%s (type=%s, height=%.2fm, yaw=%.1f, pitch=%.1f, glow=%t, verts=%d, tris=%d, mats=%s)\n",
 				rep.Output, rep.Style, rep.Height, rep.Yaw, rep.Pitch, rep.Glow,
 				rep.Vertices, rep.Triangles, strings.Join(rep.Materials, ","))
 		}

@@ -15,5 +15,5 @@ const (
 
 // Run runs the package's commands as kiln does.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	return clikit.Run(slices.Concat(Generators, Tools), args, stdin, stdout, stderr)
+	return clikit.Run(slices.Concat(Generators, Tools, []*clikit.Command{MeshtreeCommand, MeshtrainCommand}), args, stdin, stdout, stderr)
 }

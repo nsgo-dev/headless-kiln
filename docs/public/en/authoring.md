@@ -256,6 +256,12 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh shoppingcart` | `meshshopcart` |
 | `gen mesh swing` | `meshswingframe` |
 | `gen mesh guardbooth` | `meshguardshack` |
+| `gen mesh tree` | `meshtree` |
+| `gen mesh rock` | `meshrock` |
+| `gen mesh fence` | `meshfence` |
+| `gen mesh sign` | `meshsign` |
+| `gen mesh turret` | `meshturret` |
+| `gen mesh train` | `meshtrain` |
 | `gen tex diamond` | `texcheckerplate` and `texcheckplate` |
 | `gen tex carbonfiber` | `texcarbonweave` |
 | `gen tex corrugated` | `texcorrugatedtin` and `texcorrugatedrust` |
@@ -1278,11 +1284,11 @@ kiln texies downlight.ies -out-dir textures -outputs spot,preview -scene room.sc
 
 ### Coplanar overlays and depth layers
 
-An overlay drawn in the plane of the surface under it, such as a decal, a sign face or a coplanar trim, z-fights: the depth test picks between the two pixel by pixel and the overlay flickers. `kiln check` warns of it (`coplanar-overlap`) on every model, and with `-coplanar` between a scene's objects, which often sink into one another along a shared face plane on purpose. `kiln decal` and `kiln sign` lift their overlays off the surface, and `-depth-layer` also tags the overlay's material with the glTF `extras.depthLayer` NSGo Game reads (`gltf.Material.DepthLayer`, `scenemodel.Material.DepthLayer`), so a renderer that honours it draws the overlay on top by depth bias whatever the camera distance:
+An overlay drawn in the plane of the surface under it, such as a decal, a sign face or a coplanar trim, z-fights: the depth test picks between the two pixel by pixel and the overlay flickers. `kiln check` warns of it (`coplanar-overlap`) on every model, and with `-coplanar` between a scene's objects, which often sink into one another along a shared face plane on purpose. `kiln decal` and `kiln gen mesh sign` lift their overlays off the surface, and `-depth-layer` also tags the overlay's material with the glTF `extras.depthLayer` NSGo Game reads (`gltf.Material.DepthLayer`, `scenemodel.Material.DepthLayer`), so a renderer that honours it draws the overlay on top by depth bias whatever the camera distance:
 
 ```sh
 kiln decal crate.glb -o crate-decal.glb -texture logo.png -depth-layer 1
-kiln sign -type tavern-sign -text INN -o inn.glb -depth-layer 1
+kiln gen mesh sign -type tavern-sign -text INN -o inn.glb -depth-layer 1
 ```
 
 - A layer is from -16 to 16; higher draws over lower, and an untagged material is 0. Without the flag nothing is written, and the lift (`kiln decal -offset`, default 2 mm) applies either way.
@@ -1290,10 +1296,10 @@ kiln sign -type tavern-sign -text INN -o inn.glb -depth-layer 1
 
 ### Sign text as an NSGo Game label
 
-`kiln sign` bakes `-text` into the display texture, so the text is fixed once the model ships. `-engine nsgo` keeps it editable: the `.glb` gets a blank face (the icon keeps its place) and `<stem>.scene.yaml` beside it is a prefab of the model with a `label3d` child per display face that a game can retranslate or change:
+`kiln gen mesh sign` bakes `-text` into the display texture, so the text is fixed once the model ships. `-engine nsgo` keeps it editable: the `.glb` gets a blank face (the icon keeps its place) and `<stem>.scene.yaml` beside it is a prefab of the model with a `label3d` child per display face that a game can retranslate or change:
 
 ```sh
-kiln sign -type tavern-sign -text $'RUSTY\nANCHOR' -icon potion -engine nsgo -o game/props/inn.glb
+kiln gen mesh sign -type tavern-sign -text $'RUSTY\nANCHOR' -icon potion -engine nsgo -o game/props/inn.glb
 ```
 
 - Each label is centred on the box the baked text would fill, 4 mm in front of the face, and sized so its glyphs fill that box as the baked text does, measured with the font NSGo Game builds for it. `-font` names a `.ttf`, `.otf` or SDF `.json` or `.fnt` file inside the project (default Go Regular), and paths are from the project root (the nearest `game.yaml`, else the scene's folder).
@@ -1342,7 +1348,7 @@ kiln render out/valley/terrain.scene.yaml -cam-pos 60,40,60 -o out/valley.png
 ```
 
 - `-foliage` takes a preset (`temperate`, `desert` or `alpine`, five layers each) or a rules file whose keys `kiln spec foliagerules` lists. Each layer names its mesh, its density in instances per m² or its spacing, its slope and altitude limits, its scale range and its draw distance.
-- A mesh `tree:<preset>`, `grass:<preset>` or `rock:<preset>` is built with `kiln tree`, `kiln gen mesh grass` or `kiln rock` and written beside the terrain once, however many layers use it. Any other mesh is a model path from `-out-dir`, the project root that the terrain file's paths are relative to, or an NSGo Game primitive.
+- A mesh `tree:<preset>`, `grass:<preset>` or `rock:<preset>` is built with `kiln gen mesh tree`, `kiln gen mesh grass` or `kiln gen mesh rock` and written beside the terrain once, however many layers use it. Any other mesh is a model path from `-out-dir`, the project root that the terrain file's paths are relative to, or an NSGo Game primitive.
 - A layer's density map, `<name>.<layer>.density.png` on the heightmap's grid, is the summed weight of the export layers its `splat` names, times its `maps` conditions on the erosion maps (`flow<0.4`, softened like a `-layer-rules` condition). NSGo Game keeps a candidate where a uniform draw falls below the map, then drops it outside the layer's slope and height limits. Altitude is the fraction of `-height`, which the terrain file holds in metres. Presets name the splat layers of both the terrain's own splatmap and the `-layer-biome` of the same climate.
 - `instances` lists hand-placed landmarks at world X and Z, which stand on the terrain whatever the seed. A layer without `seed` takes one from `-seed` and its name.
 - The export also writes `<name>.scene.yaml`, which places the terrain. With `-json`, `foliage` reports each layer's mesh, density map, mean density and the instances NSGo Game's own scatter places at full density.
@@ -3817,7 +3823,7 @@ glTF viewers and engines multiply `COLOR_0` into the base colour, so generators 
 - `kiln gen mesh waterbody` writes `_WATER_MASK` on every part: R foam, G depth from 0 shallow to 1 deep, B flow speed and A edge fade on the water, and R 0, G depth below the surface, B wetness and A 1 on the riverbed or basin. The flow direction stays in `TEXCOORD_1`.
 - `kiln gen mesh water` writes `_WAVE_MASK`: R the height across the mesh from 0 to 1, G the Jacobian foam and crest mask, B the slope and A 1.
 - `kiln gen mesh cloud` writes `_CLOUD_MASK`: R the sun-lit height from 0 at the underside to 1 at the top, G the core-to-rim thickness, B the per-lobe phase and A the soft edge fade. Alpha-blended parts, cirrus ribbons and the storm glow, also keep a white `COLOR_0` whose alpha is that fade, so their edges stay soft in any viewer.
-- Wind and cloth-pin weights stay in `COLOR_0`, so generators for which plain colours matter more write them only on request: `kiln tree`, `kiln gen mesh tree`, `flag` and `billboard` with `-wind-colors`, and `kiln rock` its moss, crevice and height mask with `-moss-vcolor`. `kiln gen mesh grass`, `kiln gen mesh bush`, `kiln foliage` and `kiln vcolor -r height -g radial -b random` always write wind weights and `kiln clothsim -pin vcolor` reads pins. `kiln gen mesh cable` writes R sway, 0 at the anchors to 1 mid-span, G the position along the span and B the phase; `kiln gen mesh armor -piece cape` writes the pin weight, 0 at the shoulders to 1 at the hem, in R, G and B.
+- Wind and cloth-pin weights stay in `COLOR_0`, so generators for which plain colours matter more write them only on request: `kiln gen mesh tree`, `flag` and `billboard` with `-wind-colors`, and `kiln gen mesh rock` its moss, crevice and height mask with `-moss-vcolor`. `kiln gen mesh grass`, `kiln gen mesh bush`, `kiln foliage` and `kiln vcolor -r height -g radial -b random` always write wind weights and `kiln clothsim -pin vcolor` reads pins. `kiln gen mesh cable` writes R sway, 0 at the anchors to 1 mid-span, G the position along the span and B the phase; `kiln gen mesh armor -piece cape` writes the pin weight, 0 at the shoulders to 1 at the hem, in R, G and B.
 
 ### Game fur
 

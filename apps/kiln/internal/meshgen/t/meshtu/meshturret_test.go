@@ -21,7 +21,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
 		"gen", "mesh", "turret",
-		"-style", "laser",
+		"-type", "laser",
 		"-height", "2.0",
 		"-yaw", "45",
 		"-elev", "20",
@@ -66,7 +66,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "turret",
-		"-style", "sentry",
+		"-type", "sentry",
 		"-lit=false",
 		"-yaw", "-30",
 		"-elev", "-10",
@@ -75,7 +75,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 		t.Fatalf("gen mesh turret sentry exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outSentry) ||
-		!strings.Contains(stdout.String(), "style=sentry") ||
+		!strings.Contains(stdout.String(), "type=sentry") ||
 		!strings.Contains(stdout.String(), "glow=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
@@ -87,7 +87,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 		stderr.Reset()
 		if code := Run([]string{
 			"gen", "mesh", "turret",
-			"-style", style,
+			"-type", style,
 			"-json",
 			"-o", outStyle,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -110,7 +110,7 @@ func TestMeshTurretCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"gen", "mesh", "turret"},
 		{"gen", "mesh", "turret", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "turret", "-style", "trebuchet", "-o", outPath},
+		{"gen", "mesh", "turret", "-type", "trebuchet", "-o", outPath},
 		{"gen", "mesh", "turret", "-height", "0.1", "-o", outPath},
 		{"gen", "mesh", "turret", "-height", "50", "-o", outPath},
 		{"gen", "mesh", "turret", "-yaw", "190", "-o", outPath},
@@ -129,7 +129,7 @@ func TestMeshTurretCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"gen", "mesh", "turret", "-style", "invalid", "-json", "-o", outPath}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "turret", "-type", "invalid", "-json", "-o", outPath}, nil, &stdout, &stderr)
 	if code == ExitOK {
 		t.Fatalf("expected error for invalid style with -json")
 	}

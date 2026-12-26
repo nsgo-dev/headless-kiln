@@ -19,7 +19,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdp"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsf"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsi"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsk"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsn"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsp"
@@ -41,7 +40,6 @@ var (
 	EnginesoundCommand  = cliassemble2.FromKit(cmde.EnginesoundCommand)
 	ExtrudeCommand      = cliassemble2.FromKit(cmde.ExtrudeCommand)
 	FantasymapCommand   = cliassemble2.FromKit(cmdf.FantasymapCommand)
-	FenceCommand        = cliassemble2.FromKit(cmdf.FenceCommand)
 	FootprintCommand    = cliassemble2.FromKit(cmdf.FootprintCommand)
 	FurCommand          = cliassemble2.FromKit(cmdf.FurCommand)
 	glbtexCommand       = cliassemble2.FromKit(cmdg.GlbtexCommand)
@@ -67,20 +65,15 @@ var (
 	PixellintCommand    = cliassemble2.FromKit(cmdp.PixellintCommand)
 	PromptsCommand      = cliassemble2.FromKit(cmdp.PromptsCommand)
 	RacelineCommand     = cliassemble2.FromKit(cmdr.RacelineCommand)
-	RockCommand         = cliassemble2.FromKit(cmdr.RockCommand)
 	RotspriteCommand    = cliassemble2.FromKit(cmdr.RotspriteCommand)
 	RtsmapCommand       = cliassemble2.FromKit(cmdr.RtsmapCommand)
 	RumbleCommand       = cliassemble2.FromKit(cmdr.RumbleCommand)
-	SignCommand         = cliassemble2.FromKit(cmdsi.SignCommand)
 	SkinmeshCommand     = cliassemble2.FromKit(cmdsk.SkinmeshCommand)
 	snapCommand         = cliassemble2.FromKit(cmdsn.SnapCommand)
 	SnowCommand         = cliassemble2.FromKit(cmdsn.SnowCommand)
 	SurfacetypeCommand  = cliassemble2.FromKit(cmdsu.SurfacetypeCommand)
 	Tilemap3dCommand    = cliassemble2.FromKit(cmdt.Tilemap3dCommand)
 	TouchkitCommand     = cliassemble2.FromKit(cmdt.TouchkitCommand)
-	TrainCommand        = cliassemble2.FromKit(cmdt.TrainCommand)
-	TreeCommand         = cliassemble2.FromKit(cmdt.TreeCommand)
-	TurretCommand       = cliassemble2.FromKit(cmdt.TurretCommand)
 	WarpwinCommand      = cliassemble2.FromKit(cmdw.WarpwinCommand)
 	weldCommand         = cliassemble2.FromKit(cmdw.WeldCommand)
 	WorldCommand        = cliassemble2.FromKit(cmdw.WorldCommand)

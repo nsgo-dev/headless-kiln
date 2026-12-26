@@ -126,7 +126,7 @@ func TestFenceCLIUsageErrors(t *testing.T) {
 		{"fence", "-rect", "8,8"},
 		{"fence", "-rect", "8,8", "-o", filepath.Join(dir, "x.obj")},
 		{"fence", "extra", "-rect", "8,8", "-o", glb},
-		{"fence", "-o", glb},
+		{"fence", "-style", "stone-wall", "-o", glb},
 		{"fence", "-rect", "8,8", "-circle", "4", "-o", glb},
 		{"fence", "-points", "0,0;5,0", "-rect", "8,8", "-o", glb},
 		{"fence", "-rect", "bad", "-o", glb},

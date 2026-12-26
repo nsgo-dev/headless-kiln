@@ -6,26 +6,67 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshtr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
 )
 
-// treeCommand generates a procedural game tree (bark tubes, double-sided foliage leaf cards
-// with outward spherical canopy normals, and, on request, wind-sway vertex colors) into a dual-material GLB.
+// TreeCommand generates a tree with one of two builders: leaf cards on branching bark tubes, or solid low-poly foliage.
 var TreeCommand = &clikit.Command{
 	Name:    "tree",
-	Summary: "Generate a procedural game tree with bark tubes, canopy-normal leaf cards and optional wind weights",
+	Summary: "Generate a tree with optional wind weights, its foliage leaf cards on branching bark (oak, pine, birch, dead, bush) or solid low-poly crowns (palm, deadwood, pine, oak, birch)",
 	Define:  defineTree,
+}
+
+// treeCards builds a tree of bark tubes and double-sided leaf cards with outward spherical canopy normals and optional wind-sway vertex colors, in two materials.
+var treeCards = &clikit.Command{Name: "tree", Define: defineTreeCards}
+
+// Builds of a tree, in the order of its builders.
+var treeBuilds = []string{"cards", "solid"}
+
+// treeCardStyles are the styles treeCards builds; meshtr.MeshtreeStyles are those of the solid builder.
+var treeCardStyles = []string{scenevfx.TreePresetOak, scenevfx.TreePresetPine, scenevfx.TreePresetBirch, scenevfx.TreePresetDead, scenevfx.TreePresetBush}
+
+func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+	style := fs.String("style", scenevfx.TreePresetOak, "tree `style`: "+strings.Join(treeCardStyles, ", ")+", or with solid foliage "+strings.Join(meshtr.MeshtreeStyles, ", "))
+	build := fs.String("build", "", "foliage `build`: cards, leaf cards on branches, or solid, closed low-poly crowns (default cards where the style has them)")
+	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: treeCards, For: "-build cards"}, clikit.Builder{Command: meshtr.MeshtreeCommand, For: "-build solid"})
+	fs.Lookup("height").Usage = "tree height in `metres` (0 uses the style's default; 5 for -build solid)"
+	fs.Lookup("wind-colors").Usage = "write wind-sway weights into COLOR_0 (R=height, G=branch bend, B=flutter phase; R=height, G=flutter for -build solid), which viewers multiply into the base color"
+	fs.Lookup("trunk-radius").Usage = "base trunk radius in `metres` (0 scales with style and height; 0.2 for -build solid)"
+	return func(args []string) error {
+		s := strings.ToLower(strings.TrimSpace(*style))
+		cards, solid := slices.Contains(treeCardStyles, s), slices.Contains(meshtr.MeshtreeStyles, s)
+		if !cards && !solid {
+			return clikit.Usagef("-style must be one of %s, palm or deadwood, got %q", strings.Join(treeCardStyles, ", "), *style)
+		}
+		i := 0
+		if !cards {
+			i = 1
+		}
+		if *build != "" {
+			if i = slices.Index(treeBuilds, *build); i < 0 {
+				return clikit.Usagef("-build must be cards or solid, got %q", *build)
+			}
+			if i == 0 && !cards || i == 1 && !solid {
+				return clikit.Usagef("-style %s has no -build %s; %s has", s, *build, strings.Join([][]string{treeCardStyles, meshtr.MeshtreeStyles}[i], ", "))
+			}
+		}
+		return builders.Run(i, "-build "+treeBuilds[i]+" of "+s, map[string]string{"style": s}, args)
+	}
 }
 
 type treeResult struct {
 	clikit.Result
+	Style         string         `json:"style"`
+	Build         string         `json:"build"`
 	File          string         `json:"file"`
 	Bytes         int            `json:"bytes"`
 	Meshes        int            `json:"meshes"`
@@ -44,7 +85,7 @@ type treeResult struct {
 	HasWindColors bool           `json:"hasWindColors"`
 }
 
-func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+func defineTreeCards(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		preset      string
 		seed        int64
@@ -61,7 +102,7 @@ func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out         string
 		asJSON      bool
 	)
-	fs.StringVar(&preset, "style", scenevfx.TreePresetOak, "tree species `style`: oak, pine, birch, dead or bush")
+	fs.StringVar(&preset, "style", scenevfx.TreePresetOak, "tree `style`: "+strings.Join(treeCardStyles, ", "))
 	fs.Int64Var(&seed, "seed", scenevfx.DefaultTreeSeed, "deterministic RNG `seed`")
 	fs.Float64Var(&height, "height", 0, "target tree height in `metres` (0 uses style default)")
 	fs.Float64Var(&trunkRadius, "trunk-radius", 0, "base trunk radius in `metres` (0 scales with style and height)")
@@ -78,10 +119,10 @@ func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("tree takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tree takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("tree needs -o <out.glb>")
+			return clikit.Usagef("gen mesh tree needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -136,6 +177,8 @@ func defineTree(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Bytes:         len(glbBytes),
 			Meshes:        report.Meshes,
 			Materials:     report.Materials,
+			Style:         stats.Preset,
+			Build:         "cards",
 			Preset:        stats.Preset,
 			Seed:          stats.Seed,
 			Levels:        stats.Levels,

@@ -191,8 +191,8 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if _, _, stderr := clitest1.RunCapture(t, "extrude", "-preset", "x"); strings.Contains(stderr, "is now") {
 		t.Errorf("extrude keeps its -preset, yet -preset points at -style: %q", stderr)
 	}
-	if _, _, stderr := clitest1.RunCapture(t, "rock", "-preset", "boulder"); !strings.Contains(stderr, "-preset is now -style\n") {
-		t.Errorf("kiln rock -preset: stderr %q lacks the hint", stderr)
+	if _, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "rock", "-preset", "boulder"); !strings.Contains(stderr, "-preset is now -type\n") {
+		t.Errorf("kiln gen mesh rock -preset: stderr %q lacks the hint", stderr)
 	}
 	if _, _, stderr := clitest1.RunCapture(t, "touchkit", "-preset", "action"); !strings.Contains(stderr, "-preset is now -layout\n") {
 		t.Errorf("kiln touchkit -preset: stderr %q lacks the hint", stderr)

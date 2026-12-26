@@ -4,20 +4,28 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshuvcopy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
+// MeshtreeStyles are the trees MeshtreeCommand builds.
+var MeshtreeStyles = []string{"pine", "oak", "palm", "birch", "deadwood"}
+
+// MeshtreeCommand is the builder of kiln gen mesh tree -build solid: a trunk under closed low-poly foliage.
 var MeshtreeCommand = &clikit.Command{
 	Name:    "meshtree",
-	Summary: "Generate stylized procedural game tree GLBs (pine, oak, palm, birch, deadwood)",
+	Summary: "Generate stylized low-poly trees with solid foliage (pine, oak, palm, birch, deadwood)",
 	Define:  mtreDefine,
 }
 
 type mtreResult struct {
 	clikit.Result
+	Style string `json:"style"`
+	Build string `json:"build"`
+	File  string `json:"file"`
 	authormeshuvcopy.MeshTreeReport
 }
 
@@ -37,7 +45,7 @@ func mtreDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&species, "species", defaults.Species, "tree `species`: pine, oak, palm, birch, or deadwood")
+	fs.StringVar(&species, "style", defaults.Species, "tree `style`: "+strings.Join(MeshtreeStyles, ", "))
 	fs.Float64Var(&height, "height", defaults.Height, "total tree `height` in meters (> 0)")
 	fs.Float64Var(&trunkRadius, "trunk-radius", defaults.TrunkRadius, "base trunk `radius` in meters (> 0)")
 	fs.Float64Var(&crownRadius, "crown-radius", defaults.CrownRadius, "foliage crown `radius` in meters (> 0)")
@@ -57,10 +65,8 @@ func mtreDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		species = strings.ToLower(strings.TrimSpace(species))
-		switch species {
-		case "pine", "oak", "palm", "birch", "deadwood":
-		default:
-			return clikit.Usagef("-species must be pine, oak, palm, birch, or deadwood, got %q", species)
+		if !slices.Contains(MeshtreeStyles, species) {
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(MeshtreeStyles, ", "), species)
 		}
 
 		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
@@ -91,6 +97,9 @@ func mtreDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := mtreResult{
 			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "meshtree"},
+			Style:          rep.Species,
+			Build:          "solid",
+			File:           rep.Output,
 			MeshTreeReport: rep,
 		}
 		if !asJSON {

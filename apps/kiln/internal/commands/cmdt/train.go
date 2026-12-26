@@ -6,21 +6,41 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshtr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenewaterbody"
 )
 
-// trainCommand generates procedural game rail rolling stock and mining carts
-// with articulated wheel-bogie glTF nodes and coupler sockets.
+// TrainCommand generates a rail vehicle with one of two builders: articulated, with bogie nodes and coupler sockets, or in one piece.
 var TrainCommand = &clikit.Command{
 	Name:    "train",
-	Summary: "Generate procedural rail rolling stock and mining carts with articulated bogies, wheel axles and coupler sockets",
+	Summary: "Generate rail vehicles: a minecart, locomotive, boxcar, flatcar, tram and monorail with bogie and axle nodes and coupler sockets, or a steel boxcar, streetcar, steam, metro and bullet train in one piece",
 	Define:  defineTrain,
+}
+
+// trainJointed builds rolling stock and mining carts with articulated wheel-bogie glTF nodes and coupler sockets.
+var trainJointed = &clikit.Command{Name: "train", Define: defineTrainJointed}
+
+func defineTrain(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+	jointed, fixed := strings.Join(scenewaterbody.TrainTypes(), ", "), strings.Join(meshtr.MeshtrainTypes, ", ")
+	typ := fs.String("type", scenewaterbody.DefaultTrainType, "rail vehicle `type`: articulated "+jointed+"; in one piece "+fixed+" (kiln gen mesh tramcar is a fuller streetcar)")
+	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: trainJointed, For: "the articulated types"}, clikit.Builder{Command: meshtr.MeshtrainCommand, For: "the one-piece types"})
+	return func(args []string) error {
+		t := strings.ToLower(strings.TrimSpace(*typ))
+		i := 0
+		if slices.Contains(meshtr.MeshtrainTypes, t) {
+			i = 1
+		} else if !slices.Contains(scenewaterbody.TrainTypes(), t) {
+			return clikit.Usagef("-type must be one of %s, %s, got %q", jointed, fixed, *typ)
+		}
+		return builders.Run(i, "-type "+t, map[string]string{"type": t}, args)
+	}
 }
 
 type trainResult struct {
@@ -46,7 +66,7 @@ type trainResult struct {
 	Sockets     []scenewaterbody.TrainSocketInfo `json:"sockets"`
 }
 
-func defineTrain(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
+func defineTrainJointed(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		trainType string
 		theme     string
@@ -68,10 +88,10 @@ func defineTrain(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	return func(args []string) error {
 		if len(args) > 0 {
-			return clikit.Usagef("train takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh train takes no positional arguments, got %d", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("train needs -o <out.glb>")
+			return clikit.Usagef("gen mesh train needs -o <out.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)

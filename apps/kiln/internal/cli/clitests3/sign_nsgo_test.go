@@ -20,7 +20,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// signNSGoOut is the part of kiln sign -json the NSGo Game output reports.
+// signNSGoOut is the part of kiln gen mesh sign -json the NSGo Game output reports.
 type signNSGoOut struct {
 	OK        bool    `json:"ok"`
 	File      string  `json:"file"`
@@ -30,9 +30,9 @@ type signNSGoOut struct {
 
 func runSignNSGo(t *testing.T, args ...string) signNSGoOut {
 	t.Helper()
-	code, stdout, stderr := clitest1.RunCapture(t, append(append([]string{"sign"}, args...), "-json")...)
+	code, stdout, stderr := clitest1.RunCapture(t, append(append([]string{"gen", "mesh", "sign"}, args...), "-json")...)
 	if code != clicore.ExitOK {
-		t.Fatalf("kiln sign %v: exit %d\n%s\n%s", args, code, stdout, stderr)
+		t.Fatalf("kiln gen mesh sign %v: exit %d\n%s\n%s", args, code, stdout, stderr)
 	}
 	var res signNSGoOut
 	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
@@ -215,7 +215,7 @@ func TestSignNSGoUsage(t *testing.T) {
 		{"-engine", "nsgo", "-text", "INN", "-font", font, "-o", out},
 		{"-engine", "nsgo", "-text", "INN", "-font", outside, "-o", out},
 	} {
-		if code, _, _ := clitest1.RunCapture(t, append([]string{"sign"}, args...)...); code != clicore.ExitUsage {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"gen", "mesh", "sign"}, args...)...); code != clicore.ExitUsage {
 			t.Errorf("sign %v: exit %d, want usage", args, code)
 		}
 	}

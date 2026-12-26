@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
@@ -11,6 +12,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
+// MeshfenceStyles are the styles of kiln gen mesh fence that MeshfenceCommand builds.
+var MeshfenceStyles = []string{"picket", "iron", "rail", "stone", "barrier"}
+
+// MeshfenceCommand is the builder of MeshfenceStyles: a straight run of -segments bays, each -length long.
 var MeshfenceCommand = &clikit.Command{
 	Name:    "meshfence",
 	Summary: "Generate modular picket, wrought-iron, ranch-rail, stone-wall, and roadblock barrier GLBs",
@@ -19,6 +24,7 @@ var MeshfenceCommand = &clikit.Command{
 
 type mfncResult struct {
 	clikit.Result
+	File string `json:"file"`
 	authormeshfiretruck.MeshFenceReport
 }
 
@@ -37,8 +43,8 @@ func mfncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "fence `style`: picket, iron, rail, stone, or barrier")
-	fs.Float64Var(&length, "length", defaults.Length, "segment `length` along X in meters (> 0)")
+	fs.StringVar(&style, "style", defaults.Style, "fence `style`: "+strings.Join(MeshfenceStyles, ", "))
+	fs.Float64Var(&length, "length", defaults.Length, "`length` of one bay along X in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "fence `height` in meters (> 0)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "number of repeated fence `bays` (1..32)")
 	fs.IntVar(&pickets, "pickets", defaults.Pickets, "pickets or bars per bay for picket/iron styles (2..64)")
@@ -56,10 +62,8 @@ func mfncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "picket", "iron", "rail", "stone", "barrier":
-		default:
-			return clikit.Usagef("-style must be picket, iron, rail, stone, or barrier, got %q", style)
+		if !slices.Contains(MeshfenceStyles, style) {
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(MeshfenceStyles, ", "), style)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {
@@ -93,6 +97,7 @@ func mfncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := mfncResult{
 			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "meshfence"},
+			File:            rep.Output,
 			MeshFenceReport: rep,
 		}
 		if !asJSON {
