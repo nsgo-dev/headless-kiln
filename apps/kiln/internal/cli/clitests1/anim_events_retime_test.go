@@ -81,9 +81,6 @@ func TestAnimEditsRetimeClipEvents(t *testing.T) {
 		{"split-first", []string{"animsplit", marked, "-clip", "walk", "-ranges", "s1:0-0.5,s2:0.5-1", "-zero-start=false"}, "s1", want{"a": {0.2}}},
 		{"split-second", []string{"animsplit", marked, "-clip", "walk", "-ranges", "s1:0-0.5,s2:0.5-1", "-zero-start=false"}, "s2", want{"b": {0.5}, "c": {0.9}}},
 		{"split-zero", []string{"animsplit", marked, "-clip", "walk", "-ranges", "s1:0-0.5,s2:0.5-1"}, "s2", want{"b": {0}, "c": {0.4}}},
-		{"clip-trim-speed", []string{"animclip", marked, "-clip", "walk", "-start", "0.1", "-end", "0.6", "-speed", "2"}, "walk", want{"a": {0.05}, "b": {0.2}}},
-		{"clip-trim-speed-reverse", []string{"animclip", marked, "-clip", "walk", "-start", "0.1", "-end", "0.6", "-speed", "2", "-reverse"}, "walk", want{"a": {0.2}, "b": {0.05}}},
-		{"clip-split", []string{"animclip", marked, "-clip", "walk", "-split", "x:0-0.5,y:0.5-1"}, "y", want{"b": {0}, "c": {0.4}}},
 		{"loop-cycles", []string{"animloop", marked, "-clip", "walk", "-cycles", "2"}, "walk", want{"a": {0.2, dur + 0.2}, "b": {0.5, dur + 0.5}, "c": {0.9, dur + 0.9}}},
 		{"offset", []string{"animoffset", marked, "-clip", "walk", "-shift-sec", "0.3"}, "walk", want{"a": {dur - 0.1}, "b": {0.2}, "c": {0.6}}},
 		{"offset-variants", []string{"animoffset", marked, "-clip", "walk", "-count", "2", "-append"}, "walk_p2", want{"a": {dur/2 + 0.2}, "b": {dur/2 + 0.5}, "c": {0.9 - dur/2}}},
@@ -143,7 +140,7 @@ func TestAnimEditsKeepClipEventsWhenTimingHolds(t *testing.T) {
 		{"animmirror", "-clip", "walk"},
 		{"rootmotion", "-clip", "walk"},
 		{"animfilter", "-clip", "walk"},
-		{"animclip", "-clip", "walk", "-rename", "walk"},
+		{"animrename", "-clip-map", "walk=walk"},
 		{"animoffset", "-clip", "walk", "-shift-sec", "0"},
 	} {
 		name := strings.Join(args, "_")

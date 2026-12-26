@@ -69,7 +69,7 @@ var helpEvalTasks = []struct {
 	{"build a hard-surface part from a cad file", []string{"cad"}},
 	{"sculpt an organic creature", []string{"sculpt"}},
 	{"combine sculpted and cad parts into one model", []string{"assemble"}},
-	{"trim dead frames at the start of an animation clip", []string{"animtrim", "animclip"}},
+	{"trim dead frames at the start of an animation clip", []string{"animtrim"}},
 	{"shrink the textures inside a glb to save memory", []string{"glbopt"}},
 	{"make the character's hair swing with spring bones", []string{"spring"}},
 	{"render the cutscene's frames to an mp4", []string{"frames"}},

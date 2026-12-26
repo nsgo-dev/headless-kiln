@@ -35,7 +35,7 @@ Before a `.glb` or `.gltf` leaves for an engine or a store, `kiln gltfcheck mode
 
 ### CI reports
 
-`check`, `gltfcheck`, `namelint`, `mataudit`, `animaudit`, `rigcheck`, `pixellint`, `flashcheck`, `lineup`, `jumpcheck` and `assetgraph` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
+`check`, `gltfcheck`, `namelint`, `mataudit`, `animstat`, `rigcheck`, `pixellint`, `flashcheck`, `lineup`, `jumpcheck` and `assetgraph` take `-report junit` or `-report sarif` to write their findings as a CI report, so a pipeline can gate asset pull requests: JUnit XML for Jenkins, GitLab and test-report actions, SARIF 2.1.0 for GitHub code scanning. The report goes to stdout, moving the command's own output to stderr, or with `-report-out <file>` to that file, beside the usual output or `-json`. The exit status is the command's own, so `-strict` still decides it for the audits.
 
 - JUnit has one testcase per checked file and rule, named by the code: an error fails it with one `<failure>` listing every error, and warnings and infos go in its `<system-out>`. A file without findings is one passing testcase named after the command.
 - SARIF lists each code as a rule, linking to this guide's [Diagnostic codes](#diagnostic-codes) or the glTF-Validator's issue list, and each finding as an `error`, `warning` or `note` result. URIs are percent-encoded; findings name the node, mesh, material, clip or sprite frame they are about as logical locations, and a finding without a line, such as one inside a `.glb`, sits on line 1. A `pixellint` finding's region is its first pixel: `startLine` is y + 1 and `startColumn` x + 1. A `jumpcheck` finding names its tile, such as `tiles[3,2]`, as a logical location.
@@ -303,8 +303,8 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `animbake` | `animdecimate`, `animdedup` and `animresamp` |
 | `animmirror` | `animmirrorx` |
 | `rootmotion` | `animrootmotion` and `clip rootmotion` |
-| `animstat` | `animinfo` |
-| `animtrim` | `animcrop` |
+| `animstat` | `animinfo` and `animaudit` |
+| `animtrim` | `animcrop` and `animclip` |
 | `animoffset` | `animphase` |
 | `animloop` | `animloopfix` |
 | `pose` | `posebake` |

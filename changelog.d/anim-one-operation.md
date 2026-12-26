@@ -1,8 +1,7 @@
 ### Changed
 
 - Clip selectors such as `-clip`, `-clips`, `-clip-a`, `-overlay` and `-next` take a 0-based index wherever they take a clip name, in the `anim*` commands, `kiln clip` and the scene commands that play a clip (#3457 by @houko)
-- `kiln animaudit -check-loop` uses the tolerance of `animstat` (0.001 m and 1 degree), so both give a clip the same verdict; `-loop-pos-tol` and `-loop-rot-tol` set another (#3457 by @houko)
-- `kiln animstrip -drop-clips` and `-keep-clips` fail on a clip the model does not have instead of ignoring it (#3457 by @houko)
+- `kiln animaudit -check-loop`, now `kiln animstat -check-loop`, uses the tolerance of `-require-loop` (0.001 m and 1 degree), so both give a clip the same verdict; `-loop-pos-tol` and `-loop-rot-tol` set another (#3457 by @houko)
 - `kiln animconcat -replace` replaces an existing clip of the output's name; dropping every other clip is `-only` (#3457 by @houko)
 
 ### Added

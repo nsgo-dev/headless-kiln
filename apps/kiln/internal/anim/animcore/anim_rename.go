@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -21,7 +22,7 @@ type AnimRenamePair struct {
 
 // AnimRenameOptions configures RenameAnimGLB.
 type AnimRenameOptions struct {
-	// ClipMap holds exact clip name replacements (old -> new), checked in order.
+	// ClipMap holds exact clip name replacements (old -> new), checked in order; an old that names no clip may be a clip's 0-based index, which also reaches a clip without a name.
 	ClipMap []AnimRenamePair
 	// StripClipPrefix strips this prefix from matching animation clip names.
 	StripClipPrefix string
@@ -203,10 +204,15 @@ func arnmRepackGLB(
 		}
 		totalClips = len(animations)
 		usedNames := make(map[string]bool, len(animations))
+		byIndex := arnmClipsByIndex(animations, opts)
 
 		for i := range animations {
 			origName := arnmReadStringField(animations[i], "name")
-			nextName := arnmTransformClipName(origName, opts)
+			clipOpts := opts
+			if name, ok := byIndex[i]; ok {
+				clipOpts.ClipMap = []AnimRenamePair{{Old: origName, New: name}}
+			}
+			nextName := arnmTransformClipName(origName, clipOpts)
 
 			if nextName != "" {
 				if usedNames[nextName] {
@@ -306,6 +312,27 @@ func arnmReadStringField(obj map[string]json.RawMessage, key string) string {
 		return ""
 	}
 	return s
+}
+
+// arnmClipsByIndex returns the new names of the clips opts.ClipMap gives by 0-based index: the pairs whose old name is no clip's name, with or without the prefix opts strips. Of two pairs for one clip the first counts, as for names.
+func arnmClipsByIndex(animations []map[string]json.RawMessage, opts AnimRenameOptions) map[int]string {
+	names := make(map[string]bool, len(animations))
+	for _, a := range animations {
+		name := arnmReadStringField(a, "name")
+		names[name] = true
+		names[strings.TrimPrefix(name, opts.StripClipPrefix)] = true
+	}
+	byIndex := map[int]string{}
+	for _, p := range opts.ClipMap {
+		i, err := strconv.Atoi(p.Old)
+		if err != nil || i < 0 || i >= len(animations) || names[p.Old] {
+			continue
+		}
+		if _, ok := byIndex[i]; !ok {
+			byIndex[i] = p.New
+		}
+	}
+	return byIndex
 }
 
 func arnmTransformClipName(orig string, opts AnimRenameOptions) string {

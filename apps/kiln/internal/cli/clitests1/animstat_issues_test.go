@@ -146,12 +146,12 @@ func aaudWriteCLITestGLB(t *testing.T, path string, defective bool) {
 	}
 }
 
-func TestAnimAuditCLICleanAndText(t *testing.T) {
+func TestAnimStatAuditCLICleanAndText(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "clean.glb")
 	aaudWriteCLITestGLB(t, inPath, false)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animaudit", inPath, "-check-loop", "-strict", "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animstat", inPath, "-check-loop", "-strict", "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -166,12 +166,12 @@ func TestAnimAuditCLICleanAndText(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
 		t.Fatalf("parse json: %v\nstdout=%s", err, stdout)
 	}
-	if !resp.OK || resp.Command != "animaudit" || !resp.Pass || resp.ClipCount != 1 || resp.TotalChannels != 3 || resp.ConstantChannels != 0 {
+	if !resp.OK || resp.Command != "animstat" || !resp.Pass || resp.ClipCount != 1 || resp.TotalChannels != 3 || resp.ConstantChannels != 0 {
 		t.Fatalf("unexpected clean response: %+v", resp)
 	}
 
 	// Human-readable output.
-	code, stdout, stderr = clitest1.RunCapture(t, "animaudit", inPath, "-clip", "walk", "-check-loop")
+	code, stdout, stderr = clitest1.RunCapture(t, "animstat", inPath, "-clip", "walk", "-check-loop")
 	if code != clicore.ExitOK {
 		t.Fatalf("text exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -180,13 +180,34 @@ func TestAnimAuditCLICleanAndText(t *testing.T) {
 	}
 }
 
-func TestAnimAuditCLIStrictFail(t *testing.T) {
+// TestAnimStatReport checks the CI report: the issues of the model as SARIF, with stdout left to the report.
+func TestAnimStatReport(t *testing.T) {
+	inPath := filepath.Join(t.TempDir(), "bad.glb")
+	aaudWriteCLITestGLB(t, inPath, true)
+	code, stdout, stderr := clitest1.RunCapture(t, "animstat", inPath, "-report", "sarif")
+	if code != clicore.ExitOK {
+		t.Fatalf("exit=%d stderr=%s", code, stderr)
+	}
+	for _, want := range []string{`"non_unit_quaternion"`, `"constant_channel"`, "channels[1]"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("the SARIF report lacks %s:\n%s", want, stdout)
+		}
+	}
+	if !strings.Contains(stderr, "FAIL") {
+		t.Errorf("the text report did not go to stderr:\n%s", stderr)
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "animstat", inPath, "-report", "sarif", "-json"); code != clicore.ExitUsage {
+		t.Errorf("-report on stdout with -json: exit=%d stderr=%s", code, stderr)
+	}
+}
+
+func TestAnimStatAuditCLIStrictFail(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "bad.glb")
 	aaudWriteCLITestGLB(t, inPath, true)
 
 	// Without -strict -> ExitOK even when Pass is false.
-	code, stdout, stderr := clitest1.RunCapture(t, "animaudit", inPath, "-check-loop", "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animstat", inPath, "-check-loop", "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("non-strict exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -203,7 +224,7 @@ func TestAnimAuditCLIStrictFail(t *testing.T) {
 	}
 
 	// With -strict -> ExitFailed and ok=false.
-	code, stdout, _ = clitest1.RunCapture(t, "animaudit", inPath, "-check-loop", "-strict", "-json")
+	code, stdout, _ = clitest1.RunCapture(t, "animstat", inPath, "-check-loop", "-strict", "-json")
 	if code != clicore.ExitFailed {
 		t.Fatalf("strict exit=%d want %d; stdout=%s", code, clicore.ExitFailed, stdout)
 	}
@@ -215,42 +236,45 @@ func TestAnimAuditCLIStrictFail(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &strictResp); err != nil {
 		t.Fatalf("parse strict json: %v\nstdout=%s", err, stdout)
 	}
+	if !strings.Contains(strictResp.Error, "1 error issue(s)") {
+		t.Fatalf("strict error %q does not count the errors", strictResp.Error)
+	}
 	if strictResp.OK || strictResp.Pass || strictResp.Error == "" {
 		t.Fatalf("unexpected strict response: %+v", strictResp)
 	}
 }
 
-func TestAnimAuditCLIErrors(t *testing.T) {
+func TestAnimStatAuditCLIErrors(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "clean.glb")
 	aaudWriteCLITestGLB(t, inPath, false)
 
 	// Missing input argument -> ExitUsage.
-	code, _, _ := clitest1.RunCapture(t, "animaudit")
+	code, _, _ := clitest1.RunCapture(t, "animstat")
 	if code != clicore.ExitUsage {
 		t.Fatalf("missing arg: code=%d want %d", code, clicore.ExitUsage)
 	}
 
 	// Non-.glb extension -> ExitUsage.
-	code, _, stderr := clitest1.RunCapture(t, "animaudit", filepath.Join(dir, "model.txt"))
+	code, _, stderr := clitest1.RunCapture(t, "animstat", filepath.Join(dir, "model.txt"))
 	if code != clicore.ExitUsage || !strings.Contains(stderr, ".glb") {
 		t.Fatalf("bad ext: code=%d stderr=%s", code, stderr)
 	}
 
-	// Invalid -max-keys -> ExitUsage.
-	code, _, _ = clitest1.RunCapture(t, "animaudit", inPath, "-max-keys", "0")
+	// Invalid -warn-channel-keyframes -> ExitUsage.
+	code, _, _ = clitest1.RunCapture(t, "animstat", inPath, "-warn-channel-keyframes", "0")
 	if code != clicore.ExitUsage {
-		t.Fatalf("bad max-keys: code=%d want %d", code, clicore.ExitUsage)
+		t.Fatalf("bad warn-channel-keyframes: code=%d want %d", code, clicore.ExitUsage)
 	}
 
 	// Invalid -constant-tol -> ExitUsage.
-	code, _, _ = clitest1.RunCapture(t, "animaudit", inPath, "-constant-tol", "-1")
+	code, _, _ = clitest1.RunCapture(t, "animstat", inPath, "-constant-tol", "-1")
 	if code != clicore.ExitUsage {
 		t.Fatalf("bad constant-tol: code=%d want %d", code, clicore.ExitUsage)
 	}
 
 	// Missing input file -> ExitFailed with JSON envelope.
-	code, stdout, _ := clitest1.RunCapture(t, "animaudit", filepath.Join(dir, "missing.glb"), "-json")
+	code, stdout, _ := clitest1.RunCapture(t, "animstat", filepath.Join(dir, "missing.glb"), "-json")
 	if code != clicore.ExitFailed {
 		t.Fatalf("missing file: code=%d want %d", code, clicore.ExitFailed)
 	}

@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -31,9 +32,9 @@ type AnimStatOptions struct {
 	MaxDuration float64
 	// MaxKeyframes fails if any inspected clip total keyframe count exceeds this limit (0 disables).
 	MaxKeyframes int
-	// RequireLoop fails if any inspected clip is not loop-closed within LoopPosTol and LoopRotTolDeg.
+	// RequireLoop fails if any inspected clip is not loop-closed: its first and last pose differ by more than LoopPosTol in a translation, scale or morph weight or by more than LoopRotTolDeg in a rotation.
 	RequireLoop bool
-	// LoopPosTol is the max Euclidean translation distance in meters for loop closure
+	// LoopPosTol is the max Euclidean translation distance in meters, and the max scale and morph weight distance, for loop closure
 	// (default 1e-3 when LoopPosTolSet is false and LoopPosTol == 0).
 	LoopPosTol    float64
 	LoopPosTolSet bool
@@ -41,6 +42,12 @@ type AnimStatOptions struct {
 	// (default 1.0 when LoopRotTolSet is false and LoopRotTolDeg == 0).
 	LoopRotTolDeg float64
 	LoopRotTolSet bool
+	// CheckLoop warns about each clip that is not loop-closed, where RequireLoop fails.
+	CheckLoop bool
+	// WarnChannelKeys is the keyframe count of one channel above which it is warned about (0 defaults to DefaultAnimWarnChannelKeys).
+	WarnChannelKeys int
+	// ConstantTol is how far a channel's keys may lie from its first for it to count as constant.
+	ConstantTol float64
 }
 
 // DefaultAnimStatOptions returns the default options for InspectAnimStatGLB.
@@ -48,10 +55,11 @@ func DefaultAnimStatOptions() AnimStatOptions {
 	return AnimStatOptions{
 		LoopPosTol:    DefaultLoopPosTol,
 		LoopRotTolDeg: DefaultLoopRotTolDeg,
+		ConstantTol:   DefaultAnimConstantTol,
 	}
 }
 
-// AnimStatClip summarizes timing, channel breakdown, motion range, and loop-closure metrics for one animation clip.
+// AnimStatClip summarizes timing, channel breakdown, motion range, loop closure and constant channels of one animation clip.
 type AnimStatClip struct {
 	Name                   string   `json:"name"`
 	Index                  int      `json:"index"`
@@ -72,13 +80,17 @@ type AnimStatClip struct {
 	MaxRotDeltaDeg         float64  `json:"maxRotDeltaDeg"`
 	LoopPosError           float64  `json:"loopPosError"`
 	LoopRotErrorDeg        float64  `json:"loopRotErrorDeg"`
+	LoopScaleError         float64  `json:"loopScaleError"` // the largest of the scale and morph weight channels
 	LoopClosed             bool     `json:"loopClosed"`
 	MaxChannelKeyframes    int      `json:"maxChannelKeyframes"`
 	EstimatedBytes         int64    `json:"estimatedBytes"`
 	TargetNodes            []string `json:"targetNodes"`
+	ConstantChannels       int      `json:"constantChannels"`
+	// RootDelta is how far the root moves from the clip's start to its end.
+	RootDelta [3]float64 `json:"rootDelta"`
 }
 
-// AnimStatReport summarizes the animation inspection and optional budget-gate audit of a GLB file.
+// AnimStatReport summarizes the clips of a GLB file, what is wrong with them and which budget gates they fail.
 type AnimStatReport struct {
 	Input            string  `json:"input"`
 	ClipCount        int     `json:"clipCount"`
@@ -91,8 +103,14 @@ type AnimStatReport struct {
 	JointCount       int     `json:"jointCount"`
 	// EstimatedAnimBytes sums the inspected clips' EstimatedBytes: four bytes per key time and per value component.
 	EstimatedAnimBytes int64          `json:"estimatedAnimBytes"`
+	ConstantChannels   int            `json:"constantChannels"`
 	Clips              []AnimStatClip `json:"clips"`
-	Violations         []string       `json:"violations,omitempty"`
+	// Issues are the findings in clip order, the failed gates last.
+	Issues []AnimStatIssue `json:"issues"`
+	// Violations are the messages of the failed gates among Issues.
+	Violations []string `json:"violations,omitempty"`
+	// Pass reports that no issue is an error.
+	Pass bool `json:"pass"`
 }
 
 type asttQuat struct {
@@ -102,12 +120,13 @@ type asttQuat struct {
 type asttTolerances struct {
 	loopPos    float64
 	loopRotDeg float64
+	constant   float64
+	warnKeys   int
+	warnLoop   bool
 }
 
-// InspectAnimStatGLB performs a read-only inspection of one or all animation clips in inPath,
-// computing timing, channel breakdown, estimated FPS, motion range, and loop-closure error.
-// When any configured budget gate is violated, Violations is populated on the returned report
-// alongside a non-nil error.
+// InspectAnimStatGLB reports on one or all animation clips in inPath without writing anything: timing, channels, estimated FPS, motion range and loop closure, and as Issues broken key times and values, rotations off unit length, constant channels, crowded channels, loop seams and joints a clip leaves unanimated.
+// When a budget gate fails, or when gltf.Load refuses the file but its clips can still be read, it returns the whole report alongside a non-nil error.
 func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, error) {
 	var rep AnimStatReport
 
@@ -136,9 +155,11 @@ func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, er
 	if err != nil {
 		return rep, fmt.Errorf("animstat: read %q: %w", inPath, err)
 	}
-	doc, err := gltf.Load(glb, nil)
-	if err != nil {
-		return rep, fmt.Errorf("animstat: load glb: %w", err)
+	doc, loadErr := gltf.Load(glb, nil)
+	if loadErr != nil {
+		if doc, err = aaudParseRawGLB(glb); err != nil {
+			return rep, fmt.Errorf("animstat: load glb: %w", loadErr)
+		}
 	}
 
 	indices := make([]int, 0, len(doc.Animations))
@@ -154,28 +175,36 @@ func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, er
 		}
 	}
 
+	joints := make(map[int]bool)
+	for _, skin := range doc.Skins {
+		for _, j := range skin.Joints {
+			if j >= 0 && j < len(doc.Nodes) {
+				joints[j] = true
+			}
+		}
+	}
+
 	clips := make([]AnimStatClip, 0, len(indices))
+	issues := []AnimStatIssue{}
+	if len(indices) == 0 {
+		issues = append(issues, AnimStatIssue{Severity: "info", Code: "no_animations", Channel: -1, Message: "GLB contains no animation clips"})
+	}
 	var (
+		totalConstant int
 		totalChannels int
 		totalKeys     int
 		totalDur      float64
 		totalBytes    int64
 	)
 	for _, idx := range indices {
-		c := asttInspectClip(doc, doc.Animations[idx], idx, tols)
+		c, clipIssues := asttInspectClip(doc, doc.Animations[idx], idx, joints, tols)
 		clips = append(clips, c)
+		issues = append(issues, clipIssues...)
+		totalConstant += c.ConstantChannels
 		totalChannels += c.Channels
 		totalKeys += c.TotalKeyframes
 		totalDur += c.DurationSec
 		totalBytes += c.EstimatedBytes
-	}
-	joints := make(map[int]struct{})
-	for _, skin := range doc.Skins {
-		for _, j := range skin.Joints {
-			if j >= 0 && j < len(doc.Nodes) {
-				joints[j] = struct{}{}
-			}
-		}
 	}
 
 	rep = AnimStatReport{
@@ -189,36 +218,56 @@ func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, er
 		GLBBytes:           len(glb),
 		JointCount:         len(joints),
 		EstimatedAnimBytes: totalBytes,
+		ConstantChannels:   totalConstant,
 		Clips:              clips,
+		Issues:             issues,
+	}
+	if loadErr != nil {
+		rep.Issues = append(rep.Issues, AnimStatIssue{Severity: "error", Code: "invalid_gltf", Channel: -1, Message: loadErr.Error()})
 	}
 
-	var violations []string
+	fail := func(code, clip, format string, args ...any) {
+		message := fmt.Sprintf(format, args...)
+		rep.Violations = append(rep.Violations, message)
+		rep.Issues = append(rep.Issues, AnimStatIssue{Severity: "error", Code: code, Clip: clip, Channel: -1, Message: message, Gate: true})
+	}
 	if opts.RequireClips && rep.ClipCount == 0 {
-		violations = append(violations, "no animation clips found (-require-clips)")
+		fail("require_clips", "", "no animation clips found (-require-clips)")
 	}
 	if opts.MaxTotalKeyframes > 0 && rep.TotalKeyframes > opts.MaxTotalKeyframes {
-		violations = append(violations, fmt.Sprintf("total keyframes %d exceeds -max-total-keyframes %d", rep.TotalKeyframes, opts.MaxTotalKeyframes))
+		fail("max_total_keyframes", "", "total keyframes %d exceeds -max-total-keyframes %d", rep.TotalKeyframes, opts.MaxTotalKeyframes)
 	}
 	if opts.MaxClips > 0 && rep.ClipCount > opts.MaxClips {
-		violations = append(violations, fmt.Sprintf("clip count %d exceeds -max-clips %d", rep.ClipCount, opts.MaxClips))
+		fail("max_clips", "", "clip count %d exceeds -max-clips %d", rep.ClipCount, opts.MaxClips)
 	}
 	for _, c := range rep.Clips {
 		if opts.MaxDuration > 0 && c.DurationSec > opts.MaxDuration {
-			violations = append(violations, fmt.Sprintf("clip %q duration %.6gs exceeds -max-duration %.6gs", c.Name, c.DurationSec, opts.MaxDuration))
+			fail("max_duration", c.Name, "clip %q duration %.6gs exceeds -max-duration %.6gs", c.Name, c.DurationSec, opts.MaxDuration)
 		}
 		if opts.MaxKeyframes > 0 && c.TotalKeyframes > opts.MaxKeyframes {
-			violations = append(violations, fmt.Sprintf("clip %q keyframes %d exceeds -max-keyframes %d", c.Name, c.TotalKeyframes, opts.MaxKeyframes))
+			fail("max_keyframes", c.Name, "clip %q keyframes %d exceeds -max-keyframes %d", c.Name, c.TotalKeyframes, opts.MaxKeyframes)
 		}
 		if opts.RequireLoop && !c.LoopClosed {
-			violations = append(violations, fmt.Sprintf("clip %q is not loop-closed (posErr=%.6gm, rotErr=%.4gdeg; tol pos=%.6gm, rot=%.4gdeg)",
-				c.Name, c.LoopPosError, c.LoopRotErrorDeg, tols.loopPos, tols.loopRotDeg))
+			fail("require_loop", c.Name, "clip %q is not loop-closed (%s)", c.Name, asttSeam(c, tols))
 		}
 	}
-	if len(violations) > 0 {
-		rep.Violations = violations
-		return rep, fmt.Errorf("animstat: budget gate failed: %s", strings.Join(violations, "; "))
+	rep.Pass = !slices.ContainsFunc(rep.Issues, func(i AnimStatIssue) bool { return i.Severity == "error" })
+	var failed []string
+	if len(rep.Violations) > 0 {
+		failed = append(failed, "budget gate failed: "+strings.Join(rep.Violations, "; "))
+	}
+	if loadErr != nil {
+		failed = append(failed, "load glb: "+loadErr.Error())
+	}
+	if len(failed) > 0 {
+		return rep, errors.New("animstat: " + strings.Join(failed, "; "))
 	}
 	return rep, nil
+}
+
+// asttSeam says how far apart c's first and last pose are and how far they may be.
+func asttSeam(c AnimStatClip, tols asttTolerances) string {
+	return fmt.Sprintf("posErr=%.6gm, rotErr=%.4gdeg, scaleErr=%.6g; tol pos=%.6gm, rot=%.4gdeg", c.LoopPosError, c.LoopRotErrorDeg, c.LoopScaleError, tols.loopPos, tols.loopRotDeg)
 }
 
 func asttResolveTolerances(opts AnimStatOptions) (asttTolerances, error) {
@@ -238,31 +287,58 @@ func asttResolveTolerances(opts AnimStatOptions) (asttTolerances, error) {
 		return asttTolerances{}, fmt.Errorf("animstat: loop-rot-tol must be finite and >= 0, got %v", opts.LoopRotTolDeg)
 	}
 
+	if math.IsNaN(opts.ConstantTol) || math.IsInf(opts.ConstantTol, 0) || opts.ConstantTol < 0 {
+		return asttTolerances{}, fmt.Errorf("animstat: constant-tol must be finite and >= 0, got %v", opts.ConstantTol)
+	}
+	warnKeys := opts.WarnChannelKeys
+	if warnKeys == 0 {
+		warnKeys = DefaultAnimWarnChannelKeys
+	}
+	if warnKeys < 0 {
+		return asttTolerances{}, fmt.Errorf("animstat: warn-channel-keyframes must be >= 1, got %d", opts.WarnChannelKeys)
+	}
+
 	return asttTolerances{
 		loopPos:    pos,
 		loopRotDeg: rot,
+		constant:   opts.ConstantTol,
+		warnKeys:   warnKeys,
+		warnLoop:   opts.CheckLoop && !opts.RequireLoop, // a clip RequireLoop fails needs no warning too
 	}, nil
 }
 
-func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, tols asttTolerances) AnimStatClip {
+func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, joints map[int]bool, tols asttTolerances) (AnimStatClip, []AnimStatIssue) {
+	name := asttClipDisplayName(a.Name, idx)
+	var issues []AnimStatIssue
+	if strings.TrimSpace(a.Name) == "" {
+		issues = append(issues, AnimStatIssue{Severity: "warning", Code: "missing_clip_name", Clip: name, Channel: -1, Message: "animation clip has an empty name; name it with kiln animrename -clip-map " + strconv.Itoa(idx) + "=<name>"})
+	}
+	usable := make([]bool, len(a.Channels))
 	var (
-		hasTime  bool
-		startSec float64
-		endSec   float64
-		transCh  int
-		rotCh    int
-		scaleCh  int
-		weightCh int
-		totalKey int
-		maxChKey int
-		estBytes int64
-		dts      []float64
+		constants int
+		hasTime   bool
+		startSec  float64
+		endSec    float64
+		transCh   int
+		rotCh     int
+		scaleCh   int
+		weightCh  int
+		totalKey  int
+		maxChKey  int
+		estBytes  int64
+		dts       []float64
 	)
 
 	nodeSet := make(map[int]struct{}, len(a.Channels))
 	interpSet := make(map[string]struct{}, 3)
 
-	for _, ch := range a.Channels {
+	for ci, ch := range a.Channels {
+		chIssues, ok, constant := aaudCheckChannel(doc, name, ci, ch, tols.warnKeys, tols.constant)
+		issues = append(issues, chIssues...)
+		usable[ci] = ok
+		if constant {
+			constants++
+		}
 		switch ch.Path {
 		case gltf.PathTranslation:
 			transCh++
@@ -284,6 +360,9 @@ func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, tols asttTol
 		estBytes += int64(len(ch.Times)*4 + len(ch.Values)*4)
 		for i, t := range ch.Times {
 			ft := float64(t)
+			if !aaudFinite(ft) {
+				continue
+			}
 			if !hasTime {
 				startSec = ft
 				endSec = ft
@@ -298,7 +377,7 @@ func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, tols asttTol
 			}
 			if i > 0 {
 				dt := ft - float64(ch.Times[i-1])
-				if dt > asttTimeEps {
+				if dt > asttTimeEps && aaudFinite(dt) {
 					dts = append(dts, dt)
 				}
 			}
@@ -318,11 +397,11 @@ func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, tols asttTol
 
 	targetNodes := make([]string, 0, len(nodeSet))
 	for n := range nodeSet {
-		name := fmt.Sprintf("node_%d", n)
+		node := fmt.Sprintf("node_%d", n)
 		if n < len(doc.Nodes) && strings.TrimSpace(doc.Nodes[n].Name) != "" {
-			name = strings.TrimSpace(doc.Nodes[n].Name)
+			node = strings.TrimSpace(doc.Nodes[n].Name)
 		}
-		targetNodes = append(targetNodes, name)
+		targetNodes = append(targetNodes, node)
 	}
 	slices.Sort(targetNodes)
 
@@ -340,10 +419,13 @@ func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, tols asttTol
 		maxRotDelta   float64
 		loopPosErr    float64
 		loopRotErrDeg float64
+		loopScaleErr  float64
+		rootDelta     [3]float64
 	)
+	root := aaudDetectRootNode(doc, a)
 
-	for _, ch := range a.Channels {
-		if len(ch.Times) == 0 || ch.Stride <= 0 {
+	for ci, ch := range a.Channels {
+		if !usable[ci] {
 			continue
 		}
 		switch ch.Path {
@@ -353,6 +435,12 @@ func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, tols asttTol
 			}
 			vStart := SampleOrigChannelFlat(ch, tStart)
 			vEnd := SampleOrigChannelFlat(ch, tEnd)
+			if root >= 0 && ch.TargetNode == root {
+				for i := range rootDelta {
+					rootDelta[i] = R6(float64(vEnd[i]) - float64(vStart[i]))
+				}
+				root = -1
+			}
 			if d := asttVec3Dist(vStart, vEnd); d > loopPosErr {
 				loopPosErr = d
 			}
@@ -384,13 +472,20 @@ func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, tols asttTol
 					maxRotDelta = ang
 				}
 			}
+
+		case gltf.PathScale, gltf.PathWeights:
+			vStart, vEnd := SampleOrigChannelFlat(ch, tStart), SampleOrigChannelFlat(ch, tEnd)
+			var sum float64
+			for i := range min(len(vStart), len(vEnd)) {
+				d := float64(vEnd[i]) - float64(vStart[i])
+				sum += d * d
+			}
+			loopScaleErr = max(loopScaleErr, math.Sqrt(sum))
 		}
 	}
 
-	loopClosed := loopPosErr <= tols.loopPos && loopRotErrDeg <= tols.loopRotDeg
-
-	return AnimStatClip{
-		Name:                   asttClipDisplayName(a.Name, idx),
+	c := AnimStatClip{
+		Name:                   name,
 		Index:                  idx,
 		StartSec:               R6(startSec),
 		EndSec:                 R6(endSec),
@@ -409,11 +504,27 @@ func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, tols asttTol
 		MaxRotDeltaDeg:         R6(maxRotDelta),
 		LoopPosError:           R6(loopPosErr),
 		LoopRotErrorDeg:        R6(loopRotErrDeg),
-		LoopClosed:             loopClosed,
+		LoopScaleError:         R6(loopScaleErr),
+		LoopClosed:             loopPosErr <= tols.loopPos && loopScaleErr <= tols.loopPos && loopRotErrDeg <= tols.loopRotDeg,
 		MaxChannelKeyframes:    maxChKey,
 		EstimatedBytes:         estBytes,
 		TargetNodes:            targetNodes,
+		ConstantChannels:       constants,
+		RootDelta:              rootDelta,
 	}
+	if tols.warnLoop && !c.LoopClosed {
+		issues = append(issues, AnimStatIssue{Severity: "warning", Code: "loop_seam_error", Clip: name, Channel: -1, Message: fmt.Sprintf("clip %q loop seam exceeds tolerance (%s)", name, asttSeam(c, tols))})
+	}
+	animated := 0
+	for n := range nodeSet {
+		if joints[n] {
+			animated++
+		}
+	}
+	if animated < len(joints) {
+		issues = append(issues, AnimStatIssue{Severity: "info", Code: "bone_coverage", Clip: name, Channel: -1, Message: fmt.Sprintf("clip %q animates %d/%d skin joints (%d unanimated)", name, animated, len(joints), len(joints)-animated)})
+	}
+	return c, issues
 }
 
 func asttKeyframeValue(ch gltf.AnimationChannel, k int) []float32 {

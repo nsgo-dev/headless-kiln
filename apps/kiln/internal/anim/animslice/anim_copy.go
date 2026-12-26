@@ -117,6 +117,12 @@ func CopyAnimGLB(inPath, outPath string, opts AnimCopyOptions) (AnimCopyReport, 
 		return rep, errors.New("animcopy: input GLB contains no animations")
 	}
 
+	for _, pat := range excludePats { // a glob may match nothing, but a name or index of no clip is a mistake
+		if !acpyIsGlob(pat) && acpyFindClipIndex(doc, pat) < 0 {
+			return rep, fmt.Errorf("animcopy: -exclude clip %q not found (available: %v)", pat, acpyAvailableClipNames(doc))
+		}
+	}
+
 	planned := make([]acpyPlannedClip, 0, len(doc.Animations)+len(cloneSpecs))
 	dropped := func(idx int) bool {
 		a := doc.Animations[idx]

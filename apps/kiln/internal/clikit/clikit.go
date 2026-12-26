@@ -450,7 +450,6 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"animblend":              {"mask-prefix": "joints"},
 	"animbreakdown":          {"time": "t"},
 	"animclamp":              {"mask": "joints"},
-	"animclip":               {"keep-source": "append"},
 	"animfilter":             {"include": "joints", "exclude": "joints-exclude", "include-descendants": "joints-descendants", "exclude-descendants": "joints-exclude-descendants", "paths": "channels"},
 	"animmerge":              {"keep-base-clips": "append"},
 	"animmirror":             {"keep-original": "append"},
@@ -804,6 +803,11 @@ var RemovedFlags = map[string]map[string]string{
 	"animblend": {
 		"mode":      "animblend only mixes, so drop -mode mix and give -weight; for -mode crossfade " + crossfadeNote,
 		"blend-sec": "animblend only mixes; for a crossfade " + crossfadeNote,
+	},
+	"animstrip": {
+		"drop-clips":      "run kiln animcopy <model.glb> -exclude <clips> -o <out.glb>, before or after kiln animstrip",
+		"keep-clips":      "run kiln animcopy <model.glb> -clips <clips> -o <out.glb>, before or after kiln animstrip; it writes the clips in the order listed",
+		"normalize-quats": "animstrip leaves rotation keys as they are; run kiln animquatfix <model.glb> -o <out.glb> before kiln animstrip to make them unit length, as animstrip did by default",
 	},
 	"animspeed": {"reverse": "run kiln animreverse <model.glb> -clip <clip> -o <out.glb>, before or after kiln animspeed"},
 	"clip":      {"speed": "only clip retime took it, which was merged into kiln animspeed: run kiln animspeed <model.glb> -clip <clip> -speed <factor> -name <name> -append -replace -o <out.glb>"},

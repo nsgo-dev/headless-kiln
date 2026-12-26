@@ -236,10 +236,3 @@ func MarshalWithPointers[S, C any](samplers []S, channels []C, pcs []scenefbx.Po
 	c, _ := json.Marshal(allC)
 	return s, c
 }
-
-// reversePointerSpan turns a forward span about d, the last key time of the clip it places keys on, as asliceReverseClip turns the node keys; pointer keys past d have no place.
-func ReversePointerSpan(sp PointerSpan, d float64) PointerSpan {
-	sp.To = min(sp.To, sp.From+(d-sp.At)/sp.Scale)
-	sp.Scale, sp.At = -sp.Scale, d-sp.At
-	return sp
-}

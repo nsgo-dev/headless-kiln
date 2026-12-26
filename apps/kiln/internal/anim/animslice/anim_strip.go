@@ -15,24 +15,17 @@ import (
 
 const astrDefaultConstantTol = 1e-5
 
-// AnimStripOptions configures StripAnimGLB, the game animation track stripper,
-// constant-channel compressor, and quaternion normalizer for binary glTF (.glb) assets.
+// AnimStripOptions configures StripAnimGLB.
 type AnimStripOptions struct {
-	// KeepClips is an optional allowlist of clip names to retain; mutually exclusive with DropClips.
-	KeepClips []string
-	// DropClips is an optional blocklist of clip names to remove; mutually exclusive with KeepClips.
-	DropClips []string
-	// DropScale strips all scale channels from kept clips.
+	// DropScale strips all scale channels.
 	DropScale bool
-	// DropTranslation strips all translation channels from kept clips (e.g. rotation-only retarget clips).
+	// DropTranslation strips all translation channels (e.g. rotation-only retarget clips).
 	DropTranslation bool
 	// CollapseConstant collapses any channel whose keyframes are all within ConstantTol of key 0
 	// down to two endpoint keyframes [t_start, t_end].
 	CollapseConstant bool
 	// ConstantTol is the per-component tolerance used by CollapseConstant (0 defaults to 1e-5).
 	ConstantTol float64
-	// NormalizeQuats normalizes all rotation quaternion keyframes to exact unit length 1.0.
-	NormalizeQuats bool
 }
 
 // DefaultAnimStripOptions returns the default options for StripAnimGLB.
@@ -40,7 +33,6 @@ func DefaultAnimStripOptions() AnimStripOptions {
 	return AnimStripOptions{
 		CollapseConstant: true,
 		ConstantTol:      astrDefaultConstantTol,
-		NormalizeQuats:   true,
 	}
 }
 
@@ -56,33 +48,11 @@ type AnimStripReport struct {
 	KeysAfter                 int    `json:"keysAfter"`
 	ScaleChannelsDropped      int    `json:"scaleChannelsDropped"`
 	ConstantChannelsCollapsed int    `json:"constantChannelsCollapsed"`
-	QuatsNormalized           int    `json:"quatsNormalized"`
 	BytesBefore               int    `json:"bytesBefore"`
 	BytesAfter                int    `json:"bytesAfter"`
 }
 
-// astrSelectClips returns the indices of the clips selectors pick, each by 0-based index or by name, which takes every clip of that name; it fails on a selector that picks none.
-func astrSelectClips(doc *gltf.Document, what string, selectors []string) (map[int]bool, error) {
-	set := make(map[int]bool, len(selectors))
-	for _, s := range selectors {
-		first := animcore.FindClipIndex(doc, s)
-		if first < 0 {
-			return nil, fmt.Errorf("animstrip: %s clip %q not found (available: %v)", what, s, animcore.AvailableClipNames(doc))
-		}
-		set[first] = true
-		for i, a := range doc.Animations {
-			if a.Name == s {
-				set[i] = true
-			}
-		}
-	}
-	return set, nil
-}
-
-// StripAnimGLB filters animation clips, strips scale/translation tracks, collapses constant
-// channels to endpoint keyframes, and normalizes rotation quaternions in a binary glTF (.glb)
-// file, writing the deterministic result atomically to outPath while preserving meshes, skins,
-// materials, and node hierarchy.
+// StripAnimGLB strips scale and translation tracks from every clip of a .glb and collapses constant channels to their endpoint keyframes, writing the deterministic result atomically to outPath and keeping meshes, skins, materials and the node hierarchy. The keys it keeps are unchanged.
 func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripReport, error) {
 	var rep AnimStripReport
 
@@ -100,12 +70,6 @@ func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripRepor
 		tol = astrDefaultConstantTol
 	}
 
-	keepList := astrNormalizeNames(opts.KeepClips)
-	dropList := astrNormalizeNames(opts.DropClips)
-	if len(keepList) > 0 && len(dropList) > 0 {
-		return rep, errors.New("animstrip: keep-clips and drop-clips are mutually exclusive")
-	}
-
 	glb, err := os.ReadFile(inPath)
 	if err != nil {
 		return rep, fmt.Errorf("animstrip: read input: %w", err)
@@ -118,15 +82,6 @@ func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripRepor
 		return rep, errors.New("animstrip: input GLB contains no animations")
 	}
 
-	keepSet, err := astrSelectClips(doc, "keep", keepList)
-	if err != nil {
-		return rep, err
-	}
-	dropSet, err := astrSelectClips(doc, "drop", dropList)
-	if err != nil {
-		return rep, err
-	}
-
 	var (
 		channelsBefore int
 		keysBefore     int
@@ -134,7 +89,6 @@ func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripRepor
 		keysAfter      int
 		scaleDropped   int
 		constCollapsed int
-		quatsNormed    int
 	)
 	for _, a := range doc.Animations {
 		for _, ch := range a.Channels {
@@ -148,10 +102,6 @@ func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripRepor
 
 	entries := make([]animcore.AsliceAnimEntry, 0, len(doc.Animations))
 	for ai, srcAnim := range doc.Animations {
-		if len(keepSet) > 0 && !keepSet[ai] || dropSet[ai] {
-			continue
-		}
-
 		clip := astrExtractClip(srcAnim)
 		keptChannels := make([]animcore.AsliceChannel, 0, len(clip.Channels))
 		for _, ch := range clip.Channels {
@@ -161,9 +111,6 @@ func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripRepor
 			}
 			if opts.DropTranslation && ch.Path == "translation" {
 				continue
-			}
-			if opts.NormalizeQuats && ch.Path == "rotation" {
-				quatsNormed += astrNormalizeChannelQuats(&ch)
 			}
 			if opts.CollapseConstant && astrCollapseConstantChannel(&ch, tol) {
 				constCollapsed++
@@ -199,23 +146,10 @@ func StripAnimGLB(inPath, outPath string, opts AnimStripOptions) (AnimStripRepor
 		KeysAfter:                 keysAfter,
 		ScaleChannelsDropped:      scaleDropped,
 		ConstantChannelsCollapsed: constCollapsed,
-		QuatsNormalized:           quatsNormed,
 		BytesBefore:               len(glb),
 		BytesAfter:                len(outGLB),
 	}
 	return rep, nil
-}
-
-func astrNormalizeNames(raw []string) []string {
-	out := make([]string, 0, len(raw))
-	for _, s := range raw {
-		for _, part := range strings.Split(s, ",") {
-			if name := strings.TrimSpace(part); name != "" {
-				out = append(out, name)
-			}
-		}
-	}
-	return out
 }
 
 // astrExtractClip extracts an animation into mutable channels while preserving
@@ -258,74 +192,6 @@ func astrExtractClip(a gltf.Animation) animcore.AsliceClip {
 		Name:     a.Name,
 		Channels: channels,
 	}
-}
-
-// astrNormalizeChannelQuats normalizes every rotation quaternion in ch to unit length 1.0
-// and returns the count of keyframes whose length differed from 1.0 by more than 1e-6.
-func astrNormalizeChannelQuats(ch *animcore.AsliceChannel) int {
-	if ch.Stride != 4 || len(ch.Times) == 0 {
-		return 0
-	}
-	const eps = 1e-6
-	fixed := 0
-
-	if ch.Interpolation == "CUBICSPLINE" {
-		keySpan := 3 * ch.Stride
-		n := len(ch.Times)
-		for k := range n {
-			off := k*keySpan + ch.Stride
-			if off+3 >= len(ch.Values) {
-				break
-			}
-			if astrNormalizeQuatAt(ch.Values, off, eps) {
-				fixed++
-			}
-		}
-		return fixed
-	}
-
-	n := len(ch.Times)
-	for k := range n {
-		off := k * 4
-		if off+3 >= len(ch.Values) {
-			break
-		}
-		if astrNormalizeQuatAt(ch.Values, off, eps) {
-			fixed++
-		}
-	}
-	// Ensure shortest-arc continuity between consecutive unit quaternions.
-	for i := 4; i+3 < len(ch.Values); i += 4 {
-		dot := ch.Values[i-4]*ch.Values[i] + ch.Values[i-3]*ch.Values[i+1] + ch.Values[i-2]*ch.Values[i+2] + ch.Values[i-1]*ch.Values[i+3]
-		if dot < 0 {
-			ch.Values[i] = astrCleanZero(-ch.Values[i])
-			ch.Values[i+1] = astrCleanZero(-ch.Values[i+1])
-			ch.Values[i+2] = astrCleanZero(-ch.Values[i+2])
-			ch.Values[i+3] = astrCleanZero(-ch.Values[i+3])
-		}
-	}
-	return fixed
-}
-
-func astrNormalizeQuatAt(vals []float32, off int, eps float64) bool {
-	x := float64(vals[off])
-	y := float64(vals[off+1])
-	z := float64(vals[off+2])
-	w := float64(vals[off+3])
-	norm := math.Sqrt(x*x + y*y + z*z + w*w)
-	if norm < 1e-12 || math.IsNaN(norm) || math.IsInf(norm, 0) {
-		vals[off] = 0
-		vals[off+1] = 0
-		vals[off+2] = 0
-		vals[off+3] = 1
-		return true
-	}
-	inv := 1.0 / norm
-	vals[off] = astrCleanZero(float32(x * inv))
-	vals[off+1] = astrCleanZero(float32(y * inv))
-	vals[off+2] = astrCleanZero(float32(z * inv))
-	vals[off+3] = astrCleanZero(float32(w * inv))
-	return math.Abs(norm-1.0) > eps
 }
 
 // astrCollapseConstantChannel collapses ch to [t_start, t_end] when it has more than 2 keys
@@ -416,13 +282,6 @@ func astrValuesWithinTol(a, b []float32, isQuat bool, tol float64) bool {
 		}
 	}
 	return true
-}
-
-func astrCleanZero(v float32) float32 {
-	if v == 0 {
-		return 0
-	}
-	return v
 }
 
 func astrWriteFileAtomic(path string, data []byte) error {

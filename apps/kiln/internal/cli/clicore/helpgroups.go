@@ -28,7 +28,7 @@ var HelpGroups = []HelpGroup{
 	{ID: "material", Title: "Materials and textures", Core: []string{"texture", "material", "matswap", "matops", "atlas", "texpack", "texseamless"}},
 	{ID: "bake", Title: "Bake", Core: []string{"bakemaps", "cage", "multires", "bake", "vcolor", "vat"}},
 	{ID: "rig", Title: "Rig and skin", Core: []string{"rig", "rigcheck", "retargetmap", "shape"}},
-	{ID: "animate", Title: "Animate", Core: []string{"clip", "retarget", "animclip", "animgraph", "rootmotion", "lip", "spring", "pose"}},
+	{ID: "animate", Title: "Animate", Core: []string{"clip", "retarget", "animtrim", "animspeed", "animsplit", "animgraph", "rootmotion", "lip", "spring", "pose"}},
 	{ID: "game", Title: "Export and ship to a game", Core: []string{"export", "glbopt", "lodpack", "collision", "hull", "vrm", "sprite", "icon"}},
 	{ID: "scene", Title: "Scenes and levels", Core: []string{"mood", "lighting", "camera", "sky", "terrain", "scatter", "navmesh", "probes"}},
 	{ID: "automate", Title: "Pipelines and agents", Core: []string{"pipeline", "batch", "plan", "mcp", "skill"}},

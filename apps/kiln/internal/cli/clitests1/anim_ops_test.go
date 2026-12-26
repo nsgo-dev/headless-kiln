@@ -49,7 +49,7 @@ func clipNamesOf(t *testing.T, path string) []string {
 	return names
 }
 
-// TestLoopVerdictShared holds animstat -require-loop and animaudit -check-loop to one verdict on a clip whose seam is within or past their tolerance, by default and with -loop-pos-tol.
+// TestLoopVerdictShared holds animstat's -require-loop and -check-loop to one verdict on a clip whose seam is within or past their tolerance, by default and with -loop-pos-tol.
 func TestLoopVerdictShared(t *testing.T) {
 	for _, tc := range []struct {
 		gap   float32
@@ -62,18 +62,15 @@ func TestLoopVerdictShared(t *testing.T) {
 		writeLoopGLB(t, path, tc.gap)
 		code, stdout, stderr := clitest1.RunCapture(t, append([]string{"animstat", path, "-clip", "2", "-require-loop"}, tc.tol...)...)
 		if (code == clicore.ExitOK) != tc.loops {
-			t.Errorf("animstat, gap %g, %v: exit %d, want a loop to be %t\n%s%s", tc.gap, tc.tol, code, tc.loops, stdout, stderr)
+			t.Errorf("-require-loop, gap %g, %v: exit %d, want a loop to be %t\n%s%s", tc.gap, tc.tol, code, tc.loops, stdout, stderr)
 		}
-		_, stdout, stderr = clitest1.RunCapture(t, append([]string{"animaudit", path, "-clip", "2", "-check-loop", "-json"}, tc.tol...)...)
+		_, stdout, stderr = clitest1.RunCapture(t, append([]string{"animstat", path, "-clip", "2", "-check-loop", "-json"}, tc.tol...)...)
 		if !strings.Contains(stdout, `"drift"`) {
-			t.Fatalf("animaudit: %s%s", stdout, stderr)
+			t.Fatalf("-check-loop: %s%s", stdout, stderr)
 		}
 		if seam := strings.Contains(stdout, `"loop_seam_error"`); seam == tc.loops {
-			t.Errorf("animaudit, gap %g, %v: seam reported %t, want a loop to be %t\n%s", tc.gap, tc.tol, seam, tc.loops, stdout)
+			t.Errorf("-check-loop, gap %g, %v: seam reported %t, want a loop to be %t\n%s", tc.gap, tc.tol, seam, tc.loops, stdout)
 		}
-	}
-	if code, _, stderr := clitest1.RunCapture(t, "animaudit", "x.glb", "-loop-pos-tol", "0.01"); code != clicore.ExitUsage || !strings.Contains(stderr, "-check-loop") {
-		t.Errorf("animaudit -loop-pos-tol without -check-loop: exit %d, %s", code, stderr)
 	}
 }
 
@@ -94,8 +91,9 @@ func TestClipIndexSelectors(t *testing.T) {
 		{[]string{"animspeed", path, "-clip", "2", "-speed", "2", "-append"}, []string{"idle", "walk", "drift", "drift_retimed"}},
 		{[]string{"animconcat", path, "-clips", "0,2", "-name", "both"}, []string{"idle", "walk", "drift", "both"}},
 		{[]string{"animblend", path, "-clip-a", "0", "-clip-b", "2", "-weight", "0.5", "-name", "both"}, []string{"idle", "walk", "drift", "both"}},
-		{[]string{"animstrip", path, "-keep-clips", "0,drift"}, []string{"idle", "drift"}},
-		{[]string{"animstrip", path, "-drop-clips", "1"}, []string{"idle", "drift"}},
+		{[]string{"animcopy", path, "-clips", "0,drift"}, []string{"idle", "drift"}},
+		{[]string{"animcopy", path, "-exclude", "1"}, []string{"idle", "drift"}},
+		{[]string{"animrename", path, "-clip-map", "2=sway,walk=run"}, []string{"idle", "run", "sway"}},
 	} {
 		if code, stdout, stderr := clitest1.RunCapture(t, append(tc.args, "-o", out)...); code != clicore.ExitOK {
 			t.Errorf("kiln %v: exit %d %s%s", tc.args, code, stdout, stderr)
@@ -105,7 +103,7 @@ func TestClipIndexSelectors(t *testing.T) {
 			t.Errorf("kiln %v: clips %q, want %q", tc.args, got, tc.want)
 		}
 	}
-	for _, args := range [][]string{{"animsmooth", path, "-clip", "3"}, {"animstrip", path, "-drop-clips", "drift,nope"}, {"animstrip", path, "-keep-clips", "7"}} {
+	for _, args := range [][]string{{"animsmooth", path, "-clip", "3"}, {"animcopy", path, "-exclude", "drift,nope"}, {"animcopy", path, "-clips", "7"}} {
 		if code, _, stderr := clitest1.RunCapture(t, append(args, "-o", out)...); code == clicore.ExitOK || !strings.Contains(stderr, "drift") {
 			t.Errorf("kiln %v: exit %d, %q; want a failure listing the clips", args, code, stderr)
 		}

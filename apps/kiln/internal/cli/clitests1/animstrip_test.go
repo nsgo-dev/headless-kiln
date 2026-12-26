@@ -139,7 +139,7 @@ func TestAnimStripCLIBasicAndJSON(t *testing.T) {
 	outPath := filepath.Join(dir, "stripped.glb")
 	astrWriteTestGLB(t, inPath)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animstrip", inPath, "-keep-clips", "idle", "-drop-scale", "-o", outPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animstrip", inPath, "-drop-scale", "-o", outPath, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -155,7 +155,6 @@ func TestAnimStripCLIBasicAndJSON(t *testing.T) {
 		KeysAfter                 int    `json:"keysAfter"`
 		ScaleChannelsDropped      int    `json:"scaleChannelsDropped"`
 		ConstantChannelsCollapsed int    `json:"constantChannelsCollapsed"`
-		QuatsNormalized           int    `json:"quatsNormalized"`
 		BytesBefore               int    `json:"bytesBefore"`
 		BytesAfter                int    `json:"bytesAfter"`
 	}
@@ -165,13 +164,13 @@ func TestAnimStripCLIBasicAndJSON(t *testing.T) {
 	if !resp.OK || resp.Command != "animstrip" {
 		t.Fatalf("unexpected envelope: %+v", resp)
 	}
-	if resp.ClipsBefore != 2 || resp.ClipsAfter != 1 {
-		t.Fatalf("clips: %d -> %d, want 2 -> 1", resp.ClipsBefore, resp.ClipsAfter)
+	if resp.ClipsBefore != 2 || resp.ClipsAfter != 2 {
+		t.Fatalf("clips: %d -> %d, want 2 -> 2", resp.ClipsBefore, resp.ClipsAfter)
 	}
-	if resp.ScaleChannelsDropped != 1 || resp.ConstantChannelsCollapsed != 1 || resp.QuatsNormalized != 4 {
+	if resp.ScaleChannelsDropped != 1 || resp.ConstantChannelsCollapsed != 1 {
 		t.Fatalf("unexpected report: %+v", resp)
 	}
-	if resp.ChannelsAfter != 1 || resp.KeysAfter != 2 {
+	if resp.ChannelsAfter != 2 || resp.KeysAfter != 6 {
 		t.Fatalf("unexpected channels/keys: %+v", resp)
 	}
 
@@ -183,7 +182,7 @@ func TestAnimStripCLIBasicAndJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gltf.Load output failed: %v", err)
 	}
-	if len(doc.Animations) != 1 || doc.Animations[0].Name != "idle" {
+	if len(doc.Animations) != 2 || doc.Animations[0].Name != "idle" {
 		t.Fatalf("unexpected animations: %+v", doc.Animations)
 	}
 }
@@ -200,10 +199,12 @@ func TestAnimStripCLIErrors(t *testing.T) {
 		t.Fatalf("missing -o: code=%d stderr=%s", code, stderr)
 	}
 
-	// Mutually exclusive -keep-clips and -drop-clips -> usage error.
-	code, _, stderr = clitest1.RunCapture(t, "animstrip", inPath, "-keep-clips", "idle", "-drop-clips", "walk", "-o", outPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "mutually exclusive") {
-		t.Fatalf("mutually exclusive flags: code=%d stderr=%s", code, stderr)
+	// Removed flags -> usage error naming the command that does it.
+	for flag, want := range map[string]string{"-keep-clips=idle": "kiln animcopy", "-drop-clips=walk": "kiln animcopy", "-normalize-quats": "kiln animquatfix"} {
+		code, _, stderr = clitest1.RunCapture(t, "animstrip", inPath, flag, "-o", outPath)
+		if code != clicore.ExitUsage || !strings.Contains(stderr, want) {
+			t.Fatalf("%s: code=%d stderr=%s, want %q", flag, code, stderr, want)
+		}
 	}
 
 	// Negative -constant-tol -> usage error.
