@@ -8,32 +8,24 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-func gfillAudit(t *testing.T, b *scenemodel.Built) ManifoldReport {
-	t.Helper()
-	rep, err := AuditManifoldBuilt(b, DefaultManifoldOptions())
-	if err != nil {
-		t.Fatalf("AuditManifoldBuilt: %v", err)
-	}
-	return rep
-}
-
 func gfillRequireClosed(t *testing.T, b *scenemodel.Built) {
 	t.Helper()
-	rep := gfillAudit(t, b)
-	if !rep.Watertight || !rep.Manifold || rep.BoundaryEdges != 0 || rep.InconsistentEdges != 0 || rep.SignedVolume <= 0 {
+	rep := scenetopology.AnalyzeModel(b)
+	if !rep.Watertight || !rep.Manifold || rep.BoundaryEdges != 0 || rep.InconsistentEdges != 0 || rep.DegenerateTriangles != 0 || rep.Volume <= 0 {
 		t.Fatalf("expected a closed, consistently wound manifold: %+v", rep)
 	}
 }
 
 func TestGridFillCylinderHole(t *testing.T) {
 	b := mbrgWrapMeshBuilt(mbrgMakeHalfCylinder(0, 0, 1, -1, 0, 16))
-	if rep := gfillAudit(t, b); rep.Watertight {
+	if rep := scenetopology.AnalyzeModel(b); rep.Watertight {
 		t.Fatalf("input should be open: %+v", rep)
 	}
 	before := len(b.Drawables[0].Parts[0].Mesh.Positions)

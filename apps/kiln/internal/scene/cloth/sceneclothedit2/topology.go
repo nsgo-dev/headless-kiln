@@ -23,7 +23,6 @@ func AnalyzeTopology(s *sceneclothedit1.Scene) map[string]scenetopology.Topology
 		verts     map[scenecore3.QuantVert]int
 		pos       [][3]float64
 		tris3     [][3]int32
-		edges     map[scenecore3.TopoEdge]int
 		parts     []render3d.Mesh
 		tris      int
 		area      float64
@@ -46,11 +45,11 @@ func AnalyzeTopology(s *sceneclothedit1.Scene) map[string]scenetopology.Topology
 		if st == nil {
 			st = &acc{
 				verts: make(map[scenecore3.QuantVert]int),
-				edges: make(map[scenecore3.TopoEdge]int),
 			}
 			byObj[id] = st
 		}
 		wm := d.Node.WorldMatrix()
+		mirrored := wm.Det() < 0
 		var nMat math3d.Mat4
 		hasNMat := false
 		if inv, ok := wm.Inverse(); ok {
@@ -115,10 +114,11 @@ func AnalyzeTopology(s *sceneclothedit1.Scene) map[string]scenetopology.Topology
 					continue
 				}
 				st.tris++
+				// A mirroring node turns the winding of its triangles.
+				if mirrored {
+					v1, v2 = v2, v1
+				}
 				st.tris3 = append(st.tris3, [3]int32{int32(v0), int32(v1), int32(v2)})
-				st.edges[scenecore5.MakeTopoEdge(v0, v1)]++
-				st.edges[scenecore5.MakeTopoEdge(v1, v2)]++
-				st.edges[scenecore5.MakeTopoEdge(v2, v0)]++
 
 				// Compute area and signed tetrahedron volume in float64.
 				ax, ay, az := float64(p0.X), float64(p0.Y), float64(p0.Z)
@@ -146,15 +146,8 @@ func AnalyzeTopology(s *sceneclothedit1.Scene) map[string]scenetopology.Topology
 	}
 	out := make(map[string]scenetopology.TopologyInfo, len(byObj))
 	for id, st := range byObj {
-		var boundary, nonManifold int
-		for _, cnt := range st.edges {
-			if cnt == 1 {
-				boundary++
-			} else if cnt > 2 {
-				nonManifold++
-			}
-		}
-		watertight := st.tris >= 4 && boundary == 0 && nonManifold == 0
+		ec := scenetopology.CountEdges(st.tris3)
+		watertight := st.tris >= 4 && ec.Boundary == 0 && ec.NonManifold == 0
 		inverted := watertight && st.signedVol < -1e-6
 		shells, _ := scenetopology.WeldShells(st.pos, st.tris3)
 		list := make([]scenetopology.TopologyShell, len(shells))
@@ -167,18 +160,20 @@ func AnalyzeTopology(s *sceneclothedit1.Scene) map[string]scenetopology.Topology
 			gameTopo = &gt
 		}
 		out[id] = scenetopology.TopologyInfo{
-			Shells:           len(shells),
-			ShellList:        list,
-			GameTopology:     gameTopo,
-			Triangles:        st.tris,
-			UniqueVertices:   len(st.verts),
-			Edges:            len(st.edges),
-			BoundaryEdges:    boundary,
-			NonManifoldEdges: nonManifold,
-			SurfaceArea:      scenetopology.Sig6Topo(st.area),
-			Volume:           scenetopology.Sig6Topo(st.signedVol),
-			Watertight:       watertight,
-			InvertedWinding:  inverted,
+			Shells:             len(shells),
+			ShellList:          list,
+			GameTopology:       gameTopo,
+			Triangles:          st.tris,
+			UniqueVertices:     len(st.verts),
+			Edges:              ec.Edges,
+			BoundaryEdges:      ec.Boundary,
+			NonManifoldEdges:   ec.NonManifold,
+			InconsistentEdges:  ec.Inconsistent,
+			DuplicateTriangles: ec.Duplicates,
+			SurfaceArea:        scenetopology.Sig6Topo(st.area),
+			Volume:             scenetopology.Sig6Topo(st.signedVol),
+			Watertight:         watertight,
+			InvertedWinding:    inverted,
 		}
 	}
 	return out

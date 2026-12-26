@@ -418,7 +418,7 @@ func SculptBuilt(b *scenemodel.Built, opts SculptOptions) (SculptReport, error) 
 		}
 	}
 	if rep.VerticesReached == 0 {
-		return rep, errors.New("meshsculpt: no vertex lies within the brush radius of any stroke; check that the strokes lie on the model (kiln meshinfo prints its bounds) and that the radius spans at least one edge")
+		return rep, errors.New("meshsculpt: no vertex lies within the brush radius of any stroke; check that the strokes lie on the model (kiln inspect prints its bounds) and that the radius spans at least one edge")
 	}
 	var sumDisp float64
 	for v := range sm.nOrig {

@@ -12,15 +12,18 @@ import (
 
 // TopologyInfo holds watertightness, manifoldness and geometric printability metrics for one object's visible world-space mesh.
 type TopologyInfo struct {
-	Triangles        int     `json:"triangles"`
-	UniqueVertices   int     `json:"uniqueVertices"`
-	Edges            int     `json:"edges"`
-	BoundaryEdges    int     `json:"boundaryEdges"`
-	NonManifoldEdges int     `json:"nonManifoldEdges"`
-	SurfaceArea      float64 `json:"surfaceArea"`
-	Volume           float64 `json:"volume"`
-	Watertight       bool    `json:"watertight"`
-	InvertedWinding  bool    `json:"invertedWinding"`
+	Triangles        int `json:"triangles"`
+	UniqueVertices   int `json:"uniqueVertices"`
+	Edges            int `json:"edges"`
+	BoundaryEdges    int `json:"boundaryEdges"`
+	NonManifoldEdges int `json:"nonManifoldEdges"`
+	// InconsistentEdges counts the edges two triangles run along in the same direction, so their faces turn opposite ways, and DuplicateTriangles the triangles whose three vertices an earlier triangle has too.
+	InconsistentEdges  int     `json:"inconsistentEdges,omitempty"`
+	DuplicateTriangles int     `json:"duplicateTriangles,omitempty"`
+	SurfaceArea        float64 `json:"surfaceArea"`
+	Volume             float64 `json:"volume"`
+	Watertight         bool    `json:"watertight"`
+	InvertedWinding    bool    `json:"invertedWinding"`
 	// Shells is the number of connected pieces of the mesh, over vertices welded by position, and ShellList those pieces sorted by triangle count, largest first (ties in the order of their first vertex), so a watertight mesh of several shells shows which piece is the body and which the stray fragments.
 	Shells    int             `json:"shells"`
 	ShellList []TopologyShell `json:"shellList,omitempty"`

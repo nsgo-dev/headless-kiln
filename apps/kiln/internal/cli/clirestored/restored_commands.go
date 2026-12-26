@@ -21,7 +21,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	glbtexCommand,
 	hullCommand,
 	insetCommand,
-	manifoldCommand,
 	masksplitCommand,
 	matauditCommand,
 	clitexpack.OrmCommand,

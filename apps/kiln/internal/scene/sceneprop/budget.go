@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -32,6 +33,8 @@ type BudgetOptions struct {
 	RequireUV         bool
 	RequireWatertight bool
 	RequireGrounded   bool
+	// RequireWholeWatertight, NoNonManifold and NoDegenerate judge all visible meshes welded together by position, where RequireWatertight judges each object: they must close with consistent winding, share no edge among more than two triangles, and have no triangle without area or whose corners weld together, and no vertex that is not finite. RequireUnitUV keeps every UV0 in [0,1].
+	RequireWholeWatertight, NoNonManifold, NoDegenerate, RequireUnitUV bool
 	// PBRRanges warns on base colours outside the PBR albedo range and on metalness that is neither 0 nor 1.
 	PBRRanges bool
 	// MaxFileMB, MaxVRAMMB and MaxInfluences limit a model's .glb: its size in MiB, the GPU memory of its geometry and mipmapped RGBA8 textures in MiB, and the bone influences of a vertex. CheckBudget leaves them to the caller, which measures the .glb.
@@ -45,8 +48,13 @@ type BudgetOptions struct {
 // Active reports whether at least one budget rule is enabled.
 func (o BudgetOptions) Active() bool {
 	return o.MaxTriangles > 0 || o.MaxMaterials > 0 || o.MaxBones > 0 || o.MaxVertices > 0 || o.MaxDrawCalls > 0 || o.MaxTextureSize > 0 || o.MaxTextureMB > 0 || o.MaxTexelSpread > 0 ||
-		o.RequireUV || o.RequireWatertight || o.RequireGrounded || o.PBRRanges ||
+		o.RequireUV || o.RequireWatertight || o.RequireGrounded || o.PBRRanges || o.wholeMesh() ||
 		o.MaxFileMB > 0 || o.MaxVRAMMB > 0 || o.MaxInfluences > 0 || o.MaxSkinJoints > 0 || o.Profile != ""
+}
+
+// wholeMesh reports whether o has a rule on the visible meshes taken together.
+func (o BudgetOptions) wholeMesh() bool {
+	return o.RequireWholeWatertight || o.NoNonManifold || o.NoDegenerate || o.RequireUnitUV
 }
 
 // GLBLimits reports whether o sets a limit only a model's .glb can be measured against: MaxFileMB, MaxVRAMMB or MaxInfluences.
@@ -211,6 +219,10 @@ func CheckBudget(s *sceneclothedit1.Scene, opts BudgetOptions) []diag.Diagnostic
 		}
 	}
 
+	if opts.wholeMesh() {
+		ds = append(ds, wholeMeshFindings(s, opts)...)
+	}
+
 	if opts.RequireGrounded {
 		if bounds, ok, _ := scenecore8.TargetBounds(s.Built, ""); ok {
 			if math.Abs(float64(bounds.Min.Y)) > 0.01 {
@@ -226,6 +238,31 @@ func CheckBudget(s *sceneclothedit1.Scene, opts BudgetOptions) []diag.Diagnostic
 		}
 	}
 
+	return ds
+}
+
+// wholeMeshFindings checks opts' rules on all visible meshes of s welded together.
+func wholeMeshFindings(s *sceneclothedit1.Scene, opts BudgetOptions) []diag.Diagnostic {
+	t := scenetopology.AnalyzeModel(s.Built)
+	var ds []diag.Diagnostic
+	fail := func(code, msg, fix string) {
+		ds = append(ds, diag.Diagnostic{Severity: diag.Error, Code: code, Stage: diag.StageScene, File: s.Path, Message: msg, Fix: fix})
+	}
+	if opts.RequireWholeWatertight && (!t.Watertight || t.InconsistentEdges > 0) {
+		fail(diag.CodeAssetNotWatertight, fmt.Sprintf("the meshes welded together are not watertight (boundary=%d, non-manifold=%d, inconsistent=%d, triangles=%d)", t.BoundaryEdges, t.NonManifoldEdges, t.InconsistentEdges, t.Triangles),
+			"close open borders with kiln cap and make the winding consistent with kiln meshclean; kiln inspect -topology measures each object")
+	}
+	if opts.NoNonManifold && t.NonManifoldEdges > 0 {
+		fail(diag.CodeAssetTopology, fmt.Sprintf("%d edges of the meshes welded together are shared by more than two triangles", t.NonManifoldEdges),
+			"remove doubled and internal faces with kiln meshclean, or separate parts that only touch; kiln inspect -topology measures each object")
+	}
+	if opts.NoDegenerate && (t.DegenerateTriangles > 0 || t.NonFiniteVertices > 0) {
+		fail(diag.CodeAssetTopology, fmt.Sprintf("%d of %d triangles have no area, corners at one place or a vertex that is not finite, and %d of %d vertices are not finite", t.DegenerateTriangles, t.Triangles, t.NonFiniteVertices, t.Vertices),
+			"remove them with kiln meshclean, adding -ignore-seams for corners at one place that differ in UV or normal")
+	}
+	if opts.RequireUnitUV && t.UVsOutsideUnit > 0 {
+		fail(diag.CodeAssetUVBounds, fmt.Sprintf("%d vertices have a UV0 outside [0,1]", t.UVsOutsideUnit), "pack the UVs into the unit square with kiln uv -pack, or leave the rule out for a tiling texture")
+	}
 	return ds
 }
 
@@ -259,6 +296,10 @@ func (o BudgetOptions) Merge(x BudgetOptions) BudgetOptions {
 	o.RequireUV = o.RequireUV || x.RequireUV
 	o.RequireWatertight = o.RequireWatertight || x.RequireWatertight
 	o.RequireGrounded = o.RequireGrounded || x.RequireGrounded
+	o.RequireWholeWatertight = o.RequireWholeWatertight || x.RequireWholeWatertight
+	o.NoNonManifold = o.NoNonManifold || x.NoNonManifold
+	o.NoDegenerate = o.NoDegenerate || x.NoDegenerate
+	o.RequireUnitUV = o.RequireUnitUV || x.RequireUnitUV
 	o.PBRRanges = o.PBRRanges || x.PBRRanges
 	return o
 }

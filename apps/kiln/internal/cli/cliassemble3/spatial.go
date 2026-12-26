@@ -27,6 +27,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 )
 
 // runSpatialInspect adds the -measure, -contacts, -section and -thickness results to doc.
@@ -124,6 +125,9 @@ func inspectModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path
 		Scene:      inspectScene{File: path, GOARCH: runtime.GOARCH},
 		Lights:     []scenescatter.LightInfo{}, Islands: []scenescatter.Island{},
 	}
+	if fi, err := os.Stat(path); err == nil {
+		doc.Scene.FileBytes = fi.Size()
+	}
 	if sc == nil {
 		return a.FinishReport(c.Json, &doc, &doc.JSONResult, nil)
 	}
@@ -146,7 +150,7 @@ func inspectModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path
 		return err
 	}
 	if topology {
-		doc.Topology = sceneclothedit2.AnalyzeTopology(sc)
+		doc.Topology, doc.ModelTopology = sceneclothedit2.AnalyzeTopology(sc), scenetopology.AnalyzeModel(sc.Built)
 	}
 	if ps != nil {
 		run, err := clispatial.RunPrint(sc, ps)
