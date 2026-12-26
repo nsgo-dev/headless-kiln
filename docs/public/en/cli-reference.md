@@ -1454,7 +1454,7 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>
 | `-cloud-error fraction` | `0.03` | distance a triangle may lie from its -far-lod cloud card, as a fraction of the bounding diagonal (above 0, at most 0.5) |
 | `-cloud-planes N` | `16` | most cards N of -far-lod cloud (1-256) |
 | `-far-lod layout` |  | append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: layout cross (2 crossed quads), tri (3 star-crossed quads), quad (1 card) or cloud (a billboard cloud of cards fitted to the model's surfaces), with an alpha-cutout material |
-| `-far-screen fraction` | `0.02` | screen-height fraction below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize |
+| `-far-screen fraction` | `0.02` | screen-height fraction below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize; when not given and that level switches in at 0.02 or less, half of its screenSize |
 | `-far-size pixels` | `512` | -far-lod card atlas width in pixels (16-4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material-lod spec` |  | material LOD spec level\[:size\],...: from the first level named on, bake each decimated level's materials into one material with one atlas set (base color, normal, and ORM and emissive where LOD0 has them), rebaked from LOD0's surface so the normal atlas keeps the relief the decimation lost, such as 2 or 2:1024,3:512; a level's atlas is the power-of-two width it names (64-4096), else half the previous level's, 1024 for the first |

@@ -62,6 +62,43 @@ func objSphere(b *strings.Builder, base int, c [3]float64, r float64, rings, seg
 	return n
 }
 
+// objCutSphere is objSphere with UVs whose chart is cut along the two edges around every other vertex of every other ring, on the side of the higher segments: seams that end inside the chart, as an unfolding unwrapper leaves them, which decimation cannot close.
+func objCutSphere(b *strings.Builder, base int, c [3]float64, r float64, rings, segs int, u0, u1 float64) int {
+	type corner struct {
+		i, j int
+		cut  bool
+	}
+	ids := map[corner]int{}
+	id := func(i, j int, cut bool) int {
+		k := corner{i, j, cut && i%2 == 1 && j%2 == 0}
+		if n, ok := ids[k]; ok {
+			return n
+		}
+		th, ph := math.Pi*float64(i)/float64(rings), 2*math.Pi*float64(j%segs)/float64(segs)
+		nx, ny, nz := math.Sin(th)*math.Cos(ph), math.Cos(th), math.Sin(th)*math.Sin(ph)
+		v := 1 - float64(i)/float64(rings)
+		if k.cut {
+			v += 0.05
+		}
+		fmt.Fprintf(b, "v %g %g %g\nvn %g %g %g\nvt %g %g\n", c[0]+r*nx, c[1]+r*ny, c[2]+r*nz, nx, ny, nz, u0+(u1-u0)*float64(j)/float64(segs), v)
+		ids[k] = base + len(ids) + 1
+		return ids[k]
+	}
+	face := func(p, q, s int) { fmt.Fprintf(b, "f %d/%d/%d %d/%d/%d %d/%d/%d\n", p, p, p, q, q, q, s, s, s) }
+	for i := range rings {
+		for j := range segs {
+			p, q, s, t := id(i, j, true), id(i+1, j, true), id(i+1, j+1, false), id(i, j+1, false)
+			if i > 0 {
+				face(p, t, q)
+			}
+			if i < rings-1 {
+				face(q, t, s)
+			}
+		}
+	}
+	return len(ids)
+}
+
 func runMeshJSON(t *testing.T, args ...string) climesh.MeshResult {
 	t.Helper()
 	code, stdout, stderr := clitest1.RunCapture(t, append([]string{"mesh"}, append(args, "-json")...)...)
@@ -124,20 +161,20 @@ func TestMeshCleanupGeneratorDebris(t *testing.T) {
 	}
 }
 
-// TestMeshFreeSeamsReachesBudget holds -free-seams to decimating a sphere cut into many UV charts down to a budget plain decimation stops above, with every triangle's UVs inside one chart and where the source maps its corners.
+// TestMeshFreeSeamsReachesBudget holds -free-seams to decimating spheres whose UV charts are full of cuts down to a budget plain decimation stops above, with every triangle's UVs inside one chart and where the source maps its corners.
 func TestMeshFreeSeamsReachesBudget(t *testing.T) {
 	dir := t.TempDir()
-	// Eight spheres side by side, each its own chart of the texture: their UVs are where the seams of a generator's atlas would be, every sphere's seam meridian a chart border.
+	// Eight spheres side by side, each its own chart of the texture: cuts that end inside it hold plain decimation.
 	var b strings.Builder
 	base := 0
 	for k := range 8 {
-		base += objSphere(&b, base, [3]float64{float64(k) * 2.5, 1, 0}, 1, 12, 16, true, float64(k)/8+0.01, float64(k+1)/8-0.01)
+		base += objCutSphere(&b, base, [3]float64{float64(k) * 2.5, 1, 0}, 1, 12, 16, float64(k)/8+0.01, float64(k+1)/8-0.01)
 	}
 	in := filepath.Join(dir, "charts.obj")
 	clitest2.WriteFile(t, in, b.String())
-	plain := runMeshJSON(t, in, "-target-tris", "200", "-o", filepath.Join(dir, "plain.glb"))
+	plain := runMeshJSON(t, in, "-target-tris", "100", "-o", filepath.Join(dir, "plain.glb"))
 	out := filepath.Join(dir, "free.glb")
-	free := runMeshJSON(t, in, "-target-tris", "200", "-free-seams", "-o", out)
+	free := runMeshJSON(t, in, "-target-tris", "100", "-free-seams", "-o", out)
 	if free.AfterTriangles >= plain.AfterTriangles {
 		t.Errorf("-free-seams kept %d triangles, plain decimation %d", free.AfterTriangles, plain.AfterTriangles)
 	}
@@ -419,14 +456,14 @@ func TestMeshFreeSeamsCarriesSkin(t *testing.T) {
 	}
 }
 
-// TestLODAutoFreeSeamsPerPart holds a .glb -lods chain to decimating across the UV seams only the parts the seams hold past their share: one part of eight spheres, each its own chart, which plain decimation stops well above, and one smooth sphere in one chart, which reaches it with its seams kept and so keeps its texture coordinates. Parts decimated as one surface (-toon's joinParts) never reach free seams, so they are not retried or marked.
+// TestLODAutoFreeSeamsPerPart holds a .glb -lods chain to decimating across the UV seams only the parts the seams hold past their share: one part of eight spheres, each its own chart full of cuts, which plain decimation stops well above, and one smooth sphere in one chart, which reaches it with its seams kept and so keeps its texture coordinates. Parts decimated as one surface (-toon's joinParts) never reach free seams, so they are not retried or marked.
 func TestLODAutoFreeSeamsPerPart(t *testing.T) {
 	dir := t.TempDir()
 	var b strings.Builder
 	b.WriteString("mtllib parts.mtl\no model\nusemtl charts\n")
 	base := 0
 	for k := range 8 {
-		base += objSphere(&b, base, [3]float64{float64(k) * 2.5, 1, 0}, 1, 12, 16, true, float64(k)/8+0.01, float64(k+1)/8-0.01)
+		base += objCutSphere(&b, base, [3]float64{float64(k) * 2.5, 1, 0}, 1, 12, 16, float64(k)/8+0.01, float64(k+1)/8-0.01)
 	}
 	b.WriteString("usemtl smooth\n")
 	objSphere(&b, base, [3]float64{0, 4, 0}, 1, 24, 32, true, 0, 1)
@@ -460,7 +497,7 @@ func TestLODAutoFreeSeamsPerPart(t *testing.T) {
 		if len(baseParts) != 2 {
 			t.Fatalf("the model has %d parts, want 2", len(baseParts))
 		}
-		coarse, stats, restore, err := climesh.DecimateLODLevels(sc.Built, []float64{1, 0.08}, 0, 0, free, auto, nil, joinParts, tris, verts, nil)
+		coarse, stats, restore, err := climesh.DecimateLODLevels(sc.Built, []float64{1, 0.04}, 0, 0, free, auto, nil, joinParts, tris, verts, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

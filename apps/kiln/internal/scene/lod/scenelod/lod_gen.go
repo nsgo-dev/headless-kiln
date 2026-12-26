@@ -92,7 +92,7 @@ type LODGenOptions struct {
 // LODGenLevelReport holds geometry, GPU cache, surface deviation and screen-size transition metrics for one LOD level.
 type LODGenLevelReport struct {
 	Level int `json:"level"`
-	// Ratio is the triangle ratio asked for, TargetTriangles the triangles it comes to on the source model, raised to the MinTriangles floor, and RatioReached the ratio the level has: decimation keeps the corners of UV charts, hard edges and open borders, so a level can stop above its target.
+	// Ratio is the triangle ratio asked for, TargetTriangles the triangles it comes to on the source model, raised to the MinTriangles floor, and RatioReached the ratio the level has: decimation leaves every separate piece a few triangles and keeps the sharp turns of open borders, so a level can stop above its target.
 	Ratio           float64 `json:"ratio"`
 	TargetTriangles int     `json:"targetTriangles,omitempty"`
 	RatioReached    float64 `json:"ratioReached,omitempty"`

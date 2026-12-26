@@ -119,7 +119,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&popViews, "pixel-views", scenelodpop.DefaultViews, fmt.Sprintf("-pixel-pop turntable views `N` (1-%d)", scenelodpop.MaxViews))
 	fs.IntVar(&popSteps, "pixel-steps", scenelodpop.DefaultSteps, fmt.Sprintf("-pixel-pop screen sizes `N` measured, spaced evenly in log scale from 1/64 of the screen height to all of it (2-%d)", scenelodpop.MaxSteps))
 	fs.StringVar(&farLOD, "far-lod", "", "append a billboard card as the far LOD level, baked as kiln billboard -mode bakes it: `layout` cross (2 crossed quads), tri (3 star-crossed quads), quad (1 card) or cloud (a billboard cloud of cards fitted to the model's surfaces), with an alpha-cutout material")
-	fs.Float64Var(&farScreen, "far-screen", 0.02, "screen-height `fraction` below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize")
+	fs.Float64Var(&farScreen, "far-screen", 0.02, "screen-height `fraction` below which the -far-lod card replaces the coarsest decimated level; must be below that level's screenSize; when not given and that level switches in at 0.02 or less, half of its screenSize")
 	fs.IntVar(&farSize, "far-size", 512, fmt.Sprintf("-far-lod card atlas width in `pixels` (%d-%d)", mediatexdelight.ImpostorMinAtlasSize, mediatexdelight.ImpostorMaxAtlasSize))
 	fs.IntVar(&cloudPlns, "cloud-planes", scenebillboardcloud.DefaultMaxPlanes, fmt.Sprintf("most cards `N` of -far-lod cloud (1-%d)", scenebillboardcloud.MaxPlanesLimit))
 	fs.Float64Var(&cloudErr, "cloud-error", scenebillboardcloud.DefaultError, fmt.Sprintf("distance a triangle may lie from its -far-lod cloud card, as a `fraction` of the bounding diagonal (above 0, at most %g)", scenebillboardcloud.MaxError))
@@ -185,7 +185,9 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-far-lod must be cross, tri, quad or cloud, got %q", farLOD)
 		}
 		var farStray, cloudStray []string
+		farScreenSet := false
 		fs.Visit(func(f *flag.Flag) {
+			farScreenSet = farScreenSet || f.Name == "far-screen"
 			switch f.Name {
 			case "far-screen", "far-size":
 				farStray = append(farStray, "-"+f.Name)
@@ -381,6 +383,10 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if farLOD != "" {
 			if card, doc.FarCloud, err = a.LodgenFarCard(sc.Built, stem, farLOD, farSize, cloudOpts, asJSON); err != nil {
 				return err
+			}
+			// A coarse last level can already switch in below the default size, so the card then takes over at half that level's size.
+			if last := chain.Levels[len(chain.Levels)-1].Report.ScreenSize; !farScreenSet && farScreen >= last {
+				farScreen = last / 2
 			}
 			if err := chain.AppendCard(card.Built.Drawables[0], farLOD, farScreen); err != nil {
 				return clicore.Usagef("-far-screen: %v", err)
@@ -616,7 +622,7 @@ func lodgenMissed(file string, lv scenelod.LODGenLevelReport, maxError float64) 
 	if d == nil {
 		return nil
 	}
-	d.Fix = fmt.Sprintf("make the level with kiln meshdecimate -target-tris %d, which collapses across UV seams and hard edges, or end the chain at a finer ratio and draw what lies beyond it as cards with -far-lod cross", lv.TargetTriangles)
+	d.Fix = fmt.Sprintf("merge or drop small pieces, try kiln meshdecimate -target-tris %d for the level, which takes some models of hard-edged pieces further, or end the chain at a finer ratio and draw what lies beyond it as cards with -far-lod cross", lv.TargetTriangles)
 	if maxError > 0 {
 		d.Fix = fmt.Sprintf("raise -max-error %g if it is what stopped the decimation; else ", maxError) + d.Fix
 	}
