@@ -30,7 +30,7 @@ var tckmdValidStyles = []string{"playa", "redclay", "alkali"}
 
 var TexcrackedmudCommand = &clikit.Command{
 	Name:    "texcrackedmud",
-	Summary: "Synthesize seamless procedural sun-baked desert playa, red clay lakebed, and alkali salt-flat cracked mud PBR textures",
+	Summary: "Synthesize seamless procedural sun-baked desert playa, red clay lakebed, alkali and polygon-crust salt-flat, baked mud and damp river-silt cracked mud PBR textures",
 	Define:  tckmdDefine,
 	Out:     clikit.OutMaps,
 }
@@ -144,8 +144,12 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tckmdDefaultWear, "rim chipping, micro-cracking, and windblown dust `wear` factor (0..1; uses style default when omitted)")
 	fs.Int64Var(&seed, "seed", tckmdDefaultSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tmdckVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex crackedmud takes no positional arguments, got %d", len(args))
 		}
@@ -156,7 +160,7 @@ func tckmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		spec, err := tckmdResolveStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(tckmdValidStyles, tmdckVariant), ", "), styleStr)
 		}
 		if err := size.Check(); err != nil {
 			return err

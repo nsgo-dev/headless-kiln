@@ -21,6 +21,8 @@ var mapStyles = map[string][]string{
 	"asphalt":    {"-style", "zebra"},
 	"cork":       {"-style", "bulletin"},
 	"corrugated": {"-style", "barn"},
+	"gravel":     {"-style", "pea"},
+	"ice":        {"-style", "crevasse"},
 	"knit":       {"-style", "aran-cable"},
 	"parquet":    {"-pattern", "walnut-chevron"},
 	"roof":       {"-mode", "mossy-slate"},
@@ -29,6 +31,7 @@ var mapStyles = map[string][]string{
 	"sky":        {"-layout", "cubemap", "-face-size", "16"},
 	"stucco":     {"-style", "lime-stucco"},
 	"terrazzo":   {"-style", "modern-tile"},
+	"velvet":     {"-style", "royal"},
 	"wood":       {"-pattern", "timber"},
 }
 
@@ -48,6 +51,11 @@ func TestTextureGeneratorsNameTheirOutputAlike(t *testing.T) {
 			case clikit.OutFolder:
 				checkFolderOut(t, g.Kind, nil)
 			case clikit.OutByStyle:
+				if g.Kind == "carbonfiber" {
+					checkMapsOut(t, g.Kind, nil)
+					checkImageOut(t, g.Kind, []string{"-style", "silver-twill"})
+					return
+				}
 				style, ok := mapStyles[g.Kind]
 				if !ok {
 					t.Fatal("list a style of each kind in mapStyles")

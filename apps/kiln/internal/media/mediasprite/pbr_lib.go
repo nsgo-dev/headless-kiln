@@ -10,20 +10,20 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 )
 
-// PBRMaterial names a built-in seamless tileable procedural PBR material preset.
+// PBRMaterial names a material of the library behind kiln texture -preset, beside the presets sceneproctex synthesizes, whose names it does not repeat.
 type PBRMaterial string
 
 const (
-	PBRMaterialBrick       PBRMaterial = "brick"
-	PBRMaterialCobblestone PBRMaterial = "cobblestone"
-	PBRMaterialWoodPlanks  PBRMaterial = "wood-planks"
-	PBRMaterialBark        PBRMaterial = "bark"
-	PBRMaterialConcrete    PBRMaterial = "concrete"
+	PBRMaterialBrick       PBRMaterial = "clay-brick"
+	PBRMaterialCobblestone PBRMaterial = "slate-cobble"
+	PBRMaterialWoodPlanks  PBRMaterial = "nailed-planks"
+	PBRMaterialBark        PBRMaterial = "mossy-bark"
+	PBRMaterialConcrete    PBRMaterial = "formed-concrete"
 	PBRMaterialAsphalt     PBRMaterial = "asphalt"
-	PBRMaterialMetalPlate  PBRMaterial = "metal-plate"
+	PBRMaterialMetalPlate  PBRMaterial = "steel-panel"
 	PBRMaterialRust        PBRMaterial = "rust"
-	PBRMaterialFabric      PBRMaterial = "fabric"
-	PBRMaterialSand        PBRMaterial = "sand"
+	PBRMaterialFabric      PBRMaterial = "linen"
+	PBRMaterialSand        PBRMaterial = "desert-sand"
 	PBRMaterialSnow        PBRMaterial = "snow"
 	PBRMaterialMud         PBRMaterial = "mud"
 	PBRMaterialMarble      PBRMaterial = "marble"
@@ -123,26 +123,6 @@ type PBRChannelStats struct {
 	Mean float64 `json:"mean"`
 	Min  float64 `json:"min"`
 	Max  float64 `json:"max"`
-}
-
-// PBRMaterialManifest is written to material.json alongside the baked PBR maps.
-type PBRMaterialManifest struct {
-	Material         PBRMaterial     `json:"material"`
-	Description      string          `json:"description"`
-	Size             int             `json:"size,omitempty"`       // side of a square bake
-	Resolution       []int           `json:"resolution,omitempty"` // width and height of a non-square bake
-	Scale            int             `json:"scale"`
-	Wear             float64         `json:"wear"`
-	NormalStrength   float64         `json:"normalStrength"`
-	Seed             int64           `json:"seed"`
-	Albedo           string          `json:"albedo"`
-	Normal           string          `json:"normal"`
-	ORM              string          `json:"orm"`
-	Height           string          `json:"height"`
-	TileabilityError float64         `json:"tileabilityError"`
-	AO               PBRChannelStats `json:"ao"`
-	Roughness        PBRChannelStats `json:"roughness"`
-	Metallic         PBRChannelStats `json:"metallic"`
 }
 
 // PBRBakeResult holds the synthesized seamless tileable PBR maps and computed statistics.

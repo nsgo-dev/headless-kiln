@@ -9,13 +9,14 @@ import (
 	"image/png"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 var TexcobblestreetCommand = &clikit.Command{
 	Name:    "texcobblestreet",
-	Summary: "Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, rain-slicked Victorian basalt, puddled sett and mossy cobble street PBR textures",
+	Summary: "Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, rain-slicked Victorian basalt, puddled sett, mossy cobble and rain-soaked fan, sett and medieval cobblestone street PBR textures",
 	Define:  tcbstDefine,
 	Out:     clikit.OutMaps,
 }
@@ -154,8 +155,12 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tcbstDefaultWear, "surface wear, edge chipping, and weathering `wear` factor (0..1)")
 	fs.Int64Var(&seed, "seed", tcbstDefaultSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", twcblVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex cobblestreet takes no positional arguments, got %d", len(args))
 		}
@@ -169,7 +174,7 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		spec, err := tcbstResolveStyle(styleStr)
 		if err != nil {
-			return clikit.Usagef("-style: %v", err)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(slices.Concat(tcbstValidStyles, tcblwValidStyles), twcblVariant), ", "), styleStr)
 		}
 		if err := size.Check(); err != nil {
 			return err

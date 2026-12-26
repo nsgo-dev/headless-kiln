@@ -20,7 +20,7 @@ import (
 // decalgenCommand synthesizes procedural PBR game decals and packed multi-decal atlases.
 var DecalgenCommand = &clikit.Command{
 	Name:    "decalgen",
-	Summary: "Generate procedural PBR game decals and packed decal sheets (albedo, normal, ORM)",
+	Summary: "Generate procedural PBR game decals and packed decal sheets (albedo, normal, ORM); kiln gen tex decal makes one colour image, in more types",
 	Define:  defineDecalGen,
 	Out:     clikit.OutMaps,
 }

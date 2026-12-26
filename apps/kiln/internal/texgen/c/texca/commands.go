@@ -8,7 +8,6 @@ var Generators = []*clikit.Command{
 	TexcamoCommand,
 	TexcanvasCommand,
 	TexcanvasfabricCommand,
-	TexcarbonCommand,
 	TexcarbonfiberCommand,
 	TexcarbonhoneycombCommand,
 	TexcarpetCommand,

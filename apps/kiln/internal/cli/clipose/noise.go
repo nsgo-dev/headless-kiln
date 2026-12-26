@@ -19,7 +19,7 @@ import (
 // NoiseCommand, kiln gen tex noise, synthesizes seamless tileable procedural game shader noise textures and 4-channel RGBA masks.
 var NoiseCommand = &cliassemble2.Command{
 	Name:    "noise",
-	Summary: "Generate a seamless noise texture in one of 15 patterns, gray or in color, or 4 patterns packed into one RGBA mask",
+	Summary: "Generate a seamless noise texture in one of 20 patterns, gray or in color, among them Perlin fBm, ridged, billow, domain-warped and three-channel RGB noise, or 4 patterns packed into one RGBA mask",
 	Define:  defineNoise,
 }
 
@@ -90,8 +90,12 @@ func defineNoise(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&contrast, "contrast", mediatrimsheet.DefaultNoiseContrast, "contrast `multiplier` around 0.5 (> 0)")
 	fs.IntVar(&bitDepth, "bit-depth", mediatrimsheet.DefaultNoiseBitDepth, "PNG bit depth `N`: 8 or 16")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a.KitIO(), fs, "type", tprlVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -152,7 +156,7 @@ func defineNoise(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		} else {
 			nt, err := mediatrimsheet.ParseNoiseType(noiseType)
 			if err != nil {
-				return clicore.Usagef("-type: %v", err)
+				return clicore.Usagef("-type: %v; it also takes %s", err, strings.Join(tprlVariant.Values, ", "))
 			}
 			opts.Type = nt
 		}

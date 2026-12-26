@@ -90,7 +90,7 @@ func TestTexPerlinNormalizeAndInvert(t *testing.T) {
 	opts := DefaultTexPerlinOptions()
 	opts.Width = 96
 	opts.Height = 96
-	opts.Mode = "fbm"
+	opts.Mode = "perlin-fbm"
 	opts.Normalize = true
 	opts.Invert = false
 	opts.Seed = 11
@@ -168,14 +168,14 @@ func TestTexPerlinFileRoundTrip(t *testing.T) {
 	opts := DefaultTexPerlinOptions()
 	opts.Width = 80
 	opts.Height = 64
-	opts.Mode = "ridged"
+	opts.Mode = "perlin-ridged"
 	opts.Seed = 5
 
 	rep, err := TexPerlinFile(outPath, opts)
 	if err != nil {
 		t.Fatalf("TexPerlinFile: %v", err)
 	}
-	if rep.Output != outPath || rep.Width != 80 || rep.Height != 64 || rep.Mode != "ridged" {
+	if rep.Output != outPath || rep.Width != 80 || rep.Height != 64 || rep.Mode != "perlin-ridged" {
 		t.Fatalf("unexpected file report: %+v", rep)
 	}
 

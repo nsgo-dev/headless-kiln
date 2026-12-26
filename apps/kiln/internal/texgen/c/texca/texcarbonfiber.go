@@ -4,12 +4,14 @@ import (
 	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"image"
 	"image/color"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -29,9 +31,9 @@ var txcfTints = []string{"charcoal", "red", "blue", "gold", "green"}
 
 var TexcarbonfiberCommand = &clikit.Command{
 	Name:    "texcarbonfiber",
-	Summary: "Synthesize seamless procedural carbon-fiber composite PBR textures (twill, plain, forged, kevlar, dry, tinted)",
+	Summary: "Synthesize seamless procedural carbon-fiber composite PBR textures (twill, plain, forged, kevlar, dry, tinted) and bright silver-tow twill, plain, kevlar, forged and hex tech-mesh maps",
 	Define:  txcfDefine,
-	Out:     clikit.OutMaps,
+	Out:     clikit.OutByStyle,
 }
 
 type txcfResult struct {
@@ -106,7 +108,7 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao")+" (required)")
+	fs.StringVar(&outPrefix, "o", "", "with "+strings.Join(mediaexr.ListTexCarbonStyles(), ", ")+", output PNG `file` of the map -mode names; with the other styles, "+strings.ReplaceAll(clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao"), "`", "")+" (required)")
 	fs.StringVar(&preset, "style", "twill", "carbon-fiber composite `style` ("+strings.Join(txcfPresets, ", ")+"), or scuffed-twill (glossy 2x2 twill), scuffed-kevlar (plain-weave carbon-Kevlar hybrid) or scuffed-forged (marbled chopped tow), which wear their clearcoat with -wear and take no -gloss")
 	size := clikit.SizeVar(fs, txcfDefaultSize, txcfMinSize, txcfMaxSize)
 	fs.IntVar(&cells, "cells", txcfDefaultCells, fmt.Sprintf("weave or flake `repeats` per tile (%d..%d; %d..%d with the scuffed styles)", txcfMinCells, txcfMaxCells, tcbwvMinRepeat, tcbwvMaxRepeat))
@@ -115,8 +117,15 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tcbwvDefaultWear, fmt.Sprintf("with the scuffed styles, clearcoat micro-scratch, scuffing, and resin-haze `wear` (%g..%g)", tcbwvMinWear, tcbwvMaxWear))
 	fs.Int64Var(&seed, "seed", txcfDefaultSeed, "deterministic integer `seed` for fiber and flake variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", tcrbVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
+		if err := clikit.CheckTextureOut(outPrefix, true); err != nil {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex carbonfiber takes no positional arguments, got %d", len(args))
 		}
@@ -135,7 +144,7 @@ func txcfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		if !txcfIsValidPreset(preset) {
-			return clikit.Usagef("-style must be one of %s, scuffed-twill, scuffed-kevlar, scuffed-forged, got %q", strings.Join(txcfPresets, ", "), preset)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(slices.Concat(txcfPresets, []string{"scuffed-twill", "scuffed-kevlar", "scuffed-forged"}), tcrbVariant), ", "), preset)
 		}
 
 		tint = strings.ToLower(strings.TrimSpace(tint))

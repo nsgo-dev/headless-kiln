@@ -62,7 +62,7 @@ var DamageHoleModes = []string{"cap", "keep"}
 // DamageExportEngines lists the engines BuildDamageStates writes swap sidecars for.
 var DamageExportEngines = []string{"unity", "unreal", "godot"}
 
-// DefaultDamageDecalStyles are the texdamage styles the decals cycle through.
+// DefaultDamageDecalStyles are the mediatexdelight damage styles the decals cycle through.
 var DefaultDamageDecalStyles = []string{mediatexdelight.TexDamageStyleScorch, mediatexdelight.TexDamageStyleCrack}
 
 var damageStageNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
@@ -83,7 +83,7 @@ type DamageOptions struct {
 	DentFrequency float64
 	// Decals is the number of scorch and crack decals on the last stage; earlier stages carry a share of them.
 	Decals int
-	// DecalStyles are the texdamage styles the decals cycle through; empty takes DefaultDamageDecalStyles.
+	// DecalStyles are the mediatexdelight damage styles the decals cycle through; empty takes DefaultDamageDecalStyles.
 	DecalStyles []string
 	// DecalSize is a decal's width in metres; 0 picks one from the size of the model.
 	DecalSize float64
@@ -688,7 +688,7 @@ func damageSurfaceSamples(tris []damageTri, n int, rng *rand.Rand) []damageSampl
 	return out
 }
 
-// damageStamps makes one projector per sample, cycling through the decal styles, each style's image drawn by texdamage with its own seed.
+// damageStamps makes one projector per sample, cycling through the decal styles, each style's image drawn by mediatexdelight.GenerateTexDamage with its own seed.
 func damageStamps(samples []damageSample, size float64, o DamageOptions, rng *rand.Rand) ([]DecalStampSpec, error) {
 	stamps := make([]DecalStampSpec, len(samples))
 	for i, s := range samples {

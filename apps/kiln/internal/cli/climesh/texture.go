@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/lfsguard"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderanime"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -25,6 +26,17 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
+
+// TextureLibrary is what kiln texture reports of a preset of mediasprite's material library: how it was drawn, how far its edges are from tiling, and the spread of its channels.
+type TextureLibrary struct {
+	Description      string                      `json:"description"`
+	Wear             float64                     `json:"wear"`
+	NormalStrength   float64                     `json:"normalStrength"`
+	TileabilityError float64                     `json:"tileabilityError"`
+	AO               mediasprite.PBRChannelStats `json:"ao"`
+	Roughness        mediasprite.PBRChannelStats `json:"roughness"`
+	Metallic         mediasprite.PBRChannelStats `json:"metallic"`
+}
 
 type TextureResult struct {
 	clicore.JSONResult
@@ -56,7 +68,9 @@ type TextureResult struct {
 	MeanAO        float64                `json:"meanAO"`
 	MeanWear      float64                `json:"meanWear,omitempty"`
 	MeanGrime     float64                `json:"meanGrime,omitempty"`
-	Preview       string                 `json:"preview,omitempty"`
+	// Library describes a preset of mediasprite's material library.
+	Library *TextureLibrary `json:"library,omitempty"`
+	Preview string          `json:"preview,omitempty"`
 	// Mtlx is the MaterialX document -mtlx wrote, and Notes what it leaves out.
 	Mtlx  string   `json:"mtlx,omitempty"`
 	Notes []string `json:"notes,omitempty"`

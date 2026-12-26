@@ -32,7 +32,7 @@ var tbrlpStyles = []string{"sack", "sandbag", "striped"}
 
 var TexburlapCommand = &clikit.Command{
 	Name:    "texburlap",
-	Summary: "Synthesize seamless procedural coarse woven jute burlap, coffee grain-sack, and hemp sandbag PBR textures",
+	Summary: "Synthesize seamless procedural coarse woven jute burlap, coffee grain-sack, hemp sandbag, military sandbag canvas and undyed hemp cloth PBR textures",
 	Define:  tbrlpDefine,
 	Out:     clikit.OutMaps,
 }
@@ -140,8 +140,12 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&wear, "wear", tbrlpDefaultWear, fmt.Sprintf("fraying, stray fiber fuzz, dust, and age-stain `wear` (%g..%g)", tbrlpMinWear, tbrlpMaxWear))
 	fs.Int64Var(&seed, "seed", tbrlpDefaultSeed, "deterministic integer `seed` for yarn slub, twist, stray fibers, and patina")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "style", twvbrVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if len(args) != 0 {
 			return clikit.Usagef("gen tex burlap takes no positional arguments, got %d", len(args))
 		}
@@ -152,7 +156,7 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		if !tbrlpIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tbrlpStyles, ", "), style)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(clikit.VariantValues(tbrlpStyles, twvbrVariant), ", "), style)
 		}
 
 		if err := size.Check(); err != nil {

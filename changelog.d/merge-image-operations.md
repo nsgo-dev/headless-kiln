@@ -8,7 +8,7 @@
 
 ### Changed
 
-- `kiln texlut -layout` is `-format`, and the power-law `-gamma` of `texao`, `texroughness` and `gen tex ramp`, which darkens above 1 where every other texture `-gamma` brightens, is `-exponent`, each old name answering with its new one (#3479 by @houko)
+- `kiln texlut -layout` is `-format`, and the power-law `-gamma` of `texao` and `texroughness`, which darkens above 1 where every other texture `-gamma` brightens, is `-exponent`, each old name answering with its new one (#3479 by @houko)
 - `kiln texlut -preset` on an image grades through an unrounded cube, so a channel may differ by one level from before (#3479 by @houko)
 
 ### Removed

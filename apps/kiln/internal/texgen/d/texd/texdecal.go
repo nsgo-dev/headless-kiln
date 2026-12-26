@@ -12,7 +12,7 @@ import (
 
 var TexdecalCommand = &clikit.Command{
 	Name:    "texdecal",
-	Summary: "Synthesize alpha-transparent procedural game decals (scorch marks, bullet holes, splatters, puddles, and cracked glass)",
+	Summary: "Synthesize one alpha-transparent colour image of a procedural game decal (scorch marks, bullet holes, splatters, puddles, cracks, slashes and cracked glass); kiln gen tex decalgen makes albedo, normal and ORM maps and sheets of decals",
 	Define:  tdclDefine,
 }
 
@@ -46,8 +46,12 @@ func tdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexDecalSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output alpha-transparent decal PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	runVariant := clikit.TakeVariants(a, fs, "type", tdmgVariant)
 
 	return func(args []string) error {
+		if ran, err := runVariant(args); ran {
+			return err
+		}
 		if err := sizeFlag.Apply(); err != nil {
 			return err
 		}
@@ -60,7 +64,7 @@ func tdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		decalType, err := mediatexdelight.ParseTexDecalType(typeStr)
 		if err != nil {
-			return clikit.Usagef("-type: %v", err)
+			return clikit.Usagef("-type must be one of %s, got %q", strings.Join(clikit.VariantValues(mediatexdelight.ListTexDecalTypes(), tdmgVariant), ", "), typeStr)
 		}
 		if err := tdclCheckIntRange("width", width, mediatexdelight.MinTexDecalDim, mediatexdelight.MaxTexDecalDim); err != nil {
 			return err
