@@ -1,4 +1,4 @@
-package animimport
+package animcore
 
 import (
 	"encoding/binary"
@@ -206,7 +206,7 @@ func aaudWriteTestGLB(t *testing.T, path string, nodeNames []string, withSkin bo
 	}
 }
 
-func aaudHasIssue(issues []AnimAuditIssue, severity, code string) bool {
+func aaudHasIssue(issues []AnimStatIssue, severity, code string) bool {
 	for _, iss := range issues {
 		if iss.Severity == severity && iss.Code == code {
 			return true
@@ -215,7 +215,7 @@ func aaudHasIssue(issues []AnimAuditIssue, severity, code string) bool {
 	return false
 }
 
-func TestAnimAuditCleanLoopingClip(t *testing.T) {
+func TestAnimStatIssuesCleanLoopingClip(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "clean.glb")
 
@@ -243,9 +243,9 @@ func TestAnimAuditCleanLoopingClip(t *testing.T) {
 		},
 	})
 
-	rep, err := AuditAnimGLB(path, AnimAuditOptions{CheckLoop: true})
+	rep, err := InspectAnimStatGLB(path, AnimStatOptions{CheckLoop: true})
 	if err != nil {
-		t.Fatalf("AuditAnimGLB: %v", err)
+		t.Fatalf("InspectAnimStatGLB: %v", err)
 	}
 	if !rep.Pass {
 		t.Fatalf("expected Pass=true, got false; issues=%+v", rep.Issues)
@@ -265,24 +265,24 @@ func TestAnimAuditCleanLoopingClip(t *testing.T) {
 	if c.Name != "idle_loop" {
 		t.Fatalf("clip name = %q, want idle_loop", c.Name)
 	}
-	if math.Abs(c.Duration-1.0) > 1e-4 {
-		t.Fatalf("duration = %v, want 1.0", c.Duration)
+	if math.Abs(c.DurationSec-1.0) > 1e-4 {
+		t.Fatalf("duration = %v, want 1.0", c.DurationSec)
 	}
 	if math.Abs(c.EstimatedFPS-30.0) > 0.2 {
 		t.Fatalf("estimatedFPS = %v, want ~30", c.EstimatedFPS)
 	}
-	if c.AnimatedNodes != 2 {
-		t.Fatalf("animatedNodes = %d, want 2", c.AnimatedNodes)
+	if c.ActiveNodes != 2 {
+		t.Fatalf("activeNodes = %d, want 2", c.ActiveNodes)
 	}
-	if c.LoopMaxPosErr > 1e-4 || c.LoopMaxRotErrDeg > 1e-3 {
-		t.Fatalf("expected seamless loop, got pos=%v rot=%v", c.LoopMaxPosErr, c.LoopMaxRotErrDeg)
+	if c.LoopPosError > 1e-4 || c.LoopRotErrorDeg > 1e-3 {
+		t.Fatalf("expected seamless loop, got pos=%v rot=%v", c.LoopPosError, c.LoopRotErrorDeg)
 	}
 	if math.Abs(c.RootDelta[0]) > 1e-4 || math.Abs(c.RootDelta[1]) > 1e-4 || math.Abs(c.RootDelta[2]) > 1e-4 {
 		t.Fatalf("expected zero rootDelta, got %v", c.RootDelta)
 	}
 }
 
-func TestAnimAuditDetectsDefectsAndMetrics(t *testing.T) {
+func TestAnimStatIssuesDetectsDefectsAndMetrics(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "defects.glb")
 
@@ -315,9 +315,9 @@ func TestAnimAuditDetectsDefectsAndMetrics(t *testing.T) {
 		},
 	})
 
-	rep, err := AuditAnimGLB(path, AnimAuditOptions{CheckLoop: true, MaxKeysPerChannel: 5})
+	rep, err := InspectAnimStatGLB(path, AnimStatOptions{CheckLoop: true, WarnChannelKeys: 5})
 	if err != nil {
-		t.Fatalf("AuditAnimGLB: %v", err)
+		t.Fatalf("InspectAnimStatGLB: %v", err)
 	}
 	if rep.Pass {
 		t.Fatalf("expected Pass=false, got true")
@@ -339,8 +339,8 @@ func TestAnimAuditDetectsDefectsAndMetrics(t *testing.T) {
 	}
 
 	c := rep.Clips[0]
-	if math.Abs(c.Duration-1.0) > 1e-4 {
-		t.Errorf("duration = %v, want 1.0", c.Duration)
+	if math.Abs(c.DurationSec-1.0) > 1e-4 {
+		t.Errorf("duration = %v, want 1.0", c.DurationSec)
 	}
 	if math.Abs(c.EstimatedFPS-10.0) > 0.1 {
 		t.Errorf("estimatedFPS = %v, want 10.0", c.EstimatedFPS)
@@ -351,15 +351,15 @@ func TestAnimAuditDetectsDefectsAndMetrics(t *testing.T) {
 	if math.Abs(c.RootDelta[0]-0.5) > 1e-4 || math.Abs(c.RootDelta[1]-0.2) > 1e-4 || math.Abs(c.RootDelta[2]+1.0) > 1e-4 {
 		t.Errorf("rootDelta = %v, want [0.5 0.2 -1]", c.RootDelta)
 	}
-	if c.LoopMaxPosErr < 1.0 {
-		t.Errorf("loopMaxPosErr = %v, want > 1.0", c.LoopMaxPosErr)
+	if c.LoopPosError < 1.0 {
+		t.Errorf("loopPosError = %v, want > 1.0", c.LoopPosError)
 	}
-	if math.Abs(c.LoopMaxRotErrDeg-30.0) > 0.2 {
-		t.Errorf("loopMaxRotErrDeg = %v, want ~30", c.LoopMaxRotErrDeg)
+	if math.Abs(c.LoopRotErrorDeg-30.0) > 0.2 {
+		t.Errorf("loopRotErrorDeg = %v, want ~30", c.LoopRotErrorDeg)
 	}
 }
 
-func TestAnimAuditTimestampsNaNAndUnnamedClip(t *testing.T) {
+func TestAnimStatIssuesTimestampsNaNAndUnnamedClip(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "bad_times.glb")
 
@@ -378,9 +378,10 @@ func TestAnimAuditTimestampsNaNAndUnnamedClip(t *testing.T) {
 		},
 	})
 
-	rep, err := AuditAnimGLB(path, AnimAuditOptions{})
-	if err != nil {
-		t.Fatalf("AuditAnimGLB: %v", err)
+	// The loader refuses such key times, so the report comes with its error.
+	rep, err := InspectAnimStatGLB(path, AnimStatOptions{})
+	if err == nil || rep.ClipCount != 1 || rep.Clips[0].Name != "#0" || !aaudHasIssue(rep.Issues, "error", "invalid_gltf") {
+		t.Fatalf("InspectAnimStatGLB: err %v, report %+v", err, rep)
 	}
 	if rep.Pass {
 		t.Fatalf("expected Pass=false, got true")
@@ -399,7 +400,7 @@ func TestAnimAuditTimestampsNaNAndUnnamedClip(t *testing.T) {
 	}
 }
 
-func TestAnimAuditClipFilterAndJSON(t *testing.T) {
+func TestAnimStatIssuesClipFilterAndJSON(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "multi.glb")
 
@@ -418,14 +419,14 @@ func TestAnimAuditClipFilterAndJSON(t *testing.T) {
 		},
 	})
 
-	rep, err := AuditAnimGLB(path, AnimAuditOptions{Clip: "run"})
+	rep, err := InspectAnimStatGLB(path, AnimStatOptions{Clip: "run"})
 	if err != nil {
-		t.Fatalf("AuditAnimGLB(-clip run): %v", err)
+		t.Fatalf("InspectAnimStatGLB(-clip run): %v", err)
 	}
 	if rep.ClipCount != 1 || len(rep.Clips) != 1 || rep.Clips[0].Name != "run" {
 		t.Fatalf("unexpected filtered clips: %+v", rep.Clips)
 	}
-	if math.Abs(rep.Clips[0].Duration-0.5) > 1e-4 || math.Abs(rep.Clips[0].EstimatedFPS-4.0) > 1e-3 {
+	if math.Abs(rep.Clips[0].DurationSec-0.5) > 1e-4 || math.Abs(rep.Clips[0].EstimatedFPS-4.0) > 1e-3 {
 		t.Fatalf("unexpected run metrics: %+v", rep.Clips[0])
 	}
 
@@ -433,7 +434,7 @@ func TestAnimAuditClipFilterAndJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json.Marshal: %v", err)
 	}
-	var roundTrip AnimAuditReport
+	var roundTrip AnimStatReport
 	if err := json.Unmarshal(raw, &roundTrip); err != nil {
 		t.Fatalf("json.Unmarshal: %v", err)
 	}
@@ -442,18 +443,18 @@ func TestAnimAuditClipFilterAndJSON(t *testing.T) {
 	}
 
 	// Unknown clip name returns error.
-	if _, err := AuditAnimGLB(path, AnimAuditOptions{Clip: "jump"}); err == nil || !strings.Contains(err.Error(), "not found") {
+	if _, err := InspectAnimStatGLB(path, AnimStatOptions{Clip: "jump"}); err == nil || !strings.Contains(err.Error(), "not found") {
 		t.Fatalf("expected clip not found error, got %v", err)
 	}
 }
 
-func TestAnimAuditErrorsOnMissingAndInvalidGLB(t *testing.T) {
+func TestAnimStatIssuesErrorsOnMissingAndInvalidGLB(t *testing.T) {
 	dir := t.TempDir()
 
-	if _, err := AuditAnimGLB("", AnimAuditOptions{}); err == nil {
+	if _, err := InspectAnimStatGLB("", AnimStatOptions{}); err == nil {
 		t.Error("expected error for empty input path")
 	}
-	if _, err := AuditAnimGLB(filepath.Join(dir, "nope.glb"), AnimAuditOptions{}); err == nil {
+	if _, err := InspectAnimStatGLB(filepath.Join(dir, "nope.glb"), AnimStatOptions{}); err == nil {
 		t.Error("expected error for missing file")
 	}
 
@@ -461,7 +462,31 @@ func TestAnimAuditErrorsOnMissingAndInvalidGLB(t *testing.T) {
 	if err := os.WriteFile(badPath, []byte("not a glb"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := AuditAnimGLB(badPath, AnimAuditOptions{}); err == nil {
+	if _, err := InspectAnimStatGLB(badPath, AnimStatOptions{}); err == nil {
 		t.Error("expected error for invalid GLB")
+	}
+}
+
+// TestAnimStatLoopSeam checks that scale and morph weights hold a loop open as translation and rotation do, that CheckLoop warns where RequireLoop fails, and that a clip RequireLoop fails is not warned about as well.
+func TestAnimStatLoopSeam(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "scale.glb")
+	aaudWriteTestGLB(t, path, []string{"Root"}, false, []aaudTestClipSpec{{
+		Name:     "grow",
+		Channels: []aaudTestChanSpec{{Node: 0, Path: "scale", Times: []float32{0, 1}, Values: []float32{1, 1, 1, 1.5, 1, 1}}},
+	}})
+	rep, err := InspectAnimStatGLB(path, AnimStatOptions{})
+	if err != nil || len(rep.Issues) != 0 || rep.Clips[0].LoopClosed || rep.Clips[0].LoopScaleError != 0.5 {
+		t.Fatalf("without a loop check: err %v, report %+v", err, rep)
+	}
+	rep, err = InspectAnimStatGLB(path, AnimStatOptions{CheckLoop: true})
+	if err != nil || !rep.Pass || !aaudHasIssue(rep.Issues, "warning", "loop_seam_error") {
+		t.Fatalf("CheckLoop: err %v, issues %+v", err, rep.Issues)
+	}
+	rep, err = InspectAnimStatGLB(path, AnimStatOptions{CheckLoop: true, RequireLoop: true})
+	if err == nil || rep.Pass || len(rep.Violations) != 1 || len(rep.Issues) != 1 || rep.Issues[0].Code != "require_loop" || !rep.Issues[0].Gate {
+		t.Fatalf("RequireLoop: err %v, violations %v, issues %+v", err, rep.Violations, rep.Issues)
+	}
+	if rep, err = InspectAnimStatGLB(path, AnimStatOptions{RequireLoop: true, LoopPosTol: 0.5}); err != nil || !rep.Pass {
+		t.Fatalf("RequireLoop within tolerance: err %v, issues %+v", err, rep.Issues)
 	}
 }

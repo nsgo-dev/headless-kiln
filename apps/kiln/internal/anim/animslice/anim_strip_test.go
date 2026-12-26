@@ -162,7 +162,7 @@ func astrBuildTestGLB(t *testing.T, withAnims bool) []byte {
 	return animcore.PackAnimGLB(jb, bin)
 }
 
-func TestAnimStripDropScaleCollapseAndNormalize(t *testing.T) {
+func TestAnimStripDropScaleAndCollapse(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "in.glb")
 	outPath := filepath.Join(dir, "out.glb")
@@ -190,10 +190,6 @@ func TestAnimStripDropScaleCollapseAndNormalize(t *testing.T) {
 	if rep.ConstantChannelsCollapsed != 1 {
 		t.Fatalf("ConstantChannelsCollapsed = %d, want 1", rep.ConstantChannelsCollapsed)
 	}
-	// idle has 5 unnormalized quats (0,0,0,2) + walk has 1 unnormalized quat (0,0,0,2) = 6
-	if rep.QuatsNormalized != 6 {
-		t.Fatalf("QuatsNormalized = %d, want 6", rep.QuatsNormalized)
-	}
 	// KeysBefore: 5 channels * 5 keys = 25
 	// KeysAfter: idle rot collapsed to 2 + walk trans 5 + walk rot 5 = 12
 	if rep.KeysBefore != 25 || rep.KeysAfter != 12 {
@@ -218,7 +214,7 @@ func TestAnimStripDropScaleCollapseAndNormalize(t *testing.T) {
 		t.Fatalf("animations = %d, want 2", len(doc.Animations))
 	}
 
-	// Verify idle rotation collapsed to [0, 1] and normalized to (0, 0, 0, 1).
+	// Verify idle rotation collapsed to [0, 1] with its keys as they were, (0, 0, 0, 2).
 	idle := doc.Animations[0]
 	if len(idle.Channels) != 1 || idle.Channels[0].Path != gltf.PathRotation {
 		t.Fatalf("idle channels = %+v", idle.Channels)
@@ -229,16 +225,12 @@ func TestAnimStripDropScaleCollapseAndNormalize(t *testing.T) {
 	}
 	for k := range 2 {
 		x, y, z, w := float64(ch.Values[k*4]), float64(ch.Values[k*4+1]), float64(ch.Values[k*4+2]), float64(ch.Values[k*4+3])
-		norm := math.Sqrt(x*x + y*y + z*z + w*w)
-		if math.Abs(norm-1.0) > 1e-6 {
-			t.Fatalf("idle quat[%d] norm = %v, want 1.0", k, norm)
-		}
-		if math.Abs(w-1.0) > 1e-6 {
-			t.Fatalf("idle quat[%d] = (%v,%v,%v,%v), want (0,0,0,1)", k, x, y, z, w)
+		if x != 0 || y != 0 || z != 0 || w != 2 {
+			t.Fatalf("idle quat[%d] = (%v,%v,%v,%v), want (0,0,0,2)", k, x, y, z, w)
 		}
 	}
 
-	// Verify walk has no scale channel and all rotation quats have unit length.
+	// Verify walk has no scale channel and its five rotation keys.
 	walk := doc.Animations[1]
 	if len(walk.Channels) != 2 {
 		t.Fatalf("walk channels = %d, want 2", len(walk.Channels))
@@ -248,37 +240,31 @@ func TestAnimStripDropScaleCollapseAndNormalize(t *testing.T) {
 			t.Fatalf("walk still contains scale channel")
 		}
 		if wch.Path == gltf.PathRotation {
-			for k := range len(wch.Times) {
-				x, y, z, w := float64(wch.Values[k*4]), float64(wch.Values[k*4+1]), float64(wch.Values[k*4+2]), float64(wch.Values[k*4+3])
-				norm := math.Sqrt(x*x + y*y + z*z + w*w)
-				if math.Abs(norm-1.0) > 1e-5 {
-					t.Fatalf("walk quat[%d] norm = %v, want 1.0", k, norm)
-				}
+			if len(wch.Times) != 5 || wch.Values[3] != 2 {
+				t.Fatalf("walk rotation keys changed: times %v values %v", wch.Times, wch.Values)
 			}
 		}
 	}
 }
 
-func TestAnimStripKeepDropClipsAndDropTranslation(t *testing.T) {
+func TestAnimStripDropTranslation(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "in.glb")
 	if err := os.WriteFile(inPath, astrBuildTestGLB(t, true), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	// Test KeepClips + DropTranslation
-	outKeep := filepath.Join(dir, "keep.glb")
+	outPath := filepath.Join(dir, "out.glb")
 	opts := DefaultAnimStripOptions()
-	opts.KeepClips = []string{"walk"}
 	opts.DropTranslation = true
-	rep, err := StripAnimGLB(inPath, outKeep, opts)
+	rep, err := StripAnimGLB(inPath, outPath, opts)
 	if err != nil {
-		t.Fatalf("StripAnimGLB keep failed: %v", err)
+		t.Fatalf("StripAnimGLB failed: %v", err)
 	}
-	if rep.ClipsBefore != 2 || rep.ClipsAfter != 1 {
-		t.Fatalf("keep clips: before=%d after=%d, want 2->1", rep.ClipsBefore, rep.ClipsAfter)
+	if rep.ClipsBefore != 2 || rep.ClipsAfter != 2 {
+		t.Fatalf("clips: before=%d after=%d, want 2->2", rep.ClipsBefore, rep.ClipsAfter)
 	}
-	raw, err := os.ReadFile(outKeep)
+	raw, err := os.ReadFile(outPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,36 +272,13 @@ func TestAnimStripKeepDropClipsAndDropTranslation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.Animations) != 1 || doc.Animations[0].Name != "walk" {
-		t.Fatalf("kept animations = %+v", doc.Animations)
+	if len(doc.Animations) != 2 || doc.Animations[1].Name != "walk" || len(doc.Animations[1].Channels) != 2 {
+		t.Fatalf("animations = %+v", doc.Animations)
 	}
-	for _, ch := range doc.Animations[0].Channels {
+	for _, ch := range doc.Animations[1].Channels {
 		if ch.Path == gltf.PathTranslation {
 			t.Fatalf("translation channel was not stripped")
 		}
-	}
-
-	// Test DropClips
-	outDrop := filepath.Join(dir, "drop.glb")
-	dropOpts := DefaultAnimStripOptions()
-	dropOpts.DropClips = []string{"walk"}
-	repDrop, err := StripAnimGLB(inPath, outDrop, dropOpts)
-	if err != nil {
-		t.Fatalf("StripAnimGLB drop failed: %v", err)
-	}
-	if repDrop.ClipsBefore != 2 || repDrop.ClipsAfter != 1 {
-		t.Fatalf("drop clips: before=%d after=%d, want 2->1", repDrop.ClipsBefore, repDrop.ClipsAfter)
-	}
-	rawDrop, err := os.ReadFile(outDrop)
-	if err != nil {
-		t.Fatal(err)
-	}
-	docDrop, err := gltf.Load(rawDrop, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(docDrop.Animations) != 1 || docDrop.Animations[0].Name != "idle" {
-		t.Fatalf("remaining animation after drop = %+v", docDrop.Animations)
 	}
 }
 
@@ -370,13 +333,6 @@ func TestAnimStripInvalidOptions(t *testing.T) {
 		want string
 	}{
 		{
-			name: "mutually exclusive keep and drop",
-			in:   inPath,
-			out:  outPath,
-			opts: AnimStripOptions{KeepClips: []string{"idle"}, DropClips: []string{"walk"}},
-			want: "mutually exclusive",
-		},
-		{
 			name: "negative tolerance",
 			in:   inPath,
 			out:  outPath,
@@ -389,13 +345,6 @@ func TestAnimStripInvalidOptions(t *testing.T) {
 			out:  outPath,
 			opts: AnimStripOptions{ConstantTol: math.NaN()},
 			want: "constant tolerance",
-		},
-		{
-			name: "unknown keep clip",
-			in:   inPath,
-			out:  outPath,
-			opts: AnimStripOptions{KeepClips: []string{"nonexistent"}},
-			want: "not found",
 		},
 		{
 			name: "empty input path",

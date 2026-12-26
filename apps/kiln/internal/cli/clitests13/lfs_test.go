@@ -51,7 +51,7 @@ func TestLFSPointerInputsFailClearly(t *testing.T) {
 		oid  string
 		size string
 	}{
-		{"model, load error", []string{"animaudit", glb}, glb, "4d7a214614ab", "482113 bytes"},
+		{"model, load error", []string{"animstat", glb}, glb, "4d7a214614ab", "482113 bytes"},
 		{"model, reported diagnostics", []string{"inspect", glb}, glb, "4d7a214614ab", "482113 bytes"},
 		{"model, validator", []string{"gltfcheck", glb}, glb, "4d7a214614ab", "482113 bytes"},
 		{"image", []string{"texdiff", png, png}, png, "b5bb9d8014a0", "20480 bytes"},

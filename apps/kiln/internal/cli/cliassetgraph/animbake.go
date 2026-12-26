@@ -20,7 +20,7 @@ import (
 var animbakeCommand = &cliassemble2.Command{
 	Name:    "animbake",
 	Args:    "<model.glb>",
-	Summary: "Compress and optimize skeletal and morph animations in a .glb via uniform resampling, Douglas-Peucker/SLERP keyframe decimation, and static-track pruning",
+	Summary: "Compress the animation clips of a .glb: drop keys within an error tolerance and collapse static tracks, after resampling with -fps; for a key on every frame use kiln animresample",
 	Define:  defineAnimBake,
 }
 
@@ -55,7 +55,7 @@ func defineAnimBake(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		asJSON      bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb), which may be the input (default <input stem>.baked.glb)")
-	fs.Float64Var(&fps, "fps", 0, "optional target uniform sample rate in `Hz` (e.g. 30 or 24); 0 keeps original timestamps")
+	fs.Float64Var(&fps, "fps", 0, "resample to this uniform rate in `Hz` (e.g. 30 or 24) before dropping keys; 0 keeps original timestamps, and kiln animresample -fps resamples without dropping keys")
 	fs.Float64Var(&posTol, "pos-tol", animcore.DefaultCompressPosTol, "maximum translation error in `metres` for Douglas-Peucker keyframe decimation")
 	fs.Float64Var(&rotTol, "rot-tol", animcore.DefaultCompressRotTolDeg, "maximum rotation error in `degrees` for SLERP Douglas-Peucker keyframe decimation")
 	fs.Float64Var(&scaleTol, "scale-tol", animcore.DefaultCompressScaleTol, "maximum scale error `tolerance` for Douglas-Peucker keyframe decimation")

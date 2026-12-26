@@ -37,7 +37,7 @@ func arnmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out             string
 		asJSON          bool
 	)
-	fs.StringVar(&clipMapRaw, "clip-map", "", "comma-separated `old=new` exact clip rename pairs (e.g. 'Take 001=idle,Armature|Run=run')")
+	fs.StringVar(&clipMapRaw, "clip-map", "", "comma-separated `old=new` exact clip rename pairs, old being a clip's name or 0-based index (e.g. 'Take 001=idle,Armature|Run=run,2=jump')")
 	fs.StringVar(&stripClipPrefix, "strip-clip-prefix", "", "strip `prefix` from matching animation clip names (e.g. 'Armature|' or 'mixamo.com|')")
 	fs.StringVar(&addClipPrefix, "add-clip-prefix", "", "prepend `prefix` to all animation clip names")
 	fs.StringVar(&stripNodePrefix, "strip-node-prefix", "", "strip `prefix` from matching node/bone names (e.g. 'mixamorig:' or 'ValveBiped.Bip01_')")
