@@ -333,15 +333,23 @@ func TestGLTFInputsUnchanged(t *testing.T) {
 	}
 }
 
-// TestExportModelThroughImport follows the advice kiln export gives for a model file: kiln import writes a scene around it, and exporting that scene with -only and the model's file stem writes the model alone, without the ground import adds.
-func TestExportModelThroughImport(t *testing.T) {
+// TestExportModel exports a model file as it is, to every kind of format kiln export writes, and holds the .glb to the model's triangles and to what exporting only the model from the scene kiln import writes around it gives. A level, which is a scene's placements, still needs the scene.
+func TestExportModel(t *testing.T) {
 	dir := t.TempDir()
 	glb := filepath.Join(dir, "crate.glb")
 	kiln(t, "gen", "mesh", "crate", "-o", glb)
-	code, _, stderr := clitest1.RunCapture(t, "export", glb, "-o", filepath.Join(dir, "crate.fbx"))
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "kiln import writes a scene around it") {
-		t.Fatalf("export of a model: exit %d, stderr %q", code, stderr)
+	for _, ext := range []string{".fbx", ".dae", ".usda", ".obj", ".stl", ".ply", ".3mf"} {
+		out := filepath.Join(dir, "crate-out"+ext)
+		kiln(t, "export", glb, "-o", out)
+		if fi, err := os.Stat(out); err != nil || fi.Size() == 0 {
+			t.Errorf("export to %s wrote nothing: %v", ext, err)
+		}
 	}
+	if code, _, stderr := clitest1.RunCapture(t, "export", glb, "-level", "godot", "-out-dir", filepath.Join(dir, "level")); code != clicore.ExitUsage || !strings.Contains(stderr, "kiln import writes a scene around it") {
+		t.Errorf("export -level of a model: exit %d, stderr %q", code, stderr)
+	}
+	direct := filepath.Join(dir, "direct.glb")
+	kiln(t, "export", glb, "-o", direct)
 	scene := filepath.Join(dir, "crate.scene.yaml")
 	kiln(t, "import", glb, "-o", scene)
 	out := filepath.Join(dir, "only.glb")
@@ -350,7 +358,7 @@ func TestExportModelThroughImport(t *testing.T) {
 		asset, _ := jsonOf(t, kiln(t, "inspect", model, "-json"))["scene"].(map[string]any)["asset"].(map[string]any)
 		return asset["triangles"]
 	}
-	if only, src := tris(out), tris(glb); only != src {
-		t.Errorf("export -only crate: %v triangles, want the model's %v", only, src)
+	if only, whole, src := tris(out), tris(direct), tris(glb); only != src || whole != src {
+		t.Errorf("export -only crate: %v triangles, of the model %v; want the model's %v", only, whole, src)
 	}
 }

@@ -3,13 +3,15 @@ package clibakemaps
 import (
 	"bytes"
 	"fmt"
+	"io/fs"
 	"maps"
-	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/importsidecar"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -23,20 +25,19 @@ import (
 
 // usdCompositionInput is what export -usd-variants reads beside the scene: its .glb and .gltf models, by path from the scene's directory in document order, the .glb models it loads with the face decals under their MSFT_lod alternates laid out beside their finest nodes, with their import sidecars, and what it reports.
 type UsdCompositionInput struct {
-	path        string
 	sc          *sceneclothedit1.Scene
 	models      []string
 	unpacked    map[string][]byte
 	Diagnostics []diag.Diagnostic `json:"-" yaml:"-" xml:"-"`
 }
 
-// loadExportScene loads the scene export writes. With comp, a .glb model with face decals under its MSFT_lod alternates loads with the decals' coarser levels as Part.LODs too, as the lod variant set writes them.
+// loadExportScene loads the scene or model file export writes, a model through a wrapper scene of it alone. With comp, a .glb model with face decals under its MSFT_lod alternates loads with the decals' coarser levels as Part.LODs too, as the lod variant set writes them.
 func LoadExportScene(path string, comp *UsdCompositionInput) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
-	sc, ds, err := sceneclothedit1.Load(path, scenecore2.LoadOptions{})
+	sc, ds, err := climesh.LoadMeshInput(path)
 	if comp == nil || err != nil || diag.HasErrors(ds) || sc.Doc == nil {
 		return sc, ds, err
 	}
-	comp.path, comp.sc, comp.unpacked = path, sc, map[string][]byte{}
+	comp.sc, comp.unpacked = sc, map[string][]byte{}
 	var walk func(objs []sceneformat.ObjectDoc)
 	walk = func(objs []sceneformat.ObjectDoc) {
 		for i := range objs {
@@ -55,7 +56,7 @@ func LoadExportScene(path string, comp *UsdCompositionInput) (*sceneclothedit1.S
 			continue
 		}
 		abs := filepath.Join(sc.Dir, filepath.FromSlash(m))
-		data, err := os.ReadFile(abs)
+		data, err := comp.read(m)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -114,7 +115,12 @@ func dropSplitLODs(b *scenemodel.Built) []string {
 
 // loadWith loads the scene again with files in place of the files of the same paths.
 func (c *UsdCompositionInput) loadWith(files map[string][]byte) (*sceneclothedit1.Scene, []diag.Diagnostic, error) {
-	return sceneclothedit1.Load(c.path, scenecore2.LoadOptions{FS: scenelod.ReplaceFS(os.DirFS(c.sc.Dir), files)})
+	return sceneclothedit1.LoadBytes(c.sc.Path, c.sc.Data, scenecore2.LoadOptions{FS: scenelod.ReplaceFS(c.sc.Fsys, files)})
+}
+
+// read returns the model file m, a path from the scene's directory, as the scene loaded it.
+func (c *UsdCompositionInput) read(m string) ([]byte, error) {
+	return fs.ReadFile(c.sc.Fsys, path.Clean(m))
 }
 
 // variants loads the scene once per KHR_materials_variants variant of its models, every model with the variant drawing it (author.SelectGLBVariant), for scene.SolidOptions.USDVariants. Variants of the same name in different models are one variant.
@@ -133,7 +139,7 @@ func (c *UsdCompositionInput) Variants() ([]scenecore.USDVariant, error) {
 		data, ok := c.unpacked[m]
 		if !ok {
 			var err error
-			if data, err = os.ReadFile(filepath.Join(c.sc.Dir, filepath.FromSlash(m))); err != nil {
+			if data, err = c.read(m); err != nil {
 				return nil, err
 			}
 		}

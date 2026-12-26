@@ -14,7 +14,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/quakemap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
@@ -27,7 +26,7 @@ func printMapReport(a *cliassemble2.App, r *scenepagoda.MapReport) {
 	}
 }
 
-// runExportMap writes a scene as a Valve 220 .map: every visible drawable as convex brushes, entities from the objects that carry classname properties.
+// runExportMap writes a scene or model file as a Valve 220 .map: every visible drawable as convex brushes, entities from the objects that carry classname properties.
 func runExportMap(a *cliassemble2.App, o climesh.ExportMapOptions) error {
 	for name := range o.Set {
 		if !slices.Contains(climesh.ExportMapFlags, name) {
@@ -37,7 +36,7 @@ func runExportMap(a *cliassemble2.App, o climesh.ExportMapOptions) error {
 	if o.Scale <= 0 || math.IsNaN(o.Scale) || math.IsInf(o.Scale, 0) {
 		return clicore.Usagef("-map-scale must be positive metres per unit, got %v", o.Scale)
 	}
-	sc, ds, err := sceneclothedit1.Load(o.ScenePath, scenecore2.LoadOptions{})
+	sc, ds, err := climesh.LoadMeshInput(o.ScenePath)
 	if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 		return err
 	}
