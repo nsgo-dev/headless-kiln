@@ -6,11 +6,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -22,6 +24,7 @@ import (
 
 var OccluderCommand = &cliassemble2.Command{
 	Name:    "occluder",
+	OutExts: []string{".glb", ""},
 	Args:    "<model.glb|.gltf|.obj|.stl|.scene.yaml>",
 	Summary: "Fit a conservative occluder inside each large object: an inscribed box, a clipped inner hull or a voxel mesh",
 	Define:  defineOccluder,
@@ -66,9 +69,14 @@ func defineOccluder(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		case isModel && outPath != "" && !strings.EqualFold(filepath.Ext(outPath), ".glb"):
 			return clicore.Usagef("-o expects a .glb output path for a model, got %q", outPath)
 		case !isModel && outPath != "" && !meshMode:
-			return clicore.Usagef("-o names the directory of occluder models, which -mode box does not write")
+			return clicore.Usagef("-o names the folder of occluder models, which -mode box does not write; give -mode inner-hull or voxel, or -write-scene for boxes")
 		case !isModel && writeScene && meshMode && outPath == "":
 			return clicore.Usagef("-mode %s with -write-scene needs -o, the directory of the occluder models the scene draws", mode)
+		}
+		if !isModel && outPath != "" {
+			if err := clikit.CheckFolderFlag("o", outPath); err != nil {
+				return err
+			}
 		}
 
 		rep := clicore.OccluderResult{
@@ -136,27 +144,32 @@ func defineOccluder(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 					oc = &occs[i]
 				}
 			}
-			// The object's entry says why it has none, and -o is left unwritten.
-			if oc != nil {
-				remove, err := sceneobject.AddOccluderNode(sc.Built, object, node, oc.Mesh)
-				if err != nil {
-					return err
-				}
-				data, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
-				remove()
-				if err != nil {
-					return err
-				}
-				if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-					return err
-				}
-				if err := mediaexr.WriteFile(outPath, data); err != nil {
-					return err
-				}
-				rep.Output, rep.Node = outPath, node
+			if oc == nil {
+				rep.Diagnostics = append(rep.Diagnostics, noOccluder(rep.Objects, mode, outPath))
+				return a.FinishReport(jsonOut, &rep, &rep.JSONResult, nil)
 			}
+			remove, err := sceneobject.AddOccluderNode(sc.Built, object, node, oc.Mesh)
+			if err != nil {
+				return err
+			}
+			data, _, err := sceneexportglb.ExportGLB(sc.Built, nil)
+			remove()
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(outPath, data); err != nil {
+				return err
+			}
+			rep.Output, rep.Node = outPath, node
 		}
 
+		if !isModel && meshMode && outPath != "" && !slices.ContainsFunc(rep.Objects, func(o clicore.OccluderObject) bool { return o.Mesh != nil }) {
+			rep.Diagnostics = append(rep.Diagnostics, noOccluder(rep.Objects, mode, outPath))
+			return a.FinishReport(jsonOut, &rep, &rep.JSONResult, nil)
+		}
 		refs := map[string]string{}
 		if !isModel && meshMode && outPath != "" {
 			for i := range rep.Objects {
@@ -237,4 +250,25 @@ func defineOccluder(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			}
 		})
 	}
+}
+
+// noOccluder is the error of an -o left unwritten because no object got an occluder: why the first has none, and the flag that lets it have one.
+func noOccluder(objects []clicore.OccluderObject, mode, out string) diag.Diagnostic {
+	d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeBuildFailed, Stage: diag.StageBuild, Message: fmt.Sprintf("no occluder to write into %s: the input draws no object", out)}
+	if len(objects) == 0 {
+		return d
+	}
+	o := objects[0]
+	d.Object = o.Object
+	d.Message = fmt.Sprintf("no occluder to write into %s: %s: %s", out, o.Object, o.Skipped)
+	switch {
+	case strings.HasPrefix(o.Skipped, "smaller than"):
+		d.Fix = "pass a lower -min-size"
+	case o.Skipped == "no interior cells" || strings.Contains(o.Skipped, "could not be verified"):
+		d.Fix = "pass a lower -cell-size or -shrink"
+		if mode == sceneobject.ObjectOccluderInnerHull {
+			d.Fix = "pass a lower -shrink, or -mode voxel"
+		}
+	}
+	return d
 }

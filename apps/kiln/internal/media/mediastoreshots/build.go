@@ -103,7 +103,7 @@ func CheckCounts(targets []Target, n int) []diag.Diagnostic {
 		done[t.Name] = true
 		ds = append(ds, diag.Diagnostic{Severity: diag.Error, Code: diag.CodeStoreShotsRule, Stage: diag.StageExport, Field: t.Name,
 			Message: fmt.Sprintf("%s takes %d to %d %s per set, and there are %d shots (%s)", storeTitle(t.Store), l.MinShots, l.MaxShots, t.Field, n, t.Doc),
-			Fix:     fmt.Sprintf("pass between %d and %d frames, or leave %s out of -targets", l.MinShots, l.MaxShots, t.Name)})
+			Fix:     fmt.Sprintf("pass %d to %d frames, or a scene with as many -cameras, or leave %s out of -targets", l.MinShots, l.MaxShots, t.Name)})
 	}
 	return ds
 }

@@ -10,6 +10,8 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -232,6 +234,38 @@ func TestOccluderCLIDeterministic(t *testing.T) {
 		} else if !bytes.Equal(first, data) {
 			t.Error("two runs wrote different occluder models")
 		}
+	}
+}
+
+// TestOccluderOutputOrError asks for a file of occluders where none fits: the command fails, says why and names the flag that lets one fit, instead of succeeding without the file.
+func TestOccluderOutputOrError(t *testing.T) {
+	dir := t.TempDir()
+	cube := filepath.Join(dir, "cube.glb")
+	clitest3.WriteTestGLB(t, cube, "block", clitest1.MakeCLISharpCube(1), nil)
+	scene := filepath.Join(dir, "small.scene.yaml")
+	if err := os.WriteFile(scene, []byte("version: 4\nname: small\nlayers:\n  - name: main\n    objects:\n      - id: crate\n        mesh: box\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{cube, "-o", filepath.Join(dir, "occ.glb")},
+		{scene, "-mode", "voxel", "-o", filepath.Join(dir, "occ")},
+	} {
+		code, stdout, _ := clitest1.RunCapture(t, append([]string{"occluder", "-json"}, args...)...)
+		var res clicore.OccluderResult
+		clitest1.DecodeOne(t, stdout, &res)
+		if code != clicore.ExitFailed || res.OK || len(res.Diagnostics) != 1 || !strings.Contains(res.Diagnostics[0].Message, "smaller than 2 m") || !strings.Contains(res.Diagnostics[0].Fix, "-min-size") {
+			t.Errorf("occluder %v: exit %d, %+v; want an error that names -min-size", args, code, res)
+		}
+		if clitest1.Exists(args[len(args)-1]) {
+			t.Errorf("occluder %v wrote %s", args, args[len(args)-1])
+		}
+	}
+	out := filepath.Join(dir, "occ.glb")
+	if res := runOccluder(t, cube, "-min-size", "0.5", "-o", out); res.Output != out || !clitest1.Exists(out) {
+		t.Errorf("-min-size 0.5: %+v; want %s written", res, out)
+	}
+	if res := runOccluder(t, cube); len(res.Objects) != 1 {
+		t.Errorf("without -o the report alone is no failure: %+v", res)
 	}
 }
 
