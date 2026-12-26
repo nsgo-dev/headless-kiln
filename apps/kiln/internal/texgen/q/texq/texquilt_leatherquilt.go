@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -162,15 +161,15 @@ func tlthqRun(a *clikit.IO, set map[string]bool, rStyle string, v tqultArgs) err
 
 	maps := tlthqSynthesize(opts)
 
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return fmt.Errorf("create output directory %s: %w", outDir, err)
+	if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+		return fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 	}
 
-	albedoPath := filepath.Join(outDir, "albedo.png")
-	normalPath := filepath.Join(outDir, "normal.png")
-	roughPath := filepath.Join(outDir, "roughness.png")
-	aoPath := filepath.Join(outDir, "ao.png")
-	heightPath := filepath.Join(outDir, "height.png")
+	albedoPath := clikit.MapPath(outDir, "albedo")
+	normalPath := clikit.MapPath(outDir, "normal")
+	roughPath := clikit.MapPath(outDir, "roughness")
+	aoPath := clikit.MapPath(outDir, "ao")
+	heightPath := clikit.MapPath(outDir, "height")
 
 	toWrite := []struct {
 		path string
@@ -190,7 +189,7 @@ func tlthqRun(a *clikit.IO, set map[string]bool, rStyle string, v tqultArgs) err
 
 	doc := tlthqResult{
 		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texquilt"},
-		OutDir:           outDir,
+		OutDir:           clikit.MapDir(outDir),
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughPath,

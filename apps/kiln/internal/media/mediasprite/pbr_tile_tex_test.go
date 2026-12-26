@@ -41,7 +41,7 @@ func TestPBRTileTexAllPresets(t *testing.T) {
 			if err != nil {
 				t.Fatalf("GeneratePBRTileTex(%s): %v", preset, err)
 			}
-			files, err := WritePBRTileTex(outDir, set)
+			files, err := WritePBRTileTex(func(name string) string { return filepath.Join(outDir, name+".png") }, set)
 			if err != nil {
 				t.Fatalf("WritePBRTileTex(%s): %v", preset, err)
 			}
@@ -214,7 +214,7 @@ func TestPBRTileTexDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run1 generate: %v", err)
 	}
-	files1, err := WritePBRTileTex(dir1, set1)
+	files1, err := WritePBRTileTex(func(name string) string { return filepath.Join(dir1, name+".png") }, set1)
 	if err != nil {
 		t.Fatalf("run1 write: %v", err)
 	}
@@ -223,7 +223,7 @@ func TestPBRTileTexDeterminism(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run2 generate: %v", err)
 	}
-	files2, err := WritePBRTileTex(dir2, set2)
+	files2, err := WritePBRTileTex(func(name string) string { return filepath.Join(dir2, name+".png") }, set2)
 	if err != nil {
 		t.Fatalf("run2 write: %v", err)
 	}

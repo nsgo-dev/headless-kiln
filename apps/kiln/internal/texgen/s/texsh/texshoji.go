@@ -31,6 +31,7 @@ var TexshojiCommand = &clikit.Command{
 	Name:    "texshoji",
 	Summary: "Synthesize seamless procedural Japanese shoji washi-paper screen, kumiko cedar lattice, and koshi panel PBR textures",
 	Define:  tshojDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tshojResult struct {
@@ -119,7 +120,7 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", "grid", "Japanese shoji lattice `style` ("+strings.Join(tshojStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tshojDefaultSize, tshojMinSize, tshojMaxSize)
 	fs.IntVar(&repeat, "repeat", tshojDefaultRepeat, fmt.Sprintf("lattice cell `repeats` per tile (%d..%d)", tshojMinRepeat, tshojMaxRepeat))
@@ -134,7 +135,7 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex shoji requires -o <prefix>")
+			return clikit.Usagef("gen tex shoji requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -217,31 +218,12 @@ func tshojDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 }
 
 func tshojResolvePaths(outPrefix string) tshojOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tshojOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tshojOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

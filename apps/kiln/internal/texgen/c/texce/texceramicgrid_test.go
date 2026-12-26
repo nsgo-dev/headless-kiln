@@ -375,7 +375,7 @@ func TestTexCeramicGridOutputModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "wall.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -388,8 +388,8 @@ func TestTexCeramicGridOutputModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "wall_albedo.png")); err != nil {
-		t.Fatalf("expected wall_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "wall.png")); err != nil {
+		t.Fatalf("expected wall.png: %v", err)
 	}
 }
 

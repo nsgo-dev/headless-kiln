@@ -264,7 +264,7 @@ func TestTrimpackSheetMaps(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
-			if code := cliassetgraph.Run([]string{"gen", "tex", "trimpack", "-style", style, "-size", "64", "-width", "2", "-out-dir", outDir}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+			if code := cliassetgraph.Run([]string{"gen", "tex", "trimpack", "-style", style, "-size", "64", "-width", "2", "-o", outDir}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
 				t.Fatalf("kiln gen tex trimpack exited %d: %s", code, stderr.String())
 			}
 			stdout.Reset()

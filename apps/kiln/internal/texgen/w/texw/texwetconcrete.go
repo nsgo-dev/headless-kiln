@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TexwetconcreteCommand = &clikit.Command{
 	Name:    "texwetconcrete",
 	Summary: "Synthesize seamless procedural rain-slicked concrete sidewalk, wet underground parking garage, and storm-drenched brutalist rooftop PBR maps",
 	Define:  twtcnDefine,
+	Out:     clikit.OutMaps,
 }
 
 type twtcnRGB struct {
@@ -123,7 +123,7 @@ func twtcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", twtcnDefaultStyle, "wet concrete surface `style` ("+strings.Join(twtcnValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, twtcnDefaultSize, twtcnMinSize, twtcnMaxSize)
 	fs.IntVar(&repeat, "repeat", twtcnDefaultRepeat, fmt.Sprintf("concrete slab `repeat` count per tile (%d..%d)", twtcnMinRepeat, twtcnMaxRepeat))
@@ -138,7 +138,7 @@ func twtcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex wetconcrete requires -o <dir>")
+			return clikit.Usagef("gen tex wetconcrete requires -o <folder or albedo.png>")
 		}
 
 		style, err := twtcnParseStyle(styleStr)
@@ -232,8 +232,8 @@ func twtcnParseHexColor(s string) (twtcnRGB, error) {
 }
 
 func twtcnGenerateFiles(opts twtcnOptions) (twtcnReport, error) {
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return twtcnReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return twtcnReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
 	maps, err := twtcnSynthesize(opts)
@@ -241,11 +241,11 @@ func twtcnGenerateFiles(opts twtcnOptions) (twtcnReport, error) {
 		return twtcnReport{}, err
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string

@@ -31,6 +31,7 @@ var TexrattanCommand = &clikit.Command{
 	Name:    "texrattan",
 	Summary: "Synthesize seamless procedural woven rattan, wicker, and Viennese cane PBR textures (albedo, normal, roughness, AO, height)",
 	Define:  trttnDefine,
+	Out:     clikit.OutMaps,
 }
 
 type trttnResult struct {
@@ -106,7 +107,7 @@ func trttnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", "cane", "woven rattan `style` ("+strings.Join(trttnStyles, ", ")+")")
 	size := clikit.SizeVar(fs, trttnDefaultSize, trttnMinSize, trttnMaxSize)
 	fs.IntVar(&repeat, "repeat", trttnDefaultRepeat, fmt.Sprintf("weave pattern `repeats` per tile (%d..%d)", trttnMinRepeat, trttnMaxRepeat))
@@ -121,7 +122,7 @@ func trttnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex rattan requires -o <prefix>")
+			return clikit.Usagef("gen tex rattan requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -213,31 +214,12 @@ func trttnContains(list []string, val string) bool {
 }
 
 func trttnResolvePaths(outPrefix string) trttnOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return trttnOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return trttnOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

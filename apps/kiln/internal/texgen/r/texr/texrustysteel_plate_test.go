@@ -283,7 +283,7 @@ func TestTexRustySteelPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
 		}
 	}
 
-	// Prefix (.png suffix stripping) and plain text output.
+	// Prefix (the .png path of the albedo) and plain text output.
 	pngPrefix := filepath.Join(dir, "boiler.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -303,7 +303,7 @@ func TestTexRustySteelPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
 	}
 	stem := strings.TrimSuffix(pngPrefix, ".png")
 	for _, p := range []string{
-		stem + "_albedo.png",
+		stem + ".png",
 		stem + "_normal.png",
 		stem + "_roughness.png",
 		stem + "_ao.png",

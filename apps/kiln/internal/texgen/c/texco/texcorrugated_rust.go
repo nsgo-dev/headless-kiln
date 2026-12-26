@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -200,16 +199,16 @@ func tcrgrGenerateFiles(outDir string, cfg tcrgrConfig) (tcrgrReport, error) {
 	if err != nil {
 		return tcrgrReport{}, err
 	}
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return tcrgrReport{}, fmt.Errorf("create output directory %s: %w", outDir, err)
+	if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+		return tcrgrReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 	}
 
 	paths := tcrgrOutputs{
-		Albedo:    filepath.Join(outDir, "albedo.png"),
-		Normal:    filepath.Join(outDir, "normal.png"),
-		Roughness: filepath.Join(outDir, "roughness.png"),
-		AO:        filepath.Join(outDir, "ao.png"),
-		Height:    filepath.Join(outDir, "height.png"),
+		Albedo:    clikit.MapPath(outDir, "albedo"),
+		Normal:    clikit.MapPath(outDir, "normal"),
+		Roughness: clikit.MapPath(outDir, "roughness"),
+		AO:        clikit.MapPath(outDir, "ao"),
+		Height:    clikit.MapPath(outDir, "height"),
 	}
 
 	if err := tcrgrWritePNG(paths.Albedo, maps.albedo); err != nil {

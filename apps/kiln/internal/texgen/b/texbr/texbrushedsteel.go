@@ -54,6 +54,7 @@ var TexbrushedsteelCommand = &clikit.Command{
 	Name:    "texbrushedsteel",
 	Summary: "Generate seamless procedural anisotropic brushed stainless steel, engine-turned perlage metal, and CNC-milled aluminum PBR textures",
 	Define:  tbrstDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tbrstOptions struct {
@@ -150,7 +151,7 @@ func tbrstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG set (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", string(tbrstStyleLinear), "machined metal surface `style` ("+strings.Join(tbrstStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tbrstDefaultSize, tbrstMinSize, tbrstMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrstDefaultRepeat, fmt.Sprintf("integer periodic pattern `repeat` count per tile (%d..%d)", tbrstMinRepeat, tbrstMaxRepeat))
@@ -165,7 +166,7 @@ func tbrstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex brushedsteel requires -o <prefix>")
+			return clikit.Usagef("gen tex brushedsteel requires -o <folder or albedo.png>")
 		}
 
 		style, err := tbrstParseStyle(styleStr)
@@ -291,31 +292,12 @@ func tbrstParseTint(s string) (string, tbrstRGB, error) {
 }
 
 func tbrstResolvePaths(outPrefix string) tbrstOutputs {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tbrstOutputs{
-			Albedo:    filepath.Join(outPrefix, "albedo.png"),
-			Normal:    filepath.Join(outPrefix, "normal.png"),
-			Roughness: filepath.Join(outPrefix, "roughness.png"),
-			AO:        filepath.Join(outPrefix, "ao.png"),
-			Height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tbrstOutputs{
-		Albedo:    stem + "_albedo.png",
-		Normal:    stem + "_normal.png",
-		Roughness: stem + "_roughness.png",
-		AO:        stem + "_ao.png",
-		Height:    stem + "_height.png",
+		Albedo:    clikit.MapPath(outPrefix, "albedo"),
+		Normal:    clikit.MapPath(outPrefix, "normal"),
+		Roughness: clikit.MapPath(outPrefix, "roughness"),
+		AO:        clikit.MapPath(outPrefix, "ao"),
+		Height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

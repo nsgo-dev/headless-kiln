@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -35,6 +34,7 @@ var TexstainedwoodCommand = &clikit.Command{
 	Name:    "texstainedwood",
 	Summary: "Synthesize seamless procedural stained wood PBR textures (varnished walnut planks, charred Shou-Sugi-Ban cedar siding, and weathered barnwood boards)",
 	Define:  tstnwDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tstnwRGB struct {
@@ -137,7 +137,7 @@ func tstnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output directory or file `prefix` for 5-map PBR PNGs (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tstnwDefaultStyle, "stained wood `style` ("+strings.Join(tstnwValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tstnwDefaultSize, tstnwMinSize, tstnwMaxSize)
 	fs.IntVar(&repeat, "repeat", tstnwDefaultRepeat, fmt.Sprintf("periodic plank courses or siding boards `repeats` per tile (%d..%d)", tstnwMinRepeat, tstnwMaxRepeat))
@@ -152,7 +152,7 @@ func tstnwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex stainedwood requires -o <prefix-or-dir>")
+			return clikit.Usagef("gen tex stainedwood requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -274,41 +274,16 @@ func tstnwCheckFloatRange(name string, v, lo, hi float64) error {
 }
 
 func tstnwResolvePaths(out string) (tstnwOutputPaths, error) {
-	isDir := strings.HasSuffix(out, string(os.PathSeparator)) || strings.HasSuffix(out, "/")
-	if !isDir {
-		if info, err := os.Stat(out); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		if err := os.MkdirAll(out, 0o755); err != nil {
-			return tstnwOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
-		}
-		return tstnwOutputPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			AO:        filepath.Join(out, "ao.png"),
-			Height:    filepath.Join(out, "height.png"),
-		}, nil
-	}
-
-	dir := filepath.Dir(out)
-	if dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return tstnwOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
-		}
-	}
-	stem := out
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return tstnwOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return tstnwOutputPaths{
-		Albedo:    stem + "_albedo.png",
-		Normal:    stem + "_normal.png",
-		Roughness: stem + "_roughness.png",
-		AO:        stem + "_ao.png",
-		Height:    stem + "_height.png",
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}, nil
 }
 

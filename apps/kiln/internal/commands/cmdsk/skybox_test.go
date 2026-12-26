@@ -16,7 +16,7 @@ import (
 func TestSkyboxCLICubemapDefault(t *testing.T) {
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"skybox", "-style", "day", "-face-size", "32", "-out-dir", dir, "-json"}, strings.NewReader(""), &stdout, &stderr)
+	code := Run([]string{"skybox", "-style", "day", "-face-size", "32", "-o", dir, "-json"}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("exit %d, stderr=%s, stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -61,7 +61,7 @@ func TestSkyboxCLICubemapDefault(t *testing.T) {
 func TestSkyboxCLIEquirect(t *testing.T) {
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"skybox", "-style", "nebula", "-format", "equirect", "-face-size", "32", "-stars", "0.9", "-seed", "7", "-out-dir", dir}, strings.NewReader(""), &stdout, &stderr)
+	code := Run([]string{"skybox", "-style", "nebula", "-format", "equirect", "-face-size", "32", "-stars", "0.9", "-seed", "7", "-o", dir}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("exit %d, stderr=%s", code, stderr.String())
 	}
@@ -100,7 +100,7 @@ func TestSkyboxCLIBothWritesMetadata(t *testing.T) {
 		"-clouds", "0.3",
 		"-stars", "0.7",
 		"-seed", "13",
-		"-out-dir", dir,
+		"-o", dir,
 		"-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
@@ -140,10 +140,10 @@ func TestSkyboxCLIUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"missing-out-dir", []string{"skybox", "-json"}},
-		{"unknown-preset", []string{"skybox", "-style", "invalid", "-out-dir", dir, "-json"}},
-		{"unknown-format", []string{"skybox", "-format", "ktx2", "-out-dir", dir, "-json"}},
-		{"positional-arg", []string{"skybox", "extra", "-out-dir", dir, "-json"}},
-		{"bad-clouds", []string{"skybox", "-clouds", "2.5", "-out-dir", dir, "-json"}},
+		{"unknown-preset", []string{"skybox", "-style", "invalid", "-o", dir, "-json"}},
+		{"unknown-format", []string{"skybox", "-format", "ktx2", "-o", dir, "-json"}},
+		{"positional-arg", []string{"skybox", "extra", "-o", dir, "-json"}},
+		{"bad-clouds", []string{"skybox", "-clouds", "2.5", "-o", dir, "-json"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

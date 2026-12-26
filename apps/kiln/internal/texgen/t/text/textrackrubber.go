@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TextrackrubberCommand = &clikit.Command{
 	Name:    "textrackrubber",
 	Summary: "Synthesize seamless procedural Olympic tartan running track, cobalt-blue Mondo track, and speckled gym rubber flooring PBR maps",
 	Define:  ttrkrDefine,
+	Out:     clikit.OutMaps,
 }
 
 type ttrkrOptions struct {
@@ -98,7 +98,7 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", ttrkrDefaultStyle, "athletic rubber surface `style` ("+strings.Join(ttrkrValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, ttrkrDefaultSize, ttrkrMinSize, ttrkrMaxSize)
 	fs.IntVar(&repeat, "repeat", ttrkrDefaultRepeat, fmt.Sprintf("running lanes or interlocking gym tile `repeats` per tile (%d..%d)", ttrkrMinRepeat, ttrkrMaxRepeat))
@@ -113,7 +113,7 @@ func ttrkrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex trackrubber requires -o <directory>")
+			return clikit.Usagef("gen tex trackrubber requires -o <folder or albedo.png>")
 		}
 
 		style, err := ttrkrParseStyle(styleStr)
@@ -212,15 +212,15 @@ func ttrkrGenerateFiles(opts ttrkrOptions) (ttrkrReport, error) {
 		return ttrkrReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return ttrkrReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return ttrkrReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -239,7 +239,7 @@ func ttrkrGenerateFiles(opts ttrkrOptions) (ttrkrReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughPath

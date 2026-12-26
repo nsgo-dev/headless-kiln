@@ -39,6 +39,7 @@ var TexcopperCommand = &clikit.Command{
 	Name:    "texcopper",
 	Summary: "Synthesize seamless procedural hammered copper, verdigris oxidized roof sheets, riveted bronze plates, and brushed rose-copper PBR maps",
 	Define:  txcpDefine,
+	Out:     clikit.OutMaps,
 }
 
 type txcpRGB struct {
@@ -139,7 +140,7 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix for PBR maps, the file prefix or directory with standing-seam, boiler-plate and statue (required)")
+	fs.StringVar(&outPath, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao")+" (required)")
 	fs.StringVar(&presetStr, "style", txcpDefaultPresetName, "copper material `style` ("+strings.Join(txcpPresetNames, ", ")+"), or standing-seam (oxidized standing-seam roof sheets), boiler-plate (hammered riveted boiler plates) or statue (patinated cast statue bronze)")
 	size := clikit.SizeVar(fs, txcpDefaultSize, txcpMinSize, txcpMaxSize)
 	fs.Lookup("size").Usage = fmt.Sprintf("output size `N|WxH` in pixels, each side %d..%d (%d..%d with standing-seam, boiler-plate and statue)", txcpMinSize, txcpMaxSize, tcprpMinSize, tcprpMaxSize)
@@ -156,7 +157,7 @@ func txcpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("gen tex copper takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(outPath) == "" {
-			return clikit.Usagef("gen tex copper requires -o <path>")
+			return clikit.Usagef("gen tex copper requires -o <folder or albedo.png>")
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -312,33 +313,13 @@ func txcpLookupPreset(raw string) (txcpPresetConfig, bool) {
 }
 
 func txcpResolvePaths(outPath string) txcpPaths {
-	cleaned := filepath.Clean(outPath)
-	if strings.HasSuffix(strings.ToLower(cleaned), ".png") {
-		stem := cleaned[:len(cleaned)-4]
-		return txcpPaths{
-			albedo:    cleaned,
-			normal:    stem + "_normal.png",
-			roughness: stem + "_roughness.png",
-			metallic:  stem + "_metallic.png",
-			height:    stem + "_height.png",
-			ao:        stem + "_ao.png",
-		}
-	}
-
-	stem := cleaned
-	if strings.HasSuffix(outPath, string(os.PathSeparator)) {
-		stem = filepath.Join(cleaned, "copper")
-	} else if info, err := os.Stat(cleaned); err == nil && info.IsDir() {
-		stem = filepath.Join(cleaned, "copper")
-	}
-
 	return txcpPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		metallic:  stem + "_metallic.png",
-		height:    stem + "_height.png",
-		ao:        stem + "_ao.png",
+		albedo:    clikit.MapPath(outPath, "albedo"),
+		normal:    clikit.MapPath(outPath, "normal"),
+		roughness: clikit.MapPath(outPath, "roughness"),
+		metallic:  clikit.MapPath(outPath, "metallic"),
+		height:    clikit.MapPath(outPath, "height"),
+		ao:        clikit.MapPath(outPath, "ao"),
 	}
 }
 

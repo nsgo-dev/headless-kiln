@@ -33,6 +33,7 @@ var TexwroughtironCommand = &clikit.Command{
 	Name:    "texwroughtiron",
 	Summary: "Synthesize seamless procedural hammered wrought-iron, ornamental scrollwork grille, and riveted forged metal PBR textures",
 	Define:  twrirDefine,
+	Out:     clikit.OutMaps,
 }
 
 type twrirRGB struct {
@@ -116,7 +117,7 @@ func twrirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", twrirDefaultStyle, "wrought-iron surface `style` ("+strings.Join(twrirStyles, ", ")+")")
 	size := clikit.SizeVar(fs, twrirDefaultSize, twrirMinSize, twrirMaxSize)
 	fs.IntVar(&repeat, "repeat", twrirDefaultRepeat, fmt.Sprintf("pattern tile `repeats` per edge (%d..%d)", twrirMinRepeat, twrirMaxRepeat))
@@ -131,7 +132,7 @@ func twrirDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex wroughtiron requires -o <prefix>")
+			return clikit.Usagef("gen tex wroughtiron requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -278,31 +279,12 @@ func twrirLookupPalette(tint string) twrirPalette {
 }
 
 func twrirResolvePaths(outPrefix string) twrirOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return twrirOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return twrirOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

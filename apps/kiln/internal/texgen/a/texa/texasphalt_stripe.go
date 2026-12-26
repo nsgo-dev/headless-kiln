@@ -217,11 +217,11 @@ func taspsParseHexColor(raw string) (taspsRGB, string, error) {
 
 func taspsResolvePaths(outDir string) taspsOutputPaths {
 	return taspsOutputPaths{
-		albedo:    filepath.Join(outDir, "albedo.png"),
-		normal:    filepath.Join(outDir, "normal.png"),
-		roughness: filepath.Join(outDir, "roughness.png"),
-		ao:        filepath.Join(outDir, "ao.png"),
-		height:    filepath.Join(outDir, "height.png"),
+		albedo:    clikit.MapPath(outDir, "albedo"),
+		normal:    clikit.MapPath(outDir, "normal"),
+		roughness: clikit.MapPath(outDir, "roughness"),
+		ao:        clikit.MapPath(outDir, "ao"),
+		height:    clikit.MapPath(outDir, "height"),
 	}
 }
 

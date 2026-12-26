@@ -20,6 +20,7 @@ var TexscaleCommand = &clikit.Command{
 	Name:    "texscale",
 	Summary: "Generate seamless procedural dragon, scale-mail armor, and koi fish scale PBR textures, single-map teardrop, fish and lamellar scales, and five-map steel, gilded dragon and bronze scale armor",
 	Define:  txscDefine,
+	Out:     clikit.OutByStyle,
 }
 
 const (
@@ -195,8 +196,8 @@ func txscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		repeat    int
 	)
 
-	fs.StringVar(&out, "o", "", "primary output scale texture PNG `file`, or directory with the scale armor (required)")
-	fs.StringVar(&styleStr, "style", string(txscStyleDragon), "scale material and geometry `style` ("+strings.Join(txscListStyles(), ", ")+"), the single-map scales "+strings.Join(tsclStyleNames, ", ")+", or the scale armor "+strings.Join(tsclaStyleNames, ", ")+", which writes albedo, normal, roughness, ao and height maps into the directory -o")
+	fs.StringVar(&out, "o", "", "primary output scale texture PNG `file`; with the scale armor, "+clikit.PBRMapsAlsoUsage)
+	fs.StringVar(&styleStr, "style", string(txscStyleDragon), "scale material and geometry `style` ("+strings.Join(txscListStyles(), ", ")+"), the single-map scales "+strings.Join(tsclStyleNames, ", ")+", or the scale armor "+strings.Join(tsclaStyleNames, ", ")+", which writes albedo, normal, roughness, ao and height maps")
 	fs.StringVar(&modeStr, "mode", string(txscModeAlbedo), "primary output PBR channel `mode` ("+strings.Join(txscListModes(), ", ")+"; albedo or height with the single-map scales)")
 	fs.IntVar(&width, "width", txscDefaultDim, fmt.Sprintf("output texture `width` in pixels (%d..%d; default %d with the single-map scales)", txscMinDim, txscMaxDim, mediasprite.DefaultTexScalesWidth))
 	fs.IntVar(&height, "height", txscDefaultDim, fmt.Sprintf("output texture `height` in pixels (%d..%d; default %d with the single-map scales)", txscMinDim, txscMaxDim, mediasprite.DefaultTexScalesHeight))
@@ -226,6 +227,10 @@ func txscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		key := strings.ToLower(strings.TrimSpace(styleStr))
+		_, maps := tsclaStyleValues[key]
+		if err := clikit.CheckTextureOut(out, maps); err != nil {
+			return err
+		}
 		merged := txscArgs{
 			style: key, out: out, size: fs.Lookup("size").Value.String(), mode: modeStr, width: width, height: height,
 			cols: cols, rows: rows, repeat: repeat, wear: wear, variation: variation, tint: tint, color1: color1, color2: color2,

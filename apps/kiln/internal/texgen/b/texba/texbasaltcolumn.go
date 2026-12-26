@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TexbasaltcolumnCommand = &clikit.Command{
 	Name:    "texbasaltcolumn",
 	Summary: "Synthesize seamless procedural Giant's Causeway hexagonal basalt columns, weathered coastal sea-stack basalt, and glowing-seam volcanic rift basalt PBR maps",
 	Define:  tbsclDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tbsclOptions struct {
@@ -124,7 +124,7 @@ func tbsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tbsclDefaultStyle, "basalt column `style` ("+strings.Join(tbsclStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tbsclDefaultSize, tbsclMinSize, tbsclMaxSize)
 	fs.IntVar(&repeat, "repeat", tbsclDefaultRepeat, fmt.Sprintf("hexagonal column `repeat` count per tile axis (%d..%d)", tbsclMinRepeat, tbsclMaxRepeat))
@@ -139,7 +139,7 @@ func tbsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex basaltcolumn requires -o <directory>")
+			return clikit.Usagef("gen tex basaltcolumn requires -o <folder or albedo.png>")
 		}
 
 		style, err := tbsclParseStyle(styleStr)
@@ -237,15 +237,15 @@ func tbsclGenerateFiles(opts tbsclOptions) (tbsclReport, error) {
 	if err != nil {
 		return tbsclReport{}, err
 	}
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tbsclReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tbsclReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -264,7 +264,7 @@ func tbsclGenerateFiles(opts tbsclOptions) (tbsclReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughPath

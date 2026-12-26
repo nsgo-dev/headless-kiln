@@ -32,6 +32,7 @@ var TexazulejoCommand = &clikit.Command{
 	Name:    "texazulejo",
 	Summary: "Synthesize seamless procedural Portuguese & Spanish hand-painted azulejo glazed ceramic tile PBR textures (albedo, normal, roughness, ao, height)",
 	Define:  tazljDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tazljResult struct {
@@ -107,7 +108,7 @@ func tazljDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tazljDefaultStyle, "azulejo ceramic `style` ("+strings.Join(tazljStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tazljDefaultSize, tazljMinSize, tazljMaxSize)
 	fs.IntVar(&repeat, "repeat", tazljDefaultRepeat, fmt.Sprintf("tile `repeats` per axis (%d..%d)", tazljMinRepeat, tazljMaxRepeat))
@@ -122,7 +123,7 @@ func tazljDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex azulejo requires -o <prefix>")
+			return clikit.Usagef("gen tex azulejo requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -239,31 +240,12 @@ func tazljParseHexColor(raw string) (tazljRGB, string, error) {
 }
 
 func tazljResolvePaths(outPrefix string) tazljOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tazljOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tazljOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

@@ -236,7 +236,7 @@ func TestTexCanvasTintWearAndOutputModes(t *testing.T) {
 		t.Fatalf("unexpected text stdout: %q", text)
 	}
 
-	albedoPath := filepath.Join(dir, "navy_tarp_albedo.png")
+	albedoPath := filepath.Join(dir, "navy_tarp.png")
 	for _, p := range []string{
 		albedoPath,
 		filepath.Join(dir, "navy_tarp_normal.png"),

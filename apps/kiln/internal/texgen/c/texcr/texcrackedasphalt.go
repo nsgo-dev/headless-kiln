@@ -18,6 +18,7 @@ var TexcrackedasphaltCommand = &clikit.Command{
 	Name:    "texcrackedasphalt",
 	Summary: "Generate seamless procedural weathered highway asphalt with tar-sealed cracks, freshly patched urban street asphalt, and rain-dampened oil-sheen parking lot tarmac PBR textures",
 	Define:  tcrkaDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -188,7 +189,7 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "o", "", "output directory, file prefix, or albedo PNG `path` for the 5-map PBR set (required)")
+	fs.StringVar(&outPath, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", string(tcrkaStyleTarSeal), "cracked asphalt surface `style` ("+strings.Join(tcrkaListStyles(), ", ")+")")
 	size := clikit.SizeVar(fs, tcrkaDefaultSize, tcrkaMinSize, tcrkaMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrkaDefaultRepeat, fmt.Sprintf("crack network and patch `repeat` count per tile (%d..%d)", tcrkaMinRepeat, tcrkaMaxRepeat))
@@ -203,7 +204,7 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen tex crackedasphalt requires -o <path>")
+			return clikit.Usagef("gen tex crackedasphalt requires -o <folder or albedo.png>")
 		}
 
 		style, err := tcrkaParseStyle(styleStr)
@@ -292,31 +293,12 @@ func tcrkaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 }
 
 func tcrkaResolvePaths(outPath string) tcrkaPaths {
-	isDir := strings.HasSuffix(outPath, string(os.PathSeparator)) || strings.HasSuffix(outPath, "/")
-	if !isDir {
-		if info, err := os.Stat(outPath); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tcrkaPaths{
-			albedo:    filepath.Join(outPath, "albedo.png"),
-			normal:    filepath.Join(outPath, "normal.png"),
-			roughness: filepath.Join(outPath, "roughness.png"),
-			ao:        filepath.Join(outPath, "ao.png"),
-			height:    filepath.Join(outPath, "height.png"),
-		}
-	}
-	stem := outPath
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tcrkaPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPath, "albedo"),
+		normal:    clikit.MapPath(outPath, "normal"),
+		roughness: clikit.MapPath(outPath, "roughness"),
+		ao:        clikit.MapPath(outPath, "ao"),
+		height:    clikit.MapPath(outPath, "height"),
 	}
 }
 

@@ -344,7 +344,7 @@ func TestTexCorrugatedTinStylesOutputModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "roof.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -357,8 +357,8 @@ func TestTexCorrugatedTinStylesOutputModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "roof_albedo.png")); err != nil {
-		t.Fatalf("expected roof_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "roof.png")); err != nil {
+		t.Fatalf("expected roof.png: %v", err)
 	}
 }
 

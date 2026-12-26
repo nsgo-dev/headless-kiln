@@ -239,7 +239,7 @@ func TestTexAcousticFoamOutputPathModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "studio.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -252,8 +252,8 @@ func TestTexAcousticFoamOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "studio_albedo.png")); err != nil {
-		t.Fatalf("expected studio_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "studio.png")); err != nil {
+		t.Fatalf("expected studio.png: %v", err)
 	}
 }
 

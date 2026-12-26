@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TexgoldleafCommand = &clikit.Command{
 	Name:    "texgoldleaf",
 	Summary: "Synthesize seamless procedural gold-leaf gilding PBR textures (baroque, hammered, antique)",
 	Define:  tgldlDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tgldlOptions struct {
@@ -97,7 +97,7 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png; required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tgldlDefaultStyle, "gold-leaf gilding `style` ("+strings.Join(tgldlStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tgldlDefaultSize, tgldlMinSize, tgldlMaxSize)
 	fs.IntVar(&repeat, "repeat", tgldlDefaultRepeat, fmt.Sprintf("tileable pattern `repeats` across each axis (%d..%d)", tgldlMinRepeat, tgldlMaxRepeat))
@@ -112,7 +112,7 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex goldleaf requires -o <directory>")
+			return clikit.Usagef("gen tex goldleaf requires -o <folder or albedo.png>")
 		}
 
 		styleNorm, err := tgldlParseStyle(style)
@@ -152,15 +152,15 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
+		if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+			return fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 		}
 
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
+		albedoPath := clikit.MapPath(outDir, "albedo")
+		normalPath := clikit.MapPath(outDir, "normal")
+		roughPath := clikit.MapPath(outDir, "roughness")
+		aoPath := clikit.MapPath(outDir, "ao")
+		heightPath := clikit.MapPath(outDir, "height")
 
 		outputs := []struct {
 			path string
@@ -180,7 +180,7 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := tgldlResult{
 			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texgoldleaf"},
-			OutDir:           outDir,
+			OutDir:           clikit.MapDir(outDir),
 			Albedo:           albedoPath,
 			Normal:           normalPath,
 			Roughness:        roughPath,

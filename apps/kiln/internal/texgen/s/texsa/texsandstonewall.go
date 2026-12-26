@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -34,6 +33,7 @@ var TexsandstonewallCommand = &clikit.Command{
 	Name:    "texsandstonewall",
 	Summary: "Synthesize seamless procedural Sahara ashlar sandstone, Petra rose-red stratified temple masonry, and sun-baked adobe mudbrick plaster PBR maps",
 	Define:  tsndwDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tsndwRGB struct {
@@ -125,7 +125,7 @@ func tsndwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tsndwDefaultStyle, "sandstone masonry `style` ("+strings.Join(tsndwValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tsndwDefaultSize, tsndwMinSize, tsndwMaxSize)
 	fs.IntVar(&repeat, "repeat", tsndwDefaultRepeat, fmt.Sprintf("masonry course `repeat` factor per tile (%d..%d)", tsndwMinRepeat, tsndwMaxRepeat))
@@ -140,7 +140,7 @@ func tsndwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex sandstonewall requires -o <dir>")
+			return clikit.Usagef("gen tex sandstonewall requires -o <folder or albedo.png>")
 		}
 
 		style, err := tsndwParseStyle(styleStr)
@@ -234,8 +234,8 @@ func tsndwParseHexColor(s string) (tsndwRGB, error) {
 }
 
 func tsndwGenerateFiles(opts tsndwOptions) (tsndwReport, error) {
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tsndwReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tsndwReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
 	maps, err := tsndwSynthesize(opts)
@@ -243,11 +243,11 @@ func tsndwGenerateFiles(opts tsndwOptions) (tsndwReport, error) {
 		return tsndwReport{}, err
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string

@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexsanddunesCommand = &clikit.Command{
 	Name:    "texsanddunes",
 	Summary: "Synthesize seamless procedural wind-rippled desert sand dunes, damp shoreline sand, and Martian regolith PBR textures",
 	Define:  tsndnsDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tsndnsOptions struct {
@@ -103,7 +103,7 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height), or their file prefix or directory with quartz-sahara, beach and pebbled-mars (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tsndnsDefaultStyle, "sand dune `style` ("+strings.Join(tsndnsStyles, ", ")+"), or quartz-sahara (golden quartz-flecked desert ripples), beach (wet tide ripples with glossy troughs and shell specks) or pebbled-mars (red dunes with a dark basalt pebble lag)")
 	size := clikit.SizeVar(fs, tsndnsDefaultSize, tsndnsMinSize, tsndnsMaxSize)
 	fs.IntVar(&repeat, "repeat", tsndnsDefaultRepeat, fmt.Sprintf("primary wind or wave ripple `repeat` count per tile (%d..%d; %d..%d, %d by default, with quartz-sahara, beach and pebbled-mars)", tsndnsMinRepeat, tsndnsMaxRepeat, tsndnMinRepeat, tsndnMaxRepeat, tsndnDefaultRepeat))
@@ -118,7 +118,7 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex sanddunes requires -o <directory>")
+			return clikit.Usagef("gen tex sanddunes requires -o <folder or albedo.png>")
 		}
 		if key := strings.ToLower(strings.TrimSpace(styleStr)); tsndnsDuneStyles[key] != "" {
 			set := map[string]bool{}
@@ -163,16 +163,16 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		maps := tsndnsSynthesize(opts)
 
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
+		if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+			return fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 		}
 
 		paths := tsndnsPaths{
-			Albedo:    filepath.Join(outDir, "albedo.png"),
-			Normal:    filepath.Join(outDir, "normal.png"),
-			Roughness: filepath.Join(outDir, "roughness.png"),
-			AO:        filepath.Join(outDir, "ao.png"),
-			Height:    filepath.Join(outDir, "height.png"),
+			Albedo:    clikit.MapPath(outDir, "albedo"),
+			Normal:    clikit.MapPath(outDir, "normal"),
+			Roughness: clikit.MapPath(outDir, "roughness"),
+			AO:        clikit.MapPath(outDir, "ao"),
+			Height:    clikit.MapPath(outDir, "height"),
 		}
 
 		toWrite := []struct {
@@ -192,7 +192,7 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		rep := maps.report
-		rep.OutDir = outDir
+		rep.OutDir = clikit.MapDir(outDir)
 		rep.Maps = paths
 
 		doc := tsndnsResult{

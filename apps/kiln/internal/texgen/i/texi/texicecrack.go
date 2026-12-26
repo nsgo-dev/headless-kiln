@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexicecrackCommand = &clikit.Command{
 	Name:    "texicecrack",
 	Summary: "Synthesize seamless procedural fractured glacial blue ice, frozen lake pressure cracks, and frosted permafrost PBR texture sets",
 	Define:  ticrkDefine,
+	Out:     clikit.OutMaps,
 }
 
 type ticrkOptions struct {
@@ -106,7 +106,7 @@ func ticrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", ticrkDefaultStyle, "cracked ice `style` ("+strings.Join(ticrkStyles, ", ")+")")
 	size := clikit.SizeVar(fs, ticrkDefaultSize, ticrkMinSize, ticrkMaxSize)
 	fs.IntVar(&repeat, "repeat", ticrkDefaultRepeat, fmt.Sprintf("periodic fracture cell `repeat` count per tile (%d..%d)", ticrkMinRepeat, ticrkMaxRepeat))
@@ -121,7 +121,7 @@ func ticrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex icecrack requires -o <directory>")
+			return clikit.Usagef("gen tex icecrack requires -o <folder or albedo.png>")
 		}
 
 		style, err := ticrkParseStyle(styleStr)
@@ -221,15 +221,15 @@ func ticrkGenerateFiles(opts ticrkOptions) (ticrkReport, error) {
 		return ticrkReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return ticrkReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return ticrkReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -248,7 +248,7 @@ func ticrkGenerateFiles(opts ticrkOptions) (ticrkReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughnessPath

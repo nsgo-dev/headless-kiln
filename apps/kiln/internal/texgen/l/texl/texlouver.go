@@ -43,6 +43,7 @@ var TexlouverCommand = &clikit.Command{
 	Name:    "texlouver",
 	Summary: "Synthesize seamless procedural architectural metal vent louvers, wooden plantation shutters, and stamped cooling grille PBR textures",
 	Define:  tlovrDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tlovrResult struct {
@@ -122,7 +123,7 @@ func tlovrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix`, PNG path, or directory for PBR maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tlovrDefaultStyle, "architectural louver `style` ("+strings.Join(tlovrStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tlovrDefaultSize, tlovrMinSize, tlovrMaxSize)
 	fs.IntVar(&repeat, "repeat", tlovrDefaultRepeat, fmt.Sprintf("louver slat or blister `repeats` per tile (%d..%d)", tlovrMinRepeat, tlovrMaxRepeat))
@@ -137,7 +138,7 @@ func tlovrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex louver requires -o <prefix>")
+			return clikit.Usagef("gen tex louver requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -259,31 +260,12 @@ func tlovrParseTint(raw string) (string, tlovrRGB, bool, error) {
 }
 
 func tlovrResolvePaths(outPrefix string) tlovrOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tlovrOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tlovrOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

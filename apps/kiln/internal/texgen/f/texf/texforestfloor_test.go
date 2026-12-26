@@ -284,7 +284,7 @@ func TestTexForestFloorOutputModesTintAndWear(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "floor.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -297,8 +297,8 @@ func TestTexForestFloorOutputModesTintAndWear(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "floor_albedo.png")); err != nil {
-		t.Fatalf("expected floor_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "floor.png")); err != nil {
+		t.Fatalf("expected floor.png: %v", err)
 	}
 
 	// Higher wear on humus should expand damp wet pockets and lower mean roughness.

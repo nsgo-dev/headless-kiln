@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexpoolwaterCommand = &clikit.Command{
 	Name:    "texpoolwater",
 	Summary: "Synthesize seamless procedural swimming pool caustic water, tropical turquoise lagoon, and woodland pond ripple PBR texture maps",
 	Define:  tplwtDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tplwtOptions struct {
@@ -106,7 +106,7 @@ func tplwtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tplwtDefaultStyle, "water surface `style` (pool, lagoon, pond)")
 	size := clikit.SizeVar(fs, tplwtDefaultSize, tplwtMinSize, tplwtMaxSize)
 	fs.IntVar(&repeat, "repeat", tplwtDefaultRepeat, fmt.Sprintf("pattern tiling `repeat` count per tile (%d..%d)", tplwtMinRepeat, tplwtMaxRepeat))
@@ -121,7 +121,7 @@ func tplwtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex poolwater requires -o <directory>")
+			return clikit.Usagef("gen tex poolwater requires -o <folder or albedo.png>")
 		}
 
 		style, err := tplwtParseStyle(styleStr)
@@ -220,15 +220,15 @@ func tplwtGenerateFiles(opts tplwtOptions) (tplwtReport, error) {
 		return tplwtReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tplwtReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tplwtReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -247,7 +247,7 @@ func tplwtGenerateFiles(opts tplwtOptions) (tplwtReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughPath

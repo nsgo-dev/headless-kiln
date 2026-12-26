@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -37,6 +36,7 @@ var TexbarkbirchCommand = &clikit.Command{
 	Name:    "texbarkbirch",
 	Summary: "Synthesize seamless procedural white paper-birch, peeling silver-birch, mature fissured, chalk-white peeling, silver, and mossy boreal birch bark PBR texture maps",
 	Define:  tbrkbDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tbrkbOptions struct {
@@ -111,7 +111,7 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo, normal, roughness, ao, height), or with the boreal birch styles an albedo PNG path with suffixed companions, a directory, or a prefix (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tbrkbStylePaper, "birch bark `style` ("+strings.Join(tbrkbValidStyles, ", ")+"), or the boreal birch styles "+strings.Join(tbrchStyleNames, ", "))
 	size := clikit.SizeVar(fs, tbrkbDefaultSize, tbrkbMinSize, tbrkbMaxSize)
 	fs.IntVar(&repeat, "repeat", tbrkbDefaultRepeat, fmt.Sprintf("seamless pattern `repeat` count per tile (%d..%d; %d..%d, default %d, with the boreal birch styles)", tbrkbMinRepeat, tbrkbMaxRepeat, tbrchMinRepeat, tbrchMaxRepeat, tbrchDefaultRepeat))
@@ -132,7 +132,7 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex barkbirch requires -o <directory>")
+			return clikit.Usagef("gen tex barkbirch requires -o <folder or albedo.png>")
 		}
 		style, err := tbrkbParseStyle(styleStr)
 		if err != nil {
@@ -170,15 +170,15 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
+		if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+			return fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 		}
 
-		albedoPath := filepath.Join(outDir, "albedo.png")
-		normalPath := filepath.Join(outDir, "normal.png")
-		roughPath := filepath.Join(outDir, "roughness.png")
-		aoPath := filepath.Join(outDir, "ao.png")
-		heightPath := filepath.Join(outDir, "height.png")
+		albedoPath := clikit.MapPath(outDir, "albedo")
+		normalPath := clikit.MapPath(outDir, "normal")
+		roughPath := clikit.MapPath(outDir, "roughness")
+		aoPath := clikit.MapPath(outDir, "ao")
+		heightPath := clikit.MapPath(outDir, "height")
 
 		outputs := []struct {
 			path string
@@ -197,7 +197,7 @@ func tbrkbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		rep := tbrkbReport{
-			OutDir:           outDir,
+			OutDir:           clikit.MapDir(outDir),
 			Albedo:           albedoPath,
 			Normal:           normalPath,
 			Roughness:        roughPath,

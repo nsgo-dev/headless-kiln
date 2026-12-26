@@ -274,8 +274,8 @@ func TestTexBambooFloorOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "floor_albedo.png")); err != nil {
-		t.Fatalf("expected floor_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "floor.png")); err != nil {
+		t.Fatalf("expected floor.png: %v", err)
 	}
 }
 

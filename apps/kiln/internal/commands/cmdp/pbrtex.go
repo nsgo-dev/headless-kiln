@@ -16,6 +16,7 @@ var PbrtexCommand = &clikit.Command{
 	Name:    "pbrtex",
 	Summary: "Generate strictly 2D-seamless procedural PBR texture sets (albedo, normal, roughness, metallic, ao, height, orm)",
 	Define:  definePBRTex,
+	Out:     clikit.OutMaps,
 }
 
 type pbrtexResult struct {
@@ -32,7 +33,7 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		tint      string
 		directX   bool
 		seed      int64
-		outDir    string
+		out       string
 		asJSON    bool
 	)
 
@@ -43,15 +44,15 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&tint, "tint", "", "optional hex RGB albedo tint multiplier (`#RRGGBB` or #RGB)")
 	fs.BoolVar(&directX, "directx", false, "use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up)")
 	fs.Int64Var(&seed, "seed", mediasprite.DefaultPBRTileSeed, "deterministic RNG `seed`")
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the 7 PNG maps (required)")
+	fs.StringVar(&out, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "ao", "height", "orm"))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 0 {
 			return clikit.Usagef("pbrtex takes no positional arguments, got %d", len(args))
 		}
-		if strings.TrimSpace(outDir) == "" {
-			return clikit.Usagef("pbrtex requires -out-dir <dir>")
+		if strings.TrimSpace(out) == "" {
+			return clikit.Usagef("gen tex pbrtex requires -o <folder or albedo.png>")
 		}
 		preset, err := mediasprite.ParsePBRTilePreset(presetStr)
 		if err != nil {
@@ -86,7 +87,7 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		files, err := mediasprite.WritePBRTileTex(outDir, set)
+		files, err := mediasprite.WritePBRTileTex(func(name string) string { return clikit.MapPath(out, name) }, set)
 		if err != nil {
 			return err
 		}
@@ -105,13 +106,13 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				Tint:    set.Tint,
 				DirectX: set.DirectX,
 				Seed:    set.Seed,
-				OutDir:  outDir,
+				OutDir:  clikit.MapDir(out),
 				Files:   files,
 			},
 		}
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
 			fmt.Fprintf(w, "generated %s (%dx%d, scale %d, %d maps) -> %s\n",
-				set.Preset, set.Size, set.Size, set.Scale, len(files), outDir)
+				set.Preset, set.Size, set.Size, set.Scale, len(files), clikit.MapDir(out))
 		})
 	}
 }

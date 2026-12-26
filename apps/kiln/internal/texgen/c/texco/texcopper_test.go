@@ -185,23 +185,23 @@ func TestTexCopperDeterminismAndSeedVariation(t *testing.T) {
 	run(out2, "1234")
 	run(out3, "5678")
 
-	suffixes := []string{"_albedo.png", "_normal.png", "_roughness.png", "_metallic.png", "_height.png", "_ao.png"}
+	suffixes := []string{"albedo.png", "normal.png", "roughness.png", "metallic.png", "height.png", "ao.png"}
 	for _, sfx := range suffixes {
-		b1, err := os.ReadFile(out1 + sfx)
+		b1, err := os.ReadFile(filepath.Join(out1, sfx))
 		if err != nil {
-			t.Fatalf("read %s: %v", out1+sfx, err)
+			t.Fatalf("read %s: %v", filepath.Join(out1, sfx), err)
 		}
-		b2, err := os.ReadFile(out2 + sfx)
+		b2, err := os.ReadFile(filepath.Join(out2, sfx))
 		if err != nil {
-			t.Fatalf("read %s: %v", out2+sfx, err)
+			t.Fatalf("read %s: %v", filepath.Join(out2, sfx), err)
 		}
 		if !bytes.Equal(b1, b2) {
 			t.Fatalf("non-deterministic output for %s", sfx)
 		}
 	}
 
-	a1, _ := os.ReadFile(out1 + "_albedo.png")
-	a3, _ := os.ReadFile(out3 + "_albedo.png")
+	a1, _ := os.ReadFile(filepath.Join(out1, "albedo.png"))
+	a3, _ := os.ReadFile(filepath.Join(out3, "albedo.png"))
 	if bytes.Equal(a1, a3) {
 		t.Fatalf("different seeds produced identical albedo output")
 	}

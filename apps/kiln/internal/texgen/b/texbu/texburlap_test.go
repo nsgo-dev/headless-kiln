@@ -262,7 +262,7 @@ func TestTexBurlapOutputPathModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "grain_sack.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -275,8 +275,8 @@ func TestTexBurlapOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "grain_sack_albedo.png")); err != nil {
-		t.Fatalf("expected grain_sack_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "grain_sack.png")); err != nil {
+		t.Fatalf("expected grain_sack.png: %v", err)
 	}
 }
 

@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexsnowdriftCommand = &clikit.Command{
 	Name:    "texsnowdrift",
 	Summary: "Synthesize seamless procedural wind-sculpted arctic snowdrifts, sun-glazed snowpack, and slushy trodden winter snow PBR maps",
 	Define:  tsndfDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tsndfOptions struct {
@@ -102,7 +102,7 @@ func tsndfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tsndfDefaultStyle, "snowdrift surface `style` ("+strings.Join(tsndfStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tsndfDefaultSize, tsndfMinSize, tsndfMaxSize)
 	fs.IntVar(&repeat, "repeat", tsndfDefaultRepeat, fmt.Sprintf("wind drift pattern `repeats` across tile (%d..%d)", tsndfMinRepeat, tsndfMaxRepeat))
@@ -117,7 +117,7 @@ func tsndfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex snowdrift requires -o <directory>")
+			return clikit.Usagef("gen tex snowdrift requires -o <folder or albedo.png>")
 		}
 
 		style, err := tsndfParseStyle(styleStr)
@@ -212,15 +212,15 @@ func tsndfGenerateFiles(opts tsndfOptions) (tsndfReport, error) {
 		return tsndfReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tsndfReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tsndfReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -239,7 +239,7 @@ func tsndfGenerateFiles(opts tsndfOptions) (tsndfReport, error) {
 	}
 
 	report := tsndfReport{
-		OutDir:           opts.OutDir,
+		OutDir:           clikit.MapDir(opts.OutDir),
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughnessPath,

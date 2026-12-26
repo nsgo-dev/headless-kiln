@@ -22,7 +22,7 @@ func TestCausticCommandDefaultAndJSON(t *testing.T) {
 		"-fps", "30",
 		"-dispersion", "0.3",
 		"-seed", "7",
-		"-out-dir", outDir,
+		"-o", outDir,
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
@@ -94,7 +94,7 @@ func TestCausticCommandWithHeightAndStyles(t *testing.T) {
 			"-rows", "2",
 			"-frame-size", "24",
 			"-with-height",
-			"-out-dir", outDir,
+			"-o", outDir,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("style %s: exit %d, stderr=%s", style, code, stderr.String())
@@ -131,12 +131,12 @@ func TestCausticCommandUsageErrors(t *testing.T) {
 	outDir := t.TempDir()
 	cases := [][]string{
 		{"caustic"},
-		{"caustic", "-out-dir", outDir, "extra-arg"},
-		{"caustic", "-out-dir", outDir, "-style", "unknown"},
-		{"caustic", "-out-dir", outDir, "-dispersion", "1.5"},
-		{"caustic", "-out-dir", outDir, "-cols", "0"},
-		{"caustic", "-out-dir", outDir, "-fps", "0"},
-		{"caustic", "-out-dir", outDir, "-normal-strength", "0"},
+		{"caustic", "-o", outDir, "extra-arg"},
+		{"caustic", "-o", outDir, "-style", "unknown"},
+		{"caustic", "-o", outDir, "-dispersion", "1.5"},
+		{"caustic", "-o", outDir, "-cols", "0"},
+		{"caustic", "-o", outDir, "-fps", "0"},
+		{"caustic", "-o", outDir, "-normal-strength", "0"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

@@ -254,8 +254,8 @@ func TestTexVentLouverOutputPathModesAndTextOutput(t *testing.T) {
 	if !strings.Contains(stdout.String(), "style=scifi") || !strings.Contains(stdout.String(), "tint=#3a4552") {
 		t.Fatalf("unexpected text output: %s", stdout.String())
 	}
-	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
-		if _, err := os.Stat(prefix + suffix); err != nil {
+	for _, suffix := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		if _, err := os.Stat(filepath.Join(prefix, suffix)); err != nil {
 			t.Fatalf("expected %s%s: %v", prefix, suffix, err)
 		}
 	}

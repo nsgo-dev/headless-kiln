@@ -14,6 +14,7 @@ var TexasphaltCommand = &clikit.Command{
 	Name:    "texasphalt",
 	Summary: "Synthesize seamless procedural urban asphalt, cracked tarmac, highway, dashed, crosswalk, and wet puddle PBR maps",
 	Define:  taspDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type taspResult struct {
@@ -41,14 +42,14 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 
-	fs.StringVar(&out, "o", "", "output primary asphalt PNG `file`, or the directory of the albedo, normal, roughness, AO and height maps with centerline, zebra and parking (required)")
+	fs.StringVar(&out, "o", "", "output primary asphalt PNG `file`; with centerline, zebra and parking, "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outHeight, "out-height", "", "optional extra grayscale heightmap PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional extra grayscale roughness map PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional extra grayscale paint-marking and puddle mask PNG `file`")
 	fs.IntVar(&width, "width", mediatexdelight.DefaultTexAsphaltWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim))
 	fs.IntVar(&height, "height", mediatexdelight.DefaultTexAsphaltHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexdelight.MinTexAsphaltDim, mediatexdelight.MaxTexAsphaltDim)
-	fs.StringVar(&styleStr, "style", string(mediatexdelight.DefaultTexAsphaltStyle), "road surface `style` ("+strings.Join(mediatexdelight.ListTexAsphaltStyles(), ", ")+"), or striped road asphalt that writes five maps in the -o directory: centerline (highway lanes with a yellow centerline), zebra (zebra crosswalk) or parking (parking stall lines)")
+	fs.StringVar(&styleStr, "style", string(mediatexdelight.DefaultTexAsphaltStyle), "road surface `style` ("+strings.Join(mediatexdelight.ListTexAsphaltStyles(), ", ")+"), or striped road asphalt that writes five maps: centerline (highway lanes with a yellow centerline), zebra (zebra crosswalk) or parking (parking stall lines)")
 	fs.StringVar(&modeStr, "mode", string(mediatexdelight.DefaultTexAsphaltMode), "primary output `mode` ("+strings.Join(mediatexdelight.ListTexAsphaltModes(), ", ")+")")
 	fs.Float64Var(&cracks, "cracks", mediatexdelight.DefaultTexAsphaltCracks, fmt.Sprintf("Voronoi fissure road crack `density` (%g..%g)", mediatexdelight.MinTexAsphaltCracks, mediatexdelight.MaxTexAsphaltCracks))
 	fs.Float64Var(&puddles, "puddles", mediatexdelight.DefaultTexAsphaltPuddles, fmt.Sprintf("rain puddle wet `coverage` (%g..%g)", mediatexdelight.MinTexAsphaltPuddles, mediatexdelight.MaxTexAsphaltPuddles))
@@ -71,6 +72,9 @@ func taspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if err := clikit.CheckTextureOut(out, taspStripeStyles[strings.ToLower(strings.TrimSpace(styleStr))] != ""); err != nil {
+			return err
+		}
 		if key := strings.ToLower(strings.TrimSpace(styleStr)); taspStripeStyles[key] != "" {
 			for _, name := range taspOwnOnly {
 				if set[name] {

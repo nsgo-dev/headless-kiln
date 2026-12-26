@@ -187,9 +187,9 @@ func TestTexHoneycombPrefixPathAndUsageErrors(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("prefix Run exit=%d, stderr=%s", code, stderr.String())
 	}
-	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_metallic.png", "_height.png", "_ao.png"} {
-		if _, err := os.Stat(prefix + suffix); err != nil {
-			t.Fatalf("expected output %s: %v", prefix+suffix, err)
+	for _, suffix := range []string{"albedo.png", "normal.png", "roughness.png", "metallic.png", "height.png", "ao.png"} {
+		if _, err := os.Stat(filepath.Join(prefix, suffix)); err != nil {
+			t.Fatalf("expected output %s: %v", filepath.Join(prefix, suffix), err)
 		}
 	}
 

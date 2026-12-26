@@ -36,6 +36,7 @@ var TexpatinaCommand = &clikit.Command{
 	Name:    "texpatina",
 	Summary: "Synthesize seamless procedural oxidized copper roof, cast-bronze statue patina, and riveted copper hull PBR maps",
 	Define:  tptnaDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tptnaRGB struct {
@@ -133,7 +134,7 @@ func tptnaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix for 5-map PBR set (required)")
+	fs.StringVar(&outPath, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tptnaDefaultStyle, "patina surface `style` ("+strings.Join(tptnaStyleNames, ", ")+")")
 	size := clikit.SizeVar(fs, tptnaDefaultSize, tptnaMinSize, tptnaMaxSize)
 	fs.IntVar(&repeat, "repeat", tptnaDefaultRepeat, fmt.Sprintf("periodic pattern `repeats` per tile (%d..%d)", tptnaMinRepeat, tptnaMaxRepeat))
@@ -148,7 +149,7 @@ func tptnaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen tex patina requires -o <path>")
+			return clikit.Usagef("gen tex patina requires -o <folder or albedo.png>")
 		}
 
 		cfg, ok := tptnaLookupStyle(styleStr)
@@ -299,31 +300,12 @@ func tptnaParseHexColor(raw string) (tptnaRGB, string, error) {
 }
 
 func tptnaResolvePaths(outPath string) tptnaPaths {
-	cleaned := filepath.Clean(outPath)
-	if strings.HasSuffix(strings.ToLower(cleaned), ".png") {
-		stem := cleaned[:len(cleaned)-4]
-		return tptnaPaths{
-			albedo:    cleaned,
-			normal:    stem + "_normal.png",
-			roughness: stem + "_roughness.png",
-			ao:        stem + "_ao.png",
-			height:    stem + "_height.png",
-		}
-	}
-
-	stem := cleaned
-	if strings.HasSuffix(outPath, string(os.PathSeparator)) {
-		stem = filepath.Join(cleaned, "patina")
-	} else if info, err := os.Stat(cleaned); err == nil && info.IsDir() {
-		stem = filepath.Join(cleaned, "patina")
-	}
-
 	return tptnaPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPath, "albedo"),
+		normal:    clikit.MapPath(outPath, "normal"),
+		roughness: clikit.MapPath(outPath, "roughness"),
+		ao:        clikit.MapPath(outPath, "ao"),
+		height:    clikit.MapPath(outPath, "height"),
 	}
 }
 

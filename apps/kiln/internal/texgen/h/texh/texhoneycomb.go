@@ -46,6 +46,7 @@ var TexhoneycombCommand = &clikit.Command{
 	Name:    "texhoneycomb",
 	Summary: "Synthesize seamless procedural hexagonal honeycomb PBR textures (sci-fi armor, beeswax, vent grille, cyber conduits, aerospace foil, and ceramic hex tile)",
 	Define:  txhcDefine,
+	Out:     clikit.OutMaps,
 }
 
 type txhcOptions struct {
@@ -128,7 +129,7 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON  bool
 	)
 
-	fs.StringVar(&outPath, "o", "", "output albedo PNG `file` or base path prefix; writes albedo, normal, roughness, metallic, height, and ao PNGs (required)")
+	fs.StringVar(&outPath, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "metallic", "height", "ao")+" (required)")
 	fs.StringVar(&preset, "style", txhcDefaultPreset, "honeycomb material `style` ("+strings.Join(txhcPresets, ", ")+")")
 	size := clikit.SizeVar(fs, txhcDefaultSize, txhcMinSize, txhcMaxSize)
 	fs.IntVar(&cells, "cells", txhcDefaultCells, fmt.Sprintf("hexagonal cell `columns` per tile (%d..%d)", txhcMinCells, txhcMaxCells))
@@ -143,7 +144,7 @@ func txhcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen tex honeycomb requires -o <output.png>")
+			return clikit.Usagef("gen tex honeycomb requires -o <folder or albedo.png>")
 		}
 		normPreset, err := txhcParsePreset(preset)
 		if err != nil {
@@ -216,25 +217,13 @@ func txhcCheckFloatRange(name string, v, lo, hi float64) error {
 }
 
 func txhcResolveOutputPaths(outPath string) txhcOutputPaths {
-	ext := filepath.Ext(outPath)
-	if strings.EqualFold(ext, ".png") {
-		stem := strings.TrimSuffix(outPath, ext)
-		return txhcOutputPaths{
-			Albedo:    outPath,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			Metallic:  stem + "_metallic.png",
-			Height:    stem + "_height.png",
-			AO:        stem + "_ao.png",
-		}
-	}
 	return txhcOutputPaths{
-		Albedo:    outPath + "_albedo.png",
-		Normal:    outPath + "_normal.png",
-		Roughness: outPath + "_roughness.png",
-		Metallic:  outPath + "_metallic.png",
-		Height:    outPath + "_height.png",
-		AO:        outPath + "_ao.png",
+		Albedo:    clikit.MapPath(outPath, "albedo"),
+		Normal:    clikit.MapPath(outPath, "normal"),
+		Roughness: clikit.MapPath(outPath, "roughness"),
+		Metallic:  clikit.MapPath(outPath, "metallic"),
+		Height:    clikit.MapPath(outPath, "height"),
+		AO:        clikit.MapPath(outPath, "ao"),
 	}
 }
 

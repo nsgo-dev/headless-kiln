@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -17,6 +16,7 @@ var TexgraniteCommand = &clikit.Command{
 	Name:    "texgranite",
 	Summary: "Synthesize seamless procedural polished countertop, bush-hammered monument, and split-face ashlar granite PBR textures",
 	Define:  tgrntDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -150,7 +150,7 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tgrntDefaultStyle, "granite surface `style` ("+strings.Join(tgrntValidStyles, ", ")+")")
 	fs.StringVar(&tintStr, "tint", tgrntDefaultTint, "mineral palette `tint` ("+strings.Join(tgrntValidTints, ", ")+")")
 	size := clikit.SizeVar(fs, tgrntDefaultSize, tgrntMinSize, tgrntMaxSize)
@@ -165,7 +165,7 @@ func tgrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex granite requires -o <dir-or-file.png>")
+			return clikit.Usagef("gen tex granite requires -o <folder or albedo.png>")
 		}
 
 		styleSpec, err := tgrntResolveStyle(styleStr)
@@ -363,32 +363,16 @@ func tgrntResolveTint(raw string) (tgrntTintSpec, error) {
 }
 
 func tgrntResolvePaths(out string) (tgrntOutputPaths, error) {
-	if strings.EqualFold(filepath.Ext(out), ".png") {
-		dir := filepath.Dir(out)
-		if dir != "" && dir != "." {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return tgrntOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
-			}
-		}
-		stem := strings.TrimSuffix(out, filepath.Ext(out))
-		return tgrntOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}, nil
-	}
-
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return tgrntOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return tgrntOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return tgrntOutputPaths{
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}, nil
 }
 

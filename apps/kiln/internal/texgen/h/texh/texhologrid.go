@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexhologridCommand = &clikit.Command{
 	Name:    "texhologrid",
 	Summary: "Synthesize seamless procedural sci-fi tactical holographic floor grid, cyberpunk neon circuit deck, and alien hexagonal energy-field matrix PBR textures",
 	Define:  thlgrDefine,
+	Out:     clikit.OutMaps,
 }
 
 type thlgrOptions struct {
@@ -108,7 +108,7 @@ func thlgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for synthesized PBR PNG maps (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", thlgrDefaultStyle, "holographic grid `style` (tactical, cyber, alien)")
 	size := clikit.SizeVar(fs, thlgrDefaultSize, thlgrMinSize, thlgrMaxSize)
 	fs.IntVar(&repeat, "repeat", thlgrDefaultRepeat, fmt.Sprintf("grid pattern `repeat` count per tile (%d..%d)", thlgrMinRepeat, thlgrMaxRepeat))
@@ -123,7 +123,7 @@ func thlgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex hologrid requires -o <directory>")
+			return clikit.Usagef("gen tex hologrid requires -o <folder or albedo.png>")
 		}
 		style, err := thlgrParseStyle(styleStr)
 		if err != nil {
@@ -220,16 +220,16 @@ func thlgrGenerateFiles(opts thlgrOptions) (thlgrReport, error) {
 		return thlgrReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return thlgrReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return thlgrReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
 	paths := thlgrPaths{
-		Albedo:    filepath.Join(opts.OutDir, "albedo.png"),
-		Normal:    filepath.Join(opts.OutDir, "normal.png"),
-		Roughness: filepath.Join(opts.OutDir, "roughness.png"),
-		AO:        filepath.Join(opts.OutDir, "ao.png"),
-		Height:    filepath.Join(opts.OutDir, "height.png"),
+		Albedo:    clikit.MapPath(opts.OutDir, "albedo"),
+		Normal:    clikit.MapPath(opts.OutDir, "normal"),
+		Roughness: clikit.MapPath(opts.OutDir, "roughness"),
+		AO:        clikit.MapPath(opts.OutDir, "ao"),
+		Height:    clikit.MapPath(opts.OutDir, "height"),
 	}
 
 	items := []struct {
@@ -249,7 +249,7 @@ func thlgrGenerateFiles(opts thlgrOptions) (thlgrReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Maps = paths
 	return rep, nil
 }
@@ -371,7 +371,7 @@ func thlgrSynthesize(opts thlgrOptions) (*thlgrMaps, error) {
 	seamDiff := thlgrSeamlessEdgeDiff(albedoImg)
 
 	rep := thlgrReport{
-		OutDir:           opts.OutDir,
+		OutDir:           clikit.MapDir(opts.OutDir),
 		Style:            opts.Style,
 		Resolution:       [2]int{w, h},
 		Repeat:           opts.Repeat,

@@ -17,6 +17,7 @@ var TexagedconcreteCommand = &clikit.Command{
 	Name:    "texagedconcrete",
 	Summary: "Synthesize seamless procedural brutalist formwork, spalled bunker, and oil-stained warehouse concrete PBR textures",
 	Define:  tagcnDefine,
+	Out:     clikit.OutMaps,
 }
 
 const (
@@ -133,7 +134,7 @@ func tagcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output PNG path, prefix, or directory for seamless PBR maps (albedo, normal, roughness, ao, height), the directory with board, snap-tie and ribbed (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tagcnDefaultStyle, "aged concrete `style` ("+strings.Join(tagcnStyleList, ", ")+"), or formwork-cast concrete: board (board-formed timber plank imprints), snap-tie (smooth panels with snap-tie cone holes) or ribbed (fluted corduroy facade)")
 	size := clikit.SizeVar(fs, tagcnDefaultSize, tagcnMinSize, tagcnMaxSize)
 	fs.Lookup("size").Usage = fmt.Sprintf("output size `N|WxH` in pixels, each side %d..%d (%d..%d with board, snap-tie and ribbed)", tagcnMinSize, tagcnMaxSize, tcnfmMinSize, tcnfmMaxSize)
@@ -149,7 +150,7 @@ func tagcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex agedconcrete requires -o <path>")
+			return clikit.Usagef("gen tex agedconcrete requires -o <folder or albedo.png>")
 		}
 		if key := strings.ToLower(strings.TrimSpace(style)); tagcnFormStyles[key] != "" {
 			set := map[string]bool{}
@@ -382,41 +383,12 @@ func tagcnApplyTint(c tagcnRGB, tint string) tagcnRGB {
 }
 
 func tagcnResolveOutputPaths(out string) tagcnOutputPaths {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		return tagcnOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}
-	}
-	if strings.HasSuffix(out, "/") || strings.HasSuffix(out, "\\") {
-		return tagcnOutputPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			AO:        filepath.Join(out, "ao.png"),
-			Height:    filepath.Join(out, "height.png"),
-		}
-	}
-	if st, err := os.Stat(out); err == nil && st.IsDir() {
-		return tagcnOutputPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			AO:        filepath.Join(out, "ao.png"),
-			Height:    filepath.Join(out, "height.png"),
-		}
-	}
 	return tagcnOutputPaths{
-		Albedo:    out + "_albedo.png",
-		Normal:    out + "_normal.png",
-		Roughness: out + "_roughness.png",
-		AO:        out + "_ao.png",
-		Height:    out + "_height.png",
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}
 }
 

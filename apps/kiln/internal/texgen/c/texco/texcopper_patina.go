@@ -107,7 +107,7 @@ type tcprpOutputPaths struct {
 	height    string
 }
 
-// tcprpRun draws the -style values in txcpPatinaPresets with the generator kiln gen tex copperpatina ran before it was merged into copper: -o is the file prefix or directory of its maps, its -wear is -patina, and -patina takes its default when unset.
+// tcprpRun draws the -style values in txcpPatinaPresets with the generator kiln gen tex copperpatina ran before it was merged into copper: -o names its maps by clikit.MapPath, its -wear is -patina, and -patina takes its default when unset.
 func tcprpRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string, size *clikit.Size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
 	if !set["patina"] {
 		wear = tcprpDefaultWear
@@ -188,31 +188,12 @@ func tcprpRun(a *clikit.IO, set map[string]bool, outPrefix, mergedPreset string,
 }
 
 func tcprpResolvePaths(outPrefix string) tcprpOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tcprpOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tcprpOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

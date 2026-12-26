@@ -52,8 +52,10 @@ type Command struct {
 	NoStep string
 	// Generator is the catalog entry, family/kind such as mesh/backhoe, of a generator Exec runs as kiln gen <family> <kind>, which AsGenerator sets; empty for a command of kiln's table.
 	Generator string
-	// OutExts lists the extensions the -o of a mesh generator takes, such as .glb; empty means .glb alone. Exec refuses any other before the generator runs.
+	// OutExts lists the extensions the -o of a generator takes, such as .glb; empty means .glb alone for a mesh and .png alone for a texture. Exec refuses any other before the generator runs.
 	OutExts []string
+	// Out is what the -o of a texture generator names, one image unless it says otherwise.
+	Out OutKind
 }
 
 // GenCommand is the command kiln's generators run under: every JSON document a generator writes says command gen and names the generator.
@@ -187,8 +189,11 @@ func Exec(c *Command, rest []string, streams IO) int {
 	return ExitOK
 }
 
-// checkGeneratorOut is a usage error when c is a mesh generator and its -o names a file of a format c does not write, so no generator can put .glb bytes in an .obj or a .png. An empty -o is left to the generator, which knows whether it needs one.
+// checkGeneratorOut is a usage error when c is a generator and its -o names a file of a format c does not write, so no generator can put .glb bytes in an .obj, or PNG bytes in a file without an extension or a folder in place of an image. An empty -o is left to the generator, which knows whether it needs one.
 func checkGeneratorOut(c *Command, fs *flag.FlagSet) error {
+	if strings.HasPrefix(c.Generator, "tex/") {
+		return checkTextureOuts(c, fs)
+	}
 	f := fs.Lookup("o")
 	if f == nil || !strings.HasPrefix(c.Generator, "mesh/") {
 		return nil
@@ -455,6 +460,12 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"dqs":                    {"time": "t"},
 	"driver":                 {"export": "store", "export-json": "store-json"},
 	"fcurve":                 {"node": "joints", "path": "channels"},
+	"gen tex bake":           {"out-dir": "o"},
+	"gen tex causticloop":    {"out-dir": "o"},
+	"gen tex decalgen":       {"out-dir": "o"},
+	"gen tex pbrtex":         {"out-dir": "o"},
+	"gen tex skybox":         {"out-dir": "o"},
+	"gen tex trimpack":       {"out-dir": "o"},
 	"gen tex carpet":         {"preset": "finish"},
 	"gen tex circuitry":      {"preset": "board"},
 	"gen tex concrete":       {"preset": "finish"},
@@ -496,7 +507,7 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"score":                  {"dir": "renders-dir"},
 	"seam":                   {"weld": "weld-tol", "recalc-normals": "fix-winding", "keep-uv-seams": "ignore-seams"},
 	"settle":                 {"restitution": "bounciness"},
-	"gen tex shader":         {"preset": "finish"},
+	"gen tex shader":         {"out-dir": "o", "preset": "finish"},
 	"shape":                  {"time": "t"},
 	"softbody":               {"drop": "drop-height", "impulse": "velocity"},
 	"spawns":                 {"report": "report-out"},

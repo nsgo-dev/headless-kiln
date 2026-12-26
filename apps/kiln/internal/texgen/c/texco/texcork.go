@@ -14,6 +14,7 @@ var TexcorkCommand = &clikit.Command{
 	Name:    "texcork",
 	Summary: "Synthesize seamless procedural pressed corkboard, natural wine-stopper cork, smoked acoustic cork, raw cork-oak bark, and hexagonal cork tile PBR textures",
 	Define:  tcrkDefine,
+	Out:     clikit.OutByStyle,
 }
 
 type tcrkResult struct {
@@ -56,7 +57,7 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", mediatexdelight.DefaultTexCorkSeed, fmt.Sprintf("deterministic integer `seed` for cork granule and pore layout (%d by default with bulletin, floor-tiles and bark)", tcrkbDefaultSeed))
 	fs.IntVar(&repeat, "repeat", tcrkbDefaultRepeat, fmt.Sprintf("with bulletin, floor-tiles and bark, tile or granule pattern `repeats` per tile (%d..%d)", tcrkbMinRepeat, tcrkbMaxRepeat))
 	fs.StringVar(&tint, "tint", "natural", "with bulletin, floor-tiles and bark, cork color `tint` ("+strings.Join(tcrkbTints, ", ")+")")
-	fs.StringVar(&out, "o", "", "output cork texture PNG `file`, or the file prefix or directory of the albedo, normal, roughness, AO and height maps with bulletin, floor-tiles and bark (required)")
+	fs.StringVar(&out, "o", "", "output cork texture PNG `file`; with bulletin, floor-tiles and bark, "+clikit.PBRMapsAlsoUsage)
 	fs.StringVar(&outNormal, "out-normal", "", "optional companion tangent-space normal map PNG `file`")
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness map PNG `file`")
 	fs.StringVar(&outHeight, "out-height", "", "optional companion grayscale height/displacement map PNG `file`")
@@ -75,6 +76,9 @@ func tcrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if err := clikit.CheckTextureOut(out, tcrkBoardPresets[strings.ToLower(strings.TrimSpace(presetStr))] != ""); err != nil {
+			return err
+		}
 		if key := strings.ToLower(strings.TrimSpace(presetStr)); tcrkBoardPresets[key] != "" {
 			for _, name := range tcrkOwnOnly {
 				if set[name] {

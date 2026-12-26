@@ -380,7 +380,7 @@ func TestTexBrushedTitaniumOutputModesAndTextOutput(t *testing.T) {
 		}
 	}
 
-	// .png suffix stripping mode.
+	// The .png path of the albedo.
 	pngPath := filepath.Join(dir, "hull.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -393,8 +393,8 @@ func TestTexBrushedTitaniumOutputModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("png suffix mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "hull_albedo.png")); err != nil {
-		t.Fatalf("expected hull_albedo.png: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "hull.png")); err != nil {
+		t.Fatalf("expected hull.png: %v", err)
 	}
 }
 

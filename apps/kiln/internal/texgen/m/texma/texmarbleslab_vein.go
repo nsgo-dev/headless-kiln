@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -334,16 +333,17 @@ func tmrbvResolveStyle(raw string) (tmrbvStyleSpec, error) {
 }
 
 func tmrbvResolvePaths(out string) (tmrbvOutputPaths, error) {
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return tmrbvOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return tmrbvOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return tmrbvOutputPaths{
-		Dir:       out,
-		Albedo:    filepath.Join(out, "albedo.png"),
-		Normal:    filepath.Join(out, "normal.png"),
-		Roughness: filepath.Join(out, "roughness.png"),
-		AO:        filepath.Join(out, "ao.png"),
-		Height:    filepath.Join(out, "height.png"),
+		Dir:       clikit.MapDir(out),
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}, nil
 }
 

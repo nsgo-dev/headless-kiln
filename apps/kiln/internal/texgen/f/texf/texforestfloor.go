@@ -38,6 +38,7 @@ var TexforestfloorCommand = &clikit.Command{
 	Name:    "texforestfloor",
 	Summary: "Synthesize seamless procedural woodland fallen autumn leaf litter, conifer pine-needle duff, and damp root-laced forest humus PBR texture sets",
 	Define:  tfrflDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tfrflConfig struct {
@@ -119,7 +120,7 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "o", "", "output `directory`, prefix, or .png path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&out, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tfrflDefaultStyle, "woodland terrain `style` ("+strings.Join(tfrflStyleNames, ", ")+")")
 	size := clikit.SizeVar(fs, tfrflDefaultSize, tfrflMinSize, tfrflMaxSize)
 	fs.IntVar(&repeat, "repeat", tfrflDefaultRepeat, fmt.Sprintf("base pattern tiling `repeat` density (%d..%d)", tfrflMinRepeat, tfrflMaxRepeat))
@@ -134,7 +135,7 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		out = strings.TrimSpace(out)
 		if out == "" {
-			return clikit.Usagef("gen tex forestfloor requires -o <dir-or-prefix>")
+			return clikit.Usagef("gen tex forestfloor requires -o <folder or albedo.png>")
 		}
 
 		styleKey := strings.ToLower(strings.TrimSpace(style))
@@ -235,31 +236,12 @@ func tfrflParseHexColor(raw string) (tfrflRGB, string, error) {
 }
 
 func tfrflResolvePaths(out string) tfrflOutputs {
-	isDir := strings.HasSuffix(out, string(os.PathSeparator)) || strings.HasSuffix(out, "/")
-	if !isDir {
-		if info, err := os.Stat(out); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tfrflOutputs{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			AO:        filepath.Join(out, "ao.png"),
-			Height:    filepath.Join(out, "height.png"),
-		}
-	}
-	stem := out
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tfrflOutputs{
-		Albedo:    stem + "_albedo.png",
-		Normal:    stem + "_normal.png",
-		Roughness: stem + "_roughness.png",
-		AO:        stem + "_ao.png",
-		Height:    stem + "_height.png",
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}
 }
 

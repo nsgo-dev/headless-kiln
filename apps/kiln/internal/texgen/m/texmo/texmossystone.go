@@ -33,6 +33,7 @@ var TexmossystoneCommand = &clikit.Command{
 	Name:    "texmossystone",
 	Summary: "Synthesize seamless procedural overgrown mossy ruin stone, temple masonry, fieldstone wall, and damp dungeon cobble PBR textures",
 	Define:  tmsstDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tmsstRGB struct {
@@ -120,7 +121,7 @@ func tmsstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tmsstDefaultStyle, "mossy stone masonry `style` ("+strings.Join(tmsstStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tmsstDefaultSize, tmsstMinSize, tmsstMaxSize)
 	fs.IntVar(&repeat, "repeat", tmsstDefaultRepeat, fmt.Sprintf("masonry pattern tile `repeats` per edge (%d..%d)", tmsstMinRepeat, tmsstMaxRepeat))
@@ -135,7 +136,7 @@ func tmsstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex mossystone requires -o <prefix>")
+			return clikit.Usagef("gen tex mossystone requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -302,31 +303,12 @@ func tmsstLookupPalette(tint string) tmsstPalette {
 }
 
 func tmsstResolvePaths(outPrefix string) tmsstOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tmsstOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tmsstOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

@@ -346,41 +346,12 @@ func tdnmfApplyTint(c tdnmfRGB, tint string) tdnmfRGB {
 }
 
 func tdnmfResolveOutputPaths(out string) tdnmfOutputPaths {
-	lower := strings.ToLower(out)
-	if strings.HasSuffix(lower, ".png") {
-		stem := out[:len(out)-4]
-		return tdnmfOutputPaths{
-			Albedo:    out,
-			Normal:    stem + "_normal.png",
-			Roughness: stem + "_roughness.png",
-			AO:        stem + "_ao.png",
-			Height:    stem + "_height.png",
-		}
-	}
-	if strings.HasSuffix(out, "/") || strings.HasSuffix(out, "\\") {
-		return tdnmfOutputPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			AO:        filepath.Join(out, "ao.png"),
-			Height:    filepath.Join(out, "height.png"),
-		}
-	}
-	if st, err := os.Stat(out); err == nil && st.IsDir() {
-		return tdnmfOutputPaths{
-			Albedo:    filepath.Join(out, "albedo.png"),
-			Normal:    filepath.Join(out, "normal.png"),
-			Roughness: filepath.Join(out, "roughness.png"),
-			AO:        filepath.Join(out, "ao.png"),
-			Height:    filepath.Join(out, "height.png"),
-		}
-	}
 	return tdnmfOutputPaths{
-		Albedo:    out + "_albedo.png",
-		Normal:    out + "_normal.png",
-		Roughness: out + "_roughness.png",
-		AO:        out + "_ao.png",
-		Height:    out + "_height.png",
+		Albedo:    clikit.MapPath(out, "albedo"),
+		Normal:    clikit.MapPath(out, "normal"),
+		Roughness: clikit.MapPath(out, "roughness"),
+		AO:        clikit.MapPath(out, "ao"),
+		Height:    clikit.MapPath(out, "height"),
 	}
 }
 

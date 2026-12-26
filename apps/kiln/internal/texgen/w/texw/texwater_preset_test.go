@@ -96,8 +96,8 @@ func TestTexWaterPresetErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{"gen", "tex", "water", "-o", filepath.Join(dir, "out.bmp"), "-wave-normal", "pond", "-width", "64", "-height", "64", "-json"}, nil, &stdout, &stderr)
-	if code != ExitFailed {
-		t.Fatalf("expected ExitFailed for unsupported extension, got %d (stderr=%s)", code, stderr.String())
+	if code != ExitUsage {
+		t.Fatalf("expected ExitUsage for unsupported extension, got %d (stderr=%s)", code, stderr.String())
 	}
 	var doc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {

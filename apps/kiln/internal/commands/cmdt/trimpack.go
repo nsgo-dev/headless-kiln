@@ -28,6 +28,7 @@ var TrimpackCommand = &clikit.Command{
 	Name:    "trimpack",
 	Summary: "Generate horizontally tileable procedural PBR trim-sheet maps, plain or weathered, with a trimsheet.json manifest and the trimsheet.trim.yaml sheet kiln trim map -sheet reads",
 	Define:  defineTrimPack,
+	Out:     clikit.OutMaps,
 }
 
 // trimpackSheet is the name of the kiln trim sheet trimpack writes beside its maps.
@@ -59,7 +60,7 @@ type trimpackResult struct {
 func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	var (
 		styleRaw       string
-		outDir         string
+		out            string
 		sz             int
 		seed           int64
 		worldWidth     float64
@@ -72,7 +73,7 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&styleRaw, "style", string(mediatrimsheet.DefaultTrimPackStyle),
 		fmt.Sprintf("trim-sheet preset `style`: %s, or the weathered %s", strings.Join(mediatrimsheet.TrimStyles(), ", "), strings.Join(mediatrimsheet.WeatheredTrimStyles(), ", ")))
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the PNG maps, trimsheet.json and "+trimpackSheet+" (required)")
+	fs.StringVar(&out, "o", "", clikit.MapsUsage("albedo", "normal", "orm", "roughness", "metallic", "ao", "height")+", trimsheet.json and "+trimpackSheet+" among them (required)")
 	fs.IntVar(&sz, "size", mediatrimsheet.DefaultTrimPackSize,
 		fmt.Sprintf("square texture resolution in `pixels` (%d-%d; at most %d for a weathered style)", mediatrimsheet.MinTrimPackSize, mediatrimsheet.MaxTrimPackSize, mediatrimsheet.MaxWeatheredTrimSize))
 	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultTrimPackSeed, "deterministic integer `seed`")
@@ -87,8 +88,8 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if len(args) != 0 {
 			return clikit.Usagef("trimpack takes no positional arguments, got %d", len(args))
 		}
-		if strings.TrimSpace(outDir) == "" {
-			return clikit.Usagef("trimpack needs -out-dir <dir>")
+		if strings.TrimSpace(out) == "" {
+			return clikit.Usagef("gen tex trimpack requires -o <folder or albedo.png>")
 		}
 		if math.IsNaN(worldWidth) || math.IsInf(worldWidth, 0) || worldWidth <= 0 {
 			return clikit.Usagef("-width must be > 0, got %v", worldWidth)
@@ -134,9 +135,12 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("%v", err)
 		}
 
+		outDir := clikit.MapDir(out)
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return fmt.Errorf("create output directory %s: %w", outDir, err)
 		}
+		manifestPath, sheetPath := clikit.MapFile(out, "trimsheet.json"), clikit.MapFile(out, trimpackSheet)
+		name := func(m string) string { return filepath.Base(clikit.MapPath(out, m)) }
 		manifest := mediatrimsheet.TrimSheetManifest{
 			Style:     res.Style,
 			Size:      res.Size,
@@ -144,14 +148,14 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:      res.Seed,
 			BitDepth:  res.BitDepth,
 			DirectX:   res.DirectX,
-			Albedo:    "albedo.png",
-			Normal:    "normal.png",
-			ORM:       "orm.png",
-			Roughness: "roughness.png",
-			Metallic:  "metallic.png",
-			AO:        "ao.png",
-			Height:    "height.png",
-			Trim:      trimpackSheet,
+			Albedo:    name("albedo"),
+			Normal:    name("normal"),
+			ORM:       name("orm"),
+			Roughness: name("roughness"),
+			Metallic:  name("metallic"),
+			AO:        name("ao"),
+			Height:    name("height"),
+			Trim:      filepath.Base(sheetPath),
 			Strips:    res.Strips,
 		}
 		if res.Style.Weathered() {
@@ -170,7 +174,7 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			{manifest.Height, res.Height},
 		}
 		if res.Emissive != nil {
-			manifest.Emissive = "emissive.png"
+			manifest.Emissive = name("emissive")
 			maps = append(maps, struct {
 				name string
 				img  image.Image
@@ -189,7 +193,6 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err := enc.Encode(manifest); err != nil {
 			return fmt.Errorf("encode trimsheet.json: %w", err)
 		}
-		manifestPath := filepath.Join(outDir, "trimsheet.json")
 		if err := mediaexr.WriteFile(manifestPath, buf.Bytes()); err != nil {
 			return err
 		}
@@ -197,7 +200,6 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return fmt.Errorf("encode %s: %w", trimpackSheet, err)
 		}
-		sheetPath := filepath.Join(outDir, trimpackSheet)
 		if err := mediaexr.WriteFile(sheetPath, sheet); err != nil {
 			return err
 		}
@@ -235,8 +237,8 @@ func defineTrimPack(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			for i, m := range maps {
 				names[i] = m.name
 			}
-			fmt.Fprintf(w, "generated %s trim sheet (%dx%d px, %d strips, %d-bit height, seed=%d) -> %s (%s, trimsheet.json, %s)\n",
-				res.Style, res.Size, res.Size, len(res.Strips), res.BitDepth, res.Seed, outDir, strings.Join(names, ", "), trimpackSheet)
+			fmt.Fprintf(w, "generated %s trim sheet (%dx%d px, %d strips, %d-bit height, seed=%d) -> %s (%s, %s, %s)\n",
+				res.Style, res.Size, res.Size, len(res.Strips), res.BitDepth, res.Seed, outDir, strings.Join(names, ", "), filepath.Base(manifestPath), manifest.Trim)
 		})
 	}
 }

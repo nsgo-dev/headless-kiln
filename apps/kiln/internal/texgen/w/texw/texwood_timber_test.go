@@ -178,7 +178,7 @@ func TestTexWoodTimberOutputPathPrefixAndAlbedoSuffix(t *testing.T) {
 	// Prefix without .png extension.
 	prefix := filepath.Join(dir, "beam")
 	a, n, r, h, ao := txwgResolvePaths(prefix)
-	if a != prefix+"_albedo.png" || n != prefix+"_normal.png" || r != prefix+"_roughness.png" || h != prefix+"_height.png" || ao != prefix+"_ao.png" {
+	if a != filepath.Join(prefix, "albedo.png") || n != filepath.Join(prefix, "normal.png") || r != filepath.Join(prefix, "roughness.png") || h != filepath.Join(prefix, "height.png") || ao != filepath.Join(prefix, "ao.png") {
 		t.Fatalf("unexpected prefix paths: %s %s %s %s %s", a, n, r, h, ao)
 	}
 
@@ -239,8 +239,8 @@ func TestTexWoodTimberWxH(t *testing.T) {
 	if code := Run([]string{"gen", "tex", "wood", "-pattern", "timber", "-size", "64x32", "-o", prefix}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
 		t.Fatalf("exit=%d, stderr=%s", code, stderr.String())
 	}
-	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_height.png", "_ao.png"} {
-		f, err := os.Open(prefix + suffix)
+	for _, suffix := range []string{"albedo.png", "normal.png", "roughness.png", "height.png", "ao.png"} {
+		f, err := os.Open(filepath.Join(prefix, suffix))
 		if err != nil {
 			t.Fatal(err)
 		}

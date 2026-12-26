@@ -241,7 +241,7 @@ func TestTexDiamondCheckPlateTintWearAndOutputModes(t *testing.T) {
 			mWorn.report.MeanRoughness, mClean.report.MeanRoughness)
 	}
 
-	// Test text output + .png suffix stripping + hex tint via CLI.
+	// Test text output + the .png path of the albedo + hex tint via CLI.
 	dir := t.TempDir()
 	pngPrefix := filepath.Join(dir, "catwalk.png")
 	var stdout, stderr bytes.Buffer
@@ -257,10 +257,10 @@ func TestTexDiamondCheckPlateTintWearAndOutputModes(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("text mode exit=%d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "style=fivebar") || !strings.Contains(stdout.String(), "catwalk_albedo.png") {
+	if !strings.Contains(stdout.String(), "style=fivebar") || !strings.Contains(stdout.String(), "catwalk.png") {
 		t.Fatalf("unexpected text output: %s", stdout.String())
 	}
-	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
+	for _, suffix := range []string{".png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		if _, err := os.Stat(filepath.Join(dir, "catwalk"+suffix)); err != nil {
 			t.Fatalf("expected %s: %v", suffix, err)
 		}

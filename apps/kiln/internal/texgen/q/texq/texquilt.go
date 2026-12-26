@@ -32,6 +32,7 @@ var TexquiltCommand = &clikit.Command{
 	Name:    "texquilt",
 	Summary: "Synthesize seamless procedural diamond-quilted tufted Chesterfield leather, padded satin, channel-quilted upholstery, sports-car, cockpit and gambeson leather PBR textures",
 	Define:  tqultDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tqultRGB struct {
@@ -116,8 +117,8 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5 PBR PNG maps (required)")
-	fs.StringVar(&styleStr, "style", tqultDefaultStyle, "quilted upholstery `style` ("+strings.Join(tqultValidStyles, ", ")+"), the dyed leathers "+strings.Join(tqltlStyleNames, ", ")+", or the leathers "+strings.Join(tlthqStyleNames, ", ")+", which write -o as a directory")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
+	fs.StringVar(&styleStr, "style", tqultDefaultStyle, "quilted upholstery `style` ("+strings.Join(tqultValidStyles, ", ")+"), the dyed leathers "+strings.Join(tqltlStyleNames, ", ")+", or the leathers "+strings.Join(tlthqStyleNames, ", "))
 	size := clikit.SizeVar(fs, tqultDefaultSize, tqultMinSize, tqultMaxSize)
 	fs.IntVar(&repeat, "repeat", tqultDefaultRepeat, fmt.Sprintf("quilt pattern `repeats` per tile (%d..%d; default %d with the dyed leathers and %d with the leathers)", tqultMinRepeat, tqultMaxRepeat, tqltlDefaultRepeat, tlthqDefaultRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional base upholstery `color` (#RRGGBB hex or named tint: oxblood, cognac, espresso, emerald, navy, ivory, charcoal, burgundy; with the dyed leathers, one of "+strings.Join(tqltlTints, ", ")+", default "+tqltlDefaultTint+"; with the leathers, an optional hex color)")
@@ -131,7 +132,7 @@ func tqultDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex quilt requires -o <prefix-or-dir>")
+			return clikit.Usagef("gen tex quilt requires -o <folder or albedo.png>")
 		}
 
 		style := strings.ToLower(strings.TrimSpace(styleStr))
@@ -372,31 +373,12 @@ func tqultApplyTint(spec tqultStyleSpec, base tqultRGB) tqultStyleSpec {
 }
 
 func tqultResolvePaths(outPrefix string) tqultOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tqultOutputPaths{
-			Albedo:    filepath.Join(outPrefix, "albedo.png"),
-			Normal:    filepath.Join(outPrefix, "normal.png"),
-			Roughness: filepath.Join(outPrefix, "roughness.png"),
-			AO:        filepath.Join(outPrefix, "ao.png"),
-			Height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tqultOutputPaths{
-		Albedo:    stem + "_albedo.png",
-		Normal:    stem + "_normal.png",
-		Roughness: stem + "_roughness.png",
-		AO:        stem + "_ao.png",
-		Height:    stem + "_height.png",
+		Albedo:    clikit.MapPath(outPrefix, "albedo"),
+		Normal:    clikit.MapPath(outPrefix, "normal"),
+		Roughness: clikit.MapPath(outPrefix, "roughness"),
+		AO:        clikit.MapPath(outPrefix, "ao"),
+		Height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

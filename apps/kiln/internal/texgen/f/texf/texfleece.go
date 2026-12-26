@@ -38,6 +38,7 @@ var TexfleeceCommand = &clikit.Command{
 	Name:    "texfleece",
 	Summary: "Synthesize seamless procedural sherpa fleece, brushed wool felt, and polar microfleece PBR texture sets",
 	Define:  tflceDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tflceResult struct {
@@ -142,7 +143,7 @@ func tflceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output directory, file prefix, or PNG `path` for synthesized PBR maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tflceStyleSherpa, "fleece and wool fabric `style` ("+strings.Join(tflceStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tflceDefaultSize, tflceMinSize, tflceMaxSize)
 	fs.IntVar(&repeat, "repeat", tflceDefaultRepeat, fmt.Sprintf("periodic pattern `repeats` per tile (%d..%d)", tflceMinRepeat, tflceMaxRepeat))
@@ -157,7 +158,7 @@ func tflceDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex fleece requires -o <prefix>")
+			return clikit.Usagef("gen tex fleece requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -322,31 +323,12 @@ func tflceStylePalette(opts tflceOptions) tflcePalette {
 }
 
 func tflceResolvePaths(outPrefix string) tflceOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tflceOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tflceOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

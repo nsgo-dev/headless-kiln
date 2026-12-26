@@ -32,6 +32,7 @@ var TexpinebarkCommand = &clikit.Command{
 	Name:    "texpinebark",
 	Summary: "Synthesize seamless procedural ponderosa pine, redwood fibrous, and wildfire-charred conifer bark PBR textures",
 	Define:  tpnbkDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tpnbkRGB struct {
@@ -102,7 +103,7 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", tpnbkDefaultStyle, "conifer bark `style` ("+strings.Join(tpnbkValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tpnbkDefaultSize, tpnbkMinSize, tpnbkMaxSize)
 	fs.IntVar(&repeat, "repeat", tpnbkDefaultRepeat, fmt.Sprintf("periodic bark plate or ridge `repeat` frequency (%d..%d)", tpnbkMinRepeat, tpnbkMaxRepeat))
@@ -117,7 +118,7 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex pinebark requires -o <prefix>")
+			return clikit.Usagef("gen tex pinebark requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -237,31 +238,12 @@ func tpnbkParseHexTint(raw string) (tpnbkRGB, string, error) {
 }
 
 func tpnbkResolvePaths(outPrefix string) tpnbkOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return tpnbkOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return tpnbkOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

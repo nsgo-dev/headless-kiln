@@ -44,6 +44,7 @@ var TexterracottaCommand = &clikit.Command{
 	Name:    "texterracotta",
 	Summary: "Synthesize seamless procedural Mediterranean terracotta clay floor tiles, octagon-dot pavers, and hexagonal kiln-baked cotto PBR textures",
 	Define:  ttrctDefine,
+	Out:     clikit.OutMaps,
 }
 
 type ttrctResult struct {
@@ -124,7 +125,7 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for 5-map PBR PNG output, the directory or .png file prefix with mexican-saltillo, tomette and quarry (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", ttrctDefaultStyle, "terracotta tile `style` ("+strings.Join(ttrctStyles, ", ")+"), or mexican-saltillo (Mexican Saltillo pavers), tomette (Provençal hexagonal tomettes) or quarry (weathered courtyard quarry tiles)")
 	size := clikit.SizeVar(fs, ttrctDefaultSize, ttrctMinSize, ttrctMaxSize)
 	fs.Lookup("size").Usage = fmt.Sprintf("output size `N|WxH` in pixels, each side %d..%d (%d..%d with mexican-saltillo, tomette and quarry)", ttrctMinSize, ttrctMaxSize, ttrctxMinSize, ttrctxMaxSize)
@@ -140,7 +141,7 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex terracotta requires -o <prefix>")
+			return clikit.Usagef("gen tex terracotta requires -o <folder or albedo.png>")
 		}
 		if key := strings.ToLower(strings.TrimSpace(style)); ttrctTileStyles[key] != "" {
 			set := map[string]bool{}
@@ -231,31 +232,12 @@ func ttrctDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 }
 
 func ttrctResolvePaths(outPrefix string) ttrctOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return ttrctOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return ttrctOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

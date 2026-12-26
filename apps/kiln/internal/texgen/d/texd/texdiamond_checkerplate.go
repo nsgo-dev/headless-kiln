@@ -215,32 +215,16 @@ func tchkpxParseHexColor(raw string) (tchkpxRGB, string, error) {
 }
 
 func tchkpxResolvePaths(out string) (tchkpxOutputPaths, error) {
-	if strings.EqualFold(filepath.Ext(out), ".png") {
-		dir := filepath.Dir(out)
-		if dir != "" && dir != "." {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return tchkpxOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
-			}
-		}
-		stem := out[:len(out)-4]
-		return tchkpxOutputPaths{
-			albedo:    out,
-			normal:    stem + "_normal.png",
-			roughness: stem + "_roughness.png",
-			ao:        stem + "_ao.png",
-			height:    stem + "_height.png",
-		}, nil
-	}
-
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return tchkpxOutputPaths{}, fmt.Errorf("create output directory %s: %w", out, err)
+	dir := clikit.MapDir(out)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return tchkpxOutputPaths{}, fmt.Errorf("create output directory %s: %w", dir, err)
 	}
 	return tchkpxOutputPaths{
-		albedo:    filepath.Join(out, "albedo.png"),
-		normal:    filepath.Join(out, "normal.png"),
-		roughness: filepath.Join(out, "roughness.png"),
-		ao:        filepath.Join(out, "ao.png"),
-		height:    filepath.Join(out, "height.png"),
+		albedo:    clikit.MapPath(out, "albedo"),
+		normal:    clikit.MapPath(out, "normal"),
+		roughness: clikit.MapPath(out, "roughness"),
+		ao:        clikit.MapPath(out, "ao"),
+		height:    clikit.MapPath(out, "height"),
 	}, nil
 }
 

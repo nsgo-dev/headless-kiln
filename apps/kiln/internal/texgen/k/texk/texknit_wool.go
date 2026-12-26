@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -146,7 +145,7 @@ var tknwlNordicPattern = [16][16]uint8{
 func tknwlRun(a *clikit.IO, set map[string]bool, styleStr string, v tknwlArgs) error {
 	for _, name := range []string{"width", "height", "mode", "rows", "cols", "fuzz", "color2", "out-height", "out-roughness", "out-mask"} {
 		if set[name] {
-			return clikit.Usagef("-%s does not apply to -style %s, which writes its five maps into the directory -o", name, v.style)
+			return clikit.Usagef("-%s does not apply to -style %s, which writes five maps", name, v.style)
 		}
 	}
 	outDir := v.outDir
@@ -281,17 +280,17 @@ func tknwlCheckFloatRange(name string, v, lo, hi float64) error {
 }
 
 func tknwlGenerateDir(outDir string, opts tknwlOptions) (tknwlReport, error) {
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return tknwlReport{}, fmt.Errorf("create output directory %s: %w", outDir, err)
+	if err := os.MkdirAll(clikit.MapDir(outDir), 0o755); err != nil {
+		return tknwlReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(outDir), err)
 	}
 
 	maps, report := tknwlSynthesize(opts)
-	report.OutDir = outDir
-	report.Albedo = filepath.Join(outDir, "albedo.png")
-	report.Normal = filepath.Join(outDir, "normal.png")
-	report.Roughness = filepath.Join(outDir, "roughness.png")
-	report.AO = filepath.Join(outDir, "ao.png")
-	report.Height = filepath.Join(outDir, "height.png")
+	report.OutDir = clikit.MapDir(outDir)
+	report.Albedo = clikit.MapPath(outDir, "albedo")
+	report.Normal = clikit.MapPath(outDir, "normal")
+	report.Roughness = clikit.MapPath(outDir, "roughness")
+	report.AO = clikit.MapPath(outDir, "ao")
+	report.Height = clikit.MapPath(outDir, "height")
 
 	files := []struct {
 		path string

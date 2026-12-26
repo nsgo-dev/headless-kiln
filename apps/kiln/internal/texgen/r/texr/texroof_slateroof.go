@@ -6,7 +6,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -116,7 +115,7 @@ func tsltrRun(a *clikit.IO, set map[string]bool, style string, v trofArgs) error
 	}
 	outDir := strings.TrimSpace(v.out)
 	if outDir == "" {
-		return clikit.Usagef("gen tex roof -mode %s requires -o <directory>", v.mode)
+		return clikit.Usagef("gen tex roof -mode %s requires -o <folder or albedo.png>", v.mode)
 	}
 	w, h, err := trofSize(set, v, tsltrDefaultSize, tsltrDefaultSize, tsltrMinSize, tsltrMaxSize)
 	if err != nil {
@@ -192,15 +191,15 @@ func tsltrGenerateFiles(opts TsltrOptions) (TsltrReport, error) {
 		return TsltrReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return TsltrReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return TsltrReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	files := []struct {
 		path string
@@ -219,7 +218,7 @@ func tsltrGenerateFiles(opts TsltrOptions) (TsltrReport, error) {
 	}
 
 	rep := maps.Report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughnessPath

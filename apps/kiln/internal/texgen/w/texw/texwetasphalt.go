@@ -31,6 +31,7 @@ var TexwetasphaltCommand = &clikit.Command{
 	Name:    "texwetasphalt",
 	Summary: "Synthesize seamless procedural wet asphalt, puddled city street, tar-cracked highway, and oil-slick parking lot PBR textures",
 	Define:  twaspDefine,
+	Out:     clikit.OutMaps,
 }
 
 type twaspResult struct {
@@ -107,7 +108,7 @@ func twaspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&style, "style", "puddled", "wet asphalt surface `style` ("+strings.Join(twaspStyles, ", ")+")")
 	size := clikit.SizeVar(fs, twaspDefaultSize, twaspMinSize, twaspMaxSize)
 	fs.IntVar(&repeat, "repeat", twaspDefaultRepeat, fmt.Sprintf("macro surface feature `repeats` per tile (%d..%d)", twaspMinRepeat, twaspMaxRepeat))
@@ -122,7 +123,7 @@ func twaspDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outPrefix = strings.TrimSpace(outPrefix)
 		if outPrefix == "" {
-			return clikit.Usagef("gen tex wetasphalt requires -o <prefix>")
+			return clikit.Usagef("gen tex wetasphalt requires -o <folder or albedo.png>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -224,31 +225,12 @@ func twaspIsValidTint(t string) bool {
 }
 
 func twaspResolvePaths(outPrefix string) twaspOutputPaths {
-	isDir := strings.HasSuffix(outPrefix, string(os.PathSeparator)) || strings.HasSuffix(outPrefix, "/")
-	if !isDir {
-		if info, err := os.Stat(outPrefix); err == nil && info.IsDir() {
-			isDir = true
-		}
-	}
-	if isDir {
-		return twaspOutputPaths{
-			albedo:    filepath.Join(outPrefix, "albedo.png"),
-			normal:    filepath.Join(outPrefix, "normal.png"),
-			roughness: filepath.Join(outPrefix, "roughness.png"),
-			ao:        filepath.Join(outPrefix, "ao.png"),
-			height:    filepath.Join(outPrefix, "height.png"),
-		}
-	}
-	stem := outPrefix
-	if strings.EqualFold(filepath.Ext(stem), ".png") {
-		stem = stem[:len(stem)-4]
-	}
 	return twaspOutputPaths{
-		albedo:    stem + "_albedo.png",
-		normal:    stem + "_normal.png",
-		roughness: stem + "_roughness.png",
-		ao:        stem + "_ao.png",
-		height:    stem + "_height.png",
+		albedo:    clikit.MapPath(outPrefix, "albedo"),
+		normal:    clikit.MapPath(outPrefix, "normal"),
+		roughness: clikit.MapPath(outPrefix, "roughness"),
+		ao:        clikit.MapPath(outPrefix, "ao"),
+		height:    clikit.MapPath(outPrefix, "height"),
 	}
 }
 

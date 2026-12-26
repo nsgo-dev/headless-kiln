@@ -216,18 +216,18 @@ func TestTexDryEarthDeterministicAndSeamless(t *testing.T) {
 		}
 	}
 
-	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
-		a, err := os.ReadFile(prefA + suffix)
+	for _, suffix := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
+		a, err := os.ReadFile(filepath.Join(prefA, suffix))
 		if err != nil {
-			t.Fatalf("read %s: %v", prefA+suffix, err)
+			t.Fatalf("read %s: %v", filepath.Join(prefA, suffix), err)
 		}
-		b, err := os.ReadFile(prefB + suffix)
+		b, err := os.ReadFile(filepath.Join(prefB, suffix))
 		if err != nil {
-			t.Fatalf("read %s: %v", prefB+suffix, err)
+			t.Fatalf("read %s: %v", filepath.Join(prefB, suffix), err)
 		}
-		c, err := os.ReadFile(prefC + suffix)
+		c, err := os.ReadFile(filepath.Join(prefC, suffix))
 		if err != nil {
-			t.Fatalf("read %s: %v", prefC+suffix, err)
+			t.Fatalf("read %s: %v", filepath.Join(prefC, suffix), err)
 		}
 		if !bytes.Equal(a, b) {
 			t.Fatalf("%s: expected byte-identical output for identical seed", suffix)

@@ -21,6 +21,7 @@ var SkyboxCommand = &clikit.Command{
 	Name:    "skybox",
 	Summary: "Bake seamless 6-face game cubemaps and 2:1 equirectangular procedural skyboxes",
 	Define:  defineSkybox,
+	Out:     clikit.OutFolder,
 }
 
 type skyboxResult struct {
@@ -75,7 +76,7 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&stars, "stars", def.Stars,
 		"starfield or ember intensity `amount` in [0, 1] (overrides style default)")
 	fs.Int64Var(&seed, "seed", def.Seed, "deterministic integer `seed`")
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for cubemap faces, equirectangular PNG and metadata (required)")
+	fs.StringVar(&outDir, "o", "", "output `folder` for cubemap faces, equirectangular PNG and metadata (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -84,7 +85,7 @@ func defineSkybox(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("skybox needs -out-dir <dir>")
+			return clikit.Usagef("gen tex skybox requires -o <folder>")
 		}
 
 		p, err := mediatrimsheet.ParseSkyboxPreset(preset)

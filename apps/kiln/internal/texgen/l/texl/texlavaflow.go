@@ -8,7 +8,6 @@ import (
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -33,6 +32,7 @@ var TexlavaflowCommand = &clikit.Command{
 	Name:    "texlavaflow",
 	Summary: "Synthesize seamless procedural volcanic lava PBR textures (magma fissures, ropey pahoehoe folds, and glassy obsidian flow)",
 	Define:  tlvfvDefine,
+	Out:     clikit.OutMaps,
 }
 
 type tlvfvOptions struct {
@@ -98,7 +98,7 @@ func tlvfvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for albedo.png, normal.png, roughness.png, ao.png, and height.png (required)")
+	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
 	fs.StringVar(&styleStr, "style", tlvfvDefaultStyle, "volcanic lava flow `style` ("+strings.Join(tlvfvValidStyles, ", ")+")")
 	size := clikit.SizeVar(fs, tlvfvDefaultSize, tlvfvMinSize, tlvfvMaxSize)
 	fs.IntVar(&repeat, "repeat", tlvfvDefaultRepeat, fmt.Sprintf("pattern tile `repeat` count per axis (%d..%d)", tlvfvMinRepeat, tlvfvMaxRepeat))
@@ -113,7 +113,7 @@ func tlvfvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		outDir = strings.TrimSpace(outDir)
 		if outDir == "" {
-			return clikit.Usagef("gen tex lavaflow requires -o <directory>")
+			return clikit.Usagef("gen tex lavaflow requires -o <folder or albedo.png>")
 		}
 
 		style, err := tlvfvParseStyle(styleStr)
@@ -212,15 +212,15 @@ func tlvfvGenerateFiles(opts tlvfvOptions) (tlvfvReport, error) {
 		return tlvfvReport{}, err
 	}
 
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return tlvfvReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
+	if err := os.MkdirAll(clikit.MapDir(opts.OutDir), 0o755); err != nil {
+		return tlvfvReport{}, fmt.Errorf("create output directory %s: %w", clikit.MapDir(opts.OutDir), err)
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughnessPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := clikit.MapPath(opts.OutDir, "albedo")
+	normalPath := clikit.MapPath(opts.OutDir, "normal")
+	roughnessPath := clikit.MapPath(opts.OutDir, "roughness")
+	aoPath := clikit.MapPath(opts.OutDir, "ao")
+	heightPath := clikit.MapPath(opts.OutDir, "height")
 
 	outputs := []struct {
 		path string
@@ -239,7 +239,7 @@ func tlvfvGenerateFiles(opts tlvfvOptions) (tlvfvReport, error) {
 	}
 
 	rep := maps.report
-	rep.OutDir = opts.OutDir
+	rep.OutDir = clikit.MapDir(opts.OutDir)
 	rep.Albedo = albedoPath
 	rep.Normal = normalPath
 	rep.Roughness = roughnessPath
