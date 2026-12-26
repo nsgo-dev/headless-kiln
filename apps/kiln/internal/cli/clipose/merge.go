@@ -21,7 +21,7 @@ import (
 var MergeCommand = &cliassemble2.Command{
 	Name:    "merge",
 	Args:    "<a.glb> [more.glb...]",
-	Summary: "Join one or more GLB assets into one optimized GLB with optional row/grid layout, PBR material deduplication, and draw-call batching by material",
+	Summary: "Join one or more GLB assets into one optimized GLB, stacked, in a row, grid or circle or where they are, with PBR material deduplication, and draw-call batching by material",
 	Define:  defineMerge,
 }
 
@@ -36,6 +36,9 @@ type MergeResult struct {
 func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		layoutStr       string
+		alignStr        string
+		cols            int
+		radius          float64
 		spacing         float64
 		dedupMaterials  bool
 		mergeByMaterial bool
@@ -47,8 +50,11 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		asJSON          bool
 	)
 
-	fs.StringVar(&layoutStr, "layout", string(authormeshobservatory.MeshMergeLayoutOrigin), "placement `layout`: origin (keep world coords), row (+X lineup at y=0), or grid (square XZ grid at y=0)")
-	fs.Float64Var(&spacing, "spacing", authormeshobservatory.DefaultMeshMergeSpacing, "gap in `metres` between bounding boxes for row and grid layouts (>= 0)")
+	fs.StringVar(&layoutStr, "layout", string(authormeshobservatory.MeshMergeLayoutOrigin), "placement `layout`: origin (keep world coords), row (+X lineup at y=0), row-z (+Z lineup at y=0), stack-y (each input standing on the one before it, the first at y=0), grid (XZ grid at y=0) or circle (ring around the origin at y=0)")
+	fs.Float64Var(&spacing, "spacing", authormeshobservatory.DefaultMeshMergeSpacing, "gap in `metres` between bounding boxes for every layout but origin (>= 0; stack-y defaults to 0, so its inputs touch)")
+	fs.StringVar(&alignStr, "align", string(authormeshobservatory.MeshMergeAlignCenter), "`side` of the bounding boxes the row, row-z, stack-y and grid layouts line up across their direction: center, min or max")
+	fs.IntVar(&cols, "cols", 0, "`columns` of the grid layout (0 makes it square)")
+	fs.Float64Var(&radius, "radius", 0, "ring radius in `metres` of the circle layout (0 fits the widest input, -spacing apart)")
 	fs.BoolVar(&dedupMaterials, "dedup-materials", true, "deduplicate identical PBR materials (including embedded texture bytes) across inputs")
 	fs.BoolVar(&mergeByMaterial, "merge-by-material", true, "merge compatible primitives sharing the same material into one draw call")
 	fs.BoolVar(&ground, "ground", false, "snap the final combined mesh minY to y=0")
@@ -78,6 +84,28 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if err != nil {
 			return clicore.Usagef("-layout: %v", err)
 		}
+		align, err := authormeshobservatory.ParseMeshMergeAlign(alignStr)
+		if err != nil {
+			return clicore.Usagef("-align: %v", err)
+		}
+		if visited["align"] && (layout == authormeshobservatory.MeshMergeLayoutOrigin || layout == authormeshobservatory.MeshMergeLayoutCircle) {
+			return clicore.Usagef("-align applies only to -layout row, row-z, stack-y and grid")
+		}
+		if cols < 0 {
+			return clicore.Usagef("-cols must be >= 0, got %d", cols)
+		}
+		if visited["cols"] && layout != authormeshobservatory.MeshMergeLayoutGrid {
+			return clicore.Usagef("-cols applies only to -layout grid")
+		}
+		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {
+			return clicore.Usagef("-radius must be finite and >= 0, got %v", radius)
+		}
+		if visited["radius"] && layout != authormeshobservatory.MeshMergeLayoutCircle {
+			return clicore.Usagef("-radius applies only to -layout circle")
+		}
+		if layout == authormeshobservatory.MeshMergeLayoutStackY && !visited["spacing"] {
+			spacing = 0
+		}
 		if math.IsNaN(spacing) || math.IsInf(spacing, 0) || spacing < 0 {
 			return clicore.Usagef("-spacing must be finite and >= 0, got %v", spacing)
 		}
@@ -102,6 +130,9 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 		opts := authormeshobservatory.MeshMergeOptions{
 			Layout:           layout,
+			Align:            align,
+			Cols:             cols,
+			Radius:           radius,
 			Spacing:          spacing,
 			HasSpacing:       visited["spacing"],
 			DedupMaterials:   dedupMaterials,
@@ -130,6 +161,9 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 		doc.File = out
 		doc.Bytes = len(outBytes)
+		for i, in := range args {
+			rep.Placements[i].Input = in
+		}
 		doc.MeshMergeReport = rep
 
 		if !asJSON {

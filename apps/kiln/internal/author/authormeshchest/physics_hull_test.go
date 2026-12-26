@@ -376,3 +376,37 @@ func TestPhysicsHull_Determinism(t *testing.T) {
 		}
 	}
 }
+
+// TestPhysicsHullFollowsSkin scales a rig's armature and moves its mesh node, which a skin ignores: the colliders fit the body where its joints put it.
+func TestPhysicsHullFollowsSkin(t *testing.T) {
+	sc := makeRiggedHumanoidScene()
+	d := sc.Built.Drawables[0]
+	d.Node.SetPosition(math3d.Vec3{X: 5})
+	d.Skin.Joints[0].Parent().SetScale(math3d.Vec3{X: 2, Y: 2, Z: 2})
+	want := PhysicsHullBounds{Min: [3]float64{-0.6, 0.08, -0.22}, Max: [3]float64{0.6, 3.52, 0.22}}
+	near := func(got PhysicsHullBounds, tol float64) bool {
+		for k := range 3 {
+			if math.Abs(got.Min[k]-want.Min[k]) > tol || math.Abs(got.Max[k]-want.Max[k]) > tol {
+				return false
+			}
+		}
+		return true
+	}
+	for _, tc := range []struct {
+		mode PhysicsHullMode
+		tol  float64
+	}{
+		{PhysicsHullModeConvex, 1e-5},
+		{PhysicsHullModeBox, 1e-5},
+		// A decomposed hull may stand out by about a voxel, 3.44 m / 32.
+		{PhysicsHullModeDecompose, 0.15},
+	} {
+		res, err := GeneratePhysicsHull(sc, PhysicsHullOptions{Mode: tc.mode})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.mode, err)
+		}
+		if !near(res.Report.InputBounds, 1e-5) || !near(res.Report.ColliderBounds, tc.tol) {
+			t.Errorf("%s: input bounds %v and collider bounds %v, want %v", tc.mode, res.Report.InputBounds, res.Report.ColliderBounds, want)
+		}
+	}
+}

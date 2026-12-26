@@ -124,6 +124,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `remesh` | `meshremesh` |
 | `weld` | `meshweld` |
 | `meshclean` | `meshrepair` and `meshnormalize` |
+| `wnormals` | `meshnormal` |
 | `cap` | `meshcap` |
 | `mirror` | `meshmirror`, `meshsymmetry` and `symmetrize` |
 | `bisect` | `meshslice` and `meshcut` |
@@ -139,12 +140,12 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `bevel` | `meshbevel` |
 | `decal` | `meshdecal` |
 | `scatter` | `meshscatter` |
-| `merge` | `meshmerge` |
+| `merge` | `meshmerge` and `snap` |
 | `split` | `meshsplit` and `islands` |
 | `meshexplode` | `explode` |
 | `meshoutline` | `outline3d` |
 | `cage` | `meshcage` |
-| `hull` | `meshcollider` and `collider` |
+| `hull` | `meshcollider`, `collider` and `proxy` |
 | `optimize` | `meshoptimize` |
 | `lodgen` | `meshlod` |
 | `pivot` | `meshpivot`, `meshcenter` and `fitscale` |

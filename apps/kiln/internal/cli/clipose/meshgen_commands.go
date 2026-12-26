@@ -13,7 +13,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/j/meshj"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/l/meshle"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/l/meshlo"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/n/meshn"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/o/mesho"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/q/meshq"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/s/meshsc"
@@ -42,7 +41,6 @@ var (
 	MeshjitterCommand    = cliassemble2.FromKit(meshj.MeshjitterCommand)
 	MeshletsCommand      = cliassemble2.FromKit(meshle.MeshletsCommand)
 	MeshlodcheckCommand  = cliassemble2.FromKit(meshlo.MeshlodcheckCommand)
-	MeshnormalCommand    = cliassemble2.FromKit(meshn.MeshnormalCommand)
 	MeshoutlineCommand   = cliassemble2.FromKit(mesho.MeshoutlineCommand)
 	MeshquantizeCommand  = cliassemble2.FromKit(meshq.MeshquantizeCommand)
 	MeshsculptCommand    = cliassemble2.FromKit(meshsc.MeshsculptCommand)
