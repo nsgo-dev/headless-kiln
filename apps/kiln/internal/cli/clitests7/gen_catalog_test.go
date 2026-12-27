@@ -142,6 +142,7 @@ func TestGenSearchMakers(t *testing.T) {
 		{"ui buttons", "kiln uikit"}, {"mouse cursor", "kiln cursor"}, {"sound effect", "kiln sfx"}, {"game music", "kiln music"}, {"engine sound", "kiln enginesound"}, {"gamepad button prompts", "kiln prompts"},
 		{"cube", "kiln cad"}, {"modular level kit", "kiln modular"}, {"modular level kit", "kiln gen kit arch"}, {"make a sword", "kiln gen mesh sword"}, {"street lamp", "kiln gen mesh streetlamp"},
 		{"make a wooden crate prop with beveled edges", "kiln gen mesh crate"}, {"剑", "kiln gen mesh sword"}, {"草地", "kiln gen tex grass"}, {"音乐", "kiln music"}, {"texture", "kiln texture"}, {"prop", "kiln gen mesh prop"},
+		{"road", "kiln road"}, {"spline", "kiln curve"},
 	} {
 		code, stdout, _ := clitest1.RunCapture(t, "gen", "-search", c.query, "-json")
 		var doc cligen.CatalogResult
@@ -281,6 +282,9 @@ func TestGenMoved(t *testing.T) {
 		{[]string{"gen", "tex", "skybox", "-o", "x"}, `kiln gen has no tex generator "skybox"; kiln skybox was merged into kiln gen tex sky: `},
 		{[]string{"meshterrain"}, "kiln meshterrain was merged into kiln terrain: "},
 		{[]string{"gen", "mesh", "terrain", "-o", "x.glb"}, `kiln gen has no mesh generator "terrain"; kiln meshterrain was merged into kiln terrain: `},
+		{[]string{"gen", "mesh", "road", "-o", "x.glb"}, `kiln gen has no mesh generator "road"; kiln meshroad was merged into kiln road: `},
+		{[]string{"spline"}, "kiln spline was merged into kiln curve: "},
+		{[]string{"gen", "mesh", "spline", "-o", "x.glb"}, `kiln gen has no mesh generator "spline"; kiln spline was merged into kiln curve: `},
 		{[]string{"meshstairs"}, "kiln meshstairs was merged into kiln gen mesh stairs: "},
 		{[]string{"gen", "mesh", "stairs", "-layout", "l-turn"}, "-layout is now -type; l-turn and u-turn are l-shaped and u-shaped with -turn left, and a spiral takes its width W as -radius 1.18*W"},
 		{[]string{"gen", "mesh", "stairs", "-railings", "-o", "x.glb"}, "-railings takes both, left, right or none"},
@@ -350,8 +354,8 @@ func TestGenPipelineAndPlan(t *testing.T) {
 
 // notCatalog are the commands that can make an asset from flags alone yet are not kiln gen generators, by why.
 var notCatalog = map[string][]string{
-	"it works on inputs its flags name":                                   {"interiormap", "road", "settle", "splat", "terraintile", "vectorfield", "wfc"},
-	"it lays out a level or world, or lights one, for a game engine":      {"daylight", "fantasymap", "sky", "terrain", "tilemap", "world"},
+	"it works on inputs its flags name":                                   {"interiormap", "settle", "splat", "terraintile", "vectorfield", "wfc"},
+	"it lays out a level or world, or lights one, for a game engine":      {"daylight", "fantasymap", "road", "sky", "terrain", "tilemap", "world"},
 	"it simulates or bakes":                                               {"boids", "ocean", "smokesim"},
 	"it makes 2D or UI art or sound, which the catalog has no family for": {"cropset", "enginesound", "matchset", "mergeset", "music", "prompts", "uikit", "uiscreens"},
 	"it is a tool that also has presets":                                  {"emitter", "extrude", "matlib", "modular"},

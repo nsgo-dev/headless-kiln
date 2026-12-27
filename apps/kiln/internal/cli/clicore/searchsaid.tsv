@@ -52,7 +52,7 @@ stack	chain of steps in order, non-destructive editing, saved list of operations
 pivot	wrong size in engine, 100 times too big, lying on its side, center point is off, rotates around wrong point, door hinge point, resize to two meters tall, origin at feet, turn to face forward, cm to meters, reset transforms, move rotate and resize, turn it 90 degrees, apply transforms, freeze transforms, shift position, scale up by factor	轴心点, 原点位置, 调整大小, 模型太大, 单位换算, 模型躺着, 设置高度, 朝向不对, 改旋转中心, 移动旋转缩放, 应用变换, 旋转90度, 冻结变换, 坐标轴转换, 平移, 整体缩放
 transfer	copy weights to clothes, copy painted colors over, clothing skinning from body, copy shading between models, reuse uv on another version, high to low data copy, data transfer modifier	权重传递, 数据传递, 复制权重, 衣服蒙皮, 传递法线, 复制顶点色, 拷贝UV
 chip	weathered stone edges, broken corners, battle worn blade, old brick, edge wear, cracked concrete edges, splintered wood, make it look old, banged up metal	破损边缘, 边缘磨损, 缺口, 做旧, 石头崩角, 木头毛刺, 磕碰痕迹, 老化边角
-curve	rope between points, cable, hose, pipe along path, railing, road along line, hanging wire, chain links along path, bend object along path, tube, garden hose	沿曲线扫掠, 绳子, 电线, 管道, 沿路径排列, 栏杆轨道, 软管, 沿路径放样, 悬垂电缆
+curve	rope between points, cable, hose, pipe along path, railing, road along line, hanging wire, chain links along path, bend object along path, tube, garden hose, sweep shape along path, curbs along a road, follow a curved path, bend a wall along points, loft along curve, guard rail, train track along a path, trench, tunnel	沿曲线扫掠, 绳子, 电线, 管道, 沿路径排列, 栏杆轨道, 软管, 沿路径放样, 悬垂电缆, 沿曲线挤出, 路径放样, 样条挤出, 沿路径扫描, 曲线建墙
 skinmesh	stick figure to body, creature from skeleton lines, tree branches from lines, blender skin modifier, thicken bones into flesh, quick base body, arms and legs from lines, tentacle monster, coral shape	骨架长肉, 线条生成躯体, 蒙皮修改器, 树枝分叉, 火柴人变身体, 基础人体, 分支形体
 decal	put a sticker on, bullet hole on wall, logo on helmet, blood splat, warning label, poster on curved wall, floating sticker piece, emblem on shield, graffiti	贴花, 贴纸, 弹孔, 贴标志, 血迹, 警示标签, 曲面贴标, 涂鸦
 damage	breakable car stages, health based look, destroyed version, burned and dented, gets worse when hit, wrecked vehicle, battle damage, bullet riddled, smashed version swap	破坏阶段, 损坏状态, 战损, 受损外观, 逐级破坏, 撞坏凹陷, 烧焦痕迹, 残骸
@@ -1226,7 +1226,6 @@ gen mesh spellcircle	pentagram, glowing magic ring on ground, demon calling circ
 gen mesh sphinx	lion with human head, giza statue, egyptian riddle beast, pharaoh stone lion	狮身人面像, 斯芬克斯, 埃及石像
 gen mesh spikewall	walls closing in, impaling floor, spikes pop out of ground, sharpened stakes, anti-cavalry barrier	尖刺陷阱, 地刺, 尖刺墙, 拒马, 刺墙
 gen mesh spinningwheel	sleeping beauty wheel, make yarn from wool, rumpelstiltskin, thread making tool	纺车, 纺线车, 手摇纺车, 纺纱轮
-gen mesh spline	sweep shape along path, curbs along a road, follow a curved path, bend a wall along points, loft along curve	沿曲线挤出, 路径放样, 样条挤出, 沿路径扫描, 曲线建墙
 gen mesh spotlight	stage lights, theater lamp, hollywood premiere beam, light beam into sky, batman signal, lighting rig	聚光灯, 射灯, 探照灯, 舞台灯, 摇头灯
 gen mesh sprinklerhead	fire safety on ceiling, water sprayer in office, garden lawn watering, spray when smoke	消防喷淋头, 喷淋头, 洒水器, 草坪喷头, 自动喷水
 gen mesh spyglass	pirate telescope, captain's looking glass, brass hand telescope, see far with two eyes	单筒望远镜, 双筒望远镜, 海盗望远镜, 手持望远镜

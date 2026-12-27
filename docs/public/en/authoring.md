@@ -165,7 +165,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `meshquantize` | `meshalign` |
 | `vcolor` | `vcol`, `vtxbake`, `meshcolorbake`, `vtxcolor` and `meshvcolor` |
 | `boolean` | `csg` |
-| `curve` | `meshpipe` |
+| `curve` | `meshpipe` and `spline` |
 | `matswap` | `meshmatassign` |
 | `voxelize` | `meshvoxel` |
 | `gen mesh grid` | `heightmap` |

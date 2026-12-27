@@ -22,7 +22,7 @@ import (
 var CurveCommand = &cliassemble2.Command{
 	Name:    "curve",
 	Args:    "[curve.yaml]",
-	Summary: "Sweep a bevel profile or deform/array a 3D mesh along a spline curve",
+	Summary: "Sweep a pipe, strip, curb, guardrail, rail track, trench, tunnel, molding or custom profile along a spline curve, or deform/array a 3D mesh along it",
 	Define:  defineCurve,
 }
 
@@ -36,6 +36,8 @@ type CurveResult struct {
 	Materials   int                            `json:"materials"`
 	Stats       scenescatter.CurveMeshStats    `json:"stats"`
 	DeformStats *scenescatter.CurveDeformStats `json:"deformStats,omitempty"`
+	// Section describes a profile that comes with its own materials, such as curb or guardrail, or one of -profile-points.
+	Section *scenespline.SplineExtrudeStats `json:"section,omitempty"`
 }
 
 func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
@@ -77,12 +79,12 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	)
 	fs.StringVar(&pointsStr, "points", "", "semicolon-separated `x,y,z` control points (e.g. \"0,0,0;1,0.5,0;2,0,0\")")
 	fs.StringVar(&preset, "preset", "", "use the control points of a built-in pipe path `name` instead of -points: "+strings.Join(scenescatter.CurvePresets, ", "))
-	fs.StringVar(&profile, "profile", scenescatter.CurveProfileCircle, "bevel cross-section `profile`: circle, rect, ribbon or custom")
+	fs.StringVar(&profile, "profile", scenescatter.CurveProfileCircle, "cross-section `profile`: circle, rect, ribbon or custom (the profilePoints of a curve file, or -profile-points), or one with its own size and materials along a Catmull-Rom spline: "+strings.Join(curveSections, ", "))
 	fs.StringVar(&spline, "spline", scenescatter.CurveSplineCatmullRom, "spline interpolation `type`: catmull-rom, bezier, polyline or nurbs")
 	fs.Float64Var(&radius, "radius", scenescatter.DefaultCurveRadius, "tube radius in `metres` for -profile circle")
-	fs.Float64Var(&width, "width", scenescatter.DefaultCurveWidth, "cross-section width in `metres` for -profile rect or ribbon")
-	fs.Float64Var(&height, "height", scenescatter.DefaultCurveHeight, "cross-section height in `metres` for -profile rect")
-	fs.IntVar(&segments, "segments", scenescatter.DefaultCurveSegments, "subdivisions `N` per control-point span")
+	fs.Float64Var(&width, "width", scenescatter.DefaultCurveWidth, "cross-section width in `metres` for -profile rect or ribbon, or instead of the size of -profile curb and the like")
+	fs.Float64Var(&height, "height", scenescatter.DefaultCurveHeight, "cross-section height in `metres` for -profile rect, or instead of the size of -profile curb and the like")
+	fs.IntVar(&segments, "segments", scenescatter.DefaultCurveSegments, "subdivisions `N` per control-point span ("+fmt.Sprint(scenespline.DefaultSplineSubdiv)+" by default for -profile curb and the like)")
 	fs.IntVar(&profileSegments, "profile-segments", scenescatter.DefaultCurveProfileSegments, "radial segments `N` for -profile circle")
 	fs.Float64Var(&taper, "taper", 1, "end profile scale `factor` linearly interpolated from 1 at start to factor at end")
 	fs.StringVar(&taperCurve, "taper-curve", "", "semicolon-separated `t,scale` keys of a smooth taper curve over normalized arc length, multiplying -taper and point radius (e.g. \"0,0.2;0.3,1;1,0\")")
@@ -110,6 +112,7 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	fromMesh := defineCurveFromMesh(fs)
+	section := defineCurveSection(fs)
 
 	return func(args []string) error {
 		if len(args) > 1 {
@@ -124,6 +127,44 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+
+		profile = strings.ToLower(strings.TrimSpace(profile))
+		if section.asked(set, profile) {
+			var pts [][3]float64
+			switch {
+			case set["points"] && set["preset"]:
+				return clicore.Usagef("-points and -preset both give the control points; use one")
+			case set["points"]:
+				var err error
+				if pts, err = scenespline.ParseSplinePointsFlag(pointsStr); err != nil {
+					return clicore.Usagef("-points: %v", err)
+				}
+			case set["preset"]:
+				ctrl, ok := scenescatter.CurvePresetPoints(preset)
+				if !ok {
+					return clicore.Usagef("-preset must be one of %s", strings.Join(scenescatter.CurvePresets, ", "))
+				}
+				for _, p := range ctrl {
+					pts = append(pts, p.Pos)
+				}
+			case len(args) == 0:
+				return clicore.Usagef("curve -profile %s needs -points \"x,y,z;...\" or -preset <name>", profile)
+			}
+			spec := scenespline.SplineExtrudeSpec{Profile: profile, Points: pts, Closed: closed, Cap: &caps, UVScale: uvScale}
+			if set["segments"] {
+				spec.Subdiv = segments
+			}
+			if set["width"] {
+				spec.Width = width
+			}
+			if set["height"] {
+				spec.Height = height
+			}
+			return section.run(a, set, args, spec, out, asJSON)
+		}
+		if set["bank"] {
+			return clicore.Usagef("-bank rolls -profile %s or a profile of -profile-points; -twist turns the others", strings.Join(curveSections, ", "))
+		}
 
 		var spec scenescatter.CurveMeshSpec
 		var inputPath string
