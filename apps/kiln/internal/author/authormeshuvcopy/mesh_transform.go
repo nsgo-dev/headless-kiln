@@ -4,17 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -26,7 +18,7 @@ const (
 	mtrnDetEps  = 1e-18
 )
 
-// MeshTransformOptions configures TransformMeshBuilt and TransformMeshGLB.
+// MeshTransformOptions configures TransformMeshBuilt.
 type MeshTransformOptions struct {
 	// Translate shifts vertex positions by [x, y, z] after scale and rotation.
 	Translate [3]float64
@@ -54,7 +46,7 @@ func DefaultMeshTransformOptions() MeshTransformOptions {
 	}
 }
 
-// MeshTransformReport summarizes a TransformMeshBuilt or TransformMeshGLB run.
+// MeshTransformReport summarizes a TransformMeshBuilt run.
 type MeshTransformReport struct {
 	Input           string     `json:"input,omitempty"`
 	Output          string     `json:"output,omitempty"`
@@ -90,7 +82,7 @@ func ParseMeshTransformPivot(s string) (string, error) {
 	case MeshTransformPivotOrigin, MeshTransformPivotCenter, MeshTransformPivotBottomCenter:
 		return v, nil
 	default:
-		return "", fmt.Errorf("meshtransform: pivot %q must be origin, center or bottom-center", s)
+		return "", fmt.Errorf("pivot: pivot %q must be origin, center or bottom-center", s)
 	}
 }
 
@@ -98,7 +90,7 @@ func ParseMeshTransformPivot(s string) (string, error) {
 func ParseMeshTransformAxisConvert(s string) (string, error) {
 	name, _, err := authorcore.ParseAxisConvert(s)
 	if err != nil {
-		return "", fmt.Errorf("meshtransform: %w", err)
+		return "", fmt.Errorf("pivot: %w", err)
 	}
 	return name, nil
 }
@@ -107,7 +99,7 @@ func ParseMeshTransformAxisConvert(s string) (string, error) {
 func ParseMeshTransformUnits(s string) (string, error) {
 	name, _, err := authorcore.ParseUnitPreset(s)
 	if err != nil {
-		return "", fmt.Errorf("meshtransform: %w", err)
+		return "", fmt.Errorf("pivot: %w", err)
 	}
 	return name, nil
 }
@@ -134,16 +126,16 @@ func mtrnNormalizeOptions(o *MeshTransformOptions) error {
 	axes := [3]string{"x", "y", "z"}
 	for i := range 3 {
 		if !mtrnIsFiniteFloat(o.Translate[i]) {
-			return fmt.Errorf("meshtransform: translate %s must be finite, got %v", axes[i], o.Translate[i])
+			return fmt.Errorf("pivot: translate %s must be finite, got %v", axes[i], o.Translate[i])
 		}
 		if !mtrnIsFiniteFloat(o.RotateDeg[i]) {
-			return fmt.Errorf("meshtransform: rotate %s must be finite, got %v", axes[i], o.RotateDeg[i])
+			return fmt.Errorf("pivot: rotate %s must be finite, got %v", axes[i], o.RotateDeg[i])
 		}
 		if !mtrnIsFiniteFloat(o.Scale[i]) {
-			return fmt.Errorf("meshtransform: scale %s must be finite, got %v", axes[i], o.Scale[i])
+			return fmt.Errorf("pivot: scale %s must be finite, got %v", axes[i], o.Scale[i])
 		}
 		if math.Abs(o.Scale[i]) < mtrnZeroEps {
-			return fmt.Errorf("meshtransform: scale %s must be non-zero (|s| >= %g), got %v", axes[i], mtrnZeroEps, o.Scale[i])
+			return fmt.Errorf("pivot: scale %s must be non-zero (|s| >= %g), got %v", axes[i], mtrnZeroEps, o.Scale[i])
 		}
 	}
 	return nil
@@ -160,13 +152,13 @@ func mtrnBuildLinear(opts MeshTransformOptions) (lin [3][3]float64, invT [3][3]f
 		return lin, invT, det, err
 	}
 	mScale := mtrnDiag3(opts.Scale[0], opts.Scale[1], opts.Scale[2])
-	mRot := mtrnEulerXYZ(opts.RotateDeg)
+	mRot := authorcore.EulerXYZ(opts.RotateDeg)
 
 	// Order: Units -> AxisConvert -> Scale -> RotateDeg
 	lin = mtrnMul3x3(mRot, mtrnMul3x3(mScale, mtrnMul3x3(mAxis, mUnits)))
 	det = mtrnDet3(lin)
 	if !mtrnIsFiniteFloat(det) || math.Abs(det) < mtrnDetEps {
-		return [3][3]float64{}, [3][3]float64{}, 0, fmt.Errorf("meshtransform: degenerate transform matrix (det=%g)", det)
+		return [3][3]float64{}, [3][3]float64{}, 0, fmt.Errorf("pivot: degenerate transform matrix (det=%g)", det)
 	}
 	invT = mtrnInvTranspose3(lin, det)
 	return lin, invT, mtrnCleanZero64(det), nil
@@ -186,22 +178,16 @@ type mtrnPrimRef struct {
 // renormalized, tangents are transformed by the linear matrix with handedness flipped
 // when det < 0, and triangle winding is reversed whenever det < 0.
 func TransformMeshBuilt(b *scenemodel.Built, opts MeshTransformOptions) (MeshTransformReport, error) {
-	rep, _, err := mtrnTransformBuilt(b, opts)
-	return rep, err
-}
-
-// mtrnTransformBuilt is TransformMeshBuilt that also returns where the world origin lands, the translation of the whole affine map.
-func mtrnTransformBuilt(b *scenemodel.Built, opts MeshTransformOptions) (MeshTransformReport, [3]float64, error) {
 	if b == nil {
-		return MeshTransformReport{}, [3]float64{}, errors.New("meshtransform: nil built scene")
+		return MeshTransformReport{}, errors.New("pivot: nil built scene")
 	}
 	if err := mtrnNormalizeOptions(&opts); err != nil {
-		return MeshTransformReport{}, [3]float64{}, err
+		return MeshTransformReport{}, err
 	}
 
 	lin, invT, det, err := mtrnBuildLinear(opts)
 	if err != nil {
-		return MeshTransformReport{}, [3]float64{}, err
+		return MeshTransformReport{}, err
 	}
 	flipWinding := det < 0
 
@@ -266,7 +252,7 @@ func mtrnTransformBuilt(b *scenemodel.Built, opts MeshTransformOptions) (MeshTra
 	rep.Triangles = totalTris
 	rep.Primitives = len(prims)
 	if !hasGlobal || len(prims) == 0 {
-		return rep, opts.Translate, nil
+		return rep, nil
 	}
 
 	rep.BoundsBeforeMin = mtrnCleanVec3_64(gMin)
@@ -337,145 +323,6 @@ func mtrnTransformBuilt(b *scenemodel.Built, opts MeshTransformOptions) (MeshTra
 		rep.BoundsAfterMin = rep.BoundsBeforeMin
 		rep.BoundsAfterMax = rep.BoundsBeforeMax
 	}
-	return rep, translate, nil
-}
-
-// MeshTransformSimilarity returns the uniform scale and the rotation, a unit quaternion (x, y, z, w), that opts bakes, with ok false when the transform scales unevenly or mirrors, which a skinned or animated model cannot follow.
-func MeshTransformSimilarity(opts MeshTransformOptions) (scale float64, rot [4]float64, ok bool, err error) {
-	if err := mtrnNormalizeOptions(&opts); err != nil {
-		return 0, [4]float64{}, false, err
-	}
-	lin, _, det, err := mtrnBuildLinear(opts)
-	if err != nil {
-		return 0, [4]float64{}, false, err
-	}
-	if det <= 0 {
-		return 0, [4]float64{}, false, nil
-	}
-	s := math.Cbrt(det)
-	var r [3][3]float64
-	for i := range 3 {
-		for j := range 3 {
-			r[i][j] = lin[i][j] / s
-		}
-	}
-	// R must be orthonormal: R^T R = I within float tolerance.
-	for i := range 3 {
-		for j := range 3 {
-			dot := r[0][i]*r[0][j] + r[1][i]*r[1][j] + r[2][i]*r[2][j]
-			want := 0.0
-			if i == j {
-				want = 1
-			}
-			if math.Abs(dot-want) > 1e-9 {
-				return 0, [4]float64{}, false, nil
-			}
-		}
-	}
-	return s, mtrnQuatFromMat3(r), true, nil
-}
-
-// mtrnQuatFromMat3 converts an orthonormal rotation matrix to a unit quaternion (x, y, z, w).
-func mtrnQuatFromMat3(r [3][3]float64) [4]float64 {
-	var q [4]float64
-	tr := r[0][0] + r[1][1] + r[2][2]
-	switch {
-	case tr > 0:
-		k := 0.5 / math.Sqrt(tr+1)
-		q = [4]float64{(r[2][1] - r[1][2]) * k, (r[0][2] - r[2][0]) * k, (r[1][0] - r[0][1]) * k, 0.25 / k}
-	case r[0][0] > r[1][1] && r[0][0] > r[2][2]:
-		k := 2 * math.Sqrt(1+r[0][0]-r[1][1]-r[2][2])
-		q = [4]float64{0.25 * k, (r[0][1] + r[1][0]) / k, (r[0][2] + r[2][0]) / k, (r[2][1] - r[1][2]) / k}
-	case r[1][1] > r[2][2]:
-		k := 2 * math.Sqrt(1+r[1][1]-r[0][0]-r[2][2])
-		q = [4]float64{(r[0][1] + r[1][0]) / k, 0.25 * k, (r[1][2] + r[2][1]) / k, (r[0][2] - r[2][0]) / k}
-	default:
-		k := 2 * math.Sqrt(1+r[2][2]-r[0][0]-r[1][1])
-		q = [4]float64{(r[0][2] + r[2][0]) / k, (r[1][2] + r[2][1]) / k, 0.25 * k, (r[1][0] - r[0][1]) / k}
-	}
-	n := math.Sqrt(q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3])
-	for i := range q {
-		q[i] /= n
-	}
-	return q
-}
-
-// TransformMeshGLB loads inPath, bakes the configured transform and coordinate-system
-// conversion into all mesh geometry, and writes the resulting deterministic GLB
-// atomically to outPath.
-func TransformMeshGLB(inPath, outPath string, opts MeshTransformOptions) (MeshTransformReport, error) {
-	if strings.TrimSpace(inPath) == "" {
-		return MeshTransformReport{}, errors.New("meshtransform: input path is required")
-	}
-	if strings.TrimSpace(outPath) == "" {
-		return MeshTransformReport{}, errors.New("meshtransform: output path is required")
-	}
-	if err := mtrnNormalizeOptions(&opts); err != nil {
-		return MeshTransformReport{}, err
-	}
-
-	absIn, err := filepath.Abs(inPath)
-	if err != nil {
-		return MeshTransformReport{}, fmt.Errorf("meshtransform: resolve %s: %w", inPath, err)
-	}
-	if _, err := os.Stat(absIn); err != nil {
-		return MeshTransformReport{}, fmt.Errorf("meshtransform: %w", err)
-	}
-
-	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
-	if err != nil {
-		return MeshTransformReport{}, fmt.Errorf("meshtransform: load %s: %w", inPath, err)
-	}
-	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-		for _, d := range ds {
-			if d.Severity == diag.Error {
-				return MeshTransformReport{}, fmt.Errorf("meshtransform: load %s: %s", inPath, d.Message)
-			}
-		}
-		return MeshTransformReport{}, fmt.Errorf("meshtransform: load %s: empty scene", inPath)
-	}
-
-	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scenefbx.ModelClips(sc.Built, 30)
-	for _, mc := range clips {
-		modelAnims = append(modelAnims, mc.Animation)
-	}
-
-	rep, shift, err := mtrnTransformBuilt(sc.Built, opts)
-	if err != nil {
-		return MeshTransformReport{}, err
-	}
-
-	rig, err := authornormal.LoadRigInput(absIn)
-	if err != nil {
-		return MeshTransformReport{}, fmt.Errorf("meshtransform: read %s: %w", inPath, err)
-	}
-	var glbBytes []byte
-	if rig != nil {
-		// A skinned or animated .glb keeps its bones, bind matrices and keys by moving them with the vertices instead of baking a static copy.
-		s, q, ok, err := MeshTransformSimilarity(opts)
-		if err != nil {
-			return MeshTransformReport{}, err
-		}
-		if !ok {
-			return MeshTransformReport{}, fmt.Errorf("meshtransform: %s is %s, which a non-uniform or mirroring transform would break; transform it with one positive -scale, or rescale it with kiln pose rescale", inPath, rig.Describe())
-		}
-		if glbBytes, err = rig.TransformQuat(s, q, shift); err != nil {
-			return MeshTransformReport{}, fmt.Errorf("meshtransform: %w", err)
-		}
-		rep.RigKept = true
-	} else if glbBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims); err != nil {
-		return MeshTransformReport{}, fmt.Errorf("meshtransform: export glb: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshTransformReport{}, fmt.Errorf("meshtransform: mkdir: %w", err)
-	}
-	if err := mtrnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshTransformReport{}, fmt.Errorf("meshtransform: write %s: %w", outPath, err)
-	}
-
-	rep.Input = inPath
-	rep.Output = outPath
 	return rep, nil
 }
 
@@ -623,48 +470,6 @@ func mtrnDiag3(x, y, z float64) [3][3]float64 {
 	}
 }
 
-func mtrnSinCosDeg(deg float64) (float64, float64) {
-	rem := math.Mod(deg, 360)
-	if rem < 0 {
-		rem += 360
-	}
-	switch rem {
-	case 0:
-		return 0, 1
-	case 90:
-		return 1, 0
-	case 180:
-		return 0, -1
-	case 270:
-		return -1, 0
-	}
-	rad := deg * math.Pi / 180.0
-	return math.Sin(rad), math.Cos(rad)
-}
-
-func mtrnEulerXYZ(deg [3]float64) [3][3]float64 {
-	sx, cx := mtrnSinCosDeg(deg[0])
-	sy, cy := mtrnSinCosDeg(deg[1])
-	sz, cz := mtrnSinCosDeg(deg[2])
-
-	rx := [3][3]float64{
-		{1, 0, 0},
-		{0, cx, -sx},
-		{0, sx, cx},
-	}
-	ry := [3][3]float64{
-		{cy, 0, sy},
-		{0, 1, 0},
-		{-sy, 0, cy},
-	}
-	rz := [3][3]float64{
-		{cz, -sz, 0},
-		{sz, cz, 0},
-		{0, 0, 1},
-	}
-	return mtrnMul3x3(rz, mtrnMul3x3(ry, rx))
-}
-
 func mtrnMul3x3(a, b [3][3]float64) [3][3]float64 {
 	var out [3][3]float64
 	for r := range 3 {
@@ -788,31 +593,4 @@ func mtrnIncludeBounds(p [3]float64, bMin, bMax *[3]float64, hasBounds *bool) {
 	bMax[0] = max(bMax[0], p[0])
 	bMax[1] = max(bMax[1], p[1])
 	bMax[2] = max(bMax[2], p[2])
-}
-
-func mtrnWriteFileAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshtransform-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(tmpName)
-		}
-	}()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
 }

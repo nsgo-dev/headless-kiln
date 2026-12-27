@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/psd/psdtest"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/rig2d"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/game2d/rig2danim/rig2danimtest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 )
 
 // heroOrder is the hero's parts, back to front.
@@ -110,17 +111,34 @@ func heroORA(t *testing.T) []byte {
 	return data
 }
 
-func runPsd(t *testing.T, args ...string) clidraw.PsdResult {
+// psdRun is one kiln texatlas run on a document: its report, its document's and each sprite's frame on the sheet.
+type psdRun struct {
+	clitintmask.TexatlasResult
+	clitintmask.TexatlasDocument `json:"-"`
+	Frames                       map[string]mediasprite.SpriteRect
+}
+
+// runPsd packs the document in alone into the sheet out, its sprites named after their layers.
+func runPsd(t *testing.T, in, out string, args ...string) psdRun {
 	t.Helper()
-	code, stdout, stderr := clitest1.RunCapture(t, append(append([]string{"psd"}, args...), "-json")...)
+	args = append([]string{"texatlas", in, "-layer-names", "-out-dir", filepath.Dir(out), "-name", strings.TrimSuffix(filepath.Base(out), ".png"), "-json"}, args...)
+	code, stdout, stderr := clitest1.RunCapture(t, args...)
 	if code != clicore.ExitOK {
-		t.Fatalf("psd %v: exit %d: %s %s", args, code, stdout, stderr)
+		t.Fatalf("%v: exit %d: %s %s", args, code, stdout, stderr)
 	}
-	var doc clidraw.PsdResult
-	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+	var run psdRun
+	if err := json.Unmarshal([]byte(stdout), &run.TexatlasResult); err != nil {
 		t.Fatal(err)
 	}
-	return doc
+	if len(run.Documents) != 1 || run.Documents[0].Input != in {
+		t.Fatalf("%v: documents %+v", args, run.Documents)
+	}
+	run.TexatlasDocument = run.Documents[0]
+	run.Frames = map[string]mediasprite.SpriteRect{}
+	for _, e := range run.TexatlasResult.Sprites {
+		run.Frames[e.Name] = e.Frame
+	}
+	return run
 }
 
 func readPNG(t *testing.T, path string) *image.NRGBA {
@@ -148,9 +166,9 @@ func TestPsdHero(t *testing.T) {
 		t.Fatal(err)
 	}
 	sheet, layout := filepath.Join(dir, "out", "hero.png"), filepath.Join(dir, "out", "layout.skeleton.yaml")
-	doc := runPsd(t, in, "-o", sheet, "-atlas-format", "phaser", "-groups", "flatten", "-rig2d", layout)
+	doc := runPsd(t, in, sheet, "-atlas-format", "phaser", "-groups", "flatten", "-rig2d", layout)
 	var names []string
-	for _, s := range doc.Sprites {
+	for _, s := range doc.TexatlasDocument.Sprites {
 		names = append(names, s.Name)
 	}
 	if !reflect.DeepEqual(names, heroOrder) {
@@ -161,11 +179,11 @@ func TestPsdHero(t *testing.T) {
 	for _, s := range doc.Skipped {
 		skipped = append(skipped, s.Layer+": "+s.Reason)
 	}
-	if !reflect.DeepEqual(skipped, wantSkipped) || doc.Format != "psd" || doc.Depth != 8 || doc.ColorMode != "rgb" || doc.Width != heroW || doc.Height != heroH || doc.Layers != 12 {
-		t.Fatalf("skipped %v, %s %d-bit %s %dx%d, %d layers", skipped, doc.Format, doc.Depth, doc.ColorMode, doc.Width, doc.Height, doc.Layers)
+	if !reflect.DeepEqual(skipped, wantSkipped) || doc.TexatlasDocument.Format != "psd" || doc.Depth != 8 || doc.ColorMode != "rgb" || doc.TexatlasDocument.Width != heroW || doc.TexatlasDocument.Height != heroH || doc.Layers != 12 {
+		t.Fatalf("skipped %v, %s %d-bit %s %dx%d, %d layers", skipped, doc.TexatlasDocument.Format, doc.Depth, doc.ColorMode, doc.TexatlasDocument.Width, doc.TexatlasDocument.Height, doc.Layers)
 	}
-	if doc.Atlas != filepath.Join(dir, "out", "hero.json") || doc.Rig2d != layout {
-		t.Fatalf("atlas %s rig2d %s", doc.Atlas, doc.Rig2d)
+	if doc.MetaFile != filepath.Join(dir, "out", "hero.json") || doc.Rig2d != layout {
+		t.Fatalf("atlas %s rig2d %s", doc.MetaFile, doc.Rig2d)
 	}
 
 	// Every sprite's pixels and place are the part's, read back through NSGo Game's atlas loader.
@@ -173,14 +191,14 @@ func TestPsdHero(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	atlasData, err := os.ReadFile(doc.Atlas)
+	atlasData, err := os.ReadFile(doc.MetaFile)
 	if err != nil {
 		t.Fatal(err)
 	}
 	at := clitest3.LoadAtlas(t, pngData, atlasData)
 	page := readPNG(t, sheet)
 	parts := rig2danimtest.Parts(1)
-	for i, s := range doc.Sprites {
+	for i, s := range doc.TexatlasDocument.Sprites {
 		want := opaqueBounds(parts[i].Image)
 		if image.Rect(s.X, s.Y, s.X+s.W, s.Y+s.H) != want {
 			t.Fatalf("%s at %d,%d %dx%d, want %v", s.Name, s.X, s.Y, s.W, s.H, want)
@@ -191,7 +209,7 @@ func TestPsdHero(t *testing.T) {
 		}
 		for y := range s.H {
 			for x := range s.W {
-				if g, w := page.NRGBAAt(s.Frame.X+x, s.Frame.Y+y), parts[i].Image.NRGBAAt(s.X+x, s.Y+y); g != w {
+				if g, w := page.NRGBAAt(doc.Frames[s.Name].X+x, doc.Frames[s.Name].Y+y), parts[i].Image.NRGBAAt(s.X+x, s.Y+y); g != w {
 					t.Fatalf("%s pixel (%d,%d) %v, want %v", s.Name, x, y, g, w)
 				}
 			}
@@ -200,8 +218,8 @@ func TestPsdHero(t *testing.T) {
 
 	// A second run writes the same bytes.
 	sheet2 := filepath.Join(dir, "again", "hero.png")
-	runPsd(t, in, "-o", sheet2, "-atlas-format", "phaser", "-groups", "flatten")
-	for _, pair := range [][2]string{{sheet, sheet2}, {doc.Atlas, strings.TrimSuffix(sheet2, ".png") + ".json"}} {
+	runPsd(t, in, sheet2, "-atlas-format", "phaser", "-groups", "flatten")
+	for _, pair := range [][2]string{{sheet, sheet2}, {doc.MetaFile, strings.TrimSuffix(sheet2, ".png") + ".json"}} {
 		a, _ := os.ReadFile(pair[0])
 		b, _ := os.ReadFile(pair[1])
 		if len(a) == 0 || !bytes.Equal(a, b) {
@@ -247,8 +265,9 @@ func TestPsdHero(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b := parsed.Bones[6]; b.Name != "head" || b.Head != [2]float64{float64(doc.Sprites[5].X) + float64(doc.Sprites[5].W)/2, float64(doc.Sprites[5].Y) + float64(doc.Sprites[5].H)/2} {
-		t.Errorf("head bone %+v, sprite %+v", b, doc.Sprites[5])
+	head := doc.TexatlasDocument.Sprites[5]
+	if b := parsed.Bones[6]; b.Name != "head" || b.Head != [2]float64{float64(head.X) + float64(head.W)/2, float64(head.Y) + float64(head.H)/2} {
+		t.Errorf("head bone %+v, sprite %+v", b, head)
 	}
 
 	// kiln texatlas packs the file's sprites by name under the file's, trimmed to their place on the canvas.
@@ -268,9 +287,9 @@ func TestPsdHero(t *testing.T) {
 		if i < 0 {
 			t.Fatalf("texatlas sprite %q", e.Name)
 		}
-		s := doc.Sprites[i]
+		s := doc.TexatlasDocument.Sprites[i]
 		if e.SpriteSourceSize.X != s.X || e.SpriteSourceSize.Y != s.Y || e.SpriteSourceSize.W != s.W || e.SourceSize.W != heroW {
-			t.Fatalf("texatlas %s %+v, sprite %+v", e.Name, e, s.Sprite)
+			t.Fatalf("texatlas %s %+v, sprite %+v", e.Name, e, s)
 		}
 	}
 }
@@ -290,38 +309,38 @@ func TestPsdGroups(t *testing.T) {
 	if err := os.WriteFile(oraIn, heroORA(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	parts := runPsd(t, in, "-o", filepath.Join(dir, "parts.png"))
-	orap := runPsd(t, oraIn, "-o", filepath.Join(dir, "ora.png"))
-	for _, d := range []clidraw.PsdResult{parts, orap} {
+	parts := runPsd(t, in, filepath.Join(dir, "parts.png"))
+	orap := runPsd(t, oraIn, filepath.Join(dir, "ora.png"))
+	for _, d := range []psdRun{parts, orap} {
 		var names []string
-		for _, s := range d.Sprites {
+		for _, s := range d.TexatlasDocument.Sprites {
 			names = append(names, s.Name)
 		}
 		if want := []string{"cape", "far side", "hair", "torso", "head", "leg_near", "arm_near", "hand_near"}; !reflect.DeepEqual(names, want) {
-			t.Fatalf("%s sprites %v", d.Format, names)
+			t.Fatalf("%s sprites %v", d.TexatlasDocument.Format, names)
 		}
-		if far := d.Sprites[1]; far.Merged != 2 || far.Layer != "far side" {
-			t.Fatalf("%s far side %+v", d.Format, far.Sprite)
+		if far := d.TexatlasDocument.Sprites[1]; far.Merged != 2 || far.Layer != "far side" {
+			t.Fatalf("%s far side %+v", d.TexatlasDocument.Format, far)
 		}
 	}
-	for i := range parts.Sprites {
-		a, b := parts.Sprites[i], orap.Sprites[i]
+	for i := range parts.TexatlasDocument.Sprites {
+		a, b := parts.TexatlasDocument.Sprites[i], orap.TexatlasDocument.Sprites[i]
 		if a.X != b.X || a.Y != b.Y || a.W != b.W || a.H != b.H {
 			t.Errorf("%s: psd at %d,%d %dx%d, ora at %d,%d %dx%d", a.Name, a.X, a.Y, a.W, a.H, b.X, b.Y, b.W, b.H)
 		}
 	}
-	if orap.Format != "ora" || orap.Depth != 0 {
-		t.Errorf("ora result %s depth %d", orap.Format, orap.Depth)
+	if orap.TexatlasDocument.Format != "ora" || orap.Depth != 0 {
+		t.Errorf("ora result %s depth %d", orap.TexatlasDocument.Format, orap.Depth)
 	}
 	// The sheets hold the same pixels in the same places.
-	if a, b := readPNG(t, parts.Sheet), readPNG(t, orap.Sheet); !bytes.Equal(a.Pix, b.Pix) {
+	if a, b := readPNG(t, parts.Image), readPNG(t, orap.Image); !bytes.Equal(a.Pix, b.Pix) {
 		t.Error("the psd and ora sheets differ")
 	}
 
 	// Kept hidden layers become sprites; skins name sprites after their group.
-	keep := runPsd(t, in, "-o", filepath.Join(dir, "keep.png"), "-hidden", "keep", "-groups", "skins")
+	keep := runPsd(t, in, filepath.Join(dir, "keep.png"), "-hidden", "keep", "-groups", "skins")
 	var names []string
-	for _, s := range keep.Sprites {
+	for _, s := range keep.TexatlasDocument.Sprites {
 		names = append(names, s.Name)
 	}
 	if !slices.Contains(names, "sketch") || !slices.Contains(names, "far side/arm_far") {
@@ -336,11 +355,11 @@ func TestPsdUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
-		{"psd", filepath.Join(dir, "hero.png")},
-		{"psd", in, "-groups", "folders"},
-		{"psd", in, "-hidden", "show"},
-		{"psd", in, "-atlas-format", "bogus"},
-		{"psd", in, "-o", in},
+		{"texatlas", in},
+		{"texatlas", "-out-dir", dir, in, "-groups", "folders"},
+		{"texatlas", "-out-dir", dir, in, "-hidden", "show"},
+		{"texatlas", "-out-dir", dir, in, "-rig2d", in},
+		{"texatlas", "-out-dir", dir, in, in, "-rig2d", filepath.Join(dir, "two.skeleton.yaml")},
 		{"rig2d", "-in", in, "-frame", "1"},
 	} {
 		code, stdout, _ := clitest1.RunCapture(t, append(args, "-json")...)
@@ -353,7 +372,7 @@ func TestPsdUsage(t *testing.T) {
 	if err := os.WriteFile(bad, []byte("8BPS\x00\x01"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, stdout, _ := clitest1.RunCapture(t, "psd", bad, "-json"); code != clicore.ExitFailed || !strings.Contains(stdout, "psd:") {
+	if code, stdout, _ := clitest1.RunCapture(t, "texatlas", bad, "-out-dir", dir, "-json"); code != clicore.ExitFailed || !strings.Contains(stdout, "psd:") {
 		t.Errorf("damaged file: exit %d %s", code, stdout)
 	}
 }

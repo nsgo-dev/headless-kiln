@@ -73,7 +73,7 @@ type Rig2dClip struct {
 // rig2dEngines are the -engine values.
 var rig2dEngines = []string{"spine", "godot", "unity", "nsgo"}
 
-// rig2dParts reads the parts of -in: a PNG is one part named after the file; an Aseprite file gives each visible layer of the frame as a part, bottom to top; a .psd or .ora document the sprites kiln psd makes of it, bottom to top, with the warnings mapping them gave.
+// rig2dParts reads the parts of -in: a PNG is one part named after the file; an Aseprite file gives each visible layer of the frame as a part, bottom to top; a .psd or .ora document the sprites kiln texatlas makes of it, bottom to top, with the warnings mapping them gave.
 func rig2dParts(in string, frame int, lo layersprite.Options) ([]rig2d.Part, []string, error) {
 	stem := strings.TrimSuffix(filepath.Base(in), filepath.Ext(in))
 	if layersprite.Supported(in) {
@@ -146,7 +146,7 @@ func defineRig2d(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		co                                                  = rig2danim.DefaultOptions()
 		lo                                                  = layersprite.DefaultOptions()
 	)
-	fs.StringVar(&in, "in", "", "character sprite `file`: a PNG with alpha (one part), an Aseprite file whose visible layers are the parts, bottom to top, or a Photoshop .psd or OpenRaster .ora file whose layers are the parts as kiln psd makes them (the same as the argument)")
+	fs.StringVar(&in, "in", "", "character sprite `file`: a PNG with alpha (one part), an Aseprite file whose visible layers are the parts, bottom to top, or a Photoshop .psd or OpenRaster .ora file whose layers are the parts as kiln texatlas makes them (the same as the argument)")
 	fs.StringVar(&skelPath, "skeleton", "", "skeleton YAML `file`: bones with name, parent and head and tail in pixels from the top left, y down, and optionally parts limiting each part's bones; without it a one-part sprite's skeleton is guessed from its silhouette and written as <name>.skeleton.yaml")
 	fs.StringVar(&outDir, "o", "", "output `directory` (default out/<name>-rig2d)")
 	fs.StringVar(&name, "name", "", "`name` of the files and of the Godot scene's root (default: the input's file name without extension)")

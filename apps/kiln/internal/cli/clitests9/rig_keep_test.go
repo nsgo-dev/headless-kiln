@@ -40,24 +40,25 @@ func rotY(p [3]float64, deg float64) [3]float64 {
 	return [3]float64{p[0]*c + p[2]*s, p[1], -p[0]*s + p[2]*c}
 }
 
-// TestMeshTransformKeepsWalkCLI converts the template rig's walk to centimetres and turns it a quarter about its bottom center: bones, bind matrices and keys move with the vertices, so the walk lands where the turned, 100 times larger walk does.
-func TestMeshTransformKeepsWalkCLI(t *testing.T) {
+// TestPivotAboutKeepsWalkCLI converts the template rig's walk to centimetres and turns it a quarter about its bottom center: bones, bind matrices and keys move with the vertices, so the walk lands where the turned, 100 times larger walk does.
+func TestPivotAboutKeepsWalkCLI(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	clitest3.ClipRun(t, dir, "walk")
 	rig := filepath.Join(dir, "rig.glb")
 	out := filepath.Join(dir, "rig.cm.glb")
-	code, stdout, stderr := clitest1.RunCapture(t, "meshtransform", rig, "-units", "m-to-cm", "-rotate", "0,90,0", "-pivot", "bottom-center", "-o", out, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "pivot", rig, "-units", "m-to-cm", "-rotate", "0,90,0", "-origin", "keep", "-about", "bottom-center", "-o", out, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("meshtransform: exit %d\n%s\n%s", code, stdout, stderr)
+		t.Fatalf("pivot: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	var res struct {
-		RigKept    bool        `json:"rigKept"`
-		PivotPoint *[3]float64 `json:"pivotPoint"`
+		RigKept   bool                          `json:"rigKept"`
+		OldBounds struct{ Min, Max [3]float64 } `json:"oldBounds"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &res); err != nil || !res.RigKept || res.PivotPoint == nil {
-		t.Fatalf("unexpected meshtransform result %v: %s", err, stdout)
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil || !res.RigKept {
+		t.Fatalf("unexpected pivot result %v: %s", err, stdout)
 	}
-	pv := *res.PivotPoint
+	lo, hi := res.OldBounds.Min, res.OldBounds.Max
+	pv := [3]float64{(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2}
 	rigKeepCheck(t, dir, rig, out, 100, func(p [3]float64) [3]float64 {
 		r := rotY([3]float64{p[0] - pv[0], p[1] - pv[1], p[2] - pv[2]}, 90)
 		return [3]float64{pv[0] + 100*r[0], pv[1] + 100*r[1], pv[2] + 100*r[2]}
@@ -116,8 +117,8 @@ func TestRigKeepRefusesNonUniformCLI(t *testing.T) {
 		name, want string
 		args       []string
 	}{
-		{"meshtransform sy", "pose rescale", []string{"meshtransform", rig, "-scale", "1,2,1", "-o", out}},
-		{"meshtransform mirror", "pose rescale", []string{"meshtransform", rig, "-scale", "-1", "-o", out}},
+		{"pivot sy", "pose rescale", []string{"pivot", rig, "-scale", "1,2,1", "-o", out}},
+		{"pivot mirror", "pose rescale", []string{"pivot", rig, "-scale", "-1", "-o", out}},
 		{"pivot stretch", "pose rescale", []string{"pivot", rig, "-fit-box", "1,2,3", "-stretch", "-o", out}},
 		{"pivot stretch dae", "pose rescale", []string{"pivot", rig, "-fit-box", "1,2,3", "-stretch", "-o", filepath.Join(dir, "out.dae")}},
 		{"pivot stretch usda", "pose rescale", []string{"pivot", rig, "-fit-box", "1,2,3", "-stretch", "-o", filepath.Join(dir, "out.usda")}},

@@ -1,18 +1,13 @@
 package authormeshuvcopy
 
 import (
-	"bytes"
 	"math"
-	"os"
-	"path/filepath"
 	"testing"
 
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -344,60 +339,6 @@ func TestMeshTransformGround(t *testing.T) {
 	}
 }
 
-func TestMeshTransformGLBDeterminismAndRoundTrip(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "in.glb")
-	out1 := filepath.Join(dir, "out1.glb")
-	out2 := filepath.Join(dir, "out2.glb")
-
-	built := mtrnMakeBoxBuilt(math3d.Vec3{X: 0, Y: 10, Z: 0}, math3d.Vec3{X: 100, Y: 210, Z: 50})
-	raw, _, err := sceneexportglb.ExportGLB(built, nil)
-	if err != nil {
-		t.Fatalf("export fixture: %v", err)
-	}
-	if err := os.WriteFile(inPath, raw, 0o644); err != nil {
-		t.Fatalf("write fixture: %v", err)
-	}
-
-	opts := DefaultMeshTransformOptions()
-	opts.Units = "cm-to-m"
-	opts.AxisConvert = "z-up-to-y-up"
-	opts.Scale = [3]float64{2, 1, 1}
-	opts.RotateDeg = [3]float64{0, 45, 0}
-	opts.Translate = [3]float64{1, 2, 3}
-	opts.Ground = true
-
-	rep1, err := TransformMeshGLB(inPath, out1, opts)
-	if err != nil {
-		t.Fatalf("TransformMeshGLB run 1: %v", err)
-	}
-	rep2, err := TransformMeshGLB(inPath, out2, opts)
-	if err != nil {
-		t.Fatalf("TransformMeshGLB run 2: %v", err)
-	}
-
-	b1, err := os.ReadFile(out1)
-	if err != nil {
-		t.Fatalf("read out1: %v", err)
-	}
-	b2, err := os.ReadFile(out2)
-	if err != nil {
-		t.Fatalf("read out2: %v", err)
-	}
-	if !bytes.Equal(b1, b2) {
-		t.Fatalf("non-deterministic GLB output across identical runs")
-	}
-	if _, err := gltf.Load(b1, nil); err != nil {
-		t.Fatalf("gltf.Load output failed: %v", err)
-	}
-	if rep1.Vertices != 24 || rep1.Triangles != 12 || !mtrnApproxEq(rep1.BoundsAfterMin[1], 0, 1e-5) {
-		t.Fatalf("unexpected report: %+v", rep1)
-	}
-	if rep1.Determinant != rep2.Determinant || rep1.BoundsAfterMax != rep2.BoundsAfterMax {
-		t.Fatalf("reports diverged: %+v vs %+v", rep1, rep2)
-	}
-}
-
 func TestMeshTransformInvalidOptions(t *testing.T) {
 	built := mtrnMakeBoxBuilt(math3d.Vec3{X: 0, Y: 0, Z: 0}, math3d.Vec3{X: 1, Y: 1, Z: 1})
 
@@ -427,13 +368,6 @@ func TestMeshTransformInvalidOptions(t *testing.T) {
 	badUnits.Units = "km-to-m"
 	if _, err := TransformMeshBuilt(built, badUnits); err == nil {
 		t.Fatalf("expected error for unknown units")
-	}
-
-	if _, err := TransformMeshGLB("", "out.glb", DefaultMeshTransformOptions()); err == nil {
-		t.Fatalf("expected error for empty input path")
-	}
-	if _, err := TransformMeshGLB("in.glb", "", DefaultMeshTransformOptions()); err == nil {
-		t.Fatalf("expected error for empty output path")
 	}
 }
 
@@ -508,28 +442,5 @@ func TestMeshTransformCardinalPresetsAndUnits(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// TestMeshTransformSimilarity accepts a uniform scale with any turn and rejects an uneven or mirroring scale, which a rig cannot follow.
-func TestMeshTransformSimilarity(t *testing.T) {
-	opts := DefaultMeshTransformOptions()
-	opts.Units = "m-to-cm"
-	opts.Scale = [3]float64{2, 2, 2}
-	opts.AxisConvert = "quarter-y"
-	s, q, ok, err := MeshTransformSimilarity(opts)
-	if err != nil || !ok {
-		t.Fatalf("uniform turn rejected: ok=%t err=%v", ok, err)
-	}
-	h := math.Sqrt(0.5)
-	if !mtrnApproxEq(s, 200, 1e-9) || !mtrnApproxEq(q[1], h, 1e-9) || !mtrnApproxEq(q[3], h, 1e-9) || !mtrnApproxEq(q[0], 0, 1e-9) || !mtrnApproxEq(q[2], 0, 1e-9) {
-		t.Fatalf("got scale %g rotation %v, want 200 and a quarter turn about +Y", s, q)
-	}
-	for _, scale := range [][3]float64{{1, 2, 1}, {-1, -1, -1}} {
-		opts := DefaultMeshTransformOptions()
-		opts.Scale = scale
-		if _, _, ok, err := MeshTransformSimilarity(opts); err != nil || ok {
-			t.Fatalf("scale %v: ok=%t err=%v, want rejected", scale, ok, err)
-		}
 	}
 }

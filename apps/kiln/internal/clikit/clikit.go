@@ -533,7 +533,6 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"portrait":               {"bg": "bg-color"},
 	"pose":                   {"time": "t"},
 	"prompts":                {"bg": "bg-color"},
-	"psd":                    {"format": "atlas-format"},
 	"retargetmap":            {"map": "pair-map", "bonemap": "map-out"},
 	"score":                  {"dir": "renders-dir"},
 	"seam":                   {"weld": "weld-tol", "recalc-normals": "fix-winding", "keep-uv-seams": "ignore-seams"},

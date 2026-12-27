@@ -169,7 +169,6 @@ var nodeRuns = map[string][]nodeRun{
 	"meshskirt":     {{args: "CRATE"}, {args: "HERO"}},
 	"meshstrip":     {{args: "CRATE -drop-tangents"}},
 	"meshtangent":   {{args: "CRATE"}},
-	"meshtransform": {{args: "CRATE -scale 2", moves: true}},
 	"mirror":        {{args: "CRATE"}, {args: "HERO"}},
 	"morphanim":     {{args: "HERO"}},
 	"multires":      {{args: "CRATE -target DIR/crate.glb"}},

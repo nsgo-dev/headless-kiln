@@ -63,7 +63,6 @@ var (
 	TexcurvatureCommand     = cliassemble2.FromKit(texcu.TexcurvatureCommand)
 	TexcurvesCommand        = cliassemble2.FromKit(texcu.TexcurvesCommand)
 	TexdelightCommand       = cliassemble2.FromKit(texd.TexdelightCommand)
-	TexdetailCommand        = cliassemble2.FromKit(texd.TexdetailCommand)
 	TexdiffCommand          = cliassemble2.FromKit(texd.TexdiffCommand)
 	TexedgeCommand          = cliassemble2.FromKit(texe.TexedgeCommand)
 	TexembossCommand        = cliassemble2.FromKit(texe.TexembossCommand)

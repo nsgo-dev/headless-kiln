@@ -33,6 +33,8 @@ const (
 	TexBlurHighPass TexBlurMode = "highpass"
 	// TexBlurLaplacian sharpens with the 3x3 Laplacian: the image plus Amount times its difference from the mean of its 8 neighbours.
 	TexBlurLaplacian TexBlurMode = "laplacian"
+	// TexBlurNormal is TexBlurHighPass for a tangent-space normal map: Amount times the tilt left once the Gaussian blur of the normals is taken away, as a normal map of the fine bumps alone.
+	TexBlurNormal TexBlurMode = "normal"
 )
 
 // ListTexBlurModes returns all supported texture blur modes in deterministic order.
@@ -47,12 +49,13 @@ func ListTexBlurModes() []TexBlurMode {
 		TexBlurSpin,
 		TexBlurHighPass,
 		TexBlurLaplacian,
+		TexBlurNormal,
 	}
 }
 
-// TexBlurIsSharpen reports whether mode sharpens or extracts detail (unsharp, highpass, laplacian) rather than blurring.
+// TexBlurIsSharpen reports whether mode sharpens or extracts detail (unsharp, highpass, laplacian, normal) rather than blurring.
 func TexBlurIsSharpen(mode TexBlurMode) bool {
-	return mode == TexBlurUnsharp || mode == TexBlurHighPass || mode == TexBlurLaplacian
+	return mode == TexBlurUnsharp || mode == TexBlurHighPass || mode == TexBlurLaplacian || mode == TexBlurNormal
 }
 
 // ParseTexBlurMode parses a texture blur mode name.
@@ -67,10 +70,11 @@ func ParseTexBlurMode(s string) (TexBlurMode, error) {
 		TexBlurZoom,
 		TexBlurSpin,
 		TexBlurHighPass,
-		TexBlurLaplacian:
+		TexBlurLaplacian,
+		TexBlurNormal:
 		return mode, nil
 	default:
-		return "", fmt.Errorf("unknown mode %q (want gaussian, box, bilateral, directional, zoom, spin, unsharp, highpass or laplacian)", s)
+		return "", fmt.Errorf("unknown mode %q (want gaussian, box, bilateral, directional, zoom, spin, unsharp, highpass, laplacian or normal)", s)
 	}
 }
 
@@ -115,6 +119,8 @@ type TexBlurOptions struct {
 	Premultiply bool
 	// LumaOnly sharpens luminance alone and keeps each pixel's chroma, in the unsharp, highpass and laplacian modes.
 	LumaOnly bool
+	// Grayscale writes the filtered colour as its luminance in every mode but normal.
+	Grayscale bool
 }
 
 // DefaultTexBlurOptions returns blur options with all defaults explicitly set.
@@ -154,6 +160,7 @@ type TexBlurReport struct {
 	Center        []float64 `json:"center,omitempty"`
 	Premultiplied bool      `json:"premultiplied,omitempty"`
 	LumaOnly      bool      `json:"lumaOnly,omitempty"`
+	Grayscale     bool      `json:"grayscale,omitempty"`
 }
 
 type tblrResolved struct {
@@ -173,6 +180,7 @@ type tblrResolved struct {
 	centerY       float64
 	premultiply   bool
 	lumaOnly      bool
+	grayscale     bool
 }
 
 // BlurTextureImage applies deterministic CPU texture blurring or unsharp mask
@@ -213,6 +221,13 @@ func BlurTextureImage(src image.Image, opts TexBlurOptions) (*image.NRGBA, TexBl
 		}
 	}
 
+	if cfg.mode == TexBlurNormal {
+		for i := 0; i < len(buf); i += 4 {
+			n := tblrUnitNormal([3]float64{buf[i]*2 - 1, buf[i+1]*2 - 1, buf[i+2]*2 - 1})
+			buf[i], buf[i+1], buf[i+2] = n[0], n[1], n[2]
+		}
+	}
+
 	var filtered []float64
 	if TexBlurIsSharpen(cfg.mode) {
 		filtered = tblrSharpen(buf, w, h, cfg)
@@ -226,6 +241,12 @@ func BlurTextureImage(src image.Image, opts TexBlurOptions) (*image.NRGBA, TexBl
 		}
 		if cfg.premultiply {
 			tblrUnpremultiply(filtered)
+		}
+	}
+	if cfg.grayscale {
+		for i := 0; i < len(filtered); i += 4 {
+			v := tblrLuma(Clamp01(filtered[i]), Clamp01(filtered[i+1]), Clamp01(filtered[i+2]))
+			filtered[i], filtered[i+1], filtered[i+2] = v, v, v
 		}
 	}
 
@@ -265,6 +286,7 @@ func BlurTextureImage(src image.Image, opts TexBlurOptions) (*image.NRGBA, TexBl
 		SigmaSpace:     cfg.sigmaSpace,
 		Premultiplied:  cfg.premultiply,
 		LumaOnly:       cfg.lumaOnly,
+		Grayscale:      cfg.grayscale,
 	}
 	if cfg.iterations > 1 {
 		report.Iterations = cfg.iterations
@@ -452,8 +474,11 @@ func tblrResolveOptions(opts TexBlurOptions) (tblrResolved, error) {
 	if opts.Premultiply && !blur {
 		return tblrResolved{}, fmt.Errorf("media: premultiply applies to the blur modes, not %s", mode)
 	}
-	if opts.LumaOnly && blur {
+	if opts.LumaOnly && (blur || mode == TexBlurNormal) {
 		return tblrResolved{}, fmt.Errorf("media: luma-only applies to the unsharp, highpass and laplacian modes, not %s", mode)
+	}
+	if opts.Grayscale && mode == TexBlurNormal {
+		return tblrResolved{}, errors.New("media: grayscale would destroy the directions the normal mode writes")
 	}
 
 	return tblrResolved{
@@ -473,6 +498,7 @@ func tblrResolveOptions(opts TexBlurOptions) (tblrResolved, error) {
 		centerY:       centerY,
 		premultiply:   opts.Premultiply,
 		lumaOnly:      opts.LumaOnly,
+		grayscale:     opts.Grayscale,
 	}, nil
 }
 
@@ -485,6 +511,21 @@ func tblrCheckRange(name string, v, lo, hi float64) error {
 
 func tblrLuma(r, g, b float64) float64 {
 	return 0.2126*r + 0.7152*g + 0.0722*b
+}
+
+// tblrSnapZero drops the rounding error a flat area leaves after its blur is taken away, which would turn its neutral 128 into 127.
+func tblrSnapZero(v float64) float64 {
+	if math.Abs(v) < 1e-12 {
+		return 0
+	}
+	return v
+}
+
+// tblrUnitNormal returns the tangent-space normal v at unit length, its z kept above the surface.
+func tblrUnitNormal(v [3]float64) [3]float64 {
+	v[2] = max(v[2], 1e-4)
+	inv := 1 / math.Sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2])
+	return [3]float64{v[0] * inv, v[1] * inv, v[2] * inv}
 }
 
 func tblrIndex(i, n int, tile bool) int {
@@ -891,11 +932,18 @@ func tblrSharpen(src []float64, w, h int, cfg tblrResolved) []float64 {
 		case highPass:
 			var dr, dg, db float64
 			if apply {
-				dr, dg, db = r-br, g-bg, b-bb
+				dr, dg, db = tblrSnapZero(r-br), tblrSnapZero(g-bg), tblrSnapZero(b-bb)
+			}
+			if cfg.grayscale {
+				dr = tblrLuma(dr, dg, db)
+				dg, db = dr, dr
 			}
 			dst[i+0] = Clamp01(0.5 + amount*dr)
 			dst[i+1] = Clamp01(0.5 + amount*dg)
 			dst[i+2] = Clamp01(0.5 + amount*db)
+		case cfg.mode == TexBlurNormal:
+			n := tblrUnitNormal([3]float64{amount * tblrSnapZero(r-br), amount * tblrSnapZero(g-bg), amount*tblrSnapZero(b-bb) + 1})
+			dst[i+0], dst[i+1], dst[i+2] = n[0]*0.5+0.5, n[1]*0.5+0.5, n[2]*0.5+0.5
 		case !apply:
 			dst[i+0], dst[i+1], dst[i+2] = r, g, b
 		case cfg.lumaOnly:
@@ -913,7 +961,7 @@ func tblrSharpen(src []float64, w, h int, cfg tblrResolved) []float64 {
 			dst[i+1] = Clamp01(g + amount*(g-bg))
 			dst[i+2] = Clamp01(b + amount*(b-bb))
 		}
-		if !cfg.preserveAlpha && !highPass && math.Abs(a-ba) >= threshold {
+		if !cfg.preserveAlpha && !highPass && cfg.mode != TexBlurNormal && math.Abs(a-ba) >= threshold {
 			dst[i+3] = Clamp01(a + amount*(a-ba))
 		} else {
 			dst[i+3] = a

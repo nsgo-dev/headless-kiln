@@ -7,7 +7,7 @@
 
 - Every output file is checked before any work: a name with another extension than the command writes, a folder, or a JSON or YAML output that would replace its input is a usage error (#3483 by @houko)
 - A clip the model does not have, a missing `-clip` where the model has several, and an invalid `-style`, `-shape` or `-channels` exit 2 in every command, as other wrong calls do (#3483 by @houko)
-- `texcolorize`, `texlevels`, `texcolorgrade`, `texchannelmix`, `texchannel`, `texrotate`, `meshtransform`, `lattice`, `animscale`, `animoffset` and `animshift` refuse a call that asks for no change, `texcolorize` and `extrude` a flag that only another mode reads, and `chip` warns with `chip-none` when it chipped nothing (#3483 by @houko)
+- `texcolorize`, `texlevels`, `texcolorgrade`, `texchannelmix`, `texchannel`, `texrotate`, `lattice`, `animscale`, `animoffset` and `animshift` refuse a call that asks for no change, `texcolorize` and `extrude` a flag that only another mode reads, and `chip` warns with `chip-none` when it chipped nothing (#3483 by @houko)
 - `kiln storeshots` without `-targets` leaves out a store that does not take the number of shots with a warning instead of failing, and checks counts, captions and orientation before it renders (#3483 by @houko)
 
 ### Fixed
