@@ -12,7 +12,7 @@ import (
 
 var TexparquetCommand = &clikit.Command{
 	Name:    "texparquet",
-	Summary: "Synthesize seamless procedural luxury hardwood parquet (Versailles, herringbone, basketweave, chevron, star-inlay, and five-map oak herringbone, walnut chevron, aged Versailles) PBR textures",
+	Summary: "Synthesize seamless procedural luxury hardwood parquet (Versailles, herringbone, basketweave, chevron, star-inlay, and five-map oak herringbone, walnut chevron, aged Versailles) PBR textures, the home of patterned wood floors",
 	Define:  tpqtDefine,
 	Out:     clikit.OutByStyle,
 }

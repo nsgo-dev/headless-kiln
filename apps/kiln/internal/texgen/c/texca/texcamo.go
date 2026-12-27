@@ -12,7 +12,7 @@ import (
 
 var TexcamoCommand = &clikit.Command{
 	Name:    "texcamo",
-	Summary: "Synthesize seamless tileable military and sci-fi camouflage PBR textures (woodland, digital, splinter, tiger, hex)",
+	Summary: "Synthesize one seamless tileable colour texture of military or sci-fi camouflage (woodland, digital, splinter, tiger, hex), with no other maps",
 	Define:  tcamDefine,
 }
 

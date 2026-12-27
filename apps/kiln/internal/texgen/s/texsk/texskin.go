@@ -12,7 +12,7 @@ import (
 
 var TexskinCommand = &clikit.Command{
 	Name:    "texskin",
-	Summary: "Synthesize seamless procedural character skin pores, reptilian hide, undead decay, and alien chitin PBR textures",
+	Summary: "Synthesize one seamless tileable colour texture of character skin pores, reptilian hide, undead decay or alien chitin, or its height map with -heightmap",
 	Define:  tsknDefine,
 }
 

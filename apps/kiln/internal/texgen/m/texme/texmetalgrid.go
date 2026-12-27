@@ -12,7 +12,7 @@ import (
 
 var TexmetalgridCommand = &clikit.Command{
 	Name:    "texmetalgrid",
-	Summary: "Synthesize seamless procedural chain-link fence, perforated steel, expanded diamond mesh, industrial bar grating, and hex grille PBR maps",
+	Summary: "Synthesize a seamless tileable metal grid with see-through holes, alpha-cut with -transparent or as a cutout mask with -out-mask, and bars as thick as -thickness says: chain-link fence, perforated steel, expanded diamond mesh, industrial bar grating or hex grille",
 	Define:  tmgrDefine,
 }
 
@@ -48,7 +48,7 @@ func tmgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexnormal2height.DefaultTexMetalGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexnormal2height.MinTexMetalGridDim, mediatexnormal2height.MaxTexMetalGridDim))
 	fs.IntVar(&height, "height", mediatexnormal2height.DefaultTexMetalGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexnormal2height.MinTexMetalGridDim, mediatexnormal2height.MaxTexMetalGridDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexnormal2height.MinTexMetalGridDim, mediatexnormal2height.MaxTexMetalGridDim)
-	fs.StringVar(&styleStr, "style", string(mediatexnormal2height.DefaultTexMetalGridStyle), "metal grid `style` ("+strings.Join(mediatexnormal2height.ListTexMetalGridStyles(), ", ")+")")
+	fs.StringVar(&styleStr, "style", string(mediatexnormal2height.DefaultTexMetalGridStyle), "metal grid `style` ("+strings.Join(mediatexnormal2height.ListTexMetalGridStyles(), ", ")+"); for opaque sheets with normal, roughness and ao maps too, use kiln gen tex chainlink or kiln gen tex perforatedmetal")
 	fs.StringVar(&modeStr, "mode", string(mediatexnormal2height.DefaultTexMetalGridMode), "primary output `mode` ("+strings.Join(mediatexnormal2height.ListTexMetalGridModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexnormal2height.DefaultTexMetalGridScale, fmt.Sprintf("periodic cell repeat `frequency` (%d..%d)", mediatexnormal2height.MinTexMetalGridScale, mediatexnormal2height.MaxTexMetalGridScale))
 	fs.Float64Var(&thickness, "thickness", mediatexnormal2height.DefaultTexMetalGridThickness, fmt.Sprintf("wire or bar thickness `ratio` (%g..%g)", mediatexnormal2height.MinTexMetalGridThickness, mediatexnormal2height.MaxTexMetalGridThickness))
