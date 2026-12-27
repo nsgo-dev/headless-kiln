@@ -123,9 +123,13 @@ type MeshArrayOptions struct {
 	HasSweep bool
 	// Align rotates each copy around Axis to face outward/tangent in radial and spiral modes (nil defaults to true).
 	Align *bool
+	// FaceCenter turns each copy so its front, +Z, faces the axis in radial and spiral modes about y.
+	FaceCenter bool
 
 	// Grid holds [nx, ny, nz] lattice counts for grid mode (zero value defaults to [2,1,2]).
 	Grid [3]int
+	// Center puts the middle of the grid at the origin instead of its first copy.
+	Center bool
 	// Jitter is the seeded random per-copy translation amplitude in metres (>= 0); grid mode jitters only the axes it spans.
 	Jitter float64
 	// Seed is the deterministic PRNG seed for Jitter, RotJitter and ScaleJitter.
@@ -492,6 +496,8 @@ func computeArrayLayoutTransforms(opts MeshArrayOptions, bboxSize [3]float64) []
 	}
 
 	axisVec, baseRadial := arrayAxisBasis(opts.Axis, opts.Radius)
+	// The first copy stands at +X, so a quarter turn faces its front to the axis.
+	inward := eulerDegXYZToQuat(0, -90, 0)
 
 	switch opts.Mode {
 	case ArrayModeLinear:
@@ -530,6 +536,9 @@ func computeArrayLayoutTransforms(opts MeshArrayOptions, bboxSize [3]float64) []
 			qAxis := math3d.QuatFromAxisAngle(axisVec, float32(rad))
 			pos := qAxis.RotateVec3(baseRadial)
 			rot := rotStepAt(i)
+			if opts.FaceCenter {
+				rot = rot.Mul(inward).Norm()
+			}
 			if align {
 				rot = qAxis.Mul(rot).Norm()
 			}
@@ -546,6 +555,10 @@ func computeArrayLayoutTransforms(opts MeshArrayOptions, bboxSize [3]float64) []
 		stepX := opts.Offset[0] + opts.Relative[0]*bboxSize[0]
 		stepY := opts.Offset[1] + opts.Relative[1]*bboxSize[1]
 		stepZ := opts.Offset[2] + opts.Relative[2]*bboxSize[2]
+		var first [3]float64 // the place in the grid that stands at the origin
+		if opts.Center {
+			first = [3]float64{float64(nx-1) / 2, float64(ny-1) / 2, float64(nz-1) / 2}
+		}
 		total := nx * ny * nz
 		out := make([]math3d.Transform, 0, total)
 
@@ -563,9 +576,9 @@ func computeArrayLayoutTransforms(opts MeshArrayOptions, bboxSize [3]float64) []
 		for iy := range ny {
 			for iz := range nz {
 				for ix := range nx {
-					px := float64(ix) * stepX
-					py := float64(iy) * stepY
-					pz := float64(iz) * stepZ
+					px := (float64(ix) - first[0]) * stepX
+					py := (float64(iy) - first[1]) * stepY
+					pz := (float64(iz) - first[2]) * stepZ
 					if jitX {
 						px += (rng.Float64()*2 - 1) * opts.Jitter
 					}
@@ -604,6 +617,9 @@ func computeArrayLayoutTransforms(opts MeshArrayOptions, bboxSize [3]float64) []
 				Z: pos.Z + axisVec.Z*float32(h),
 			}
 			rot := rotStepAt(i)
+			if opts.FaceCenter {
+				rot = rot.Mul(inward).Norm()
+			}
 			if align {
 				rot = qAxis.Mul(rot).Norm()
 			}
@@ -1252,6 +1268,11 @@ func transformMeshCopy(m render3d.Mesh, vc []math3d.Vec4, mat math3d.Mat4, uvShi
 	}
 
 	return out, outVC
+}
+
+// MeasureArray reports the counts and bounds of b, whose nodes are the instances of a transforms file.
+func MeasureArray(b *scenemodel.Built, copies int) MeshArrayReport {
+	return measureArrayReport(b, MeshArrayOptions{Mode: "transforms", SeparateNodes: true}, copies, 0)
 }
 
 func measureArrayReport(b *scenemodel.Built, opts MeshArrayOptions, copies, mergedVerts int) MeshArrayReport {

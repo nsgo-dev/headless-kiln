@@ -136,7 +136,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `displace` | `meshdisplace` and `meshnoise` |
 | `lattice` | `meshlattice` |
 | `solidify` | `meshsolidify` |
-| `array` | `mesharray` |
+| `array` | `mesharray` and `meshinst` |
 | `gen mesh screw` | `meshscrew` |
 | `shrinkwrap` | `meshshrinkwrap` |
 | `bevel` | `meshbevel` |

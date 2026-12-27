@@ -12,6 +12,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -20,19 +21,11 @@ import (
 )
 
 const (
-	minstGLBMagic           uint32  = 0x46546C67 // "glTF"
-	minstGLBVersion         uint32  = 2
-	minstChunkJSON          uint32  = 0x4E4F534A // "JSON"
-	minstChunkBIN           uint32  = 0x004E4942 // "BIN\0"
-	minstDefaultCols        int     = 3
-	minstDefaultRows        int     = 3
-	minstDefaultCircleCount int     = 8
-	minstDefaultLineCount   int     = 5
-	minstDefaultSpacing     float64 = 2.0
-	minstDefaultRadius      float64 = 3.0
-	minstDefaultSeed        int64   = 1
-	minstMaxScaleJitter     float64 = 0.9
-	minstIdentityEps        float64 = 1e-7
+	minstGLBMagic    uint32  = 0x46546C67 // "glTF"
+	minstGLBVersion  uint32  = 2
+	minstChunkJSON   uint32  = 0x4E4F534A // "JSON"
+	minstChunkBIN    uint32  = 0x004E4942 // "BIN\0"
+	minstIdentityEps float64 = 1e-7
 )
 
 // MeshInstTransform specifies one instance's placement in glTF right-handed Y-up space.
@@ -47,78 +40,27 @@ type MeshInstTransform struct {
 	Scale [3]float64 `json:"scale,omitempty"`
 }
 
-// MeshInstOptions configures InstanceMeshGLB and InstanceMeshGLBBytes.
+// MeshInstOptions configures InstanceMeshGLBBytes.
 type MeshInstOptions struct {
-	// Transforms is an optional explicit slice of instance transforms.
-	// When non-empty, it takes precedence over TransformsPath and Layout.
+	// Transforms are the instances. When empty, they are read from TransformsPath.
 	Transforms []MeshInstTransform
-	// TransformsPath is an optional path to a JSON array or CSV transform file.
-	// When non-empty (and Transforms is empty), transforms are loaded from this file.
+	// TransformsPath is a JSON array of MeshInstTransform, or a CSV file with 3, 6, 9 or 10 columns: tx,ty,tz, then rx,ry,rz, then sx,sy,sz, then a name.
 	TransformsPath string
-	// Layout selects the procedural layout when neither Transforms nor TransformsPath is set:
-	// "grid" (default), "circle", or "line".
-	Layout string
-	// Cols is the grid column count along +X (default 3).
-	Cols int
-	// Rows is the grid row count along +Z (default 3).
-	Rows int
-	// Count is the instance count for "circle" (default 8) or "line" (default 5).
-	Count int
-	// Spacing is the X spacing for "grid" and "line" (default 2.0).
-	Spacing float64
-	// SpacingZ is the optional Z spacing for "grid" (defaults to Spacing when 0).
-	SpacingZ float64
-	// Radius is the ring radius for "circle" (default 3.0).
-	Radius float64
-	// Seed controls deterministic random variation when RandomYaw or ScaleJitter is enabled (default 1).
+	// Seed is the deterministic seed of the jitters.
 	Seed int64
-	// RandomYaw adds a deterministic random Y rotation in [0, 360) degrees to each instance.
-	RandomYaw bool
-	// ScaleJitter applies a deterministic uniform scale multiplier in [1-ScaleJitter, 1+ScaleJitter]
-	// per instance; valid range is [0, 0.9] (default 0).
+	// Jitter moves each instance by a random amount of up to Jitter metres on each axis.
+	Jitter float64
+	// RotJitter turns each instance by a random amount of up to these degrees [rx, ry, rz].
+	RotJitter [3]float64
+	// ScaleJitter multiplies each instance's scale by a random factor in [1-ScaleJitter, 1+ScaleJitter]; in [0, 1).
 	ScaleJitter float64
 }
 
-// DefaultMeshInstOptions returns default options for InstanceMeshGLB.
-func DefaultMeshInstOptions() MeshInstOptions {
-	return MeshInstOptions{
-		Layout:      "grid",
-		Cols:        minstDefaultCols,
-		Rows:        minstDefaultRows,
-		Spacing:     minstDefaultSpacing,
-		Radius:      minstDefaultRadius,
-		Seed:        minstDefaultSeed,
-		RandomYaw:   false,
-		ScaleJitter: 0,
-	}
-}
-
-// ParseMeshInstLayout validates and normalizes a procedural layout name.
-// Empty input returns "grid".
-func ParseMeshInstLayout(raw string) (string, error) {
-	s := strings.ToLower(strings.TrimSpace(raw))
-	if s == "" {
-		return "grid", nil
-	}
-	switch s {
-	case "grid", "circle", "line":
-		return s, nil
-	default:
-		return "", fmt.Errorf("meshinst: layout %q must be grid, circle or line", raw)
-	}
-}
-
-// MeshInstReport summarizes an InstanceMeshGLB or InstanceMeshGLBBytes run.
+// MeshInstReport summarizes an InstanceMeshGLBBytes run.
 type MeshInstReport struct {
-	Input            string  `json:"input,omitempty"`
-	Output           string  `json:"output,omitempty"`
-	InstanceCount    int     `json:"instanceCount"`
-	MeshCount        int     `json:"meshCount"`
-	NodeCount        int     `json:"nodeCount"`
-	InputBytes       int     `json:"inputBytes"`
-	OutputBytes      int     `json:"outputBytes"`
-	BytesPerInstance float64 `json:"bytesPerInstance"`
-	Layout           string  `json:"layout"`
+	Instances int `json:"instances"`
+	Meshes    int `json:"meshes"`
+	Nodes     int `json:"nodes"`
 	// Lost is the clips of the input, which move the nodes the instances replace.
 	Lost scenefbx.Rig `json:"-" yaml:"-" xml:"-"`
 }
@@ -133,70 +75,34 @@ type minstGLBContainer struct {
 	extraChunks []minstChunk
 }
 
-// InstanceMeshGLB reads inPath, creates N zero-duplication glTF scene nodes sharing the
-// input meshes and binary buffers, and writes the deterministic GLB atomically to outPath.
-func InstanceMeshGLB(inPath, outPath string, opts MeshInstOptions) (MeshInstReport, error) {
-	if strings.TrimSpace(inPath) == "" {
-		return MeshInstReport{}, errors.New("meshinst: input path is required")
-	}
-	if strings.TrimSpace(outPath) == "" {
-		return MeshInstReport{}, errors.New("meshinst: output path is required")
-	}
-
-	absIn, err := filepath.Abs(inPath)
-	if err != nil {
-		return MeshInstReport{}, fmt.Errorf("meshinst: resolve %s: %w", inPath, err)
-	}
-	inBytes, err := os.ReadFile(absIn)
-	if err != nil {
-		return MeshInstReport{}, fmt.Errorf("meshinst: read %s: %w", inPath, err)
-	}
-
-	outBytes, rep, err := InstanceMeshGLBBytes(inBytes, opts)
-	if err != nil {
-		return MeshInstReport{}, err
-	}
-
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshInstReport{}, fmt.Errorf("meshinst: mkdir: %w", err)
-	}
-	if err := minstWriteFileAtomic(outPath, outBytes); err != nil {
-		return MeshInstReport{}, fmt.Errorf("meshinst: write %s: %w", outPath, err)
-	}
-
-	rep.Input = inPath
-	rep.Output = outPath
-	return rep, nil
-}
-
 // InstanceMeshGLBBytes creates N zero-duplication glTF scene nodes from in, preserving the
 // input BIN chunk, meshes, materials, and textures intact without duplicating vertex buffers.
 func InstanceMeshGLBBytes(in []byte, opts MeshInstOptions) ([]byte, MeshInstReport, error) {
-	transforms, layoutName, err := minstResolveTransforms(opts)
+	transforms, err := minstResolveTransforms(opts)
 	if err != nil {
 		return nil, MeshInstReport{}, err
 	}
 
 	c, err := minstUnpackGLB(in)
 	if err != nil {
-		return nil, MeshInstReport{}, fmt.Errorf("meshinst: %w", err)
+		return nil, MeshInstReport{}, fmt.Errorf("%w", err)
 	}
 
 	meshCount, err := minstCountMeshes(c.doc)
 	if err != nil {
-		return nil, MeshInstReport{}, fmt.Errorf("meshinst: %w", err)
+		return nil, MeshInstReport{}, fmt.Errorf("%w", err)
 	}
 	if meshCount == 0 {
-		return nil, MeshInstReport{}, errors.New("meshinst: input GLB has no meshes")
+		return nil, MeshInstReport{}, errors.New("input GLB has no meshes")
 	}
 
 	oldNodes, err := minstParseNodes(c.doc)
 	if err != nil {
-		return nil, MeshInstReport{}, fmt.Errorf("meshinst: %w", err)
+		return nil, MeshInstReport{}, fmt.Errorf("%w", err)
 	}
 	scenes, activeScene, err := minstParseScenes(c.doc)
 	if err != nil {
-		return nil, MeshInstReport{}, fmt.Errorf("meshinst: %w", err)
+		return nil, MeshInstReport{}, fmt.Errorf("%w", err)
 	}
 
 	sourceRoots := minstExtractSourceRoots(oldNodes, scenes, activeScene, meshCount)
@@ -225,7 +131,7 @@ func InstanceMeshGLBBytes(in []byte, opts MeshInstOptions) ([]byte, MeshInstRepo
 			delete(node, "matrix")
 			delete(node, "children")
 			if err := minstApplyTransformToNode(node, tr, i); err != nil {
-				return nil, MeshInstReport{}, fmt.Errorf("meshinst: instance %d: %w", i, err)
+				return nil, MeshInstReport{}, fmt.Errorf("instance %d: %w", i, err)
 			}
 			idx := len(newNodes)
 			newNodes = append(newNodes, node)
@@ -237,17 +143,17 @@ func InstanceMeshGLBBytes(in []byte, opts MeshInstOptions) ([]byte, MeshInstRepo
 			for _, r := range sourceRoots {
 				clonedIdx, err := minstCloneSubtree(oldNodes, r, &newNodes, map[int]bool{})
 				if err != nil {
-					return nil, MeshInstReport{}, fmt.Errorf("meshinst: clone hierarchy: %w", err)
+					return nil, MeshInstReport{}, fmt.Errorf("clone hierarchy: %w", err)
 				}
 				childRoots = append(childRoots, clonedIdx)
 			}
 			instNode := map[string]json.RawMessage{}
 			if err := minstApplyTransformToNode(instNode, tr, i); err != nil {
-				return nil, MeshInstReport{}, fmt.Errorf("meshinst: instance %d: %w", i, err)
+				return nil, MeshInstReport{}, fmt.Errorf("instance %d: %w", i, err)
 			}
 			rawChildren, err := json.Marshal(childRoots)
 			if err != nil {
-				return nil, MeshInstReport{}, fmt.Errorf("meshinst: marshal children: %w", err)
+				return nil, MeshInstReport{}, fmt.Errorf("marshal children: %w", err)
 			}
 			instNode["children"] = rawChildren
 			idx := len(newNodes)
@@ -258,7 +164,7 @@ func InstanceMeshGLBBytes(in []byte, opts MeshInstOptions) ([]byte, MeshInstRepo
 
 	rawNodes, err := json.Marshal(newNodes)
 	if err != nil {
-		return nil, MeshInstReport{}, fmt.Errorf("meshinst: marshal nodes: %w", err)
+		return nil, MeshInstReport{}, fmt.Errorf("marshal nodes: %w", err)
 	}
 	c.doc["nodes"] = rawNodes
 
@@ -268,12 +174,12 @@ func InstanceMeshGLBBytes(in []byte, opts MeshInstOptions) ([]byte, MeshInstRepo
 	}
 	rawSceneRoots, err := json.Marshal(sceneRoots)
 	if err != nil {
-		return nil, MeshInstReport{}, fmt.Errorf("meshinst: marshal scene nodes: %w", err)
+		return nil, MeshInstReport{}, fmt.Errorf("marshal scene nodes: %w", err)
 	}
 	scenes[activeScene]["nodes"] = rawSceneRoots
 	rawScenes, err := json.Marshal(scenes)
 	if err != nil {
-		return nil, MeshInstReport{}, fmt.Errorf("meshinst: marshal scenes: %w", err)
+		return nil, MeshInstReport{}, fmt.Errorf("marshal scenes: %w", err)
 	}
 	c.doc["scenes"] = rawScenes
 	rawActiveScene, _ := json.Marshal(activeScene)
@@ -283,7 +189,7 @@ func InstanceMeshGLBBytes(in []byte, opts MeshInstOptions) ([]byte, MeshInstRepo
 	var anims []struct{ Name string }
 	if raw := c.doc["animations"]; raw != nil {
 		if err := json.Unmarshal(raw, &anims); err != nil {
-			return nil, MeshInstReport{}, fmt.Errorf("meshinst: animations: %w", err)
+			return nil, MeshInstReport{}, fmt.Errorf("animations: %w", err)
 		}
 	}
 	var lost scenefbx.Rig
@@ -297,81 +203,55 @@ func InstanceMeshGLBBytes(in []byte, opts MeshInstOptions) ([]byte, MeshInstRepo
 
 	outGLB, err := minstPackGLB(c)
 	if err != nil {
-		return nil, MeshInstReport{}, fmt.Errorf("meshinst: %w", err)
+		return nil, MeshInstReport{}, fmt.Errorf("%w", err)
 	}
 
-	bpi := math.Round((float64(len(outGLB))/float64(len(transforms)))*100) / 100
-	rep := MeshInstReport{
-		InstanceCount:    len(transforms),
-		MeshCount:        meshCount,
-		NodeCount:        len(newNodes),
-		InputBytes:       len(in),
-		OutputBytes:      len(outGLB),
-		BytesPerInstance: bpi,
-		Layout:           layoutName,
-		Lost:             lost,
-	}
+	rep := MeshInstReport{Instances: len(transforms), Meshes: meshCount, Nodes: len(newNodes), Lost: lost}
 	return outGLB, rep, nil
 }
 
-func minstResolveTransforms(opts MeshInstOptions) ([]MeshInstTransform, string, error) {
-	if !minstIsFinite(opts.ScaleJitter) || opts.ScaleJitter < 0 || opts.ScaleJitter > minstMaxScaleJitter {
-		return nil, "", fmt.Errorf("meshinst: scale-jitter must be in [0, %.1f], got %v", minstMaxScaleJitter, opts.ScaleJitter)
+func minstResolveTransforms(opts MeshInstOptions) ([]MeshInstTransform, error) {
+	if !minstIsFinite(opts.ScaleJitter) || opts.ScaleJitter < 0 || opts.ScaleJitter >= 1 {
+		return nil, fmt.Errorf("scale-jitter must be in [0, 1), got %v", opts.ScaleJitter)
 	}
-
-	var (
-		transforms []MeshInstTransform
-		layoutName string
-		err        error
-	)
-
-	switch {
-	case len(opts.Transforms) > 0:
-		transforms = make([]MeshInstTransform, len(opts.Transforms))
-		copy(transforms, opts.Transforms)
-		layoutName = "transforms"
-	case strings.TrimSpace(opts.TransformsPath) != "":
-		transforms, err = minstLoadTransformsFile(strings.TrimSpace(opts.TransformsPath))
-		if err != nil {
-			return nil, "", err
-		}
-		layoutName = "transforms"
-	default:
-		layoutName, err = ParseMeshInstLayout(opts.Layout)
-		if err != nil {
-			return nil, "", err
-		}
-		transforms, err = minstGenerateLayout(layoutName, opts)
-		if err != nil {
-			return nil, "", err
-		}
+	if !minstIsFinite(opts.Jitter) || opts.Jitter < 0 {
+		return nil, fmt.Errorf("jitter must be >= 0, got %v", opts.Jitter)
 	}
-
+	if r := opts.RotJitter; !minstVec3Finite(r) || r[0] < 0 || r[1] < 0 || r[2] < 0 {
+		return nil, fmt.Errorf("rot-jitter must be >= 0, got %v", r)
+	}
+	transforms := slices.Clone(opts.Transforms)
 	if len(transforms) == 0 {
-		return nil, "", errors.New("meshinst: at least one instance transform is required")
+		var err error
+		if transforms, err = minstLoadTransformsFile(strings.TrimSpace(opts.TransformsPath)); err != nil {
+			return nil, err
+		}
 	}
 
-	var rng *rand.Rand
-	if opts.RandomYaw || opts.ScaleJitter > 0 {
-		rng = rand.New(rand.NewPCG(uint64(opts.Seed), uint64(opts.Seed)^0x9e3779b97f4a7c15))
-	}
-
+	rng := rand.New(rand.NewPCG(uint64(opts.Seed), uint64(opts.Seed)^0x9e3779b97f4a7c15))
 	for i := range transforms {
 		t := &transforms[i]
 		if !minstVec3Finite(t.Translate) {
-			return nil, "", fmt.Errorf("meshinst: instance %d has non-finite translation", i)
+			return nil, fmt.Errorf("instance %d has non-finite translation", i)
 		}
 		if !minstVec3Finite(t.RotateDeg) {
-			return nil, "", fmt.Errorf("meshinst: instance %d has non-finite rotation", i)
+			return nil, fmt.Errorf("instance %d has non-finite rotation", i)
 		}
 		if !minstVec3Finite(t.Scale) {
-			return nil, "", fmt.Errorf("meshinst: instance %d has non-finite scale", i)
+			return nil, fmt.Errorf("instance %d has non-finite scale", i)
 		}
 		if t.Scale == [3]float64{0, 0, 0} {
 			t.Scale = [3]float64{1, 1, 1}
 		}
-		if opts.RandomYaw {
-			t.RotateDeg[1] += rng.Float64() * 360.0
+		for k := range 3 {
+			if opts.Jitter > 0 {
+				t.Translate[k] += (rng.Float64()*2 - 1) * opts.Jitter
+			}
+		}
+		for k, a := range opts.RotJitter {
+			if a > 0 {
+				t.RotateDeg[k] += (rng.Float64()*2 - 1) * a
+			}
 		}
 		if opts.ScaleJitter > 0 {
 			factor := 1.0 + (rng.Float64()*2.0-1.0)*opts.ScaleJitter
@@ -384,131 +264,17 @@ func minstResolveTransforms(opts MeshInstOptions) ([]MeshInstTransform, string, 
 		}
 	}
 
-	return transforms, layoutName, nil
-}
-
-func minstGenerateLayout(layout string, opts MeshInstOptions) ([]MeshInstTransform, error) {
-	switch layout {
-	case "grid":
-		cols := opts.Cols
-		if cols == 0 {
-			cols = minstDefaultCols
-		}
-		if cols < 0 {
-			return nil, fmt.Errorf("meshinst: cols must be > 0, got %d", cols)
-		}
-		rows := opts.Rows
-		if rows == 0 {
-			rows = minstDefaultRows
-		}
-		if rows < 0 {
-			return nil, fmt.Errorf("meshinst: rows must be > 0, got %d", rows)
-		}
-		spacingX := opts.Spacing
-		if spacingX == 0 {
-			spacingX = minstDefaultSpacing
-		}
-		if !minstIsFinite(spacingX) || spacingX < 0 {
-			return nil, fmt.Errorf("meshinst: spacing must be >= 0 and finite, got %v", opts.Spacing)
-		}
-		spacingZ := opts.SpacingZ
-		if spacingZ == 0 {
-			spacingZ = spacingX
-		}
-		if !minstIsFinite(spacingZ) || spacingZ < 0 {
-			return nil, fmt.Errorf("meshinst: spacing-z must be >= 0 and finite, got %v", opts.SpacingZ)
-		}
-
-		out := make([]MeshInstTransform, 0, cols*rows)
-		halfX := float64(cols-1) * 0.5
-		halfZ := float64(rows-1) * 0.5
-		idx := 0
-		for r := range rows {
-			for c := range cols {
-				x := (float64(c) - halfX) * spacingX
-				z := (float64(r) - halfZ) * spacingZ
-				out = append(out, MeshInstTransform{
-					Name:      fmt.Sprintf("inst_%d", idx),
-					Translate: [3]float64{minstCleanZero64(x), 0, minstCleanZero64(z)},
-					Scale:     [3]float64{1, 1, 1},
-				})
-				idx++
-			}
-		}
-		return out, nil
-
-	case "circle":
-		count := opts.Count
-		if count == 0 {
-			count = minstDefaultCircleCount
-		}
-		if count < 0 {
-			return nil, fmt.Errorf("meshinst: count must be > 0, got %d", count)
-		}
-		radius := opts.Radius
-		if radius == 0 {
-			radius = minstDefaultRadius
-		}
-		if !minstIsFinite(radius) || radius < 0 {
-			return nil, fmt.Errorf("meshinst: radius must be >= 0 and finite, got %v", opts.Radius)
-		}
-
-		out := make([]MeshInstTransform, 0, count)
-		for i := range count {
-			theta := 2.0 * math.Pi * float64(i) / float64(count)
-			x := radius * math.Cos(theta)
-			z := radius * math.Sin(theta)
-			// Face inward toward the origin in right-handed Y-up (+Z forward) space.
-			yawDeg := math.Atan2(-x, -z) * 180.0 / math.Pi
-			out = append(out, MeshInstTransform{
-				Name:      fmt.Sprintf("inst_%d", i),
-				Translate: [3]float64{minstCleanZero64(x), 0, minstCleanZero64(z)},
-				RotateDeg: [3]float64{0, minstCleanZero64(yawDeg), 0},
-				Scale:     [3]float64{1, 1, 1},
-			})
-		}
-		return out, nil
-
-	case "line":
-		count := opts.Count
-		if count == 0 {
-			count = minstDefaultLineCount
-		}
-		if count < 0 {
-			return nil, fmt.Errorf("meshinst: count must be > 0, got %d", count)
-		}
-		spacing := opts.Spacing
-		if spacing == 0 {
-			spacing = minstDefaultSpacing
-		}
-		if !minstIsFinite(spacing) || spacing < 0 {
-			return nil, fmt.Errorf("meshinst: spacing must be >= 0 and finite, got %v", opts.Spacing)
-		}
-
-		out := make([]MeshInstTransform, 0, count)
-		for i := range count {
-			x := float64(i) * spacing
-			out = append(out, MeshInstTransform{
-				Name:      fmt.Sprintf("inst_%d", i),
-				Translate: [3]float64{minstCleanZero64(x), 0, 0},
-				Scale:     [3]float64{1, 1, 1},
-			})
-		}
-		return out, nil
-
-	default:
-		return nil, fmt.Errorf("meshinst: unsupported layout %q", layout)
-	}
+	return transforms, nil
 }
 
 func minstLoadTransformsFile(path string) ([]MeshInstTransform, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("meshinst: read transforms %s: %w", path, err)
+		return nil, fmt.Errorf("read transforms %s: %w", path, err)
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF}))
 	if len(trimmed) == 0 {
-		return nil, fmt.Errorf("meshinst: transforms file %s is empty", path)
+		return nil, fmt.Errorf("transforms file %s is empty", path)
 	}
 	if trimmed[0] == '[' || strings.EqualFold(filepath.Ext(path), ".json") {
 		return minstParseJSONTransforms(trimmed, path)
@@ -519,10 +285,10 @@ func minstLoadTransformsFile(path string) ([]MeshInstTransform, error) {
 func minstParseJSONTransforms(data []byte, path string) ([]MeshInstTransform, error) {
 	var list []MeshInstTransform
 	if err := json.Unmarshal(data, &list); err != nil {
-		return nil, fmt.Errorf("meshinst: decode JSON transforms %s: %w", path, err)
+		return nil, fmt.Errorf("decode JSON transforms %s: %w", path, err)
 	}
 	if len(list) == 0 {
-		return nil, fmt.Errorf("meshinst: JSON transforms %s has no entries", path)
+		return nil, fmt.Errorf("JSON transforms %s has no entries", path)
 	}
 	return list, nil
 }
@@ -541,7 +307,7 @@ func minstParseCSVTransforms(data []byte, path string) ([]MeshInstTransform, err
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("meshinst: parse CSV transforms %s: %w", path, err)
+			return nil, fmt.Errorf("parse CSV transforms %s: %w", path, err)
 		}
 		rowNum++
 		if len(rec) == 0 || (len(rec) == 1 && strings.TrimSpace(rec[0]) == "") {
@@ -551,7 +317,7 @@ func minstParseCSVTransforms(data []byte, path string) ([]MeshInstTransform, err
 			continue
 		}
 		if len(rec) != 3 && len(rec) != 6 && len(rec) != 9 && len(rec) != 10 {
-			return nil, fmt.Errorf("meshinst: CSV transforms %s row %d: expected 3, 6, 9, or 10 columns, got %d", path, rowNum, len(rec))
+			return nil, fmt.Errorf("CSV transforms %s row %d: expected 3, 6, 9, or 10 columns, got %d", path, rowNum, len(rec))
 		}
 
 		var tr MeshInstTransform
@@ -559,7 +325,7 @@ func minstParseCSVTransforms(data []byte, path string) ([]MeshInstTransform, err
 		for i := range 3 {
 			v, err := minstParseFiniteFloat(rec[i])
 			if err != nil {
-				return nil, fmt.Errorf("meshinst: CSV transforms %s row %d col %d: %w", path, rowNum, i+1, err)
+				return nil, fmt.Errorf("CSV transforms %s row %d col %d: %w", path, rowNum, i+1, err)
 			}
 			tr.Translate[i] = v
 		}
@@ -567,7 +333,7 @@ func minstParseCSVTransforms(data []byte, path string) ([]MeshInstTransform, err
 			for i := range 3 {
 				v, err := minstParseFiniteFloat(rec[3+i])
 				if err != nil {
-					return nil, fmt.Errorf("meshinst: CSV transforms %s row %d col %d: %w", path, rowNum, 4+i, err)
+					return nil, fmt.Errorf("CSV transforms %s row %d col %d: %w", path, rowNum, 4+i, err)
 				}
 				tr.RotateDeg[i] = v
 			}
@@ -576,7 +342,7 @@ func minstParseCSVTransforms(data []byte, path string) ([]MeshInstTransform, err
 			for i := range 3 {
 				v, err := minstParseFiniteFloat(rec[6+i])
 				if err != nil {
-					return nil, fmt.Errorf("meshinst: CSV transforms %s row %d col %d: %w", path, rowNum, 7+i, err)
+					return nil, fmt.Errorf("CSV transforms %s row %d col %d: %w", path, rowNum, 7+i, err)
 				}
 				tr.Scale[i] = v
 			}
@@ -587,7 +353,7 @@ func minstParseCSVTransforms(data []byte, path string) ([]MeshInstTransform, err
 		out = append(out, tr)
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("meshinst: CSV transforms %s has no entries", path)
+		return nil, fmt.Errorf("CSV transforms %s has no entries", path)
 	}
 	return out, nil
 }
@@ -1015,31 +781,4 @@ func minstCleanZero32(v float32) float32 {
 		return 0
 	}
 	return v
-}
-
-func minstWriteFileAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshinst-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(tmpName)
-		}
-	}()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
 }

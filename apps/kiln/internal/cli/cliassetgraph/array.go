@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshlightmap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
@@ -20,13 +21,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var arrayCommand = &cliassemble2.Command{
 	Name:    "array",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Duplicate a mesh in linear, radial, grid or spiral arrays with relative/constant offsets, incremental or Object Offset rotation/scale, seeded jitter, UV offset, seam welding or separate nodes",
+	Summary: "Duplicate a mesh in linear, radial, grid or spiral arrays, or at the positions of a CSV or JSON file, with relative/constant offsets, incremental or Object Offset rotation/scale, seeded jitter, UV offset, seam welding or separate nodes that share one mesh",
 	Define:  defineArray,
 }
 
@@ -52,7 +54,10 @@ func defineArray(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		radius        float64
 		sweepDeg      float64
 		align         bool
+		faceCenter    bool
+		transforms    string
 		gridStr       string
+		center        bool
 		jitter        float64
 		seed          int64
 		offsetModeStr string
@@ -80,7 +85,10 @@ func defineArray(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&radius, "radius", 0, "radial distance in `metres` from -axis for radial and spiral modes")
 	fs.Float64Var(&sweepDeg, "sweep", authornormal.DefaultArraySweepDeg, "total angular sweep in `degrees` for radial mode (360 distributes copies evenly around a full circle; partial arcs span [0, sweep])")
 	fs.BoolVar(&align, "align", true, "rotate each copy around -axis to face outward/tangent in radial and spiral modes")
+	fs.BoolVar(&faceCenter, "face-center", false, "turn each copy so its front, +Z, faces the axis in radial and spiral modes about y, as chairs around a table")
 	fs.StringVar(&gridStr, "grid", "2,1,2", "2D/3D lattice counts `nx,ny,nz` for grid mode")
+	fs.BoolVar(&center, "center", false, "grid mode: put the middle of the grid at the origin instead of the first copy")
+	fs.StringVar(&transforms, "transforms", "", "place the copies by this `file` instead of a -mode: CSV rows tx,ty,tz[,rx,ry,rz[,sx,sy,sz[,name]]] in metres and degrees, or a JSON array of objects with translate, rotate, scale and name; each copy is a node of its own that shares the input's mesh, as with -separate-nodes, and the jitter flags apply")
 	fs.Float64Var(&jitter, "jitter", 0, "seeded random per-copy translation amplitude in `metres` (>= 0); grid mode jitters only the axes it spans")
 	fs.Int64Var(&seed, "seed", authornormal.DefaultArraySeed, "deterministic PRNG `seed` for -jitter, -rot-jitter and -scale-jitter")
 	fs.StringVar(&offsetModeStr, "offset-mode", string(authornormal.ArrayOffsetIndependent), "linear `mode`: independent keeps copies on a line and turns each in place; object composes each copy's transform with the -offset/-relative, -rot-step and -scale-step step, so copies curl along an arc or spiral (Blender Object Offset)")
@@ -90,7 +98,7 @@ func defineArray(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&height, "height", authornormal.DefaultArrayHeight, "total axial displacement in `metres` for spiral mode")
 	fs.StringVar(&uvOffsetStr, "uv-offset", "", "per-copy UV shift `du,dv` added to TEXCOORD_0")
 	fs.Float64Var(&mergeEps, "merge", 0, "weld touching seam vertices between adjacent copies within `eps` metres (> 0, ignored with -separate-nodes)")
-	fs.BoolVar(&separateNodes, "separate-nodes", false, "export each copy as a named glTF node (copy_000, copy_001, ...) instead of merging into one mesh")
+	fs.BoolVar(&separateNodes, "separate-nodes", false, "export each copy as a named glTF node (copy_000, copy_001, ...) sharing one mesh, which keeps the file small, instead of merging into one mesh")
 	fs.Float64Var(&fitLength, "fit-length", 0, "linear mode: make as many copies as fit `metres` from the first copy's origin to the last, replacing -count (Blender Fit Length)")
 	fs.StringVar(&startCapPath, "start-cap", "", "linear mode: mesh or scene `file` placed one step before the first copy, in its own coordinates")
 	fs.StringVar(&endCapPath, "end-cap", "", "linear mode: mesh or scene `file` placed one step after the last copy, in its own coordinates")
@@ -130,6 +138,19 @@ func defineArray(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if (startCapPath != "" || endCapPath != "") && mode != authornormal.ArrayModeLinear {
 			return clicore.Usagef("-start-cap and -end-cap need -mode linear, got %s", mode)
 		}
+		if center && mode != authornormal.ArrayModeGrid {
+			return clicore.Usagef("-center needs -mode grid, got %s", mode)
+		}
+		if faceCenter && (!align || axis != authornormal.ArrayAxisY || mode != authornormal.ArrayModeRadial && mode != authornormal.ArrayModeSpiral) {
+			return clicore.Usagef("-face-center needs -mode radial or spiral with -axis y and -align")
+		}
+		if transforms = strings.TrimSpace(transforms); transforms != "" {
+			for _, name := range []string{"mode", "count", "offset", "relative", "rot-step", "scale-step", "axis", "radius", "sweep", "align", "face-center", "grid", "center", "offset-mode", "turns", "height", "uv-offset", "merge", "fit-length", "start-cap", "end-cap"} {
+				if visited[name] {
+					return clicore.Usagef("-%s cannot be combined with -transforms, whose rows place every copy", name)
+				}
+			}
+		}
 		if mode != authornormal.ArrayModeGrid && count < 1 {
 			return clicore.Usagef("-count must be >= 1, got %d", count)
 		}
@@ -150,6 +171,8 @@ func defineArray(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			HasHeight:     visited["height"],
 			MergeEps:      mergeEps,
 			SeparateNodes: separateNodes,
+			FaceCenter:    faceCenter,
+			Center:        center,
 			FitLength:     fitLength,
 			HasFitLength:  visited["fit-length"],
 		}
@@ -286,17 +309,49 @@ func defineArray(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			*c.dst = csc.Built
 		}
 
+		var (
+			built     *scenemodel.Built
+			rep       authornormal.MeshArrayReport
+			instanced []byte
+		)
 		doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(inPath, "array", "place the animated .glb several times in a scene to repeat it")...)
-		built, rep, err := authornormal.BuildMeshArray(sc.Built, opts)
-		if err != nil {
-			return err
+		if transforms != "" {
+			// The copies are nodes added to the file, whose meshes, textures and extensions stay as they are.
+			var glb []byte
+			if strings.EqualFold(filepath.Ext(inPath), ".glb") {
+				glb, err = os.ReadFile(inPath)
+			} else {
+				glb, _, err = sceneexportglb.ExportGLB(sc.Built, nil)
+			}
+			if err != nil {
+				return err
+			}
+			var inst authormeshlightmap.MeshInstReport
+			if instanced, inst, err = authormeshlightmap.InstanceMeshGLBBytes(glb, authormeshlightmap.MeshInstOptions{TransformsPath: transforms, Seed: seed, Jitter: jitter, RotJitter: opts.RotJitter, ScaleJitter: scaleJitter}); err != nil {
+				return fmt.Errorf("array: %w", err)
+			}
+			if sc, err = clibakemaps.LoadGLBBytes(instanced, stem); err != nil {
+				return err
+			}
+			built, rep = sc.Built, authornormal.MeasureArray(sc.Built, inst.Instances)
+			rep.Nodes = inst.Nodes
+		} else {
+			// A part of a .glb has its material's name only in the file, and the array is built from the parts.
+			for _, b := range []*scenemodel.Built{sc.Built, opts.StartCap, opts.EndCap} {
+				scenelod.HydrateMaterialNames(b)
+			}
+			if built, rep, err = authornormal.BuildMeshArray(sc.Built, opts); err != nil {
+				return err
+			}
 		}
 		doc.MeshArrayReport = rep
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile
-		switch format {
-		case "glb":
+		switch {
+		case format == "glb" && transforms != "":
+			outBytes = instanced
+		case format == "glb":
 			outBytes, _, err = sceneexportglb.ExportGLB(built, nil)
 			if err != nil {
 				return err
