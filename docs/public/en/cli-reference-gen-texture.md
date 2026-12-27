@@ -1220,7 +1220,7 @@ kiln gen tex denim [flags]
 | `-scale frequency` | `32` | thread repeat frequency across the tile (4..256) |
 | `-seed seed` | `1` | deterministic integer seed; with -style indigo, stonewash, charcoal, selvedge, faded or duck-canvas default 42 |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height; with -style indigo, stonewash or charcoal 16..4096; with -style selvedge, faded or duck-canvas 32..2048 |
-| `-style style` | `denim` | woven textile style (denim, canvas, ripstop, tweed, burlap), or indigo, stonewash, charcoal, selvedge, faded or duck-canvas; kiln gen tex canvas, burlap and herringbone are the full versions of canvas, burlap and tweed, and kiln gen tex kevlarweave makes ripstop nylon as five PBR maps |
+| `-style style` | `denim` | woven textile style (denim, canvas, ripstop, tweed, burlap), or indigo, stonewash, charcoal, selvedge, faded or duck-canvas; indigo and the styles after it write a normal map too; kiln gen tex canvas, burlap and herringbone are the full versions of canvas, burlap and tweed, and kiln gen tex kevlarweave makes ripstop nylon as five PBR maps |
 | `-tint #RRGGBB` |  | with -style indigo, stonewash or charcoal, optional #RRGGBB hex color override for warp yarn dyeing; with -style selvedge, faded or duck-canvas natural, warm, cool, aged, default natural |
 | `-warp-color #RRGGBB` |  | warp yarn #RRGGBB hex color (defaults per style) |
 | `-wear intensity` | `0.2` | stonewash fading and fuzz distress intensity (0..1); with -style indigo, stonewash or charcoal default 0.25; with -style selvedge, faded or duck-canvas, 0..1, the style's own default |
@@ -2122,7 +2122,7 @@ kiln gen tex knit [flags]
 | `-rows rows` | `16` | vertical stitch repeat rows across the tile (2..128) |
 | `-seed seed` | `1` | deterministic integer seed for yarn fuzz and dye variation (default 42 with the wool styles) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker), or the wool aran-cable, fisherman-rib, fair-isle, which writes albedo, normal, roughness, ao and height maps; kiln gen tex chainmail makes ring mail; kiln gen tex rattan is the full version of wicker |
+| `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker), or the wool aran-cable, fisherman-rib, fair-isle, which writes albedo, normal, roughness, ao and height maps; kiln gen tex rattan is the full version of wicker |
 | `-wear wear` | `0.15` | with the wool styles, pilling, fuzz, and fade wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -3194,7 +3194,7 @@ kiln gen tex scale [flags]
 | `-rows rows` | `10` | overlapping scale rows across Y (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for scale jitter, pigment, and micro-detail (default 1 with the single-map scales) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `dragon` | scale material and geometry style (dragon, armor, koi), the single-map scales teardrop, fish, lamellar, or the scale armor steel, gilded-dragon, bronze, which writes albedo, normal, roughness, ao and height maps; kiln gen tex chainmail makes ring mail; kiln gen tex rattan is the full version of wicker |
+| `-style style` | `dragon` | scale material and geometry style (dragon, armor, koi), the single-map scales teardrop, fish, lamellar, or the scale armor steel, gilded-dragon, bronze, which writes albedo, normal, roughness, ao and height maps; kiln gen tex chainmail makes ring mail |
 | `-tint preset` |  | with the single-map scales, color preset (emerald-dragon, crimson-wyrm, koi-gold, slate-roof, cedar-shingle, steel-lamellar; default emerald-dragon), or with the scale armor an optional #RRGGBB base metal or lacquer tint |
 | `-variation jitter` | `0.2` | with the single-map scales, per-scale color and value jitter (0..1) |
 | `-wear intensity` | `0.35` | edge wear, patina, or organic mottling intensity (0..1) |

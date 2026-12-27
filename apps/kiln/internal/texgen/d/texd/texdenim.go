@@ -59,7 +59,7 @@ func tdnmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", mediacore.DefaultTexDenimSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	runVariant := clikit.TakeVariants(a, fs, "style", tdnmVariants...)
-	fs.Lookup("style").Usage += "; kiln gen tex canvas, burlap and herringbone are the full versions of canvas, burlap and tweed, and kiln gen tex kevlarweave makes ripstop nylon as five PBR maps"
+	fs.Lookup("style").Usage += "; indigo and the styles after it write a normal map too; kiln gen tex canvas, burlap and herringbone are the full versions of canvas, burlap and tweed, and kiln gen tex kevlarweave makes ripstop nylon as five PBR maps"
 
 	return func(args []string) error {
 		if ran, err := runVariant(args); ran {

@@ -51,7 +51,7 @@ import (
 var RigCommand = &cliassemble2.Command{
 	Name:    "rig",
 	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae>",
-	Summary: "Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped, bird, serpent, hexapod or spider one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it",
+	Summary: "Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped, bird, serpent, hexapod or spider one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it; for a skinned humanoid to start from use kiln init -template skinned",
 	Define:  defineRig,
 }
 

@@ -30,7 +30,7 @@ const (
 
 var MeshrobotarmCommand = &clikit.Command{
 	Name:    "meshrobotarm",
-	Summary: "Generate procedural 6-axis industrial robot arms (welding, cleanroom, cargo) with articulated joints, dress pack, and end-effectors",
+	Summary: "Generate procedural 6-axis industrial robot arms (welding, cleanroom, cargo) with dress pack and end-effectors, each one mesh in the pose -pose and -yaw give it",
 	Define:  mrbtaDefine,
 }
 

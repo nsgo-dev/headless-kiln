@@ -17,7 +17,7 @@ import (
 var PerfCommand = &cliassemble2.Command{
 	Name:    "perf",
 	Args:    "<scene.yaml|asset.glb|chunks.json>",
-	Summary: "Profile static scene or GLB performance metrics (triangles, draw calls, VRAM, bones, lights) against platform budgets, or a kiln partition level's streamed memory along a player path",
+	Summary: "Profile static scene or GLB performance metrics (triangles, draw calls, VRAM, bones, lights) against platform budgets, or a kiln partition level's streamed memory along a player path; for a folder of textures use kiln texaudit",
 	Define:  definePerf,
 }
 
