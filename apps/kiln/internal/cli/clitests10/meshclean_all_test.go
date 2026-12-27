@@ -10,8 +10,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
@@ -66,7 +66,7 @@ func makeCLIMessyOpenCube() render3d.Mesh {
 	return render3d.Mesh{Positions: pos, Normals: nrm, UVs: uvs, Indices: idx}
 }
 
-func TestSeamCLIAllAndJSON(t *testing.T) {
+func TestMeshcleanAllAndJSON(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "messy-cube.glb")
 	outPath := filepath.Join(dir, "repaired-cube.glb")
@@ -74,38 +74,39 @@ func TestSeamCLIAllAndJSON(t *testing.T) {
 	clitest2.WriteTransformedTestGLB(t, inPath, "cube", makeCLIMessyOpenCube(), math3d.TransformIdentity())
 
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"seam", inPath, "-o", outPath, "-all", "-weld-tol", "0.001", "-json"}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"meshclean", inPath, "-o", outPath, "-all", "-weld-tol", "0.001", "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
-		t.Fatalf("kiln seam -all exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("kiln meshclean -all exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
-	var doc clitintmask.SeamResult
+	var doc clipose.MeshcleanResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "seam" {
+	if !doc.OK || doc.Command != "meshclean" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
-	if doc.Parts != 1 {
-		t.Fatalf("parts = %d, want 1", doc.Parts)
+	if doc.Repair == nil || doc.Repair.Parts != 1 {
+		t.Fatalf("repair = %+v, want one part", doc.Repair)
 	}
-	if doc.WeldedVertices == 0 {
-		t.Fatalf("expected welded vertices > 0, got %+v", doc.SeamRepairReport)
+	rep := *doc.Repair
+	if doc.VerticesWelded == 0 || doc.VerticesWelded != rep.WeldedVertices || doc.VerticesAfter != rep.After.Vertices || doc.TrianglesAfter != rep.After.Triangles {
+		t.Fatalf("expected welded vertices > 0, got %+v", rep)
 	}
-	if doc.DegenerateRemoved < 1 || doc.DuplicateFacesRemoved < 1 {
-		t.Fatalf("expected degenerate and duplicate faces removed, got %+v", doc.SeamRepairReport)
+	if rep.DegenerateRemoved < 1 || rep.DuplicateFacesRemoved < 1 {
+		t.Fatalf("expected degenerate and duplicate faces removed, got %+v", rep)
 	}
-	if doc.HolesFilled != 1 || doc.FillTriangles != 2 {
-		t.Fatalf("expected 1 hole filled with 2 tris, got holes=%d fillTris=%d", doc.HolesFilled, doc.FillTriangles)
+	if rep.HolesFilled != 1 || rep.FillTriangles != 2 {
+		t.Fatalf("expected 1 hole filled with 2 tris, got holes=%d fillTris=%d", rep.HolesFilled, rep.FillTriangles)
 	}
-	if doc.FlippedFaces == 0 {
-		t.Fatalf("expected flipped faces > 0, got %+v", doc.SeamRepairReport)
+	if rep.FlippedFaces == 0 {
+		t.Fatalf("expected flipped faces > 0, got %+v", rep)
 	}
-	if doc.HardEdgesSplit != 12 {
-		t.Fatalf("expected 12 hard edges split on cube, got %d", doc.HardEdgesSplit)
+	if rep.HardEdgesSplit != 12 {
+		t.Fatalf("expected 12 hard edges split on cube, got %d", rep.HardEdgesSplit)
 	}
-	if doc.After.Triangles != 12 {
-		t.Fatalf("expected 12 triangles on repaired cube, got %d", doc.After.Triangles)
+	if rep.After.Triangles != 12 {
+		t.Fatalf("expected 12 triangles on repaired cube, got %d", rep.After.Triangles)
 	}
 
 	// Reload output GLB to verify it parses cleanly and has valid geometry.
@@ -115,7 +116,7 @@ func TestSeamCLIAllAndJSON(t *testing.T) {
 	}
 }
 
-func TestSeamCLITextAndWeightedNormals(t *testing.T) {
+func TestMeshcleanRepairText(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "cube.glb")
 	outPath := filepath.Join(dir, "cube-wn.glb")
@@ -124,19 +125,19 @@ func TestSeamCLITextAndWeightedNormals(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := cliassetgraph.Run([]string{
-		"seam", inPath,
+		"meshclean", inPath,
 		"-o", outPath,
 		"-weld-tol", "0.001",
-		"-clean",
+		"-ignore-seams",
 		"-fill-holes",
-		"-fix-winding",
+		"-orient",
 		"-weighted-normals",
 		"-weight-mode", "combined",
 		"-weight-power", "2",
 		"-hard-angle", "45",
 	}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
-		t.Fatalf("kiln seam exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("kiln meshclean exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	out := stdout.String()
 	for _, want := range []string{"verts", "tris", "boundary", "welded", "holes", "flipped", "hard-edges"} {
@@ -146,17 +147,19 @@ func TestSeamCLITextAndWeightedNormals(t *testing.T) {
 	}
 }
 
-func TestSeamCLIUsageErrors(t *testing.T) {
+func TestMeshcleanRepairUsageErrors(t *testing.T) {
 	cases := []struct {
 		name string
 		args []string
 	}{
-		{"no args", []string{"seam"}},
-		{"no operations", []string{"seam", "foo.glb"}},
-		{"bad weight mode", []string{"seam", "foo.glb", "-weighted-normals", "-weight-mode", "bogus"}},
-		{"bad hard angle", []string{"seam", "foo.glb", "-weighted-normals", "-hard-angle", "200"}},
-		{"bad max hole edges", []string{"seam", "foo.glb", "-fill-holes", "-max-hole-edges", "2"}},
-		{"bad weight power", []string{"seam", "foo.glb", "-weighted-normals", "-weight-power", "0"}},
+		{"no args", []string{"meshclean"}},
+		{"holes across seams", []string{"meshclean", "foo.glb", "-fill-holes"}},
+		{"holes unwelded", []string{"meshclean", "foo.glb", "-fill-holes", "-ignore-seams", "-weld-tol", "0"}},
+		{"own winding with all", []string{"meshclean", "foo.glb", "-all", "-fix-winding"}},
+		{"bad weight mode", []string{"meshclean", "foo.glb", "-weighted-normals", "-weight-mode", "bogus"}},
+		{"bad hard angle", []string{"meshclean", "foo.glb", "-weighted-normals", "-hard-angle", "200"}},
+		{"bad max hole edges", []string{"meshclean", "foo.glb", "-all", "-max-hole-edges", "2"}},
+		{"bad weight power", []string{"meshclean", "foo.glb", "-weighted-normals", "-weight-power", "0"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -166,5 +169,31 @@ func TestSeamCLIUsageErrors(t *testing.T) {
 				t.Fatalf("args=%v: exit=%d, want %d (stderr=%s)", tc.args, code, clicore.ExitUsage, stderr.String())
 			}
 		})
+	}
+}
+
+// TestMeshcleanAllPassesAlone turns the passes of -all off one by one: without filling the open cube keeps its open edges, and only the normals of an untouched mesh change with nothing else left on.
+func TestMeshcleanAllPassesAlone(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "cube.glb")
+	clitest2.WriteTransformedTestGLB(t, inPath, "cube", makeCLIMessyOpenCube(), math3d.TransformIdentity())
+	run := func(flags ...string) clipose.MeshcleanResult {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		args := append([]string{"meshclean", inPath, "-o", filepath.Join(dir, "out.obj"), "-json", "-all"}, flags...)
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d\n%s", args, code, stderr.String())
+		}
+		var doc clipose.MeshcleanResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil || doc.Repair == nil || doc.Format != "obj" {
+			t.Fatalf("%v: %v %+v", args, err, doc)
+		}
+		return doc
+	}
+	if d := run("-weld-tol", "0.001", "-fill-holes=false"); d.Repair.HolesFilled != 0 || d.Repair.After.BoundaryEdges == 0 {
+		t.Fatalf("-fill-holes=false: %+v", d.Repair)
+	}
+	if d := run("-weld-tol", "0", "-remove-degenerate=false", "-fill-holes=false", "-orient=false"); d.VerticesWelded != 0 || d.DegenerateRemoved != 0 || d.LooseVerticesRemoved != 0 || d.TrianglesAfter != d.TrianglesBefore || d.Repair.FlippedFaces != 0 {
+		t.Fatalf("weighted normals alone: %+v %+v", d.MeshCleanReport, d.Repair)
 	}
 }

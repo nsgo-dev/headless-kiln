@@ -8,30 +8,39 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var MeshcleanCommand = &cliassemble2.Command{
 	Name:    "meshclean",
-	Args:    "<input.glb>",
-	Summary: "Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials",
+	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Summary: "Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials; -all also welds across seams, fills holes, orients every face outward and computes face-weighted normals",
 	Define:  defineMeshClean,
 }
 
 type MeshcleanResult struct {
 	clicore.JSONResult
-	Input string `json:"input"`
-	File  string `json:"file,omitempty"`
-	Bytes int    `json:"bytes,omitempty"`
+	Input    string   `json:"input"`
+	File     string   `json:"file,omitempty"`
+	Sidecars []string `json:"sidecars,omitempty"`
+	Format   string   `json:"format,omitempty"`
+	Bytes    int      `json:"bytes,omitempty"`
 	authornormal.MeshCleanReport
+	// Repair counts what -all, -fill-holes, -orient and -weighted-normals did after the other passes, over the parts.
+	Repair *authormeshchair.SeamRepairReport `json:"repair,omitempty"`
 }
 
 func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -52,9 +61,19 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		fixNormals           bool
 		fixNaN               bool
 		fixTangents          bool
+		all                  bool
+		fillHoles            bool
+		maxHoleEdges         int
+		orient               bool
+		weightedNormals      bool
+		hardAngle            float64
+		weightModeStr        string
+		weightPower          float64
 		asJSON               bool
 	)
-	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-cleaned.glb)")
+	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-cleaned.glb)")
+	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
+	fs.BoolVar(&all, "all", false, "repair everything in one pass: weld across hard edges and UV seams, drop degenerate and duplicate triangles and loose vertices, and turn on -fill-holes, -orient and -weighted-normals, any of which =false leaves out")
 	fs.Float64Var(&weld, "weld-tol", authornormal.DefaultMeshCleanWeld, "spatial vertex weld distance in `metres` (0 disables)")
 	fs.Float64Var(&uvEps, "uv-tol", authornormal.DefaultMeshCleanUVEps, "UV seam threshold for -weld-tol")
 	fs.Float64Var(&normalAngle, "normal-angle", authornormal.DefaultMeshCleanNormalAngleDeg, "normal angle threshold in `degrees` (0-180) preserving hard edges during -weld-tol")
@@ -70,6 +89,13 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.BoolVar(&fixNormals, "fix-normals", false, "replace missing, NaN, Inf and near-zero normals with smooth face normals and normalize the rest")
 	fs.BoolVar(&fixNaN, "fix-nan", false, "set NaN and Inf in positions, normals, tangents, UVs, colours and skin weights to 0 before the other passes")
 	fs.BoolVar(&fixTangents, "fix-tangents", false, "make existing tangents unit length and perpendicular to their normals, with w -1 or +1")
+	fs.BoolVar(&fillHoles, "fill-holes", false, "find open boundary edge loops of up to -max-hole-edges edges and cap them by ear clipping or a centroid fan; needs -all or -ignore-seams, as a mesh split at its seams is open around every face; kiln cap fills with more control")
+	fs.IntVar(&maxHoleEdges, "max-hole-edges", authormeshchair.DefaultSeamMaxHoleEdges, "largest boundary edge count `N` of a hole that -fill-holes fills")
+	fs.BoolVar(&orient, "orient", false, "give the faces of each connected shell one winding, turn closed shells outward and recompute smooth normals, where -fix-winding only flips shells that are inside out as a whole")
+	fs.BoolVar(&weightedNormals, "weighted-normals", false, "compute Blender-style face-weighted vertex normals, splitting edges sharper than -hard-angle")
+	fs.Float64Var(&hardAngle, "hard-angle", authormeshchair.DefaultSeamHardAngleDeg, "angle in `degrees` (0-180) between faces above which -weighted-normals splits their edge")
+	fs.StringVar(&weightModeStr, "weight-mode", string(authormeshchair.SeamWeightArea), "face weighting `mode` for -weighted-normals: area, angle or combined")
+	fs.Float64Var(&weightPower, "weight-power", authormeshchair.DefaultSeamWeightPower, "exponent `f` (> 0) of the face weights of -weighted-normals; higher favours large flat faces")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -89,8 +115,34 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return clicore.Usagef("-min-area must be >= 0, got %v", minArea)
 		}
 
+		if maxHoleEdges < 3 {
+			return clicore.Usagef("-max-hole-edges must be at least 3, got %d", maxHoleEdges)
+		}
+		if math.IsNaN(hardAngle) || math.IsInf(hardAngle, 0) || hardAngle < 0 || hardAngle > 180 {
+			return clicore.Usagef("-hard-angle must be in [0, 180], got %v", hardAngle)
+		}
+		weightMode, err := authormeshchair.ParseSeamWeightMode(weightModeStr)
+		if err != nil {
+			return clicore.Usagef("-weight-mode: %v", err)
+		}
+		if math.IsNaN(weightPower) || math.IsInf(weightPower, 0) || weightPower <= 0 {
+			return clicore.Usagef("-weight-power must be > 0, got %v", weightPower)
+		}
+
 		if !clicore.FlagSet(fs, "remove-duplicates") {
 			removeDuplicates = removeDegenerate
+		}
+		if all {
+			for _, name := range []string{"uv-tol", "normal-angle", "min-area", "remove-duplicates", "remove-loose", "fix-winding", "recalc-normals"} {
+				if clicore.FlagSet(fs, name) {
+					return clicore.Usagef("-%s cannot be combined with -all, which welds, cleans, winds and shades the mesh its own way; leave -all out and name the passes to choose them one by one", name)
+				}
+			}
+			for name, on := range map[string]*bool{"ignore-seams": &ignoreSeams, "fill-holes": &fillHoles, "orient": &orient, "weighted-normals": &weightedNormals} {
+				*on = *on || !clicore.FlagSet(fs, name)
+			}
+		} else if fillHoles && (!ignoreSeams || weld == 0) {
+			return clicore.Usagef("-fill-holes needs -all, or -ignore-seams and a -weld-tol above 0: a mesh split at its hard edges and UV seams has an open edge loop around every face")
 		}
 
 		inPath := args[0]
@@ -101,13 +153,15 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		if out == "" {
 			out = filepath.Join("out", stem+"-cleaned.glb")
 		}
-		if strings.ToLower(filepath.Ext(out)) != ".glb" {
-			return clicore.Usagef("-o %q must end with .glb", out)
+		format, ok := clibakemaps.MeshFormat(out)
+		if !ok {
+			return clicore.Usagef("-o %q must end with %s", out, clibakemaps.MeshFormatExts)
 		}
 
 		doc := MeshcleanResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "meshclean"},
 			Input:      inPath,
+			Format:     format,
 		}
 
 		sc, ds, err := climesh.LoadMeshInput(inPath)
@@ -143,19 +197,64 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			FixTangents:          fixTangents,
 		}
 
+		repair := authormeshchair.SeamRepairOptions{
+			FillHoles:       fillHoles,
+			MaxHoleEdges:    maxHoleEdges,
+			RecalcNormals:   orient,
+			WeightedNormals: weightedNormals,
+			HardAngleDeg:    hardAngle,
+			WeightMode:      weightMode,
+			WeightPower:     weightPower,
+		}
+		if all {
+			// The repair welds and cleans itself.
+			repair.Weld, repair.WeldEpsilon, repair.KeepUVSeams, repair.Clean = weld > 0, weld, !ignoreSeams, removeDegenerate
+			opts.Weld, opts.RemoveDegenerate, opts.RemoveDuplicates, opts.RemoveLoose, opts.FixWinding = 0, false, false, false, false
+		}
+
 		rep, err := authornormal.CleanBuiltMesh(sc.Built, opts)
 		if err != nil {
 			return err
 		}
+		if all || fillHoles || orient || weightedNormals {
+			r, err := authorseamrepair.RepairBuiltSeams(sc.Built, repair)
+			if err != nil {
+				return err
+			}
+			doc.Repair = &r
+			rep.VerticesAfter += r.After.Vertices - r.Before.Vertices
+			rep.TrianglesAfter += r.After.Triangles - r.Before.Triangles
+			rep.VerticesWelded += r.WeldedVertices
+			rep.LooseVerticesRemoved += r.LooseVerticesRemoved
+			rep.DegenerateRemoved += r.DegenerateRemoved
+			rep.DuplicatesRemoved += r.DuplicateFacesRemoved
+			doc.Diagnostics = append(doc.Diagnostics, scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "meshclean")...)
+		}
 
-		outBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
-		if err != nil {
-			return err
+		var outBytes []byte
+		var sidecars []sceneexportmesh.MeshFile
+		if format == "glb" {
+			if outBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims); err != nil {
+				return err
+			}
+		} else {
+			var eds []diag.Diagnostic
+			if outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(sc.Built, format, inPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: stem}); err != nil {
+				return err
+			}
+			doc.Diagnostics = append(doc.Diagnostics, eds...)
+			diag.Sort(doc.Diagnostics)
+			if diag.HasErrors(eds) {
+				return a.Finish(asJSON, &doc, &doc.JSONResult)
+			}
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
 		}
 		if err := mediaexr.WriteFile(out, outBytes); err != nil {
+			return err
+		}
+		if doc.Sidecars, err = clibakemaps.WriteMeshFiles(out, sidecars); err != nil {
 			return err
 		}
 
@@ -173,6 +272,11 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			}
 			if fixTangents {
 				fixNote += fmt.Sprintf(", tangents-fixed=%d", rep.TangentsFixed)
+			}
+			if r := doc.Repair; r != nil {
+				fixNote += fmt.Sprintf(", boundary %d->%d, non-manifold %d->%d, holes=%d, flipped=%d, hard-edges=%d",
+					r.Before.BoundaryEdges, r.After.BoundaryEdges, r.Before.NonManifoldEdges, r.After.NonManifoldEdges,
+					r.HolesFilled, r.FlippedFaces, r.HardEdgesSplit)
 			}
 			fmt.Fprintf(a.Stdout,
 				"%s (verts %d->%d welded=%d loose=%d, tris %d->%d degen=%d dups=%d, shells-flipped=%d, mats %d->%d, empty-prims=%d%s, %d bytes)\n",

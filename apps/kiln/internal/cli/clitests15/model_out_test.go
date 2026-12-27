@@ -43,7 +43,7 @@ var modelTools = map[string][]string{
 }
 
 // glbTools are the tools whose -o takes a .glb alone, since no other format holds what they make.
-var glbTools = []string{"meshclean", "meshboundsfix", "meshinst", "meshsculpt", "meshstrip", "meshcache"}
+var glbTools = []string{"meshboundsfix", "meshinst", "meshsculpt", "meshstrip", "meshcache"}
 
 // TestModelToolsWriteTheirOutFormat runs every tool of modelTools into folders that do not exist yet: a .glb, an .obj that is one, and an .fbx kiln reads back, while an extension kiln writes no mesh to exits 2 and writes nothing. Every other mesh command with an output model is in glbTools, which refuse any other extension.
 func TestModelToolsWriteTheirOutFormat(t *testing.T) {

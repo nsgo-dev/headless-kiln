@@ -214,7 +214,7 @@ func TestMeshCleanCLIUsageErrors(t *testing.T) {
 		{"too_many_args", []string{"meshclean", "a.glb", "b.glb"}},
 		{"neg_weld", []string{"meshclean", "-weld-tol", "-1", inPath}},
 		{"bad_normal_angle", []string{"meshclean", "-normal-angle", "200", inPath}},
-		{"bad_output_ext", []string{"meshclean", "-o", filepath.Join(dir, "out.obj"), inPath}},
+		{"bad_output_ext", []string{"meshclean", "-o", filepath.Join(dir, "out.txt"), inPath}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
