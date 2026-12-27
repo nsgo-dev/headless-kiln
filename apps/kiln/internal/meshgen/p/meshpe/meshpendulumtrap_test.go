@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -210,6 +211,33 @@ func TestMeshPendulumTrapUsageErrors(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+}
+
+// TestMeshPendulumTrapClearsItsFrame holds every style to a default swing that stays out of the frame at any width, and to a warning for one that does not.
+func TestMeshPendulumTrapClearsItsFrame(t *testing.T) {
+	run := func(args ...string) mpdtResult {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		args = append([]string{"gen", "mesh", "pendulumtrap", "-json", "-o", filepath.Join(t.TempDir(), "p.glb")}, args...)
+		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("%v: exit %d: %s", args, code, stderr.String())
+		}
+		var doc mpdtResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc
+	}
+	for _, style := range []string{"axe", "scythe", "flail"} {
+		for _, width := range []string{"2.6", "3.6", "6"} {
+			if doc := run("-style", style, "-width", width); doc.ClearSwing < mpdtDefaultSwing || len(doc.Diagnostics) != 0 {
+				t.Errorf("%s, %s m wide: clear up to %v degrees, diagnostics %v", style, width, doc.ClearSwing, doc.Diagnostics)
+			}
+		}
+		if doc := run("-style", style, "-swing", "-60"); doc.ClearSwing > 45 || len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != diag.CodePartsIntersect {
+			t.Errorf("%s at -60 degrees: clear up to %v degrees, diagnostics %v", style, doc.ClearSwing, doc.Diagnostics)
 		}
 	}
 }
