@@ -31,7 +31,7 @@ pixellint	sprite looks messy, stray pixels, jagged lines, wrong palette color, u
 render	take a picture, screenshot of model, still image, photo of my scene, see what it looks like, beauty shot, final image, snapshot at a moment, export picture	渲染图片, 出图, 渲染单张, 截图, 效果图, 拍张照, 静帧, 看看效果
 frames	export video, make a movie, image sequence, turn animation into gif, record animation, watch walk cycle, animation to mp4, cutscene video, every frame as picture	渲染动画, 导出视频, 序列帧, 动画转gif, 输出动画, 逐帧渲染, 录制动画
 storyboard	comic panels of cutscene, shot list, one picture per shot, previs, scene breakdown, pitch the cinematic, animatic, director's plan, film planning sheet	分镜, 故事板, 分镜表, 镜头列表, 动态分镜, 镜头预览, 过场分镜
-views	see from all sides, front side back picture, model sheet, orthographic views, character turnaround sheet, look at every angle, six sides, blueprint style views	三视图, 多角度, 正面侧面背面, 多视角图, 六视图, 各角度查看, 设定图
+views	see from all sides, front side back picture, model sheet, orthographic views, character turnaround sheet, look at every angle, six sides, blueprint style views, several angles, from several angles, different angles, multiple angles	三视图, 多角度, 正面侧面背面, 多视角图, 六视图, 各角度查看, 设定图, 多个角度
 turntable	spin around, rotating video, 360 view, spinning model gif, portfolio rotation, product spin, camera circles object, revolve display	转台, 旋转展示, 360度展示, 环绕动画, 转圈视频, 旋转动图, 转盘展示
 showcase	portfolio page, artstation post, presentation board, wireframe beside textures, marketing sheet, stats card, client presentation, asset breakdown poster	展示图, 作品集, 展示海报, 规格表, 作品展示, 资产介绍图, 宣传板
 draw	blueprint, technical drawing, measurements on paper, workshop print, machinist drawing, dimension lines, orthographic projection sheet, plan for manufacturing, cad drawing sheet	工程图, 图纸, 尺寸标注, 机械制图, 三视图标注, 蓝图, 加工图, 出图纸
@@ -72,7 +72,7 @@ smooth	bumpy surface, remove noise from scan, iron out lumps, rough surface to s
 displace	rough rocky surface, bumps from image, height map to geometry, mountain from flat plane, crater surface, real bumps, make it lumpy, noise on surface	置换, 表面起伏, 高度图置换, 凹凸表面, 噪波变形, 岩石表面, 高低起伏
 planar	flat wall too dense, simplify flat areas, limited dissolve, merge flat faces, useless edges on flat surface, cad import too dense, same shape fewer faces, architectural cleanup	平面简化, 合并共面, 有限融并, 平面多余边, 平整区域减面, 去除共面边
 dissolve	remove an edge loop, delete edge without hole, get rid of a line, take out a vertex, remove extra loops, erase edges keep surface	融并边, 删除循环边, 消除边线, 融并顶点, 去掉一条边, 删边不留洞
-merge	combine several files into one, put models in one file, group objects together, join separate files, ctrl j, collection in a single file, pack props together, add sword to character file	合并模型, 多个合成一个, 合并文件, 拼成一个文件, 模型整合, 物体合并
+merge	combine several files into one, put models in one file, group objects together, join separate files, ctrl j, collection in a single file, pack props together, add sword to character file, village scene, scene from several house models, lay out models in a row or grid	合并模型, 多个合成一个, 合并文件, 拼成一个文件, 模型整合, 物体合并, 拼场景
 split	break into separate pieces, separate objects from one file, detach pieces, one file per part, everything is stuck together, separate by loose parts, take apart, tiny floating bits	拆分模型, 分离部件, 拆成多个, 按材质拆分, 分离松散块, 拆开, 单独导出部件
 wnormals	weird shading on flat surface, dark smudges after rounding edges, shade smooth, shade flat, shading artifacts, weighted normal modifier, surface looks dented in light, faceted lighting	加权法线, 平滑着色, 平直着色, 着色不对, 阴影脏, 法线重算, 光影异常
 cast	make it rounder, turn cube into ball, puff into sphere shape, to sphere, squash into box shape, force into cylinder, ball-shaped character	球形化, 变成球形, 变圆, 圆柱化, 方块变球, 变成方形
@@ -391,7 +391,7 @@ vcams	camera changes per room, zelda room camera, cinemachine, camera follows pl
 decals	bullet holes on walls, blood splatter, dirt on walls, level looks too clean, stains on the floor, graffiti placement, wall cracks, make a room look old, scorch marks, water leak stains, weathered level	贴花, 弹孔, 血迹, 墙面污渍, 场景做旧, 地面水渍, 裂缝, 焦痕, 场景太干净
 footprint	how many tiles buildings cover, place buildings on a grid, city builder placement, farm building placement, clash of clans building size, which cells are blocked, tile occupancy, door must touch a road, base building grid	建筑占地, 占用格子, 网格放置, 建造占格, 城建放置, 占地格数, 建筑摆放
 rtsmap	starcraft map, real-time strategy level, minimap picture, buildable areas, fog of war data, high ground levels, command and conquer map, resource spots, base start positions, xcom grid	即时战略地图, RTS地图, 小地图, 战争迷雾, 可建造区域, 星际地图, 战棋地图, 出生点资源点
-scatter	sprinkle rocks on the ground, grass over a hill, random trees, spread pebbles evenly, cover a surface with objects, place many copies randomly, no overlapping copies, sprinkles on a donut, moss tufts on a rock	散布, 随机撒点, 撒石头, 铺草, 表面分布, 随机摆放, 种树
+scatter	sprinkle rocks on the ground, grass over a hill, random trees, spread pebbles evenly, cover a surface with objects, place many copies randomly, no overlapping copies, sprinkles on a donut, moss tufts on a rock, village scene, place houses at random over the ground	散布, 随机撒点, 撒石头, 铺草, 表面分布, 随机摆放, 种树
 settle	pile of junk, heap of coins, drop objects into a pile, stack of rocks naturally, objects float above the ground, messy pile of books, let things fall into place, rubble heap, natural clutter, trash pile	物体堆叠, 堆放, 杂物堆, 自然掉落摆放, 金币堆, 落地摆放, 垃圾堆, 物体悬空
 terrain	mountain landscape, island with beaches, hills and valleys, heightmap to landscape, canyon, volcano crater, desert dunes, world machine or gaea, ground for my level, snowy peaks, rivers eroded into hills	地形, 山脉, 高度图转地形, 地形侵蚀, 岛屿地形, 火山口, 山谷, 丘陵, 雪山
 splat	paint grass dirt and rock, blend ground layers, terrain layer weights, rock on steep slopes, snow on mountain tops, terrain painting, landscape layer blend, ground material mixing	地形混合, 地表混合, 地形贴图权重, 地形刷草, 泥土草地过渡, 混合图, 地表图层
@@ -570,7 +570,7 @@ gen kit tollbooth	toll gate, turnpike, border checkpoint barrier, car payment la
 gen kit toyshop	toy store, wooden toys, toy soldiers, doll house, music box	玩具店, 木马, 玩具火车, 娃娃屋
 gen kit trainstation	railway station, railroad platform, grand central, waiting hall, train timetable board	火车站, 站台, 售票亭, 候车厅, 翻牌时刻表
 gen kit vetclinic	animal hospital, pet doctor, dog kennels, pet grooming tub	宠物医院, 兽医诊所, 兽医站, 宠物笼
-gen kit viking	norse village, nordic hall, dragon ship prow, skyrim mead hall, round shields rack	维京长屋, 维京村庄, 北欧大厅, 龙头船首
+gen kit viking	norse village, nordic hall, dragon ship prow, skyrim mead hall, round shields rack, village, village kit, village of longhouses	维京长屋, 维京村庄, 北欧大厅, 龙头船首, 村庄
 gen kit vineyard	grapevines, tuscany hills, grape field, italian wine country	葡萄园, 葡萄架, 葡萄藤, 托斯卡纳
 gen kit volcano	magma, molten rock, lava bridge, lava river, black glass rock, mount doom	火山, 熔岩, 岩浆, 玄武岩柱, 黑曜石
 gen kit watchmaker	clock repair shop, pocket watches, tiny gears bench, grandfather clock	钟表匠工坊, 修表店, 钟表铺, 摆钟
@@ -671,7 +671,7 @@ gen mesh brazier	fire bowl, burning coal bowl on stand, dungeon light, greek tem
 gen mesh bridge	cross a river, span over a gap, rope bridge, skywalk, wooden plank bridge	桥, 桥梁, 吊桥, 木桥, 天桥
 gen mesh bridgearch	arched stone bridge, roman aqueduct, railway viaduct, red japanese garden bridge, venice footbridge	拱桥, 石拱桥, 高架桥, 日式拱桥, 钢桁架桥
 gen mesh bridgecrane	factory ceiling crane, hoist on rails indoors, warehouse lifting beam, molten steel ladle	桥式起重机, 行车, 天车, 厂房吊车, 桁吊
-gen mesh building	apartment block, office tower, skyscraper, city street houses, downtown skyline	楼房, 建筑, 高楼, 大楼, 街区楼房
+gen mesh building	apartment block, office tower, skyscraper, city street houses, downtown skyline, house, home, dwelling, village, houses along a street	楼房, 建筑, 高楼, 大楼, 街区楼房, 房子, 住宅, 村庄
 gen mesh bulldozer	push dirt, earthmover with blade, construction dozer, caterpillar machine, bulldozertrack, forestry dozer, armored dozer, killdozer, crawler tracks with ripper	推土机, 铲土机, 履带推土机, 矿用推土机, 林业推土机, 装甲推土机, 履带式推土机
 gen mesh bumpercar	amusement park ride cars, crash into each other, fairground electric cars	碰碰车, 游乐场碰碰车, 电动碰碰车
 gen mesh bunkbed	double-decker bed, army barracks beds, dormitory bed, beds stacked with ladder, crew sleeping quarters	上下铺, 双层床, 高低床, 宿舍床
@@ -681,7 +681,7 @@ gen mesh bus	public transport, yellow school bus, london red bus, passenger coac
 gen mesh bush	hedge, garden greenery, cactus, climbing vines, undergrowth, fern	灌木, 灌木丛, 仙人掌, 藤蔓, 蕨类
 gen mesh busstop	wait for the bus, roadside shelter with bench, timetable sign, transit stop	公交站, 公交站台, 候车亭, 站牌, 巴士站
 gen mesh butterchurn	making butter by hand, wooden churn with plunger, farmhouse dairy tool, amish kitchen	黄油搅拌桶, 搅乳器, 打黄油桶, 制黄油器
-gen mesh cabin	house in the woods, wooden hut, forest lodge, small cottage, viking hall, mountain chalet	小木屋, 木屋, 林中小屋, 农舍, 长屋
+gen mesh cabin	house in the woods, wooden hut, forest lodge, small cottage, viking hall, mountain chalet, house, home, dwelling, village, village house, small house to live in	小木屋, 木屋, 林中小屋, 农舍, 长屋, 房子, 村庄, 村屋, 民居
 gen mesh cabinet	clothes closet, school lockers, storage cupboard, drawers for files, medicine drawers	柜子, 衣柜, 储物柜, 文件柜, 药柜
 gen mesh cable	telephone wires between poles, sagging power lines, wires on the ceiling, string of flags, party banner	电缆, 电线, 垂吊电线, 绳索, 彩旗串
 gen mesh cablecar	gondola lift, ski mountain gondola, san francisco tram, hillside railway, ropeway cabin	缆车, 索道, 空中缆车, 叮当车, 登山缆车

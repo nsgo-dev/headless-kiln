@@ -162,6 +162,12 @@ func (x *SaidIndex) weigh(parts []string) float64 {
 	return sum
 }
 
+// Named reports whether a phrase of the name at i is the word alone, which makes it another word for the name, as house is for gen mesh cabin.
+func (x *SaidIndex) Named(i int, word string) bool {
+	s := helpStem(word)
+	return slices.ContainsFunc(x.said[i].english, func(p []string) bool { return len(p) == 1 && p[0] == s })
+}
+
 // Scorer returns how well query matches the phrases of the name at an index, 0 when it holds none of their words: what its words and pairs of Chinese characters count, and once more for the weightiest phrase in each language it holds whole.
 func (x *SaidIndex) Scorer(query string) func(i int) float64 {
 	stems := tellingStems(ReadSearchQuery(query).Words)

@@ -410,6 +410,31 @@ func TestHelpSearchTasks(t *testing.T) {
 	}
 }
 
+// TestHelpSearchHomesAndAngles leads a house, a home or a village to the generators that make houses, a village scene to the commands that lay models out as well, and several angles to views.
+func TestHelpSearchHomesAndAngles(t *testing.T) {
+	for _, c := range []struct {
+		task string
+		want []string
+		top  int
+	}{
+		{"house", []string{"gen mesh cabin", "gen mesh building"}, 3},
+		{"home", []string{"gen mesh cabin", "gen mesh building"}, 3},
+		{"village", []string{"gen mesh cabin", "gen mesh building"}, 3},
+		{"village house", []string{"gen mesh cabin", "gen mesh building"}, 3},
+		{"village", []string{"gen kit viking"}, 5},
+		{"village scene", []string{"gen mesh cabin", "gen mesh building", "merge", "scatter"}, 8},
+		{"several angles", []string{"views"}, 1},
+		{"see my model from several angles", []string{"views"}, 3},
+	} {
+		got := helpSearchMatches(t, c.task)
+		for _, want := range c.want {
+			if top := got[:min(c.top, len(got))]; !slices.Contains(top, want) {
+				t.Errorf("kiln help -search %q: the top %d are %v, want %s among them", c.task, c.top, top, want)
+			}
+		}
+	}
+}
+
 // TestHelpSearchKinds searches for every generator by its kind alone: kiln help -search and kiln gen -search rank it in the top three.
 func TestHelpSearchKinds(t *testing.T) {
 	for _, g := range cligen.Catalog {

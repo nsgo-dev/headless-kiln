@@ -15,7 +15,7 @@ import (
 var InitCommand = &cliassemble2.Command{
 	Name:    "init",
 	Args:    "[dir]",
-	Summary: "Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), a sculpt template (*.sculpt.yaml), a skinned template (a boned sculpt, its scene and a walk cutscene posing its joints), a cad template (*.cad.yaml), or an assembly template (*.assembly.yaml) of a sculpt and a CAD part",
+	Summary: "Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (the character of rigid parts without a skeleton, with looping animations), a sculpt template (*.sculpt.yaml), a skinned template (a boned sculpt, its scene and a walk cutscene posing its joints), a cad template (*.cad.yaml), or an assembly template (*.assembly.yaml) of a sculpt and a CAD part",
 	Define:  defineInit,
 }
 
@@ -38,7 +38,7 @@ func defineInit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		force  bool
 		asJSON bool
 	)
-	fs.StringVar(&tmpl, "template", "character", "project `template`: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template), skinned (boned sculpt with a scene and a walk cutscene: build rig.glb with kiln sculpt rig.sculpt.yaml -o rig.glb, then check -anim walk.cutscene.yaml), cad (parametric polyhedral hard-surface template) or assembly (sculpt body and CAD part with procedural PBR materials, for kiln assemble)")
+	fs.StringVar(&tmpl, "template", "character", "project `template`: character (of rigid parts, no skeleton, with idle and walk loops; for a skinned one take skinned, or give a model a skeleton with kiln rig), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template), skinned (boned sculpt with a scene and a walk cutscene: build rig.glb with kiln sculpt rig.sculpt.yaml -o rig.glb, then check -anim walk.cutscene.yaml), cad (parametric polyhedral hard-surface template) or assembly (sculpt body and CAD part with procedural PBR materials, for kiln assemble)")
 	fs.BoolVar(&force, "force", false, "overwrite existing files in the target directory")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {

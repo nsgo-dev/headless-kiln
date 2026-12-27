@@ -123,7 +123,7 @@ var saidIndex = sync.OnceValue(func() *clicore.SaidIndex {
 // saidScale is what a point of clicore's phrase score counts in Search's, so that two or three of a kind's everyday words outweigh a word its kind starts with, and none its kind itself.
 const saidScale = 5
 
-// Search ranks the generators of family, or of every family and Makers when it is "", by how well their kind and summary match query, best first, and returns at most 20 that match at all. A word that is the kind, or two words in a row that are it together, scores most, one the kind starts or ends with next, a whole word of the summary next, and a word found only inside the kind or a summary word, or holding the kind, least; a match of every word scores more, and so does a command clicore's helpTasks names for the query, and the everyday phrases of clicore's searchsaid.tsv it holds. The query is read by clicore.ReadSearchQuery, so Chinese terms count as their English. Ties go to the shorter kind, then to catalog order, so the ranking is the same on every run.
+// Search ranks the generators of family, or of every family and Makers when it is "", by how well their kind and summary match query, best first, and returns at most 20 that match at all. A word that is the kind, or two words in a row that are it together, scores most, one that searchsaid.tsv has as another word for the kind next, such as house for cabin, then one the kind starts or ends with, such as house in doghouse, a whole word of the summary next, and a word found only inside the kind or a summary word, or holding the kind, least; a match of every word scores more, and so does a command clicore's helpTasks names for the query, and the everyday phrases of clicore's searchsaid.tsv it holds. The query is read by clicore.ReadSearchQuery, so Chinese terms count as their English. Ties go to the shorter kind, then to catalog order, so the ranking is the same on every run.
 func Search(query, family string) []Match {
 	var terms, families []string
 	favour := ""
@@ -154,7 +154,7 @@ func Search(query, family string) []Match {
 		if family != "" && g.Family != family {
 			continue
 		}
-		score := scoreGenerator(g, terms)
+		score := scoreGenerator(g, terms, func(t string) bool { return saidIndex().Named(i, t) })
 		if pairs[stem(g.Kind)] {
 			score += 100
 		}
@@ -198,8 +198,8 @@ func mergedNames(words []string) []string {
 	return names
 }
 
-// scoreGenerator scores g against the stemmed query terms; 0 means no term matched.
-func scoreGenerator(g Generator, terms []string) int {
+// scoreGenerator scores g against the stemmed query terms, of which named reports those that are another word for the kind; 0 means no term matched.
+func scoreGenerator(g Generator, terms []string, named func(string) bool) int {
 	summary := map[string]bool{}
 	for _, w := range words(g.Command.Summary) {
 		summary[stem(w)] = true
@@ -210,6 +210,9 @@ func scoreGenerator(g Generator, terms []string) int {
 		switch {
 		case stem(g.Kind) == t:
 			s = 100
+		case named(t):
+			// Another word for the kind, such as house for cabin, says more than one the kind only holds, such as doghouse.
+			s = 50
 		case len(t) >= 3 && (strings.HasPrefix(g.Kind, t) || strings.HasSuffix(g.Kind, t)):
 			// A kind joins words, so a word it starts or ends with is one of them, such as barrel in barrelstack.
 			s = 40
