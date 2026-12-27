@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -185,9 +184,9 @@ func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, E
 		}
 		e := scenecore2.GLBClipEvent{Time: float32(animcore.R6(min(dur, max(0, t)))), Name: ev.Name, Payload: ev.Payload, Data: ev.Data}
 		if o.Op == EditMirror {
-			e.Name, e.Payload = mirrorSide(e.Name), mirrorSide(e.Payload)
+			e.Name, e.Payload = animcore.MirrorSide(e.Name), animcore.MirrorSide(e.Payload)
 			if e.Data != nil {
-				e.Data = mirrorSideValue(e.Data).(map[string]any)
+				e.Data = animcore.MirrorSideValue(e.Data).(map[string]any)
 			}
 		}
 		an.Events = append(an.Events, e)
@@ -199,57 +198,6 @@ func EditClip(doc *gltf.Document, o EditOptions) (scenecore4.GLBNodeAnimation, E
 		rep.Events = append(rep.Events, animcore.GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
 	}
 	return an, rep, nil
-}
-
-// mirrorSide returns s with every word naming a side swapped for the other, keeping its case: left and right, and a lone l or r, where a word is a run of letters split at a lower-to-upper case change, so hit_left, footL and LeftHand are mirrored but cleft is not.
-func mirrorSide(s string) string {
-	rs := []rune(s)
-	var b strings.Builder
-	for i := 0; i < len(rs); {
-		if !unicode.IsLetter(rs[i]) {
-			b.WriteRune(rs[i])
-			i++
-			continue
-		}
-		j := i + 1
-		for j < len(rs) && unicode.IsLetter(rs[j]) && !(unicode.IsUpper(rs[j]) && unicode.IsLower(rs[j-1])) {
-			j++
-		}
-		w := string(rs[i:j])
-		if o, ok := map[string]string{"left": "right", "right": "left", "l": "r", "r": "l"}[strings.ToLower(w)]; ok {
-			switch {
-			case w == strings.ToUpper(w):
-				o = strings.ToUpper(o)
-			case unicode.IsUpper(rs[i]):
-				o = strings.ToUpper(o[:1]) + o[1:]
-			}
-			w = o
-		}
-		b.WriteString(w)
-		i = j
-	}
-	return b.String()
-}
-
-// mirrorSideValue returns a copy of an event's JSON data with mirrorSide applied to every string value in it.
-func mirrorSideValue(v any) any {
-	switch v := v.(type) {
-	case string:
-		return mirrorSide(v)
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		for k, x := range v {
-			out[k] = mirrorSideValue(x)
-		}
-		return out
-	case []any:
-		out := make([]any, len(v))
-		for i, x := range v {
-			out[i] = mirrorSideValue(x)
-		}
-		return out
-	}
-	return v
 }
 
 // mirrorPartners returns each joint's counterpart across the body, itself for a joint on the centre line: the bone the map gives the opposite role for a mapped bone, else the bone whose name swaps its side marker. It also lists the left and right pairs, in rig order of the left bone.

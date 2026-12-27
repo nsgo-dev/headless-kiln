@@ -393,6 +393,13 @@ func AsliceRepackGLBNotes(glb []byte, entries []animcore.AsliceAnimEntry) ([]byt
 		if entry.ExtrasFrom < 0 && len(entry.Extras) > 0 {
 			animObj["extras"] = entry.Extras
 		}
+		if raw := animObj["extras"]; entry.MirrorEvents && len(raw) > 0 {
+			extras, err := animcore.CevxMirrorExtras(raw)
+			if err != nil {
+				return nil, nil, fmt.Errorf("clip events: %w", err)
+			}
+			animObj["extras"] = extras
+		}
 		if entry.Events != nil {
 			extras, err := animcore.CevxRetimeExtras(animObj["extras"], animations, entry.Events)
 			if err != nil {

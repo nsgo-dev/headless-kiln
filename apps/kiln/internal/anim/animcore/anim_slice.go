@@ -26,6 +26,8 @@ type AsliceAnimEntry struct {
 	New        *AsliceClip
 	// Events, when set, replaces the clip events in the copied extras with those of each source mapped onto New's timeline.
 	Events []AsliceEventSource
+	// MirrorEvents swaps the sides the copied extras' clip events name, for a clip mirrored left to right.
+	MirrorEvents bool
 	// Extras, when ExtrasFrom is negative, is written as the clip's extras: a clip brought in from another file keeps its own.
 	Extras json.RawMessage
 	// Pointers places the KHR_animation_pointer channels of each source on New's timeline. Without it New keeps those of ExtrasFrom unchanged, except that an entry with Events or DropPointers drops them.

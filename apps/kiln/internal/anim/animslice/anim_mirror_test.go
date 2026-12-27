@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
@@ -516,5 +517,63 @@ func TestAnimMirrorErrors(t *testing.T) {
 	}
 	if _, _, err := MirrorGLBAnimation(glb, AnimMirrorOptions{Name: "only_one"}); err == nil {
 		t.Fatal("expected error when -name is set while mirroring multiple clips")
+	}
+}
+
+// amirrEditJSON rewrites the JSON chunk of glb.
+func amirrEditJSON(t *testing.T, glb []byte, edit func(doc map[string]any)) []byte {
+	t.Helper()
+	n := binary.LittleEndian.Uint32(glb[12:16])
+	var doc map[string]any
+	if err := json.Unmarshal(glb[20:20+n], &doc); err != nil {
+		t.Fatal(err)
+	}
+	edit(doc)
+	js, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return animcore.PackAnimGLB(js, glb[28+n:])
+}
+
+// TestAnimMirrorSwapsEventSides mirrors a clip whose events name the foot that lands: the mirrored clip lands the other one, the kept original keeps its own, and -swap-lr=false changes neither.
+func TestAnimMirrorSwapsEventSides(t *testing.T) {
+	glb := amirrEditJSON(t, amirrBuildRiggedTestGLB(t, false), func(doc map[string]any) {
+		doc["animations"].([]any)[0].(map[string]any)["extras"] = map[string]any{"events": []any{
+			map[string]any{"time": 0.25, "name": "footstep_left"},
+			map[string]any{"time": 0.75, "name": "footstep", "payload": "right"},
+		}}
+	})
+	for _, c := range []struct {
+		keepSides bool
+		want      [2]string
+	}{{false, [2]string{"footstep_right", "left"}}, {true, [2]string{"footstep_left", "right"}}} {
+		out, _, err := MirrorGLBAnimation(glb, AnimMirrorOptions{KeepOriginal: true, KeepSides: c.keepSides})
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := gltf.Load(out, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for ai, want := range [][2]string{{"footstep_left", "right"}, c.want} {
+			_, ev, err := animcore.CevxParseExtras(doc.Animations[ai].Extras)
+			if err != nil || len(ev) != 2 || ev[0].Name != want[0] || ev[1].Payload() != want[1] || ev[0].Time != 0.25 || ev[1].Time != 0.75 {
+				t.Errorf("keepSides %v: clip %q has events %+v (%v), want %v at their times", c.keepSides, doc.Animations[ai].Name, ev, err, want)
+			}
+		}
+	}
+}
+
+// TestAnimMirrorSwapsMorphs swaps the weights of a left and a right morph target in every key and leaves an unpaired one alone.
+func TestAnimMirrorSwapsMorphs(t *testing.T) {
+	vals := []float32{0.1, 0.2, 0.3, 0.4, 0.5, 0.6}
+	doc := &gltf.Document{
+		Nodes:  []gltf.Node{{Name: "Face", Mesh: 0}},
+		Meshes: []gltf.Mesh{{Extras: json.RawMessage(`{"targetNames":["eyeBlinkLeft","jawOpen","eyeBlinkRight"]}`), Primitives: []gltf.Primitive{{Targets: make([]gltf.MorphTarget, 3)}}}},
+	}
+	amirrSwapMorphs(vals, 3, amirrMorphPairs(doc, 0))
+	if want := []float32{0.3, 0.2, 0.1, 0.6, 0.5, 0.4}; !slices.Equal(vals, want) {
+		t.Errorf("weights = %v, want %v", vals, want)
 	}
 }
