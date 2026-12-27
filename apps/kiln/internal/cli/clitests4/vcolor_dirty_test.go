@@ -12,10 +12,11 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -91,21 +92,21 @@ func dvcTestCross(a, b math3d.Vec3) math3d.Vec3 {
 	return math3d.Vec3{X: a.Y*b.Z - a.Z*b.Y, Y: a.Z*b.X - a.X*b.Z, Z: a.X*b.Y - a.Y*b.X}
 }
 
-func runDirtyvc(t *testing.T, args ...string) clidraw.DirtyvcResult {
+func runVColorDirty(t *testing.T, args ...string) authormeshcolorbake.DirtyVCReport {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run(append([]string{"dirtyvc"}, append(args, "-json")...), nil, &stdout, &stderr)
+	code := cliassetgraph.Run(append([]string{"vcolor", "-bake", "dirty"}, append(args, "-json")...), nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
-		t.Fatalf("dirtyvc %v exit=%d stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
+		t.Fatalf("vcolor -bake dirty %v exit=%d stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
 	}
-	var res clidraw.DirtyvcResult
-	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+	var res clitexpack.VcolorResult
+	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil || res.Dirty == nil {
 		t.Fatalf("unmarshal: %v\n%s", err, stdout.String())
 	}
-	return res
+	return *res.Dirty
 }
 
-func loadDirtyvcPrim(t *testing.T, path string) gltf.Primitive {
+func loadVColorPrim(t *testing.T, path string) gltf.Primitive {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -132,17 +133,17 @@ func dvcToneAt(prim gltf.Primitive, p math3d.Vec3) []float32 {
 	return out
 }
 
-func TestDirtyvcFlatPlaneIsUniformMid(t *testing.T) {
+func TestVColorDirtyFlatPlaneIsUniformMid(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "plane.glb")
 	clitest3.WriteTestGLB(t, in, "plane", dirtyvcPlaneMesh(), nil)
 	for _, normalize := range []string{"-normalize=true", "-normalize=false"} {
 		out := filepath.Join(dir, "out.glb")
-		res := runDirtyvc(t, in, "-o", out, normalize)
+		res := runVColorDirty(t, in, "-o", out, normalize)
 		if res.MinTone != 0.5 || res.MaxTone != 0.5 || math.Abs(res.MinAngle-90) > 1e-3 || math.Abs(res.MaxAngle-90) > 1e-3 {
-			t.Fatalf("%s: flat plane report %+v, want tone 0.5 and 90 degrees", normalize, res.DirtyVCReport)
+			t.Fatalf("%s: flat plane report %+v, want tone 0.5 and 90 degrees", normalize, res)
 		}
-		for i, c := range loadDirtyvcPrim(t, out).Colors0 {
+		for i, c := range loadVColorPrim(t, out).Colors0 {
 			if math.Abs(float64(c.X)-0.5) > 1e-6 || c.X != c.Y || c.Y != c.Z {
 				t.Fatalf("%s: vertex %d colour %v, want mid grey", normalize, i, c)
 			}
@@ -150,17 +151,17 @@ func TestDirtyvcFlatPlaneIsUniformMid(t *testing.T) {
 	}
 }
 
-func TestDirtyvcConcaveDarkerAndSeamsWelded(t *testing.T) {
+func TestVColorDirtyConcaveDarkerAndSeamsWelded(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "step.glb")
 	out := filepath.Join(dir, "out.glb")
 	m := dirtyvcStepMesh()
 	clitest3.WriteTestGLB(t, in, "step", m, nil)
-	res := runDirtyvc(t, in, "-o", out, "-blur-iterations", "0")
+	res := runVColorDirty(t, in, "-o", out, "-blur-iterations", "0")
 	if res.Vertices != len(m.Positions) || res.WeldedVertices != len(m.Positions)-2*5 {
 		t.Fatalf("vertices %d welded %d, want %d and %d", res.Vertices, res.WeldedVertices, len(m.Positions), len(m.Positions)-10)
 	}
-	prim := loadDirtyvcPrim(t, out)
+	prim := loadVColorPrim(t, out)
 	inner := dvcToneAt(prim, math3d.Vec3{Z: 1})
 	outer := dvcToneAt(prim, math3d.Vec3{Y: 1, Z: 1})
 	flat := dvcToneAt(prim, math3d.Vec3{X: -1, Z: 1})
@@ -180,8 +181,8 @@ func TestDirtyvcConcaveDarkerAndSeamsWelded(t *testing.T) {
 	}
 
 	// -dirt-only whitens the convex edge and keeps the crevice dark.
-	res = runDirtyvc(t, in, "-o", out, "-blur-iterations", "0", "-dirt-only")
-	prim = loadDirtyvcPrim(t, out)
+	res = runVColorDirty(t, in, "-o", out, "-blur-iterations", "0", "-dirt-only")
+	prim = loadVColorPrim(t, out)
 	if o := dvcToneAt(prim, math3d.Vec3{Y: 1, Z: 1}); o[0] != 1 {
 		t.Fatalf("dirt-only convex tone %v, want 1", o[0])
 	}
@@ -190,14 +191,14 @@ func TestDirtyvcConcaveDarkerAndSeamsWelded(t *testing.T) {
 	}
 }
 
-func TestDirtyvcBlurReducesVariance(t *testing.T) {
+func TestVColorDirtyBlurReducesVariance(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "step.glb")
 	clitest3.WriteTestGLB(t, in, "step", dirtyvcStepMesh(), nil)
 	variance := func(iter string) float64 {
 		out := filepath.Join(dir, "blur"+iter+".glb")
-		runDirtyvc(t, in, "-o", out, "-normalize=false", "-blur-iterations", iter)
-		cs := loadDirtyvcPrim(t, out).Colors0
+		runVColorDirty(t, in, "-o", out, "-normalize=false", "-blur-iterations", iter)
+		cs := loadVColorPrim(t, out).Colors0
 		mean, sq := 0.0, 0.0
 		for _, c := range cs {
 			mean += float64(c.X)
@@ -214,7 +215,7 @@ func TestDirtyvcBlurReducesVariance(t *testing.T) {
 	}
 }
 
-func TestDirtyvcDeterministicMultiplyAttrAndBake(t *testing.T) {
+func TestVColorDirtyDeterministicMultiplyAttrAndBake(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "step.glb")
 	m := dirtyvcStepMesh()
@@ -226,8 +227,8 @@ func TestDirtyvcDeterministicMultiplyAttrAndBake(t *testing.T) {
 
 	a, b := filepath.Join(dir, "a.glb"), filepath.Join(dir, "b.glb")
 	pa, pb := filepath.Join(dir, "a.png"), filepath.Join(dir, "b.png")
-	runDirtyvc(t, in, "-o", a, "-bake", pa, "-size", "64")
-	runDirtyvc(t, in, "-o", b, "-bake", pb, "-size", "64")
+	runVColorDirty(t, in, "-o", a, "-png", pa, "-size", "64")
+	runVColorDirty(t, in, "-o", b, "-png", pb, "-size", "64")
 	for _, pair := range [][2]string{{a, b}, {pa, pb}} {
 		x, _ := os.ReadFile(pair[0])
 		y, _ := os.ReadFile(pair[1])
@@ -235,7 +236,7 @@ func TestDirtyvcDeterministicMultiplyAttrAndBake(t *testing.T) {
 			t.Fatalf("%s and %s differ between identical runs", pair[0], pair[1])
 		}
 	}
-	replaced := loadDirtyvcPrim(t, a)
+	replaced := loadVColorPrim(t, a)
 	if c := replaced.Colors0[0]; c.X != c.Y || c.W != 0.75 {
 		t.Fatalf("replace colour %v, want grey keeping alpha 0.75", c)
 	}
@@ -264,8 +265,8 @@ func TestDirtyvcDeterministicMultiplyAttrAndBake(t *testing.T) {
 	}
 
 	mul := filepath.Join(dir, "mul.glb")
-	runDirtyvc(t, in, "-o", mul, "-mode", "multiply")
-	mp := loadDirtyvcPrim(t, mul)
+	runVColorDirty(t, in, "-o", mul, "-blend", "multiply")
+	mp := loadVColorPrim(t, mul)
 	for i, c := range mp.Colors0 {
 		tone := replaced.Colors0[i].X
 		if math.Abs(float64(c.X-tone)) > 1e-6 || math.Abs(float64(c.Y-0.5*tone)) > 1e-6 || math.Abs(float64(c.Z-0.25*tone)) > 1e-6 || c.W != 0.75 {
@@ -274,11 +275,11 @@ func TestDirtyvcDeterministicMultiplyAttrAndBake(t *testing.T) {
 	}
 
 	attrOut := filepath.Join(dir, "attr.glb")
-	res := runDirtyvc(t, in, "-o", attrOut, "-attr", "_DIRT")
+	res := runVColorDirty(t, in, "-o", attrOut, "-attr", "_DIRT")
 	if res.Primitives != 1 {
-		t.Fatalf("attr report %+v", res.DirtyVCReport)
+		t.Fatalf("attr report %+v", res)
 	}
-	ap := loadDirtyvcPrim(t, attrOut)
+	ap := loadVColorPrim(t, attrOut)
 	for i, c := range ap.Colors0 {
 		if c != vc[i] {
 			t.Fatalf("-attr changed COLOR_0 at %d: %v", i, c)
@@ -334,7 +335,7 @@ func readScalarAttr(t *testing.T, path, name string) []float32 {
 	return out
 }
 
-func TestDirtyvcUsageErrors(t *testing.T) {
+func TestVColorDirtyUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "plane.glb")
 	clitest3.WriteTestGLB(t, in, "plane", dirtyvcPlaneMesh(), nil)
@@ -343,26 +344,27 @@ func TestDirtyvcUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"-o", out}, "one input"},
-		{[]string{in}, "-o"},
-		{[]string{in, "-o", filepath.Join(dir, "x.gltf")}, ".glb"},
-		{[]string{in, "-o", out, "-mode", "add"}, "-mode"},
+		{[]string{in, "-o", filepath.Join(dir, "x.obj"), "-attr", "_DIRT"}, ".glb"},
 		{[]string{in, "-o", out, "-blur-strength", "0"}, "-blur-strength"},
 		{[]string{in, "-o", out, "-blur-iterations", "41"}, "-blur-iterations"},
 		{[]string{in, "-o", out, "-clean-angle", "200"}, "-clean-angle"},
 		{[]string{in, "-o", out, "-dirt-angle", "90", "-clean-angle", "45"}, "below -clean-angle"},
 		{[]string{in, "-o", out, "-attr", "DIRT"}, "underscore"},
-		{[]string{in, "-o", out, "-attr", "_DIRT", "-mode", "multiply"}, "multiply"},
-		{[]string{in, "-o", out, "-size", "256"}, "-bake"},
-		{[]string{in, "-o", out, "-bake", filepath.Join(dir, "m.jpg")}, ".png"},
-		{[]string{in, "-o", out, "-bake", filepath.Join(dir, "m.png"), "-size", "4"}, "-size"},
+		{[]string{in, "-o", out, "-attr", "_DIRT", "-blend", "multiply"}, "-blend"},
+		{[]string{in, "-o", out, "-size", "256"}, "-png"},
+		{[]string{in, "-o", out, "-png", filepath.Join(dir, "m.jpg")}, ".png"},
+		{[]string{in, "-o", out, "-png", filepath.Join(dir, "m.png"), "-size", "4"}, "-size"},
 	}
 	for _, c := range cases {
 		var stdout, stderr bytes.Buffer
-		code := cliassetgraph.Run(append([]string{"dirtyvc"}, c.args...), nil, &stdout, &stderr)
+		code := cliassetgraph.Run(append([]string{"vcolor", "-bake", "dirty"}, c.args...), nil, &stdout, &stderr)
 		if code != clicore.ExitUsage || !strings.Contains(stderr.String(), c.want) {
 			t.Errorf("%v: exit=%d stderr=%q, want usage error mentioning %q", c.args, code, stderr.String(), c.want)
 		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"vcolor", in, "-bake", "curvature", "-dirt-only", "-o", out}, nil, &stdout, &stderr); code != clicore.ExitUsage {
+		t.Errorf("-dirt-only without the dirty field: exit %d, want %d", code, clicore.ExitUsage)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
 		t.Fatalf("usage errors wrote %s", out)

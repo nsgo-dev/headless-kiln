@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshcolorbake"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -29,7 +30,7 @@ import (
 var VcolorCommand = &cliassemble2.Command{
 	Name:    "vcolor",
 	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Bake geometric fields (AO, curvature, height, slope, radial distance, position, normal, solid), noise and checker patterns, the material's base colour, a colour per mesh part (material ID) or a random value per loose part into COLOR_0 vertex colours with RGBA channel packing, colour ramps and replace, multiply or add blending",
+	Summary: "Bake geometric fields (AO, curvature, dirt in the crevices, height, slope, radial distance, position, normal, solid), noise and checker patterns, the material's base colour, a colour per mesh part (material ID) or a random value per loose part into COLOR_0 vertex colours with RGBA channel packing, colour ramps and replace, multiply or add blending",
 	Define:  defineVColor,
 }
 
@@ -42,6 +43,8 @@ type VcolorResult struct {
 	Bytes    int      `json:"bytes,omitempty"`
 	scenevetclinic.VColorReport
 	// DeviceDoc is the device that traced the ao rays, absent without them.
+	// Dirty describes the mask of -bake dirty.
+	Dirty *authormeshcolorbake.DirtyVCReport `json:"dirty,omitempty"`
 	clicore.DeviceDoc
 }
 
@@ -70,7 +73,7 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		device     string
 		asJSON     bool
 	)
-	fs.StringVar(&bakeStr, "bake", "", "single `field` to bake into RGB (ao, ao-height, curvature, dirty, height, slope, radial, noise, checker, position, normal, random, material-id, solid or solid:#rrggbb[aa]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a")
+	fs.StringVar(&bakeStr, "bake", "", "single `field` to bake into RGB (ao, ao-height, curvature, dirty (Blender's Dirty Vertex Colors: dark crevices and light ridges over the whole model, keeping the alpha channel), height, slope, radial, noise, checker, position, normal, random, material-id, solid or solid:#rrggbb[aa]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a")
 	fs.StringVar(&rStr, "r", "", "`field` to pack into the red channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
 	fs.StringVar(&gStr, "g", "", "`field` to pack into the green channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
 	fs.StringVar(&bStr, "b", "", "`field` to pack into the blue channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
@@ -89,6 +92,7 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&rampStr, "ramp", "", "two `#rrggbb,#rrggbb` colours to tint a grey -bake field with, the first at 0 and the second at 1, after -invert")
 	fs.Float64Var(&mix, "mix", 1, "blend `factor` in [0, 1] from the existing COLOR_0 (white where there is none) at 0 to the -blend result at 1")
 	fs.StringVar(&blendStr, "blend", "replace", "`mode` combining the baked colours with the existing COLOR_0 at -mix: replace, multiply or add")
+	dirty := defineVColorDirty(fs)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-vcolor.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that traces the ao rays: cpu (bit-exact per GOARCH, so the colours are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster on large meshes, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback)")
@@ -218,6 +222,10 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-smooth must be non-negative, got %d", smooth)
 		}
 
+		if err := dirty.check(fs, opts); err != nil {
+			return err
+		}
+
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
 		if !clicore.IsMeshModel(inPath) {
 			stem = clicore.SceneBase(inPath)
@@ -228,6 +236,9 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		format, ok := clibakemaps.MeshFormat(out)
 		if !ok {
 			return clicore.Usagef("-o %q must end with %s", out, clibakemaps.MeshFormatExts)
+		}
+		if dirty.Attr != "" && format != "glb" {
+			return clicore.Usagef("-attr needs a .glb output, as no other format holds a named attribute")
 		}
 
 		doc := VcolorResult{
@@ -245,8 +256,21 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := sceneproject.BakeVertexColors(inScene.Built, opts)
-		if err != nil {
+		if vcolorUsesDirty(opts) {
+			mask, drep, err := authormeshcolorbake.DirtyVertexColors(inScene.Built, dirty.DirtyVCOptions)
+			if err != nil {
+				return err
+			}
+			opts.Dirty, doc.Dirty = mask, &drep
+		}
+		rep := scenevetclinic.VColorReport{Mode: string(opts.Bake)}
+		if dirty.Attr != "" {
+			// The mask is in its own attribute, so COLOR_0 stays as it is.
+			rep.PartsProcessed, rep.TotalVertices = doc.Dirty.Primitives, doc.Dirty.Vertices
+			for k := range 3 {
+				rep.MinColor[k], rep.MaxColor[k] = doc.Dirty.MinTone, doc.Dirty.MaxTone
+			}
+		} else if rep, err = sceneproject.BakeVertexColors(inScene.Built, opts); err != nil {
 			return err
 		}
 		for k := range 4 {
@@ -300,6 +324,9 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d vertices, %s, %d bytes)\n",
 				out, rep.TotalVertices, rep.Mode, doc.Bytes)
+			if doc.Dirty != nil && doc.Dirty.Bake != "" {
+				fmt.Fprintf(a.Stdout, "%s (%dx%d, %d texels)\n", doc.Dirty.Bake, doc.Dirty.BakeSize, doc.Dirty.BakeSize, doc.Dirty.BakedTexels)
+			}
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}

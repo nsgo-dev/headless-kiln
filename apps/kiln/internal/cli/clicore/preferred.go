@@ -433,6 +433,7 @@ var MergedCommands = []Merged{
 	{"meshsubmesh", "parts", "run kiln parts filter <model.glb> -one-mesh -o <out.glb> with the same -keep, -drop, -sort and -min-tris; without -o it is kiln parts list <model.glb>"},
 	{"meshroad", "road", "run it with -mode slab and -style straight, its default path, or another -style or -points; -surface-color is -color, -curbs=false is -curb-height 0, -uv-tile-v N is -uv-scale N times -width, and -width, -thickness, -camber, -steps, -closed and -curb-color keep their names and defaults"},
 	{"spline", "curve", "run it with -profile curb, its default, or another of its profiles; -subdiv is -segments, -cap is -caps, and -points, -profile-points, -width, -height, -bank, -closed and -uv-scale keep their names"},
+	{"dirtyvc", "vcolor", "run it with -bake dirty; -mode is -blend, -bake FILE.png is -png FILE.png, and -blur-strength, -blur-iterations, -clean-angle, -dirt-angle, -dirt-only, -normalize, -attr and -size keep their names and defaults"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

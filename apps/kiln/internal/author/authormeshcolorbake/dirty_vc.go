@@ -11,9 +11,6 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexfoam"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
-	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -35,24 +32,7 @@ const (
 	dvcBakeMargin = 16
 )
 
-// DirtyVCMode selects how the dirt mask is combined with existing COLOR_0.
-type DirtyVCMode string
-
-const (
-	DirtyVCReplace  DirtyVCMode = "replace"
-	DirtyVCMultiply DirtyVCMode = "multiply"
-)
-
-// ParseDirtyVCMode parses a dirty vertex colour combine mode.
-func ParseDirtyVCMode(s string) (DirtyVCMode, error) {
-	switch m := DirtyVCMode(strings.ToLower(strings.TrimSpace(s))); m {
-	case DirtyVCReplace, DirtyVCMultiply:
-		return m, nil
-	}
-	return "", fmt.Errorf("unknown mode %q (want replace or multiply)", s)
-}
-
-// DirtyVCOptions configures DirtyVertexColorsGLB. Angles are in degrees.
+// DirtyVCOptions configures DirtyVertexColors. Angles are in degrees.
 type DirtyVCOptions struct {
 	BlurStrength   float64
 	BlurIterations int
@@ -60,8 +40,7 @@ type DirtyVCOptions struct {
 	DirtAngle      float64
 	DirtOnly       bool
 	Normalize      bool
-	Mode           DirtyVCMode
-	// Attr, when set, writes the mask as this FLOAT SCALAR vertex attribute (leading underscore) instead of into COLOR_0.
+	// Attr, when set, writes the mask as this FLOAT SCALAR vertex attribute (leading underscore).
 	Attr string
 	// BakePath, when set, also writes the mask baked through each part's UV0 as a grayscale PNG of BakeSize square.
 	BakePath string
@@ -76,7 +55,6 @@ func DefaultDirtyVCOptions() DirtyVCOptions {
 		CleanAngle:     DefaultDirtyVCCleanAngle,
 		DirtAngle:      DefaultDirtyVCDirtAngle,
 		Normalize:      true,
-		Mode:           DirtyVCReplace,
 		BakeSize:       DefaultDirtyVCBakeSize,
 	}
 }
@@ -100,16 +78,8 @@ func (o *DirtyVCOptions) Validate() error {
 	if o.DirtAngle >= o.CleanAngle {
 		return fmt.Errorf("dirt angle (%v) must be below clean angle (%v)", o.DirtAngle, o.CleanAngle)
 	}
-	if _, err := ParseDirtyVCMode(string(o.Mode)); err != nil {
-		return err
-	}
-	if o.Attr != "" {
-		if !strings.HasPrefix(o.Attr, "_") || len(o.Attr) < 2 {
-			return fmt.Errorf("attribute %q must start with an underscore, as glTF requires of application-specific attributes", o.Attr)
-		}
-		if o.Mode == DirtyVCMultiply {
-			return errors.New("multiply combines with COLOR_0 and cannot be used with a named attribute")
-		}
+	if o.Attr != "" && (!strings.HasPrefix(o.Attr, "_") || len(o.Attr) < 2) {
+		return fmt.Errorf("attribute %q must start with an underscore, as glTF requires of application-specific attributes", o.Attr)
 	}
 	if o.BakePath != "" && (o.BakeSize < MinDirtyVCBakeSize || o.BakeSize > MaxDirtyVCBakeSize) {
 		return fmt.Errorf("bake size must be between %d and %d, got %d", MinDirtyVCBakeSize, MaxDirtyVCBakeSize, o.BakeSize)
@@ -119,9 +89,6 @@ func (o *DirtyVCOptions) Validate() error {
 
 // DirtyVCReport summarizes a dirty vertex colour bake. Tone statistics are over welded vertices.
 type DirtyVCReport struct {
-	Input          string  `json:"input,omitempty"`
-	Output         string  `json:"output,omitempty"`
-	Mode           string  `json:"mode"`
 	Attr           string  `json:"attr,omitempty"`
 	Vertices       int     `json:"vertices"`
 	WeldedVertices int     `json:"weldedVertices"`
@@ -138,19 +105,15 @@ type DirtyVCReport struct {
 	PartsWithoutUV int     `json:"partsWithoutUV,omitempty"`
 }
 
-// DirtyVertexColorsGLB runs Blender's Dirty Vertex Colors on the GLB at inPath and atomically writes the result to outPath, and the UV bake to opts.BakePath when set.
-func DirtyVertexColorsGLB(inPath, outPath string, opts DirtyVCOptions) (DirtyVCReport, error) {
+// DirtyVertexColors runs Blender's Dirty Vertex Colors on every mesh of b and returns the mask of each part, a value from 0 in a crevice to 1 on a ridge per vertex. It writes the mask into the attribute opts.Attr of b and its UV bake to opts.BakePath when they are set, and leaves COLOR_0 to the caller.
+func DirtyVertexColors(b *scenemodel.Built, opts DirtyVCOptions) (map[*scenemodel.Part][]float64, DirtyVCReport, error) {
 	if err := opts.Validate(); err != nil {
-		return DirtyVCReport{}, fmt.Errorf("dirtyvc: %w", err)
+		return nil, DirtyVCReport{}, fmt.Errorf("dirty vertex colors: %w", err)
 	}
-	built, err := vbakLoadGLB(inPath)
-	if err != nil {
-		return DirtyVCReport{}, fmt.Errorf("dirtyvc: load %s: %w", inPath, err)
-	}
-	parts, _, _, totalVerts := vbakCollectParts(built)
-	rep := DirtyVCReport{Input: inPath, Output: outPath, Mode: string(opts.Mode), Attr: opts.Attr, Vertices: totalVerts}
+	parts, _, _, totalVerts := vbakCollectParts(b)
+	rep := DirtyVCReport{Attr: opts.Attr, Vertices: totalVerts}
 	if len(parts) == 0 || totalVerts == 0 {
-		return rep, errors.New("dirtyvc: the model has no mesh vertices")
+		return nil, rep, errors.New("dirty vertex colors: the model has no mesh vertices")
 	}
 	// Welding by position joins vertices split by UV seams or hard normals, so the mask is continuous across them.
 	pos, norm, nbrs, _, _, tris := vbakBuildTopology(parts)
@@ -176,32 +139,24 @@ func DirtyVertexColorsGLB(inPath, outPath string, opts DirtyVCOptions) (DirtyVCR
 	if opts.BakePath != "" {
 		texels, noUV, err := dvcBake(parts, tones, opts.BakePath, opts.BakeSize)
 		if err != nil {
-			return rep, fmt.Errorf("dirtyvc: bake %s: %w", opts.BakePath, err)
+			return nil, rep, fmt.Errorf("dirty vertex colors: bake %s: %w", opts.BakePath, err)
 		}
 		rep.Bake, rep.BakeSize, rep.BakedTexels, rep.PartsWithoutUV = opts.BakePath, opts.BakeSize, texels, noUV
 	}
 
+	mask := make(map[*scenemodel.Part][]float64, len(parts))
 	for _, pd := range parts {
-		if opts.Attr == "" {
-			dvcWriteColors(pd, tones, opts.Mode)
-			continue
+		vals := make([]float64, len(pd.wPos))
+		for vi := range vals {
+			vals[vi] = tones[pd.weldedIDs[vi]]
 		}
-		dvcWriteAttr(pd, tones, opts.Attr)
-		rep.Primitives++
+		mask[pd.part] = vals
+		if opts.Attr != "" {
+			dvcWriteAttr(pd, tones, opts.Attr)
+			rep.Primitives++
+		}
 	}
-	var anims []scenemodel.GLBAnimation
-	clips, _ := scenefbx.ModelClips(built, 30)
-	for _, mc := range clips {
-		anims = append(anims, mc.Animation)
-	}
-	data, _, err := sceneexportglb.ExportGLB(built, anims)
-	if err != nil {
-		return rep, fmt.Errorf("dirtyvc: export %s: %w", outPath, err)
-	}
-	if err := vbakWriteAtomic(outPath, data); err != nil {
-		return rep, fmt.Errorf("dirtyvc: write %s: %w", outPath, err)
-	}
-	return rep, nil
+	return mask, rep, nil
 }
 
 // dvcCornerNormals returns each welded vertex's normal as the sum of its triangles' unit normals weighted by the triangle's corner angle there, which keeps a vertex's normal independent of how its faces are split into triangles; fallback supplies the normal of a vertex no triangle touches.
@@ -357,38 +312,6 @@ func dvcBake(parts []vbakPartData, tones []float64, path string, size int) (texe
 		}
 	}
 	return texels, noUV, mediaexr.WritePNG(path, gray)
-}
-
-func dvcWriteColors(pd vbakPartData, tones []float64, mode DirtyVCMode) {
-	p := pd.part
-	m := &p.Mesh
-	n := len(m.Positions)
-	existing := p.VertexColors
-	if len(existing) != n {
-		existing = nil
-	}
-	dst := make([]math3d.Vec4, n)
-	for vi := range n {
-		t := float32(tones[pd.weldedIDs[vi]])
-		c := math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
-		if existing != nil {
-			c = existing[vi]
-		}
-		if mode == DirtyVCMultiply {
-			dst[vi] = math3d.Vec4{X: c.X * t, Y: c.Y * t, Z: c.Z * t, W: c.W}
-		} else {
-			dst[vi] = math3d.Vec4{X: t, Y: t, Z: t, W: c.W}
-		}
-	}
-	p.VertexColors = dst
-	if len(m.LinearColors) == n {
-		m.LinearColors = append(m.LinearColors[:0], dst...)
-	}
-	if len(m.Colors) == n {
-		for vi, c := range dst {
-			m.Colors[vi] = vbakPackColor(c)
-		}
-	}
 }
 
 // dvcWriteAttr stores each vertex's tone in the part's FLOAT SCALAR attribute name, which the export writes beside COLOR_0.

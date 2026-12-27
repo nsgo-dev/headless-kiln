@@ -83,12 +83,12 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 		samples = scenevetclinic.DefaultVColorAOSamples
 	}
 
-	bakeField := scenevetclinic.NormalizeVColorField(opts.Bake)
+	bakeField := scenevetclinic.NormalizeVColorField(opts.Bake, opts.Dirty != nil)
 	chFields := [4]scenevetclinic.VColorField{
-		scenevetclinic.NormalizeVColorField(opts.Channels.R),
-		scenevetclinic.NormalizeVColorField(opts.Channels.G),
-		scenevetclinic.NormalizeVColorField(opts.Channels.B),
-		scenevetclinic.NormalizeVColorField(opts.Channels.A),
+		scenevetclinic.NormalizeVColorField(opts.Channels.R, opts.Dirty != nil),
+		scenevetclinic.NormalizeVColorField(opts.Channels.G, opts.Dirty != nil),
+		scenevetclinic.NormalizeVColorField(opts.Channels.B, opts.Dirty != nil),
+		scenevetclinic.NormalizeVColorField(opts.Channels.A, opts.Dirty != nil),
 	}
 
 	needField := func(target scenevetclinic.VColorField) bool {
@@ -105,6 +105,7 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 	needAO := needField(scenevetclinic.VColorAO) || needField(scenevetclinic.VColorAOHeight)
 	needRadial := needField(scenevetclinic.VColorRadial)
 	needCurv := needField(scenevetclinic.VColorCurvature)
+	needDirty := needField(scenevetclinic.VColorDirty)
 	needBase := needField(scenevetclinic.VColorBaseColor)
 	needRandom := needField(scenevetclinic.VColorRandom)
 	needTopo := needAO || needCurv || needRandom || opts.Smooth > 0
@@ -169,6 +170,9 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 
 			wNorm := scenevetclinic.ComputeWorldNormals(m, wPos, normalMat, flip)
 
+			if needDirty && len(opts.Dirty[p]) != n {
+				return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: node %q part %d has %d dirty values for %d vertices", d.Node.Name, pi, len(opts.Dirty[p]), n)
+			}
 			var base []math3d.Vec4
 			if needBase {
 				var err error
@@ -195,6 +199,7 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 				Flip:      flip,
 				PartIndex: len(parts),
 				Base:      base,
+				Dirty:     opts.Dirty[p],
 			})
 		}
 	}
@@ -430,12 +435,21 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 				switch blend {
 				case scenevetclinic.VColorBlendMultiply:
 					prod := math3d.Vec4{X: base.X * dst[vi].X, Y: base.Y * dst[vi].Y, Z: base.Z * dst[vi].Z, W: base.W * dst[vi].W}
-					dst[vi] = base.Add(prod.Sub(base).Scale(mix))
+					if dst[vi] = prod; mix != 1 || bakeField != scenevetclinic.VColorDirty {
+						dst[vi] = base.Add(prod.Sub(base).Scale(mix))
+					}
 				case scenevetclinic.VColorBlendAdd:
 					dst[vi] = base.Add(dst[vi].Scale(mix))
 				default:
 					dst[vi] = base.Add(dst[vi].Sub(base).Scale(mix))
 				}
+			}
+		}
+
+		if bakeField == scenevetclinic.VColorDirty && opts.Ramp == nil && hadExisting {
+			// The mask is a paint-over, so what the alpha channel holds stays.
+			for vi := range n {
+				dst[vi].W = existing[vi].W
 			}
 		}
 

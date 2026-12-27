@@ -163,7 +163,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `triplanar` | `meshuvproject` |
 | `uvfix` | `uvxform`, `meshuvtransform`, `meshuvcopy` and `meshuvtile` |
 | `meshquantize` | `meshalign` |
-| `vcolor` | `vcol`, `vtxbake`, `meshcolorbake`, `vtxcolor` and `meshvcolor` |
+| `vcolor` | `vcol`, `vtxbake`, `meshcolorbake`, `vtxcolor`, `meshvcolor` and `dirtyvc` |
 | `boolean` | `csg` |
 | `curve` | `meshpipe` and `spline` |
 | `matswap` | `meshmatassign` |
