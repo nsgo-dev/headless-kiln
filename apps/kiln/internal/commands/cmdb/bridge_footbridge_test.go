@@ -1,4 +1,4 @@
-package meshfo
+package cmdb
 
 import (
 	"bytes"
@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshFootbridgeCLIOperations(t *testing.T) {
@@ -17,18 +19,18 @@ func TestMeshFootbridgeCLIOperations(t *testing.T) {
 
 	// End-to-end JSON run with custom dimensions and colors.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"gen", "mesh", "footbridge",
+	if code := clikit.Run([]*clikit.Command{mfbrCommand}, []string{
+		"gen", "mesh", "bridge",
 		"-style", "stone",
 		"-length", "7.5",
 		"-width", "2.5",
 		"-arch-height", "0.9",
 		"-deck-color", "#88847c",
-		"-rail-color", "#66625a",
+		"-railing-color", "#66625a",
 		"-json",
 		"-o", outStone,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh footbridge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh bridge exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfbrResult
@@ -58,14 +60,14 @@ func TestMeshFootbridgeCLIOperations(t *testing.T) {
 	outCatwalk := filepath.Join(dir, "catwalk_norail.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{
-		"gen", "mesh", "footbridge",
+	if code := clikit.Run([]*clikit.Command{mfbrCommand}, []string{
+		"gen", "mesh", "bridge",
 		"-style", "catwalk",
 		"-length", "5.0",
 		"-railings=false",
 		"-o", outCatwalk,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh footbridge catwalk exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bridge catwalk exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outCatwalk) ||
 		!strings.Contains(stdout.String(), "style=catwalk") ||
@@ -91,27 +93,27 @@ func TestMeshFootbridgeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "footbridge"},
-		{"gen", "mesh", "footbridge", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "footbridge", "-style", "bamboo", "-o", outPath},
-		{"gen", "mesh", "footbridge", "-length", "0", "-o", outPath},
-		{"gen", "mesh", "footbridge", "-length", "-4", "-o", outPath},
-		{"gen", "mesh", "footbridge", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "footbridge", "-arch-height", "-0.1", "-o", outPath},
-		{"gen", "mesh", "footbridge", "-arch-height", "3.5", "-o", outPath},
+		{"gen", "mesh", "bridge"},
+		{"gen", "mesh", "bridge", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bridge", "-style", "bamboo", "-o", outPath},
+		{"gen", "mesh", "bridge", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "bridge", "-length", "-4", "-o", outPath},
+		{"gen", "mesh", "bridge", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "bridge", "-arch-height", "-0.1", "-o", outPath},
+		{"gen", "mesh", "bridge", "-arch-height", "3.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+		if code := clikit.Run([]*clikit.Command{mfbrCommand}, args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}
 
 	// Invalid hex colors fail in author layer (ExitFailed).
-	for _, flagName := range []string{"-deck-color", "-rail-color"} {
+	for _, flagName := range []string{"-deck-color", "-railing-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "footbridge", flagName, "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := clikit.Run([]*clikit.Command{mfbrCommand}, []string{"gen", "mesh", "bridge", flagName, "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("bad %s: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

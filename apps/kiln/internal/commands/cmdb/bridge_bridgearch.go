@@ -1,4 +1,4 @@
-package meshbr
+package cmdb
 
 import (
 	"flag"
@@ -17,10 +17,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshbridgearchCommand = &clikit.Command{
-	Name:    "meshbridgearch",
-	Summary: "Generate procedural modular stone viaduct, riveted steel truss, and Japanese timber taiko-bashi arch bridge GLBs, and medieval, taiko and Venetian footbridges",
-	Define:  mbrgaDefine,
+// mbrgaCommand builds the stone-viaduct, steel, taiko-timber, medieval, taiko-footbridge and venetian styles of kiln gen mesh bridge, the models kiln gen mesh bridgearch made before it was merged into bridge.
+var mbrgaCommand = &clikit.Command{
+	Name:   "bridge",
+	Define: mbrgaDefine,
 }
 
 const (
@@ -102,11 +102,11 @@ func mbrgaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh bridgearch takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh bridge takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh bridgearch needs -o <output.glb>")
+			return clikit.Usagef("gen mesh bridge needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -160,7 +160,7 @@ func mbrgaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mbrgaResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshbridgearch"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "bridge"},
 			mbrgaReport: rep,
 		}
 		if !asJSON {
@@ -505,7 +505,7 @@ func mbrgaBuild(opts mbrgaOptions) (*scenemodel.Built, mbrgaReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("bridgearch")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbrgaReport{}, fmt.Errorf("gen mesh bridgearch: build scene graph: %w", err)
+		return nil, mbrgaReport{}, fmt.Errorf("gen mesh bridge: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -580,13 +580,13 @@ func mbrgaWriteGLB(outPath string, opts mbrgaOptions) (mbrgaReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbrgaReport{}, fmt.Errorf("gen mesh bridgearch: export glb: %w", err)
+		return mbrgaReport{}, fmt.Errorf("gen mesh bridge: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbrgaReport{}, fmt.Errorf("gen mesh bridgearch: mkdir: %w", err)
+		return mbrgaReport{}, fmt.Errorf("gen mesh bridge: mkdir: %w", err)
 	}
 	if err := mbrgaWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbrgaReport{}, fmt.Errorf("gen mesh bridgearch: write %s: %w", outPath, err)
+		return mbrgaReport{}, fmt.Errorf("gen mesh bridge: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil
@@ -1640,7 +1640,7 @@ func (r *mbrgaRNG) float64() float64 {
 
 func mbrgaWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshbridgearch-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".kiln-meshbridge-*.tmp")
 	if err != nil {
 		return err
 	}

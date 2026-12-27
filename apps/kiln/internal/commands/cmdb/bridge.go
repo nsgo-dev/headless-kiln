@@ -17,11 +17,17 @@ import (
 )
 
 // bridgeCommand generates procedural game bridges and elevated walkways or a full 4-style kit.
-var BridgeCommand = &clikit.Command{
+var BridgeCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "bridge",
-	Summary: "Generate procedural game bridges and elevated walkways or a full 4-style kit",
+	Summary: "Generate procedural game bridges and elevated walkways or a full 4-style kit, footbridges of wood, stone, rope and steel grating, a stone viaduct, a riveted steel truss, Japanese drum bridges, and medieval and Venetian footbridges",
 	Define:  defineBridge,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"wood-footbridge", "wood"}, {"stone-footbridge", "stone"}, {"rope", "rope"}, {"grated-catwalk", "catwalk"}, {"japanese", "japanese"}},
+	Command: mfbrCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"stone-viaduct", "stone"}, {"steel", "steel"}, {"taiko-timber", "timber"}, {"medieval", "medieval"}, {"taiko-footbridge", "taiko-footbridge"}, {"venetian", "venetian"}},
+	Command: mbrgaCommand,
+})
 
 type bridgeItemOutput struct {
 	Style       string         `json:"style"`

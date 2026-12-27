@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/l/meshla"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
@@ -29,11 +30,14 @@ const (
 	mblxMaxCount          = 5
 )
 
-var MeshbollardCommand = &clikit.Command{
+var MeshbollardCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshbollard",
-	Summary: "Generate procedural urban, chained, harbor mooring, architectural light, hydraulic anti-ram, and Victorian cast-iron bollard GLBs",
+	Summary: "Generate procedural urban, chained, harbor mooring, architectural light, hydraulic anti-ram, and Victorian cast-iron bollard GLBs, and a plain path light with a colour and glow of your own",
 	Define:  mblxDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"path-light", "bollard"}},
+	Command: meshla.LampCommand,
+})
 
 type mblxOptions struct {
 	Preset   string

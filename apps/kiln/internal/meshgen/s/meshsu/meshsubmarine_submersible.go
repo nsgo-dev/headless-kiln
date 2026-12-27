@@ -70,11 +70,11 @@ type msbmsResult struct {
 var msbmsStyles = map[string]string{
 	"research-submersible": "research",
 	"bathysphere":          "bathysphere",
-	"rover":                "rover",
+	"rov-pod":              "rover",
 }
 
 // msbmsStyleNames lists msbmsStyles in help order.
-var msbmsStyleNames = []string{"research-submersible", "bathysphere", "rover"}
+var msbmsStyleNames = []string{"research-submersible", "bathysphere", "rov-pod"}
 
 // msbmsRun builds a submersible style with its own builder: -beam is its width and -length its hull length, and -height, -arms, -lit and -seed keep their names, each taking submersible's default when unset and its range when set.
 func msbmsRun(a *clikit.IO, set map[string]bool, v msubVariantArgs) error {
@@ -121,6 +121,7 @@ func msbmsRun(a *clikit.IO, set map[string]bool, v msubVariantArgs) error {
 		return err
 	}
 
+	rep.Style = v.style
 	doc := msbmsResult{
 		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshsubmarine"},
 		msbmsReport: rep,

@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshWatchpostAllStylesAndValidity(t *testing.T) {
@@ -31,15 +33,15 @@ func TestMeshWatchpostAllStylesAndValidity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{
-				"gen", "mesh", "watchpost",
+			code := clikit.Run([]*clikit.Command{WatchpostCommand}, []string{
+				"gen", "mesh", "watchtower",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh watchpost %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh watchtower %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mwtchResult
@@ -173,7 +175,7 @@ func TestMeshWatchpostCustomDimsLitAndDeterminism(t *testing.T) {
 		{p3, "91"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "watchpost", "-style", "scrap", "-seed", item.seed, "-o", item.path}, nil, &stdout, &stderr); code != ExitOK {
+		if code := clikit.Run([]*clikit.Command{WatchpostCommand}, []string{"gen", "mesh", "watchtower", "-style", "scrap", "-seed", item.seed, "-o", item.path}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed (%d): %s", item.path, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), item.path) || !strings.Contains(stdout.String(), "style=scrap") {
@@ -205,16 +207,16 @@ func TestMeshWatchpostUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "watchpost"},
-		{"gen", "mesh", "watchpost", "-o", out, "extra"},
-		{"gen", "mesh", "watchpost", "-o", out, "-style", "unknown"},
-		{"gen", "mesh", "watchpost", "-o", out, "-width", "0.5"},
-		{"gen", "mesh", "watchpost", "-o", out, "-depth", "99"},
-		{"gen", "mesh", "watchpost", "-o", out, "-height", "1.0"},
+		{"gen", "mesh", "watchtower"},
+		{"gen", "mesh", "watchtower", "-o", out, "extra"},
+		{"gen", "mesh", "watchtower", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "watchtower", "-o", out, "-width", "0.5"},
+		{"gen", "mesh", "watchtower", "-o", out, "-depth", "99"},
+		{"gen", "mesh", "watchtower", "-o", out, "-height", "1.0"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		code := Run(args, nil, &stdout, &stderr)
+		code := clikit.Run([]*clikit.Command{WatchpostCommand}, args, nil, &stdout, &stderr)
 		if code != ExitUsage {
 			t.Fatalf("args %v: expected ExitUsage (%d), got %d (stderr=%s)", args, ExitUsage, code, stderr.String())
 		}

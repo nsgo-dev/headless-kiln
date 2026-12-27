@@ -1,4 +1,4 @@
-package meshbr
+package cmdb
 
 import (
 	"fmt"
@@ -66,7 +66,7 @@ type mabgResult struct {
 	mabgReport
 }
 
-// mabgStyleValues are the -style values of gen mesh bridgearch that build the footbridges kiln gen mesh archbridge built before it was merged into bridgearch, each naming the archbridge style it builds.
+// mabgStyleValues are the -style values of gen mesh bridge that build the footbridges kiln gen mesh archbridge built before it was merged into bridgearch and that into bridge, each naming the archbridge style it builds.
 var mabgStyleValues = map[string]string{
 	"medieval":         mabgStyleMedieval,
 	"taiko-footbridge": mabgStyleJapanese,
@@ -76,7 +76,7 @@ var mabgStyleValues = map[string]string{
 // mabgStyleNames lists mabgStyleValues in help order.
 var mabgStyleNames = []string{"medieval", "taiko-footbridge", "venetian"}
 
-// mabgArgs are the bridgearch flags the archbridge styles read.
+// mabgArgs are the bridge flags the archbridge styles read.
 type mabgArgs struct {
 	style                 string
 	length, width, height float64
@@ -135,8 +135,9 @@ func mabgRun(a *clikit.IO, set map[string]bool, v mabgArgs) error {
 		return err
 	}
 
+	rep.Style = v.style
 	doc := mabgResult{
-		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshbridgearch"},
+		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "bridge"},
 		mabgReport: rep,
 	}
 	if !v.asJSON {

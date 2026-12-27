@@ -12,11 +12,14 @@ import (
 
 var MeshboxingCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshboxing",
-	Summary: "Generate procedural boxing ring, MMA octagon cage, and gym bag GLBs (ring, octagon, gymbag, vintage, cyber, championship, gym, wooden vintage)",
+	Summary: "Generate procedural boxing ring, MMA octagon cage, and gym bag GLBs (ring, octagon, gymbag, vintage, cyber, championship, gym, wooden vintage), and octagon fight cages with a gate that opens: an MMA cage, an underground pit and a cyberpunk energy cage",
 	Define:  mbxgDefine,
 }, clikit.Builder{
 	Styles:  [][2]string{{"championship", "championship"}, {"gym", "gym"}, {"wooden-vintage", "vintage"}},
 	Command: mbxrgCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"mma", "mma"}, {"underground", "underground"}, {"cyber-octagon", "cyber"}},
+	Command: moctgCommand,
 })
 
 type mbxgResult struct {

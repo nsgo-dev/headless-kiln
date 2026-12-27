@@ -10,18 +10,21 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshWellheadAllStyles(t *testing.T) {
 	dir := t.TempDir()
-	styles := []string{"oil", "geothermal", "mineshaft"}
+	styles := map[string]*clikit.Command{"oil": MeshwellheadCommand, "geothermal": MeshwellheadCommand, "mineshaft": MineshaftCommand}
 
-	for _, style := range styles {
+	for style, command := range styles {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{
-				"gen", "mesh", "wellhead",
+			_, kind, _ := strings.Cut(command.Name, "mesh")
+			if code := clikit.Run([]*clikit.Command{command}, []string{
+				"gen", "mesh", kind,
 				"-style", style,
 				"-width", "2.8",
 				"-depth", "2.6",
@@ -182,6 +185,7 @@ func TestMeshWellheadUsageErrors(t *testing.T) {
 		{"gen", "mesh", "wellhead"},
 		{"gen", "mesh", "wellhead", "extra.glb", "-o", outPath},
 		{"gen", "mesh", "wellhead", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "wellhead", "-style", "mineshaft", "-o", outPath}, // now a style of miningrig
 		{"gen", "mesh", "wellhead", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "wellhead", "-depth", "-1", "-o", outPath},
 		{"gen", "mesh", "wellhead", "-height", "0", "-o", outPath},

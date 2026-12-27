@@ -45,11 +45,14 @@ const (
 	mrctcMaxPipes    = 12
 )
 
-var MeshreactorcoreCommand = &clikit.Command{
+var MeshreactorcoreCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshreactorcore",
-	Summary: "Generate procedural sci-fi warp core, toroidal tokamak fusion chamber, heavy-water fission reactor, and room-sized tokamak, warp, fission, arcane, and compact reactor core GLBs",
+	Summary: "Generate procedural sci-fi warp core, toroidal tokamak fusion chamber, heavy-water fission reactor, and room-sized tokamak, warp, fission, arcane, and compact reactor core GLBs, and starship warp cores: a plasma column, a singularity, a tokamak ring, and quantum, industrial and critical reactors",
 	Define:  mrctcDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"warp-column", "column"}, {"singularity", "singularity"}, {"ring-tokamak", "tokamak"}, {"quantum", "quantum"}, {"industrial", "industrial"}, {"critical", "critical"}},
+	Command: mwrcCommand,
+})
 
 type mrctcOptions struct {
 	Style    string
@@ -168,7 +171,7 @@ func mrctcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mrctcDefaultStyle, "reactor core `style`: warp, tokamak, or fission, or solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact for the room-sized tokamak with a central solenoid, dilithium warp core, pressurized fission vessel, arcane crystal cradle and boxy outpost power unit, which take -rings, -segments and the color flags, -coils 4 to 32 and -pipes 2 to 16, and default to 3.2 m across and 3.2 m high with 12 coils and 6 pipes")
+	fs.StringVar(&style, "style", mrctcDefaultStyle, "reactor core `style`: warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact (the last five are a room-sized tokamak with a central solenoid, a dilithium warp core, a pressurized fission vessel, an arcane crystal cradle and a boxy outpost power unit, which take -rings, -segments and the color flags, -coils 4 to 32 and -pipes 2 to 16, and default to 3.2 m across and 3.2 m high with 12 coils and 6 pipes)")
 	fs.Float64Var(&diameter, "diameter", 0, "overall reactor `diameter` in meters (0 = style default; otherwise in [2.0, 24.0])")
 	fs.Float64Var(&height, "height", 0, "overall reactor `height` in meters (0 = style default; otherwise in [2.5, 32.0])")
 	fs.IntVar(&coils, "coils", 0, "magnetic containment coil ring `count` (0 = style default; otherwise in [3, 16])")

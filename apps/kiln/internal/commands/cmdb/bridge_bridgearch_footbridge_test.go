@@ -1,4 +1,4 @@
-package meshbr
+package cmdb
 
 import (
 	"bytes"
@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshArchBridgeAllStylesJSON(t *testing.T) {
@@ -29,8 +31,8 @@ func TestMeshArchBridgeAllStylesJSON(t *testing.T) {
 		t.Run(tc.style, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{
-				"gen", "mesh", "bridgearch",
+			code := clikit.Run([]*clikit.Command{mbrgaCommand}, []string{
+				"gen", "mesh", "bridge",
 				"-o", outPath,
 				"-style", tc.value,
 				"-length", "12",
@@ -50,7 +52,7 @@ func TestMeshArchBridgeAllStylesJSON(t *testing.T) {
 			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
-			if doc.Style != tc.style || !doc.Lamps || !doc.HasEmissive {
+			if doc.Style != tc.value || !doc.Lamps || !doc.HasEmissive {
 				t.Fatalf("unexpected style/lamp flags: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || len(doc.Materials) < 4 || doc.Submeshes != len(doc.Materials) {
@@ -161,8 +163,8 @@ func TestMeshArchBridgeDeterminismAndFlags(t *testing.T) {
 	outB := filepath.Join(dir, "det_b.glb")
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{
-			"gen", "mesh", "bridgearch", "-o", out, "-style", "venetian",
+		if code := clikit.Run([]*clikit.Command{mbrgaCommand}, []string{
+			"gen", "mesh", "bridge", "-o", out, "-style", "venetian",
 			"-length", "11", "-width", "3.4", "-height", "3.1", "-seed", "42",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run failed: code=%d stderr=%s", code, stderr.String())
@@ -227,22 +229,22 @@ func TestMeshArchBridgeCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "mesh", "bridgearch", "-style", "medieval"}},
-		{"extra_arg", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "extra"}},
-		{"bad_style", []string{"gen", "mesh", "bridgearch", "-o", outPath, "-style", "suspension"}},
-		{"bad_length_low", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-length", "1.0"}},
-		{"bad_length_high", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-length", "50.0"}},
-		{"bad_width_low", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-width", "0.2"}},
-		{"bad_width_high", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-width", "20.0"}},
-		{"bad_height_low", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-height", "0.5"}},
-		{"arches_on_venetian", []string{"gen", "mesh", "bridgearch", "-style", "venetian", "-o", outPath, "-arches", "2"}},
-		{"bad_height_high", []string{"gen", "mesh", "bridgearch", "-style", "medieval", "-o", outPath, "-height", "25.0"}},
+		{"missing_out", []string{"gen", "mesh", "bridge", "-style", "medieval"}},
+		{"extra_arg", []string{"gen", "mesh", "bridge", "-style", "medieval", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "bridge", "-o", outPath, "-style", "suspension"}},
+		{"bad_length_low", []string{"gen", "mesh", "bridge", "-style", "medieval", "-o", outPath, "-length", "1.0"}},
+		{"bad_length_high", []string{"gen", "mesh", "bridge", "-style", "medieval", "-o", outPath, "-length", "50.0"}},
+		{"bad_width_low", []string{"gen", "mesh", "bridge", "-style", "medieval", "-o", outPath, "-width", "0.2"}},
+		{"bad_width_high", []string{"gen", "mesh", "bridge", "-style", "medieval", "-o", outPath, "-width", "20.0"}},
+		{"bad_height_low", []string{"gen", "mesh", "bridge", "-style", "medieval", "-o", outPath, "-height", "0.5"}},
+		{"arches_on_venetian", []string{"gen", "mesh", "bridge", "-style", "venetian", "-o", outPath, "-arches", "2"}},
+		{"bad_height_high", []string{"gen", "mesh", "bridge", "-style", "medieval", "-o", outPath, "-height", "25.0"}},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if code := Run(tc.args, nil, &stdout, &stderr); code != ExitUsage {
+			if code := clikit.Run([]*clikit.Command{mbrgaCommand}, tc.args, nil, &stdout, &stderr); code != ExitUsage {
 				t.Fatalf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", tc.args, code, ExitUsage, stderr.String())
 			}
 		})

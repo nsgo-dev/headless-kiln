@@ -39,11 +39,14 @@ const (
 	mtvbDefaultSeed     = int64(1)
 )
 
-var MeshtavernbarCommand = &clikit.Command{
+var MeshtavernbarCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshtavernbar",
-	Summary: "Generate procedural RPG tavern bar counter GLBs (medieval innkeeper counter, Western saloon bar, and pirate dockside rum bar)",
+	Summary: "Generate procedural tavern and pub bar counter GLBs with stools: a medieval innkeeper counter, a Western saloon bar and a pirate rum bar with a back bar, and free-standing pub, saloon and neon nightclub counters",
 	Define:  mtvbDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"pub", "pub"}, {"saloon-counter", "saloon"}, {"neon", "neon"}},
+	Command: mbrcnCommand,
+})
 
 type mtvbOptions struct {
 	Style    string

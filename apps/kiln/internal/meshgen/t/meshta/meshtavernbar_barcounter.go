@@ -1,4 +1,4 @@
-package meshbar
+package meshta
 
 import (
 	"errors"
@@ -31,10 +31,10 @@ const (
 	mbrcnMaxStools = 5
 )
 
-var MeshbarcounterCommand = &clikit.Command{
-	Name:    "meshbarcounter",
-	Summary: "Generate procedural pub, saloon, and neon nightclub bar counters with footrails, taps, bottles, and barstools",
-	Define:  mbrcnDefine,
+// mbrcnCommand builds the pub, saloon-counter and neon styles of kiln gen mesh tavernbar, the models kiln gen mesh barcounter made before it was merged into tavernbar.
+var mbrcnCommand = &clikit.Command{
+	Name:   "meshtavernbar",
+	Define: mbrcnDefine,
 }
 
 type mbrcnOptions struct {
@@ -94,11 +94,11 @@ func mbrcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh barcounter takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh tavernbar takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh barcounter needs -o <output.glb>")
+			return clikit.Usagef("gen mesh tavernbar needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -135,7 +135,7 @@ func mbrcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mbrcnResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshbarcounter"},
+			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshtavernbar"},
 			mbrcnReport: rep,
 		}
 		if !asJSON {
@@ -1475,15 +1475,15 @@ func (b *mbrcnBuilder) addNeonSwivelStool(cx, cz, seatH, yaw float64) {
 
 func mbrcnBuild(opts mbrcnOptions) (*scenemodel.Built, mbrcnReport, error) {
 	if !mbrcnValidStyle(opts.Style) {
-		return nil, mbrcnReport{}, fmt.Errorf("gen mesh barcounter: invalid style %q", opts.Style)
+		return nil, mbrcnReport{}, fmt.Errorf("gen mesh tavernbar: invalid style %q", opts.Style)
 	}
 	if math.IsNaN(opts.Width) || math.IsInf(opts.Width, 0) || opts.Width <= 0 ||
 		math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth <= 0 ||
 		math.IsNaN(opts.Height) || math.IsInf(opts.Height, 0) || opts.Height <= 0 {
-		return nil, mbrcnReport{}, errors.New("gen mesh barcounter: width, depth, and height must be finite and > 0")
+		return nil, mbrcnReport{}, errors.New("gen mesh tavernbar: width, depth, and height must be finite and > 0")
 	}
 	if opts.Stools < mbrcnMinStools || opts.Stools > mbrcnMaxStools {
-		return nil, mbrcnReport{}, fmt.Errorf("gen mesh barcounter: stools must be in [%d, %d]", mbrcnMinStools, mbrcnMaxStools)
+		return nil, mbrcnReport{}, fmt.Errorf("gen mesh tavernbar: stools must be in [%d, %d]", mbrcnMinStools, mbrcnMaxStools)
 	}
 
 	b := mbrcnNewBuilder(opts)
@@ -1622,7 +1622,7 @@ func mbrcnBuild(opts mbrcnOptions) (*scenemodel.Built, mbrcnReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("barcounter")
 	if err := root.AddChild(node); err != nil {
-		return nil, mbrcnReport{}, fmt.Errorf("gen mesh barcounter: build scene graph: %w", err)
+		return nil, mbrcnReport{}, fmt.Errorf("gen mesh tavernbar: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1700,7 +1700,7 @@ func mbrcnCleanVec3(v [3]float64) [3]float64 {
 
 func mbrcnWriteGLB(outPath string, opts mbrcnOptions) (mbrcnReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mbrcnReport{}, errors.New("gen mesh barcounter: output path is required")
+		return mbrcnReport{}, errors.New("gen mesh tavernbar: output path is required")
 	}
 
 	built, rep, err := mbrcnBuild(opts)
@@ -1710,14 +1710,14 @@ func mbrcnWriteGLB(outPath string, opts mbrcnOptions) (mbrcnReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mbrcnReport{}, fmt.Errorf("gen mesh barcounter: export glb: %w", err)
+		return mbrcnReport{}, fmt.Errorf("gen mesh tavernbar: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mbrcnReport{}, fmt.Errorf("gen mesh barcounter: mkdir: %w", err)
+		return mbrcnReport{}, fmt.Errorf("gen mesh tavernbar: mkdir: %w", err)
 	}
 	if err := mbrcnWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mbrcnReport{}, fmt.Errorf("gen mesh barcounter: write %s: %w", outPath, err)
+		return mbrcnReport{}, fmt.Errorf("gen mesh tavernbar: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
@@ -1726,7 +1726,7 @@ func mbrcnWriteGLB(outPath string, opts mbrcnOptions) (mbrcnReport, error) {
 
 func mbrcnWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshbarcounter-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".meshtavernbar-*.tmp")
 	if err != nil {
 		return err
 	}

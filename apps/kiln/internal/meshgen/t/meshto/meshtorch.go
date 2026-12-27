@@ -8,15 +8,19 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/l/meshla"
 )
 
 var MeshtorchCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshtorch",
-	Summary: "Generate procedural dungeon wall sconce, handheld wood, iron cage brazier, tiki, and arcane crystal torches with optional emissive flame and wall bracket, and detailed dungeon, gothic and dwarven wall torches",
+	Summary: "Generate procedural dungeon wall sconce, handheld wood, iron cage brazier, tiki, and arcane crystal torches with optional emissive flame and wall bracket, and detailed dungeon, gothic and dwarven wall torches, and a plain wall torch in a fire basket",
 	Define:  mtrcDefine,
 }, clikit.Builder{
 	Styles:  [][2]string{{"dungeon", "dungeon"}, {"gothic", "gothic"}, {"dwarven", "dwarven"}},
 	Command: mtrcwCommand,
+}, clikit.Builder{
+	Styles:  [][2]string{{"basket-sconce", "torch"}},
+	Command: meshla.LampCommand,
 })
 
 type mtrcResult struct {
@@ -39,7 +43,7 @@ func mtrcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&style, "style", defaults.Style, "torch `style`: sconce, handheld, cage, tiki, or arcane")
+	fs.StringVar(&style, "style", defaults.Style, "torch `style`: sconce, handheld, cage, tiki, or arcane; kiln gen mesh tiki makes a tiki torch on a stand")
 	fs.Float64Var(&length, "length", defaults.Length, "torch shaft `length` in metres (0 uses style default: 0.65m, or 1.5m for tiki)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "generate sculpted emissive flame or glowing crystal submesh")
 	fs.BoolVar(&bracket, "bracket", defaults.Bracket, "add wrought-iron wall mounting plate and ring holder (defaults true for sconce and cage, false for others unless set)")

@@ -40,8 +40,24 @@ const (
 
 var MeshsmokehouseCommand = &clikit.Command{
 	Name:    "meshsmokehouse",
-	Summary: "Generate procedural 3D smokehouse and BBQ barrel smoker GLBs (timber, stone, barrel)",
-	Define:  msmkDefine,
+	Summary: "Generate procedural 3D smokehouse GLBs (timber, stone)",
+	Define: func(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+		run := msmkDefine(a, fs)
+		style := fs.Lookup("style")
+		style.Usage = "smokehouse `style`: timber or stone; kiln gen mesh grill -style offset-smoker makes a barrel smoker"
+		return func(args []string) error {
+			if s := strings.ToLower(strings.TrimSpace(style.Value.String())); s != "timber" && s != "stone" {
+				return clikit.Usagef("-style must be timber or stone, got %q; kiln gen mesh grill -style offset-smoker makes the barrel style it had", s)
+			}
+			return run(args)
+		}
+	},
+}
+
+// BarrelSmokerCommand builds the offset-smoker style of kiln gen mesh grill, the model kiln gen mesh smokehouse -style barrel made before it moved there.
+var BarrelSmokerCommand = &clikit.Command{
+	Name:   "meshgrill",
+	Define: msmkDefine,
 }
 
 type msmkOptions struct {
@@ -99,13 +115,14 @@ func msmkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", msmkDefaultSeed, "deterministic PRNG `seed` for wood, stone, and meat placement variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
+	kind := strings.TrimPrefix(fs.Name(), "kiln ") // the generator that has these styles
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh smokehouse takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("%s takes no positional arguments, got %d", kind, len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh smokehouse needs -o <output.glb>")
+			return clikit.Usagef("%s needs -o <output.glb>", kind)
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

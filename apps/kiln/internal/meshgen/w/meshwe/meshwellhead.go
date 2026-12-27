@@ -28,8 +28,24 @@ const (
 
 var MeshwellheadCommand = &clikit.Command{
 	Name:    "meshwellhead",
-	Summary: "Generate procedural industrial oil/gas Christmas-tree wellhead, geothermal steam wellhead, and mine shaft headframe GLBs",
-	Define:  mwlhDefine,
+	Summary: "Generate procedural industrial oil/gas Christmas-tree wellhead and geothermal steam wellhead GLBs",
+	Define: func(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
+		run := mwlhDefine(a, fs)
+		style := fs.Lookup("style")
+		style.Usage = "wellhead `style`: oil or geothermal; kiln gen mesh miningrig -style timber-headframe makes a mine shaft headframe"
+		return func(args []string) error {
+			if s := strings.ToLower(strings.TrimSpace(style.Value.String())); s != "oil" && s != "geothermal" {
+				return clikit.Usagef("-style must be oil or geothermal, got %q; kiln gen mesh miningrig -style timber-headframe makes the mineshaft style it had", s)
+			}
+			return run(args)
+		}
+	},
+}
+
+// MineshaftCommand builds the timber-headframe style of kiln gen mesh miningrig, the model kiln gen mesh wellhead -style mineshaft made before it moved there.
+var MineshaftCommand = &clikit.Command{
+	Name:   "meshminingrig",
+	Define: mwlhDefine,
 }
 
 type mwlhOptions struct {
@@ -83,13 +99,14 @@ func mwlhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", mwlhDefaultSeed, "deterministic PRNG `seed` for valve, bolt, and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
+	kind := strings.TrimPrefix(fs.Name(), "kiln ") // the generator that has these styles
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh wellhead takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("%s takes no positional arguments, got %d", kind, len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh wellhead needs -o <output.glb>")
+			return clikit.Usagef("%s needs -o <output.glb>", kind)
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))

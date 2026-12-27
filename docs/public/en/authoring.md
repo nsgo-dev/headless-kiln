@@ -209,7 +209,6 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh chandelier` | `meshchandeliers` |
 | `gen mesh mechlegs` | `meshmechleg` |
 | `gen mesh grandfatherclock` | `meshgrandfather` |
-| `gen mesh bridgearch` | `mesharchbridge` |
 | `gen mesh gargoyle` | `meshgargoyleperch` |
 | `gen mesh altar` | `meshaltarstone` and `meshrunealtar` |
 | `gen mesh stasis` | `meshcryochamber`, `meshstasisvat`, `meshcryotube` and `meshcryopod` |
@@ -251,7 +250,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh generator` | `meshgeneratorpod` |
 | `gen mesh serverrack` | `meshserverblade` |
 | `gen mesh satellitedish` | `meshradiodish` |
-| `gen mesh reactorcore` | `meshreactor` |
+| `gen mesh reactorcore` | `meshreactor` and `meshwarpcore` |
 | `gen mesh solararray` | `meshsolar` and `meshsolarpod` |
 | `gen mesh holotable` | `meshhologramtable` |
 | `gen mesh teleporter` | `meshteleporterpad` |
@@ -262,7 +261,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh jukebox` | `meshjukeboxprop` |
 | `gen mesh shoppingcart` | `meshshopcart` |
 | `gen mesh swing` | `meshswingframe` |
-| `gen mesh guardbooth` | `meshguardshack` |
+| `gen mesh guardbooth` | `meshguardshack` and `meshsentrybox` |
 | `gen mesh tree` | `meshtree` |
 | `gen mesh rock` | `meshrock` |
 | `gen mesh fence` | `meshfence` |
@@ -352,11 +351,11 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh basketball` | `meshbasketballhoop` and `meshhoopball` |
 | `gen mesh pooltable` | `meshbilliard` |
 | `gen mesh wrestling` | `meshwrestlingring` |
-| `gen mesh boxing` | `meshboxingring` |
+| `gen mesh boxing` | `meshboxingring` and `meshoctagonring` |
 | `gen mesh bowling` | `meshbowlinglane` |
 | `gen mesh pinball` | `meshpinballprop` |
 | `gen mesh busstop` | `meshbusstopprop` |
-| `gen mesh beehive` | `meshbeehivebox` |
+| `gen mesh beehive` | `meshbeehivebox` and `meshbeekeeping` |
 | `gen mesh compressor` | `meshaircompressor` |
 | `gen mesh throne` | `meshthronechair` |
 | `gen mesh yacht` | `meshyachtboat` |
@@ -402,7 +401,7 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh gurney` | `meshmedbaybed` |
 | `gen mesh carousel` | `meshmerrygoround` |
 | `gen mesh pyramid` | `meshziggurat` |
-| `gen mesh watchtower` | `meshguardtower` |
+| `gen mesh watchtower` | `meshguardtower` and `meshwatchpost` |
 | `gen mesh observatory` | `meshobservatorydome` |
 | `gen mesh skatepark` | `meshskatebowl` |
 | `gen mesh desk` | `meshdeskoffice` |
@@ -410,6 +409,12 @@ Two operations were merged into `matswap` and fail the same way: `matops list` i
 | `gen mesh bell` | `meshbellstand` |
 | `gen mesh pillar` | `meshruinedpillar` |
 | `gen mesh streetcar` | `meshtramcar` |
+| `gen mesh tavernbar` | `meshbarcounter` |
+| `gen mesh bridge` | `mesharchbridge`, `meshfootbridge` and `meshbridgearch` |
+| `gen mesh banquet` | `meshdiningtable` |
+| `gen mesh tanktruck` | `meshfueltanker` |
+| `gen mesh streetlamp` | `meshlamp` |
+| `gen mesh noticeboard` | `meshbountyboard` |
 | `gen kit jungle` | `sanctuary` |
 | `inspect` | `meshinfo` and `manifold` |
 | `clothseparate` | `cloth-separate` |

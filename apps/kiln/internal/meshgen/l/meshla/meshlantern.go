@@ -10,11 +10,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshlanternCommand = &clikit.Command{
+var MeshlanternCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshlantern",
-	Summary: "Generate a procedural handheld, paper, stone, hurricane, or wall-mounted lantern GLB with emissive core",
+	Summary: "Generate a procedural handheld, paper, stone, hurricane, or wall-mounted lantern GLB with emissive core, and a plain hexagonal one",
 	Define:  mlntDefine,
-}
+}, clikit.Builder{
+	Styles:  [][2]string{{"hexagonal", "lantern"}},
+	Command: LampCommand,
+})
 
 type mlntResult struct {
 	clikit.Result

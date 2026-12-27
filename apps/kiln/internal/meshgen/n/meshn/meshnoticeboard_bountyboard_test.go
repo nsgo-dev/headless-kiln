@@ -1,4 +1,4 @@
-package meshbo
+package meshn
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshBountyBoardAllStylesAndMeshValidity(t *testing.T) {
@@ -28,8 +30,8 @@ func TestMeshBountyBoardAllStylesAndMeshValidity(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{
-				"gen", "mesh", "bountyboard",
+			code := clikit.Run([]*clikit.Command{mbnbCommand}, []string{
+				"gen", "mesh", "noticeboard",
 				"-style", tc.name,
 				"-notices", "8",
 				"-seed", "42",
@@ -37,7 +39,7 @@ func TestMeshBountyBoardAllStylesAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh bountyboard %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh noticeboard %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mbnbResult
@@ -120,8 +122,8 @@ func TestMeshBountyBoardDeterminismAndSeedVariation(t *testing.T) {
 
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{
-			"gen", "mesh", "bountyboard", "-style", "medieval", "-notices", "9", "-seed", seed, "-o", out,
+		code := clikit.Run([]*clikit.Command{mbnbCommand}, []string{
+			"gen", "mesh", "noticeboard", "-style", "medieval", "-notices", "9", "-seed", seed, "-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run seed=%s exit %d: %s", seed, code, stderr.String())
@@ -214,19 +216,19 @@ func TestMeshBountyBoardUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"gen", "mesh", "bountyboard"}},
-		{"positional arg", []string{"gen", "mesh", "bountyboard", "-o", out, "extra"}},
-		{"invalid style", []string{"gen", "mesh", "bountyboard", "-style", "steampunk", "-o", out}},
-		{"width too small", []string{"gen", "mesh", "bountyboard", "-width", "0.1", "-o", out}},
-		{"height too large", []string{"gen", "mesh", "bountyboard", "-height", "25", "-o", out}},
-		{"notices negative", []string{"gen", "mesh", "bountyboard", "-notices", "-1", "-o", out}},
-		{"notices too high", []string{"gen", "mesh", "bountyboard", "-notices", "99", "-o", out}},
+		{"missing output", []string{"gen", "mesh", "noticeboard"}},
+		{"positional arg", []string{"gen", "mesh", "noticeboard", "-o", out, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "noticeboard", "-style", "steampunk", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "noticeboard", "-width", "0.1", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "noticeboard", "-height", "25", "-o", out}},
+		{"notices negative", []string{"gen", "mesh", "noticeboard", "-notices", "-1", "-o", out}},
+		{"notices too high", []string{"gen", "mesh", "noticeboard", "-notices", "99", "-o", out}},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := Run(tc.args, nil, &stdout, &stderr)
+			code := clikit.Run([]*clikit.Command{mbnbCommand}, tc.args, nil, &stdout, &stderr)
 			if code != ExitUsage {
 				t.Fatalf("%s: expected ExitUsage (%d), got %d (stderr=%s)", tc.name, ExitUsage, code, stderr.String())
 			}

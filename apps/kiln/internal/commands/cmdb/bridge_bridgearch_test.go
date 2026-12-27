@@ -1,4 +1,4 @@
-package meshbr
+package cmdb
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 func TestMeshBridgeArchAllStyles(t *testing.T) {
@@ -32,7 +34,7 @@ func TestMeshBridgeArchAllStyles(t *testing.T) {
 		t.Run(tc.style, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			args := []string{
-				"gen", "mesh", "bridgearch",
+				"gen", "mesh", "bridge",
 				"-style", tc.style,
 				"-arches", tc.arches,
 				"-json",
@@ -46,8 +48,8 @@ func TestMeshBridgeArchAllStyles(t *testing.T) {
 			}
 
 			var stdout, stderr bytes.Buffer
-			if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("gen mesh bridgearch %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+			if code := clikit.Run([]*clikit.Command{mbrgaCommand}, args, nil, &stdout, &stderr); code != ExitOK {
+				t.Fatalf("gen mesh bridge %s exit %d: stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mbrgaResult
@@ -236,8 +238,8 @@ func TestMeshBridgeArchPlainOutput(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "timber.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"gen", "mesh", "bridgearch",
+	if code := clikit.Run([]*clikit.Command{mbrgaCommand}, []string{
+		"gen", "mesh", "bridge",
 		"-style", "timber",
 		"-material", "cedar",
 		"-arches", "2",
@@ -245,7 +247,7 @@ func TestMeshBridgeArchPlainOutput(t *testing.T) {
 		"-seed", "9",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh bridgearch plain exit %d: stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh bridge plain exit %d: stderr=%s", code, stderr.String())
 	}
 	out := stdout.String()
 	if !strings.Contains(out, outPath) || !strings.Contains(out, "style=timber") ||
@@ -259,20 +261,20 @@ func TestMeshBridgeArchUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "bridgearch"},
-		{"gen", "mesh", "bridgearch", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "bridgearch", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "bridgearch", "-material", "marble", "-o", outPath},
-		{"gen", "mesh", "bridgearch", "-length", "-1", "-o", outPath},
-		{"gen", "mesh", "bridgearch", "-width", "-2", "-o", outPath},
-		{"gen", "mesh", "bridgearch", "-height", "-3", "-o", outPath},
-		{"gen", "mesh", "bridgearch", "-arches", "-1", "-o", outPath},
-		{"gen", "mesh", "bridgearch", "-arches", "7", "-o", outPath},
+		{"gen", "mesh", "bridge"},
+		{"gen", "mesh", "bridge", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bridge", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "bridge", "-material", "marble", "-o", outPath},
+		{"gen", "mesh", "bridge", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "bridge", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "bridge", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "bridge", "-arches", "-1", "-o", outPath},
+		{"gen", "mesh", "bridge", "-arches", "7", "-o", outPath},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+		if code := clikit.Run([]*clikit.Command{mbrgaCommand}, args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
 	}
