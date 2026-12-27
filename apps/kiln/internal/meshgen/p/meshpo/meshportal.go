@@ -44,7 +44,7 @@ func mprtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "portal `style`: stargate, arcane, obsidian, scifi, or telepad")
+	fs.StringVar(&style, "style", defaults.Style, "portal `style`: stargate, arcane, obsidian, scifi, or telepad; kiln gen mesh teleporter is the full version of telepad")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "portal opening `radius` in meters (> 0)")
 	fs.BoolVar(&active, "active", defaults.Active, "generate glowing double-sided portal energy vortex submesh")
 	fs.BoolVar(&steps, "steps", defaults.Steps, "add stepped entrance dais or ramp at the base")

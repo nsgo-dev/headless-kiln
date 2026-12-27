@@ -44,7 +44,7 @@ func mswrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "sewer `style`: victorian, culvert, junction, industrial, or catacomb")
+	fs.StringVar(&preset, "style", defaults.Preset, "sewer `style`: victorian, culvert, junction, industrial, or catacomb; kiln gen kit sewer makes separate corners, sluice gates, pipes, manhole shafts and a cistern, with an optional scene")
 	fs.Float64Var(&length, "length", defaults.Length, "tunnel or chamber `length` along Z in meters (>= 1.5)")
 	fs.Float64Var(&width, "width", defaults.Width, "interior `width` along X in meters (>= 1.8)")
 	fs.Float64Var(&height, "height", defaults.Height, "interior crown `height` along Y in meters (>= 1.8)")

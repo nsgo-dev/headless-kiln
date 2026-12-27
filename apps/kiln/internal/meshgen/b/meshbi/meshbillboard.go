@@ -43,7 +43,7 @@ func mblbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&layout, "layout", defaults.Layout, "card `layout`: single, cross, star, or clump")
+	fs.StringVar(&layout, "layout", defaults.Layout, "card `layout`: single, cross, star, or clump; kiln gen mesh billboardprop makes advertising billboards")
 	fs.IntVar(&cards, "cards", defaults.Cards, "number of `cards` (0 uses layout default: 1 single, 2 cross, 3 star, 5 clump; star 2..12, clump 2..16)")
 	fs.Float64Var(&width, "width", defaults.Width, "card `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "card `height` in meters (> 0)")

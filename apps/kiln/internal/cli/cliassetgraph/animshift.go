@@ -16,7 +16,7 @@ import (
 var animshiftCommand = &cliassemble2.Command{
 	Name:    "animshift",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Shift spatial animation keyframe values (translation, rotation bias, scale) on matching nodes",
+	Summary: "Shift spatial animation keyframe values (translation, rotation bias, scale) on matching nodes; to shift a clip in time use kiln animoffset",
 	Define:  ashfDefine,
 }
 
@@ -49,7 +49,7 @@ func ashfDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&sx, "sx", 1, "multiplicative X scale `factor` (> 0)")
 	fs.Float64Var(&sy, "sy", 1, "multiplicative Y scale `factor` (> 0)")
 	fs.Float64Var(&sz, "sz", 1, "multiplicative Z scale `factor` (> 0)")
-	fs.BoolVar(&scaleTranslation, "scale-translation", false, "also multiply translation keyframes by scale before adding translation offset")
+	fs.BoolVar(&scaleTranslation, "scale-translation", false, "also multiply translation keyframes by scale before adding translation offset; to make a motion larger or smaller use kiln animscale")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

@@ -45,7 +45,7 @@ func mcstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "castle `style`: medieval, fairytale, ruined, kasbah, or dread")
+	fs.StringVar(&preset, "style", defaults.Preset, "castle `style`: medieval, fairytale, ruined, kasbah, or dread; kiln gen kit fortress makes the separate wall, tower and gate pieces")
 	fs.Float64Var(&width, "width", defaults.Width, "outer curtain wall `width` along X in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "outer curtain wall `depth` along Z in meters (> 0)")
 	fs.Float64Var(&wallHeight, "wall-height", defaults.WallHeight, "curtain wall `height` in meters (> 0)")

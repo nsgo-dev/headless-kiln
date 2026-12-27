@@ -43,7 +43,7 @@ func tgrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", defaults.Width, "output mask `width` in pixels when -in is not given (1..4096)")
 	fs.IntVar(&height, "height", defaults.Height, "output mask `height` in pixels when -in is not given (1..4096)")
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, 1, 4096)
-	fs.StringVar(&style, "style", defaults.Style, "grime weathering `style` (streaks, ground, splatter or soot)")
+	fs.StringVar(&style, "style", defaults.Style, "grime weathering `style` (streaks, ground, splatter or soot); kiln texweather adds rust, moss, dust or scratches to a texture")
 	fs.Float64Var(&amount, "amount", defaults.Amount, "grime coverage and intensity `amount` (0..1)")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "procedural pattern frequency `scale` (>0)")
 	fs.Float64Var(&streakLength, "streak-length", defaults.StreakLength, "vertical drip elongation `factor` for streaks style (0..1)")

@@ -15,7 +15,7 @@ import (
 )
 
 var MasksplitCommand = &clikit.Command{
-	Name:    "masksplit",
+	Name:    "slopemat",
 	Args:    "<input.glb>",
 	Summary: "Split a GLB mesh's triangles into procedural slope and height PBR material slots using a biome preset",
 	Define:  mskpDefine,
@@ -65,10 +65,10 @@ func mskpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clikit.Usagef("masksplit takes one input .glb file, got %d arguments", len(args))
+			return clikit.Usagef("slopemat takes one input .glb file, got %d arguments", len(args))
 		}
 		if out == "" {
-			return clikit.Usagef("masksplit needs -o <output.glb>")
+			return clikit.Usagef("slopemat needs -o <output.glb>")
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
@@ -117,7 +117,7 @@ func mskpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		doc := mskpResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "masksplit",
+				Command:     "slopemat",
 				Diagnostics: append([]diag.Diagnostic{}, rep.Warnings...),
 			},
 			File:            out,
@@ -125,7 +125,7 @@ func mskpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MaskSplitReport: rep,
 		}
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
-			fmt.Fprintf(w, "masksplit preset=%s %d tris -> %d materials -> %s (%d bytes)\n",
+			fmt.Fprintf(w, "slopemat preset=%s %d tris -> %d materials -> %s (%d bytes)\n",
 				rep.Preset, rep.TotalTriangles, rep.MaterialCount, out, outBytes)
 			for _, bk := range rep.Buckets {
 				fmt.Fprintf(w, "  %-22s %6d tris (%.2f%%)\n", bk.Material, bk.Triangles, bk.Percent)

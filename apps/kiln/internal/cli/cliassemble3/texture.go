@@ -37,7 +37,7 @@ import (
 var TextureCommand = &cliassemble2.Command{
 	Name:    "texture",
 	Args:    "[file.texture.yaml] [model-file]",
-	Summary: "Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a *.material.yaml from a -preset or a *.texture.yaml layer stack or graph, apply them onto a 3D model .glb, or export a graph as a procedural MaterialX document",
+	Summary: "Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a *.material.yaml from a -preset or a *.texture.yaml layer stack or graph, apply them onto a 3D model .glb, or export a graph as a procedural MaterialX document; kiln gen tex has more materials and styles, as loose maps",
 	Define:  defineTexture,
 }
 

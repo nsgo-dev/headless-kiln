@@ -107,7 +107,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&mask, "mask", "", "apply: comma-separated bone `names` or presets (upper_body, lower_body, arms, legs, head, spine, left, right, all)")
 	fs.BoolVar(&maskChildren, "mask-children", true, "apply: expand explicit bone names in -mask to their hierarchy descendants")
 	fs.BoolVar(&mirror, "mirror", false, "apply: flip the pose left-to-right across the YZ plane (X=0) and swap L/R bone pairs")
-	fs.StringVar(&asClip, "as-clip", "", "apply: write the pose as a named 1-second hold glTF animation `clip` instead of modifying rest nodes; excludes -bake-rest")
+	fs.StringVar(&asClip, "as-clip", "", "apply: write the pose as a named 1-second hold glTF animation `clip` instead of modifying rest nodes; excludes -bake-rest; kiln animpose -duration 1 does it in one step from a frame of the model's own clip")
 	fs.BoolVar(&bakeRest, "bake-rest", false, "apply: bake the pose into the model's rest pose, deforming skinned meshes, recomputing inverse bind matrices and keeping clips playing as before; excludes -as-clip")
 	fs.StringVar(&parentName, "parent", "", "add-bone: parent bone `name` (defaults to skeleton root); reparent: new parent bone name")
 	fs.StringVar(&posStr, "pos", "", "add-bone: local translation `x,y,z` relative to -parent (default 0,0,0)")

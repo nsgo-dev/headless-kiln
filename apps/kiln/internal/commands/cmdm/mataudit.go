@@ -40,7 +40,7 @@ func maudDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.IntVar(&maxMaterials, "max-materials", 16, "maximum material slot `count` before warning")
-	fs.BoolVar(&dedupe, "dedupe", false, "merge identical materials and remap primitive indices when writing -o")
+	fs.BoolVar(&dedupe, "dedupe", false, "merge identical materials and remap primitive indices when writing -o (for near-identical ones use kiln matops merge -tolerance)")
 	fs.BoolVar(&pruneUnused, "prune-unused", false, "remove unreferenced materials and remap indices when writing -o")
 	fs.Float64Var(&clampRoughness, "clamp-roughness", 0, "minimum roughness `floor` in [0, 1] (e.g. 0.04) applied when writing -o")
 	fs.BoolVar(&fixOpaqueBlend, "fix-opaque-blend", false, "convert BLEND materials with alpha >= 0.999 and no baseColorTexture to OPAQUE when writing -o")

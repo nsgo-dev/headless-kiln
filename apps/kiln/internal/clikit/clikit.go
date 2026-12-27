@@ -533,7 +533,7 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"pose":                   {"time": "t"},
 	"prompts":                {"bg": "bg-color"},
 	"retargetmap":            {"map": "pair-map", "bonemap": "map-out"},
-	"score":                  {"dir": "renders-dir"},
+	"facescore":              {"dir": "renders-dir"},
 	"settle":                 {"restitution": "bounciness"},
 	"gen tex shader":         {"out-dir": "o", "preset": "finish"},
 	"shape":                  {"time": "t"},
@@ -776,7 +776,7 @@ var RemovedOperations = map[string]map[string]RemovedOperation{
 		"mirror": {"animmirror", "run kiln animmirror <model.glb> -clip <clip> -name <new clip> -append -replace -from-rest -o <out.glb>, with -map as before; without -from-rest it keeps the clip's own keys, and -append=false mirrors the clip itself. kiln clip springs -clip <new clip> bakes a rig's springs into the result and kiln clip face -clip <new clip> -expressions <file> face tracks"},
 		"loop":   {"animloop", "run kiln animloop <model.glb> -clip <clip> -mode stride -o <out.glb>, with -blend-sec for -blend and -anchor and -map as before; it closes the clip in place, so run kiln animcopy -clone <clip>=<new clip> first to keep the original, and kiln clip springs -clip <clip> -spring-loop yes to bake a rig's springs or kiln clip face -clip <clip> -expressions <file> to bake face tracks"},
 		"join":   {"animconcat", "run kiln animconcat <model.glb> -clips <clip>,<next clip> -anchor hips -name <new clip> -replace -o <out.glb>, with -blend-sec for -blend and -anchor, -match and -map as before; kiln clip springs -clip <new clip> bakes a rig's springs into the result and kiln clip face -clip <new clip> -expressions <file> face tracks"},
-		"curve":  {"fcurve", "run kiln fcurve <model.glb> -clip <clip> -mod <modifier> -o <out.glb>, with -mod stepped:step=N for -step, noise:strength=A,scale=S,depth=2 for -noise and -noise-freq, where A is 0.035 for each degree and S is -fps over the frequency, smooth:iterations=N,window=W for -smooth, limits:minx=,maxx=,... for -limit-rot, cycles:after=repeat, offset or mirror and -end <seconds> for -cycles and -cycle-count and envelope:keys=frame:weight/... for -envelope, and -mask as before; kiln animbake -rot-tol and -pos-tol drop keys as -simplify did and kiln animquatfix unwraps flips as -fix-flips did. It edits the clip in place, so run kiln animcopy -clone <clip>=<new clip> first to keep the original"},
+		"curve":  {"fcurve", "run kiln fcurve <model.glb> -clip <clip> -mod <modifier> -o <out.glb>, with -mod stepped:step=N for -step, noise:strength=A,scale=S,depth=2 for -noise and -noise-freq, where A is 0.035 for each degree and S is -fps over the frequency, smooth:iterations=N,window=W for -smooth, limits:minx=,maxx=,... for -limit-rot, cycles:after=repeat, offset or mirror and -end <seconds> for -cycles and -cycle-count and envelope:keys=frame:weight/... for -envelope, and -mask as before; kiln animcompress -rot-tol and -pos-tol drop keys as -simplify did and kiln animquatfix unwraps flips as -fix-flips did. It edits the clip in place, so run kiln animcopy -clone <clip>=<new clip> first to keep the original"},
 	},
 	"matops": {
 		"list": {"matswap", "run kiln matswap <model> -list, which adds each slot's triangles, parts and textures, the draw calls and the warnings under audit in the -json report"},

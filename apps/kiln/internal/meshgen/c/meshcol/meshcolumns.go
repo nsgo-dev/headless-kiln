@@ -12,7 +12,7 @@ import (
 
 var MeshcolumnsCommand = &clikit.Command{
 	Name:    "meshcolumns",
-	Summary: "Generate procedural classical colonnade, ruined portico, gothic cloister, Egyptian hypostyle, and sci-fi pillar array GLBs",
+	Summary: "Generate procedural classical colonnade, ruined colonnade, gothic cloister, Egyptian hypostyle, and sci-fi pillar array GLBs",
 	Define:  mclmDefine,
 }
 
@@ -42,7 +42,7 @@ func mclmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "architectural `style`: colonnade, ruined, cloister, hypostyle, or scifi")
+	fs.StringVar(&preset, "style", defaults.Preset, "architectural `style`: colonnade, ruined, cloister, hypostyle, or scifi; kiln gen mesh portico makes temple fronts and kiln gen mesh cathedralarch cathedral and cloister bays")
 	fs.IntVar(&count, "count", defaults.Count, "number of columns in the row `N` (2..16)")
 	fs.Float64Var(&spacing, "spacing", defaults.Spacing, "center-to-center column `spacing` in meters (> 0)")
 	fs.Float64Var(&columnHeight, "column-height", defaults.ColumnHeight, "column order `height` in meters (> 0)")

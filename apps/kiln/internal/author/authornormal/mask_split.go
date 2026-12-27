@@ -77,7 +77,7 @@ func ParseMaskSplitPreset(raw string) (MaskSplitPreset, error) {
 	for _, p := range ListMaskSplitPresets() {
 		names = append(names, string(p))
 	}
-	return "", fmt.Errorf("unknown masksplit preset %q (want one of %s)", raw, strings.Join(names, ", "))
+	return "", fmt.Errorf("unknown slopemat preset %q (want one of %s)", raw, strings.Join(names, ", "))
 }
 
 // MaskSplitOptions configures MaskSplitBuilt and MaskSplitGLB.
@@ -190,7 +190,7 @@ func mskpToSceneMaterial(s mskpMaterialSpec) scenemodel.Material {
 func mskpNormalizeOptions(o *MaskSplitOptions) error {
 	preset, err := ParseMaskSplitPreset(string(o.Preset))
 	if err != nil {
-		return fmt.Errorf("masksplit: %w", err)
+		return fmt.Errorf("slopemat: %w", err)
 	}
 	o.Preset = preset
 
@@ -209,22 +209,22 @@ func mskpNormalizeOptions(o *MaskSplitOptions) error {
 	}
 
 	if math.IsNaN(o.SteepAngleDeg) || math.IsInf(o.SteepAngleDeg, 0) || o.SteepAngleDeg < 0 || o.SteepAngleDeg > 180 {
-		return fmt.Errorf("masksplit: steep-angle must be in [0, 180], got %v", o.SteepAngleDeg)
+		return fmt.Errorf("slopemat: steep-angle must be in [0, 180], got %v", o.SteepAngleDeg)
 	}
 	if math.IsNaN(o.OverhangAngleDeg) || math.IsInf(o.OverhangAngleDeg, 0) || o.OverhangAngleDeg < 0 || o.OverhangAngleDeg > 180 {
-		return fmt.Errorf("masksplit: overhang-angle must be in [0, 180], got %v", o.OverhangAngleDeg)
+		return fmt.Errorf("slopemat: overhang-angle must be in [0, 180], got %v", o.OverhangAngleDeg)
 	}
 	if o.OverhangAngleDeg < o.SteepAngleDeg {
-		return fmt.Errorf("masksplit: overhang-angle (%v) must be >= steep-angle (%v)", o.OverhangAngleDeg, o.SteepAngleDeg)
+		return fmt.Errorf("slopemat: overhang-angle (%v) must be >= steep-angle (%v)", o.OverhangAngleDeg, o.SteepAngleDeg)
 	}
 	if math.IsNaN(o.LowHeightPct) || math.IsInf(o.LowHeightPct, 0) || o.LowHeightPct < 0 || o.LowHeightPct > 1 {
-		return fmt.Errorf("masksplit: low-pct must be in [0, 1], got %v", o.LowHeightPct)
+		return fmt.Errorf("slopemat: low-pct must be in [0, 1], got %v", o.LowHeightPct)
 	}
 	if math.IsNaN(o.HighHeightPct) || math.IsInf(o.HighHeightPct, 0) || o.HighHeightPct < 0 || o.HighHeightPct > 1 {
-		return fmt.Errorf("masksplit: high-pct must be in [0, 1], got %v", o.HighHeightPct)
+		return fmt.Errorf("slopemat: high-pct must be in [0, 1], got %v", o.HighHeightPct)
 	}
 	if o.LowHeightPct > o.HighHeightPct {
-		return fmt.Errorf("masksplit: low-pct (%v) must be <= high-pct (%v)", o.LowHeightPct, o.HighHeightPct)
+		return fmt.Errorf("slopemat: low-pct (%v) must be <= high-pct (%v)", o.LowHeightPct, o.HighHeightPct)
 	}
 	return nil
 }
@@ -232,10 +232,10 @@ func mskpNormalizeOptions(o *MaskSplitOptions) error {
 // MaskSplitGLB loads a .glb file, splits its triangles into procedural slope/height PBR material slots, and writes the resulting .glb atomically to outPath.
 func MaskSplitGLB(inPath, outPath string, opts MaskSplitOptions) (MaskSplitReport, error) {
 	if strings.TrimSpace(inPath) == "" {
-		return MaskSplitReport{}, errors.New("masksplit: input path is required")
+		return MaskSplitReport{}, errors.New("slopemat: input path is required")
 	}
 	if strings.TrimSpace(outPath) == "" {
-		return MaskSplitReport{}, errors.New("masksplit: output path is required")
+		return MaskSplitReport{}, errors.New("slopemat: output path is required")
 	}
 	if err := mskpNormalizeOptions(&opts); err != nil {
 		return MaskSplitReport{}, err
@@ -243,10 +243,10 @@ func MaskSplitGLB(inPath, outPath string, opts MaskSplitOptions) (MaskSplitRepor
 
 	absIn, err := filepath.Abs(inPath)
 	if err != nil {
-		return MaskSplitReport{}, fmt.Errorf("masksplit: %w", err)
+		return MaskSplitReport{}, fmt.Errorf("slopemat: %w", err)
 	}
 	if _, err := os.Stat(absIn); err != nil {
-		return MaskSplitReport{}, fmt.Errorf("masksplit: %w", err)
+		return MaskSplitReport{}, fmt.Errorf("slopemat: %w", err)
 	}
 
 	mDir := filepath.Dir(absIn)
@@ -257,7 +257,7 @@ func MaskSplitGLB(inPath, outPath string, opts MaskSplitOptions) (MaskSplitRepor
 		SkipAutoLightmaps: true,
 	})
 	if err != nil {
-		return MaskSplitReport{}, fmt.Errorf("masksplit: load %s: %w", inPath, err)
+		return MaskSplitReport{}, fmt.Errorf("slopemat: load %s: %w", inPath, err)
 	}
 
 	var modelAnims []scenemodel.GLBAnimation
@@ -271,16 +271,16 @@ func MaskSplitGLB(inPath, outPath string, opts MaskSplitOptions) (MaskSplitRepor
 		return MaskSplitReport{}, err
 	}
 
-	rep.Warnings = scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "masksplit")
+	rep.Warnings = scenefbx.ShapesDropped(sc.Built, modelAnims, inPath, "slopemat")
 	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
 	if err != nil {
-		return MaskSplitReport{}, fmt.Errorf("masksplit: export glb: %w", err)
+		return MaskSplitReport{}, fmt.Errorf("slopemat: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MaskSplitReport{}, fmt.Errorf("masksplit: mkdir: %w", err)
+		return MaskSplitReport{}, fmt.Errorf("slopemat: mkdir: %w", err)
 	}
 	if err := mskpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MaskSplitReport{}, fmt.Errorf("masksplit: write %s: %w", outPath, err)
+		return MaskSplitReport{}, fmt.Errorf("slopemat: write %s: %w", outPath, err)
 	}
 
 	rep.Input = inPath
@@ -291,7 +291,7 @@ func MaskSplitGLB(inPath, outPath string, opts MaskSplitOptions) (MaskSplitRepor
 // MaskSplitBuilt splits every drawable part's triangles in b in place into procedural slope and height PBR material slots.
 func MaskSplitBuilt(b *scenemodel.Built, opts MaskSplitOptions) (MaskSplitReport, error) {
 	if b == nil {
-		return MaskSplitReport{}, errors.New("masksplit: nil built scene")
+		return MaskSplitReport{}, errors.New("slopemat: nil built scene")
 	}
 	if err := mskpNormalizeOptions(&opts); err != nil {
 		return MaskSplitReport{}, err
@@ -299,7 +299,7 @@ func MaskSplitBuilt(b *scenemodel.Built, opts MaskSplitOptions) (MaskSplitReport
 
 	minY, maxY, hasVerts := mskpComputeWorldYBounds(b)
 	if !hasVerts {
-		return MaskSplitReport{}, errors.New("masksplit: input scene contains no triangles")
+		return MaskSplitReport{}, errors.New("slopemat: input scene contains no triangles")
 	}
 
 	specs := mskpPresetMaterials(opts.Preset)
@@ -355,7 +355,7 @@ func MaskSplitBuilt(b *scenemodel.Built, opts MaskSplitOptions) (MaskSplitReport
 	}
 
 	if totalTris == 0 {
-		return MaskSplitReport{}, errors.New("masksplit: input scene contains no valid triangles")
+		return MaskSplitReport{}, errors.New("slopemat: input scene contains no valid triangles")
 	}
 
 	// Assign compact sequential MaterialIDs for active buckets and sequential MeshIDs.

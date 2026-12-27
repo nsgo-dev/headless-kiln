@@ -88,7 +88,7 @@ func mrrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mrrkDefaultStyle, "reactor room `style`: fusion, tokamak, or fission")
+	fs.StringVar(&style, "style", mrrkDefaultStyle, "reactor room `style`: fusion, tokamak, or fission; kiln gen mesh reactorcore makes the reactor alone")
 	fs.Float64Var(&width, "width", mrrkDefaultWidth, "chamber interior `width` in meters (6.0..40.0)")
 	fs.Float64Var(&depth, "depth", mrrkDefaultDepth, "chamber interior `depth` in meters (6.0..40.0)")
 	fs.Float64Var(&height, "height", mrrkDefaultHeight, "chamber interior `height` in meters (4.0..24.0)")

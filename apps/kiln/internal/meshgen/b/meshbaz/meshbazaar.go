@@ -13,7 +13,7 @@ import (
 
 var MeshbazaarCommand = &clikit.Command{
 	Name:    "meshbazaar",
-	Summary: "Generate procedural bazaar and market-street GLB environment kits (souk, medieval, nightmarket, moroccan, cyberpunk)",
+	Summary: "Generate procedural bazaar and market-street GLBs, a whole street in one model (souk, medieval, nightmarket, moroccan, cyberpunk)",
 	Define:  mbzrDefine,
 }
 
@@ -44,7 +44,7 @@ func mbzrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "bazaar `style`: souk, medieval, nightmarket, moroccan, or cyberpunk")
+	fs.StringVar(&preset, "style", defaults.Preset, "bazaar `style`: souk, medieval, nightmarket, moroccan, or cyberpunk; kiln gen kit stall and kiln gen kit bazaar make separate stalls and props")
 	fs.Float64Var(&length, "length", defaults.Length, "bazaar street `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall bazaar `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall arcade/canopy `height` in meters (> 0)")

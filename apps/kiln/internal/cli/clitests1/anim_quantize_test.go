@@ -100,18 +100,18 @@ func TestAnimBakeQuantize(t *testing.T) {
 	clitest3.ClipRun(t, dir, "walk", "-in-place", "-fps", "60")
 	in := filepath.Join(dir, "rig.glb")
 	plainPath, quantPath := filepath.Join(dir, "plain.glb"), filepath.Join(dir, "quant.glb")
-	code, stdout, stderr := clitest1.RunCapture(t, "animbake", in, "-o", plainPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animcompress", in, "-o", plainPath, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("animbake: exit %d %s %s", code, stdout, stderr)
+		t.Fatalf("animcompress: exit %d %s %s", code, stdout, stderr)
 	}
 	var plainRes cliassetgraph.AnimbakeResult
 	clitest1.DecodeOne(t, stdout, &plainRes)
 	if plainRes.Quantize != nil {
-		t.Error("animbake without -quantize wrote a report")
+		t.Error("animcompress without -quantize wrote a report")
 	}
-	code, stdout, stderr = clitest1.RunCapture(t, "animbake", in, "-o", quantPath, "-quantize", "-json")
+	code, stdout, stderr = clitest1.RunCapture(t, "animcompress", in, "-o", quantPath, "-quantize", "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("animbake -quantize: exit %d %s %s", code, stdout, stderr)
+		t.Fatalf("animcompress -quantize: exit %d %s %s", code, stdout, stderr)
 	}
 	var res cliassetgraph.AnimbakeResult
 	clitest1.DecodeOne(t, stdout, &res)

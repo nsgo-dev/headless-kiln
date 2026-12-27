@@ -80,7 +80,7 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.StringVar(&impulseStr, "velocity", "0,0,0", "initial velocity `vx,vy,vz` in m/s given to every free point")
 	fs.Var(&fields, "field", ForceFieldUsage+"; pushes every free point, divided by -mass; a .blend input given none takes its force fields, weighed by its soft body's effector weights")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for -format morph unless -out-dir is set)")
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -format vat (vat_pos.png, vat_norm.png, softbody.json and base .glb)")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory`: for -format vat, of vat_pos.png, vat_norm.png, softbody.json and the base .glb; for -format morph without -o, of <input stem>-softbody.glb")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

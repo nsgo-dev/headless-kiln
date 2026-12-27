@@ -23,7 +23,7 @@ import (
 var PortalCommand = &cliassemble2.Command{
 	Name:    "portal",
 	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
-	Summary: "Generate a conservative occlusion culling proxy mesh, room visibility cells, doorway portals and a PVS matrix",
+	Summary: "Split an indoor level into rooms and doorway portals with a visibility (PVS) matrix, and optionally one occlusion proxy mesh of the level; for an occluder per large object use kiln occluder",
 	Define:  definePortal,
 }
 

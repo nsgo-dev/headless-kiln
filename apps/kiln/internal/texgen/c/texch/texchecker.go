@@ -41,7 +41,7 @@ func tchkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&styleStr, "style", string(mediaexr.DefaultTexCheckerStyle), "checker pattern `style` ("+strings.Join(mediaexr.ListTexCheckerStyles(), ", ")+")")
+	fs.StringVar(&styleStr, "style", string(mediaexr.DefaultTexCheckerStyle), "checker pattern `style` ("+strings.Join(mediaexr.ListTexCheckerStyles(), ", ")+"); kiln gen tex uvgrid makes UV test grids")
 	fs.StringVar(&modeStr, "mode", string(mediaexr.DefaultTexCheckerMode), "output `mode` ("+strings.Join(mediaexr.ListTexCheckerModes(), ", ")+")")
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCheckerSize, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim))
 	fs.IntVar(&height, "height", mediaexr.DefaultTexCheckerSize, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediaexr.MinTexCheckerDim, mediaexr.MaxTexCheckerDim))

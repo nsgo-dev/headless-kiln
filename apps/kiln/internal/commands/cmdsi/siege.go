@@ -61,7 +61,7 @@ func defineSiege(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&siegeType, "type", scenebiome.DefaultSiegeType,
-		fmt.Sprintf("siege engine `preset`: %s", strings.Join(scenebiome.SiegeTypes(), ", ")))
+		fmt.Sprintf("siege engine `preset`: %s; kiln gen mesh catapult, trebuchet, batteringram, siegetower and ballista are the full version of each but mantlet-shield and cannon-battery, while the kit gives them all one palette and an armed, fired or resting state", strings.Join(scenebiome.SiegeTypes(), ", ")))
 	fs.StringVar(&state, "state", scenebiome.DefaultSiegeState,
 		fmt.Sprintf("mechanical combat `state`: %s", strings.Join(scenebiome.SiegeStates(), ", ")))
 	fs.Float64Var(&scale, "scale", scenebiome.DefaultSiegeScale, "uniform scale `multiplier` (> 0)")

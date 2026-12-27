@@ -22,7 +22,7 @@ import (
 var NavcollideCommand = &cliassemble2.Command{
 	Name:    "navcollide",
 	Args:    "<level.scene.yaml|model.glb>",
-	Summary: "Merge a level's static geometry into one simplified collision trimesh for physics and navmesh baking",
+	Summary: "Merge a level's static geometry into one simplified collision trimesh for physics and navmesh baking; for one model's colliders use kiln collision, and for the walkable mesh itself kiln navmesh",
 	Define:  defineNavcollide,
 }
 

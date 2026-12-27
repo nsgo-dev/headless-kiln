@@ -72,7 +72,7 @@ func mctwrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mctwrDefaultStyle, "comm tower `style`: relay, tactical, or subspace")
+	fs.StringVar(&style, "style", mctwrDefaultStyle, "comm tower `style`: relay, tactical, or subspace; kiln gen mesh radiotower makes broadcast, cell, guyed and military outpost towers")
 	fs.Float64Var(&width, "width", 0, "base footprint `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "base footprint `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "total tower `height` in meters (0 uses style default)")

@@ -7,7 +7,7 @@ order: 55
 
 <!-- Code generated from kiln's command table by `go test ./internal/cli/clitests8 -run TestReference -update` in apps/kiln. DO NOT EDIT. -->
 
-Every generator `kiln gen tex <kind>` runs, with its usage line and flags. `kiln gen -list tex` lists them and `kiln gen -search <words>` finds one; each writes JSON documents whose `command` is `gen` and whose `generator` is `tex/<kind>`. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command.
+Every generator `kiln gen tex <kind>` runs, with its usage line and flags. `kiln gen -list tex` lists them and `kiln gen -search <words>` finds one; each writes JSON documents whose `command` is `gen` and whose `generator` is `tex/<kind>`. To write a `*.material.yaml`, layer materials or put them on a model, use [`kiln texture`](cli-reference-texture.md) instead. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command.
 
 ## kiln gen tex acoustic
 
@@ -43,7 +43,7 @@ kiln gen tex anodized [flags]
 | `-repeat repeat` | `3` | machined panel or rib tiling repeat count (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for grain, scratches, and heat-tint variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `gunmetal` | anodized metal style (gunmetal, titanium, cobalt) |
+| `-style style` | `gunmetal` | anodized metal style (gunmetal, titanium, cobalt); kiln gen tex brushedtitanium has more titanium finishes |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for the anodized alloy dye |
 | `-wear wear` | `0.35` | edge abrasion and micro-scratch wear intensity (0..1) |
 
@@ -166,7 +166,7 @@ kiln gen tex bamboo [flags]
 
 ## kiln gen tex bamboofloor
 
-Synthesize seamless procedural bamboo strip plank flooring, carbonized parquet bamboo tiles, and woven split-bamboo matting PBR textures; kiln gen tex bamboo makes bamboo poles and mats.
+Synthesize seamless procedural bamboo strip plank flooring, carbonized parquet bamboo tiles, and woven split-bamboo matting PBR textures; kiln gen tex bamboo makes bamboo poles, fences and a twill-woven mat.
 
 ```sh
 kiln gen tex bamboofloor [flags]
@@ -179,7 +179,7 @@ kiln gen tex bamboofloor [flags]
 | `-repeat repeats` | `4` | bamboo plank, parquet block, or weave repeats per tile (2..32) |
 | `-seed seed` | `42` | deterministic integer seed for culm fiber, node placement, and weathering variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `plank` | bamboo flooring style (plank, parquet, woven) |
+| `-style style` | `plank` | bamboo flooring style (plank, parquet, woven), woven being split-bamboo matting in a plain over-under weave |
 | `-tint tint` |  | optional base color tint (#RRGGBB or named: natural, honey, carbonized, espresso, blonde, sage, amber, walnut) |
 | `-wear intensity` | `0.25` | surface scuffing, varnish dulling, and seam grime intensity (0..1) |
 
@@ -297,7 +297,7 @@ kiln gen tex braid [flags]
 | `-seed seed` | `42` | deterministic integer seed for fiber, tonal, and wear variation |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
 | `-strands count` | `4` | periodic braid repeat count per tile (1..16) |
-| `-style style` | `rope` | braid material style (rope, wicker, wire) |
+| `-style style` | `rope` | braid material style (rope, wicker, wire); kiln gen tex rattan is the full version of wicker |
 | `-tightness tightness` | `0.72` | braid weave packing tightness (0.2..1) |
 | `-wear wear` | `0.2` | aging, fray, scuff, or tarnish wear intensity (0..1) |
 | `-width width` | `256` | output texture width in pixels (16..2048) |
@@ -391,7 +391,7 @@ kiln gen tex brushedtitanium [flags]
 | `-repeat repeats` | `4` | pattern tile repeats per edge (1..16) |
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `linear` | brushed titanium surface style (linear, heattint, beadblast) |
+| `-style style` | `linear` | brushed titanium surface style (linear, heattint, beadblast); kiln gen tex anodized makes anodized gunmetal and cobalt |
 | `-tint tint` | `raw` | titanium alloy finish tint (raw, gunmetal, anodized, champagne, stealth) |
 | `-wear wear` | `0.25` | surface micro-scratch, scuff, and oxide wear intensity (0..1) |
 
@@ -496,7 +496,7 @@ kiln gen tex carpet [flags]
 | `-heightmap` |  | output grayscale pile/weave heightmap instead of RGB albedo |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output carpet texture PNG file; with a pattern other than hotel, persian, tatami, shag, runner, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-pattern pattern` | `hotel` | carpet or mat pattern (hotel, persian, tatami, shag, runner), or medallion, kilim or royal-runner |
+| `-pattern pattern` | `hotel` | carpet or mat pattern (hotel, persian, tatami, shag, runner), or medallion, kilim or royal-runner; kiln gen tex tatami is the full version of tatami |
 | `-pile amplitude` | `0.35` | tufted yarn and pile micro-texture amplitude (0..1) |
 | `-repeat repeat` | `2` | with -pattern medallion, kilim or royal-runner, pattern repeat count per tile (1..16) |
 | `-scale count` | `4` | integer motif repeat count across the tile (1..32) |
@@ -602,7 +602,7 @@ kiln gen tex ceramic [flags]
 | `-rows rows` | `8` | tile grid rows across Y (1..128) |
 | `-seed seed` | `1` | deterministic integer seed; with -style crazed-subway, pool-mosaic or clinical default 42 |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height; with -style crazed-subway, pool-mosaic or clinical 16..4096 |
-| `-style style` | `subway` | ceramic tile style (subway, mosaic, zellige, scallop, azulejo), or a tile colour style of the tile layout generator (white-subway, pool-aqua, terracotta, diner-bw, emerald-zellige, slate-modern), which takes -pattern and its own defaults for -rows, -cols and -grout, and whose colours -color1 and -grout-color override, or crazed-subway, pool-mosaic or clinical |
+| `-style style` | `subway` | ceramic tile style (subway, mosaic, zellige, scallop, azulejo), or a tile colour style of the tile layout generator (white-subway, pool-aqua, terracotta, diner-bw, emerald-zellige, slate-modern), which takes -pattern and its own defaults for -rows, -cols and -grout, and whose colours -color1 and -grout-color override, or crazed-subway, pool-mosaic or clinical; kiln gen tex ceramicglaze makes raku and speckled stoneware, and kiln gen tex ceramicmosaic star-and-cross zellige and Roman mosaics |
 | `-tint tint` | `auto` | with -style crazed-subway, pool-mosaic or clinical, ceramic glaze tint (auto, white, turquoise, mint, cobalt, ivory, sage or #RRGGBB) |
 | `-variation amount` | `0.12` | with the tile layout styles, per-tile glaze shade jitter and surface micro-glaze amount (0..1) |
 | `-wear wear` | `0.1` | grout grime and glaze crazing wear (0..1); with -style crazed-subway, pool-mosaic or clinical default 0.35 |
@@ -623,7 +623,7 @@ kiln gen tex ceramicglaze [flags]
 | `-repeat repeats` | `3` | pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for glaze flow, crazing, and speckle variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `raku` | ceramic glaze style (raku, subway, stoneware) |
+| `-style style` | `raku` | ceramic glaze style (raku, subway, stoneware); kiln gen tex ceramic makes more tiled walls, with rows, grout and colors to set |
 | `-tint #RRGGBB` |  | optional glaze #RRGGBB hex color override |
 | `-wear wear` | `0.15` | surface wear, crazing patina, and glaze abrasion factor (0..1) |
 
@@ -642,7 +642,7 @@ kiln gen tex ceramicmosaic [flags]
 | `-repeat repeat` | `3` | mosaic pattern repeat count per tile axis (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for tile variation and weathering |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `zellige` | ceramic or tesserae mosaic style (zellige, roman, pool) |
+| `-style style` | `zellige` | ceramic or tesserae mosaic style (zellige, roman, pool); kiln gen tex ceramic makes more tiled walls, with rows, grout and colors to set |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for mosaic glaze or stone |
 | `-wear wear` | `0.25` | aging, crazing, chipping, and grime wear (0..1) |
 
@@ -686,7 +686,7 @@ kiln gen tex chainmail [flags]
 | `-out-mask file` |  | optional auxiliary opacity/cutout mask PNG file |
 | `-out-metallic file` |  | optional auxiliary metallic map PNG file |
 | `-out-roughness file` |  | optional auxiliary roughness map PNG file |
-| `-pattern pattern` | `european` | armor weave pattern (european, japanese, scale, brigandine, ringmesh) |
+| `-pattern pattern` | `european` | armor weave pattern (european, japanese, scale, brigandine, ringmesh); kiln gen tex scale is the full version of scale |
 | `-rows rows` | `12` | ring or scale repeat rows (1..64) |
 | `-rust amount` | `0.1` | rust and tarnish weathering amount (0..1) |
 | `-rust-color color` | `#8B421E` | rust and oxidation hex RGB color (e.g. #8B421E) |
@@ -720,7 +720,7 @@ kiln gen tex checker [flags]
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
 | `-softness falloff` | `0.01` | anti-aliased edge smoothing falloff (0..0.25) |
-| `-style style` | `classic` | checker pattern style (classic, diamond, octagonal, nested) |
+| `-style style` | `classic` | checker pattern style (classic, diamond, octagonal, nested); kiln gen tex uvgrid makes UV test grids |
 | `-wear amount` |  | seeded periodic tile tint and grain amount (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..2048) |
 
@@ -1220,7 +1220,7 @@ kiln gen tex denim [flags]
 | `-scale frequency` | `32` | thread repeat frequency across the tile (4..256) |
 | `-seed seed` | `1` | deterministic integer seed; with -style indigo, stonewash, charcoal, selvedge, faded or duck-canvas default 42 |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height; with -style indigo, stonewash or charcoal 16..4096; with -style selvedge, faded or duck-canvas 32..2048 |
-| `-style style` | `denim` | woven textile style (denim, canvas, ripstop, tweed, burlap), or indigo, stonewash, charcoal, selvedge, faded or duck-canvas |
+| `-style style` | `denim` | woven textile style (denim, canvas, ripstop, tweed, burlap), or indigo, stonewash, charcoal, selvedge, faded or duck-canvas; kiln gen tex canvas, burlap and herringbone are the full versions of canvas, burlap and tweed, and kiln gen tex kevlarweave makes ripstop nylon as five PBR maps |
 | `-tint #RRGGBB` |  | with -style indigo, stonewash or charcoal, optional #RRGGBB hex color override for warp yarn dyeing; with -style selvedge, faded or duck-canvas natural, warm, cool, aged, default natural |
 | `-warp-color #RRGGBB` |  | warp yarn #RRGGBB hex color (defaults per style) |
 | `-wear intensity` | `0.2` | stonewash fading and fuzz distress intensity (0..1); with -style indigo, stonewash or charcoal default 0.25; with -style selvedge, faded or duck-canvas, 0..1, the style's own default |
@@ -1427,7 +1427,7 @@ kiln gen tex fleece [flags]
 
 ## kiln gen tex flipbook
 
-Generate procedural animated game VFX flipbook sprite sheets and companion normal maps.
+Generate procedural animated game VFX flipbook sprite sheets and companion normal maps; for simulated smoke and fire use kiln smokesim.
 
 ```sh
 kiln gen tex flipbook [flags]
@@ -1499,7 +1499,7 @@ kiln gen tex foam [flags]
 | `-scale scale` | `1` | pattern tiling scale multiplier (0.25..8) |
 | `-seed seed` | `1` | deterministic integer seed for cellular and noise variation |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
-| `-style style` | `acoustic` | foam material style (acoustic, seafoam, styrofoam, sponge, eva) |
+| `-style style` | `acoustic` | foam material style (acoustic, seafoam, styrofoam, sponge, eva); kiln gen tex acoustic is the full version of acoustic |
 | `-wear wear` | `0.15` | surface scuffing, compression, and aging wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -1565,7 +1565,7 @@ kiln gen tex forestfloor [flags]
 | `-repeat repeat` | `4` | base pattern tiling repeat density (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for organic scatter and noise |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..4096 |
-| `-style style` | `autumn` | woodland terrain style (autumn, needles, humus) |
+| `-style style` | `autumn` | woodland terrain style (autumn, needles, humus); kiln gen tex leaf makes leaves with density, veins and wetness to set |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex albedo color tint |
 | `-wear intensity` | `0.35` | decay, moisture, and weathering intensity (0..1) |
 
@@ -1824,7 +1824,7 @@ kiln gen tex grid [flags]
 | `-major #RRGGBB` |  | major line #RRGGBB or #RRGGBBAA hex color (defaults to mode palette) |
 | `-minor #RRGGBB` |  | minor line #RRGGBB or #RRGGBBAA hex color (defaults to mode palette) |
 | `-minor-width pixels` | `1` | minor line thickness in pixels (0..32; 0 hides minor lines) |
-| `-mode mode` | `cartesian` | pattern mode (cartesian, blueprint, polar, isometric, reticle) |
+| `-mode mode` | `cartesian` | pattern mode (cartesian, blueprint, polar, isometric, reticle); kiln gen tex crosshair makes aiming reticles |
 | `-o file` |  | output grid texture PNG file (required) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
 | `-subdiv multiplier` | `4` | minor subdivisions per major cell or polar spoke multiplier (1..32) |
@@ -1852,7 +1852,7 @@ kiln gen tex grime [flags]
 | `-seed seed` | `1` | deterministic noise seed |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 1..4096, instead of -width and -height |
 | `-streak-length factor` | `0.7` | vertical drip elongation factor for streaks style (0..1) |
-| `-style style` | `streaks` | grime weathering style (streaks, ground, splatter or soot) |
+| `-style style` | `streaks` | grime weathering style (streaks, ground, splatter or soot); kiln texweather adds rust, moss, dust or scratches to a texture |
 | `-width width` | `256` | output mask width in pixels when -in is not given (1..4096) |
 
 ## kiln gen tex haircard
@@ -1931,7 +1931,7 @@ kiln gen tex hexgrid [flags]
 | `-rows rows` | `8` | vertical hex rows (2..64) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 32..4096, instead of -width and -height |
-| `-style style` | `shield` | hex-grid visual style (shield, armor, honeycomb, height, mask) |
+| `-style style` | `shield` | hex-grid visual style (shield, armor, honeycomb, height, mask); kiln gen tex hologram -style shield makes a see-through shield |
 | `-variation variation` | `0.25` | per-cell deterministic brightness and color variation in \[0, 1\] |
 | `-width width` | `256` | output texture width in pixels (32..4096) |
 
@@ -1950,7 +1950,7 @@ kiln gen tex hexpaver [flags]
 | `-repeat repeat` | `4` | periodic hex grid repeat count per tile (2..16) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
-| `-style style` | `concrete` | hexagonal paver style (concrete, terracotta, mossy) |
+| `-style style` | `concrete` | hexagonal paver style (concrete, terracotta, mossy); kiln gen tex terracotta makes unglazed hexagon and other clay tiles |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex paver albedo tint |
 | `-wear wear` | `0.35` | surface wear, edge chipping, and weathering wear factor (0..1) |
 
@@ -2122,7 +2122,7 @@ kiln gen tex knit [flags]
 | `-rows rows` | `16` | vertical stitch repeat rows across the tile (2..128) |
 | `-seed seed` | `1` | deterministic integer seed for yarn fuzz and dye variation (default 42 with the wool styles) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker), or the wool aran-cable, fisherman-rib, fair-isle, which writes albedo, normal, roughness, ao and height maps |
+| `-style style` | `stockinette` | knit or weave style (stockinette, rib, cable, nordic, wicker), or the wool aran-cable, fisherman-rib, fair-isle, which writes albedo, normal, roughness, ao and height maps; kiln gen tex chainmail makes ring mail; kiln gen tex rattan is the full version of wicker |
 | `-wear wear` | `0.15` | with the wool styles, pilling, fuzz, and fade wear intensity (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -2221,7 +2221,7 @@ kiln gen tex leaf [flags]
 | `-o folder` |  | output folder for albedo.png, normal.png, roughness.png, height.png and ao.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
 | `-seed seed` | `42` | deterministic integer seed for leaf placement and color variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..2048 |
-| `-style style` | `autumn` | foliage surface style (autumn, forest, hedge, tropical, dead, clover) |
+| `-style style` | `autumn` | foliage surface style (autumn, forest, hedge, tropical, dead, clover); kiln gen tex forestfloor makes leaf litter, needles and humus with a tint and wear to set |
 | `-veins veins` | `0.7` | leaf midrib and lateral veins normal relief strength (0..1) |
 | `-wet wetness` | `0.25` | surface wetness and roughness reduction (0..1; uses style default when omitted) |
 
@@ -2329,7 +2329,7 @@ kiln gen tex linen [flags]
 | `-repeat repeat` | `12` | weave repeat count per tile (2..64); with -style flax, ivory or homespun 1..32, default 4 |
 | `-seed seed` | `42` | deterministic integer seed for yarn slubs, weave variation, and weathering |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 32..2048; with -style flax, ivory or homespun 16..2048 |
-| `-style style` | `natural` | linen fabric style (natural, sailcloth, damask), or flax, ivory or homespun |
+| `-style style` | `natural` | linen fabric style (natural, sailcloth, damask), or flax, ivory or homespun; kiln gen tex canvas makes heavier sailcloth and tent cloth |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex dye tint applied to the fabric palette |
 | `-wear wear` | `0.2` | surface wear, fading, and patina intensity (0..1; uses style default when omitted) |
 
@@ -2411,7 +2411,7 @@ kiln gen tex marble [flags]
 | `-heightmap` |  | output grayscale height/roughness map with recessed veins and pores |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output stone texture PNG file; with a pattern other than veined, granite, travertine, terrazzo, output folder for albedo.png, normal.png, roughness.png, ao.png and height.png, or a .png path for the albedo, x.png, with x\_normal.png and the others beside it (required) |
-| `-pattern pattern` | `veined` | stone pattern (veined, granite, travertine, terrazzo), or carrara, nero, verde, jointless-carrara, jointless-nero or jointless-verde |
+| `-pattern pattern` | `veined` | stone pattern (veined, granite, travertine, terrazzo), or carrara, nero, verde, jointless-carrara, jointless-nero or jointless-verde; kiln gen tex granite, travertine and terrazzo are the full versions of granite, travertine and terrazzo |
 | `-repeat repeats` | `4` | with -pattern carrara, nero or verde, slab tile repeats per edge (1..16); with -pattern jointless-carrara, jointless-nero or jointless-verde default 2 |
 | `-scale frequency` | `4` | periodic feature frequency (1..32; rounded to integer period for seamless tiling) |
 | `-seed seed` | `1` | deterministic RNG seed; with -pattern carrara, nero, verde, jointless-carrara, jointless-nero or jointless-verde default 42 |
@@ -2500,7 +2500,7 @@ kiln gen tex metalplate [flags]
 | `-out-height file` |  | optional grayscale heightmap PNG file |
 | `-out-metallic file` |  | optional grayscale metallic mask PNG file |
 | `-out-roughness file` |  | optional grayscale roughness PNG file |
-| `-pattern pattern` | `riveted` | metal plate pattern (treadplate, riveted, scifi, corrugated, grate), or an alloy surface tinted by -tint and weathered by -wear: brushed (anisotropic streaks), diamond-plate (raised diamond tread bars), zinc-corrugated (spangled corrugated ribs), riveted-hull (staggered armour panels with corner rivets) or hex-mesh (perforated hexagonal grating) |
+| `-pattern pattern` | `riveted` | metal plate pattern (treadplate, riveted, scifi, corrugated, grate), or an alloy surface tinted by -tint and weathered by -wear: brushed (anisotropic streaks), diamond-plate (raised diamond tread bars), zinc-corrugated (spangled corrugated ribs), riveted-hull (staggered armour panels with corner rivets) or hex-mesh (perforated hexagonal grating); kiln gen tex diamond is the full version of treadplate and diamond-plate, kiln gen tex corrugated of corrugated and zinc-corrugated and kiln gen tex scifi of scifi, all with normal maps, and kiln gen tex weldedseam makes welded and riveted hull plates |
 | `-rivets` |  | add raised perimeter dome rivets (defaults to true when -pattern riveted) |
 | `-rows rows` | `4` | integer panel/pattern rows across Y (1..64) |
 | `-rust amount` | `0.15` | oxidation and rust weathering amount (0..1) |
@@ -2556,7 +2556,7 @@ kiln gen tex mossyrock [flags]
 | `-repeat repeats` | `4` | macro boulder or masonry repeats per tile (1..16; rock formation cells, 1..16 and 3 by default, with mossy-granite, lichen and stream) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048; with -style temple, fieldstone or dungeon 16..4096 |
-| `-style style` | `forest` | mossy rock surface style (forest, creek, ruin), or mossy-granite (moss-capped granite boulders), lichen (lichen-crusted cliff stone) or stream (wet stream-bed rock), or temple, fieldstone or dungeon |
+| `-style style` | `forest` | mossy rock surface style (forest, creek, ruin), or mossy-granite (moss-capped granite boulders), lichen (lichen-crusted cliff stone) or stream (wet stream-bed rock), or temple, fieldstone or dungeon; kiln gen tex stonewall makes walls with rows, mortar and moss to set |
 | `-tint #RGB` |  | optional #RGB or #RRGGBB hex color tint blended onto albedo (only #RRGGBB with mossy-granite, lichen and stream); with -style temple, fieldstone or dungeon jungle, granite, sandstone, slate, limestone, default jungle |
 | `-wear wear` | `0.35` | weathering, moss spread, and erosion wear factor (0..1; uses style default when omitted, 0.45 with mossy-granite, lichen and stream); with -style temple, fieldstone or dungeon default 0.45 |
 
@@ -2638,7 +2638,7 @@ kiln gen tex noise [flags]
 | `-scale N` | `8` | integer tiling frequency N for exact seamless wrap (1-256); with -type perlin-fbm, perlin-ridged, billow, warped or rgb 1..128, default 4 |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 8..4096, instead of -width and -height; with -type perlin-fbm, perlin-ridged, billow, warped or rgb 16..4096 |
-| `-type pattern` | `fbm` | seamless tileable noise pattern: perlin, fbm, ridged, voronoi, voronoi-edge, voronoi-color, worley-fbm, curl, blue-noise, checker, radial-gradient, vignette, caustics, marble, wood-rings, or perlin-fbm, perlin-ridged, billow, warped or rgb |
+| `-type pattern` | `fbm` | seamless tileable noise pattern: perlin, fbm, ridged, voronoi, voronoi-edge, voronoi-color, worley-fbm, curl, blue-noise, checker, radial-gradient, vignette, caustics, marble, wood-rings, or perlin-fbm, perlin-ridged, billow, warped or rgb; kiln gen tex voronoi, checker, gradient, caustic and wave have more controls for voronoi, checker, radial-gradient, caustics and wood-rings |
 | `-warp amplitude` | `0.35` | with -type perlin-fbm, perlin-ridged, billow, warped or rgb, periodic domain warp amplitude (0..4) |
 | `-width pixels` | `512` | texture width in pixels (8-4096); with -type perlin-fbm, perlin-ridged, billow, warped or rgb 16..4096, default 256 |
 
@@ -3012,7 +3012,7 @@ kiln gen tex rubbermat [flags]
 | `-repeat repeat` | `4` | pattern tile repeat count per edge (1..32); with -style gym-tiles default 3 |
 | `-seed seed` | `42` | deterministic integer seed for rubber grain and wear variation |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 |
-| `-style style` | `gym` | rubber floor style (gym, drainage, ribbed, puzzle), or coin, perforated, fine-ribbed, corrugated, cable-mat, truckbed or gym-tiles |
+| `-style style` | `gym` | rubber floor style (gym, drainage, ribbed, puzzle), or coin, perforated, fine-ribbed, corrugated, cable-mat, truckbed or gym-tiles; kiln gen tex foammat makes foam puzzle mats |
 | `-tint tint` | `charcoal` | base rubber tint (charcoal, slate, navy, terracotta, forest or #RRGGBB); with -style coin, perforated or fine-ribbed #RRGGBB or #RGB, none by default; with -style corrugated, cable-mat or truckbed charcoal, black, slate, terracotta, safety; with -style gym-tiles #RRGGBB, none by default |
 | `-wear wear` | `0.25` | surface scuffing, dust, and traffic wear intensity (0..1); with -style corrugated, cable-mat or truckbed default 0.2 |
 
@@ -3194,7 +3194,7 @@ kiln gen tex scale [flags]
 | `-rows rows` | `10` | overlapping scale rows across Y (2..64) |
 | `-seed seed` | `42` | deterministic integer seed for scale jitter, pigment, and micro-detail (default 1 with the single-map scales) |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..4096, instead of -width and -height |
-| `-style style` | `dragon` | scale material and geometry style (dragon, armor, koi), the single-map scales teardrop, fish, lamellar, or the scale armor steel, gilded-dragon, bronze, which writes albedo, normal, roughness, ao and height maps |
+| `-style style` | `dragon` | scale material and geometry style (dragon, armor, koi), the single-map scales teardrop, fish, lamellar, or the scale armor steel, gilded-dragon, bronze, which writes albedo, normal, roughness, ao and height maps; kiln gen tex chainmail makes ring mail; kiln gen tex rattan is the full version of wicker |
 | `-tint preset` |  | with the single-map scales, color preset (emerald-dragon, crimson-wyrm, koi-gold, slate-roof, cedar-shingle, steel-lamellar; default emerald-dragon), or with the scale armor an optional #RRGGBB base metal or lacquer tint |
 | `-variation jitter` | `0.2` | with the single-map scales, per-scale color and value jitter (0..1) |
 | `-wear intensity` | `0.35` | edge wear, patina, or organic mottling intensity (0..1) |
@@ -3487,7 +3487,7 @@ kiln gen tex slime [flags]
 
 ## kiln gen tex smoke
 
-Synthesize volumetric smoke puff, exhaust plume, dust cloud, and explosion VFX sprites.
+Synthesize volumetric smoke puff, exhaust plume, dust cloud, and explosion VFX sprites; for an animated sheet use kiln gen tex flipbook or kiln smokesim.
 
 ```sh
 kiln gen tex smoke [flags]
@@ -3577,7 +3577,7 @@ kiln gen tex spark [flags]
 | `-premultiply` |  | output premultiplied alpha RGB for additive/premul shaders |
 | `-radius radius` | `0.65` | glow-ring and halo: peak radius in normalized \[0, 1\] (0.05..0.95) |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-shape shape` | `flare` | VFX sprite shape (flare, star, ring, shockwave, puff, slash, rune-ring, spark, glow, glow-ring, starburst, vortex, halo); the radial shapes glow, glow-ring, starburst, vortex, halo are 16..4096 pixels, take -falloff, -radius and -twist, count their rays or arms with -arms (1..32), and default to -color #38BDF8, -core-color #FFFFFF, -thickness 0.12 (0.01..0.5) and -noise 0 when those are unset |
+| `-shape shape` | `flare` | VFX sprite shape (flare, star, ring, shockwave, puff, slash, rune-ring, spark, glow, glow-ring, starburst, vortex, halo); the radial shapes glow, glow-ring, starburst, vortex, halo are 16..4096 pixels, take -falloff, -radius and -twist, count their rays or arms with -arms (1..32), and default to -color #38BDF8, -core-color #FFFFFF, -thickness 0.12 (0.01..0.5) and -noise 0 when those are unset; kiln gen tex smoke, rune and lensflare are the full versions of puff, rune-ring and flare |
 | `-size N\|WxH` |  | output size N\|WxH in pixels, each side 16..2048, instead of -width and -height |
 | `-softness softness` | `0.35` | falloff softness (> 0..10) |
 | `-thickness thickness` | `0.15` | ring, slash, rune, or streak thickness (> 0..1) |
@@ -3673,7 +3673,7 @@ kiln gen tex stonewall [flags]
 | `-rows courses` | `6` | masonry courses per tile (2..32) |
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..2048 |
-| `-style style` | `castle` | stone wall material style (castle, drystone, dungeon, sandstone, basalt, ruin) |
+| `-style style` | `castle` | stone wall material style (castle, drystone, dungeon, sandstone, basalt, ruin); kiln gen tex mossyrock makes moss-grown temple, fieldstone and dungeon walls |
 | `-weathering weathering` | `0.25` | surface chipping and erosion weathering factor (0..1; uses style default when omitted) |
 
 ## kiln gen tex stucco
@@ -3798,7 +3798,7 @@ kiln gen tex terracotta [flags]
 | `-repeat repeats` | `4` | tile pattern repeats per axis (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for kiln firing variation and clay pores (1 by default with mexican-saltillo, tomette and quarry) |
 | `-size N\|WxH` | `512` | output size N\|WxH in pixels, each side 16..4096 (32..4096 with mexican-saltillo, tomette and quarry) |
-| `-style style` | `saltillo` | terracotta tile style (saltillo, octagon, hex), or mexican-saltillo (Mexican Saltillo pavers), tomette (Provençal hexagonal tomettes) or quarry (weathered courtyard quarry tiles) |
+| `-style style` | `saltillo` | terracotta tile style (saltillo, octagon, hex), or mexican-saltillo (Mexican Saltillo pavers), tomette (Provençal hexagonal tomettes) or quarry (weathered courtyard quarry tiles); kiln gen tex hexpaver makes hexagons with some glazed blue or cream among them |
 | `-tint tint` | `terracotta` | clay base tint (terracotta, ochre, sienna, tuscan, adobe, rose or #RRGGBB; with mexican-saltillo, tomette and quarry only #RRGGBB, unset by default) |
 | `-wear wear` | `0.35` | surface wear, efflorescence, and chipped edge patina (0..1; the style's own default with mexican-saltillo, tomette and quarry) |
 
@@ -4097,7 +4097,7 @@ kiln gen tex warning [flags]
 
 ## kiln gen tex water
 
-Synthesize seamless tileable water surface textures, wave heightmaps, tangent-space normal maps, and loop-animatable Gerstner-wave and ripple normal maps.
+Synthesize seamless tileable water surface textures, wave heightmaps, tangent-space normal maps, and loop-animatable Gerstner-wave and ripple normal maps; for animated FFT ocean map sequences use kiln ocean.
 
 ```sh
 kiln gen tex water [flags]

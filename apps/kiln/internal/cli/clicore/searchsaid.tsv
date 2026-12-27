@@ -38,7 +38,7 @@ draw	blueprint, technical drawing, measurements on paper, workshop print, machin
 scopes	picture too dark, overexposed image, too bright, blown out whites, crushed shadows, color grading check, check brightness, davinci resolve scopes, light levels	曝光检查, 直方图, 过曝, 太暗, 示波器, 亮度分析, 波形图, 调色检查
 preview	open a window, look at it live, model viewer, rotate with mouse, interactive viewer, orbit around by hand, watch while editing, show on screen	实时预览, 预览窗口, 模型查看器, 打开窗口, 交互查看, 鼠标旋转查看, 桌面预览
 texdiff	are these pictures the same, screenshot comparison, spot the difference, visual regression test, before and after image, pixel difference, psnr, ssim	图片对比, 截图对比, 图像差异, 找不同, 像素差异, 回归对比, 两图比较
-score	face matches the drawing, rate my character face, likeness check, eyes in wrong place, face looks off, blink does not close, anime face quality, compare face to concept art	脸部评分, 像不像原画, 五官位置, 面部还原度, 脸型对比, 眨眼检查, 脸部质量
+facescore	face score, face matches the drawing, rate my character face, likeness check, eyes in wrong place, face looks off, blink does not close, anime face quality, compare face to concept art	脸部评分, 像不像原画, 五官位置, 面部还原度, 脸型对比, 眨眼检查, 脸部质量
 project	use drawing as skin, photo onto model, texture from pictures, paint from several views, camera projection, color ai model from concept, stick picture on surface, wrap artwork around character	投影贴图, 图片贴到模型, 照片投影, 原画投射, 按图上色, 投射绘制, 用照片做贴图
 reference	remove background from concept art, cut out character drawing, blueprint image setup, match camera to photo, fspy, scale drawing to real size, split turnaround picture, prepare guide image	参考图, 抠图, 去背景, 原画处理, 相机匹配, 照片定位, 拆分三视图, 参考图准备
 compare	does model match the drawing, overlay on concept art, check proportions, too fat or too thin, silhouette mismatch, which part is wrong size, model vs blueprint, outline overlap	对照原画, 比例检查, 剪影比对, 参考图对比, 轮廓重合度, 体型对不上, 还原度检查
@@ -139,7 +139,7 @@ atlas	one texture for whole character, combine textures into one image, many sma
 texture	seamless brick wall, wood grain, rusty metal surface, stone floor pattern, substance designer, tileable ground, surface look from recipe, make model look like wood, repeating pattern	程序化纹理, 无缝贴图, 木纹砖墙, 四方连续, 程序纹理, 锈铁石头, 平铺纹理, 材质纹理
 texpack	channel packing, put roughness in alpha, combine grayscale maps, rgb channels hold different maps, unity hdrp mask map, metalness roughness ao in one, resize picture, swap channels	通道打包, 通道合并, 合并灰度图, 遮罩贴图, 粗糙度通道, 改图片尺寸, 贴图通道
 decalstamp	burn sticker into skin, permanent tattoo, paint logo into texture, print number on jersey, scar painted on face, bake dirt onto wall, no extra geometry sticker, team number on car	印到贴图, 贴花烘焙, 纹身, 印标志, 球衣号码, 盖章, 疤痕绘制
-texaudit	textures too large, 4k textures everywhere, shrink all images, out of video memory, not power of two, empty transparency channel, resize many textures at once, vram hog	贴图太大, 贴图显存, 批量缩小贴图, 贴图审查, 贴图预算, 尺寸非2次幂, 缩小贴图
+texaudit	textures too large, 4k textures everywhere, shrink all images, out of video memory, too much video memory, texture budget check, not power of two, empty transparency channel, resize many textures at once, vram hog	贴图太大, 贴图显存, 批量缩小贴图, 贴图审查, 贴图预算, 尺寸非2次幂, 缩小贴图
 texsettings	normal map marked as color, srgb or linear, compress for android ios, unity meta files, texture looks washed out, astc bc7, engine import options, shimmering textures	导入设置, 贴图压缩格式, 贴图导入参数, 色彩空间设置, 引擎贴图设置, 贴图发灰, 平台压缩
 surfacetype	step sound changes by floor, bullet sparks on metal, slippery ice, bouncy rubber, physical material, walk on gravel sound, different hit effects, how slippery	物理材质, 脚步声, 表面类型, 摩擦力, 地面打滑, 弹性反弹, 击中效果, 地面材质音效
 texatlas	sprite packer, pack many images into one, combine icons into one sheet, reduce draw calls for sprites, texturepacker alternative, spritesheet from a folder, fit pictures tightly together, trim and pack sprites, atlas json for unity godot, photoshop layers to sprites, cut out character puppet, export layers separately, krita file, layered drawing to skeleton, live2d style parts	图集打包, 打图集, 合并小图, 精灵图集, 图标合图, 拼大图, 减少绘制调用, 雪碧图, 图层导入, 分层立绘, 导入ps文件, 图层拆分, 立绘拆件
@@ -186,7 +186,7 @@ texpaletteswap	enemy color variants, recolor character clothes, player two color
 texcubemap	skybox into six images, 360 photo to skybox, panorama to cube, hdri to cube faces, six sided sky, join sky faces into panorama, spherical photo, cross layout sky	立方体贴图, 天空盒转换, 全景转天空盒, 六面图, 天空盒六张图, 全景照片, 等距柱状图
 texies	real lamp light shape, light beam pattern on wall, streetlight falloff, light cookie, gobo, photometric light file, spotlight pattern, architectural lighting data, how bright is this lamp	光域网, IES灯光, 光度学文件, 灯光投影图, 射灯光斑, 灯光遮罩, 灯具配光
 tex9slice	stretch button without distortion, scale panel keep corners, dialog box background, speech bubble resize, nine patch, sliced sprite, window frame to any size, health bar background stretch	九宫格, 九宫格拉伸, 按钮不变形, 对话框背景, 面板缩放, 点九图, 圆角不变形
-texstats	how big is this texture, texture memory use, is it power of two, check image size, does it have transparency, too much video memory, picture resolution info, texture budget check	贴图信息, 查看贴图尺寸, 显存占用, 图片分辨率, 是否2的幂, 贴图检查, 有没有透明
+texstats	how big is this texture, texture memory use, is it power of two, check image size, does it have transparency, picture resolution info	贴图信息, 查看贴图尺寸, 显存占用, 图片分辨率, 是否2的幂, 贴图检查, 有没有透明
 texheightblend	grass growing between stones, sand filling cobblestone gaps, terrain layer transition, snow on rocks, smooth ground to path blend, dirt road into grass, natural material transition	高度混合, 地形过渡, 草地石头混合, 地表混合, 沙子填缝, 两种地面过渡, 材质过渡
 texmedian	remove speckles, white dots in render, denoise picture, salt and pepper noise, fireflies in cycles render, clean grainy image, single bright pixels, noise without losing edges	降噪, 中值滤波, 去噪点, 去白点, 萤火虫噪点, 去斑点, 噪点太多, 椒盐噪声
 texcrt	old tv screen, arcade monitor look, retro television, curved screen lines, 80s computer screen, security camera monitor, tube tv, horizontal screen lines	老电视效果, 显像管, 扫描线, 复古屏幕, 街机屏幕, 电视机效果, 球面屏幕, 监控画面
@@ -209,7 +209,7 @@ texlayer	smart material, substance painter layers, rust over paint over metal, l
 tintmask	let player choose colors, team color mask, dye armor in game, character customization colors, paint job selection, faction colors, change car color at runtime, recolor without new textures	染色遮罩, 队伍颜色, 换色遮罩, 装备染色, 自定义颜色, 阵营色, 玩家改色, 运行时换色
 texspritelight	2d sprite with lighting, light up flat sprites, sprite normals, dynamic light on 2d art, torch light on pixel character, spritelamp, laigter, 2d game lighting maps	2D光照, 精灵法线, 精灵打光, 2D法线贴图, 立绘打光, 二维动态光, 手绘图加光照
 glbtex	extract textures from glb, pull images from a model, edit embedded picture, put images back in, textures hidden inside glb, save model textures as png, reimport edited skin	提取贴图, 导出模型贴图, 解包贴图, 贴图塞回模型, 内嵌贴图, 拆出图片, 回写贴图
-masksplit	snow on top of mountain, rock cliffs and grass flats, paint terrain automatically, material by steepness, ground material by altitude, beach sand at the bottom, auto terrain materials	按坡度分材质, 雪顶, 悬崖岩石材质, 地形自动材质, 按高度分材质, 平地草坡石头, 山地材质
+slopemat	snow on top of mountain, rock cliffs and grass flats, paint terrain automatically, material by steepness, ground material by altitude, beach sand at the bottom, auto terrain materials	按坡度分材质, 雪顶, 悬崖岩石材质, 地形自动材质, 按高度分材质, 平地草坡石头, 山地材质
 mataudit	too many materials, find duplicate materials, merge identical materials, unused materials cleanup, transparent but should be solid, check materials before release, material problems report	材质检查, 材质审查, 材质太多, 重复材质合并, 清理无用材质, 材质问题, 修复材质
 texbevel	make flat icon look raised, 3d button look, embossed logo normals, chiseled letters, layer style bevel, puffy icon, carved sign from logo, rounded edges on decal	图标立体化, 斜面浮雕, 凸起按钮, 立体字, 徽标凸起, 倒角法线, 图标加厚度
 texblend	multiply two images, overlay one picture on another, photoshop blend modes, screen mode, combine two pictures, soft light layer, fade between two images, mix 50 percent	图片混合, 正片叠底, 叠加模式, 混合模式, 滤色, 两图叠加, 图层混合, 柔光
@@ -273,9 +273,9 @@ pose	put character in a pose, freeze character to statue, sitting pose for 3d pr
 grip	hold a sword, fingers around handle, hand holds gun, weapon floats in hand, fingers go through object, clenched fist, pointing finger, hand gestures, grab an object	握持, 手指握剑, 手握武器, 握拳, 手势, 手指穿模, 抓东西, 拿枪手势, 武器悬空
 animgraph	animator controller, walk to run transitions, state machine, blueprint anim states, when to switch animations, idle walk jump logic, loops do not match, diagram of animation states	动画状态机, 动画蓝图, 动画控制器, 动作切换, 状态切换, 动画过渡逻辑, 动画状态图
 lip	character talks, mouth moves with voice, mouth matches speech, dialogue mouth animation, talking head, wav to mouth movement, npc speaking, oculus lipsync, rhubarb	对口型, 口型同步, 嘴型动画, 说话动画, 语音驱动嘴型, 角色说话, 口型匹配
-animbake	animation file too big, remove extra keyframes, reduce keyframes, shrink animation size, simplify curves, keyframe reduction, smaller mocap file, optimize animation, delete redundant keys	动画压缩, 减少关键帧, 精简关键帧, 动画文件太大, 关键帧优化, 动捕数据精简, 删多余帧, 精简动画, 删除冗余关键帧, 动画瘦身
+animcompress	animation file too big, remove extra keyframes, reduce keyframes, shrink animation size, simplify curves, keyframe reduction, smaller mocap file, optimize animation, delete redundant keys	动画压缩, 减少关键帧, 精简关键帧, 动画文件太大, 关键帧优化, 动捕数据精简, 删多余帧, 精简动画, 删除冗余关键帧, 动画瘦身
 rigik	feet slide on the floor, foot skating, feet sink into ground, head looks at target, eyes follow player, feet not touching floor, lock the feet, plant feet	脚底打滑, 滑步, 修复滑步, 脚穿地, 脚步锁定, 头看向目标, 眼睛跟随, 脚陷地里
-rootmotion	character walks away from origin, walk on the spot, in place animation, character snaps back after loop, speed of walk animation, movement driven by animation, keep hips centered	根运动, 根骨骼位移, 原地动画, 原地走, 去掉位移, 动画带位移, 走完跳回原点, 动画移动速度
+rootmotion	character walks away from origin, character drifts away, walk on the spot, walk in place, stop root motion, in place animation, character snaps back after loop, speed of walk animation, movement driven by animation, keep hips centered	根运动, 根骨骼位移, 原地动画, 原地走, 去掉位移, 动画带位移, 走完跳回原点, 动画移动速度
 spring	hair bounces, tail wags after movement, jiggle physics, ponytail swing, floppy ears, dangling chain, breast physics, follow through, overlapping action, dynamic bones	骨骼弹簧, 头发飘动, 尾巴甩动, 马尾晃动, 动态骨骼, 抖动物理, 链条晃动, 惯性跟随, 耳朵晃动
 animmerge	all animations in one file, many animation files one character, mixamo downloads into one glb, add clips from another file, gather walk run jump files, one file per animation	合并动画, 动画合成一个, 多文件合并, 动画整合, 导入其他动作, 动作打包
 animmirror	left handed version, swap left and right, turn left into turn right, flip the animation, punch with other hand, limp on the other leg, strafe other way	动画镜像, 左右互换, 左手版动作, 动作翻转, 左右翻转动作, 换手攻击
@@ -319,7 +319,7 @@ framedata	frames until the punch hits, fighting game startup frames, i-frames, r
 smear	motion blur for cartoons, stretched limbs on fast swing, sword trail ghost, speed lines on a punch, afterimage, cartoon stretch, snappy attack looks weak, anime swing effect, multiple arms effect	拖影, 残影, 涂抹帧, 挥刀拖尾, 卡通拉伸, 快速动作模糊, 动画残像
 animadd	subtract the base pose, aim offset, difference between two animations, delta pose, make a clip additive	叠加动画, 附加动画, 动画差值, 瞄准偏移
 animloop	animation jumps at the end, last frame doesn't match first, seamless walk cycle, pop when it restarts, hitch every repeat, endless idle, cycle a clip three times, make motion repeat smoothly	循环动画, 首尾衔接, 无缝循环, 动画跳帧, 循环接缝, 重复播放, 首尾不一致
-animspeed	make it faster, slow motion, walk in place, stop root motion, exact length in seconds, animation too slow, speed up running, character drifts away, play twice as fast	加速动画, 慢动作, 调整播放速度, 原地走, 去掉位移, 改动画时长, 动作太慢
+animspeed	make it faster, slow motion, exact length in seconds, animation too slow, speed up running, play twice as fast	加速动画, 慢动作, 调整播放速度, 改动画时长, 动作太慢
 animsplit	cut one long take up, separate animations by frame range, chop up timeline, all animations in one take, divide mixamo pack, unity clip ranges, break up mocap session	拆分动画, 切割动画, 按帧区间分段, 长动画分段, 动画分割, 动作切片
 animtraj	path of the sword tip, when feet touch down, footstep timing, how fast the hand moves, track a joint through space, motion path, footfall events, plot hand arc, export joint positions csv	运动轨迹, 脚步落地时间, 骨骼轨迹, 刀尖路径, 手部速度, 脚步事件, 落脚点检测
 appicon	iphone home screen icon, launcher icon, ico file, icns file, android adaptive icon, dock icon, program icon, play store icon, taskbar icon, icon in every size	应用图标, App图标, 桌面图标, 启动图标, 安卓自适应图标, 图标全尺寸, ico图标
@@ -540,7 +540,7 @@ gen kit school	schoolroom, student desk, blackboard, teacher's podium, school ha
 gen kit sewer	storm drain, underground pipes, drainage tunnel, rat tunnels, manhole tunnels	下水道, 排水管道, 污水隧道, 蓄水池
 gen kit ship	pirate ship, viking longship, fishing boat, galleon, rowboat, cargo barge	船舶, 帆船, 炮艇, 海盗船, 驳船
 gen kit shipyard	building a boat, ship under construction, dry dock, ship repair, wooden ship frame	造船厂, 船坞, 修船厂, 船骨架
-gen kit shogun	japanese castle, samurai armor display, samurai fortress, paper sliding screen, taiko war drum	日本城堡, 天守阁, 幕府城, 障子屏风
+gen kit shogun	japanese castle interior, samurai armor display, samurai fortress, paper sliding screen, taiko war drum	日本城堡, 将军大厅, 幕府城, 障子屏风
 gen kit shrine	save point, summoning circle, zelda style shrine, healing spring, floating rock, portal gate	路边神龛, 传送门, 治疗泉, 浮空岛, 存档点
 gen kit siege	catapult, trebuchet, battering ram, siege tower, cannon battery	攻城器械, 投石机, 攻城锤, 攻城塔, 投石车
 gen kit skatepark	skateboard ramp, skate bowl, grind rail, quarter pipe, graffiti wall	滑板公园, U型池, 滑板坡道, 滑板滑杆
@@ -740,7 +740,7 @@ gen mesh coin	collect money, currency pickup, mario coin, pile of gold, loot mon
 gen mesh colosseum	gladiator arena, ancient rome landmark, amphitheater, fight in front of crowds, jousting ground	罗马斗兽场, 角斗场, 竞技场, 古罗马竞技场, 圆形剧场
 gen mesh columns	greek pillars, temple pillars, row of columns, roman ruins, acropolis	柱子, 柱廊, 罗马柱, 石柱, 神庙石柱
 gen mesh commandchair	star trek captain seat, spaceship commander seat, sit on the bridge, gunner seat	舰长椅, 指挥椅, 船长座椅, 指挥官座椅
-gen mesh commtower	antenna tower, satellite dish mast, radio transmission, cell tower, send signals to space	通讯塔, 通信塔, 天线塔, 信号发射塔, 卫星天线
+gen mesh commtower	antenna tower, satellite dish mast, radio transmission, army field antenna, send signals to space	通讯塔, 通信塔, 天线塔, 信号发射塔, 卫星天线
 gen mesh compass	find north, navigation needle, explorer's tool, treasure hunt direction, magnetic pointer	指南针, 罗盘, 罗盘仪, 航海罗盘, 日晷
 gen mesh composter	turn food scraps into soil, garden waste bin, rotting leaves pile, organic fertilizer	堆肥箱, 堆肥桶, 沤肥箱, 厨余堆肥
 gen mesh compressor	pump up tires, power air tools, workshop air pump, compressed air tank	空压机, 空气压缩机, 气泵, 打气泵
@@ -782,7 +782,7 @@ gen mesh datadisk	data storage item, star wars holocron, futuristic tablet, hack
 gen mesh deliveryvan	parcel van, amazon van, mail courier vehicle, camper van, white van	送货面包车, 快递车, 厢式面包车, 露营车
 gen mesh desk	study table, student desk, writing table with drawers, homework table, pc desk, deskoffice, boss's desk, sit-stand workstation, detective's desk with lamp, office workspace with monitors	书桌, 写字台, 课桌, 电脑桌, 学习桌, 办公桌, 老板桌, 升降桌, 大班台, 侦探办公桌
 gen mesh destroyer	navy warship, battle ship with missiles, ww2 fleet escort, arleigh burke, naval vessel	驱逐舰, 军舰, 战舰, 导弹驱逐舰
-gen mesh dhowsail	arab sailing ship, sinbad ship, triangular sail boat, pearl diving boat, traditional wooden trader ship	阿拉伯帆船, 三角帆船, 单桅帆船, 独桅帆船
+gen mesh dhow	dhow sail, arab sailing ship, sinbad ship, triangular sail boat, pearl diving boat, traditional wooden trader ship	阿拉伯帆船, 三角帆船, 单桅帆船, 独桅帆船
 gen mesh dice	d20, roll a die, dungeons and dragons, six-sided cube, dice cup	骰子, 色子, 多面骰, 跑团骰子, 骰盅
 gen mesh dinerbooth	restaurant booth seat, 1950s american restaurant, burger joint seating, padded bench with table	餐厅卡座, 卡座, 美式餐厅座位, 快餐店卡座
 gen mesh diningchair	kitchen chair, chair for the dinner table, cafe bentwood chair, danish designer chair	餐椅, 餐桌椅子, 北欧餐椅, 咖啡馆椅子
@@ -805,7 +805,6 @@ gen mesh drone	flying camera, four propeller aircraft, unmanned aircraft, remote
 gen mesh dronepad	place for quadcopters to land, uav charging station, drone dock box	无人机停机坪, 无人机机库, 无人机充电站
 gen mesh dropship	space marine carrier, troop landing craft from orbit, sci-fi transport aircraft, soldiers deploy from ramp	运兵船, 空降运输机, 登陆飞船, 科幻运输舰
 gen mesh drumkit	drummer's set, snare and cymbals, bass drum and hi-hat, rock band percussion, electronic drum pads	架子鼓, 爵士鼓, 电子鼓, 鼓组
-gen mesh drumwar	army marching drum, taiko on a stand, battlefield signal drum, snare for soldiers	战鼓, 日本太鼓, 军鼓, 部落鼓
 gen mesh drydock	ship repair basin, shipyard hull cradle, where ships are built, ship launching ramp	干船坞, 船坞, 修船厂, 造船滑道
 gen mesh dugout	players bench with roof, substitutes bench, sideline team seating, ballpark bench	球员休息区, 替补席, 棒球休息室
 gen mesh dumpsterbin	big trash container, back alley garbage bin, construction waste skip, bottle bank, glass recycling igloo	大垃圾箱, 垃圾集装箱, 建筑垃圾斗, 回收箱
@@ -849,7 +848,7 @@ gen mesh fountainplaza	town center square, city park square with seating, public
 gen mesh fridge	kitchen cold storage, icebox with freezer, soda display cooler, keep food cold, minibar	冰箱, 冰柜, 饮料柜, 电冰箱
 gen mesh fruitstand	apples and oranges for sale, greengrocer stall, vegetable market cart, farmers market produce	水果摊, 果蔬摊, 菜摊, 水果车
 gen mesh fuelpump	petrol pump, fill up the car, gasoline dispenser with nozzle, electric car charging post	加油机, 油泵, 充电桩, 加油枪
-gen mesh fume	chemistry lab ventilation, chemical extraction cabinet, sealed box with gloves, lab vent hood	通风橱, 通风柜, 手套箱, 生物安全柜
+gen mesh fumehood	fume hood, chemistry lab ventilation, chemical extraction cabinet, sealed box with gloves, lab vent hood	通风橱, 通风柜, 手套箱, 生物安全柜
 gen mesh furnace	smelt ore into ingots, minecraft style smelter, survival crafting station, ore melting oven	熔炼炉, 高炉, 冶炼炉, 炼铁炉
 gen mesh furniture	chairs and tables, bed and wardrobe, sofa and rug, desk lamp, floor lamp, table lamp, indoor lamp, furnish a room	家具, 桌椅, 床和柜子, 沙发, 室内家具, 台灯, 落地灯
 gen mesh fuseboxwall	breaker panel, circuit breakers on wall, electrical switch cabinet, turn the power back on	配电箱, 电闸, 保险丝盒, 电箱
@@ -869,7 +868,7 @@ gen mesh generator	backup power supply, portable electricity machine, dead by da
 gen mesh glassblower	make glass vases, molten glass workshop, murano glass studio, blow glass bubbles	吹玻璃工坊, 玻璃熔炉, 玻璃工艺台, 吹制玻璃
 gen mesh glider	fly without engine, breath of the wild paraglider, soaring plane, leonardo flying machine, delta wing flyer	滑翔机, 滑翔翼, 滑翔伞, 扑翼机
 gen mesh globe	world map ball, spinning earth on stand, planets around the sun model, astronomer's rings	地球仪, 浑天仪, 太阳系仪, 天球仪
-gen mesh goatable	baduk board, black and white stones game, igo board with bowls	围棋桌, 围棋盘, 棋墩
+gen mesh goboard	baduk board, black and white stones game, igo board with bowls	围棋桌, 围棋盘, 棋墩
 gen mesh golempedestal	stone giant stand, summoning platform for construct, clockwork robot base, boss activation platform	魔像底座, 石像基座, 傀儡祭坛, 魔像祭坛
 gen mesh golf	hole with flag, golf clubs bag, mini golf windmill, fairway practice equipment	高尔夫球场, 高尔夫球包, 迷你高尔夫, 果岭
 gen mesh golfcart	small electric buggy, resort shuttle cart, club car, caddy vehicle	高尔夫球车, 电瓶车, 观光车
@@ -1169,7 +1168,7 @@ gen mesh showerstall	bathroom shower, glass cubicle, wash yourself, locker room 
 gen mesh shrine	hokora, place to pray, roadside altar, small japanese holy place, offering spot	神社, 神龛, 路边小庙, 祠堂, 土地庙
 gen mesh siegetower	wheeled tower for storming walls, castle assault machine, climb over castle walls, rolling wooden tower	攻城塔, 攻城楼车, 云梯车, 攻城器械
 gen mesh sign	signpost, street name board, shop sign, direction arrows, inn hanging board, advertising hoarding	招牌, 路牌, 指示牌, 广告牌, 霓虹灯牌
-gen mesh signalsbox	railroad switch tower, train dispatcher cabin, points lever house, trackside control hut	铁路信号楼, 信号房, 扳道房, 道岔控制楼
+gen mesh signalbox	railway signal box, railroad switch tower, train dispatcher cabin, points lever house, trackside control hut	铁路信号楼, 信号房, 扳道房, 道岔控制楼
 gen mesh silo	corn storage tower, grain bin, feed storage, cement bin, tall round farm tower	筒仓, 粮仓, 谷仓塔, 水泥罐, 化工储罐
 gen mesh silobunker	nuclear launch hatch, doomsday shelter entrance, underground missile base, concrete machine gun bunker	导弹发射井, 地堡入口, 核掩体, 碉堡, 地下掩体
 gen mesh skateboard	skate deck with wheels, tony hawk board, penny board, back to the future board	滑板, 长板, 电动滑板, 悬浮滑板
@@ -1311,6 +1310,7 @@ gen mesh vrmachine	ready player one, matrix chair, virtual reality arcade, walk 
 gen mesh wagon	oregon trail, pioneer cart, gypsy caravan, traveling trader cart, jail on wheels, chuckwagon, cowboy camp kitchen, wild west food wagon, traveling trader wagon, gypsy wagon	篷车, 大篷车, 商队马车, 囚车, 西部篷车, 炊事马车
 gen mesh walkietalkie	two-way radio, handheld radio, motorola, over and out, soldier's backpack radio	对讲机, 手持电台, 步话机, 军用电台
 gen mesh wardrobe	closet, clothes cupboard, narnia, hang clothes, bedroom storage	衣柜, 大衣橱, 衣橱, 更衣柜, 带镜衣柜
+gen mesh wardrum	war drum, army marching drum, taiko on a stand, battlefield signal drum, snare for soldiers	战鼓, 日本太鼓, 军鼓, 部落鼓
 gen mesh warehouse	storage building, distribution center, depot, dockside brick building, amazon building	仓库, 货仓, 物流仓库, 厂房, 库房
 gen mesh warehousebay	tall storage shelves, forklift aisle, stacked pallets, costco shelves, steel platform upstairs	仓库货架, 托盘货架, 悬臂货架, 重型货架, 钢平台
 gen mesh warhorn	viking blowing horn, gjallarhorn, sound the alarm, call to battle, horn of gondor	号角, 战争号角, 牛角号, 维京号角

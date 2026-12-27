@@ -88,7 +88,7 @@ func mpkmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mpkmDefaultPreset, "parking meter `style`: classic, double, kiosk, ev, barrier, or retro")
+	fs.StringVar(&preset, "style", mpkmDefaultPreset, "parking meter `style`: classic, double, kiosk, ev, barrier, or retro; kiln gen mesh fuelpump -style ev makes a fast charger and kiln gen mesh roadbarrier -style boomgate a boom gate that opens")
 	fs.Float64Var(&scale, "scale", mpkmDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.BoolVar(&expired, "expired", mpkmDefaultExpired, "show red expired flag/warning instead of green active indicator")
 	fs.BoolVar(&solar, "solar", mpkmDefaultSolar, "include top angled solar cell panel")

@@ -141,7 +141,7 @@ func TestAnimBakeCLIChannelsAndClipIndex(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 	abkpWriteTestGLB(t, inPath)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animbake", inPath, "-clip", "0", "-channels", "translation", "-o", outPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "animcompress", inPath, "-clip", "0", "-channels", "translation", "-o", outPath, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -167,7 +167,7 @@ func TestAnimBakeCLIChannelsAndClipIndex(t *testing.T) {
 	}
 
 	// Without -channels the constant scale collapses to one key.
-	if code, _, stderr := clitest1.RunCapture(t, "animbake", inPath, "-o", outPath); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "animcompress", inPath, "-o", outPath); code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s", code, stderr)
 	}
 	raw, _ = os.ReadFile(outPath)
@@ -181,11 +181,11 @@ func TestAnimBakeCLIChannelsAndClipIndex(t *testing.T) {
 		}
 	}
 
-	code, stdout, _ = clitest1.RunCapture(t, "animbake", inPath, "-clip", "1", "-o", outPath, "-json")
+	code, stdout, _ = clitest1.RunCapture(t, "animcompress", inPath, "-clip", "1", "-o", outPath, "-json")
 	if code == clicore.ExitOK || !strings.Contains(stdout, `clip \"1\" not found`) {
 		t.Fatalf("-clip 1 of one clip: exit=%d stdout=%s", code, stdout)
 	}
-	code, stdout, _ = clitest1.RunCapture(t, "animbake", inPath, "-channels", "pose", "-o", outPath, "-json")
+	code, stdout, _ = clitest1.RunCapture(t, "animcompress", inPath, "-channels", "pose", "-o", outPath, "-json")
 	if code == clicore.ExitOK || !strings.Contains(stdout, "invalid channel") {
 		t.Fatalf("-channels pose: exit=%d stdout=%s", code, stdout)
 	}
@@ -198,7 +198,7 @@ func TestAnimBakeCLIObjectSpace(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 	abkpWriteTestGLB(t, inPath)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animbake", inPath, "-error-space", "object", "-tol", "0.001", "-bone-tol", "root=0.002", "-o", outPath)
+	code, stdout, stderr := clitest1.RunCapture(t, "animcompress", inPath, "-error-space", "object", "-tol", "0.001", "-bone-tol", "root=0.002", "-o", outPath)
 	if code != clicore.ExitOK {
 		t.Fatalf("object exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -206,7 +206,7 @@ func TestAnimBakeCLIObjectSpace(t *testing.T) {
 		t.Fatalf("unexpected object output:\n%s", stdout)
 	}
 
-	code, stdout, stderr = clitest1.RunCapture(t, "animbake", inPath, "-error-space", "object", "-o", outPath, "-json")
+	code, stdout, stderr = clitest1.RunCapture(t, "animcompress", inPath, "-error-space", "object", "-o", outPath, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("object json exit=%d stderr=%s", code, stderr)
 	}
@@ -243,7 +243,7 @@ func TestAnimBakeCLIObjectSpace(t *testing.T) {
 		{"-error-space", "object", "-drop-rest"},
 		{"-error-space", "object", "-channels", "rotation"},
 	} {
-		if code, _, _ := clitest1.RunCapture(t, append([]string{"animbake", inPath, "-o", outPath}, args...)...); code != clicore.ExitUsage {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"animcompress", inPath, "-o", outPath}, args...)...); code != clicore.ExitUsage {
 			t.Fatalf("%v: expected ExitUsage (%d), got %d", args, clicore.ExitUsage, code)
 		}
 	}

@@ -74,7 +74,7 @@ func TestMaskSplitCLI(t *testing.T) {
 		outPath := filepath.Join(dir, "split_alpine.glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"masksplit", inPath,
+			"slopemat", inPath,
 			"-preset", "alpine",
 			"-steep-angle", "35",
 			"-low-pct", "0.2",
@@ -90,7 +90,7 @@ func TestMaskSplitCLI(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "masksplit" {
+		if !doc.OK || doc.Command != "slopemat" {
 			t.Fatalf("unexpected header: ok=%v cmd=%q", doc.OK, doc.Command)
 		}
 		if doc.TotalTriangles != 12 || doc.MaterialCount != 3 || doc.Bytes <= 0 {
@@ -114,7 +114,7 @@ func TestMaskSplitCLI(t *testing.T) {
 		outPath := filepath.Join(dir, "split_ruin.glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"masksplit", inPath,
+			"slopemat", inPath,
 			"-preset", "mossy-ruin",
 			"-o", outPath,
 		}, strings.NewReader(""), &stdout, &stderr)
@@ -128,12 +128,12 @@ func TestMaskSplitCLI(t *testing.T) {
 
 	t.Run("usage errors", func(t *testing.T) {
 		cases := [][]string{
-			{"masksplit"},
-			{"masksplit", inPath},
-			{"masksplit", inPath, "-o", filepath.Join(dir, "bad.obj")},
-			{"masksplit", inPath, "-preset", "bogus", "-o", filepath.Join(dir, "x.glb")},
-			{"masksplit", inPath, "-low-pct", "0.8", "-high-pct", "0.2", "-o", filepath.Join(dir, "x.glb")},
-			{"masksplit", inPath, "-steep-angle", "120", "-overhang-angle", "90", "-o", filepath.Join(dir, "x.glb")},
+			{"slopemat"},
+			{"slopemat", inPath},
+			{"slopemat", inPath, "-o", filepath.Join(dir, "bad.obj")},
+			{"slopemat", inPath, "-preset", "bogus", "-o", filepath.Join(dir, "x.glb")},
+			{"slopemat", inPath, "-low-pct", "0.8", "-high-pct", "0.2", "-o", filepath.Join(dir, "x.glb")},
+			{"slopemat", inPath, "-steep-angle", "120", "-overhang-angle", "90", "-o", filepath.Join(dir, "x.glb")},
 		}
 		for _, args := range cases {
 			var stdout, stderr bytes.Buffer

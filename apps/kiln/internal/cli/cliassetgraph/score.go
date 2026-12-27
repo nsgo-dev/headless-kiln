@@ -22,7 +22,7 @@ import (
 
 // scoreCommand measures a character's face against the concept it was built from.
 var scoreCommand = &cliassemble2.Command{
-	Name:    "score",
+	Name:    "facescore",
 	Args:    "<character.glb>",
 	Summary: "Score a character's face against its concept's front view: face decals, iris sharpness, a clean blink, VRM presets bound and where the eyes and mouth sit",
 	Define:  defineScore,
@@ -41,13 +41,13 @@ func defineScore(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("score takes one model, a .glb, got %d arguments", len(args))
+			return clicore.Usagef("facescore takes one model, a .glb, got %d arguments", len(args))
 		}
 		if concept == "" {
-			return clicore.Usagef("score needs -concept, the front view the face is scored against")
+			return clicore.Usagef("facescore needs -concept, the front view the face is scored against")
 		}
 		model := args[0]
-		doc := clitintmask.ScoreResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "score"}, Model: model, Concept: concept}
+		doc := clitintmask.ScoreResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "facescore"}, Model: model, Concept: concept}
 		cimg, err := clibakemaps.ReadImage(concept)
 		if err != nil {
 			return clicore.Usagef("-concept: %v", err)

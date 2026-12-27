@@ -43,7 +43,7 @@ func mgrvyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "graveyard `style`: gothic, medieval, haunted, japanese, or memorial")
+	fs.StringVar(&preset, "style", defaults.Preset, "graveyard `style`: gothic, medieval, haunted, japanese, or memorial; kiln gen kit graveyard makes the separate headstones, crypts, fences, gates and dead trees, with an optional scene")
 	fs.Float64Var(&width, "width", defaults.Width, "plot `width` along X in meters (4..60)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "plot `depth` along Z in meters (4..60)")
 	fs.IntVar(&graves, "graves", defaults.Graves, "number of `graves` or headstone plots (2..64)")

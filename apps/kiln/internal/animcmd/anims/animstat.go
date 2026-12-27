@@ -52,7 +52,7 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&warnKeys, "warn-channel-keyframes", animcore.DefaultAnimWarnChannelKeys, "warn about a channel with more than `N` keyframes")
 	fs.Float64Var(&constantTol, "constant-tol", animcore.DefaultAnimConstantTol, "count a channel as constant when no key differs from its first by more than `tolerance`")
 	fs.IntVar(&maxTotalKeys, "max-total-keyframes", 0, "fail if total keyframes across inspected clips exceeds `N` (0 disables)")
-	fs.BoolVar(&requireLoop, "require-loop", false, "fail if any inspected clip is not loop-closed within tolerances")
+	fs.BoolVar(&requireLoop, "require-loop", false, "fail if any inspected clip is not loop-closed within tolerances; kiln animloop closes one")
 	fs.BoolVar(&checkLoop, "check-loop", false, "warn about each inspected clip that is not loop-closed within tolerances, where -require-loop fails")
 	fs.Float64Var(&loopPosTol, "loop-pos-tol", animcore.DefaultLoopPosTol, "maximum translation loop-closure error in `metres`, also the limit for scale and morph weights")
 	fs.Float64Var(&loopRotTol, "loop-rot-tol", animcore.DefaultLoopRotTolDeg, "maximum rotation loop-closure error in `degrees`")

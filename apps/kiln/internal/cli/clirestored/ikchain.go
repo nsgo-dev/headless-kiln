@@ -17,7 +17,7 @@ import (
 var IkchainCommand = &cliassemble2.Command{
 	Name:    "ikchain",
 	Args:    "<input.glb>",
-	Summary: "Bake Blender-style Inverse Kinematics constraints on bone chains of any length (tails, tentacles, arms, legs) into a .glb clip",
+	Summary: "Bake Blender-style Inverse Kinematics constraints on bone chains of any length (tails, tentacles, arms, legs) into a .glb clip; for sliding feet use kiln rigik, to follow a curve kiln splineik, and for other bone constraints kiln clip constrain",
 	Define:  ikchainDefine,
 }
 

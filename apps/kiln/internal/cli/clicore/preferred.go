@@ -148,9 +148,9 @@ var MergedCommands = []Merged{
 	{"texbleed", "dilate", "run it with -margin 0 for its default -radius 0, which floods the whole gutter; -radius is -margin, -alpha-cutoff is -alpha-threshold one higher, since dilate keeps a pixel whose alpha equals it, -preserve-alpha is -keep-alpha and -tile is -wrap"},
 	{"mipchain", "texmip", "pass the input as -in and add -wrap=false -manifest DIR/mipchain.json for its clamped borders and manifest; -colorspace srgb is the default, linear is -srgb=false and normal is -normal-map, -alpha-cutoff is -alpha-cutout, -out-dir, -filter, -min-size, -max-levels and -strip keep their names, levels are named mip_0.png rather than mip_00.png, and the manifest is texmip's report"},
 	{"animspeedscale", "animspeed", "run it with the same -speed, -duration and -clip, and kiln animreverse -clip for its -reverse; -rebase-zero is -zero-start, which animspeed turns on by default, and -zero-start=false scales from the clip's first key where animspeedscale scaled from 0, the same for a clip that starts at 0, and -duration now excludes -speed instead of overriding it"},
-	{"animresamp", "animbake", "run it with the same flags; -rot-tol-deg is -rot-tol, -simplify=false is kiln animresample -fps, and animbake collapses a constant track to one key unless -strip-static=false keeps its two end keys as animresamp did"},
-	{"animdedup", "animbake", "-pos-tol 0.0001 -rot-tol 0.05 -scale-tol 0.0001 -weight-tol 0.0001 matches its defaults, -drop-static is -drop-rest and -channels keeps its name"},
-	{"animdecimate", "animbake", "run it with the same flags; -rot-tol-deg is -rot-tol and -weight-tol defaults to 0.002 instead of 0.001, -error-space, -shell, -tol and -bone-tol keep their names, -error-space object always prints the per-clip report -report asked for, animbake collapses a constant track to one key unless -strip-static=false, which was animdecimate's default without -collapse-constant, and in -error-space local it samples CUBICSPLINE tracks as LINEAR"},
+	{"animresamp", "animcompress", "run it with the same flags; -rot-tol-deg is -rot-tol, -simplify=false is kiln animresample -fps, and animcompress collapses a constant track to one key unless -strip-static=false keeps its two end keys as animresamp did"},
+	{"animdedup", "animcompress", "-pos-tol 0.0001 -rot-tol 0.05 -scale-tol 0.0001 -weight-tol 0.0001 matches its defaults, -drop-static is -drop-rest and -channels keeps its name"},
+	{"animdecimate", "animcompress", "run it with the same flags; -rot-tol-deg is -rot-tol and -weight-tol defaults to 0.002 instead of 0.001, -error-space, -shell, -tol and -bone-tol keep their names, -error-space object always prints the per-clip report -report asked for, animcompress collapses a constant track to one key unless -strip-static=false, which was animdecimate's default without -collapse-constant, and in -error-space local it samples CUBICSPLINE tracks as LINEAR"},
 	{"animmirrorx", "animmirror", "run it with the same -clip, -suffix and -swap-lr; -rename is -name and -append keeps its name, and it mirrored across X, animmirror's default -axis x"},
 	{"animrootmotion", "rootmotion", "-in-place, its default, is -mode inplace, rootmotion's default, and -in-place=false is -mode curve; -root-node is -root-bone, -axes xyz is -lock-y, -axes x is -lock-xz=false -lock-x and -axes z is -lock-xz=false -lock-z, it took every clip, as rootmotion does without -clip, -o defaults to <stem>.inplace.glb, the root is found from the rig's bone map before the highest animated node, and -curve writes rootmotion's curve manifest"},
 	{"animinfo", "animstat", "run it with the same -clip, -require-clips, -max-duration and -require-loop; -max-keyframes, a total over the clips, is -max-total-keyframes, as animstat's -max-keyframes limits each clip, -require-loop holds translation, scale and morph weights to -loop-pos-tol (0.001) and rotation to -loop-rot-tol (1 degree) where animinfo held every channel to 0.001, and the JSON names its fields startSec, endSec, durationSec and estimatedFPS instead of startTime, endTime, duration and estimatedFps"},
@@ -466,6 +466,14 @@ var MergedCommands = []Merged{
 	{"watermill", "gen kit windmill", "run it with -type paddle-wheel, its default, or any other -type it had, which all keep their names, and -finish, -width, -depth, -height, -scene and -seed keep their names"},
 	{"scaffold", "gen kit industrial", "only the name changed, run it with the same flags"},
 	{"colosseum", "gen kit forum", "only the name changed, run it with the same flags; kiln gen mesh colosseum makes the amphitheater itself"},
+	{"meshdhowsail", "gen mesh dhow", "run it with the same flags, as it was only renamed"},
+	{"meshfume", "gen mesh fumehood", "run it with the same flags, as it was only renamed"},
+	{"meshgoatable", "gen mesh goboard", "run it with the same flags, as it was only renamed"},
+	{"meshsignalsbox", "gen mesh signalbox", "run it with the same flags, as it was only renamed"},
+	{"meshdrumwar", "gen mesh wardrum", "run it with the same flags, as it was only renamed"},
+	{"score", "facescore", "run it with the same flags, as it was only renamed"},
+	{"masksplit", "slopemat", "run it with the same flags, as it was only renamed"},
+	{"animbake", "animcompress", "run it with the same flags, as it was only renamed, and without -o it now writes <input stem>.compressed.glb instead of .baked.glb"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

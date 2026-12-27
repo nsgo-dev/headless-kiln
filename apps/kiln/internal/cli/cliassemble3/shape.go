@@ -89,7 +89,7 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.BoolVar(&bake, "bake", false, "mix: bake blended morph deltas into the base mesh instead of adding a new morph target")
 	fs.BoolVar(&strip, "strip-targets", false, "mix -bake: remove every morph target after baking, leaving a static mesh")
 	fs.StringVar(&target, "target", "", "split, mirror: source morph target `name`; blend: morph target to change; normalize: optional comma-separated target names (empty affects all)")
-	fs.StringVar(&shapeSet, "set", "arkit", "check, from-poses: shape `set` the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme_ shapes); check also takes none, to audit only the deltas")
+	fs.StringVar(&shapeSet, "set", "arkit", "check, from-poses: shape `set` the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme_ shapes), which kiln mesh -add-shapes generates; check also takes none, to audit only the deltas")
 	fs.StringVar(&blendFrom, "blend-from", "", "blend: morph target `name` blended into -target (Blender's Blend from Shape)")
 	fs.Float64Var(&factor, "factor", 1, "blend: blend `factor`; how far -target moves toward -blend-from, or with -add how much of it is added (negative pushes away)")
 	fs.BoolVar(&add, "add", false, "blend: add -factor times -blend-from's offset to -target instead of interpolating toward it")

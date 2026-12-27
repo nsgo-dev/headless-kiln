@@ -80,7 +80,7 @@ func marmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", marmDefaultPreset, "armory rack `style`: medieval, armorstand, tactical, samurai, wall, or scifi; kiln gen mesh armorstand is the full version of armorstand")
+	fs.StringVar(&preset, "style", marmDefaultPreset, "armory rack `style`: medieval, armorstand, tactical, samurai, wall, or scifi; kiln gen mesh armorstand is the full version of armorstand and kiln gen mesh weaponlocker of tactical")
 	fs.Float64Var(&scale, "scale", marmDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.IntVar(&slots, "slots", marmDefaultSlots, "number of weapon display `slots` (3..8)")
 	fs.BoolVar(&shields, "shields", marmDefaultShields, "include shields, helmets, or secondary armor gear on the rack")

@@ -41,7 +41,7 @@ var tbmbpNamedTints = map[string]tbmbpRGB{
 
 var TexbamboofloorCommand = &clikit.Command{
 	Name:    "texbamboofloor",
-	Summary: "Synthesize seamless procedural bamboo strip plank flooring, carbonized parquet bamboo tiles, and woven split-bamboo matting PBR textures; kiln gen tex bamboo makes bamboo poles and mats",
+	Summary: "Synthesize seamless procedural bamboo strip plank flooring, carbonized parquet bamboo tiles, and woven split-bamboo matting PBR textures; kiln gen tex bamboo makes bamboo poles, fences and a twill-woven mat",
 	Define:  tbmbpDefine,
 	Out:     clikit.OutMaps,
 }
@@ -124,7 +124,7 @@ func tbmbpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPrefix, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", tbmbpDefaultStyle, "bamboo flooring `style` ("+strings.Join(tbmbpStyles, ", ")+")")
+	fs.StringVar(&style, "style", tbmbpDefaultStyle, "bamboo flooring `style` ("+strings.Join(tbmbpStyles, ", ")+"), woven being split-bamboo matting in a plain over-under weave")
 	size := clikit.SizeVar(fs, tbmbpDefaultSize, tbmbpMinSize, tbmbpMaxSize)
 	fs.IntVar(&repeat, "repeat", tbmbpDefaultRepeat, fmt.Sprintf("bamboo plank, parquet block, or weave `repeats` per tile (%d..%d)", tbmbpMinRepeat, tbmbpMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional base color `tint` (#RRGGBB or named: natural, honey, carbonized, espresso, blonde, sage, amber, walnut)")

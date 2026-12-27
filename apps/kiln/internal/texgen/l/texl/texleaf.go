@@ -135,7 +135,7 @@ func txlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", clikit.MapsUsage("albedo", "normal", "roughness", "height", "ao")+" (required)")
-	fs.StringVar(&preset, "style", txlfDefaultPreset, "foliage surface `style` ("+strings.Join(txlfPresetList, ", ")+")")
+	fs.StringVar(&preset, "style", txlfDefaultPreset, "foliage surface `style` ("+strings.Join(txlfPresetList, ", ")+"); kiln gen tex forestfloor makes leaf litter, needles and humus with a tint and wear to set")
 	size := clikit.SizeVar(fs, txlfDefaultSize, txlfMinSize, txlfMaxSize)
 	fs.IntVar(&density, "density", txlfDefaultDensity, fmt.Sprintf("leaf scatter `density` per tile (%d..%d)", txlfMinDensity, txlfMaxDensity))
 	fs.Float64Var(&wet, "wet", txlfDefaultWet, "surface `wetness` and roughness reduction (0..1; uses style default when omitted)")

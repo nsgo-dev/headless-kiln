@@ -29,7 +29,7 @@ func TestMeshDhowSailAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "dhowsail",
+				"gen", "mesh", "dhow",
 				"-o", outPath,
 				"-style", tc.style,
 				"-width", "4.4",
@@ -41,7 +41,7 @@ func TestMeshDhowSailAllStylesJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh dhowsail %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh dhow %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mdhwsResult
@@ -159,7 +159,7 @@ func TestMeshDhowSailDeterminismSailAndLit(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "dhowsail", "-o", p, "-style", "baghlah", "-width", "5.0", "-depth", "16.5", "-height", "14.0", "-sail", "0.9", "-seed", "99",
+			"gen", "mesh", "dhow", "-o", p, "-style", "baghlah", "-width", "5.0", "-depth", "16.5", "-height", "14.0", "-sail", "0.9", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -232,15 +232,15 @@ func TestMeshDhowSailCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "dhowsail"},
-		{"gen", "mesh", "dhowsail", "-o", filepath.Join(dir, "bad.obj")},
-		{"gen", "mesh", "dhowsail", "-o", outPath, "extra"},
-		{"gen", "mesh", "dhowsail", "-o", outPath, "-style", "unknown"},
-		{"gen", "mesh", "dhowsail", "-o", outPath, "-width", "0.5"},
-		{"gen", "mesh", "dhowsail", "-o", outPath, "-depth", "99"},
-		{"gen", "mesh", "dhowsail", "-o", outPath, "-height", "0"},
-		{"gen", "mesh", "dhowsail", "-o", outPath, "-sail", "-0.1"},
-		{"gen", "mesh", "dhowsail", "-o", outPath, "-sail", "1.5"},
+		{"gen", "mesh", "dhow"},
+		{"gen", "mesh", "dhow", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "dhow", "-o", outPath, "extra"},
+		{"gen", "mesh", "dhow", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "dhow", "-o", outPath, "-width", "0.5"},
+		{"gen", "mesh", "dhow", "-o", outPath, "-depth", "99"},
+		{"gen", "mesh", "dhow", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "dhow", "-o", outPath, "-sail", "-0.1"},
+		{"gen", "mesh", "dhow", "-o", outPath, "-sail", "1.5"},
 	}
 
 	for _, args := range cases {

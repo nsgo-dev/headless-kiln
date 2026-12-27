@@ -174,7 +174,7 @@ func TestMeshFumeCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "fume",
+		"gen", "mesh", "fumehood",
 		"-style", "hood",
 		"-scale", "1.1",
 		"-sash", "0.65",
@@ -185,7 +185,7 @@ func TestMeshFumeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outHood,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh fume hood exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh fumehood hood exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfumResult
@@ -218,12 +218,12 @@ func TestMeshFumeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "fume",
+		"gen", "mesh", "fumehood",
 		"-style", "glovebox",
 		"-finish", "steel",
 		"-o", outGlove,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh fume glovebox exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh fumehood glovebox exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outGlove) ||
 		!strings.Contains(stdout.String(), "preset=glovebox") ||
@@ -237,14 +237,14 @@ func TestMeshFumeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "fume"},
-		{"gen", "mesh", "fume", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "fume", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "fume", "-finish", "chrome", "-o", outPath},
-		{"gen", "mesh", "fume", "-scale", "0", "-o", outPath},
-		{"gen", "mesh", "fume", "-scale", "-1", "-o", outPath},
-		{"gen", "mesh", "fume", "-sash", "-0.1", "-o", outPath},
-		{"gen", "mesh", "fume", "-sash", "1.1", "-o", outPath},
+		{"gen", "mesh", "fumehood"},
+		{"gen", "mesh", "fumehood", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fumehood", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "fumehood", "-finish", "chrome", "-o", outPath},
+		{"gen", "mesh", "fumehood", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "fumehood", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "fumehood", "-sash", "-0.1", "-o", outPath},
+		{"gen", "mesh", "fumehood", "-sash", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

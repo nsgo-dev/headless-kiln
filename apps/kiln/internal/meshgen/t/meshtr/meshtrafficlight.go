@@ -85,7 +85,7 @@ func mtrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mtrlDefaultPreset, "signal `style`: mastarm, pedestrian, european, railroad, racing, or cyber")
+	fs.StringVar(&preset, "style", mtrlDefaultPreset, "signal `style`: mastarm, pedestrian, european, railroad, racing, or cyber; kiln gen mesh levelcrossing is the full version of railroad, with an arm that lifts")
 	fs.Float64Var(&scale, "scale", mtrlDefaultScale, "uniform output `scale` multiplier (0.05..20.0)")
 	fs.StringVar(&state, "state", mtrlDefaultState, "active lamp `state`: red, yellow, green, or off")
 	fs.Float64Var(&armLen, "arm-len", mtrlDefaultArmLen, "cantilever mast-arm, gate, or gantry span `length` in meters (1.0..15.0)")

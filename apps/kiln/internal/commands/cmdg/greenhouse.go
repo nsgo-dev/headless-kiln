@@ -57,7 +57,7 @@ func grnhDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&assetType, "type", scenebiome.DefaultGreenhouseType,
-		fmt.Sprintf("botanical greenhouse `preset`: %s", strings.Join(scenebiome.GreenhouseTypes(), ", ")))
+		fmt.Sprintf("botanical greenhouse `preset`: %s; kiln gen kit botanical makes a show garden with a gazebo, koi fountain and palms, and kiln gen mesh greenhouse makes the building with its size and colors to set", strings.Join(scenebiome.GreenhouseTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenebiome.DefaultGreenhouseStyle,
 		fmt.Sprintf("botanical material `finish`: %s", strings.Join(scenebiome.GreenhouseStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "optional width override in `metres` (> 0; 0 uses preset default)")

@@ -22,7 +22,7 @@ import (
 var RigikCommand = &cliassemble2.Command{
 	Name:    "rigik",
 	Args:    "<model.glb>",
-	Summary: "Post-process humanoid animations with two-bone leg IK foot-locking, floor penetration clamping and head/torso look-at aim-IK",
+	Summary: "Stop a humanoid clip's feet sliding or sinking into the floor and aim its head at a point, with two-bone leg IK and look-at IK; to make a limb reach a target use kiln ikchain",
 	Define:  defineRigIK,
 }
 

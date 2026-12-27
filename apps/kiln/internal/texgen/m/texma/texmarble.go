@@ -57,6 +57,7 @@ func tmrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output stone texture PNG `file`; with a pattern other than "+strings.Join(mediatexnormal2height.ListTexMarblePatterns(), ", ")+", "+clikit.PBRMapsAlsoUsage)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	runVariant := clikit.TakeVariants(a, fs, "pattern", tmrbVariants...)
+	fs.Lookup("pattern").Usage += "; kiln gen tex granite, travertine and terrazzo are the full versions of granite, travertine and terrazzo"
 
 	return func(args []string) error {
 		if ran, err := runVariant(args); ran {

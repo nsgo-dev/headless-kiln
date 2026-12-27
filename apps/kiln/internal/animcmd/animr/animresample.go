@@ -14,7 +14,7 @@ import (
 var AnimresampleCommand = &clikit.Command{
 	Name:    "animresample",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Resample glTF animation clips to a key on every frame of a uniform rate; for fewer keys, kiln animbake -fps resamples and then drops the ones it can",
+	Summary: "Resample glTF animation clips to a key on every frame of a uniform rate; for fewer keys, kiln animcompress -fps resamples and then drops the ones it can",
 	Define:  arsmDefineCommand,
 }
 

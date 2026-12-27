@@ -22,7 +22,7 @@ import (
 // oceanCommand bakes a Blender Ocean modifier style Tessendorf FFT ocean into tileable, optionally looping map sequences and a displaced grid. kiln gen mesh water sums a few Gerstner waves and kiln gen tex causticloop draws stylised flipbooks; this simulates a full wave spectrum.
 var OceanCommand = &clikit.Command{
 	Name:    "ocean",
-	Summary: "Bake a Blender Ocean-style Tessendorf FFT ocean into tileable, loopable displacement, normal and foam map sequences and a displaced grid .glb",
+	Summary: "Bake a Blender Ocean-style Tessendorf FFT ocean into tileable, loopable displacement, normal and foam map sequences and a displaced grid .glb; for one water mesh with caustics and flow maps use kiln gen mesh water, and for a single water texture or ripple normal map kiln gen tex water",
 	Define:  defineOcean,
 }
 

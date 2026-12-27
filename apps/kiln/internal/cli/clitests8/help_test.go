@@ -517,7 +517,7 @@ func TestHelpGroups(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]string{
-		"texmip": "material", "meshoutline": "mesh", "matchset": "art2d", "score": "reference", "rig2d": "art2d", "vehiclerig": "rig", "settle": "scene", "occluder": "scene",
+		"texmip": "material", "meshoutline": "mesh", "matchset": "art2d", "facescore": "reference", "rig2d": "art2d", "vehiclerig": "rig", "settle": "scene", "occluder": "scene",
 		"pathexport": "scene", "interact": "game", "physprop": "game", "spawnwaves": "game", "maskextract": "mesh", "camtrack": "animate", "triplanar": "uv", "help": "automate", "skinbind": "rig",
 		"budgetfit": "game", "clothproxy": "rig", "clothmask": "rig", "colorcycle": "art2d", "sprite": "art2d", "uikit": "art2d", "uiscreens": "art2d", "prompts": "art2d", "touchkit": "art2d", "cursor": "art2d", "cropset": "art2d", "mergeset": "art2d",
 		"abilityicons": "art2d", "aseprite": "art2d", "rotsprite": "art2d", "sfx": "audio", "music": "audio", "enginesound": "audio", "babble": "audio", "audiopack": "audio", "rumble": "audio", "movelist": "game", "loottable": "game",

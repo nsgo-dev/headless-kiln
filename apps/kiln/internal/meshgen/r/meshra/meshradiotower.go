@@ -88,7 +88,7 @@ func mrtwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mrtwDefaultPreset, "tower `style`: lattice, cell, guyed, military, rooftop, or scifi")
+	fs.StringVar(&preset, "style", mrtwDefaultPreset, "tower `style`: lattice, cell, guyed, military, rooftop, or scifi; kiln gen mesh commtower makes a planetary relay, a portable field mast and a subspace array")
 	fs.Float64Var(&scale, "scale", mrtwDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.Float64Var(&towerHeight, "tower-height", 0, "tower `height` in meters (0 uses style default; 3.0..120.0)")
 	fs.IntVar(&dishes, "dishes", mrtwDefaultDishes, "number of microwave dish drums or transceivers (0..6)")

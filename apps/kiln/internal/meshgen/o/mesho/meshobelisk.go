@@ -13,7 +13,7 @@ import (
 
 var MeshobeliskCommand = clikit.WithStyles(&clikit.Command{
 	Name:    "meshobelisk",
-	Summary: "Generate procedural obelisk, runic monolith, sci-fi alien monolith, ruined monument, arcane pylon, torchlit Egyptian, and cursed rune obelisk GLBs",
+	Summary: "Generate procedural obelisk, runic obelisk, sci-fi alien obelisk, ruined monument, arcane pylon, torchlit Egyptian, and cursed rune obelisk GLBs",
 	Define:  moblDefine,
 }, clikit.Builder{
 	Styles:  [][2]string{{"torchlit-egyptian", "egyptian"}, {"arcane", "arcane"}, {"cursed", "cursed"}},
@@ -46,7 +46,7 @@ func moblDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "obelisk `style`: egyptian, runic, scifi, ruined, or pylon")
+	fs.StringVar(&preset, "style", defaults.Preset, "obelisk `style`: egyptian, runic, scifi, ruined, or pylon; kiln gen mesh monolith makes alien slabs and brutalist spires")
 	fs.Float64Var(&height, "height", defaults.Height, "overall monument `height` in meters (> 0)")
 	fs.Float64Var(&baseWidth, "base-width", defaults.BaseWidth, "shaft base `width` in meters (> 0)")
 	fs.Float64Var(&topWidth, "top-width", defaults.TopWidth, "shaft top `width` in meters (> 0 and <= base-width)")

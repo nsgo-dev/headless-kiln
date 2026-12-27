@@ -125,6 +125,7 @@ func tlnenDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", tlnenDefaultSeed, "deterministic integer `seed` for yarn slubs, weave variation, and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	runVariant := clikit.TakeVariants(a, fs, "style", tlnnwVariant)
+	fs.Lookup("style").Usage += "; kiln gen tex canvas makes heavier sailcloth and tent cloth"
 
 	return func(args []string) error {
 		if ran, err := runVariant(args); ran {

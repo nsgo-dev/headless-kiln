@@ -79,7 +79,7 @@ func mlthLatheDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mlthDefaultPreset, "lathe `style`: engine, cnc, vintage, wood, bench, or scifi")
+	fs.StringVar(&preset, "style", mlthDefaultPreset, "lathe `style`: engine, cnc, vintage, wood, bench, or scifi; the last three take -length, -width, -height, -material and -open instead of -scale and -color")
 	fs.Float64Var(&scale, "scale", mlthDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&workpiece, "workpiece", mlthDefaultWorkpiece, "include mounted metal or wood workpiece in chuck")
 	fs.BoolVar(&guard, "guard", mlthDefaultGuard, "include chuck or splash safety guard")

@@ -60,7 +60,7 @@ func defineStall(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&marketType, "type", scenebiome.DefaultMarketType,
-		fmt.Sprintf("marketplace `preset`: %s", strings.Join(scenebiome.MarketTypes(), ", ")))
+		fmt.Sprintf("marketplace `preset`: %s; kiln gen kit bazaar makes desert souk and caravan props", strings.Join(scenebiome.MarketTypes(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override stall or bazaar width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override stall or bazaar depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override stall or bazaar height in `metres` (0 uses preset default)")

@@ -54,7 +54,7 @@ func definePickup(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&pickupType, "type", sceneprop.DefaultPickupType, "pickup `type`: health-potion, mana-potion, coin-stack, gem-crystal, ammo-crate, medkit, keycard, treasure-chest, or orb-relic; kiln gen mesh medkit is the full version of medkit")
+	fs.StringVar(&pickupType, "type", sceneprop.DefaultPickupType, "pickup `type`: health-potion, mana-potion, coin-stack, gem-crystal, ammo-crate, medkit, keycard, treasure-chest, or orb-relic; kiln gen mesh potion, coin, gem, ammobox, medkit, key and chest are the full version of each but orb-relic")
 	fs.StringVar(&rarity, "rarity", sceneprop.DefaultPickupRarity, "rarity `tier` tuning trim metal and emissive glow: common, uncommon, rare, epic, or legendary")
 	fs.StringVar(&pivot, "pivot", sceneprop.DefaultPickupPivot, "origin `mode`: bottom (rests flush on Y=0) or center (geometric center at origin for hovering/spinning)")
 	fs.Float64Var(&open, "open", sceneprop.DefaultPickupOpen, "lid opening `fraction` in [0, 1] for treasure-chest")

@@ -19,7 +19,7 @@ import (
 )
 
 var MeshfumeCommand = &clikit.Command{
-	Name:    "meshfume",
+	Name:    "meshfumehood",
 	Summary: "Generate procedural laboratory fume hood, cleanroom glovebox, biosafety cabinet, and industrial exhaust hood GLBs",
 	Define:  mfumDefine,
 }
@@ -103,11 +103,11 @@ func mfumDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh fume takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh fumehood takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh fume needs -o <output.glb>")
+			return clikit.Usagef("gen mesh fumehood needs -o <output.glb>")
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
@@ -149,7 +149,7 @@ func mfumDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mfumResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshfume"},
+			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshfumehood"},
 			mfumReport: rep,
 		}
 		if !asJSON {
@@ -1380,7 +1380,7 @@ func mfumBuildScene(opts mfumOptions) (*scenemodel.Built, mfumReport, error) {
 	case "scifi":
 		b.buildSciFi()
 	default:
-		return nil, mfumReport{}, fmt.Errorf("gen mesh fume: unknown style %q", opts.Preset)
+		return nil, mfumReport{}, fmt.Errorf("gen mesh fumehood: unknown style %q", opts.Preset)
 	}
 
 	// Apply uniform scale and ground cleanly onto Y=0.
@@ -1495,7 +1495,7 @@ func mfumBuildScene(opts mfumOptions) (*scenemodel.Built, mfumReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fume_hood")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfumReport{}, fmt.Errorf("gen mesh fume: build scene graph: %w", err)
+		return nil, mfumReport{}, fmt.Errorf("gen mesh fumehood: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1575,7 +1575,7 @@ func mfumCleanVec3(v [3]float64) [3]float64 {
 
 func mfumWriteGLB(outPath string, opts mfumOptions) (mfumReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mfumReport{}, errors.New("gen mesh fume: output path is required")
+		return mfumReport{}, errors.New("gen mesh fumehood: output path is required")
 	}
 
 	built, rep, err := mfumBuildScene(opts)
@@ -1585,14 +1585,14 @@ func mfumWriteGLB(outPath string, opts mfumOptions) (mfumReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfumReport{}, fmt.Errorf("gen mesh fume: export glb: %w", err)
+		return mfumReport{}, fmt.Errorf("gen mesh fumehood: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mfumReport{}, fmt.Errorf("gen mesh fume: mkdir: %w", err)
+		return mfumReport{}, fmt.Errorf("gen mesh fumehood: mkdir: %w", err)
 	}
 	if err := mfumWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfumReport{}, fmt.Errorf("gen mesh fume: write %s: %w", outPath, err)
+		return mfumReport{}, fmt.Errorf("gen mesh fumehood: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

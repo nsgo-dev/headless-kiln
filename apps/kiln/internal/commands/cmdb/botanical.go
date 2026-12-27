@@ -59,7 +59,7 @@ func btnlDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&preset, "type", scenebotanicalgen.DefaultBotanicalType,
-		fmt.Sprintf("botanical prop `preset`: %s", strings.Join(scenebotanicalgen.BotanicalTypes(), ", ")))
+		fmt.Sprintf("botanical prop `preset`: %s; kiln gen kit greenhouse makes potting benches, planter beds and other growing props, and kiln gen mesh greenhouse makes the building with its size and colors to set", strings.Join(scenebotanicalgen.BotanicalTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenebotanicalgen.DefaultBotanicalStyle,
 		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenebotanicalgen.BotanicalStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

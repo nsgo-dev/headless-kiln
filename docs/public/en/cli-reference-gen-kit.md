@@ -396,7 +396,7 @@ kiln gen kit botanical [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched conservatory lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `glass-gazebo` | botanical prop preset: glass-gazebo, koi-fountain, palm-planter, iron-trellis, orchid-terrarium, wrought-bench, watering-cart, botanical-pavilion |
+| `-type preset` | `glass-gazebo` | botanical prop preset: glass-gazebo, koi-fountain, palm-planter, iron-trellis, orchid-terrarium, wrought-bench, watering-cart, botanical-pavilion; kiln gen kit greenhouse makes potting benches, planter beds and other growing props, and kiln gen mesh greenhouse makes the building with its size and colors to set |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit bowling
@@ -634,7 +634,7 @@ kiln gen kit castle [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with torchlit hall lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `royal-throne` | castle interior preset: royal-throne, banquet-table, heraldic-banner, iron-chandelier, armor-stand, great-hearth, war-table, throne-hall |
+| `-type preset` | `royal-throne` | castle interior preset: royal-throne, banquet-table, heraldic-banner, iron-chandelier, armor-stand, great-hearth, war-table, throne-hall; kiln gen kit fortress makes castle walls, towers and keeps |
 | `-width metres` |  | override asset width in metres (0 uses preset default) |
 
 ## kiln gen kit catacomb
@@ -917,7 +917,7 @@ kiln gen kit distillery [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional companion .scene.yaml path with stillhouse lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `copper-still` | craft distillery preset: copper-still, mash-tun, barrel-rick, worm-condenser, spirit-safe, bottling-line, tasting-bar, stillhouse-hall |
+| `-type preset` | `copper-still` | craft distillery preset: copper-still, mash-tun, barrel-rick, worm-condenser, spirit-safe, bottling-line, tasting-bar, stillhouse-hall; kiln gen mesh distillery makes more stills, among them moonshine and column stills and an alembic |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln gen kit dock
@@ -1169,7 +1169,7 @@ kiln gen kit fortress [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
-| `-piece piece` | `fortress` | fortress piece: keep, gatehouse, corner-tower, curtain-wall, barbican, fortress |
+| `-piece piece` | `fortress` | fortress piece: keep, gatehouse, corner-tower, curtain-wall, barbican, fortress; kiln gen mesh castle makes a whole castle with its size, tower count and colors to set, and kiln gen kit castle its furniture |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-size metres` |  | primary footprint or citadel span in metres (0 uses piece default) |
@@ -1234,7 +1234,7 @@ kiln gen kit gasstation [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with highway forecourt lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `fuel-pump` | gasstation preset: fuel-pump, canopy-bay, tire-stack, hydraulic-lift, tool-chest, price-pylon, oil-drum-rack, service-station |
+| `-type preset` | `fuel-pump` | gasstation preset: fuel-pump, canopy-bay, tire-stack, hydraulic-lift, tool-chest, price-pylon, oil-drum-rack, service-station; kiln gen mesh gasstation makes a canopy over its pumps with its size and number of pump islands to set |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit glassworks
@@ -1273,7 +1273,7 @@ kiln gen kit graveyard [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with moonlit foggy gothic lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `headstone` | graveyard preset: headstone, obelisk, crypt, iron-fence, cemetery-gate, stone-coffin, dead-tree, cemetery-plot |
+| `-type preset` | `headstone` | graveyard preset: headstone, obelisk, crypt, iron-fence, cemetery-gate, stone-coffin, dead-tree, cemetery-plot; kiln gen mesh graveyard makes a whole graveyard with its size, number of graves and colors to set |
 | `-weathered amount` | `0.5` | weathering, moss tint, tilt and stone roughness amount (0..1) |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
@@ -1294,7 +1294,7 @@ kiln gen kit greenhouse [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional companion .scene.yaml path with botanical lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `glass-house` | botanical greenhouse preset: glass-house, potting-bench, terrarium-dome, planter-bed, hanging-baskets, watering-station, trellis-arbor, conservatory |
+| `-type preset` | `glass-house` | botanical greenhouse preset: glass-house, potting-bench, terrarium-dome, planter-bed, hanging-baskets, watering-station, trellis-arbor, conservatory; kiln gen kit botanical makes a show garden with a gazebo, koi fountain and palms, and kiln gen mesh greenhouse makes the building with its size and colors to set |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln gen kit gym
@@ -2207,7 +2207,7 @@ kiln gen kit sewer [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with underground sewer lighting and framing |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-type preset` | `tunnel-straight` | modular sewer preset: tunnel-straight, tunnel-corner, tunnel-junction, sluice-gate, drain-grate, pipe-cluster, manhole-shaft, sewer-cistern |
+| `-type preset` | `tunnel-straight` | modular sewer preset: tunnel-straight, tunnel-corner, tunnel-junction, sluice-gate, drain-grate, pipe-cluster, manhole-shaft, sewer-cistern; kiln gen mesh sewer makes tunnels and chambers with their length, lamps, grates and colors to set |
 | `-water mode` | `murky` | drainage liquid mode: murky, slime, dry |
 | `-width metres` |  | optional width override in metres (0 uses preset default) |
 
@@ -2228,7 +2228,7 @@ kiln gen kit ship [flags]
 | `-sails state` | `full` | sail deployment state on sailing vessels: full, furled, none |
 | `-scene .scene.yaml` |  | optional companion .scene.yaml file with open-sea lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-type type` | `galleon` | vessel type: galleon, longship, fishing-boat, cargo-barge, patrol-gunboat, rowboat; kiln gen mesh ship makes simple low-poly ships in any colors, among them a caravel, a freighter and a starfighter, and kiln gen mesh galleon is the full version of galleon |
+| `-type type` | `galleon` | vessel type: galleon, longship, fishing-boat, cargo-barge, patrol-gunboat, rowboat; kiln gen mesh ship makes simple low-poly ships in any colors, among them a caravel, a freighter and a starfighter, and kiln gen mesh galleon, longship, fishingboat, patrolboat and boat are the full version of galleon, longship, fishing-boat, patrol-gunboat and rowboat |
 | `-waterline` |  | align the hull waterline to Y=0 so the vessel floats on a Y=0 sea plane (false grounds the keel at Y=0) |
 
 ## kiln gen kit shipyard
@@ -2253,7 +2253,7 @@ kiln gen kit shipyard [flags]
 
 ## kiln gen kit shogun
 
-Generate procedural feudal Japanese castle keep, tenshu and samurai armory prop assets.
+Generate procedural samurai armory and shogun audience hall props: armor and katana stands, shoji screen, war drum, banners, castle gate, tatami dais and a whole hall.
 
 ```sh
 kiln gen kit shogun [flags]
@@ -2268,7 +2268,7 @@ kiln gen kit shogun [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional NSGo Game v4 .scene.yaml path with finish-matched castle lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `armor-display` | shogun prop preset: armor-display, katana-rack, shoji-screen, war-drum, banner-stand, castle-gate, tatami-dais, shogun-hall |
+| `-type preset` | `armor-display` | shogun prop preset: armor-display, katana-rack, shoji-screen, war-drum, banner-stand, castle-gate, tatami-dais, shogun-hall; kiln gen mesh pagoda -style castle makes the castle keep |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
 ## kiln gen kit shrine
@@ -2306,7 +2306,7 @@ kiln gen kit siege [flags]
 | `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with dramatic battlefield lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
 | `-state state` | `armed` | mechanical combat state: armed, fired, resting |
-| `-type preset` | `catapult` | siege engine preset: catapult, trebuchet, battering-ram, siege-tower, ballista, mantlet-shield, cannon-battery |
+| `-type preset` | `catapult` | siege engine preset: catapult, trebuchet, battering-ram, siege-tower, ballista, mantlet-shield, cannon-battery; kiln gen mesh catapult, trebuchet, batteringram, siegetower and ballista are the full version of each but mantlet-shield and cannon-battery, while the kit gives them all one palette and an armed, fired or resting state |
 
 ## kiln gen kit skatepark
 
@@ -2463,7 +2463,7 @@ kiln gen kit stall [flags]
 | `-palette palette` | `warm` | color palette: warm, royal, desert, rustic, emerald |
 | `-scene .scene.yaml` |  | optional ready-to-render .scene.yaml file with golden-hour market lighting |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `produce-stall` | marketplace preset: produce-stall, weapon-stall, potion-stall, fabric-stall, merchant-cart, barrel-cluster, bazaar-tent, market-square |
+| `-type preset` | `produce-stall` | marketplace preset: produce-stall, weapon-stall, potion-stall, fabric-stall, merchant-cart, barrel-cluster, bazaar-tent, market-square; kiln gen kit bazaar makes desert souk and caravan props |
 | `-width metres` |  | override stall or bazaar width in metres (0 uses preset default) |
 
 ## kiln gen kit starship
@@ -2843,7 +2843,7 @@ kiln gen kit windmill [flags]
 | `-o .glb` |  | output .glb file (required) |
 | `-scene .scene.yaml` |  | optional companion .scene.yaml path with pastoral golden-hour lighting and hero framing; for -type paddle-wheel, millstone-hopper, sluice-gate, water-flume, flour-sack-pallet, grain-hoist, mill-gearbox or timber-watermill: optional companion .scene.yaml path with riverside daylight lighting and hero framing |
 | `-seed seed` | `1` | deterministic RNG seed for procedural variations |
-| `-type preset` | `dutch-windmill` | rural grain-mill preset: dutch-windmill, waterwheel-mill, grain-silo, millstone-press, flour-wagon, wooden-sluice, hay-crane, mill-homestead; or paddle-wheel, millstone-hopper, sluice-gate, water-flume, flour-sack-pallet, grain-hoist, mill-gearbox or timber-watermill |
+| `-type preset` | `dutch-windmill` | rural grain-mill preset: dutch-windmill, waterwheel-mill, grain-silo, millstone-press, flour-wagon, wooden-sluice, hay-crane, mill-homestead; or paddle-wheel, millstone-hopper, sluice-gate, water-flume, flour-sack-pallet, grain-hoist, mill-gearbox or timber-watermill; kiln gen mesh windmill makes more windmills, with their blades and colors to set |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
 ## kiln gen kit winery

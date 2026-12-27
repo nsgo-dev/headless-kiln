@@ -47,7 +47,7 @@ func mpnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "piano `style`: grand, upright, harpsichord, electric, or synth; kiln gen mesh harpsichord is the full version of harpsichord")
+	fs.StringVar(&preset, "style", defaults.Preset, "piano `style`: grand, upright, harpsichord, electric, or synth; kiln gen mesh harpsichord is the full version of harpsichord and kiln gen mesh synth of synth")
 	fs.Float64Var(&length, "length", defaults.Length, "front-to-back case `length` in meters (0 uses style default)")
 	fs.Float64Var(&width, "width", defaults.Width, "left-to-right case `width` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "closed case `height` in meters (0 uses style default)")

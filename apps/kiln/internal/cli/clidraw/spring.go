@@ -19,7 +19,7 @@ import (
 var SpringCommand = &cliassemble2.Command{
 	Name:    "spring",
 	Args:    "<model.glb>",
-	Summary: "Bake damped spring-bone secondary motion (hair, tails, capes, chains, ears, antennas) onto an animated .glb",
+	Summary: "Bake damped spring-bone secondary motion (hair, tails, capes, chains, ears, antennas) onto an animated .glb; for a rig with VRM springs, as kiln rig -chains writes, use kiln clip springs, which also keeps them out of the body",
 	Define:  defineSpring,
 }
 

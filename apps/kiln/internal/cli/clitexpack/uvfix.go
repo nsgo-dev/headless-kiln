@@ -26,7 +26,7 @@ import (
 var UvfixCommand = &cliassemble2.Command{
 	Name:    "uvfix",
 	Args:    "<input.glb>",
-	Summary: "Transform, flip-V, tile, rotate or unit-square normalize a mesh's UV layout, or scale it as a whole to a texel density where kiln texel scales each island, or copy, swap or move its TEXCOORD_0..3 channels",
+	Summary: "Transform, flip-V, tile, rotate or unit-square normalize a mesh's UV layout, or scale it as a whole to a texel density where kiln texel scales each island, or copy, swap or move its TEXCOORD_0..3 channels; to unwrap or pack, use kiln uv",
 	Define:  defineUVFix,
 }
 

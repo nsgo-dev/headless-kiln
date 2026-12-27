@@ -16,7 +16,7 @@ import (
 var animspeedCommand = &cliassemble2.Command{
 	Name:    "animspeed",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Retime, speed-scale, zero-start, and lock root translation on animation clips in a .glb",
+	Summary: "Retime, speed-scale, zero-start, and lock root translation on animation clips in a .glb; for a varying speed or a hitstop hold use kiln clip speedcurve",
 	Define:  aspdDefine,
 }
 
@@ -47,7 +47,7 @@ func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&appendCl, "append", false, "keep the original clips and append the retimed clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true")
 	fs.BoolVar(&replace, "replace", false, "with -append, replace an existing animation clip with the same output name if present")
 	fs.BoolVar(&zeroStart, "zero-start", true, "shift the earliest timestamp of each processed clip to 0.0")
-	fs.BoolVar(&lockRootXZ, "lock-root-xz", false, "lock root node X and Z translation across all keyframes to its first keyframe")
+	fs.BoolVar(&lockRootXZ, "lock-root-xz", false, "lock root node X and Z translation across all keyframes to its first keyframe; to make a clip play in place use kiln rootmotion")
 	fs.BoolVar(&lockRootY, "lock-root-y", false, "lock root node Y translation across all keyframes to its first keyframe")
 	fs.StringVar(&rootNode, "root", "", "explicit root node `name` for root translation locking (default auto-detect skin root joint or top-most animated translation node)")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")

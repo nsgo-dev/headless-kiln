@@ -150,7 +150,7 @@ func txbrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", txbrDefaultSize, fmt.Sprintf("output texture `width` in pixels (%d..%d)", txbrMinDim, txbrMaxDim))
 	fs.IntVar(&height, "height", txbrDefaultSize, fmt.Sprintf("output texture `height` in pixels (%d..%d)", txbrMinDim, txbrMaxDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, txbrMinDim, txbrMaxDim)
-	fs.StringVar(&styleStr, "style", string(txbrDefaultStyle), "braid material `style` (rope, wicker, wire)")
+	fs.StringVar(&styleStr, "style", string(txbrDefaultStyle), "braid material `style` (rope, wicker, wire); kiln gen tex rattan is the full version of wicker")
 	fs.StringVar(&modeStr, "mode", string(txbrDefaultMode), "primary output PBR channel `mode` (albedo, normal, roughness, metallic, height, ao)")
 	fs.IntVar(&strands, "strands", txbrDefaultStrands, fmt.Sprintf("periodic braid repeat `count` per tile (%d..%d)", txbrMinStrands, txbrMaxStrands))
 	fs.Float64Var(&tightness, "tightness", txbrDefaultTightness, fmt.Sprintf("braid weave packing `tightness` (%g..%g)", txbrMinTightness, txbrMaxTightness))

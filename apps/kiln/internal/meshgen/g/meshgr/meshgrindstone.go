@@ -79,7 +79,7 @@ func mgrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mgrsDefaultPreset, "grindstone `style`: medieval, handcrank, seated, electric, dwarven, or millstone")
+	fs.StringVar(&preset, "style", mgrsDefaultPreset, "grindstone `style`: medieval, handcrank, seated, electric, dwarven, or millstone; millstone is a hopper-fed grain mill, and kiln gen mesh grainmill makes other grain mills")
 	fs.Float64Var(&scale, "scale", mgrsDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&trough, "trough", mgrsDefaultTrough, "include water-cooling wooden/iron trough or quenching basin")
 	fs.BoolVar(&weapon, "weapon", mgrsDefaultWeapon, "include leaning sword, axe, or dagger awaiting sharpening")

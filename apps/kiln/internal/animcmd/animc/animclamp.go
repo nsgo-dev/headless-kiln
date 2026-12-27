@@ -14,7 +14,7 @@ import (
 var AnimclampCommand = &clikit.Command{
 	Name:    "animclamp",
 	Args:    "<model" + clikit.ModelArgExts + ">",
-	Summary: "Clamp glTF/GLB animation translations, bone rotation angles, scales, and morph weights within limits",
+	Summary: "Clamp glTF/GLB animation translations, bone rotation angles, scales, and morph weights within limits; to stack limits with other curve modifiers or keep them to a frame range use kiln fcurve",
 	Define:  aclpDefine,
 }
 

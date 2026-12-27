@@ -55,7 +55,7 @@ func defineArmor(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&piece, "piece", sceneprop.DefaultArmorPiece, "armor `piece`: helmet, pauldron, chestplate, gauntlet, greaves, shield, cape, or backpack")
+	fs.StringVar(&piece, "piece", sceneprop.DefaultArmorPiece, "armor `piece`: helmet, pauldron, chestplate, gauntlet, greaves, shield, cape, or backpack; pieces of one -material match, and kiln gen mesh helm, shield and backpack are the full version of helmet, shield and backpack")
 	fs.StringVar(&material, "material", sceneprop.DefaultArmorMaterial, "PBR material `style`: iron, steel, gold, obsidian, leather, or scifi-composite")
 	fs.StringVar(&side, "side", "", "attachment `side`: left, right, or pair for paired pieces (pauldron, gauntlet, greaves) and left or right for shield; defaults to left for sided pieces")
 	fs.Float64Var(&scale, "scale", sceneprop.DefaultArmorScale, "uniform scale `factor` applied to the armor piece")

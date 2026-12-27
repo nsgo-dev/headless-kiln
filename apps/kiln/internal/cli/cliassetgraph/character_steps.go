@@ -464,7 +464,7 @@ func (p *CharacterRun) reviewStep() (clicore.CharacterStep, error) {
 			}
 		}
 		if scored {
-			args := []string{"score", exported, "-concept", front, "-o", score, "-device", p.device}
+			args := []string{"facescore", exported, "-concept", front, "-o", score, "-device", p.device}
 			if vrm := filepath.Join(p.dir, "export", p.name+".vrm"); clicore.AllExist(vrm) {
 				args = append(args, "-vrm", vrm)
 			}

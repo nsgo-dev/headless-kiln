@@ -28,7 +28,7 @@ import (
 var ScatterCommand = &cliassemble2.Command{
 	Name:    "scatter",
 	Args:    "<surface>",
-	Summary: "Distribute instanced meshes across a surface with Poisson-disk sampling",
+	Summary: "Distribute instanced meshes across a surface with Poisson-disk sampling; for a ready-made biome of plants and rocks use kiln ecosystem",
 	Define:  defineScatter,
 	OutExts: []string{".glb", ".yaml"},
 }

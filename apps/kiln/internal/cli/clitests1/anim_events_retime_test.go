@@ -127,9 +127,9 @@ func TestAnimEditsKeepClipEventsWhenTimingHolds(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"animresample", "-clip", "walk"},
-		{"animbake", "-clip", "walk"},
-		{"animbake", "-clip", "walk", "-error-space", "object"},
-		{"animbake", "-clip", "walk", "-channels", "rotation"},
+		{"animcompress", "-clip", "walk"},
+		{"animcompress", "-clip", "walk", "-error-space", "object"},
+		{"animcompress", "-clip", "walk", "-channels", "rotation"},
 		{"animsnap", "-clip", "walk"},
 		{"animsmooth", "-clip", "walk"},
 		{"animloop", "-clip", "walk", "-mode", "tail"},

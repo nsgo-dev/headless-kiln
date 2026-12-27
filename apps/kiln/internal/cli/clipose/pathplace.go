@@ -24,7 +24,7 @@ import (
 var PathplaceCommand = &cliassemble2.Command{
 	Name:    "pathplace",
 	Args:    "<asset.glb>",
-	Summary: "Place level assets evenly along a 3D Catmull-Rom spline with tangent alignment, side offsets, and scene/manifest output",
+	Summary: "Place level assets evenly along a 3D Catmull-Rom spline with tangent alignment, side offsets, and scene/manifest output; to bend or tile one mesh along a curve use kiln curve -deform",
 	Define:  definePathPlace,
 }
 

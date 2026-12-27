@@ -93,7 +93,7 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outDir, "o", "", clikit.PBRMapsUsage)
-	fs.StringVar(&style, "style", "raku", "ceramic glaze `style` ("+strings.Join(tcrmgStyles, ", ")+")")
+	fs.StringVar(&style, "style", "raku", "ceramic glaze `style` ("+strings.Join(tcrmgStyles, ", ")+"); kiln gen tex ceramic makes more tiled walls, with rows, grout and colors to set")
 	size := clikit.SizeVar(fs, tcrmgDefaultSize, tcrmgMinSize, tcrmgMaxSize)
 	fs.IntVar(&repeat, "repeat", tcrmgDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tcrmgMinRepeat, tcrmgMaxRepeat))
 	fs.StringVar(&tint, "tint", "", "optional glaze `#RRGGBB` hex color override")

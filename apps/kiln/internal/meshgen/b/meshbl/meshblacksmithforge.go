@@ -139,7 +139,7 @@ func mblsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mblsfDefaultStyle, "blacksmith forge `style`: medieval, dwarven, field, one of "+strings.Join(mfghtStyleNames, ", ")+", the stone-arched hearth, dwarven vaulted smelter and riveted coal-pan forge with a quench barrel, or one of "+strings.Join(msmtStyleNames, ", ")+", the stone-hooded village forge, campaign armorer's station and subterranean master smithy with anvil, grindstone and weapon rack")
+	fs.StringVar(&style, "style", mblsfDefaultStyle, "blacksmith forge `style`: medieval, dwarven, field, one of "+strings.Join(mfghtStyleNames, ", ")+", the stone-arched hearth, dwarven vaulted smelter and riveted coal-pan forge with a quench barrel, or one of "+strings.Join(msmtStyleNames, ", ")+", the stone-hooded village forge, campaign armorer's station and subterranean master smithy with anvil, grindstone and weapon rack; kiln gen mesh smith makes the workshop building")
 	fs.StringVar(&material, "material", "", "material `preset`: stone, brick, basalt, or castiron (empty uses style default)")
 	fs.Float64Var(&width, "width", mblsfDefaultWidth, "hearth body `width` in meters (0.9..6.0; 0.6..6.0 and default 1.8 with "+strings.Join(mfghtStyleNames, ", ")+"; > 0 and default 3.2 with "+strings.Join(msmtStyleNames, ", ")+")")
 	fs.Float64Var(&depth, "depth", mblsfDefaultDepth, "hearth body `depth` in meters (0.7..4.0; 0.5..4.5 and default 1.2 with "+strings.Join(mfghtStyleNames, ", ")+"; > 0 and default 2.2 with "+strings.Join(msmtStyleNames, ", ")+")")

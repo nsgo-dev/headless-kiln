@@ -50,7 +50,7 @@ func TestWrongClipIsUsage(t *testing.T) {
 	refused(t, [][2]string{
 		{"animadd walk.glb -base-clip zz -o out.glb", `clip "zz"`},
 		{"animadd walk.glb -ref-clip zz -o out.glb", `clip "zz"`},
-		{"animbake walk.glb -clip zz -o out.glb", `clip "zz"`},
+		{"animcompress walk.glb -clip zz -o out.glb", `clip "zz"`},
 		{"animfilter walk.glb -clip zz -o out.glb", `clip "zz"`},
 		{"animloop walk.glb -clip zz -o out.glb", `clip "zz"`},
 		{"animpose two.glb -o out.glb", "2 clips"},
@@ -81,7 +81,7 @@ func TestWrongClipIsUsage(t *testing.T) {
 func TestWrongChoiceNamesTheFlag(t *testing.T) {
 	wrongCallInputs(t)
 	refused(t, [][2]string{
-		{"animbake walk.glb -channels zz -o out.glb", "-channels: invalid channel"},
+		{"animcompress walk.glb -channels zz -o out.glb", "-channels: invalid channel"},
 		{"animsmooth walk.glb -channels zz -o out.glb", "-channels"},
 		{"animsnap walk.glb -channels zz -o out.glb", "-channels: invalid channel"},
 		{"camera cube.glb -preset zz -o out.yaml", `-preset: unknown camera preset "zz"`},

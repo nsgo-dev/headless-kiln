@@ -31,7 +31,7 @@ import (
 // smokesimCommand bakes a Mantaflow-style smoke and fire simulation into a flipbook sprite sheet.
 var SmokesimCommand = &cliassemble2.Command{
 	Name:    "smokesim",
-	Summary: "Simulate Blender-style smoke and fire (Mantaflow gas domain) and bake it into a flipbook sprite sheet with an atlas, normals, motion vectors and six-way lightmaps",
+	Summary: "Simulate Blender-style smoke and fire (Mantaflow gas domain) and bake it into a flipbook sprite sheet with an atlas, normals, motion vectors and six-way lightmaps; for a quick procedural sheet use kiln gen tex flipbook, and for one still sprite kiln gen tex smoke",
 	Define:  defineSmokesim,
 }
 

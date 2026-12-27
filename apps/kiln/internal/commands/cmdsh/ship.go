@@ -65,7 +65,7 @@ func defineShip(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&shipType, "type", scenebiome.DefaultShipType, "vessel `type`: "+strings.Join(scenebiome.ShipTypes(), ", ")+"; kiln gen mesh ship makes simple low-poly ships in any colors, among them a caravel, a freighter and a starfighter, and kiln gen mesh galleon is the full version of galleon")
+	fs.StringVar(&shipType, "type", scenebiome.DefaultShipType, "vessel `type`: "+strings.Join(scenebiome.ShipTypes(), ", ")+"; kiln gen mesh ship makes simple low-poly ships in any colors, among them a caravel, a freighter and a starfighter, and kiln gen mesh galleon, longship, fishingboat, patrolboat and boat are the full version of galleon, longship, fishing-boat, patrol-gunboat and rowboat")
 	fs.Float64Var(&length, "length", 0, "overall hull length in `metres` (0 uses the preset default: 24 galleon, 16 longship, 9 fishing-boat, 18 cargo-barge, 15 patrol-gunboat, 4.2 rowboat)")
 	fs.StringVar(&sails, "sails", scenebiome.DefaultShipSails, "sail deployment `state` on sailing vessels: "+strings.Join(scenebiome.ShipSailStates(), ", "))
 	fs.StringVar(&palette, "palette", scenebiome.DefaultShipPalette, "hull, trim and sail color `palette`: "+strings.Join(scenebiome.ShipPalettes(), ", "))

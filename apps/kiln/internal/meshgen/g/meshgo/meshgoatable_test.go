@@ -181,7 +181,7 @@ func TestMeshGoTableCLIOperations(t *testing.T) {
 	// JSON run with full flags.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "goatable",
+		"gen", "mesh", "goboard",
 		"-style", "goban",
 		"-width", "1.12",
 		"-depth", "0.96",
@@ -191,7 +191,7 @@ func TestMeshGoTableCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outGoban,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh goatable goban exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh goboard goban exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgotbResult
@@ -224,7 +224,7 @@ func TestMeshGoTableCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "goatable",
+		"gen", "mesh", "goboard",
 		"-style", "tournament",
 		"-width", "1.30",
 		"-depth", "0.84",
@@ -232,7 +232,7 @@ func TestMeshGoTableCLIOperations(t *testing.T) {
 		"-stones=false",
 		"-o", outTourney,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh goatable tournament exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh goboard tournament exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTourney) ||
 		!strings.Contains(stdout.String(), "style=tournament") ||
@@ -258,12 +258,12 @@ func TestMeshGoTableCLIUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	badCases := [][]string{
-		{"gen", "mesh", "goatable"},                                 // missing -o
-		{"gen", "mesh", "goatable", "-o", out, "extra"},             // positional arg
-		{"gen", "mesh", "goatable", "-o", out, "-style", "unknown"}, // bad style
-		{"gen", "mesh", "goatable", "-o", out, "-width", "0"},       // non-positive width
-		{"gen", "mesh", "goatable", "-o", out, "-depth", "-0.5"},    // negative depth
-		{"gen", "mesh", "goatable", "-o", out, "-height", "0"},      // non-positive height
+		{"gen", "mesh", "goboard"},                                 // missing -o
+		{"gen", "mesh", "goboard", "-o", out, "extra"},             // positional arg
+		{"gen", "mesh", "goboard", "-o", out, "-style", "unknown"}, // bad style
+		{"gen", "mesh", "goboard", "-o", out, "-width", "0"},       // non-positive width
+		{"gen", "mesh", "goboard", "-o", out, "-depth", "-0.5"},    // negative depth
+		{"gen", "mesh", "goboard", "-o", out, "-height", "0"},      // non-positive height
 	}
 
 	for _, args := range badCases {

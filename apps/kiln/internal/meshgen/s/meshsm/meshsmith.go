@@ -44,7 +44,7 @@ func msmtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "smithy `style`: medieval, dwarven, japanese, frontier, or arcane")
+	fs.StringVar(&preset, "style", defaults.Preset, "smithy `style`: medieval, dwarven, japanese, frontier, or arcane; it makes the whole workshop building, and kiln gen mesh blacksmithforge makes the forge alone")
 	fs.Float64Var(&length, "length", defaults.Length, "workshop `length` along X in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "workshop `width` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "wall eave `height` in meters (> 0)")

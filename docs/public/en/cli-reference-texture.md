@@ -11,7 +11,7 @@ Every `kiln tex…` command, with its usage line and flags: the tools that filte
 
 ## kiln texture
 
-Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a \*.material.yaml from a -preset or a \*.texture.yaml layer stack or graph, apply them onto a 3D model .glb, or export a graph as a procedural MaterialX document.
+Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a \*.material.yaml from a -preset or a \*.texture.yaml layer stack or graph, apply them onto a 3D model .glb, or export a graph as a procedural MaterialX document; kiln gen tex has more materials and styles, as loose maps.
 
 ```sh
 kiln texture [flags] [file.texture.yaml] [model-file]
@@ -317,7 +317,7 @@ kiln texweather [flags] <input-image>
 | `-amount amount` | `0.5` | weathering amount (0..1) |
 | `-in file` |  | input file (the same as the argument) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `rust` | weathering mode (rust, moss, grime, dust or scratches) |
+| `-mode mode` | `rust` | weathering mode (rust, moss, grime, dust or scratches); kiln gen tex grime has drip, ground splash, splatter and soot grime, or the mask alone |
 | `-o file` |  | output weathered PNG or JPEG file |
 | `-scale scale` | `1` | procedural pattern frequency scale (>0) |
 | `-seed seed` | `1` | deterministic noise seed |
@@ -1175,7 +1175,7 @@ kiln tex9slice [flags] <input.png>
 
 ## kiln texstats
 
-Inspect game texture dimensions, block alignment, alpha usage, seamlessness, VRAM and budget gates.
+Inspect one game texture's dimensions, block alignment, alpha usage, seamlessness and VRAM, with gates on size, shape, opacity and seams; for a VRAM budget, use kiln texaudit.
 
 ```sh
 kiln texstats [flags] <input.png>
@@ -1659,7 +1659,7 @@ kiln texblend [flags] <base.png> <layer.png>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mask mask` |  | optional grayscale PNG mask modulating per-pixel blend factor |
 | `-mix strength` | `1` | global blend strength in \[0, 1\] |
-| `-mode mode` | `mix` | blend mode: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm |
+| `-mode mode` | `mix` | blend mode: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm (for strengths, offsets or mixed OpenGL and DirectX maps use kiln texnormalblend) |
 | `-o file` |  | output PNG file (required) |
 | `-tile-layer factor` | `1` | repeat tiling factor for the layer texture (> 0) |
 

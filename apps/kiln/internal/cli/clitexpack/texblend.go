@@ -37,7 +37,7 @@ func defineTexBlend(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		asJSON    bool
 	)
 
-	fs.StringVar(&modeStr, "mode", string(mediasprite.TexBlendMix), "blend `mode`: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm")
+	fs.StringVar(&modeStr, "mode", string(mediasprite.TexBlendMix), "blend `mode`: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm (for strengths, offsets or mixed OpenGL and DirectX maps use kiln texnormalblend)")
 	fs.Float64Var(&factor, "mix", 1.0, "global blend `strength` in [0, 1]")
 	fs.StringVar(&maskPath, "mask", "", "optional grayscale PNG `mask` modulating per-pixel blend factor")
 	fs.Float64Var(&tileLayer, "tile-layer", 1.0, "repeat tiling `factor` for the layer texture (> 0)")

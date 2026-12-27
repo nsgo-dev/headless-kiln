@@ -42,7 +42,7 @@ func tgrdGridDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexheight2normal.DefaultTexGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim))
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim)
-	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGridMode), "pattern `mode` ("+strings.Join(mediatexheight2normal.ListTexGridModes(), ", ")+")")
+	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGridMode), "pattern `mode` ("+strings.Join(mediatexheight2normal.ListTexGridModes(), ", ")+"); kiln gen tex crosshair makes aiming reticles")
 	fs.IntVar(&cells, "cells", mediatexheight2normal.DefaultTexGridCells, fmt.Sprintf("major cell or polar ring `count` (%d..%d)", mediatexheight2normal.MinTexGridCells, mediatexheight2normal.MaxTexGridCells))
 	fs.IntVar(&subdivisions, "subdiv", mediatexheight2normal.DefaultTexGridSubdivisions, fmt.Sprintf("minor subdivisions per major cell or polar spoke `multiplier` (%d..%d)", mediatexheight2normal.MinTexGridSubdivisions, mediatexheight2normal.MaxTexGridSubdivisions))
 	fs.Float64Var(&lineWidth, "line-width", mediatexheight2normal.DefaultTexGridLineWidth, fmt.Sprintf("major line thickness in `pixels` (%g..%g)", mediatexheight2normal.MinTexGridLineWidth, mediatexheight2normal.MaxTexGridLineWidth))

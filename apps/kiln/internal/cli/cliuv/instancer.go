@@ -25,7 +25,7 @@ import (
 var InstancerCommand = &cliassemble2.Command{
 	Name:    "instancer",
 	Args:    "[scene.yaml|model.glb]",
-	Summary: "Batch repeated scene prototypes or procedural scatter points into GPU instanced draw batches, binary instance buffers, and EXT_mesh_gpu_instancing GLB",
+	Summary: "Batch repeated scene prototypes or points scattered on a flat area into GPU instanced draw batches, binary instance buffers, and EXT_mesh_gpu_instancing GLB; to scatter over a surface use kiln scatter",
 	Define:  defineInstancer,
 }
 

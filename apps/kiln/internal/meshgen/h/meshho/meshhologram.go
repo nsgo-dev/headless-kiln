@@ -92,7 +92,7 @@ func mhlmHoloDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mhlmHoloDefaultStyle, "hologram projector `style`: pedestal, kiosk, or starmap")
+	fs.StringVar(&style, "style", mhlmHoloDefaultStyle, "hologram projector `style`: pedestal, kiosk, or starmap; kiln gen mesh holotable makes tables with a hologram over them")
 	fs.Float64Var(&width, "width", mhlmHoloDefaultWidth, "overall footprint `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mhlmHoloDefaultDepth, "overall footprint `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", mhlmHoloDefaultHeight, "overall projector and projection `height` in meters (> 0)")

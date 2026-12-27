@@ -29,7 +29,7 @@ var ProbesCommand = &cliassemble2.Command{
 	Name:    "probes",
 	OutExts: []string{".json", ""},
 	Args:    "<level.glb|.gltf|.obj|.stl|.scene.yaml>",
-	Summary: "Place a 3D GI light-probe grid over a level and bake deterministic L2 SH9 irradiance (.json and optional debug .glb); with -reflection, also place and bake reflection probes into scene data",
+	Summary: "Place a 3D GI light-probe grid over a level and bake deterministic L2 SH9 irradiance (.json and optional debug .glb); with -reflection, also place and bake reflection probes into scene data; kiln bake makes lightmaps and a light-probe grid together",
 	Define:  defineProbes,
 }
 

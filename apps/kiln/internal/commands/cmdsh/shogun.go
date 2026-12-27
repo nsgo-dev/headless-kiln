@@ -16,11 +16,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
 )
 
-// shogunCommand generates procedural feudal Japanese castle keep, tenshu, and
-// samurai armory prop assets with optional companion NSGo Game v4 .scene.yaml output.
+// ShogunCommand generates procedural samurai armory and shogun audience hall props with optional companion NSGo Game v4 .scene.yaml output.
 var ShogunCommand = &clikit.Command{
 	Name:    "shogun",
-	Summary: "Generate procedural feudal Japanese castle keep, tenshu and samurai armory prop assets",
+	Summary: "Generate procedural samurai armory and shogun audience hall props: armor and katana stands, shoji screen, war drum, banners, castle gate, tatami dais and a whole hall",
 	Define:  shgnDefine,
 }
 
@@ -58,7 +57,7 @@ func shgnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&preset, "type", scenesubway.DefaultShogunType,
-		fmt.Sprintf("shogun prop `preset`: %s", strings.Join(scenesubway.ShogunTypes(), ", ")))
+		fmt.Sprintf("shogun prop `preset`: %s; kiln gen mesh pagoda -style castle makes the castle keep", strings.Join(scenesubway.ShogunTypes(), ", ")))
 	fs.StringVar(&style, "finish", scenesubway.DefaultShogunStyle,
 		fmt.Sprintf("material and lighting `finish`: %s", strings.Join(scenesubway.ShogunStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")

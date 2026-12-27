@@ -42,7 +42,7 @@ func thxgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexHexGridWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexHexGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim))
 	sizeFlag := clikit.AddSizeFlag(fs, &width, &height, mediatexmagic.MinTexHexGridDim, mediatexmagic.MaxTexHexGridDim)
-	fs.StringVar(&styleStr, "style", mediatexmagic.DefaultTexHexGridStyle, "hex-grid visual `style` ("+strings.Join(mediatexmagic.ListTexHexGridStyles(), ", ")+")")
+	fs.StringVar(&styleStr, "style", mediatexmagic.DefaultTexHexGridStyle, "hex-grid visual `style` ("+strings.Join(mediatexmagic.ListTexHexGridStyles(), ", ")+"); kiln gen tex hologram -style shield makes a see-through shield")
 	fs.IntVar(&cols, "cols", mediatexmagic.DefaultTexHexGridCols, fmt.Sprintf("horizontal hex `columns` (%d..%d; odd values round up to even for seamless tiling)", mediatexmagic.MinTexHexGridCols, mediatexmagic.MaxTexHexGridCols))
 	fs.IntVar(&rows, "rows", mediatexmagic.DefaultTexHexGridRows, fmt.Sprintf("vertical hex `rows` (%d..%d)", mediatexmagic.MinTexHexGridRows, mediatexmagic.MaxTexHexGridRows))
 	fs.Float64Var(&lineWidth, "line-width", mediatexmagic.DefaultTexHexGridLineWidth, "normalized hex groove or border `width` in (0, 0.5)")
