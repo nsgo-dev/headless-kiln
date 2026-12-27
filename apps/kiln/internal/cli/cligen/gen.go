@@ -43,7 +43,7 @@ type CatalogResult struct {
 
 func defineGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	list := fs.Bool("list", false, "list the catalog's generators, or one family's (mesh, kit or tex), with what each makes")
-	search := fs.String("search", "", "rank the catalog's generators, or one family's, by how well their kind and summary match these `words`, with the commands that make sound, UI and 2D art, places and skies; English works best, and common Chinese terms are read too")
+	search := fs.String("search", "", "rank the catalog's generators, or one family's, by how well they match these `words`, English or Chinese, with the commands that make sound, UI and 2D art, places and skies")
 	paid := cliassemble2.GenCommand.Define(a, fs)
 	return func(args []string) error {
 		if !*list && *search == "" {

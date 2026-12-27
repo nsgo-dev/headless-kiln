@@ -29,7 +29,7 @@ type HelpMatch struct {
 	Score float64
 }
 
-// Weights of HelpIndex.Search's scoring, a BM25 ranking of the summaries with bonuses for the name.
+// Weights of HelpIndex.Search's scoring, a BM25 ranking of the summaries with bonuses for the name, to which the phrases of searchsaid.tsv add theirs.
 const (
 	helpBM25K1        = 1.2
 	helpBM25B         = 0.75
@@ -42,7 +42,7 @@ const (
 	helpAsideWeight   = 0.65 // a word after the first preposition, such as terrain in place trees on the terrain, says less about the task
 	helpCoreBoost     = 1.3  // the overview lists the topic
 	helpGeneratorCut  = 0.55 // a generator, when the query does not ask to generate or name just its kind
-	helpTaskBonus     = 12.0 // helpTasks names the topic for the query
+	helpTaskBonus     = 14.0 // helpTasks names the topic for the query
 )
 
 // helpStopWords are query words too common to say what the task is.
@@ -242,13 +242,16 @@ type HelpIndex struct {
 	docs   []helpDoc
 	df     map[string]int // how many topics hold a stem
 	length float64        // the average length of a topic
+	said   *SaidIndex
 }
 
 // NewHelpIndex reads the words of topics.
 func NewHelpIndex(topics []HelpTopic) *HelpIndex {
 	x := &HelpIndex{Topics: topics, docs: make([]helpDoc, len(topics)), df: map[string]int{}}
 	total := 0
+	names := make([]string, len(topics))
 	for i, t := range topics {
+		names[i] = t.Name
 		d := helpDoc{name: strings.ToLower(t.Name), tf: map[string]int{}, flags: map[string]bool{}}
 		if f := strings.Fields(d.name); t.Generator && len(f) == 3 {
 			d.family, d.name = f[1], f[2]
@@ -269,6 +272,7 @@ func NewHelpIndex(topics []HelpTopic) *HelpIndex {
 		total += d.length
 		x.docs[i] = d
 	}
+	x.said = NewSaidIndex(names)
 	x.length = float64(total) / float64(max(len(topics), 1))
 	return x
 }
@@ -279,7 +283,7 @@ func (x *HelpIndex) idf(s string) float64 {
 	return math.Log(1 + (n-f+0.5)/(f+0.5))
 }
 
-// Search ranks the topics by how well they match query and returns at most limit of them, best first, ties in the order of Topics; a topic that matches no word of the query is left out.
+// Search ranks the topics by how well their names, summaries and phrases match query and returns at most limit of them, best first, ties in the order of Topics; a topic that matches nothing of the query is left out.
 func (x *HelpIndex) Search(query string, limit int) []HelpMatch {
 	type term struct {
 		stem, word string // word is the query's own word, "" for a synonym
@@ -330,7 +334,7 @@ func (x *HelpIndex) Search(query string, limit int) []HelpMatch {
 			add(syn, "", weight*helpSynonymWeight)
 		}
 	}
-	if len(terms) == 0 {
+	if len(terms) == 0 && hanOnly(query) == "" {
 		return nil
 	}
 
@@ -339,6 +343,7 @@ func (x *HelpIndex) Search(query string, limit int) []HelpMatch {
 		bonus[name] = helpTaskBonus
 	}
 
+	said := x.said.Scorer(query)
 	var matches []HelpMatch
 	for i, d := range x.docs {
 		topic := x.Topics[i]
@@ -367,7 +372,8 @@ func (x *HelpIndex) Search(query string, limit int) []HelpMatch {
 		if score > 0 && families[d.family] {
 			score += helpFamilyMatch
 		}
-		if score == 0 && bonus[topic.Name] == 0 {
+		phrases := said(i)
+		if score == 0 && bonus[topic.Name] == 0 && phrases == 0 {
 			continue
 		}
 		if topic.Core {
@@ -377,7 +383,7 @@ func (x *HelpIndex) Search(query string, limit int) []HelpMatch {
 		if j, ok := weightOf[d.stem]; topic.Generator && !generate && !(telling <= 1 && ok && terms[j].word != "") {
 			score *= helpGeneratorCut
 		}
-		score += bonus[topic.Name]
+		score += bonus[topic.Name] + phrases
 		matches = append(matches, HelpMatch{Topic: i, Score: math.Round(score*1000) / 1000})
 	}
 	slices.SortStableFunc(matches, func(a, b HelpMatch) int {

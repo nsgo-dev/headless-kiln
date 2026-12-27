@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -90,6 +91,133 @@ var helpEvalTasks = []struct {
 	{"carpet", []string{"gen tex carpet"}},
 }
 
+// helpEverydayTasks are tasks worded by somebody who did not know how search works, as people talk rather than in the words of the summaries, each with every command that does the job; kiln help -search must rank one of them in its top three for most.
+var helpEverydayTasks = []struct {
+	task string
+	want []string
+}{
+	{"some faces show up black or inside out", []string{"meshflip", "seam", "meshclean", "mesh"}},
+	{"cut this down to 5000 triangles", []string{"meshdecimate", "mesh", "lowpoly", "budgetfit"}},
+	{"I only modelled the left side, make the right", []string{"mirror", "mesh"}},
+	{"round off the sharp corners of my crate", []string{"bevel", "stack"}},
+	{"texture looks stretched on the sides of my rock", []string{"triplanar", "uv", "unwrap"}},
+	{"get rid of the green screen behind my picture", []string{"texchroma", "spriteframes"}},
+	{"change the blue shirt in this picture to red", []string{"texcolorize", "texpaletteswap"}},
+	{"turn a photo into 8-bit art", []string{"texpixelate", "texquantize"}},
+	{"make bumps from a black and white picture", []string{"texheight2normal", "texheightbake", "displace"}},
+	{"split the wheels off my car so they turn", []string{"vehiclerig"}},
+	{"put a skeleton inside my character", []string{"rig", "skinbind", "character"}},
+	{"walk cycle jumps when it starts over", []string{"animloop", "clip"}},
+	{"play the attack twice as fast", []string{"animspeed"}},
+	{"her feet slide on the floor when walking", []string{"rigik"}},
+	{"spinning gif of my sword", []string{"turntable"}},
+	{"show the model from every side", []string{"views", "turntable", "showcase"}},
+	{"flash white when an enemy gets hit", []string{"texspritetint"}},
+	{"little pictures for the inventory slots", []string{"icon"}},
+	{"show which xbox button to press", []string{"prompts"}},
+	{"beep when you grab a coin", []string{"sfx"}},
+	{"enemies need to know where they can walk", []string{"navmesh", "rtsmap"}},
+	{"a road that follows the hills", []string{"road", "roadnet"}},
+	{"players keep falling off the map edge", []string{"playbounds"}},
+	{"cape and ponytail should swing as she runs", []string{"spring", "clip", "clothsim"}},
+	{"make it load faster on a phone", []string{"glbopt", "budgetfit"}},
+	{"can colour blind players tell the teams apart", []string{"palettecheck", "texcolorblind"}},
+	{"bring in my photoshop layers", []string{"psd"}},
+	{"open a blender file here", []string{"import", "convert"}},
+	{"old pirate ship with sails", []string{"gen mesh galleon", "gen mesh ship", "gen mesh junkship", "gen kit ship"}},
+	{"coop for my chickens", []string{"gen mesh henhouse"}},
+	{"red street thing firemen plug hoses into", []string{"gen mesh hydrant", "gen kit firestation"}},
+	{"player for old vinyl records", []string{"gen mesh recordplayer", "gen mesh gramophone", "gen kit recordshop"}},
+	{"logs burning at a camp site", []string{"gen mesh campfire", "gen mesh bonfire", "gen mesh firepit", "gen kit camp"}},
+	{"box full of gold coins", []string{"gen mesh chest", "gen mesh treasurepile", "gen kit loot"}},
+	{"church window with coloured glass", []string{"gen tex stainedglass", "gen tex mosaicglass"}},
+	{"wet street after rain", []string{"gen tex asphalt", "gen tex cobblestreet"}},
+	{"worn blue jeans", []string{"gen tex denim", "gen tex fabric"}},
+	{"glowing melted rock", []string{"gen tex lava", "gen tex volcanicrock"}},
+	{"rooms inside a space station", []string{"gen kit space"}},
+	{"tunnels full of old bones", []string{"gen kit catacomb", "gen mesh catacombs", "gen mesh crypt"}},
+	{"模型太大了，改成两米高", []string{"pivot", "mesh", "meshtransform"}},
+	{"把这根柱子拧成麻花", []string{"bend", "mesh"}},
+	{"把模型摊平，方便画贴图", []string{"uv", "unwrap", "mesh"}},
+	{"去掉照片里的阴影，好当贴图用", []string{"texdelight"}},
+	{"像素图放大以后不要糊", []string{"texpixelscale"}},
+	{"让角色的手握住剑柄", []string{"grip"}},
+	{"一整段动画切成跑、跳、待机", []string{"animsplit"}},
+	{"画一张带尺寸的图纸", []string{"draw"}},
+	{"画卡牌游戏的牌面", []string{"cardface"}},
+	{"做手机应用的图标", []string{"appicon"}},
+	{"爆炸的时候让手柄震一下", []string{"rumble"}},
+	{"旗子被风吹得飘起来", []string{"clothsim", "gen mesh flag"}},
+	{"画面闪得太厉害会不会伤到玩家", []string{"flashcheck"}},
+	{"看看这两个模型哪里不一样", []string{"meshdiff"}},
+	{"村口的水井", []string{"gen mesh well", "gen kit farm"}},
+	{"一把武士刀", []string{"gen mesh katana", "gen mesh sword"}},
+	{"游乐园的过山车", []string{"gen mesh rollercoaster"}},
+	{"生锈的铁皮", []string{"gen tex rust", "gen tex rustysteel"}},
+	{"白色大理石地板", []string{"gen tex marble", "gen tex marbletile"}},
+	{"寿司店里的摆设", []string{"gen kit sushi", "gen kit izakaya"}},
+	{"copy one fence post twenty times in a row", []string{"array", "mesh", "meshinst", "curve", "pathplace"}},
+	{"my scan has gaps in it, close them up", []string{"cap", "seam", "gridfill", "mesh"}},
+	{"cut the statue in half at the waist", []string{"bisect"}},
+	{"drill holes through a metal plate", []string{"boolean", "knife", "cad", "stack"}},
+	{"bricks look bigger on one wall than another", []string{"texel", "uvfix", "triplanar"}},
+	{"put the sculpt's fine detail on the game mesh", []string{"bakemaps", "multires"}},
+	{"bumps look inside out in Unreal", []string{"texnormalfix", "texchannel"}},
+	{"it looks too shiny, make it duller", []string{"matswap", "texroughness"}},
+	{"you can see the edges when my grass photo repeats", []string{"texseamless", "texsynth"}},
+	{"elbow caves in when the arm bends", []string{"corrective", "dqs", "helperbone"}},
+	{"smile and blink shapes for a face", []string{"morph", "shape", "mesh"}},
+	{"put a mixamo dance on my own character", []string{"retarget"}},
+	{"make the lips move to this recording", []string{"lip"}},
+	{"hero should fall down limp when killed", []string{"ragdoll", "clip"}},
+	{"save the cutscene as a video", []string{"frames"}},
+	{"is my picture too dark", []string{"scopes", "texhist"}},
+	{"clouds and hills scroll at different speeds", []string{"parallax"}},
+	{"turn my 3d knight into 8 direction sprites", []string{"sprite"}},
+	{"buttons and sliders for a game menu", []string{"uikit", "uiscreens"}},
+	{"some clips are louder than others", []string{"audiopack"}},
+	{"happy tune for the title screen", []string{"music"}},
+	{"spread trees and rocks over a hillside", []string{"scatter", "ecosystem", "instancer"}},
+	{"build my real neighbourhood from map data", []string{"osm"}},
+	{"dump a pile of rocks on the ground", []string{"settle", "rigidbody"}},
+	{"crate bursts into pieces when shot", []string{"destruct"}},
+	{"which files in the project are never used", []string{"assetgraph"}},
+	{"simpler copies for when it is far away", []string{"lodgen", "mesh", "lodpack", "billboard"}},
+	{"save it as stl for my 3d printer", []string{"export", "mesh"}},
+	{"house made of ice blocks", []string{"gen mesh igloo", "gen kit arctic"}},
+	{"machine that sells cold drinks", []string{"gen mesh vending", "gen kit arcade", "gen kit izakaya"}},
+	{"thing that throws rocks at castle walls", []string{"gen mesh catapult", "gen mesh trebuchet", "gen kit siege"}},
+	{"alien flying disc", []string{"gen mesh ufo"}},
+	{"rolling bed for patients", []string{"gen mesh gurney", "gen kit clinic"}},
+	{"giant walking robot with guns", []string{"gen mesh mech", "gen mesh robot"}},
+	{"gun from pirate times", []string{"gen mesh flintlock"}},
+	{"dragon skin", []string{"gen tex scale", "gen tex skin"}},
+	{"army uniform pattern", []string{"gen tex camo"}},
+	{"spooky burial ground", []string{"gen kit graveyard", "gen mesh graveyard", "gen mesh grave"}},
+	{"cake and pastry shop", []string{"gen kit patisserie", "gen kit bakery", "gen mesh bakery"}},
+	{"everything for a small farm", []string{"gen kit farm"}},
+	{"做成我的世界那种方块风格", []string{"voxelize"}},
+	{"给石头盖上一层积雪", []string{"snow"}},
+	{"把灯光和影子烤进贴图", []string{"bake", "lightbake", "bakemaps"}},
+	{"卡车太新了，弄旧弄脏一点", []string{"texweather"}},
+	{"皮肤老是从衣服里穿出来", []string{"hidemask", "mask"}},
+	{"让金币一边转一边上下飘", []string{"animprop"}},
+	{"动作左右反过来", []string{"animmirror", "clip"}},
+	{"给模型拍张照片看看", []string{"render", "views", "showcase", "preview"}},
+	{"把鼠标箭头换成自己的样式", []string{"cursor"}},
+	{"汽车加速时发动机的声音", []string{"enginesound"}},
+	{"从早到晚天色慢慢变化", []string{"daylight"}},
+	{"做一片有山有谷的地面", []string{"terrain"}},
+	{"一碰就晃的果冻", []string{"softbody"}},
+	{"想把做好的人物放进 VRChat", []string{"ugc", "vrm"}},
+	{"竹子做的篱笆", []string{"gen mesh bamboofence", "gen kit dojo"}},
+	{"打麻将的桌子", []string{"gen mesh mahjong"}},
+	{"消防车", []string{"gen mesh firetruck"}},
+	{"踩满脚印的雪地", []string{"gen tex snow"}},
+	{"日式榻榻米", []string{"gen tex tatami", "gen tex carpet"}},
+	{"关犯人的牢房", []string{"gen kit prison", "gen mesh prison", "gen mesh dungeoncell", "gen mesh dungeon"}},
+}
+
 // helpCommandExists reports whether kiln help -search may list name: a command of the table, or a generator of kiln gen such as gen mesh barrel.
 func helpCommandExists(name string) bool {
 	if f := strings.Fields(name); len(f) == 3 && f[0] == "gen" {
@@ -159,6 +287,52 @@ func TestHelpSearchEval(t *testing.T) {
 	t.Logf("kiln help -search eval: top-1 %d/%d (%.1f%%), top-5 %d/%d (%.1f%%)", top1, n, 100*float64(top1)/float64(n), top5, n, 100*float64(top5)/float64(n))
 	if top5*10 < n*9 {
 		t.Errorf("top-5 hit rate %d/%d is below 90%%", top5, n)
+	}
+}
+
+// TestHelpSearchEveryday holds kiln help -search to tasks in everyday English and Chinese: for at least 80% of those of each language, a command that does the job is in the top three.
+func TestHelpSearchEveryday(t *testing.T) {
+	hits, all := map[bool]int{}, map[bool]int{}
+	for _, task := range helpEverydayTasks {
+		for _, name := range task.want {
+			if !helpCommandExists(name) {
+				t.Errorf("%q wants %s, which is no command", task.task, name)
+			}
+		}
+		got := helpSearchMatches(t, task.task)
+		chinese := strings.ContainsFunc(task.task, func(r rune) bool { return unicode.Is(unicode.Han, r) })
+		all[chinese]++
+		if top := got[:min(3, len(got))]; slices.ContainsFunc(top, func(n string) bool { return slices.Contains(task.want, n) }) {
+			hits[chinese]++
+		} else {
+			t.Logf("kiln help -search %q: the top three are %v, want one of %v", task.task, top, task.want)
+		}
+	}
+	for chinese, n := range all {
+		if 100*hits[chinese] < 80*n {
+			t.Errorf("a right command is in the top three for %d of %d tasks (Chinese: %t), want 80%%", hits[chinese], n, chinese)
+		}
+	}
+}
+
+// TestSearchSaidNames holds internal/cli/clicore/searchsaid.tsv to the commands and generators: each has a line of everyday phrases, and each line names one.
+func TestSearchSaidNames(t *testing.T) {
+	said := map[string]bool{}
+	for _, name := range clicore.SaidNames() {
+		said[name] = true
+		if !helpCommandExists(name) {
+			t.Errorf("searchsaid.tsv has a line for %s, which is no command or generator: delete it, or give its phrases to the command it was merged into", name)
+		}
+	}
+	for _, g := range cligen.Catalog {
+		if !said[g.Name()] {
+			t.Errorf("searchsaid.tsv has no line for %s: add its everyday English and Chinese phrases", g.Name())
+		}
+	}
+	for _, c := range cliassetgraph.Commands {
+		if !said[c.Name] {
+			t.Errorf("searchsaid.tsv has no line for %s: add its everyday English and Chinese phrases", c.Name)
+		}
 	}
 }
 
@@ -263,6 +437,7 @@ func TestHelpSearchReading(t *testing.T) {
 		{"压缩glb文件", "compress glb", false},
 		{"嗯嗯", "", true},
 		{"剣を作る", "", true},
+		{"武士刀", "", false},
 		{"zzqqzz", "", false},
 		{"wooden crate", "", false},
 	} {
