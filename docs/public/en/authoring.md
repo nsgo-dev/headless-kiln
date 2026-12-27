@@ -2040,6 +2040,21 @@ kiln grip rig.glb -prop sword.glb -hand right -clip idle
 
 A preset (`fist`, `relaxed`, `point`, `pinch`, `pistol`, `rifle_foregrip`, `sword`, `torch`) needs no prop; `fist` and `relaxed` are the hands the generated clips close and hang. With `-prop`, each finger curls joint by joint until its skin comes within `-skin` of the prop, so it wraps a handle of any thickness; a prop `.glb` with a `socket_grip` node, as `kiln socket -auto weapon` adds, goes into the palm by that node (its +Y from the little finger to the index, +Z toward the knuckles, reported as `placement` to attach it there in the game), and without one, or with `-in-place`, stays where it is in the rig's model space, as does a node of the rig named instead. The grip is solved at rest; the pose is the fingers' rotations relative to the hand, so it holds wherever a clip moves the hand. `-clip` replaces that clip's finger curves with a hold of the pose and writes the rig to `-glb`, an override layer over the body's motion.
 
+`kiln grip` adds nothing to the rig. `kiln socket -attach` hangs the weapon itself, or a shield, hat or other model, from a bone or a socket, so it follows the character in every clip:
+
+```sh
+kiln clip attack hero.glb -o hero.glb
+kiln socket hero.glb -attach sword.glb:RightHand -attach shield.glb:socket_back -o armed.glb
+kiln grip armed.glb -prop sword -clip attack -glb armed.glb
+kiln frames armed.glb -clip attack -sheet -o frames
+```
+
+- The character's skins, clips, morph targets, LODs and extras are not rewritten, and the model keeps its size, materials and textures.
+- A hand bone takes the model's `socket_grip` node, or its origin when it has none, with the node's +Y toward the index finger and its +Z toward the knuckles: in the palm of a hand with finger bones, where `kiln grip -prop` puts it, and through the middle of a hand without them.
+- A socket takes that point at its own place and axes; add one with `-add` in the same run to hang a scabbard or a hat where you want it. The model goes beside the socket, under the same bone, since NSGo Game draws nothing below a socket. Any other bone takes the point at its origin.
+- The model hangs under a node named after its file, `sword`, or `sword_mount` when the file has a node of that name. When the character already has one of its node names, all of them get that name as a prefix, so two of the same sword stay apart (`socket_sword_2_tip`).
+- A model with a skin or clips of its own keeps them: its joints move with the hand, and its clips are added after the character's and play apart from them.
+
 ### Motion-warping windows
 
 `kiln warpwin` authors the windows of a vault, climb, mantle or attack clip that a game bends at runtime so the move hits a target in the world, as Unreal's Motion Warping and Unity's `Animator.MatchTarget` do. Inside a window the root motion is scaled and turned so that a named warp target lands on the point the game sets; outside it, the clip plays as authored.

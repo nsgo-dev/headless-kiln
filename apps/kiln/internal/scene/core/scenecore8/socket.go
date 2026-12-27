@@ -60,18 +60,25 @@ func socketBone(n *scene3d.Node, name string) *scene3d.Node {
 	return bone
 }
 
-// AttachPart adds part, whose transform is relative to target, to the tree of target. NSGo Game draws nothing at or below a socket node, so a part for one hangs beside it instead, from the node or bone the socket follows, at the socket's own place with the offset its extras.socket gives; a part for any other node becomes its child.
-func AttachPart(target, part *scene3d.Node) error {
-	parent, at := aboveSockets(target)
+// PartPlace returns the node a part for target hangs from. NSGo Game draws nothing at or below a socket node, so a part for one hangs beside it instead, from the node or bone the socket follows: down are then the transforms that lead from parent to target, and offset the one target's extras.socket adds. A part for any other node hangs from it, with no transforms between.
+func PartPlace(target *scene3d.Node) (parent *scene3d.Node, down []math3d.Transform, offset math3d.Transform) {
+	parent, down = aboveSockets(target)
+	offset = math3d.TransformIdentity()
 	if s, ok := nodeSocket(target); ok && parent != target {
 		if bone := socketBone(target, s.BoneName); bone != nil {
-			parent, at = aboveSockets(bone)
-			at = append(at, target.Local)
+			parent, down = aboveSockets(bone)
+			down = append(down, target.Local)
 		}
-		at = append(at, math3d.Transform{Pos: s.Offset, Rot: s.Rotation, Scale: s.Scale})
+		offset = math3d.Transform{Pos: s.Offset, Rot: s.Rotation, Scale: s.Scale}
 	}
+	return parent, down, offset
+}
+
+// AttachPart adds part, whose transform is relative to target, to the tree of target, at the place PartPlace gives.
+func AttachPart(target, part *scene3d.Node) error {
+	parent, down, offset := PartPlace(target)
 	local := math3d.TransformIdentity()
-	for _, next := range append(at, part.Local) {
+	for _, next := range append(down, offset, part.Local) {
 		switch {
 		case next == math3d.TransformIdentity():
 		case local == math3d.TransformIdentity():

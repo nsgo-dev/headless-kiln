@@ -408,6 +408,11 @@ func TestHelpSearchTasks(t *testing.T) {
 		{"trim the start of an animation", []string{"animtrim"}},
 		{"烟雾序列帧", []string{"gen tex flipbook"}},
 		{"烟雾动画图", []string{"gen tex flipbook"}},
+		{"give the character a weapon", []string{"socket"}},
+		{"attach a sword to the hand", []string{"socket"}},
+		{"attach a sword to a character's hand", []string{"socket"}},
+		{"角色拿武器", []string{"socket"}},
+		{"武器挂到手上", []string{"socket"}},
 	} {
 		got := helpSearchMatches(t, c.task)
 		if top := got[:min(3, len(got))]; !slices.ContainsFunc(top, func(n string) bool { return slices.Contains(c.want, n) }) {

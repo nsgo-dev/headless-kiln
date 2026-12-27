@@ -13,13 +13,15 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 )
 
 var SocketCommand = &cliassemble2.Command{
 	Name:    "socket",
 	Args:    "<model.glb>",
-	Summary: "Inspect, add, remove, auto-place and validate attachment socket empty nodes in a GLB model",
+	Summary: "Attach weapons, props and gear to the bones or sockets of a rigged character, keeping its skin and clips, and inspect, add, remove, auto-place and validate attachment socket empty nodes in a GLB model",
 	Define:  defineSocket,
 }
 
@@ -33,8 +35,15 @@ type SocketResult struct {
 	Added      []string                                  `json:"added,omitempty"`
 	Updated    []string                                  `json:"updated,omitempty"`
 	Removed    []string                                  `json:"removed,omitempty"`
+	Attached   []SocketAttached                          `json:"attached,omitempty"`
 	Sockets    []authormeshislands.SocketEntry           `json:"sockets"`
 	Validation *authormeshislands.SocketValidationReport `json:"validation,omitempty"`
+}
+
+// SocketAttached is one model -attach hung from the input.
+type SocketAttached struct {
+	Model string `json:"model"`
+	authorcrowd.SocketAttachReport
 }
 
 func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -42,6 +51,7 @@ func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		list       bool
 		adds       clicore.MultiFlag
 		removes    clicore.MultiFlag
+		attaches   clicore.MultiFlag
 		autoPreset string
 		validate   bool
 		manifest   string
@@ -51,6 +61,7 @@ func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.BoolVar(&list, "list", false, "list all empty/socket nodes with their parent bone/node, local TRS and world position/forward/up vectors")
 	fs.Var(&adds, "add", "insert or update a named socket empty node as `name[:parent][:x,y,z[:rx,ry,rz]]` (positions in metres, rotations in XYZ degrees); repeatable")
 	fs.Var(&removes, "remove", "remove the named socket empty node `name`; repeatable")
+	fs.Var(&attaches, "attach", "attach `model.glb:node`, a weapon, shield, hat or other model to hang from the bone or socket node, so it follows that in every clip; repeatable. The input's skins, clips, morph targets, LODs and extras stay as they are, and the model keeps its size, materials and textures. A hand bone, such as RightHand, holds it by its socket_grip node, or its origin when it has none, with that node's +Y toward the index finger: in the palm where the hand has finger bones, as kiln grip -prop puts it, else through the middle of the hand. A socket or any other bone takes that point at its own place and axes. A model's own skin and clips come along, its clips after the input's. Runs after -auto, -add and -remove")
 	fs.StringVar(&autoPreset, "auto", "", "auto-place standard game-engine hardpoints for `preset`: "+strings.Join(authormeshislands.AutoSocketPresets, ", "))
 	fs.BoolVar(&validate, "validate", false, "validate socket empty nodes for duplicate names, non-unit scale, non-normalized rotation and unreachable nodes")
 	fs.StringVar(&manifest, "manifest", "", "export an engine-ready JSON socket manifest to `file`")
@@ -84,7 +95,19 @@ func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			addSpecs = append(addSpecs, spec)
 		}
 
-		mutating := preset != "" || len(addSpecs) > 0 || len(removes) > 0
+		models := make([]string, len(attaches))
+		attachments := make([]authorcrowd.SocketAttachment, len(attaches))
+		for i, raw := range attaches {
+			model, target, err := authorcrowd.ParseSocketAttachment(raw)
+			if err != nil {
+				return clicore.Usagef("-attach: %v", err)
+			}
+			base := filepath.Base(model)
+			models[i] = model
+			attachments[i] = authorcrowd.SocketAttachment{Name: base[:len(base)-len(".glb")], Target: target}
+		}
+
+		mutating := preset != "" || len(addSpecs) > 0 || len(removes) > 0 || len(attachments) > 0
 		if !mutating && !list && !validate && manifest == "" && out == "" {
 			list = true
 		}
@@ -140,6 +163,26 @@ func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return err
 			}
 			doc.Removed = append(doc.Removed, rep.Removed...)
+		}
+
+		if len(attachments) > 0 {
+			for i, model := range models {
+				if attachments[i].GLB, err = os.ReadFile(model); err != nil {
+					return err
+				}
+			}
+			var reps []authorcrowd.SocketAttachReport
+			glb, reps, err = authorcrowd.AttachModels(glb, attachments)
+			if err != nil {
+				return err
+			}
+			for i, rep := range reps {
+				doc.Attached = append(doc.Attached, SocketAttached{Model: models[i], SocketAttachReport: rep})
+				if d, ok := sceneclothedit1.CheckGLBSockets(models[i], attachments[i].GLB); ok {
+					doc.Diagnostics = append(doc.Diagnostics, d)
+				}
+				doc.Diagnostics = append(doc.Diagnostics, attachWarnings(models[i], rep)...)
+			}
 		}
 
 		sockets, err := authorcrowd.ListSockets(glb)
@@ -201,6 +244,9 @@ func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				fmt.Fprintf(a.Stdout, "%s (%d sockets, +%d ~%d -%d, %d bytes)\n",
 					doc.Output, len(doc.Sockets), len(doc.Added), len(doc.Updated), len(doc.Removed), doc.Bytes)
 			}
+			for _, at := range doc.Attached {
+				fmt.Fprintln(a.Stdout, "  "+attachLine(at))
+			}
 			if doc.Manifest != "" {
 				fmt.Fprintf(a.Stdout, "manifest: %s\n", doc.Manifest)
 			}
@@ -245,6 +291,55 @@ func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// attachWarnings are the warnings about what of model could not come along or will not follow its socket.
+func attachWarnings(model string, rep authorcrowd.SocketAttachReport) []diag.Diagnostic {
+	var ds []diag.Diagnostic
+	warn := func(message, fix string) {
+		ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeModelDroppedContent, File: model, Message: message, Fix: fix})
+	}
+	if len(rep.Dropped) > 0 {
+		warn("left out the model's data in the glTF extension "+strings.Join(rep.Dropped, ", "), "add it to the output again with the tool that made it if it is needed")
+	}
+	if len(rep.SocketClips) > 0 {
+		warn(fmt.Sprintf("the clip %s moves the socket %q itself, which the model does not follow: it hangs from %q, beside the socket", strings.Join(rep.SocketClips, ", "), rep.Target, rep.Parent), "attach it to the bone the clip moves instead, or bake the socket's motion with kiln clip constrain -rule copy_transforms:"+rep.Node+":"+rep.Target)
+	}
+	return ds
+}
+
+// attachLine says in one line where a model went and what of its own it brought.
+func attachLine(at SocketAttached) string {
+	var b strings.Builder
+	point := "origin"
+	if at.Grip {
+		point = "socket_grip"
+	}
+	fmt.Fprintf(&b, "%s: %s, %d triangles, ", at.Model, at.Node, at.Triangles)
+	switch at.Place {
+	case authorcrowd.AttachPalm:
+		fmt.Fprintf(&b, "its %s in the palm of %s", point, at.Target)
+	case authorcrowd.AttachHand:
+		fmt.Fprintf(&b, "its %s in the middle of %s, which has no finger bones", point, at.Target)
+	case authorcrowd.AttachSocket:
+		parent := at.Parent
+		if parent == "" {
+			parent = "the scene"
+		}
+		fmt.Fprintf(&b, "its %s at the socket %s, under %s", point, at.Target, parent)
+	default:
+		fmt.Fprintf(&b, "its %s at %s", point, at.Target)
+	}
+	if at.Skins > 0 {
+		b.WriteString("; its skin moves with it")
+	}
+	if len(at.Clips) > 0 {
+		fmt.Fprintf(&b, "; its own clips are added as %s and play apart from the input's", strings.Join(at.Clips, ", "))
+	}
+	if at.Prefix != "" {
+		fmt.Fprintf(&b, "; its node names now begin with %s, since the input has some of them", at.Prefix)
+	}
+	return b.String()
 }
 
 func fmtVec3(v [3]float64) string {

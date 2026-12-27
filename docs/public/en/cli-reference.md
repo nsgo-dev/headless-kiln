@@ -2088,7 +2088,7 @@ kiln assemble [flags] <file.assembly.yaml>
 
 ## kiln kitbash
 
-Combine modular 3D parts from a \*.kitbash.yaml spec into single or batch variants.
+Combine modular 3D parts from a \*.kitbash.yaml spec into single or batch variants, dropping skins and clips; to put a weapon or gear on a rigged, animated character use kiln socket -attach.
 
 ```sh
 kiln kitbash [flags] <spec.kitbash.yaml>
@@ -3041,7 +3041,7 @@ kiln pose [flags] [bake]|save|apply|bones|add-bone|delete-bone|reparent|symmetri
 
 ## kiln grip
 
-Pose a humanoid's fingers as a \*.pose.yaml hand pose: curl them round a held prop (a .glb, put in the palm by its socket\_grip node, or a node of the rig) until they touch it, or set a preset (fist, relaxed, point, pinch, pistol, rifle\_foregrip, sword, torch); optionally hold the pose over a clip as an override layer.
+Pose a humanoid's fingers as a \*.pose.yaml hand pose: curl them round a held prop (a .glb, put in the palm by its socket\_grip node, or a node of the rig) until they touch it, or set a preset (fist, relaxed, point, pinch, pistol, rifle\_foregrip, sword, torch); optionally hold the pose over a clip as an override layer; it adds no prop to the rig, which kiln socket -attach prop.glb:RightHand does, at the same place in the palm.
 
 ```sh
 kiln grip [flags] <rig.glb>
@@ -3639,7 +3639,7 @@ kiln billboard [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 
 ## kiln socket
 
-Inspect, add, remove, auto-place and validate attachment socket empty nodes in a GLB model.
+Attach weapons, props and gear to the bones or sockets of a rigged character, keeping its skin and clips, and inspect, add, remove, auto-place and validate attachment socket empty nodes in a GLB model.
 
 ```sh
 kiln socket [flags] <model.glb>
@@ -3648,6 +3648,7 @@ kiln socket [flags] <model.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-add name[:parent][:x,y,z[:rx,ry,rz]]` |  | insert or update a named socket empty node as name\[:parent\]\[:x,y,z\[:rx,ry,rz\]\] (positions in metres, rotations in XYZ degrees); repeatable |
+| `-attach model.glb:node` |  | attach model.glb:node, a weapon, shield, hat or other model to hang from the bone or socket node, so it follows that in every clip; repeatable. The input's skins, clips, morph targets, LODs and extras stay as they are, and the model keeps its size, materials and textures. A hand bone, such as RightHand, holds it by its socket\_grip node, or its origin when it has none, with that node's +Y toward the index finger: in the palm where the hand has finger bones, as kiln grip -prop puts it, else through the middle of the hand. A socket or any other bone takes that point at its own place and axes. A model's own skin and clips come along, its clips after the input's. Runs after -auto, -add and -remove |
 | `-auto preset` |  | auto-place standard game-engine hardpoints for preset: character, weapon, vehicle, prop |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-list` |  | list all empty/socket nodes with their parent bone/node, local TRS and world position/forward/up vectors |
@@ -5274,7 +5275,7 @@ kiln dissolve [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln merge
 
-Join GLB models into one, stacked, in a row, grid or circle or where they are, as one static mesh with a draw call per material, or with -keep-parts keeping their nodes, part names and skins; for one model's draw calls use kiln glbopt.
+Join GLB models into one, stacked, in a row, grid or circle or where they are, as one static mesh with a draw call per material, or with -keep-parts keeping their nodes, part names and skins; for one model's draw calls use kiln glbopt, and to put a weapon in an animated character's hand kiln socket -attach, which keeps its clips.
 
 ```sh
 kiln merge [flags] <a.glb> [more.glb...]

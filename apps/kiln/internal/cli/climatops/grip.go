@@ -24,7 +24,7 @@ import (
 var GripCommand = &cliassemble2.Command{
 	Name:    "grip",
 	Args:    "<rig.glb>",
-	Summary: "Pose a humanoid's fingers as a *.pose.yaml hand pose: curl them round a held prop (a .glb, put in the palm by its socket_grip node, or a node of the rig) until they touch it, or set a preset (fist, relaxed, point, pinch, pistol, rifle_foregrip, sword, torch); optionally hold the pose over a clip as an override layer",
+	Summary: "Pose a humanoid's fingers as a *.pose.yaml hand pose: curl them round a held prop (a .glb, put in the palm by its socket_grip node, or a node of the rig) until they touch it, or set a preset (fist, relaxed, point, pinch, pistol, rifle_foregrip, sword, torch); optionally hold the pose over a clip as an override layer; it adds no prop to the rig, which kiln socket -attach prop.glb:RightHand does, at the same place in the palm",
 	Define:  defineGrip,
 }
 
