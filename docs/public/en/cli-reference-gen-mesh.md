@@ -1056,7 +1056,7 @@ kiln gen mesh basketball [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for ball placement and clock variation |
 | `-segments segments` | `20` | radial mesh segments for poles, rims, and basketballs (8..48); for -style arena, streetball, driveway, court, or arcade |
 | `-shot-clock` | `true` | include glowing LED 24-second shot clock or arcade scoreboard; for -style arena, streetball, driveway, court, or arcade |
-| `-style style` | `arena` | basketball prop style: arena, streetball, driveway, court, or arcade; the last six take -width, the backboard's, -depth and -lit instead of the color, backboard, rim, shot-clock and segments flags; or street-hoop, arena-hoop, driveway-hoop, padded-arena, slatted-street or yard |
+| `-style style` | `arena` | basketball prop style: arena, streetball, driveway, court, or arcade; or street-hoop, arena-hoop, driveway-hoop, padded-arena, slatted-street or yard; the last six take -width, the backboard's, -depth and -lit instead of the color, backboard, rim, shot-clock and segments flags |
 | `-width width` | `1.83` | backboard reference width in meters (> 0); for -style street-hoop, arena-hoop or driveway-hoop and -style padded-arena, slatted-street or yard; for -style padded-arena, slatted-street or yard: backboard width in meters (0 uses style default), default 0 |
 
 ## kiln gen mesh bathtub
@@ -1344,7 +1344,7 @@ kiln gen mesh billboard [flags]
 | `-double-sided` | `true` | set glTF material doubleSided flag |
 | `-height height` | `1` | card height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout layout` | `cross` | card layout: single, cross, star, or clump; kiln gen mesh billboardprop makes advertising billboards |
+| `-layout layout` | `cross` | card layout: single, cross, star, or clump; the cards are plain, and kiln billboard -mode cross makes cards with the picture of a model; kiln gen mesh billboardprop makes advertising billboards |
 | `-material name` | `billboard` | glTF material name |
 | `-normal-mode mode` | `up` | vertex normal mode: up, radial, or face |
 | `-o file` |  | output GLB file (required) |
@@ -3079,7 +3079,7 @@ kiln gen mesh centrifuge [flags]
 | `-open fraction` | `0` | open fraction, 0 or 1: open lid, door, hatch, or canopy revealing rotor and sample tubes; for -style benchtop, floor-cabinet or domed-scifi: hinged lid opening factor (0..1), default 0.45 |
 | `-scale scale` | `1` | uniform overall scale multiplier (> 0); for -style bench, floor, industrial, aerospace, vintage, or scifi |
 | `-seed seed` | `1` | deterministic PRNG seed for rotor angle and sample variation |
-| `-style style` | `bench` | centrifuge style: bench, floor, industrial, aerospace, vintage, or scifi; the last three take -width, -depth, -height and -material instead of -scale and -finish, and open part way; or benchtop, floor-cabinet or domed-scifi |
+| `-style style` | `bench` | centrifuge style: bench, floor, industrial, aerospace, vintage, or scifi; or benchtop, floor-cabinet or domed-scifi; the last three take -width, -depth, -height and -material instead of -scale and -finish, and open part way |
 | `-tubes 4..12` | `8` | number of sample vials in rotor (4..12); for -style benchtop, floor-cabinet or domed-scifi: number of seated sample test tubes in the rotor (4..12) |
 | `-width width` |  | chassis width in meters (0 uses style default); for -style benchtop, floor-cabinet or domed-scifi |
 
@@ -8769,7 +8769,7 @@ kiln gen mesh lathe [flags]
 | `-open opening` |  | sliding safety door or chuck guard opening fraction in \[0, 1\]; for -style manual, turning-center or turret |
 | `-scale scale` | `1` | uniform scale multiplier (> 0); for -style engine, cnc, vintage, wood, bench, or scifi |
 | `-seed seed` | `1` | deterministic PRNG seed for carriage, chuck, and workpiece variation |
-| `-style style` | `engine` | lathe style: engine, cnc, vintage, wood, bench, or scifi; the last three take -length, -width, -height, -material and -open instead of -scale and -color; or manual, turning-center or turret |
+| `-style style` | `engine` | lathe style: engine, cnc, vintage, wood, bench, or scifi; or manual, turning-center or turret; the last three take -length, -width, -height, -material and -open instead of -scale and -color |
 | `-width width` |  | overall machine width (depth) along Z in meters (0 uses style default); for -style manual, turning-center or turret |
 | `-workpiece` | `true` | include mounted metal or wood workpiece in chuck; for -style engine, cnc, vintage, wood, bench, or scifi |
 
@@ -10091,7 +10091,7 @@ kiln gen mesh obelisk [flags]
 | `-rune-bands bands` | `4` | number of carved rune or relief bands along the shaft (0..16); for -style egyptian, runic, scifi, ruined, or pylon |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering, rubble, and glyph variation |
 | `-stone-color color` |  | main shaft stone/obsidian color in #RRGGBB hex (default: style palette); for -style egyptian, runic, scifi, ruined, or pylon |
-| `-style style` | `egyptian` | obelisk style: egyptian, runic, scifi, ruined, or pylon; kiln gen mesh monolith makes alien slabs and brutalist spires; or torchlit-egyptian, arcane or cursed |
+| `-style style` | `egyptian` | obelisk style: egyptian, runic, scifi, ruined, or pylon; or torchlit-egyptian, arcane or cursed; kiln gen mesh monolith makes alien slabs and brutalist spires |
 | `-top-width width` | `0.68` | shaft top width in meters (> 0 and \<= base-width); for -style egyptian, runic, scifi, ruined, or pylon |
 | `-width width` |  | overall obelisk width in meters (0 = style default, or 0.8..10.0); for -style torchlit-egyptian, arcane or cursed |
 
@@ -11071,7 +11071,7 @@ kiln gen mesh portal [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for organic stone variation |
 | `-segments segments` | `48` | radial ring segments (16..96); for -style jumpgate, astrolabe or crystal |
 | `-steps` | `true` | add stepped entrance dais or ramp at the base; for -style stargate, arcane, obsidian, scifi, or telepad and -style arcane-gate, demonic or waygate; for -style arcane-gate, demonic or waygate: include stepped dais or plinth base |
-| `-style style` | `stargate` | portal style: stargate, arcane, obsidian, scifi, or telepad; kiln gen mesh teleporter is the full version of telepad; or jumpgate, astrolabe, crystal, arcane-gate, demonic or waygate |
+| `-style style` | `stargate` | portal style: stargate, arcane, obsidian, scifi, or telepad; or jumpgate, astrolabe, crystal, arcane-gate, demonic or waygate; kiln gen mesh teleporter is the full version of telepad |
 | `-vortex-color color` |  | vortex energy color in #RRGGBB hex (empty uses style default); for -style stargate, arcane, obsidian, scifi, or telepad |
 | `-width width` | `6` | overall portal span width in meters (> 0, \<= 200); for -style jumpgate, astrolabe or crystal and -style arcane-gate, demonic or waygate; for -style arcane-gate, demonic or waygate: overall gate width in meters (> 0), default 5.6 |
 
@@ -11890,7 +11890,7 @@ kiln gen mesh reactorcore [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0); for -style warp-column, singularity, ring-tokamak, quantum, industrial or critical |
 | `-seed seed` | `1` | deterministic PRNG seed for conduit, valve, and hardware variation |
 | `-segments segments` | `24` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, radial lathe and torus segments (8..64); for -style warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact |
-| `-style style` | `warp` | reactor core style: warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact (the last five are a tokamak with a central solenoid, a dilithium warp core, a pressurized fission vessel, an arcane crystal cradle and a boxy outpost power unit, which take -rings, -segments and the color flags, -coils 4 to 32 and -pipes 2 to 16, and default to 3.2 m across and 3.2 m high with 12 coils and 6 pipes); kiln gen mesh reactorroom makes a whole reactor chamber; or warp-column, singularity, ring-tokamak, quantum, industrial or critical |
+| `-style style` | `warp` | reactor core style: warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact (the last five are a tokamak with a central solenoid, a dilithium warp core, a pressurized fission vessel, an arcane crystal cradle and a boxy outpost power unit, which take -rings, -segments and the color flags, -coils 4 to 32 and -pipes 2 to 16, and default to 3.2 m across and 3.2 m high with 12 coils and 6 pipes); or warp-column, singularity, ring-tokamak, quantum, industrial or critical; kiln gen mesh reactorroom makes a whole reactor chamber |
 | `-trim-color color` | `#b8783e` | with -style solenoid-tokamak, dilithium-warp, pressure-vessel, arcane or compact, copper/brass coils and coolant pipes color in #RRGGBB hex; for -style warp, tokamak, fission, solenoid-tokamak, dilithium-warp, pressure-vessel, arcane, or compact |
 
 ## kiln gen mesh reactorroom
@@ -12082,7 +12082,7 @@ kiln gen mesh robot [flags]
 
 ## kiln gen mesh robotarm
 
-Generate procedural 6-axis industrial robot arms (welding, cleanroom, cargo) with articulated joints, dress pack, and end-effectors.
+Generate procedural 6-axis industrial robot arms (welding, cleanroom, cargo) with dress pack and end-effectors, each one mesh in the pose -pose and -yaw give it.
 
 ```sh
 kiln gen mesh robotarm [flags]
@@ -14310,7 +14310,7 @@ kiln gen mesh stasis [flags]
 | `-radius radius` | `0.55` | chamber radius / half-width in meters (> 0); for -style stasis-tube, hypersleep, medtank, specimen-vat or capsule |
 | `-seed seed` | `1` | deterministic PRNG seed for hose sag and interior detail variation |
 | `-segments segments` | `24` | radial subdivision segments (8..64); for -style upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial and -style stasis-tube, hypersleep, medtank, specimen-vat or capsule |
-| `-style style` | `upright` | stasis chamber style: upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial (a cryosleep pod, a deep-space sleeper coffin and an industrial bio-cryo tank); kiln gen mesh spacepod makes escape and drop pods; or biopod, cloning, hazmat, sleeper-tube, specimen-tube, stasis-tube, hypersleep, medtank, specimen-vat or capsule |
+| `-style style` | `upright` | stasis chamber style: upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial (a cryosleep pod, a deep-space sleeper coffin and an industrial bio-cryo tank); or biopod, cloning, hazmat, sleeper-tube, specimen-tube, stasis-tube, hypersleep, medtank, specimen-vat or capsule; kiln gen mesh spacepod makes escape and drop pods |
 | `-width width` |  | overall width in meters (0 = style default; 0.50..4.50 with cryosleep-pod, sleeper-coffin, industrial); for -style upright, horizontal, containment, or one of cryosleep-pod, sleeper-coffin, industrial and -style biopod, cloning or hazmat and -style sleeper-tube or specimen-tube; for -style biopod, cloning or hazmat: overall footprint width in meters (> 0), default 1.4; for -style sleeper-tube or specimen-tube: optional overall width along X in metres (0 uses style default) |
 
 ## kiln gen mesh statue
@@ -16850,7 +16850,7 @@ kiln gen mesh welder [flags]
 | `-o file` |  | output GLB file (required) |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for pose and cable variation |
-| `-style style` | `mig` | welder style: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit; kiln gen mesh robotarm is the full version of robot, with joints to pose |
+| `-style style` | `mig` | welder style: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit; kiln gen mesh robotarm is the full version of robot, with its pose and yaw to set |
 | `-width width` |  | with -style mig-tig, twin-tank or plasma-cutter, overall cart width in metres (0 uses the style default; range \[0.3, 1.4\]) |
 
 ## kiln gen mesh well

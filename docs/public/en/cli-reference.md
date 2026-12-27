@@ -924,7 +924,7 @@ kiln material [flags] [file.material.yaml | -engine engines model.glb]
 
 ## kiln matops
 
-Merge duplicate GLB material slots, or assign parts another material; to reduce draw calls, use kiln glbopt.
+Merge duplicate GLB material slots, or assign parts another material; to join parts that share a material into fewer draw calls use kiln glbopt, and to bake different materials into one use kiln swatch for flat colors or kiln atlas for textures.
 
 ```sh
 kiln matops [flags] merge <model.glb> | assign <model.glb>
@@ -2127,7 +2127,7 @@ kiln scatter [flags] <surface>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-height metres` |  | maximum surface Y elevation in metres |
 | `-max-slope degrees` | `90` | maximum surface slope from +Y in degrees (0-180) |
-| `-min-dist metres` |  | Poisson-disk minimum spacing in metres between placed instances |
+| `-min-dist metres` |  | Poisson-disk minimum spacing in metres between the centres of placed instances; at 0 they may overlap, so give at least the width of the widest one |
 | `-min-height metres` |  | minimum surface Y elevation in metres |
 | `-normal-align float` |  | blend instance up-axis from world +Y (0) to surface normal (1) |
 | `-o .glb` |  | output .glb file, or .placement.yaml file with -engine nsgo (required unless -points-only) |
@@ -2949,7 +2949,7 @@ kiln clothsim [flags] [input]
 
 ## kiln rig
 
-Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped, bird, serpent, hexapod or spider one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it.
+Fit a humanoid skeleton named for NSGo Game's humanoid roles, or a quadruped, bird, serpent, hexapod or spider one, to an unskinned mesh and weight it by geodesic voxel binding, or transfer, smooth, mirror, clean, limit and normalize skin weights, so kiln retarget and gltfClip animate it; for a skinned humanoid to start from use kiln init -template skinned.
 
 ```sh
 kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae>
@@ -4807,7 +4807,7 @@ kiln rigik [flags] <model.glb>
 
 ## kiln glbopt
 
-Compress and optimize a GLB for games and the web: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures.
+Compress and optimize a GLB for games and the web: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures; to bake different materials into one draw call use kiln swatch for flat colors or kiln atlas for textures.
 
 ```sh
 kiln glbopt [flags] <input.glb>
@@ -5110,7 +5110,7 @@ kiln spring [flags] <model.glb>
 
 ## kiln perf
 
-Profile static scene or GLB performance metrics (triangles, draw calls, VRAM, bones, lights) against platform budgets, or a kiln partition level's streamed memory along a player path.
+Profile static scene or GLB performance metrics (triangles, draw calls, VRAM, bones, lights) against platform budgets, or a kiln partition level's streamed memory along a player path; for a folder of textures use kiln texaudit.
 
 ```sh
 kiln perf [flags] <scene.yaml|asset.glb|chunks.json>

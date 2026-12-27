@@ -26,7 +26,7 @@ import (
 var GlboptCommand = &Command{
 	Name:    "glbopt",
 	Args:    "<input.glb>",
-	Summary: "Compress and optimize a GLB for games and the web: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures",
+	Summary: "Compress and optimize a GLB for games and the web: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures; to bake different materials into one draw call use kiln swatch for flat colors or kiln atlas for textures",
 	Define:  defineGLBOpt,
 }
 

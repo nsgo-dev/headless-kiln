@@ -74,7 +74,7 @@ func mwldWelderDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mwldDefaultPreset, "welder `style`: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit; kiln gen mesh robotarm is the full version of robot, with joints to pose")
+	fs.StringVar(&preset, "style", mwldDefaultPreset, "welder `style`: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit; kiln gen mesh robotarm is the full version of robot, with its pose and yaw to set")
 	fs.Float64Var(&scale, "scale", mwldDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&helmet, "helmet", mwldDefaultHelmet, "include a welding hood/helmet resting on the unit")
 	fs.BoolVar(&cables, "cables", mwldDefaultCables, "include coiled torch, hose, and ground clamp cables")
