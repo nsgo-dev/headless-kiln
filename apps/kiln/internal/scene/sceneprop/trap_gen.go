@@ -1325,10 +1325,10 @@ func buildTrapSpinningBlade(base, hazard *trapPartSet, s, pivotY float64, rng *P
 	railH := 0.14 * s
 
 	// Floor track bottom pan + twin beveled stone/iron side curb rails flanking the central slot.
-	base.metal.AddBox(-halfL, halfL, 0, 0.03*s, -halfW, halfW)
+	base.metal.AddBox(-halfL+0.02*s, halfL-0.02*s, 0.005*s, 0.03*s, -halfW+0.01*s, halfW-0.01*s)
 	railW := halfW - slotHalfW
-	base.stone.AddBeveledBox([3]float64{0, 0.5 * railH, slotHalfW + 0.5*railW}, trackLen, railH, railW, 0.016*s)
-	base.stone.AddBeveledBox([3]float64{0, 0.5 * railH, -slotHalfW - 0.5*railW}, trackLen, railH, railW, 0.016*s)
+	base.stone.AddBeveledBox([3]float64{0, 0.5 * railH, slotHalfW + 0.5*railW}, trackLen-0.02*s, railH, railW, 0.016*s)
+	base.stone.AddBeveledBox([3]float64{0, 0.5 * railH, -slotHalfW - 0.5*railW}, trackLen-0.02*s, railH, railW, 0.016*s)
 
 	// Metallic inner guide lips along both edges of the track slot.
 	for _, sign := range []float64{-1, 1} {

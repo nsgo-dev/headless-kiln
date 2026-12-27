@@ -512,7 +512,6 @@ func BuildMeshTractor(opts MeshTractorOptions) (*scenemodel.Built, MeshTractorRe
 			}
 		}
 		totalVerts += len(sl.mesh.positions)
-		totalTris += len(sl.mesh.indices) / 3
 		matNames = append(matNames, sl.name)
 		parts = append(parts, scenemodel.Part{
 			Mesh: render3d.Mesh{
@@ -525,6 +524,7 @@ func BuildMeshTractor(opts MeshTractorOptions) (*scenemodel.Built, MeshTractorRe
 			MaterialID: nextID,
 			Material:   sl.mat,
 		})
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

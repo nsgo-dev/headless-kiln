@@ -1180,7 +1180,7 @@ func BuildMeshCatapult(opts MeshCatapultOptions) (*scenemodel.Built, MeshCatapul
 		matNames[id] = b.name
 		usedMats = append(usedMats, b.name)
 		totalV += len(b.mesh.positions)
-		totalTris += len(b.mesh.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	nodeName := "mesh_catapult_" + cfg.style

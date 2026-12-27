@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -1340,7 +1341,7 @@ func madkBuildScene(opts madkOptions) (*scenemodel.Built, madkReport, error) {
 				Positions: sl.mesh.positions,
 				Normals:   sl.mesh.normals,
 				UVs:       sl.mesh.uvs,
-				Indices:   sl.mesh.indices,
+				Indices:   authorwinding.WithArea(sl.mesh.positions, sl.mesh.indices),
 			},
 			MeshID:     nextID,
 			MaterialID: nextID,
@@ -1350,7 +1351,7 @@ func madkBuildScene(opts madkOptions) (*scenemodel.Built, madkReport, error) {
 		nextID++
 
 		totalVerts += len(sl.mesh.positions)
-		totalTris += len(sl.mesh.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		for _, v := range sl.mesh.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 			if x < bMin[0] {

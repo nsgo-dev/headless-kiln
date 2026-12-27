@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1475,7 +1476,7 @@ func mktsiBuildScene(opts mktsiOptions) (*scenemodel.Built, mktsiResult, error) 
 				Positions: e.sm.positions,
 				Normals:   e.sm.normals,
 				UVs:       e.sm.uvs,
-				Indices:   e.sm.indices,
+				Indices:   authorwinding.WithArea(e.sm.positions, e.sm.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

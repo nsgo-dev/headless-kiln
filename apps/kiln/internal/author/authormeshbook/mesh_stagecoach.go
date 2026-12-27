@@ -1395,7 +1395,7 @@ func mstcBuildMailCabin(b *mstcBuilder, _ mstcNormalizedOpts, lay mstcLayout, _ 
 		for _, wz := range []float64{cabMidZ - cabLen*0.30, cabMidZ, cabMidZ + cabLen*0.30} {
 			ww := cabLen * 0.22
 			mstcAddBox(trim, wx, winY, wz, 0.035, winH+0.04, ww+0.04)
-			mstcAddBox(glass, wx+sx*0.008, winY, wz, 0.020, winH, ww)
+			mstcAddBox(glass, wx+sx*0.010, winY, wz, 0.020, winH, ww)
 		}
 		// Side entry step.
 		stepY := math.Max(0.20, lay.yFloor-0.22)

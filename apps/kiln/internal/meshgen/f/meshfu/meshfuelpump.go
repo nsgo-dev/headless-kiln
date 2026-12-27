@@ -1119,7 +1119,7 @@ func mflpmBuildModern(mats *mflpmMaterials, opts mflpmOptions, rng *mflpmRNG) {
 	valH := 0.30
 	valW := lowW + 0.16
 	valD := lowD + 0.08
-	mats.body.addChamferBox(0, valY0+valH*0.5, 0, valW, valH, valD, 0.035)
+	mats.body.addChamferBox(0, valY0+valH*0.5-0.003, 0, valW, valH-0.006, valD, 0.035)
 	// Accent trim band at top and bottom of valance.
 	mats.accent.addBox(0, valY0+valH-0.022, 0, valW+0.02, 0.044, valD+0.02)
 	mats.chrome.addBox(0, valY0+0.016, 0, valW+0.01, 0.024, valD+0.01)

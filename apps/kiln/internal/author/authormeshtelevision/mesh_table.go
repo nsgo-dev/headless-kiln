@@ -1569,7 +1569,7 @@ func BuildMeshTableBuilt(opts MeshTableOptions) (*scenemodel.Built, MeshTableRep
 		})
 		matNames = append(matNames, bk.mat.Name)
 		totalVert += len(bk.builder.positions)
-		totalTri += len(bk.builder.indices) / 3
+		totalTri += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	built := &scenemodel.Built{

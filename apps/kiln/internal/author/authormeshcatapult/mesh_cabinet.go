@@ -561,8 +561,8 @@ func mcbnBuildLocker(body, doors *mcbnSlotSet, cfg mcbnNormalizedOpts, rng *mcbn
 
 	// Grounded steel base plinth with front toe-kick recess.
 	body.trim.AddBox(0, plinthH*0.5, carcassCZ-0.01, w, plinthH, carcassD-0.02)
-	// Outer hollow steel shell.
-	mcbnAddHollowCarcass(body, 0, carcassY0, carcassCZ, w, carcassH, carcassD, wallT)
+	// Outer hollow steel shell, its top just under that of the lip.
+	mcbnAddHollowCarcass(body, 0, carcassY0, carcassCZ, w, carcassH-0.002, carcassD, wallT)
 
 	// Top perimeter lip.
 	body.trim.AddBox(0, h-wallT*0.5, carcassCZ+0.004, w+0.006, wallT, carcassD+0.01)

@@ -1519,7 +1519,7 @@ func mphtBuildScene(opts mphtOptions) (*scenemodel.Built, mphtReport, error) {
 		})
 		matNames = append(matNames, e.mat.Name)
 		totalVerts += len(e.sm.positions)
-		totalTris += len(e.sm.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		for _, v := range e.sm.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 			if x < bMin[0] {

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -1285,7 +1286,7 @@ func BuildMeshBoat(opts MeshBoatOptions) (*scenemodel.Built, MeshBoatReport, err
 			Positions: sl.sub.positions,
 			Normals:   sl.sub.normals,
 			UVs:       sl.sub.uvs,
-			Indices:   sl.sub.indices,
+			Indices:   authorwinding.WithArea(sl.sub.positions, sl.sub.indices),
 		}
 		mat := scenemodel.Material{
 			Name:        sl.name,

@@ -611,7 +611,7 @@ func mspsAddGuitarStraightCab(b *mspsBuckets, center mspsVec3, w, h, d float64, 
 		}
 	}
 	if withGrille {
-		mspsAddGrilleMesh(b.grille, mspsVec3{center.x, center.y, frontZ + 0.010}, w-0.075, h-0.075, 0.008, 0.085, 0, 0, 0)
+		mspsAddGrilleMesh(b.grille, mspsVec3{center.x, center.y, frontZ + 0.012}, w-0.075, h-0.075, 0.008, 0.085, 0, 0, 0)
 	}
 }
 
@@ -649,7 +649,7 @@ func mspsAddGuitarAngledCab(b *mspsBuckets, base mspsVec3, w, h, d float64, with
 		mspsAddSpeakerDriver(b, dc, mspsVec3{0, 0, 1}, 0.142, 18, false)
 	}
 	if withGrille {
-		mspsAddGrilleMesh(b.grille, mspsVec3{base.x, base.y + lowerH*0.5, frontZ + 0.010}, w-0.075, lowerH-0.04, 0.008, 0.085, 0, 0, 0)
+		mspsAddGrilleMesh(b.grille, mspsVec3{base.x, base.y + lowerH*0.5, frontZ + 0.012}, w-0.075, lowerH-0.04, 0.008, 0.085, 0, 0, 0)
 	}
 
 	// Upper 2 speakers tilted backward along the slanted baffle.
@@ -664,7 +664,7 @@ func mspsAddGuitarAngledCab(b *mspsBuckets, base mspsVec3, w, h, d float64, with
 	}
 	if withGrille {
 		slantLen := math.Hypot(upperH, dz)
-		mspsAddGrilleMesh(b.grille, mspsVec3{base.x, upperMidY, upperFrontZ + 0.010}, w-0.075, slantLen-0.04, 0.008, 0.085, -slantAngle, 0, 0)
+		mspsAddGrilleMesh(b.grille, mspsVec3{base.x, upperMidY, upperFrontZ + 0.012}, w-0.075, slantLen-0.04, 0.008, 0.085, -slantAngle, 0, 0)
 	}
 
 	// Brass script logo bar on upper slanted front.

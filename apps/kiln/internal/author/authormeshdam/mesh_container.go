@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -746,7 +747,7 @@ func (b *mcntBuilder) buildMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.WithArea(b.pos, b.idx),
 	}
 }
 

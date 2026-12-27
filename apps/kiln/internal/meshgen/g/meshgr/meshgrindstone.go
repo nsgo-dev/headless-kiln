@@ -955,7 +955,7 @@ func mgrsBuildDwarven(cfg mgrsNormalizedOpts, rng *mgrsRNG, m *mgrsMaterials) {
 			)
 		}
 		// Bronze cap and rune trim plates.
-		m.brass.addBox([3]float64{0, 0.86, sz * pierHalfZ}, [3]float64{0.50, 0.08, 0.19})
+		m.brass.addBox([3]float64{0, 0.862, sz * pierHalfZ}, [3]float64{0.50, 0.08, 0.19})
 		m.accent.addBox([3]float64{0, 0.56, sz * (pierHalfZ + 0.085)}, [3]float64{0.28, 0.06, 0.015})
 		m.accent.addBox([3]float64{0, 0.42, sz * (pierHalfZ + 0.085)}, [3]float64{0.20, 0.04, 0.015})
 	}

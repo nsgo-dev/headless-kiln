@@ -960,7 +960,7 @@ func mgthBuildEastern(wall, gate, trim *mgthPartBuilder, cfg mgthNormalizedOpts,
 		px := side * (halfPass + pierW*0.5)
 		wall.addTaperedBlock(px, 0, 0, baseH, pierW*1.10, depth*1.14, pierW*0.96, depth*0.98)
 		// Dressed stone cap ledge
-		trim.AddBoxMinMax(px-pierW*0.50, px+pierW*0.50, baseH-0.16, baseH, -halfD*1.02, halfD*1.02)
+		trim.AddBoxMinMax(px-pierW*0.50, px+pierW*0.50, baseH-0.16, baseH+0.01, -halfD*1.02, halfD*1.02)
 	}
 
 	// Central stone vaulted archway
@@ -973,8 +973,8 @@ func mgthBuildEastern(wall, gate, trim *mgthPartBuilder, cfg mgthNormalizedOpts,
 	eaveY := h * 0.84
 	guardH := eaveY - baseH
 
-	// Plaster guardhouse core
-	wall.AddBoxMinMax(-upperW*0.48, upperW*0.48, baseH, eaveY, -upperD*0.46, upperD*0.46)
+	// Plaster guardhouse core, its ends inside the tie beams and the base
+	wall.AddBoxMinMax(-upperW*0.48, upperW*0.48, baseH-0.05, eaveY-0.05, -upperD*0.46, upperD*0.46)
 
 	// Lacquered timber framing columns and horizontal tie beams
 	colR := math.Max(0.10, w*0.015)

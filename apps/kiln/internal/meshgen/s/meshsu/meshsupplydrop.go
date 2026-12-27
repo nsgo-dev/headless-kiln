@@ -940,7 +940,7 @@ func mspldBuildMilitary(m *mspldMaterials, opts mspldOptions, rng *mspldRNG) {
 		}
 	}
 	// Pallet deck platform + perimeter steel tie-down rail
-	m.skid.addBox(0, deckY, 0, baseW, deckH, baseD)
+	m.skid.addBox(0, deckY, 0, baseW-0.01, deckH, baseD-0.01)
 	m.frame.addBox(0, deckY, baseD*0.5-0.025, baseW+0.02, deckH*1.12, 0.05)
 	m.frame.addBox(0, deckY, -baseD*0.5+0.025, baseW+0.02, deckH*1.12, 0.05)
 	m.frame.addBox(baseW*0.5-0.025, deckY, 0, 0.05, deckH*1.12, baseD+0.02)

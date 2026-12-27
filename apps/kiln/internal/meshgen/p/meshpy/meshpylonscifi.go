@@ -504,7 +504,6 @@ func mpylsBuildModel(opts mpylsOptions) (*scenemodel.Built, mpylsReport, error) 
 			}
 		}
 		totalVerts += len(sl.mesh.positions)
-		totalTris += len(sl.mesh.indices) / 3
 		matNames = append(matNames, sl.name)
 		parts = append(parts, scenemodel.Part{
 			Mesh: render3d.Mesh{
@@ -517,6 +516,7 @@ func mpylsBuildModel(opts mpylsOptions) (*scenemodel.Built, mpylsReport, error) 
 			MaterialID: nextID,
 			Material:   sl.mat,
 		})
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

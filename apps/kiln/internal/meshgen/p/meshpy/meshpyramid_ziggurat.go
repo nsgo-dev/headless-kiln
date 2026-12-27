@@ -637,7 +637,7 @@ func mzgrtBuildMesopotamian(b *mzgrtBuckets, rng *mzgrtRNG, width, depth, height
 
 		// Terracotta coping ledge along the upper terrace perimeter.
 		copeH := mzgrtClamp(h*0.09, 0.10, 0.30)
-		b.trim.addBox(0, tg.y1-copeH*0.5, 0, tg.topW+0.18, copeH, tg.topD+0.18)
+		b.trim.addBox(0, tg.y1-copeH*0.5+0.02, 0, tg.topW+0.18, copeH+0.04, tg.topD+0.18) // stands proud of the terrace it paves
 
 		// Rhythmic vertical mudbrick pilaster buttresses on all four faces.
 		ribCountX := int(mzgrtClamp(math.Round(tg.botW/2.6), 3, 13))
@@ -1259,13 +1259,15 @@ func mzgrtAddStairFlight(coreMesh, trimMesh *mzgrtSubmesh, x0, y0, z0, x1, y1, z
 		cx := x0 + dx*tMid
 		cz := z0 + dz*tMid
 		runLen := stepRun * 1.08
+		// The core ends inside its nosing, so the two do not share the tread.
+		coreTop := topY - stepRise*0.18
 		if math.Abs(fz) >= math.Abs(fx) {
 			// Aligned primarily along Z.
-			coreMesh.addBox(cx, (y0+topY)*0.5, cz, width, topY-y0, runLen)
+			coreMesh.addBox(cx, (y0+coreTop)*0.5, cz, width, coreTop-y0, runLen)
 			trimMesh.addBox(cx, topY-stepRise*0.18, cz, width+0.04, stepRise*0.36, runLen*1.04)
 		} else {
 			// Aligned primarily along X.
-			coreMesh.addBox(cx, (y0+topY)*0.5, cz, runLen, topY-y0, width)
+			coreMesh.addBox(cx, (y0+coreTop)*0.5, cz, runLen, coreTop-y0, width)
 			trimMesh.addBox(cx, topY-stepRise*0.18, cz, runLen*1.04, stepRise*0.36, width+0.04)
 		}
 	}

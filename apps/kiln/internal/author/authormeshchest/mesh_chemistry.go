@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -415,7 +416,7 @@ func BuildMeshChemistry(opts MeshChemistryOptions) (*scenemodel.Built, MeshChemi
 				Positions: sp.sub.positions,
 				Normals:   sp.sub.normals,
 				UVs:       sp.sub.uvs,
-				Indices:   sp.sub.indices,
+				Indices:   authorwinding.WithArea(sp.sub.positions, sp.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

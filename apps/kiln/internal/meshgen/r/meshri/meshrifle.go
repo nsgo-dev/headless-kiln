@@ -1463,7 +1463,7 @@ func mrflBuild(opts mrflOptions) (*scenemodel.Built, mrflReport, error) {
 		})
 		matNames = append(matNames, def.mat.Name)
 		totalVerts += len(def.sub.positions)
-		totalTris += len(def.sub.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

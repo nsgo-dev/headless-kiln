@@ -669,7 +669,7 @@ func mclwmBuildCabinet(mp *mclwmParts, spec mclwmPresetSpec, opts mclwmOptions, 
 	mclwmAddBox(mp.dark, 0, footH+kickH*0.5, 0, W*0.94, kickH, D*0.94)
 	bodyH := spec.baseH - kickH
 	bodyCY := footH + kickH + bodyH*0.5
-	mclwmAddBox(mp.cabinet, 0, bodyCY, 0, W, bodyH, D)
+	mclwmAddBox(mp.cabinet, 0, bodyCY, 0, W, bodyH-2*mclwmCapped, D)
 
 	// Side and front decorative accent bands on lower cabinet.
 	bandH := spec.baseH * 0.06
@@ -848,6 +848,9 @@ func mclwmBuildBayFront(mp *mclwmParts, spec mclwmPresetSpec, cx, bayW, bodyBotY
 	mclwmAddBox(mp.dark, coinX, coinY-coinH*0.20, frontZ+0.030, coinW*0.34, coinH*0.18, 0.012)
 }
 
+// mclwmCapped is how far, in metres, the cabinet's boxes stop short of the top and bottom of the trim bands that cap them, so that the two do not z-fight.
+const mclwmCapped = 0.003
+
 func mclwmBuildHeader(mp *mclwmParts, spec mclwmPresetSpec, opts mclwmOptions, glassTopY, headerTopY float64) {
 	W := spec.width
 	D := spec.depth
@@ -855,7 +858,7 @@ func mclwmBuildHeader(mp *mclwmParts, spec mclwmPresetSpec, opts mclwmOptions, g
 	cy := glassTopY + H*0.5
 
 	// Main header housing box.
-	mclwmAddBox(mp.cabinet, 0, cy, 0, W+0.016, H, D+0.016)
+	mclwmAddBox(mp.cabinet, 0, cy, 0, W+0.016, H-2*mclwmCapped, D+0.016)
 	// Top cap molding.
 	capH := H * 0.12
 	mclwmAddBox(mp.trim, 0, headerTopY-capH*0.5, 0, W+0.032, capH, D+0.032)

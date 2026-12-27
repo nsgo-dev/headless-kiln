@@ -773,7 +773,7 @@ func mrrkBuildFusion(b *mrrkBuckets, opts mrrkOptions, rng *mrrkRNG) {
 	// Curved rear starship engineering bulkhead (220-degree arc so front stays open for inspection)
 	wallStart := math.Pi * 0.88
 	wallEnd := math.Pi * 2.12
-	b.concrete.addRing(mrrkTranslate(0, h*0.5, 0), rad-0.38, rad+0.12, h, 20, wallStart, wallEnd)
+	b.concrete.addRing(mrrkTranslate(0, h*0.5-0.01, 0), rad-0.38, rad+0.12, h-0.02, 20, wallStart, wallEnd)
 	// Overhead ceiling collector ring
 	b.steel.addRing(mrrkTranslate(0, h-0.22, 0), rad*0.52, rad+0.12, 0.44, 24, 0, 2*math.Pi)
 	// Structural wall ribs & glowing vertical indicator strips

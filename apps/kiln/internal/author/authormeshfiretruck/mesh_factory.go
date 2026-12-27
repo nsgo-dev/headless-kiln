@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -396,7 +397,7 @@ func BuildMeshFactory(opts MeshFactoryOptions) (*scenemodel.Built, MeshFactoryRe
 				Positions: sub.positions,
 				Normals:   sub.normals,
 				UVs:       sub.uvs,
-				Indices:   sub.indices,
+				Indices:   authorwinding.WithArea(sub.positions, sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

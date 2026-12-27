@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -356,7 +357,7 @@ func BuildMeshCathedral(opts MeshCathedralOptions) (*scenemodel.Built, MeshCathe
 				Positions: entry.sub.positions,
 				Normals:   entry.sub.normals,
 				UVs:       entry.sub.uvs,
-				Indices:   entry.sub.indices,
+				Indices:   authorwinding.WithArea(entry.sub.positions, entry.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

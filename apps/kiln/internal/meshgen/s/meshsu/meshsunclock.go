@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1390,7 +1391,7 @@ func msncBuild(opts msncOptions) (*scenemodel.Built, msncReport, error) {
 				Positions: e.mesh.positions,
 				Normals:   e.mesh.normals,
 				UVs:       e.mesh.uvs,
-				Indices:   e.mesh.indices,
+				Indices:   authorwinding.WithArea(e.mesh.positions, e.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,
@@ -1398,7 +1399,7 @@ func msncBuild(opts msncOptions) (*scenemodel.Built, msncReport, error) {
 		})
 		matNames = append(matNames, e.mat.Name)
 		totalVerts += len(e.mesh.positions)
-		totalTris += len(e.mesh.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

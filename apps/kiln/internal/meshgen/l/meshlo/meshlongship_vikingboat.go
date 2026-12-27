@@ -390,7 +390,6 @@ func mvkbtBuild(opts mvkbtOptions) (*scenemodel.Built, mvkbtReport, error) {
 	totalTris := 0
 	for _, b := range builders {
 		totalVerts += len(b.pos)
-		totalTris += len(b.idx) / 3
 		for _, p := range b.pos {
 			x, y, z := float64(p.X), float64(p.Y), float64(p.Z)
 			if x < bMin[0] {
@@ -428,6 +427,7 @@ func mvkbtBuild(opts mvkbtOptions) (*scenemodel.Built, mvkbtReport, error) {
 			MaterialID: meshID,
 			Material:   mats[i],
 		})
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		matNames = append(matNames, mats[i].Name)
 		meshID++
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -598,7 +599,7 @@ func (b *malkdMeshBuf) mesh() render3d.Mesh {
 		Positions: b.positions,
 		Normals:   b.normals,
 		UVs:       b.uvs,
-		Indices:   b.indices,
+		Indices:   authorwinding.WithArea(b.positions, b.indices),
 	}
 }
 

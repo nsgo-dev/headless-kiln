@@ -828,11 +828,11 @@ func mstgcBuildOperaArch(b *mstgcBuckets, d mstgcDims) {
 
 	// Top Baroque entablature and curved arch spandrel header.
 	headerCenterY := d.openTopY + d.headerH*0.5
-	mstgcAddBox(b.arch, 0, headerCenterY, d.archZ, d.W+0.12, d.headerH, d.archT*1.04)
+	mstgcAddBox(b.arch, 0, headerCenterY-0.01, d.archZ, d.W+0.12, d.headerH-0.02, d.archT*1.04)
 
 	// Stepped gilded crown cornice at the very top.
 	corniceH := mstgcClamp(d.headerH*0.18, 0.10, 0.26)
-	mstgcAddBox(b.gold, 0, d.H-corniceH*0.45, d.archZ+0.05, d.W+0.34, corniceH*0.9, d.archT*1.28)
+	mstgcAddBox(b.gold, 0, d.H-corniceH*0.45, d.archZ+0.045, d.W+0.34, corniceH*0.9, d.archT*1.28)
 	mstgcAddBox(b.arch, 0, d.H-corniceH*1.15, d.archZ+0.03, d.W+0.22, corniceH*0.5, d.archT*1.16)
 
 	// Curved gilded Baroque arch molding spanning across the opening.

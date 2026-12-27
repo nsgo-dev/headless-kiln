@@ -107,3 +107,27 @@ func TestAnalyzeModelMirrored(t *testing.T) {
 		t.Errorf("two halves of a box: %+v", *got)
 	}
 }
+
+// TestHasArea holds HasArea to what AnalyzeModel counts as degenerate.
+func TestHasArea(t *testing.T) {
+	nan := float32(math.NaN())
+	for name, c := range map[string]struct {
+		corners [3]math3d.Vec3
+		want    bool
+	}{
+		"face":               {[3]math3d.Vec3{{}, {X: 1}, {Y: 1}}, true},
+		"two corners in one": {[3]math3d.Vec3{{}, {X: 1}, {X: 1}}, false},
+		"two that weld":      {[3]math3d.Vec3{{}, {X: 1}, {X: 1, Y: 1e-6}}, false},
+		"on a line":          {[3]math3d.Vec3{{}, {X: 1}, {X: 0.5}}, false},
+		"small":              {[3]math3d.Vec3{{}, {X: 1e-4}, {Y: 1e-4}}, true},
+		"not a number":       {[3]math3d.Vec3{{}, {X: 1}, {Y: nan}}, false},
+	} {
+		if got := HasArea(c.corners[0], c.corners[1], c.corners[2]); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+		m := AnalyzeModel(scene(math3d.Vec3{}, render3d.Mesh{Positions: c.corners[:], Indices: []uint32{0, 1, 2}}))
+		if got := m.DegenerateTriangles == 0; got != c.want {
+			t.Errorf("%s: AnalyzeModel counts %d degenerate triangles", name, m.DegenerateTriangles)
+		}
+	}
+}

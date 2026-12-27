@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1345,7 +1346,7 @@ func mwldBuildScene(opts mwldOptions) (*scenemodel.Built, mwldReport, error) {
 				Positions: md.sub.positions,
 				Normals:   md.sub.normals,
 				UVs:       md.sub.uvs,
-				Indices:   md.sub.indices,
+				Indices:   authorwinding.WithArea(md.sub.positions, md.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

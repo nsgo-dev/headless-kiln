@@ -755,7 +755,7 @@ func mmriBuildSciFi(mp *mmriParts, tablePos float64, rng *mmriRNG) {
 	// Swept arched dorsal spine rail supporting the segmented scanner emitter rings.
 	mmriAddBox(mp.trim, 0, 1.92, -0.25, 0.28, 0.14, 1.84)
 	mmriAddBox(mp.metal, 0, 1.02, -1.12, 0.42, 1.84, 0.26)
-	mmriAddBox(mp.gantry, 0, 1.08, -1.16, 0.56, 1.72, 0.18)
+	mmriAddBox(mp.gantry, 0, 1.075, -1.155, 0.56, 1.71, 0.17)
 
 	// Three hovering ring emitters with glowing inner cyan plasma halos.
 	boreCY := 1.10

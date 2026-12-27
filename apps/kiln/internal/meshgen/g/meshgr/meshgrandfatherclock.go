@@ -1029,7 +1029,7 @@ func mgfckBuildModern(b *mgfckBuckets, lay mgfckLayout, opts mgfckOptions, rng *
 	mgfckAddBox(b.wood, mgfckVec3{0, padH + plinthH*0.5, 0}, lay.plinthW, plinthH, lay.plinthD)
 	// Crisp brushed-chrome horizontal reveal bands on plinth.
 	mgfckAddBox(b.metal, mgfckVec3{0, padH + plinthH*0.18, 0}, lay.plinthW*1.01, 0.010, lay.plinthD*1.01)
-	mgfckAddBox(b.metal, mgfckVec3{0, lay.plinthTop - 0.008, 0}, lay.plinthW*1.02, 0.016, lay.plinthD*1.02)
+	mgfckAddBox(b.metal, mgfckVec3{0, lay.plinthTop - 0.007, 0}, lay.plinthW*1.02, 0.016, lay.plinthD*1.02)
 
 	// Clean single-step plinth deck to showcase trunk.
 	mgfckAddBox(b.trim, mgfckVec3{0, (lay.plinthTop + lay.waistBottom) * 0.5, 0}, lay.waistW*1.04, lay.waistBottom-lay.plinthTop, lay.waistD*1.04)
@@ -1069,7 +1069,7 @@ func mgfckBuildModern(b *mgfckBuckets, lay mgfckLayout, opts mgfckOptions, rng *
 
 	// 4. Clean geometric transition collar to hood.
 	mgfckAddBox(b.trim, mgfckVec3{0, (lay.waistTop + lay.hoodBottom) * 0.5, 0}, lay.hoodW*0.96, lay.hoodBottom-lay.waistTop, lay.hoodD*0.96)
-	mgfckAddBox(b.metal, mgfckVec3{0, lay.hoodBottom - 0.006, 0}, lay.hoodW*1.01, 0.012, lay.hoodD*1.01)
+	mgfckAddBox(b.metal, mgfckVec3{0, lay.hoodBottom - 0.005, 0}, lay.hoodW*1.01, 0.012, lay.hoodD*1.01)
 
 	// 5. Minimalist Art-Deco rectangular hood with glass sides and brushed-chrome bezel.
 	hoodH := lay.hoodTop - lay.hoodBottom
@@ -1102,10 +1102,10 @@ func mgfckBuildModern(b *mgfckBuckets, lay mgfckLayout, opts mgfckOptions, rng *
 	y2 := lay.crownBottom + tier1H + tier2H*0.5
 	y3 := lay.crownBottom + tier1H + tier2H + tier3H*0.5
 	mgfckAddBox(b.wood, mgfckVec3{0, y1, 0}, lay.hoodW*1.04, tier1H, lay.hoodD*1.04)
-	mgfckAddBox(b.metal, mgfckVec3{0, lay.crownBottom + tier1H - 0.005, 0}, lay.hoodW*1.05, 0.010, lay.hoodD*1.05)
+	mgfckAddBox(b.metal, mgfckVec3{0, lay.crownBottom + tier1H - 0.004, 0}, lay.hoodW*1.05, 0.010, lay.hoodD*1.05)
 	mgfckAddBox(b.wood, mgfckVec3{0, y2, 0}, lay.hoodW*0.78, tier2H, lay.hoodD*0.82)
-	mgfckAddBox(b.metal, mgfckVec3{0, lay.crownBottom + tier1H + tier2H - 0.005, 0}, lay.hoodW*0.79, 0.010, lay.hoodD*0.83)
-	mgfckAddBox(b.trim, mgfckVec3{0, y3, 0}, lay.hoodW*0.48, tier3H, lay.hoodD*0.54)
+	mgfckAddBox(b.metal, mgfckVec3{0, lay.crownBottom + tier1H + tier2H - 0.004, 0}, lay.hoodW*0.79, 0.010, lay.hoodD*0.83)
+	mgfckAddBox(b.trim, mgfckVec3{0, y3 - 0.0005, 0}, lay.hoodW*0.48, tier3H-0.001, lay.hoodD*0.54)
 	mgfckAddBox(b.metal, mgfckVec3{0, lay.crownTop - 0.005, 0}, lay.hoodW*0.50, 0.010, lay.hoodD*0.56)
 }
 

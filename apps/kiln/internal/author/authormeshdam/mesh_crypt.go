@@ -34,6 +34,9 @@ const (
 	mcrpMaxNiches   = 8
 	mcrpMinSegments = 6
 	mcrpMaxSegments = 48
+
+	// mcrpBed is how far, in metres, a part is let into the one it stands on or lies against where its face would otherwise share a plane with a face of another material, which z-fights.
+	mcrpBed = 0.01
 )
 
 // MeshCryptOptions configures BuildMeshCrypt and WriteMeshCryptGLB.
@@ -526,7 +529,7 @@ func mcrpBuildCatacomb(cfg mcrpNormalizedOpts, rng *mcrpRNG, b *mcrpBuilders) {
 			tx := -halfW + wallT + (float64(c)+0.5)*tileW
 			tz := -halfL + wallT + (float64(r)+0.5)*tileL
 			lift := 0.012 + rng.Float64()*0.014
-			mcrpAddBox(b.stone, tx, floorH+lift*0.5, tz, tileW*0.94, lift, tileL*0.94)
+			mcrpAddBox(b.stone, tx, floorH+lift*0.5-mcrpBed, tz, tileW*0.94, lift+2*mcrpBed, tileL*0.94)
 		}
 	}
 
@@ -553,8 +556,8 @@ func mcrpBuildCatacomb(cfg mcrpNormalizedOpts, rng *mcrpRNG, b *mcrpBuilders) {
 				pz := -halfL + wallT + float64(i)*bayL
 				mcrpAddBox(b.stone, sx*(halfW-wallT*0.5), floorH+(springY-floorH)*0.5, pz, wallT, springY-floorH, pierW)
 				// Molded pilaster base and capital.
-				mcrpAddBox(b.trim, sx*(halfW-wallT*0.56), floorH+0.12, pz, wallT*1.12, 0.24, pierW*1.22)
-				mcrpAddBox(b.trim, sx*(halfW-wallT*0.56), springY-0.10, pz, wallT*1.14, 0.20, pierW*1.25)
+				mcrpAddBox(b.trim, sx*(halfW-wallT*0.56-mcrpBed*0.5), floorH+0.12-mcrpBed*0.5, pz, wallT*1.12-mcrpBed, 0.24+mcrpBed, pierW*1.22)
+				mcrpAddBox(b.trim, sx*(halfW-wallT*0.56), springY-0.10-mcrpBed*0.5, pz, wallT*1.14, 0.20-mcrpBed, pierW*1.25)
 			}
 
 			// Recessed loculi shelves + arch header in each bay.
@@ -662,8 +665,8 @@ func mcrpBuildRoyal(cfg mcrpNormalizedOpts, rng *mcrpRNG, b *mcrpBuilders) {
 	mcrpAddBox(b.stone, 0, floorH*0.5, 0, W, floorH, L)
 	runnerW := W * 0.36
 	mcrpAddBox(b.trim, 0, floorH+0.015, 0, runnerW, 0.03, L-2*wallT)
-	mcrpAddBox(b.gold, -runnerW*0.5+0.04, floorH+0.022, 0, 0.06, 0.025, L-2*wallT)
-	mcrpAddBox(b.gold, runnerW*0.5-0.04, floorH+0.022, 0, 0.06, 0.025, L-2*wallT)
+	mcrpAddBox(b.gold, -runnerW*0.5+0.04, floorH+0.022, 0, 0.06, 0.025, L-2*wallT-2*mcrpBed)
+	mcrpAddBox(b.gold, runnerW*0.5-0.04, floorH+0.022, 0, 0.06, 0.025, L-2*wallT-2*mcrpBed)
 
 	inlayCount := mcrpMaxInt(3, int(math.Round(L/2.0)))
 	for i := 0; i < inlayCount; i++ {
@@ -691,7 +694,7 @@ func mcrpBuildRoyal(cfg mcrpNormalizedOpts, rng *mcrpRNG, b *mcrpBuilders) {
 			for i := 0; i <= bays; i++ {
 				pz := -halfL + wallT + float64(i)*bayL
 				mcrpAddBox(b.stone, sx*(halfW-wallT*0.5), floorH+(springY-floorH)*0.5, pz, wallT, springY-floorH, pierW)
-				mcrpAddBox(b.trim, sx*(halfW-wallT*0.55), floorH+0.16, pz, wallT*1.12, 0.32, pierW*1.2)
+				mcrpAddBox(b.trim, sx*(halfW-wallT*0.55), floorH+0.16-mcrpBed*0.5, pz, wallT*1.12, 0.32+mcrpBed, pierW*1.2)
 				mcrpAddBox(b.gold, sx*(halfW-wallT*0.58), springY-0.12, pz, wallT*1.15, 0.14, pierW*1.25)
 			}
 			for i := 0; i < bays; i++ {
@@ -715,7 +718,7 @@ func mcrpBuildRoyal(cfg mcrpNormalizedOpts, rng *mcrpRNG, b *mcrpBuilders) {
 			for _, sx := range []float64{-1, 1} {
 				px := sx * pillarX
 				// Plinth + octagonal shaft + gilded collar + carved capital.
-				mcrpAddBox(b.trim, px, floorH+0.18, pz, 0.52, 0.36, 0.52)
+				mcrpAddBox(b.trim, px, floorH+0.18-mcrpBed*0.5, pz, 0.52, 0.36+mcrpBed, 0.52)
 				mcrpAddOctagonPrism(b.stone, px, floorH+0.36, pz, 0.21, springY-floorH-0.66, 8)
 				mcrpAddOctagonPrism(b.gold, px, springY-0.34, pz, 0.24, 0.08, 8)
 				mcrpAddBox(b.trim, px, springY-0.14, pz, 0.56, 0.28, 0.56)
@@ -916,7 +919,7 @@ func mcrpBuildPharaoh(cfg mcrpNormalizedOpts, rng *mcrpRNG, b *mcrpBuilders) {
 	for i := 0; i < beamCount; i++ {
 		t := float64(i) / float64(beamCount-1)
 		bz := -halfL + wallT*0.7 + t*(L-wallT*1.4)
-		mcrpAddBox(b.trim, 0, clearTop-0.14, bz, W-2*wallT*0.8, 0.28, 0.34)
+		mcrpAddBox(b.trim, 0, clearTop-0.14+mcrpBed*0.5, bz, W-2*wallT*0.8, 0.28+mcrpBed, 0.34)
 	}
 
 	// Side walls with hieroglyphic horizontal bands & recessed canopic/offering alcoves.
@@ -941,9 +944,9 @@ func mcrpBuildPharaoh(cfg mcrpNormalizedOpts, rng *mcrpRNG, b *mcrpBuilders) {
 			}
 			// Upper frieze & lower dado + hieroglyphic bands.
 			mcrpAddBox(b.stone, sx*(halfW-wallT+recessD*0.5), clearTop-0.36, 0, recessD, 0.72, innerL)
-			mcrpAddBox(b.trim, sx*(halfW-wallT-0.03), clearTop-0.58, 0, 0.08, 0.22, innerL)
-			mcrpAddBox(b.gold, sx*(halfW-wallT-0.05), clearTop-0.58, 0, 0.04, 0.07, innerL)
-			mcrpAddBox(b.trim, sx*(halfW-wallT-0.03), floorH+0.36, 0, 0.08, 0.18, innerL)
+			mcrpAddBox(b.trim, sx*(halfW-wallT-0.03), clearTop-0.58, 0, 0.08, 0.22, innerL+4*mcrpBed)
+			mcrpAddBox(b.gold, sx*(halfW-wallT-0.05-mcrpBed*0.5), clearTop-0.58, 0, 0.04+mcrpBed, 0.07, innerL+2*mcrpBed)
+			mcrpAddBox(b.trim, sx*(halfW-wallT-0.03), floorH+0.36, 0, 0.08, 0.18, innerL+4*mcrpBed)
 
 			for i := 0; i < bays; i++ {
 				cz := -halfL + wallT + (float64(i)+0.5)*bayL
@@ -1024,7 +1027,7 @@ func mcrpBuildBarrow(cfg mcrpNormalizedOpts, rng *mcrpRNG, b *mcrpBuilders) {
 	for i := 0; i < 10; i++ {
 		fx := (rng.Float64() - 0.5) * (W - 2*wallT - 0.6)
 		fz := (rng.Float64() - 0.5) * (L - 2*wallT - 0.8)
-		mcrpAddBox(b.trim, fx, floorH+0.015, fz, 0.65+rng.Float64()*0.45, 0.03, 0.55+rng.Float64()*0.40)
+		mcrpAddBox(b.trim, fx, floorH+0.015-mcrpBed, fz, 0.65+rng.Float64()*0.45, 0.03+2*mcrpBed, 0.55+rng.Float64()*0.40)
 	}
 
 	// Turf-covered burial mound vault shell reaching Y = H.
@@ -1079,7 +1082,7 @@ func mcrpBuildBarrow(cfg mcrpNormalizedOpts, rng *mcrpRNG, b *mcrpBuilders) {
 	for _, sx := range []float64{-1, 1} {
 		mcrpAddBox(b.stone, sx*(doorW*0.5+sideWallW*0.5), floorH+(springY-floorH)*0.5, halfL-wallT*0.5, sideWallW, springY-floorH, wallT)
 		// Heavy protruding orthostat door jamb.
-		mcrpAddBox(b.trim, sx*(doorW*0.5+0.24), floorH+doorH*0.5, halfL-wallT*0.25, 0.48, doorH, wallT*1.15)
+		mcrpAddBox(b.trim, sx*(doorW*0.5+0.24-mcrpBed*0.5), floorH+doorH*0.5-mcrpBed*0.5, halfL-wallT*0.25, 0.48+mcrpBed, doorH+mcrpBed, wallT*1.15)
 	}
 	if springY-(floorH+doorH) > 0.05 {
 		hdrH := springY - (floorH + doorH)
@@ -1087,7 +1090,7 @@ func mcrpBuildBarrow(cfg mcrpNormalizedOpts, rng *mcrpRNG, b *mcrpBuilders) {
 	}
 	mcrpAddWallGableArchX(b.stone, 0, springY, halfL-wallT*0.5, halfW, moundRise, wallT, cfg.segments, false)
 	// Massive megalithic capstone lintel across the doorway.
-	mcrpAddBox(b.trim, 0, floorH+doorH+0.24, halfL-wallT*0.22, doorW+1.25, 0.48, wallT*1.25)
+	mcrpAddBox(b.trim, 0, floorH+doorH+0.24-mcrpBed*0.5, halfL-wallT*0.22, doorW+1.25, 0.48+mcrpBed, wallT*1.25)
 
 	// Ancient dolmen stone bier with weathered iron sword/shield & gold torc.
 	if cfg.sarcophagus {
@@ -1149,7 +1152,7 @@ func mcrpAddSarcophagus(b *mcrpBuilders, cx, baseY, cz, w, l, h float64, royal b
 
 	// Tomb chest body.
 	bodyH := math.Max(0.45, h*0.56)
-	mcrpAddBox(b.trim, cx, plinthTop+bodyH*0.5, cz, w, bodyH, l)
+	mcrpAddBox(b.trim, cx, plinthTop+bodyH*0.5, cz, w, bodyH+2*mcrpBed, l)
 	// Base and cornice moldings.
 	mcrpAddBox(b.stone, cx, plinthTop+0.05, cz, w+0.08, 0.10, l+0.08)
 	mcrpAddBox(b.stone, cx, plinthTop+bodyH-0.05, cz, w+0.10, 0.10, l+0.10)
@@ -1198,12 +1201,12 @@ func mcrpAddSarcophagus(b *mcrpBuilders, cx, baseY, cz, w, l, h float64, royal b
 func mcrpAddPharaohSarcophagus(b *mcrpBuilders, cx, baseY, cz, w, l float64, segs int) {
 	// Two-step sandstone dais.
 	mcrpAddBox(b.trim, cx, baseY+0.10, cz, w+0.90, 0.20, l+0.90)
-	mcrpAddBox(b.stone, cx, baseY+0.28, cz, w+0.44, 0.16, l+0.44)
+	mcrpAddBox(b.stone, cx, baseY+0.28-mcrpBed*0.5, cz, w+0.44, 0.16+mcrpBed, l+0.44)
 	daisTop := baseY + 0.36
 
 	// Outer carved sandstone sarcophagus with cavetto cornice.
 	outerH := 0.72
-	mcrpAddBox(b.trim, cx, daisTop+outerH*0.5, cz, w, outerH, l)
+	mcrpAddBox(b.trim, cx, daisTop+outerH*0.5+mcrpBed*0.5, cz, w, outerH+mcrpBed, l)
 	mcrpAddBox(b.stone, cx, daisTop+outerH-0.06, cz, w+0.14, 0.12, l+0.14)
 
 	// Gilded nested inner coffin rising slightly from the open/stepped outer tomb.
@@ -1282,9 +1285,9 @@ func mcrpAddLotusColumn(b *mcrpBuilders, cx, baseY, cz, h float64, segs int) {
 	baseH := 0.22
 	capH := math.Min(0.55, h*0.16)
 	shaftH := math.Max(0.5, h-baseH-capH)
-	mcrpAddCylinder(b.stone, cx, baseY, cz, 0.36, 0.32, baseH, segs)
+	mcrpAddCylinder(b.stone, cx, baseY-mcrpBed, cz, 0.36, 0.32, baseH+mcrpBed, segs)
 	mcrpAddCylinder(b.trim, cx, baseY+baseH, cz, 0.25, 0.21, shaftH, segs)
-	mcrpAddCylinder(b.gold, cx, baseY+baseH+shaftH-0.10, cz, 0.23, 0.23, 0.10, segs)
+	mcrpAddCylinder(b.gold, cx, baseY+baseH+shaftH-0.10, cz, 0.23, 0.23, 0.10+mcrpBed, segs)
 	// Flared lotus capital + abacus block.
 	mcrpAddCylinder(b.trim, cx, baseY+baseH+shaftH, cz, 0.21, 0.38, capH*0.72, segs)
 	mcrpAddBox(b.stone, cx, baseY+h-capH*0.14, cz, 0.68, capH*0.28, 0.68)

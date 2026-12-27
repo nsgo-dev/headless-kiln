@@ -1026,7 +1026,7 @@ func mmdcbBuildSciFi(mp *mmdcbParts, opts mmdcbOptions, rng *mmdcbRNG) {
 	innerZ0 := -d*0.5 + backT
 
 	// Armored hollow trauma bay chassis (white ceramic shell + teal side cheek armor + dark spine).
-	mp.hardware.addBox(0, cabY0+cabH*0.5, -d*0.5+backT*0.5, w*0.98, cabH, backT)
+	mp.hardware.addBox(0, cabY0+cabH*0.5, -d*0.5+backT*0.5+0.0015, w*0.98, cabH-0.006, backT-0.003)
 	mp.body.addBox(0, cabY0+wallT*0.5, 0, w, wallT, d)
 	mp.body.addBox(0, cabY0+cabH-wallT*0.5, 0, w, wallT, d)
 	mp.body.addBox(-w*0.5+wallT*0.5, cabY0+cabH*0.5, 0, wallT, cabH, d)

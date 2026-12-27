@@ -628,7 +628,7 @@ func mltbBuildSciFi(m *mltbMaterials, rng *mltbRNG, openLid bool) [3]float64 {
 
 	// Upper rim collar around the split line.
 	rimY := footH + baseH
-	m.bumper.addChamferBox(0, rimY-0.025, 0, w+0.03, 0.05, d+0.03, 0.015)
+	m.bumper.addChamferBox(0, rimY-0.024, 0, w+0.03, 0.052, d+0.03, 0.015)
 
 	// Corner armor bumpers on lower hull.
 	for _, sx := range []float64{-1, 1} {
@@ -835,7 +835,7 @@ func mltbBuildWeaponCase(m *mltbMaterials, rng *mltbRNG, openLid bool) [3]float6
 
 	// Gasket seal lip around perimeter.
 	rimY := footH + baseH
-	m.bumper.addBox(0, rimY-0.012, 0, w+0.02, 0.024, d+0.02)
+	m.bumper.addBox(0, rimY-0.011, 0, w+0.02, 0.026, d+0.02)
 
 	// Front molded carry handle.
 	m.hardware.addBox(-0.14, bodyY, d*0.5+0.025, 0.032, 0.04, 0.05)
@@ -917,7 +917,7 @@ func mltbBuildLegendary(m *mltbMaterials, rng *mltbRNG, openLid bool) [3]float64
 	}
 	// Gold trim bands encircling the vault.
 	rimY := plinthH + baseH
-	m.bumper.addChamferBox(0, rimY-0.025, 0, w+0.04, 0.05, d+0.04, 0.014)
+	m.bumper.addChamferBox(0, rimY-0.024, 0, w+0.04, 0.052, d+0.04, 0.014)
 	m.bumper.addBox(0, plinthH+0.06, 0, w+0.02, 0.032, d+0.02)
 
 	// Front glowing crystal lock core set into gold filigree bezel.
@@ -1074,7 +1074,7 @@ func mltbBuildOpenCrate(m *mltbMaterials, rng *mltbRNG) [3]float64 {
 
 	// Rim collar and rarity LED strip.
 	rimY := footH + baseH
-	m.bumper.addChamferBox(0, rimY-0.022, 0, w+0.03, 0.044, d+0.03, 0.012)
+	m.bumper.addChamferBox(0, rimY-0.021, 0, w+0.03, 0.046, d+0.03, 0.012)
 	m.emissive.addBox(0, footH+baseH*0.66, d*0.5+0.008, w*0.70, 0.024, 0.014)
 	m.emissive.addBox(0, footH+baseH*0.66, -(d*0.5 + 0.008), w*0.70, 0.024, 0.014)
 

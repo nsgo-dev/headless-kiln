@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1230,7 +1231,7 @@ func mblstBuildNautical(ms *mblstMeshes, opts mblstOptions, rng *mblstRNG) {
 	flangeTop := baseH + flangeH
 
 	// Two-step beveled teak deck platform spanning W x D.
-	ms.timber.addBox(0, baseH*0.5, 0, W, baseH, D)
+	ms.timber.addBox(0, baseH*0.48, 0, W, baseH*0.96, D) // ends inside the brass that caps it
 	ms.brass.addBox(0, baseH*0.92, 0, W*1.015, baseH*0.16, D*1.015)
 
 	// Heavy circular/octagonal cast-bronze mounting flange bolted to deck.
@@ -1486,7 +1487,7 @@ func mblstBuildScene(opts mblstOptions) (*scenemodel.Built, mblstReport, error) 
 				Positions: def.sub.positions,
 				Normals:   def.sub.normals,
 				UVs:       def.sub.uvs,
-				Indices:   def.sub.indices,
+				Indices:   authorwinding.WithArea(def.sub.positions, def.sub.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

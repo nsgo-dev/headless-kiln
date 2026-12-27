@@ -1218,7 +1218,7 @@ func mbwlnAddGutters(b *mbwlnBuilder, opts mbwlnOptions, leftCX, rightCX, gutter
 func mbwlnAddPinDeckAndPins(b *mbwlnBuilder, opts mbwlnOptions, laneCenterX, laneX0, laneX1, laneW, laneY, gutterW, zBack, zPitFront, zPinDeckFront, H float64, rng *mbwlnRNG) {
 	// Rear cushioned pin pit & padded back curtain wall
 	pitWallH := math.Min(H*0.58, 1.35)
-	mbwlnAddBox(b.pitDark, laneX0-gutterW, 0, zBack, laneX1+gutterW, pitWallH, zBack+0.10)
+	mbwlnAddBox(b.pitDark, laneX0-gutterW, 0, zBack+0.01, laneX1+gutterW, pitWallH, zBack+0.10)
 	// Recessed pit floor carpet/cushion
 	mbwlnAddBox(b.pitDark, laneX0-gutterW, 0, zBack+0.10, laneX1+gutterW, laneY*0.35, zPitFront)
 

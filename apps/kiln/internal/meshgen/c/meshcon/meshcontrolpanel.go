@@ -1110,7 +1110,7 @@ func mctpnBuildSciFi(mats *mctpnMaterials, opts mctpnOptions, rng *mctpnRNG) {
 	baseY := 0.06
 
 	// Armored rear bulkhead mounting plate with beveled side cheeks.
-	mats.trim.addBox([3]float64{0, baseY + bodyH*0.5, 0.010}, [3]float64{bodyW + 0.036, bodyH + 0.024, 0.020})
+	mats.trim.addBox([3]float64{0, baseY + bodyH*0.5, 0.009}, [3]float64{bodyW + 0.036, bodyH + 0.024, 0.022}) // 2 mm behind the shell's back, so the two do not z-fight
 	mctpnAddMountingFlanges(mats, bodyW+0.02, bodyH, baseY, 0.034, 0.048, 0.012)
 
 	// Main upper enclosure shell.

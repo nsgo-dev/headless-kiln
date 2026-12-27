@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -1120,13 +1121,14 @@ func mammcBuildTactical(pal *mammcPalette, w, d, h, openAngle float64, rng *mamm
 	chamfer := math.Min(w, d) * 0.08
 
 	// 4 rubberized corner bumper feet grounded at y = 0.
+	const proud = 0.0005 // how far the dark parts stand out of the tub they are set into
 	footW := w * 0.12
 	footD := d * 0.16
 	for _, xSign := range []float64{-1, 1} {
 		for _, zSign := range []float64{-1, 1} {
 			polyDark.addBeveledBox(
-				xSign*(hw-footW*0.55), 0, footH+bodyH*0.14,
-				zSign*(hd-footD*0.55), footW*0.55, footD*0.55, chamfer*0.45, footH*0.25,
+				xSign*(hw-footW*0.55), 0, footH+bodyH*0.14-0.001,
+				zSign*(hd-footD*0.55), footW*0.55+proud, footD*0.55+proud, chamfer*0.45, footH*0.25,
 			)
 		}
 	}
@@ -1168,10 +1170,10 @@ func mammcBuildTactical(pal *mammcPalette, w, d, h, openAngle float64, rng *mamm
 
 	// Waterproof perimeter lip + safety-orange O-ring gasket.
 	rimH := 0.008
-	polyDark.addBox(0, bodyY1-rimH*0.5, hd-wallT*0.25, hw-wallT*0.3, rimH*0.5, wallT*0.25)
-	polyDark.addBox(0, bodyY1-rimH*0.5, -hd+wallT*0.25, hw-wallT*0.3, rimH*0.5, wallT*0.25)
-	polyDark.addBox(-hw+wallT*0.25, bodyY1-rimH*0.5, 0, wallT*0.25, rimH*0.5, hd-wallT*0.3)
-	polyDark.addBox(hw-wallT*0.25, bodyY1-rimH*0.5, 0, wallT*0.25, rimH*0.5, hd-wallT*0.3)
+	polyDark.addBox(0, bodyY1+proud-rimH*0.5, hd-wallT*0.25, hw-wallT*0.3, rimH*0.5, wallT*0.25+proud)
+	polyDark.addBox(0, bodyY1+proud-rimH*0.5, -hd+wallT*0.25, hw-wallT*0.3, rimH*0.5, wallT*0.25+proud)
+	polyDark.addBox(-hw+wallT*0.25, bodyY1+proud-rimH*0.5, 0, wallT*0.25+proud, rimH*0.5, hd-wallT*0.3)
+	polyDark.addBox(hw-wallT*0.25, bodyY1+proud-rimH*0.5, 0, wallT*0.25+proud, rimH*0.5, hd-wallT*0.3)
 
 	gasketR := 0.0035
 	gy := bodyY1 + gasketR*0.35
@@ -1331,7 +1333,7 @@ func mammcBuildTactical(pal *mammcPalette, w, d, h, openAngle float64, rng *mamm
 		polyDark.addBox(lx, bodyY1+lidH*0.35, hd+ribDepth+0.006, 0.026, lidH*0.24, 0.009)
 	}
 	// Convoluted egg-crate charcoal foam liner on lid underside.
-	foam.addBox(0, bodyY1+0.008, 0, innerW*0.46, 0.008, innerD*0.46)
+	foam.addBox(0, bodyY1+0.0075, 0, innerW*0.46, 0.0085, innerD*0.46) // half a millimetre proud of the lid it is glued into
 	eggRows := 4
 	eggCols := 7
 	for r := range eggRows {
@@ -1705,7 +1707,7 @@ func mammcBuild(opts mammcOptions) (*scenemodel.Built, mammcReport, error) {
 			Positions: sl.builder.pos,
 			Normals:   sl.builder.nrm,
 			UVs:       sl.builder.uv,
-			Indices:   sl.builder.idx,
+			Indices:   authorwinding.WithArea(sl.builder.pos, sl.builder.idx),
 		}
 		for _, p := range mesh.Positions {
 			px, py, pz := float64(p.X), float64(p.Y), float64(p.Z)

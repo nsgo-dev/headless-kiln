@@ -1460,7 +1460,7 @@ func mpntbBuild(opts mpntbOptions) (*scenemodel.Built, mpntbReport, error) {
 		})
 		matNames = append(matNames, spec.name)
 		totalVerts += len(sm.positions)
-		totalTris += len(sm.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	for axis := range 3 {

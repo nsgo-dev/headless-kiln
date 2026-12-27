@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -236,7 +237,6 @@ func mwzdBuild(opts mwzdOptions) (*scenemodel.Built, mwzdReport, error) {
 	totalTris := 0
 	for _, b := range builders {
 		totalVerts += len(b.pos)
-		totalTris += len(b.idx) / 3
 		for _, p := range b.pos {
 			x, y, z := float64(p.X), float64(p.Y), float64(p.Z)
 			if x < bMin[0] {
@@ -274,6 +274,7 @@ func mwzdBuild(opts mwzdOptions) (*scenemodel.Built, mwzdReport, error) {
 			MaterialID: meshID,
 			Material:   mats[i],
 		})
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		matNames = append(matNames, mats[i].Name)
 		meshID++
 	}
@@ -1258,7 +1259,7 @@ func (b *mwzdBuilder) toMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.WithArea(b.pos, b.idx),
 	}
 }
 

@@ -703,6 +703,8 @@ func mdwbBuildCastle(rig *mdwbRig, opts mdwbOptions, rng *mdwbRNG) {
 	archTopY := springY + halfArch
 	parapetY := math.Max(H*0.86, archTopY+0.65)
 	battlementH := math.Max(0.55, H-parapetY)
+	// The walls end inside the cornice that caps them.
+	wallTop := parapetY - 0.02
 
 	// Stone foundation plinth & threshold sill
 	rig.stoneTrim.addBox(-halfW-0.18, 0.0, zBack-0.15, halfW+0.18, deckY-0.08, zFront+0.18)
@@ -716,7 +718,7 @@ func mdwbBuildCastle(rig *mdwbRig, opts mdwbOptions, rng *mdwbRNG) {
 		} else {
 			x0, x1 = halfArch, halfW
 		}
-		rig.stone.addBox(x0, deckY-0.08, zBack, x1, parapetY, zFront)
+		rig.stone.addBox(x0, deckY-0.08, zBack, x1, wallTop, zFront)
 
 		// Front battered buttress pilaster on outer edge
 		bx0 := x0
@@ -757,7 +759,7 @@ func mdwbBuildCastle(rig *mdwbRig, opts mdwbOptions, rng *mdwbRNG) {
 
 	// Spandrel wall above the arch portal
 	archThick := math.Max(0.28, archW*0.095)
-	rig.stone.addBox(-halfArch, archTopY+archThick*0.45, zBack, halfArch, parapetY, zFront)
+	rig.stone.addBox(-halfArch, archTopY+archThick*0.45, zBack, halfArch, wallTop, zFront)
 	// Arch spandrel corner fills
 	spandrelSteps := 6
 	for i := 0; i < spandrelSteps; i++ {
@@ -769,8 +771,8 @@ func mdwbBuildCastle(rig *mdwbRig, opts mdwbOptions, rng *mdwbRNG) {
 		yTop := springY + (halfArch+archThick*0.4)*math.Sin(a1)
 		xIn := (halfArch + archThick*0.35) * math.Cos(a0)
 		if xIn < halfArch {
-			rig.stone.addBox(-halfArch, yBot, zBack, -xIn, math.Min(parapetY, yTop+0.08), zFront)
-			rig.stone.addBox(xIn, yBot, zBack, halfArch, math.Min(parapetY, yTop+0.08), zFront)
+			rig.stone.addBox(-halfArch, yBot, zBack, -xIn, math.Min(wallTop, yTop+0.08), zFront)
+			rig.stone.addBox(xIn, yBot, zBack, halfArch, math.Min(wallTop, yTop+0.08), zFront)
 		}
 	}
 
@@ -1006,7 +1008,7 @@ func mdwbBuildDungeon(rig *mdwbRig, opts mdwbOptions, rng *mdwbRNG) {
 		} else {
 			x0, x1 = halfDeck, halfW
 		}
-		rig.stone.addBox(x0, 0.34, zBack, x1, pylonH, zFront)
+		rig.stone.addBox(x0, 0.34, zBack, x1, pylonH-0.02, zFront)
 		// Stepped dark stone buttress bands
 		rig.stoneTrim.addBox(x0-0.08, deckY+0.6, zBack-0.08, x1+0.08, deckY+0.92, zFront+0.10)
 		rig.stoneTrim.addBox(x0-0.10, pylonH-0.36, zBack-0.12, x1+0.10, pylonH, zFront+0.14)

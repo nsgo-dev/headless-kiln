@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -345,7 +346,7 @@ func BuildCourthouse(opts MeshCourthouseOptions) (*scenemodel.Built, MeshCourtho
 				Positions: sp.mesh.positions,
 				Normals:   sp.mesh.normals,
 				UVs:       sp.mesh.uvs,
-				Indices:   sp.mesh.indices,
+				Indices:   authorwinding.WithArea(sp.mesh.positions, sp.mesh.indices),
 			},
 			MeshID:     id,
 			MaterialID: id,

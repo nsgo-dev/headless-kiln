@@ -836,7 +836,9 @@ func msktbBuildConcreteBowl(b *msktbBuckets, opts msktbOptions, rng *msktbRNG) {
 	zC := wallBackLipZ + transR + cornerFlatR
 
 	// 1. Poured concrete flat bottom slab & perimeter apron foundation grounded at Y=0.
-	msktbAddBox(b.structure, 0, baseH*0.5, 0, W, baseH, D)
+	// Everywhere below, the rough concrete stops a finger short of the troweled surface over it, so the two do not z-fight.
+	const under = 0.01
+	msktbAddBox(b.structure, 0, (baseH-under)*0.5, 0, W, baseH-under, D)
 	// Troweled smooth concrete riding floor inside the bowl footprint.
 	msktbAddBox(b.surface, 0.08, baseH-0.015, 0.08, W-0.16, 0.03, D-0.16)
 
@@ -937,12 +939,12 @@ func msktbBuildConcreteBowl(b *msktbBuckets, opts msktbOptions, rng *msktbRNG) {
 
 	// 6. Poured concrete deck & solid outer retaining walls behind the bowl.
 	// Back deck block (-halfD .. wallBackLipZ, x from -halfW .. halfW).
-	msktbAddBox(b.structure, 0, H*0.5, (-halfD+wallBackLipZ)*0.5, W, H, deckRim)
+	msktbAddBox(b.structure, 0, (H-under)*0.5, (-halfD+wallBackLipZ)*0.5, W-2*under, H-under, deckRim-2*under)
 	msktbAddBox(b.surface, 0, H-0.025, (-halfD+wallBackLipZ)*0.5, W, 0.05, deckRim)
 
 	// Left deck block (-halfW .. wallLeftLipX, z from wallBackLipZ .. halfD).
 	leftDeckZLen := halfD - wallBackLipZ
-	msktbAddBox(b.structure, (-halfW+wallLeftLipX)*0.5, H*0.5, (wallBackLipZ+halfD)*0.5, deckRim, H, leftDeckZLen)
+	msktbAddBox(b.structure, (-halfW+wallLeftLipX)*0.5, (H-under)*0.5, (wallBackLipZ+halfD)*0.5, deckRim-2*under, H-under, leftDeckZLen-2*under)
 	msktbAddBox(b.surface, (-halfW+wallLeftLipX)*0.5, H-0.025, (wallBackLipZ+halfD)*0.5, deckRim, 0.05, leftDeckZLen)
 
 	// Solid corner spandrel fill connecting the curved corner lip to the square outer corner (-halfW, -halfD).

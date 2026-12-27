@@ -781,13 +781,13 @@ func mcrprBuildWallbank(b *mcrprBuckets, opts mcrprOptions, rng *mcrprRNG) {
 	// Rear structural bulkhead wall and outer side armor walls.
 	rearWallT := math.Max(D*0.08, 0.10)
 	sideWallT := math.Max(bankW*0.04, 0.09)
-	b.hull.addBox(mcrprTranslate(0, bodyBot+bodyH*0.5, -D*0.5+rearWallT*0.5), W, bodyH, rearWallT)
+	b.hull.addBox(mcrprTranslate(0, bodyBot+bodyH*0.5-0.005, -D*0.5+rearWallT*0.5+0.005), W-0.02, bodyH-0.01, rearWallT-0.01)
 	b.frame.addBox(mcrprTranslate(-W*0.5+sideWallT*0.5, bodyBot+bodyH*0.5, 0), sideWallT, bodyH, D)
 	b.frame.addBox(mcrprTranslate(W*0.5-sideWallT*0.5, bodyBot+bodyH*0.5, 0), sideWallT, bodyH, D)
 
 	// Top crown slab above bays.
 	crownT := math.Max(bodyH*0.045, 0.08)
-	b.hull.addBox(mcrprTranslate(0, bodyTop-crownT*0.5, 0), W, crownT, D)
+	b.hull.addBox(mcrprTranslate(0, bodyTop-crownT*0.5-0.005, 0), W-0.02, crownT-0.01, D-0.02)
 
 	// Compute bay grid (cols x rows) based on bays (2..6).
 	cols := 1

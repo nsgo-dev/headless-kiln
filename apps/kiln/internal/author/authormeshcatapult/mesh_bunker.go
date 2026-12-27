@@ -282,6 +282,10 @@ func BuildMeshBunker(opts MeshBunkerOptions) (*scenemodel.Built, MeshBunkerRepor
 		Materials: len(parts),
 	}
 
+	totalTris := 0
+	for _, p := range parts {
+		totalTris += len(p.Mesh.Indices) / 3
+	}
 	rep := MeshBunkerReport{
 		Style:       cfg.style,
 		Width:       cfg.width,
@@ -293,7 +297,7 @@ func BuildMeshBunker(opts MeshBunkerOptions) (*scenemodel.Built, MeshBunkerRepor
 		MetalColor:  cfg.metalColorHex,
 		AccentColor: cfg.accentColorHex,
 		Vertices:    len(wall.pos) + len(metal.pos) + len(accent.pos),
-		Triangles:   (len(wall.idx) + len(metal.idx) + len(accent.idx)) / 3,
+		Triangles:   totalTris,
 		Submeshes:   len(parts),
 		BoundsMin:   mbnkCleanVec3(bMin),
 		BoundsMax:   mbnkCleanVec3(bMax),

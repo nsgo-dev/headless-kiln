@@ -778,7 +778,7 @@ func mlddkBuildFacadeAndBayChamber(p *mlddkParts, L mlddkLayout, opts mlddkOptio
 	p.concrete.addBox(-L.halfW, L.dockH, L.zBack, L.halfW, L.H-0.12, L.zBack+0.16)
 	p.concrete.addBox(-L.halfW, L.dockH, L.zBack, -L.halfW+0.18, L.H-0.12, zWallBack)
 	p.concrete.addBox(L.halfW-0.18, L.dockH, L.zBack, L.halfW, L.H-0.12, zWallBack)
-	p.concrete.addBox(-L.halfW, L.H-0.20, L.zBack, L.halfW, L.H, L.zWallFront)
+	p.concrete.addBox(-L.halfW, L.H-0.20, L.zBack, L.halfW, L.H-0.02, L.zWallFront)
 
 	// Main facade wall around the bay door opening (left pier, right pier, header lintel).
 	p.facade.addBox(-L.halfW, L.dockH, zWallBack, L.doorX0, L.H-0.14, L.zWallFront)

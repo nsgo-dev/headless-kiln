@@ -1201,7 +1201,6 @@ func BuildMeshArena(opts MeshArenaOptions) (*scenemodel.Built, MeshArenaReport, 
 			}
 		}
 		totalVerts += len(bk.builder.positions)
-		totalTris += len(bk.builder.indices) / 3
 
 		id := uint32(idx + 1)
 		matNames[id] = bk.name
@@ -1222,6 +1221,7 @@ func BuildMeshArena(opts MeshArenaOptions) (*scenemodel.Built, MeshArenaReport, 
 			},
 			MaterialID: id,
 		})
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	const nodeName = "mesh_arena"

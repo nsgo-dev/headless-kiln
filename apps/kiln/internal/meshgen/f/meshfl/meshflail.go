@@ -1393,7 +1393,7 @@ func mflxBuild(opts mflxOptions) (*scenemodel.Built, mflxReport, error) {
 		})
 		matNames = append(matNames, mat.Name)
 		totalVerts += len(sub.positions)
-		totalTris += len(sub.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		for _, v := range sub.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 			if x < bMin[0] {

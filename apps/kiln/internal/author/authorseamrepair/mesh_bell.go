@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -293,7 +294,7 @@ func BuildMeshBell(opts MeshBellOptions) (*scenemodel.Built, MeshBellReport, err
 			Material:   s.mat,
 		})
 		totalVerts += len(s.builder.pos)
-		totalTris += len(s.builder.idx) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	nodeName := "bell_" + cfg.style
@@ -916,7 +917,7 @@ func (b *mbelBuilder) ToMesh() render3d.Mesh {
 		Positions: b.pos,
 		Normals:   b.nrm,
 		UVs:       b.uv,
-		Indices:   b.idx,
+		Indices:   authorwinding.WithArea(b.pos, b.idx),
 	}
 }
 

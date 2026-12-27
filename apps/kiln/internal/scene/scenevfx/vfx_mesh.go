@@ -844,7 +844,13 @@ func buildVFXAura(spec VFXMeshSpec) vfxBuiltGeo {
 			v01 := base0 + uint32(s+1)
 			v10 := base1 + uint32(s)
 			v11 := base1 + uint32(s+1)
-			indices = append(indices, v00, v01, v11, v00, v11, v10)
+			// At a pole the edge along the ring is a point, and so its triangle has no area.
+			if r > 0 {
+				indices = append(indices, v00, v01, v11)
+			}
+			if r < rings-1 || spec.Hemi {
+				indices = append(indices, v00, v11, v10)
+			}
 		}
 	}
 

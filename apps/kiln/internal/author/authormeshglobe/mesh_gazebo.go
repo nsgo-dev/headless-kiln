@@ -396,7 +396,7 @@ func (b *mgzbBuilder) Finalize(cfg mgzbNormalizedOpts) (*scenemodel.Built, MeshG
 		})
 		matNames = append(matNames, bk.name)
 		totalVerts += len(bk.positions)
-		totalTris += len(bk.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

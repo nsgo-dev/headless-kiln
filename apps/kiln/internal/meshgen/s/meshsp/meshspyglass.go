@@ -396,7 +396,7 @@ func mspgBuildScene(opts mspgOptions) (*scenemodel.Built, mspgReport, error) {
 			Material:   s.mat,
 		})
 		totalVerts += len(s.b.pos)
-		totalTris += len(s.b.idx) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

@@ -664,7 +664,7 @@ func msmtBuildDwarven(rng *msmtRNG, mats *msmtMats) {
 	msmtAddBox(mats.bronze, -1.00, 1.84, -0.98, 1.00, 1.92, 0.20)
 	msmtAddFrustum(mats.stone, 0.0, 1.98, -0.40, 0.92, 0.54, 0.0, 2.48, -0.52, 0.56, 0.36)
 	msmtAddBox(mats.bronze, -0.62, 2.42, -0.90, 0.62, 2.50, -0.14)
-	msmtAddBox(mats.stone, -0.52, 2.50, -0.84, 0.52, 2.74, -0.20)
+	msmtAddBox(mats.stone, -0.52, 2.50, -0.84, 0.52, 2.73, -0.20)
 	msmtAddBox(mats.bronze, -0.56, 2.66, -0.88, 0.56, 2.74, -0.16)
 	// Front vent louvers on the geometric flue.
 	for i := 0; i < 4; i++ {

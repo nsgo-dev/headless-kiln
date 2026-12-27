@@ -1022,7 +1022,7 @@ func mstswBuildRunway(m *mstswMats, opts mstswOptions, rng *mstswRNG) {
 	m.trim.addBox(mstswVec3{0, 1.46, 1.98}, mstswVec3{2.38, 0.16, 1.78})
 
 	// Windshield, side windows, grille & dual headlights
-	m.glass.addOrientedBox(mstswVec3{0, 2.24, 2.84}, mstswVec3{2.08, 0.72, 0.04}, 0, -0.14, 0)
+	m.glass.addOrientedBox(mstswVec3{0, 2.24, 2.85}, mstswVec3{2.08, 0.72, 0.04}, 0, -0.14, 0)
 	for _, s := range []float64{-1, 1} {
 		m.glass.addBox(mstswVec3{s * 1.165, 2.24, 1.98}, mstswVec3{0.03, 0.68, 0.96})
 		mstswAddSideMirror(m, s*1.16, 2.18, 2.58, s)

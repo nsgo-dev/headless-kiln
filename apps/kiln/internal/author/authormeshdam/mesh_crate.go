@@ -282,7 +282,6 @@ func BuildMeshCrate(opts MeshCrateOptions) (*scenemodel.Built, MeshCrateReport, 
 			}
 		}
 		totalVerts += len(sp.buf.positions)
-		totalTris += len(sp.buf.indices) / 3
 		parts = append(parts, scenemodel.Part{
 			Mesh: render3d.Mesh{
 				Positions: sp.buf.positions,
@@ -294,6 +293,7 @@ func BuildMeshCrate(opts MeshCrateOptions) (*scenemodel.Built, MeshCrateReport, 
 			MaterialID: uint32(i),
 			Material:   sp.mat,
 		})
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

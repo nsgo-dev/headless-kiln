@@ -811,7 +811,7 @@ func mrdcnBuildATC(cfg mrdcnNormalizedOpts, rng *mrdcnRNG, m *mrdcnMaterials) {
 	bridgeD := d * 0.44
 	bridgeY := deskY + 0.06 + bridgeH*0.5
 	bridgeZ := -d * 0.22
-	m.chassis.addBox([3]float64{0, bridgeY, bridgeZ}, [3]float64{w * 0.96, bridgeH, bridgeD})
+	m.chassis.addBox([3]float64{0, bridgeY - 0.005, bridgeZ + 0.003}, [3]float64{w * 0.96, bridgeH - 0.01, bridgeD - 0.006})
 	// Top canopy lip.
 	m.chassisDark.addBox([3]float64{0, h - 0.02, bridgeZ + 0.04}, [3]float64{w * 0.98, 0.04, bridgeD + 0.08})
 

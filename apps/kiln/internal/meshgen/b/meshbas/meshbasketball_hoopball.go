@@ -520,7 +520,7 @@ func mhpblBuild(opts mhpblOptions) (*scenemodel.Built, mhpblReport, error) {
 		})
 		matNames = append(matNames, s.spec.name)
 		totalVerts += len(s.mesh.pos)
-		totalTris += len(s.mesh.idx) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		nextID++
 	}
 

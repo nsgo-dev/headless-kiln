@@ -684,7 +684,7 @@ func mctbsAddCurbsideDoor(b *mctbsBuilder, halfW, cz, doorW, floorY, topY float6
 		for _, side := range []float64{-1, 1} {
 			lz := cz + side*(leafW*0.5+0.01)
 			b.trim.addBox(halfW+0.012, midY, lz, 0.045, doorH*0.98, leafW)
-			b.glass.addBox(halfW+0.022, floorY+doorH*0.58, lz, 0.026, doorH*0.66, leafW*0.78)
+			b.glass.addBox(halfW+0.026, floorY+doorH*0.58, lz, 0.026, doorH*0.66, leafW*0.78)
 			b.accent.addBox(halfW+0.022, floorY+doorH*0.15, lz, 0.026, doorH*0.18, leafW*0.84)
 		}
 		b.rubber.addBox(halfW+0.026, midY, cz, 0.03, doorH*0.98, 0.026)

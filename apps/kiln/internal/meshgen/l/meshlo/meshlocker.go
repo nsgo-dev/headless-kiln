@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorwinding"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -374,7 +375,7 @@ func mlckrBuild(opts mlckrOptions) (*scenemodel.Built, mlckrReport, error) {
 			Positions: sl.buf.positions,
 			Normals:   sl.buf.normals,
 			UVs:       sl.buf.uvs,
-			Indices:   sl.buf.indices,
+			Indices:   authorwinding.WithArea(sl.buf.positions, sl.buf.indices),
 		}
 		for _, v := range mesh.Positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)

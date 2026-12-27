@@ -787,7 +787,7 @@ func mscbBuildJumbotron(opts mscbOptions, rng *mscbRNG, mats *mscbMaterials) {
 		{upperRingY0, upperRingY1, 1.04},
 	} {
 		rw := halfW * ring.scale
-		mats.enclosure.addBox(-rw, ring.y0, -rw, rw, ring.y1, rw)
+		mats.enclosure.addBox(-rw, ring.y0+0.02, -rw, rw, ring.y1-0.02, rw) // ends inside the accent strips that cap it
 		// Ribbon screen face band on all 4 sides
 		bandH := (ring.y1 - ring.y0) * 0.68
 		bandY0 := (ring.y0+ring.y1)*0.5 - bandH*0.5

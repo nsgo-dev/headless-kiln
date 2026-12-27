@@ -671,7 +671,7 @@ func (m *mdrtpMesh) addSpurGearX(cx, cy, cz, thick, rRoot, rTip float64, teeth i
 
 func mdrtpAddWallCourses(p *mdrtpParts, rng *mdrtpRNG, w, h, wallThick float64, cols, rows int) {
 	// Solid backing core so there are never light leaks between ashlar joints.
-	p.stoneTrim.addBox(0, h*0.5, -wallThick*0.52, w*0.992, h*0.992, wallThick*0.92)
+	p.stoneTrim.addBox(0, h*0.5, -wallThick*0.52, w*0.985, h*0.985, wallThick*0.92)
 
 	rowH := h / float64(rows)
 	gap := math.Min(w, h) * 0.008
@@ -741,11 +741,11 @@ func mdrtpBuildTemple(p *mdrtpParts, rng *mdrtpRNG, opts mdrtpOptions) {
 	// Stepped Mayan plinth base and corbelled top cornice.
 	plinthH := h * 0.08
 	p.stone.addBox(0, plinthH*0.5, -wallThick*0.42, w*1.06, plinthH, wallThick*1.18)
-	p.stoneTrim.addBox(0, plinthH+h*0.02, -wallThick*0.44, w*1.02, h*0.04, wallThick*1.12)
+	p.stoneTrim.addBox(0, plinthH+h*0.02, -wallThick*0.445, w*1.02, h*0.04, wallThick*1.13)
 
 	corniceH := h * 0.09
 	p.stone.addBox(0, h-corniceH*0.35, -wallThick*0.36, w*1.08, corniceH*0.70, wallThick*1.28)
-	p.stoneTrim.addBox(0, h-corniceH*0.95, -wallThick*0.42, w*1.03, corniceH*0.50, wallThick*1.16)
+	p.stoneTrim.addBox(0, h-corniceH*0.95, -wallThick*0.425, w*1.03, corniceH*0.50, wallThick*1.17)
 
 	// Flanking stepped pilasters with carved Mayan fretwork blocks.
 	pilW := w * 0.14

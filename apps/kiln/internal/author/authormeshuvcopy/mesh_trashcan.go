@@ -316,7 +316,6 @@ func BuildMeshTrashcan(opts MeshTrashcanOptions) (*scenemodel.Built, MeshTrashca
 		}
 		id := uint32(len(parts))
 		totalVerts += len(sp.buf.positions)
-		totalTris += len(sp.buf.indices) / 3
 		parts = append(parts, scenemodel.Part{
 			Mesh: render3d.Mesh{
 				Positions: sp.buf.positions,
@@ -328,6 +327,7 @@ func BuildMeshTrashcan(opts MeshTrashcanOptions) (*scenemodel.Built, MeshTrashca
 			MaterialID: id,
 			Material:   sp.mat,
 		})
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 	}
 
 	root := scene3d.NewNode("main")

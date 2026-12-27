@@ -963,11 +963,12 @@ func mrclBuildStorm(opts mrclOptions, rng *mrclRNG, mats *mrclMats) {
 	// 1. Yard turf / concrete apron surrounding the stairwell (4 segments leaving the stairwell pit open!)
 	// Pit base slab at y = 0..0.06
 	mats.concrete.addBox(mrclVec3{0, 0.03, 0}, mrclVec3{plinthW, 0.06, plinthD})
-	// Left yard bank
-	leftW := (plinthW - wellW) * 0.5
-	mats.earth.addBox(mrclVec3{-wellW*0.5 - leftW*0.5, groundY * 0.5, 0.10}, mrclVec3{leftW, groundY, plinthD - 0.20})
-	// Right yard bank
-	mats.earth.addBox(mrclVec3{wellW*0.5 + leftW*0.5, groundY * 0.5, 0.10}, mrclVec3{leftW, groundY, plinthD - 0.20})
+	// Left and right yard banks, from the curbs to the edge of the plinth and from the foundation stub to the front, on the pit slab.
+	bankIn, bankD := wellW*0.5+curbW, plinthD*0.5-wellZ0
+	bankW := plinthW*0.5 - bankIn
+	for _, side := range []float64{-1, 1} {
+		mats.earth.addBox(mrclVec3{side * (bankIn + bankW*0.5), 0.06 + (groundY-0.06)*0.5, wellZ0 + bankD*0.5}, mrclVec3{bankW, groundY - 0.06, bankD})
+	}
 	// Front yard apron in front of curb
 	frontD := plinthD*0.5 - wellZ1
 	mats.concrete.addBox(mrclVec3{0, groundY * 0.5, wellZ1 + frontD*0.5}, mrclVec3{wellW + curbW*2, groundY, frontD})

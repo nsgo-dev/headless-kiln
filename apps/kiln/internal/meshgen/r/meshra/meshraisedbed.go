@@ -1741,7 +1741,7 @@ func mrsbBuild(opts mrsbOptions) (*scenemodel.Built, mrsbReport, error) {
 		})
 		matNames = append(matNames, d.mat.Name)
 		totalVerts += len(d.mesh.positions)
-		totalTris += len(d.mesh.indices) / 3
+		totalTris += len(parts[len(parts)-1].Mesh.Indices) / 3
 		for _, v := range d.mesh.positions {
 			x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 			if x < bMin[0] {

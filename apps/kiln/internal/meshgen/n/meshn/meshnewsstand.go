@@ -1021,7 +1021,7 @@ func mnwsBuildParisian(b *mnwsBuilder, rng *mnwsRNG, w, d, h float64) {
 			// Glazed backlit Parisian poster display vitrines on the 5 side/rear facets
 			vitY := 0.5 * (plinthH + 0.38 + bodyTopY - 0.16)
 			vitHalfH := 0.5 * (bodyTopY - 0.16 - (plinthH + 0.38))
-			b.addOrientedBox(mnwsMatTrim, fcx+0.03*nx, vitY, fcz+0.03*nz, 0.41*sideLen, vitHalfH, 0.04, 0, yaw)
+			b.addOrientedBox(mnwsMatTrim, fcx+0.024*nx, vitY, fcz+0.024*nz, 0.41*sideLen, vitHalfH, 0.04, 0, yaw)
 			b.addOrientedBox(mnwsMatSign, fcx+0.048*nx, vitY, fcz+0.048*nz, 0.35*sideLen, vitHalfH-0.06, 0.02, 0, yaw)
 			b.addOrientedBox(mnwsMatGlass, fcx+0.062*nx, vitY, fcz+0.062*nz, 0.36*sideLen, vitHalfH-0.05, 0.008, 0, yaw)
 			// Recessed decorative cast-iron lower dado panel

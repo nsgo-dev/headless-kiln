@@ -1,18 +1,19 @@
-// Package authorwinding turns the faces of generated meshes outwards. A renderer leaves the back faces of single-sided materials out, so a face wound the wrong way round is a hole in the model.
+// Package authorwinding finishes the faces of generated meshes: it turns them outwards and leaves out those without an area. A renderer leaves the back faces of single-sided materials out, so a face wound the wrong way round is a hole in the model.
 package authorwinding
 
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// FaceOutward winds the triangles of a mesh so that its closed parts face outwards and its open sheets face the way their vertex normals point. Normals of a closed part that point into it are turned too. It changes the indices and normals in place and returns the indices.
+// FaceOutward winds the triangles of a mesh so that its closed parts face outwards and its open sheets face the way their vertex normals point. Normals of a closed part that point into it are turned too. It changes the indices and normals in place and returns the indices of the triangles that have an area (WithArea).
 //
 // It is for generators whose helpers build parts along any axis or in either direction, where the winding would have to depend on the arguments.
 func FaceOutward(positions, normals []math3d.Vec3, indices []uint32) []uint32 {
 	if len(normals) != len(positions) {
-		return indices
+		return WithArea(positions, indices)
 	}
 	closed := faceClosedParts(positions, indices)
 	facing := make([]math3d.Vec3, len(positions)) // sum of the face normals of closed parts at each vertex
@@ -32,7 +33,28 @@ func FaceOutward(positions, normals []math3d.Vec3, indices []uint32) []uint32 {
 			normals[v] = normals[v].Scale(-1)
 		}
 	}
-	return indices
+	return WithArea(positions, indices)
+}
+
+// WithArea returns the indices of the triangles that have an area, in their order, and leaves indices as it is. Helpers that revolve a profile or build a sphere make quads throughout, so where the profile meets the axis one triangle of each quad has two corners at one place; its other two sides lie on each other, so the mesh stays closed without it.
+func WithArea(positions []math3d.Vec3, indices []uint32) []uint32 {
+	has := func(t []uint32) bool {
+		return scenetopology.HasArea(positions[t[0]], positions[t[1]], positions[t[2]])
+	}
+	first := 0
+	for first+2 < len(indices) && has(indices[first:first+3]) {
+		first += 3
+	}
+	if first+2 >= len(indices) {
+		return indices
+	}
+	kept := append(make([]uint32, 0, len(indices)-3), indices[:first]...)
+	for i := first + 3; i+2 < len(indices); i += 3 {
+		if t := indices[i : i+3]; has(t) {
+			kept = append(kept, t...)
+		}
+	}
+	return kept
 }
 
 // faceNormal returns the normal of triangle t by its winding, as long as twice its area.

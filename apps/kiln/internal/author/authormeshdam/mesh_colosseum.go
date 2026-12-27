@@ -1248,7 +1248,7 @@ func mclsBuildGreek(cfg mclsNormalizedOpts, rng *mclsRNG, facade, seating, arena
 	}
 
 	// Curved outer retaining wall (analemma) rising to exact H.
-	mclsAddEllipticalRing(facade, 0, H, bowlOutRX, bowlOutRZ, rx, rz, aStart, aEnd, bays, true)
+	mclsAddEllipticalRing(facade, 0, H*0.985, bowlOutRX, bowlOutRZ, rx, rz, aStart, aEnd, bays, true)
 	// Crown cornice along top of outer bowl wall.
 	mclsAddEllipticalRing(accent, H*0.95, H, bowlOutRX-wallThick*0.15, bowlOutRZ-wallThick*0.15, rx+wallThick*0.15, rz+wallThick*0.15, aStart, aEnd, bays, true)
 

@@ -730,7 +730,8 @@ func mmnhcBuildSewer(b *mmnhcBuckets, opts mmnhcOptions, rng *mmnhcRNG) {
 
 	// 3. Bolted outer concrete/iron street curb collar ring
 	collarH := thick * 1.35
-	collarBotY := shaftH + rabbetH - collarH
+	// The collar ends just under the top of the frame it holds.
+	collarBotY := shaftH + rabbetH - collarH - 0.001
 	if collarBotY < 0.02 {
 		collarBotY = 0.02
 	}
@@ -875,7 +876,8 @@ func mmnhcBuildGrate(b *mmnhcBuckets, opts mmnhcOptions, rng *mmnhcRNG) {
 
 	// 3. Bolted outer concrete/iron curb collar apron
 	collarH := thick * 1.35
-	collarBotY := shaftH + rabbetH - collarH
+	// The collar ends just under the top of the frame it holds.
+	collarBotY := shaftH + rabbetH - collarH - 0.001
 	if collarBotY < 0.02 {
 		collarBotY = 0.02
 	}
@@ -999,7 +1001,8 @@ func mmnhcBuildScifi(b *mmnhcBuckets, opts mmnhcOptions, rng *mmnhcRNG) {
 	// 2. Bolted octagonal armored outer collar & inner seating ring
 	rabbetH := thick * 0.65
 	collarH := thick * 1.40
-	collarBotY := shaftH + rabbetH - collarH
+	// The collar ends just under the top of the frame it holds.
+	collarBotY := shaftH + rabbetH - collarH - 0.001
 	if collarBotY < 0.02 {
 		collarBotY = 0.02
 	}

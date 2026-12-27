@@ -1,6 +1,7 @@
 package authorwinding
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -78,5 +79,69 @@ func TestFaceOutwardKeepsSheets(t *testing.T) {
 	open := slices.Clone(indices[6:]) // without its first side
 	if got := FaceOutward(positions, slices.Clone(normals), slices.Clone(open)); !slices.Equal(got, open) {
 		t.Errorf("an open box seen from inside changed: %v", got)
+	}
+}
+
+// TestWithAreaKeepsLathesClosed revolves profiles that meet the axis the way the generators do, with quads throughout: the triangles that go are those at the poles, and what stays is still closed.
+func TestWithAreaKeepsLathesClosed(t *testing.T) {
+	const segs = 12
+	for name, profile := range map[string][][2]float64{
+		"cone":        {{0, 0}, {1, 0}, {0, 2}},
+		"sphere":      {{0, -1}, {0.7, -0.7}, {1, 0}, {0.7, 0.7}, {0, 1}},
+		"pole beside": {{1e-7, -1}, {1, 0}, {1e-7, 1}}, // as sin(pi) of a radius
+	} {
+		var positions []math3d.Vec3
+		var indices []uint32
+		for _, p := range profile {
+			for s := range segs + 1 {
+				sin, cos := math.Sincos(2 * math.Pi * float64(s) / segs)
+				positions = append(positions, math3d.Vec3{X: float32(p[0] * cos), Y: float32(p[1]), Z: float32(p[0] * sin)})
+			}
+		}
+		for r := range uint32(len(profile) - 1) {
+			for s := range uint32(segs) {
+				a, b := r*(segs+1)+s, (r+1)*(segs+1)+s
+				indices = append(indices, a, b, b+1, a, b+1, a+1)
+			}
+		}
+		before := slices.Clone(indices)
+		got := WithArea(positions, indices)
+		if !slices.Equal(indices, before) {
+			t.Errorf("%s: the indices passed in changed", name)
+		}
+		if want := len(indices)/3 - 2*segs; len(got)/3 != want {
+			t.Errorf("%s: %d triangles, want %d", name, len(got)/3, want)
+		}
+		if again := WithArea(positions, got); !slices.Equal(again, got) {
+			t.Errorf("%s: %d triangles go only the second time", name, (len(got)-len(again))/3)
+		}
+		// In their order: got is indices with triangles left out.
+		at := 0
+		for i := 0; i < len(got); i += 3 {
+			for at < len(indices) && !slices.Equal(indices[at:at+3], got[i:i+3]) {
+				at += 3
+			}
+			if at == len(indices) {
+				t.Fatalf("%s: triangle %v is out of order", name, got[i:i+3])
+			}
+			at += 3
+		}
+		for i, b := range neighbours(positions, got) {
+			if b < 0 {
+				t.Errorf("%s: edge %d of triangle %d is open", name, i%3, i/3)
+			}
+		}
+	}
+}
+
+func TestFaceOutwardLeavesOutFlatTriangles(t *testing.T) {
+	positions, normals, want := box(0, false)
+	flat := []uint32{0, 0, 1, 0, 1, 1} // two corners at one place, and the third on their line
+	indices := append(slices.Clone(want), flat...)
+	if got := FaceOutward(positions, normals, slices.Clone(indices)); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if got := FaceOutward(positions, nil, slices.Clone(indices)); !slices.Equal(got, want) {
+		t.Errorf("without normals: got %v, want %v", got, want)
 	}
 }
