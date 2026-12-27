@@ -1,0 +1,82 @@
+package authorwinding
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+)
+
+// box returns a box at x whose faces have their own vertices; inward turns its normals inwards, and wrong lists the faces wound against their normals.
+func box(x float32, inward bool, wrong ...int) (positions, normals []math3d.Vec3, indices []uint32) {
+	axis := [3]math3d.Vec3{{X: 1}, {Y: 1}, {Z: 1}}
+	for face := range 6 {
+		n, u, v := axis[face/2], axis[(face/2+1)%3], axis[(face/2+2)%3]
+		if face%2 == 1 {
+			n, u, v = n.Scale(-1), v, u
+		}
+		c := math3d.Vec3{X: x + 0.5, Y: 0.5, Z: 0.5}.Add(n.Scale(0.5))
+		first := uint32(len(positions))
+		for _, s := range [4][2]float32{{-0.5, -0.5}, {0.5, -0.5}, {0.5, 0.5}, {-0.5, 0.5}} {
+			positions = append(positions, c.Add(u.Scale(s[0])).Add(v.Scale(s[1])))
+			if inward {
+				normals = append(normals, n.Scale(-1))
+			} else {
+				normals = append(normals, n)
+			}
+		}
+		quad := []uint32{first, first + 1, first + 2, first, first + 2, first + 3}
+		if inward != slices.Contains(wrong, face) {
+			quad = []uint32{first, first + 2, first + 1, first, first + 3, first + 2}
+		}
+		indices = append(indices, quad...)
+	}
+	return positions, normals, indices
+}
+
+func TestFaceOutward(t *testing.T) {
+	wantPositions, wantNormals, want := box(0, false)
+	for name, c := range map[string]struct {
+		inward bool
+		wrong  []int
+	}{
+		"right already":         {},
+		"faces against normals": {wrong: []int{1, 4}},
+		"inside out":            {inward: true},
+		"normals inwards":       {inward: true, wrong: []int{0, 1, 2, 3, 4, 5}},
+		"ends right, sides not": {inward: true, wrong: []int{2, 3, 4, 5}},
+		"wound both ways":       {inward: true, wrong: []int{2, 3}},
+	} {
+		positions, normals, indices := box(0, c.inward, c.wrong...)
+		got := FaceOutward(positions, normals, indices)
+		if !slices.Equal(got, want) || !slices.Equal(normals, wantNormals) || !slices.Equal(positions, wantPositions) {
+			t.Errorf("%s: indices %v normals %v, want %v %v", name, got, normals, want, wantNormals)
+		}
+	}
+}
+
+func TestFaceOutwardTouchingBoxes(t *testing.T) {
+	positions, normals, want := box(0, false)
+	p, n, i := box(1, false)
+	for _, v := range i {
+		want = append(want, v+uint32(len(positions)))
+	}
+	wantNormals := append(slices.Clone(normals), n...)
+	_, _, indices := box(0, false)
+	p, n, i = box(1, true)
+	for _, v := range i {
+		indices = append(indices, v+uint32(len(positions)))
+	}
+	normals = append(normals, n...)
+	if indices = FaceOutward(append(positions, p...), normals, indices); !slices.Equal(indices, want) || !slices.Equal(normals, wantNormals) {
+		t.Errorf("indices %v normals %v, want %v %v", indices, normals, want, wantNormals)
+	}
+}
+
+func TestFaceOutwardKeepsSheets(t *testing.T) {
+	positions, normals, indices := box(0, true)
+	open := slices.Clone(indices[6:]) // without its first side
+	if got := FaceOutward(positions, slices.Clone(normals), slices.Clone(open)); !slices.Equal(got, open) {
+		t.Errorf("an open box seen from inside changed: %v", got)
+	}
+}
