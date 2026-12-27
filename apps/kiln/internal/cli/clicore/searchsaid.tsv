@@ -2,7 +2,7 @@ init	start from scratch, starter files, new project folder, boilerplate, getting
 assets	find something ready-made, download free stuff, poly haven, sketchfab, ambientcg, cc0 downloads, stock models online, environment map download, check usage rights, credit the author, register api key	下载素材, 找免费素材, 素材库, 免费模型下载, 搜索素材, 版权许可, 环境贴图下载, 现成资源
 import	open a blender file, bring in outside file, load downloaded character, set up scene from file, open vroid avatar, open minecraft-style vox, load quake map, view stl file, put file on stage, use sketch from another program	导入模型, 打开外部文件, 导入blend, 载入模型, 导入虚拟形象, 导入关卡地图, 模型转场景
 osm	real city map, real world streets, map of my town, buildings from map data, recreate a neighborhood, download city blocks, gis data, roads and rivers from map, real place in 3d, cities skylines map	真实城市, 真实地图, 城市地图导入, 街道地图, 开放街图, 还原街区, 地理数据, 现实街道
-convert	change file format, fbx to glb, usdz to glb, dae to glb, blend to glb, mixamo download to glb, save as glb, engine cannot open file, wrong file type, one self-contained file	格式转换, 转换格式, 转成glb, fbx转换, 换文件格式, 模型转码, 打包成单文件
+convert	change file format, fbx to glb, obj to glb, stl to glb, usdz to glb, dae to glb, blend to glb, mixamo download to glb, save as glb, engine cannot open file, wrong file type, one self-contained file	格式转换, 转换格式, 转成glb, fbx转换, 换文件格式, 模型转码, 打包成单文件
 garment	make clothes, tailor a dress, sewing pattern, marvelous designer, clothing for character, shirt that fits body, skirt and jacket, cloth folds and wrinkles, stitch fabric pieces, dress up a body	做衣服, 缝制服装, 服装打版, 裁剪缝纫, 角色服装, 裙子外套, 布料垂坠, 衣服版型
 sculpt	clay-like shapes, blobby creature, soft rounded body, build an animal from balls, merge shapes smoothly, implicit surface, organic character from text file, melted together shapes, monster body, zspheres, printable figurine	捏造型, 有机造型, 软体造型, 元球, 圆润形体, 生物建模, 平滑融合, 捏一个怪物
 cad	machine part, mechanical bracket, drill holes in block, gear housing, exact dimensions part, openscad, fusion 360, solidworks, engineering part from code, enclosure box with screw holes, printable part	机械零件, 参数化建模, 工业零件, 打孔开槽, 精确尺寸, 零件设计, 外壳支架, 硬表面零件
@@ -282,7 +282,7 @@ animmirror	left handed version, swap left and right, turn left into turn right, 
 morphanim	face expression over time, animate blinking, breathing chest, play blend shapes, pulsing blob, keyframe a smile, blink loop, heartbeat	形变动画, 表情动画, 眨眼动画, 呼吸起伏, 形态键动画, 心跳脉动, 表情关键帧
 animprop	spinning coin, floating pickup, rotate item forever, hovering power up, swinging sign, bobbing loot, turning gem, pulsing heart pickup, pendulum clock	旋转金币, 物品旋转, 道具悬浮, 上下浮动, 拾取物动画, 摆动, 钟摆, 自转动画
 animconcat	play animations one after another, join two moves, combo of attacks, stitch clips together, smooth blend between moves, dance sequence, one long animation, crossfade two motions	动画拼接, 动作串联, 连招, 动画首尾相接, 交叉淡化, 动作衔接, 连续动作, 两个动作融合
-animtrim	cut the start of animation, remove idle at the beginning, shorten a clip, keep only a few seconds, delay before move starts, cut out part of mocap, nothing happens at the end	裁剪动画, 截取动画, 剪掉开头, 去掉静止段, 动画开头停顿, 截取片段, 缩短动画
+animtrim	cut the start of animation, trim the start of an animation, remove idle at the beginning, shorten a clip, keep only a few seconds, delay before move starts, cut out part of mocap, nothing happens at the end	裁剪动画, 截取动画, 剪掉开头, 去掉静止段, 裁掉动画前半秒, 动画开头停顿, 截取片段, 缩短动画
 animscale	exaggerate the movement, bigger arm swing, tone down motion, subtle version of animation, less bouncy, animation wrong size after rescale, stronger expression	动作幅度, 夸张动作, 减弱动作, 动作太大, 放大动作, 动画缩放, 表情加强
 animrename	clip called mixamo.com, remove mixamorig prefix, animation names are wrong, rename take 001, rename bones in bulk, strip armature prefix, clean clip names	动画改名, 重命名动画, 批量改名, 去掉骨骼前缀, 动作命名, 动画名称混乱
 animreverse	play backwards, rewind, door closing from opening, get up from lie down, back and forth, boomerang loop, reverse walk, undo motion	倒放, 动画倒放, 反向播放, 来回循环, 乒乓循环, 开门变关门, 倒着走
@@ -1146,7 +1146,7 @@ gen mesh scooter	moped, vespa, kick scooter, food delivery bike, two-wheel city 
 gen mesh scoreboard	show points and time, home and guest score, jumbotron, match clock display, who is winning	记分牌, 计分板, 比分牌, 大屏幕, 记分板
 gen mesh screw	spin a profile around axis, revolve a curve, coil spring, wine glass shape, bolt thread, blender screw modifier	车削, 旋转成型, 螺旋弹簧, 螺纹, 旋转体
 gen mesh scythe	grim reaper weapon, harvest wheat by hand, death's blade, curved blade on long pole	镰刀, 死神镰刀, 大镰刀, 收割镰刀, 长柄镰刀
-gen mesh seawall	stop the waves, coastal flood defense, concrete tetrapods, harbor edge wall, waterfront embankment	海堤, 防波墙, 防浪堤, 消波块, 岸壁
+gen mesh seawall	stop the waves, coastal flood defense, concrete tetrapods, harbor edge wall, waterfront embankment	海堤, 防波墙, 防浪堤, 挡浪墙, 护岸, 消波块, 岸壁
 gen mesh securitycam	surveillance camera, cctv, watch for intruders, spy camera on wall, stealth game camera	监控摄像头, 摄像头, 监控, 安防摄像头
 gen mesh seedcabinet	chinese medicine drawers, many small drawers, herbalist storage, old general store drawers, card catalog drawers	中药柜, 百子柜, 种子柜, 药材抽屉柜, 多宝抽屉柜
 gen mesh seesaw	teeter-totter, two kids up and down, balance board in playground, tilting plank	跷跷板, 翘翘板, 儿童跷跷板, 弹簧跷跷板
@@ -1413,7 +1413,7 @@ gen tex feather	bird wing, angel wings, peacock tail, bird body covering, eagle 
 gen tex felt	pool table cloth, poker table, craft felt, hat felt, green card table	毛毡, 台球桌布, 毡布, 绿绒桌布, 毡帽
 gen tex fire	flames, campfire flame, torch flame, burning, rocket exhaust flame, will o wisp	火焰, 火球, 火苗, 鬼火
 gen tex fleece	cozy jacket lining, teddy fabric, warm blanket, fuzzy sweater, sheepskin lining	摇粒绒, 羊羔绒, 抓绒, 泰迪绒
-gen tex flipbook	frame by frame effect, animated explosion sheet, subuv animation, effect animation frames, particle animation atlas	序列帧特效, 序列帧, 特效动画图集, 爆炸序列帧
+gen tex flipbook	frame by frame effect, animated explosion sheet, subuv animation, effect animation frames, particle animation atlas	序列帧特效, 序列帧, 特效动画图集, 爆炸序列帧, 烟雾序列帧, 烟雾动画图
 gen tex flow	river current direction, water flows around, vector field, make water move along, flow direction rg	流向图, 水流方向图, 流动贴图, 矢量场
 gen tex foam	sponge, polystyrene, sea foam, cosplay foam, white packing material, bubbles on waves	泡沫, 海绵, 泡沫塑料, 海浪泡沫, 保丽龙
 gen tex foammat	judo mat, puzzle floor for kids, karate gym floor, play mat, martial arts floor, yoga studio floor	泡沫地垫, 拼图地垫, 柔道垫, 道馆地垫, 爬行垫

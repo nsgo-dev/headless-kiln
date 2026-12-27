@@ -97,8 +97,9 @@ func writeOverview(w io.Writer) {
 func writeCatalog(a *cliassemble2.App, family, search string, asJSON bool) error {
 	doc := &CatalogResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: clikit.GenCommand}, Family: family, Search: search, Generators: []CatalogEntry{}}
 	if search != "" {
-		doc.SearchReading = clicore.ReadingOf(search, "kiln help -search")
-		for _, m := range Search(search, family) {
+		matches := Search(search, family)
+		doc.SearchReading = clicore.ReadingOf(search, "kiln help -search", Unmatched(search, family), len(matches) > 0)
+		for _, m := range matches {
 			doc.Generators = append(doc.Generators, entry(m.Generator, m.Score))
 		}
 	} else {

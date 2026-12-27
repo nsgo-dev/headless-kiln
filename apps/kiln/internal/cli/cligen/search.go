@@ -179,6 +179,36 @@ func Search(query, family string) []Match {
 	return matches[:min(len(matches), searchLimit)]
 }
 
+// insideScore is what a term scores that is only inside a kind, or holds it, and what one adds that only starts a word of a summary: too little to say it was understood.
+const insideScore = 4
+
+// Unmatched returns what of query matched none of the generators Search ranks for family: its words, and for Chinese the longest runs of characters. A word that is only inside a kind, such as rug in corrugated, or only starts a longer word of a summary counts as matching none.
+func Unmatched(query, family string) []string {
+	gens := all()
+	ranked := func(match func(i int) bool) bool {
+		for i, g := range gens {
+			if (family == "" || g.Family == family) && match(i) {
+				return true
+			}
+		}
+		return false
+	}
+	return clicore.UnmatchedWords(query, func(words []string, i int) bool {
+		t := stem(words[i])
+		named := []string{}
+		for _, w := range [][]string{words[max(i-1, 0) : i+1], words[i:min(i+2, len(words))]} {
+			named = append(named, append(clicore.HelpTaskNames(w), mergedNames(w)...)...)
+		}
+		return ranked(func(j int) bool {
+			g := gens[j]
+			return scoreGenerator(g, []string{t}, func(t string) bool { return saidIndex().Named(j, t) }) > insideScore || saidIndex().HoldsAt(j, words[i]) || slices.Contains(named, g.Name()) ||
+				i > 0 && stem(g.Kind) == stem(words[i-1]+words[i]) || i+1 < len(words) && stem(g.Kind) == stem(words[i]+words[i+1])
+		})
+	}, func(pair string) bool {
+		return ranked(func(j int) bool { return saidIndex().HoldsAt(j, pair) })
+	})
+}
+
 // mergedNames returns the generators that took over the removed kinds the words of a query name, one word or two in a row for each, such as gen mesh chest for treasurechest.
 func mergedNames(words []string) []string {
 	var names []string
@@ -218,14 +248,14 @@ func scoreGenerator(g Generator, terms []string, named func(string) bool) int {
 			s = 40
 		case len(t) >= 3 && strings.Contains(g.Kind, t), len(g.Kind) >= 3 && strings.Contains(t, g.Kind):
 			// Inside a word, or a word inside the term, is no whole word: rug in corrugated, car in carpet. It scores below a whole word of the summary.
-			s = 4
+			s = insideScore
 		}
 		if summary[t] {
 			s += 10
 		} else if len(t) >= 4 {
 			for w := range summary {
 				if strings.HasPrefix(w, t) {
-					s += 4
+					s += insideScore
 					break
 				}
 			}
