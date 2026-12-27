@@ -1160,14 +1160,14 @@ kiln gen mesh bed [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-blanket` | `true` | add draped folded blanket layer over the lower mattress |
-| `-blanket-color color` | `#7c2d2d` | blanket material color in #RRGGBB hex |
-| `-frame-color color` | `#6b4423` | frame material color in #RRGGBB hex |
+| `-blanket-color color` |  | blanket material color in #RRGGBB hex (empty uses the style's own color) |
+| `-frame-color color` |  | frame material color in #RRGGBB hex (empty uses the style's own color) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2` | bed length in meters (0.6..8.0) |
 | `-o file` |  | output GLB file (required) |
 | `-pillows pillows` | `1` | number of pillows (0..2) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle cushion variation |
-| `-sheet-color color` | `#e8e2d5` | sheet and pillow material color in #RRGGBB hex |
+| `-sheet-color color` |  | sheet and pillow material color in #RRGGBB hex (empty uses the style's own color) |
 | `-style style` | `inn` | bed style: inn, canopy, bunk, bedroll, or scifi; kiln gen mesh bunkbed and kiln gen mesh canopybed are the full versions of bunk and canopy |
 | `-width width` | `1.1` | bed width in meters (0.4..8.0) |
 
@@ -4944,11 +4944,11 @@ kiln gen mesh door [flags]
 | --- | --- | --- |
 | `-depth depth` | `0.2` | doorframe depth in meters (> 0) |
 | `-frame` | `true` | include outer doorframe casing (false exports only the door leaf) |
-| `-frame-color color` | `#4a3525` | doorframe color in #RRGGBB hex |
-| `-hardware-color color` | `#c8a858` | hardware/status strip color in #RRGGBB hex |
+| `-frame-color color` |  | doorframe color in #RRGGBB hex (empty uses the style's own color) |
+| `-hardware-color color` |  | hardware/status strip color in #RRGGBB hex (empty uses the style's own color) |
 | `-height height` | `2.2` | doorway height in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-leaf-color color` | `#7a5236` | door leaf color in #RRGGBB hex |
+| `-leaf-color color` |  | door leaf color in #RRGGBB hex (empty uses the style's own color) |
 | `-o file` |  | output GLB file (required) |
 | `-open-angle angle` |  | hinge swing or slide angle in degrees (-120..120) |
 | `-style style` | `panel` | door style: panel, dungeon, double, scifi, or gate |
@@ -10461,7 +10461,7 @@ kiln gen mesh pendulumtrap [flags]
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for masonry and detail variation |
 | `-style style` | `axe` | pendulum trap style: axe, scythe, or flail |
-| `-swing degrees` | `22` | pendulum swing pose degrees (-75..75) |
+| `-swing degrees` | `12` | pendulum swing pose degrees (-75..75); the pendulum clears the frame at the default and reaches into it further out, which a warning tells |
 | `-width width` | `3.6` | overall corridor archway span width in meters (> 0) |
 
 ## kiln gen mesh pergola
