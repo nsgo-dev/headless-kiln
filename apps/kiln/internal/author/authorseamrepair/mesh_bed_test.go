@@ -270,3 +270,18 @@ func TestMeshBedValidationErrors(t *testing.T) {
 		t.Fatalf("expected error for empty output path")
 	}
 }
+
+// TestMeshBedSciFiColors holds the scifi style to a cool metal frame and blanket of its own instead of the inn's wood and red wool.
+func TestMeshBedSciFiColors(t *testing.T) {
+	opts := DefaultMeshBedOptions()
+	opts.Style = "scifi"
+	built, _, err := BuildMeshBed(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range built.Drawables[0].Parts {
+		if c := p.Material.BaseColor; c.Z < c.X {
+			t.Errorf("scifi %s is the warm color %v", p.Material.Name, c)
+		}
+	}
+}

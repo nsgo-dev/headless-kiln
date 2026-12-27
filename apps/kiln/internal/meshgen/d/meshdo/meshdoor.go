@@ -44,9 +44,9 @@ func mdorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", defaults.Depth, "doorframe `depth` in meters (> 0)")
 	fs.Float64Var(&openAngle, "open-angle", defaults.OpenAngle, "hinge swing or slide `angle` in degrees (-120..120)")
 	fs.BoolVar(&includeFrame, "frame", defaults.IncludeFrame, "include outer doorframe casing (false exports only the door leaf)")
-	fs.StringVar(&color, "leaf-color", defaults.Color, "door leaf `color` in #RRGGBB hex")
-	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "doorframe `color` in #RRGGBB hex")
-	fs.StringVar(&hardwareColor, "hardware-color", defaults.HardwareColor, "hardware/status strip `color` in #RRGGBB hex")
+	fs.StringVar(&color, "leaf-color", defaults.Color, "door leaf `color` in #RRGGBB hex (empty uses the style's own color)")
+	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "doorframe `color` in #RRGGBB hex (empty uses the style's own color)")
+	fs.StringVar(&hardwareColor, "hardware-color", defaults.HardwareColor, "hardware/status strip `color` in #RRGGBB hex (empty uses the style's own color)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

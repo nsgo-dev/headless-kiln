@@ -43,9 +43,9 @@ func mbedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", defaults.Width, "bed `width` in meters (0.4..8.0)")
 	fs.IntVar(&pillows, "pillows", defaults.Pillows, "number of `pillows` (0..2)")
 	fs.BoolVar(&blanket, "blanket", defaults.Blanket, "add draped folded blanket layer over the lower mattress")
-	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "frame material `color` in #RRGGBB hex")
-	fs.StringVar(&sheetColor, "sheet-color", defaults.SheetColor, "sheet and pillow material `color` in #RRGGBB hex")
-	fs.StringVar(&blanketColor, "blanket-color", defaults.BlanketColor, "blanket material `color` in #RRGGBB hex")
+	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "frame material `color` in #RRGGBB hex (empty uses the style's own color)")
+	fs.StringVar(&sheetColor, "sheet-color", defaults.SheetColor, "sheet and pillow material `color` in #RRGGBB hex (empty uses the style's own color)")
+	fs.StringVar(&blanketColor, "blanket-color", defaults.BlanketColor, "blanket material `color` in #RRGGBB hex (empty uses the style's own color)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle cushion variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func TestMeshDoorAllStylesAndGLBRoundTrip(t *testing.T) {
@@ -233,5 +234,32 @@ func TestMeshDoorInvalidOptions(t *testing.T) {
 
 	if _, err := WriteMeshDoorGLB("", DefaultMeshDoorOptions()); err == nil {
 		t.Fatalf("empty output path: expected error, got nil")
+	}
+}
+
+// TestMeshDoorSciFiColors holds the scifi style to a metal door with a cyan strip of its own, and the colors given to replace them.
+func TestMeshDoorSciFiColors(t *testing.T) {
+	colors := func(opts MeshDoorOptions) map[string]math3d.Vec4 {
+		t.Helper()
+		built, _, err := BuildMeshDoor(opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[string]math3d.Vec4{}
+		for _, p := range built.Drawables[0].Parts {
+			m[p.Material.Name] = p.Material.BaseColor
+		}
+		return m
+	}
+	opts := DefaultMeshDoorOptions()
+	opts.Style = "scifi"
+	for name, c := range colors(opts) {
+		if c.Z < c.X {
+			t.Errorf("scifi %s is the warm color %v", name, c)
+		}
+	}
+	opts.Color = "#ff0000"
+	if c := colors(opts)["door"]; c.X != 1 || c.Z != 0 {
+		t.Errorf("-leaf-color #ff0000 made the door %v", c)
 	}
 }
