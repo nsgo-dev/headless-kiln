@@ -402,10 +402,27 @@ func TestHelpSearchTasks(t *testing.T) {
 		{"压缩 glb 文件大小", []string{"glbopt"}},
 		{"高度图转法线贴图", []string{"texheight2normal"}},
 		{"背景音乐", []string{"music"}},
+		{"挡浪墙", []string{"gen mesh seawall"}},
+		{"护岸", []string{"gen mesh seawall"}},
+		{"裁掉动画前半秒", []string{"animtrim"}},
+		{"trim the start of an animation", []string{"animtrim"}},
+		{"烟雾序列帧", []string{"gen tex flipbook"}},
+		{"烟雾动画图", []string{"gen tex flipbook"}},
 	} {
 		got := helpSearchMatches(t, c.task)
 		if top := got[:min(3, len(got))]; !slices.ContainsFunc(top, func(n string) bool { return slices.Contains(c.want, n) }) {
 			t.Errorf("kiln help -search %q: the top three are %v, want one of %v", c.task, top, c.want)
+		}
+	}
+}
+
+// TestHelpSearchFormats ranks first the command that turns one format into another, by which way round the query names them.
+func TestHelpSearchFormats(t *testing.T) {
+	for query, want := range map[string]string{
+		"OBJ 转 GLB": "convert", "FBX转GLB": "convert", "convert obj to glb": "convert", "GLB转FBX": "export", "GLB to OBJ": "export",
+	} {
+		if got := helpSearchMatches(t, query); len(got) == 0 || got[0] != want {
+			t.Errorf("kiln help -search %q: %v, want %s first", query, got[:min(3, len(got))], want)
 		}
 	}
 }
@@ -540,6 +557,56 @@ func TestHelpSearchNeverListsMergedCommands(t *testing.T) {
 }
 
 // TestHelpSearchText checks the text form of kiln help -search: -s is short for it, words after it join the query, the same query always gives the same output, and no more than 20 commands are listed.
+// TestHelpSearchUnmatched holds kiln help -search and kiln gen -search to naming the words of a query, and the runs of Chinese characters, that matched nothing, and to saying nothing about a query they know every word of.
+func TestHelpSearchUnmatched(t *testing.T) {
+	for _, c := range []struct {
+		query     string
+		help, gen []string
+	}{
+		{"a xylophone made of wood", []string{"xylophone"}, []string{"xylophone"}},
+		{"wooden xylophone and a gazpacho bowl", []string{"xylophone", "gazpacho"}, []string{"xylophone", "gazpacho"}},
+		{"会飞的鲸鱼动画", []string{"会飞", "鲸鱼"}, []string{"会飞", "鲸鱼"}},
+		{"画猫", []string{"画猫"}, []string{"画猫"}},
+		{"把模型减面到一半", nil, []string{"减面"}},
+		{"wooden crate", nil, nil},
+		{"make a sword", nil, nil},
+		{"make me 3 wooden barrels, please", nil, nil},
+		{"fishing boat", nil, nil},
+		{"生成一把剑", nil, nil},
+		{"挡浪墙", nil, nil},
+		{"有烟雾的精灵动画图", nil, nil},
+		{"reduce triangle count to 5000", nil, nil},
+		{"裁掉动画前半秒", nil, nil},
+	} {
+		for command, want := range map[string][]string{"help": c.help, "gen": c.gen} {
+			if command == "gen" && (strings.HasPrefix(c.query, "reduce") || strings.HasPrefix(c.query, "裁")) {
+				continue // tasks for a tool, whose words the catalog need not know
+			}
+			_, stdout, _ := clitest1.RunCapture(t, command, "-search", c.query, "-json")
+			var doc struct {
+				Unmatched []string `json:"unmatched"`
+				Note      string   `json:"note"`
+			}
+			if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+				t.Fatal(err)
+			}
+			_, text, _ := clitest1.RunCapture(t, command, "-search", c.query)
+			if !slices.Equal(doc.Unmatched, want) || strings.Contains(text, "Nothing matches ") != (len(want) > 0) || !strings.Contains(text, doc.Note) {
+				t.Errorf("kiln %s -search %q: unmatched %q, want %q; note %q\n%s", command, c.query, doc.Unmatched, want, doc.Note, text)
+			}
+			for _, w := range want {
+				if !strings.Contains(doc.Note, `"`+w+`"`) || !strings.Contains(doc.Note, "try another word") {
+					t.Errorf("kiln %s -search %q: the note %q does not name %s", command, c.query, doc.Note, w)
+				}
+			}
+		}
+	}
+	// A search without a match says that itself.
+	if _, text, _ := clitest1.RunCapture(t, "help", "-search", "zzqqzz"); strings.Contains(text, "Nothing matches") || !strings.Contains(text, "No command matches") {
+		t.Errorf("kiln help -search zzqqzz:\n%s", text)
+	}
+}
+
 func TestHelpSearchText(t *testing.T) {
 	code, long, stderr := clitest1.RunCapture(t, "help", "-search", "decimate a mesh")
 	if code != clicore.ExitOK || !strings.HasPrefix(long, `Commands for "decimate a mesh", best first:`) {

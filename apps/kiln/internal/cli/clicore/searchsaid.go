@@ -153,6 +153,14 @@ func (x *SaidIndex) idf(s string) float64 {
 	return math.Log(1 + (n-f+0.5)/(f+0.5))
 }
 
+// Holds reports whether a phrase of any of the names holds part, the stem of an English word, a pair of Chinese characters or a phrase of one.
+func (x *SaidIndex) Holds(part string) bool { return x.df[part] > 0 }
+
+// HoldsAt is Holds for the name at i alone, with word a word or a pair of Chinese characters as a query has it.
+func (x *SaidIndex) HoldsAt(i int, word string) bool {
+	return x.words[i][helpStem(word)] || x.pairs[i][word]
+}
+
 // weigh returns the sum of the IDF of parts.
 func (x *SaidIndex) weigh(parts []string) float64 {
 	sum := 0.0

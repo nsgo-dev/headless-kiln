@@ -36,7 +36,7 @@ const searchChinese = `
 渲染 render, 图片 image, 图像 image, 截图 screenshot, 缩略图 thumbnail, 视频 video, 转台 turntable, 场景 scene, 关卡 level, 模块化 modular, 灯光 lighting, 打光 lighting, 物理 physics, 碰撞 collision, 碰撞体 collision, 导航网格 navmesh, 地形 terrain, 天空 sky
 图标 icon, 精灵图 sprite sheet, 像素 pixel, 界面 ui, 按钮 buttons, 光标 cursor, 鼠标 mouse, 声音 sound, 音效 sound effect, 音乐 music
 角色 character, 人物 character, 怪物 monster, 武器 weapon, 剑 sword, 盾 shield, 枪 gun, 弓 bow, 箱 crate, 宝箱 chest, 桶 barrel, 桌 table, 椅 chair, 床 bed, 灯 lamp, 门 door, 窗 window, 墙 wall, 车 car, 卡车 truck, 船 boat, 飞机 plane
-房子 house, 房屋 house, 村庄 village, 村子 village, 城堡 castle, 塔 tower, 桥 bridge, 树 tree, 草 grass, 花 flower, 石 stone, 木 wood, 砖 brick, 金属 metal, 水 water, 火 fire
+房子 house, 房屋 house, 村庄 village, 村子 village, 城堡 castle, 塔 tower, 桥 bridge, 树 tree, 草 grass, 花 flower, 石 stone, 木 wood, 砖 brick, 金属 metal, 水 water, 火 fire, 烟雾 smoke
 `
 
 // searchChineseEnglish is searchChinese by term, and searchChineseLongest the characters of its longest one.
@@ -59,7 +59,17 @@ func init() {
 // ReadSearchQuery reads query as search ranks it.
 func ReadSearchQuery(query string) SearchQuery {
 	var q SearchQuery
-	english, read := readChinese(query)
+	var b strings.Builder
+	read := false
+	for _, p := range readPieces(query) {
+		if !p.han {
+			b.WriteString(p.english)
+			continue
+		}
+		b.WriteString(" " + p.english + " ")
+		read = read || p.english != ""
+	}
+	english := b.String()
 	q.Words = replacePhrases(helpWords(english), true)
 	if read {
 		q.ReadAs = strings.Join(strings.Fields(english), " ")
@@ -73,16 +83,22 @@ func ReadSearchQuery(query string) SearchQuery {
 type SearchReading struct {
 	// ReadAs is the English a Chinese query was ranked as.
 	ReadAs string `json:"readAs,omitempty"`
-	// Note says that search works best in English, when no word of a query in another script was read.
+	// Unmatched are the words of the query that matched nothing, and for Chinese the longest runs of characters.
+	Unmatched []string `json:"unmatched,omitempty"`
+	// Note says that search works best in English, when no word of a query in another script was read, and that the matches fit only the rest of the query, when there are Unmatched words.
 	Note string `json:"note,omitempty"`
 	// Next is the other search to run when none of the matches fits.
 	Next string `json:"next,omitempty"`
 }
 
-// ReadingOf returns the reading of query, with next, such as "kiln gen -search", as the other search.
-func ReadingOf(query, next string) SearchReading {
+// ReadingOf returns the reading of query, with next, such as "kiln gen -search", as the other search, and unmatched as what of it matched nothing. found is whether the search has any match; one without says so itself.
+func ReadingOf(query, next string, unmatched []string, found bool) SearchReading {
 	q := ReadSearchQuery(query)
-	return SearchReading{ReadAs: q.ReadAs, Note: q.Note, Next: fmt.Sprintf("%s %q", next, query)}
+	r := SearchReading{ReadAs: q.ReadAs, Unmatched: unmatched, Note: q.Note, Next: fmt.Sprintf("%s %q", next, query)}
+	if found {
+		r.Note = strings.TrimSpace(unmatchedNote(unmatched) + " " + q.Note)
+	}
+	return r
 }
 
 // Title is query as the text output names it, with the English it was read as.
@@ -100,28 +116,39 @@ func (r SearchReading) WriteNote(w io.Writer) {
 	}
 }
 
-// readChinese returns query with its Chinese terms in English and its other Chinese characters left out, and whether it had such a term.
-func readChinese(query string) (english string, read bool) {
-	var b strings.Builder
+// searchPiece is a part of a query as search reads it: the text between Chinese characters, a term of searchChinese, or a Chinese character of none.
+type searchPiece struct {
+	text    string
+	han     bool
+	english string // text itself without Chinese, a term's English, or "" for a character of no term
+}
+
+// readPieces splits query into its pieces, in order and without a gap.
+func readPieces(query string) []searchPiece {
+	var pieces []searchPiece
 	runes := []rune(query)
 	for i := 0; i < len(runes); {
-		if !unicode.Is(unicode.Han, runes[i]) {
-			b.WriteRune(runes[i])
-			i++
+		if n := slices.IndexFunc(runes[i:], func(r rune) bool { return unicode.Is(unicode.Han, r) }); n != 0 {
+			if n < 0 {
+				n = len(runes) - i
+			}
+			text := string(runes[i : i+n])
+			pieces = append(pieces, searchPiece{text: text, english: text})
+			i += n
 			continue
 		}
-		b.WriteByte(' ')
+		p := searchPiece{text: string(runes[i]), han: true}
 		n := min(searchChineseLongest, len(runes)-i)
 		for ; n > 0; n-- {
 			if term, ok := searchChineseEnglish[string(runes[i:i+n])]; ok {
-				b.WriteString(term + " ")
-				read = true
+				p.text, p.english = string(runes[i:i+n]), term
 				break
 			}
 		}
+		pieces = append(pieces, p)
 		i += max(n, 1)
 	}
-	return b.String(), read
+	return pieces
 }
 
 // replacePhrases returns words with the one word of each of searchPhrases in place of the phrase, or after it when replace is false, as the summaries keep their own words too.

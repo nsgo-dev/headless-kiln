@@ -262,8 +262,8 @@ var helpIndex = sync.OnceValue(func() *clicore.HelpIndex {
 func helpSearch(a *cliassemble2.App, query string, asJSON bool) error {
 	index := helpIndex()
 	topics := index.Topics
-	reading := clicore.ReadingOf(query, "kiln gen -search")
 	matches := index.Search(query, helpSearchLimit)
+	reading := clicore.ReadingOf(query, "kiln gen -search", index.Unmatched(query), len(matches) > 0)
 	if asJSON {
 		doc := helpSearchDoc{Result: clikit.Result{Version: clikit.JSONVersion, Command: "help"}, Query: query, Matches: []helpEntry{}, SearchReading: reading}
 		for _, m := range matches {
