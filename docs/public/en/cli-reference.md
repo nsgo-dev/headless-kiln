@@ -13,7 +13,7 @@ For every command, flags may come before or after the scene file (`kiln check sc
 
 ## kiln init
 
-Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (and looping animations for character), a sculpt template (\*.sculpt.yaml), a skinned template (a boned sculpt, its scene and a walk cutscene posing its joints), a cad template (\*.cad.yaml), or an assembly template (\*.assembly.yaml) of a sculpt and a CAD part.
+Scaffold a game asset project: a ready-to-render character, prop or scene template with materials (the character of rigid parts without a skeleton, with looping animations), a sculpt template (\*.sculpt.yaml), a skinned template (a boned sculpt, its scene and a walk cutscene posing its joints), a cad template (\*.cad.yaml), or an assembly template (\*.assembly.yaml) of a sculpt and a CAD part.
 
 ```sh
 kiln init [flags] [dir]
@@ -23,7 +23,7 @@ kiln init [flags] [dir]
 | --- | --- | --- |
 | `-force` |  | overwrite existing files in the target directory |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-template template` | `character` | project template: character (rigged character + idle & walk loops), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template), skinned (boned sculpt with a scene and a walk cutscene: build rig.glb with kiln sculpt rig.sculpt.yaml -o rig.glb, then check -anim walk.cutscene.yaml), cad (parametric polyhedral hard-surface template) or assembly (sculpt body and CAD part with procedural PBR materials, for kiln assemble) |
+| `-template template` | `character` | project template: character (of rigid parts, no skeleton, with idle and walk loops; for a skinned one take skinned, or give a model a skeleton with kiln rig), prop (grounded hard-surface prop), scene (multi-camera game diorama), sculpt (SDF organic creature template), skinned (boned sculpt with a scene and a walk cutscene: build rig.glb with kiln sculpt rig.sculpt.yaml -o rig.glb, then check -anim walk.cutscene.yaml), cad (parametric polyhedral hard-surface template) or assembly (sculpt body and CAD part with procedural PBR materials, for kiln assemble) |
 
 ## kiln score
 
@@ -924,7 +924,7 @@ kiln material [flags] [file.material.yaml | -engine engines model.glb]
 
 ## kiln matops
 
-Merge duplicate GLB material slots, join rigid parts sharing a material to reduce draw calls, or assign parts another material.
+Merge duplicate GLB material slots, or assign parts another material; to reduce draw calls, use kiln glbopt.
 
 ```sh
 kiln matops [flags] merge <model.glb> | assign <model.glb>
@@ -941,19 +941,21 @@ kiln matops [flags] merge <model.glb> | assign <model.glb>
 
 ## kiln parts
 
-List, merge and filter GLB model parts; kiln split separates a model into its parts.
+List the parts of a model and keep or drop them by part name, material, index or triangle count; kiln split separates a model into its parts, kiln merge joins models.
 
 ```sh
-kiln parts [flags] list <model.glb> | merge <a.glb> <b.glb> [...] | filter <model.glb>
+kiln parts [flags] list <model.glb> | filter <model.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-drop globs` |  | filter: comma-separated part name globs to drop (such as "\*\_Collider,\*\_Helper") |
-| `-join-same-material` |  | merge: deduplicate identical materials and join compatible rigid parts sharing a material |
+| `-drop globs` |  | filter: comma-separated globs of part names or material names, or part numbers, to drop (such as "\*\_Collider,\*\_Helper") |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep globs` |  | filter: comma-separated part name globs to keep (such as "Head\*,Torso\*") |
-| `-o file` |  | merge, filter: output GLB file |
+| `-keep globs` |  | filter: comma-separated globs of part names or material names, or part numbers as kiln parts list prints them, to keep (such as "Head\*,Torso\*" or "0,2") |
+| `-min-tris N` |  | filter: drop the parts with fewer than N triangles |
+| `-o file` |  | filter: output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-filtered.glb) |
+| `-one-mesh` |  | filter: write the kept parts as the primitives of one static mesh, their transforms baked in; without -keep, -drop and -min-tris it takes every part |
+| `-sort order` | `none` | filter: order of the primitives of -one-mesh: none, draw-order (opaque, then masked, then blended, each by triangle count from most to least), tris-desc or material (by name) |
 
 ## kiln atlas
 
@@ -1773,7 +1775,7 @@ kiln stack [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln pivot
 
-Set a model's origin, size in metres, units and axes, always baking node transforms into the vertices except in a skinned or animated model written as .glb, .fbx, .dae, .usda or .usdz, which keeps its nodes, bones and clips.
+Move, rotate, scale or mirror a model and set its origin, size in metres, units and axes, baking it into the vertices, node transforms included unless -keep-nodes is set, except in a skinned or animated model written as .glb, .fbx, .dae, .usda or .usdz, which keeps its nodes, bones and clips.
 
 ```sh
 kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1781,7 +1783,8 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-axis-convert preset` | `none` | coordinate-system or cardinal-turn preset applied before -rotate-y, as kiln meshtransform takes: none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front, quarter-y, neg-quarter-y; z-up-to-y-up turns raw Z-up Blender or CAD coordinates (x, y, z) to glTF Y-up (x, z, -y) |
+| `-about point` | `origin` | with -origin keep, the point that the scale and rotation leave in place: origin (the world's), or the center or bottom-center of the bounds before them |
+| `-axis-convert preset` | `none` | coordinate-system or cardinal-turn preset applied before -scale, -rotate and -rotate-y: none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front, quarter-y, neg-quarter-y; z-up-to-y-up turns raw Z-up Blender or CAD coordinates (x, y, z) to glTF Y-up (x, z, -y) |
 | `-cursor x,y,z` |  | world-space point x,y,z moved to (0, 0, 0) when -origin cursor is set |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fit-axis axis` | `max` | extent axis -fit-size matches: max (the longest), x, y or z |
@@ -1789,15 +1792,17 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-fit-height metres` |  | scale uniformly so total Y height equals target metres (> 0) |
 | `-fit-size metres` |  | scale uniformly so the -fit-axis extent equals target metres (> 0); cannot be combined with -fit-height |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-nodes` |  | keep each node's own position, rotation and scale and change only the vertices, instead of baking the node transforms into them |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-pivot.glb) |
 | `-offset x,y,z` |  | explicit translation x,y,z applied after -origin |
 | `-origin mode` | `bottom-center` | origin mode moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, max-corner, keep or cursor |
 | `-origin-y level` |  | replace the height of the -origin point with the level bottom, center or top of the bounds, or keep to leave Y where it is |
+| `-rotate rx,ry,rz` |  | rotate by rx,ry,rz degrees about X, then Y, then Z; cannot be combined with -rotate-y |
 | `-rotate-y degrees` |  | rotate mesh around the Y axis by degrees (e.g. 180 to flip -Z/+Z forward) |
-| `-scale factor` | `1` | uniform scale multiplier factor (> 0); cannot be combined with a -fit flag, which sets the scale |
+| `-scale factor` | `1` | uniform factor or sx,sy,sz for each axis, applied before the rotation, a negative factor mirroring; cannot be combined with a -fit flag, which sets the scale |
 | `-snap-grid step` |  | quantize vertex coordinates to the nearest multiple of step (metres, > 0) and recompute normals; kiln meshquantize -grid also picks the axes and rounding, sets texel steps and keeps rigs |
 | `-stretch` |  | scale each axis on its own so the model fills the -fit-box; a skinned or animated model cannot be stretched into a .glb, .fbx, .dae, .usda or .usdz |
-| `-units preset` | `none` | unit conversion preset, as kiln meshtransform takes: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, in-to-m, ft-to-m |
+| `-units preset` | `none` | unit conversion preset, one of none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, in-to-m, ft-to-m |
 
 ## kiln transfer
 
@@ -1842,7 +1847,7 @@ kiln garment [flags] <file.pattern.yaml>
 
 ## kiln vcolor
 
-Bake geometric fields (AO, curvature, height, slope, radial distance, position, normal, solid), noise and checker patterns, the material's base colour, a colour per mesh part (material ID) or a random value per loose part into COLOR\_0 vertex colours with RGBA channel packing, colour ramps and replace, multiply or add blending.
+Bake geometric fields (AO, curvature, dirt in the crevices, height, slope, radial distance, position, normal, solid), noise and checker patterns, the material's base colour, a colour per mesh part (material ID) or a random value per loose part into COLOR\_0 vertex colours with RGBA channel packing, colour ramps and replace, multiply or add blending.
 
 ```sh
 kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1852,13 +1857,19 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-a field` |  | field to pack into the alpha channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-ao-distance metres` |  | maximum world-space ray distance for ao in metres (0 unlimited) |
+| `-attr name` |  | dirty: write the mask as this FLOAT vertex attribute name (leading underscore, e.g. \_DIRT) and keep COLOR\_0 |
 | `-axis axis` | `y` | up axis of the height, slope, radial and ao-height fields: x, y or z |
 | `-b field` |  | field to pack into the blue channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
-| `-bake field` |  | single field to bake into RGB (ao, ao-height, curvature, dirty, height, slope, radial, noise, checker, position, normal, random, material-id, solid or solid:#rrggbb\[aa\]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a |
+| `-bake field` |  | single field to bake into RGB (ao, ao-height, curvature, dirty (Blender's Dirty Vertex Colors: dark crevices and light ridges over the whole model, keeping the alpha channel), height, slope, radial, noise, checker, position, normal, random, material-id, solid or solid:#rrggbb\[aa\]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a |
 | `-blend mode` | `replace` | mode combining the baked colours with the existing COLOR\_0 at -mix: replace, multiply or add |
+| `-blur-iterations passes` | `1` | dirty: blur passes over mesh edges (0-40) |
+| `-blur-strength weight` | `1` | dirty: weight of the neighbours in each blur pass (0.01-1) |
+| `-clean-angle degrees` | `180` | dirty: degrees at and above which a ridge is fully clean (0-180) |
 | `-color #rrggbb` |  | uniform #rrggbb or #rrggbbaa hex colour for solid mode (default #ffffff) |
 | `-contrast multiplier` | `1` | contrast multiplier (>= 0) around 0.5 after -gamma and before -invert |
 | `-device device` |  | device that traces the ao rays: cpu (bit-exact per GOARCH, so the colours are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster on large meshes, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
+| `-dirt-angle degrees` |  | dirty: degrees at and below which a crevice is fully dirty (0-180, below -clean-angle) |
+| `-dirt-only` |  | dirty: keep only the dirt: everything at or above the midpoint becomes white |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-g field` |  | field to pack into the green channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-gamma power` | `1` | raise each value to the power after -levels and before -invert (above 1 darkens the mid-tones) |
@@ -1866,12 +1877,15 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels min,max` |  | remap contrast range as min,max (for example 0.2,0.8) |
 | `-mix factor` | `1` | blend factor in \[0, 1\] from the existing COLOR\_0 (white where there is none) at 0 to the -blend result at 1 |
+| `-normalize` | `true` | dirty: stretch the mask to the model's own darkest and lightest vertex instead of the dirt and clean angles |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-vcolor.glb) |
+| `-png png` |  | dirty: also bake the mask through UV0 into this grayscale png |
 | `-r field` |  | field to pack into the red channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-ramp #rrggbb,#rrggbb` |  | two #rrggbb,#rrggbb colours to tint a grey -bake field with, the first at 0 and the second at 1, after -invert |
 | `-samples N` | `32` | hemisphere ray count N per vertex for ao baking (16-128) |
 | `-scale factor` | `1` | factor (> 0) multiplying object-space positions for the noise and checker fields, so 4 makes cells a quarter of a metre |
 | `-seed seed` |  | seed of the random field's per-island values and of the noise field |
+| `-size pixels` | `1024` | dirty: pixels per side of -png (8-8192) |
 | `-smooth iterations` |  | Laplacian vertex colour smoothing iterations across mesh neighbours |
 
 ## kiln chip
@@ -1997,7 +2011,7 @@ kiln shape [flags] list|check|mix|blend|split|mirror|prune|rename|normalize|corr
 
 ## kiln morph
 
-Generate procedural facial expression and prop/vehicle damage glTF morph targets (blendshapes), and bake wrinkle maps from the strain each target puts on the skin.
+Generate a small set of facial expression or prop and vehicle damage glTF morph targets (blendshapes), and bake wrinkle maps from the strain each target puts on the skin.
 
 ```sh
 kiln morph [flags] <model.glb>
@@ -2008,7 +2022,7 @@ kiln morph [flags] <model.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normals` | `true` | compute rotated NORMAL deltas alongside POSITION deltas |
 | `-o file` |  | output GLB file when generating targets (default out/\<name>-morph.glb) |
-| `-pack pack` |  | preset morph target pack: facial (blink\_l,blink\_r,jaw\_open,smile,frown,brow\_up,brow\_down,mouth\_o) or damage (dent,bend,crushed,bulge,twist) |
+| `-pack pack` |  | preset morph target pack: facial (blink\_l,blink\_r,jaw\_open,smile,frown,brow\_up,brow\_down,mouth\_o, moved on the face found on the model's head as kiln mesh -add-shapes arkit moves its 52, the set face capture and engines bind by name) or damage (dent,bend,crushed,bulge,twist) |
 | `-seed seed` | `1` | deterministic random seed for procedural damage targets |
 | `-strength multiplier` | `1` | displacement strength multiplier (> 0) |
 | `-targets names` |  | comma-separated morph target names to generate (facial and/or damage targets) |
@@ -2155,7 +2169,7 @@ kiln settle [flags]
 
 ## kiln curve
 
-Sweep a bevel profile or deform/array a 3D mesh along a spline curve.
+Sweep a pipe, strip, curb, guardrail, rail track, trench, tunnel, molding or custom profile along a spline curve, or deform/array a 3D mesh along it.
 
 ```sh
 kiln curve [flags] [curve.yaml]
@@ -2166,6 +2180,7 @@ kiln curve [flags] [curve.yaml]
 | `-array-count N` |  | repeat the mesh N times along the curve, overriding -array-fit-curve (with -deform) |
 | `-array-fit-curve` |  | repeat the mesh along the curve to fill its arc length (with -deform) |
 | `-array-gap metres` |  | spacing gap in metres between tiled instances along the curve (with -deform) |
+| `-bank degrees` |  | roll the cross-section into the bends by up to this many degrees (-85 to 85), with -profile curb, guardrail, track, pipe, trench, arch-tunnel, molding or -profile-points |
 | `-caps` | `true` | cap the start and end of closed profiles on open curves |
 | `-closed` |  | close the curve into a seamless loop |
 | `-color #rrggbb` | `#b8b8b8` | material base sRGB #rrggbb color |
@@ -2177,7 +2192,7 @@ kiln curve [flags] [curve.yaml]
 | `-from-mesh model` |  | sweep the profile along chains of edges of a .glb, .gltf, .obj or .stl model or scene instead of -points; each chain splits at junctions and becomes its own open or closed curve, polyline unless -spline is given |
 | `-from-mesh-angle degrees` | `30` | crease angle in degrees for -from-mesh-edges sharp |
 | `-from-mesh-edges mode` | `boundary` | edges to chain with -from-mesh, by mode: boundary (open rims) or sharp (rims plus creases of at least -from-mesh-angle) |
-| `-height metres` | `0.1` | cross-section height in metres for -profile rect |
+| `-height metres` | `0.1` | cross-section height in metres for -profile rect, or instead of the size of -profile curb and the like |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material name` |  | material name written to the .glb (default unnamed) |
 | `-metallic factor` |  | material metallic factor in \[0, 1\] |
@@ -2185,14 +2200,15 @@ kiln curve [flags] [curve.yaml]
 | `-order order` | `4` | NURBS order 2-6, one more than the degree (with -spline nurbs) |
 | `-points x,y,z` |  | semicolon-separated x,y,z control points (e.g. "0,0,0;1,0.5,0;2,0,0") |
 | `-preset name` |  | use the control points of a built-in pipe path name instead of -points: l-bend, u-bend, s-curve, arch, coil |
-| `-profile profile` | `circle` | bevel cross-section profile: circle, rect, ribbon or custom |
+| `-profile profile` | `circle` | cross-section profile: circle, rect, ribbon or custom (the profilePoints of a curve file, or -profile-points), or one with its own size and materials along a Catmull-Rom spline: curb, guardrail, track, pipe, trench, arch-tunnel, molding |
+| `-profile-points x,y` |  | semicolon-separated x,y cross-section points in metres for -profile custom, swept as curb is; to taper, twist or color a custom profile, give it as profilePoints in a curve file |
 | `-profile-segments N` | `12` | radial segments N for -profile circle |
 | `-radius metres` | `0.05` | tube radius in metres for -profile circle |
 | `-rigid-instances` |  | place rigid unbent instances oriented along the curve tangent instead of bending vertices (with -deform) |
 | `-roughness factor` | `0.6` | material roughness factor in \[0, 1\] |
 | `-sag metres` |  | catenary gravity droop in metres along -Y between control points |
 | `-save-curves dir` |  | also write each chained path as a curve YAML into dir (with -from-mesh) |
-| `-segments N` | `16` | subdivisions N per control-point span |
+| `-segments N` |  | subdivisions N per control-point span (16 by default for -profile curb and the like) |
 | `-spline type` | `catmull-rom` | spline interpolation type: catmull-rom, bezier, polyline or nurbs |
 | `-stretch-to-fit` |  | stretch the deformed mesh or tiled array to span the full curve arc length (with -deform) |
 | `-taper factor` | `1` | end profile scale factor linearly interpolated from 1 at start to factor at end |
@@ -2200,7 +2216,7 @@ kiln curve [flags] [curve.yaml]
 | `-twist degrees` |  | total axial twist in degrees from start to end of the curve |
 | `-uv-scale repeats` | `1` | V texture tiling repeats per metre of cumulative arc length |
 | `-vertex-color-t` |  | write normalized arc-length t in \[0,1\] to vertex color R (and profile u to G) |
-| `-width metres` | `0.2` | cross-section width in metres for -profile rect or ribbon |
+| `-width metres` | `0.2` | cross-section width in metres for -profile rect or ribbon, or instead of the size of -profile curb and the like |
 
 ## kiln skinmesh
 
@@ -2308,7 +2324,7 @@ kiln splat [flags]
 
 ## kiln road
 
-Generate a terrain-conforming spline road, path or river and carve terrain corridors.
+Sweep a road, path or river along points or a built-in path, following a terrain and carving a corridor into it, or as a solid slab with curbs for a bridge deck or a modular street.
 
 ```sh
 kiln road [flags]
@@ -2317,24 +2333,29 @@ kiln road [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-blend-width metres` | `2` | smoothstep shoulder blend width in metres for terrain carving (>= 0) |
+| `-camber metres` |  | slab: metres the middle of the road rises above its edges (0 to 0.5) |
 | `-carve-depth metres` |  | vertical carve depth in metres below road centerline (defaults to 0 for road/path, 0.8 for river) |
 | `-carve-out .glb` |  | optional output .glb for the carved/flattened terrain mesh (requires -terrain) |
 | `-closed` |  | close the spline into a seamless loop |
 | `-color #rrggbb` |  | optional base sRGB #rrggbb color override (defaults per mode) |
-| `-curb-height metres` |  | raised curb height in metres (>= 0; defaults to 0.12 for road, 0 for path/river) |
+| `-curb-color #rrggbb` | `#9a9690` | slab: sRGB #rrggbb color of the curbs |
+| `-curb-height metres` |  | raised curb height in metres (>= 0; defaults to 0.12 for road, 0.18 for slab, where 0 leaves the curbs out, and 0 for path/river) |
 | `-include-terrain` |  | output both carved terrain and road together in -o (requires -terrain) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lift metres` | `0.03` | vertical lift above terrain in metres to prevent Z-fighting |
-| `-mode mode` | `road` | cross-section mode: road, path, river |
+| `-mode mode` | `road` | cross-section mode: road, path, river, each a ribbon that follows -terrain, or slab, a solid deck with sides, underside, end caps and curbs in a material of their own |
 | `-o .glb` |  | output .glb file (required), with the cross-section mask (R centre to edge, G curb and shoulder, A edge fade) in the \_ROAD\_MASK VEC4 attribute instead of COLOR\_0 |
-| `-points points` |  | semicolon-separated 2D x,z or 3D x,y,z Catmull-Rom control points (required) |
+| `-points points` |  | semicolon-separated 2D x,z or 3D x,y,z Catmull-Rom control points (or name a path with -style) |
 | `-roughness roughness` |  | optional material roughness override in \[0,1\] (defaults per mode) |
 | `-segments N` |  | uniform arc-length segments N (0 auto-spaces every 0.5 m) |
 | `-shoulder metres` | `0.6` | shoulder width per side in metres (>= 0; defaults per mode) |
 | `-smooth-grade iterations` | `4` | longitudinal elevation smoothing iterations for driveable grades (>= 0) |
+| `-steps cross-sections` | `12` | slab: cross-sections between two control points (1 to 64), instead of -segments |
+| `-style path` |  | built-in path instead of -points: straight, s-curve, turn90, loop, bridge; loop is closed and bridge arches 4 metres up |
 | `-terrain file` |  | optional input terrain .glb/.gltf/.obj/.stl mesh file for vertical projection and carving |
+| `-thickness metres` | `0.15` | slab: metres from the surface's edges to the underside (> 0) |
 | `-uv-scale scale` | `1` | V texture tiling scale multiplier along arcLength/width (> 0) |
-| `-width metres` | `4` | main road, path or river surface width in metres (> 0) |
+| `-width metres` | `4` | main road, path or river surface width in metres (> 0; the slab's default is 6) |
 
 ## kiln roadnet
 
@@ -3616,31 +3637,6 @@ kiln billboard [flags] <file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
 | `-unlit` |  | mark generated billboard/impostor GLB materials as unlit |
 
-## kiln seam
-
-Weld close seams, clean degenerates/duplicates, fill boundary holes, recalculate outward winding and compute Blender-style face-weighted normals.
-
-```sh
-kiln seam [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-all` |  | run full game-mesh cleanup: weld, clean, fill-holes, fix-winding and weighted-normals |
-| `-clean` |  | remove zero-area/sliver triangles, duplicate faces and unreferenced loose vertices |
-| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-fill-holes` |  | detect open boundary edge loops up to -max-hole-edges and cap them via ear-clipping or centroid fan |
-| `-fix-winding` |  | propagate consistent winding per connected shell, flip closed shells to point strictly outward and recompute smooth normals (left to -weighted-normals when it is set) |
-| `-hard-angle degrees` | `45` | dihedral angle threshold in degrees (0-180) above which -weighted-normals splits sharp edges |
-| `-ignore-seams` | `true` | with -weld-tol, merge vertices across UV seams; false merges only vertices whose UVs also match |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-hole-edges N` | `32` | maximum boundary edge count N for a hole loop to be filled by -fill-holes |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-repaired.glb) |
-| `-weight-mode mode` | `area` | face weighting mode for -weighted-normals: area, angle or combined |
-| `-weight-power f` | `1` | exponent f (> 0) applied to face weights for -weighted-normals; higher values favor large flat faces |
-| `-weighted-normals` |  | compute Blender-style face-weighted vertex normals with sharp-edge splitting above -hard-angle |
-| `-weld-tol metres` | `-1` | weld vertices within metres using spatial hashing (0 welds exact duplicates; negative disables unless -all is set) |
-
 ## kiln socket
 
 Inspect, add, remove, auto-place and validate attachment socket empty nodes in a GLB model.
@@ -4480,7 +4476,7 @@ kiln lip [flags] <model.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-audio wav` |  | voice-over wav (16-bit PCM) to time the visemes from: rule-based analysis of level, hiss, stop closures and formants that opens and closes the mouth with the voice and rests it in silence; add -text to align the text's visemes, the reliable mode |
-| `-auto-morph` |  | generate facial morph targets (kiln morph -pack facial) if the mesh has none |
+| `-auto-morph` |  | generate the facial morph targets of kiln morph -pack facial on the face found on the model's head if the mesh has none (kiln mesh -add-shapes visemes gives a finer set) |
 | `-blink-interval blinks` | `3.2` | seconds between natural periodic eye blinks |
 | `-clip-name name` | `lipsync` | glTF animation clip name |
 | `-cues cues` |  | explicit timed viseme cues (e.g. 0.0:SIL,0.2:AA,0.4:OH,0.6:PP,0.8:SIL), or a .json file of them as -export-cues or -timeline writes |
@@ -4564,7 +4560,7 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln array
 
-Duplicate a mesh in linear, radial, grid or spiral arrays with relative/constant offsets, incremental or Object Offset rotation/scale, seeded jitter, UV offset, seam welding or separate nodes.
+Duplicate a mesh in linear, radial, grid or spiral arrays, or at the positions of a CSV or JSON file, with relative/constant offsets, incremental or Object Offset rotation/scale, seeded jitter, UV offset, seam welding or separate nodes that share one mesh.
 
 ```sh
 kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -4574,8 +4570,10 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-align` | `true` | rotate each copy around -axis to face outward/tangent in radial and spiral modes |
 | `-axis axis` | `y` | primary rotation/helix axis (x, y or z) for radial and spiral modes |
+| `-center` |  | grid mode: put the middle of the grid at the origin instead of the first copy |
 | `-count N` | `3` | number of copies N (>= 1) for linear, radial and spiral modes |
 | `-end-cap file` |  | linear mode: mesh or scene file placed one step after the last copy, in its own coordinates |
+| `-face-center` |  | turn each copy so its front, +Z, faces the axis in radial and spiral modes about y, as chairs around a table |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fit-length metres` |  | linear mode: make as many copies as fit metres from the first copy's origin to the last, replacing -count (Blender Fit Length) |
 | `-grid nx,ny,nz` | `2,1,2` | 2D/3D lattice counts nx,ny,nz for grid mode |
@@ -4594,9 +4592,10 @@ kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-scale-jitter f` |  | seeded random per-copy uniform scale amplitude f in \[0, 1): each copy scales by a factor in \[1-f, 1+f\] |
 | `-scale-step sx,sy,sz` |  | incremental scale multiplier sx,sy,sz applied per step (default 1,1,1) |
 | `-seed seed` | `1` | deterministic PRNG seed for -jitter, -rot-jitter and -scale-jitter |
-| `-separate-nodes` |  | export each copy as a named glTF node (copy\_000, copy\_001, ...) instead of merging into one mesh |
+| `-separate-nodes` |  | export each copy as a named glTF node (copy\_000, copy\_001, ...) sharing one mesh, which keeps the file small, instead of merging into one mesh |
 | `-start-cap file` |  | linear mode: mesh or scene file placed one step before the first copy, in its own coordinates |
 | `-sweep degrees` | `360` | total angular sweep in degrees for radial mode (360 distributes copies evenly around a full circle; partial arcs span \[0, sweep\]) |
+| `-transforms file` |  | place the copies by this file instead of a -mode: CSV rows tx,ty,tz\[,rx,ry,rz\[,sx,sy,sz\[,name\]\]\] in metres and degrees, or a JSON array of objects with translate, rotate, scale and name; each copy is a node of its own that shares the input's mesh, as with -separate-nodes, and the jitter flags apply |
 | `-turns revolutions` | `1` | number of full 360-degree revolutions for spiral mode |
 | `-uv-offset du,dv` |  | per-copy UV shift du,dv added to TEXCOORD\_0 |
 
@@ -5275,7 +5274,7 @@ kiln dissolve [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln merge
 
-Join one or more GLB assets into one optimized GLB, stacked, in a row, grid or circle or where they are, with PBR material deduplication, and draw-call batching by material.
+Join GLB models into one, stacked, in a row, grid or circle or where they are, as one static mesh with a draw call per material, or with -keep-parts keeping their nodes, part names and skins; for one model's draw calls use kiln glbopt.
 
 ```sh
 kiln merge [flags] <a.glb> [more.glb...]
@@ -5290,6 +5289,7 @@ kiln merge [flags] <a.glb> [more.glb...]
 | `-dedup-verts` |  | weld the vertices of each merged primitive within 1e-5 metres whose normals, UVs, tangents and colours also match |
 | `-ground` |  | snap the final combined mesh minY to y=0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-parts` |  | keep each input's nodes, part and material names and skins under a node named after its file, instead of baking them into one static mesh; it leaves the materials and parts as they are unless you also give -dedup-materials, or -merge-by-material, which joins the rigid parts that share a material |
 | `-layout layout` | `origin` | placement layout: origin (keep world coords), row (+X lineup at y=0), row-z (+Z lineup at y=0), stack-y (each input standing on the one before it, the first at y=0), grid (XZ grid at y=0) or circle (ring around the origin at y=0) |
 | `-merge-by-material` | `true` | merge compatible primitives sharing the same material into one draw call |
 | `-o file` |  | output combined GLB file (required, must end with .glb) |
@@ -6266,29 +6266,6 @@ kiln driver [flags] <input.glb>
 | `-store` |  | also store the drivers in each target node's extras.kiln\_drivers for an engine to evaluate at runtime, replacing stored drivers of the same target and keeping the others |
 | `-store-json file` |  | also write the stored drivers to this JSON sidecar file (implies -store) |
 | `-unreal file` |  | write an Unreal Editor Python .py file that makes a PoseAsset of each RBF driver's poses clip, which this also adds to the output |
-
-## kiln dirtyvc
-
-Blender-style Dirty Vertex Colors: a concavity mask from vertex normals and neighbour directions, welded across UV seams, into COLOR\_0, a named attribute or a UV-baked PNG.
-
-```sh
-kiln dirtyvc [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-attr name` |  | write the mask as this FLOAT vertex attribute name (leading underscore, e.g. \_DIRT) and keep COLOR\_0 |
-| `-bake png` |  | also bake the mask through UV0 into this grayscale png |
-| `-blur-iterations passes` | `1` | blur passes over mesh edges (0-40) |
-| `-blur-strength weight` | `1` | weight of the neighbours in each blur pass (0.01-1) |
-| `-clean-angle degrees` | `180` | degrees at and above which a ridge is fully clean (0-180) |
-| `-dirt-angle degrees` |  | degrees at and below which a crevice is fully dirty (0-180, below -clean-angle) |
-| `-dirt-only` |  | keep only the dirt: everything at or above the midpoint becomes white |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `replace` | combine mode with existing COLOR\_0: replace or multiply |
-| `-normalize` | `true` | stretch the mask to the mesh's own darkest and lightest vertex instead of the dirt and clean angles |
-| `-o file` |  | output GLB file (required) |
-| `-size pixels` | `1024` | bake pixels per side (8-8192) |
 
 ## kiln ocean
 
@@ -8103,7 +8080,7 @@ kiln rig2d [flags] <sprite.png|.aseprite|.psd|.ora>
 | `-frame frame` |  | Aseprite frame whose layers are the parts |
 | `-groups mode` | `parts` | -in .psd/.ora: what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
 | `-hidden mode` | `skip` | -in .psd/.ora: what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
-| `-in file` |  | character sprite file: a PNG with alpha (one part), an Aseprite file whose visible layers are the parts, bottom to top, or a Photoshop .psd or OpenRaster .ora file whose layers are the parts as kiln psd makes them (the same as the argument) |
+| `-in file` |  | character sprite file: a PNG with alpha (one part), an Aseprite file whose visible layers are the parts, bottom to top, or a Photoshop .psd or OpenRaster .ora file whose layers are the parts as kiln texatlas makes them (the same as the argument) |
 | `-influences bones` | `4` | most bones moving a vertex (1-4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-min-area pixels` | `4` | drop islands, with a warning, and holes smaller than this many square pixels |
@@ -8165,28 +8142,6 @@ kiln aseprite [flags] import <file.aseprite> | export <atlas.json>
 | `-states-map file` |  | import: a \*.statesmap.yaml file overriding -states' tag roles, entry, loops and speed thresholds (kiln spec statesmap) |
 | `-states-sim` |  | import: play a scripted run of walking, running, jumping, attacking, damage, crouching, dashing, climbing and death through the -states machine headless, and report the states it visits and any it cannot leave |
 | `-trim` | `true` | import: crop each frame to its opaque pixels and pack the frames, keeping their place in the canvas |
-
-## kiln psd
-
-Import a layered Photoshop .psd or OpenRaster .ora file (Krita, GIMP) as trimmed sprites keeping their place on the canvas, packed into an atlas, with groups as parts or skins and a kiln rig2d skeleton of the parts.
-
-```sh
-kiln psd [flags] <file.psd|file.ora>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-atlas file` |  | atlas metadata file (default -o with the extension -atlas-format writes) |
-| `-atlas-format format` | `json` | atlas metadata format, as kiln texatlas writes it: json, phaser, godot, unity, libgdx, spine, starling, cocos2d, nsgo |
-| `-extrude pixels` | `1` | pixels of each sprite's edge repeated around it |
-| `-groups mode` | `parts` | what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
-| `-hidden mode` | `skip` | what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-size pixels` | `2048` | largest sheet side in pixels (16-8192) |
-| `-o file` |  | sheet PNG file (default \<file>.png) |
-| `-pad pixels` | `2` | transparent pixels between sprites on the sheet |
-| `-pow2` | `true` | round the sheet's sides up to powers of two |
-| `-rig2d file` |  | also write a kiln rig2d skeleton file (.skeleton.yaml) of the parts in draw order, each on a bone from its centre, which kiln rig2d -in \<file> -skeleton reads |
 
 ## kiln rotsprite
 

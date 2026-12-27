@@ -130,7 +130,7 @@ kiln texsettings [flags] <model.glb|dir|sheet.png>...
 
 ## kiln texatlas
 
-Pack 2D sprites, icons and VFX frames into a MaxRects or polygon texture atlas with multi-engine metadata.
+Pack 2D sprites, icons and VFX frames, or the layers of a Photoshop .psd or OpenRaster .ora file (Krita, GIMP) as parts or skins with a kiln rig2d skeleton, into a MaxRects or polygon texture atlas with multi-engine metadata.
 
 ```sh
 kiln texatlas [flags] <dir|png|psd|ora...>
@@ -145,6 +145,7 @@ kiln texatlas [flags] <dir|png|psd|ora...>
 | `-groups mode` | `parts` | .psd/.ora inputs: what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
 | `-hidden mode` | `skip` | .psd/.ora inputs: what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-layer-names` |  | .psd/.ora inputs: name each sprite after its layer alone instead of \<file>/\<layer> |
 | `-max-size pixels` | `2048` | maximum atlas width and height in pixels (16-8192) |
 | `-multipack` |  | start a new page \<name>-\<n> whenever sprites no longer fit -max-size, instead of failing; libgdx, spine and godot list every page in one file |
 | `-name name` | `atlas` | base name for output files (\<name>.png and \<name>.json, .tres, .atlas, .xml or .plist) |
@@ -154,6 +155,7 @@ kiln texatlas [flags] <dir|png|psd|ora...>
 | `-polygon` |  | pack sprites by their outline polygons, which may interlock where their rectangles would overlap, and write each sprite's mesh; keeps the rectangle packing when that is no larger (json, phaser, unity or cocos2d) |
 | `-polygon-verts vertices` | `8` | -polygon: most outline vertices per sprite (4-64); a larger budget keeps more of a concave outline |
 | `-pow2` | `true` | round atlas width and height up to minimal power of two |
+| `-rig2d file` |  | also write a kiln rig2d skeleton file (.skeleton.yaml) of the one .psd or .ora input's parts in draw order, each on a bone from its centre, which kiln rig2d -in \<file> -skeleton reads |
 | `-rotate` |  | let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -atlas-format's engine reads (not godot, unity or nsgo) |
 | `-scales scales` |  | comma-separated scales, such as 1,0.5: pack each scale of the sprites as its own variant, 1 as \<name> and others as \<name>@\<scale>x |
 | `-threshold fraction` | `0.02` | -polygon: alpha fraction (0-1) a pixel must exceed for the outline to keep it, as kiln cardfit counts it |
@@ -203,7 +205,7 @@ kiln texel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln texblur
 
-Blur or sharpen PBR textures with Gaussian, box, bilateral, directional, zoom or spin blurs, or unsharp, high-pass or Laplacian sharpening.
+Blur or sharpen textures and split coarse from fine detail: Gaussian, box, bilateral, directional, zoom or spin blurs, unsharp or Laplacian sharpening, and high-pass detail maps of colour or normal maps.
 
 ```sh
 kiln texblur [flags] <input-image>
@@ -211,19 +213,20 @@ kiln texblur [flags] <input-image>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-amount strength` | `1` | sharpening strength for unsharp, highpass and laplacian modes (0..100) |
+| `-amount strength` | `1` | sharpening or detail strength for unsharp, highpass, laplacian and normal modes (0..100) |
 | `-angle degrees` |  | motion blur direction in degrees for directional mode, or the arc of spin mode (0 is 15 there) |
 | `-center-x x` | `0.5` | normalized horizontal centre x of zoom and spin modes |
 | `-center-y y` | `0.5` | normalized vertical centre y of zoom and spin modes |
+| `-grayscale` |  | write the result as its luminance, in every mode but normal |
 | `-in file` |  | input file (the same as the argument) |
 | `-iterations passes` | `1` | passes of a blur mode (1..8) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-luma-only` |  | sharpen luminance only, keeping each pixel's chroma, in unsharp, highpass and laplacian modes |
-| `-mode mode` | `gaussian` | filter mode: gaussian, box, bilateral, directional, zoom (radial towards -center-x,-center-y) or spin (rotational around it) blur; unsharp sharpening, highpass (the 0.5-centred detail layer) or laplacian (3x3 8-neighbour sharpening) |
+| `-mode mode` | `gaussian` | filter mode: gaussian, box, bilateral, directional, zoom (radial towards -center-x,-center-y) or spin (rotational around it) blur; unsharp sharpening, highpass (the 0.5-centred detail layer, for an overlay of fine grain), laplacian (3x3 8-neighbour sharpening) or normal (the detail layer of a tangent-space normal map, its fine bumps without the coarse ones) |
 | `-o file` |  | output PNG or JPEG file (required) |
 | `-premultiply` |  | filter a blur mode in premultiplied alpha, so transparent pixels do not bleed their colour into opaque ones; with -preserve-alpha=false the alpha is blurred too |
 | `-preserve-alpha` | `true` | keep the original alpha channel unmodified |
-| `-radius pixels` | `2` | filter radius in pixels (0.5..64): the Gaussian sigma of gaussian, unsharp and highpass, the half-width of box and directional, and the bilateral window (twice it without -sigma-space); unused by zoom, spin and laplacian |
+| `-radius pixels` | `2` | filter radius in pixels (0.5..64): the Gaussian sigma of gaussian, unsharp, highpass and normal, the half-width of box and directional, and the bilateral window (twice it without -sigma-space); unused by zoom, spin and laplacian |
 | `-samples taps` |  | bilinear taps of directional, zoom and spin modes (2..128); 0 takes one per pixel step for directional and 16 for zoom and spin |
 | `-sigma-color value` | `0.15` | range sigma value for bilateral mode (0.01..1.0) |
 | `-sigma-space pixels` |  | spatial Gaussian sigma in pixels for bilateral mode (0.1..64), making -radius the window's half-width; 0 uses -radius as the sigma |
@@ -985,25 +988,6 @@ kiln texemissive [flags] <albedo.png>
 | `-tint #RRGGBB` |  | optional #RRGGBB hex tint multiplied onto extracted emissive pixels |
 | `-tolerance tolerance` | `0.25` | Euclidean RGB distance tolerance in (0, 1.74\] for color mode |
 | `-wrap` | `true` | wrap glow blur seamlessly across image borders for tileable textures |
-
-## kiln texdetail
-
-Extract high-pass albedo and normal micro-detail maps, low-pass macro bases, or detail-enhanced textures.
-
-```sh
-kiln texdetail [flags] <input.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-grayscale` |  | convert extracted detail output to grayscale luminance |
-| `-in file` |  | input texture image file (the same as the argument) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `overlay` | extraction mode: overlay, enhance, lowpass, or normal |
-| `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-radius radius` | `4` | Gaussian low-pass blur radius in pixels (>0) |
-| `-strength strength` | `1` | high-pass detail residual strength multiplier (>0) |
-| `-wrap` | `true` | wrap border sampling toroidally for seamless tiling |
 
 ## kiln texrotate
 

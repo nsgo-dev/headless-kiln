@@ -61,7 +61,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-parts-keep-surface` |  | with -face-parts, -hair-parts and -hair-from mesh, keep the model's own painted face and textured hair: the head template is only fitted, to place the hair's chains, which are traced along the model's locks as -hair-from mesh traces them, join the rig under the Head joint with their colliders and spring setup, and weight the model's hair to the lock nearest each vertex; the -add-shapes sets move the painted face as without -face-parts |
 | `-pow2` |  | round each side of every texture the .glb embeds, after -max-texture, down to a power of two |
 | `-protect regions` |  | semicolon-separated regions whose detail decimation keeps finer, each a preset or x,y,z,radius in metres in world coordinates after -repair, -subdivide, -mirror, -smooth, -taper, -twist and -bend have moved the geometry, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by. Presets: head, a sphere around the top of an upright character; and, from the humanoid landmarks kiln rig fits (a character standing along +Y, facing +Z or -Z), face, hands (both, wrist to fingertips) and character (head, face and hands). E.g. character, head:4;0,0.9,0.1,0.15 |
-| `-repair` |  | before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts |
+| `-repair` |  | before the other modifiers, weld vertices within 0.01 mm (or a millionth of the model's size), drop degenerate and duplicate triangles, orient each object's surface consistently and outward and fill its holes (planar ones by ear clipping, others as a fan); refused on skinned parts; kiln meshclean cleans a whole model and picks the passes |
 | `-report-out file` |  | with -decimate, -target-tris or -lods, also write a PNG file comparing the model before decimation with each result from the front, the side and at the head, labelled with triangle counts and the largest sampled deviation from the source in millimetres |
 | `-shear axis:dir:amount` |  | linearly shear vertices along axis:dir:amount proportional to normalized position along axis (e.g. y:x:0.3) |
 | `-shrinkwrap file` |  | project vertices onto the nearest surface point of target mesh file (.glb, .gltf, .obj or .stl) |
@@ -118,30 +118,39 @@ kiln meshdiff [flags] <ref.glb> <cand.glb>
 
 ## kiln meshclean
 
-Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials.
+Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials; -all also welds across seams, fills holes, orients every face outward and computes face-weighted normals.
 
 ```sh
-kiln meshclean [flags] <input.glb>
+kiln meshclean [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-all` |  | repair everything in one pass: weld across hard edges and UV seams, drop degenerate and duplicate triangles and loose vertices, and turn on -fill-holes, -orient and -weighted-normals, any of which =false leaves out |
 | `-drop-empty` | `true` | remove primitives with zero remaining triangles after cleanup |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-fill-holes` |  | find open boundary edge loops of up to -max-hole-edges edges and cap them by ear clipping or a centroid fan; needs -all or -ignore-seams, as a mesh split at its seams is open around every face; kiln cap fills with more control |
 | `-fix-nan` |  | set NaN and Inf in positions, normals, tangents, UVs, colours and skin weights to 0 before the other passes |
 | `-fix-normals` |  | replace missing, NaN, Inf and near-zero normals with smooth face normals and normalize the rest |
 | `-fix-tangents` |  | make existing tangents unit length and perpendicular to their normals, with w -1 or +1 |
 | `-fix-winding` | `true` | flip closed inside-out mesh shells (negative signed volume) and recompute their normals and tangents |
+| `-hard-angle degrees` | `45` | angle in degrees (0-180) between faces above which -weighted-normals splits their edge |
 | `-ignore-seams` |  | weld vertices within -weld-tol distance even across hard edges and UV seams |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-hole-edges N` | `32` | largest boundary edge count N of a hole that -fill-holes fills |
 | `-min-area m^2` | `1e-10` | minimum triangle area in m^2 kept by -remove-degenerate |
 | `-normal-angle degrees` | `30` | normal angle threshold in degrees (0-180) preserving hard edges during -weld-tol |
-| `-o file` |  | output GLB file (default out/\<name>-cleaned.glb) |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-cleaned.glb) |
+| `-orient` |  | give the faces of each connected shell one winding, turn closed shells outward and recompute smooth normals, where -fix-winding only flips shells that are inside out as a whole |
 | `-recalc-normals` |  | recompute unit vertex normals and glTF tangents on all primitives |
 | `-remove-degenerate` | `true` | remove repeated-index and near-zero-area triangles, and exact duplicate triangles unless -remove-duplicates=false |
 | `-remove-duplicates` | `true` | remove exact duplicate triangles sharing an unordered vertex triple, such as the back face of a double-sided sheet (default: as -remove-degenerate) |
 | `-remove-loose` | `true` | remove unreferenced loose vertices and compact vertex buffers |
 | `-strip-unused-materials` | `true` | drop materials not referenced by any remaining primitive and compact material indices |
 | `-uv-tol float` | `0.0001` | UV seam threshold for -weld-tol |
+| `-weight-mode mode` | `area` | face weighting mode for -weighted-normals: area, angle or combined |
+| `-weight-power f` | `1` | exponent f (> 0) of the face weights of -weighted-normals; higher favours large flat faces |
+| `-weighted-normals` |  | compute Blender-style face-weighted vertex normals, splitting edges sharper than -hard-angle |
 | `-weld-tol metres` | `1e-05` | spatial vertex weld distance in metres (0 disables) |
 
 ## kiln meshflip
@@ -391,26 +400,6 @@ kiln meshuvcheck [flags] <input.glb>
 | `-require-unit-box` |  | fail if UVs are missing or any UV falls outside \[0,1\]x\[0,1\] |
 | `-tex-size pixels` | `1024` | reference square texture resolution in pixels (>= 16) for texel density |
 
-## kiln meshtransform
-
-Bake translation, Euler rotation, scale, axis conversion, and unit scaling into a GLB mesh.
-
-```sh
-kiln meshtransform [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis-convert preset` | `none` | coordinate-system or cardinal-turn preset applied before -scale and -rotate: none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front (180 degrees about Y), quarter-y (+90) or neg-quarter-y (-90) |
-| `-ground` |  | shift Y after transforming so the minimum Y bound sits at 0 |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
-| `-pivot point` | `origin` | point the units, axis conversion, scale and rotation keep fixed: origin, or the center or bottom-center of the bounding box before the transform |
-| `-rotate rx,ry,rz` | `0,0,0` | XYZ Euler rotation rx,ry,rz in degrees |
-| `-scale s` | `1,1,1` | uniform s or per-axis sx,sy,sz scale (non-zero on all axes) |
-| `-translate x,y,z` | `0,0,0` | translation x,y,z applied after scale and rotation |
-| `-units preset` | `none` | physical unit preset: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, in-to-m, ft-to-m |
-
 ## kiln meshoutline
 
 Generate a crack-free inverted-hull anime/cel-shaded outline shell along welded smooth normals for GLB meshes.
@@ -554,30 +543,6 @@ kiln meshlets [flags] <model.glb|.gltf>
 | `-max-vertices N` | `64` | vertices per meshlet N (3-256) |
 | `-o file` |  | sidecar JSON file (default \<model>.meshlets.json) |
 
-## kiln meshinst
-
-Create a zero-duplication multi-node instanced GLB scene from a JSON/CSV transform list or procedural layout.
-
-```sh
-kiln meshinst [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-cols count` | `3` | grid column count along +X |
-| `-count count` |  | instance count for circle (default 8) or line (default 5) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-layout mode` | `grid` | procedural layout mode: grid, circle or line |
-| `-o file` |  | output .glb file (required) |
-| `-radius meters` | `3` | circle layout radius in meters |
-| `-random-yaw` |  | add deterministic random Y rotation in \[0, 360) degrees |
-| `-rows count` | `3` | grid row count along +Z |
-| `-scale-jitter [0, 0.9]` |  | deterministic uniform scale jitter in \[0, 0.9\] |
-| `-seed seed` | `1` | deterministic random seed for -random-yaw and -scale-jitter |
-| `-spacing meters` | `2` | instance spacing along +X in meters |
-| `-spacing-z meters` |  | grid spacing along +Z in meters (defaults to -spacing) |
-| `-transforms file` |  | explicit JSON array or CSV transform file |
-
 ## kiln meshlodcheck
 
 Validate a multi-LOD GLB chain for monotonic triangle reduction, bounding-box drift, material parity, and surface-to-surface geometric deviation.
@@ -636,23 +601,6 @@ kiln meshexplode [flags] <input.glb>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-proportional` |  | scale radial push proportionally to initial distance from assembly center; with -mode axis, move each loose part or submesh by -distance times its centre's offset along -axis instead of spacing them evenly |
 | `-weld-tol metres` | `1e-05` | grid spacing in metres to which -group loose rounds vertex positions, joining triangles whose vertices land on one grid point into one part (> 0) |
-
-## kiln meshsubmesh
-
-Inspect, filter, prune, and draw-order sort GLB submeshes by material, glob, index, or triangle count.
-
-```sh
-kiln meshsubmesh [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-drop patterns` |  | comma-separated submesh indices, material names, or glob patterns to drop (mutually exclusive with -keep) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep patterns` |  | comma-separated submesh indices, material names, or glob patterns to keep (mutually exclusive with -drop) |
-| `-min-tris N` |  | drop submeshes with fewer than N triangles (>= 0) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (omit for inspect-only mode) |
-| `-sort order` | `none` | submesh sort order: none, draw-order, tris-desc, or material |
 
 ## kiln meshdouble
 
