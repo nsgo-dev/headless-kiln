@@ -1,4 +1,4 @@
-// Package layersprite turns a layered Photoshop .psd or OpenRaster .ora document (Krita, GIMP, MyPaint) into trimmed sprites placed on its canvas, as Unity's 2D PSD Importer, Spine's PhotoshopToSpine and Godot's PSD importers do, for kiln psd, kiln texatlas and kiln rig2d.
+// Package layersprite turns a layered Photoshop .psd or OpenRaster .ora document (Krita, GIMP, MyPaint) into trimmed sprites placed on its canvas, as Unity's 2D PSD Importer, Spine's PhotoshopToSpine and Godot's PSD importers do, for kiln texatlas and kiln rig2d.
 package layersprite
 
 import (
