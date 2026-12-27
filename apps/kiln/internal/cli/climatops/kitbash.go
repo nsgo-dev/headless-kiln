@@ -23,7 +23,7 @@ import (
 var KitbashCommand = &cliassemble2.Command{
 	Name:    "kitbash",
 	Args:    "<spec.kitbash.yaml>",
-	Summary: "Combine modular 3D parts from a *.kitbash.yaml spec into single or batch variants",
+	Summary: "Combine modular 3D parts from a *.kitbash.yaml spec into single or batch variants, dropping skins and clips; to put a weapon or gear on a rigged, animated character use kiln socket -attach",
 	Define:  defineKitbash,
 }
 
@@ -160,7 +160,7 @@ func defineKitbash(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 					return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
 				}
-				doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(ch.File, "kitbash", "rig and animate the assembled model")...)
+				doc.Diagnostics = append(doc.Diagnostics, scenefbx.ModelRig(sc.Built).Dropped(ch.File, "kitbash", "rig and animate the assembled model, or add parts to an animated one with kiln socket -attach, which keeps its skin and clips")...)
 				assets[ch.File] = sc
 			}
 		}

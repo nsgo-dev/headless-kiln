@@ -23,7 +23,7 @@ import (
 var MergeCommand = &cliassemble2.Command{
 	Name:    "merge",
 	Args:    "<a.glb> [more.glb...]",
-	Summary: "Join GLB models into one, stacked, in a row, grid or circle or where they are, as one static mesh with a draw call per material, or with -keep-parts keeping their nodes, part names and skins; for one model's draw calls use kiln glbopt",
+	Summary: "Join GLB models into one, stacked, in a row, grid or circle or where they are, as one static mesh with a draw call per material, or with -keep-parts keeping their nodes, part names and skins; for one model's draw calls use kiln glbopt, and to put a weapon in an animated character's hand kiln socket -attach, which keeps its clips",
 	Define:  defineMerge,
 }
 
@@ -143,9 +143,9 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				return a.Finish(asJSON, &doc, &doc.JSONResult)
 			}
 			if rig := scenefbx.ModelRig(sc.Built); keepParts {
-				doc.Diagnostics = append(doc.Diagnostics, scenefbx.Rig{Clips: rig.Clips}.Dropped(inPath, "merge -keep-parts", "")...)
+				doc.Diagnostics = append(doc.Diagnostics, scenefbx.Rig{Clips: rig.Clips}.Dropped(inPath, "merge -keep-parts", "to add a model to an animated one and keep its clips, use kiln socket -attach")...)
 			} else {
-				doc.Diagnostics = append(doc.Diagnostics, rig.Dropped(inPath, "merge", "add -keep-parts to keep skins")...)
+				doc.Diagnostics = append(doc.Diagnostics, rig.Dropped(inPath, "merge", "add -keep-parts to keep skins, or use kiln socket -attach to add a model to a rigged one and keep its clips too")...)
 			}
 			builts[i] = sc.Built
 		}

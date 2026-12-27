@@ -605,9 +605,9 @@ func PlaceGripProp(doc *gltf.Document, side int, tris [][3][3]float64, socket ma
 	if err != nil {
 		return nil, place, err
 	}
-	inv, ok := socket.Inverse()
-	if !ok {
-		return nil, place, fmt.Errorf("grip: the prop's %s node has a singular matrix", GripSocket)
+	inv, err := gripInverse(socket)
+	if err != nil {
+		return nil, place, err
 	}
 	// The handle's radius: how far the socket is from the prop's surface.
 	local := make([]gripTri, len(tris))
@@ -669,32 +669,17 @@ func PlaceGripProp(doc *gltf.Document, side int, tris [][3][3]float64, socket ma
 	origin := centre.Add(palm.Scale(thick + radius + skin))
 	y, z := across, along
 	x := y.Cross(z).Norm()
-	m := math3d.Mat4FromCols(
-		math3d.Vec4{X: float32(x[0]), Y: float32(x[1]), Z: float32(x[2])},
-		math3d.Vec4{X: float32(y[0]), Y: float32(y[1]), Z: float32(y[2])},
-		math3d.Vec4{X: float32(z[0]), Y: float32(z[1]), Z: float32(z[2])},
-		math3d.Vec4{X: float32(origin[0]), Y: float32(origin[1]), Z: float32(origin[2]), W: 1},
-	)
 	moved := make([][3][3]float64, len(local))
 	for i, t := range local {
 		for k, p := range [3]Vec{t.a, t.b, t.c} {
 			moved[i][k] = origin.Add(x.Scale(p[0])).Add(y.Scale(p[1])).Add(z.Scale(p[2]))
 		}
 	}
-	pos, rot, scl, ok := m.Mul(inv).Decompose()
+	place, ok := gripPlacement(y, z, origin, inv)
 	if !ok {
 		return nil, place, fmt.Errorf("grip: the prop's %s node cannot be placed", GripSocket)
 	}
-	rot = rot.Norm()
-	if rot.W < 0 {
-		rot = math3d.Quat{X: -rot.X, Y: -rot.Y, Z: -rot.Z, W: -rot.W}
-	}
-	place = GripPlacement{
-		Translation: [3]float64{animcore.R6(float64(pos.X)), animcore.R6(float64(pos.Y)), animcore.R6(float64(pos.Z))},
-		Rotation:    [4]float64{animcore.R6(float64(rot.X)), animcore.R6(float64(rot.Y)), animcore.R6(float64(rot.Z)), animcore.R6(float64(rot.W))},
-		Scale:       [3]float64{animcore.R6(float64(scl.X)), animcore.R6(float64(scl.Y)), animcore.R6(float64(scl.Z))},
-		Radius:      animcore.R6(radius),
-	}
+	place.Radius = animcore.R6(radius)
 	return moved, place, nil
 }
 
