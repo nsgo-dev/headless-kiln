@@ -109,7 +109,7 @@ func defineBuilding(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		outDir      string
 		asJSON      bool
 	)
-	fs.StringVar(&style, "style", scenespline.DefaultBuildingStyle, "building `style`: medieval, modern, scifi, warehouse, tower, or mixed (with -block)")
+	fs.StringVar(&style, "style", scenespline.DefaultBuildingStyle, "building `style`: medieval, modern, scifi, warehouse, tower, or mixed (with -block); kiln gen mesh warehouse is the full version of warehouse")
 	fs.IntVar(&floors, "floors", scenespline.DefaultBuildingFloors, fmt.Sprintf("number of stories `N` (%d-%d)", scenespline.MinBuildingFloors, scenespline.MaxBuildingFloors))
 	fs.Float64Var(&width, "width", scenespline.DefaultBuildingWidth, "building footprint width along X in `metres`")
 	fs.Float64Var(&depth, "depth", scenespline.DefaultBuildingDepth, "building footprint depth along Z in `metres`")

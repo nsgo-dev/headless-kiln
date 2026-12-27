@@ -76,7 +76,7 @@ func mdstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mdstDefaultPreset, "distillery `style`: copper, moonshine, brewery, alchemist, column, or cellar")
+	fs.StringVar(&preset, "style", mdstDefaultPreset, "distillery `style`: copper, moonshine, brewery, alchemist, column, or cellar; kiln gen mesh alchemystand is the full version of alchemist")
 	fs.Float64Var(&scale, "scale", mdstDefaultScale, "uniform scale multiplier (> 0)")
 	fs.IntVar(&barrels, "barrels", mdstDefaultBarrels, "number of oak aging or condenser `barrels` (0..4)")
 	fs.BoolVar(&glow, "lit", mdstDefaultGlow, "include glowing firebox embers or glowing alchemy distillate")

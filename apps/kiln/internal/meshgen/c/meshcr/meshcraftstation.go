@@ -39,7 +39,7 @@ func mfrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mfrgDefaultStyle, "station `style`: quench, grindstone, weaponrack, tanning, or alchemy (kiln gen mesh grindstone builds full sharpening wheels)")
+	fs.StringVar(&style, "style", mfrgDefaultStyle, "station `style`: quench, grindstone, weaponrack, tanning, or alchemy (kiln gen mesh grindstone builds full sharpening wheels); kiln gen mesh alchemystand is the full version of alchemy")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "overall size `scale` multiplier (0.5..2.0)")
 	fs.BoolVar(&stocked, "stocked", defaults.Stocked, "populate station with props (blades, glowing flasks, resting tongs/ingots, tools)")
 	fs.StringVar(&woodColor, "wood-color", "", "timber base `color` in #RRGGBB hex (empty uses style default)")

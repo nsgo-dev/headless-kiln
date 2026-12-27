@@ -35,7 +35,7 @@ func msprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "polearm `style`: spear, lance, trident, glaive, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "polearm `style`: spear, lance, trident, glaive, or scifi; kiln gen mesh halberd is the full version of glaive")
 	fs.Float64Var(&length, "length", defaults.Length, "total weapon `length` in meters (> 0)")
 	fs.StringVar(&bladeColor, "blade-color", defaults.BladeColor, "blade and metal/emissive `color` in #RRGGBB hex")
 	fs.StringVar(&shaftColor, "shaft-color", defaults.ShaftColor, "shaft `color` in #RRGGBB hex")

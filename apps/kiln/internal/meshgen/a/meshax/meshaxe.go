@@ -37,7 +37,7 @@ func maxeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "axe `style`: battleaxe, greataxe, hatchet, halberd, or scifi")
+	fs.StringVar(&style, "style", string(defaults.Style), "axe `style`: battleaxe, greataxe, hatchet, halberd, or scifi; kiln gen mesh halberd is the full version of halberd")
 	fs.Float64Var(&length, "length", defaults.Length, "total weapon `length` in metres (0 = style default: 0.95m battleaxe/scifi, 1.55m greataxe, 2.10m halberd, 0.45m hatchet)")
 	fs.Float64Var(&headSize, "head-size", defaults.HeadSize, "blade head `scale` multiplier in [0.5, 2.0]")
 	fs.StringVar(&bladeColor, "blade-color", "", "optional `#RRGGBB` blade steel or sci-fi emissive energy colour")

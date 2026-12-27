@@ -77,7 +77,7 @@ func mgntbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgntbDefaultStyle, "gantry bridge `style`: catwalk, highway, or hangar")
+	fs.StringVar(&style, "style", mgntbDefaultStyle, "gantry bridge `style`: catwalk, highway, or hangar; kiln gen mesh catwalk is the full version of catwalk")
 	fs.Float64Var(&span, "span", 0, "bridge clear `span` along X in meters (0 uses style default)")
 	fs.Float64Var(&width, "width", 0, "bridge deck `width` along Z in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "clearance `height` to deck underside in meters (0 uses style default)")

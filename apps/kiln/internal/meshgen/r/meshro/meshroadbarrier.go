@@ -101,7 +101,7 @@ func mrdbbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "barrier `style`: plastic, sawhorse, or boomgate")
+	fs.StringVar(&style, "style", defaults.Style, "barrier `style`: plastic, sawhorse, or boomgate; kiln gen mesh barricade makes cover to fight behind")
 	fs.StringVar(&material, "material", defaults.Material, "material `preset`: standard, weathered, highvis, or tactical")
 	fs.Float64Var(&length, "length", defaults.Length, "overall barrier `length` along X in meters (0.8..6.0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "base footprint `depth` along Z in meters (0.25..1.5)")

@@ -37,7 +37,7 @@ func mtlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "telescope `style`: brass, spyglass, observatory, viewfinder, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "telescope `style`: brass, spyglass, observatory, viewfinder, or scifi; kiln gen mesh spyglass is the full version of spyglass and kiln gen mesh observatory builds a dome around the telescope")
 	fs.Float64Var(&height, "height", defaults.Height, "overall instrument `height` in meters (0 uses style default: 1.5 tripod/pedestal, 0.45 spyglass length)")
 	fs.Float64Var(&elevation, "elev", defaults.Elevation, "tube pitch aim `angle` in degrees (-20..75)")
 	fs.Float64Var(&extend, "extend", defaults.Extend, "telescoping drawtube extension `factor` (0..1)")

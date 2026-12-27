@@ -40,7 +40,7 @@ func mchrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "chair `style`: tavern, stool, throne, armchair, or scifi; kiln gen mesh throne is the full version of throne and kiln gen mesh commandchair of scifi")
+	fs.StringVar(&style, "style", defaults.Style, "chair `style`: tavern, stool, throne, armchair, or scifi; kiln gen mesh throne is the full version of throne and kiln gen mesh commandchair of scifi; kiln gen mesh armchair is the full version of armchair")
 	fs.Float64Var(&width, "width", defaults.Width, "seat footprint `width` in meters (0.15..4)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "seat footprint `depth` in meters (0.15..4)")
 	fs.Float64Var(&seatHeight, "seat-height", defaults.SeatHeight, "seat `height` above floor in meters (0.15..4)")

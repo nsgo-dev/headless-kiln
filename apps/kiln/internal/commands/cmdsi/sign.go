@@ -32,7 +32,7 @@ var signFace = &clikit.Command{Name: "sign", Define: defineSignFace}
 
 func defineSign(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	face, blank := strings.Join(sceneprop.SignTypes(), ", "), strings.Join(meshsi.MeshsignTypes, ", ")
-	typ := fs.String("type", sceneprop.SignTypeRoadSign, "sign `type`: showing -text and -icon "+face+"; with blank panels, their UVs [0, 1], "+blank)
+	typ := fs.String("type", sceneprop.SignTypeRoadSign, "sign `type`: showing -text and -icon "+face+"; with blank panels, their UVs [0, 1], "+blank+"; kiln gen mesh noticeboard is the full version of notice-board")
 	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: signFace, For: "the types that show text"}, clikit.Builder{Command: meshsi.MeshsignCommand, For: "the blank types"})
 	fs.Lookup("height").Usage = "`height` in metres (0 uses the type's default): of the display face, or of the whole sign for the blank types"
 	return func(args []string) error {

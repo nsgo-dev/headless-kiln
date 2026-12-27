@@ -36,7 +36,7 @@ func mglbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "globe prop `style`: desk, floor, armillary, orrery, or holo")
+	fs.StringVar(&style, "style", defaults.Style, "globe prop `style`: desk, floor, armillary, orrery, or holo; kiln gen mesh orrery is the full version of armillary and orrery")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "globe sphere `radius` in meters (0 uses style default: 0.16 desk/armillary, 0.28 floor/orrery/holo)")
 	fs.Float64Var(&tilt, "tilt", defaults.Tilt, "axial `tilt` in degrees (0..45)")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "illuminate emissive planet/sun material (defaults true for holo and orrery)")

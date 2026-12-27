@@ -46,7 +46,7 @@ func mgrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "vehicle `style`: rearloader, frontloader, recycling, sweeper, or rolloff, or rear-compactor, front-dumpster, or sideloader for the 3-axle rear-loading refuse compactor, front-loading dumpster fork truck and automated side-arm truck, which take -active and -lit and keep their own size unless -width, -length or -height is set")
+	fs.StringVar(&preset, "style", defaults.Preset, "vehicle `style`: rearloader, frontloader, recycling, sweeper, or rolloff, or rear-compactor, front-dumpster, or sideloader for the 3-axle rear-loading refuse compactor, front-loading dumpster fork truck and automated side-arm truck, which take -active and -lit and keep their own size unless -width, -length or -height is set; kiln gen mesh streetsweeper is the full version of sweeper")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (> 0)")

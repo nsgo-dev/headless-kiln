@@ -79,7 +79,7 @@ func mwbhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mwbhDefaultPreset, "workbench `style`: garage, carpenter, weapon, electronics, alchemist, or scifi")
+	fs.StringVar(&preset, "style", mwbhDefaultPreset, "workbench `style`: garage, carpenter, weapon, electronics, alchemist, or scifi; kiln gen mesh alchemystand is the full version of alchemist")
 	fs.Float64Var(&scale, "scale", mwbhDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&pegboard, "pegboard", true, "include vertical tool pegboard, hutch, or gantry with overhead light")
 	fs.BoolVar(&vise, "vise", true, "include cast-iron, wooden, or pneumatic bench vise")

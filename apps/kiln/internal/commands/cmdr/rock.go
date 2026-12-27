@@ -31,7 +31,7 @@ var rockFractured = &clikit.Command{Name: "rock", Define: defineRockFractured}
 
 func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fractured, plain := strings.Join(sceneperf.RockPresets(), ", "), strings.Join(meshro.MeshrockTypes, ", ")
-	typ := fs.String("type", sceneperf.RockPresetBoulder, "rock `type`: fractured, with UVs and tangents, "+fractured+", or plain "+plain)
+	typ := fs.String("type", sceneperf.RockPresetBoulder, "rock `type`: fractured, with UVs and tangents, "+fractured+", or plain "+plain+"; kiln gen mesh crystal is the full version of crystal and crystal-cluster")
 	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: rockFractured, For: "the fractured types"}, clikit.Builder{Command: meshro.MeshrockCommand, For: "the plain types"})
 	fs.Lookup("subdiv").Usage = fmt.Sprintf("icosphere subdivision level `N` (%d-%d; 1-5 for the plain types)", sceneperf.MinRockSubdiv, sceneperf.MaxRockSubdiv)
 	fs.Lookup("roughness-geo").Usage = "surface roughness `amplitude` (0-1.5, omit for the type's default; 0-1 for the plain types)"

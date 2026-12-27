@@ -39,7 +39,7 @@ func mwmlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "windmill `style`: dutch, stone, farm, mediterranean, or turbine; kiln gen mesh windturbine is the full version of turbine")
+	fs.StringVar(&style, "style", string(defaults.Style), "windmill `style`: dutch, stone, farm, mediterranean, or turbine; kiln gen mesh windturbine is the full version of turbine and, as prairie, of farm")
 	fs.Float64Var(&height, "height", defaults.Height, "tower height to rotor hub in `metres` (> 0)")
 	fs.Float64Var(&bladeLength, "blade-length", defaults.BladeLength, "sail or blade radius from hub in `metres` (> 0, < height)")
 	fs.IntVar(&blades, "blades", defaults.Blades, "number of sails or blades (0 = style default: 4 dutch/stone/mediterranean, 12 farm, 3 turbine)")

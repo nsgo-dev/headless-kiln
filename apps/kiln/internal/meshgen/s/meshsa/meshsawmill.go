@@ -79,7 +79,7 @@ func mswmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mswmDefaultPreset, "sawmill `style`: frontier, bandsaw, tablesaw, shed, logdeck, or vintage")
+	fs.StringVar(&preset, "style", mswmDefaultPreset, "sawmill `style`: frontier, bandsaw, tablesaw, shed, logdeck, or vintage; bandsaw is a horizontal log mill, and kiln gen mesh bandsaw makes workshop band saws")
 	fs.Float64Var(&scale, "scale", mswmDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.IntVar(&logs, "logs", mswmDefaultLogs, "number of bark-covered timber `logs` (1..6)")
 	fs.BoolVar(&planks, "planks", mswmDefaultPlanks, "include neatly stacked sawn lumber planks")

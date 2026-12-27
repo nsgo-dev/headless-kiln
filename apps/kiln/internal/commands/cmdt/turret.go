@@ -29,7 +29,7 @@ var turretJointed = &clikit.Command{Name: "turret", Define: defineTurretJointed}
 
 func defineTurret(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	jointed, fixed := strings.Join(scenewaterbody.TurretTypes(), ", "), strings.Join(meshtu.MeshturretTypes, ", ")
-	typ := fs.String("type", scenewaterbody.DefaultTurretType, "turret `type`: articulated "+jointed+", or in one piece "+fixed)
+	typ := fs.String("type", scenewaterbody.DefaultTurretType, "turret `type`: articulated "+jointed+", or in one piece "+fixed+"; kiln gen mesh flakcannon is the full version of flak-cannon and kiln gen mesh missilepod of missile-pod")
 	builders := clikit.JoinBuilders(a, fs, clikit.Builder{Command: turretJointed, For: "the articulated types"}, clikit.Builder{Command: meshtu.MeshturretCommand, For: "the one-piece types"})
 	fs.Lookup("yaw").Usage = "aim `degrees` around +Y, on the turret_yaw node of an articulated type (-180..180 for the one-piece types)"
 	fs.Lookup("elev").Usage = "aim `degrees` upward, on the turret_pitch node of an articulated type (-30..60 for the one-piece types, 5 by default)"

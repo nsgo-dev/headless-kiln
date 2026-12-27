@@ -88,7 +88,7 @@ func mpwcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mpwcDefaultStyle, "power core `style`: column, capacitor, or portable")
+	fs.StringVar(&style, "style", mpwcDefaultStyle, "power core `style`: column, capacitor, or portable; kiln gen mesh reactorcore is the full version of column")
 	fs.Float64Var(&width, "width", 0, "overall unit `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall unit `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall unit `height` in meters (0 uses style default)")

@@ -16,7 +16,6 @@ import (
 // differentSubjects are the pairs of kinds, in alphabetical order, that make different things although the styles of one are all styles of the other, each with what tells them apart.
 var differentSubjects = map[[2]string]string{
 	{"flakcannon", "submarine"}: "a gun and a boat, both by era",
-	{"tavern", "tavernbar"}:     "a building and the bar counter that stands in one",
 }
 
 // TestNoKindIsAnotherKindsStyles fails when every style of a mesh kind is also a style of another, which is how two kinds that make the same thing show: merge the one into the other with clikit.WithStyles, or say in clicore.Duplicates which to prefer and why, or in differentSubjects what tells them apart.
@@ -140,6 +139,14 @@ func TestSiblingKindsNameEachOther(t *testing.T) {
 		{"mesh pier", "mesh jetty"},
 		{"mesh podium", "mesh pulpit"},
 		{"mesh wagon", "mesh horsewagon"},
+		{"mesh barricade", "mesh roadbarrier"},
+		{"mesh barricade", "mesh spikewall"},
+		{"mesh bandsaw", "mesh sawmill"},
+		{"mesh bonfire", "mesh campfire"},
+		{"mesh dumpsterbin", "mesh trashcan"},
+		{"mesh sailboat", "mesh yacht"},
+		{"mesh tiki", "mesh torch"},
+		{"mesh treadmill", "mesh vrmachine"},
 	} {
 		for i, name := range pair {
 			family, kind, _ := strings.Cut(name, " ")
@@ -151,6 +158,96 @@ func TestSiblingKindsNameEachOther(t *testing.T) {
 			if usage := selectorUsage(*g); !regexp.MustCompile(`kiln gen ` + pair[1-i] + `\b`).MatchString(usage) {
 				t.Errorf("the help of kiln gen %s does not say what kiln gen %s makes: %q", name, pair[1-i], usage)
 			}
+		}
+	}
+}
+
+// settingStyles are the kinds of mesh, all of them places or trades, that name as a style of another kind where the model belongs, such as the castle style of a gatehouse.
+var settingStyles = strings.Fields(`apothecary arcade arena bakery bank barn baseball bazaar bunker canal carnival castle cathedral cinema crypt dungeon factory football fortress foundry gym hangar hospital inn library museum prison shrine soccer stadium stage tavern temple theater warehouse`)
+
+// otherSense are the other styles, each as kind/style, that have the name of a mesh kind and make something else than it does.
+var otherSense = []struct{ why, styles string }{
+	{"what the thing is for, sits on or comes from", `bell/ship console/bridge satellitedish/telescope solararray/outpost gurney/ambulance crater/bomb airfield/bush cargoplane/bush micstand/boxing strengthtester/boxing metaldetector/checkpoint cargoship/container forklift/container reachstacker/container bell/desk globe/desk orrery/desk hopper/forklift theater/globe tennis/grass speakerstack/guitar boattrailer/jetski spacesuit/locker cockpit/mech tunnel/mine gasstation/outpost grader/road drumkit/rock missilepod/rocket manholecover/sewer missile/silo airlock/submarine periscope/submarine sonarstation/submarine altar/table candelabra/table chessboard/table periscope/tank satellite/telescope hovercar/truck carwash/truck slideset/water tanktruck/water trampoline/water workbench/weapon buoy/weather radarvan/weather satellite/weather airconditioner/window clockworkgear/train`},
+	{"a part of it, or what it carries, holds or shows", `book/altar canopybed/dais portal/crystal kayakrack/canoe bollard/chain winerack/barrel winerack/cooler gym/cable shipwheel/airship shipwheel/galleon weathervane/ship chandelier/crystal manaforge/crystal firealarm/bell buoy/bell buoy/gong dartboard/cabinet lifering/cabinet floatingdock/barrel monolith/portal vrmachine/chair beertap/bridge road/bridge cranetruck/crane loggingtruck/grapple catacombs/sarcophagus catacombs/stairs showerstall/locker bookbindery/press baseball/roof bamboofence/roof football/sled haybale/wagon catwalk/refinery`},
+	{"its shape or build", `alchemystand/workbench ammobox/crate conveyor/carousel crane/tower lathe/turret mailbox/pillar portal/astrolabe chain/anchor dam/arch metaldetector/arch teleporter/arch trellis/arch butterchurn/barrel kiln/beehive pagoda/belltower biolab/bench centrifuge/bench drillpress/bench glassblower/bench lathe/bench sandbox/boat brasspipe/boiler bunkbed/cabin plasmagun/cannon screw/cannon cryopodrack/carousel projector/carousel cottoncandy/cart flowerstall/cart popcorn/cart climbingwall/cave waterfall/cave recordplayer/console recordplayer/crate spikewall/crusher bunker/dugout canoe/dugout railswitch/harp silo/hopper hologram/kiosk parkingmeter/kiosk phonebooth/kiosk vending/kiosk cabletray/ladder firetruck/ladder crystallamp/lantern cannonball/mortar cannonball/pyramid museum/pyramid pagodalantern/pagoda roof/pagoda snowplow/pickup truck/pickup coin/pickup screw/pillar dolmen/portal shotgun/pump observatory/radio plasmagun/rifle railgun/rifle lawnmower/robot welder/robot cheesepress/screw compressor/screw volcano/shield piano/synth boiler/tank container/tank building/tower climbingframe/tower climbingwall/tower divingboard/tower hydroponics/tower lifeguardchair/tower shield/tower henhouse/tractor plow/tractor cementmixer/truck mininglaser/turret clawmachine/ufo solartower/beacon bonfire/beacon`},
+	{"a blade or weight swinging as a trap", `pendulumtrap/axe pendulumtrap/flail pendulumtrap/scythe`},
+	{"a word of what the list says about its styles", `blacksmithforge/anvil blacksmithforge/barrel blacksmithforge/grindstone serverrack/cabinet gondolalift/car welder/cart shoppingcart/cart kayak/crate kiln/door jetski/ski helipad/stairs garbage/truck`},
+	{"a pad that lifts by gravity, not a lift", `gravitywell/lift`},
+}
+
+// TestStylesNamedAfterKindsSayWhich fails when a mesh kind has a style with the name of another mesh kind and its help does not say which of the two to run. Who asks for a "warpcore" reads the list of kinds and takes the first that fits, so a style that makes what another kind makes in full points to it after a semicolon ("; kiln gen mesh canoe is the full version of canoe"), and one that means something else is in settingStyles or otherSense.
+func TestStylesNamedAfterKindsSayWhich(t *testing.T) {
+	usages := map[string]string{}
+	var kinds []string
+	for _, g := range cligen.Catalog {
+		if g.Family == cligen.Mesh {
+			usages[g.Kind] = selectorUsage(g)
+			kinds = append(kinds, g.Kind)
+		}
+	}
+	senses := map[string]bool{}
+	for _, s := range otherSense {
+		for _, pair := range strings.Fields(s.styles) {
+			if senses[pair] {
+				t.Errorf("otherSense has %s twice", pair)
+			}
+			senses[pair] = true
+		}
+	}
+	found := map[string]bool{}
+	for _, kind := range kinds {
+		for _, style := range kindStyles(usages[kind]) {
+			other := style
+			if _, ok := usages[other]; !ok {
+				other = strings.ReplaceAll(style, "-", "")
+			}
+			if _, ok := usages[other]; !ok || other == kind || pointsTo(usages[kind], other, style) {
+				continue
+			}
+			pair := kind + "/" + style
+			found[style], found[pair] = true, true
+			if !senses[pair] && !slices.Contains(settingStyles, style) {
+				t.Errorf("kiln gen mesh %s has a style %s and its help does not name kiln gen mesh %s: say there which is the full version, or give the style's meaning in otherSense: %q", kind, style, other, usages[kind])
+			}
+		}
+	}
+	for _, style := range settingStyles {
+		if !found[style] {
+			t.Errorf("settingStyles has %s, which is no style with the name of another kind", style)
+		}
+	}
+	for pair := range senses {
+		if !found[pair] {
+			t.Errorf("otherSense has %s, which is no style with the name of another kind that the help leaves unexplained", pair)
+		}
+	}
+}
+
+// pointsTo reports whether the help of a style flag names the mesh kind that makes other in full, or says about style, in a note that names a generator, which one does.
+func pointsTo(usage, other, style string) bool {
+	if regexp.MustCompile(`kiln gen mesh ` + other + `\b`).MatchString(usage) {
+		return true
+	}
+	_, notes, _ := strings.Cut(usage, ";")
+	return slices.ContainsFunc(strings.Split(notes, ";"), func(note string) bool {
+		return strings.Contains(note, "kiln gen ") && regexp.MustCompile(`\b`+style+`\b`).MatchString(note)
+	})
+}
+
+// TestPointsTo pins what counts as a note about a style.
+func TestPointsTo(t *testing.T) {
+	for _, c := range []struct {
+		usage, other, style string
+		want                bool
+	}{
+		{"boat style: canoe or raft; kiln gen mesh canoe is the full version of canoe", "canoe", "canoe", true},
+		{"boat style: canoe or raft; kiln gen mesh canoe is the full version of canoe", "raft", "raft", false},
+		{"silo style: grain or missile; kiln gen mesh silobunker is the full version of missile", "missile", "missile", true},
+		{"silo style: grain or missile; missile is a tall one", "missile", "missile", false},
+		{"station style: quench or grindstone (kiln gen mesh grindstone builds full wheels)", "grindstone", "grindstone", true},
+	} {
+		if got := pointsTo(c.usage, c.other, c.style); got != c.want {
+			t.Errorf("pointsTo(%q, %s) = %v, want %v", c.usage, c.style, got, c.want)
 		}
 	}
 }

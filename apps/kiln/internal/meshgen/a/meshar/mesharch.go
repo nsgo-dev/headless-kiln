@@ -40,7 +40,7 @@ func marcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "archway `style`: roman, gothic, torii, ruin, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "archway `style`: roman, gothic, torii, ruin, or scifi; kiln gen mesh torii is the full version of torii")
 	fs.Float64Var(&span, "span", defaults.Span, "clear inner opening `span` between piers in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "total archway `height` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "front-to-back archway `depth` in meters (> 0)")

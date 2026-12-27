@@ -70,7 +70,7 @@ func defineCave(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&style, "style", scenevertex.DefaultCaveStyle,
-		fmt.Sprintf("cave `style`: %s", strings.Join(scenevertex.CaveStyles(), ", ")))
+		fmt.Sprintf("cave `style`: %s; kiln gen mesh tunnel makes straight sections to put end to end", strings.Join(scenevertex.CaveStyles(), ", ")))
 	fs.Float64Var(&length, "length", scenevertex.DefaultCaveLength,
 		fmt.Sprintf("cave spine length in `metres` (%.0f-%.0f)", scenevertex.MinCaveLength, scenevertex.MaxCaveLength))
 	fs.Float64Var(&width, "width", scenevertex.DefaultCaveWidth,

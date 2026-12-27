@@ -45,7 +45,7 @@ func msvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", defaults.Preset, "server rack `style`: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open-angle 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots")
+	fs.StringVar(&preset, "style", defaults.Preset, "server rack `style`: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open-angle 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots; kiln gen mesh mainframe is the full version of retro and mainframe, and kiln gen mesh supercomputer makes supercomputers that fill a room")
 	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "cabinet `height` in meters (0 uses style default)")

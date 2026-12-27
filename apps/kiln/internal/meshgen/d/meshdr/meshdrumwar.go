@@ -90,7 +90,7 @@ func mdrmwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mdrmwDefaultStyle, "drum `style`: odaiko, tribal, or parade")
+	fs.StringVar(&style, "style", mdrmwDefaultStyle, "drum `style`: odaiko, tribal, or parade; kiln gen mesh taiko is the full version of odaiko")
 	fs.Float64Var(&width, "width", mdrmwDefaultWidth, "overall drum assembly `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mdrmwDefaultDepth, "overall drum assembly `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", mdrmwDefaultHeight, "overall drum assembly `height` in meters (> 0)")

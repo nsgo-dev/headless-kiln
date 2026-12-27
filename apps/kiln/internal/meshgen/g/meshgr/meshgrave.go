@@ -39,7 +39,7 @@ func mgrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&styleStr, "style", defaults.Style,
-		fmt.Sprintf("monument `style`: %s", strings.Join(authorcore.MeshGraveStyles(), ", ")))
+		fmt.Sprintf("monument `style`: %s; kiln gen mesh obelisk is the full version of obelisk and kiln gen mesh sarcophagus of sarcophagus", strings.Join(authorcore.MeshGraveStyles(), ", ")))
 	fs.Float64Var(&height, "height", defaults.Height, "total monument height in `meters`")
 	fs.Float64Var(&width, "width", defaults.Width, "monument width in `meters`")
 	fs.Float64Var(&tilt, "tilt", defaults.Tilt, "weathered lean angle in `degrees` (-25..25)")

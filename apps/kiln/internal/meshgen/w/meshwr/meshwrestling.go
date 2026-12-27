@@ -106,7 +106,7 @@ func mwrsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mwrsDefaultPreset, "wrestling arena `style`: pro, cage, hex, indie, ramp, or mat")
+	fs.StringVar(&preset, "style", mwrsDefaultPreset, "wrestling arena `style`: pro, cage, hex, indie, ramp, or mat; kiln gen mesh boxing is the full version of boxing")
 	fs.Float64Var(&size, "size", mwrsDefaultSize, "ring width or mat diameter in meters (2.0..20.0)")
 	fs.Float64Var(&deckHeight, "deck-height", mwrsDefaultDeckHeight, "elevated ring deck `height` above Y=0 in meters (0.2..3.0)")
 	fs.IntVar(&ropes, "ropes", mwrsDefaultRopes, "number of tensioned rope `tiers` (3 or 4)")

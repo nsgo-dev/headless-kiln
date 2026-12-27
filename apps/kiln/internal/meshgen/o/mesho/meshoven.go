@@ -72,7 +72,7 @@ func movnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", movnDefaultPreset, "oven `style`: range, pizza, commercial, vintage, bakery, or retro")
+	fs.StringVar(&preset, "style", movnDefaultPreset, "oven `style`: range, pizza, commercial, vintage, bakery, or retro; kiln gen mesh woodstove is the full version of vintage")
 	fs.Float64Var(&scale, "scale", movnDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include warm interior oven glow or pizza hearth flames")
 	fs.BoolVar(&cookware, "cookware", true, "include cookware (pot, skillet, kettle, loaves, or pizza peel)")

@@ -37,7 +37,7 @@ func mbusDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "bus `style`: city, doubledecker, school, coach, or shuttle")
+	fs.StringVar(&style, "style", defaults.Style, "bus `style`: city, doubledecker, school, coach, or shuttle; kiln gen mesh schoolbus is the full version of school")
 	fs.Float64Var(&length, "length", defaults.Length, "vehicle `length` in metres (0 = style default: 11.0 city/coach, 10.0 doubledecker/school, 5.5 shuttle)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate headlights, taillights, and destination marquee")
 	fs.StringVar(&bodyColor, "body-color", defaults.BodyColor, "painted body material sRGB `#RRGGBB` base color (empty = style default)")

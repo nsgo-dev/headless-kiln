@@ -77,7 +77,7 @@ func mdlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "style", mdlpDefaultPreset, "drill press `style`: floor, bench, radial, mill, vintage, or scifi")
+	fs.StringVar(&preset, "style", mdlpDefaultPreset, "drill press `style`: floor, bench, radial, mill, vintage, or scifi; kiln gen mesh millmachine is the full version of mill")
 	fs.Float64Var(&scale, "scale", mdlpDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.BoolVar(&vise, "vise", mdlpDefaultVise, "include drill press vise and metal workpiece block on the worktable")
 	fs.BoolVar(&guard, "guard", mdlpDefaultGuard, "include flip-down transparent acrylic chuck safety shield")
