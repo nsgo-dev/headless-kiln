@@ -2740,33 +2740,31 @@ kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <ri
 
 ## kiln clip
 
-Make walk, run, idle, attack and other clips for a humanoid, quadruped or creature rig, or edit, mirror, loop, layer and join clips: bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle\_alt, crouch, sit, talk, sleep or patrol\_look with planted feet, its attacks, jump, hit reactions (a hit, stagger, knockdown, getup and stun, from the front, back, left or right), cast, dodge, block, strafe\_l, strafe\_r, death, interact, climb, wave, cheer, guard\_salute or pickup\_ground with gameplay clip events, its vault, mantle, ledge\_hang or shimmy over an obstacle of a given height and depth with root motion, hands IK-planted on the top edge and hand and foot contact events, one clip per height from kiln navlink's links, its swim (freestyle or breaststroke) and tread at a water height, crawl on hands and knees and prone army crawl with the hands, forearms and knees planted, and carry, push and pull walks holding a box or an object's face, with root motion, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, mirror or loop a clip, crossfade two clips with their events, layer clips with NLA replace/additive blending and bone masks, apply F-Curve modifiers (stepped holds, fractal noise, smoothing, rotation limits, RDP keyframe decimation, quaternion flip filter, cycles and time envelopes), build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, correct a clip toward physics (ballistic flights, held angular momentum, balance over the support polygon and planted contacts) against a mass model fitted to the skin, play an NSGo Game animation graph with its machine events and morph weights, or generate a paired animation of two characters, a handshake, high five, hug, takedown, throw or lift, as two clips of the same length with their hands held on each other by IK, the shared events on the same frames and the sync offset that aligns B to A, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
+Make walk, run, idle, attack and other clips for a humanoid, quadruped or creature rig, or layer, retime and otherwise edit clips: bake facial expressions or an Apple ARKit face capture recorded with Live Link Face, generate a quadruped rig's walk, trot, canter, transverse or rotary gallop with planted paws and a footstep event per paw, or its idle, a serpent's undulation, a hexapod's tripod or a spider's tetrapod or wave gait with planted feet, a bird's flap, glide or hop, or their idles, generate a humanoid rig's walk or run with footstep events, its idle, idle\_alt, crouch, sit, talk, sleep or patrol\_look with planted feet, its attacks, jump, hit reactions (a hit, stagger, knockdown, getup and stun, from the front, back, left or right), cast, dodge, block, strafe\_l, strafe\_r, death, interact, climb, wave, cheer, guard\_salute or pickup\_ground with gameplay clip events, its vault, mantle, ledge\_hang or shimmy over an obstacle of a given height and depth with root motion, hands IK-planted on the top edge and hand and foot contact events, one clip per height from kiln navlink's links, its swim (freestyle or breaststroke) and tread at a water height, crawl on hands and knees and prone army crawl with the hands, forearms and knees planted, and carry, push and pull walks holding a box or an object's face, with root motion, its locomotion transitions (turns in place, starts and stops between standing and a walk or run, and plant-and-turn pivots) with footsteps, wrists, eyes, jaw and blink keyed along on a full VRM skeleton, layer clips or mix two with NLA replace/additive blending and bone masks, build pose-to-pose keyframe clips with Blender easing curves, evaluate and bake Blender-style bone constraints (copy, limit, track, stretch to, child of, transformation, follow path, clamp to, pivot, shrinkwrap, floor and two-bone IK), remap timing with non-uniform speed curves and hitstop holds, build a Motion Matching pose/trajectory feature database or search lowest-cost transition frames between clips, inspect or edit clip gameplay events and auto-detect footsteps, write each clip's loop and root motion and a humanoid's avatar into Unity, Unreal, Godot or NSGo Game import settings, synthesize 2D locomotion blend-space clips from 2-4 weighted input clips, solve an aim offset's grid of yaw and pitch additive poses with its engine blend space, bake its hair and skirt springs into a clip, move forearms, hands and shins that pass into the body back out of it with two-bone IK, correct a clip toward physics (ballistic flights, held angular momentum, balance over the support polygon and planted contacts) against a mass model fitted to the skin, play an NSGo Game animation graph with its machine events and morph weights, or generate a paired animation of two characters, a handshake, high five, hug, takedown, throw or lift, as two clips of the same length with their hands held on each other by IK, the shared events on the same frames and the sync offset that aligns B to A, as a named glTF animation a cutscene's gltfClip plays, with the hair and skirt chains' swing simulated into it.
 
 ```sh
-kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|stagger|knockdown|getup|stun|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|vault|mantle|ledge_hang|shimmy|swim|tread|crawl|prone|carry|push|pull|turn|start|stop|pivot|mirror|loop|join|layer|curve|tween|constrain|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate|physics <model.glb>, or pair handshake|high_five|hug|takedown|throw|lift -rig-a <a.glb>
+kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attack2|jump|hit|stagger|knockdown|getup|stun|cast|crouch|dodge|block|strafe_l|strafe_r|death|interact|climb|sit|wave|cheer|talk|sleep|patrol_look|guard_salute|pickup_ground|vault|mantle|ledge_hang|shimmy|swim|tread|crawl|prone|carry|push|pull|turn|start|stop|pivot|layer|tween|constrain|speedcurve|database|search|events|import-settings|blend2d|aimoffset|springs|graph|face|depenetrate|physics <model.glb>, or pair handshake|high_five|hug|takedown|throw|lift -rig-a <a.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-add t:name[:payload]` |  | events: comma-separated t:name\[:payload\] events to insert, t in seconds or frames at -fps with an f suffix, e.g. 0.25:hit\_start,12f:hit\_end:heavy |
-| `-add-ref first` | `first` | layer (-mode add, subtract, combine): reference pose the overlay is measured against, first (overlay frame 0) or rest (rig rest pose); combine defaults to rest |
-| `-anchor hips` | `hips` | join or loop: align hips, a planted foot (left or right), or auto-detect support. For join, velocity blends horizontal hip velocities. A travelling loop can adjust the supporting leg from its preceding swing |
+| `-add-ref first` | `first` | layer (-mode add, subtract, combine): reference pose the overlay is measured against, first (overlay frame 0) or rest (rig rest pose); combine defaults to rest. With -mode add, delta takes an overlay that is a delta already, as kiln animadd extracts one, whose scales are factors |
 | `-angle degrees` | `90` | turn, pivot: comma-separated degrees to turn, positive to the character's left, up to 180 either way, one clip each named by side and angle (turn\_l90, turn\_r180, pivot\_walk\_l90) |
 | `-arm-swing degrees` |  | walk, run, and the gait of start, stop and pivot: degrees the arms swing either side of hanging (default 18 walking, 32 running) |
 | `-at seconds` |  | search: query time in seconds within -from |
 | `-auto-footsteps` |  | events: detect left/right foot plant onsets and insert footstep\_l and footstep\_r events |
-| `-blend seconds` |  | loop or join: seconds to ease into the first pose or overlap with the next clip (default a quarter of the shorter length); depenetrate: whole frames to ease each correction in and out over (default 3); physics: whole frames each correction eases in and out over (default 6) |
+| `-blend frames` |  | depenetrate: whole frames to ease each correction in and out over (default 3); physics: whole frames each correction eases in and out over (default 6) |
 | `-bounce metres` |  | walk, run, and the gait of start, stop and pivot: metres the hips rise and fall either side of their mean (default 0.02 leg lengths walking, 0.04 running); quadruped: the body's (default 0.012 leg lengths walking to 0.055 galloping); creature: the body's, a hop's crouch |
 | `-cadence steps` |  | walk, run, carry, push, pull, and the gait of start, stop and pivot: steps per minute (default 110 walking and 165 running for 0.9 m legs, scaling with the square root of leg length) |
 | `-chain names` |  | aimoffset: comma-separated bone names that turn, from the torso to the aim bone, then any followers such as an upper arm holding a weapon, which take the whole turn (default the humanoid's spine, chest, upper chest, neck and head) |
 | `-clear` |  | events: remove all existing events before applying -add or -auto-footsteps |
-| `-clip name` |  | mirror, loop, join, layer, curve, constrain, speedcurve, springs: the rig's clip name to edit, or its 0-based index |
+| `-clip name` |  | layer, constrain, speedcurve, springs: the rig's clip name to edit, or its 0-based index; face: the clip to bake -expressions over instead of a clip of its own |
 | `-clips names` | `all` | database: comma-separated clip names or 0-based indices to index, or all; depenetrate, physics: the clips to correct, or all; blend2d: weighted clip:weight pairs (2-4 clips), e.g. walk\_fwd:0.5,walk\_left:0.5 |
 | `-constraints file` |  | constrain: declarative YAML file listing bone constraints evaluated each frame |
 | `-curve string` |  | speedcurve: time-remapping preset: ease-in, ease-out, ease-in-out, hitstop or custom |
 | `-curves files` |  | events -engine: comma-separated rootmotion -curve files whose velocity, speed and yaw-rate curves go with their clips as float curves |
-| `-cycle-count int` |  | curve (-cycles): total number of cycles to emit (default 2, range 1..100) |
-| `-cycles N` |  | walk, run, carry, push, pull: N cycles of two steps (default 1); swim, crawl, prone: N stroke or crawl cycles (default 1); quadruped: N gait cycles, one footfall of each paw (default 1); creature: N wavelengths, steps of every leg, wingbeats or hops (default 1); curve: F-Curve cycle mode, repeat, repeat-offset or mirrored |
+| `-cycles N` |  | walk, run, carry, push, pull: N cycles of two steps (default 1); swim, crawl, prone: N stroke or crawl cycles (default 1); quadruped: N gait cycles, one footfall of each paw (default 1); creature: N wavelengths, steps of every leg, wingbeats or hops (default 1) |
 | `-db file` |  | search: optional pre-built Motion Matching database JSON file from clip database |
 | `-dir front` | `front` | hit, stagger, knockdown: the side the blow comes from, front, back, left or right, which the body recoils, stumbles or falls away from; getup: the -dir of the knockdown it rises from, back getting up from lying on the face and the others from lying on the back |
 | `-distance metres` |  | jump, dodge: metres forward the motion travels (default 0.8 leg lengths jumping, 0.9 dodging); stagger, knockdown: metres the blow carries the body away from it (default 0.55 leg lengths staggering, 0.45 knocked down); shimmy: metres along the ledge one hand-over-hand move takes (default 0.3 leg lengths) |
@@ -2774,10 +2772,8 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-ease-in seconds` |  | layer: overlay ease-in duration in seconds |
 | `-ease-out seconds` |  | layer: overlay ease-out duration in seconds |
 | `-engine engines` |  | import-settings: comma-separated engines: unity (\<stem>.import.unity.yaml, a ModelImporter fragment for the model's .meta), unreal (\<stem>.import.unreal.json and the editor .py that applies it, and for a humanoid or quadruped rig \<stem>.ikrig.unreal.json and the editor .py that builds its IK Rig and IK Retargeter), godot (the model's .import, and \<stem>.import.gd when a ground root bone carries travel) or nsgo (the model's NSGo Game import sidecar); events: write the clips' events for an engine's importer to -o instead of editing them: unity (a ModelImporter clipAnimations fragment for the model's .meta), unreal (a sidecar JSON and the editor Python script that applies it) or godot (an AnimationLibrary .tres), for every clip or the -clip one; aimoffset: the one engine the clips and blend space are written for: nsgo (default, \<stem>.aimoffset.animgraph.yaml), unreal (\<stem>.aimoffset.py, building an Aim Offset), unity (\<stem>.aimoffset.unity.yaml, an additive layer's 2D Freeform Cartesian blend tree) or godot (\<stem>.aimoffset.tres, an AnimationNodeBlendSpace2D) |
-| `-envelope t0:w0,t1:w1,...` |  | curve: piecewise-linear time envelope t0:w0,t1:w1,... scaling pose deltas from rest pose |
-| `-expressions file` |  | bake morph.\<name> tracks from an animation YAML file over the output, or alone with clip face |
+| `-expressions file` |  | bake morph.\<name> tracks from an animation YAML file over the output, or with clip face alone or over -clip |
 | `-feet joints` |  | events: comma-separated foot joints -auto-footsteps tracks, any nodes, marking each where it is lowest and nearly still horizontally (default: the rig's left and right feet) |
-| `-fix-flips` |  | curve: unwrap 180/360-degree quaternion hemisphere flips across consecutive frames |
 | `-flat-feet` |  | walk, run, and the gait of start, stop and pivot: keep each foot flat for its whole contact instead of rolling it heel to toe |
 | `-foot-roll degrees` |  | walk, run, and the gait of start, stop and pivot: degrees the heel rises as the foot peels off its toe, after striking with its heel and rolling flat (default 30 walking, 40 running; the heel strike is half of it walking and a quarter running) |
 | `-fps N` | `30` | keyframes N per second; a cycle or idle is rounded to whole frames of it so it loops on a frame |
@@ -2792,13 +2788,13 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-height-bucket metres` | `0.1` | vault, mantle -from-navlink: metres the links' heights are rounded to a multiple of, one clip per multiple |
 | `-hitstop-at 0..1` | `0.5` | speedcurve (-curve hitstop): normalized source time in 0..1 where the hitstop hold occurs |
 | `-hitstop-hold seconds` | `0.15` | speedcurve (-curve hitstop): hitstop freeze duration in seconds |
+| `-hold` |  | layer: keep the last pose of an overlay shorter than -clip in force until the clip ends, instead of handing back to it |
 | `-ikrig-target asset` |  | import-settings -engine unreal: the target IK Rig asset the IK Retargeter maps a humanoid or quadruped onto (default /Game/Characters/Mannequins/Rigs/IK\_Mannequin, the UE5 mannequin's, for a humanoid; a quadruped gets no retargeter without one) |
 | `-in-place` |  | walk, run, strafe\_l, strafe\_r, swim, crawl, prone, carry, push, pull, quadruped, creature: keep the hips over the origin, the planted feet sliding back, for sprites and engines that move the character themselves; jump, dodge, stagger, knockdown: stay at the origin |
 | `-influence time:value,...` |  | layer: animated layer influence, time:value,... keys (or ;-separated) in output seconds and 0..1, linear between keys and held outside them, in place of -weight, -ease-in and -ease-out |
 | `-intensity factor` | `1` | attack, attack1, attack2, jump, hit, stagger, stun, cast, crouch, dodge, block, strafe\_l, strafe\_r, death, interact, climb, sit, wave, cheer, talk, sleep, patrol\_look, guard\_salute, pickup\_ground: factor scaling how far the body moves from standing |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-land both` | `both` | jump: both feet land together, or one, the -side foot first and the other a few frames later |
-| `-limit-rot minX,maxX,minY,maxY,minZ,maxZ` |  | curve: clamp masked bones' Euler XYZ angles to minX,maxX,minY,maxY,minZ,maxZ degrees |
 | `-list` |  | events: inspect existing clip events without writing an output .glb |
 | `-livelink file` |  | face: an Apple ARKit face capture file (.csv) as Unreal's Live Link Face app records it, keying each blend shape column onto the morph target of that name and the head and eye yaw, pitch and roll (radians) onto the Head, LeftEye and RightEye joints |
 | `-livelink-fps rate` | `60` | face: the rate the -livelink recording was made at, which its timecodes' frame field counts |
@@ -2806,16 +2802,11 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-map file` | `auto` | bone map: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones (quadruped: NSGo Game's quadruped roles and Tail chain, with profile: quadruped; creature: the bird, serpent, hexapod or spider profile kiln rig -map-out writes) |
 | `-map-b file` |  | pair: the boneMap YAML file for -rig-b (default -map) |
 | `-margin metres` | `0.01` | depenetrate: clearance in metres each forearm, hand and shin keeps from the capsules fitted around the body's rest skin |
-| `-mask names` |  | layer, curve: bone mask preset (upper\_body, lower\_body, arms, head, spine, all) or comma-separated bone names |
-| `-mask-children` | `true` | layer, curve: expand explicit bones in -mask to their hierarchy descendants |
+| `-mask names` |  | layer: bone mask preset (upper\_body, lower\_body, arms, head, spine, all) or comma-separated bone names, or globs of node names (\*Arm\*), which take the nodes they match without their descendants |
+| `-mask-children` | `true` | layer: expand explicit bones in -mask to their hierarchy descendants |
 | `-mass kg` |  | physics: the character's total mass in kg, shared among the segments as kiln collision -ragdoll shares it (default 70, or the -ragdoll file's) |
-| `-match seconds` |  | join: search up to seconds into the next clip for the closest pose and motion, trimming earlier keys and events |
 | `-mode mode` | `replace` | layer: Blender NLA blend mode, replace, add, combine (location adds, scale multiplies, rotation post-multiplies: additive layers), subtract or multiply |
 | `-name name` |  | name of the written clip, replacing one of that name (default the operation's name for a generated clip, the -state or graph for graph, else the edited clip's) |
-| `-next name` |  | join: second clip name on the same rig, or its 0-based index |
-| `-noise amplitude` |  | curve: deterministic fractal noise amplitude (degrees for rotation, scaled metres for root/translating bones) |
-| `-noise-freq Hz` | `2` | curve: fractal noise frequency in Hz |
-| `-noise-seed seed` |  | curve: deterministic noise seed |
 | `-o file` |  | output file (.glb): the rig with the clip added, which may be the input (default \<input stem>.clips.glb); database writes a .json, and events -engine the engine's .yaml, .json or .tres |
 | `-o-b file` |  | pair: output file (.glb) for B's clip when -rig-b is another rig (default \<rig-b stem>.clips.glb; with one rig both clips go to -o) |
 | `-obstacle-depth metres` |  | vault, mantle, ledge\_hang, shimmy: metres the obstacle's top reaches along +Z from its near edge (default 0.4 leg lengths vaulting, 1 mantling, 0.5 hanging) |
@@ -2823,13 +2814,14 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-offset seconds` |  | layer: overlay start time in seconds |
 | `-only corrections` |  | physics: comma-separated corrections to make, of ballistic, momentum, balance, smooth and contacts (default all) |
 | `-overlay name` |  | layer: overlay clip name or 0-based index layered onto -clip |
+| `-overlay-events` | `true` | layer: add the overlay's clip events to those of -clip |
 | `-pitch min:max:step` | `-60:60:30` | aimoffset: the grid's pitch angles, min:max:step degrees or one angle, positive looking up |
 | `-platform-anim file` |  | walk, run: timeline cutscene file carrying the rig with the rigid motion of -ground |
 | `-points u:s` |  | speedcurve (-curve custom): comma-separated u:s control points from 0 to 1, e.g. 0:0,0.3:0.6,0.5:0.65,1:1 |
 | `-ragdoll file` |  | physics: a \*.ragdoll.yaml file from kiln collision -ragdoll whose bodies and masses are the segments (default fitted to the rest skin) |
 | `-ref name` | `idle` | aimoffset: reference pose the grid turns and its clips add to, a clip name or 0-based index with an optional @seconds, or rest |
 | `-remove names` |  | events: comma-separated event names to remove |
-| `-repeat repeats` | `1` | layer: number of consecutive overlay repeats |
+| `-repeat repeats` | `1` | layer: number of consecutive overlay repeats; 0 loops the overlay until the -clip one ends |
 | `-rig-a file` |  | pair: character A's rig file (.glb), which stands at the origin facing +Z |
 | `-rig-b file` |  | pair: character B's rig file (.glb), which faces A from the distance the pair needs (default -rig-a) |
 | `-rule rule` |  | constrain: inline bone constraint rule (repeatable), e.g. floor:LeftFoot:0.02 or copy\_rotation:Weapon:RightHand:1.0 |
@@ -2837,15 +2829,13 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-shape-map column=target,...` |  | face: morph targets the -livelink columns drive where the mesh does not use ARKit's names, column=target,... or a YAML or JSON file mapping columns to targets |
 | `-shift seconds` |  | events: shift existing event timestamps by seconds, clamped to \[0, duration\] |
 | `-side left` |  | attack, attack1, attack2, dodge, block, interact, wave, guard\_salute, pickup\_ground: left or right (default right, left for attack2's overhead chop); shimmy: the way it moves along the ledge (default right); quadruped: the leading side of a canter or gallop, whose fore paw lands last (default right); jump -land one: the foot that lands first (default right) |
-| `-simplify tolerance` |  | curve: Ramer-Douglas-Peucker keyframe decimation tolerance (degrees for rotation, units for translation/scale/morph) |
-| `-smooth iterations` |  | curve, face: Gaussian smoothing iterations over sampled channels (face: over every resampled -livelink column) |
-| `-smooth-window frames` | `5` | curve, face: Gaussian smoothing kernel width in frames |
+| `-smooth iterations` |  | face: Gaussian smoothing iterations over every resampled -livelink column |
+| `-smooth-window frames` | `5` | face: Gaussian smoothing kernel width in frames |
 | `-spec file` |  | tween: declarative keyframe YAML file listing timed poses, inline bone transforms, morph weights, Blender easing curves and clip events |
-| `-spring-loop auto` | `auto` | -springs bake: auto, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle\_alt, stun, crouch, strafe\_l, strafe\_r, climb, sit, talk, sleep, patrol\_look, swim, tread, crawl, prone, carry, push, pull and loop as cycles, the one-shot actions not, and other clips by whether their last pose is their first |
+| `-spring-loop auto` | `auto` | -springs bake: auto, yes or no: whether the clip is a cycle, whose springs are played over until they swing the same way each time so it still loops; auto takes walk, run, idle, idle\_alt, stun, crouch, strafe\_l, strafe\_r, climb, sit, talk, sleep, patrol\_look, swim, tread, crawl, prone, carry, push and pull as cycles, the one-shot actions not, and other clips by whether their last pose is their first |
 | `-springs bake` | `bake` | the springs of the rig's VRMC\_springBone setup, which kiln rig -chains writes for its hair and skirt chains: bake simulates their swing over the clip and keys it in, colliding with the legs, hips, head, neck and chest; live keys only the skirt helpers' following of the thighs and leaves the chains to an engine's springs; off leaves them as the clip keys them |
 | `-stairs` |  | walk, run: fit footfalls to level treads and clear risers on -ground |
 | `-state name` |  | graph: start every machine layer that has the state name in it, instead of at its entry |
-| `-step N` |  | curve: quantize sampling to N-frame holds with STEP interpolation |
 | `-step-height metres` |  | walk, run, carry, push, pull, and the gait of start, stop and pivot: metres a swinging foot lifts (default 0.08 leg lengths walking, 0.22 running); quadruped: metres a paw lifts (default 0.1 leg lengths walking to 0.2 galloping); creature: metres a hexapod's or spider's foot lifts (default 0.25 leg reaches) or a bird's hop rises (default 0.3 leg lengths) |
 | `-steps steps` | `auto` | turn, pivot: steps the turn takes, at least 2, or auto, two for each quarter turn or part of one |
 | `-strength value` |  | physics: how strongly the corrections apply, one value in 0..1 for all or name=value pairs such as balance=0.5,smooth=0 (default 1) |
@@ -2859,7 +2849,7 @@ kiln clip [flags] quadruped|creature|walk|run|idle|idle_alt|attack|attack1|attac
 | `-travel-speed m/s` |  | walk, run, carry, push, pull, and the gait of start, stop and pivot: target ground speed in m/s before in-place removal, instead of -stride; optionally set -cadence; swim, crawl, prone: the speed, setting the cycle's length for the default stride; quadruped: the speed, which -gait auto picks the gait for; creature: the speed (default from the body length, leg reach or wingspan) |
 | `-trim start,end` |  | face: start,end seconds of the -livelink recording to keep, from its first frame (default all of it) |
 | `-water-height metres` |  | swim, tread: metres above the ground of the water's surface, which the swimming body lies just below and the treading chin just above (default 0.9 leg lengths swimming, a little over the standing head treading) |
-| `-weight 0..1` | `1` | layer: layer influence in 0..1 |
+| `-weight 0..1` | `1` | layer: layer influence in 0..1, 0.5 with -mode replace mixing the two clips evenly; -mode add takes up to 2, which exaggerates the overlay |
 | `-weights shares` |  | aimoffset: comma-separated shares of the turn for the aim bones, normalised, one per aim bone, the -chain bones after them following (default equal shares for the leading bones each of which descends from the one before) |
 | `-yaw min:max:step` | `-90:90:45` | aimoffset: the grid's yaw angles, min:max:step degrees or one angle, positive turning to the character's left |
 
@@ -5605,7 +5595,7 @@ kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln animmirror
 
-Mirror rigged animation clips across a symmetry plane with automatic L/R bone channel swapping.
+Mirror a rig's animation clips left to right, swapping left and right bones, morph weights and the sides the clip events name: a walk that leads with the other foot, a right-handed attack from a left-handed one.
 
 ```sh
 kiln animmirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -5616,11 +5606,15 @@ kiln animmirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | `-append` |  | keep the original clip(s) beside the mirrored clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true |
 | `-axis axis` | `x` | mirror plane normal axis: x (YZ plane), y (XZ plane), or z (XY plane) |
 | `-clip name` |  | target animation clip name or 0-based index to mirror (default all clips) |
+| `-fps N` | `30` | with -from-rest, keyframes N per second |
+| `-from-rest` |  | turn each bone from its rest pose as its counterpart turns from its own, in model space, instead of taking the counterpart's keys: for a rig whose left and right bones' local axes are not mirror images; samples the clip at -fps |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-map file` | `auto` | bone map pairing the left and right bones whose names do not: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones, which then goes before the names |
 | `-name name` |  | explicit output name for the mirrored clip (default keeps source name, or \<clip>\_mirrored with -append) |
 | `-o file` |  | output file (.glb), required |
+| `-replace` |  | with -append, replace an existing animation clip with the same output name if present |
 | `-suffix suffix` |  | suffix appended to each mirrored clip name, such as \_mirrored, when -name is not set |
-| `-swap-lr` | `true` | swap channels between matched left/right bone pairs; false reflects each channel on its own bone |
+| `-swap-lr` | `true` | swap channels between matched left/right bone pairs, and the left and right morph weights and event names with them; false reflects each channel on its own bone |
 
 ## kiln uvfix
 
@@ -5717,7 +5711,7 @@ kiln animprop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 
 ## kiln animconcat
 
-Chain multiple animation clips into a single montage with smooth crossfade transitions.
+Join two or more animation clips end to end into one, crossfading each into the next, carrying their events over and a rig's root travel or planted foot across each seam.
 
 ```sh
 kiln animconcat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -5725,10 +5719,13 @@ kiln animconcat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-blend-sec seconds` | `0.15` | crossfade overlap duration in seconds between consecutive clips (0 for hard cut) |
+| `-anchor travel` | `travel` | how each clip lines up with the one before it: travel starts it where a travelling clip has carried a rig's hips, so a walk joined to a run goes on instead of sliding back, and leaves clips in place and models without a skeleton as they are; none plays every clip where it was authored; for a humanoid rig, hips lines up its hips at the middle of the overlap, left or right holds that planted foot through it, auto finds the support foot, else takes the hips, and velocity blends the hips' velocities |
+| `-blend-sec seconds` | `0.15` | crossfade overlap duration in seconds between consecutive clips (0 for hard cut); with a -anchor of a joint or velocity a quarter of the shorter clip when not set |
 | `-clips names` |  | comma-separated ordered names or 0-based indices of 2 or more clips to concatenate (repeats allowed), required |
 | `-fps rate` | `30` | uniform output sample rate in frames per second |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-map file` | `auto` | with those anchors, the bone map: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones |
+| `-match seconds` |  | with -anchor hips, left, right, auto or velocity: search up to seconds into each next clip for the closest pose and motion and start it there, trimming earlier keys and events |
 | `-name name` | `montage` | output montage clip name |
 | `-o file` |  | output file (.glb), required |
 | `-only` |  | write only the generated montage clip, dropping the model's other clips |
@@ -5861,7 +5858,7 @@ kiln animpose [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 
 ## kiln animfilter
 
-Filter animation tracks by node mask, hierarchy subtree, and property path.
+Filter animation tracks by node mask, hierarchy subtree and property path, strip scale or translation tracks and collapse constant tracks to two keys.
 
 ```sh
 kiln animfilter [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -5871,8 +5868,10 @@ kiln animfilter [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | --- | --- | --- |
 | `-allow-empty` |  | allow producing a 0-channel filtered clip |
 | `-append` |  | keep the original clip(s) and append the filtered clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true |
-| `-channels paths` | `translation,rotation,scale,weights` | comma-separated paths to keep: translation, rotation, scale, weights, or all |
+| `-channels paths` | `translation,rotation,scale,weights` | comma-separated paths to keep: translation, rotation, scale, weights, or all; rotation,scale,weights strips the translation |
 | `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
+| `-collapse-constant` |  | keep only the first and last key of a channel whose keys stay within -constant-tol of the first; kiln animbake drops keys within an error tolerance everywhere |
+| `-constant-tol epsilon` | `1e-05` | per-component tolerance epsilon for -collapse-constant |
 | `-drop-others` |  | drop every other animation clip (needs -clip) |
 | `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the target nodes to keep |
 | `-joints-descendants` |  | keep the descendants of nodes matching -joints too |
@@ -6222,7 +6221,7 @@ kiln quadify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln fcurve
 
-Stack Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator) on glTF animation channels and bake them, or write keyed curves as NSGo Game curve resources.
+Smooth, limit, loop, hold, add noise to or fade the curves of a clip, stacking Blender Graph Editor F-curve modifiers (stepped, noise, cycles, generator, smooth, limits, envelope) on glTF animation channels and baking them, or write keyed curves as NSGo Game curve resources.
 
 ```sh
 kiln fcurve [flags] <input.glb> | -engine nsgo -key <curve>...
@@ -6232,13 +6231,16 @@ kiln fcurve [flags] <input.glb> | -engine nsgo -key <curve>...
 | --- | --- | --- |
 | `-channels paths` | `all` | comma-separated channel paths: translation, rotation, scale, weights or all |
 | `-clip name` |  | animation clip name or 0-based index to modify (all clips when omitted) |
-| `-end seconds` |  | extend the bake to this time in seconds so cycles repeat past the clip's end |
+| `-end seconds` |  | extend the bake to this time in seconds so cycles repeat past the clip's end, with the clip's events in each |
 | `-engine engine` |  | write the -key curves for this engine instead of editing a .glb: nsgo, an NSGo Game curve resource \<name>.curve.yaml in -o per curve, its linear, constant, bezier and shared easing segments and a trailing endless cycles key for key, the rest baked at -fps |
 | `-fps rate` |  | bake rate in frames per second, which also sets the frame unit of step, scale and offset (0 infers it from the clip's keys, else 30) |
 | `-joints globs` | `*` | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes whose channels to modify |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-key curve` |  | with -engine, a keyed scalar curve (repeatable): '\<name> = \<t>:\<value>\[@\<ease>\]; ... \[\| \<modifier>\]...', as matanim's -key with a file name for the target, e.g. 'jump = 0:0; 0.3:1@bezier; 1:0 \| cycles'; -mod modifiers follow each curve's own |
-| `-mod spec` |  | modifier spec kind\[:key=value,...\], repeatable and applied top to bottom: stepped:step=2,offset=0; noise:scale=1,strength=1,phase=1,offset=0,depth=0; cycles:mode=repeat\|offset\|mirror (or before=,after= with none),count=0; generator:c0=0,c1=1,...,c9,additive=false,index (frame-number polynomial; coefficients given replace the default y=frame); every kind also takes influence=1 and a start=,end= frame range with blendin=,blendout= |
+| `-map file` | `auto` | bone map a -mask preset finds the bones with: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones |
+| `-mask names` |  | modify the channels of these bones in place of -joints: a preset (upper\_body, lower\_body, arms, head, spine) or comma-separated bone names with all their descendants |
+| `-mask-children` | `true` | expand the bone names in -mask to their descendants |
+| `-mod spec` |  | modifier spec kind\[:key=value,...\], repeatable and applied top to bottom: stepped:step=2,offset=0; noise:scale=1,strength=1,phase=1,offset=0,depth=0; cycles:mode=repeat\|offset\|mirror (or before=,after= with none),count=0; generator:c0=0,c1=1,...,c9,additive=false,index (frame-number polynomial; coefficients given replace the default y=frame); smooth:iterations=1,window=5 (Gaussian passes over a window of frames, the first and last frame kept); limits:min=,max=,minx=,maxx=,miny=,maxy=,minz=,maxz= (clamps every component or one, a rotation as intrinsic XYZ Euler angles in degrees); envelope:keys=0:0/10:1 (frame:weight pairs, scaling the change from the rest pose); every kind also takes influence=1 and a start=,end= frame range with blendin=,blendout= |
 | `-o file` |  | output file (.glb), or with -engine the directory the curve files go in, required |
 | `-seed seed` |  | noise seed |
 
@@ -6630,43 +6632,9 @@ kiln ikchain [flags] <input.glb>
 | `-new-clip name` |  | create a clip of this name from the rest pose instead, with -frames samples at -fps |
 | `-o file` |  | output file (.glb), required |
 
-## kiln soundbake
-
-Bake a .wav's band-passed loudness envelope onto node channels or morph weights, as Blender's Sound to Samples, for audio-reactive props and equalizer bars.
-
-```sh
-kiln soundbake [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-accumulate` |  | sum the envelope's rises so the value only grows |
-| `-additive` |  | with -accumulate, also follow the envelope's falls, as Blender's Additive |
-| `-attack seconds` | `0.005` | envelope rise time in seconds to 90% of a step |
-| `-bands N` | `1` | split -low-freq..-high-freq into N log-spaced bands (1-64), band i driving the i-th node, in name order, of each target's glob |
-| `-clip clip` | `sound` | animation clip to key, rewritten in place when the model has it (keeping its other channels), else appended |
-| `-end second` |  | last second of the sound to bake (0 bakes to its end) |
-| `-fps rate` | `30` | key rate per second (1-240) |
-| `-high-freq Hz` | `100000` | low-pass cutoff in Hz (at or above half the sample rate keeps the highs) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-low-freq Hz` |  | high-pass cutoff in Hz (0 keeps the lows) |
-| `-map rule` |  | rule keying one target with its own range (repeatable), e.g. 'target=Speaker/scale.y, min=1, max=1.3' |
-| `-maps file` |  | YAML or JSON file listing {target, min, max}, read before -map and -target |
-| `-max value` | `1` | value -target writes for a full-scale envelope |
-| `-min value` |  | value -target writes for silence |
-| `-normalize` |  | scale each band so its loudest key reaches 1 |
-| `-o file` |  | output file (.glb), required |
-| `-release seconds` | `0.2` | envelope fall time in seconds to 10% after a step |
-| `-sound file` |  | 16-bit PCM file (.wav), required; stereo is mixed to mono |
-| `-square` |  | gate the envelope to 0 or 1 at -square-threshold, keyed with step interpolation |
-| `-square-threshold level` | `0.1` | level at which -square switches on |
-| `-start second` |  | first second of the sound to bake; keys start at clip time 0 |
-| `-target target` |  | target channel driven from -min to -max (repeatable): \<node>/translation.x\|y\|z, \<node>/rotation.x\|y\|z (degrees composed onto the rotation), \<node>/scale.x\|y\|z or \<node>/morph:\<name>; a node glob such as 'Bar\*' drives every match |
-| `-threshold amplitude` |  | amplitude below which the input counts as silence |
-
 ## kiln audiobake
 
-Analyse a .wav's loudness, beat onsets and low, mid and high bands and bake one of them onto node channels, morph weights or emissive strength, for speakers, music-reactive props and pulsing VFX; or export the beat times, a rhythm-game tempo map (NSGo Game beat map or osu! timing points), note markers and a click track.
+Analyse a .wav's loudness, beat onsets and low, mid and high bands and bake one of them, or a frequency range split into equalizer bars as Blender's Sound to Samples, onto node channels, morph weights or emissive strength, for speakers, music-reactive props and pulsing VFX; or export the beat times, a rhythm-game tempo map (NSGo Game beat map or osu! timing points), note markers and a click track.
 
 ```sh
 kiln audiobake [flags] [input.glb]
@@ -6674,33 +6642,44 @@ kiln audiobake [flags] [input.glb]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-attack seconds` | `0.01` | envelope and band rise time in seconds to 90% of a step |
+| `-accumulate` |  | -signal band: sum the envelope's rises so the value only grows |
+| `-additive` |  | -signal band: with -accumulate, also follow the envelope's falls, as Blender's Additive |
+| `-attack seconds` | `0.01` | envelope and band rise time in seconds to 90% of a step (default 0.005 with -signal band) |
+| `-bands N` | `1` | -signal band: split -low-hz..-high-hz into N log-spaced bands (1-64), band i driving the i-th node, in name order, of each target's glob |
 | `-beatmap file` |  | write the tempo map to file: an NSGo Game rhythm beat map (.yaml) with beat 0 on the first downbeat, a tempo per segment and the meter, or with -format osu the \[TimingPoints\] section of an osu! beatmap (.osu or .txt) |
 | `-beats-out file` |  | write the onsets as JSON to file: {bpm, beats: \[{time, frame, strength}\]}; with no input model, only analyse |
 | `-chart file` |  | also write the note markers as an NSGo Game rhythm chart (YAML) to file, one lane timed by the -beatmap, which must be in the chart's directory or below it |
 | `-click file` |  | write the track at half level with a metronome click on every beat, higher on downbeats, to file (.wav), to check the grid by ear |
 | `-clip clip` | `audio` | animation clip to key, rewritten in place when the model has it (keeping its other node channels), else appended |
+| `-end second` |  | -signal band: last second of the sound to bake (0 bakes to its end) |
 | `-format format` | `beatmap` | format of -beatmap: beatmap (NSGo Game pkg/rhythm) or osu |
 | `-fps rate` | `30` | key rate per second (1-240), also the frame numbers in -beats-out |
 | `-gain factor` | `1` | factor on the signal before it is clamped to 0..1 and mapped onto -min..-max |
-| `-high-hz Hz` | `4000` | Hz where the mid band ends and the high band starts |
+| `-high-hz Hz` | `4000` | Hz where the mid band ends and the high band starts; -signal band: where the band ends (default half the sample rate) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-low-hz Hz` | `250` | Hz where the low band ends and the mid band starts |
+| `-low-hz Hz` | `250` | Hz where the low band ends and the mid band starts; -signal band: where the band starts (default 0) |
+| `-map rule` |  | -signal band: rule keying one target with its own range (repeatable), e.g. 'target=Speaker/scale.y, min=1, max=1.3' |
+| `-maps file` |  | -signal band: YAML or JSON file listing {target, min, max}, read before -map and -target |
 | `-max value` | `1` | value written where the signal times -gain reaches 1 |
 | `-max-bpm bpm` | `200` | fastest tempo in bpm the beat grid searches for; narrow the range when a track reads at double or half its tempo |
 | `-min value` |  | value written for silence |
 | `-min-bpm bpm` | `60` | slowest tempo in bpm the beat grid searches for |
 | `-min-gap seconds` | `0.08` | shortest time in seconds between two onsets |
+| `-normalize` |  | -signal band: scale each band so its loudest key reaches 1 |
 | `-note-strength fraction` | `0.3` | weakest onset, as a fraction of the strongest, that gets a note |
 | `-notes file` |  | write a note marker on every onset at least -note-strength strong to file as JSON: {offsetMs, quantize, notes: \[{time, beat, bar, inBar, strength}\]} |
 | `-o file` |  | output file (.glb), required with an input model |
 | `-onset-threshold fraction` | `0.1` | how far the spectral flux must rise above its local mean to count as an onset, as a fraction of its peak; raise it to keep only strong beats |
 | `-quantize grid` |  | snap -notes and -chart to a grid of 1/4, 1/8 or 1/16 notes, a beat being a quarter note |
-| `-release seconds` | `0.15` | envelope and band fall time, and onset pulse length, in seconds to 10% |
-| `-signal signal` | `envelope` | signal to key: envelope (RMS loudness), onset (a pulse on each beat onset, falling over -release), low, mid or high (band amplitude); each is 1 at its loudest |
+| `-release seconds` | `0.15` | envelope and band fall time, and onset pulse length, in seconds to 10% (default 0.2 with -signal band) |
+| `-signal signal` | `envelope` | signal to key: envelope (RMS loudness), onset (a pulse on each beat onset, falling over -release), low, mid or high (band amplitude), each 1 at its loudest; or band, the amplitude between -low-hz and -high-hz as Blender's Sound to Samples, 1 at full scale |
 | `-sound file` |  | 16-bit PCM file (.wav), required; stereo is mixed to mono |
+| `-square` |  | -signal band: gate the envelope to 0 or 1 at -square-threshold, keyed with step interpolation |
+| `-square-threshold level` | `0.1` | -signal band: level at which -square switches on |
+| `-start second` |  | -signal band: first second of the sound to bake; keys start at clip time 0 |
 | `-target target` |  | target keyed from -min to -max (repeatable): \<node>/translation.x\|y\|z, \<node>/rotation.x\|y\|z (degrees composed onto the rotation), \<node>/scale.x\|y\|z, \<node>/morph:\<name>, a node glob such as 'Bar\*' driving every match, or a single-value pointer such as material:\<name>.emissiveStrength or light:\<node>.intensity |
 | `-tempo-changes` |  | measure the tempo in 6 s windows and start a new tempo segment where it changes and holds for two windows; by default the track has one tempo |
+| `-threshold amplitude` |  | -signal band: amplitude below which the input counts as silence |
 
 ## kiln audiopack
 
@@ -8669,7 +8648,7 @@ kiln skill [flags]
 
 ## kiln animadd
 
-Extract an additive animation delta clip or layer one onto a base clip.
+Extract the additive delta of an animation clip from a reference pose, for an engine's additive layer or kiln clip layer -mode add -add-ref delta, which puts it onto another clip.
 
 ```sh
 kiln animadd [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -8677,42 +8656,18 @@ kiln animadd [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-add-clip name` |  | additive delta clip name or 0-based index to layer in apply mode |
-| `-base-clip name` |  | target clip in extract mode or base locomotion clip name or 0-based index in apply mode (defaults to animation 0) |
+| `-base-clip name` |  | name or 0-based index of the clip to take the delta of (defaults to animation 0) |
 | `-fps rate` | `30` | uniform sample rate in frames per second for the baked output clip |
-| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes that receive the additive layer in apply mode |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `extract` | additive mode: extract or apply |
-| `-name name` |  | output clip name (defaults to \<base>\_additive or \<base>\_plus\_\<add>) |
+| `-name name` |  | output clip name (defaults to \<base>\_additive) |
 | `-o file` |  | output file (.glb), required |
-| `-ref-clip name` |  | reference pose clip name or 0-based index in extract mode (defaults to -base-clip at -ref-time) |
-| `-ref-time seconds` |  | reference pose sample time in seconds within -ref-clip (extract mode) |
+| `-ref-clip name` |  | reference pose clip name or 0-based index (defaults to -base-clip at -ref-time) |
+| `-ref-time seconds` |  | reference pose sample time in seconds within -ref-clip |
 | `-replace` |  | replace an existing animation clip with the same output name if present |
-| `-weight weight` | `1` | additive layer weight in 0..2 (apply mode) |
-
-## kiln animblend
-
-Mix two animation clips playing together by a weight, over the whole body or a masked pose layer.
-
-```sh
-kiln animblend [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip-a name` |  | first animation clip name or 0-based index (defaults to animation 0) |
-| `-clip-b name` |  | second animation clip name or 0-based index (defaults to animation 1) |
-| `-fps rate` | `30` | uniform sample rate in frames per second for the baked output clip |
-| `-joints globs` |  | comma-separated case-insensitive joint globs (\* any run, ? one character; an exact name matches itself) naming the nodes that receive clip B (non-matching nodes keep 100% clip A) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-name name` |  | output clip name (defaults to \<clipA>\_mix\_\<clipB>) |
-| `-o file` |  | output file (.glb), required |
-| `-replace` |  | replace an existing animation clip with the same output name if present |
-| `-weight weight` |  | clip B blend weight in 0..1, required: 0.5 is halfway between the clips |
 
 ## kiln animloop
 
-Close animation loop seams smoothly across a tail blend window and optionally repeat cycles.
+Make animation clips loop: ease each one's end into its start, keep a travelling walk's root motion and planted foot with -mode stride, and optionally repeat the cycle.
 
 ```sh
 kiln animloop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
@@ -8721,14 +8676,17 @@ kiln animloop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-all` |  | close every clip instead of one (excludes -clip; the default without it) |
-| `-blend-pct fraction` | `0.2` | blend window fraction of clip duration in \[0.05, 0.5\] |
+| `-anchor left` | `hips` | with -mode stride: hold a planted foot of a travelling clip in place through the seam, left, right or auto, which finds the supporting one, adjusting the leg from its preceding swing; hips holds none |
+| `-blend-pct fraction` | `0.2` | blend window fraction of clip duration in \[0.05, 0.5\]; -mode stride takes 0.25 when it is not set |
+| `-blend-sec seconds` |  | with -mode stride, the blend window in seconds in place of -blend-pct |
 | `-check` |  | audit loop seam error without writing an output .glb |
 | `-clip name` |  | target animation clip name or 0-based index (default every clip, as -all) |
 | `-cycles cycles` | `1` | number of seamless loop cycles to emit (>= 1) |
 | `-fps rate` |  | optional uniform resample rate in frames per second (0 keeps original keyframes) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-root-translation` |  | leave root node translation channels open so root motion keeps its travel |
-| `-mode mode` | `offset` | seam-closing mode: offset spreads the start/end delta over the blend window, tail blends the window toward the start pose, symmetric meets at the midpoint, snap copies the first key to the last |
+| `-keep-root-translation` |  | leave root node translation channels open so root motion keeps its travel, which goes on from cycle to cycle with -cycles; -mode stride does it by itself |
+| `-map file` | `auto` | with -mode stride, the bone map: auto, or a boneMap YAML file mapping humanoid roles to the rig's bones |
+| `-mode mode` | `offset` | seam-closing mode: offset spreads the start/end delta over the blend window, tail blends the window toward the start pose, symmetric meets at the midpoint, snap copies the first key to the last, stride eases a rig's whole pose with the speeds matched across the seam and keeps the root motion of a clip whose hips travel more than a quarter of their height, sampled at -fps (30 when 0) |
 | `-o file` |  | output file (.glb), required unless -check is set |
 | `-root-node name` |  | root node name for -keep-root-translation (nodes without a parent when omitted) |
 
@@ -8775,23 +8733,6 @@ kiln animsplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 | `-o file` |  | output file (.glb), required |
 | `-ranges name:start-end` |  | comma-separated name:start-end clip ranges in seconds (e.g. idle:0-1.2,walk:1.2-2.0,attack:2.0-2.8); excludes -frames |
 | `-zero-start` | `true` | shift each split clip's timestamps to start at 0.0 seconds |
-
-## kiln animstrip
-
-Strip the scale or translation tracks of a .glb's animation clips and collapse constant tracks to two keys; kiln animcopy picks clips and kiln animquatfix makes rotation keys unit length.
-
-```sh
-kiln animstrip [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-collapse-constant` | `true` | collapse channels whose keyframes stay within -constant-tol of key 0 to two endpoint keyframes |
-| `-constant-tol epsilon` | `1e-05` | per-component tolerance epsilon for -collapse-constant |
-| `-drop-scale` |  | strip all scale channels |
-| `-drop-translation` |  | strip all translation channels |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
 
 ## kiln animtraj
 
