@@ -36,7 +36,7 @@ const searchChinese = `
 渲染 render, 图片 image, 图像 image, 截图 screenshot, 缩略图 thumbnail, 视频 video, 转台 turntable, 场景 scene, 关卡 level, 模块化 modular, 灯光 lighting, 打光 lighting, 物理 physics, 碰撞 collision, 碰撞体 collision, 导航网格 navmesh, 地形 terrain, 天空 sky
 图标 icon, 精灵图 sprite sheet, 像素 pixel, 界面 ui, 按钮 buttons, 光标 cursor, 鼠标 mouse, 声音 sound, 音效 sound effect, 音乐 music
 角色 character, 人物 character, 怪物 monster, 武器 weapon, 剑 sword, 盾 shield, 枪 gun, 弓 bow, 箱 crate, 宝箱 chest, 桶 barrel, 桌 table, 椅 chair, 床 bed, 灯 lamp, 门 door, 窗 window, 墙 wall, 车 car, 卡车 truck, 船 boat, 飞机 plane
-房子 house, 房屋 house, 城堡 castle, 塔 tower, 桥 bridge, 树 tree, 草 grass, 花 flower, 石 stone, 木 wood, 砖 brick, 金属 metal, 水 water, 火 fire
+房子 house, 房屋 house, 村庄 village, 村子 village, 城堡 castle, 塔 tower, 桥 bridge, 树 tree, 草 grass, 花 flower, 石 stone, 木 wood, 砖 brick, 金属 metal, 水 water, 火 fire
 `
 
 // searchChineseEnglish is searchChinese by term, and searchChineseLongest the characters of its longest one.

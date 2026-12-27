@@ -203,6 +203,29 @@ func TestGenSearchWholeWordsFirst(t *testing.T) {
 	}
 }
 
+// TestGenSearchHomes leads whoever asks for a house, a home or a village to the generators that make houses, above the kennels, coops and bird boxes whose kinds only hold the word.
+func TestGenSearchHomes(t *testing.T) {
+	for _, query := range []string{"house", "home", "village", "dwelling", "village house", "houses", "房子", "村庄"} {
+		var names []string
+		for _, m := range cligen.Search(query, "") {
+			names = append(names, m.Name())
+		}
+		top := names[:min(3, len(names))]
+		for _, want := range []string{"gen mesh cabin", "gen mesh building"} {
+			if !slices.Contains(top, want) {
+				t.Errorf("kiln gen -search %q: the top three are %q, want %s among them", query, top, want)
+			}
+		}
+	}
+	var village []string
+	for _, m := range cligen.Search("village", "") {
+		village = append(village, m.Name())
+	}
+	if !slices.Contains(village[:min(5, len(village))], "gen kit viking") {
+		t.Errorf("kiln gen -search village: the top five are %q, want gen kit viking among them", village[:min(5, len(village))])
+	}
+}
+
 // TestGenRun runs a generator of each family, checking the JSON document names gen and the generator and the help it shows.
 func TestGenRun(t *testing.T) {
 	dir := t.TempDir()
