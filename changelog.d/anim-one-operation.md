@@ -10,7 +10,7 @@
 
 ### Removed
 
-- Remove the crossfade of `kiln animblend`, which only mixes now and needs `-weight`: `-mode crossfade -blend-sec` is `kiln animconcat -clips a,b -blend-sec` (#3457 by @houko)
+- Remove the crossfade of `kiln animblend`, whose mix is `kiln clip layer`: `-mode crossfade -blend-sec` is `kiln animconcat -clips a,b -blend-sec` (#3457 by @houko)
 - Remove `-reverse` from `kiln animspeed`: run `kiln animreverse` (#3457 by @houko)
 - Remove `kiln clip reverse` and `kiln clip retime`, which are `kiln animreverse` and `kiln animspeed`, with `kiln animtrim` for `-trim` (#3457 by @houko)
 
